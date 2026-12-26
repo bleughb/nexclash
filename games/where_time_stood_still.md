@@ -5,6 +5,9 @@ Stage: 3 done 2026-12-24 (version 1.1, speed; 1.0 2026-12-08): `stamped: where_t
 
 Techniques: `detect.pacing-structure`, `detect.routine-removal`, `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`, `patch.scratch-redirect`
 
+## New features
+- New feature: In-game menu: press G and H together in play
+
 ## Snapshot and start (0b)
 128K, PC 0xBEC1, IM 2 (I 0x84, vector 0x84FF -> 0xBEBE), DI, border 0. 7FFD 0x00: ROM 0, bank 0 at 0xC000, normal screen. Plain .nex: WARNING no proven-safe tail location, converter default used; boot not simulated (128K).
 
@@ -73,6 +76,7 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames: every CALL site
 - Memory: hook code in the alt ROM over ROM 0 (the game keeps ROM 0 paged: 7FFD values 0x01 / 0x09 in play); hook state in a Next page at slot 2 while a hook runs (the handler never touches slot 2, and every 7FFD write resets slots 0 and 1).
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.survey-preview-c000-plots] the survey's preview drew nothing for this game: every plot group shows "0 bytes drawn", as the plotters write the screen through 0xC000 with bank 5 paged half the time.
 - [kb lesson.undo-writes-removal-128k: evidence added] tools/probes/routine_skip.py is 48K only: a 128K game needs the undo-at-return form; the work folder's probes/wt_removal.py is that.
 - [doc docs/SITES.md §Use] a detector that also tests `snap.is128` never matches in `auto`: engines.find passes a SkoolKit snapshot, which has `.machine` ('128K'), not `.is128`; this engine's `auto` had never run (the game fell to the generic path) until the detector was fixed.

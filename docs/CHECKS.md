@@ -32,9 +32,8 @@ picture still, a wait (a menu or message the profile never answered) when it did
 sample for 20 s sits in one 64-byte span that is not a profile wait or a span the original sat in; a crash
 (JNext exit, the run ending early, errors). Keeps the last pictures before each finding; sheet.png shows
 both runs once a minute: look at it, the input must reach play.
-Three Weeks 25eab33d against the .z80 original, 15 min, seed 1: no freeze, loop or crash; 1593 and 1544
-distinct pictures of 1801; one still period in the build and two in the original, all the control menu
-waiting for its key; the sheet shows play in a dozen rooms and game overs in both.
+Three Weeks 25eab33d against the .z80 original, 15 min, seed 1: no freeze, loop or crash; the still periods
+in both are the control menu waiting for its key.
 
 ## pace: the penalty meter (plan 10)
 `python -m nexclash.pace BUILD.nex --original PLAIN.nex --profile P.json [--probe ADDR] --updates 600`
@@ -67,7 +66,12 @@ NOT MEASURED / INCOMPLETE. Figures on Layer 2 (since 1.5.0; such a game's earlie
 (6763c47a, frames 230-349): 4 figures, clean; the overlay off for one frame, or ten alternate ones: each named.
 Nightshade walk (frames 400-699, probe 0xE200, plain .nex control at 1.12 changes an update): a94ebbb5
 (the round-2 blink build) **6 out of step, 2 vanished, 2.62 changes an update**; 1cf6b276 (the fix)
-**0, 0, 1.00** (3 at the frame edge only, before the play area: counted, not flagged).
+**0, 0, 1.00**.
+
+## windowcheck: figures at windows, both ways (simulator)
+`python -m nexclash.windowcheck GAME.z80 BUILD.nex --rzx REC.rzx --notes games/<game>.md --out DIR`: at a window over a figure,
+what the original overwrote must not show, what it left must. The notes line `- Figure plotters:` and the limits: the
+module's head. NOT REACHED is no pass: record each window opened.
 
 ## looksheet: look sheet with flags (plan 13)
 `python -m nexclash.looksheet BUILD.nex --at 600,900,1200 --profile P.json` (or `--jns FILES`, or
@@ -77,12 +81,9 @@ figures, or `--scenery`), beside a copy with the flags drawn. CUT: two colours m
 column for 3+ pixels with a flat area on each side (parts should follow the drawn lines: plan 19). VANISH:
 a non-black colour with a contrast ratio to black under 1.6. RIM: a white outline round an inside that is
 not white (plan 21). looksheet.json lists each figure's colours and flags.
-Nightshade Enhanced, walk frames 420-690: the earlier part maps (8983d5d7) flag every back view with the hood
-cut straight at row 12 into the tunic; the
-drawn-region maps (b8c3754c, 37f97001) no longer have that cut. Small cuts: judge them on the sheet.
-The painter (`python -m nexclash.paint paint`, docs/COLOURS.md PAINTER) runs the look sheet on every
-painted sheet and merges away any colour boundary that would be a CUT. Its samples (2026-11-04): 119
-figures of three games, CUT 0, VANISH 0, RIM 0.
+Nightshade Enhanced: the earlier part maps (8983d5d7) flag every back view, the hood cut straight into the tunic; the
+drawn-region maps (b8c3754c) do not. Small cuts: judge them on the sheet. The painter (docs/COLOURS.md PAINTER) runs it on
+every painted sheet and merges away any colour boundary that would be a CUT.
 
 ## Coverage: recordings and soak profiles that visit everything (plan 9)
 A recording or a soak that only plays the first screen proves only that. Cover, besides play

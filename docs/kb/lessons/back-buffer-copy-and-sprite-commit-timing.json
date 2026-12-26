@@ -4,7 +4,7 @@
  "claim": "In back-buffer games the sprites and the screen copy must change on the same side of the beam. Make the patterns first; if the beam is on the window, wait for its end; then write the attributes and copy at once, at 28 MHz.",
  "evidence": [
   {
-   "game": "games/everyones_a_wally.md",
+   "game": "games/everyones_a_wally_updated.md",
    "text": "Render 47611 copies pixels via row table 33400 (unrolled LDI 47653), 47637 copies attributes; the sprite commit goes at 47637, after the pixel copy.",
    "quote": "0x6B00. Commit at 47637 (after the pixel copy).",
    "shown_on": "unknown"
