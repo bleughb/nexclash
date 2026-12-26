@@ -19,6 +19,17 @@ Graphics read from the game each frame: `hlib_draw16` (asm/lib/hlib_draw.asm) se
 30 to 42 T a pattern byte; shifting pixel by pixel costs 90 to 190. Its macros serve other strides. Find a free sprite
 with `hlib_slot_free`, and stop at the highest one used.
 
+Smooth scrolling between a game's coarse steps: `asm/lib/glide.asm` (macros: `glide_setup.asm`), checked by `nexclash/glidecheck.py`.
+One Copper list holds the sprites and every frame of the glide, so it runs with interrupts on or off.
+- Give it: where a step begins (`gl_step`, C = pixels, + = the picture goes left) and where its new figures become a list (`gl_begin`
+  ... `gl_tail`); each event with another picture and no step (`gl_cut`); the view's lines, the frames of a step (measured), the pixels
+  the edge can hide; whose figure is the hero and where he stands. The head of the file lists every value and macro.
+  Smallest user: `asm/lib/glide_selftest.asm`; a game: `asm/fist_ii_smooth.asm`.
+- First: every moving picture a sprite, and proof that the columns beside the view are neither shown nor read.
+- Check it: the engine's screen model derives from `glidecheck.Copper`, a `glidecheck.View` holds the game's facts, `Reckoner` and
+  `follow` compare every frame shown; plant `glidecheck.FAULTS` with `with_fault`. Test left and right: a wrong sign can be right one way.
+- The player's option for the old steps is the byte `gl_on` = 0. Record: both asm files in `shared_data`. Whole pixels only so far.
+
 ## New engine checklist (2026-11-22: the six faults one review round found in six engines)
 1. Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
    (asm/lib/hlib_speed.asm); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
