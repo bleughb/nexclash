@@ -1,0 +1,121 @@
+{
+ "name": "frank_n_stein_re_booted",
+ "game": "Frank N Stein Re-booted (Colin Stewart, 2011, 48K)",
+ "doc": "frank_n_stein_re_booted.md",
+ "engine": "frank_n_stein_re_booted",
+ "reference": "frank_n_stein_re_booted",
+ "inputs": {
+  "snapshot": {
+   "name": "frank_n_stein_re_booted.z80",
+   "md5": "9feaf81f5a5b5a6544e137072dae17f6",
+   "path": "frank_n_stein_re_booted/frank_n_stein_re_booted.z80",
+   "note": "the title screen, saved after loading the .tzx tape (MD5 a8091543ffc1c3e02a5ff811c3c4dcce)"
+  },
+  "recordings": [
+   {
+    "name": "frank_n_stein_re_booted.rzx",
+    "md5": "6b38e227b7a389743ad331bdd85a278b",
+    "path": "frank_n_stein_re_booted/frank_n_stein_re_booted.rzx",
+    "role": "verify: played by a machine: level 1, lives lost, game over, the title",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "frank_n_stein_re_booted"
+ ],
+ "own_modules": [
+  "frank_n_stein_re_booted"
+ ],
+ "data": [
+  "asm/frank_n_stein_re_booted_hooks.asm",
+  "docs/profiles/frank_n_stein_re_booted.json",
+  "docs/sites/frank_n_stein_re_booted.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "frank_n_stein_re_booted.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "auto: at every hook the original and the build run from the same state and end the same (registers, all memory, the colours the game reads); the two screens differ only by the figures; the sprites on show against the game's own records; every picture at 4 speeds; 33 levels, deaths, both level ends and the end picture by force; negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "frank_n_stein_re_booted.nex",
+   "md5": "0c1f4f0203495e931a9e954a0e222641"
+  },
+  "sprites": {
+   "file": "frank_n_stein_re_booted_sprites.nex",
+   "md5": "0dc583db6247e3aa938de83846f01353"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Frank N Stein Re-booted (48K)",
+  "engine_col": "frank_n_stein_re_booted (frank_n_stein_re_booted.md)",
+  "build": "frank_n_stein_re_booted_sprites.nex (the player, creatures and barrels as solid sprites; the scenery keeps its colours)",
+  "software": "Verified against a machine-played recording of level 1 and forced scenes; no person's recording",
+  "hardware": "Not tested.",
+  "next": "A person's play through some levels, a hardware round."
+ },
+ "checks": [
+  "asm2profile:frank_n_stein_re_booted"
+ ],
+ "techniques": [
+  {
+   "application": "frank_n_stein_re_booted.colours",
+   "id": "patch.attribute-shadow",
+   "revision": 1,
+   "target": "the figures' colour boxes go to a shadow that the floor and wall tests read",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/frank_n_stein_re_booted.md#build-b1"
+   ],
+   "coverage": "500 passes each of levels 1, 2, 35 and 45 in an emulator, original against converted",
+   "result": "see games/frank_n_stein_re_booted.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/frank_n_stein_re_booted.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every caller of the mover, every writer and reader of the colours",
+   "result": "the game reads colours in five places through one address helper, and no pixels"
+  },
+  "decision": "figures as sprites, the mover runs on without its stores",
+  "next_experiment": "hardware: the figures show, no flicker, floors and deaths as before"
+ },
+ "built_from": {
+  "sources": "fea3dacbcb531156",
+  "outputs": {
+   "sprites": "0dc583db6247e3aa938de83846f01353"
+  }
+ },
+ "results": [
+  {
+   "application": "frank_n_stein_re_booted.colours",
+   "check": "the shadow against the original's colours and the sprites against the game's records at every hook",
+   "scope": "the recording and forced scenes",
+   "evidence": "games/frank_n_stein_re_booted.md#verify-b2",
+   "status": "pass",
+   "build": "0dc583db"
+  }
+ ]
+}

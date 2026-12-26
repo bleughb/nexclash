@@ -1,0 +1,322 @@
+{
+ "game": "frank_n_stein_re_booted",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xE000",
+   "bytes": "c5e5dde5fde5cd7de0fd21ce",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "moves one figure: PUSH BC, HL, IX, IY / CALL 0xE07D / LD IY,0xFECE; HL = its record: x, y, picture, height, width, type, height of its colours, colour, then the same of the old place"
+  },
+  {
+   "name": "local.plot.copied",
+   "addr": "0xE025",
+   "bytes": "dd21c0fecdc4e0dd",
+   "mask": "ffffffffffffffff",
+   "note": "in the mover, both places copied and the old colour box painted: LD IX,0xFEC0; patched: JP e_slow"
+  },
+  {
+   "name": "local.plot.copied_on",
+   "addr": "0xE029",
+   "bytes": "cdc4e0dd21c0fedd",
+   "mask": "ffffffffffffffff",
+   "note": "where that hook goes on"
+  },
+  {
+   "name": "local.mover.call",
+   "addr": "0xDEF1",
+   "bytes": "cd00e0e501090009d1",
+   "mask": "ffffffffffffffffff",
+   "note": "the one CALL of the mover, then the new place becomes the old one (LDIR); patched: CALL e_move"
+  },
+  {
+   "name": "local.figure.colour",
+   "addr": "0xE0FE",
+   "bytes": "11005819dd7e0d57",
+   "mask": "ffffffffffffffff",
+   "note": "LD DE,0x5800 in the painter of a figure's colour box; its high byte patched: the shadow"
+  },
+  {
+   "name": "local.plot.store_left",
+   "addr": "0xE1BE",
+   "bytes": "7eab772c7ab7280c",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,(HL) / XOR E / LD (HL),A: a figure's byte on the screen; the store patched: CP (HL), the same time"
+  },
+  {
+   "name": "local.plot.store_right",
+   "addr": "0xE1C6",
+   "bytes": "7eaa771807732c7a",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,(HL) / XOR D / LD (HL),A, the shifted rest; patched the same"
+  },
+  {
+   "name": "local.tile.colour",
+   "addr": "0xE297",
+   "bytes": "7223f57de61f2007",
+   "mask": "ffffffffffffffff",
+   "note": "LD (HL),D / INC HL / PUSH AF: the colour of a printed piece; patched: JP e_tile"
+  },
+  {
+   "name": "local.tile.colour_on",
+   "addr": "0xE29A",
+   "bytes": "7de61f2007d51101",
+   "mask": "ffffffffffffffff",
+   "note": "where that hook goes on"
+  },
+  {
+   "name": "local.rectangle",
+   "addr": "0xDF93",
+   "bytes": "71231520fbe1c501",
+   "mask": "ffffffffffffffff",
+   "note": "LD (HL),C / INC HL / DEC D: a rectangle of colours; patched: JP e_rect"
+  },
+  {
+   "name": "local.rectangle.entry",
+   "addr": "0xDF72",
+   "bytes": "c1d9c1e17de1656f",
+   "mask": "ffffffffffffffff",
+   "note": "colours a rectangle of cells: stack colour, width, height, column, row"
+  },
+  {
+   "name": "local.piece.entry",
+   "addr": "0xE1FA",
+   "bytes": "c5e5dde5dd21c0fe",
+   "mask": "ffffffffffffffff",
+   "note": "prints one 8 x 8 piece: HL = x, y, picture and its colour"
+  },
+  {
+   "name": "local.rectangle_on",
+   "addr": "0xDF96",
+   "bytes": "20fbe1c501200009",
+   "mask": "ffffffffffffffff",
+   "note": "its JR NZ, where the hook goes on"
+  },
+  {
+   "name": "local.wipe.pixels",
+   "addr": "0xBEE5",
+   "bytes": "cd82f2210200397e",
+   "mask": "ffffffffffffffff",
+   "note": "CALL 0xF282 in the screen's clearer: 6144 bytes; patched: CALL e_wipe"
+  },
+  {
+   "name": "local.wipe.colours",
+   "addr": "0xBF01",
+   "bytes": "cd82f2c9",
+   "mask": "ffffffff",
+   "note": "CALL 0xF282: 768 colours; patched: CALL e_wipe2"
+  },
+  {
+   "name": "local.fill",
+   "addr": "0xF282",
+   "bytes": "e1c1d1e378b1c873",
+   "mask": "ffffffffffffffff",
+   "note": "fills memory: stack count, value, address"
+  },
+  {
+   "name": "local.read.colour",
+   "addr": "0xAF60",
+   "bytes": "00292911005819eb2103",
+   "mask": "ffffffffffffffffffff",
+   "note": "LD DE,0x5800 of the tests for floor, wall, spring and object under the player; its high byte patched: the shadow"
+  },
+  {
+   "name": "local.smoke.on",
+   "addr": "0xB31F",
+   "bytes": "cd2bba210c0039f9",
+   "mask": "ffffffffffffffff",
+   "note": "CALL 0xBA2B: prints a picture of the smoke of a death; patched: CALL e_smoke"
+  },
+  {
+   "name": "local.smoke.off",
+   "addr": "0xB381",
+   "bytes": "cd2bba210c0039f9",
+   "mask": "ffffffffffffffff",
+   "note": "the same call again, which XORs it away; patched: CALL e_smokeoff"
+  },
+  {
+   "name": "local.no_life",
+   "addr": "0xB3E0",
+   "bytes": "cd72dfc1c1c1c1c1",
+   "mask": "ffffffffffffffff",
+   "note": "CALL 0xDF72 when no life is left: the player's cells at his start turn black, which hides him; patched: CALL e_hide"
+  },
+  {
+   "name": "local.print",
+   "addr": "0xBA2B",
+   "bytes": "21e1ff39f9212300",
+   "mask": "ffffffffffffffff",
+   "note": "prints a text of 8 x 8 pieces: stack flags, text, y, x"
+  },
+  {
+   "name": "local.box",
+   "addr": "0xBCB0",
+   "bytes": "21dfff39f9210000",
+   "mask": "ffffffffffffffff",
+   "note": "a message box: LD HL,0xFFDF / ADD HL,SP / LD SP,HL; stack text, 0xFF, 0xFF; patched: JP e_box"
+  },
+  {
+   "name": "local.box_on",
+   "addr": "0xBCB3",
+   "bytes": "39f92100007dcdd8",
+   "mask": "ffffffffffffffff",
+   "note": "where that hook goes on"
+  },
+  {
+   "name": "local.sound.start",
+   "addr": "0xE838",
+   "bytes": "f33a485c0f0f0ff6",
+   "mask": "ffffffffffffffff",
+   "note": "DI / LD A,(0x5C48) before a sound of the ROM's BEEPER; patched: JP e_beep"
+  },
+  {
+   "name": "local.sound_on",
+   "addr": "0xE83C",
+   "bytes": "0f0f0ff60832fe5d",
+   "mask": "ffffffffffffffff",
+   "note": "where that hook goes on"
+  },
+  {
+   "name": "local.irq",
+   "addr": "0xFCFC",
+   "bytes": "cd71ed010a0009cd",
+   "mask": "ffffffffffffffff",
+   "note": "the frame interrupt (IM 2): CALL 0xED71; patched: JP e_irq"
+  },
+  {
+   "name": "local.irq_on",
+   "addr": "0xFCFF",
+   "bytes": "010a0009cd4fedc3",
+   "mask": "ffffffffffffffff",
+   "note": "where that hook goes on"
+  },
+  {
+   "name": "local.irq.save",
+   "addr": "0xED71",
+   "bytes": "e3f5c5d5d908f5c5",
+   "mask": "ffffffffffffffff",
+   "note": "pushes every register and goes back to its caller"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x8E72",
+   "bytes": "2ac0e62600cd09f1",
+   "mask": "ffffffffffffffff",
+   "note": "the start of a pass: LD HL,(0xE6C0): the way a level ended"
+  },
+  {
+   "name": "local.level.start",
+   "addr": "0x8E68",
+   "bytes": "2a278e2600e5cdf5",
+   "mask": "ffffffffffffffff",
+   "note": "a new level: LD HL,(0x8E27)"
+  },
+  {
+   "name": "local.tiles.read",
+   "addr": "0xAEF0",
+   "bytes": "c5c521020039e52a",
+   "mask": "ffffffffffffffff",
+   "note": "reads the colours round the player"
+  },
+  {
+   "name": "local.move.figure",
+   "addr": "0xDEEE",
+   "bytes": "c1d9e1",
+   "mask": "ffffff",
+   "note": "the mover's entry for the C code"
+  },
+  {
+   "name": "local.gfx.player",
+   "addr": "0x72C4",
+   "kind": "data",
+   "bytes": "3c7a84bbeff07e3c7e76f7fb3c76667700000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the player's 20 pictures, 16 x 16, column by column; then 23 creatures of 160 bytes and the barrel's 4"
+  },
+  {
+   "name": "local.gfx.creatures",
+   "addr": "0x7544",
+   "kind": "data",
+   "bytes": "888ddefeffcf838600987ce8c0e87c18",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the creatures: 2 directions of 4 pictures, 16, 16, 24 and 24 bytes, 8 lines high, shifted by 0, 2, 4, 6"
+  },
+  {
+   "name": "local.gfx.barrel",
+   "addr": "0x83A4",
+   "kind": "data",
+   "bytes": "3c6eefeff7f7763c3c7efbf7efdf7e3c3c7efff18fff7e3c3c7edfeff7fb7e3c",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the barrel: 4 pictures of 8 bytes"
+  },
+  {
+   "name": "local.gfx.end",
+   "addr": "0x83C4",
+   "kind": "data",
+   "bytes": "0000000000000000",
+   "mask": "ffffffffffffffff",
+   "note": "behind the figures' pictures: the scenery's pieces"
+  },
+  {
+   "name": "local.gfx.smoke",
+   "addr": "0x8B84",
+   "kind": "data",
+   "bytes": "0000000003060f070b0d0f07010000000000000080c060d8b87098f0800000000000031f333d1d3f3f2f1f0f0d000000000040e0d8bcfcf8dcb8b8d4e8b000000836271f1f3f6ff3ff9f6e113f3f1f0e38dcbc7ebeffcefcfe7ffffcfafdffe2",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the smoke: pieces of 8 x 8"
+  },
+  {
+   "name": "local.smoke.texts",
+   "addr": "0x5E91",
+   "kind": "data",
+   "bytes": "585a0a595b005c5e0a5d5f0060620a6163005c5e0a5d5f00585a0a595b00",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "five texts of 2 x 2 pieces: the smoke's pictures"
+  },
+  {
+   "name": "local.figures.low",
+   "kind": "value",
+   "value": "0xFC02",
+   "note": "record 0 (the player) to 7, 31 bytes each"
+  },
+  {
+   "name": "local.figures.high",
+   "kind": "value",
+   "value": "0xFD20",
+   "note": "records 8 to 14"
+  },
+  {
+   "name": "local.level",
+   "kind": "value",
+   "value": "0x8E27",
+   "note": "the level, 1-66: odd = platforms, even = barrels"
+  },
+  {
+   "name": "local.lives",
+   "kind": "value",
+   "value": "0xE679",
+   "note": "lives left"
+  },
+  {
+   "name": "local.parts",
+   "kind": "value",
+   "value": "0xE676",
+   "note": "parts of the monster found: 7 end an odd level at the lever"
+  },
+  {
+   "name": "local.ticks",
+   "kind": "value",
+   "value": "0xE6C5",
+   "note": "the frame counter of the game's interrupt, 4 bytes"
+  },
+  {
+   "name": "local.plot.new",
+   "kind": "value",
+   "value": "0xFEC0",
+   "note": "the mover's own copy of the new place, 14 bytes; the old place's behind it"
+  }
+ ]
+}
