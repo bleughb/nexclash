@@ -2082,7 +2082,8 @@ def tools_check(src, ci=False):
               'OK' if not hb else 'FAIL', '' if not hb else ' (%s)' % hb[:3]))
     bad = list(bad) + hb
     from nexclash import codescan as _cs, pokecheck as _pk, memscan as _ms, build as _bd
-    cb = _cs.selfcheck() + _pk.selfcheck()
+    from nexclash import nextmodel as _nm
+    cb = _cs.selfcheck() + _pk.selfcheck() + _nm.selfcheck()
     rd, wr = bytearray(65536), bytearray(65536)
     rd[0x5B00:0x9000] = b'\x01' * (0x9000 - 0x5B00)
     wr[0x9000 + 100] = 1
@@ -2101,7 +2102,7 @@ def tools_check(src, ci=False):
             cb.append('memscan: unclear range message %s' % e)
     print('%-4s tools: code signatures (routine roles, refs by kind, R use, stack unwinds, beam-chase delays, self-modifying '
           'writes), the POKE check, a tail placed on bytes the recording never touched, bytes read in 0x5B00-0x5BFF kept after '
-          'NEXLOAD, the same plain tail rebuilt from stored decisions, plain 128K scan ranges%s' % (
+          'NEXLOAD, the same plain tail rebuilt from stored decisions, plain 128K scan ranges, the model's start registers%s' % (
               'OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
     from nexclash import surveyclash as _sc
