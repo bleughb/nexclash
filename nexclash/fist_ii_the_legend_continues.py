@@ -37,7 +37,7 @@ OBJECTS, OBJ0, OBJX, MAPS_AT = S('figure.table'), S('local.object.first'), S('lo
 OBJ_SIZE = 23                           # not-address: bytes of an object: +0 flags, +1 picture, +2 X, +4 Y, +22 layer
 WORDS, PICS_AT, GFX_AT = S('local.picture.words'), S('local.picture.data'), S('local.gfx.base')
 SCROLLING, OPPONENT, CELLS_WIDE = S('local.scroll.flag'), S('local.kind'), S('local.cells.wide')
-PICTURE_AT = S('local.picture.at')
+PICTURE_AT, REPAINT = S('local.picture.at'), S('local.repaint.list')
 TAIL = S('start.tail')
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their bank
@@ -46,6 +46,7 @@ PAT_PAGES, PER_PAGE = 8, 64             # not-address: pages of patterns, patter
 P8 = 0x2000                             # not-address: 8K
 SLOT3 = 0x6000                          # not-address: the slot the hooks borrow
 PICS_IN = 0x800                         # not-address: page PG_ENG: the pictures' records (asm PICS)
+E_GND = 29                              # not-address: page PG_ENG: the outline's colour, three bytes (asm E_GND, E_GSHW, E_GPND)
 NPIC, NAREA = 120, 63                   # not-address: words of the picture table, places
 SHADOWS = range(103, 109)               # pictures: ground shadows, the line only
 HEADS = range(73, 103)                  # pictures: heads, six a kind
@@ -54,12 +55,14 @@ FRAME, LINE, LINES, HALT_LINE, COPPER_LINE = 70908, 228, 311, 248, 184      # no
 STALL = 8000                            # not-address: T a hook event may take over the original's own time
 
 # Colours: one a figure, by its place in the object table and the opponent's kind, never read from the screen (owner, 2026-12-22).
-# Palette offset -> body (ink + 8 * bright); the outline is the same dark white for all (asm spal).
+# Palette offset -> body (ink + 8 * bright). The outline is one for all: the main colour of the background there (grounds()).
 BODY = {'player': (0, 7), 'the last opponent': (1, 15), 'kind 1': (2, 14), 'kind 2': (3, 13), 'kind 3': (4, 10), 'kind 4': (5, 9),
         'ground shadow': (6, 0), 'stars and animals': (7, 15)}
 COLOURS = 'docs/profiles/fist_ii_the_legend_continues_colours.json'
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'note': 'Fist II: picture byte -> 8 colour indexes (0 = the default); indexes 4-15 as on the sheet'}
+            'note': 'Fist II: picture byte -> 8 colour indexes (0 = the default); indexes 4-15 as on the sheet',
+            'roles': dict(banks=(21, 22, 23, 24), body=1, inside=2, outline=3,      # not-address: the pattern banks; the drawing's parts
+                          bare={'shadow': 'a shadow on the ground, no figure'})}
 PAINT_COLS = (2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14)      # the colours (ink + 8 * bright) of indexes 4-15 (asm paints)
 NEXT8 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)
 
@@ -71,6 +74,14 @@ GAPS = {1: ((31, 25), (33, 9), (37, 15)), 3: ((34, 9), (39, 12)), 4: ((36, 10),)
         24), (38, 15)), 28: ((2, 10), (3, 15)), 29: ((34, 10), (34, 24), (38, 15)), 31: ((32, 9),), 32: ((35, 8),), 33: ((31,
         13),), 34: ((23, 9),), 36: ((9, 12), (18, 21), (19, 31), (9, 24)), 44: ((28, 17), (31, 5)), 46: ((27, 17),), 47: ((6,
         17),), 52: ((44, 29),), 112: ((5, 13), (3, 5)), 113: ((6, 15),), 114: ((8, 15),), 115: ((7, 16), (12, 9))}
+
+
+# The outline's colour (owner, 2026-12-26: "the outline should be the primary colour of the background"): by place and map column.
+GROUND_AT, GROUND_PAL = 0x1200, 0x1F00  # not-address: page PG_HID: the table, its 16 colours (asm GROUND, GPAL)
+BAND, SIDE = (8, 16), 3                 # not-address: rows of the view a figure stands in; columns to each side that count
+DARK_SHARE = 0.85                       # black counts only where it is nearly all there is; then the outline stays dark white
+ZONE, NEAR = 13, 2                      # not-address: the narrowest zone, in columns; columns next to a border where the colour stays
+OUT_FIRST = 0xB6                        # dark white, RRRGGGBB: until the first place, and in the dark
 
 
 def load_profile():
@@ -217,7 +228,11 @@ _PCACHE = {}
 def patterns(peek, outline=True, cmap=None):
     """-> (the picture table and records for page PG_ENG from PICS_IN, [pattern of 128 bytes], pictures painted)."""
     import numpy as np
-    key = hashlib.md5(bytes(peek(a) for a in range(WORDS, BUF))).hexdigest(), outline, json.dumps(cmap or {}, sort_keys=True)
+    if not outline:                                 # data only: the same sprites, their outline's pixels see-through
+        table, pats, painted = patterns(peek, True, cmap)
+        clear = bytes((b if b >> 4 != 3 else b & 15) & (0xFF if b & 15 != 3 else 0xF0) for b in range(256))
+        return table, [q.translate(clear) for q in pats], painted
+    key = hashlib.md5(bytes(peek(a) for a in range(WORDS, BUF))).hexdigest(), json.dumps(cmap or {}, sort_keys=True)
     if key in _PCACHE:
         return _PCACHE[key]
     paint = {}
@@ -236,7 +251,7 @@ def patterns(peek, outline=True, cmap=None):
         at = g.shape, g.tobytes(), wide, high, p in SHADOWS, marks       # a picture the game holds twice is made once
         if at not in done:
             painted += bool(marks)
-            c = _cells(image(peek, p, outline, paint))
+            c = _cells(image(peek, p, True, paint))
             done[at] = PICS_IN + 2 * NPIC + len(rec)
             rec += bytes([len(c), (wide - 16) & 255, (high - 16) & 255])
             for y, x, a in c:
@@ -334,9 +349,76 @@ def hiding(peek, found=None):
                 body += b
             words += (lists[b] if run else 0).to_bytes(2, 'little')
     page = b''.join(tab[of[a]].to_bytes(2, 'little') for a in range(NAREA)) + bytes(words) + bytes(body)
-    if len(page) > P8:
+    if len(page) > GROUND_AT:
         raise ValueError('the hiding cells take %d bytes' % len(page))
     return page.ljust(P8, b'\0')
+
+
+def repaints(peek):
+    """The game's own list at 0xA693: {place: (paper bits it replaces, the new ones)}."""
+    a, out = REPAINT, {}
+    while peek(a) != 0xFF:
+        out[peek(a)] = peek(a + 1), peek(a + 2)
+        a += 3
+    return out
+
+
+def main_colour(n):
+    """Pixels of each of the 16 colours -> the one most of the background has; 0 (black) only where it is nearly all."""
+    dark = n[0] + n[8]
+    return 0 if dark >= DARK_SHARE * sum(n) else max((i for i in range(16) if i & 7), key=lambda i: n[i])
+
+
+def grounds(peek, found=None):
+    """{place: a byte a map column}: the main colour (ink + 8 * bright) of the background there, + 0x80 next to a border of two."""
+    import numpy as np
+    ms, of, cells, _ = found or maps(peek)
+    new, done, out = repaints(peek), {}, {}
+    for a in range(NAREA):
+        key = of[a], new.get(a)
+        if key not in done:
+            m = ms[of[a]][slice(*BAND)]
+            per = np.zeros((m.shape[1], 16), int)
+            for (_, x), t in np.ndenumerate(m):
+                at, bits = cells[t]
+                if a in new and at & 0xF8 == new[a][0]:
+                    at = at & 7 | new[a][1]
+                lit = sum(b.bit_count() for b in bits)
+                i, p = cleanscenery.cell_colours(at)
+                per[x, i] += lit
+                per[x, p] += 64 - lit
+            v = [main_colour(per[max(0, x - SIDE):x + SIDE + 1].sum(0).tolist()) for x in range(len(per))]
+            while True:                             # the shortest zone goes into its longer neighbour until all are wide enough
+                edge = [0] + [x for x in range(1, len(v)) if v[x] != v[x - 1]] + [len(v)]
+                size, k = min((edge[k + 1] - edge[k], k) for k in range(len(edge) - 1))
+                if size >= ZONE or len(edge) == 2:
+                    break
+                n = max((j for j in (k - 1, k + 1) if 0 <= j < len(edge) - 1), key=lambda j: edge[j + 1] - edge[j])
+                v[edge[k]:edge[k + 1]] = [v[edge[n]]] * size
+            done[key] = bytes(c | 0x80 * (len(set(v[max(0, x - NEAR):x + NEAR + 1])) > 1) for x, c in enumerate(v))
+        out[a] = done[key]
+    return out
+
+
+def hide_page(peek, found=None, hide=None, ground=None):
+    """Page PG_HID whole: the hiding cells, from GROUND_AT the outline's table, from GROUND_PAL its colours."""
+    g = ground or grounds(peek, found)
+    at, tab, body, seen = GROUND_AT + 2 * NAREA, bytearray(), bytearray(), {}
+    for a in range(NAREA):
+        if g[a] not in seen:
+            seen[g[a]] = at + len(body)
+            body += bytes([len(g[a])]) + g[a]
+        tab += seen[g[a]].to_bytes(2, 'little')
+    if at + len(body) > GROUND_PAL:
+        raise ValueError('the outline\'s table takes %d bytes' % len(body))
+    page = bytearray(hide or hiding(peek, found))
+    page[GROUND_AT:at + len(body)] = tab + body
+    page[GROUND_PAL:GROUND_PAL + 16] = bytes(outline_colour(c) for c in range(16))
+    return bytes(page)
+
+
+def outline_colour(c):
+    return NEXT8[c] if c & 7 else OUT_FIRST
 
 
 def load_sheet():
@@ -387,6 +469,7 @@ def _engine_page(peek, outline, cmap):
     page = bytearray(P8)
     page[0x200:0x280] = b'\xFF' * 0x80          # the slots' patterns, none yet (asm SPATH, PATS)
     page[0x300:0x500] = b'\xFF' * 0x200          # not-address: state page offset
+    page[E_GND:E_GND + 3] = bytes([OUT_FIRST]) * 3       # the outline's colour, the one on show, the one that waits
     page[PICS_IN:PICS_IN + len(table)] = table
     return bytes(page), b''.join(pats).ljust(PAT_PAGES * P8, b'\0'), painted
 
@@ -400,14 +483,34 @@ def recolour(nex, cmap):
     at = ROM_ORG - P8                           # the hooks' place in the alt ROM page
     if banks.get(ALT_BANK, b'')[at:at + len(rom)] != rom or PG_ENG // 2 not in banks:
         raise ValueError('not a Fist II sprite build of this version')
-    outline = next((o for o in (True, False) if banks[PG_ENG // 2][:P8] == _engine_page(peek, o, load_colours())[0]), None)
-    if outline is None:
-        raise ValueError('not a Fist II sprite build of this version: its pictures are others')
-    page, pats, painted = _engine_page(peek, outline, cmap)
+    was = b''.join(banks[PG_PAT // 2 + k] for k in range(PAT_PAGES // 2))
+    page, pats, painted = _engine_page(peek, any(b >> 4 == 3 or b & 15 == 3 for b in set(was)), cmap)
+    if banks[PG_ENG // 2][:PICS_IN] != page[:PICS_IN]:
+        raise ValueError('not a Fist II sprite build of this version: its state page is another')
     new = {PG_ENG // 2: page + banks[PG_ENG // 2][P8:]}
     new.update((PG_PAT // 2 + k, pats[k * N:(k + 1) * N]) for k in range(PAT_PAGES // 2))
     out, changed = rc.splice(nex, new)
     return out, {'banks changed': changed, 'pictures painted': painted}
+
+
+def paint_figures(nex):
+    """Every picture's patterns for a paint file's "figures" part: {'kind:picture': (columns, [pattern numbers by rows, None = no
+    sprite there])}. Kinds: body, head, shadow, star (hit star, throwing star, animals)."""
+    from . import recolour as rc
+    page, out, seen = rc.banks(nex)[PG_ENG // 2], {}, set()
+    for p in range(1, NPIC + 1):
+        at = page[PICS_IN + 2 * p - 2] | page[PICS_IN + 2 * p - 1] << 8
+        if at in seen:
+            continue
+        seen.add(at)
+        s8 = lambda b: b - 256 if b > 127 else b
+        c = {(s8(page[k + 1]), s8(page[k])): page[k + 2] | page[k + 3] << 8 for k in range(at + 3, at + 3 + 4 * page[at], 4)}
+        if c:
+            y0, x0 = min(y for y, _ in c), min(x for _, x in c)
+            rows, cols = (max(y for y, _ in c) - y0) // 16 + 1, (max(x for _, x in c) - x0) // 16 + 1
+            kind = 'body' if p < 73 else 'head' if p in HEADS else 'shadow' if p in SHADOWS else 'star'
+            out['%s:%d' % (kind, p)] = cols, [c.get((y0 + 16 * r, x0 + 16 * q)) for r in range(rows) for q in range(cols)]
+    return out
 
 
 def sheets(peek, stem, colours=None):
@@ -456,11 +559,11 @@ def restore_tail(p, s):
 class Patch:
     name = 'Fist II: every figure -> hardware sprites (alt ROM hooks, lists by the Copper, hiding cells on Layer 2)'
 
-    def __init__(self, hooks=True, clean=False, outline=True, cmap=None, sheet=None, skip=(), rom_code=None, hide_page=None, restore=True):
+    def __init__(self, hooks=True, clean=False, outline=True, cmap=None, sheet=None, skip=(), rom_code=None, hide=None, ground=None, restore=True):
         """clean: the option Clean scenery (sheet: another sheet); outline False: `No figure outlines`; skip (sites left as they
-        are), rom_code, hide_page, restore: the negatives' broken builds."""
+        are), rom_code, hide, ground, restore: the negatives' broken builds."""
         self.restore = restore
-        self.hooks, self.clean, self.outline, self.skip, self.hide_page = hooks, clean, outline, set(skip), hide_page
+        self.hooks, self.clean, self.outline, self.skip, self.hide, self.ground = hooks, clean, outline, set(skip), hide, ground
         part = load_profile()['hooks']
         self.rom_code = (rom_code or bytes.fromhex(part['rom'])) if hooks else b''
         self.syms = {k: int(v, 16) for k, v in part['syms'].items()}
@@ -511,7 +614,7 @@ class Patch:
         peek = lambda a: flat[a]
         found = maps(peek)
         page, pats, _ = _engine_page(peek, self.outline, self.cmap)
-        self.extra_banks[PG_ENG // 2] = page + (self.hide_page or hiding(peek, found))
+        self.extra_banks[PG_ENG // 2] = page + hide_page(peek, found, self.hide, self.ground)
         self.extra_banks[PG_OPT // 2] = option_pages(peek, self.sheet, found) if self.clean else bytes(N)
         for k in range(PAT_PAGES // 2):
             self.extra_banks[PG_PAT // 2 + k] = pats[k * N:(k + 1) * N]
@@ -545,6 +648,8 @@ class Screen:
         self.attrs, self.pattern = [[0] * 5 for _ in range(128)], bytearray(16384)       # not-address: 128 slots of 128 bytes
         self.cop, self.cadr, self.mode, self.arm, self.done = bytearray(2048), 0, 0, None, 0
         self.scroll, self.layer, self.clip, self.clip_n = 0, 0, [8, 247, 24, 183], 0
+        self.pal = {16 * k + 3: OUT_FIRST for k in range(8)}     # the outline's entries, as the setup leaves them
+        self.sel, self.place, self.new, self.ground = 0, None, True, 0       # the rule's side: the place on show, just painted, its colour
         self.dark = False                       # the view is black until a place is painted: nothing may show
         self.noted, self.figs = {}, {}          # the figures the game drew since the last copy, those on show (note)
         self.c = collections.Counter()
@@ -568,8 +673,8 @@ class Screen:
                 yield r, v
 
     def _put(self, attrs):
-        """The list's moves into attrs; the clip window and the number of the list as the last move left them."""
-        sel, clip, at, done = 0, list(self.clip), self.clip_n, self.done
+        """The list's moves into attrs; the clip window, the number of the list and the palette as the last move left them."""
+        sel, clip, at, done, pal, entry = 0, list(self.clip), self.clip_n, self.done, dict(self.pal), self.sel
         for r, v in self._list():
             if r == 0x34:
                 sel = v
@@ -580,6 +685,10 @@ class Screen:
                 sel = (sel + 1) & 127
             elif r == 0x7F:
                 done = v
+            elif r == 0x40:
+                entry = v
+            elif r == 0x41:
+                pal[entry] = v
             elif r == 0x1C:
                 at = 0 if v & 2 else at
             elif r == 0x19:
@@ -587,7 +696,7 @@ class Screen:
                 at = (at + 1) & 3
             elif r:
                 self.c['the Copper moves to NextReg %02X!' % r] += 1
-        return clip, at, done
+        return clip, at, done, pal, entry
 
     def run(self, now):
         """The Copper up to now: a list that waits for its line, or runs at once."""
@@ -595,9 +704,23 @@ class Screen:
             return
         wait = (COPPER_LINE * LINE - self.arm) % FRAME if self.cop[0] & 0x80 else 0
         if self.arm + wait <= now:
-            self.clip, self.clip_n, self.done = self._put(self.attrs)
+            self.clip, self.clip_n, self.done, self.pal, self.sel = self._put(self.attrs)
             self.mode = 0
             self.c['lists shown'] += 1
+
+    def outline(self):
+        """The palette as the last list sets it."""
+        return self._put([[0] * 5 for _ in range(128)])[3] if self.mode == 1 else self.pal
+
+    def rule(self, m, table):
+        """The outline's colour as it must be now: the place and the map column under the player's middle, from grounds()."""
+        body = self.figs.get(OBJ0)
+        if self.dark or not body or self.place is None or m[AREA] != self.place:
+            return
+        t = table[self.place]
+        c = t[min(max((body[2] + 16 >> 3) - 1 + m[VIEW], 0), len(t) - 1)]        # not-address: 16 pixels to his middle, column 1 is the view's first
+        if self.new or not c & 0x80:
+            self.ground, self.new = c & 15, False
 
     def shown(self):
         """The sprites as the last list sets them: (attributes, clip window)."""
@@ -765,6 +888,31 @@ def option_layer(place, view, sheet, found, hidden):
     return o
 
 
+_GROUND = {}
+
+
+def ground_table(m):
+    """grounds() of the game in this memory, made once."""
+    if not _GROUND:
+        _GROUND.update(grounds(lambda a: m[a]))
+    return _GROUND
+
+
+def background(m, body, peek):
+    """The main colour round the player on the original's screen (its colour cells and tiles, no figure), a cell to each side."""
+    p, _, x, y = body[:4]
+    _, wide, high, _ = picture(peek, p)
+    base, n = m[GFX_AT] | m[GFX_AT + 1] << 8, [0] * 16
+    for r in range(max(3, y - 16 >> 3), min(23, (y + high + 7 >> 3))):
+        for c in range(max(1, x - 8 >> 3), min(31, (x + wide + 8 >> 3) + 1)):
+            t = (base + 8 * m[CODES + 32 * r + c]) & 0xFFFF
+            lit = sum(b.bit_count() for b in m[t:t + 8])
+            i, q = cleanscenery.cell_colours(m[hwaddr.ATTR + 32 * r + c])
+            n[i] += lit
+            n[q] += 64 - lit
+    return main_colour(n)
+
+
 def note(m, R, noted):
     """At the game's one CALL of its drawer: the object it is about to draw, as {its address: (picture, flags, x, y, layer, palette
     offset)}. The word on the stack points just behind the object's word in the table."""
@@ -841,6 +989,10 @@ def hook_event(patch, pc, mem, R, scr, now, Sim, speed=0, look=True, found=None)
         scr.noted.clear()
         scr.figs.clear()
         scr.dark = name == 'black'
+    if name == 'place':
+        scr.place, scr.new = o.memory[AREA], True
+    if name in ('copy', 'step') and not (name == 'copy' and mem[SCROLLING]):
+        scr.rule(o.memory, ground_table(mem))
     if done is None:
         return [('the original did not return',)], info
     pb = bytearray(mem)
@@ -896,6 +1048,9 @@ def hook_event(patch, pc, mem, R, scr, now, Sim, speed=0, look=True, found=None)
         if scr.layer:
             bad.append(('Layer 2 left on when the view goes black',))
         return bad, info
+    pal, want = scr.outline(), outline_colour(scr.ground)
+    if pal != {16 * k + 3: want for k in range(8)}:
+        bad.append(('the outline has not the colour of the place', '%02X' % want, {k: '%02X' % v for k, v in pal.items() if v != want}))
     if clip != [8, 247, 24, 183]:
         bad.append(('the sprite window is not the view', clip))
     if name == 'place':
@@ -921,6 +1076,9 @@ def hook_event(patch, pc, mem, R, scr, now, Sim, speed=0, look=True, found=None)
                 info['pixels of an ended shadow the original leaves behind'] = len(ys)
             else:
                 bad.append(('a figure of the original is missing', len(ys), (int(xs.min()), int(xs.max()), int(ys.min()), int(ys.max()))))
+        if not entered and not scr.dark and OBJ0 in scr.figs and oa[AREA] == scr.place:
+            info['pictures with the background\'s colour measured'] = 1
+            info['pictures with the outline in it'] = int(background(oa, scr.figs[OBJ0], lambda a: mem[a]) == scr.ground)
         model = model_layer(lambda a: mem[a], scr.figs, patch.outline, patch.cmap)
         if (spr != model).any():
             bad.append(('the sprites are not the figures the game drew', int((spr != model).sum()), [f[:4] for f in scr.figs.values()]))
@@ -986,7 +1144,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels=12, firs
             c['collected ' + name] += 1
             states.append((pc, R, bytes(mem), copy.deepcopy(scr), now))
         st['n'] += name in ('copy', 'step')
+        was = scr.ground
         bad, info = hook_event(patch, pc, mem, R, scr, now, Sim, look=name == 'place' or st['n'] % pixels == 0, found=flat[0])
+        c['changes of the outline'] += scr.ground != was
         c[name] += 1
         c['extra T ' + name] += info['extra T']
         c['worst extra T ' + name] = max(c['worst extra T ' + name], info['extra T'])
@@ -996,7 +1156,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels=12, firs
         vis[2] += info['colour cells the original wrote']
         for k in ('patterns loaded', 'pictures compared', 'line pixels', 'line pixels under a nearer outline', 'hiding pixels',
                   'views of the option', 'steps into a new place', 'pixels of the option', 'columns of a new place under old figures', 'line pixels in a gap of a nearer one', 'pixels of an ended shadow the original leaves behind',
-                  'copies after a door, scenery not readable'):
+                  'copies after a door, scenery not readable', 'pictures with the background\'s colour measured', 'pictures with the outline in it'):
             c[k] += info[k]
         for b in bad:
             k = '%s: %s!' % (name, str(b[0]).rstrip('!'))
@@ -1061,6 +1221,58 @@ def unit_tests(patch, states):
     return c
 
 
+def ground_cases(patch, states):
+    """The outline's colour in every place, the recording's and the others: a copy with the player in a place's first view and at
+    both sides of every border, walked over it and back; the palette the list writes against the table. -> Counter"""
+    import copy
+    c, Sim = collections.Counter(), _rw()
+    at = next(((R, mem, scr, now) for pc, R, mem, scr, now in states
+               if pc == RECT and not mem[SCROLLING] and not scr.dark and OBJ0 in scr.figs), None)
+    if at is None:
+        return c
+    R, mem, scr0, now = at
+    table, seen = ground_table(mem), set()
+    from .simpool import machine
+    for a in range(NAREA):
+        t = table[a]
+        if t in seen:
+            continue
+        seen.add(t)
+        s = copy.deepcopy(scr0)
+        eng = s.pages[PG_ENG]
+        s.alt = Screen(patch).alt
+        s.pages[PG_HID][:] = patch.extra_banks[PG_ENG // 2][P8:]
+        eng[32], eng[33] = a, 1                              # not-address: asm E_AREA, E_NEW
+        s.place, s.new, last = a, True, len(t) - 30          # not-address: the view's columns
+        walk = list(range(0, last + 1, 2))
+        for step, view in enumerate(walk + walk[::-1]):
+            m = bytearray(mem)
+            m[0:hwaddr.SCREEN] = s.alt
+            for q, _, new in patch.sites:
+                m[q:q + 3] = new
+            m[AREA], m[VIEW] = a, view
+            eng[0xA5] = 1                                    # not-address: asm NEWF: the player's body noted again
+            eng[0xA0:0xA5], eng[0xA6:0xA8] = eng[0x40:0x45], eng[0x46:0x48]        # not-address: asm STATE
+            s.run(now)
+            r = list(R)
+            r[24] = RECT
+            p = machine(Sim, m, r, 'p', copy=True)
+            nm = _Nm(p, s, speed=0, t_line=LINE, lines=LINES, line=0)
+            nm.real = float(now)
+            if _run(p, RECT + 3, R[12], now, nm) is None:
+                c['ground: the hook did not return!'] += 1
+                break
+            was = s.ground
+            s.rule(m, table)
+            want = outline_colour(s.ground)
+            c['forced places'] += 1
+            c['forced crossings'] += step > 0 and was != s.ground
+            c['colour %02X' % want] += 1
+            c['ground: the outline has not the colour of the place!'] += s.outline() != {16 * k + 3: want for k in range(8)}
+            now += FRAME if step % 5 else 4000               # not-address: T: now and then a list is replaced before its line
+    return +c
+
+
 def _rom_with(patch, old, new, at=0):
     code = bytearray(patch.rom_code)
     i = code.find(old, at)
@@ -1083,7 +1295,9 @@ def negative_patches(patch):
            ('figures left on in the black', dict(skip=[DARK])),
            ('figures on the black screen', dict(rom_code=_rom_with(patch, b'\x3A\x1C\x00\xB7\xC0', b'\x3A\x1C\x00\xB7\x00'))),
            ('old figures stay over a new place', dict(skip=[q('local.place.column')])),
-           ('pillars behind the figures', dict(hide_page=bytes(P8))),
+           ('pillars behind the figures', dict(hide=bytes(P8))),
+           ('the place\'s colour not followed', dict(rom_code=_rom_with(patch, b'\x3A\x40\x00\xB7\xC8', b'\x3A\x40\x00\xB7\xC9'))),
+           ('the outline changes to and fro at a border', dict(rom_code=_rom_with(patch, b'\xCB\x79\xC0', b'\xCB\x79\x00'))),
            ('the opponent in another colour', dict(rom_code=_rom_with(patch, kind, b'\x3E\x07\x00'))),
            ('R not handed back', dict(rom_code=bytes(r)))]
     return [(n, Patch(**dict(clean=patch.clean, **k))) for n, k in out]
@@ -1107,7 +1321,9 @@ def paint_unit(z80, nex):
         e[2][b] = 9
     same, _ = recolour(data, load_colours())
     new, info = recolour(data, cmap)
-    c['paint cases'] = 2
+    c['paint cases'] = 3
+    figs = paint_figures(data)
+    c['a pattern belongs to no picture!'] += {n for _, q in figs.values() for n in q if n is not None} != set(range(len(patterns(peek)[1])))
     c['no paint changes the build!'] += same != data
     c['paint changes nothing!'] += new == data
     c['paint changes other banks!'] += not set(info['banks changed']) <= {PG_ENG // 2} | {PG_PAT // 2 + k for k in range(PAT_PAGES // 2)}
@@ -1184,10 +1400,17 @@ def auto(a, z80, name, out, say):
                 ok = ok and not fails(u) and u['hide cases'] > 0 and u['black screen cases'] > 0
                 hides += u['hide cases']
                 say('Unit      : %d cases, %d hide cases, %d on the black screen (four speeds) -> %s' % (u['cases'], u['hide cases'], u['black screen cases'], 'PASS' if not fails(u) else 'FAIL %s' % fails(u)))
+                g = ground_cases(patch, states)
+                reached = {k[7:] for k in g if k.startswith('colour ')}
+                ok = ok and not fails(g) and reached == {'%02X' % outline_colour(v & 15) for t in _GROUND.values() for v in t}
+                say('Outline   : %d forced places and views, %d crossings, colours %s -> %s; in the replay %d changes; the main colour round the player on the original\'s screen: '
+                    'the same in %d of %d pictures' % (g['forced places'], g['forced crossings'], ' '.join(sorted(reached)), 'PASS' if not fails(g) else 'FAIL %s' % fails(g),
+                                                       c['changes of the outline'], c['pictures with the outline in it'], c['pictures with the background\'s colour measured']))
+                ok = ok and c['pictures with the outline in it'] >= 0.9 * c['pictures with the background\'s colour measured'] > 0
                 for n, p in clean_negatives(patch) if patch.clean else negative_patches(patch):
                     _applied(p, z80)
                     _OPT.clear()
-                    k = (sum(fails(unit_tests(p, states)).values()) or
+                    k = (sum(fails(unit_tests(p, states)).values()) or sum(fails(ground_cases(p, states)).values()) or
                          sum(fails(verify(p, r, stop=NEG_FRAMES, first=True, pixels=4)[0]).values()))
                     outcomes[n] = outcomes.get(n) or bool(k)
                     say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED'))
