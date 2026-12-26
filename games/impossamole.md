@@ -6,6 +6,9 @@ Techniques: `patch.pixel-ownership`, `detect.pacing-structure`, `verify.update-l
 
 Stage 4, Impossamole 1.1 (the level loader in the start; jattree/nxc PR) on a physical Spectrum Next, fix on and off; 1.0 was never run on one either. The test copy is in the owner's folder `nxc-test/Impossamole 1.0 test` (the .nxc, the Gremlin TZX, README.txt, OverSpec captures from the nxc menu). Start the .nxc with all cheats off, play each level, then the checklist below. Maintainer: commit, then the reference files (`impossamole-level-1..5.rzx`, `impossamole-gameover.rzx`, the tape entry and the TZX) into specnext. Enhanced colours are a later round.
 
+## New features
+- New feature: No tape loading, every level plays from memory
+
 ## Inputs and multiload
 
 - Both supplied RZX files have MD5 `1566372a75d79cc54024a2cb57578adc`. All 6 sections replay independently to their ends (837, 48,564, 41,568, 33,821, 33,213 and 42,691 frames). The five level sections are staged as `impossamole-level-1.rzx` to `-5.rzx` (levels in play order 0, 3, 1, 2, 4). Removing the later snapshots exhausts the port inputs at frame 837.
@@ -87,6 +90,7 @@ All three start off. The extra life itself ($FE20) comes from a pickup ($E7B1, $
 The loading picture while patching; the cheats menu; keyboard and joystick choice; all five levels from the level choice; scroll steps (figures move with the scenery, no tearing when the sprites switch mid-frame); figures behind trees, posts and bushes; two figures crossing; pickups and shots; pause (H) and resume; GAME OVER, the title with LAST SCORE, a second game; a finished level, the next level from memory; each cheat; speed and music against the original; no stale sprites after a clear (OverSpec and a physical Next).
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 
 - [card detect.pacing-structure §Recognise] Interrupts missed in the game's own DI windows set this game's pace: 300 T added after the frame wait made it 3% faster, the same work before the wait +0.5% (table above).
 - [local: Impossamole publishers] Writing each published glyph's scenery tile into the glyph lets the unchanged publishers write a clean ULA; patching them cost 40 T a cell and moved the pace.
@@ -115,3 +119,6 @@ The loading picture while patching; the cheats menu; keyboard and joystick choic
 - 2026-11-28, stages 0 and 1, about ten minutes, one owner brief. Used checkout 3f3f1446. Stopped at renderer feasibility after measuring the failures of the two simple overlays.
 - 2026-11-30, stages 1 (feasibility) to 3, about seven hours, roughly 260 tool calls, no owner rounds. Owner model against runtime model on all levels, glyph-cell sprite renderer, levels from memory, three cheats, JNext pace / flicker / soak, NXC and OverSpec, test copy, verify and stamp. No source refresh: knowledge is from main at 6111909c (no Git writes in this session).
 - 2026-12-01, tape start (NXC 1.1), one session: our own level loader in the start (trampoline at $D638, loader in bank 3), delivery_tests in auto, package and selftest, JNext fix-off run to the second level load. Checkout origin/main ed5070ce.
+
+## Lesson use
+- [none: only "New feature" lines were added]

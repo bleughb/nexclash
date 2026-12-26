@@ -8,6 +8,11 @@
    "game": "games/bounder.md",
    "text": "The view copy's fetch count has two values (by the scroll). R read before and after the CALL, the difference passed to hlib_r_set: R equal at all 13,640 copies of the recording.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-27 rod_land: count the instructions a plotter fetches from call to return over the recording, and run it in the simulator for every x case (cut at the screen's edge): the recording shows only some.",
+   "shown_on": "unknown"
   }
  ],
  "level": "demonstrated",
@@ -18,7 +23,10 @@
   "fetch count",
   "random",
   "copy",
-  "run time"
+  "run time",
+  "preserve R",
+  "plotter",
+  "screen edge"
  ],
  "review": "source-checked",
  "as_of": "1.3.0",

@@ -844,13 +844,20 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     def romn():
         return ((st['p1ffd'] >> 2) & 1) << 1 | ((st['p7ffd'] >> 4) & 1)
 
+    full = set()                               # the alternate ROM images seen to hold something
+
     class Mem(list):
         def __getitem__(s, a):
             m = st['mmu'][a >> 13]
             if m == 0xFF:
                 n, r = romn(), st['nr'][0x8C]
                 if r & 0xC0 == 0x80:
-                    return st['alt'][n & 1][a]
+                    img = st['alt'][n & 1]
+                    if n & 1 not in full:                  # looked at once: all 00 = nothing ever filled it
+                        if not any(img):
+                            raise RuntimeError('boot: %04X runs a blank alternate ROM: bring Sinclair\'s ROM (plain_rom)' % a)
+                        full.add(n & 1)
+                    return img[a]
                 if n != 3:
                     st['bad'].append(('read of ROM %d' % n, a))
                     return others[n][a] if others else 0
@@ -1043,6 +1050,14 @@ def _tail_addr(nex):
         return None
 
 
+def nexload_lost(nex, s):
+    """The addresses of the snapshot's bytes (s: z80tonex.Z80Snapshot) in 0x5B00-0x5BFF that the build holds at its start
+    without NEXLOAD and loses with it (the worst-case loader model)."""
+    tail = _tail_addr(nex)
+    plain, nl = boot(nex, s.pc, after=tail)['mem'], boot(nex, s.pc, nexload=True, after=tail)['mem']
+    return [a for a in range(0x5B00, 0x5C00) if nl[a] != s.read(a) and plain[a] == s.read(a)]
+
+
 def nexload_check(nex, z80):
     """The build booted to the snapshot's PC twice, with the printer buffer as NEXLOAD leaves it and without:
     -> (failures, warnings). A failure: the snapshot's stack is in 0x5B00-0x5BFF and its top 16 bytes (or up to
@@ -1051,16 +1066,12 @@ def nexload_check(nex, z80):
     other snapshot bytes there lost to NEXLOAD (harmless only if the game writes them before reading them), or a
     stack there with a start the boot model does not follow. keep_printer_buffer (z80tonex) puts them back."""
     s = zt.Z80Snapshot(z80)
-    want = bytes(s.read(a) for a in range(0x5B00, 0x5C00))
     stack = 0x5B00 <= s.sp < 0x5C00
     try:
-        tail = _tail_addr(nex)
-        m0, m1 = boot(nex, s.pc, after=tail)['mem'], boot(nex, s.pc, nexload=True, after=tail)['mem']
-        plain, nl = bytes(m0[a] for a in range(0x5B00, 0x5C00)), bytes(m1[a] for a in range(0x5B00, 0x5C00))
+        lost = [a - 0x5B00 for a in nexload_lost(nex, s)]
     except (ValueError, RuntimeError, KeyError) as e:
         return [], (['stack at 0x%04X in the printer buffer and the start not followed (%s): prove NEXLOAD keeps it'
                      % (s.sp, str(e)[:60])] if stack else [])
-    lost = [i for i in range(256) if nl[i] != want[i] and plain[i] == want[i]]
     top = range(s.sp - 0x5B00, min(256, s.sp - 0x5B00 + 16)) if stack else range(0)
     hit = [i for i in lost if i in top]
     fails = ['the stack at 0x%04X is in the printer buffer and NEXLOAD overwrites %d of its top bytes: '
@@ -1091,15 +1102,15 @@ def automap_check(nex):
 START_STEPS = 300000         # instructions a set-up hook may take to hand over to the game
 
 
-def booted_sim(nex, pc, tail=True, sysrom=None):
+def booted_sim(nex, pc, tail=True, sysrom=None, contended=False):
     """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed. sysrom: the machine's 48K ROM.
-    -> (simulator, state)"""
-    from . import z80n
+    contended: in a simulator that notes the ULA's waits (sk.contended_simulator). -> (simulator, state)"""
+    from . import sk, z80n
     global _rw_simulator
     made, base = [], _rw_simulator
 
     def capture():                                  # boot() keeps its simulator to itself: keep the one it makes
-        cls = base()
+        cls = sk.contended_simulator(rw=True) if contended else base()
 
         class Kept(cls):
             def __init__(self, *a, **k):
@@ -1351,6 +1362,22 @@ def selfcheck():
         bad.append('nextboot selfcheck raised %r' % e)
     finally:
         os.remove(nex)
+    # the alternate ROM: on a Next it holds NextZXOS's own code, here nothing until the build writes it (the Next ROM's BEEPER
+    # turns it on). A read of an image nothing filled stops the boot; one the set-up filled first is read as before
+    switch = lambda v: bytes((0xED, 0x91, 0x8C, v))
+    for label, fill in (('blank', b''), ('filled', switch(0xC0) + bytes.fromhex('3EC9' '320100'))):
+        code = fill + switch(0x80) + bytes.fromhex('3A0100')              # LD A,(0x0001)
+        fd, nex = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, bytes(hdr) + code + bytes(16384 - len(code)))
+        os.close(fd)
+        try:
+            boot(nex, 0xC000 + len(code))
+            said = None
+        except RuntimeError as e:
+            said = str(e)
+        os.remove(nex)
+        if ('blank alternate ROM' in (said or '')) != (label == 'blank') or (label == 'filled' and said):
+            bad.append('alternate ROM, %s: %r' % (label, said))
     return bad + regblock_selfcheck()
 
 

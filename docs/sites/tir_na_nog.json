@@ -47,6 +47,18 @@
    "note": "empties the buffer 0xF608-0xFE87"
   },
   {
+   "name": "local.view.start",
+   "addr": "0x63E5",
+   "bytes": "3aecdfa72875",
+   "note": "a redraw, the new view's figures in the buffer, its colours not yet written: LD A,(0xDFEC), AND A, JR Z. Patched: CALL the hook that gives the figures the view's colours"
+  },
+  {
+   "name": "local.flash.start",
+   "addr": "0x6CDC",
+   "bytes": "21005911015901",
+   "note": "the window's flash: LD HL,0x5900, LD DE,0x5901, LD BC ... LD (HL),A, LDIR: A in all of the window's colour cells. Patched: CALL the hook that gives the figures the same colours"
+  },
+  {
    "name": "local.menu.clear",
    "addr": "0x8ECF",
    "bytes": "edb0fd360e07",
@@ -165,6 +177,18 @@
    "kind": "value",
    "value": "0xF609",
    "note": "back buffer line 0, column 0 (screen y 64, x 0); 34 bytes a line, 64 lines"
+  },
+  {
+   "name": "local.view.inside",
+   "kind": "value",
+   "value": "0xDFEC",
+   "note": "0: open land, its colours are 0x30 (0x649D); else a cave or a hall with colours of its own"
+  },
+  {
+   "name": "local.view.colour",
+   "kind": "value",
+   "value": "0xDFEE",
+   "note": "colours of the window (ink and paper) when the byte at 0xDFEC is not 0 (0x641D)"
   },
   {
    "name": "local.player.frame",

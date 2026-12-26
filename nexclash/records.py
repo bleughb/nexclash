@@ -137,7 +137,7 @@ REBUILD_ONLY = {
 # verification module is held by none of these (`selftest.py --plan` prints such files).
 CANARIES = {
     'chuckie_egg': 'the small closure (simpool, simrun, rzx, dizzy6._rw_simulator); 48K snapshot; selftest canary 1 (15 min)',
-    'midnight_resistance': '128K snapshot, the small closure + rainbow; selftest canary 2 (60 min)',
+    'midnight_resistance': '128K snapshot, the small closure + bootcheck and nextmodel; selftest canary 2 (60 min)',
     'darkman': 'the full closure (verify, machine, z80n, hooklib, dma, dma_check); its own DMA checks; a tape game (2 min)',
     'dizzy6': 'the module that owns _rw_simulator (118 games import it), verified as its own game (2 min)',
     'gunfright': 'DMA checks on a snapshot build (3 min)',
@@ -1735,7 +1735,7 @@ def _releases(r):
 def view_verified(recs):
     """One entry per snapshot MD5 (the release `patch` builds by default, for its title) with every release of that
     snapshot under 'variants', reworks included: a frozen or alternate release shares the snapshot, and a single
-    entry let it overwrite the default (Everyone's a Wally, Fireman OPUS / ASTRA, Rainbow / Rainbow Z80N). The
+    entry let it overwrite the default. The
     default is a record's own build where there is one, a rework's only for a snapshot no record builds."""
     by = {}
     for r in recs:
@@ -1745,8 +1745,7 @@ def view_verified(recs):
     snaps = {}
     for m, vs in by.items():
         variants = sorted(vs, key=lambda v: v['record'])
-        d = min(variants, key=lambda v: (bool(v.get('rework')), bool(v.get('env')), '--engine' in v['args'],
-                                         len(v['game']), v['record']))
+        d = min(variants, key=lambda v: (bool(v.get('rework')), bool(v.get('env')), len(v['game']), v['record']))
         snaps[m] = dict({k: d[k] for k in ('game', 'doc', 'nex', 'proof', 'grade', 'mark', 'speed', 'deferred') if k in d}, variants=variants)
     names = {r['name']: r for r in recs}
     for r in recs:                                  # editions: grouped under their primary (nothing for a game without)
@@ -1765,14 +1764,18 @@ def view_verified(recs):
 
 
 def verified_selfcheck():
-    """verified.json for the snapshots two releases share: both kept, the default the one built without --engine,
-    and userflow.match_release taking each release's own outputs and refusing a sprite build neither made. -> failures"""
+    """verified.json for a snapshot two releases share: both kept, the default the one with the plain title, and
+    userflow.match_release taking each release's own outputs and refusing a sprite build neither made. -> failures"""
     from . import userflow
-    snaps = view_verified(all_records())['snapshots']
+    recs = all_records()
+    one = next(r for r in recs if r['name'] == 'jetpac')     # a second release of its snapshot, made up
+    two = dict(one, name='jetpac_other', game=one['game'] + ' (other)', rework=[], mark={}, speed=None,
+               outputs=dict(one['outputs'], sprites={'file': 'o.nex', 'md5': 'e' * 32}))
+    shared = view_verified([two, one])['snapshots']
+    snaps = view_verified(recs)['snapshots']
     bad = []
-    for default, other in (('everyones_a_wally_updated', 'wally'), ('rainbow_z80n', 'rainbow'),
-                           ('incredible_shrinking_fireman-add-OPUS', 'incredible_shrinking_fireman-add-GPT6_ASTRA')):
-        e = next((e for e in snaps.values() if {default, other} <= {v['record'] for v in e.get('variants', [])}), None)
+    for default, other in (('jetpac', 'jetpac_other'),):
+        e = next((e for e in shared.values() if {default, other} <= {v['record'] for v in e.get('variants', [])}), None)
         if e is None:
             bad.append('verified.json: %s and %s not under one snapshot' % (default, other))
             continue
@@ -1786,7 +1789,7 @@ def verified_selfcheck():
                 bad.append('match_release: %s outputs matched %s' % (name, hit and hit['record']))
         if userflow.match_release(e, {'plain': rel[default]['nex'].get('plain'), 'sprites': 'f' * 32}):
             bad.append('match_release: a sprite build no release made was accepted (%s)' % default)
-    by_name = {r['name']: r for r in all_records()}
+    by_name = {r['name']: r for r in recs}
     for name, rw in (('jetpac', 'v11'), ('atic_atac', 'v13'), ('atic_atac', 'v14')):    # reworks of the same snapshot
         r = by_name.get(name)
         if not r:
@@ -1802,7 +1805,7 @@ def verified_selfcheck():
             bad.append('output_paths: NAME.nex / NAME_sprites.nex not the default')
         json.dump({'plain': 'g_plain-x.nex', 'default': 'g_sprites-x.nex'}, open(os.path.join(d, 'g_outputs.json'), 'w'))
         if userflow.output_paths(d, 'g') != (os.path.join(d, 'g_plain-x.nex'), os.path.join(d, 'g_sprites-x.nex')):
-            bad.append('output_paths: NAME_outputs.json names not used (Fireman ASTRA)')
+            bad.append('output_paths: NAME_outputs.json names not used')
         os.utime(os.path.join(d, 'g_outputs.json'), (1, 1))                  # an earlier build's declaration
         if userflow.output_paths(d, 'g', since=2) != (os.path.join(d, 'g.nex'), os.path.join(d, 'g_sprites.nex')):
             bad.append('output_paths: an earlier build\'s NAME_outputs.json was trusted')

@@ -3,7 +3,6 @@
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
-- Everyone's a Wally (wally): `wally.nex` d4e66ebf9ea8c1ff3d6d758eb4786e04, `wally_sprites.nex` dac2ee8116d5e7fbcfa29dcd0853b2ba; verified 2026-10-13
 - Everyone's a Wally (updated) (everyones_a_wally_updated): `everyones_a_wally_updated.nex` d4e66ebf9ea8c1ff3d6d758eb4786e04, `everyones_a_wally_updated_sprites.nex` 2ea43029d47a2c502c7bc2004182a9e8; verified 2026-12-02
 - Exolon (exolon): `exolon.nex` 275e4063049d4082b4119d1cc31a8f24, `exolon_sprites.nex` abb910dca2ce9e420afc144f2ee1e9cd, `exolon_enhanced.nex` 1f83bf6a30f46a97204bf5c31a4387ad, `exolon_sprites_loading.nex` 713c95ea8401971fe9b920c6c6e78806, `exolon_enhanced_loading.nex` 44a493bee436466df172fa952dce0fbc; verified 2026-12-25 (player unconfirmed)
 - Elite (elite): `elite.nex` e611573d6c45159be56936fc09dfd84d, `elite_sprites.nex` 93c35409631f7682e8e505dcd0284139; verified 2026-12-02

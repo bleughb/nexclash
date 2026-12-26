@@ -60,8 +60,12 @@ INTERIORS = {a + k for a, n in SITES_HOOK.items() for k in range(1, n)}
 PCS = {DRAW, IRQ, BUBBLE, PLAY_END, LEVEL, WIPE, SECOND, NOISE} | INTERIORS
 CMP = hooklib.CMP_R                             # every register, R included
 BODY = OUTLINE = 0x00                           # not-address: black
+P_BODY, P_INSIDE, P_OUTLINE = 9, 4, 5           # not-address: the player's palette entries, which follow the board (asm board)
+INKS = (0, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # not-address: asm inks
+TILES, BOARD = S('local.board.colours'), S('local.board.map')
+V_FIX = 0x1D                                    # not-address: asm V_FIX
 # type: (paint name, what it is, fixed colour RRRGGGBB)
-TYPES = {1: ('player', 'the player', 0xB6), 3: ('hat_face', 'grinning hat face', 0xFC), 4: ('capsule', 'capsule', 0xE3),
+TYPES = {1: ('player', 'the player', 0x00), 3: ('hat_face', 'grinning hat face', 0xFC), 4: ('capsule', 'capsule', 0xE3),
          5: ('son', 'the son', 0x16), 6: ('saucer', 'flying hat', 0xB4), 7: ('spring', 'spring', 0x1F), 8: ('ball', 'ball', 0x1C),
          9: ('helmet', 'helmet', 0xE0), 10: ('tin', 'tin', 0x14), 11: ('wheel', 'wheel', 0xFF), 12: ('boot', 'boot', 0xA0),
          13: ('scissors', 'scissors', 0x1F), 14: ('dollar', 'dollar', 0x1C), 15: ('barrel', 'barrel', 0xA2),
@@ -80,6 +84,7 @@ def _figpal():
         pal[16 * k + 2], pal[16 * k + 3] = BODY, OUTLINE
     for t, v in TYPES.items():
         pal[pal_at(t)] = v[2]
+    pal[P_INSIDE] = pal[P_OUTLINE] = 0xB6       # not-address: till the first view
     return bytes(pal)
 
 
@@ -88,6 +93,8 @@ COLOURS = os.path.join(rc.HERE, 'docs', 'profiles', ENGINE + '_colours.json')
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'note': 'one colour a figure type (%s): RRRGGGBB, 0 the default' % ', '.join(v[0] for v in TYPES.values())}
 PAINT_KEYS = {v[0]: pal_at(t) for t, v in TYPES.items()}
+PAINT_KEYS.update(player_inside=P_INSIDE, player_outline=P_OUTLINE)
+FOLLOW = ('player', 'player_inside', 'player_outline')          # bits of V_FIX: painted, the entry no longer follows the board
 scenery_map = scenerypaint.ula_map              # the board: the screen's own cells
 STEPS_MENU = 'Original movement steps'
 STEPS_WHAT = 'figures move in the game\'s 4-pixel steps; the default build glides them over'
@@ -108,6 +115,11 @@ def figpal(cmap=None):
         if min(c):                              # 0: the default
             pal[PAINT_KEYS[k]] = min(c)
     return bytes(pal)
+
+
+def fixed(cmap):
+    """V_FIX for a colour map."""
+    return sum(1 << i for i, k in enumerate(FOLLOW) if min((cmap or {}).get(k, (0, 0, (0,)))[2]))
 
 
 def load_colours():
@@ -138,9 +150,10 @@ def recolour(nex, cmap):
             break
     else:
         raise ValueError('not a Pippo sprite build of this version (its start-up code is not there)')
-    new = bytearray(data)
+    new, page = bytearray(data), bytearray(b[ALT_PAGE // 2])
     new[at + k:at + k + len(FIGPAL)] = figpal(cmap)
-    out, changed = rc.splice(nex, {bank: bytes(new)})
+    page[0x2000 + V_FIX] = fixed(cmap)          # not-address: the state page is the bank's second half
+    out, changed = rc.splice(nex, {bank: bytes(new), ALT_PAGE // 2: bytes(page)})
     return out, {'banks changed': changed}
 
 
@@ -214,6 +227,7 @@ def pattern_banks(pics):
         for (x, y), v in d.items():
             X, Y = x + MARGIN, y + MARGIN
             at = p * 512 + ((Y >> 4) * 2 + (X >> 4)) * 128 + (Y & 15) * 8 + ((X & 15) >> 1)
+            v = {2: P_INSIDE, 3: P_OUTLINE}.get(v, v) if p in PLAYER_PICS else v
             data[at] |= (own if v == 1 else v) << (0 if X & 1 else 4)
     return {PAT_BANK + k: bytes(data[k * hwaddr.BANK_SIZE:(k + 1) * hwaddr.BANK_SIZE]) for k in range(PAT_BANKS)}
 
@@ -254,7 +268,8 @@ class Patch:
         o = self.syms['figpal'] - self.syms['setup']
         if self.stub_extra[o:o + len(FIGPAL)] != FIGPAL:
             raise ValueError('asm figpal differs from FIGPAL (the fixed colours)')
-        self.pal = figpal(load_colours() if cmap is None else cmap)
+        cmap = load_colours() if cmap is None else cmap
+        self.pal, self.fix = figpal(cmap), fixed(cmap)
         self.stub_extra = self.stub_extra[:o] + self.pal + self.stub_extra[o + len(FIGPAL):]
         self.tail_addr = None
         self.regblock = ROM_ORG + len(self.rom_code)
@@ -295,6 +310,7 @@ class Patch:
         self.pics = self.pictures(peek)
         self.ref = {p: solid(p, ink_of(peek, p), self.outline, not self.original) for p in SPRITE_PICS}     # what verify expects
         state = state_page(self.glide, self.state_code)
+        state[V_FIX] = self.fix
         if self.break_page:
             self.break_page(state)
         self.state = bytes(state)
@@ -323,6 +339,9 @@ class Ns:
         self.attrs = [[0] * 5 for _ in range(128)]
         self.pattern = bytearray(hwaddr.BANK_SIZE)
         self.nr = {7: 0}
+        self.pal = bytearray(patch.pal)         # the sprite palette as the hooks leave it
+        self.own = [patch.pal[k] for k in (P_BODY, P_INSIDE, P_OUTLINE)]        # what the player's three entries must be
+        self.cell = None                        # the cell of the screen under his middle
         self.state = bytearray(patch.state)
         self.view = None                        # (figures {n: (picture, x, y, type)}, original buffer, build buffer, others (n, x, y))
         self.apart = {}                         # {address: byte} where the build's memory differs until the view is shown
@@ -337,7 +356,7 @@ class Ns:
         q.attrs, q.pattern, q.nr = [list(a) for a in self.attrs], bytearray(self.pattern), dict(self.nr)
         q.state, q.view, q.glide = bytearray(self.state), self.view, {k: list(v) for k, v in self.glide.items()}
         q.apart, q.message, q.wiped, q.after, q.bubble = self.apart, self.message, self.wiped, self.after, self.bubble
-        q.shown = self.shown
+        q.cell, q.shown, q.pal, q.own = self.cell, self.shown, bytearray(self.pal), list(self.own)
         return q
 
 
@@ -358,8 +377,10 @@ class _Nm(hooklib.NextModel):
 
     def nextreg(self, reg, v):
         m = self.sim.memory
-        if reg in (0x40, 0x41, 0x43, 0x44, 0x15):
-            self.bad.append('NextReg %02X written in play' % reg)     # the colours are set once, at start-up
+        if reg == 0x41 and self.nr.get(0x40) in (P_BODY, P_INSIDE, P_OUTLINE):
+            self.ns.pal[self.nr[0x40]] = v
+        elif reg in (0x41, 0x43, 0x44, 0x15):
+            self.bad.append('NextReg %02X written in play' % reg)     # the other colours are set once, at start-up
         if reg in (0x50, 0x53):
             lo = 0 if reg == 0x50 else 0x6000                # not-address: slot 0 / slot 3
             home = 0xFF if reg == 0x50 else SLOT3
@@ -515,12 +536,35 @@ def model_tick(ns):
             g[3], g[4], g[7] = g[3] + g[5], g[4] + g[6], g[7] - 1
 
 
-def expected_pixels(patch, places, rects=()):
+def board_colours(patch, ns, mem, view=False):
+    """The player's colours: ink and paper of the cell under his middle on the original's screen; over a hole and off the board they
+    stay. view: a new one is shown, he may have another place."""
+    if view:
+        if 0 not in ns.glide:
+            return
+        _p, x, y = ns.glide[0][:3]
+        r, k = (4 * y + 12) >> 3, (4 * x + 12) >> 3                     # not-address: his middle, in cells
+        if not (0 <= r >> 2 < 5 and 0 <= (k - 1) >> 2 < 7):             # not-address: the board
+            return
+        ns.cell = r, k
+    if not ns.cell:
+        return
+    r, k = ns.cell
+    if not mem[BOARD + 7 * (r >> 2) + ((k - 1) >> 2)]:                  # not-address: a hole
+        return
+    v = mem[hwaddr.ATTR + 32 * r + k]
+    new = INKS[v & 7 | v >> 3 & 8], INKS[v >> 3 & 15], INKS[v >> 3 & 15]
+    ns.own = [ns.own[i] if patch.fix >> i & 1 else new[i] for i in range(3)]
+
+
+def expected_pixels(patch, places, rects=(), own=None):
     """{(x, y): colour} the sprites must show: places = [(picture, x, y, type)] back to front, on the screen.
     The colour is the record's type's, also while the thing is a spring. rects: what lies over them (over())."""
     out = {}
     for p, x, y, t in places:
         c = {1: patch.pal[pal_at(t)], 2: BODY, 3: OUTLINE}
+        if t == 1 and p in PLAYER_PICS:
+            c = dict(zip((1, 2, 3), own))
         for (a, b), v in patch.ref[p].items():
             q = x + a, y + b
             if 0 <= q[0] < 256 and 0 <= q[1] < 192 and not any(l <= q[0] < r and t0 <= q[1] < e for l, t0, r, e in rects):
@@ -620,28 +664,30 @@ def irq_event(patch, mem, R, ns, speed=0, full=True, bubble=False):
     if md:
         f.append(('memory or screen differs', len(md), ['%04X' % a for a in md[:6]]))
     model_tick(ns)
+    board_colours(patch, ns, so.memory)         # a tile can get another colour between two views
     if copies:
         if ns.view is None:                     # the recording's first copy, its draws not seen
             return f, info
         figs, orig, build, others = ns.view
         ns.view, ns.shown = None, (orig, build)
         model_show(ns, figs, patch.glide)
+        board_colours(patch, ns, so.memory, True)
         ns.message, ns.wiped = ns.bubble if bubble else None, 0
         g, n = explained(patch, figs, orig, build, others, over(ns))
         f += g
         A0 = hwaddr.ATTR - hwaddr.SCREEN
         info.update(figs=figs, pixels=n)
-        want = expected_pixels(patch, [(ns.glide[k][0], ns.glide[k][3], ns.glide[k][4], ns.glide[k][8]) for k in order(ns.glide)], over(ns))
+        want = expected_pixels(patch, [(ns.glide[k][0], ns.glide[k][3], ns.glide[k][4], ns.glide[k][8]) for k in order(ns.glide)], over(ns), ns.own)
         info['cells'] = {(y >> 3) * 32 + (x >> 3) for x, y in want}
         a = hwaddr.ATTR
         info['held'] = sum(1 for c in info['cells'] if so.memory[a + c] != sp.memory[a + c])
     elif ns.glide or any(a[3] & 0x80 for a in ns.attrs):
         if not full and not any(g[7] or g[5] or g[6] for g in ns.glide.values()):
             return f, info
-        want = expected_pixels(patch, [(ns.glide[k][0], ns.glide[k][3], ns.glide[k][4], ns.glide[k][8]) for k in order(ns.glide)], over(ns))
+        want = expected_pixels(patch, [(ns.glide[k][0], ns.glide[k][3], ns.glide[k][4], ns.glide[k][8]) for k in order(ns.glide)], over(ns), ns.own)
     else:
         return f, info
-    got = sprite_pixels(ns, patch.pal)
+    got = sprite_pixels(ns, ns.pal)
     if want != got:
         bad = [q for q in set(want) | set(got) if want.get(q) != got.get(q)]
         col = sum(1 for q in bad if q in want and q in got)
@@ -688,13 +734,13 @@ def end_event(patch, mem, R, ns, pc, speed=0):
                 rows['mine'].append(model.now())
             past_halt(r, m)
             if r[24] == HALF + 3 and pc == WIPE and ns.glide:
-                got = sprite_pixels(ns, patch.pal)
+                got = sprite_pixels(ns, ns.pal)
                 q = ns.copy()
                 q.wiped += 1
                 for k in order(ns.glide):
                     g = ns.glide[k]
-                    want = expected_pixels(patch, [(g[0], g[3], g[4], g[8])], over(q if g[4] + 24 < 96 else ns))    # not-address: the middle line
-                    alone = [(a, b) for a, b in expected_pixels(patch, [(g[0], g[3], g[4], g[8])]) if not any(k != n and h[3] - 4 <= a < h[3] + 28 and h[4] - 4 <= b < h[4] + 28 for n, h in ns.glide.items())]
+                    want = expected_pixels(patch, [(g[0], g[3], g[4], g[8])], over(q if g[4] + 24 < 96 else ns), ns.own)    # not-address: the middle line
+                    alone = [(a, b) for a, b in expected_pixels(patch, [(g[0], g[3], g[4], g[8])], (), ns.own) if not any(k != n and h[3] - 4 <= a < h[3] + 28 and h[4] - 4 <= b < h[4] + 28 for n, h in ns.glide.items())]
                     if any(got.get(a) != want.get(a) for a in alone):
                         late.append(k)
         return each
@@ -733,8 +779,8 @@ def end_event(patch, mem, R, ns, pc, speed=0):
         ns.glide = {}
     if ns.state[V_MOV] or any(ns.state[LOG + 5 * n] or ns.state[FIG + 16 * n + 8] for n in range(9)) and pc != NOISE:
         f.append('a view or a glide left waiting')
-    want = expected_pixels(patch, [(ns.glide[k][0], ns.glide[k][3], ns.glide[k][4], ns.glide[k][8]) for k in order(ns.glide)], over(ns))
-    got = sprite_pixels(ns, patch.pal)
+    want = expected_pixels(patch, [(ns.glide[k][0], ns.glide[k][3], ns.glide[k][4], ns.glide[k][8]) for k in order(ns.glide)], over(ns), ns.own)
+    got = sprite_pixels(ns, ns.pal)
     if want != got:
         bad = [q for q in set(want) | set(got) if want.get(q) != got.get(q)]
         f.append(('sprites differ from the figures and what lies over them', len(bad), min(bad), max(bad)))
@@ -885,6 +931,46 @@ def picture_cases(patch, state, every=1):
             c['picture cases'] += 1
             for k in fl:
                 c['pictures %d-%d, speed %d: %s FAIL!' % (i, i + 7, speed, _name(k))] += 1
+    return c
+
+
+LEVELS = ((0x30, 0x38, 0x38), (0x38, 0x78, 0x78), (0x07, 0x0F, 0x0F), (0x30, 0x28, 0x28), (0x18, 0x68, 0x38), (0x28, 0x70, 0x30),
+          (0x43, 0x7B, 0x3B), (0x20, 0x28, 0x18), (0x03, 0x33, 0x33))           # not-address: the tile colours of the recording's levels
+
+
+def board_cases(patch, state):
+    """The player on every tile, and between tiles, of a board in each level's colours, holes in it: his colours are his tile's."""
+    c = collections.Counter()
+    R, mem0 = state
+    n = 0
+    for i, level in enumerate(LEVELS):
+        ns = Ns(patch)                                      # a level starts with no figure on
+        for x in range(1 + i % 3, 56, 3):                   # not-address: units of 4 pixels
+            mem, y = bytearray(mem0), (1 + 5 * x + i) % 37
+            n += 1
+            mem[TILES + 1:TILES + 4] = bytes(level)
+            for k in range(35):                             # not-address: tiles
+                v = mem[BOARD + k] = (k * 5 + n) % 4
+                for r in range(4):
+                    a = hwaddr.ATTR + 32 * (4 * (k // 7) + r) + 1 + 4 * (k % 7)
+                    mem[a:a + 4] = bytes([level[v - 1] if v else 0]) * 4
+            mem[RECORDS:RECORDS + 45] = bytes(45)           # not-address: nine records
+            _record(mem, 0, 1, x, y, n % 3)
+            fl, _t, _s = draw_event(patch, mem, R, ns, n % 4)
+            m2, r2 = _then_copy(ns.after, R)
+            f2, _i = irq_event(patch, m2, r2, ns, n % 4)
+            m3 = bytearray(m2)                              # then his tile gets another colour, no view with it
+            m3[READY], m3[COUNT] = 0, 0
+            r, t = (y + 3) >> 3, (x + 1) >> 3               # not-address: his tile
+            if r < 5 and t < 7 and m3[BOARD + 7 * r + t]:
+                v = m3[BOARD + 7 * r + t] = m3[BOARD + 7 * r + t] % 3 + 1
+                for k in range(4):
+                    a = hwaddr.ATTR + 32 * (4 * r + k) + 1 + 4 * t
+                    m3[a:a + 4] = bytes([level[v - 1]]) * 4
+            f2 += irq_event(patch, m3, r2, ns, n % 4)[0]
+            c['board colour cases'] += 1
+            for k in fl + f2:
+                c['board colours: %s FAIL!' % _name(k)] += 1
     return c
 
 
@@ -1126,6 +1212,7 @@ def unit_tests(patch, states, neg=None, every=1):
     if states:
         c.update(picture_cases(patch, states[-1], every))
         c.update(bubble_cases(patch, states[-1]))
+        c.update(board_cases(patch, states[-1]))
         if every == 1:
             c.update(way_cases(patch, states[-1]))
             c.update(interrupt_cases(patch, states[-1]))
@@ -1186,7 +1273,8 @@ NEGATIVES = ('sprites never shown', 'another type\'s colour', 'a spring in the s
              'sprites set while the picture is shown', 'player behind the others', 'no glide', 'diagonal outline pixel', '2-px outline',
              'gaps filled', 'play\'s end not hooked', 'level build not hooked', 'picture change not hooked', 'figures cut a step late', 'a step drawn while the beam is there',
              'figures gone before the picture melts',
-             'sprites left on over the noise', 'bubble view not hooked')
+             'sprites left on over the noise', 'bubble view not hooked', 'the player\'s colours do not follow the board', 'the tile below taken for the player\'s',
+             'a tile\'s new colour not followed')
 
 
 def negative_patches(patch):
@@ -1224,7 +1312,10 @@ def negative_patches(patch):
             'a step drawn while the beam is there': lambda: Patch(extra=((S('local.wipe.delay') - 5, b'\x01\x20\x03', b'\x01\x20\x00'),)),
             'figures gone before the picture melts': lambda: rom(b'\xCD' + patch.syms['melt'].to_bytes(2, 'little'), b'\x00\x00\x00'),
             'sprites left on over the noise': lambda: Patch(skip=('e_noise',)),
-            'bubble view not hooked': lambda: Patch(skip=('e_bub',))}
+            'bubble view not hooked': lambda: Patch(skip=('e_bub',)),
+            'the player\'s colours do not follow the board': lambda: rom(b'\xCD' + patch.syms['board'].to_bytes(2, 'little'), b'\x00\x00\x00'),
+            'the tile below taken for the player\'s': lambda: rom(b'\xC6\x03\xE6\x38', b'\xC6\x0B\xE6\x38'),
+            'a tile\'s new colour not followed': lambda: rom(b'\x3A\x32\x00\xBE\x28', b'\x3A\x32\x00\xBE\x18')}
     return [(n, make[n]()) for n in NEGATIVES]
 
 
@@ -1277,10 +1368,10 @@ NEG_FRAMES = 4500                               # not-address: frames of a negat
 
 def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
-    say('Engine    : %s (player and things on the board as sprites, one fixed colour a type; the board on the ULA)' % ENGINE)
+    say('Engine    : %s (player and things on the board as sprites, one fixed colour a type, the player the board\'s ink; the board on the ULA)' % ENGINE)
     ok, patches = build(z80, out, name, say)
     patch = patches[0][2]
-    say('Colours   : %s; outline and paper inside a figure black' % ', '.join('%s 0x%02X' % (v[1], patch.pal[pal_at(t)]) for t, v in TYPES.items()))
+    say('Colours   : %s; outline and paper inside a figure black; the player: ink and paper of the tile he stands on' % ', '.join('%s 0x%02X' % (v[1], patch.pal[pal_at(t)]) for t, v in TYPES.items() if t > 1))
     outcomes = {}
     quick = getattr(a, 'quick', None)
     for r in list(a.rzx or []):

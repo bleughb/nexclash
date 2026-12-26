@@ -46,7 +46,7 @@ Tooling (sjasmplus 1.18.2, CSpect 2.13, DeZog), changelog, licence. Nothing for 
   palettes per layer (one-write recolour).
 - NEW [TECHNIQUES 1]: Layer 2 per-colour PRIORITY (second $44 write, bit 7) draws that colour above
   every layer, sprites included - a depth tool for Layer 2 builds (Dizzy 1).
-- NEW [TECHNIQUES 1, games/rainbow_islands.md Open 0]: classic ULA palette = ink 0-15, paper
+- NEW [TECHNIQUES 1, games/rainbow_z80n_facts.md Open 0]: classic ULA palette = ink 0-15, paper
   16-31, separately editable - one paper colour can be made transparent via $14.
 
 ## ULA layer

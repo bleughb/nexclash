@@ -23,6 +23,10 @@ S = T.site
 PLOT, PLOTM, NUMBER = S('local.plot.jump'), S('local.mirror.jump'), S('local.plot.number')
 PLAYER, OBJECT, CLEAR = S('local.player.plot'), S('local.object.plot'), S('local.clear.call')
 MAIN, FIRST, ROOM, TEXT = S('main.loop'), S('local.pass.first'), S('screen.clear'), S('local.text.clear')
+HAT, HATPLOT, DEATHRET = S('local.death.hat'), S('local.death.hat_plot'), S('local.death.clear_ret')
+HAT0 = 240                      # not-address: DIR[HAT0 + n]: the helmet of graphic n (the asm's)
+PLSL = 31                       # not-address: the slot of Brian and of his helmet (the highest sprite numbers)
+HATROWS = 7                     # not-address: the rows of the helmet, set by the death at 0x6CF3
 IRQ, MUSIC, IRQEND = S('local.irq.body'), S('local.irq.music'), S('local.irq.end')
 MODE, PX, PLINE, PGFX = S('local.plotter.mode'), S('local.plot.x'), S('local.plot.line'), S('local.plot.graphic')
 PROWS, PWIDTH, PID, RCOL = S('local.plot.rows'), S('local.plot.width'), S('local.plot.id'), S('local.rec.colour')
@@ -46,6 +50,7 @@ CAPS = [4] * 16 + [8] * 4 + [12] * 2 + [0] * 9 + [6]   # sprites of slots 0-31; 
 # picture of 110. The ink is the ground, so the figure is the graphic's clear bits.
 INVERSE = {32, 34, 54, 55, 56, 57, 75, 97, 98, 99, 100, 101, 102, 105, 106, 109, 110, 138, 139, 140, 143, 156, 157, 158,
            165, 172, 197}
+CUT_MENU = 'Original cut killer'    # the NXC option: the killer stays cut by the death's clear, as in the original
 DARK_WHITE, BRIGHT_WHITE = 7, 15        # not-address: colours are ink + 8 when bright
 NEXT = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF]
 PAINT = [1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 15]      # colours of pattern codes 4-15, the same for every figure
@@ -53,11 +58,16 @@ T_ROW, T_BYTE = 246, 46         # not-address: T states of the plotter a row and
 HK = {PLOT: ('e_plot', 3, 0xC3, 'plot', None), PLOTM: ('e_plotm', 3, 0xC3, 'plot', None),
       CLEAR: ('e_clear', 3, 0xCD, 'clear', CLEAR + 3), MAIN: ('e_pass', 3, 0xCD, 'pass', FIRST),
       ROOM: ('e_room', 3, 0xC3, 'room', ROOM + 3), TEXT: ('e_text', 4, 0xC3, 'text', TEXT + 4),
-      IRQ: ('e_isr', 3, 0xC3, 'irq', None)}
+      IRQ: ('e_isr', 3, 0xC3, 'irq', None), HAT: ('e_hat', 3, 0xCD, 'hat', HATPLOT)}
+# The text screen before the game: any key or joystick fire ends it (an addition, the original has none). {site: (label, opcode,
+# bytes)}; checked by text_cases(), which runs the whole screen, and not by event(): HALTs need their interrupts.
+TX = {'local.text.line_wait': ('e_txw', 0xCD, 3), 'local.text.end_wait': ('e_txw', 0xCD, 3), 'local.text.letter': ('e_txt', 0xCD, 5),
+      'local.text.last': ('e_txend', 0xC3, 3)}
+TEXT_LETTERS, TEXT_LAST = 151, 1265     # not-address: frames into the text screen: its first letter, its last (it takes 1,298)
 IRQ_SAVED = 10                  # not-address: bytes the handler has pushed over its return address at IRQ
 SITE_NAMES = {PLOT: 'local.plot.jump', PLOTM: 'local.mirror.jump',
               CLEAR: 'local.clear.call', MAIN: 'main.loop', ROOM: 'screen.clear',
-              TEXT: 'local.text.clear', IRQ: 'local.irq.body'}
+              TEXT: 'local.text.clear', IRQ: 'local.irq.body', HAT: 'local.death.hat'}
 INTERIORS = tuple(a + k for a, h in HK.items() for k in range(1, h[1]))
 CMP = hooklib.CMP_R             # every register, R included, but T and MEMPTR
 DEAD = 40                       # not-address: stack bytes below SP the hooks may use
@@ -109,9 +119,10 @@ def mirror_sources(peek):
 _PICS = {}
 
 
-def picture(peek, n, cmap=None):
-    """Graphic n as the sprites show it (figure())."""
+def picture(peek, n, cmap=None, rows=0):
+    """Graphic n, or its top rows, as the sprites show it (figure())."""
     g, w, h = graphic(peek, n)
+    h = rows or h
     paint = {}
     for a in range(g, g + w * h):
         e = (cmap or {}).get('%04X' % a)
@@ -169,7 +180,7 @@ def fetches(w, h):
     return (4 + h * (37 + 6 * w)) % 128
 
 
-def tables(peek, cmap=None, player=BRIGHT_WHITE, turned=None):
+def tables(peek, cmap=None, player=BRIGHT_WHITE, turned=None, cut=0):
     """-> (the data of page PG from SLOTS on, pattern bytes): the slots, the masks, the graphics' records."""
     page = bytearray(0x2000)
     off = lambda a: a - SLOT1
@@ -184,14 +195,15 @@ def tables(peek, cmap=None, player=BRIGHT_WHITE, turned=None):
             cell = 0 if k == 0 else 1 if k < 9 else 2
             if not f >> (2 - cell) & 1:
                 page[off(MASKS) + 8 * f + k // 2] |= 0x0F if k & 1 else 0xF0
-    page[off(CONF):off(CONF) + 2] = bytes([player, BRIGHT_WHITE])
+    page[off(CONF):off(CONF) + 3] = bytes([player, BRIGHT_WHITE, cut])
     (at, end), pats, seen, turned = RECS[0], bytearray(), {}, turned if turned is not None else mirror_sources(peek)
-    for mir in (0, 1):
-        for n in range(1, COUNT + 1) if not mir else sorted(turned):
-            src = turned[n] if mir else n
+    wanted = [(n, n, 0, 0) for n in range(1, COUNT + 1)] + [(256 + n, turned[n], 1, 0) for n in sorted(turned)]
+    for index, src, mir, rows in wanted + [(HAT0 + n, n, 0, HATROWS) for n in range(1, 9)]:
             _g, w, h = graphic(peek, src)
-            pic = picture(peek, src, cmap)
+            h = rows or h
+            pic = picture(peek, src, cmap, rows)
             t = tiles(mirror(pic, w) if mir else pic)
+            n = index - 256 * mir
             if len(t) > max(CAPS):
                 raise ValueError('graphic %d needs %d sprites' % (n, len(t)))
             data = b''.join(d for _c, _r, d in t)
@@ -203,7 +215,7 @@ def tables(peek, cmap=None, player=BRIGHT_WHITE, turned=None):
                 at, end = RECS[1]
             if at + len(rec) > end:
                 raise ValueError('page %d is full' % PG)
-            page[off(DIR) + 2 * (n + 256 * mir):off(DIR) + 2 * (n + 256 * mir) + 2] = at.to_bytes(2, 'little')
+            page[off(DIR) + 2 * index:off(DIR) + 2 * index + 2] = at.to_bytes(2, 'little')
             page[off(at):off(at) + len(rec)] = rec
             at += len(rec)
     pats += bytes(-len(pats) % 0x2000)
@@ -227,7 +239,7 @@ class Patch:
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
     plain_order = False                 # a negative control only: the mirrored pictures in the wrong order
 
-    def __init__(self, prof=None, rom_code=None, page_code=None, cmap=None, player=BRIGHT_WHITE, outline=2, see=0):
+    def __init__(self, prof=None, rom_code=None, page_code=None, cmap=None, player=BRIGHT_WHITE, outline=2, see=0, cut=0):
         """player: the colour of Brian; outline: 2, or 0 = none; see: 1 = no outline and no filled gap (the original's look)."""
         from .build import rom48
         self.prof = prof or load_profile()
@@ -236,7 +248,7 @@ class Patch:
         self.rom_code = rom_code or bytes.fromhex(h['rom'])
         self.page_code = page_code or bytes.fromhex(h['page'])
         self.cmap = load_colours() if cmap is None else cmap
-        self.player, self.outline, self.see = player, outline, see
+        self.player, self.outline, self.see, self.cut = player, outline, see, cut
         self.setup = bytes.fromhex(h['setup'])
         self.stub_extra = self.setup + palette()
         self.tail_addr = S('start.tail')
@@ -257,12 +269,14 @@ class Patch:
         for a, (sym, n, op, _k, _r) in HK.items():
             old = T.expected(SITE_NAMES[a])[:n]
             self.sites.append((a, old, (bytes([op]) + self.syms[sym].to_bytes(2, 'little')).ljust(n, b'\0')))
+        for name, (sym, op, n) in TX.items():
+            self.sites.append((S(name), T.expected(name)[:n], (bytes([op]) + self.syms[sym].to_bytes(2, 'little')).ljust(n, b'\0')))
         self.sites.append((IRQEND, T.expected('local.irq.end')[:1], b'\xc9'))      # RET into e_isr
         self.extra_banks = {}
 
     def make_tables(self, peek):
         turned = {n: n for n in mirror_sources(peek)} if self.plain_order else None
-        data, self.pats = tables(peek, self.cmap, self.player, turned)
+        data, self.pats = tables(peek, self.cmap, self.player, turned, self.cut)
         page = bytearray(self.page_code + data[len(self.page_code):])
         page[ROM_ORG - SLOT1:ROM_ORG - SLOT1 + len(self.rom_code)] = self.rom_code     # the interrupt finds e_isr here too
         self.hookpage = bytes(page)
@@ -306,7 +320,8 @@ def build(z80, out, name, say=print):
     for suffix, what, kw in (
             ('', 'Sprites   ', {}),
             ('_nooutline', figoutline.MENU, dict(outline=0)),
-            ('_seethrough', seethrough.MENU, dict(see=1))):
+            ('_seethrough', seethrough.MENU, dict(see=1)),
+            ('_cutkiller', CUT_MENU, dict(cut=1))):
         p = Patch(**kw)
         f = os.path.join(out, name + '_sprites%s.nex' % suffix)
         zt.convert(z80, f, None, True, quiet=True, patch=p)
@@ -319,6 +334,7 @@ def build(z80, out, name, say=print):
         say('%s: %s  %s  boot %s' % (what, os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     toggles = dict(figoutline.toggle(files['_nooutline']))
     toggles.update(seethrough.toggle(files['_seethrough']))
+    toggles[CUT_MENU] = files['_cutkiller']
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': files[''], 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
     return ok, first
@@ -358,6 +374,7 @@ def recolour(nex, cmap):
     if not set(new) <= set(have):
         raise ValueError('the painted patterns need more banks than the build has')
     p.player = have[PG // 2][CONF - SLOT1]
+    p.cut = have[PG // 2][CONF - SLOT1 + 2]     # the built option stays
     new = p.make_tables(peek)
     new.pop(ALT_PAGE // 2)
     out, changed = splice(nex, new)
@@ -545,8 +562,10 @@ class Model:
     """What the sprites must show, worked out from the game's plots alone (no hook code): the lit keys, the figures erased
     since the last pass, their pictures in their colours with the sea's cells left out."""
 
-    def __init__(self, player=BRIGHT_WHITE):
+    def __init__(self, player=BRIGHT_WHITE, keep=True):
+        """keep: the death's clear takes only Brian away, and his helmet falls as sprites in front."""
         self.player, self.lit, self.last, self.wait, self.who = player, {}, None, [], 3
+        self.keep = keep
 
     def colour(self, get, n):
         """-> the figure's colour, or None: the original shows nothing (ink and paper alike)."""
@@ -588,11 +607,30 @@ class Model:
         self.lit[key] = e
         return 'draw', key, e
 
-    def tile(self, get):
+    def hat(self, get):
+        """One step of the helmet's fall: the top rows of Brian's graphic (the plotter's rows say how many), over all."""
+        if not self.keep or get(PID) > 8:
+            return
+        x, y, n = get(PX) >> 3 & 31, get(PLINE), get(PID)
+        pic = {}
+        for (px, py), c in self.picture(get, n).items():
+            X, Y = 8 * x + px, y + py
+            if 0 <= X < 256 and 0 <= Y < 192:
+                a = get(hwaddr.ATTR + Y // 8 * 32 + X // 8)
+                if (a & 7) != (a >> 3 & 7) or not a & 7:
+                    pic[X, Y] = c
+        self.lit = {k: v for k, v in self.lit.items() if not v.get('hat')}
+        self.lit[x, y, n, 0] = dict(px=frozenset((X, Y, c, self.player) for (X, Y), c in pic.items()), who=1,
+                                    box=(x, y, get(PWIDTH), get(PROWS)), key=(x, y, n, 0), col=self.player, hat=True)
+
+    def tile(self, get, death=False):
+        """death: the clear is the one of the death."""
         x, y, w, h = get(PX) >> 3 & 31, get(PLINE), get(PWIDTH), get(PROWS)
         n = 0
         for e in list(self.lit.values()) + self.wait:
             ex, ey, ew, eh = e['box']
+            if death and self.keep and e['who'] != 1:
+                continue                                        # the killer and what is with it stay whole
             if (ex, ey) == (x, y) and get(MODE - 1) == 0x3E:    # not-address: the clear of its own box
                 self.lit = {k: v for k, v in self.lit.items() if v is not e}
                 self.wait = [v for v in self.wait if v is not e]
@@ -644,8 +682,12 @@ def event(patch, pc, get, R, ns, alt, psite, model):
     ev = None
     if figure:
         ev = model.plot(get, pc == PLOTM)
-    elif kind == 'plot' or kind == 'clear':
+    elif kind == 'plot':
         model.tile(get)
+    elif kind == 'clear':
+        model.tile(get, get(sp0) | get((sp0 + 1) & 0xFFFF) << 8 == DEATHRET)
+    elif kind == 'hat':
+        model.hat(get)
     elif kind == 'pass':
         model.flush()
     elif kind in ('room', 'text'):
@@ -761,7 +803,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
             c['segments'] += 1
             m = sim.memory
             patch.make_tables(lambda a: m[a])
-            h.ns, h.model = NextState(patch), Model(patch.player)
+            h.ns, h.model = NextState(patch), Model(patch.player, not patch.cut)
             want = collections.defaultdict(dict)    # opcode -> {pc: call}: the sites and the bytes inside them
             for a in HK:
                 want[m[a]][a] = lambda a=a: h.site(a)
@@ -833,7 +875,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                 states.append((kind, pc, list(R), bytearray(h.sim.memory[a] for a in range(65536))))
             if fl:                              # one fault, not a chain of them: the sprites start again from the model
                 h.ns = NextState(patch)
-                h.model = Model(patch.player)
+                h.model = Model(patch.player, not patch.cut)
 
     hk = H()
     play_rzx(rzx_path, hk, stop=stop)
@@ -874,8 +916,8 @@ def unit_tests(patch, states, neg=False):
     alt = _alt(patch)
     psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
 
-    def run(what, steps, speed, R):
-        ns, model = NextState(patch, speed), Model(patch.player)
+    def run(what, steps, speed, R, bare=False):
+        ns, model = NextState(patch, speed), Model(patch.player, not patch.cut)
         ns.var(V_CONT, 1 + (speed & 1))
         ns.line = speed * 97    # the wait with and without contention, from other lines
         fl = []
@@ -898,6 +940,8 @@ def unit_tests(patch, states, neg=False):
                     r[RPC] = pc
             model.who = who
             fl += event(patch, pc, mem.__getitem__, r, ns, alt, psite, model)[0]
+            if bare and pc == CLEAR and ns.figures():   # said without the model: from here the picture is the game's own pixels
+                fl.append('a sprite still shown over the cleared box')
         c['%s cases' % what] += 1
         if fl:
             c['%s: %s FAIL!' % (what, fl[0])] += 1
@@ -925,7 +969,81 @@ def unit_tests(patch, states, neg=False):
             run('every graphic', [(PLAYER if n <= 8 else OBJECT, mem), (PLOT, plot_state(mem, n))], 0, R)
         for n in sorted(mirror_sources(mem.__getitem__)):
             run('every mirrored graphic', [(OBJECT, mem), (PLOTM, plot_state(mem, n, True))], 0, R)
+    for kind, pc, R, mem in [s for s in states if s[0] == 'draw'][:6]:
+        for speed in hooklib.CLOCKS:
+            for k, v in death_case(patch, pc, R, mem, speed).items():
+                c[k] += v
     c.update(isr_cases(patch, first))
+    return c
+
+
+def death_case(patch, pc, R, mem, speed):
+    """A death (0x6CEB) over a figure: Brian drawn beside it and erased, his box cleared from 0x6C15 as the death calls it,
+    two steps of the helmet, the next room. Run with the default and with the option's build (the same hook code), and said
+    without the model: the default keeps the killer as it was and shows the helmet in front; the option shows neither; the new
+    room leaves nothing. -> Counter."""
+    c = collections.Counter()
+    alt = _alt(patch)
+    psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
+    brian = bytearray(mem)              # his picture over the killer's, a little right and up
+    g, w, h = graphic(mem.__getitem__, 1)
+    brian[PID], brian[PGFX], brian[PGFX + 1], brian[PWIDTH], brian[PROWS], brian[MODE] = 1, g & 255, g >> 8, w, h, XOR
+    brian[PX], brian[PLINE] = (mem[PX] + 8) & 255, max(0, mem[PLINE] - 3)
+    hole = bytearray(brian)
+    hole[MODE - 1:MODE + 1] = b'\x3e\x00'        # not-address: LD A,0: the clearing store
+    sp = R[RSP]
+    hole[sp], hole[sp + 1] = DEATHRET & 255, DEATHRET >> 8
+    for cut in (0, 1):
+        q = patch
+        if cut != patch.cut:
+            q = Patch(patch.prof, patch.rom_code, patch.page_code, patch.cmap, patch.player, patch.outline, patch.see, cut)
+            q.make_tables(mem.__getitem__)
+        ns, model = NextState(q, speed), Model(q.player, not cut)
+        ns.var(V_CONT, 1 + (speed & 1))
+        fl = []
+
+        def go(at, m, who=3):
+            r = list(R)
+            r[RPC] = at
+            model.who = who
+            if HK[at][3] == 'plot' and who < 3:
+                m = bytearray(m)
+                back = OBJ_RET if who == 2 else NOT_OBJ_RET
+                m[r[RSP]], m[r[RSP] + 1] = back & 255, back >> 8
+            fl.extend(event(q, at, m.__getitem__, r, ns, alt, psite, model)[0])
+
+        yellow = bytearray(mem)
+        yellow[RCOL] = 0x46                 # not-address: a record's bright yellow
+        go(pc, yellow, 2)
+        killer = ns.figures()
+        go(PLOT, brian, 1)
+        go(PLOT, brian, 1)
+        go(CLEAR, hole)
+        left = ns.figures()
+        if not killer:
+            fl.append('death: no killer drawn')
+        if not cut and left != killer:
+            fl.append('death: the killer is cut or Brian is left')
+        if cut and left:
+            fl.append('death, original look: a sprite still shown')
+        for step in range(2):
+            hat = bytearray(brian)
+            hat[PROWS], hat[PLINE] = HATROWS, brian[PLINE] + step
+            go(HAT, hat)
+            now = ns.figures()
+            helm = now.get(PLSL)
+            if not cut and (not helm or {s: f for s, f in now.items() if s != PLSL} != killer):
+                fl.append('death: the helmet is hidden or the killer changed')
+            elif not cut and min(y for _x, y, _c, _p in helm) > hat[PLINE]:
+                fl.append('death: the helmet did not fall with the game\'s own')
+            if cut and now:
+                fl.append('death, original look: a helmet sprite shown')
+        go(ROOM, mem)
+        if ns.figures():
+            fl.append('death: a sprite left after the room was redrawn')
+        c['death cases'] += 1
+        if fl:
+            c['death (%s): %s FAIL!' % ('original look' if cut else 'whole killer', fl[0])] += 1
     return c
 
 
@@ -973,14 +1091,142 @@ def isr_cases(patch, state=None):
     return c
 
 
+class _Keys:
+    """The ports of the text screen: keys = [(first frame, last frame, what)], what a (half row, bit) or a joystick byte."""
+
+    def __init__(self, keys, stick=0, ns=None):
+        self.keys, self.stick, self.ns, self.frame = keys, stick, ns, 0
+
+    def read_port(self, regs, port):
+        down = [w for a, b, w in self.keys if a <= self.frame <= b]
+        if port & 0xFF == 0xFE:                     # not-address: the keyboard
+            v = 0xFF
+            for w in down:
+                if isinstance(w, tuple) and not port >> (8 + w[0]) & 1:
+                    v &= ~(1 << w[1])
+            return v
+        if port & 0xFF == 0x1F:                     # not-address: a Kempston joystick
+            return self.stick | sum(w for w in down if not isinstance(w, tuple))
+        return self.ns.read() if self.ns is not None and port == hwaddr.PORT_NEXT_REG_DATA else 0xFF
+
+    def write_port(self, regs, port, value, *x):
+        if self.ns is not None:
+            self.ns.port(port, value)
+
+
+FRAME_T = 69888                 # not-address: T states a frame
+
+
+def run_text(patch, state, keys=(), stick=0, build=True, limit=1700):
+    """The whole text screen (0x8CE6 to its return) with its interrupts. -> (frames it took, HALTs waited out, registers, memory above
+    the ROM, Next state) or None: it did not return in `limit` frames."""
+    from .simpool import machine
+    from .sk import _rw_simulator
+    from .z80n import install
+    R0, mem = state
+    ns = NextState(patch) if build else None
+    ports = _Keys(list(keys), stick, ns)
+    if build:
+        psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
+        m = _OvP(mem.__getitem__, _alt(patch), psite, ns)
+    else:
+        m = _Ov(mem.__getitem__)
+    R = list(R0)
+    R[RPC], R[RT] = TEXT, 1000
+    sp0 = R[RSP]
+    back = mem[sp0] | mem[sp0 + 1] << 8
+    sim = machine(_rw_simulator(), m, R, 'x' if build else 'y')
+    sim.int_active = 32                             # not-address: T states the interrupt line is down
+    if build:
+        install(sim, ns.nextreg)
+    sim.set_tracer(ports)
+    r, ops, mm = sim.registers, sim.opcodes, sim.memory
+    edge, halts = FRAME_T, 0
+    while r[RPC] != back or r[RSP] != sp0 + 2:
+        pc = r[RPC]
+        op = mm[pc]
+        if op == 0x76 and r[26]:                    # not-address: HALT: on to the frame's end
+            r[RT] = edge - 4
+            halts += 1
+        ops[op]()
+        if r[RT] >= edge:
+            edge += FRAME_T
+            ports.frame += 1
+            if r[26]:
+                sim.accept_interrupt(r, mm, pc)
+            if ports.frame > limit:
+                return None
+    out = [m[a] for a in range(hwaddr.BANK_SIZE, 65536)]
+    return ports.frame, halts, list(r), out, ns
+
+
+# What the ROM's interrupt keeps of keys and time: it depends on what was pressed and for how long, skipped or not
+ROM_CLOCK = set(range(0x5C00, 0x5C09)) | {0x5C3B, 0x5C78, 0x5C79, 0x5C7A}     # not-address: KSTATE, LAST K, FLAGS, FRAMES
+
+
+def text_cases(patch, state):
+    """The text screen in the original and in the build: untouched the same length; a key or fire ends it at once with the memory of
+    its normal end; one held since the title, a joystick's directions or a port without one do not. -> Counter, FAIL! as above."""
+    c = collections.Counter()
+    if state is None:
+        c['text: the recording shows no text screen FAIL!'] += 1
+        return c
+    sp0 = state[0][RSP] + 2
+    skip = set(ROM_CLOCK) | {a for a in range(sp0 - 80, sp0)}
+    for a, _old, new in patch.sites:
+        skip |= set(range(a, a + len(new)))
+    want = run_text(patch, state, build=False)
+
+    def case(what, keys, stick=0, by=None, not_before=0):
+        c['text cases'] += 1
+        got = run_text(patch, state, keys, stick)
+        fl = []
+        if got is None:
+            fl = ['it never ends']
+        else:
+            bad = [a for a in range(hwaddr.BANK_SIZE, 65536) if got[3][a - hwaddr.BANK_SIZE] != want[3][a - hwaddr.BANK_SIZE] and a not in skip]
+            if bad:
+                fl.append('memory %04X is not that of the normal end (%d bytes)' % (bad[0], len(bad)))
+            if [got[2][i] for i in CMP if i != 15] != [want[2][i] for i in CMP if i != 15]:
+                fl.append('registers')
+            ns = got[4]
+            if ns.nr[hwaddr.NR_TURBO] or ns.nr[NR1] != G1:
+                fl.append('speed or slot 1 not put back')
+            if by is None and got[:2] != want[:2]:
+                fl.append('%d frames, the original %d' % (got[0], want[0]))
+            if by is not None and got[0] > by:
+                fl.append('not ended by frame %d but %d' % (by, got[0]))
+            if got[0] < not_before:
+                fl.append('gone on at frame %d with the key still down' % got[0])
+        if fl:
+            c['text, %s: %s FAIL!' % (what, fl[0])] += 1
+
+    case('no key', [])
+    case('no joystick there', [], stick=0xFF)
+    case('a joystick direction', [(300, 320, 1)])
+    for i, at in enumerate((110, TEXT_LETTERS + 2, 400, 700, 1000, TEXT_LAST, TEXT_LAST + 12, 500)):
+        case('a key', [(at, at + 6, (i, i % 5))], by=at + 14)
+    case('fire', [(600, 606, 0x10)], by=614)
+    case('a key held since the title', [(0, 5000, (6, 0))])
+    case('a key held since the title, then a new one', [(0, 300, (6, 0)), (500, 506, (7, 0))], by=514, not_before=500)
+    case('a key held on after the skip', [(600, 700, (6, 0))], by=708, not_before=701)
+    return c
+
+
 NEGATIVES = (   # (name, code block, hook label, replacement bytes): each must be caught by the verify or the unit cases
     ('erased figures never leave', 'rom', 'neg_flush', b'\0\0\0'),
     ('a tile over a figure leaves its sprites', 'rom', 'neg_taint', b'\0\0\0'),
     ('a new room leaves the sprites', 'rom', 'neg_room', b'\0\0\0'),
     ('the speed is not put back', 'rom', 'neg_speed', b'\0\0\0'),
     ('the sea does not hide a figure', 'page', 'neg_cut', None),
+    ('the death still cuts the killer', 'page', 'neg_keep', b'\xaf\0'),
+    ('the helmet is not shown', 'page', 'neg_hat', b'\xc9'),
     ('the patterns are upside down', 'pats', None, None),
     ('mirrored pictures in the plain order', 'order', None, None),
+    ('text: a key held since the title ends it', 'rom', 'neg_txheld', b'\xfe\x00'),
+    ('text: a skip loses letters', 'rom', 'neg_txstate', b'\xe1\x23\xf1\x00\xc9'),
+    ('text: a skip leaves the fast speed on', 'rom', 'neg_txspeed', b'\0\0\0'),
+    ('text: the next screen gets the key still held', 'rom', 'neg_txrel', b'\0\0'),
 )
 
 
@@ -991,6 +1237,9 @@ def negative_patches(patch):
         if block == 'rom':
             o = patch.syms[sym] - ROM_ORG
             rom[o:o + len(new)] = new
+        elif block == 'page' and new:
+            o = patch.syms[sym] - SLOT1
+            page[o:o + len(new)] = new
         elif block == 'page':
             o = patch.syms[sym] - SLOT1 - 1
             page[o] = 0                         # AND (HL) before the store: gone
@@ -1035,7 +1284,15 @@ def auto(a, z80, name, out, say):
         if not any(s[0] == 'draw' for s in states):
             fails['no unit case captured'] = 1
         outcomes = {}
+        text = next(((R, mem) for kind, _pc, R, mem in states if kind == 'text'), None)
+        t = text_cases(patch, text)
+        u.update(t)
+        fails.update({k: v for k, v in t.items() if k.endswith('FAIL!')})
         for nm, q in negative_patches(patch):
+            if nm.startswith('text: '):             # that screen's own cases see them; no figure is on it
+                q.make_tables(text[1].__getitem__)
+                outcomes[nm] = any(k.endswith('FAIL!') for k in text_cases(q, text))
+                continue
             nc = verify(q, r, stop=min(quick or 2700, 2700))[0]
             nu = unit_tests(q, [s for s in states if s[0] == 'draw'][:6])
             outcomes[nm] = any(k.endswith('!') for k in nc) or any(k.endswith('FAIL!') for k in nu)

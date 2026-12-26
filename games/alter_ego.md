@@ -5,6 +5,10 @@ Techniques: `patch.figure-glide`, `patch.display-atomic-switch`, `patch.restore-
 ## Next session
 Stage: B2 (full verifier) passed 2026-12-23, beta; next a board test and the owner's look, then B3. Inputs: alter_ego.z80 sha256 06e1ecce7778, alter_ego.rzx sha256 024e53c6ff91 (38392 frames, every room), 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next`; engine nexclash/alter_ego.py, hooks asm/alter_ego_hooks.asm.
 
+## New features
+- New feature: Smooth walking, one pixel a frame
+- New feature: Joystick, Sinclair 1 (option)
+
 ## Snapshot and start (0b)
 128K; PC 65535 (0xFFFF); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: alter_ego.nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
 - Recording proof: 143/146 chunks of Alter Ego (2011)(RetroSouls)(RU)(en).tzx in the recording's start RAM (98%; needs 64): proved, the recording holds the file to process
@@ -63,10 +67,10 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Chosen: patch.figure-glide (design.figures_in_front true: every figure is drawn over the room, 0xA2FA to 0xA306 after the room's clean copy); patch.display-atomic-switch (hook.updates_visible_image true: one screen, all sprites replaced in one burst at 0xA2E7). Rejected: optimise.pattern-cache (40 pictures at most, all fit in the 128 patterns at once); patch.attribute-shadow (no figure writes an attribute in play); patch.scratch-redirect (blanked graphics keep the time and need no second buffer).
 - Blitter evaluation: not used because no pattern is uploaded in play and the screen copy is the game's own unrolled stack copy, already inside its frame.
 - See-through effect: yes: the figures (0xA1B8, 0xA140, 0x9C7E, 0x9B7C) are ORed into the scenery and take its inks. kept as an NXC option (`Original see-through`, off on every menu); the default build stays solid
-- Player colour: dark white
+- Player colour: game ink 7, bright 1: the walker takes the ink of the cells he is in; in the empty space of the rooms that is bright white (seen in rooms all through the recording), on a ladder the ladder's colour. One fixed colour, bright white
 - Player figure: frame 6600, 176,85-182,95: the solid walker; his place is 0xEA5A / 0xEA5B (164, 16 there), which the direction keys change
 - Figure outline: shape: no mask exists (0xA1B7 OR (HL)); 1 pixel is added outside each figure's body, up, down, left and right neighbours only, one fixed colour, black
-- Colours: player dark white; alter ego bright cyan; big skulls bright white; small skulls bright green; items keep the two colours the game itself gives them, bright magenta (kind 0) and dark white (kind 1). One table by figure type, for painting. All are colours the game shows in its rooms.
+- Colours: player and alter ego bright white, as the original (they differ by shape); big skulls bright white; small skulls bright green; items keep the two colours the game itself gives them, bright magenta (kind 0) and dark white (kind 1). One table by figure type, for painting. All are colours the game shows in its rooms.
 - Figure colours: game: items: 0x9DDB LD (HL),67 for kind 0 and 0x9E45 LD (HL),7 for kind 1
 - Figure mask: EGO frame 0 2,6-5,12 body: the game draws the alter ego as a closed line (0xC3AC); its inside is his body, black, as the plan's Body and holes line says
 - Body and holes: eyes and the inside of the alter ego's drawn line are closed in and count as body (black, solid); the gap between the legs is open and shows the room.
@@ -77,13 +81,13 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Default 1: player, alter ego, both kinds of skull and all items become sprites, solid inside their shape.
 - Default 2: room, stars, panel, room name, title and end card stay on the ULA.
 - Default 3: the game's order: items, alter ego, player, big skulls, small skulls, later in front.
-- Default 4: one fixed colour per figure type from the hooks' table, player dark white; items the two colours the game sets by kind.
+- Default 4: one fixed colour per figure type from the hooks' table, player bright white; items the two colours the game sets by kind.
 - Default 5: sprites off on the title, at room changes and on the end card; the game has no pause window.
 - Default 1: met: no plotter is patched; each runs on emptied graphics and its figures come from the game's tables. All five (0x9AEB, 0x9C36, 0xA160, 0xA0DD, 0x9B44) are named in the sites table; the replay finds no figure pixel left on the build's screen and every one in the sprite layer.
 - Default 2: met: the replay finds the memory of the two games the same at every pass outside the buffer and the view, and no pixel in the build's own view that the original's screen does not show (look() in nexclash/alter_ego.py).
 - Default 5: met: hide_sprites (0xBBD6) turns every sprite off after each room and before the title and the end card; the game has no pause or message window. The control without it is caught.
 - Default 3: met: sprites 0-15 items, 16 alter ego, 17 player, 18-22 big skulls, 23-27 small skulls, a higher number in front; the negative control with the order reversed is caught.
-- Default 4: met: INKS in nexclash/alter_ego.py, one entry a figure type, never read from the screen: player 0xB6, alter ego 0x1F, big skulls 0xFF, small skulls 0x1C, items 0xE7 and 0xB6; checked against the shown palette at every pass.
+- Default 4: met: INKS in nexclash/alter_ego.py, one entry a figure type, never read from the screen: player 0xFF, alter ego 0xFF, big skulls 0xFF, small skulls 0x1C, items 0xE7 and 0xB6; checked against the shown palette at every pass.
 - Design asks: effects, see-through, outlines, items
 - Effects: the alter ego's blinking and the swap's border sound stay as in the original.
 - Not covered: nothing seen in the recording is left out; it plays every room to the end card.
@@ -95,6 +99,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [local: dark white taken for the walker without looking at the empty-cell colour] failed: the original shows him bright white. Read the colour of the cells the figure is mostly in.
 - [local: this game keeps every figure in plain tables, one title only] worked: the pictures, places and counts of all rooms came from sampling those tables through the whole recording with the fast (C) simulator in seconds; the traced census was needed only for buffer readers and pass times.
 - [local: panel icons of this game only] worked: checking who else refers to a figure graphic before blanking it (`refs`) showed the panel drawing two of them, which blanking alone would have erased.
 
@@ -102,6 +107,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - [local: one hook offset of this game] failed: the tall figures' pattern offset had the wrong sign (rows cut off above a figure are added to the sprite's y, not taken from it): every tall figure 6 lines high; the replay's model caught it at once.
 - [kb lesson.empty-the-graphics-replay-the-recording] worked: a build that only empties graphics adds no instruction, so the recording's input still fits: the whole recording plays on the emptied game, and its memory must equal the original's at every pass. That proves in one run that nothing reads figure pixels, better than a census of readers.
 - [local: menu options of this game's patch] process: a patch holds 4 menu options at most; the design planned 5 and one was dropped after the build.
+- [none: smooth walking and the joystick are only named here for the player] process: the notes gained a list of new features.
 
 ## Friction
 - reuse: [none: nothing to reuse from a survey of an unknown engine]
@@ -125,3 +131,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-22 stage B1 (hooks from 0x5CD0, 33 pictures made at build time, half step).
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 design (plotters, tables, timing, buffer readers and the whole recording's counts read; nothing built).
+- 2026-12-26 1.1: the walker and the alter ego bright white.

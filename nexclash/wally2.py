@@ -1,6 +1,6 @@
 """Everyone's a Wally, updated (Mikro-Gen; 48K code in a 128K snapshot) - engine 'wally2', record
-everyones_a_wally_updated. A new game to the 2026-10-14 standard; the first version (engine 'wally',
-nexclash/wally.py, record wally) is frozen and untouched. Additive module: reachable only through
+everyones_a_wally_updated. A new game to the 2026-10-14 standard (the first version was removed
+2026-12-26). Additive module: reachable only through
 is_wally2() (cmd_auto) and `python -m nexclash.wally2`. Game facts: games/everyones_a_wally_updated.md.
 
   Render: the game restores a clean back buffer (61090: pixels 0x6B00-0x7AFF = screen lines 64-191,

@@ -3,7 +3,7 @@
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
-- Magicland Dizzy (magicland_dizzy): `magicland_dizzy.nex` 36832579c31a8dc7bb77a0524e288c3a, `magicland_dizzy_sprites.nex` f0e32785990472fb01a8370e3a187e78, `magicland_dizzy_sprites.nex --strategy slot1` 8ff3d10c0a600924a938d0541cd87fa2; verified 2026-12-24 (machine-played)
+- Magicland Dizzy (magicland_dizzy): `magicland_dizzy.nex` 36832579c31a8dc7bb77a0524e288c3a, `magicland_dizzy_sprites.nex` f0e32785990472fb01a8370e3a187e78, `magicland_dizzy_sprites.nex --strategy slot1` 8ff3d10c0a600924a938d0541cd87fa2; verified 2026-12-27 (machine-played)
 - Midnight Resistance (128K) (midnight_resistance): `midnight_resistance.nex` 6d489652889fcfbadb7980c4fe92806e, `midnight_resistance_sprites.nex` f28fbbc0e861c5aebcfd47b9de583837; verified 2026-12-14
 - Match Day (match_day): `match_day.nex` 7241054fac66f2752c4f7375de91a874, `match_day_sprites.nex` f7a8e6ad4f2e8c7ff7c9f3e37c955cfc; verified 2026-12-03
 - Manic Miner (manic_miner): `manic_miner.nex` 6b205fc37cc5791dc07d5caa4df5b139, `manic_miner_sprites.nex` 57e9b6df0fc78205566d09648a9553a5; verified 2026-12-02 (machine-played)
@@ -24,7 +24,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Match Point (match_point): `match_point.nex` 7abaa4ed0ce7e9404cb6a8107e32141f, `match_point_sprites.nex` 0c3209d80bf309ff264a535629c4fdc5; verified 2026-12-12
 - Majikazo (majikazo): `majikazo.nex` a93d8daee95fff11ca5bb209fcd9e289, `majikazo_sprites.nex` 6ed402a2c3ec76a024a89938ab03c7e8; verified 2026-12-13
 - Mad Mix Game (128K) (mad_mix_game): `mad_mix_game.nex` 84d156666f2dc98d6de3fc9e7f73f23c, `mad_mix_game_sprites.nex` 383243b1f20f9d5c69705180c6b83125, `mad_mix_game_nooutline.nex` 67a8f4d79a3bfd32c40677a290d4bb8d; verified never
-- Marsport (48K) (marsport): `marsport.nex` 600b9062f210262b5570c3902fb6d9ff, `marsport_sprites.nex` 5b974017172b495355d691e2336d4c9c, `marsport_nooutline.nex` d35c7b494319054ead6956297ae086f9; verified 2026-12-25
+- Marsport (48K) (marsport): `marsport.nex` 600b9062f210262b5570c3902fb6d9ff, `marsport_sprites.nex` 2ba0920827cb24c1348dd848b3a08e9c, `marsport_nooutline.nex` 0c0bd5232cf0f439305f22056850b841; verified 2026-12-25
 - Mercenary: Escape from Targ (48K) (mercenary): `mercenary.nex` 9b4c691f5c84a6394d4900795509d395, `mercenary_sprites.nex` 3b9567f43a03c2337dc6c68e5a4d8734, `mercenary_fast.nex` 197c90a5deffc6315fec1d42e739ffa0; verified never
 - Mikie (48K) (mikie): `mikie.nex` 6b3e4b8f38e00039800e50fbce5723e3, `mikie_sprites.nex` 77b677a53dec4d8eaf7ba652ba1b5140; verified 2026-12-21
 - Ms. Pac-Man (128K) (ms_pac_man): `ms_pac_man.nex` 03611b1ca82657d004baaf57fa471bf4, `ms_pac_man_sprites.nex` 4f4abe8269f1d2cc36f57cbc801e4afb; verified never

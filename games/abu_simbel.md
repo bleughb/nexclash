@@ -9,6 +9,9 @@ Read: "v1.0" first (it replaces the design below where they differ). Open: "Open
 Techniques: `detect.gameplay-screen-readers`, `patch.runtime-colour-map`, `patch.restore-speed`, `patch.preserve-r`,
 `patch.pace-limiter` (recipe, owns and results: docs/records/abu_simbel.json)
 
+## New features
+- New feature: English text (option Language)
+
 ## v1.0 (2026-11-07): rebased on main 102091f, shared hook library, original pace
 Design change: the plotter is no longer edited. The hook builds the sprite pattern (page 31 code at slot 7), copies the box's
 attributes into page 31, maps page 31 into slot 2 and CALLs the plotter whole at 28 MHz: every screen and attribute byte it
@@ -97,6 +100,7 @@ v1.0: two Failure lookup rows for card patch.pace-limiter (K-window overhead as 
 
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [deferred Open: reconsider when card patch.pace-limiter has room under its 600-word budget (Failure lookup row)] [kb lesson.pace-control-rom-beep] The plain .nex is not always the pace control: its ROM is NextZXOS's ROM3, whose BEEP ran 12%
   faster than Sinclair's in JNext; a game that beeps through the ROM needs the original .z80 (48K machine) as control.
 - [kb lesson.read-game-bytes-before-remap: redirecting a routine's screen by MMU] Reads in the remapped slot can still decide the path (BIT 6 on attributes):
@@ -135,3 +139,6 @@ Rules from NextTang's patch for the .256, applied to this snapshot's bytes (`eng
 Enhanced colours: bank 14 only, disjoint. All four combinations byte-exact through `apply` and, by MD5 of /tmp/NEXCLASH.NEX, through the loader in JNext.
 Spanish against English on one input: plots identical (attract 5,010, play 8,844, cheats 8,778), RAM differs only in FLAGS once, from interrupt timing. Text bytes decide nothing.
 Seen in JNext through the loader: Language stepping, first and reprinted menus, HUD, credits; play in room 1 only. Not seen: "THE SECRET IS..." (the ending), "CODE ?" (loader prompt, not reached from this snapshot).
+
+## Lesson use
+- [none: only "New feature" lines were added]

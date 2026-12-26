@@ -3,7 +3,6 @@
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
-- Rainbow Islands (128K) (rainbow): `rainbow.nex` 66d3262c22b7a3a7e38acb01b1146186, `rainbow_sprites.nex` 7a751370fc7422aa4f6d79ae73cec21b, `rainbow_sprites_diag.nex` 3bf9d2a3f51c18a39e2bc2c9e645d02e; verified 2026-10-13
 - Rainbow Islands (128K, Z80N) (rainbow_z80n): `rainbow_z80n.nex` 66d3262c22b7a3a7e38acb01b1146186, `rainbow_z80n_sprites.nex` 391128c5f5b6215c254661fd8e6951b1, `rainbow_z80n_sprites_diag.nex` fac541b2e36dc9f7df3e003a382def36; verified 2026-11-08
 - Rambo (rambo): `rambo.nex` 415bec0fff4c750e7e9847a3e42fbf9c, `rambo_sprites.nex` f2dcfb9dc70a9f334402faf098509032, `rambo_enhanced.nex` 42c234ddd73912b69e8954315ed1a422; verified 2026-12-02 (machine-played)
 - Renegade (128K) (renegade): `renegade.nex` 59c50d991f292728f95a59170196959c, `renegade_sprites.nex` 99f6d3abbb8f34ff8d6c1d28e6497b53, `renegade_sprites_nooutline.nex` 99f6d3abbb8f34ff8d6c1d28e6497b53, `renegade_sprites_blackoutline.nex` 4e9b74e76a5467ce4556bc04cb7366c2, `renegade_enhanced.nex` d032ec5d0286ad68d32fef2f96b4018f; verified 2026-12-02 (machine-played)
@@ -19,4 +18,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Ranarama (48K) (ranarama): `ranarama.nex` ac70ac074091f76c6468fb868f2ee569, `ranarama_sprites.nex` ddeef6e2d21f006f800d857df2a2b23b; verified 2026-12-20
 - Rebelstar - 1 Player (48K) (rebelstar): `rebelstar.nex` 23c8f5ef4425f46b85d28d5a8aca132e, `rebelstar_sprites.nex` f1e2854010e0cfa0d0a35548e06a5b1c, `rebelstar_faster_turns.nex` c1b18dbcf908a6c99a97183569a44281; verified never (machine-played)
 - Rex (128K) (rex): `rex.nex` 41095aa97441cd2a6210c22b09deb9b8, `rex_sprites.nex` 36830e0af73034efad7444c3eb497a8d; verified never (player unconfirmed)
+- The Rocky Horror Show (128K) (the_rocky_horror_show): `the_rocky_horror_show.nex` bdcfd72b0f24518c0e2083ecc1dd020e, `the_rocky_horror_show_sprites.nex` e79d5de7599b95578892e98edcc86a67, `the_rocky_horror_show_nooutline.nex` 32fedf095b11d6335e3e7835d106b28a, `the_rocky_horror_show_black.nex` 4f858d362f83b03b38abea97fdd1f291; verified 2026-12-27
 <!-- end generated -->
