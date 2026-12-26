@@ -209,7 +209,7 @@ where the build keeps its figures there, against another moment of the room or p
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
-a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first.
+a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first. Where item e would fail, it also runs with its R register turned: a control run whose figures stand where the build's do judges the moment; in a game whose figures go by its timing, a moment with the two pictures in different states is "not comparable" for e (never a pass), and a sprite that stands through two moments still fails.
 Each moment is aligned by game progress (the `Pace pass` count, then the nearest screen within a 20th of the frames; without
 passes, the nearest screen either side of the frame) and a `LOOK ALIGN` line says how. A moment whose build picture still shows
 another room is "not comparable" (only the build's own checks there); with no comparable moment the look is not comparable: not a

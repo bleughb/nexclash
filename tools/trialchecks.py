@@ -245,10 +245,10 @@ def default5_evidence(names, source=''):
     return False, 'no %s' % STANDS_FOR
 
 
-def figure_lines_problem(notes, toggles=None):
+def figure_lines_problem(notes, toggles=None, kept=False):
     """The figure lines of the Patch plan (docs/BULK.md): `- See-through effect:`, `- Player colour:`, `- Figure outline:`,
     `- Figure mask:`. At A1 (toggles None) the first three and `- Clean scenery:` must be there and give an answer. Later (toggles: the build's option
-    names) a line from before they were asked may be absent; one that is there must be readable, and an effect the original
+    names; or kept=True, before there is a build) a line from before they were asked may be absent; one that is there must be readable, and an effect the original
     has must be an NXC option. A route with no sprites has none of them. -> every problem in one text, or None."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if root not in sys.path:
@@ -259,11 +259,12 @@ def figure_lines_problem(notes, toggles=None):
     if bulkmode.no_sprite_route(notes):
         return None
     word, _ = seethrough.setting(notes)
+    first = toggles is None and not kept          # A1: every line is asked for
     out = []
     asked = '`%s` line needed in the Patch plan: %s'
     route = ' (a game with no figure to convert: `- Default 1, 3, 5: not covered: <why>` instead)'
     there = lambda key: any(l.startswith(key) for l in notes.splitlines())
-    if word == 'unsure' or (word is None and (toggles is None or there(seethrough.NOTE_KEY))):
+    if word == 'unsure' or (word is None and (first or there(seethrough.NOTE_KEY))):
         out.append(asked % (seethrough.NOTE_KEY, 'yes or no, with what the original shows (the survey prints a first answer; `unsure` or '
                         '`not measured`: look at the original over scenery)'))
     if toggles is not None and word == 'yes':
@@ -277,11 +278,11 @@ def figure_lines_problem(notes, toggles=None):
                        'words>"` or `none: <why no player figure>`'),
                       (figoutline, '%s: <evidence>' % '|'.join(figoutline.KINDS))):
         got, why = mod.setting(notes)
-        if got is None and (toggles is None or there(mod.NOTE_KEY)):
+        if got is None and (first or there(mod.NOTE_KEY)):
             out.append(asked % (mod.NOTE_KEY, '%s%s' % (form, ' (%s)' % why if why else '')))
-    if toggles is None and not re.search(r'^- %s: (possible|not)\b: *[^<\s].{8}' % cleanscenery.MENU, notes, re.M):
+    if first and not re.search(r'^- %s: (possible|not)\b: *[^<\s].{8}' % cleanscenery.MENU, notes, re.M):
         out.append(asked % ('- %s:' % cleanscenery.MENU, '`possible` or `not`, then the kind of scenery and what decides it (card patch.clean-scenery)'))
-    lost = playersheet.missing(notes) if toggles is None else None
+    lost = playersheet.missing(notes) if first else None
     if out and 'line needed' in out[-1]:
         out[-1] += route                                  # said once
     out += [lost] if lost else []

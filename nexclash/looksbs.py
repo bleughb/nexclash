@@ -33,6 +33,11 @@ STD = [(0, 0, 0), (0, 0, 205), (205, 0, 0), (205, 0, 205), (0, 205, 0), (0, 205,
 NEXT16 = [tuple(182 if v == 205 else v for v in c) for c in STD]
 
 
+def next_levels(pic):
+    """A picture with the ULA's 205 brought to the 182 a Next shows, sprites' own values as they are."""
+    return bytearray(bytes(pic).translate(bytes.maketrans(bytes([205]), bytes([182]))))
+
+
 # ---- pictures: a flat bytearray of RGB, W x H ----
 def ula_picture(scr, ink16=None, paper16=None, flash=False):
     """A 6912-byte ULA screen -> a W*H*3 bytearray (bright from the attribute; ink16 / paper16: the 16 ULA colours)."""
@@ -285,7 +290,7 @@ def pick(before, after, moments=1):
 def write_pair(out, name, before_pic, after_pic, scale=3, delay_cs=100):
     """-> {before, after, gif: path, sizes}. before_pic / after_pic: W*H*3 bytearrays."""
     b, w, h = scaled(before_pic, scale)
-    a, _, _ = scaled(after_pic, scale)
+    a, _, _ = scaled(next_levels(after_pic), scale)        # the build is seen on a Next: a sprite in the ground's colour is not darker
     paths = {'before': os.path.join(out, name + '_before.png'), 'after': os.path.join(out, name + '_after.png'),
              'gif': os.path.join(out, name + '_flip.gif')}
     open(paths['before'], 'wb').write(png_bytes(b, w, h))
@@ -380,6 +385,14 @@ def selfcheck():
         if not c:
             print('FAIL looksbs: ' + msg)
             ok = False
+    import tempfile
+    ground = ula_picture(bytes(6144) + bytes([6 << 3]) * 768)               # yellow paper, and a sprite in the Next's yellow on it
+    with tempfile.TemporaryDirectory() as d:
+        write_pair(d, 'g', ground, draw_layer(bytearray(ground), {(0, 0): (182, 182, 0)}), 1)
+        write_pair(d, 'h', ground, ula_picture(bytes(6144) + bytes([6 << 3]) * 768, NEXT16, NEXT16), 1)
+        png = lambda n: open(os.path.join(d, n), 'rb').read()
+        want(png('g_after.png') == png('h_after.png') and png('g_before.png') != png('g_after.png'),
+             'a sprite in the ground\'s colour differs from the ground in the after picture, or the before picture lost the original\'s')
     # GIF: round trip through the reader, two pictures, 1 s each, loops; many colours force the reduction
     import random
     rnd = random.Random(5)
