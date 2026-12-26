@@ -1,0 +1,40 @@
+{
+ "id": "lesson.outline-is-paint-not-code",
+ "kind": "pitfall",
+ "claim": "Lay patterns out with the outline's 1-pixel margin, body, inside and outline as three palette entries: the outline then goes, comes or changes colour as pattern bytes alone, with the same tables, code and speed.",
+ "limit": "4-bit hardware sprites. Opaque tiles flush with the scenery are declared bare.",
+ "evidence": [
+  {
+   "game": "games/elevator_action.md",
+   "text": "Outline on and off were two layouts with their own boxes and picture tables, so the option differed in a hook page table and the patterns; as paint it is pattern bytes only.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "docs/ENGINE_CONTRACT.md",
+   "text": "The rule and its check: RECOLOUR roles, paint_figures, nexclash/figpaint.",
+   "shown_on": "simulator",
+   "quote": "body, inside, outline: an entry each"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "outline",
+  "margin",
+  "paint file",
+  "recolour",
+  "palette entry",
+  "pattern",
+  "toggle",
+  "No figure outlines"
+ ],
+ "enforced_by": [
+  "tools/doccheck.py",
+  "nexclash/figpaint.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1"
+ ]
+}

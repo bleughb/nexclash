@@ -5,6 +5,9 @@ NXC 1.7 (2026-12-16, "1.7"): a candidate and a test build in test/Gauntlet 1.7 n
 stamp is owed. Inputs (private): specnext reference/gauntlet and the front sheets (see "1.7"). Checks: selftest
 --game gauntlet / gauntlet_tape, doccheck.
 
+## New features
+- New feature: Steady speed (option)
+
 ## 1.7: the front end from the .nxb (2026-12-16)
 Jon, 2026-12-16: the five painted front-end pages go in a .nxb behind Painted scenery; without it, the game's own
 screens; playfield and panel stay in the base; paintings credited to Jon Attree. He asked for the line on by default;
@@ -190,6 +193,7 @@ Version 1.2 was played on a KS3. For 1.4, check the hero pointer and player prom
 - 2026-11-19 (owner): the slowdown "might be an opportunity to fix that in the nxc patch option": the steady build.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: live front end] Reuse the tape screen underneath transparent Layer 2 regions for selection and flashing. The same character picture needs separate centre states for player count and hero selection.
 - [local: projectile masks] Run the actual plotter on blank cells for its reference mask. The wide Gauntlet plotter advances C instead of D twice, so simply expanding consecutive source rows distorts its drawing.
 - [local: a clear's speed-up pays the pace] e_cl must run the clear at 28 MHz (its saved time pays for the tile

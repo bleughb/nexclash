@@ -5,6 +5,7 @@ A game module never patches SkoolKit itself and never takes these from another g
     replay_hook(hook)                    `with` block: hook(tracefile, context, fetch_count, pc) BEFORE each
                                          instruction of an rzxplay replay
     rw_simulator()                       Simulator class whose writes below 0x4000 are kept (slot 0/1 RAM pages)
+    contended_simulator(rw)              the same two classes with the ULA's waits told apart from the T count
     exec_frame(sim, n, exec_map, hook)   CSimulator.exec_frame with hook(fetch_count, pc) BEFORE each instruction
 
 Why: SkoolKit 10.2 (the one supported version, requirements.txt) calls its trace callback as (fetch_count, pc,
@@ -52,6 +53,116 @@ def _rw_simulator_():
 
 
 _rw_simulator = rw_simulator           # the name engines import
+
+
+_CONTENDED = {}
+CONTENDED, FREE = -1, -2               # what a port access waits for: marks in place of an address
+
+
+def contended_simulator(rw=False):
+    """The Simulator class (rw: rw_simulator()'s) whose instructions note how long the ULA makes them wait. Registers, memory and the
+    T counter stay to the bit as the plain class has them (contention_check()); the T waited are added to .waits. The caller sets .clock
+    before an instruction: the T since the last interrupt, 0 where nothing waits (another CPU speed, contention switched off).
+    .mmu: None on a 48K (0x4000-0x7FFF waits), else the Next's eight pages. The Next's rule, from the FPGA core's source (zxnext.vhd:
+    i_contention_en, mem_contend, port_contend): at 3.5 MHz only, NextReg 8 bit 6 = 0, with 48K timing the pages 10 and 11 at any slot,
+    and the ports of the ULA; the pattern of the waits is the 48K's. Not modelled: waits at an interrupt's own pushes, 128K / +3 timing."""
+    if rw in _CONTENDED:
+        return _CONTENDED[rw]
+    import skoolkit.cmiosimulator as cm
+    import types
+    with open(cm.__file__, encoding='utf-8') as f:
+        src = f.read()
+    flags = '(bit[registers[1] % 2][b][memory[hl]] & 0xD7) | ((registers[29] // 256) & 0x28)'       # BIT n,(HL): bits 3 and 5 of a register no other class has
+    for was, now, least in (('tm = registers[25] % frame_duration', 'tm = self.clock', 60), (flags, 'bit[registers[1] % 2][b][memory[hl]]', 1),
+                            ('class CMIOSimulator(Simulator)', 'class CMIOSimulator(_Base)', 1)) + ((('> 0x3FFF', '>= 0', 20),) if rw else ()):
+        if src.count(was) < least:
+            raise RuntimeError('SkoolKit cmiosimulator.py has no "%s": check requirements.txt' % was)
+        src = src.replace(was, now)
+    if rw:
+        base = rw_simulator()
+    else:
+        from skoolkit.simulator import Simulator as base
+    mod = types.ModuleType('sim_contended')
+    mod.__dict__.update(__name__='sim_contended', _Base=base)
+    exec(compile(src, 'sim_contended', 'exec'), mod.__dict__)
+    delays, first = mod.DELAYS_48K, 14335 - 23
+
+    class Contended(mod.CMIOSimulator):
+        def __init__(self, memory, registers=None, state=None, config=None):
+            self.clock, self.waits, self.mmu = 0, 0, None
+            super().__init__(memory, registers, state, config)
+
+        def contend_48k(self, t, timings):
+            mmu, waited = self.mmu, 0
+            for a, n in timings:
+                if a == CONTENDED or a >= 0 and (0x4000 <= a < 0x8000 if mmu is None else mmu[a >> 13] >> 1 == 5):
+                    d = delays[t]
+                    waited += d
+                    t += d
+                t += n
+            self.waits += waited
+            return 0
+
+        def io_contention_48k(self, port):
+            high = 0x4000 <= port < 0x8000 if self.mmu is None else self.mmu[port >> 13] >> 1 == 5
+            if port % 2:
+                return ((CONTENDED, 1),) * 4 if high else ((FREE, 4),)
+            return ((CONTENDED if high else FREE, 1), (CONTENDED, 3))
+    Contended.FIRST = first
+    _CONTENDED[rw] = Contended
+    return Contended
+
+
+def contention_check(rounds=40):
+    """[problems]: every opcode from random states, plain class beside contended_simulator()'s (registers, T and memory must agree), and the waits
+    of known instructions against the 48K's published pattern (6,5,4,3,2,1,0,0 T from T 14335)."""
+    import random
+    from skoolkit.simulator import Simulator
+    bad, rnd = [], random.Random(1)
+    plain = {False: Simulator, True: rw_simulator()}
+    for rw in (False, True):
+        sims = [cls([0] * 65536, {}) for cls in (plain[rw], contended_simulator(rw))]
+        for code in [(i,) for i in range(256)] + [(p, i) for p in (0xCB, 0xED, 0xDD, 0xFD) for i in range(256)] + [(p, 0xCB, 5, i) for p in (0xDD, 0xFD) for i in range(256)]:
+            if code[0] == 0x76:
+                continue                                    # HALT: every caller of ours has its own
+            for _ in range(rounds if len(code) == 1 else rounds // 8):
+                regs = [rnd.randrange(256) for _ in range(30)]
+                regs[12], regs[13], regs[24], regs[25], regs[26], regs[27], regs[28], regs[29] = rnd.randrange(65536), 0, 0x9000, 20000, rnd.randrange(2), 1, 0, 0
+                data = [rnd.randrange(256) for _ in range(4)]
+                got = []
+                for s in sims:
+                    s.registers[:] = regs
+                    for i, v in enumerate(code + tuple(data)):
+                        s.memory[0x9000 + i] = v
+                    s.clock = 20000
+                    s.opcodes[code[0]]()
+                    got.append((s.registers[:28], s.memory[:]) if _ == 0 else s.registers[:28])
+                if got[0] != got[1]:
+                    bad.append('contended_simulator(rw=%s): opcode %s differs from the plain class in more than its waits' % (rw, ' '.join('%02X' % x for x in code)))
+                    break
+        for s in sims:
+            s.memory[:] = [0] * 65536
+    s = contended_simulator()([0] * 65536, {})
+
+    def waits(pc, code, clock, hl=0x4000, mmu=None, a=0):
+        s.memory[pc:pc + len(code)] = code
+        s.registers[24], s.registers[6], s.registers[7], s.registers[0], s.mmu, s.waits, s.clock = pc, hl >> 8, hl & 255, a, mmu, 0, clock
+        s.opcodes[code[0]]()
+        return s.waits
+    next_mmu = [255, 255, 10, 11, 4, 5, 0, 1]
+    for what, got, want in (
+            ('NOP at 0x5000 from T 14335', [waits(0x5000, [0], 14335 + i) for i in range(8)], [6, 5, 4, 3, 2, 1, 0, 0]),
+            ('NOP at 0x9000', waits(0x9000, [0], 14335), 0),
+            ('LD (HL),A to the screen from 0x9000', waits(0x9000, [0x77], 14335), 2),
+            ('the same with nothing to wait for (clock 0)', waits(0x9000, [0x77], 0), 0),
+            ('the same in the border below the screen', waits(0x9000, [0x77], 60000), 0),
+            ('OUT (254),A: its ULA access 8 T later', waits(0x9000, [0xD3, 0xFE], 14335), 6),
+            ('the Next: LD (HL),A at 0xC000, bank 0 there', waits(0x9000, [0x77], 14335, 0xC000, next_mmu), 0),
+            ('the Next: LD (HL),A at 0xC000, page 10 there', waits(0x9000, [0x77], 14335, 0xC000, next_mmu[:6] + [10, 11]), 2),
+            ('the Next: LD (HL),A at 0x4000, another page there', waits(0x9000, [0x77], 14335, 0x4000, [255, 255, 40, 41, 4, 5, 0, 1]), 0)):
+        if got != want:
+            bad.append('contended_simulator: %s waits %s, want %s' % (what, got, want))
+    return bad
 
 
 def exec_frame(sim, n, exec_map=None, hook=None):

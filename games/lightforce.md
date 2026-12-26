@@ -18,6 +18,10 @@ checklist".
 Open work: colour sheets and recolour (patterns are made at run time: `patch.runtime-colour-map`); a second
 recording; the emulator pace / flicker checks (docs/CHECKS.md: not run).
 
+## New features
+- New feature: In-game menu: press G and H together in play
+- New feature: Spanish text (option Language)
+
 ## Snapshot (0b)
 48K. PC 0x0038 with 0xAE0C on the stack: the title's HALT loop under IM 1, I = 0xE3. `inspect` warns "loader
 snapshot"; it is not one (the BASIC line is a leftover).
@@ -217,6 +221,7 @@ their own (attribute 0x38) and show the ground's paper: a sprite needs one colou
 - 2026-12-07 stage 3 (refreshed to main 6e643db8; in-game menu, original-graphics build, Spanish; whole reads: asm/pause/runtime.inc, docs/PAUSE-MENU.md; full run and stamp repeated; no commit): usage not found (no Claude Code transcript for this folder: --usage TEXT).
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.exact-silhouette-from-plotter-run: the two-canvas run was the unit cases' truth and found three faults
   the replay shared with its own reading: graphic bits outside the mask are ink, the masked top clip starts at the
   first row, the clip offset counts bytes as plotted] demonstrated, 361 positions.
