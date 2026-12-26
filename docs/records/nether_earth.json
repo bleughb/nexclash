@@ -547,14 +547,14 @@
  },
  "mark": {
   "mark": "bronze",
-  "version": "1.0",
-  "date": "2026-12-22",
+  "version": "1.1",
+  "date": "2026-12-26",
   "by": "set",
   "evidence": {
    "who": "owner",
-   "date": "2026-12-22",
+   "date": "2026-12-26",
    "machine": "KS3",
-   "build": "61a2425aacff5ea8f4cbe2511ad011f3",
+   "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
    "output": "sprites"
   },
   "rules": {
@@ -588,6 +588,19 @@
      "sprites": "61a2425aacff5ea8f4cbe2511ad011f3"
     },
     "sources": "03c6d61ad79c28d9"
+   },
+   {
+    "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "daf7cfc429ce9ed8a24fd62c16ff3baf"
+    },
+    "sources": "14108d97878b6882",
+    "note": "the other games play ok and should have a full pass"
    }
   ],
   "history": [
@@ -623,7 +636,17 @@
     "version": "1.1",
     "date": null,
     "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
-    "note": "the original's speed in busy scenes"
+    "note": "the original's speed in busy scenes",
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
+     "output": "sprites"
+    }
    }
   ]
  }

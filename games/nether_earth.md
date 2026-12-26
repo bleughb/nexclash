@@ -6,6 +6,7 @@ Techniques: none (no card: a one-sprite-per-plot conversion of the figure caller
 Stage: B3 replay passed 2026-12-21 (Stage log); played on a KS3 by the owner 2026-12-22, build 61a2425a. Next: a measured look of this build, then a later rebuild with fixed figure colours and the paint parts (a rebuild is untested on hardware again). Inputs: nether_earth.z80 (sha256 10e86419dfc5), nether_earth.rzx (92dd3cc4a0b6, 16725 frames, first 15000 surveyed). Start with: `python tools/marks.py flags nether_earth`.
 
 ## Hardware
+- 2026-12-26, KS3, nether_earth_sprites.nex daf7cfc429ce9ed8a24fd62c16ff3baf (1.1): pass. Owner, of nine games: "the other games play ok and should have a full pass".
 - 2026-12-22, KS3, nether_earth_sprites.nex 61a2425aacff5ea8f4cbe2511ad011f3: pass. Owner: "nether earth plays well".
 - Rule stamp: B2 passed with the build before the sprite reuse (16fa32a2), so no rule is shown met. Its "no `No figure outlines` option" is that run's: this build makes the option (not board-tested).
 - Kept as tested: figure colours counted from the screen cells (`- Default 4:`), against the fixed-colour rule of 2026-12-22.
