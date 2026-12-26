@@ -37,7 +37,7 @@ Layers - never mix their facts:
   $NEXCLASH_REFERENCE or ../specnext/reference (nexclash/common.py); shared files once in _common/.
   Each record (docs/records/<game>.json) names its files (path + MD5); selftest refuses a wrong MD5.
 - What a build reads (records `modules` / `data`): engines read their own docs/profiles/<game>.json
-  (chuckie, wally2, rainbow_z80n, commando); the TID / Dizzy profiles in docs/profiles are documentation
+  (chuckie, wally2, commando); the TID / Dizzy profiles in docs/profiles are documentation
   of identify()'s result (builds recompute them; dizzy5_spellbound_dizzy.json feeds only the Dizzy V
   asm check); build.py reads nexclash/templates.json; nexclash.py reads nexclash/evidence.json
   (TID stack evidence) only when analysing, not in a `--decisions` rebuild.

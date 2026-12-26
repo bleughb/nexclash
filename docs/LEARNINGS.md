@@ -627,7 +627,7 @@ Grouped by question; add a new lesson to its group.
   its fade reads NextZXOS's ROM3 on the Next (6,423 bytes differ; ROM paths, 2026-11-04).
 
 ## 2.3 Our toolkit (nexclash) and host tools
-- A verifier that under-counts T hides beam races: Rainbow's first engine had its own NEXTREG handlers cost 0 T, so its
+- A verifier that under-counts T hides beam races: Rainbow's first NEXTREG handlers cost 0 T, so its
   simulated raster line ran early and never hit the 255 -> 256 crossing between rsafe's $1E and $1F
   reads (Open 1b); rainbow_z80n with z80n.install (20 / 17 T) hit it in the first 2000 frames
   (2026-10-21) and its "frames over 20 ms" rose from none to 2 in rainbownew. Time every instruction

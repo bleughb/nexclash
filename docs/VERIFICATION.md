@@ -393,7 +393,7 @@ records-driven selftest. No game output changed.
   -> that game only; z80tonex.py -> every game rebuilt, representatives re-verified.
 
 ## Rainbow Islands, Z80N version (128K, engine `rainbow_z80n`) - 2026-10-22
-Fork of engine `rainbow` (cf017271, now deprecated) onto nexclash/z80n.py, Z80N hooks (13 SWAPNIB,
+Fork of engine `rainbow` (cf017271, removed) onto nexclash/z80n.py, Z80N hooks (13 SWAPNIB,
 2 MIRROR A, 2 ADD HL,A) and the rsafe raster pair read (Open 1b). Before the hook changes the fork
 rebuilt 7ac543fb / cf017271 / c16751b0 byte for byte. `selftest.py --game rainbow_z80n --verify
 --stamp`: PASSED - rainbow.rzx 7,178 frames / 2,216 renders and rainbownew.rzx 11,799 frames / 3,530
