@@ -63,7 +63,7 @@
   },
   "sprites_nooutline": {
    "file": "mad_mix_game_nooutline.nex",
-   "md5": "67a8f4d79a3bfd32c40677a290d4bb8d"
+   "md5": "99624a01f1adcd1f999deb93adf558ca"
   }
  },
  "repro": [],
@@ -77,6 +77,50 @@
  },
  "checks": [
   "asm2profile:mad_mix_game"
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0002",
+   "to": "0x0004",
+   "why": "read as data by one instruction only, 0x83C4 XOR (HL) of the game's random numbers (seed 0x6035, R), over the whole recording; the Next's own ROM has other bytes here, so the ghosts choose by other random numbers. Random choices only; the game runs no ROM code"
+  },
+  {
+   "image": 1,
+   "from": "0x0006",
+   "to": "0x0007",
+   "why": "as the first range: random numbers, 0x83C4"
+  },
+  {
+   "image": 1,
+   "from": "0x0013",
+   "to": "0x0014",
+   "why": "as the first range: random numbers, 0x83C4"
+  },
+  {
+   "image": 1,
+   "from": "0x0018",
+   "to": "0x001A",
+   "why": "as the first range: random numbers, 0x83C4"
+  },
+  {
+   "image": 1,
+   "from": "0x0020",
+   "to": "0x0022",
+   "why": "as the first range: random numbers, 0x83C4"
+  },
+  {
+   "image": 1,
+   "from": "0x004B",
+   "to": "0x004C",
+   "why": "as the first range: random numbers, 0x83C4"
+  },
+  {
+   "image": 1,
+   "from": "0x0067",
+   "to": "0x0073",
+   "why": "as the first range: random numbers, 0x83C4"
+  }
  ],
  "techniques": [
   {

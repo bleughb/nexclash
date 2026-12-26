@@ -23,7 +23,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Metabolis (metabolis): `metabolis_sprites.nex` f120facd7d0b2f40f9a58765a0dba0e0, `metabolis_sprites_loading.nex` 276d0146b6bdf48f1e581b20336392e1; verified never
 - Match Point (match_point): `match_point.nex` 7abaa4ed0ce7e9404cb6a8107e32141f, `match_point_sprites.nex` 0c3209d80bf309ff264a535629c4fdc5; verified 2026-12-12
 - Majikazo (majikazo): `majikazo.nex` a93d8daee95fff11ca5bb209fcd9e289, `majikazo_sprites.nex` 6ed402a2c3ec76a024a89938ab03c7e8; verified 2026-12-13
-- Mad Mix Game (128K) (mad_mix_game): `mad_mix_game.nex` 84d156666f2dc98d6de3fc9e7f73f23c, `mad_mix_game_sprites.nex` 383243b1f20f9d5c69705180c6b83125, `mad_mix_game_nooutline.nex` 67a8f4d79a3bfd32c40677a290d4bb8d; verified never
+- Mad Mix Game (128K) (mad_mix_game): `mad_mix_game.nex` 84d156666f2dc98d6de3fc9e7f73f23c, `mad_mix_game_sprites.nex` 383243b1f20f9d5c69705180c6b83125, `mad_mix_game_nooutline.nex` 99624a01f1adcd1f999deb93adf558ca; verified never
 - Marsport (48K) (marsport): `marsport.nex` 600b9062f210262b5570c3902fb6d9ff, `marsport_sprites.nex` 2ba0920827cb24c1348dd848b3a08e9c, `marsport_nooutline.nex` 0c0bd5232cf0f439305f22056850b841; verified 2026-12-25
 - Mercenary: Escape from Targ (48K) (mercenary): `mercenary.nex` 9b4c691f5c84a6394d4900795509d395, `mercenary_sprites.nex` 3b9567f43a03c2337dc6c68e5a4d8734, `mercenary_fast.nex` 197c90a5deffc6315fec1d42e739ffa0; verified never
 - Mikie (48K) (mikie): `mikie.nex` 6b3e4b8f38e00039800e50fbce5723e3, `mikie_sprites.nex` 77b677a53dec4d8eaf7ba652ba1b5140; verified 2026-12-21
