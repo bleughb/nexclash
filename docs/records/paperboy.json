@@ -151,10 +151,19 @@
   {
    "application": "paperboy.commit",
    "check": "sprites, palettes, picture and beam against the original's own drawing at every copy",
-   "scope": "the recording",
+   "scope": "the first 20,000 of 41,850 frames of the recording",
    "evidence": "games/paperboy.md#results",
    "status": "pass",
    "build": "ec9d7d49"
   }
- ]
+ ],
+ "speed": {
+  "build": "ec9d7d49b153c0204e52371de48421ff",
+  "pace": 1.0013,
+  "worst": 0.9987,
+  "how": "emulator (JNext), 500 updates in lockstep against paperboy.nex, the same keys",
+  "frames": 2592,
+  "updates": 500,
+  "date": "2026-12-26"
+ }
 }

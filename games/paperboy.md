@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.restore-speed`, `patch.preserve-r`, `patch.tail-restore`
 
 ## Next session
-Stage: B2. Engine nexclash/paperboy.py, asm/paperboy_hooks.asm, docs/sites/paperboy.json. Inputs: Paperboy (1986)(Elite Systems) [2].z80 sha256 73a0e4436b7c, rec.rzx sha256 9aee940057e3 (41850 frames, a person, the first 15000 surveyed plus aimed search). Start with: `python tools/runner.py -d FOLDER next`.
+Next: a hardware round (B3's full replay of 41,850 frames was not made). Engine nexclash/paperboy.py, asm/paperboy_hooks.asm, docs/sites/paperboy.json. Inputs: Paperboy (1986)(Elite Systems) [2].z80 sha256 73a0e4436b7c, rec.rzx sha256 9aee940057e3 (41850 frames, a person).
 
 ## Snapshot and start (0b)
 48K; PC 53218 (0xCFE2); IM 2, DI, I = 0xF2; up to 2 bytes below the interrupted SP; border 0. Plain: Paperboy (1986)(Elite Systems) [2].nex: tail 53 bytes at 0x5B00, put back from the alt ROM before the game starts (0x6CD0, named free after 15,000 frames, is a picture read at frame 15551; 0xF540 is free but a tail must end below 0xC000); 0x5B00-0x5BFF kept (186 bytes the game reads there, first 0x5B26); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -11,7 +11,7 @@ Stage: B2. Engine nexclash/paperboy.py, asm/paperboy_hooks.asm, docs/sites/paper
 - File: the [2] snapshot of the folder is used: the recording holds 157/159 of its chunks and differs from it in 2 bytes; the other listed snapshot differs in 4094 bytes (130/158).
 - Start keys (dry run, original): menu shows `0 start game, 1 select keyboard/Sinclair`; `1 then 0` selects Sinclair and starts (6 left, 7 right, 8 down, 9 up, 0 throw). The recording presses the same.
 - Pace start: 20-23:1; 60-70:0
-- Pace keys: 7 9 0 6 8
+- Pace keys: 9, 0
 - Pace pass: 0xBB72
 
 ## Suitability and coverage (stage 0)
@@ -66,6 +66,7 @@ Stage: B2. Engine nexclash/paperboy.py, asm/paperboy_hooks.asm, docs/sites/paper
 - Attribute squares: none: the window's colours never change in play
 - Items: the bundle of papers is a figure of its own shape; papers in the bag (0xC628) are panel
 - Painting: each of 16 figure kinds has a palette of its own: entry 1 body, 2 inside, 3 outline, 4-15 free (12). Every picture has patterns of its own and a margin of 1 pixel all round, outline or not. A paint file changes patterns and palettes of the finished .nex only (`recolour`); no colour is written in play
+- New feature: no stray dots at the left edge or on a first paper
 - NXC options: "No figure outlines" (pattern data only), "White paperboy" (one palette byte)
 - Clean scenery: possible: it is saved each pass (see Design, plot)
 - Smooth redesign: possible: scrolls by dots, diagonally: 1, 2 or 4 dots left and down a pass (by the boy's speed, 0xCCA1), 7 to 16 passes a second; 0xED6B turns the rows, 0xEDBD moves them; the level drawer is 0xEA38 with the map at 0x8CD0 (28 bytes a row, pointer 0xEABE) and tiles 0x5B1E / 0xF600; writers of the play area: 0xEA8F, 0xEAC4, 0xEC02, 0xC67E (start of a day), 0xBBCC; nothing reads the picture back. Step 2 (street on a Layer 2 that the hardware scrolls, figures gliding between passes) looks possible because the clean street and all positions are known at each copy; step 3 is not needed
@@ -121,7 +122,20 @@ Stage: B2. Engine nexclash/paperboy.py, asm/paperboy_hooks.asm, docs/sites/paper
 - Controls: keyboard, Sinclair, cursor, Kempston by 1 on the menu (0xD0F2): kept.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## Results
+- Replay check, first 20,000 of 41,850 frames: 4,062 copies, 8,196 figures and 1,385 lying ones, 1,728,952 sprite pixels against the original's own drawing: identical. Most sprites 18. No copy begins inside the window. 9 of 9 planted faults caught. The whole recording was not replayed.
+- Differences by design: outline and trimmed pixels (12,095); 4 just-thrown papers shown as a paper, where the original draws 8 stray bytes.
+- Unit cases: every picture inside and at the edges (342), 24 random passes at the four scroll speeds, one painted map.
+- Visible colour: method: the build's picture against the original's cells at every copy; cells checked 66,094; cells still holding a figure colour 0; in the original: none are written for figures (they take the street's colours), so 0 there too.
+- Hook cost, T a call (original's drawing / build's hook): figure 11 / 4,003, copy 60,282 / 54,274 with its wait, street 13 / 849, move 13 / 663, clear 10 / 477.
+- Speed (JNext, 500 updates, game state equal at every update): 1.0013 of the original; worst 20 updates 0.9987.
+- JNext, beside the original with the same keys: same street and play at five moments; boy bright cyan, van magenta, bundle yellow, papers white; nothing left behind.
+- OverSpec: starts and plays over 1,500 frames; the boy rides on, the score goes from 0 to 500, papers are used up; van and bundle in their colours.
+- Divergence check: 245 passes, none; the time over its strict windows 0.993 of the original.
+- Painting proof: the boy in five colours, his outline white, the van without an outline, by a paint file on the finished file: 258 copies over 2,000 frames, no fault.
+
 ## Lessons
+- [local: the free precheck names it at once, run it before B1's check too] failed: keys with spaces in the Pace keys line are read as one unknown key; the hook differential, the pace and the look then compare nothing. Commas
 - [local: measured per kind of figure in this game's street, in the shared design check from now on] failed: the design gave the van green; in the original the road's cells are magenta for it alone. Found in the first emulator picture at B1; a table of the colour under each kind's own dots shows it before any hook
 - [card: patch.tail-restore] worked: no free place below 0xC000 for the start-up tail; at 0x5B00, put back from the alt ROM
 - [local: a paint margin planned before the tables were written, first tried on this game] worked: 1 pixel of room round every picture cost no more sprites here (113 patterns against 106 cut to the ink), because each picture is cut into tiles anew
@@ -151,3 +165,4 @@ Stage: B2. Engine nexclash/paperboy.py, asm/paperboy_hooks.asm, docs/sites/paper
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design: sprites from a list of plots, clean street copied at one moment).
 - 2026-12-26 stage B1 (hooks, engine, three builds; van magenta, boy cyan, paint margin added to the design).
+- 2026-12-26 stage B2 (record; 20,000 frames identical, 9 planted faults caught, speed 1.0013, JNext and OverSpec pictures).
