@@ -346,7 +346,7 @@ class Next(hooklib.NextModel):
         self.sim.memory[:] = flat
         self.slots = dict(self.HOME)
         self.kept = {}
-        self.events = []
+        self.events.clear()
 
     def nextreg(self, reg, v):
         hooklib.NextModel.nextreg(self, reg, v)
