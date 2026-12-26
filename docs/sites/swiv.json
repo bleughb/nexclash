@@ -1,0 +1,249 @@
+{
+ "game": "swiv",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xBDC9",
+   "bytes": "f5c5e60701fd7fed7932d075c17db8d2edbd",
+   "mask": "ffffffffffffffffffffffffffffffffffff",
+   "note": "the one figure plotter: PUSH AF / PUSH BC / AND 7 (the picture's bank) / page it in. In: A bits 0-2 the picture's bank, 3-5 the bank to leave, 7 put the ground back; DE picture, H column, L line from the foot, B rows, C bytes. Patched: JP to the hook"
+  },
+  {
+   "name": "local.plotter.exit",
+   "addr": "0xBF0F",
+   "bytes": "e6380f0f0f01fd7fed7932d075c9",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "the plotter's way out: the bank to leave from A bits 3-5, RET (read only)"
+  },
+  {
+   "name": "local.shots.draw",
+   "addr": "0xCE67",
+   "bytes": "3aecb1b7280e21f1b4fd217ad0dd",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "the three lists of shots put into the buffer by XOR, and the same call again after the copy takes them out. Patched: JP to the hook (nothing drawn)",
+   "bank": 1
+  },
+  {
+   "name": "local.screen.copy",
+   "addr": "0xC0E2",
+   "bytes": "ed73ceb2f331f5b72ac2b206c011080019d14aed",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "the buffer to the screen, 192 lines of 24 bytes: LD (n),SP / DI / LD SP,table. Patched: JP to the hook",
+   "bank": 1
+  },
+  {
+   "name": "local.copy.done",
+   "addr": "0xC12C",
+   "bytes": "2a14b2232214b23afcb1b7c02ac2b211",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "after the copy: the distance counted, the view one line up",
+   "bank": 1
+  },
+  {
+   "name": "local.restore",
+   "addr": "0xC15F",
+   "bytes": "ed73ceb2f321d5b55e237eb328765623",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the ground put back under the figures drawn (read only: its list stays empty of sprites)",
+   "bank": 1
+  },
+  {
+   "name": "local.fade.step",
+   "addr": "0x6E5B",
+   "bytes": "060776b7f26c6e3c10f9",
+   "mask": "ffffffffffffffffffff",
+   "note": "the fade between pages: LD B,7 / HALT / OR A, once a frame. Patched: JP to the hook (the sprites' window follows the last black row)"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x6480",
+   "bytes": "2100401101407501ff1aedb0c9",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the screen emptied: LD HL,0x4000 / LDIR. Patched: JP to the hook (sprites off)"
+  },
+  {
+   "name": "local.gameover.column",
+   "addr": "0x64D6",
+   "bytes": "7a2f577bed445f2b0e18d97a2f577bed",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "game over: two columns, one from each side, are black: LD A,D / CPL / LD D,A. Patched: JP to the hook (the sprites' window closes with them)"
+  },
+  {
+   "name": "local.tape.load",
+   "addr": "0x6356",
+   "bytes": "01fd7f3e0732d075ed79f3af3201ea3d",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the tape loader for the two blocks of the area wanted. Patched: JP to the hook (the blocks from Next memory)"
+  },
+  {
+   "name": "local.interrupt",
+   "addr": "0xB0B0",
+   "bytes": "f53aaeb2b72004f1fbed4dc53ad075f5",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the interrupt handler: nothing but EI / RETI in play, the music on the pages (read only)"
+  },
+  {
+   "name": "local.table.lines",
+   "addr": "0xB7F5",
+   "bytes": "00400041004200430044004500460047",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "data: the screen address of each of the 192 lines",
+   "kind": "data"
+  },
+  {
+   "name": "local.var.or_only",
+   "kind": "value",
+   "value": "0xB1F7",
+   "note": "1: the plotter draws the ink by OR, no mask"
+  },
+  {
+   "name": "local.var.view",
+   "kind": "value",
+   "value": "0xB2C2",
+   "note": "the view's first byte in the ring, less 4"
+  },
+  {
+   "name": "local.var.sp",
+   "kind": "value",
+   "value": "0xB2CE",
+   "note": "the game's SP while a routine uses it for data"
+  },
+  {
+   "name": "local.var.page",
+   "kind": "value",
+   "value": "0x75D0",
+   "note": "the game's copy of port 0x7FFD"
+  },
+  {
+   "name": "local.var.area",
+   "kind": "value",
+   "value": "0x75CE",
+   "note": "the area, 1 to 4"
+  },
+  {
+   "name": "local.var.colour_list",
+   "kind": "value",
+   "value": "0xB2D6",
+   "note": "where the list of ground colours stands: words distance, strip of 24 colours"
+  },
+  {
+   "name": "local.var.colour_row",
+   "kind": "value",
+   "value": "0xB1F9",
+   "note": "the row a new ground colour has come to: 192 lines counted down, 0 none"
+  },
+  {
+   "name": "local.colour.areas",
+   "kind": "value",
+   "value": "0x7B20",
+   "note": "the first colours of each area, 32 bytes an area"
+  },
+  {
+   "name": "local.var.fade_way",
+   "kind": "value",
+   "value": "0x6E66",
+   "note": "the fade's step, 6 downwards, 8 upwards"
+  },
+  {
+   "name": "local.shots.own_count",
+   "kind": "value",
+   "value": "0xB1EC",
+   "note": "own shots"
+  },
+  {
+   "name": "local.shots.enemy_count",
+   "kind": "value",
+   "value": "0xB1EE",
+   "note": "enemies' shots"
+  },
+  {
+   "name": "local.shots.homing_count",
+   "kind": "value",
+   "value": "0xB1EF",
+   "note": "homing shots"
+  },
+  {
+   "name": "local.shots.own",
+   "kind": "value",
+   "value": "0xB4F1",
+   "note": "own shots: 4 bytes each, x in steps of 2 dots (0xFF free), line, direction, kind"
+  },
+  {
+   "name": "local.shots.enemy",
+   "kind": "value",
+   "value": "0xB599",
+   "note": "enemies' shots"
+  },
+  {
+   "name": "local.shots.homing",
+   "kind": "value",
+   "value": "0xB5C9",
+   "note": "homing shots"
+  },
+  {
+   "name": "local.shots.pictures",
+   "kind": "value",
+   "value": "0xD07A",
+   "note": "three tables of four picture addresses: own, enemies', homing"
+  },
+  {
+   "name": "local.tape.name_a",
+   "kind": "value",
+   "value": "0x781A",
+   "note": "where the loader puts 200 bytes of the second block"
+  },
+  {
+   "name": "local.tape.name_b",
+   "kind": "value",
+   "value": "0xB3D2",
+   "note": "where it puts 180 bytes"
+  },
+  {
+   "name": "local.tape.name_c",
+   "kind": "value",
+   "value": "0xB3A5",
+   "note": "where it puts 45 bytes"
+  },
+  {
+   "name": "local.free.stub",
+   "kind": "value",
+   "value": "0x5C00",
+   "note": "unused by the game to 0x5D09: the hooks' entries"
+  },
+  {
+   "name": "local.free.tail",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "unused by the game: the start-up tail, then more entries"
+  },
+  {
+   "name": "local.var.player",
+   "kind": "value",
+   "value": "0xB295",
+   "note": "the first player's line, counted from the foot (0xB296: x in steps of 2 dots)"
+  },
+  {
+   "name": "local.var.jeep",
+   "kind": "value",
+   "value": "0xB297",
+   "note": "the second player's line, counted from the foot (0xB298: x)"
+  },
+  {
+   "name": "local.pictures.make",
+   "addr": "0x6EFF",
+   "bytes": "3ace753d87874f0600215679095e2356",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "makes bank 3's pictures of the area (0x75CE) from banks 4 and 6 (run at the build, read only)"
+  },
+  {
+   "name": "local.pictures.call",
+   "addr": "0x6296",
+   "bytes": "cdff6e06bfc5cd8abc",
+   "mask": "ffffffffffffffffff",
+   "note": "the call of it at the start of an area; its return address ends the run at the build"
+  }
+ ]
+}
