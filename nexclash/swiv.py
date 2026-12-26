@@ -875,6 +875,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
             ex[key].append((start + frame[0],) + tuple(detail))
 
     def on_pc(pc, sim):
+        if pc == TAPE and not patch.blocks:     # no tape in the build: the site is the original's, which waits for its tape
+            c['tape asked for, as in the original'] += 1
+            return
         mem, R = sim.memory, list(sim.registers)
         banks, o7 = mem.banks, mem.o7ffd
         now = frame[0] * FRAME_T + R[25]
