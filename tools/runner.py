@@ -1398,6 +1398,22 @@ def _player_sheet(ctx):
     return None
 
 
+def _design_check(ctx):
+    """A1: the design as data (FOLDER/design/design.json) through the quick steps of nexclash/designcheck.py. A run started before the
+    step existed has no such file: its report says so and nothing stops."""
+    if ctx.get('preview'):
+        return None
+    say = ctx.setdefault('report', []).append
+    if not ctx['run'].get('design_file') or bulkmode.no_sprite_route(_notes(ctx) or ''):
+        say('DESIGN CHECK: not asked for: %s' % ('this route converts no figure' if ctx['run'].get('design_file') else 'the run began before the step'))
+        return None
+    from nexclash import designcheck
+    why = designcheck.stage(ctx['rundir'], _notes(ctx) or '', [r for r in [ctx['run'].get('rzx')] if r], lambda t: say('DESIGN CHECK: ' + t))
+    if why:
+        raise Need('design check: ' + why)
+    return None
+
+
 def _player_colour_answered(ctx, ans):
     """The player's colour in the user's answer and in the notes are the same; no word about it keeps the notes' default."""
     from nexclash import playercolour, playersheet
@@ -2501,6 +2517,8 @@ FIGURE_LINES_B2 = ('the figure lines of the Patch plan are readable and the buil
 
 PLAYER_SHEET_STEP = ('the player\'s colour as a picture: FOLDER/design/player_colours.png from the notes\' `- Player figure:` line (this game\'s moment, '
                      'the player in each colour offered); no sheet: the report says why; never a stop')
+DESIGN_CHECK_STEP = ('the design as data, FOLDER/design/design.json (docs/DESIGN_CHECK.md), checked over the recording: a missing fact or a FAULT stops '
+                     'the stage, each CANNOT SAY has its `- Design check STEP: <what you found>` line in the notes')
 
 
 def _figure_lines(ctx):
@@ -2529,6 +2547,7 @@ def a1(ctx):
             Step(COLOUR_RULE_STEP, fn=_colour_rule),
             Step(FIGURE_LINES_STEP, fn=_figure_lines),
             Step(PLAYER_SHEET_STEP, fn=_player_sheet),
+            Step(DESIGN_CHECK_STEP, fn=_design_check),
             Step('bulk: the standing answers cover every question this design raises (`Design asks:`, `Question:` lines), recorded as '
                  '`Approved by standing answers of DATE (sha256 ...)`; else the game parks with the question (exit 4, FOLDER/QUESTIONS.md)',
                  fn=_a1_standing) if bulk else
@@ -4810,7 +4829,7 @@ def cmd_init(a, stages):
             os.rmdir(folder)
         return 2
     run = {'game': a.slug, 'path': a.path, 'stage': start, 'attempts': {k: 0 for k in stages}, 'fails': {},
-           'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
+           'design_file': True, 'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
            'snapshot': os.path.abspath(a.snapshot) if a.snapshot else None, 'rzx': os.path.abspath(a.rzx) if a.rzx else None}
     if (a.snapshot, a.rzx) != given:
         run['given'] = [os.path.abspath(g) for g in given if g]      # what the user handed in; `snapshot` / `rzx` were made from it
@@ -6571,6 +6590,9 @@ def selfcheck_bulk():
             want(need(_player_sheet, ctx) is None and 'cannot be told' in str(ctx['report']) and 'in words' not in str(ctx['report']),
                  'bulk A1: an unknown player figure stopped it, was not said, or was to be asked of the user')
             want(need(_player_sheet, dict(ctx, run=dict(run, mode='single'))) is None and 'in words' in ctx['report'][-1], 'single A1: no sheet, and nobody told to ask')
+            dc = dict(ctx, report=[], run=dict(run, rzx=None))
+            want(need(_design_check, dc) is None and 'began before' in str(dc['report'])
+                 and 'design.json' in str(need(_design_check, dict(dc, run=dict(dc['run'], design_file=True)))), 'A1: the design file is asked of a new run only')
             got = need(_a1_standing, ctx)
             ctx['run'] = run = load(rd)
             text = open(notes, encoding='utf-8').read()
