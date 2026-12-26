@@ -1,7 +1,7 @@
 # Engine contract
 
 Start with tools/templates/verify_contract.py (CMP_R, measured coverage, stable case reruns).
-Exact where cheap; evidenced exceptions: PLAYBOOK 6. Supplied-R replay also needs natural-play validation.
+Exact where cheap (exceptions: PLAYBOOK 6). Supplied-R replay also needs natural-play validation.
 
 ## Files (one game = one engine; CLAUDE.md "Keep changes additive")
 nexclash/<engine>.py, asm/<engine>_hooks.asm, docs/profiles/<record>.json (hook hex + symbols, from
@@ -26,7 +26,7 @@ REQUIRED, painting (owner; older: docs/paint_legacy.json; `NO_SPRITES = True`: `
 |---|---|
 | `RECOLOUR = {...}` + `recolour(nex_bytes, cmap)` | one colour + pattern table per figure type a paint file replaces (COLOURS.md) |
 | `RECOLOUR['roles']`, `paint_figures(nex)` | figpaint.py: body, inside, outline: an entry each, a run-time colour only in its part's, the rest for paint; 1 pixel margin round EVERY figure, outlined or not (over 128 sprites / patterns, pace under 0.96: numbers to the owner); gives the outline on/off option |
-| `COLOURS`, `colour_identity(peek)` (+ `nex_peek` 128K) | map path (`recolour.build_colours_path`); its meaning (COLOURS.md) |
+| `COLOURS`, `colour_identity(peek)` (+ `nex_peek` 128K) | map path (`recolour.build_colours_path`); its meaning |
 | `scenery_map(peek)` | attribute + tile map for a later Layer 2 paint (`= scenerypaint.ula_map`) |
 
 OPTIONAL:

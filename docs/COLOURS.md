@@ -1,17 +1,17 @@
 # Colour sheets and recolour (PLAYBOOK stage 3-4; read when you build or read back a sheet)
 
 Sheets, read-back, `recolour` and painter (PLAYBOOK 3b). Send sheets with the first
-sprite build (stage 3); the user can then repaint without rebuilding the engine.
+sprite build (stage 3); the user can repaint without a rebuild.
 
 - PALETTE STANDARD (Jon 2026-11-07; .nxc COLOUR-STANDARD.md). Nothing breaks for painters: sheet rules
   unchanged; new sheets pick colours from the master palette, the Next's standard 256 (RRRGGGBB;
   `nexclash/master_palette.py`, with the nearest master). Shades cost no
   speed or memory, colours per figure do (15 per 4-bit sheet, the norm; 8-bit or Layer 2 when needed). Default mode: the Spectrum's colours, all in the master. A shade outside it where it
-  matters: say so in the patch notes. Existing games keep their colours until their next update;
-  `tools/palette_check.py` lists them (warns, never fails).
+  matters: say so in the patch notes. Older games keep theirs until their next update;
+  `tools/palette_check.py` lists them (warns).
 
 - COLOUR SHEET - every game from Midnight Resistance on (Dean, 2026-10-13). The user paints the colours.
-  - What to send (Dean 2026-10-14; rules of 2026-10-19, ALL games):
+  - What to send (ALL games):
     - `<game>_PAINTING_SPRITES.png`: the fewest WHOLE figures that show every graphics byte
       (`coloursheet.choose`, then `write(..., unique=False)`), in the colours the build draws today.
       Shared pixels use one map entry: `read` prefers a changed copy over an unchanged
@@ -27,7 +27,7 @@ sprite build (stage 3); the user can then repaint without rebuilding the engine.
       side, or a figure next to a thrown weapon, were merged.
     - "Every level": the recordings must reach every level, boss and collectable; cut a whole-game
       playthrough into one RZX per level (`rzx.scan` / `rzx.cut`, replay with `rzx.trace`: LEARNINGS).
-      Report coverage per level (graphics bytes drawn vs the level's data): a gap visible, not guessed.
+      Report coverage per level (graphics bytes drawn vs the level's data): a gap visible.
   - Sheet rules (Dean): 1:1 (one PNG pixel = one Spectrum pixel), multi-part figures JOINED as the game draws them, a row of 8x8 swatches of the sprite
     palette at the top, no text. 4bpp uses 1-15. For a wide palette, `all_swatches=True` wraps swatches.
     "Paintable only": inside a figure's box only
@@ -63,10 +63,9 @@ sprite build (stage 3); the user can then repaint without rebuilding the engine.
 - FIGURE PARTS (owner 2026-12-26: "it's essentially just painting"; nexclash/figpaint.py). Beside "entries" the colours json may
   hold "figures": {"*": {"outline": 0}, "agent": {"outline": 9, "inside": 4, "body": 12}}: '*', a kind or kind:picture; entries
   1-15, outline 0 = none, a number adds one where the margin is. A run-time colour (level, room) follows its own entry only: give
-  the part a free one and it stays fixed. Several body colours: "entries" per pixel. `recolour BUILD.nex MAP.json` applies it.
+  the part a free one and it stays fixed. Several body colours: "entries" per pixel. `recolour BUILD.nex MAP.json`.
 
-- RECOLOUR - every engine with a colour sheet (Dean 2026-10-14: "ALL games have this easy
-  ability"); shared half nexclash/recolour.py, steps in .claude/skills/recolour.
+- RECOLOUR - every engine with a colour sheet; shared half nexclash/recolour.py, steps in .claude/skills/recolour.
   - Routine use (one command): `python nexclash.py recolour BUILD.nex
     PAINTED.png` (layout beside the PNG, `X_painted.png` -> `X_layout.json`; engine found by the
     .nex). It MERGES the painting onto the map the build holds, found by reproduction
@@ -84,8 +83,8 @@ sprite build (stage 3); the user can then repaint without rebuilding the engine.
     (bytes, info)` on `recolour.banks()` / `splice()`, rewriting only banks the GAME never reads
     (patterns, Layer 2, palettes, colour tables) and refusing a .nex that is not its build of the
     expected snapshot (sites, hook code, graphics MD5); the map loaded through
-    `recolour.build_colours_path(COLOURS)` (selftest: recolour turns the empty-map and default
-    builds into each other byte for byte); the sheet writer passes
+    `recolour.build_colours_path(COLOURS)` (selftest: empty-map and default builds
+    turn into each other); the sheet writer passes
     `identity=colour_identity(peek)` to `coloursheet.write`.
   - Identity: `colour_identity(peek)` -> {schema 1; game (record); engine (module); keys (key
     scheme + version: what a key and bit mean); inputs (MD5 of every game byte the keys and colour
