@@ -13,7 +13,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
 
 ENGINE = 'spindizzy'
 T = sitetable.load(ENGINE)
@@ -45,11 +45,14 @@ KINDS = ('craft', 'enemy', 'jewel')
 COLOUR = {'craft': 7, 'enemy': 2, 'jewel': 3}
 
 COLOURS = 'docs/profiles/spindizzy_colours.json'
+BODY_ENTRY, INSIDE_ENTRY, OUTLINE_ENTRY = 1, 2, 3       # the parts of a canvas's dots
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(made='the hooks cut ready 18-line canvases into patterns as the game runs', kinds=('form', 'jewel'),
+                          body=BODY_ENTRY, inside=INSIDE_ENTRY, outline=OUTLINE_ENTRY),
             'note': 'Spindizzy: graphic byte -> 8 pattern values (0 = the default); values 1-15 as on the sheet'}
 PAINT_COLS = (2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15)      # the colours (ink + 8 x bright) of values 4-15 (asm paints)
 NEXT8 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)   # asm colours
-BODY, BLACK, RING = 1, 2, 3
+BODY, BLACK, RING = BODY_ENTRY, INSIDE_ENTRY, OUTLINE_ENTRY
 
 scenery_map = scenerypaint.ula_map      # the room's cells as shown; its source is the cell map map.cells
 
@@ -152,6 +155,35 @@ def state_page(code):
         raise ValueError('the hooks reach the clean cells')
     page[CODE:CODE + len(code)] = code
     return bytes(page)
+
+
+def _quarters(pics):
+    """The canvases as 16 x 16 patterns, four a picture (left, right, then below: empty under the canvas's last line)."""
+    out = bytearray()
+    for n in range(NPIC):
+        c = pics[n * CSIZE:(n + 1) * CSIZE].ljust(32 * CROW, b'\0')
+        for top, left in ((0, 0), (0, 8), (16, 0), (16, 8)):
+            out += b''.join(c[CROW * y + left:CROW * y + left + 8] for y in range(top, top + 16))
+    return bytes(out)
+
+
+def _canvases(pats):
+    """_quarters undone."""
+    out = bytearray()
+    for n in range(NPIC):
+        for y in range(ROWS):
+            at = 512 * n + 256 * (y >> 4) + 8 * (y & 15)        # not-address: 512 bytes a picture's four patterns
+            out += pats[at:at + 8] + pats[at + 128:at + 136]    # not-address: the pattern to the right
+    return bytes(out)
+
+
+def dress_figures(nex, rules):
+    """A paint file's figure rules on the ready pictures (figpaint): forms 0-23 (the craft and, in other forms, the enemies), jewels."""
+    from . import figpaint, recolour as rc
+    pics = rc.banks(nex)[PICBANK][:NPIC * CSIZE]
+    figs = {'%s:%d' % ('jewel' if n >= 8 * NFORM else 'form', n): (2, list(range(4 * n, 4 * n + 4))) for n in range(NPIC)}
+    pats = figpaint.apply(_quarters(pics), figs, RECOLOUR['roles'], rules)
+    return rc.splice(nex, {PICBANK: _canvases(pats).ljust(RAM, b'\0')})[0]
 
 
 # ---- painting -----------------------------------------------------------------------------------------------------------
@@ -1152,9 +1184,8 @@ def auto(a, z80, name, out, say):
     ok = build(z80, out, name, say)[1]
     patch = Patch()
     ok = build(z80, out, name + '_sprites', say, patch)[1] and ok
-    ok = build(z80, out, name + '_nooutline', say, Patch(ring=False))[1] and ok
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}, f, indent=1)
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}, f, indent=1)
     rz = list(a.rzx or [])
     if not rz:
         say('Verify    : no recording: build only, nothing verified')

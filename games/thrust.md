@@ -61,7 +61,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - See-through effect: yes: the figures are lines with nothing between them and take the colour of the cells they cross (0xE0F5 OR (HL)). Solid by default; the NXC option `Original see-through` shows no sprite, the game's own lines stand (one byte of the hook page, so it goes with the other options), off
 - Player colour: game ink 6, bright 0: level 1; by level: yellow, green, cyan, white, red, magenta, the ink of the level's empty cells: byte 0x6CEF, written at 0x9BAF at each start of a level or life (after the wipe), the same in all 34,364 passes of the recording for its level; land cells have it bright (0x6CCD), or 0x40 unlit
 - Player figure: frame 13836, 117,101-129,115: the ship, place at 0x6CFA, angle at 0x6D27, turned and driven by the keys (0x9416 reads them)
-- Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for all figures; the figures are single colour. NXC option `No figure outlines`, off
+- Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for all figures; the figures are single colour. NXC option `No figure outlines`, off: pattern data alone (figpaint)
 - Figure holes: the shield is a thin ring, only its line is solid; ship and pod are closed shapes and filled
 - Figure mask: ship frame all 1,1-10,13 body: the hull's line is closed at all 24 angles (measured on the shapes); the game leaves the inside open only because it draws lines
 - Figure mask: ship frame all 1,1-11,11 body: the same, at the angles between
@@ -70,7 +70,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Figure mask: shield frame all 1,1-17,17 hole: a thin ring round the ship, the scenery shows inside it
 - Attribute squares: none: no figure writes a colour cell
 - Effects: left as the original on the ULA: the tether line (0xB3B0), the ship's and the pod's explosion pieces (0xCF60, 0xD0F8), the sparks of a hit (0x8D72), the reactor's flashes (0x8C51)
-- Paint names from the start: RECOLOUR (one table and pattern set per figure), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the land is drawn by the level set-up and the five scroll copiers, the hooks for a later land paint).
+- Paint names from the start: RECOLOUR (one table and pattern set per figure), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the land is drawn by the level set-up and the five scroll copiers, the hooks for a later land paint). Paintable: line, inside, outline = entries 1 to 3, 4 to 15 (12) free; 30 pictures, margin round all; the level's colour is written to entry 1 only.
 - Controls: the game's own keys (five, the player can redefine them at the start) stay; NXC option `Joystick: keys`, off
 - New feature: Kempston joystick: press K on the key screen
 - Kempston (1.2): our addition, the original has none (owner, 2026-12-26: "on thrust is it feasible to add a kempston option to the menu and the game?"). The key screen, shown once after loading, has a line `K...KEMPSTON` (in the start picture too: the file starts with that screen drawn): K chooses it and goes on as N. The high score page says `K KEMPSTON OFF` / `ON`: K switches there and stays, every other key starts as before, the joystick's fire (pressed anew) too. Left, right turn, up or button 2 thrusts, fire shoots, down is shield and pick-up; the keys work beside it.
@@ -111,6 +111,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 B1: 0x9264-0x93A9, free in the design, is the gun table of levels 5 and 6.
 
 ## Lessons
+- [local: the outline option as a second build] worked: made from the patterns by figpaint it is byte for byte the engine's old second build.
 - [kb lesson.kempston-beside-a-redefine-menu] worked: the joystick goes in behind the game's key read, on its flags, not on the port: redefined keys need no thought, one CALL to change. Sign: a table of ports and bits the player can rewrite
 - [local: the colour byte of this game's levels] worked: the figures' colour from the byte the level start writes, not at the wipe: the wipe comes before the byte (0x9A41, 0x9A44), so a hook there has the last level's colour. Sign: a colour that changes by level
 - [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
@@ -137,6 +138,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - patch.restore-speed: used (28 MHz in every hook and through the scroll, the caller's speed back)
 
 ## Lesson use
+- lesson.outline-is-paint-not-code: used
 - lesson.whole-alt-rom-image: helped: Sinclair's ROM whole, no hook byte in it
 - lesson.r-address-random-reads-all-memory: helped: no changed byte at an address n * 257
 
@@ -148,3 +150,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 stage B2 (each redraw waits for the beam, raster check, edge arms, pod from its first drawing; counted check passed on the fixed build): survey skipped: surveyed at A0, nothing new.
 - 2026-12-26 1.1: ship, pod, shield and own shots in the level's colour, the shield blinks (owner: "Thrust moment 3 is yellow - why have you changed ours to white?").
 - 2026-12-26 1.2: Kempston joystick, chosen on the key screen or the high score page.
+- 2026-12-27: outline and colours are paint (parts declared); default build as before.

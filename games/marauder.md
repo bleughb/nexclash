@@ -69,7 +69,8 @@ Moving figures: yes (preview and simulator screens: the player's battlecar, a ye
 - Look, more kinds (own pictures of nine updates of the recording, original beside build): car, both shots, crawlers, tanks, walkers, magenta mines and green drones each in one colour over cyan tiles, sand, magenta road and red and yellow brick; explosions, palms, craters and emplacements unchanged. Not seen by eye: the aircraft, its pod and the missiles (compared pixel by pixel in the replay only). A magenta crawler on the magenta road stands out by its black edge alone
 - Player colour: dark white
 - Player figure: frame 960, 113,97-128,112: the car, type 0x03, one record, moved by the keys; alone on black before the first ground arrives
-- Figure outline: mask: the game's own mask with its surround taken off (figoutline.trim), then 1 pixel up / down / left / right, black, one colour for all figures; the figures are single colour and cross grey, cyan and yellow ground. On by default, the NXC option `No figure outlines` gives the build without it
+- Figure outline: mask: the game's own mask with its surround taken off (figoutline.trim), then 1 pixel up / down / left / right, black, one colour for all figures; the figures are single colour and cross grey, cyan and yellow ground. On by default, the NXC option `No figure outlines` gives the build without it: pattern data alone (figpaint)
+- Paintable: ink 1, inside 2, outline 3; 4-15 free. The two shot kinds have no inside dot.
 - Walker shadows: the walkers' mask holds a blank patch beside the figure, their shadow on the sand; it is part of the body in every pose (black), as the original shows it. The general trimming dropped it in poses 4 to 6, which would have made it flicker (seen in the pictures at B2, frame 7100)
 - Figure colours: by type: 0x1F, 0x21 and the mines have their own pictures; the two shot types share one 4 x 4 picture and are told apart by type (0x09 the player's, 0x0B the enemy's)
 - Attribute squares: kept: only the lamp in emplacement 0x17 (0xB437 LD (HL),C from the table at 0x81C7), a coloured light that is part of the block and the game's own signal; the aircraft's three painted cells go
@@ -104,6 +105,7 @@ Moving figures: yes (preview and simulator screens: the player's battlecar, a ye
 - [local: only the walkers of this game carry a shadow in the mask] failed: figoutline.trim took the walkers' shadow for surround in three of eight poses, so it would have flickered; every pixel check passed, since the build and the check share that rule. Found by looking at original and build side by side. Cost: one rebuild
 
 - [local: the game's one read of R is its random seed] failed: the first clear hook changed R just before the game seeds its random numbers from it, so the build's first game met other enemies than the original's with the same keys. Warning sign: the look's moments showed the enemies in other places. Cost: one precheck
+- [local: the outline option as a second build] worked: made from the patterns by figpaint it is byte for byte the engine's old second build.
 
 ## Friction
 - reuse: [none: nothing further to reuse at stage 0]
@@ -116,6 +118,7 @@ Moving figures: yes (preview and simulator screens: the player's battlecar, a ye
 - [none: no technique card or probe was used in the survey stage]
 
 ## Lesson use
+- lesson.outline-is-paint-not-code: used
 - [none: no shared lesson was opened beyond the list the survey printed]
 
 ## Stage log
@@ -123,3 +126,4 @@ Moving figures: yes (preview and simulator screens: the player's battlecar, a ye
 - 2026-12-22 stage A1 (design: one dispatcher hook, sprites per object type).
 - 2026-12-22 stage B1 (hooks: three sites, sprites from the game's own drawers, time kept).
 - 2026-12-23 stage B2 (three hooks: every figure a sprite, each drawer's time kept; pace 1.00, 12 negative controls caught).
+- 2026-12-27: outline and colours are paint; default build as before.

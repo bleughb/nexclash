@@ -777,19 +777,25 @@ def _open_disposed(ctx):
         patched = {_addr(str(x.get('addr'))) for x in table if x.get('addr') is not None}
     except (OSError, ValueError, AttributeError):
         patched = set()
-    for s in todo:
-        lv, word, ev = named.get(s, (None, None, ''))
-        if s not in named:
-            return 'games/%s.md has no `- Open call %d ...` line (open since A0)' % (ctx['slug'], s)
-        if word is None:
-            return ('Open call %d (%s): `Disposition:` must start with one of %s, then the evidence (docs/stages/B1.md)'
-                    % (s, lv, ' | '.join(DISPOSITIONS)))
-        if len(ev) < 20:
-            return 'Open call %d: `%s` needs its evidence (20+ characters)' % (s, word)
-        if word == 'entry' and not Z80_WORD.search(ev):
-            return 'Open call %d: `entry` needs the disassembly lines that show the caller passes the same arguments' % s
-        if word == 'own-site' and s not in patched:
-            return 'Open call %d: `own-site`, but docs/sites/%s.json has no site at that address' % (s, ctx['slug'])
+    bad = [why for why in (_disposition_fault(ctx, s, named.get(s), patched) for s in todo) if why]
+    return ' | '.join(bad) or None               # every open call at once: one round, not one a call
+
+
+def _disposition_fault(ctx, s, note, patched):
+    """Why this open call's `Disposition:` line does not do, or None."""
+    if note is None:
+        return 'games/%s.md has no `- Open call %d ...` line (open since A0)' % (ctx['slug'], s)
+    lv, word, ev = note
+    if word is None:
+        return ('Open call %d (%s): `Disposition:` must start with one of %s, then the evidence (docs/stages/B1.md)'
+                % (s, lv, ' | '.join(DISPOSITIONS)))
+    if len(ev) < 20:
+        return 'Open call %d: `%s` needs its evidence (20+ characters)' % (s, word)
+    if word == 'entry' and not Z80_WORD.search(ev):
+        return ('Open call %d: `entry` needs the disassembly lines that show the caller passes the same arguments, written as '
+                'Z80, e.g. `0x835C CALL 0x6072` (words alone do not count)' % s)
+    if word == 'own-site' and s not in patched:
+        return 'Open call %d: `own-site`, but docs/sites/%s.json has no site at that address' % (s, ctx['slug'])
     return None
 
 
@@ -1783,13 +1789,10 @@ NOT_DONE = re.compile(r'not (evaluated|yet|taken|measured)', re.I)
 
 
 def site_name_clash(names):
-    """The first pair where one site name is the start of another: the assembler's defines would substitute the short one inside
-    the long one."""
-    keys = sorted(re.sub(r'[^A-Za-z0-9]', '_', n).upper() for n in names)
-    for a, b in zip(keys, keys[1:]):
-        if b.startswith(a + '_'):
-            return a, b
-    return None
+    """nexclash/sitetable.name_clash: one rule, also run by `python -m nexclash.sites check`."""
+    sys.path.insert(0, ROOT)
+    from nexclash import sitetable
+    return sitetable.name_clash(names)
 
 
 def own_rule_lines(text, slug):
@@ -2377,7 +2380,7 @@ def _a0_recording(ctx):
                 print('A0: the early comparison could not run (%s)' % str(e)[:200])
             pr['code_of'] = run['snapshot']
             save(ctx['rundir'], run)
-        code = pr['code'] or {}
+        code = pr.get('code') or {}                               # no start state (no snapshot): nothing was compared
         if code.get('other'):
             drop_recording(ctx, 'the recording %s is of another edition: in its first %d frames %d code bytes that nothing in the game '
                            'writes differ from the file to process' % (os.path.basename(rzx), code['frames'], code['differ']))
@@ -2559,6 +2562,7 @@ def b1(ctx):
             Step('%s nexclash.py auto <SNAPSHOT> --rzx <RECORDING> --quick <WINDOW> --nex -o <SCRATCH>/out   (WINDOW: the step above; '
                  'both builds and their boot checks; a verify FAILED is the next step\'s)' % PY,
                  argv=auto_argv, need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'], codes=(0, 1)),
+            Step(NEX_SP_STEP, fn=_nex_sp),
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
             Step(HOOKSPAN_STEP, fn=_hook_spans),
             Step(HOOKDIFF_STEP, fn=_b1_hookdiff),
@@ -3299,6 +3303,21 @@ def _start_given(ctx):
     return bool(_note_line(_notes(ctx) or '', 'Pace start') or ctx['run'].get('start_key'))
 
 
+NEX_SP_STEP = 'every .nex in FOLDER/out has its header stack pointer in RAM'
+
+
+def _nex_sp(ctx):
+    sys.path.insert(0, ROOT)
+    from nexclash import z80tonex
+    bad = []
+    for p in sorted(sum(_out_nexes(ctx['rundir']), [])):
+        with open(p, 'rb') as f:
+            why = z80tonex.sp_problem(f.read(16))
+        if why:
+            bad.append('%s: %s' % (os.path.basename(p), why))
+    return '; '.join(bad) or None
+
+
 def _out_nexes(rundir):
     """FOLDER/out's builds: (sprite builds, plain builds)."""
     found = glob.glob(os.path.join(rundir, 'out', '*.nex'))
@@ -3322,7 +3341,8 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
         sites = []
     try:
         return (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, _held(keys), at,
-                                        pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES)
+                                        pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES,
+                                        *([] if dry else [os.path.join(ctx['rundir'], 'dryrun')]))
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
 
@@ -4242,7 +4262,8 @@ def _start(argv, log, env=None):
     if env:
         kw['env'] = dict(os.environ, **env)
     if os.name == 'nt':
-        kw['creationflags'] = 0x00000008 | 0x00000200      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        # not DETACHED_PROCESS: a job without any console opens an empty Terminal window for each program it starts
+        kw['creationflags'] = 0x08000000 | 0x00000200      # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
     else:
         kw['start_new_session'] = True
     PROCS[log] = subprocess.Popen(cmd, **kw)
@@ -4886,6 +4907,44 @@ def cmd_next(a, stages):
     return code
 
 
+RUN_LOCK = 'CHECK.lock'
+
+
+def locked(fn, a, stages):
+    """One check or precheck for a run folder at a time: two started the same steps, each deleting the other's log."""
+    path = os.path.join(a.dir, RUN_LOCK)
+    if not os.path.isfile(os.path.join(a.dir, 'RUN.json')):
+        return fn(a, stages)
+    for _ in (1, 2):
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            pid, new = 0, False
+            try:
+                new = time.time() - os.path.getmtime(path) < 10          # just made: its number may not be written yet
+                with open(path) as f:
+                    pid = int(f.read().strip() or 0)
+            except (OSError, ValueError):
+                pass
+            if _alive(pid) if pid else new:
+                print('%s: another check or precheck is running on this folder (process %s): wait for it. Nothing was counted '
+                      '(a left-over %s with no such process is taken over by itself)' % (a.cmd, pid or 'just starting', RUN_LOCK))
+                return 2
+            with contextlib.suppress(OSError):          # gone already, or held open: the next try or the message below settles it
+                os.remove(path)
+    else:
+        print('%s: %s cannot be taken: try again' % (a.cmd, RUN_LOCK))
+        return 2
+    try:
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        return fn(a, stages)
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(path)
+
+
 def cmd_check(a, stages):
     t0 = time.time()
     run = load(a.dir)
@@ -4931,7 +4990,7 @@ def cmd_check(a, stages):
     stage = run['stage']
     attempt = run['attempts'].get(stage, 0) + 1
 
-    report = []                                  # lines an exit test reports without stopping (A0: the open calls)
+    report = [earlier_line(run)] if earlier_line(run) else []   # lines an exit test reports without stopping (A0: the open calls)
 
     def done(code, text, line=None, tail=None, result=None):
         print('\n'.join([text] + report + [where_line(run, result)]))
@@ -5218,6 +5277,12 @@ def cmd_giveback(a, stages, git=None):
     return 0
 
 
+def earlier_line(run):
+    spent = run.get('earlier_attempts') or {}
+    return 'Counted before a `back` (for the report): %s attempt(s).' % ', '.join(
+        '%s %d' % x for x in sorted(spent.items())) if spent else ''
+
+
 def cmd_back(a, stages):
     """Go back to an earlier stage after a wrong pass (its pass was on stale evidence, or the work changed): that stage and
     every later one lose their pass, attempts, fails and once-steps; journaled with the reason. Not while parked (the
@@ -5246,8 +5311,11 @@ def cmd_back(a, stages):
     was = run['stage']
     if 'A1' in gone and run['passed'].get('A1'):
         keep_gaps(run, True)
+    spent = run.setdefault('earlier_attempts', {})    # counted before a `back`: the limits start again, the count does not
     for st in gone:
-        run['passed'].pop(st, None)
+        counted = run['attempts'].get(st, 0) + bool(run['passed'].pop(st, None))     # fails, and the check that passed
+        if counted:
+            spent[st] = spent.get(st, 0) + counted
         run['attempts'][st] = 0
         run['fails'].pop(st, None)
         (run.get('fail_builds') or {}).pop(st, None)
@@ -5266,6 +5334,8 @@ def cmd_back(a, stages):
     journal(a.dir, run, 'back', 0, line='from %s to %s: %s' % (was, to, a.reason.strip()), t0=t0, stage=to, attempt=0, result='BACK')
     print('back: %s -> %s; the pass of %s cleared, attempts reset; reason journaled. A fresh session runs `next`, then `check`.'
           % (was, to, ', '.join(gone)))
+    if earlier_line(run):
+        print(earlier_line(run))
     return 0
 
 
@@ -5546,6 +5616,9 @@ def cmd_precheck(a, stages):
         put('build', 'FAIL' if diff and stage == 'B2' else 'PASS', ', '.join('%s %s' % (f, m[:8]) for f, m in sorted(md5s.items())) + (
             '; not the record\'s: %s (record %s, here %s): build it again or run mkrecord.py' % (
                 diff[0], want[diff[0]][:8], (md5s.get(diff[0]) or 'none')[:8]) if diff else ''))
+        if diff and stage == 'B2' and not (a.verify or a.nex):   # FOLDER/out left from an older build: judge nothing else
+            print('  the other build steps were not run: their lines would read as this build\'s')
+            nexes, sprites = [], []
     if sprites:
         early('figure lines', _figure_lines_built, 'FAIL', NOT_BY_CHECK)
         early('figure parts', lambda c: _figure_parts(c, nexes), 'FAIL', COUNTED)
@@ -6233,9 +6306,22 @@ def selfcheck():
         want(code == 0 and r['stage'] == 'F2' and 'F2' not in r['passed'] and 'F1' in r['passed'] and r['back'][-1]['from'] == 'DONE'
              and json.loads(open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8').read().splitlines()[-1])['result'] == 'BACK',
              'back to F2: %s %s' % (code, r))
+        want(r['earlier_attempts'].get('F2', 0) >= 1 and 'Counted before a `back`' in text and 'F2 ' in text,
+             'back forgot the attempts already counted: %s' % text)
         want(go('back', '--to', 'F2', '--reason', 'F2 passed on the stale build in out/')[0] == 2, 'back to the current stage accepted')
+        with open(os.path.join(tmp, RUN_LOCK), 'w') as fh:
+            fh.write(str(os.getpid()))               # a check that is still running
+        before = load(tmp)
+        code, text = go('check', '--timeout', '30')
+        want(code == 2 and 'another check' in text and load(tmp) == before, 'a second check ran beside the first: %s %s' % (code, text))
+        open(os.path.join(tmp, RUN_LOCK), 'w').close()       # made a moment ago, its number not written yet
+        code, text = go('check', '--timeout', '30')
+        want(code == 2 and 'just starting' in text and load(tmp) == before, 'a check beside one that is starting: %s %s' % (code, text))
+        with open(os.path.join(tmp, RUN_LOCK), 'w') as fh:
+            fh.write('999999999')                    # left over: taken over
         code, text = go('check', '--timeout', '30')
         want(code == 0 and load(tmp)['stage'] == 'DONE', 'after back, the stage did not pass again: ' + text)
+        want(not os.path.exists(os.path.join(tmp, RUN_LOCK)), 'the lock stayed')
         # needs-human: a step builder that raises Need
         # journal: one line per command, scrubbed
         lines = [json.loads(l) for l in open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8')]
@@ -7027,6 +7113,13 @@ def selfcheck_precheck():
              and bulkmode._journal(rd)[-1].get('attempt') == 0 and bulkmode._journal(rd)[-1].get('command') == 'precheck',
              'precheck touched the counters, marks, flags or notes: %r' % ({k: (before.get(k), after.get(k)) for k in after
                                                                           if k != 'precheck' and before.get(k) != after.get(k)},))
+        # FOLDER/out left from an older build: the build line fails and nothing else is judged (their lines would mislead)
+        nex_ = os.path.join(rd, 'out', 'zed_sprites.nex')
+        open(nex_, 'wb').write(b'an older build')
+        code, out = go('precheck')
+        want(code == 1 and 'PRECHECK FAIL build' in out and 'reach,' not in out, 'precheck judged a stale build in out/: ' + out[-600:])
+        open(nex_, 'wb').write(b'sprites')
+        want(go('precheck')[0] == 0, 'precheck after the stale case does not pass again')
         # the notes / record / file tests run first: every one is said, and a FAIL ends the run before anything emulates
         open(notes, 'w', encoding='utf-8').write(text0 + "- Build's own bytes: somewhere\n- Default 4: met: per frame the ink of "
                                                  'the screen cell under the figure\n')
@@ -7439,6 +7532,18 @@ def selfcheck_trials():
             c_ok = c_kept and c_msg and DROP_KEY in c_msg and routed(cc)
             cs_ = a0ctx(rec('edited2.rzx', os.path.join(t, 'edited_rec.z80')), os.path.join(t, 'edited_rec.z80'), gf, mode='single')
             s_msg = _a0_rzx_code(cs_, [[0x8000, 0x800F]])             # single mode: the `- Snapshot code:` line is asked, nothing dropped
+            blank = a0ctx(r_ok, gs, gs)      # no start state named yet: proved, nothing to compare
+            blank['run'].update(snapshot=None, rzx_proof=None)
+            held_ = recproof.prove, globals()['_notes'], globals()['_a0_file']
+            recproof.prove = lambda p, z: {'ok': True, 'segment': 0, 'frame': 0, 'parts': 1, 'line': 'held'}
+            globals()['_notes'] = lambda ctx: ''
+            globals()['_a0_file'] = lambda ctx: (gs, None, None)
+            try:
+                _a0_recording(blank)
+            except KeyError as e:
+                want(False, 'A0: a run with no snapshot crashed on the recording proof: %s' % e)
+            finally:
+                recproof.prove, globals()['_notes'], globals()['_a0_file'] = held_
             sub = a0ctx(r_ok, gs, os.path.join(t, 'Game (named).tzx'))  # (5) the named file is absent: a substitute in its folder
             s_why = _a0_recording(sub)
             put('games/zed.md', a0_notes + '- File to process: game.z80: the tzx is absent; 165/165 code chunks of this z80 in the recording\n')
@@ -7737,6 +7842,14 @@ def selfcheck_path():
     filled = '# Zed (48K, a maze game)\n\n## Snapshot and start (0b)\n48K, PC 8000, IM 1.\n\n## Patch plan (STANDARD 4-5)\n- Chosen: none: no card fits.\n'
     want(not placeholder_lines(filled) and not placeholder_lines('x `<slug>` y <hex> <path>'), 'a filled text or a code span flagged')
     want(placeholder_lines('## Patch plan\n- Blitter evaluation: <used | not used because ...>\n', S1_SECTIONS), 'planted placeholder not found')
+    with tempfile.TemporaryDirectory() as nd:              # A215: a stack pointer in ROM resets a real Next
+        os.makedirs(os.path.join(nd, 'out'))
+        def nex(sp):
+            with open(os.path.join(nd, 'out', 'zed.nex'), 'wb') as fh:
+                fh.write(b'Next' + bytes(8) + sp.to_bytes(2, 'little') + b'\x00\xc0')
+            return _nex_sp({'rundir': nd})
+        want(nex(0xDFFE) is None and nex(0) is None and 'zed.nex' in (nex(0x2000) or '') and nex(0x4001),
+             'the .nex stack pointer test: %r %r' % (nex(0xDFFE), nex(0x2000)))
     saved_root = globals()['ROOT']
     t = tempfile.mkdtemp(prefix='runner_selfcheck_')
     try:
@@ -7894,6 +8007,15 @@ def selfcheck_path():
                 f.write('- Open call 41000 -> 50000: none. Attribute-only. Disposition: %s\n' % disp)
             got = need(_open_disposed)
             want(got is None if ok is None else ok in (got or ''), 'B1: disposition %r judged wrong: %r' % (disp, got))
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write(''.join('- Open call %d -> 50000: none. Disposition: entry: the same arguments, said in words\n' % n
+                            for n in (41000, 41001)))
+        got = need(_open_disposed) or ''
+        want('41000' in got and '41001' in got and Z80_WORD.search(got),
+             'B1: not every failing open call named at once, or no Z80 example: %r' % got)
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write(''.join('- Open call %d -> 50000: none. Disposition: fallback: the original plotter draws it there\n' % n
+                            for n in (41000, 41001)))
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
             f.write('## Patch plan (STANDARD 4-5)\n- Chosen: <card id> (<predicate facts>).\n')
         want('not yet (stage 0)' in (_a0_notes(ctx) or ''), 'A0: a later-section template prompt passed the notes test '
@@ -8663,6 +8785,8 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
+    if a.cmd in ('check', 'precheck'):
+        return locked({'check': cmd_check, 'precheck': cmd_precheck}[a.cmd], a, stages)
     return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'giveback': cmd_giveback, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'player': cmd_player, 'refs': cmd_refs, 'stop': cmd_stop,
             'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'batch-report': cmd_batch_report, 'back': cmd_back,
             'dryrun': cmd_dryrun, 'precheck': cmd_precheck}[a.cmd](a, stages)

@@ -67,10 +67,10 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - Player colour: game ink 5, bright 0: the game writes it with him (measured over the recording, 2026-12-26); one fixed colour, the black outline kept over ladders and bricks. 12 palette entries (4-15) are free for paint
 - Player figure: frame 140, 26,98-35,119: record 0x786A, moved by I and P, alone in front of black; the can is not yet carried
 - Figure mask: none: the pictures have no mask; body from the shape, only 1 and 2 pixel dots inside the figures are filled black
-- Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for all figures: they are single colour and cross white ladders and red and white bricks. NXC option `No figure outlines`, off
+- Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for all figures: they are single colour and cross white ladders and red and white bricks. NXC option `No figure outlines`, off: pattern data alone (figpaint)
 - Figure colours: game: oil can: 0xD4F0 LD A,6 makes it yellow when filled and 0xD57A LD A,7 white when emptied (0x783E); it tells the player whether he carries oil
 - Attribute squares: all go: 0x63EB-0x6400 (6 cells) and 0x62DF (1 cell) paint nothing for a moving figure.
-- Paint names from the start: RECOLOUR (player, arab, can, drop, oil), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the character map at (0x5B06) is the hook for a later scenery paint).
+- Paint names from the start: RECOLOUR (player, arab, can, drop, oil), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the character map at (0x5B06) is the hook for a later scenery paint). Paintable: ink, inside, outline = entries 1 to 3, 4 to 15 (12) free; 61 pictures, margin round all.
 - Controls: the game's own keys (I P Q Z M), its second key set and its Kempston read (0xE1BE IN A,(C)) stay.
 - Pace start: 5-12:S
 - Pace keys: P
@@ -87,6 +87,7 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [local: the outline option as a second build] worked: made from the patterns by figpaint it is byte for byte the engine's old second build.
 - [local: Turmoil writes its player cyan with the figure] failed: 1.0 drew him dark white; the game writes him cyan. 1.1: cyan.
 - [local: the survey window covers 8 % of this long recording] failed: the survey stopped at 15,057 of 183,380 frames and lists 0x8A02-0xBFFF as untouched; it holds the maps of later levels. Cost: none, seen before the memory plan. Warning sign: 13,008 of those 13,822 bytes are not zero
 - [local: one draw routine here serves figures and scenery] worked: a census of record address, caller and picture at each plotter over the whole recording split moving figures from the car and the menu page in one run
@@ -120,6 +121,7 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - patch.tail-restore: used: neither the converter's nor the survey's place for the tail is dead
 
 ## Lesson use
+- lesson.outline-is-paint-not-code: used
 - lesson.nop-stores-keep-timing: used
 - lesson.incremental-draw-engines: used
 - lesson.sound-in-fast-window: helped: named the cause of the short passes
@@ -131,3 +133,4 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - 2026-12-22 stage A1 (design: plotter copies without stores, sprites shown once a pass).
 - 2026-12-23 stage B2 (hooks at the game's speed with their time paid back, death pictures, record, look): survey skipped: the survey entry of stage 0 stands, nothing was surveyed again.
 - 2026-12-26 1.1: the player cyan, as in the original.
+- 2026-12-27: outline and colours are paint (parts declared); default build as before.

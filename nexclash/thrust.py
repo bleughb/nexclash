@@ -72,6 +72,7 @@ VIS_METHOD = ('the colour cells under every sprite line pixel, against the cells
 VIS_ZERO = 'the game paints no colour for its figures: they wear the land\'s and the sky\'s cells, in the original too'
 COLOURS = os.path.join(rc.HERE, 'docs', 'profiles', NAME + '_colours.json')
 RECOLOUR = dict(game=NAME, output='sprites', colours='docs/profiles/%s_colours.json' % NAME, clear=True, figures=FIGURES,
+                roles=dict(banks=(PAT_BANK,), body=LINE, inside=INSIDE, outline=EDGE),
                 note='Key FIGURE:row:byte of its picture (32 x 32 pixels, the shots 16 x 16); nibbles index the figure\'s 16 '
                      'colours: 1 its line, 2 inside, 3 outline, 4-15 the Spectrum\'s; check = the 8 line pixels.')
 scenery_map = scenerypaint.ula_map
@@ -191,6 +192,17 @@ def patterns(peek, outline=True, cmap=None):
                     for x in range(0, 16, 2):
                         data.append(px.get((cx + x, cy + y), 0) << 4 | px.get((cx + x + 1, cy + y), 0))
     return bytes(data)
+
+
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint), laid out as patterns() lays them."""
+    out, n = {}, 0
+    for name in FIGURES:
+        size = grid(name)[0]
+        count = (size // 16) ** 2
+        out[name] = (size // 16, list(range(n, n + count)))
+        n += count
+    return out
 
 
 def graphics(peek):
@@ -1490,7 +1502,6 @@ def build(z80, out, name, say=print):
     first = Patch()
     ok = one('Sprites', '_sprites.nex', first) and ok
     say(tailplace.line(first.tail_place))
-    ok = one('No outline', '_nooutline.nex', Patch(outline=False), ' (NXC option: %s)' % figoutline.MENU) and ok
     ok = one('Original', '_original.nex', Patch(original=True), ' (NXC option: %s)' % seethrough.MENU) and ok
     opt = joystick.parse(JOY)
     with joystick.building(opt):
@@ -1499,8 +1510,7 @@ def build(z80, out, name, say=print):
     if bad:
         say('Joystick  : %s' % bad)
         ok = False
-    toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
-    toggles.update(seethrough.toggle(name + '_original.nex'))            # the game's own drawing
+    toggles = dict(seethrough.toggle(name + '_original.nex'))            # the game's own drawing; the outline option: figpaint
     toggles.update(joystick.toggle(name + '_joystick.nex', opt))
     with open(path('_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
