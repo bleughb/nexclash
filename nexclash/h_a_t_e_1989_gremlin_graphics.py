@@ -27,7 +27,7 @@ GAME = 'h_a_t_e_1989_gremlin_graphics'
 T = sitetable.load(GAME)
 S = T.site
 LISTS, PASSEND = S('local.pass.lists'), S('local.pass.end')
-NOTE, NOTED, PLOT, COPY, COPIED = (S(n) for n in ('local.figure.note', 'local.figure.note.exit', 'plotter.entry', 'copier.entry', 'copier.exit'))
+NOTE, PLOT, DRAW, COPY, COPIED = (S(n) for n in ('local.figure.note', 'plotter.entry', 'local.figure.draw', 'copier.entry', 'copier.exit'))
 LETTER, LETBODY, LETAT = S('local.letter.draw'), S('local.letter.body'), S('local.letter.place')
 RINGCOL, RINGHALF, RING = S('local.ring.column'), S('local.ring.half'), S('buffer.base')
 FIGLIST, FIGEND, OTHERS = S('local.list.figures'), S('local.list.figures.end'), S('local.records.other')
@@ -55,16 +55,15 @@ POSES = (('plane', 0x0000, 21, (4, 4, 4, 3)), ('tank', 0x0276, 21, (4, 4, 4, 3))
          ('bomb', 0x15DA, 13, (2, 2, 2, 1)), ('explosion', 0x1690, 21, (4,) * 6))          # not-address: places in the pictures
 ROWS_OF = lambda t: 21 if t < 4 else 17 if t < 11 else 13                          # not-address: a record's type -> rows
 COLS, LINES = 32, 128
-FREEREG = (4, 5, 16, 17)                        # not-address: D, E, A' and F' behind a pass: what drawing the figures left there
-#                                                 (not read by the game in all 99,606 recorded frames, 21,151 passes: notes, unit_tests)
-CMP = tuple(i for i in hooklib.CMP if i not in FREEREG)     # nor R (the game never reads it: survey exec.game_reads_r), T, MEMPTR
+CMP = tuple(hooklib.CMP)                        # every register behind a pass; not R (the game never reads it: survey exec.game_reads_r)
 DEAD = 48                                       # not-address: stack bytes below SP that calls leave behind
-SITES = {NOTE: ('local.figure.note', 'h_fig'), COPY: ('copier.entry', 'h_copy'), LETTER: ('local.letter.draw', 'h_let')}
+SITES = {NOTE: ('local.figure.note', 'h_fig'), DRAW: ('local.figure.draw', 'h_draw'), COPY: ('copier.entry', 'h_copy'), LETTER: ('local.letter.draw', 'h_let')}
 COLOURS = 'docs/profiles/%s_colours.json' % GAME
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'note': 'Keys: "colour:KIND" = [body, line, outline], RRRGGGBB, null = as it is; an outline of false: none, a 4th value "full": all '
                     'round the figure. "KIND:ADDR" (the mask byte of a pair of the pictures, hex) = [mask byte, ink byte, 8 colours of '
-                    'its dots, null = as it is]. 12 painted colours a kind; kinds: %s' % ', '.join(k[0] for k in KINDS)}
+                    'its dots, null = as it is]. 12 painted colours a kind; kinds: %s' % ', '.join(k[0] for k in KINDS),
+            'roles': dict(banks=(GFXPG // 2, GFXPG // 2 + 1), body=BODY, inside=LINE, outline=OUTLINE)}     # the drawing's lines: "inside"
 scenery_map = scenerypaint.ula_map
 
 
@@ -297,7 +296,7 @@ OUTLINES = {'colour:' + k[0]: [None, None, 0xB6, 'full'] for k in KINDS}        
 
 
 def original_look(nex):
-    """The sprite build with the game's own bytes at the three hooks: the figures as the original draws them."""
+    """The sprite build with the game's own bytes at the four hooks: the figures as the original draws them."""
     from .recolour import banks, splice
     have, new = banks(nex), {}
     for a, old, _new in Patch(cmap={}).sites:
@@ -311,6 +310,25 @@ def artbanks(art):
     n, a = hwaddr.BANK_SIZE, b''.join(art.pages)
     a += bytes(-len(a) % n)
     return {GFXPG // 2 + k // n: a[k:k + n] for k in range(0, len(a), n)}
+
+
+def paint_figures(nex):
+    """Every picture's patterns for a paint file's "figures" part, read from the .nex's own tables: {'kind:picture': (columns,
+    [pattern numbers by rows, None = no sprite there])}."""
+    from .recolour import banks
+    page, out = banks(nex)[PG // 2][:PAGE], {}
+    word = lambda a: page[a - ORG] | page[a - ORG + 1] << 8
+    for n in range(len(pictures())):
+        at = word(PTAB + 2 * n) - ORG
+        got = {}
+        for k in range(page[at]):
+            x, y, pg, lo, hi = page[at + 1 + 5 * k:at + 6 + 5 * k]
+            got[x, y] = (pg - GFXPG) * (PAGE // 128) + ((lo | hi << 8) - SLOT3) // 128
+        x0, y0 = min(x for x, _y in got), min(y for _x, y in got)
+        cols, rows = (max(x for x, _y in got) - x0) // 16 + 1, (max(y for _x, y in got) - y0) // 16 + 1
+        out['%s:%d' % (KINDS[page[KROW - ORG + n]][0], n)] = cols, [got.get((x0 + 16 * c, y0 + 16 * r))
+                                                                    for r in range(rows) for c in range(cols)]
+    return out
 
 
 # ---- the patch ----------------------------------------------------------------------------------------------------------
@@ -439,11 +457,8 @@ class Twin:
             self.mem[a:a + 3] = new
 
     def load(self, mem, regs):
-        """The original's memory and registers; the build keeps its own screen and what only the figures' list leaves behind."""
-        m, at = self.mem, hwaddr.ATTR
-        for a, b in own_places():
-            m[at:a] = mem[at:a]
-            at = b
+        """The original's memory and registers; the build keeps its own screen."""
+        self.mem[hwaddr.ATTR:] = mem[hwaddr.ATTR:0x10000]       # not-address: the end of memory
         self.put_sites()
         t = self.R[RT]
         self.R[:] = list(regs)[:len(self.R)]
@@ -476,14 +491,6 @@ class Twin:
             w = out[y:y + 16, x:x + 16]
             w[z > 0] = (z + (a[2] & 0xF0))[z > 0]
         return out[32:224, 32:288]
-
-
-def own_places():
-    """Memory that the build may hold otherwise than the original: the list of figures, the ground saved under them, the
-    pointers of both (every pass writes them anew before it reads them), all in order."""
-    p, e = S('local.list.pointers'), S('local.saved.edge')
-    return sorted([(e, e + 2), (p, p + 6), (S('local.saved.ground'), S('local.saved.ground.end')), (FIGLIST, FIGEND),
-                   (0x10000, 0x10000)])                         # not-address: the end of memory
 
 
 # ---- what the original draws --------------------------------------------------------------------------------------------
@@ -576,10 +583,10 @@ VIS_ZERO = 'the game never writes a colour for a figure: figures are drawn in th
 
 
 def state_diff(o, oR, t, tR, sites):
-    """Registers and all memory but the picture, the patched bytes, own_places() and the dead stack: original (o) against build (t)."""
+    """Registers and all memory but the picture, the patched bytes and the dead stack: original (o) against build (t)."""
     bad = ['register %d: original %02X, build %02X' % (i, oR[i], tR[i]) for i in CMP if oR[i] != tR[i]]
     sp, pos = oR[RSP], hwaddr.ATTR
-    for a, b in sorted([(a, a + 3) for a, _o, _n in sites] + [(sp - DEAD, sp)] + own_places()):
+    for a, b in sorted([(a, a + 3) for a, _o, _n in sites] + [(sp - DEAD, sp), (0x10000, 0x10000)]):       # not-address: the end of memory
         if a > pos and o[pos:a] != t[pos:a]:
             k = next(i for i in range(pos, a) if o[i] != t[i])
             bad.append('memory %04X: original %02X, build %02X' % (k, o[k], t[k]))
@@ -793,6 +800,13 @@ def show(tw, marks=(), end=COPIED):
     return tw.run(end, 0xFFF0, marks=marks)      # not-address: a stack place of a unit case
 
 
+def plot(tw):
+    """The game draws the figures of its list (the build: only those with a picture it does not know)."""
+    tw.R[RSP], tw.R[RPC] = 0xFFEE, PLOT         # not-address: inside the game's stack
+    tw.mem[0xFFEE:0xFFF0] = [STOPAT & 255, STOPAT >> 8]     # not-address: a stack place of a unit case
+    return tw.run(STOPAT, 0xFFF0)               # not-address: a stack place of a unit case
+
+
 def start_lists(tw):
     """What the head of a pass does: both lists empty."""
     m = tw.mem
@@ -817,9 +831,7 @@ def scene(patch, mem, regs, figs, speed=0, line=0, fast=8.0, before=None, marks=
         if not place(o, f) or not place(t, f):
             return ['a figure does not come back'], 0, 0
     truth.figures(o.mem)
-    o.R[RSP], o.R[RPC] = 0xFFEE, PLOT           # not-address: inside the game's stack
-    o.mem[0xFFEE:0xFFF0] = [STOPAT & 255, STOPAT >> 8]      # not-address: a stack place of a unit case
-    if not o.run(STOPAT, 0xFFF0) or not show(o, end=COPIED + 3) or not show(t, marks, COPIED + 3):      # not-address: a stack place of a unit case
+    if not plot(o) or not plot(t) or not show(o, end=COPIED + 3) or not show(t, marks, COPIED + 3):
         return ['the copy does not come back'], 0, 0
     truth.commit()
     bad = picture_diff(t, truth)
@@ -925,24 +937,24 @@ def unit_tests(patch, states, neg=True, few=False):
     # more figures than there is room for: the rest is left out, nothing else happens
     t = Twin(patch, m, regs)
     start_lists(t)
-    ok = all(place(t, half(m, todo[k % len(todo)])) for k in range(80)) and show(t)         # not-address: a number
+    ok = True
+    for k in range(80):                                                             # not-address: a number
+        if k % 16 == 0:
+            start_lists(t)                                                          # the game's own lists hold less
+        ok = place(t, half(m, todo[k % len(todo)])) and ok
+    ok = ok and show(t)
     result('too many figures', [] if ok and t.mem[t.syms['v_show']] <= 64 and t.nx.at == GAME3 else ['%s' % t.mem[t.syms['v_show']]])
-    # D, E, A' and F' behind the copy: other values there change nothing in the pass that follows
-    for i, st in enumerate(states[:2 if few else 12]):
-        a, b = (Twin(patch, mems[i], st[1], False) for _k in (0, 1))
-        sp, why = st[1][RSP] + 2, []
-        if not a.run(PASSEND, sp) or not b.run(PASSEND, sp):
-            continue
-        for k in FREEREG:
-            b.R[k] ^= 0x5A                      # not-address: another value
-        if a.run(PASSEND, sp) and b.run(PASSEND, sp):
-            why = state_diff(a.mem, a.R, b.mem, b.R, []) + (['the picture differs'] if a.mem[hwaddr.SCREEN:] != b.mem[hwaddr.SCREEN:] else [])
-            result('registers behind the copy', why)
-    # a picture the build does not know is left to the game
-    t = Twin(patch, m, regs)
-    start_lists(t)
-    ok = place(t, (OTHERS, 10, m[RINGHALF] & 0x80 | 40, 13, 1, PICS + 2))          # not-address: a place, a line
-    result('unknown picture', [] if ok and t.mem[FIGLIST] == 11 and t.mem[t.syms['v_nf']] == 0 else ['not left to the game'])
+    # a picture the build does not know is left to the game, one it knows is not drawn
+    for label, pic, noted in (('unknown picture', PICS + 2, 0), ('known picture', pictures()[0][1], 1)):
+        o, t = Twin(patch, m, regs, False), Twin(patch, m, regs)
+        start_lists(o)
+        start_lists(t)
+        ring = list(t.mem[RING:RING + 0x4000])                                     # not-address: the ring
+        fig = (OTHERS, 10, m[RINGHALF] & 0x80 | 40, 13, 1, pic)                    # not-address: a place, a line
+        ok = all(place(x, fig) and plot(x) for x in (o, t))
+        want = ring if noted else list(o.mem[RING:RING + 0x4000])                   # not-address: the ring
+        ok = ok and list(t.mem[RING:RING + 0x4000]) == want and t.mem[t.syms['v_nf']] == noted      # not-address: the ring
+        result(label, [] if ok and list(o.mem[RING:RING + 0x4000]) != ring else ['the ring is not as it should be'])   # not-address
     return c
 
 
@@ -998,7 +1010,8 @@ def negative_patches(patch):
             if v != 255 and v & 63 == n:
                 d[i] = v + 4                                    # a saucer is taken for a mushroom
         q.dir = bytes(d)
-    return [('sprites not cut at the window', code('piece.neg_cut', b'\xAF')),
+    return [('figures drawn into the ground as well', code('h_draw.neg_draw', b'\xC3' + (patch.syms['h_draw.neg_draw'] + 4).to_bytes(2, 'little'))),
+            ('sprites not cut at the window', code('piece.neg_cut', b'\xAF')),
             ('enemies\' shots like his own', code('figure.neg_foe', b'\0', 1)),
             ('figures in front of the letters', code('h_let.neg_let', b'\xC3')),
             ('sprites of the last picture stay', code('beam_go.neg_hide', b'\xAF')),

@@ -3,11 +3,13 @@
 ;
 ; The game makes its picture in a sheared ring: ground, shadows, then the figures from a list, back to front; it copies the
 ; ring to the screen and puts the ground under the figures back. The hooks:
-;   h_fig    where the game notes a figure for its list: it is noted here instead, so the game's own list stays empty: it
-;            draws no figure and has nothing to put back for one
+;   h_fig    where the game notes a figure for its list: it is noted here for the sprites, and then the game notes it too
+;            and saves the ground under it, as it does
+;   h_draw   where the game draws a figure of that list: one with a picture this build knows is not drawn, so the game's
+;            picture holds ground and shadows only; putting the saved ground back then changes nothing
 ;   h_copy   the game's copy of the ring to the screen: the patterns of the noted figures go to the half of the pattern memory
 ;            that is not on show; then, in one border, the sprites and a fast copy of the ring; then the rest of the
-;            original's time (its copy, and drawing and putting back each figure) is waited out
+;            original's time (its copy, and drawing each figure) is waited out
 ;   h_let    a letter of a text (menu, GAME OVER, PAUSE) on the standing picture: the figures' dots in its place go
 ; The page stays at slot 1. Slot 3 is borrowed inside a hook and put back. The game runs with interrupts off from its menu on,
 ; and the hooks never turn them on. They run at 28 MHz; the caller's speed is put back. The game never reads R.
@@ -64,22 +66,22 @@ v_dy:   db 0
 v_polls: dw 0
 v_nm:   ds 8,0
 regs:   ds 20,0                 ; the start-up tail's register block
-; what noting, drawing and putting back a figure took the original (less this hook's own), 1/16 lines: 21, 17, 13 rows, 1 to 4 columns
+; what drawing a figure took the original (less what h_fig and h_draw take), 1/16 lines: 21, 17, 13 rows, 1 to 4 columns
 v_time: dw T211,T212,T213,T214
         dw T171,T172,T173,T173
         dw T131,T132,T132,T132
         IFNDEF OWN
-OWN     EQU 22                  ; the figure hook's own time
+OWN     EQU 41                  ; the own time of the two hooks
         ENDIF
-T211    EQU 198 - OWN
-T212    EQU 350 - OWN
-T213    EQU 503 - OWN
-T214    EQU 656 - OWN
-T171    EQU 175 - OWN
-T172    EQU 301 - OWN
-T173    EQU 428 - OWN
-T131    EQU 151 - OWN
-T132    EQU 253 - OWN
+T211    EQU 86 - OWN
+T212    EQU 162 - OWN
+T213    EQU 237 - OWN
+T214    EQU 313 - OWN
+T171    EQU 74 - OWN
+T172    EQU 136 - OWN
+T173    EQU 198 - OWN
+T131    EQU 62 - OWN
+T132    EQU 111 - OWN
         IFNDEF TCOPY
 TCOPY   EQU 7210                ; the original's copy (102,703 to 103,653 T with memory waits: 7370) less 10 lines: JNext measured a pass 0.9 % too long
         ENDIF
@@ -103,20 +105,21 @@ v_buf:  ds 128,0
 
 ; ---- a figure for the game's list. In: IX record, D = column + 4 (4 to 35, after the cut at the left), E = the ring's half +
 ; its lowest line, A = rows (21, 17, 13), B = columns drawn, HL = picture, moved on by the columns cut at the left.
-; The game goes on at figure.note.exit, where nothing but the stack counts.
-h_fig:  HLIB_SPEED_IN v_spd
+; Every register goes back as it came, and the game's own code notes the figure.
+h_fig:  push af                 ; the game's own first instruction
+        HLIB_SPEED_IN v_spd
         push hl
         push bc
         push de
         ld c,a                  ; rows
         ld de,-PICS
         add hl,de
-        jr nc,.bad
+        jp nc,.bad
         ld de,-PICEND
         ex de,hl
         add hl,de
         ex de,hl                ; carry: beyond the pictures; HL = the place in them
-        jr c,.bad
+        jp c,.bad
         srl h
         rr l
         set 6,h
@@ -126,25 +129,18 @@ h_fig:  HLIB_SPEED_IN v_spd
         nextreg 0x53,PG3
         ld a,l
         inc a
-        jr nz,.known
-.bad:   ld a,c                  ; a picture this build does not know: the game draws it itself
-        pop de
-        pop bc
-        pop hl
-        HLIB_SPEED_OUT v_spd
-        push af
-        ld a,(SITE_LOCAL_RING_COLUMN)
-        jp SITE_LOCAL_FIGURE_NOTE + 4
-
-.known: pop de                  ; D column + 4, E half + line
+        jp z,.bad               ; a picture this build does not know: the game draws it itself (h_draw)
         ld h,c                  ; rows
+        pop de                  ; D column + 4, E half + line
         pop bc                  ; B columns
+        push bc
+        push de
         ld c,h
         ld a,(v_nf)
         cp MAXF
         jr nc,.full
         push hl                 ; L = cut (bits 7, 6), picture
-        push bc
+        push bc                 ; B columns, C rows
         ld a,l
         rlca
         rlca
@@ -219,9 +215,41 @@ h_fig:  HLIB_SPEED_IN v_spd
         ld hl,(v_due)
         add hl,de
         ld (v_due),hl
+.bad:   pop de                  ; (.bad comes here with the three still on the stack)
+        pop bc
         pop hl
         HLIB_SPEED_OUT v_spd
-        jp SITE_LOCAL_FIGURE_NOTE_EXIT
+        pop af
+        push af
+        ld a,(SITE_LOCAL_RING_COLUMN)
+        jp SITE_LOCAL_FIGURE_NOTE + 4
+
+; ---- the game draws a figure of its list. In: A = columns, BC = picture, A' = type, DE = place in the ring, HL = the list.
+; A picture this build knows: on to the next figure. Another: the game draws it.
+h_draw: push af
+        ld a,b
+        cp high SITE_LOCAL_PICTURES_END
+        jr nc,.game
+        ld hl,-PICS
+        add hl,bc
+        jr nc,.game
+        srl h
+        rr l
+        set 6,h
+        set 5,h                 ; the slot 3 window
+        nextreg 0x53,DIRPG
+        ld a,(hl)
+        nextreg 0x53,PG3
+        inc a
+        jr z,.game
+        pop af
+.neg_draw:
+        jp SITE_PLOTTER_ENTRY + 6
+.game:  pop af
+        ld h,b
+        ld l,c
+        ld c,a
+        jp SITE_LOCAL_FIGURE_DRAW + 3
 
 ; ---- the ring to the screen
 h_copy: ld (SITE_LOCAL_SAVED_SP),sp
@@ -807,6 +835,7 @@ blank:  ld a,(ix+7)
 code_end:
         ASSERT code_end <= OPS
         ASSERT high (PTAB + 127) == high PTAB
+        ASSERT low SITE_LOCAL_PICTURES_END == 0
 
 ; ---- start-up
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory

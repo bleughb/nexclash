@@ -47,6 +47,13 @@
    "note": "draws the figures of the list 0xFF00 into the ring"
   },
   {
+   "name": "local.figure.draw",
+   "addr": "0xEAFF",
+   "bytes": "60694f08fe043808fe0bda45ebc37beb",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "a figure of the list is read: A columns, BC picture, A' type, DE place in the ring; patched: JP h_draw"
+  },
+  {
    "name": "copier.entry",
    "addr": "0xD35E",
    "bytes": "ed7331c331b2d516803a2fc36fcb875f",

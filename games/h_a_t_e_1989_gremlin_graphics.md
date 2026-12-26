@@ -30,7 +30,7 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - observed at A1: figures and ground are apart: 0xDD16 notes a figure, 0xEAE3 draws it; kinds are told by picture address, own and enemies' shots by record.
 - Pace start: 50-60:1; 100-110:6
 - Pace keys: Q
-- Pace pass: 0xD35E
+- Pace pass: 0xD082
 
 ## Patch plan (STANDARD 4-5)
 - First questions: clash: none in the strict sense, but all is black lines on one paper colour a level (yellow, cyan, green, magenta): vehicles, enemies, shots and ground run together, and own and enemies' shots are the same picture. Telling them apart is the gain. BASIC: no. Edition: Gremlin 1989, 48K (143 of 150 pieces of the file in the recording's start). In play: yes, levels 1 to 30.
@@ -51,7 +51,7 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - Routine 0xEEA4: character printer. Evidence: 0xEEB9 LD (DE),A
 - Routine 0xD338: attribute writer. Evidence: 0xD351 LD (HL),B
 - Chosen: patch.restore-speed (28 MHz in the hooks, the caller's speed back); patch.display-atomic-switch (scenery and sprites change in one border). Rejected: patch.preserve-r (the game never reads R); patch.layer2-scenery-ring (kept for the smooth redesign); patch.xor-overlay-keep-ula (nothing is drawn by XOR); optimise.pattern-cache (at most 28 new pieces of 16 x 16 in a pass, made from memory).
-- Design, a pass: the game runs as it is. (1) 0xDD16 jumps to a stub: it notes the figure (picture, x, line, columns, rows, colour by kind) and goes on at 0xDB9E as the game does. It writes nothing to 0xFF00 and saves no ground. So 0xFF00 stays 0xFF, 0xEAE3 returns at once, and 0xDD9F puts nothing back: the ring holds ground and shadows only. (2) 0xD35E to 0xD3F1 is replaced: patterns for the noted figures go to the half of the pattern memory not on show, then the fast copy and the sprite list in one border, see Beam; go on at 0xD3F2 with (0xC331) = SP, or at 0xD3F6 with SP kept. (3) What was saved is waited out behind the copy.
+- Design, a pass: the game runs as it is. (1) 0xDD16 jumps to a stub: it notes the figure (picture, x, line, columns, rows, colour by kind), gives every register back and lets the game note it and save its ground. A second stub at 0xEAFF, where the drawer 0xEAE3 has read a figure, goes to the next one when the picture is known: the ring holds ground and shadows only, and what 0xDD9F puts back changes nothing. (2) 0xD35E to 0xD3F1 is replaced: patterns for the noted figures go to the half of the pattern memory not on show, then the fast copy and the sprite list in one border, see Beam; go on at 0xD3F2 with (0xC331) = SP, or at 0xD3F6 with SP kept. (3) The drawing's time is waited out behind the copy.
 - Cutting: the sprites must not lie on logo, panel or on letters. Keep a mask of 32 columns by 48 half rows (from the table 0xD5B2 once); a figure that touches a closed place gets a pattern of its own without those dots (at most 4 in a picture, 7030 of 188,355). At 0xD0A5 (GAME OVER, columns 10 to 22, rows 9 to 11) and at 0xF1AA (menu: columns 10 to 22, rows 8 to 14; names: from column 0, rows 18 to 22) close the places of the letters too, make the patterns once more and leave the sprites on; the next copy opens them again. Hook 0xEE64 for that: (0xEE13) is the letter's place, it is reached once a letter.
 - Default 1: met: vehicles, enemies, cells, shots, bombs and explosions are hardware sprites with 4-bit patterns, with room for one dot of outline on every side: at most 22 figures and 54 patterns in one picture of the recording (43 without that room; the mean 17.5 against 14.0), two halves of 64 patterns
 - Default 2: met: landscape, shadows, pits, pads and gun places on the ground, logo, panel and texts stay on the ULA
@@ -68,7 +68,7 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - Attribute squares: none needed: one colour a level, painted by 0xD338 at the change of landscape; sprites no longer take it
 - Items: cells to pick up are figures, dark white
 - Paint names: RECOLOUR, COLOURS, colour_identity, scenery_map. Every kind has a palette row of its own: dot 1 body, 2 the drawing's lines, 3 outline, 4 to 15 free: 12 colours a kind for painting. No hook writes a colour, none is reserved for run time. Painted dots, outline (none, open edges, all round) and colours are data: `recolour()` on the finished .nex changes patterns and palette only, never code, places or the number of sprites; `auto` proves it with a painted plane, a dome with another outline and a tank with none.
-- NXC options built: "Figure outlines" (off: a 1-pixel dark white line all round, outside the black one; other patterns and palette, the same code and speed) and the original look (the game's own bytes at the three hooks)
+- NXC options built: "Figure outlines" (off: a 1-pixel dark white line all round, outside the black one; other patterns and palette, the same code and speed) and the original look (the game's own bytes at the four hooks)
 - New feature: No tearing: ground and figures change together
 - Clean scenery: possible: the ring at 0xEAE3 is ground and shadows, at 0xD9D9 the ground alone
 - Smooth redesign: yes: one direction only, two dots to the side and one line down a pass, a pass every 4.8 frames (10 pictures a second). The ground could be a Layer 2 ring moved by the scroll registers with only the new slanted strip written (0xD51D), under a window cut to the slanted shape, and figures as sprites; the ring copy (103,000 T) and the shifting (0xD41C to 0xD5B1) then go. Writers of the play area: 0xD3F9 to 0xD5B1, 0xEA38, the shadows 0xDDE7, letters. All look possible; nothing built.
@@ -77,10 +77,10 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - Rewritten by the game in its code: only numbers in the hit test (0xE5DD, 0xE5E9, 0xE60F, 0xE61B, 0xE641, 0xE64D). The hook sites 0xDD16, 0xD35E, 0xEE64, 0xD0A5 and 0xF1AA are never written.
 - Beam: the original's copy lasts 102,703 to 103,653 T with memory waits, column by column, starts anywhere in the frame, so nearly every picture of the original is torn. The hook sends the patterns, then waits for lines 192 to 238 (50 Hz) and changes sprites and ring in that border, by the line register (no interrupt can come). Checked from every tenth line with the most figures, at 8 and 6.4 times the speed: starts and ends in the border.
 - Blitter evaluation: CPU: 128 bytes a pattern, 17.5 patterns (2,240 bytes) a pass in the mean and 6,912 at most, in blocks of 128, sent while the hook waits anyway: below the crossover; the picture (3,792 bytes a pass) goes in runs of 8 bytes to 8 pages: no block copy.
-- Pace plan: a pass has no clock but its own work, so the hooks pay back what they save, at the end of the copy. All of it lies in memory without waits, so it is a table. Saving, drawing and putting back of one figure in T: 21 rows: 1 column 2,770, 2 columns 4,900, 3 columns 7,040, 4 columns 9,180; 17 rows: 2,450, 4,220, 5,990; 13 rows: 2,110, 3,540 (drawing differs by 5 percent with the ring's edge). In a pass 14 percent in the median, 24 at most (118,563 T). Pace minimum 0.96.
+- Pace plan: a pass has no clock but its own work, so the hooks pay back what they save, at the end of the copy. All of it lies in memory without waits, so it is a table. Saving and putting back stay the game's own; drawing one figure in T: 21 rows: 1 to 4 columns 1,210, 2,270, 3,320, 4,380; 17 rows: 1,030, 1,900, 2,770; 13 rows: 870, 1,560, 2,250. Pace minimum 0.96.
 - Interrupts: off in play (DI at 0xCF32), none was taken in the whole recording from the menu on. The loader's IM 2, I = 0xFE stands: vector 0xFEFF, jump at 0xFDFD; leave those bytes alone.
 - Stack: 0xFFF5 to 0xFFFF, 11 bytes deep at frame ends: the hooks set their own.
-- Hook memory: one Next page at slot 1 (24: code, lists, tables), nothing in the game's own memory but three jumps. The game needs no ROM from the menu on.
+- Hook memory: one Next page at slot 1 (24: code, lists, tables), nothing in the game's own memory but four jumps. The game needs no ROM from the menu on.
 - Free over the whole recording: 0xFD56-0xFDFC, 0xFE00-0xFE63, 0xFF85-0xFFF4 (not used by the build). 0x6308-0x6367, named free by the plan, holds the letters of GAME OVER.
 - Next pages: 24 hooks, 25 directory and palette, 26 window, 27 patterns with letters in them, 28 to 30 patterns.
 - Draws 0xEB16-0xEB34, 0xEB4C-0xEB6A, 0xEB82-0xEB99: figures, sprite.
@@ -107,12 +107,12 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - Replay proof: 21152 pictures, 188355 figures, 0 unexplained dots (99606 frames: the whole recording, levels 1 to 30, that is all ten landscapes three times; ring and screen both compared, and 68003 play frames on show compared too); changes C 21151 (every one the game's own copy of the ring), 664 of them with memory waits: early E 0, late L 0 by two frames or more of 149970 places of figures (the whole new picture stands one frame after the original's place on 39973 and one frame before it on 21598; of the scenery 159 of 2517888 places are two frames off, at the upper right and lower left end of the picture; planned times, nothing built); scenes forced: 127669 pictures, 0 unexplained (281 plays from 97 places in all ten landscapes, four kinds of control, 605 lost vehicles, 82 times game over, 17 pauses, 36 quits, 88 menus, 25 demonstrations, 65 new games; 57399 frames with letters in front of the figures); all figures taken out of the whole recording change nothing else
 - Not reached: five ways of the hit test (0xEC53, 0xEC6C, 0xEC73, 0xEDA1, 0xEDFB): they set explosion or free marks as the others do, no drawing of their own.
 - Not understood: none.
-- Built: (1) the figure hook notes picture, place and side; it draws nothing, so the game's list stays empty. (2) The copy hook as in Beam; it then waits out the original's copy (7,210 sixteenths of a line, 10 lines less than the bare copy: the emulator measured a pass 0.9 percent too long) and the table of Pace plan less its own 22 a figure. (3) Letters: hook 0xEE64 alone: each letter over a figure takes its 8 x 8 dots out of the patterns on show; 0xD0A5 and 0xF1AA need no hook. (4) Patterns are made when the .nex is built, from the game's own pictures; only pieces at the window's edge are cut at run time. (5) A picture the build does not know is left to the game to draw.
+- Built: (1) the figure hook notes picture, place and side and hands on to the game; the drawer's hook skips the drawing. (2) The copy hook as in Beam; it then waits out the original's copy (7,210 sixteenths of a line, 10 lines less than the bare copy: the emulator measured a pass 0.9 percent too long) and the table of Pace plan less the hooks' own 41 a figure. (3) Letters: hook 0xEE64 alone: each letter over a figure takes its 8 x 8 dots out of the patterns on show; 0xD0A5 and 0xF1AA need no hook. (4) Patterns are made when the .nex is built, from the game's own pictures; only pieces at the window's edge are cut at run time. (5) A picture the build does not know is left to the game to draw.
 - Design asks: effects, outlines, colour none
 - Controls: menu 1 to 4 keyboard, Sinclair, Kempston, Protek; 5 demonstration, 6 start: kept.
 - Pace start: 50-60:1; 100-110:6
 - Pace keys: Q
-- Pace pass: 0xD35E
+- Pace pass: 0xD082
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
@@ -127,10 +127,9 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - [local: the design's list of free memory] failed: the start-up tail was planned on the bomb's picture (0x7B5A) because the survey had seen only part of the recording; found at B1 when every picture address was listed. Check a tail against the picture tables and forced play, not against one survey.
 - [local: unit cases against the game's own plotter] worked: giving the same figure to the original's own list maker and drawer and to the build found every place and cut at once, 100 cases in seconds, without a recording.
 - [local: menu key facts are specific to this game, recorded under Observations] worked: reading the menu loop's IN rows gave the start key 6 at once; holding P as the pace key paused the game, so Q is the pace key. The menu stands on Sinclair: without 1 before the 6 no letter key steers, and every early run went on without a pilot; seen only when a run with keys gave the picture of the run without.
-- [card: patch.display-atomic-switch] worked: where a game keeps a list of figures and saves the ground under each, hook the place that fills the list: with an empty list drawing, saving and putting back fall away by themselves
+- [card: patch.display-atomic-switch] failed: leaving the game's figure list empty (no note, no save) left ring, saved ground, list and registers different at every pass, and no figure buffer can declare that here (the loader runs from the ring, the list holds addresses). Worked: the game notes and saves as ever, only the drawing is skipped, and the pass is taken behind the put-back: memory and registers equal.
 - [local: fixed in the design] worked: two kinds with the same picture (own and enemies' shots) are told apart by the record that the list was filled from, so note the record, not only the picture
 - [local: fixed in the design] failed: letters printed over a standing picture first counted as unexplained: menu and game over lie in front of the figures and the sprites must be cut there.
-- [card: patch.display-atomic-switch] failed: a design that leaves a routine out must check which registers it leaves behind and whether the game reads them (D, E, A', F': left over, shown by a whole replay with them changed).
 
 ## Friction
 - reuse: [none: no toolkit part was rebuilt]
@@ -150,4 +149,4 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design: every figure noted at one place and shown as a sprite, ground and shadows left to the game, fast copy and sprites in one border).
-- 2026-12-26 stages B1 and B2 (hooks, engine, verifier; colour measured, room for outlines, painting as data).
+- 2026-12-26 stages B1 and B2 (hooks, engine, verifier; colour measured, room for outlines, painting as data; the drawing hooked instead of the list).
