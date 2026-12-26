@@ -776,19 +776,25 @@ def _open_disposed(ctx):
         patched = {_addr(str(x.get('addr'))) for x in table if x.get('addr') is not None}
     except (OSError, ValueError, AttributeError):
         patched = set()
-    for s in todo:
-        lv, word, ev = named.get(s, (None, None, ''))
-        if s not in named:
-            return 'games/%s.md has no `- Open call %d ...` line (open since A0)' % (ctx['slug'], s)
-        if word is None:
-            return ('Open call %d (%s): `Disposition:` must start with one of %s, then the evidence (docs/stages/B1.md)'
-                    % (s, lv, ' | '.join(DISPOSITIONS)))
-        if len(ev) < 20:
-            return 'Open call %d: `%s` needs its evidence (20+ characters)' % (s, word)
-        if word == 'entry' and not Z80_WORD.search(ev):
-            return 'Open call %d: `entry` needs the disassembly lines that show the caller passes the same arguments' % s
-        if word == 'own-site' and s not in patched:
-            return 'Open call %d: `own-site`, but docs/sites/%s.json has no site at that address' % (s, ctx['slug'])
+    bad = [why for why in (_disposition_fault(ctx, s, named.get(s), patched) for s in todo) if why]
+    return ' | '.join(bad) or None               # every open call at once: one round, not one a call
+
+
+def _disposition_fault(ctx, s, note, patched):
+    """Why this open call's `Disposition:` line does not do, or None."""
+    if note is None:
+        return 'games/%s.md has no `- Open call %d ...` line (open since A0)' % (ctx['slug'], s)
+    lv, word, ev = note
+    if word is None:
+        return ('Open call %d (%s): `Disposition:` must start with one of %s, then the evidence (docs/stages/B1.md)'
+                % (s, lv, ' | '.join(DISPOSITIONS)))
+    if len(ev) < 20:
+        return 'Open call %d: `%s` needs its evidence (20+ characters)' % (s, word)
+    if word == 'entry' and not Z80_WORD.search(ev):
+        return ('Open call %d: `entry` needs the disassembly lines that show the caller passes the same arguments, written as '
+                'Z80, e.g. `0x835C CALL 0x6072` (words alone do not count)' % s)
+    if word == 'own-site' and s not in patched:
+        return 'Open call %d: `own-site`, but docs/sites/%s.json has no site at that address' % (s, ctx['slug'])
     return None
 
 
@@ -7688,6 +7694,15 @@ def selfcheck_path():
                 f.write('- Open call 41000 -> 50000: none. Attribute-only. Disposition: %s\n' % disp)
             got = need(_open_disposed)
             want(got is None if ok is None else ok in (got or ''), 'B1: disposition %r judged wrong: %r' % (disp, got))
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write(''.join('- Open call %d -> 50000: none. Disposition: entry: the same arguments, said in words\n' % n
+                            for n in (41000, 41001)))
+        got = need(_open_disposed) or ''
+        want('41000' in got and '41001' in got and Z80_WORD.search(got),
+             'B1: not every failing open call named at once, or no Z80 example: %r' % got)
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write(''.join('- Open call %d -> 50000: none. Disposition: fallback: the original plotter draws it there\n' % n
+                            for n in (41000, 41001)))
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
             f.write('## Patch plan (STANDARD 4-5)\n- Chosen: <card id> (<predicate facts>).\n')
         want('not yet (stage 0)' in (_a0_notes(ctx) or ''), 'A0: a later-section template prompt passed the notes test '
