@@ -496,6 +496,22 @@ def verify_languages(profile, data, game, colours):
                                  (language, colour or 'base graphics'))
 
 
+def same_banks(spr, other):
+    """An option's build that lists fewer banks than the main one (the original's own drawing: the plain .nex has no hook or pattern
+    banks) as a build of the main one's layout: its own banks, the main build's where it has none (it never pages them in).
+    None: nothing to do, or not the same start (entry, stack, paging, screen): nxc.py then says why it refuses it."""
+    from nexclash import nxc
+    if other[:512] == spr[:512] or len(other) > len(spr):
+        return None
+    bare = lambda h: h[:8] + h[10:18] + h[18 + 112:512]     # noqa: E731      all but memory, number and list of the banks
+    if bare(spr) != bare(other) or nxc.nex_screen(spr) != nxc.nex_screen(other):
+        return None
+    a, b = nxc.nex_banks(spr), nxc.nex_banks(other)
+    if set(b) - set(a):
+        return None
+    return spr[:512] + nxc.nex_screen(spr) + b''.join(b.get(k, v) for k, v in a.items())
+
+
 def clashes(spr, colours, toggles, needs=()):
     """Options a player could turn on together although both change one byte of the build (the outline away and the original's own
     drawing: both change the patterns): [(A, B)], nxc.py's names. make() lets one turn the other off (nxc.py --excludes); without
@@ -528,6 +544,24 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     nxc.ZX0_DIR = zx0_dir()
     colours, toggles = colours or {}, toggles or {}
     toggles, skip_sites = _skip_in_make(a, z80, out, spr, colours, toggles, say)
+    padded = []
+    for k, x in list(toggles.items()):
+        full = same_banks(open(spr, 'rb').read(), open(x[0], 'rb').read())
+        if full:
+            padded.append(os.path.join(out, '%s_option%d.tmp' % (name, len(padded) + 1)))
+            open(padded[-1], 'wb').write(full)
+            toggles = dict(toggles, **{k: (padded[-1],) + tuple(x[1:])})
+            say('NXC       : "%s" is %s with the main build\'s further banks beside it, unused' % (k, os.path.basename(x[0])))
+    try:
+        return _make(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs, skip_sites)
+    finally:
+        for f in padded:
+            os.remove(f)
+
+
+def _make(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs, skip_sites):
+    """make() with every option's build in the main build's layout."""
+    from nexclash import nxc
     h, spr_md5 = md5(z80), md5(spr)
     t = title(a, z80, h)
     who, where = patch_by(a)
@@ -1223,6 +1257,13 @@ def clash_selfcheck():
             bad.append(('option clashes', got))
         if clashes(f('main'), {}, {'Off': f('off'), 'Old': f('old')}, [('Off', 'Old')]):
             bad.append('option clashes: a pair where one needs the other')
+        less = nex((0x2000, 9))
+        more = bytearray(builds['main'] + b'\5' * 16384)
+        more[9], more[18 + 13] = 2, 1
+        if same_banks(bytes(more), less) != bytes(more[:512]) + less[512:] + b'\5' * 16384 or same_banks(builds['main'], less) is not None:
+            bad.append('option banks: a build with fewer banks is not put in the main layout')
+        if same_banks(bytes(more), less[:12] + b'\1' + less[13:]) is not None:
+            bad.append('option banks: another stack passed')
         try:
             nxc.ZX0_DIR = zx0_dir()
             game = bytes(16384 * 3 + 27)
