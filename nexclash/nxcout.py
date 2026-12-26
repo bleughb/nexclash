@@ -232,12 +232,20 @@ def record_build(h, nex_md5):
     return None, None
 
 
+def current_version(rec):
+    """The version of the record's own build: its `version`, else the latest version the history ties to that build, else 1.0.
+    One rule for the marks (tools/marks.py) and the version a .nxc states (version_of)."""
+    if rec.get('version'):
+        return str(rec['version'])
+    own = {o.get('md5') for o in (rec.get('outputs') or {}).values() if isinstance(o, dict)} - {None}
+    return next((str(h['version']) for h in reversed((rec.get('mark') or {}).get('history') or []) if h.get('build') in own), '1.0')
+
+
 def version_of(h, nex_md5):
     """The patch version: a rework's own ("version", Jet Pac v1.1), else the record's, its history's for this build included
-    (records.current_version), else VERSION."""
-    from . import records
+    (current_version), else VERSION."""
     r, x = record_build(h, nex_md5)
-    return (x or {}).get('version') or (records.current_version(r) if r else VERSION)
+    return (x or {}).get('version') or (current_version(r) if r else VERSION)
 
 
 MARK_KEY = 'mark'             # INF1: the game's check mark (tools/marks.py); a reader that does not know the key skips it

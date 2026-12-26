@@ -1604,15 +1604,6 @@ FIRST_ROUND = re.compile(r'\s*(?:a )?hardware (?:round|test)\.?\s*', re.I)      
 MARK_NOTES = (('uncertain', 'uncertain'), ('note', 'no finish proof'))
 
 
-def current_version(rec):
-    """The version of the record's own build: its `version`, else the latest version the history ties to that build, else 1.0.
-    One rule for the marks (tools/marks.py) and the version a .nxc states (nxcout.version_of)."""
-    if rec.get('version'):
-        return str(rec['version'])
-    own = {o.get('md5') for o in (rec.get('outputs') or {}).values() if isinstance(o, dict)} - {None}
-    return next((str(h['version']) for h in reversed((rec.get('mark') or {}).get('history') or []) if h.get('build') in own), '1.0')
-
-
 def mark_cell(rec):
     """The check mark a record's line shows (record field "mark", written by tools/marks.py): '-' without one. The mark
     is the highest any version earned, with that version ("an earlier build": rebuilt since under that number); a proven

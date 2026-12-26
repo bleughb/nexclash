@@ -168,8 +168,8 @@ def cell(rec):
 def current_version(rec):
     """The version of the record's own build: its `version`, else the latest version the history ties to that build, else 1.0."""
     sys.path.insert(0, ROOT)
-    from nexclash import records
-    return records.current_version(rec)
+    from nexclash import nxcout
+    return nxcout.current_version(rec)
 
 
 def build_of(outputs):
