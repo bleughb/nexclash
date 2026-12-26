@@ -111,6 +111,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 B1: 0x9264-0x93A9, free in the design, is the gun table of levels 5 and 6.
 
 ## Lessons
+- [local: the outline option as a second build] worked: made from the patterns by figpaint it is byte for byte the engine's old second build.
 - [kb lesson.kempston-beside-a-redefine-menu] worked: the joystick goes in behind the game's key read, on its flags, not on the port: redefined keys need no thought, one CALL to change. Sign: a table of ports and bits the player can rewrite
 - [local: the colour byte of this game's levels] worked: the figures' colour from the byte the level start writes, not at the wipe: the wipe comes before the byte (0x9A41, 0x9A44), so a hook there has the last level's colour. Sign: a colour that changes by level
 - [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
