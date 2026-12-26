@@ -44,16 +44,16 @@ MOVER, MOVED = S('local.mover.call'), S('local.mover.call') + 3
 WIPE, WIPE2 = S('local.wipe.pixels'), S('local.wipe.colours')
 SMOKE_ON, SMOKE_OFF, PRINT = S('local.smoke.on'), S('local.smoke.off'), S('local.print')
 NO_LIFE = S('local.no_life')           # the player at his start turned black
-BOX, SOUND, IRQ = S('local.box'), S('local.sound.start'), S('local.irq')
+BOX, SOUND, IRQ = S('local.box.start'), S('local.sound.start'), S('local.irq.handler')
 TILES, LOOP, LEVEL = S('local.tiles.read'), S('main.loop'), S('local.level.start')
 TILE, RECT = S('local.piece.entry'), S('local.rectangle.entry')
 GFX, CREATURES, BARREL, GFX_END = S('local.gfx.player'), S('local.gfx.creatures'), S('local.gfx.barrel'), S('local.gfx.end')
 LOW, HIGH = S('local.figures.low'), S('local.figures.high')
 CALLS = {MOVER: 'e_move', WIPE: 'e_wipe', WIPE2: 'e_wipe2', SMOKE_ON: 'e_smoke', SMOKE_OFF: 'e_smokeoff', NO_LIFE: 'e_hide'}
-JUMPS = {S('local.tile.colour'): 'e_tile', S('local.rectangle'): 'e_rect', S('local.plot.copied'): 'e_slow', BOX: 'e_box', SOUND: 'e_beep', IRQ: 'e_irq'}
+JUMPS = {S('local.tile.colour_at'): 'e_tile', S('local.rectangle.paint'): 'e_rect', S('local.plot.copied_at'): 'e_slow', BOX: 'e_box', SOUND: 'e_beep', IRQ: 'e_irq'}
 STORES = (S('local.plot.store_left') + 2, S('local.plot.store_right') + 2)
 SHADOWED = (S('local.figure.colour') + 2, S('local.read.colour') + 5)       # the high bytes of two LD DE,0x5800
-NOISE = tuple(S('local.noise.%d' % k) + 1 for k in range(8)) + (S('local.noise.long') + 2,)     # sounds that read the ROM at 0x0000-0x00FF
+NOISE = tuple(S('local.noise.%s' % k) + 1 for k in 'abcdefgh') + (S('local.noise.long') + 2,)     # sounds that read the ROM at 0x0000-0x00FF
 ROMCOPY = 0x3400                        # not-address: those bytes of the 48K ROM, in the hooks' page: a Next's own ROM has others
 INTERIORS = tuple(a + k for a in list(CALLS) + list(JUMPS) for k in (1, 2))
 CMP = list(hooklib.CMP)                 # not R: the game never reads it
@@ -394,7 +394,7 @@ def _ink_bytes(peek, q):
             if yy > 191:
                 continue
             at = SCREEN | (yy & 0xC0) << 5 | (yy & 7) << 8 | (yy & 0x38) << 2 | (x + 8 * c & 255) >> 3     # a column past 31 goes on at 0
-            for k, b in ((at, v >> 8), (at & 0xFF00 | at + 1 & 255, v & 255)):
+            for k, b in ((at, v >> 8), (at & 0xFF00 | at + 1 & 255, v & 255)):      # not-address: the high byte's mask
                 if b:
                     out[k] ^= b
     return out
@@ -711,7 +711,7 @@ def _interiors(f):
 def _call_backs(peek):
     """The addresses behind every CALL of the called routines."""
     out = set()
-    for a in range(RAM, 65533):
+    for a in range(RAM, 65533):      # not-address: the last three-byte run
         if peek(a) in (0xCD, 0xC4, 0xCC, 0xD4, 0xDC) and _w(peek, a + 1) in ROUTINES:
             out.add(a + 3)
     return out
@@ -774,7 +774,7 @@ def forced(patch, state, name, collect=0):
     mem = bytearray(65536)
     from .build import rom48
     mem[:RAM], mem[RAM:] = rom48(), ram
-    mem[S('local.level')] = level
+    mem[S('local.level.number')] = level
     sim = Simulator(mem, config={'int_active': 0})
     R, ops, held = sim.registers, sim.opcodes, set()
     for i, v in enumerate(R0):
@@ -846,8 +846,8 @@ def every_picture(patch, base, speed=0):
     pair, fl = Pair(patch, get), []
     pair.speed = speed
     pair.m.nm.set_speed(speed)
-    fl += _single(pair, base, WIPE, {}, stack=(6144, 0, SCREEN))
-    fl += _single(pair, base, WIPE2, {}, stack=(768, 7, ATTR))
+    fl += _single(pair, base, WIPE, {}, stack=(hwaddr.SCREEN_SIZE, 0, SCREEN))
+    fl += _single(pair, base, WIPE2, {}, stack=(hwaddr.ATTR_SIZE, 7, ATTR))
     n = 0
     for a, (kind, w, h, _) in sorted(pair.pics.items()):
         if kind == 'smoke':
@@ -874,8 +874,8 @@ def logic_reads(patch, base):
     if not patch.extra_banks:
         patch.prepare(get)
     pair, fl = Pair(patch, get), []
-    fl += _single(pair, base, WIPE, {}, stack=(6144, 0, SCREEN))
-    fl += _single(pair, base, WIPE2, {}, stack=(768, 7, ATTR))
+    fl += _single(pair, base, WIPE, {}, stack=(hwaddr.SCREEN_SIZE, 0, SCREEN))
+    fl += _single(pair, base, WIPE2, {}, stack=(hwaddr.ATTR_SIZE, 7, ATTR))
     for k in range(5):
         rec = LOW + RECLEN * (k + 1)
         put = bytes([84, 72 + 8 * k, CREATURES + 32 & 255, CREATURES + 32 >> 8, 8, 3, 0, 8, 66 + k])
@@ -952,7 +952,7 @@ def unit_tests(patch, states, names=None, pictures_too=True):
         bad = [k for k in f.c if k.endswith('!')]
         if name == 'a death' and f.c['smoke pictures'] != 5:
             bad.append('no death!')
-        if ('ends' in name or 'box' in name or 'end' in name.split()) and not (f.c['at local.box'] and f.c['figures handed back under a box'] and f.c['at local.wipe.pixels'] > 1):
+        if ('ends' in name or 'box' in name or 'end' in name.split()) and not (f.c['at local.box.start'] and f.c['figures handed back under a box'] and f.c['at local.wipe.pixels'] > 1):
             bad.append('the end was not reached!')
         u['%s %s' % (name if not name.startswith('level') else 'levels 1-65 by force', 'ok' if not bad else 'FAIL!')] += 1
         for k in bad[:2]:
@@ -992,7 +992,7 @@ NEGATIVES = {
     'the smoke without sprites': (_site(SMOKE_ON), DEATH),
     'no figure goes back under a box': (_code('under', b'\xC9'), OVER),
     'the player without a life stays on show': (_site(NO_LIFE), OVER),
-    'a printed colour misses the shadow': (_site(S('local.tile.colour')), DEATH),
+    'a printed colour misses the shadow': (_site(S('local.tile.colour_at')), DEATH),
     'the monster in the tank without its colours': (_code('scenery', b'\xC9'), END1),
     'a sound reads the machine\'s own ROM': (_site(NOISE[0]), DEATH),
     'the speed not given back': (_code('e_slow', b'\x3E\x03\x00'), DEATH),

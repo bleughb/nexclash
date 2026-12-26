@@ -16,7 +16,7 @@ B Kempston, C cursor, D Sinclair (tested: S, then Z left, X right, M jump/activa
 Moving figures: yes (the player, the snake, the spinning drum and the rolling pair move over the platforms; preview and frame
 sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of frames; figures take the cells they cross).
 - Gameplay reached: yes, level 1 played with score 6, lives lost, game over, title again (rooms seen 1)
-- Open call 51028 -> 48857 (0xC754 -> 0xBED9): none. the screen's clearer, 18432 pixel / 2304 attribute bytes; machine search: 627815 frames explored from 4 start(s); nearest code run: 15 bytes away at 51013 (0xC745); prompts answered: 0. Disposition: own-site: 0xBED9 clears by its two CALLs 0xBEE5 and 0xBF01, both hooked, so every caller passes them
+- Open call 51028 -> 48857 (0xC754 -> 0xBED9): none. the screen's clearer, 18432 pixel / 2304 attribute bytes; machine search: 627815 frames explored from 4 start(s); nearest code run: 15 bytes away at 51013 (0xC745); prompts answered: 0. Disposition: entry: the hooks are on the CALLs 0xBEE5 and 0xBF01 inside 0xBED9, in line from its entry (0xBF01 only for a colour other than 0), and take what 0xBED9 itself pushes; this caller passes its colour like any other: 0xC750 LD HL,0x0007 / 0xC753 PUSH HL / 0xC754 CALL 0xBED9
 - Machine-played calls: 10 (recording: machine.rzx, played_by machine; listed in survey/open_calls.json; a person's recording upgrades them)
 - Decision: suitable
 

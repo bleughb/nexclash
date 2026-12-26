@@ -12,7 +12,7 @@
    "note": "moves one figure: PUSH BC, HL, IX, IY / CALL 0xE07D / LD IY,0xFECE; HL = its record: x, y, picture, height, width, type, height of its colours, colour, then the same of the old place"
   },
   {
-   "name": "local.plot.copied",
+   "name": "local.plot.copied_at",
    "addr": "0xE025",
    "bytes": "dd21c0fecdc4e0dd",
    "mask": "ffffffffffffffff",
@@ -54,7 +54,7 @@
    "note": "LD A,(HL) / XOR D / LD (HL),A, the shifted rest; patched the same"
   },
   {
-   "name": "local.tile.colour",
+   "name": "local.tile.colour_at",
    "addr": "0xE297",
    "bytes": "7223f57de61f2007",
    "mask": "ffffffffffffffff",
@@ -68,7 +68,7 @@
    "note": "where that hook goes on"
   },
   {
-   "name": "local.rectangle",
+   "name": "local.rectangle.paint",
    "addr": "0xDF93",
    "bytes": "71231520fbe1c501",
    "mask": "ffffffffffffffff",
@@ -152,7 +152,7 @@
    "note": "prints a text of 8 x 8 pieces: stack flags, text, y, x"
   },
   {
-   "name": "local.box",
+   "name": "local.box.start",
    "addr": "0xBCB0",
    "bytes": "21dfff39f9210000",
    "mask": "ffffffffffffffff",
@@ -180,56 +180,56 @@
    "note": "where that hook goes on"
   },
   {
-   "name": "local.noise.0",
+   "name": "local.noise.a",
    "addr": "0xE8AB",
    "bytes": "2600a66ff1ad",
    "mask": "ffffffffffff",
    "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
   },
   {
-   "name": "local.noise.1",
+   "name": "local.noise.b",
    "addr": "0xE8D7",
    "bytes": "2600a66ff1ad",
    "mask": "ffffffffffff",
    "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
   },
   {
-   "name": "local.noise.2",
+   "name": "local.noise.c",
    "addr": "0xE8EE",
    "bytes": "2600a66ff1ad",
    "mask": "ffffffffffff",
    "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
   },
   {
-   "name": "local.noise.3",
+   "name": "local.noise.d",
    "addr": "0xE9F9",
    "bytes": "2600a66ff1ad",
    "mask": "ffffffffffff",
    "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
   },
   {
-   "name": "local.noise.4",
+   "name": "local.noise.e",
    "addr": "0xEA41",
    "bytes": "260068a66ff1",
    "mask": "ffffffffffff",
    "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
   },
   {
-   "name": "local.noise.5",
+   "name": "local.noise.f",
    "addr": "0xEA52",
    "bytes": "260068a66ff1",
    "mask": "ffffffffffff",
    "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
   },
   {
-   "name": "local.noise.6",
+   "name": "local.noise.g",
    "addr": "0xEA74",
    "bytes": "260068a66ff1",
    "mask": "ffffffffffff",
    "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
   },
   {
-   "name": "local.noise.7",
+   "name": "local.noise.h",
    "addr": "0xEABA",
    "bytes": "260068a66ff1",
    "mask": "ffffffffffff",
@@ -257,7 +257,7 @@
    "note": "eight sounds of the library by number (stack)"
   },
   {
-   "name": "local.irq",
+   "name": "local.irq.handler",
    "addr": "0xFCFC",
    "bytes": "cd71ed010a0009cd",
    "mask": "ffffffffffffffff",
@@ -301,8 +301,8 @@
   {
    "name": "local.move.figure",
    "addr": "0xDEEE",
-   "bytes": "c1d9e1",
-   "mask": "ffffff",
+   "bytes": "c1d9e1cd",
+   "mask": "ffffffff",
    "note": "the mover's entry for the C code"
   },
   {
@@ -366,7 +366,7 @@
    "note": "records 8 to 14"
   },
   {
-   "name": "local.level",
+   "name": "local.level.number",
    "kind": "value",
    "value": "0x8E27",
    "note": "the level, 1-66: odd = platforms, even = barrels"

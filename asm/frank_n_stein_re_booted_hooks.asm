@@ -13,6 +13,7 @@
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
+        INCLUDE "lib/hlib_iff.asm"
 
 NSLOT   EQU 16          ; places: 0-13 the game's records 1-14, 14 the player, 15 the smoke; a higher sprite is in front
 SLOTLEN EQU 32
@@ -348,7 +349,7 @@ upload: ld a,(ix+S_PAT)
         jr nz,.first
         add a,(ix+S_COUNT)
 .first: rrca                            ; the pattern's number: bits 0-5, bit 7 its lowest
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,(V_SEE)
         ld b,a
@@ -373,7 +374,7 @@ upload: ld a,(ix+S_PAT)
         ld e,a
         mul d,e
         ld a,e                          ; its patterns
-        ld bc,0x8000 + SPORT
+        ld bc,0x8000 + SPORT            ; not-address: B = 128 bytes, C = the port
 .k:     otir
         ld b,0x80
         dec a
@@ -561,14 +562,11 @@ e_wipe: push af
         add ix,de
         pop bc
         djnz .k
-        ld a,i                          ; at once, not at the next frame; the game's interrupts as they were
+        HLIB_IFF_DI                     ; at once, not at the next frame; the game's interrupts as they were
         push af
-        di
         call commit
         pop af
-        jp po,.off
-        ei
-.off:
+        HLIB_IFF_EI
         HLIB_SPEED_OUT_A V_LATCH
         pop ix
         pop hl
@@ -700,7 +698,7 @@ e_box:  push af
         pop de
         pop bc
         pop af
-        ld hl,0xFFDF
+        ld hl,0xFFDF                    ; not-address: the replaced LD HL,-33 (the C locals)
         jp SITE_LOCAL_BOX_ON
 .some:  push bc
         push hl

@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "frank_n_stein_re_booted_sprites.nex",
-   "md5": "0dc583db6247e3aa938de83846f01353"
+   "md5": "1151822ecf09541a5c666c401c5cd469"
   }
  },
  "repro": [],
@@ -103,9 +103,9 @@
   "next_experiment": "hardware: the figures show, no flicker, floors and deaths as before"
  },
  "built_from": {
-  "sources": "fea3dacbcb531156",
+  "sources": "f616e8ccb5f7ceec",
   "outputs": {
-   "sprites": "0dc583db6247e3aa938de83846f01353"
+   "sprites": "1151822ecf09541a5c666c401c5cd469"
   }
  },
  "results": [
@@ -115,7 +115,7 @@
    "scope": "the recording and forced scenes",
    "evidence": "games/frank_n_stein_re_booted.md#verify-b2",
    "status": "pass",
-   "build": "0dc583db"
+   "build": "1151822e"
   }
  ],
  "rom_paths_known": [
@@ -124,6 +124,12 @@
    "from": "0x0000",
    "to": "0x00FF",
    "why": "sounds take these bytes as noise (nine places: data reads only, no code runs there); all nine read the build's copy of the 48K ROM's bytes at 0x3400 in the hooks' page, so the machine's own bytes are never seen (unit test: 16 sounds, every output at the same time on a ROM of other bytes)"
+  },
+  {
+   "image": 1,
+   "from": "0x03C1",
+   "to": "0x03C4",
+   "why": "the machine's own BEEPER: the Next's ROM holds NEXTREG $8C,$80 here where the 48K ROM holds LD IX. It is in slot 0, which no build maps over or writes (the hooks' page is in slot 1), so every build runs the same ROM code as the plain one and as any 48K program on a Next"
   }
  ]
 }
