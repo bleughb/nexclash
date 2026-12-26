@@ -89,6 +89,8 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 - Design asks: effects, see-through, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 - Speed revisit: 2026-12-26, pace 0.9961 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-26, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 450, (204, 95): look there); g not judged: items the notes keep on the ULA ("scenery, objects, signs, clock and texts stay on the ULA with their own colours at all times"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`; h not judged: the gaps of 1 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 321 (build frame 337) at (69, 121)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-26, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Verify: at every hook the original and the build run from the same state and must end the same: registers, all memory (dead stack apart), the shadow = the colours the original has on its screen. The two screens may differ only by the pictures of the game's own records and by cells the mover painted. At every interrupt, sound and clearing the sprites on show must be those records' pictures, places and colours; none changes while the picture is drawn; none is shown that the original hides in black.
@@ -100,8 +102,9 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 - Noise sounds: 16 of them, on a ROM of other bytes: every output at the same time as with the 48K ROM's bytes.
 - ROM: the death sound calls the 48K ROM's BEEPER; the Next's own ROM goes on from there into a second ROM, which the simulator holds empty. Every build brings Sinclair's ROM (`plain_rom: sinclair`; the sprite builds the same way, their hooks' page stays in slot 1).
 - Visible colour cells: the mover changed 994 on the original's screen in the recording, none in the build.
-- Speed in an emulator, 500 passes each, beside the original: level 1 0.37 % faster, level 2 (barrels) 0.23 % faster, level 35 0.07 % slower, level 45 0.32 % faster.
+- Speed in an emulator beside the original: the whole run of the final build 0.996 (B2's pace step: busy third 1.0065, quiet third 0.989); 500 passes a level: level 1 0.73 % faster, level 2 (barrels) 0.47 % faster, level 35 0.40 % slower, level 45 0.29 % faster.
 - Looked at beside the original: levels 1, 2 and 35, both level ends, a death, the last death, the box, the title after it, level 66 and the end picture.
+- Final builds (with Sinclair's ROM), JNext beside the plain build: level 1 through a death and on, the same pictures. OverSpec: plays, through a death and the restart, as the plain build.
 
 ## Lessons
 - [none: the first survey reached play with the keys read from the title screen] failed: none this stage
