@@ -600,6 +600,21 @@
    "replay": "finish proof",
    "date": "2026-12-21"
   },
+  "board": [
+   {
+    "build": "f27a26f2ddb10d29c28150ab2504f617",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "f27a26f2ddb10d29c28150ab2504f617"
+    },
+    "sources": "301216f08f802a4f",
+    "note": "the other games play ok and should have a full pass"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -620,7 +635,17 @@
     "version": "1.1",
     "date": null,
     "build": "f27a26f2ddb10d29c28150ab2504f617",
-    "note": "the original's speed"
+    "note": "the original's speed",
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "f27a26f2ddb10d29c28150ab2504f617",
+     "output": "sprites"
+    }
    }
   ]
  }

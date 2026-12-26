@@ -134,7 +134,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Knight Tyme (1986)(Mastertronic Added Dimension)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Knight%20Tyme%20%281986%29%28Mastertronic%20Added%20Dimension%29%28128K%29/Knight%20Tyme%20%281986%29%28Mastertronic%20Added%20Dimension%29%28128K%29%5BMagic%20Knight%203%5D.nxc) | Bronze | Nov 2026 |
 | Kokotoni Wilf (1984)(Elite Systems)(48K) | not yet | Beta | Dec 2026 |
 | Kosmos (1989)(Atlantis Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Kosmos%20%281989%29%28Atlantis%20Software%29/Kosmos%20%281989%29%28Atlantis%20Software%29.nxc) | Bronze | Nov 2026 |
-| Krakout (1987)(Gremlin Graphics) | not yet | Beta | Dec 2026 |
+| Krakout (1987)(Gremlin Graphics) | not yet | Bronze | Dec 2026 |
 | Laser Squad (1988)(Target Games) | not yet | Beta | Dec 2026 |
 | Lightforce (1986)(Faster Than Light) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Light%20Force%20%281986%29%28Faster%20Than%20Light%29/Light%20Force.nxc) | Beta | Dec 2026 |
 | Lode Runner (1984)(Software Projects)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Lode%20Runner%20%281984%29%28Software%20Projects%29%28128K%29/Lode%20Runner%20%281984%29%28Software%20Projects%29%28128K%29.nxc) | Beta | Oct 2026 |
@@ -153,7 +153,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Metabolis (1985)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Metabolis%20%281985%29%28Gremlin%20Graphics%20Software%29/Metabolis%20%281985%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
 | Midnight Resistance (1990)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Midnight%20Resistance%20%281990%29%28Ocean%29%28128K%29/Midnight%20Resistance%20%281990%29%28Ocean%29%28128K%29.nxc) | Bronze | Oct 2026 |
 | Mikie (1985)(Imagine) | not yet | Beta | Dec 2026 |
-| Misterio del Nilo, El (1987)(Zigurat Software) | not yet | Beta | Dec 2026 |
+| Misterio del Nilo, El (1987)(Zigurat Software) | not yet | Bronze | Dec 2026 |
 | Moley Christmas (1987)(Gremlin Graphics Software - Your Sinclair) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Moley%20Christmas%20%281987%29%28Gremlin%20Graphics%20Software%20-%20Your%20Sinclair%29/Moley%20Christmas%20%281987%29%28Gremlin%20Graphics%20Software%20-%20Your%20Sinclair%29.nxc) | Beta | Nov 2026 |
 | Monty is Innocent (1985)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Monty%20is%20Innocent%20%281985%29%28Gremlin%20Graphics%20Software%29/Monty%20is%20Innocent%20%281985%29%28Gremlin%20Graphics%20Software%29.nxc) | Silver | Nov 2026 |
 | Monty on the Run (1985)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Monty%20on%20the%20Run%20%281985%29%28Gremlin%20Graphics%20Software%29/Monty%20on%20the%20Run%20%281985%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
@@ -200,7 +200,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Robocop (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Robocop%20%281988%29%28Ocean%29%5B128K%5D/Robocop%20%281988%29%28Ocean%29%5B128K%5D.nxc) | Silver | Dec 2026 |
 | Ruff and Reddy in the Space Adventure (1990)(Hi-Tec)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Sabre Wulf (1984)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29.nxc) | Beta | Nov 2026 |
-| Sacred Armour of Antiriad, The (1986)(Palace Software) | not yet | Beta | Dec 2026 |
+| Sacred Armour of Antiriad, The (1986)(Palace Software) | not yet | Bronze | Dec 2026 |
 | Samurai Warrior - The Battles of... Usagi Yojimbo (1988)(Firebird) | not yet | Beta | Dec 2026 |
 | Scooby Doo in the Castle Mystery (1986)(Elite Systems) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Scooby%20Doo%20in%20the%20Castle%20Mystery%20%281986%29%28Elite%20Systems%29/Scooby%20Doo%20in%20the%20Castle%20Mystery%20%281986%29%28Elite%20Systems%29.nxc) | Beta | Nov 2026 |
 | Seymour at the Movies (1991)(Codemasters)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Seymour%20at%20the%20Movies%20%281991%29%28Codemasters%29%5B128K%5D/Seymour%20at%20the%20Movies%20%281991%29%28Codemasters%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
@@ -212,7 +212,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Simpsons - Bart vs the Space Mutants (1991)(Ocean)(128K) (level 4) | not yet | Silver | Nov 2026 |
 | Simpsons - Bart vs the Space Mutants (1991)(Ocean)(128K) (level 5) | not yet | Silver | Nov 2026 |
 | Sir Fred (1986)(Made in Spain) | not yet | Bronze | Dec 2026 |
-| Sir Lancelot (1984)(Melbourne House) | not yet | Beta | Dec 2026 |
+| Sir Lancelot (1984)(Melbourne House) | not yet | Bronze | Dec 2026 |
 | Skool Daze (1985)(Microsphere) | not yet | Beta | Dec 2026 |
 | Smash TV (1991)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Smash%20TV%20%281991%29%28Ocean%29%28128K%29/Smash%20TV%20%281991%29%28Ocean%29%28128K%29.nxc) | Beta | Oct 2026 |
 | Snare (1992)(Beyond Belief)(128K) | not yet | Beta | Dec 2026 |

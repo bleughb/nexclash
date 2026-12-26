@@ -4015,7 +4015,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "speed": {
     "text": "runs at 0.9982 of the original's speed",
     "pace": 0.9982,
@@ -4034,7 +4034,7 @@
       "sprites": "7656908bf0a693a0aae5f0ec8c2a440b"
      },
      "grade": "human-played",
-     "mark": "beta",
+     "mark": "bronze",
      "speed": {
       "text": "runs at 0.9982 of the original's speed",
       "pace": 0.9982,
@@ -6683,7 +6683,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "speed": {
     "text": "runs at 0.9787 of the original's speed",
     "pace": 0.9787,
@@ -6702,7 +6702,7 @@
       "sprites": "0af166ff1d42233e3f04c3ea621b797e"
      },
      "grade": "human-played",
-     "mark": "beta",
+     "mark": "bronze",
      "speed": {
       "text": "runs at 0.9787 of the original's speed",
       "pace": 0.9787,
@@ -10405,7 +10405,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "speed": {
     "text": "full speed",
     "pace": 1.0092,
@@ -10424,7 +10424,7 @@
       "sprites": "53bcd940b4a4b1dd8d1f294935b91cda"
      },
      "grade": "human-played",
-     "mark": "beta",
+     "mark": "bronze",
      "speed": {
       "text": "full speed",
       "pace": 1.0092,
@@ -11298,7 +11298,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "speed": {
     "text": "speed not measured"
    },
@@ -11314,7 +11314,7 @@
       "sprites": "653f3976d6a305e53d36e8c2cce599b8"
      },
      "grade": "human-played",
-     "mark": "beta",
+     "mark": "bronze",
      "speed": {
       "text": "speed not measured"
      }
