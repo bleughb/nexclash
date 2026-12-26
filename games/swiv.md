@@ -53,7 +53,7 @@ Moving figures: yes (player's helicopter, second player's jeep, helicopters, tan
 - Player colour: game ink 0, bright 0: black lines on the one paper of the ground (yellow, cyan, red, green, white) at every pass of both recordings; the inside is that paper, from the game's own list of strips (0xB2D6), as in the original; the second player's jeep the same, by code (0xC70E)
 - Player figure: frame 2001, 75,128-92,153: the helicopter seen from above, plotted from 0xC6A3 at the place 0xB296 / 0xB295 that the keys Q, A, P, ENTER move (pictures 0xC000 and 0xC0D0 of bank 0)
 - Figure outline: shape: the two players have 1 pixel, up / down / left / right, dark white: a black figure is lost on rocks, decks and shadows without it. All others have a black line of their own in the art and a coloured inside and read well without: their outline dots are in the patterns, see-through; NXC option `Figure outlines` shows them in bright white
-- Mask used: the game's own; its rim of paper outside the line is the outline's place; holes open as in the original. A rim is 8-connected in the masks, the outline 4-connected
+- Mask used: the game's own; its rim of paper outside the line is the outline's place; holes open as in the original. A rim is 8-connected in the masks, the outline 4-connected. Turrets go in by OR only on a bare pad: the original shows paper inside them, the sprite their colour; nothing is behind
 - Figure colours: both players black with the ground's colour inside, rotors black, shields white, explosions orange, flash white, own shots white, enemies' shots orange. Helicopter, gunship, sea mine, missiles, base gun, beam and the flyer of area 3 magenta red (plain red would vanish on the red ground of area 4); second kind of helicopter blue; car, boat, saucer, turrets and small tank violet; tank and its gun olive; truck and hopper brown; gun pits stone; pod, heads and walkers pink; ball and darts orange. The values are KINDS in the engine, the addresses the profile's `pictures`
 - Attribute squares: none needed: the scenery's rows change colour as whole rows (0xC000) with the ground, also in the middle of the picture; sprites no longer take that colour
 - Items: weapons and shields come as the enemy jeep or ball: sprites, solid
@@ -120,18 +120,19 @@ Moving figures: yes (player's helicopter, second player's jeep, helicopters, tan
 ## Lessons
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing: a copy longer than a frame] worked: a copy longer than a frame that waits for nothing can be replaced by a fast one in the next border; the figures' own time, paid behind the copy and not at the plot, is what makes room for the wait
 - [kb lesson.r-delta-per-path-of-the-original: rows count too] worked: a plotter's R count is a straight line in the rows for each width; where the game uses only the lowest bit of R, the parity is what must be right
-- [local: this game's archive folder held a second recording] worked: a second recording in the game's archive folder held the areas that the first one stops before, and the tape there holds the same blocks; look for one before calling an area not reached
-- [local: this game's own end-of-game effect] failed: the design took the closing of the picture at game over for rows; it is columns. A look at two pictures of it, or at the loop's step of 1 and 32, shows it before the build
-- [local: this game's plotter writes back through IX] failed: the design's write at IX - 5 left out the bank: with the caller's bank it would have changed game code (0xD5F3 in bank 1); found while writing the hook, by the one byte of bank 3 that changes in play
+- [local: this game draws some figures by OR only] failed: the check took only their lines as the figure's cover and called the turrets' coloured inside stray; a full replay found it, a made case holds it
+- [local: this game's archive folder held a second recording] worked: it held the areas the first one stops before (same tape blocks); look for one before calling an area not reached
+- [local: this game's own end-of-game effect] failed: the design took the closing at game over for rows; it is columns. Two pictures of it, or the loop's step of 1 and 32, show that before the build
+- [local: this game's plotter writes back through IX] failed: the design's write at IX - 5 left out the bank: with the caller's bank it would have changed game code; found writing the hook, by the one byte of bank 3 that changes in play
 - [kb lesson.make-area-pictures-at-the-build: new] worked: run the game's own picture maker at the build and store painted 4-bit patterns: the hook only copies, every dot can take any colour, and pictures the recording never showed are found by comparing neighbours
 - [kb lesson.r-delta-per-path-of-the-original: rows count too] failed: one R constant a row for putting the ground back was off by 4 to 19 on figures at the end of the ring, where the original's loop takes a longer path; the replay found it at frame 310
 
 ## Friction
 - reuse: [none: survey stage, only toolkit commands were used]
-- retries: [none: no attempt was lost to a toolkit mistake]
+- retries: [none: no toolkit mistake]
 - environment: [none: no git, harness or network workaround]
 - hand-rolled: [deferred Open: reconsider when tools/mkrecord.py is next changed] the SPEC has no field for a tape set and a rerun drops one put in by hand: a wrapper added it.
-- scratch: [local: throwaway probes, nothing in them belongs to the toolkit] key census and screen dump scripts, dropped.
+- scratch: [local: throwaway probes] key census and screen dumps, dropped.
 
 ## Open
 - tools/mkrecord.py: a tape set in the SPEC.

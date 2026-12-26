@@ -776,8 +776,24 @@ class Truth:
             mask = ~np.unpackbits(d[:, :, 0], axis=1).astype(bool)
             self.cache[key] = (ink, (mask & (not or_only)) | ink)
         ink, cover = self.cache[key]
+        if or_only and kind:
+            cover = cover | self.open_body(m, raw, B, C, 8 * H - 32, 191 - L)
         self.items.append((kind, 8 * H - 32, 191 - L, ink, cover, (area if bank else 0, bank, de), B))
         return 'figure' if kind else 'piece'
+
+    def open_body(self, m, raw, B, C, x, y):
+        """A figure put in by OR only: the dots its own mask gives its body and under which the original's picture has no line
+        at this plot. The original shows paper there, so a solid sprite hides nothing; a dot with a line behind it stays out."""
+        import numpy as np
+        a = S('local.var.view')
+        view = m[a] | m[a + 1] << 8
+        out = ~np.unpackbits(np.frombuffer(raw, np.uint8).reshape(B, C, 2)[:, :, 0], axis=1).astype(bool)
+        for r in range(B):
+            for c in range(C):
+                at = view + 32 * (y + r) + x // 8 + 8 + c
+                ground = m[at] if 0 <= y + r < 192 else 255
+                out[r, 8 * c:8 * c + 8] &= ~np.unpackbits(np.uint8([ground])).astype(bool)
+        return out
 
     def layer(self):
         """-> (ink dots {(x, y)} the sprites must show as lines, dots they may cover, by the drawing order; drawings)."""
@@ -1271,6 +1287,8 @@ def unit_tests(patch, states):
             forced(patch, x, pokes, 8, 10 * k + len(name), c, name)
     c.update(fades(patch, states))
     c.update(tape_cases(patch, states))
+    cut_case(patch, states, c)
+    or_case(patch, states, c)
     c.update(paint_cases(patch))
     return c
 
@@ -1347,6 +1365,100 @@ def tape_cases(patch, states):
             fail('paging or interrupts after the loader', (area,))
         c['tape: areas'] += 1
     return c
+
+
+def _to_copy(patch, st, truth, m, R, c, name, back=None):
+    """A made plot and the rest of its pass with the original's own code, every site as in verify, to its copy."""
+    back = back or [0]
+    fail, ex = _nofail(c, name)
+    s = _machine(m, R, 'f')
+    Ports(s)
+    ops, regs = s.opcodes, s.registers
+    st.t_last = None
+    for _ in range(2000000):
+        at = regs[24]
+        if at in NAMES and at not in (FADE, CLS, OVER, TAPE):
+            ret, sp = m[regs[12]] | m[(regs[12] + 1) & 0xFFFF] << 8, (regs[12] + 2) & 0xFFFF
+            event(patch, st, truth, at, list(regs), [m.bank(b) for b in range(8)], m.o7ffd, ret, sp, fail, c, ex, back, SKIPS())
+            if at == COPY:
+                c['%s: cases' % name] += 1
+                return
+        ops[m[at]]()
+
+
+def _figure_states(patch, states):
+    """The kept states at a plot whose own figure lies whole in the view: (state, its memory, its item of the truth)."""
+    for x in states:
+        if x[0] == PLOT:
+            m = Mem([bytearray(b) for b in x[2]], x[3])
+            probe = Truth(patch)
+            if probe.note(m, x[1]) == 'figure':
+                _, px, py, ink, _, _, rows = probe.items[0]
+                if 0 <= px <= VIEW_W - ink.shape[1] and 0 <= py <= 192 - rows:
+                    yield x, m, probe.items[0]
+
+
+def cut_case(patch, states, c, name='cut'):
+    """A piece of a base over a figure noted before it, made from a kept state so that it does not hang on what a recording shows:
+    the figure's own plot, then as a second plot its picture one row on (an address the table does not know) at the same place.
+    The pass goes on to its copy, where look() holds the sprites against the original."""
+    for x, m, item in _figure_states(patch, states):
+        _, R, _, _, st, items = x
+        ref, rows, wide = item[5], item[6], item[3].shape[1] // 8
+        st, truth, back = snapshot(st), Truth(patch), [0]
+        st.t_last = None
+        truth.items = list(items)
+        fail, ex = _nofail(c, name)
+        ret, sp = m[R[12]] | m[(R[12] + 1) & 0xFFFF] << 8, (R[12] + 2) & 0xFFFF
+        event(patch, st, truth, PLOT, list(R), [m.bank(b) for b in range(8)], m.o7ffd, ret, sp, fail, c, ex, back, SKIPS())
+        s = _machine(m, R, 'f')
+        Ports(s)
+        _go(s, ret, sp)
+        de = ref[2] + 2 * wide
+        R2 = list(s.registers)
+        R2[0], R2[2], R2[3], R2[4], R2[5], R2[6], R2[7] = R[0] & 0x38 | ref[1], rows, wide, de >> 8, de & 255, R[6], R[7]
+        R2[12], R2[24] = R[12], PLOT
+        m[S('local.var.or_only')] = 0
+        _to_copy(patch, st, truth, m, R2, c, name, back)
+        return
+
+
+def or_case(patch, states, c, name='or only'):
+    """A figure put in by OR only on a ground without a line, as the gun turrets on their pads: the original shows paper inside
+    it, the sprite its inside colour, and nothing is hidden. Made from a kept state whose figure has dots inside that lie two or
+    more from any line (a narrower inside would not tell)."""
+    import numpy as np
+    for x, m, item in _figure_states(patch, states):
+        _, R, _, _, st, items = x
+        kind, px, py, ink, cover, ref, rows = item
+        near = ink.copy()
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                near |= np.roll(np.roll(ink, dy, 0), dx, 1)
+        far = int((cover & ~near).sum())
+        if not far:
+            continue
+        a = S('local.var.view')
+        view = m[a] | m[a + 1] << 8
+        for r in range(rows):
+            for q in range(ink.shape[1] // 8):
+                at = view + 32 * (py + r) + px // 8 + 8 + q
+                m[at] = 0
+        m[S('local.var.or_only')] = 1
+        truth = Truth(patch)
+        truth.items = list(items)
+        _to_copy(patch, snapshot(st), truth, m, list(R), c, name)
+        # and with a line behind the whole figure, nothing of its inside is open
+        for r in range(rows):
+            for q in range(ink.shape[1] // 8):
+                at = view + 32 * (py + r) + px // 8 + 8 + q
+                m[at] = 255
+        lined = Truth(patch)
+        lined.note(m, R)
+        if (lined.items[0][4] != ink).any():
+            c['%s: a line behind the figure is taken for paper!' % name] += 1
+        c['%s: dots inside' % name] += far
+        return
 
 
 def proof_map(art, name='player-0-C000'):
@@ -1451,6 +1563,10 @@ def _negative(args):
             for k, x in enumerate(use[:8]):
                 x = (*x[:4], _with_code(x[4], broken), x[5])
                 forced(broken, x, [], 6, k, c, 'forced')
+            keys = sorted(k for k in c if k.endswith('!'))
+        if not keys and name == 'pieces do not cut':        # no piece over a figure that early in this recording: the made case
+            c = collections.Counter()
+            cut_case(broken, [(*x[:4], _with_code(x[4], broken), x[5]) for x in states if x[0] == PLOT], c)
             keys = sorted(k for k in c if k.endswith('!'))
     except (RuntimeError, KeyError, IndexError) as e:
         keys = ['the run stopped: %s!' % str(e)[:60]]
@@ -1557,7 +1673,7 @@ def auto(a, z80, name, out, say):
     counts = unit_tests(patch, states)
     fail = {k: v for k, v in counts.items() if k.endswith('!')}
     need = all(counts.get(k) for k in ('every site, every speed: cases', 'dead registers: cases', 'two players: passes', 'window down: steps',
-                                       'window up: steps', 'window columns: steps', 'painted patterns'))
+                                       'window up: steps', 'window columns: steps', 'painted patterns', 'cut: cases', 'or only: cases'))
     ok = ok and not fail and need
     say('Unit      : %s: %s' % ('PASSED' if not fail and need else 'FAILED', {k: v for k, v in counts.items() if ':' in k or 'paint' in k}))
     stop = min(quick or 1200, 1200)
