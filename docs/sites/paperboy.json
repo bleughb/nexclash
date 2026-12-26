@@ -103,10 +103,9 @@
   },
   {
    "name": "local.paper.gfx",
-   "addr": "0xE9B2",
-   "bytes": "0000061f7ef86000fff9e0800001079f0000181818181800ffe7c3c3c3c3c3e7000060f87e1f0600ff9f07010080e0f90000007e7e000000ffff81000081ffff",
-   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-   "note": "the four pictures of a paper: 8 bytes ink, 8 mask"
+   "note": "the four pictures of a paper: 8 bytes ink, 8 mask",
+   "kind": "value",
+   "value": "0xE9B2"
   },
   {
    "name": "buffer.base",
