@@ -4934,7 +4934,7 @@ def cmd_check(a, stages):
     stage = run['stage']
     attempt = run['attempts'].get(stage, 0) + 1
 
-    report = []                                  # lines an exit test reports without stopping (A0: the open calls)
+    report = [earlier_line(run)] if earlier_line(run) else []   # lines an exit test reports without stopping (A0: the open calls)
 
     def done(code, text, line=None, tail=None, result=None):
         print('\n'.join([text] + report + [where_line(run, result)]))
@@ -5221,6 +5221,12 @@ def cmd_giveback(a, stages, git=None):
     return 0
 
 
+def earlier_line(run):
+    spent = run.get('earlier_attempts') or {}
+    return 'Counted before a `back` (for the report): %s attempt(s).' % ', '.join(
+        '%s %d' % x for x in sorted(spent.items())) if spent else ''
+
+
 def cmd_back(a, stages):
     """Go back to an earlier stage after a wrong pass (its pass was on stale evidence, or the work changed): that stage and
     every later one lose their pass, attempts, fails and once-steps; journaled with the reason. Not while parked (the
@@ -5249,8 +5255,11 @@ def cmd_back(a, stages):
     was = run['stage']
     if 'A1' in gone and run['passed'].get('A1'):
         keep_gaps(run, True)
+    spent = run.setdefault('earlier_attempts', {})    # counted before a `back`: the limits start again, the count does not
     for st in gone:
         run['passed'].pop(st, None)
+        if run['attempts'].get(st):
+            spent[st] = spent.get(st, 0) + run['attempts'][st]
         run['attempts'][st] = 0
         run['fails'].pop(st, None)
         (run.get('fail_builds') or {}).pop(st, None)
@@ -5269,6 +5278,8 @@ def cmd_back(a, stages):
     journal(a.dir, run, 'back', 0, line='from %s to %s: %s' % (was, to, a.reason.strip()), t0=t0, stage=to, attempt=0, result='BACK')
     print('back: %s -> %s; the pass of %s cleared, attempts reset; reason journaled. A fresh session runs `next`, then `check`.'
           % (was, to, ', '.join(gone)))
+    if earlier_line(run):
+        print(earlier_line(run))
     return 0
 
 
@@ -6067,6 +6078,8 @@ def selfcheck():
         want(code == 0 and r['stage'] == 'F2' and 'F2' not in r['passed'] and 'F1' in r['passed'] and r['back'][-1]['from'] == 'DONE'
              and json.loads(open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8').read().splitlines()[-1])['result'] == 'BACK',
              'back to F2: %s %s' % (code, r))
+        want(r['earlier_attempts'].get('F2', 0) >= 1 and 'Counted before a `back`' in text and 'F2 ' in text,
+             'back forgot the attempts already counted: %s' % text)
         want(go('back', '--to', 'F2', '--reason', 'F2 passed on the stale build in out/')[0] == 2, 'back to the current stage accepted')
         code, text = go('check', '--timeout', '30')
         want(code == 0 and load(tmp)['stage'] == 'DONE', 'after back, the stage did not pass again: ' + text)
