@@ -10,6 +10,7 @@
 ; and the game's interrupt, in RAM at 0xFB08, touches neither slot). Interrupts are off meanwhile.
 
         DEVICE ZXSPECTRUMNEXT
+        INCLUDE "lib/hlib_iff.asm"
 
 BUFPG   EQU 28                  ; three pages of the second buffer
 STPG    EQU 31                  ; the state page (the NEX holds both, empty)
@@ -18,7 +19,7 @@ MAXBOX  EQU 12                  ; figures a pass (the game shows at most five an
 MAXSPR  EQU 64                  ; sprites a set; set A patterns 0-63, set B 64-127
 RETPLOT EQU SITE_LOCAL_PLOT_RETURN
 
-ST      EQU 0x4000
+ST      EQU HW_SCREEN
 v_inpass EQU ST+0
 v_nbox  EQU ST+1
 v_set   EQU ST+2                ; 0 or 64: the pattern set shown
@@ -50,17 +51,16 @@ v_eo    EQU ST+32               ; 1: an opened cell meets a figure
 v_boxes EQU ST+0x40             ; MAXBOX * 4: offset (2), bytes wide, lines
 v_recs  EQU ST+0x80             ; MAXSPR * 4: x (2), y, pattern
 v_splane EQU ST+0x200           ; 20 rows of 8 bytes: solid (1 spare byte each side)
-v_iplane EQU ST+0x300           ; the same: ink
+v_iplane EQU ST+0x300           ; not-address: the ink plane, a page on
 KINDTAB EQU ST+0x400            ; 4 kinds x 3: body, inside, outline (palette indices; 0 = not drawn)
 
         ORG 0x2100              ; not-address: alt ROM image 1
 
 ; ---------------------------------------------------------------- entry / exit
         MACRO ENTER             ; every register kept by the caller's pushes
-        ld a,i
+        HLIB_IFF_DI
         push af
-        di
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,7
         out (c),a
         inc b
@@ -76,9 +76,7 @@ KINDTAB EQU ST+0x400            ; 4 kinds x 3: body, inside, outline (palette in
         nextreg 0x07,a
         nextreg 0x52,10
         pop af
-        jp po,.noei
-        ei
-.noei:
+        HLIB_IFF_EI
         ENDM
         MACRO PUSHALL
         push af
@@ -1066,7 +1064,7 @@ st_h:   nextreg 0x34,a
         cp 128
         jr nz,st_h
         nextreg 0x15,0x01       ; sprites on, over the ULA
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,7
         out (c),a
         ret
