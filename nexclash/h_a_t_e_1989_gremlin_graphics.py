@@ -596,6 +596,18 @@ def state_diff(o, oR, t, tR, sites):
     return bad
 
 
+def foot(o, t):
+    """Ring bytes that differ because a figure of the original's list hangs over the ring's last line: its last lines come
+    out at the first lines of the other half (not on show) and the put-back leaves a byte of them there. The build draws no
+    figure into the ring, so it has none. Only places such a figure reaches."""
+    p, out = FIGLIST, set()
+    while o[p] != 255:
+        low, page = o[p + 2] + ROWS_OF(o[p]) - 256, o[p + 3]
+        out |= {a for k in range(o[p + 1]) for y in range(low) for a in (RING + (((page + 2 * k) & 0x3F) << 8) + y,) if o[a] != t[a]}    # not-address: the ring's columns
+        p += 6
+    return out
+
+
 def picture_diff(tw, truth):
     """-> what is wrong in the build's picture: the ground on the screen, the sprites."""
     np = np_()
@@ -713,6 +725,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 return
             h.span, tw = None, h.tw
             c['passes compared'] += 1
+            spare = foot(m, tw.mem)
+            c['bytes the original leaves past the ring\'s foot'] += len(spare)
+            for a in spare:
+                tw.mem[a] = m[a]                                # explained: the rest of the memory must still agree
             bad = state_diff(m, R, tw.mem, tw.R, patch.sites) + picture_diff(tw, h.truth)
             if tw.nx.nr[hwaddr.NR_TURBO] & 3:
                 bad.append('speed not restored')
