@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.restore-speed`, `patch.preserve-r`, `patch.tail-restore`
 
 ## Next session
-Next: a hardware round (B3's full replay of 41,850 frames was not made). Engine nexclash/paperboy.py, asm/paperboy_hooks.asm, docs/sites/paperboy.json. Inputs: Paperboy (1986)(Elite Systems) [2].z80 sha256 73a0e4436b7c, rec.rzx sha256 9aee940057e3 (41850 frames, a person).
+Next: close B2 (the check of the default player colour), then a hardware round (B3's full replay of 41,850 frames was not made). Engine nexclash/paperboy.py, asm/paperboy_hooks.asm, docs/sites/paperboy.json. Inputs: Paperboy (1986)(Elite Systems) [2].z80 sha256 73a0e4436b7c, rec.rzx sha256 9aee940057e3 (41850 frames, a person).
 
 ## Snapshot and start (0b)
 48K; PC 53218 (0xCFE2); IM 2, DI, I = 0xF2; up to 2 bytes below the interrupted SP; border 0. Plain: Paperboy (1986)(Elite Systems) [2].nex: tail 53 bytes at 0x5B00, put back from the alt ROM before the game starts (0x6CD0, named free after 15,000 frames, is a picture read at frame 15551; 0xF540 is free but a tail must end below 0xC000); 0x5B00-0x5BFF kept (186 bytes the game reads there, first 0x5B26); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -143,10 +143,10 @@ Next: a hardware round (B3's full replay of 41,850 frames was not made). Engine 
 ## Lessons
 - [local: the free precheck names it at once, run it before B1's check too] failed: keys with spaces in the Pace keys line are read as one unknown key; the hook differential, the pace and the look then compare nothing. Commas
 - [local: measured per kind of figure in this game's street, in the shared design check from now on] failed: the design gave the van green; in the original the road's cells are magenta for it alone. Found in the first emulator picture at B1; a table of the colour under each kind's own dots shows it before any hook
-- [card: patch.tail-restore] worked: no free place below 0xC000 for the start-up tail; at 0x5B00, put back from the alt ROM
+- [local: patch.tail-restore as its card says, nothing new for the card] worked: no free place below 0xC000 for the start-up tail; at 0x5B00, put back from the alt ROM
 - [local: a paint margin planned before the tables were written, first tried on this game] worked: 1 pixel of room round every picture cost no more sprites here (113 patterns against 106 cut to the ink), because each picture is cut into tiles anew
-- [card: patch.display-atomic-switch] worked: the game's plots run on, the first plot after a copy saves the buffer, and the copy shows that: memory, time and R stay the original's, and every kind of picture (play, crash, end) follows one rule
-- [tool: survey tail] failed: 128 bytes named free after 15,000 frames were a picture first shown at frame 15551; ask the whole recording
+- [local: one more way to use patch.display-atomic-switch, the save made at the first plot after a copy] worked: the game's plots run on, the first plot after a copy saves the buffer, and the copy shows that: memory, time and R stay the original's, and every kind of picture (play, crash, end) follows one rule
+- [local: the survey names free bytes from its own 15,000 frames only; seen in this game, a toolkit change is asked for apart] failed: 128 bytes named free after 15,000 frames were a picture first shown at frame 15551; ask the whole recording
 - [local: comparing successive recorded frames gave the scroll step and rate at once] worked: checked against 0xCCA1 at A1
 
 ## Friction
@@ -171,4 +171,4 @@ Next: a hardware round (B3's full replay of 41,850 frames was not made). Engine 
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design: sprites from a list of plots, clean street copied at one moment).
 - 2026-12-26 stage B1 (hooks, engine, three builds; van magenta, boy cyan, paint margin added to the design).
-- 2026-12-26 stage B2 (record; 20,000 frames identical, 9 planted faults caught, speed 1.0013, JNext and OverSpec pictures).
+- 2026-12-26 stage B2, not closed (record; 20,000 frames identical, 9 planted faults caught, speed 1.0013, JNext and OverSpec pictures; open: the check wants a dark white default player or an option, the boy is cyan as in the original).
