@@ -9,7 +9,7 @@ Stage: B2 (full verifier). Inputs: trashman.z80 sha256 b61ca5f1ce43, trashman.rz
 - Pace pass: 0xB0BB
 
 ## Snapshot and start (0b)
-48K; PC 40608 (0x9EA0); IM 2, DI, I = 0x9F; up to 4 bytes below the interrupted SP; border 6. Plain: trashman.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
+48K; PC 40608 (0x9EA0); IM 2, DI, I = 0x9F; up to 4 bytes below the interrupted SP; border 6. Plain: trashman.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next.
 - Recording proof: 101/105 chunks of Trashman (1984)(New Generation).z80 in the recording's start RAM (96%; needs 53): proved, the recording holds the file to process
 - Start keys tested (toolkit simulator, screens seen): `1` (keyboard), then `0` eight times to fill the name (6 and 7 change the letter), then `0` again on `Any more applicants NO` (about frame 600 in the probe). In play 5 left, 6 down, 7 up, 8 right, 0 fire; 7 moved the man up and 8 walked him into the road. The recording's whole key schedule also reaches play from this snapshot.
 
@@ -56,7 +56,7 @@ Clash: CLEAR (22.3% of frames); the colour is cell-level.
 - Default 1: the dustman, the dog and all 15 vehicle records (four moving cars, the lorry, two pavement cyclists, eight parked cars) become sprites, solid, from every caller.
 - Default 2: met: the street, houses, bins, doors, texts and scores stay on the ULA (the replay compares every line outside the sprites, pixel by pixel). The parked cars, scenery in the A1 plan, are sprites because they share the moving cars' tiles; they look the same.
 - Default 3: met: people in front of vehicles, as in the original (0xBB2A hides the vehicle's cells under the man), the dustman in front of the dog (0xB0BE draws before 0xB0C4), behind the hedges by the IX+23 flags; sprite numbers 0-41 moving vehicles, 42-89 parked cars, 90-93 dog, 94-97 dustman, the higher in front.
-- Default 4: met: one fixed colour per figure type, never read from the screen; no ink is written for the two people, who caused the clash. The vehicles' own colour writes (0xB30F) stay: they fall on blank road, where no pixel shows them, or are the pavement's own bright white under a cyclist. The dustman dark white (7, not bright: also the game's ink for him); the dog white (7, the game's own ink for it); each vehicle its block's own ink, bright, which never changes while it is on screen.
+- Default 4: met: one fixed colour per figure type, never read from the screen; no ink is written for the two people, who caused the clash. The vehicles' own colour writes (0xB30F) stay: they fall on blank road, where no pixel shows them, or are the pavement's own bright white under a cyclist. The dustman and the dog bright white (15: see `Player colour`); each vehicle its block's own ink, bright, which never changes while it is on screen.
 - Figure colours: game: cars, lorry, cyclists: each vehicle block ends with its own attribute bytes, copied at 0xC0F8 CALL 0xB1B2 (0xA498 magenta, 0xA4B6 and 0xA52E yellow, 0xA4D4 white, 0xA4F2 and 0xA54C red, 0xA510 and the lorry 0xA56A cyan, the cyclists 0xA030-0xA1E8 white, all shown bright by 0xB30D)
 - Attribute squares: kept: the moving cars' own colour writes (0xB30F) stay in the colour cells under them, but no square is seen: those cells are blank black road without a set pixel, and the cars' colour is in their sprites. Evidence: 0 of 86,270,720 colour cells checked over the whole recording show a pixel in a figure's colour; bins and doors are cells of the street map, each in its own cells. (This line switches the look's own squares test off for this game; the verifier's test above takes its place.)
 - Default 5: met: figures stay as long as on the original. Where the game stops drawing: (1) play left (0xA5C7: accident, bonus gone, street done): every text up to the next street (NEWS FLASH, reports, YOU'RE FIRED, diploma, nominations, control menu, names) stands in the middle third (0xA77E clears it); the street above and below stays, figures too, until a new street clears the screen (0xB0EA). The hook paints the vehicles, as last shown, on the screen from their own tiles (blank road, the cells' own colours: the original's picture), their sprites go off; dustman and dog stay sprites in their fixed colour (or the flash's last one), cut out of the middle third once it is cleared. (2) A street flip (0xB603-0xB646, about 7 frames), drawn over column by column: the vehicles are painted, the new ones as each column is drawn, until the next frame hook shows them (their tiles stay bare: writing them in play was a hook side effect for the divergence check); a person goes with his column, the dustman shows when the game draws him. (3) The accident's flash (0xBF9F): every sprite stays. (4) Messages in play (0xBC9E) stand below the street. (5) The opening picture is a still one with painted figures. No pause, no window over a street in play.
@@ -64,7 +64,7 @@ Clash: CLEAR (22.3% of frames); the colour is cell-level.
 - Effects: the accident at 0xBF9F flashes the man red and white (E = 66, XOR 5, into IX+18) with the border; the sprite follows IX+18 there only, as the original's flash.
 - Unconvertible: none known. Texts and still pictures are left as the original.
 - See-through effect: no: the plotter masks (0xB482), and no scenery shows through the figures
-- Player colour: dark white
+- Player colour: game ink 7, bright 1: 0xB4CF keeps the cell's bright, so he is bright white on a bright cell, dim on others; bright in 270,716 of 359,086 cell writes of the whole recording (75 %; the dog 18,740 of 26,314, 71 %). One fixed colour, both bright white
 - Player figure: frame 4612, 176,120-183,134: the man walking on the grass at the right-hand house, record 0xC36E, moved by the keys 5/6/7/8
 - Figure outline: mask: the people's own masks clear a line round them, trimmed to 1 pixel, 4 neighbours, black; the vehicles have no mask and get the same line from their shape (on the black road it cannot be seen); option `No figure outlines`
 - Figure mask: none: the people's own masks are used, trimmed; the cars and the lorry are whole pictures on black road, black inside their outline is body; a cyclist is what differs from the pavement's pattern in his tiles, with the pixels inside it
@@ -92,6 +92,7 @@ Clash: CLEAR (22.3% of frames); the colour is cell-level.
 - Look moment 4: a red and a yellow car driving down the road at the original's places, solid, one colour each
 
 ## Lessons
+- [local: the ink byte alone was read as the figure's colour] failed: built dark white; the writer keeps the cell's bright bit. Count ink and bright of what it stores before choosing.
 - [kb lesson.survey-misses-plotters: the figure plotter is really the background restore] failed: the survey calls 0xB374 and 0xB322 figure plotters; the first puts the street back from a tile map, the second redraws map cells that hold a vehicle. Warning sign: a "plotter" with no mask whose source is a table of tile addresses.
 - [local: this game keeps vehicles as tiles with a pixel offset in the tile address] worked: the fine position is the low three bits added to every tile address, and the flag bits the logic needs stay.
 - [local: this game's collision reads its own copy of the colours, not the screen's cells] worked: settled by listing the readers of the screen's attributes and of the copy at 0x7840 apart in one replay.
@@ -109,11 +110,11 @@ Clash: CLEAR (22.3% of frames); the colour is cell-level.
 ## Open
 - A board test: the figures, the accident's flash and its text (no recording has one; seen on an emulator), nothing left behind at a flip and after play.
 - Painting: a painted vehicle would show the game's own pixels on a standing picture; paint those bytes in bank 14 too when the paint is made.
-- The owner's look (B3), also whether dark white is clear enough on the grey pavement.
+- The owner's look (B3), also whether bright white is clear enough on the grey pavement.
 - Toolkit: precheck should run the divergence check itself.
 
 ## Friction
-- reuse: [none: asm/lib/hlib_speed.asm, figoutline, hooklib.NextModel and visiblecheck used as they are; the engine's verifier is its own]
+- reuse: [none: asm/lib/hlib_speed.asm, figoutline, hooklib.NextModel and visiblecheck used as they are; the engine has its own verifier]
 - retries: [deferred Open: reconsider when precheck runs the divergence check itself] one redesign at B2 before the counted check: precheck passes a build whose hooks change game state
 - environment: [local: no origin/main ref in this clone: the lesson checks skipped a part until it was set]
 - hand-rolled: [local: the pass-by-pass replay beside the original is written for this game's main loop]
@@ -132,3 +133,4 @@ Clash: CLEAR (22.3% of frames); the colour is cell-level.
 - 2026-12-22 stage B1 (hooks, engine, whole-game replay beside the original; cyclists get the pavement's own tile; the third figure is a dog).
 - 2026-12-23 stage B2 (vehicles' tiles emptied instead of a map hook, parked cars as sprites, R given back; verify, divergence and look passed on the first counted check): survey skipped: the survey was recorded at A0.
 - 2026-12-23 B2 again (figures stay behind the texts and through a flip, as on the original): survey skipped: the design's facts are the game's own code, read for the standing pictures.
+- 2026-12-26 1.1: dustman and dog bright white, as the original mostly.

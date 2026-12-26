@@ -38,6 +38,9 @@ V_CNT   EQU V_WIN+12            ; interrupts taken inside windows
 V_HELD0 EQU V_WIN+13            ; V_HELD at the window's start
 V_RI    EQU V_WIN+15            ; what the handler added to R in this window
 V_RS    EQU V_WIN+16            ; R as the handler began
+V_TXT   EQU V_WIN+17            ; the text screen: frames in a row with no key so far (TXFREE: a key counts), 0x80 = skipped
+V_TXSPD EQU V_WIN+18            ; the game's speed when it was skipped
+TXFREE  EQU 4                   ; not-address: frames without a key before one counts
 
 ; R is left as the original would have it (patch.preserve-r). R_SET k: R = E's R moved on by C + k in its low seven bits;
 ; B, A lost, 9 instruction fetches of which the last is 0 after LD R,A.
@@ -427,6 +430,96 @@ linex:  ld a,(V_CNT)
         cp (hl)
         pop hl
         jr nz,linex
+        ret
+; ---- the long text screen (local.text.clear on): an addition, any key or joystick fire ends it --------------------------
+; The game prints it letter by letter with HALTs between. A skip only leaves the HALTs out and prints the rest at 28 MHz, so
+; that the memory is the same as at its normal end. A key counts only after TXFREE frames without one: one held since the title
+; does nothing. e_txend then waits for the key's release (5 seconds at most), or it would end the next screen's tune as well.
+; IM 1 here and no music: the ROM's handler needs nothing of slot 1 and e_isr is not in use yet.
+e_txt:  push bc                 ; local.text.letter: five HALTs after a letter
+        ld b,5                  ; not-address: the HALTs
+        call e_txw
+        pop bc
+        ret
+e_txw:  push af                 ; local.text.line_wait, local.text.end_wait: B HALTs
+        push hl
+tx_l:   nextreg 0x51,PG
+        ld hl,V_TXT
+        bit 7,(hl)
+        jr nz,tx_skip
+        call keydown
+        ld a,(hl)
+        jr nz,tx_key
+        cp TXFREE
+        jr nc,tx_wait
+        inc (hl)
+        jr tx_wait
+tx_key:
+neg_txheld:
+        cp TXFREE
+        jr nc,tx_now
+        ld (hl),0
+tx_wait: nextreg 0x51,G1
+        halt
+        djnz tx_l
+        jr tx_out
+tx_now: ld (hl),0x80
+        push bc
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        pop bc
+        and 3
+        ld (V_TXSPD),a
+        nextreg 0x07,3
+tx_skip: nextreg 0x51,G1
+neg_txstate:
+        ld b,0
+        pop hl
+        pop af
+        ret
+tx_out: pop hl
+        pop af
+        ret
+; local.text.last: CALL 0x6CB2 / RET, the text screen is over and cleared
+e_txend: push af
+        push bc
+        push hl
+        nextreg 0x51,PG
+        ld a,(V_TXT)
+        add a,a
+        jr nc,te_out
+        ld a,(V_TXSPD)
+neg_txspeed:
+        nextreg 0x07,a
+        ld bc,0x0200            ; not-address: B = frames without a key still to come, C = 256 frames at most
+te_l:   halt
+        call keydown
+        jr z,te_up
+        ld b,3
+te_up:  dec c
+        jr z,te_out
+neg_txrel:
+        djnz te_l
+te_out: nextreg 0x51,G1
+        pop hl
+        pop bc
+        pop af
+        jp SITE_LOCAL_TEXT_LAST_CALL
+; NZ: a key, or fire on a Kempston joystick (its three high bits are 0 where there is one, as the game itself tests). A lost
+keydown: xor a
+        in a,(0xFE)
+        or 0xE0
+        inc a
+        ret nz
+        in a,(0x1F)
+        cp 0x20
+        jr nc,kd_no
+        and 0x10
+        ret
+kd_no:  xor a
         ret
 rom_end:
 ; What each hook adds to R after its own LD A,R so that R ends as in the original (mod 128): its site's own fetches, less
