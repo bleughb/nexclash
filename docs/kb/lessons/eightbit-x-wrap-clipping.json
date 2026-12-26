@@ -20,6 +20,11 @@
    "text": "Right-edge wrap in the original plotter: 443 buffer bytes; the sprite is clipped, the verify counts it.",
    "quote": "the original wraps its right part onto the next row, a sprite is clipped there",
    "shown_on": "simulator"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-26 frank_n_stein_re_booted: a figure leaving on the left has x 248 to 255; the game draws its second column at column 0, the sprite stood at the right edge. Forced scenes never went there, the machine recording did. Test every picture at both edges, x wrapped, against the original's pixels.",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",
@@ -31,7 +36,9 @@
   "8-bit",
   "edge spill",
   "viewport",
-  "width"
+  "width",
+  "left edge",
+  "both edges"
  ],
  "review": "source-checked",
  "as_of": "0.1.7"
