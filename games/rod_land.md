@@ -128,7 +128,7 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Design asks: effects, outlines, colour none
 - Controls: 1 one player, 2 two players, 3 controls (each player: joystick, keys, or a second set): kept.
 - Pace start: 20-30:1; 60-70:0
-- Pace keys: 6 7 8 9 0
+- Pace keys: 7, 0
 - Pace pass: 0x98DB
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
