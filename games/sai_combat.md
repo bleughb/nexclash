@@ -85,6 +85,7 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Figure mask: picture 3 frame 0 4,7-12,28 body: the sleeve and chest; the game's own mask (stream at the address in 0x658C + 4 x 3 + 2) hides the scenery at every one of its 120 pixels
 - Figure mask: picture 3 frame 0 15,12-27,24 body: the other half of the chest; the same mask hides all 111 pixels
 - Figure mask: picture 6 frame 0 18,7-43,26 body: the bare chest and arm; its mask hides all 204 pixels
+- Figure mask: picture 6 frame 0 2,29-37,49 body: the trousers; its mask hides all 268 pixels; the gap between the legs is outside the mask and stays open
 - See-through effect: no: mask and ink; the default (solid) stands
 - Attribute squares: the hit mark's square and the star's hit square go (hooks 4 and 5); fighters never wrote colours
 - Figure colours: fixed: the game sets none for the fighters
@@ -131,6 +132,10 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Design asks: effects, outlines, colour differs
 - Pace start: 50-59:ENTER; 400-420:ENTER; 800-820:ENTER
 - Pace keys: D
+- Look moment 1: the bout at the start: both fighters whole, chest and trousers filled, black lines, the ground open between their legs
+- Look moment 2: the right fighter close to the left one, sticks crossing, both whole, same places as the original
+- Look moment 3: the two still close, nothing left behind them, the drummer and the panel untouched
+- Look moment 4: the right fighter in front of the left one's stick, right order, both whole
 - Pace pass: 0x7CA9
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
