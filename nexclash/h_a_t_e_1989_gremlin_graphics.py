@@ -55,6 +55,7 @@ POSES = (('plane', 0x0000, 21, (4, 4, 4, 3)), ('tank', 0x0276, 21, (4, 4, 4, 3))
          ('bomb', 0x15DA, 13, (2, 2, 2, 1)), ('explosion', 0x1690, 21, (4,) * 6))          # not-address: places in the pictures
 ROWS_OF = lambda t: 21 if t < 4 else 17 if t < 11 else 13                          # not-address: a record's type -> rows
 COLS, LINES = 32, 128
+RINGSIZE = COLS << 9                            # not-address: a page of 256 for each of two places a column
 CMP = tuple(hooklib.CMP)                        # every register behind a pass; not R (the game never reads it: survey exec.game_reads_r)
 DEAD = 48                                       # not-address: stack bytes below SP that calls leave behind
 SITES = {NOTE: ('local.figure.note', 'h_fig'), DRAW: ('local.figure.draw', 'h_draw'), COPY: ('copier.entry', 'h_copy'), LETTER: ('local.letter.draw', 'h_let')}
@@ -949,12 +950,12 @@ def unit_tests(patch, states, neg=True, few=False):
         o, t = Twin(patch, m, regs, False), Twin(patch, m, regs)
         start_lists(o)
         start_lists(t)
-        ring = list(t.mem[RING:RING + 0x4000])                                     # not-address: the ring
+        ring = list(t.mem[RING:RING + RINGSIZE])
         fig = (OTHERS, 10, m[RINGHALF] & 0x80 | 40, 13, 1, pic)                    # not-address: a place, a line
         ok = all(place(x, fig) and plot(x) for x in (o, t))
-        want = ring if noted else list(o.mem[RING:RING + 0x4000])                   # not-address: the ring
-        ok = ok and list(t.mem[RING:RING + 0x4000]) == want and t.mem[t.syms['v_nf']] == noted      # not-address: the ring
-        result(label, [] if ok and list(o.mem[RING:RING + 0x4000]) != ring else ['the ring is not as it should be'])   # not-address
+        want = ring if noted else list(o.mem[RING:RING + RINGSIZE])
+        ok = ok and list(t.mem[RING:RING + RINGSIZE]) == want and t.mem[t.syms['v_nf']] == noted
+        result(label, [] if ok and list(o.mem[RING:RING + RINGSIZE]) != ring else ['the ring is not as it should be'])   # not-address
     return c
 
 
