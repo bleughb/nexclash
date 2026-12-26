@@ -2561,6 +2561,7 @@ def b1(ctx):
             Step('%s nexclash.py auto <SNAPSHOT> --rzx <RECORDING> --quick <WINDOW> --nex -o <SCRATCH>/out   (WINDOW: the step above; '
                  'both builds and their boot checks; a verify FAILED is the next step\'s)' % PY,
                  argv=auto_argv, need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'], codes=(0, 1)),
+            Step(NEX_SP_STEP, fn=_nex_sp),
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
             Step(HOOKSPAN_STEP, fn=_hook_spans),
             Step(HOOKDIFF_STEP, fn=_b1_hookdiff),
@@ -3299,6 +3300,21 @@ def _held(keys):
 def _start_given(ctx):
     """The start schedule pace and the look use was given: the notes' `Pace start` line, else the run's `--start-key`."""
     return bool(_note_line(_notes(ctx) or '', 'Pace start') or ctx['run'].get('start_key'))
+
+
+NEX_SP_STEP = 'every .nex in FOLDER/out has its header stack pointer in RAM'
+
+
+def _nex_sp(ctx):
+    sys.path.insert(0, ROOT)
+    from nexclash import z80tonex
+    bad = []
+    for p in sorted(sum(_out_nexes(ctx['rundir']), [])):
+        with open(p, 'rb') as f:
+            why = z80tonex.sp_problem(f.read(16))
+        if why:
+            bad.append('%s: %s' % (os.path.basename(p), why))
+    return '; '.join(bad) or None
 
 
 def _out_nexes(rundir):
@@ -7615,6 +7631,14 @@ def selfcheck_path():
     filled = '# Zed (48K, a maze game)\n\n## Snapshot and start (0b)\n48K, PC 8000, IM 1.\n\n## Patch plan (STANDARD 4-5)\n- Chosen: none: no card fits.\n'
     want(not placeholder_lines(filled) and not placeholder_lines('x `<slug>` y <hex> <path>'), 'a filled text or a code span flagged')
     want(placeholder_lines('## Patch plan\n- Blitter evaluation: <used | not used because ...>\n', S1_SECTIONS), 'planted placeholder not found')
+    with tempfile.TemporaryDirectory() as nd:              # A215: a stack pointer in ROM resets a real Next
+        os.makedirs(os.path.join(nd, 'out'))
+        def nex(sp):
+            with open(os.path.join(nd, 'out', 'zed.nex'), 'wb') as fh:
+                fh.write(b'Next' + bytes(8) + sp.to_bytes(2, 'little') + b'\x00\xc0')
+            return _nex_sp({'rundir': nd})
+        want(nex(0xDFFE) is None and nex(0) is None and 'zed.nex' in (nex(0x2000) or '') and nex(0x4001),
+             'the .nex stack pointer test: %r %r' % (nex(0xDFFE), nex(0x2000)))
     saved_root = globals()['ROOT']
     t = tempfile.mkdtemp(prefix='runner_selfcheck_')
     try:
