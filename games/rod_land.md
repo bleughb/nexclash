@@ -6,7 +6,7 @@ Techniques: `patch.preserve-r`, `patch.restore-speed`, `patch.pace-limiter`, `pa
 Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26 from the corrected design. Next: B3.
 
 ## Snapshot and start (0b)
-128K; PC 36036 (0x8CC4); IM 2, DI, I = 0x88; up to 36 bytes below the interrupted SP; border 0. Plain: start.nex: tail at 0x5B00 (printer buffer never used by the game); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
+128K; PC 36036 (0x8CC4); IM 2, DI, I = 0x88; up to 36 bytes below the interrupted SP; border 0. Plain: start.nex, tail at 0x5B00 (printer buffer, never used by the game).
 - Start-state warnings (survey): snapshot may be taken mid bank swap (BANKM says bank 0, 7FFD has bank 3). Handled by: the build starts from the file at the menu, or for tests from the recording's first snapshot; the run reads 0xC000+ by bank.
 - Recording proof: 434/437 chunks of Rod-Land (1991)(Storm)(128K).z80 in the recording's start RAM (99%; needs 188): proved, the recording holds the file to process
 
@@ -14,8 +14,8 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Moving figures: yes. The player (the girl with the wand), several enemies, pickups and large bosses move over platforms and ladders.
 - GATE: CHECK - 1 CALL site never reached (0xB492). A report, not a stop.
 - Colour clash: none in the strict sense: the play area is one ink (bright white) on black for girl, enemies, bosses, flowers and platforms; the gain is telling them apart.
-- Open call 46226 -> 46468 (0xB492 -> 0xB584): none. the survey reads main loop (attribution blurred) from a code signature (read the code), 1170688 pixel / 0 attribute bytes; machine search: 146917 frames explored from 5 start(s); nearest code run: 172 bytes away at 46398 (0xB53E); prompts answered: 23. Disposition: the end of the EXTRA screen (0xB3C4), forced at A1: the menu-type fade 0xB584, no figure of the design on show
-- Machine-played calls: 0 (recording: rec.rzx, a person's; listed in survey/open_calls.json)
+- Open call 46226 -> 46468 (0xB492 -> 0xB584): none. the survey reads main loop (attribution blurred) from a code signature (read the code), 1170688 pixel / 0 attribute bytes; machine search: 146917 frames explored from 5 start(s); nearest code run: 172 bytes away at 46398 (0xB53E); prompts answered: 23. Disposition: end of the EXTRA screen (0xB3C4), forced at A1: fade 0xB584, no figure on show
+- Machine-played calls: 0 (survey/open_calls.json)
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
@@ -63,10 +63,10 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Player colour: game ink 7, bright 1: the girl is bright white on black in every scene (93 % of her lit dots over the whole recording; the other 7 % are the time when the game dims the whole play area, cells and all). Her own colour stays (0xFF).
 - Outline choice: black, 1 pixel: girl, ladders and platforms are the same bright white, and without the line she runs into them. The game's own masks draw nearly all of it.
 - Player figure: frame 1279, 101,105-122,126: record 0x97CE, pictures 0 to 24, the one the recorded keys move, wand in hand
-- Figure outline: shape: 1 pixel, up / down / left / right, black; every pattern has the margin (26 x 26, 18 x 18, 50 x 10, 106 x 58 dots), so the line is there or not without other sprites or code. Not on the ladder and not on the bosses' boxes
-- Mask used: the game's own, holes open as in the original
+- Figure outline: shape: 1 pixel, up / down / left / right only, black; the game's mask dots further out or only diagonal are left out, and what is under them shows. Every pattern has the margin (26 x 26, 18 x 18, 50 x 10, 106 x 58 dots), so the line is there or not without other code. Not on the ladder, the cells in front of a boss (scenery) or the bosses' boxes
+- Mask used: the game's own, holes open as in the original, less the dots the outline rule leaves out
 - Figure colours: only colours the original's screen shows (whole recording: never red or magenta). Player one bright white (her own); player two, letters, sweets, time-out monster bright cyan; sparkle, wand, swing lines, blast, coins bright yellow; balls, bombs, hot stones gold (plain yellow); clouds light grey; points green; drops blue. Bosses and their small ones: crocodiles green, whale blue, elephant grey; last boss gold. Bonus boxes by fruit. Enemies by the source of their pictures (table 0xE640, bank 6: pictures 84 up, 104 up), never alike in a scene: 0xD88C cat gold, 0xD228 clam teal (plain cyan), 0xD570 shark blue, 0xC1F8 snake green, 0xC778 tube worm cyan, 0xC000 moth yellow, 0xDD18 long-haired one gold, 0xCBB4 bat blue, 0xCF34 imp cyan, 0xE0B8 locust green, 0xC4A0 knight teal, 0xDA38 star yellow
-- Pattern values: 0 transparent, 1 the inside (black dots the drawing encloses), 2 the outline (black dots round it), 3 and 4 the two body colours of the palette offset, 5 to 15 free for painting: 11 of 16, the same in every offset. No hook writes a palette entry while the game runs. Paint and outline change the pattern pages and the picture records only: no assembling, no code change.
+- Pattern values: 0 transparent, 1 the inside (black dots the drawing encloses), 2 the outline (black dots round it), 3 the body colour of the palette offset, 4 to 15 free for painting: 12 of 16, the same in every offset. No hook writes a palette entry while the game runs. Paint and outline change the pattern pages and the picture records only: no assembling, no code change.
 - Attribute squares: none needed: cells are 16 x 16 and sit on the squares, so flowers or platforms could get colours of their own later without clash (not built)
 - Items: coins, letters, fruit boxes, points are figures (sprites); fruit from flowers is a cell of the map and stays white
 - Paint names from the start: RECOLOUR (player_one, player_two, sparkle, wand, swing, ball, spiked_ball, blast, cloud, fruit_box, coin, letter, points, bomb, stone, drop, small_crocodile, small_whale, small_elephant, crocodile, whale, elephant, last_boss, cat, clam, shark, snake, tube_worm, moth, long_hair, bat, imp, locust, knight, star), COLOURS, colour_identity, scenery_map (cells 0x8526, scene 0x94CF, art by code)
@@ -140,6 +140,7 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - [local: this game only, its wand table] worked: forced play with two players found the one rule the recording does not show (the wand cut at the right edge)
 - [card: optimise.pattern-cache] process: the shared cache was not taken: it knows one tile size and puts its patterns up at once; a list is made a pass ahead: no place still shown is overwritten, and the own cache keeps two lists of places in use
 - [local: rod_land] failed: an unshown list re-marked shown places and the dissolve uploaded into them; mark the shown list again first
+- [local: rod_land] worked: leaving mask dots out of the outline empties some tiles; keep a tile wherever an outline could go, one pattern per need
 - [tool: design check] failed: a design named a picture as never reached (0xA827), but the game changes the pointer to it in play; only listing every (record place, picture address) pair shows that. Found by the first picture compare in B1
 - [tool: design check] failed: a planned hook site (0xB58E) is a byte the game itself rewrites (DI in play, NOP on its pages); check planned sites for writes over the whole recording. Found by B1
 - [card: patch.preserve-r] failed: R counts of a plotter cut at the screen's edge were taken from the cases the recording shows; run the plotter in the simulator for every x case. Found by B1
@@ -166,5 +167,4 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design: figures as sprites, bosses on Layer 2, both changed with the game's screen flip; cells alone on the ULA).
-- 2026-12-26 build: figures dim with the play area; option Original colours; two sites of a range named .from and .to.
-- 2026-12-26 design corrected (player's own colour, table word 0xA7C2, wand and blast cases, pause, time-out monster), speed dummy, identity sheet.
+- 2026-12-26 design corrected, build: dimming, option Original colours; outline 4-neighbour only, figure parts for paint.

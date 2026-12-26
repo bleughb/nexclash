@@ -174,8 +174,8 @@ class Patch:
             raise ValueError('not the Rod-Land dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
         if self.hooks:
             c, boss = self.compiled(snap.banks)
-            self.edges = c['edges']
-            self.lines = None if self.ring else c['lines']
+            self.edges = c['edges'] if self.ring else None
+            self.lines = c['lines']
             self.extra_banks.update(art_banks(c, boss, self.white))
             b2 = bytearray(snap.banks[2])
             self.sites = [(a, bytes(b2[a - 0x8000:a - 0x8000 + len(n)]), n) for a, n in self.hook_sites()]      # not-address: where bank 2 stands
@@ -457,25 +457,23 @@ def compose(ns, cells, edges=None, lines=None):
             if i < w and j < h:
                 gone[y + j, x + i] = True
     top, off, ring = top[32:, 32:], off[32:, 32:], ring[32:, 32:]
-    if lines is not None:
-        ring = gone[32:, 32:]                   # an outline left out, with no later sprite over it: what is under it shows
     lit = np.where(top > 0, top >= art.BODY, lit)
-    return lit, top, off, l2, ring
+    return lit, top, off, l2, ring, gone[32:, 32:]      # gone: a black dot left out, no later sprite over it: what is under shows
 
 
-def picture_faults(ns, cells, want, edges=None, lines=None):
-    """Dots of the play area that differ from the original's, but the outline the build adds outside a figure's box."""
+def picture_faults(ns, cells, want, edges=None, lines=None, gone=None):
+    """Dots of the play area that differ from the original's, but two sorts: the outline the build adds outside a figure's box
+    (edges), and a lit dot of the build where it leaves a black dot of the game's mask out (lines; gone: the same places in the
+    last picture, for the dissolve). -> (dots, outline dots over a lit dot, lit, top, off, Layer 2, dots, the places left out)"""
     np = _np()
-    lit, top, off, l2, ring = compose(ns, cells, edges, lines)
+    lit, top, off, l2, ring, left = compose(ns, cells, edges, lines)
     bad = lit != want
     bad[LINES:] = False
-    if lines is not None:                       # no outline: only a lit dot of the build where the outline would be
-        extra = int((bad & ring & lit).sum())
-        bad &= ~(ring & lit)
-    elif edges is not None:
+    extra = 0
+    if edges is not None:
         extra = int((bad & ring & want).sum())
         bad &= ~(ring & want)
-    elif bad.any():                             # the dissolve's patterns: the outline next to a body dot
+    elif lines is None and bad.any():           # the dissolve's patterns: the outline next to a body dot
         body = np.pad(top >= art.BODY, 1)
         near = body[:-2, 1:-1] | body[2:, 1:-1] | body[1:-1, :-2] | body[1:-1, 2:]
         near[0] = near[-1] = True               # a figure cut by the screen's edge: its body dot is outside
@@ -484,9 +482,11 @@ def picture_faults(ns, cells, want, edges=None, lines=None):
         ring = (top == art.LINE) & near & want
         extra = int((bad & ring).sum())
         bad &= ~ring
-    else:
-        extra = 0
-    return int(bad.sum()), extra, lit, top, off, l2, bad
+    if lines is not None:
+        bad &= ~(left & lit)
+    if gone is not None:
+        bad &= ~(gone & lit)
+    return int(bad.sum()), extra, lit, top, off, l2, bad, left
 
 
 def expected_colours(pages, sets_kind):
@@ -628,7 +628,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, look=None, star
             dissolve()
             st['last'] = {p: np.frombuffer(bytes(pages[p]), np.uint8) for p in (10, 14)}
             if patch.sites and st['fade'][2:] == ():
-                n, extra, lit, top, off, l2, bad = picture_faults(ns, screen_bits(st['cells'][st['fade'][1]]), screen_bits(pages[st['fade'][1]]))
+                n, extra, lit, top, off, l2, bad, _ = picture_faults(ns, screen_bits(st['cells'][st['fade'][1]]), screen_bits(pages[st['fade'][1]]),
+                                                             gone=st.get('left'))
                 c['dissolve steps compared'] += 1
                 c['dissolve steps with figures'] += bool(top.any() or l2.any())
                 if n:
@@ -675,7 +676,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, look=None, star
                 fl.append('figures stay after the dissolve')
         if kind == 'c' and po is not None:
             page = 14 if pages[4][SHOWN & 0x1FFF] else 10                                       # not-address: offset in its page
-            n, extra, lit, top, off, l2, bad = picture_faults(ns, screen_bits(st['cells'][page]), screen_bits(pages[page]), patch.edges, patch.lines)
+            n, extra, lit, top, off, l2, bad, st['left'] = picture_faults(ns, screen_bits(st['cells'][page]), screen_bits(pages[page]), patch.edges, patch.lines)
             c['pictures compared'] += 1
             c['outline dots over a lit dot of the original'] += extra
             dim = not pages[10][0x1800] & 0x40              # not-address: the first cell's bright bit, bank 5
@@ -866,7 +867,27 @@ def applied(p, z80):
 COLOURS = art.COLOURS
 RECOLOUR = {'game': 'rod_land', 'output': 'sprites', 'colours': COLOURS, 'clear': True, 'types': dict(art.COLOUR),
             'note': 'Keys: PICTURE:row:byte of the unshifted picture, from one row and one byte before its box to one past it. Values: 1 the inside, '
-                    '2 the outline, 3 and 4 the figure\'s own body colours, 5-15 eleven colours free for painting, the same for every figure'}
+                    '2 the outline, 3 the figure\'s own body colour, 4-15 twelve colours free for painting, the same for every figure',
+            'roles': dict(banks=tuple(range(PATPAGE // 2, PATPAGE // 2 + MAXTILES * art.PATLEN // BANK_N)), body=art.BODY, inside=art.INSIDE,
+                          outline=art.LINE, bare={'ladder': 'a piece of ladder, scenery: its black is the game\'s own mask',
+                                                  'front': 'a platform cell drawn over a boss: opaque'})}
+
+
+def paint_figures(nex):
+    """Every picture's patterns for a paint file's "figures" part: {'kind:picture': (columns, [pattern numbers by rows, None = no
+    sprite there])}, read from the build's tables."""
+    tab = _nex_banks(nex)[TAB // 2][PAGE * (TAB & 1):PAGE * (TAB & 1) + PAGE]
+    words = lambda at, n: [None if w == art.NOTILE else w for w in (tab[at + 2 * i] | tab[at + 2 * i + 1] << 8 for i in range(n))]
+    out = {}
+    for i in range(art.NIMG):
+        pats = words(art.RECLEN * i + 2, 4)
+        if any(p is not None for p in pats):
+            out['%s:%d' % (art.kind_of_picture(i), i)] = (4 if art.ID_WAND <= i < art.ID_BUB else 2), pats
+    for n in range(2):
+        out['blast:%d' % n] = 7, words(0x1200 + 56 * n, 28)                        # not-address: asm T_BLAST
+        out['ladder:%d' % n] = 1, words(0x1280 + 2 * n, 1)                         # not-address: asm T_LADDER
+    out['front:0'] = 1, words(0x1284, 1)                                           # not-address: asm T_FRONT
+    return out
 
 
 def scenery_map(peek):

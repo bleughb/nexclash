@@ -4,9 +4,10 @@ kind's one fixed colour. Facts: games/rod_land.md; how the hook reads the tables
 
 A picture (24 x 24, 16 x 16, the wand 48 x 8, the blast 104 x 56) has ink and mask bits; the mask's dots are black in the
 game (body lines and surround). A lit dot at the edge of the picture's box gets the 1-pixel outline outside it (up, down,
-left, right), so pictures are cut into 16 x 16 tiles from one dot left of and above the box: every figure has the margin.
-Pattern values: 0 transparent, 1 inside (black dots the drawing encloses), 2 outline (the black dots round it), 3 and 4 the two
-body colours of the palette offset, 5-15 eleven paint colours, the same in every offset, that no hook ever writes.
+left, right; a mask dot that touches the drawing only diagonally, or not at all, is left out), so pictures are cut into 16 x 16 tiles from one dot left of and above the box: every figure has the margin.
+Pattern values: 0 transparent, 1 inside (black dots the drawing encloses), 2 outline (the black dots round it), 3 the body
+colour of the palette offset, 4-15 twelve paint colours, the same in every offset, that no hook ever writes.
+The ladder's piece and the cells in front of a boss are scenery: their black dots are all value 1, outline or not.
 Paint (docs/COLOURS.md): a key is PICTURE:row:byte, row and byte from one before the box to one past it.
 """
 import hashlib
@@ -20,7 +21,7 @@ PAGE, PATLEN = 0x2000, 128                          # not-address: an 8K page, a
 TILES_A_PAGE = PAGE // PATLEN
 COLOURS = 'docs/profiles/rod_land_colours.json'
 INSIDE, LINE, BODY, NOTILE = 1, 2, 3, 0xFFFF        # not-address: pattern values, "no sprite here"
-FIXED8 = bytes.fromhex('E01CE71FFCB603A21416B4')    # pattern values 5-15: the paint colours (RRRGGGBB)
+FIXED = bytes.fromhex('6DE01CE71FFCB603A21416B4')  # pattern values 4-15: the paint colours (RRRGGGBB)
 
 # one fixed colour a kind (RRRGGGBB), only colours the original's screen shows over the whole recording: white, yellow, green, cyan
 # and blue, bright and plain; no red and no magenta. The girl keeps her own, ink 7 bright 1 (owner 2026-12-26); the others are told
@@ -56,6 +57,17 @@ def kind_of(table, n):
     return next(k for end, k in table if n < end)
 
 
+def kind_of_picture(i):
+    """The kind of the hook's picture number i."""
+    if i < N24:
+        return kind_of(KIND24, i)
+    if i < ID_16:
+        return SETS[(i - ID_SET) // SETLEN][1]
+    if i < ID_WAND:
+        return kind_of(KIND16, i - ID_16)
+    return 'wand' if i < ID_BUB else BUBS[i - ID_BUB]
+
+
 class Picture:
     """name (its paint key), kind, w and h of its box, .ink / .mask {(x, y)}: lit dots, black dots."""
 
@@ -73,10 +85,17 @@ class Picture:
         # the outline outside the box, where the game's own mask has no room for it
         self.edge = {p for x, y in ink for p in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
                      if not (0 <= p[0] < w and 0 <= p[1] < h)} if ring else set()
+        if not ring:                                # a piece of scenery: nothing of it is an outline
+            self.around = set()
+        # the outline is 1 dot, up / down / left / right only (owner): the game's mask dots further out or only diagonal are left out
+        body = self.ink | (self.mask - self.around)
+        self.corner = {(x, y) for x, y in (self.mask | self.edge) & self.around
+                       if not body & {(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)}}
 
     def values(self, body, ring=True, cmap=None, used=None):
         """{(x, y): pattern value}"""
-        out = {p: LINE if p in self.around else INSIDE for p in self.mask | self.edge if ring or p not in self.around}
+        out = {p: LINE if p in self.around else INSIDE for p in (self.mask | self.edge) - self.corner
+               if ring or p not in self.around}
         out.update(dict.fromkeys(self.ink, body))
         for y in range(-1, self.h + 1) if cmap else ():
             for b in range(-1, self.w // 8 + 1):
@@ -300,19 +319,20 @@ def boss_banks(pics, white=False):
 # ---- tiles, records, palette ---------------------------------------------------------------------------------------------------
 
 def palette(white=False):
-    """-> ({kind: (palette offset, pattern value)}, the 256 palette bytes): two body colours an offset, the paint colours in every one.
-    white: every body colour bright white, as the original draws its figures (the option "Original colours"; patterns unchanged)."""
+    """-> ({kind: (palette offset, pattern value)}, the 256 palette bytes): one body colour an offset (value BODY), the paint
+    colours in every one. white: every body colour bright white, as the original draws its figures (the option "Original
+    colours"; patterns unchanged)."""
     uniq = []
     for c in COLOUR.values():
         if c not in uniq:
             uniq.append(c)
-    if len(uniq) > 32:                              # not-address: 16 offsets of two
-        raise ValueError('%d body colours, room for 32' % len(uniq))
-    where = {c: (i >> 1, BODY + (i & 1)) for i, c in enumerate(uniq)}
+    if len(uniq) > 16:                              # not-address: 16 offsets
+        raise ValueError('%d body colours, room for 16' % len(uniq))
+    where = {c: (i, BODY) for i, c in enumerate(uniq)}
     pal = bytearray()
     for p in range(16):
-        two = [(WHITE if white else uniq[2 * p + i]) if 2 * p + i < len(uniq) else 0 for i in (0, 1)]
-        pal += bytes([0, 0, 0] + two) + FIXED8
+        one = (WHITE if white else uniq[p]) if p < len(uniq) else 0
+        pal += bytes([0, 0, 0, one]) + FIXED
     return {k: where[c] for k, c in COLOUR.items()}, bytes(pal)
 
 
@@ -322,7 +342,7 @@ class Tiles:
     def __init__(self):
         self.data, self.index, self.edges, self.lines = [], {}, {}, {}
 
-    def add(self, val, x, y, edge=(), line=()):
+    def add(self, val, x, y, edge=(), line=(), room=()):
         t = bytearray(PATLEN)
         for r in range(16):
             for c in range(16):
@@ -332,13 +352,14 @@ class Tiles:
         ring = {(p - x, q - y) for p, q in edge if x <= p < x + 16 and y <= q < y + 16}
         self.edges[t] = self.edges.get(t, ring) & ring              # the outline's dots outside the game's own box, for the verifier
         gone = {(p - x, q - y) for p, q in line if x <= p < x + 16 and y <= q < y + 16}
-        self.lines[t] = self.lines.get(t, gone) & gone              # where a build with no outline leaves the background
-        if not any(t):
+        self.lines[t] = self.lines.get(t, gone) & gone              # where the build leaves the background for a black dot
+        need = frozenset((p - x, q - y) for p, q in room if x <= p < x + 16 and y <= q < y + 16)   # where an outline could go
+        if not any(t) and not need:
             return NOTILE
-        if t not in self.index:
-            self.index[t] = len(self.data)
+        if (t, need) not in self.index:             # one pattern only for figures that would outline it alike
+            self.index[t, need] = len(self.data)
             self.data.append(t)
-        return self.index[t]
+        return self.index[t, need]
 
 
 def compile_art(pics, extras, sets, cmap=None, ring=True):
@@ -346,7 +367,9 @@ def compile_art(pics, extras, sets, cmap=None, ring=True):
     where, pal = palette()
     ts, used = Tiles(), set()
     val = lambda p: p.values(where[p.kind][1], ring, cmap, used)
-    gone = lambda p: () if ring else p.around & (p.mask | p.edge)          # the outline's dots, left out of this build
+    gone = lambda p: p.corner if ring else p.around & (p.mask | p.edge)    # the game's black dots this build leaves out
+    # a sprite for every place an outline could go (painting), also where the game's own mask has none
+    room = lambda p: figoutline.outline(p.ink | (p.mask - p.around)) if p.name[0] not in 'LlF' else ()
     rec = bytearray()
     for i, p in enumerate(pics):
         if p is None:
@@ -354,11 +377,11 @@ def compile_art(pics, extras, sets, cmap=None, ring=True):
             continue
         v = val(p)
         at = [(-1 + 16 * c, -1) for c in range(4)] if p.w == 48 else [(-1, -1), (15, -1), (-1, 15), (15, 15)]
-        rec += bytes([where[p.kind][0] << 4, 0]) + b''.join(ts.add(v, x, y, p.edge, gone(p)).to_bytes(2, 'little') for x, y in at)
+        rec += bytes([where[p.kind][0] << 4, 0]) + b''.join(ts.add(v, x, y, p.edge, gone(p), room(p)).to_bytes(2, 'little') for x, y in at)
     lists = []
     for p in extras['blast']:
         v = val(p)
-        lists.append(b''.join(ts.add(v, -1 + 16 * c, -1 + 16 * r, p.edge, gone(p)).to_bytes(2, 'little') for r in range(4) for c in range(7)))
+        lists.append(b''.join(ts.add(v, -1 + 16 * c, -1 + 16 * r, p.edge, gone(p), room(p)).to_bytes(2, 'little') for r in range(4) for c in range(7)))
     one = lambda p: ts.add(val(p), 0, 0, line=gone(p)).to_bytes(2, 'little')
     names = [a for a, _ in SETS]
     sc = b''.join((ID_SET + SETLEN * names.index(a) if a in names else 0).to_bytes(2, 'little') for q in sets for a in q)
