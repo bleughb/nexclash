@@ -323,6 +323,9 @@ def _word(mem, a):
     return d[0] + 256 * d[1]
 
 
+CMP = hooklib.CMP                                # what every compare of the registers looks at
+
+
 class Next(hooklib.NextModel):
     """hooklib's Next with the memory slots the hooks page: 0 (a page of the second buffer or screen), 2 (the state page) and 5 (figures, second screen)."""
 
@@ -447,7 +450,7 @@ class Pair:
             return ['original did not reach the join %04X' % at[0]], None, False
         figure = kind == 'ball' and at[1] == sp + 2
         ro, rp = so.registers, sm.registers
-        diff = [i for i in hooklib.CMP if ro[i] != rp[i]]
+        diff = [i for i in CMP if ro[i] != rp[i]]
         if diff:
             f.append(('registers differ', tuple(diff), [ro[i] for i in diff], [rp[i] for i in diff]))
         if nx.slots != nx.HOME:

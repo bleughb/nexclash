@@ -46,7 +46,7 @@ Moving figures: yes (the player bearing, the other bearings and moving blocks in
 - Trial of the route: the whole recording with the ink and mask of 99,216 balls and marks emptied at 0x80CC: every frame replays, the screen equals the design's clean room at all 11,213 moments compared (0 differ); memory equal at 136 moments but for the buffer and the shift room 0xFF00-0xFF7F.
 - Beam 0x91FB: a pass copies for 7,959 to 207,497 T, 17,627 in the middle. Sprites changed half way through their own rectangles: of 47,306 changes 1,405 have lines one frame early, 3,491 one frame late, none more. (All at the end: 9,757 one late.) Counted without memory waits.
 - Beam 0x93BD: cell by cell with the original's own writes: no difference.
-- Interrupts: IM 2, 0xFB08: saves AF, BC, DE, HL; counts nothing for the main loop; sounds only (port 254, up to a frame long: one can be interrupted by the next). No paging by the game: 0x7FFD stays 0x30.
+- Interrupts: IM 2, 0xFB08: saves AF, BC, DE, HL; counts nothing for the main loop; sounds only (port 254, up to a frame long: one can be interrupted by the next). No paging by the game: 0x7FFD stays 0x30. In the build a hook that runs over a frame's edge loses that interrupt (longest gap 40.5 ms, original 20.3): a sound can last one frame longer; the game's speed does not hang on it.
 - R: not read by code that ran.
 - Sprite memory: at most five figures of 16 x 16 (crushed: 24 x 16), any pixel place.
 - Time: the hook leaves out the plot of a ball (48 bytes at 85 T: 4,100 T of 3.5 MHz) and needs 48 x 600 T at 28 MHz = 3,600 T of 3.5 MHz, the second screen and the sprites 1,000 more; the rectangles copied at 28 MHz give back 15,000 T a pass. Busiest pass: 288 bytes. Paper count.
