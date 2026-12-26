@@ -9,7 +9,10 @@ Model, the same for both runs: Z80 T-states from SkoolKit's simulator; the frame
 The .nex is booted by the Next model (nextboot.boot) to the snapshot's PC and then runs on with every Z80N instruction
 (z80n.install); time advances by the NR 7 CPU speed in force at each instruction (3.5 / 7 / 14 / 28 MHz: 8 / 4 / 2 / 1
 master cycles a T), so a hook that switches to 28 MHz costs an eighth. NR 0x1E / 0x1F read the modelled beam.
-Not modelled: memory contention (none in either run), the Next's 28 MHz wait states, DMA transfer time (a build that
+Memory waits: measure() runs both sides on sk.contended_simulator (the 48K's in the original, the Next's own rule in the build: 3.5 MHz, pages 10
+and 11, NextReg 8 bit 6 = 0); other callers of run() get them by passing such a simulator. `--time ADDR` gives what one routine of
+the original (48K or 128K) takes with and without waits: the figure a pad or a pace window is sized with.
+Not modelled: the Next's 28 MHz wait states, DMA transfer time (a build that
 starts the DMA is reported unmeasured), 128K snapshots (refused: the emulator meter measures them; the dry run
 runs a 128K original for its pass counts only, original_sim allow128).
 
@@ -146,10 +149,10 @@ class Paging128:
             self.value = value
 
 
-def original_sim(z80, allow128=False):
+def original_sim(z80, allow128=False, contended=False):
     """The original snapshot in SkoolKit's simulator. 128K: refused for a pace ratio (its 70,908 T frame and contention are
     not modelled: the emulator meter measures it); allow128 runs it with its 7FFD paging on run()'s 48K frame, for game
-    progress only (the dry run's pass counts, the look's before pictures)."""
+    progress only (the dry run's pass counts, the look's before pictures). contended: a 48K's memory waits on run()'s clock."""
     from skoolkit.simulator import Simulator
     from skoolkit.simutils import from_snapshot
     snap = snapshot_of(z80)
@@ -160,6 +163,9 @@ def original_sim(z80, allow128=False):
         sim = from_snapshot(Simulator, snap)
         sim.set_tracer(Paging128(sim.memory, snap.out7ffd))
         return sim, snap
+    if contended:
+        from .sk import contended_simulator
+        Simulator = contended_simulator()
     return from_snapshot(Simulator, snap), snap
 
 
@@ -325,6 +331,9 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     counts, hooks = collections.Counter(), {}
     nr = st['nr'] if st is not None else {}
     mmu = st['mmu'] if st is not None else None
+    ula = sim if hasattr(sim, 'waits') else None                   # sk.contended_simulator: the ULA's waits go on the clock
+    if ula is not None:
+        ula.mmu = mmu
     own = game_page(st)
     if hook_code is None:
         hook_code = default_hook_code()
@@ -369,9 +378,13 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 R[24] = (pc + 1) % 65536
             else:
                 t0 = R[25]
+                if ula is not None:
+                    ula.waits, ula.clock = 0, 0 if nr.get(7, 0) & 3 or nr.get(8, 0) & 0x40 else cyc[0] // 8 % FRAME_T
                 ops[mem[pc]]()
                 sp = nr.get(7, 0) & 3
                 dc = (R[25] - t0) * MULT[sp]
+                if ula is not None:
+                    dc += ula.waits * 8
                 cyc[0] += dc
                 busy += dc
                 if in_hook:                                     # setdefault: a hook may span the warm-up's end,
@@ -474,7 +487,7 @@ def start_keys(text, gap=35, hold=5, first=5):
     return '; '.join('%d-%d:%s' % (first + i * gap, first + i * gap + hold - 1, '+'.join(k.split())) for i, k in enumerate(keys))
 
 
-def first_pass(z80, cands, sched, phase, cap=None):
+def first_pass(z80, cands, sched, phase, cap=None, contended=False):
     """The frame of the original's first pass of any candidate under this schedule (A225: the pace window starts there, so an
     intro or demo longer than the window is not counted as 0 passes); 0 when one runs in the first frame, None when none runs
     in `cap` frames (the window then starts at frame 0, as before, and the report says not measured)."""
@@ -486,16 +499,16 @@ def first_pass(z80, cands, sched, phase, cap=None):
         if any(counts.get(c) for c in cands):
             got.append(f - 1)                       # counts so far ran in frame f - 1 (on_frame comes at a frame's end)
             return True
-    run(original_sim(z80)[0], cap, cands, sched, phase=phase, on_frame=seen)
+    run(original_sim(z80, contended=contended)[0], cap, cands, sched, phase=phase, on_frame=seen)
     return got[0] if got else None
 
 
 def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms=None, start=''):
     """-> report dict. keysets: key lists; None = the default held keys (KEYS). start: start_keys() text, pressed the
     same frames in both runs; held keys begin when it ends."""
-    osim0, snap = original_sim(z80)
+    _, snap = original_sim(z80)
     phase = snap.tstates
-    sim0, st0 = converted_sim(nex, snap.pc)
+    sim0, st0 = converted_sim(nex, snap.pc, contended=True)
     found = patched_sites(sites, snap, st0)
     names = {a: n for a, n in found}
     cands = [at] if at is not None else [a for a, _ in found]
@@ -507,13 +520,19 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     for keys in keysets:
         keys = default_held(keys) if keys is None else held_keys(keys) or []
         sched = schedule(start, keys, after)
-        lead = first_pass(z80, cands, sched, phase)
+        plain = first_pass(z80, cands, sched, phase)
+        for waits in (True, False):                        # start keys that miss their menu on the slower machine: both sides without waits, and said
+            lead = plain and first_pass(z80, cands, sched, phase, cap=plain * 3 // 2 + 600, contended=True) if waits else plain
+            if waits and lead is None:
+                continue
+            o = run(original_sim(z80, contended=waits)[0], frames, cands, sched, phase=phase, warm=lead or 0)
+            if any(o['counts'].values()):
+                break
         res.setdefault('lead', []).append(lead)
-        o = run(original_sim(z80)[0], frames, cands, sched, phase=phase, warm=lead or 0)
-        if res['runs']:
-            sim0, st0 = converted_sim(nex, snap.pc)
+        if res['runs'] or not waits:
+            sim0, st0 = converted_sim(nex, snap.pc, contended=waits)
         c = run(sim0, frames, cands, sched, st=st0, phase=phase, warm=lead or 0)
-        res['runs'].append({'keys': keys, 'orig': o, 'conv': c})
+        res['runs'].append({'keys': keys, 'orig': o, 'conv': c, 'waits': waits})
     o0 = res['runs'][0]['orig']['counts']
     p = at if at is not None else pick_pass(cands, o0, frames)
     res['pass'] = p
@@ -524,6 +543,42 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
 HOOK_PAGE = 25               # the selfchecks' hook state page (any page that is not the game's)
 DRY_FRAMES = 600             # frames after the start keys the dry run watches
 DRY_EVERY = 8               # the pass must run at least once every this many frames on average, and in the last quarter
+
+
+def routine_times(z80, entry, start='', keys=(), calls=6, phases=8, frames=LEAD_CAP):
+    """T of the original's routine at `entry` (left by a RET): [(plain T, [T with memory waits at each of `phases` places of the beam])] for its first
+    `calls` calls under these keys, interrupts off. 48K and 128K: SkoolKit's own CMIOSimulator, the 128K with its frame and its odd banks."""
+    import copy
+    from skoolkit.cmiosimulator import CMIOSimulator
+    from skoolkit.simulator import Simulator
+    from .simrun import parse_keys
+    sim, snap = original_sim(z80, allow128=True)
+    R, op, got = sim.registers, sim.memory[entry], []
+    was = sim.opcodes[op]
+
+    def seen():
+        if R[24] == entry and len(got) < calls:
+            got.append((copy.deepcopy(sim.memory), list(R)))
+        was()
+    sim.opcodes[op] = seen
+    after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start_keys(start))] or [0])
+    run(sim, frames, keys=schedule(start_keys(start), list(keys), after), phase=snap.tstates, on_frame=lambda f, c: len(got) >= calls)
+    big = len(sim.memory) == 0x20000
+    frame = 70908 if big else FRAME_T
+
+    def one(cls, mem, regs, at):
+        s = cls(copy.deepcopy(mem), config={'frame_duration': frame, 'int_active': 36 if big else INT_T})
+        s.registers[:len(regs)] = regs
+        q, m = s.registers, s.memory
+        q[25], q[26] = at, 0
+        sp = q[12]
+        ret = m[sp] | m[(sp + 1) & 0xFFFF] << 8
+        while q[24] != ret or q[12] != (sp + 2) & 0xFFFF:
+            if q[25] - at > 20 * frame:
+                raise Refused('0x%04X does not return within 20 frames' % entry)
+            s.opcodes[m[q[24]]]()
+        return q[25] - at
+    return [(one(Simulator, m, g, 0), [one(CMIOSimulator, m, g, frame * k // phases) for k in range(phases)]) for m, g in got]
 
 
 def site_addrs(sites):
@@ -696,10 +751,11 @@ def lines(res):
                                                             if None in (res.get('lead') or ()) else ''))
         return out, None
     lead = [x for x in res.get('lead') or () if x]
-    out.append('Pace: passes of 0x%04X (%s) in %d frames%s%s; the toolkit\'s simulator (no contention, NR 7 speed switches '
+    out.append('Pace: passes of 0x%04X (%s) in %d frames%s%s; the toolkit\'s simulator (%s memory waits, NR 7 speed switches '
                'counted): compare the ratios, not the counts' % (
                    p, res['pass_name'], fr, ' from the original\'s first hooked pass (frame %s)' % '/'.join(map(str, lead))
-                   if lead else '', ', start keys %s' % res['start'] if res.get('start') else ''))
+                   if lead else '', ', start keys %s' % res['start'] if res.get('start') else '',
+                   'with' if all(r.get('waits') for r in res['runs']) else 'WITHOUT the'))
     worst = best = None
     for r in res['runs']:
         o, c = r['orig']['counts'].get(p, 0), r['conv']['counts'].get(p, 0)
@@ -1065,7 +1121,7 @@ def selfcheck():
     # 100-frame window (from frame 0 it saw no pass: "not measured"); with no pass inside the cap it stays not measured
     saved = {k: globals()[k] for k in ('original_sim', 'converted_sim', 'LEAD_CAP')}
     try:
-        globals().update(original_sim=lead(250), converted_sim=lambda nex, pc: (lead(250)(nex)[0], None))
+        globals().update(original_sim=lead(250), converted_sim=lambda nex, pc, **_: (lead(250)(nex)[0], None))
         lr = measure('x.z80', 'x.nex', (), 0x9000, 100, ((),), start='SPACE')
         lln, lw = lines(lr)
         globals()['LEAD_CAP'] = 200
@@ -1121,7 +1177,7 @@ def selfcheck():
     if got != [INT_LINE, 311, 0, 247]:                    # hooks compare the line with 248 (cyclone, scooby_doo, rainbow)
         bad.append('pacerun: video line base: %r (the interrupt at line %d, the first pixel row 0)' % (got, INT_LINE))
     bad += _hook_page_check()
-    bad += _rom_writes_check() + _pages_check()
+    bad += _rom_writes_check() + _pages_check() + _waits_check()
     return bad
 
 
@@ -1153,6 +1209,35 @@ def hook_page_sim(hook, page=HOOK_PAGE):
         R[24] = (R[24] + 4) % 65536
     sim.after_ED[0x91] = nn
     return sim, st
+
+
+def _waits_check():
+    """run() with a contended simulator: a loop that copies 2,048 bytes to the screen makes the passes SkoolKit's own contended machine makes (fewer
+    than without waits); at 28 MHz, with NextReg 8 bit 6 set, or copying elsewhere, nothing waits."""
+    from skoolkit.cmiosimulator import CMIOSimulator
+    from skoolkit.simulator import Simulator
+    from .sk import contended_simulator
+    cls, F = contended_simulator(), 20
+
+    def passes(kind, dst, nr=None):
+        mem = [0] * 65536
+        mem[0x8000:0x800D] = [0x21, 0, 0x98, 0x11, dst & 255, dst >> 8, 0x01, 0, 8, 0xED, 0xB0, 0x18, 0xF3]
+        s = kind(mem, {'PC': 0x8000}, config={'frame_duration': FRAME_T, 'int_active': INT_T})
+        s.registers[26] = 0
+        if kind is CMIOSimulator:                          # the reference: its own clock
+            n = 0
+            while s.registers[25] < F * FRAME_T:
+                n += s.registers[24] == 0x8000 and mem[0x8000] == 0x21
+                s.opcodes[s.memory[s.registers[24]]]()
+            return n
+        st = None if nr is None else {'nr': nr, 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'mem': mem}
+        return run(s, F, (0x8000,), st=st, hook_code=lambda pc, st: False)['counts'][0x8000]
+    plain, real, ours = passes(Simulator, 0x4800), passes(CMIOSimulator, 0x4800), passes(cls, 0x4800)
+    bad = [] if ours == real < plain else [('memory waits: copies in 20 frames without / SkoolKit / ours', plain, real, ours)]
+    got = [passes(cls, 0xA000), passes(cls, 0x4800, {8: 0x40}), passes(cls, 0x4800, {}), passes(cls, 0x4800, {7: 3})]
+    if got != [plain, plain, real, passes(Simulator, 0x4800, {7: 3})]:
+        bad.append(('memory waits where none are, or none on the Next at 3.5 MHz', plain, real, got))
+    return bad
 
 
 def _hook_page_check():
@@ -1211,6 +1296,7 @@ def main(argv=None):
                     "or '5-9:SPACE; 40-44:ENTER' (0-based frames)")
     ap.add_argument('--dry-run', action='store_true', help='try the start keys, held keys and pass address first (the build is '
                     'optional): the pass must run often after the start keys; exit 1 with the reason when not')
+    ap.add_argument('--time', type=addr, metavar='ADDR', help='T of this routine of the original with and without memory waits (48K or 128K; needs ORIGINAL only)')
     ap.add_argument('--selfcheck', action='store_true')
     a = ap.parse_args(argv)
     if a.selfcheck:
@@ -1219,6 +1305,12 @@ def main(argv=None):
             print(x)
         print('pacerun selfcheck: %s' % ('FAIL' if b else 'PASS'))
         return 1 if b else 0
+    if a.time is not None:
+        got = routine_times(a.z80, a.time, a.start, held_keys(a.keys) or ())
+        for plain, waits in got:
+            print('0x%04X: %d T without memory waits, %d to %d T with them by the beam\'s place (%.2f to %.2f times)' % (
+                a.time, plain, min(waits), max(waits), min(waits) / plain, max(waits) / plain))
+        return 0 if got else print('0x%04X never ran: the start keys?' % a.time) or 1
     if a.dry_run:
         if not a.z80:
             ap.error('ORIGINAL.z80 is needed')
