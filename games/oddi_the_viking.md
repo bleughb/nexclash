@@ -1,11 +1,13 @@
 # Oddi the Viking (128K, isometric room puzzle with moving figures)
 
+Techniques: `patch.scratch-redirect`, `patch.scenery-edge-masks`, `patch.pace-limiter`
+
 ## Next session
-Stage: A1 (the design) closes with this check; B1 (the build) is open, in a fresh session. The design is a program: picst.py (the table) and proof.py (one command), named in the run folder's RESUME.md.
+Stage: B1 (the build), engine made and tested without the counted check. Next: the counted checks of B1, then B2. Inputs: oddi_the_viking.z80, oddi_the_viking.rzx (MD5 d8179d2e, 55360aa7). The hooks: asm/oddi_the_viking_hooks.asm; the verifier in nexclash/oddi_the_viking.py.
 
 ## Snapshot and start (0b)
 128K; PC 56 (0x0038); IM 1, DI, I = 0x00; up to 30 bytes below the interrupted SP; border 0. Plain: oddi_the_viking.nex: tail at 0x652B (the survey's choice; NOT free: it lies in the clean-room buffer, see Memory scan); 0x5B00-0x5BFF kept (4 bytes the game reads there, first 0x5B5C); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
-- Start-state warnings (survey): loader snapshot: a BASIC program is running (PC in ROM; its program is in memory) | 128K BASIC: every statement pages ROM 0 - the Next build must not run it (Commando: loader run in the toolkit + a front end, games/commando.md). Handled by: the game is entered from a BASIC loader snapshot; A1 takes the game state after the keys below (USR target not read from BASIC; in the simulator the room draw 0x8E7D and figure code 0x9403 run after those keys). The Next build must not run 128K BASIC (front end or loader run in the toolkit).
+- Start-state warnings (survey): loader snapshot: a BASIC program is running (PC in ROM; its program is in memory) | 128K BASIC: every statement pages ROM 0 - the Next build must not run it (Commando: loader run in the toolkit + a front end, games/commando.md). Handled by: the snapshot itself is converted: it stands in the loader's machine code at 0x6600 (KEY-SCAN of the 48K ROM), which shows the loading picture until a key is pressed and let go and then jumps to 0x8179. No BASIC line runs; all of the game is in memory already (29 bytes change until 0x8179, all system variables and stack). Tested: every named site has its bytes in the snapshot, and the build starts and plays.
 - Recording proof: 130/134 chunks of Oddi the Viking (2010)(Digital Brains)(128K)(ES)(en-es).z80 in the recording's start RAM (97%; needs 64): proved, the recording holds the file to process
 
 ## Suitability and coverage (stage 0)
@@ -36,10 +38,10 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Routine 0x8E7D: screen copier. Evidence: 0x906A LDIR
 - Routine 0x7ECC: erase. Evidence: 0x7EE2 SRL (HL)
 - Chosen: patch.scratch-redirect (render.target.back_buffer true: 0x804F LD (DE),A copies the box 0x7C52; plot.call_target_redirectable true: every figure passes 0x93EC LD DE,$7C52 or 0x94BB ADD IX,DE; screen.gameplay_reads_figure_pixels false: the trial below); patch.scenery-edge-masks (low walls and figures drawn after a figure cut it); patch.pace-limiter (hook.faster_than_original true: composing runs at 28 MHz, its time is waited out). Rejected: patch.xor-shadow (mask and ink, no XOR); optimise.pattern-cache (at most 21 squares of 16 x 16 on show); patch.preserve-r (no LD A,R runs).
-- Design, start-up: 192 zeros at 0xFD56 and 192 bytes 255 at 0xFE16 (bank 0): the empty pair. The game's own pictures stay as they are.
-- Design, hook 1 (0x93EC, 11 52 7C; back at 0x93EF with DE = 0x7C52; not at 0x93EF: its third byte 0x93F1 is the loop's target): the moving or single figure: its true picture (HL, IX) goes into a second box in the hook's page, solid pixels and ink, with its owner; then HL = 0xFD56, IX = 0xFE16 and the game's loop runs on and changes nothing. A gate (see the rule) is left to the game and clears the second box where its mask is 0 or its ink 1.
-- Design, hook 2 (0x94BB, DD 19 19; back at 0x94BE): a piece from the cell list: offset E, C bytes wide, A rows, first byte B - 1 of the box. Low wall (HL 0xAA66-0xAD65): both ADDs, the game draws it, the second box is cleared under it. Figure: as hook 1, only for these bytes.
-- Design, hook 3 (0x9415, CD 3B 80): the game's copy, then the second box becomes sprite pixels at the place of the box (0x7DE4, one row up when 0x9364 returns carry, already done here); what other figures had inside the box is replaced, outside it stays. Second box cleared at 0x93CC (CD 64 93, called on by the hook).
+- Design, start-up: nothing but the hooks' page, the tiles' page and the stubs. No empty pair is needed: for a figure the game's loop is left out altogether and its end registers are handed back (corrected at B1). The game's own pictures stay as they are.
+- Design, hook 1 (0x93EC, 11 52 7C; on at 0x93FD behind the loop; not at 0x93EF: its third byte 0x93F1 is the loop's target): the moving or single figure: its true picture (HL, IX) goes into a second box in the hooks' page: part (body, inside, outline) and kind of every solid dot. A gate (see the rule) is left to the game (on at 0x93EF) and clears the second box where its mask is 0 or its ink 1.
+- Design, hook 2 (0x94BB, DD 19 19; on at 0x94BE for a wall, at 0x94EC for a figure): a piece from the cell list: offset E, C bytes wide, A rows, first byte B - 1 of the box. Low wall (HL 0xAA66-0xAD65): both ADDs, the game draws it, the second box is cleared under it. Figure: as hook 1, only for these bytes.
+- Design, hook 3 (0x9415, CD 3B 80): the game's copy, then the second box becomes sprite pixels at the place of the box (0x7DE4, one row up when 0x9364 returns carry, already done here); what other figures had inside the box is replaced, outside it stays. Second box cleared at 0x93C9 (CD 5C 80, the fetch of the clean room, which the hook also runs at 28 MHz; the design had 0x93CC).
 - Whose picture (tried on all 29,999 blits and in 20 forced runs, never wrong): hook 2: HL below 0xBF16 skeleton, from there viking; HL = 0x79F8 (mirrored): bit 4 of (0x7ACE) set: viking, else skeleton. Hook 1, return address below the pushed IX: 0x8E17: word (0x8DDF): 0x7850 smoke, from 0xBF16 viking, else skeleton; 0x9288 with HL = 0x7850: gate; other callers with HL = 0x7850: (0x7DEF) from 0xC0 viking, else skeleton.
 - Design, room change (JP at 0x9061, 21 00 60; back at 0x906C): the hook does the copy of 0x906A itself, 6,144 bytes in three parts of 2,048 bytes; after each part the old room's sprites lose their pixels in this third.
 - Design, dissolve (JP at 0x7EF9, D9 7A FE 00 are the three instructions it replaces; back at 0x7EFD with their flags; after each pass over one line of every row): the sprites' pixels of these lines go one pixel to the right inside their 8 pixel cell, the last one falls away, as the screen's bytes do (SRL); after 15 steps nothing is left. One routine, for 0x7ECC from any caller.
@@ -56,16 +58,19 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Time: composing one box takes the original 194,565 T in the middle, 78,494 in the shortest 1%; at 28 MHz seven eighths come free, at least 549,000 T of 28 MHz. The hook works on 448 bytes a box in the middle, 944 at most: 227,000 T of 28 MHz (240 a byte, paper count). The rest is waited out. Sound loops 0x982A, 0x983D, 0x981A stay at 3.5 MHz.
 - Pace: a step is work of 3.2 frames in the middle and one HALT (0x8C12). The 100 busiest steps with memory waits: 6.84 frames against 6.63 counted without. Expected 1.00.
 - Memory scan: free over the whole recording and in forced play (quit and second game too): zeros 0xFD56-0xFEFE (425 bytes, bank 0) and 0x7D88-0x7DDF (88). NOT free: the survey's tail 0x652B lies in the clean room. The start-up tail goes to 0x7D88; no variables in 0x2000-0x3FFF of the other ROM.
-- Start: the recording's snapshot stands in the loader (code at 0x6603, BASIC running). The build starts at the game's first instruction of its own, 0x8179 (frame 59, bank 0 at 0xC000, it sets SP), with the memory of that moment; no BASIC runs. The 48K ROM comes with the build (0x0038 with the music off).
+- Start: the recording's snapshot, in the loader's wait for a key (code at 0x6600), picture shown, any key goes on as in the original; the design's made start at 0x8179 is not needed (corrected at B1: no BASIC runs either way). The 48K ROM comes with the build (KEY-SCAN; 0x0038 with the music off).
 - Reads its own picture: no: see the trial of the route. The pause menu saves and restores the screen (0x7FA7) and gets the clean room.
-- Build's own bytes: 0x93EC-0x93EE, 0x94BB-0x94BD, 0x9415-0x9417, 0x93CC-0x93CE, 0x9061-0x9063, 0x7EF9-0x7EFC, 0x8776-0x8778, 0x87BA-0x87BC and the empty pair; no other code reads them. The game plants operands at 0x8DDF, 0x8DEA, 0x8DF6, 0x8E01, 0x8022, 0x8025, 0x803A, 0x8049, 0x804C, 0x8F95, 0x97D8: none in a hooked instruction.
+- Patched places (they differ at the start): 0x93EC-0x93EE, 0x94BB-0x94BD, 0x9415-0x9417, 0x93C9-0x93CB, 0x9061-0x9063, 0x7EF9-0x7EFC, 0x8776-0x8778, 0x87BA-0x87BC; no other code reads them. The game plants operands at 0x8DDF, 0x8DEA, 0x8DF6, 0x8E01, 0x8022, 0x8025, 0x803A, 0x8049, 0x804C, 0x8F95, 0x97D8: none in a hooked instruction.
 - Default 1: met: viking, skeletons and smoke are sprites, solid, cut by low walls and figures in front.
 - Default 2: met: room, gates, switches, lives, compass, texts stay on the ULA.
 - Default 3: met: the game's own order and masks in each box.
 - Default 4: met: one fixed colour a kind: viking dark white, both skeletons bright yellow, smoke bright white. Provisional. Weak spot: yellow skeletons in the yellow rooms are told apart by their black edge only; no colour is free of all six room inks.
-- Default 5: met: figures stay as long as the original shows them, see Hide and Event.
+- Default 5: met: kept as the original: frame 1111 viking and skeleton stand in the room in both pictures; no label turns sprites off, figures go when the game clears them (menus, pause, dissolve: see Results).
 - Player colour: dark white
+- Figure mask: viking frame 1111 7,3-34,34 body: the box is the look's whole region between viking and skeleton (it needs that size); claimed are only its 5 sprite pixels (122,125) (123,125) (126,128) (130,126) (129,127): each is ink of the skeleton's own picture, yellow in the build, shown in ink colour by the original; none is in the viking's mask. Not a gap of the viking being filled.
 - Player figure: frame 9778, 65,96-87,131: the viking, cell (0x7DEB)
+- Figure plotters: 0x93EB-0x9402, 0x9485-0x94F2: the loop for the moving figure and the one for the pieces
+- Figure buffer: 0x7C52-0x7D11: drawn by 0x93EB-0x9402, 0x9485-0x94F2; copied by 0x803B-0x805B: the box holds the room without its figures, they are sprites
 - Figure outline: mask: every picture carries its own black edge, 1 pixel up, down, left and right; no pixel is to be added. NXC option `No figure outlines`, off
 - Holes: mask 1, ink 0: open (between legs and arms)
 - See-through effect: no: mask and ink; the default (solid) stands
@@ -81,7 +86,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Rooms: all 40 visited in the recording; 32 of them are starting places of the forced play.
 - Clean scenery: possible: the ULA holds the room without figures all the time
 - Smooth redesign: rooms do not scroll. A walk to the next cell is 8 pictures; a glide between them is possible as a later option.
-- Blitter evaluation: CPU: 768 bytes a box, made byte by byte through masks; no plain block is left to transfer
+- Blitter evaluation: CPU: the second box is made byte by byte through masks, a tile is one 128 byte pattern (6 a box in the middle, 10 at most: 776 and 1,280 bytes), sent with OTIR: 128 bytes a block, below the crossover, no DMA. T a call at 3.5 MHz, mean / worst over 9,000 frames, no waits: clean room 2,794 / 2,867 (the game's own 11,841), figure 2,770 / 9,483 (14,469), piece 3,215 / 11,668 (6,953), box to the screen with its sprites 10,299 / 23,436 (12,698).
 - Draws 0x804F: box to screen, stays, clean room.
 - Draws 0x906A: new room, stays; old sprites go by thirds.
 - Draws 0x7EE2: dissolve, stays; sprites dissolve too.
@@ -107,10 +112,11 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Event level end: see room change.
 - Event ending: 0x8ABC: dissolve with figures, picture and sliding text of bank 3.
 - Not understood: none. Not reached: the pause key of a redefined keyboard.
-- Biggest risk: a hook at 28 MHz against the interrupt that needs bank 0 at 0xC000; and the start at 0x8179 without BASIC, not yet tried in an emulator.
-- Look moment 1: red room, viking and skeleton side by side, each in its own colour.
-- Look moment 2: a skeleton behind a low wall, legs cut as in the original.
-- Look moment 3: caught: smoke, then the small spider, the skeleton beside it.
+- Biggest risk: was the hook at 28 MHz against the interrupt that needs bank 0 at 0xC000: the hooks work in slots 1 and 5 with interrupts on, and the interrupt touches neither.
+- Look moment 1: red room: viking dark white and skeleton bright yellow touching side by side, each with its black edge; low walls cut the viking's legs as in the original.
+- Look moment 2: the skeleton has stepped right and turned; its lower legs end at a low wall as in the original; viking unchanged; room unchanged.
+- Look moment 3: skeleton facing front, ribs and skull read well in yellow on the magenta floor; viking behind the low walls.
+- Look moment 4: skeleton facing front with a bent arm, clear of the viking; no left-over dots on the floor.
 - Design asks: effects, outlines, colour differs, items
 - Pace start: 50-60:1; 300-310:ENTER; 550-560:ENTER; 800-810:ENTER
 - Pace keys: P, A, O, Q
@@ -118,21 +124,44 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Standing answers used: defaults of 2026-12-19
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## Results
+- demonstrated (simulator): the recording's first 20,000 frames, 6 rooms: 2,304 boxes compared (registers, memory, screen, sprite layer), 1,012,782 figure dots, at most 15 sprites: IDENTICAL; time of the boxes 0.998 of the original. 180 unit cases with and without outlines pass; 21 broken builds caught.
+- demonstrated (JNext): play reached in all three builds; OverSpec playtest with keys: PLAYS.
+- Pause and dissolve: the 20,000-frame replay shows neither (0 pauses, 0 dissolves). They are tested only by unit cases; not seen in a run of this build.
+- Look item h at frame 1111 (5 pixels) was the neighbouring skeleton's ink, not a fault: viking and skeleton share sprite tiles; see the Figure mask line.
+
+## Engine (as built)
+- The second box is four bit planes of 192 bytes in the hooks' page (RAM page 26, slot 1 while a hook runs); at the copy it becomes 4-bit tiles of 16 x 16 on a fixed grid of the screen, patterns sent only for changed tiles. Tile bytes: page 27, slot 5, inside a hook only.
+- Time account: every hook notes what the game's own code would have taken less what it took (raster lines); the box copy waits the rest out before it writes, and carries an overdraft of up to 60 lines to the next boxes. The hooks' own time is in the account.
+- Paint: body, inside and outline of the three kinds are nine palette entries; 10 to 15 are free. The no-outline build is the same code with two tables changed; `dress_figures` makes it from the finished build byte for byte.
+- Unit cases run the game's own code from its own call, with every picture, both sides, all steps, walls, gates, pieces, pause box and dissolve.
+
+## Pacing measurement
+- demonstrated (JNext): 60 updates, sprite build against plain: penalty -0.01 % (7.16 s both), game state equal at every update up to 74; free pre-check pace 1.0001.
+- A run asked for 400 updates also ended at 60: play did not go on under this key schedule (inferred: keys are changed by update, and a held key into a wall makes no update). No longer run is measured.
+
+## Dependency investigation
+The trial of the route (Patch plan) drew no figure over the whole recording: the screen equals the clean room, memory differs only in the box and 5 dead bytes below SP. The verifier compares memory again at every hooked place.
+
 ## Lessons
 - [local: give the game's blit an empty picture instead of emptying its pictures] worked: when mirrored and shifted copies are made from the pictures all the time, the hook needs the true ones at the blit; pointing the blit at 192 zeros and 192 bytes 255 keeps them and leaves the room clean. Whole recording: screen and memory equal.
 - [local: a rule for whose picture it is, tried on every blit] worked: a shared work place says nothing about its picture; the rule was tested against the proof's table 29,999 times before it went into the plan.
-- [local: the survey's tail] failed: 0x652B lies in the clean-room buffer the game fills at each room. Warning: check a tail against the buffers and over the whole recording. Cost: none.
+- [local: the survey's tail at 0x652B lies in this game's room buffer] failed: 0x652B lies in the clean-room buffer the game fills at each room. Warning: check a tail against the buffers and over the whole recording. Cost: none.
 - [local: a proof that times only the boxes] failed: room change and dissolve write the screen by other code; their timing was measured only after a second look. Warning: time every writer that takes a figure away. Cost: 15 minutes.
+- [local: B1 hands back the loop's end registers] worked: no empty picture was needed: for a figure the game's loop is left out altogether; the design's empty pair was dropped, the whole 20,000 frames compare identical.
+- [kb lesson.look-gap-filled-by-a-neighbour: evidence here] worked: each figure's own picture and mask matched to the frame (skeleton exact, 100 %) showed the 5 "filled gap" pixels are the skeleton's ink; the engine stayed as it was.
 
 ## Friction
 - reuse: [local: the replay core and the layers of the inside_outing design]
 - retries: [local: one counted check lost: a routine role must be one word group of the fixed list, nothing beside it]
 - environment: [none: no workaround]
-- hand-rolled: [local: proof, forced play, route trial, kind rule (named in RESUME.md)]
+- hand-rolled: [local: proof, forced play, route trial, kind rule, and a picture match for the look's item h]
 - scratch: [none: nothing kept]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.scratch-redirect: used
+- patch.scenery-edge-masks: used
+- patch.pace-limiter: used
 
 ## Lesson use
 - [none: no shared lesson read]
@@ -140,3 +169,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
+- 2026-12-27 stage B1 (engine, unit cases, 21 broken builds caught, free pre-check; no counted check yet).
