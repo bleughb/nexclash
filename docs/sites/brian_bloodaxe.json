@@ -143,6 +143,40 @@
    "note": "LD A,7 / OUT (254),A: the text screens' clear. Patched: JP e_text / NOP"
   },
   {
+   "name": "local.text.line_wait",
+   "addr": "0x8D0D",
+   "bytes": "7610fd3e18",
+   "mask": "ffffffffff",
+   "note": "HALT / DJNZ: 50 frames after the text screen's bottom line. Patched: CALL e_txw (a key ends the screen)"
+  },
+  {
+   "name": "local.text.end_wait",
+   "addr": "0x8D23",
+   "bytes": "7610fd1647",
+   "mask": "ffffffffff",
+   "note": "HALT / DJNZ: 25 frames after its last letter. Patched: CALL e_txw"
+  },
+  {
+   "name": "local.text.letter",
+   "addr": "0x8E6A",
+   "bytes": "767676767623c3658e",
+   "mask": "ffffffffffffffffff",
+   "note": "five HALTs after each letter, then INC HL / JP 0x8E65. Patched: CALL e_txt / NOP / NOP"
+  },
+  {
+   "name": "local.text.last",
+   "addr": "0x8D48",
+   "bytes": "cdb26cc9",
+   "mask": "ffffffff",
+   "note": "CALL 0x6CB2 / RET: the text routine's end. Patched: JP e_txend / RET"
+  },
+  {
+   "name": "local.text.last_call",
+   "kind": "value",
+   "value": "0x6CB2",
+   "note": "the panel routine called there (the figure beside the score); its RET is the text routine's"
+  },
+  {
    "name": "local.irq.body",
    "addr": "0x8389",
    "bytes": "c3ba83f1",
