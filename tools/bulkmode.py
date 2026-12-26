@@ -1120,16 +1120,51 @@ def _own_rims(part, sp):
 
 def own_lines(shots):
     """The figures (figlog.art()) whose edge line is the game's own at any moment: at another one the background may hide it.
-    -> {art: True, or 'mask': seen only where it could be the original's mask surround as well}"""
+    -> {art: True, or 'mask': seen only where it could be the original's mask surround as well}; .parts: [(pixels, the same)]
+    of those figures, for one the clip window cuts (_cut_own())."""
     from nexclash import figlog, figsplit
-    out = {}
+    out = _Own()
+    out.parts = []
     for s in shots:
         for part in _whole_parts(s.get('layer') or {}):
             sp = figsplit.split(part)
             is_ = sp.kind in ('outline', 'unsure') and _own_line(s, part, sp)
             if is_:
                 out[figlog.art(part)] = True if is_ is True else out.get(figlog.art(part), is_)
+                out.parts.append((part, is_))
     return out
+
+
+class _Own(dict):
+    """own_lines(): {art: True or 'mask'}; .parts."""
+    parts = ()
+
+
+def _cut_own(part, clip, own):
+    """A figure at the clip window's edge has another picture than the whole one: it is the game's own all the same when it is,
+    pixel for pixel and colour for colour, what the window leaves of a figure known so (or of its mirror image), CUT_LEAST of that
+    figure at least. -> True, 'mask' or None"""
+    if not clip or not part:
+        return None
+    inside = lambda p: clip[0] <= p[0] <= clip[2] and clip[1] <= p[1] <= clip[3]        # noqa: E731
+    x0, y0, x1, y1 = min(p[0] for p in part), min(p[1] for p in part), max(p[0] for p in part), max(p[1] for p in part)
+    if not (x0 <= clip[0] or y0 <= clip[1] or x1 >= clip[2] or y1 >= clip[3]):
+        return None
+    anchor, colour = next(iter(part.items()))
+    best = None
+    for whole, is_ in getattr(own, 'parts', ()):
+        if best is True or len(part) >= len(whole) or len(part) < CUT_LEAST * len(whole):
+            continue
+        for w in (whole, {(-x, y): c for (x, y), c in whole.items()}):
+            for (x, y), c in w.items():
+                if c != colour:
+                    continue
+                dx, dy = anchor[0] - x, anchor[1] - y
+                if all(part.get((i + dx, j + dy)) == k for (i, j), k in w.items() if inside((i + dx, j + dy))) and \
+                        sum(inside((i + dx, j + dy)) for i, j in w) == len(part):
+                    best = True if is_ is True else is_
+                    break
+    return best
 
 
 def outline_problems(layer, shot=None, own=None):
@@ -1165,7 +1200,7 @@ def outline_problems(layer, shot=None, own=None):
                 rest = [part[p] for p in s.line or () if p not in its[1]]
                 s.colours = frozenset(c for c in s.colours or () if rest.count(c) >= figsplit.PART * sum(k == 1 for k in figsplit.depth(part).values()))
             found.game[its[0]] = max(found.game.get(its[0], 0), n - len(s.diagonal) - len(s.thick))
-        is_ = own.get(figlog.art(part)) if own and s.kind in ('outline', 'unsure') else None
+        is_ = (own.get(figlog.art(part)) or _cut_own(part, getattr(layer, 'clip', None), own)) if s.kind in ('outline', 'unsure') else None
         if is_ == 'mask' and s.kind == 'outline' and s.depth == 1 and (s.diagonal or s.thick):
             s = figsplit.Split('unsure', part, 'a line with corners that the original has too: drawn by the game, or its mask\'s surround (then up, down, left, right only)')
         elif is_ is True:
@@ -4010,6 +4045,19 @@ def selfcheck():
     kinds = lambda sh_, own_: [k for k, _, _ in outline_problems(sh_['layer'], sh_, own_)]       # noqa: E731
     got = [kinds(drawn, None), kinds(added, None), kinds(dark_, None), kinds(dark_, own_lines([drawn, dark_])), kinds(dark_, own_lines([added, dark_]))]
     want(got == [[], ['diagonal'], ['diagonal'], [], ['diagonal']], 'the game\'s own line against an added outline: %r' % got)
+    # the same figure cut by the play area's edge, on black: known by the whole one, also mirrored; with a pixel in another
+    # colour, or a figure never seen whole, it is judged
+    def cutshot(wrong=False, flip=False, clip=(0, 0, 111, 191)):
+        lay_ = Layer({((219 - x, y) if flip else (x, y)): c for (x, y), c in toon.items()})
+        for p_ in [p_ for p_ in lay_ if p_[0] > clip[2]]:
+            del lay_[p_]
+        lay_.clip = clip
+        if wrong:
+            lay_[(105, 101)] = (0, 205, 205)
+        return dict(dark_, layer=lay_)
+    known_ = own_lines([drawn])
+    got = [kinds(cutshot(), known_), kinds(cutshot(flip=True), known_), kinds(cutshot(wrong=True), known_), kinds(cutshot(), own_lines([added]))]
+    want(got[:2] == [[], []] and 'diagonal' in got[2] and 'diagonal' in got[3], 'a figure with its own line cut by the edge: %r' % got)
     # two figures that touch, a rim in each one's own colour: not judged; one figure with a rim in two foreign colours: a fault
     def pair(left, right, rim_l, rim_r):
         out_ = {}
