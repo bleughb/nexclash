@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka Hostile All Terrain Encounter].z80 sha256 235f75c13576, h_a_t_e.rzx sha256 094917d52c34. Built 2026-12-26; "Built" below says where the build differs from the plan.
+Stage: B2 done; next: a check on a board. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka Hostile All Terrain Encounter].z80 sha256 235f75c13576, h_a_t_e.rzx sha256 094917d52c34. Built 2026-12-26; "Built" below says where the build differs from the plan.
 
 ## Snapshot and start (0b)
 48K; PC 61977 (0xF219); IM 2, DI, I = 0xFE; border 0. Start-up tail at 0x6500 (128 bytes: the list of a pass's records, written anew by every pass before it is read, not read before the first). NOT 0x7B5A, the first plan: that is the picture of his bomb, unused in the survey's part of the recording. 0x5B00-0x5BFF kept (the game reads 244 bytes there).
@@ -116,26 +116,33 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
-- Visible colour: method: every dot of the sprite layer against the original's figures after every pass, and the 8 x 8 cells a figure is seen in keep the level's colour; cells checked 162,826; still a figure colour 0; original 0 (the game never writes a colour for a figure).
-- Recording, first 20,000 frames: 4,479 passes on the original and on the hooks from the same state: registers, memory, ground and shadows on the screen equal; 35,853 figures, 4,611,758 figure dots, 26,874 letters, no difference. Not compared: R (never read) and D, E, A', F' behind a pass (left over from drawing the figures). Proof: the original played over the whole recording (99,606 frames, 21,151 passes) with those four changed after every pass is equal at every pass to the untouched one in memory 0x4000 to 0xFFFF and all other compared registers, 0 desyncs; a planted change of one byte is seen. Unit case for all four on the build.
-- Unit cases against the game's own list maker and plotter: every picture at places all over the window and at its edges, at four speeds; letters in front; the copy against the beam from every tenth line at two hook speeds; the time of a pass; more figures than sprites; an unknown picture; a painted build. 8 of 8 planted faults caught.
-- Pace: emulator 1.0002 of the original's time over 480 updates, worst window of 20 updates 1.0033; the game state equal at every update.
-- Emulator pictures, original beside build, same keys: same ground, shadows and places; the plane dark white (kinds then still in other colours). Options: the original look is the original's picture; the outline is one dot all round. A painted plane in four colours with a magenta outline shows on the same build without assembling.
+- Visible colour: method: every dot of the sprite layer against the original's figures after every pass, and the 8 x 8 cells a figure is seen in keep the level's colour; cells checked 854,817; still a figure colour 0; original 0 (the game never writes a colour for a figure).
+- Recording, all 99,606 frames: 21,151 passes on the original and on the hooks from the same state: all registers but R (never read), memory, ground and shadows on the screen equal; 188,354 figures, 23,608,141 figure dots, 126,906 letters, no difference. Twelve times one byte of the ring is left over in the original and not in the build: a figure over the ring's foot comes out at the first lines of the other half, which is not on show; the test takes it only at a place the game's own list reaches (`foot`).
+- Unit cases against the game's own list maker and plotter: every picture at places all over the window and at its edges, at four speeds; letters in front; the copy against the beam from every tenth line at two hook speeds; the time of a pass; more figures than sprites; an unknown picture; a painted build. 9 of 9 planted faults caught.
+- Pace: emulator 0.9996 to 1.0002 of the original's time, simulator 0.9926; the game state equal at every update.
+- Emulator pictures (JNext, OverSpec), original beside build, same keys: same ground, shadows and places; every figure dark white with the game's black lines, his own shots bright white. Options: the original look is the original's picture; the outline is one dot all round. A painted plane in four colours with a magenta outline shows on the same build without assembling.
+- Look moment 1: the vehicle in the air and two jets over the first landscape, dark white with the game's black lines, same places as the original
+- Look moment 2: the vehicle low in the trench flying by itself, whole, the ground beside it clean
+- Look moment 3: two jets at the upper right, whole, black lines kept, nothing left behind them
+- Look moment 4: the vehicle in the air beside a jet, both whole, same places as the original
 
 ## Lessons
 - [local: sprites leave room for an outline from the start] worked: one dot of room on every side cost 11 patterns in the fullest picture (54 of 64) and made outline and painting pure data.
 - [local: the design's list of free memory] failed: the start-up tail was planned on the bomb's picture (0x7B5A) because the survey had seen only part of the recording; found at B1 when every picture address was listed. Check a tail against the picture tables and forced play, not against one survey.
 - [local: unit cases against the game's own plotter] worked: giving the same figure to the original's own list maker and drawer and to the build found every place and cut at once, 100 cases in seconds, without a recording.
 - [local: menu key facts are specific to this game, recorded under Observations] worked: reading the menu loop's IN rows gave the start key 6 at once; holding P as the pace key paused the game, so Q is the pace key. The menu stands on Sinclair: without 1 before the 6 no letter key steers, and every early run went on without a pilot; seen only when a run with keys gave the picture of the run without.
-- [card: patch.display-atomic-switch] failed: leaving the game's figure list empty (no note, no save) left ring, saved ground, list and registers different at every pass, and no figure buffer can declare that here (the loader runs from the ring, the list holds addresses). Worked: the game notes and saves as ever, only the drawing is skipped, and the pass is taken behind the put-back: memory and registers equal.
-- [local: fixed in the design] worked: two kinds with the same picture (own and enemies' shots) are told apart by the record that the list was filled from, so note the record, not only the picture
-- [local: fixed in the design] failed: letters printed over a standing picture first counted as unexplained: menu and game over lie in front of the figures and the sprites must be cut there.
+- [deferred Open: reconsider when the shared lesson cards are next extended] failed: leaving the game's figure list empty (no note, no save) left ring, saved ground, list and registers different at every pass, and no figure buffer can declare that here (the loader runs from the ring, the list holds addresses). Worked: the game notes and saves as ever, only the drawing is skipped, and the pass is taken behind the put-back: memory and registers equal.
+- [local: this game's own and enemy shots share one picture] worked: two kinds with the same picture (own and enemies' shots) are told apart by the record that the list was filled from, so note the record, not only the picture
+- [local: this game prints its menu over a standing picture] failed: letters printed over a standing picture first counted as unexplained: menu and game over lie in front of the figures and the sprites must be cut there.
+
+## Open
+- Shared lesson cards: the lesson on keeping list, notes and saves while only the drawing is skipped goes in when they are next extended.
 
 ## Friction
 - reuse: [none: no toolkit part was rebuilt]
 - retries: [none: no counted attempt lost]
 - environment: [none: no workaround]
-- hand-rolled: hookdiff reports ghosts the machine does not show; settled with a sprites-off run in an emulator
+- hand-rolled: [local: one screen pair compared by hand] hookdiff reports ghosts the machine does not show; settled with a sprites-off run in an emulator
 - scratch: [none: throwaway picture scripts, dropped]
 
 ## Technique use
