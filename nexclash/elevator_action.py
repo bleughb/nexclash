@@ -66,9 +66,8 @@ IRQ_ROM = (0x386E, 0x3C97)                           # not-address: the 128's in
 REGBLOCK, HOOK_PAGE, PAT_BANK, SLOT5, WINDOW5 = 0x3F00, 24, 13, 5, 0xA000            # not-address: the start-up's registers, pages, slot 5
 KINDS = ('agent', 'spy', 'hundred', 'shot', 'number', 'number_turned')               # the palette offsets
 INK, INSIDE, RING = 1, 2, 3                          # the pattern values; 4-15 paint
-LOOK = {'agent': (0xB6, 0), 'spy': (0xE0, 0), 'hundred': (0xFC, 0), 'shot': (0xFF, 0), 'number': (0xE0, 0xFC), 'number_turned': (0xFC, 0xE0)}   # RRRGGGBB
-WHITE, YELLOW = {'agent': (0xFF, 0)}, {'agent': (0xFC, 0)}                           # the options
-MENU_WHITE, MENU_YELLOW = 'Agent bright white', 'Agent bright yellow'
+LOOK = {'agent': (0x03, 0), 'spy': (0xE0, 0), 'hundred': (0x03, 0), 'shot': (0x03, 0), 'number': (0xE0, 0xFC), 'number_turned': (0xFC, 0xE0)}   # RRRGGGBB
+WALL, PAPERS = S('local.wall.colour'), (0, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)       # the inside and outline of the first four kinds: this round's walls
 Y0, Y1 = 16, 192                                     # not-address: the window's lines
 SETTLE = 6                                           # not-address: instructions run on before the registers are compared
 CMP = [k for k in hooklib.CMP_R if k != 15]          # R apart: no instruction of the game reads it (notes, "R")
@@ -739,6 +738,10 @@ def compare(nx, on, want, m, c, near):
             y, x, got[y] >> 8 * (W - 33 - x) & 255, lay[y] >> 8 * (W - 33 - x) & 255))
     if want is None:
         return f
+    wall = PAPERS[m[WALL] >> 3 & 7]
+    if any(nx.pal.get(16 * k + e) != wall for k in range(4) for e in (INSIDE, RING)):
+        f.append('the outline and inside have not the colour of the walls')
+    c['pictures with the outline in the walls\' colour'] += 1
     O, B, clean = screen_rows(want), screen_rows(bytes(m[SCREEN:SCREEN + 6144])), screen_rows(bytes(m[BUFFER:BUFFER + 6144]))      # not-address: a screen's bytes
     if B[Y0:] != clean[Y0:] or m[ATTR + 64:ATTR + 768] != m[BUFFER + 6144 + 64:BUFFER + 6912]:      # not-address: the colour cells of rows 2 to 23
         f.append('the buffer is not on the screen')
@@ -1115,6 +1118,9 @@ SCENES = {                                            # what is forced, the keys
     'shot before a red door': ([], randomly(24, 2500), 600, 2, 0),
     'shot in a lift': ([], randomly(22, 2500), 1300, 1, 1),
     'the last life by a shot': ([(S('local.lives'), 0x31)], {0: (0, ())}, 500, 1, 1),                       # not-address: the digit 1
+    'the yellow walls of rounds 3 and 4': ([(WALL, 0x71)], randomly(7, 120), 120, None, 0),                  # not-address: colour bytes
+    'the green walls of rounds 5 and 6': ([(WALL, 0x61)], randomly(8, 120), 120, None, 0),                   # not-address: colour bytes
+    'the magenta walls of rounds 7 and 8': ([(WALL, 0x59)], randomly(9, 120), 120, None, 0),                 # not-address: colour bytes
 }
 
 
@@ -1344,6 +1350,7 @@ def negative_patches(patch, peek):
             ('mirrored pictures not turned', _tables(patch, {PICS: bytes(pics)}, patch.pats), play_),
             ('outline missing', _tables(patch, plain.tables, plain.data), play_),
             ('a wrong figure colour', colour, play_),
+            ('the walls\' colour not followed', _code(patch, 'wall', b'\x3A', b'\xC9'), play_),
             ('the made picture at the wrong shift', _code(patch, 'figure', b'\xC6\x08', b'\xC6\x00'), DIRECT),
             ('28 MHz not given back after the agent', _without(patch, LAST), play_),
             ('the music\'s place lost', _code(patch, 'e_show', b'\xDD\xE1', b'\xE1\x00'), play_)]
@@ -1363,8 +1370,7 @@ def boot_check(nex, z80, patch):
     return bad
 
 
-BUILDS = (('Plain', '.nex', dict(sprites=False)), ('Sprites', '_sprites.nex', {}), ('No outline', '_nooutline.nex', dict(outline=False)),
-          ('White', '_white.nex', dict(look=WHITE)), ('Yellow', '_yellow.nex', dict(look=YELLOW)))
+BUILDS = (('Plain', '.nex', dict(sprites=False)), ('Sprites', '_sprites.nex', {}), ('No outline', '_nooutline.nex', dict(outline=False)))
 
 
 def build(z80, out, name, say=print):
@@ -1380,8 +1386,6 @@ def build(z80, out, name, say=print):
         ok = ok and not bad
         first = p if label == 'Sprites' else first
     toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
-    for menu, end, what in ((MENU_WHITE, '_white.nex', 'bright white'), (MENU_YELLOW, '_yellow.nex', 'bright yellow')):
-        toggles[menu] = {'logic': False, 'what': 'the agent %s; the default build has him dark white' % what, 'default': name + end, 'loading': None, 'colours': {}}
     with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
     return ok, first

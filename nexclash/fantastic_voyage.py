@@ -21,7 +21,7 @@ import json
 import os
 import zlib
 
-from . import figmask, figoutline, hooklib, hwaddr, playercolour, runchecks, scenerypaint, sitetable, visiblecheck
+from . import figmask, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
 from . import recolour as rc
 
 NAME = 'fantastic_voyage'
@@ -53,7 +53,7 @@ DEAD = 64                                            # not-address: dead stack b
 CMP = hooklib.CMP_R                                  # every register, R included: the game's random numbers come from R
 BRIGHT = (0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # RRRGGGBB, the Spectrum's bright colours
 INK, INSIDE, RING = 1, 2, 3                          # the pattern values; 4-15 paint
-WHITE_PLAYER, GAME_PLAYER = playercolour.NEXT8, 0xFF
+GAME_PLAYER = 0xFF
 FIGURES = ('explorer', 'ship', 'infection', 'item', 'craft_part', 'green_cell', 'red_cell', 'worm', 'puff')
 ROWS = {0: 'explorer', 1: 'explorer', 3: 'item', 6: 'worm'}          # rows of the game's table with pictures in the file
 # record: (figure's sprites, 1 can be carried, has a puff); a higher record is in front, its puff in front of it
@@ -331,7 +331,7 @@ class Patch:
     hook_page_data = b''
     max_tail = 0x100                                 # not-address: bytes the tail may use
 
-    def __init__(self, prof=None, cmap=None, sprites=True, outline=True, player=WHITE_PLAYER):
+    def __init__(self, prof=None, cmap=None, sprites=True, outline=True, player=GAME_PLAYER):
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -1309,7 +1309,7 @@ def build(z80, out, name, say=print):
     from . import z80tonex as zt
     ok, first = True, None
     for label, end, p in (('Plain', '.nex', Patch(sprites=False)), ('Sprites', '_sprites.nex', Patch()),
-                          ('No outline', '_nooutline.nex', Patch(outline=False)), ('Player', '_player.nex', Patch(player=GAME_PLAYER))):
+                          ('No outline', '_nooutline.nex', Patch(outline=False))):
         path = os.path.join(str(out), name + end)
         zt.convert(str(z80), path, TAIL, True, quiet=True, patch=p, keep_printer_buffer=True)
         bad = boot_check(path, str(z80), p)
@@ -1318,7 +1318,6 @@ def build(z80, out, name, say=print):
         ok = ok and not bad
         first = p if label == 'Sprites' else first
     toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
-    toggles.update(playercolour.toggle(name + '_player.nex'))
     with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
     return ok, first
