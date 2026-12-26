@@ -30,6 +30,7 @@ LOST, PODLOST, HELD, MID = S('local.lost'), S('local.pod.lost'), S('local.pod.he
 SHIPSWING, PODSWING, ANGLE, KEY = S('local.ship.swing'), S('local.pod.swing'), S('local.angle'), S('local.shield.key')
 SHOTS, GUNS, ENEMY, WAY = S('local.shot.records'), S('local.enemy.count'), S('local.enemy.records'), S('local.land.way')
 OWNREC = S('local.own.record')
+SKY, ROUND, BEGIN = S('local.sky.colour'), S('local.round'), S('local.round.start')
 KEYTABLE = S('local.key.table')
 SHAPE, PLACE, TURN, SWINGS = S('local.shape.now'), S('local.ship.place'), S('local.shield.turn'), S('local.swings')
 PAGE_BANK, PAT_BANK = 16, 17                         # not-address: Next banks: pages 32 (hooks), 33 (start-up), 34-35 (patterns)
@@ -49,7 +50,8 @@ SPANS = {OWN: OWN + 3, FOE: FOE + 3, PODS: PODDED + 3, WIPE: None}       # a rou
 DOTS = [S('local.shot.pictures') + 96 * r + (96 if r > 2 else 0) + (96 if r > 5 else 0) + 8 * k for r in range(8)
         for k in (0, 1, 2, 4, 5, 6, 8, 9)]           # the 64 pictures of the ship's shot, end marks between them
 KINDS = ('ship', 'pod', 'shield', 'own shot', 'enemy shot')      # palette offset = place
-BODY = dict(zip(KINDS, (0xB6, 0xFC, 0x1F, 0xFF, 0xE0)))          # RRRGGGBB: dark white, bright yellow, cyan, white, red
+BODY = dict(zip(KINDS, (0xB4,) * 4 + (0xE0,)))       # RRRGGGBB at the start: level 1's yellow; enemy shots bright red
+INKS = (0, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6)     # ship, pod, shield and own shots: the colour of the level's empty cells
 FIGURES = tuple(['SHIP%d' % a for a in range(ANGLES)] + ['POD', 'SHIELD', 'SHOT', 'ENEMY', 'ABOVE', 'BELOW'])
 LINE, INSIDE, EDGE = 1, 2, 3                         # not-address: palette entries
 CMP = hooklib.CMP_R                                  # every register, R included
@@ -299,7 +301,7 @@ def places(m, shots=True):
     if m[HELD] == 1:
         p = _word(m.__getitem__, SHIPSWING)
         sx, sy = sx + _signed(m[p]), sy + _signed(m[p + 1])
-    if not m[LOST] and not m[KEY]:
+    if not m[LOST] and not m[KEY] and m[TURN]:       # drawn every second pass: it blinks
         a = RINGS + 4 * m[ANGLE]
         up = -m[a + 1] if m[a] == 0xFF else m[a + 1]                         # not-address: the minus sign
         right = -m[a + 3] if m[a + 2] == 0xFF else m[a + 3]                  # not-address: the minus sign
@@ -329,6 +331,13 @@ def shot_places(m):
             bit = next(8 - v.bit_length() for v in rows.values() if bin(v).count('1') == 1)
             out.append(('own shot', 'SHOT', (a & 31) * 8 + bit, (a >> 5 & 0xC0) | (a >> 2 & 0x38) | row, r))
     return out
+
+
+def colours_ok(m, pal):
+    """The palette's lines against the game's byte for this level's empty cells. -> what is wrong, or ''"""
+    want = [INKS[m[SKY] & 7]] * 4 + [BODY['enemy shot']]
+    got = [pal.get(16 * k + LINE) for k in range(5)]
+    return '' if got == want else 'the level\'s colour not followed: %s, not %s' % (got, want)
 
 
 def lit(m, x, y):
@@ -753,11 +762,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             m, nx = h.mem, h.tw.nx
             c['redraws compared'] += 1
             nx.shown_pixels()
+            why = colours_ok(m, nx.pal)
+            if why:
+                h.fail('colour', (why,))
+            c['redraws in colour %d (report)' % (m[SKY] & 7)] += 1
             for k in KINDS:
                 mine = nx.ink[k]
-                if k == 'shield' and not m[LOST] and not m[KEY] and m[TURN]:       # drawn every second pass
-                    c['shield in a pass the original leaves it out (report)'] += 1
-                    continue
                 its = h.drawn[k]
                 if k == 'ship' and m[LOST]:          # a lost ship: erased by the game before its next picture
                     its = set()
@@ -809,7 +819,7 @@ def raster(patch, state, keys='', frames=100, phase=270, ways=None):
     tw.load(mem, regs, phase)
     tw.waits(2)                                      # this model's memory makes no waits
     m, R, nx, ops = tw.mem, tw.R, tw.nx, tw.sim.opcodes
-    raster.mem = m                                   # for a look after a run
+    raster.mem, raster.pal = m, nx.pal               # for a look after a run
     held = {}
     for k in keys:
         row, col = KEYPOS[k][:2]                     # the port's high byte, the bit
@@ -853,7 +863,7 @@ def raster(patch, state, keys='', frames=100, phase=270, ways=None):
         here = rows.get(y, ())
         cover = {x for _k, x, _c, _y in here}
         for k, x, c, top in here:
-            if c != LINE or k == 'shield' or not 0 <= x < 256 or ink(x):
+            if c != LINE or not 0 <= x < 256 or ink(x):
                 continue
             if k in KINDS[3:] and (x & 7 in (0, 7) or y & 7 in (0, 7) or ink(x - 1) or ink(x + 1)):
                 continue                             # an arm the game cuts at its cell's edge
@@ -945,6 +955,23 @@ def rasters(patch, states, frames=90):
     return all_
 
 
+def rounds(patch, states, which=(1, 2, 3, 4, 5, 6, 13)):
+    """The build begins each round by itself (six levels, six colours; 13: unlit land): the lines' colour must be the ink the
+    screen has under the ship, and the game's byte. -> [(round, colour, what is wrong)]"""
+    _pc, mem, regs = next(s for s in states if s[0] == PASS)
+    out = []
+    for n in which:
+        m, r = list(mem), list(regs)
+        m[ROUND], r[24] = n, BEGIN
+        raster(patch, (m, r), (), ROUND_FRAMES)
+        m = raster.mem
+        ship = [p for p in places(m) if p[0] == 'ship']
+        cell = m[hwaddr.ATTR + (ship[0][3] >> 3) * 32 + (ship[0][2] >> 3)] if ship and m[ROUND] == n else 0
+        why = colours_ok(m, raster.pal) or ('' if cell and INKS[cell & 7] == raster.pal[LINE] and not cell & 0x40 else 'the ship\'s cell is %02X' % cell)
+        out.append((n, cell & 7, why))
+    return out
+
+
 # ---------------------------------------------------------------------------------------------
 # Unit tests: what a recording need not reach
 # ---------------------------------------------------------------------------------------------
@@ -976,7 +1003,7 @@ def _made_up(mem, n, rnd):
     for p in (SHIPSWING, PODSWING):
         a = SWINGS + 2 * rnd.randrange(140)          # the game's own swing table
         m[p], m[p + 1] = a & 255, a >> 8
-    m[KEY] = int(n % 4 > 1)
+    m[KEY], m[TURN], m[SKY] = int(n % 4 > 1), int(n % 5 != 3), 1 + n % 7
     m[GUNS] = (3, 6, 15, 21, 27, 33)[n % 6]
     alive = 0
     for i in range(m[GUNS]):
@@ -1039,6 +1066,9 @@ def unit_tests(patch, states, neg=True, cases=120):
         return compare(tw, site, back, m, r) if interrupt is None else []
 
     def pictures_ok(m, shots=True):
+        why = colours_ok(m, nx.pal)
+        if why:
+            return why
         want, got = wanted(m, art, shots), nx.shown_pixels()
         for k in KINDS if shots else KINDS[:3]:
             if dict(want.get(k, {})) != dict(got.get(k, {})):
@@ -1182,6 +1212,8 @@ def negative_patches(patch):
             ('shots without their hooks', late),
             ('no waiting for the beam before a shot or the pod', _broken(patch, 'clear.between', b'\xC9')),
             ('shots not moved with the land', _broken(patch, 'shots', b'\xC9')),
+            ('the level\'s colour not followed', _broken(patch, 'ink', b'\xC9')),
+            ('the shield does not blink', _broken(patch, 'figures.negturn', b'\0\0')),
             ('ship drawn as another angle', _broken(patch, 'quad', b'\x14\xC9'))]
 
 
@@ -1233,6 +1265,7 @@ def build(z80, out, name, say=print):
     return ok, first
 
 
+ROUND_FRAMES = 200                                   # not-address: until the ship of a new round is on the screen
 NEG_FRAMES = 3000                                    # not-address: frames of a negative control's replay
 
 
@@ -1240,7 +1273,8 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (sprites over the unchanged screen, from the game\'s own variables; scrolls between two pictures)' % NAME)
     ok, patch = build(z80, out, name, say)
-    say('Colours   : %s; inside and outline black' % ', '.join('%s 0x%02X' % (k, BODY[k]) for k in KINDS))
+    say('Colours   : ship, pod, shield, own shots: the level\'s own (%s); enemy shot 0x%02X; inside and outline black' % (
+        ' '.join('%d: 0x%02X' % (k, v) for k, v in enumerate(INKS) if k), BODY['enemy shot']))
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         c, ex, states = verify(patch, r, stop=quick, collect=6)
@@ -1257,6 +1291,11 @@ def auto(a, z80, name, out, say):
             fails['no raster frame ran'] = 1
         say('Raster    : %d frames played by the build itself, every line as the beam meets it: %s' % (
             seen['frames'], 'each figure and its sprite in one place' if not seen.first else str(seen.first)[:300]))
+        lv = rounds(patch, states)
+        fails.update({'round %d: %s!' % (n, why): 1 for n, _k, why in lv if why})
+        if {k for _n, k, _w in lv} != {2, 3, 4, 5, 6, 7}:                # not-address: the six levels' inks
+            fails['not all six colours seen'] = 1
+        say('Rounds    : begun by the build itself, the ship\'s ink on the screen and its sprite\'s: %s' % ', '.join('%d: ink %d %s' % (n, k, w or 'the same') for n, k, w in lv))
         caught = {}
         for nm, q in negative_patches(patch):
             hit = any(k.endswith('FAIL!') for k in unit_tests(q, states, neg=False, cases=30)) or bool(rasters(q, states).first)
