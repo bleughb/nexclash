@@ -5300,6 +5300,7 @@ def cmd_dryrun(a, stages):
 
 
 PRECHECK_VERIFY = '20000'        # precheck --verify: the frames of B2's longest quick verify
+PRECHECK_SHORT = '2000'          # and of its short one, first: a test whose frames the short run cuts off fails only there
 
 
 def _precheck_builds(a, ctx, put):
@@ -5310,24 +5311,28 @@ def _precheck_builds(a, ctx, put):
     if a.verify:
         log = os.path.join(a.dir, 'logs', 'precheck-verify.log')
         os.makedirs(os.path.dirname(log), exist_ok=True)
-        print('precheck: the %s-frame quick verify runs first (about 15 minutes; log %s)' % (PRECHECK_VERIFY, log), flush=True)
+        print('precheck: the %s- and the %s-frame quick verify run first (about 15 minutes; log %s)' % (PRECHECK_SHORT, PRECHECK_VERIFY, log), flush=True)
         env = dict(os.environ, **(_ref_env(ctx) or {}))
-        step = _quick_verify(ctx, PRECHECK_VERIFY)
-        key = _verify_key(ctx)
-        with open(log, 'w', encoding='utf-8') as f:
-            code = subprocess.call([sys.executable] + step.argv, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
-        lines = _log_lines(log)
-        folder = next((m.group(1) for m in (re.match(r'SELFTEST \w+ \(run folder, reports and logs: (.+)\)\s*$', l.strip())
-                                            for l in reversed(lines)) if m), None)
-        text = '\n'.join(lines)
-        passed = code == 0 and all(n in text for n in step.need) and not any(r in text for r in step.refuse)
-        if passed and key and key == _verify_key(ctx):          # B2's `check` takes this pass (reused_pass); not after an edit
-            run = load(a.dir)
-            for r in (run, ctx['run']):
-                r.setdefault('reuse', {})[_reuse_id(dict(ctx, stage='B2'), step)] = {'key': key, 'log': log, 'time': now()}
-            save(a.dir, run)
-        put('verify', 'PASS' if passed else 'FAIL', 'selftest --verify --quick %s: %s' % (
-            PRECHECK_VERIFY, 'SELFTEST PASSED' if passed else _fail_line(lines, 'exit status %s' % code)))
+        for q in (PRECHECK_SHORT, PRECHECK_VERIFY):             # each as B2's `check` runs it; the long one only after a pass
+            step = _quick_verify(ctx, q)
+            key = _verify_key(ctx)
+            qlog = log if q == PRECHECK_VERIFY else log.replace('.log', '-%s.log' % q)
+            with open(qlog, 'w', encoding='utf-8') as f:
+                code = subprocess.call([sys.executable] + step.argv, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
+            lines = _log_lines(qlog)
+            folder = next((m.group(1) for m in (re.match(r'SELFTEST \w+ \(run folder, reports and logs: (.+)\)\s*$', l.strip())
+                                                for l in reversed(lines)) if m), None)
+            text = '\n'.join(lines)
+            passed = code == 0 and all(n in text for n in step.need) and not any(r in text for r in step.refuse)
+            if passed and key and key == _verify_key(ctx):      # B2's `check` takes this pass (reused_pass); not after an edit
+                run = load(a.dir)
+                for r in (run, ctx['run']):
+                    r.setdefault('reuse', {})[_reuse_id(dict(ctx, stage='B2'), step)] = {'key': key, 'log': qlog, 'time': now()}
+                save(a.dir, run)
+            put('verify', 'PASS' if passed else 'FAIL', 'selftest --verify --quick %s: %s' % (
+                q, 'SELFTEST PASSED' if passed else _fail_line(lines, 'exit status %s' % code)))
+            if not passed:
+                break
         got = sorted(glob.glob(os.path.join(folder, '**', 'verify', '*.nex'), recursive=True)) if folder else []
     elif a.nex:
         got = [os.path.abspath(f) for f in a.nex]
@@ -7144,22 +7149,25 @@ def selfcheck_precheck():
                  % (count, vd, vd, os.path.join(rd, 'vrun')))
         shutil.copyfile(os.path.join(keep['ROOT'], 'tools', 'run_logged.py'), os.path.join(t, 'tools', 'run_logged.py'))
         globals()['_verify_key'] = lambda ctx: key['k']
-        globals()['_quick_verify'] = lambda ctx, q: Step('verify', argv=['-c', code_ % key['word']], need=['SELFTEST PASSED'],
+        globals()['_quick_verify'] = lambda ctx, q: Step('verify', argv=['-c', code_ % (key.get(q) or key['word']), q], need=['SELFTEST PASSED'],
                                                          refuse=['no verify recipe'], reuse=lambda c: _verify_key(c))
         runs = lambda: len(open(count).read()) if os.path.exists(count) else 0
         chk = {'B2': Stage('B2', lambda c: [_quick_verify(c, '20000'), Step('planted', fn=lambda c2: NotCounted('stop here'))], text='Fake page\n')}
         c1, o1 = go('precheck', '--verify')
         c2, o2 = go('check', '--timeout', '60', stages=chk)
-        want(c1 == 0 and runs() == 1 and c2 == NOT_COUNTED and 'reused its last pass (precheck-verify.log)' in o2,
+        want(c1 == 0 and runs() == 2 and c2 == NOT_COUNTED and 'reused its last pass (precheck-verify.log)' in o2,
              'the counted check ran the verify a passing `precheck --verify` had run (%d runs): %s %s' % (runs(), o1[-200:], o2[-300:]))
         key['k'] = 'K2'
         go('check', '--timeout', '60', stages=chk)
-        want(runs() == 2, 'a changed build took the precheck\'s verify (%d runs)' % runs())
+        want(runs() == 3, 'a changed build took the precheck\'s verify (%d runs)' % runs())
         key.update(k='K3', word='FAILED')
         c1, o1 = go('precheck', '--verify')
         key['word'] = 'PASSED'
         go('check', '--timeout', '60', stages=chk)
-        want(c1 == 1 and runs() == 4, 'a failed `precheck --verify` was taken as a pass (%d runs): %s' % (runs(), o1[-200:]))
+        want(c1 == 1 and runs() == 5, 'a failed `precheck --verify` was taken as a pass (%d runs): %s' % (runs(), o1[-200:]))
+        key.update({'k': 'K4', '2000': 'FAILED'})               # a fault only the short run shows (a planted fault's frames cut off)
+        c1, o1 = go('precheck', '--verify')
+        want(c1 == 1 and runs() == 6 and '--quick 2000' in o1, 'precheck --verify passed over a fault of the short run (%d runs): %s' % (runs(), o1[-200:]))
         globals().update({k: keep[k] for k in ('_verify_key', '_quick_verify')})
         save(rd, r1)
         pre = r1['precheck']
@@ -8611,7 +8619,7 @@ def main(argv=None, stages=None):
     p = sub.add_parser('precheck', parents=[common], help='free, never counted: the dry runs, a JNext reach probe of every .nex, the '
                        'pace and the bulk look on FOLDER/out\'s build, step by step; bulk B2 check asks for a pass on its build')
     p.add_argument('--nex', nargs='+', help='the build to check (copied into FOLDER/out first)')
-    p.add_argument('--verify', action='store_true', help='first run B2\'s %s-frame quick verify (free) and check its build' % PRECHECK_VERIFY)
+    p.add_argument('--verify', action='store_true', help='first run B2\'s %s- and %s-frame quick verifies (free) and check their build' % (PRECHECK_SHORT, PRECHECK_VERIFY))
     p.add_argument('--anyway', action='store_true', help='run the emulator steps even after a FAIL of the notes and file tests')
     p = sub.add_parser('stop', parents=[common], help='stop this stage early: no attempt spent, journaled, hand-over section in RESUME.md')
     p.add_argument('--reason', required=True, help='why this session stops (not a throwaway line)')
