@@ -72,7 +72,7 @@
   "engine_col": "through_the_trap_door (through_the_trap_door.md)",
   "build": "through_the_trap_door_sprites.nex (the figures on a double Layer 2 picture over the clean scenery)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
+  "hardware": "KS3: 1.1 (02f1d7e4) played by the owner 2026-12-26, plays ok",
   "next": "A hardware round."
  },
  "checks": [
@@ -204,12 +204,16 @@
   "via": "registered"
  },
  "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-24",
-  "by": "stage B2",
+  "mark": "bronze",
+  "version": "1.1",
+  "date": "2026-12-26",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-26",
+   "machine": "KS3",
+   "build": "02f1d7e46ab4f4c944b2cc7b8545f89d",
+   "output": "sprites"
   },
   "rules": {
    "ids": [
@@ -239,6 +243,22 @@
    "pace": 0.9938,
    "b2": "2026-12-24"
   },
+  "board": [
+   {
+    "build": "02f1d7e46ab4f4c944b2cc7b8545f89d",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "02f1d7e46ab4f4c944b2cc7b8545f89d",
+     "sprites_nooutline": "ef800d4d5a78e6cd2d1a173ac376dad2"
+    },
+    "sources": "51fbca9c89fe01ca",
+    "note": "\"the other four on the card play ok\""
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -276,7 +296,20 @@
     "version": "1.1",
     "date": null,
     "build": "02f1d7e46ab4f4c944b2cc7b8545f89d",
-    "note": "Berk blue as in the original; no option for his colour any more"
+    "note": "Berk blue as in the original; no option for his colour any more",
+    "builds": {
+     "sprites_nooutline": "ef800d4d5a78e6cd2d1a173ac376dad2"
+    },
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "02f1d7e46ab4f4c944b2cc7b8545f89d",
+     "output": "sprites"
+    }
    }
   ]
  }

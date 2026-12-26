@@ -76,7 +76,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Dustin (1987)(Dinamic)(ES) | not yet | Beta | Dec 2026 |
 | Dynamite Dan (1985)(Mirrorsoft) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dynamite%20Dan%20%281985%29%28Mirrorsoft%29/Dynamite%20Dan%20%281985%29%28Mirrorsoft%29.nxc) | Bronze | Nov 2026 |
 | Dynamite Dan II - Dr. Blitzen and the Islands of Arcanum (1986)(Mirrorsoft) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dynamite%20Dan%20II%20-%20Dr.%20Blitzen%20and%20the%20Islands%20of%20Arcanum%20%281986%29%28Mirrorsoft%29/Dynamite%20Dan%20II%20-%20Dr.%20Blitzen%20and%20the%20Islands%20of%20Arcanum%20%281986%29%28Mirrorsoft%29.nxc) | Bronze | Nov 2026 |
-| Elevator Action (1987)(Quicksilva)(48K-128K) | not yet | Beta | Dec 2026 |
+| Elevator Action (1987)(Quicksilva)(48K-128K) | not yet | Bronze | Dec 2026 |
 | Elite (1985)(Firebird) | not yet | Beta | Nov 2026 |
 | Elite (1985)(Firebird)[a] | [NXC ELITE128](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITE128%5D.nxc), [NXC ELITEJCV](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITEJCV%5D.nxc), [NXC a](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5Ba%5D.nxc) | Beta | Nov 2026 |
 | Espada Sagrada, La (1990)(Topo Soft) | not yet | Beta | Dec 2026 |
@@ -84,7 +84,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Everyone's a Wally (1985)(Mikro-Gen) (updated) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Everyone%27s%20a%20Wally%20%281985%29%28Mikro-Gen%29/Everyone%27s%20a%20Wally%20%281985%29%28Mikro-Gen%29.nxc) | Bronze | Oct 2026 |
 | Exolon (1987)(Hewson Consultants)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Exolon%20%281987%29%28Hewson%20Consultants%29%28128K%29/Exolon%20%281987%29%28Hewson%20Consultants%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | Fairlight (1985)(The Edge)(128K) | not yet | Bronze | Nov 2026 |
-| Fantastic Voyage (1984)(Quicksilva) | not yet | Beta | Dec 2026 |
+| Fantastic Voyage (1984)(Quicksilva) | not yet | Bronze | Dec 2026 |
 | Finders Keepers (1985)(Mastertronic) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Finders%20Keepers%20%281985%29%28Mastertronic%29%5BMagic%20Knight%201%5D/Finders%20Keepers%20%281985%29%28Mastertronic%29%5BMagic%20Knight%201%5D.nxc) | Bronze | Nov 2026 |
 | Firelord (1986)(Hewson Consultants) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Firelord%20%281986%29%28Hewson%20Consultants%29/Firelord%20%281986%29%28Hewson%20Consultants%29.nxc) | Bronze | Nov 2026 |
 | Fist II - The Legend Continues (1986)(Melbourne House) | not yet | Bronze | Dec 2026 |
@@ -234,7 +234,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | That Sinking Feeling (2017-08-02)(Sunteam)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
 | Three Weeks in Paradise (1985)(Mikro-Gen)(48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1986)(Mikro-Gen)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29.nxc) | Bronze | Nov 2026 |
-| Through the Trap Door (1987)(Piranha) | not yet | Beta | Dec 2026 |
+| Through the Trap Door (1987)(Piranha) | not yet | Bronze | Dec 2026 |
 | Thrust (1986)(Firebird) | not yet | Beta | Dec 2026 |
 | Thunderbirds (1989)(Grandslam)(128K) | not yet | Beta | Dec 2026 |
 | Tir Na Nog (1984)(Gargoyle Games) | not yet | Beta | Dec 2026 |
