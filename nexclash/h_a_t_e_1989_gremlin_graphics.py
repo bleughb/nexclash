@@ -41,10 +41,10 @@ PALETTE = 0x1000                                # not-address: place of the spri
 PAGE = hwaddr.BANK_SIZE // 2
 BODY, LINE, OUTLINE, FREE = 1, 2, 3, 4          # not-address: pattern dots; FREE and up are for painting
 # (kind, body colour RRRGGGBB, name of the colour); the order is the palette rows'
-KINDS = (('plane', 0xB6, 'dark white'), ('tank', 0xB6, 'dark white'), ('own_shot', 0xFF, 'bright white'), ('bomb', 0xF0, 'orange'),
-         ('enemy_shot', 0xE8, 'red'), ('cell', 0x7B, 'light blue'), ('jet', 0xE8, 'red'), ('small_jet', 0xE8, 'red'),
-         ('mine', 0xE8, 'red'), ('dome', 0xAF, 'violet'), ('cube', 0xAC, 'brown'), ('saucer', 0x73, 'blue'),
-         ('mushroom', 0xF3, 'pink'), ('explosion', 0xF0, 'orange'))              # not-address: colours
+# the original gives no figure a colour of its own (black lines, the level's ink): dark white; his shots bright white
+KINDS = tuple((k, 0xFF, 'bright white') if k == 'own_shot' else (k, 0xB6, 'dark white')                  # not-address: colours
+              for k in ('plane', 'tank', 'own_shot', 'bomb', 'enemy_shot', 'cell', 'jet', 'small_jet', 'mine', 'dome', 'cube',
+                        'saucer', 'mushroom', 'explosion'))
 ROWOF = {k[0]: i for i, k in enumerate(KINDS)}
 BLACK = 0x00
 # the game's pictures: (kind, address of the first from local.pictures, rows, columns of each of the poses that follow)

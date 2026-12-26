@@ -655,11 +655,12 @@ make:   ld a,(ix+4)
         ret
 
 ; ---- a letter goes to the screen at (letter.place): it stands in front of the figures
-h_let:  ld de,(SITE_LOCAL_LETTER_PLACE)
+h_let:  push af                 ; A and F go back as they came
+        ld de,(SITE_LOCAL_LETTER_PLACE)
         ld a,(v_show)
         or a
 .neg_let:
-        jp z,SITE_LOCAL_LETTER_BODY
+        jp z,.out
         HLIB_SPEED_IN v_spd
         push hl
         push bc
@@ -729,6 +730,7 @@ h_let:  ld de,(SITE_LOCAL_LETTER_PLACE)
         pop bc
         pop hl
         HLIB_SPEED_OUT v_spd
+.out:   pop af
         jp SITE_LOCAL_LETTER_BODY
 
 ; piece IX, number v_n: the 8 x 8 dots at v_dx, v_dy of it go, on show too
