@@ -1623,6 +1623,7 @@ def figure_mask_setting(notes):
 
 
 FRAME_EDGE = 15              # the most empty pixels a figure's frame may have before its ink (the notes' boxes count from the frame)
+BOX_HIGHER = 4               # rows a line of exactly the region's size may stand higher: a line of scenery touching the head makes the ink box taller
 
 
 def _settled(region, ink, lines):
@@ -1632,7 +1633,9 @@ def _settled(region, ink, lines):
     box = lambda pts: (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
     r, k = box(region), box(ink)
     for name, b, kind in lines:
-        if abs((b[2] - b[0]) - (r[2] - r[0])) > 1 or abs((b[3] - b[1]) - (r[3] - r[1])) > 1 or not -1 <= b[1] - (r[1] - k[1]) <= FRAME_EDGE:
+        exact = b[2] - b[0] == r[2] - r[0] and b[3] - b[1] == r[3] - r[1]
+        if abs((b[2] - b[0]) - (r[2] - r[0])) > 1 or abs((b[3] - b[1]) - (r[3] - r[1])) > 1 or \
+                not (-BOX_HIGHER if exact else -1) <= b[1] - (r[1] - k[1]) <= FRAME_EDGE:
             continue
         if any(-1 <= b[0] - left <= FRAME_EDGE for left in (r[0] - k[0], k[2] - r[2])):
             return name, kind
@@ -1650,6 +1653,7 @@ class Gaps(_Found):
         _Found.__init__(self)
         self.first, self.judged, self.left, self.see, self.blank, self.paper, self.sampled = {}, 0, 0, set(), [], [], []
         self.notes, self.open, self.same, self.away, self.doubt, self.masked, self.belied = {}, [], [], [], [], set(), []
+        self.write = {}            # {figure: (x0, y0, x1, y1)} of its largest filled gap, as a `- Figure mask:` line writes it
 
     def take(self, g):
         """Add what another Gaps found."""
@@ -1905,6 +1909,7 @@ def _part_gaps(shot, part, others, lines):
         bad, papers = [], {}
         hidden = {(x + x0, y + y0) for x, y in gaps.union(*doubt)}
         xor = scenery is not None and sum(_bit(scenery, *p) and not _bit(before, *p) and p not in hidden for p in _ink_side(layer, on, fig)) >= MASKED_MIN
+        most = 0
         for region in _parts(dict.fromkeys(gaps)) + [sorted(r) for r in doubt]:
             here = [(x + x0, y + y0) for x, y in region]
             scen = [(x + x0, y + y0) for x, y in region if (x, y) not in near]
@@ -1919,7 +1924,11 @@ def _part_gaps(shot, part, others, lines):
                 if sum((x, y) not in near for x, y in region) >= FILLED_MIN:
                     out.doubt.append((on, (min(p[0] for p in region), min(p[1] for p in region), max(p[0] for p in region), max(p[1] for p in region))))
             elif scenery is after or len(scen) >= MASKED_MIN or (scenery is None and m.gaps.intersection(region)):     # else a guess
-                bad += [p for p in fill if a is None or b is None or o(a, p) != o(b, p)]
+                got = [p for p in fill if a is None or b is None or o(a, p) != o(b, p)]
+                bad += got
+                if len(got) > most:
+                    most, out.write[min(on)] = len(got), (min(p[0] for p in region), min(p[1] for p in region),
+                                                          max(p[0] for p in region), max(p[1] for p in region))
         own = {c: ps for c, ps in papers.items() if len(ps) >= FILLED_MIN}
         if own and None not in own:
             (out.sampled if len(own) > 1 else out.paper).append((min(on), min(own)))
@@ -2197,8 +2206,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
             items['h'].append('frame %d%s: %d figure(s) with a gap filled in (first at %s: %d sprite pixels over background the '
                               'original shows inside the figure\'s outline, from %s): solid is the figure\'s body, the gaps between '
                               'legs, under arms and inside rings show the scenery (nexclash/figmask.py; part of the body after all: '
-                              '`- Figure mask: NAME frame N X0,Y0-X1,Y1 body: <evidence>`, or the game\'s own mask, `- Game mask:`, docs/BULK.md)'
-                              % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]]))
+                              '`- Figure mask: NAME frame all %d,%d-%d,%d body: <evidence>` for the first, or the game\'s own mask, `- Game mask:`, docs/BULK.md)'
+                              % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]], *fh.write[fh[0]]))
         votes += sum(depth_votes(s['before_scr'], s['layer'], after_scr=s.get('after_scr')))
         d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'), next_scrs=s.get('before_next') or ())
         if d:
@@ -4098,6 +4107,14 @@ def selfcheck():
            say(None, line_((7, 8, 16, 15), 'body')), say(fills['fixed'], line_((7, 8, 12, 15), 'body')), say(fills['fixed'], line_((7, 2, 16, 9), 'body')),
            say(fills['fixed'], line_((7, 8, 16, 15), 'hole')), say(None, '- Figure mask: hero body\n')]
     want(got == [[0, 1], [0, 0], [0, 0], [1, 0], [0, 1], [0, 1], [0, 1], [0, 1]], 'gaps settled in the notes, item c not judged and h faults: %r' % got)
+    # the fault says the line to write; a line of that size a few rows higher still settles (scenery touching the head), 6 rows or another size not
+    text_ = ' '.join(judge_items([gapshot(ored, fills['fixed'])], 1.0, a, notes_text='')[0]['h'])
+    w_ = re.search(r'NAME frame all (\d+),(\d+)-(\d+),(\d+) body', text_)
+    b_ = tuple(map(int, w_.groups())) if w_ else (0, 0, 0, 0)
+    up_ = lambda n, wide=0: len(judge_items([gapshot(ored, fills['fixed'])], 1.0, a,
+                                            notes_text=line_((b_[0], b_[1] - n, b_[2] + wide, b_[3] - n), 'body'))[0]['h'])
+    got = [bool(w_), up_(0), up_(3), up_(BOX_HIGHER + 2), up_(3, 1)]
+    want(got == [True, 0, 0, 1, 1], 'the line the h fault says to write, and the same box higher: %r (%r)' % (got, b_))
     # ... also a gap that is a part of its blank area: open to the outside by a slit (a chest at the neck). A line of another size settles nothing
     from nexclash import figmask as fm_
     slit_ = {(x, y) for x in (87, 88) for y in range(80, 88)}
