@@ -283,7 +283,7 @@ Grouped by question; add a new lesson to its group.
   drawn: wipe the old words and print the new ones with the game's own print routines in the
   simulator (Trueno texts_en.py).
 - Menus and windows the game draws in the ULA over the play area are covered by Layer 2 and the
-  sprites: find them all (PLAYBOOK 0) and wrap each one (PLAYBOOK 4).
+  sprites: find them all (PLAYBOOK 0), wrap each (PLAYBOOK 4); windowcheck.
 - A hook on the plotter's entry does not see code that enters it further in: list every CALL/JP
   to the plotter's addresses (Trueno: 0x82DF hooked, the dragon's bar called 0x82E4), and JRs too
   (La Abadia 0x5533).
