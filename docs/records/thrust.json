@@ -48,7 +48,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: at every hook site of the recording the hook beside the displaced code (registers with R, all memory); after every redraw the sprites' lines against the pixels the game's own plotters drew; the scroll's time; unit cases (all 24 angles beside the original's plotters, made-up states, interrupts inside hooks) and 7 negative controls"
+  "note": "auto: at every hook site of the recording the hook beside the displaced code (registers with R, all memory); after every redraw the sprites' lines against the pixels the game's own plotters drew; the scroll's time; unit cases (all 24 angles beside the original's plotters, made-up states, interrupts inside hooks) the six levels' colours; the Kempston joystick (every joystick byte and key set beside the original's key read, the two screens that choose it), and 15 negative controls"
  },
  "outputs": {
   "plain": {
@@ -57,29 +57,29 @@
   },
   "sprites": {
    "file": "thrust_sprites.nex",
-   "md5": "3c1007b713bdfdfc50eb84d448ea5404"
+   "md5": "5296222578f45eeb102315929cfb2c43"
   },
   "sprites_nooutline": {
    "file": "thrust_nooutline.nex",
-   "md5": "521fafb51fdc36e0ec043404ead61685"
+   "md5": "713f7cec5d97812fa5b036c427b73934"
   },
   "sprites_original": {
    "file": "thrust_original.nex",
-   "md5": "8ff68e0bb2cdd63a4dd8e8343f1db25c"
+   "md5": "87a1979bf027520809de8a10364c8b8d"
   },
   "sprites_joystick": {
    "file": "thrust_joystick.nex",
-   "md5": "6923d855b54e96d1e38c0c0e446d9a7e"
+   "md5": "681101f5406c087a9fb63272782e75c1"
   }
  },
  "repro": [],
  "status": {
   "title": "Thrust (48K)",
   "engine_col": "thrust (thrust.md)",
-  "build": "thrust_sprites.nex (ship, pod, shield and shots as sprites over the unchanged screen; the land scrolls between two pictures)",
+  "build": "thrust_sprites.nex (ship, pod, shield and shots as sprites over the unchanged screen; the land scrolls between two pictures; Kempston joystick, our addition: K on the key screen)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
-  "next": "A hardware round."
+  "hardware": "KS3: 1.1 (5790f146) played by the owner 2026-12-26, plays ok",
+  "next": "1.2 on hardware with a joystick in port 1 (button 2 too)."
  },
  "checks": [
   "asm2profile:thrust"
@@ -128,10 +128,10 @@
  "built_from": {
   "sources": "3f7de4c3f70a411d",
   "outputs": {
-   "sprites": "3c1007b713bdfdfc50eb84d448ea5404",
-   "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
-   "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
-   "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
+   "sprites": "5790f146abc6376be086f8c0f148e782",
+   "sprites_nooutline": "09d46ea413c30fff9a12988509f0710b",
+   "sprites_original": "c9886e1faf71e7a11fc9038e94e5f346",
+   "sprites_joystick": "f9ea08e65882bdc212398ba351c97056"
   }
  },
  "results": [
@@ -145,21 +145,85 @@
   }
  ],
  "speed": {
-  "build": "3c1007b713bdfdfc50eb84d448ea5404",
+  "build": "5296222578f45eeb102315929cfb2c43",
   "pace": 0.9978,
   "worst": 0.9986,
   "how": "emulator (JNext), start + speed test against thrust.nex",
   "frames": 1448,
   "updates": 1047,
-  "date": "2026-12-25"
+  "date": "2026-12-26"
+ },
+ "checked": {
+  "deps": {
+   "asm/thrust_hooks.asm": "518fd3bbdfbd8a40",
+   "docs/profiles/thrust.json": "c624e439b4bb0915",
+   "docs/sites/thrust.json": "01c21bc06bb94fbf",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/thrust.py": "7c7bb2491d68a1f8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "81dbc14179749860",
+   "proof": "16b1f29a2c131d60",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "2c628d5e813410b8"
+  },
+  "date": "2026-12-26",
+  "accepted": "thrust",
+  "via": "registered"
  },
  "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
+  "mark": "bronze",
+  "version": "1.1",
+  "date": "2026-12-26",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-26",
+   "machine": "KS3",
+   "build": "5790f146abc6376be086f8c0f148e782",
+   "output": "sprites"
   },
   "rules": {
    "ids": [
@@ -185,6 +249,24 @@
    "pace": 1.0,
    "b2": "2026-12-23"
   },
+  "board": [
+   {
+    "build": "5790f146abc6376be086f8c0f148e782",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "5790f146abc6376be086f8c0f148e782",
+     "sprites_nooutline": "09d46ea413c30fff9a12988509f0710b",
+     "sprites_original": "c9886e1faf71e7a11fc9038e94e5f346",
+     "sprites_joystick": "f9ea08e65882bdc212398ba351c97056"
+    },
+    "sources": "576c5723bf02785c",
+    "note": "\"the other four on the card play ok\", i couldn't get to the blinking shield; later the same day: \"thrust works well, the blinking sheild is perfect\""
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -219,67 +301,34 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "5790f146abc6376be086f8c0f148e782",
+    "note": "ship, pod, shield and own shots in the level's own colour, as in the original; the shield blinks",
+    "builds": {
+     "sprites_nooutline": "09d46ea413c30fff9a12988509f0710b",
+     "sprites_original": "c9886e1faf71e7a11fc9038e94e5f346",
+     "sprites_joystick": "f9ea08e65882bdc212398ba351c97056"
+    },
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "5790f146abc6376be086f8c0f148e782",
+     "output": "sprites"
+    }
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "5296222578f45eeb102315929cfb2c43",
+    "note": "Kempston joystick, our addition: K on the key screen or the high score page; the keys as before"
    }
   ]
- },
- "checked": {
-  "deps": {
-   "asm/thrust_hooks.asm": "460cd47a62ac37ee",
-   "docs/profiles/thrust.json": "1688e1e8e6e6c5d0",
-   "docs/sites/thrust.json": "603e9f95431bcf7c",
-   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/build.py": "44f7890e3c16fd7f",
-   "nexclash/buildcore.py": "d743e17d853f8078",
-   "nexclash/codescan.py": "cf8b5411c5c0e595",
-   "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "73e6e848a797eaa3",
-   "nexclash/dizzy5.py": "f004783ae34cc3c5",
-   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
-   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "7f251827037ae729",
-   "nexclash/dma.py": "d2269fe29b927362",
-   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "4ff89be0268cb35a",
-   "nexclash/figmask.py": "0948d2cca8e63653",
-   "nexclash/figoutline.py": "380483662d9234dd",
-   "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
-   "nexclash/hwaddr.py": "95579e46f2916186",
-   "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/joystick.py": "897011e72387cb3b",
-   "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
-   "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/recolour.py": "868e8f96699d6e9a",
-   "nexclash/recorder.py": "f88c159d655911f7",
-   "nexclash/recstore.py": "2fd2e2d058933a42",
-   "nexclash/runchecks.py": "9184ae00fe371f50",
-   "nexclash/rzx.py": "40a794421a9c9ac8",
-   "nexclash/scenerypaint.py": "43b09c6b48a42026",
-   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
-   "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "88767168a349f976",
-   "nexclash/sitetable.py": "eaec55d910c6096e",
-   "nexclash/sk.py": "9ea6afb7e6841592",
-   "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/tailplace.py": "398743b1a733aab8",
-   "nexclash/thrust.py": "37249ba1b1072c0d",
-   "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
-   "nexclash/wholescan.py": "ce80a9d68b51d91f",
-   "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "850db77ec3c0ba84",
-   "skoolkit": "10.2",
-   "pillow": "13.0.0",
-   "recipe": "b69f3b056e8abb5c",
-   "proof": "08c55e6f6c76573c",
-   "rom": "e50ee485fb4a21d2",
-   "dispatch": "bcfaf7e924476e02"
-  },
-  "date": "2026-12-25",
-  "accepted": "thrust",
-  "via": "registered"
  }
 }

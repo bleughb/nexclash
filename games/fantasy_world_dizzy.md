@@ -28,6 +28,7 @@ Verified: dizzy3rzx 8,761 frames - 1,613 plots, 1,591 erases, 3,319 ISR, 44 wipe
 30,976 pixel tests unaffected: all identical (docs/VERIFICATION.md).
 
 ## Facts (addresses; engine routines described in tid_engine.md)
+- Figure plotters: 0xDD81-0xDEF1: the 128K release's object plotter
 - Plotter 56705, eraser 57020; plot site JP at 63940; undo buffer 57083; frame table 57183.
 - Room wipe 61865; box 62343; ISR hide call 63725; pixel test 64672.
 - No game logic reads the player's pixels (no virtual read: boxes overwrite the player).
@@ -173,6 +174,7 @@ state: Dizzy put in the well shaft (room 39, X 17, top) falls out of its bottom 
   fcd9b1a5ffa422c1400374d3be4800ea, differing from 1.4 Enhanced only in the hook bank and the box site.
 
 ## Lessons
+- [local: windowcheck] failed (v1.5): Dizzy hidden beside the CHOOSE ITEM box, 44 frames.
 - [deferred Open: reconsider when Magicland or Prince is next reworked: Dean's T_BOX switches the sprites off for every
   message box and theirs still do; fwd128 `_wrap_box` is the pattern (the box's rows through the row table against the
   last plot's sprite box)]

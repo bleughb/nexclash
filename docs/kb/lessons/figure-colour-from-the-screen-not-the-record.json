@@ -2,7 +2,7 @@
  "id": "lesson.figure-colour-from-the-screen-not-the-record",
  "kind": "pitfall",
  "claim": "Choose each figure type's one fixed colour once, from what the original shows over the whole recording, not from a colour byte in its object record; never take it from the screen cell under the figure at run time.",
- "limit": "Since 2026-12-22 the main player's body is dark white whatever the census shows (lesson.cell-sampled-colours-flicker); a figure follows the game only where the game writes that figure's own colours.",
+ "limit": "A main player with no colour of its own is dark white; one with its own, black included, keeps it (owner, 2026-12-26); a figure follows the game only where the game writes that figure's own colours.",
  "evidence": [
   {
    "game": "sessions",

@@ -330,6 +330,12 @@
    "note": "1: it looks right"
   },
   {
+   "name": "local.wall.colour",
+   "kind": "value",
+   "value": "0xA31D",
+   "note": "the colour of this round's walls (0x69, 0x71, 0x61, 0x59 by turns, two rounds each)"
+  },
+  {
    "name": "local.agent.hit",
    "kind": "value",
    "value": "0xA10F",

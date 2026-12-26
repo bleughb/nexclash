@@ -137,7 +137,7 @@ def im2_problem(regs, placed, original, reports=()):
 DEFAULTS = {1: 'every figure a sprite, solid inside its mask, from every caller of each plotter', 2: 'scenery, HUD, score and text stay on the ULA',
             3: 'depth: the original\'s draw order, later-drawn figures in front', 4: 'colour: one fixed colour per figure type, never read from the screen at run time, the player dark white, items '
                'in their own shape (no attribute squares), outline 1 px 4-neighbour one colour (docs/BULK.md, 2026-12-22)',
-            5: 'sprites off while menus, pause or message windows are up'}
+            5: 'a figure shows exactly as long as the original shows it (menus, pause, message windows)'}
 # within one line: a bare `- Default 3: met` must not take the next line as its evidence
 DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Defaults?[ \t]+([1-5](?:[ \t]*(?:,|-|and|&|to)[ \t]*[1-5])*)[ \t]*:[ \t]*'
                           r'(met|not covered)\b[ \t:,-]*(.*)$')
@@ -220,6 +220,21 @@ def _nr15_off_labels(source):
     return got
 
 
+# Default 5: figures are shown exactly as long as the original shows them. A build that hides with the original has a sprites-off
+# label (default5_evidence); one whose figures stay as the original's do has none and says so with a moment and what is seen.
+KEPT5 = re.compile(r'(?i)^kept as the original\s*:\s*(.*\b(?:frames?\s+\d+|keys?\s+\S+).*)$')
+
+
+def default5_judge(word, text, labelled, why):
+    """-> (met, what the line shows). labelled / why: default5_evidence."""
+    if labelled:
+        return True, why
+    kept = KEPT5.match(text) if word == 'met' else None
+    if kept:
+        return True, 'kept as the original: ' + kept.group(1)
+    return False, '%s; a build that keeps its figures shown writes `- Default 5: met: kept as the original: frame N <what is seen>`' % why
+
+
 def default5_evidence(names, source=''):
     """Default 5: at least one site or hook label that turns the sprites off. names: sites table names and hook source
     labels; source: the hook source text. A label counts by a sprites-off name (HIDE_NAME) or by its own code writing
@@ -255,10 +270,10 @@ def figure_lines_problem(notes, toggles=None):
         why = seethrough.option_problem(notes, toggles)
         if why:
             out.append(why)
-    why = playercolour.option_problem(notes, toggles) if toggles is not None else None
+    why = playercolour.option_problem(notes, toggles) if toggles is not None else playercolour.reason_problem(notes)
     if why:
         out.append(why)
-    for mod, form in ((playercolour, '`dark white`, `game ink N, bright B: <evidence>`, `chosen ink N, bright B: <who>, YYYY-MM-DD, "<their '
+    for mod, form in ((playercolour, '`game ink N, bright B: <evidence>`, `game by level: <evidence>`, `dark white: <evidence>`, `chosen ink N, bright B: <who>, YYYY-MM-DD, "<their '
                        'words>"` or `none: <why no player figure>`'),
                       (figoutline, '%s: <evidence>' % '|'.join(figoutline.KINDS))):
         got, why = mod.setting(notes)
@@ -292,7 +307,7 @@ def defaults_check(notes, approved, evidence):
             continue
         word, text = noted.get(n, (None, ''))
         if n in evidence:
-            met, why = evidence[n]
+            met, why = default5_judge(word, text, *evidence[n]) if n == 5 else evidence[n]
             if met:
                 lines.append(head + 'MET: ' + why)
             elif word == 'not covered' and len(text) >= 12:
@@ -407,7 +422,7 @@ def selfcheck():
         def __init__(self, im, i):
             self.im, self.i = im, i
     # the figure lines: required and answered at A1, readable and kept at B2, absent in notes from before them
-    see, col, out = '- See-through effect: %s\n', '- Player colour: dark white\n', '- Figure outline: shape: no mask at 0x9000\n- Player figure: frame 9, 80,98-91,117: the figure the walk key moves\n- Clean scenery: not: figures on plain paper\n'
+    see, col, out = '- See-through effect: %s\n', '- Player colour: dark white: he takes the ink of each cell\n', '- Figure outline: shape: no mask at 0x9000\n- Player figure: frame 9, 80,98-91,117: the figure the walk key moves\n- Clean scenery: not: figures on plain paper\n'
     good, fl = see % 'yes: the hero over ladders' + col + out, figure_lines_problem
     want(fl(good) is None and fl(good + '- Figure mask: none\n') is None and fl(good, {'Original see-through'}) is None
          and fl('', set()) is None, 'good figure lines refused: %s' % [fl(good), fl(good, {'Original see-through'}), fl('', set())])
@@ -427,8 +442,9 @@ def selfcheck():
     want(fl(see % 'no: solid' + pick % '"yellow please"' + out) is None and fl(see % 'no: solid' + pick % 'yellow' + out),
          'A1: a chosen colour refused, or taken with no words')
     game = see % 'no: solid' + '- Player colour: game ink 5, bright 1: the hero record at 0x9000\n' + out
-    want(fl(game) is None and 'Player in game colour' in (fl(game, {'No figure outlines'}) or '') and fl(game, {'Player in game colour'}) is None,
-         'B2: the game\'s own player colour with no option passed, or was refused with one')
+    want(fl(game) is None and fl(game, {'No figure outlines'}) is None and 'Player in game colour' in (fl(game, {'Player in game colour'}) or ''),
+         'B2: the game\'s own player colour refused, or passed as an option only')
+    want('no colour of its own' in (fl(good.replace(': he takes the ink of each cell', '')) or ''), 'A1: a dark white player with no reason passed')
     want(fl(see % 'unsure: XOR plotter', set()) and fl('- Player colour: cyan\n', set()) and fl(see % 'no: solid', set()) is None,
          'B2: an unanswered line passed, or an absent one failed')
     want(fl('\n'.join('- Default %d: not covered: the view is lines' % i for i in (1, 3, 5))) is None, 'a route with no sprites was asked')
@@ -523,6 +539,12 @@ def selfcheck():
     lines, fail = defaults_check(full + '- Default 5: not covered: no hide hooks yet, owed to a later version\n', '2026-12-01, defaults',
                                  {1: ev1, 5: (False, 'no hide site')})
     want(fail is None and 'not covered' in lines[5], 'good: unmet default 5 named as not covered failed: %s' % fail)
+    kept = '- Default 5: met: kept as the original: frame 410 the figures stay beside the window\n'
+    lines, fail = defaults_check(full + kept, 'x', {1: ev1, 5: (False, 'no hide site')})
+    want(fail is None and 'kept as the original' in lines[5], 'good: figures kept as the original with a frame failed: %s' % fail)
+    for bad5 in ('- Default 5: met: kept as the original: trust me\n', '- Default 5: met: hidden with the original: a window at frame 9\n'):
+        _, fail = defaults_check(full + bad5, 'x', {1: ev1, 5: (False, 'no hide site')})
+        want(fail and fail.startswith('Default 5'), 'planted fault: %r met default 5' % bad5)
     _, fail = defaults_check(full + '- Default 5: met: we hide them somewhere\n', 'x', {1: ev1, 5: (False, 'no hide site')})
     want(fail and 'not evidence' in fail, 'bad: notes say met against the evidence passed')
     _, fail = defaults_check(full.replace('- Default 3: met: the build does this, see the look pictures\n', ''), 'x', {1: ev1, 5: (True, 'y')})

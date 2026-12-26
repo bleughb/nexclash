@@ -56,7 +56,7 @@ RECOLOUR = {'game': NAME, 'output': 'sprites', 'colours': 'docs/profiles/%s_colo
             'note': 'Through the Trap Door colour map (docs/COLOURS.md): key = place in the picture data and tile ("%04X.%02X", check = '
                     'the tile\'s 8 bytes), 64 hex digits, one a pixel of the cell, row by row: 0 the build\'s own, else the Spectrum colour '
                     '1-15 (8 black).'}
-FIGURE_KINDS = {1: 'all the others: each cell its own colour byte in the picture data', 2: 'Berk: his body dark white (the player rule), the game\'s blue as the option; his other cells the game\'s own colours'}
+FIGURE_KINDS = {1: 'all the others: each cell its own colour byte in the picture data', 2: 'Berk: his body the game\'s own blue, his other cells the game\'s own colours'}
 
 
 def is_through_the_trap_door(snap):
@@ -452,7 +452,7 @@ class Patch:
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
     ram_slot1_after_alt = True
 
-    def __init__(self, outline=True, game_player=False, colours=None):
+    def __init__(self, outline=True, game_player=True, colours=None):
         from .build import rom48
         self.name = 'Through the Trap Door: the figures on Layer 2 over the clean scenery'
         h = load_profile()['hooks']
@@ -1344,7 +1344,8 @@ def negative_patches(patch):
     berk.pages = lambda mem: {**patch.pages(mem), BERK_PAGE: colour_page([0xFF] * 8)}
     return [('the black inside and the outline left out', no_masks), ('the player in another colour', berk),
             ('a figure in front of another lost', _broken(patch, 'append', b'\xc9')),
-            ('Berk on his way up taken for another figure', _broken(patch, 'h_scan.type', b'\xff', 1)),
+            # seen only where his colour is not his cells' own: the same hooks with a white Berk
+            ('Berk on his way up taken for another figure', _broken(Patch(outline=patch.outline, game_player=False), 'h_scan.type', b'\xff', 1)),
             ('the paper of a figure\'s own cell below lost', _broken(patch, 'append.paper', b'\x18', 3)),
             ('the old picture back after a fill', _broken(patch, 'h_fill.gone', b'\xc9')),
             ('no change of picture off the beam', _broken(patch, 'change.beam', b'\xc3' + patch.syms['change.now'].to_bytes(2, 'little'))),
@@ -1358,7 +1359,7 @@ def negative_patches(patch):
 
 
 def auto(a, z80, name, out, say):
-    from . import figoutline, nextboot, playercolour, runchecks, visiblecheck
+    from . import figoutline, nextboot, runchecks, visiblecheck
     from . import z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     at = lambda t: os.path.join(str(out), name + t + '.nex')
@@ -1378,11 +1379,9 @@ def auto(a, z80, name, out, say):
     ok = convert(at(''), None, 'Plain') and ok
     patch = Patch()
     ok = convert(at('_sprites'), patch, 'Sprites') and ok
-    plain, blue = Patch(outline=False), Patch(game_player=True)
+    plain = Patch(outline=False)
     ok = convert(at('_nooutline'), plain, 'No outline') and ok
-    ok = convert(at('_blueplayer'), blue, 'Blue Berk') and ok
     toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
-    toggles.update(playercolour.toggle(name + '_blueplayer.nex'))
     with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
         json.dump(dict(default=name + '_sprites.nex', plain=name + '.nex', colours={}, toggles=toggles, other=[]), f, indent=1)
     if not a.rzx:
@@ -1400,7 +1399,7 @@ def auto(a, z80, name, out, say):
                             c['visible: cells with a figure colour (original)'])
         u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
-        for label, q in ((figoutline.MENU, plain), (playercolour.MENU, blue)):
+        for label, q in ((figoutline.MENU, plain),):
             t = unit_tests(q, states, quick=True)
             fails.update({label + ': ' + k: v for k, v in t.items() if k.endswith('!')})
         caught = {}
