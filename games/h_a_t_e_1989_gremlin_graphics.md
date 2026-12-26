@@ -57,10 +57,10 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - Default 2: met: landscape, shadows, pits, pads and gun places on the ground, logo, panel and texts stay on the ULA
 - Default 3: met: the game's own order from back to front is the sprite order; no ground stands in front of a figure in this game
 - Default 4: met: one fixed colour per kind, see Figure colours
-- Default 5: met: figures stay on show in pause, game over and menu as in the original
+- Default 5: not covered: figures stay exactly as long as the original shows them
 - Hide: none: the game never empties the play area; pause, game over, menu and the start of a new game keep the last picture with its figures until the next copy at 0xD35E (forced 17, 82, 88 and 65 times).
 - See-through effect: no: every figure has a mask and blanks its body; the shadows darken the ground and stay there
-- Player colour: dark white: the original gives him none: measured over all 21,151 pictures of the recording, his body is the ink of the level (6 in 6367 pictures, 5 in 6336, bright 4 in 4224, bright 3 in 4224; paper 0), the same as the ground he is over; his lines are black. Dark white reads on all four grounds and on black, and leaves bright white to his shots. In the drawings of plane and tank half of the dots are black lines (52 and 51 percent), the other half the ground's colour, so he is neither a black nor a white figure: his black lines stay as drawn, what they enclose is dark white. His outline: that black line, no other needed; a dark white line outside it is the NXC option.
+- Player colour: dark white: the original gives him none: measured over all 21,151 pictures of the recording, his body is the ink of the level (6 in 6367 pictures, 5 in 6336, bright 4 in 4224, bright 3 in 4224; paper 0), the same as the ground he is over; his lines are black. Dark white reads on all grounds; bright white stays for his shots. Half of plane and tank is black line (52, 51 percent), half ground colour: neither black nor white, so the black lines stay and what they enclose is dark white. That black line is the outline; a dark white one outside it is the NXC option.
 - Player figure: frame 909, 51,124-71,139: the plane (record 0xC000), which the recorded stick moves up, down and to the sides; the tank after a pad is the same record
 - Figure outline: shape: 1 pixel, up / down / left / right, black: the art has this line itself and it is kept; where a coloured dot stands at the edge without one (cells, shots) the line is added. The corners are left out
 - Mask used: the game's own: mask 0 is body, a dot outside stays open as in the original
@@ -116,8 +116,8 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
-- Visible colour: method: every dot of the sprite layer against the original's figures after every pass, and the 8 x 8 cells a figure is seen in keep the level's colour; cells checked @CELLS@; still a figure colour 0; original 0 (the game never writes a colour for a figure).
-- Recording, first @FRAMES@ frames: @PASSES@ passes on the original and on the hooks from the same state: registers, memory, ground and shadows on the screen equal; @FIGS@ figures, @DOTS@ figure dots, @LETS@ letters, no difference. Not compared: R (never read) and D, E, A', F' behind a pass (left over from drawing the figures). Proof: the original played over the whole recording (99,606 frames, 21,151 passes) with those four changed after every pass is equal at every pass to the untouched one in memory 0x4000 to 0xFFFF and all other compared registers, 0 desyncs; a planted change of one byte is seen. Unit case for all four on the build.
+- Visible colour: method: every dot of the sprite layer against the original's figures after every pass, and the 8 x 8 cells a figure is seen in keep the level's colour; cells checked 162,826; still a figure colour 0; original 0 (the game never writes a colour for a figure).
+- Recording, first 20,000 frames: 4,479 passes on the original and on the hooks from the same state: registers, memory, ground and shadows on the screen equal; 35,853 figures, 4,611,758 figure dots, 26,874 letters, no difference. Not compared: R (never read) and D, E, A', F' behind a pass (left over from drawing the figures). Proof: the original played over the whole recording (99,606 frames, 21,151 passes) with those four changed after every pass is equal at every pass to the untouched one in memory 0x4000 to 0xFFFF and all other compared registers, 0 desyncs; a planted change of one byte is seen. Unit case for all four on the build.
 - Unit cases against the game's own list maker and plotter: every picture at places all over the window and at its edges, at four speeds; letters in front; the copy against the beam from every tenth line at two hook speeds; the time of a pass; more figures than sprites; an unknown picture; a painted build. 8 of 8 planted faults caught.
 - Pace: emulator 1.0002 of the original's time over 480 updates, worst window of 20 updates 1.0033; the game state equal at every update.
 - Emulator pictures, original beside build, same keys: same ground, shadows and places; the plane dark white, the small jets red. Options: the original look is the original's picture; the outline is one dot all round. A painted plane in four colours with a magenta outline shows on the same build without assembling.
@@ -130,20 +130,22 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - [card: patch.display-atomic-switch] worked: where a game keeps a list of figures and saves the ground under each, hook the place that fills the list: with an empty list drawing, saving and putting back fall away by themselves
 - [local: fixed in the design] worked: two kinds with the same picture (own and enemies' shots) are told apart by the record that the list was filled from, so note the record, not only the picture
 - [local: fixed in the design] failed: letters printed over a standing picture first counted as unexplained: menu and game over lie in front of the figures and the sprites must be cut there.
+- [card: patch.display-atomic-switch] failed: a design that leaves a routine out must check which registers it leaves behind and whether the game reads them (D, E, A', F': left over, shown by a whole replay with them changed).
 
 ## Friction
-- reuse: [none: nothing built at this stage]
-- retries: [none: no attempt lost]
+- reuse: [none: no toolkit part was rebuilt]
+- retries: [none: no counted attempt lost]
 - environment: [none: no workaround]
-- hand-rolled: [none: toolkit commands only]
-- scratch: [none: throwaway key-test and notes-fill scripts, dropped]
+- hand-rolled: hookdiff reports ghosts the machine does not show; settled with a sprites-off run in an emulator
+- scratch: [none: throwaway picture scripts, dropped]
 
 ## Technique use
-- patch.restore-speed: chosen in the design
-- patch.display-atomic-switch: chosen in the design
+- patch.restore-speed: used: 28 MHz inside the hooks only
+- patch.display-atomic-switch: used: patterns, then sprites and ground in one border
+- patch.pace-limiter: used: the time saved is waited out behind the copy
 
 ## Lesson use
-- [none: the shared lessons printed by the survey were skimmed only, none acted on]
+- [none: no shared lesson changed the design; the one learnt here is in Lessons]
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).

@@ -790,7 +790,7 @@ def place(tw, fig, first=False):
 
 def show(tw, marks=(), end=COPIED):
     tw.R[RSP], tw.R[RPC] = 0xFFF0, COPY         # not-address: inside the game's stack
-    return tw.run(end, 0xFFF0, marks=marks)     # not-address
+    return tw.run(end, 0xFFF0, marks=marks)      # not-address: a stack place of a unit case
 
 
 def start_lists(tw):
@@ -818,8 +818,8 @@ def scene(patch, mem, regs, figs, speed=0, line=0, fast=8.0, before=None, marks=
             return ['a figure does not come back'], 0, 0
     truth.figures(o.mem)
     o.R[RSP], o.R[RPC] = 0xFFEE, PLOT           # not-address: inside the game's stack
-    o.mem[0xFFEE:0xFFF0] = [STOPAT & 255, STOPAT >> 8]          # not-address
-    if not o.run(STOPAT, 0xFFF0) or not show(o, end=COPIED + 3) or not show(t, marks, COPIED + 3):         # not-address
+    o.mem[0xFFEE:0xFFF0] = [STOPAT & 255, STOPAT >> 8]      # not-address: a stack place of a unit case
+    if not o.run(STOPAT, 0xFFF0) or not show(o, end=COPIED + 3) or not show(t, marks, COPIED + 3):      # not-address: a stack place of a unit case
         return ['the copy does not come back'], 0, 0
     truth.commit()
     bad = picture_diff(t, truth)
@@ -894,8 +894,8 @@ def unit_tests(patch, states, neg=True, few=False):
             for y, x in hit[::max(1, len(hit) // 6)]:
                 a = scraddr(int(x) >> 3, int(y) & 0xF8)
                 keep.mem[LETAT], keep.mem[LETAT + 1] = a & 255, a >> 8
-                keep.R[RSP], keep.R[RPC], keep.R[RH], keep.R[RL], keep.R[RB] = 0xFFF0, LETTER, 0x63, 8, 8        # not-address
-                if not keep.run(LETBODY, 0xFFF0):               # not-address
+                keep.R[RSP], keep.R[RPC], keep.R[RH], keep.R[RL], keep.R[RB] = 0xFFF0, LETTER, 0x63, 8, 8      # not-address: a stack place of a unit case
+                if not keep.run(LETBODY, 0xFFF0):      # not-address: a stack place of a unit case
                     why.append('does not come back')
                     break
                 tr.letter(a)
