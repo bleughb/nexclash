@@ -2061,6 +2061,12 @@ def tools_check(src, ci=False):
           'UNPROVEN and run through its room routine; a build that enters the game past a key wait is met there%s' % (
               'OK' if not hdb else 'FAIL', '' if not hdb else ' (%s)' % hdb[:3]))
     bad = list(bad) + hdb
+    from nexclash import windowcheck as _wc
+    wcb = _wc.selfcheck()
+    print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '
+          'passes, the one that leaves it and the one that hides it all fail, a run with no window is NOT REACHED%s' % (
+              'OK' if not wcb else 'FAIL', '' if not wcb else ' (%s)' % wcb[:3]))
+    bad = list(bad) + wcb
     from nexclash import figkit as _fk
     fkb = _fk.selfcheck()
     print('%-4s tools: figkit contract tests T1-T9 on a made-up game: a model figure kit passes each (hide, depth, solid, '
