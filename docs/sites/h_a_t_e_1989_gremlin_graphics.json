@@ -33,7 +33,7 @@
    "note": "a figure for the list 0xFF00, its ground saved. In: IX record, D column + 4, E half + lowest line, A rows, B columns, HL picture; patched: JP h_fig"
   },
   {
-   "name": "local.figure.note.exit",
+   "name": "local.exit.figure.note",
    "addr": "0xDB9E",
    "bytes": "e1cb7628062a68dd36ffc92c2c7edd6f",
    "mask": "ffffffffffffffffffffffffffffffff",
@@ -130,7 +130,7 @@
    "note": "the ground under shadows and figures of a pass"
   },
   {
-   "name": "local.saved.ground.end",
+   "name": "local.end.saved.ground",
    "kind": "value",
    "value": "0xFD56",
    "note": "behind the most the saved ground takes"
@@ -148,7 +148,7 @@
    "note": "the figure list, 0xFF ends it"
   },
   {
-   "name": "local.list.figures.end",
+   "name": "local.end.list.figures",
    "kind": "value",
    "value": "0xFFC0",
    "note": "behind the most the figure list takes"
@@ -166,7 +166,7 @@
    "note": "the figures' pictures: column by column from the left, from the lowest line up, pairs mask, ink"
   },
   {
-   "name": "local.pictures.end",
+   "name": "local.end.pictures",
    "kind": "value",
    "value": "0x8000",
    "note": "behind the last picture"

@@ -228,7 +228,7 @@ h_fig:  push af                 ; the game's own first instruction
 ; A picture this build knows: on to the next figure. Another: the game draws it.
 h_draw: push af
         ld a,b
-        cp high SITE_LOCAL_PICTURES_END
+        cp high SITE_LOCAL_END_PICTURES
         jr nc,.game
         ld hl,-PICS
         add hl,bc
@@ -835,7 +835,7 @@ blank:  ld a,(ix+7)
 code_end:
         ASSERT code_end <= OPS
         ASSERT high (PTAB + 127) == high PTAB
-        ASSERT low SITE_LOCAL_PICTURES_END == 0
+        ASSERT low SITE_LOCAL_END_PICTURES == 0
 
 ; ---- start-up
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory
