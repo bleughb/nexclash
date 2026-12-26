@@ -28,6 +28,7 @@
  ],
  "data": [
   "asm/fist_ii_the_legend_continues_hooks.asm",
+  "asm/fist_ii_smooth.asm",
   "docs/profiles/fist_ii_the_legend_continues.json",
   "docs/sites/fist_ii_the_legend_continues.json"
  ],
@@ -52,8 +53,8 @@
    "fist_ii_the_legend_continues.rzx"
   ],
   "auto_record": false,
-  "minutes": 25,
-  "note": "auto: at every figure, composed rectangle, copy, scroll step, new place and blackout of the recording original and build from the same state: registers with R, all memory, speed, no write into the ROM area; every sprite pixel against the figures composed from the game's own objects; the hiding cells and the option's sheet; unit cases at four speeds and 9 broken builds"
+  "minutes": 40,
+  "note": "auto: at every figure, composed rectangle, copy, scroll step, new place and blackout of the recording original and build from the same state: registers with R, all memory, speed, no write into the ROM area; every sprite pixel against the figures composed from the game's own objects; the hiding cells and the option's sheet; every frame shown between them against a reckoning of its own: the view's offset, Layer 2, the gliding figures, the outline's colour; six sets of options, no two options with a byte in common; unit cases at four speeds and 24 broken builds"
  },
  "outputs": {
   "plain": {
@@ -62,29 +63,45 @@
   },
   "sprites": {
    "file": "fist_ii_the_legend_continues_sprites.nex",
-   "md5": "f8872bfdbe3b036e7f269b48342b02f5"
+   "md5": "c53a7b7a2fc13a3e29216c59d92bea38"
   },
   "sprites_nooutline": {
    "file": "fist_ii_the_legend_continues_nooutline.nex",
-   "md5": "201dee222f3088e5f5f874cd7a029c45"
+   "md5": "5301029f6055f7ffb2c907a1d0ca8992"
   },
   "sprites_clean": {
    "file": "fist_ii_the_legend_continues_clean.nex",
-   "md5": "a0c7fd25fef93edf9e50fa92f79b0a44"
+   "md5": "fb68d789133a8fced20aa2e0da96c337"
   },
   "sprites_clean_nooutline": {
    "file": "fist_ii_the_legend_continues_clean_nooutline.nex",
-   "md5": "dff5728157cc7c37d34476a16c7ceb01"
+   "md5": "d17a8f75908fd16f58bc59a71a088e5d"
+  },
+  "sprites_steps": {
+   "file": "fist_ii_the_legend_continues_steps.nex",
+   "md5": "255fe00a917cccb804f489adc7f8351c"
+  },
+  "sprites_clean_steps": {
+   "file": "fist_ii_the_legend_continues_clean_steps.nex",
+   "md5": "764c9cd450c024eec0e6e04f66d7d3a6"
+  },
+  "sprites_steps_nooutline": {
+   "file": "fist_ii_the_legend_continues_steps_nooutline.nex",
+   "md5": "b8dc6972977892d16f270cfdaf2400e1"
+  },
+  "sprites_clean_steps_nooutline": {
+   "file": "fist_ii_the_legend_continues_clean_steps_nooutline.nex",
+   "md5": "f265ec05d151307c3089b240f8becda8"
   }
  },
  "repro": [],
  "status": {
   "title": "Fist II - The Legend Continues (128K)",
   "engine_col": "fist_ii_the_legend_continues (fist_ii_the_legend_continues.md)",
-  "build": "fist_ii_the_legend_continues_sprites.nex (every fighter, animal and star as sprites; pillars and black walls stay in front)",
+  "build": "fist_ii_the_legend_continues_sprites.nex (the view scrolls one pixel a frame; every fighter, animal and star as sprites; pillars and black walls stay in front)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
-  "next": "A hardware round."
+  "hardware": "1.0 passed on a KS3 (owner, 2026-12-24); 1.2 not tested.",
+  "next": "A hardware round of 1.2: the default and Clean scenery."
  },
  "checks": [
   "asm2profile:fist_ii_the_legend_continues"
@@ -109,6 +126,13 @@
    "id": "optimise.pattern-cache",
    "revision": 4,
    "target": "375 patterns, 128 slots with two marks",
+   "phases": []
+  },
+  {
+   "application": "fist_ii.view",
+   "id": "patch.figure-glide",
+   "revision": 1,
+   "target": "the view and the figures glide between the game's 8-pixel steps, one Copper list over several frames",
    "phases": []
   }
  ],
@@ -222,12 +246,12 @@
   "via": "registered"
  },
  "speed": {
-  "build": "f8872bfdbe3b036e7f269b48342b02f5",
-  "pace": 1.012,
-  "worst": 1.0056,
+  "build": "c53a7b7a2fc13a3e29216c59d92bea38",
+  "pace": 1.0144,
+  "worst": 0.9986,
   "how": "emulator (JNext), start + speed test against fist_ii_the_legend_continues.nex",
-  "frames": 1502,
-  "updates": 343,
+  "frames": 1157,
+  "updates": 289,
   "date": "2026-12-26"
  },
  "mark": {
@@ -313,6 +337,12 @@
     "date": null,
     "build": "f8872bfdbe3b036e7f269b48342b02f5",
     "note": "the fighters' outline in the main colour of the background where they stand; palette entries 4-15 free for painting"
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "c53a7b7a2fc13a3e29216c59d92bea38",
+    "note": "the view scrolls one pixel a frame between the game's own 8-pixel steps; NXC option Original scroll steps"
    }
   ]
  }
