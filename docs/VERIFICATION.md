@@ -26,7 +26,7 @@ the pre-altrom toolkit byte for byte.
 Canonical record names (`auto` names outputs after its input); `altrom` where proven, dedicated
 builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
-345 records: 28 silver, 114 bronze, 203 beta.
+345 records: 28 silver, 115 bronze, 202 beta.
 
 | Page | Records |
 |---|---|

@@ -1,0 +1,29 @@
+{
+ "id": "lesson.copy-without-redraw-hides-the-sprites",
+ "kind": "pitfall",
+ "claim": "A hook that shows at each window copy the sprites drawn since the last copy hides every figure when the game copies the same buffer twice (after a room change the change copies it, then the loop does): the figures vanish for one cycle.",
+ "limit": "Fixed by a flag: the first copy after a room change with nothing newly drawn keeps the sprites. The check must expect the figures the original's buffer still holds, not only those drawn since the last copy.",
+ "evidence": [
+  {
+   "game": "games/dun_darach.md",
+   "text": "The hero was gone for about 5 frames after every area change in the released 1.0, whose check passed; seen in pictures of the ten frames after a change beside the original's.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "room change",
+  "copier",
+  "commit",
+  "sprites vanish",
+  "back buffer",
+  "flicker"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

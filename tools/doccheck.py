@@ -167,7 +167,7 @@ def engine_contract():
 # from before the rule (2026-11-22); each comes off when checked or fixed. A new engine is never added here.
 AUTO_LEGACY = {'alien_8', 'bruce_lee', 'bubbler', 'chase_hq', 'green_beret', 'head_over_heels', 'highway_encounter',
                'ice_palace', 'ikari_warriors', 'knight_lore', 'lunar_jetman', 'martianoids', 'movie', 'new_zealand_story',
-               'pacmania', 'quazatron', 'rainbow', 'rainbow_z80n', 'rainbow_z80n_sky', 'renegade_v12',
+               'quazatron', 'rainbow', 'rainbow_z80n', 'rainbow_z80n_sky', 'renegade_v12',
                'robin_of_the_wood', 'winter_sports'}
 
 

@@ -16,6 +16,6 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Druid (druid): `druid.nex` c7da92ac6454bf60a85c674877eec1fc, `druid_sprites.nex` c30dbe391fad5f3e0372738839a9f0ba; verified 2026-12-13
 - Dingo (dingo): ; verified 2026-12-13
 - Deathchase (48K) (deathchase_1983_micromega_16k): `deathchase_1983_micromega_16k.nex` 542a22e3b1dad2cb448729876a97b87d, `deathchase_1983_micromega_16k_sprites.nex` 8a8d25d8a3d40fca196a7e58b55d13d8; verified 2026-12-20 (machine-played)
-- Dun Darach (48K) (dun_darach): `dun_darach.nex` b7f81b63c2c4597283186811c4b113ef, `dun_darach_sprites.nex` d4a5917b599dee26ae5d9115a4ca1c48; verified never
+- Dun Darach (48K) (dun_darach): `dun_darach.nex` b7f81b63c2c4597283186811c4b113ef, `dun_darach_sprites.nex` dc3121d55e8c0b90b3bac945a5475c99, `dun_darach_steps.nex` 5a4950e7bed2d8ebc498b4a33e2e2c46; verified never
 - Dustin (48K) (dustin): `dustin.nex` 1f89031b5edd36d337a4c2e5befef001, `dustin_sprites.nex` 73f3359fff55d5ffc06e02f931099d77, `dustin_nooutline.nex` a352ae2c0016b821c0ac24eccccd7f7e; verified never
 <!-- end generated -->
