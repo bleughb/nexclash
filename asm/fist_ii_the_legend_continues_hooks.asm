@@ -3,7 +3,7 @@
 ;
 ; 1. The game draws every figure with one call into a picture buffer, then copies the changed rectangle to the screen. h_pic notes the
 ;    figure and sends the drawing into the ROM: writes are lost; registers, R and time stay the original's (card patch.scratch-redirect).
-; 2. At the game's own copy the noted figures become a list for the COPPER (fist_ii_smooth.asm): the sprites' places in one burst below
+; 2. At the game's own copy the noted figures become a list for the COPPER (fist_ii_smooth.asm, lib/glide.asm): the sprites' places in one burst below
 ;    the view (or at once when the beam is there already), then, frame by frame, the way the view still has to go. Nothing waits for the
 ;    beam, and interrupts, off 97 % of the time in this game, are not needed. New patterns go only into slots neither the list on show nor
 ;    the one waiting uses; a number in NextReg 0x7F says how much of the list was shown (card patch.display-atomic-switch).
@@ -14,14 +14,7 @@
 ; 5. The outline has the main colour of the background where the player stands (`ground`): a table by place and map column, made with the
 ;    build from the game's own maps, never a cell of the screen. It changes with a sprite list, below the view.
         DEVICE ZXSPECTRUMNEXT
-        MACRO COP v?                            ; a word of the Copper's list, into the buffer
-        ld (ix+0),v?
-        inc ix
-        ENDM
-        MACRO COPA
-        ld (ix+0),a
-        inc ix
-        ENDM
+        INCLUDE "lib/glide_setup.asm"
 ROM_ORG EQU 0x2800                              ; not-address: the alt ROM image's hook origin
 HLIB_V_R EQU 0
 PG_ENG  EQU 32                                  ; not-address: 8K page: state, slot tables, the pictures' records
@@ -290,7 +283,7 @@ commit:
         ld l,a
         djnz .g
         ld a,c
-        ld hl,E_NEWP
+        ld hl,G_NEWP
         or (hl)
         or a
         ret z
@@ -298,7 +291,7 @@ commit:
 ; the list
 build:
         push ix
-        call sm_begin
+        call gl_begin
 .lays:  ld (E_LAY),a
 .lay:   ld de,order
 .f:     ld a,(de)
@@ -323,7 +316,7 @@ build:
         ld a,l
         sub 6
         ld l,a
-        call sm_whose
+        call gl_whose
         ld a,(hl)
         ld (E_FL),a
         inc l
@@ -346,7 +339,7 @@ build:
         jr nz,.lay
         ld a,(E_N)                              ; the sprites of before that are not used now
         ld c,a
-        call sm_most
+        call gl_most
         sub c
         jr c,.end
         jr z,.end
@@ -367,7 +360,7 @@ build:
         djnz .wl
         pop bc
 .nw:    ld a,(E_PEND)                           ; another colour of the outline: with this list. On show is the waiting list's if that has
-        ld hl,E_FIRED                           ; come (a list that was replaced never counts)
+        ld hl,G_FIRED                           ; come (a list that was replaced never counts)
         and (hl)
         ld hl,E_GSHW
         jr z,.gw
@@ -387,7 +380,7 @@ build:
         ld a,d
         COPA
         djnz .gl
-.gs:    jp sm_tail
+.gs:    jp gl_tail
 
 ; The outline's colour: by the place and the map column under the player's middle, from the table. Near a border the colour stays as it is
 ; (no change to and fro). Page PG_ENG in slot 0. AF, BC, DE, HL lost
@@ -522,7 +515,7 @@ figure: ld a,c
         ld de,(E_X)
         add hl,de
         pop de
-        call sm_place
+        call gl_place
         jr nc,.skip
         push af                                 ; X bit 8
         push bc
@@ -553,7 +546,7 @@ figure: ld a,c
         ld a,(E_PAL)
         or d
         ld d,a
-        call sm_note
+        call gl_note
         pop af
         or d
         COP 0x37
@@ -799,7 +792,7 @@ sprites_off:
         djnz .n
         ld a,1
         ld (E_WHOLE),a
-        call sm_cut
+        call gl_cut
         jp build
 
 ; A = the area, C = a map column: the hiding runs of that column into the ring's column V_RX. Page CR_PG1 in slot 0 on return.
@@ -949,7 +942,7 @@ e_prepl: PREP 0,-1,SITE_LOCAL_STEP_LEFT_BODY
 .same:  ld (CR_COL),a
         call cr_scroll
         ld c,8 * on
-        call sm_step
+        call gl_step
         ld a,D_STEP
         call hlib_r_set
         pop de
@@ -1140,7 +1133,7 @@ colfast: nextreg 0x07,3
 rom_end:
         ORG 0xD000                              ; not-address: the loader stub's setup origin
 setup:  CS_SETUP pals, 6, 184
-        SM_SETUP
+        GL_SETUP 8,247,0,191                    ; columns 1-30
         nextreg 0x1C,1
         nextreg 0x18,8
         nextreg 0x18,247
