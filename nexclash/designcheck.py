@@ -18,6 +18,7 @@ import re
 import sys
 import tempfile
 import time
+import traceback
 
 import numpy as np
 
@@ -35,6 +36,10 @@ def own_files():
     return sorted(os.path.basename(f)[11:-3] for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'designstep_*.py')))
 
 
+def told(text):
+    print(text, flush=True)                              # a step takes minutes: each line as it comes
+
+
 class Run:
     """One check of one design: what the steps see as `d`."""
 
@@ -43,7 +48,7 @@ class Run:
     openstart, recframes, stop_at = staticmethod(sim.openstart), staticmethod(sim.recframes), staticmethod(sim.stop_at)
     phys, palette = staticmethod(designfile.spans), designfile.PALETTE
 
-    def __init__(self, design, out, tell=print):
+    def __init__(self, design, out, tell=told):
         self.conf, self.game, self.OUT, self.tell = design, design.GAME, os.path.join(out, ''), tell
         self.recs, self.results, self._cover = list(design.RECS), [], {}
         os.makedirs(out, exist_ok=True)
@@ -116,7 +121,7 @@ def names_of(text):
     return out
 
 
-def check(path, recordings=(), steps='quick', plant=False, out=None, tell=print):
+def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told):
     """-> (verdict 'OK' / 'FAULT' / 'CANNOT SAY' / 'NOT READY', [(step, True / False / None, text)], [missing facts])"""
     design = designfile.read(path, recordings)
     names = names_of(steps)
@@ -129,7 +134,11 @@ def check(path, recordings=(), steps='quick', plant=False, out=None, tell=print)
     if design.missing:
         tell('NOT READY  the design lacks: ' + '; '.join(design.missing))
     for s in names:
-        d.step(s, plant)
+        try:
+            d.step(s, plant)
+        except Exception as e:                           # noqa: BLE001 - said, never an OK, and the other steps still run
+            d.detail(s, traceback.format_exc())
+            d.say(None, s, 'the step itself stopped with %s: %s (%s.txt)' % (type(e).__name__, e, s))
     got = {ok for _, ok, _ in d.results}
     verdict = 'NOT READY' if design.missing else 'FAULT' if False in got else 'CANNOT SAY' if None in got else 'OK'
     if False in got and design.missing:
