@@ -1,7 +1,7 @@
 # Sai Combat (48K, one-on-one stick fighting, side view)
 
 ## Next session
-Stage: A1 (design) written, B1 next. Inputs: Sai Combat (1986)(Mirrorsoft).z80 sha256 75a80b3e4e5b, one person's recording of 45,386 frames (white belt to the sixth dan). Start with: the copies at 0x6923 and 0x6955 (Patch plan).
+Stage: B1 (hooks, engine, paint). Inputs: Sai Combat (1986)(Mirrorsoft).z80 sha256 75a80b3e4e5b, one person's recording of 45,386 frames (white belt to the sixth dan). Next: B2 (counted check, look).
 
 ## Snapshot and start (0b)
 48K; PC 0x1F3D (ROM PAUSE, BASIC running); IM 1, EI, I = 0x3F; SP 0x601D; RAMTOP 0x6022; border as loaded.
@@ -83,7 +83,8 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - See-through effect: no: mask and ink; the default (solid) stands
 - Attribute squares: the hit mark's square and the star's hit square go (hooks 4 and 5); fighters never wrote colours
 - Figure colours: fixed: the game sets none for the fighters
-- Paint names from the start: RECOLOUR (left_man, right_man, star, hit_red, hit_green), COLOURS, colour_identity, scenery_map (0x8E20, 0x5800).
+- Paint: `RECOLOUR` / `recolour`; keys man|star|mark:picture:line:byte (a picture's paint is shared by both men, their colours of entries 1-4 differ). Five palettes of 15 entries in the hook page (left, right, star, red, green); entries 5-15 are never drawn by the build: 11 free in each. Any pixel inside a figure or of its outline can be painted or made see-through, no rebuild; proven with a throwaway paint file (all four builds: unpainted gives the build back, painted equals a build with the same map). The red and green of a star that hits are picked by the hooks as palettes; no paint entry is written while the game runs.
+- Scenery: `scenery_map` (0x8E20, 0x5800).
 - Items: none in this game
 - Controls: title: 1 or 2 players, K keyboard, J Kempston, S Sinclair, C cursor, SPACE starts one belt below the last one reached, ENTER starts at the white belt with twice the lives; G and H together end a game. Read from the code and tried in the simulator, no person confirmed them.
 - Hide 0x8399: the original keeps its figures +0 frames (recording): each row of cells of a new scene paints over the men's lines of that row; from 0x8351 on they stay about 4 frames, until the upper third is painted.
@@ -131,20 +132,21 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 ## Lessons
 - [local: stage A0 only, no design approach was tried yet] failed: none this stage.
 - [local: simulator key probe, specific to this snapshot] worked: three ENTER presses with gaps reach a running bout.
-- [card: patch.display-atomic-switch] worked: a game that composes scene and figures in a work page: keep that page as it stands before the first figure, let the figure plotters run on, and send the kept copy: no redirect, no changed plotter, time and R exact.
+- [local: the display switch of this game's one copy at 0x6955] worked: a game that composes scene and figures in a work page: keep that page as it stands before the first figure, let the figure plotters run on, and send the kept copy: no redirect, no changed plotter, time and R exact.
 - [local: a stop on the edge of a recorded frame] failed: the replay reported one drawing twice, 10 pixels wrong in 2 pictures; the second report has to be dropped by its registers.
 - [local: edge states made up for a recording's gaps] failed: values the game cannot hold made the original draw rubbish and read as build faults; take each value's limits from the code that changes it.
 
 ## Friction
-- tool: the first edge test put each man in all 32 columns: 138 of 192 'failures' were the original drawing over the next line at columns the game cannot reach; a made-up state needs the code that limits each value first.
 - reuse: [none: no code written]
-- retries: [none: no attempt was lost to a toolkit mistake]
+- retries: [local: this game's edge test and sites table] the first edge test put each man in all 32 columns (columns the game cannot reach), and the first chained run stopped at the sites table's rules.
 - environment: [none: no git or harness workaround was needed]
-- hand-rolled: [none: a scratch free-run key probe on nexclash.simrun, dropped]
+- hand-rolled: [local: this game's paint proof] scratch scripts compared the builds' MD5s and painted every picture through the engine's own functions.
 - scratch: [none: scratch scripts dropped]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.display-atomic-switch: used
+- patch.pace-limiter: used
+- patch.preserve-r: used
 
 ## Lesson use
 - [none: no shared lesson read]
@@ -153,3 +155,4 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-26 stage B1 (hooks, engine, replay and edge checks).
+- 2026-12-26 B1: rule faults of the sites table fixed (same bytes); paint file support, palettes moved to the hook page (default look unchanged).

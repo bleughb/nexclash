@@ -7,12 +7,13 @@
 ; slot 1, only with interrupts off (the game reads the ROM's bytes when they are on).
         DEVICE ZXSPECTRUMNEXT
 PG_HOOK EQU 32                                  ; not-address: 8K page of the hooks
-STUB    EQU 0x5E00                              ; not-address: see docs/sites (scratch.stubs)
+STUB    EQU 0x5E00                              ; not-address: see docs/sites (local.scratch.stubs)
 HSTACK  EQU 0x0800                              ; not-address: top of the hooks' own stack
 PINFO   EQU 0x0800                              ; not-address: 8 bytes a picture 0-53: tiles, page, address, tile list
 KEPT    EQU 0x1000                              ; not-address: the 2,048 bytes of the scene before the men
 LINES   EQU 0x1800                              ; not-address: 312 bytes: lines the original copy takes less LBASE, by start line
 LBASE   EQU 100                                 ; not-address: added to a LINES byte
+PALS    EQU 0x1C00                              ; not-address: 5 palettes of entries 1-15 (the build and a paint file write them)
 SPR_STAR EQU 40                                 ; not-address: sprite ids
 SPR_MARK EQU 41                                 ; not-address
 NSPR    EQU 42                                  ; not-address
@@ -103,7 +104,7 @@ neg_reg_from:
 scrap:  db 0,0
 
 ; 0x7173 CALL star plotter -> CALL s_star
-s_star: call SITE_PLOTTER_STAR
+s_star: call SITE_LOCAL_STAR_PLOT
         WRAP h_star, D_STAR
         ret
 
@@ -180,7 +181,7 @@ h_keep: ld (v_sp),sp
         ret
 
 ; HL = the raster line 0-311. A, BC lost
-rline:  ld bc,0x243B
+rline:  ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1E
         out (c),a
         inc b
@@ -619,12 +620,13 @@ code_end:
         ORG 0xD000                              ; not-address: the loader stub's own setup origin
 setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increment
         nextreg 0x4B,0
-        ld hl,pals
+        nextreg 0x50,PG_HOOK
+        ld hl,PALS
         ld d,0                                  ; offset
 .p:     ld a,d
         inc a
         nextreg 0x40,a
-        ld b,4
+        ld b,15
 .c:     ld a,(hl)
         inc hl
         nextreg 0x41,a
@@ -646,7 +648,6 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         nextreg 0x19,64
         nextreg 0x19,127
         nextreg 0x15,0x01
-        nextreg 0x50,PG_HOOK
         ld a,PAT_STAR / 2
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
@@ -661,12 +662,6 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         jr nz,.u
         nextreg 0x50,0xFF
         ret
-; indexes 1-4 of offsets 0-4: ink, body, outline, ink inside the body
-pals:   db 0x00,0xB4,0x00,0xB4                  ; left man: ink inside the body is body (his rule of drawing)
-        db 0x00,0xB4,0x00,0x00                  ; right man: ink inside the body is black
-        db 0x00,0x00,0xB4,0x00                  ; star: black as drawn, its outline the ground's colour
-        db 0xE0,0xE0,0x00,0xE0                  ; red
-        db 0x1C,0x1C,0x00,0x1C                  ; green
 setup_end:
 
         SAVEBIN "sc_stub.bin",STUB,stub_end-STUB

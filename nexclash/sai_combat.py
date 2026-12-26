@@ -11,15 +11,16 @@ import collections
 import hashlib
 import os
 
-from . import enginekit, figoutline, hwaddr, runchecks, sitetable
+from . import coloursheet, enginekit, figoutline, hwaddr, runchecks, sitetable
+from . import recolour as recolour_mod
 
 T = sitetable.load('sai_combat')
 S = T.site
 KEEP, COPY, AFTER, STARCALL = S('local.view.keep'), S('local.view.copy'), S('local.view.after'), S('local.star.call')
 MARKIN, MARKDRAW, MARKATTR = S('local.mark.enter'), S('local.mark.draw'), S('local.mark.attr')
 HITON, HITOFF, ROW = S('local.star.hit_on'), S('local.star.hit_off'), S('local.scene.row')
-STUB, TAIL = S('scratch.stubs'), S('start.tail')
-PICTURES = S('local.table.pictures')
+STUB, TAIL = S('local.scratch.stubs'), S('local.start.tail')
+PICTURES, VSTACK = S('local.table.pictures'), S('local.verify.stack')
 RECS = (S('local.rec.left'), S('local.rec.right'))
 STARAT, STARPIC, MARKCELL = S('local.var.starat'), S('local.var.starpic'), S('local.var.markcell')
 MARKDATA, STARDATA = S('local.data.mark'), S('local.data.star')
@@ -29,6 +30,7 @@ PG_HOOK = 32                            # not-address: 8K page (asm)
 BANK0 = PG_HOOK // 2
 PINFO, TILES, KEPT, LINES, SMALL = 0x800, 0x9C0, 0x1000, 0x1800, 0x1A00    # not-address: offsets in the hook page (asm)
 LBASE = 100                             # not-address: (asm)
+PALS, OUTLINED = 0x1C00, 0x1C00 + 75    # not-address: offsets in the hook page: the palettes (asm), then 1 = built with outlines
 PAGE = 0x2000                           # not-address: an 8K page
 FRAME, LINE, FIRST = 69888, 224, 14335  # not-address: 48K frame, line, first contended T
 TAIL_MAX = 0xB0                         # not-address: bytes of the start-up tail
@@ -39,11 +41,25 @@ EVENTS = {KEEP: ('keep', KEEP + 3), COPY: ('show', AFTER), STARCALL: ('star', ST
           HITON: ('hit on', HITON + 7), HITOFF: ('hit off', HITOFF + 5), ROW: ('row', ROW + 3)}
 # paint: palette entries of offset 0 (left man), 1 (right), 2 (star), 3, 4 (hit red, green); indexes 1-4 of each:
 # ink, body, outline, ink inside the body (RRRGGGBB). "Coloured fighters" changes these bytes and nothing else.
-PALETTE = bytes((0x00, 0xB4, 0x00, 0xB4, 0x00, 0xB4, 0x00, 0x00, 0x00, 0x00, 0xB4, 0x00, 0xE0, 0xE0, 0x00, 0xE0,
-                 0x1C, 0x1C, 0x00, 0x1C))
-COLOURED = bytes((0x00, 0xB6, 0x00, 0xB6, 0x00, 0xA0, 0x00, 0x00)) + PALETTE[8:]
-RECOLOUR = {'game': 'sai_combat', 'output': 'sprites', 'colours': None, 'clear': False}
+# Palette offsets 0-4: left man, right man, star, red, green. Entries 1-4: ink, body, outline, ink inside the body (the left
+# man's is body: his rule of drawing). Entries 5-15 are the same everywhere, never drawn by the build: free for a paint file.
+LOOK = ((0x00, 0xB4, 0x00, 0xB4), (0x00, 0xB4, 0x00, 0x00), (0x00, 0x00, 0xB4, 0x00), (0xE0, 0xE0, 0x00, 0xE0),
+        (0x1C, 0x1C, 0x00, 0x1C))
+COLOURED = ((0x00, 0xB6, 0x00, 0xB6), (0x00, 0xA0, 0x00, 0x00)) + LOOK[2:]     # the option: left white, right red
+PAINTS = (0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0xE0, 0x1C, 0xFC, 0xFF)
+NAME = 'sai_combat'
 COLOURS = 'docs/profiles/sai_combat_colours.json'
+RECOLOUR = dict(game=NAME, output='sprites', colours=COLOURS, clear=True,
+                note='the figures\' patterns: key man|star|mark:picture:line:byte')
+
+
+def palettes(coloured=False):
+    return b''.join(bytes(p + PAINTS) for p in (COLOURED if coloured else LOOK))
+
+
+def _load_map():
+    p = recolour_mod.build_colours_path(COLOURS)
+    return coloursheet.load(p)
 MIRROR = bytes(int('{:08b}'.format(i)[::-1], 2) for i in range(256))
 
 
@@ -56,7 +72,13 @@ def is_sai_combat(snap):
 
 
 def colour_identity(peek):
-    return 'sai_combat'
+    """What a colour map's keys mean and which pictures they belong to."""
+    d = hashlib.md5()
+    for no in range(1, NPIC + 1):
+        d.update(repr(sorted(pixels(peek, no).items())).encode())
+    d.update(bytes(peek(a) for a in (*range(STARDATA, STARDATA + 16), *range(MARKDATA, MARKDATA + 8))))
+    return dict(schema=1, game=NAME, engine=NAME, keys='man|star|mark:picture:line:byte v1', geometry=None,
+                inputs={'graphics': d.hexdigest()})
 
 
 def scenery_map(peek):
@@ -102,32 +124,54 @@ def pixels(peek, no):
     return out
 
 
-def tiles(pix, outline):
+def painted(kind, no, pix, ent):
+    """A colour map on a picture: key kind:picture:line:byte -> [check byte (the line's ink), -, 8 palette entries,
+    see-through bits]. -> the pixels, a see-through one with value 0 (its tile stays). The ring can be painted or removed."""
+    if not ent:
+        return pix
+    ink, out = collections.defaultdict(int), dict(pix)
+    for (x, y), v in pix.items():
+        if v in (1, 4):
+            ink[y, x // 8] |= 0x80 >> (x % 8)
+    for x, y in pix:
+        e = ent.get('%s:%d:%d:%d' % (kind, no, y, x // 8))
+        if e and e[0] == ink.get((y, x // 8), 0):
+            n = int(e[2][x % 8], 16) if isinstance(e[2], str) else e[2][x % 8]
+            if len(e) > 3 and e[3] & 0x80 >> (x % 8):
+                out[x, y] = 0
+            elif n:
+                out[x, y] = n
+    return out
+
+
+def tiles(pix, outline, no=0, ent=None):
     """-> [(x offset, y offset from the bottom line (down is +), 128 bytes)] for the 16 x 16 tiles that hold anything."""
     if not pix:
         return []
+    if not outline:                     # a ring pixel: no value, its tile stays: the option changes pattern bytes only
+        pix = {k: 0 if v == 3 else v for k, v in pix.items()}
+    pix = painted('man', no, pix, ent)
     bx0 = min(x for x, _ in pix)
     top = max(y for _, y in pix)
     cells = collections.defaultdict(lambda: bytearray(128))
     for (x, y), v in pix.items():
         i, j = (x - bx0) // 16, (top - y) // 16
         c, px, py = cells[(i, j)], (x - bx0) % 16, (top - y) % 16
-        if v == 3 and not outline:          # the tile stays: the option `No figure outlines` changes pattern bytes only
-            continue
         c[py * 8 + px // 2] |= v << (0 if px & 1 else 4)
     return [(bx0 + 16 * i, 16 * j - top, bytes(cells[(i, j)])) for i, j in sorted(cells, key=lambda k: (k[1], k[0]))]
 
 
-def small_pattern(data, outline):
-    """An 8 x 8 picture at (1, 1) of a 16 x 16 tile, with its outline."""
-    pix = {(1 + b, 1 + r): 1 for r in range(8) for b in range(8) if data[r] >> (7 - b) & 1}
+def small_pattern(data, outline, kind=None, no=0, ent=None):
+    """An 8 x 8 picture at (1, 1) of a 16 x 16 tile, with its outline. Paint keys count x and line from the picture."""
+    pix = {(b, r): 1 for r in range(8) for b in range(8) if data[r] >> (7 - b) & 1}
     for x, y in list(pix):
         for p in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
             pix.setdefault(p, 3)
+    if not outline:
+        pix = {k: v for k, v in pix.items() if v != 3}
     c = bytearray(128)
-    for (x, y), v in pix.items():
-        if v != 3 or outline:
-            c[y * 8 + x // 2] |= v << (0 if x & 1 else 4)
+    for (x, y), v in painted(kind, no, pix, ent).items():
+        c[(y + 1) * 8 + (x + 1) // 2] |= v << (0 if (x + 1) & 1 else 4)
     return bytes(c)
 
 
@@ -170,11 +214,12 @@ def line_table():
     return bytes(_LINES)
 
 
-def data_pages(peek, outline):
+def data_pages(peek, outline, cmap=None):
     """-> (the tables and small patterns as {offset: bytes} of the hook page, the library pages, tiles in all)."""
     info, lists, lib, total = bytearray(8 * (NPIC + 1)), bytearray(), [bytearray()], 0
+    ent = recolour_mod.entries(cmap or {})
     for no in range(1, NPIC + 1):
-        tl = tiles(pixels(peek, no), outline)
+        tl = tiles(pixels(peek, no), outline, no, ent)
         blob = b''.join(t[2] for t in tl)
         if len(lib[-1]) + len(blob) > PAGE:
             lib.append(bytearray())
@@ -186,7 +231,8 @@ def data_pages(peek, outline):
         total += len(tl)
     if TILES + len(lists) > KEPT:
         raise ValueError('tile lists do not fit')
-    small = b''.join(small_pattern([peek(a + i) for i in range(8)], outline) for a in (STARDATA, STARDATA + 8, MARKDATA))
+    small = b''.join(small_pattern([peek(a + i) for i in range(8)], outline, kind, n, ent)
+                     for a, kind, n in ((STARDATA, 'star', 0), (STARDATA + 8, 'star', 1), (MARKDATA, 'mark', 0)))
     return ({PINFO: bytes(info), TILES: bytes(lists), LINES: line_table(), SMALL: small},
             [bytes(p) + bytes(PAGE - len(p)) for p in lib], total)
 
@@ -196,34 +242,33 @@ class Patch:
     hook_page_data = b''
     uses_printer_buffer = True           # the game runs code and keeps data at 0x5B00
 
-    def __init__(self, snap, outline=True, coloured=False, prof=None, poke=None):
+    def __init__(self, snap, outline=True, coloured=False, prof=None, poke=None, cmap=None):
         """poke: {hook symbol: bytes} - a planted fault (negative control)."""
         h = (prof or load_profile())['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         stub, code = bytearray.fromhex(h['stub']), bytearray.fromhex(h['code'])
         setup = bytearray.fromhex(h['setup'])
-        if coloured:
-            i = setup.index(PALETTE)
-            setup[i:i + len(PALETTE)] = COLOURED
         for sym, val in (poke or {}).items():
             a = self.syms[sym.split('+')[0]] + int((sym.split('+') + ['0'])[1])
-            dst, base = (code, 0) if a < 0x2000 else (setup, self.syms['setup']) if a >= 0xD000 else (stub, STUB)   # not-address
+            dst, base = (code, 0) if a < 0x2000 else (setup, self.syms['setup']) if a >= self.syms['setup'] else (stub, STUB)
             dst[a - base:a - base + len(val)] = val
         self.stub_extra = bytes(setup)
         self.setup_call = self.syms['setup']
         self.tail_addr, self.max_tail = TAIL, TAIL_MAX
         peek = enginekit.peek(snap) if snap is not None else None
-        tables, lib, self.tiles = data_pages(peek, outline)
+        tables, lib, self.tiles = data_pages(peek, outline, _load_map() if cmap is None else cmap)
         page = bytearray(PAGE)
         page[:len(code)] = code
         for a, b in tables.items():
             page[a:a + len(b)] = b
+        page[PALS:OUTLINED] = palettes(coloured)
+        page[OUTLINED] = int(outline)
         self.pages = [bytes(page)] + lib
         pages = self.pages + [bytes(PAGE)] * (len(self.pages) & 1)
         self.extra_banks = {BANK0 + i // 2: pages[i] + pages[i + 1] for i in range(0, len(pages), 2)}
         # the start stands in BASIC and the game takes random numbers from the ROM: Sinclair's ROM whole, as the plain build
         from .z80tonex import rom48
-        self.page = rom48()[0x2000:0x4000]
+        self.page = rom48()[PAGE:2 * PAGE]
         self.slot1, self.altrom, self.sinclair_rom = (24, 0x386E), (0x386E, 0x386E + 20), True     # not-address: free ROM
         self.extra_banks[12] = self.page + bytes(8192)
 
@@ -252,6 +297,22 @@ class Patch:
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
 
 
+def recolour(nex, cmap):
+    """A sprite build painted with cmap -> (bytes, info). Only the pattern pages change: the game never reads them."""
+    banks, peek = recolour_mod.banks(nex), recolour_mod.nex_peek(nex)
+    code = bytes.fromhex(load_profile()['hooks']['code'])
+    if BANK0 not in banks or bytes(banks[BANK0][:len(code)]) != code:
+        raise ValueError('not a Sai Combat sprite build of this version')
+    page = bytearray(banks[BANK0][:PAGE])
+    tables, lib, _ = data_pages(peek, bool(page[OUTLINED]), cmap)
+    for a, b in tables.items():
+        page[a:a + len(b)] = b
+    pages = [bytes(page)] + lib
+    pages += [bytes(PAGE)] * (len(pages) & 1)
+    out, changed = recolour_mod.splice(nex, {BANK0 + i // 2: pages[i] + pages[i + 1] for i in range(0, len(pages), 2)})
+    return out, {'banks changed': changed}
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # The Next side: NextRegs, sprite attributes, patterns and palette, the two slots, the beam
 # ---------------------------------------------------------------------------------------------------------------
@@ -264,7 +325,7 @@ class Next:
         self.pages = {PG_HOOK + i: bytearray(p) for i, p in enumerate(patch.pages)}
         self.nr = {7: 0, 0x15: 0, 0x50: 0xFF, 0x51: 0xFF}
         self.attr = [[0] * 5 for _ in range(128)]
-        self.pat = bytearray(16384)
+        self.pat = bytearray(16384)                  # not-address: size of the sprite pattern memory
         self.pal = [0] * 256
         self.patp = self.sel = self.clipi = 0
         self.clip = [0, 255, 0, 191]
@@ -319,7 +380,7 @@ class Next:
 
     def write_port(self, regs, port, value, *x):
         if port & 0xFF == 0x5B:
-            self.pat[self.patp % 16384] = value
+            self.pat[self.patp % len(self.pat)] = value
             self.patp += 1
         elif port == hwaddr.PORT_SPRITE_SLOT:
             self.patp = (value & 0x3F) * 256 + (128 if value & 0x80 else 0)
@@ -383,10 +444,10 @@ class Rig:
         self.psite = {a + k: v for a, _o, new in patch.sites for k, v in enumerate(new)}
         m = bytearray(65536)
         m[:2 * PAGE] = self.nx.rom[0] + self.nx.rom[1]
-        m[0xD000:0xD000 + len(patch.stub_extra)] = patch.stub_extra          # not-address: the loader stub's setup
-        m[0x7FF0:0x7FF2] = (0, 0)
+        m[patch.setup_call:patch.setup_call + len(patch.stub_extra)] = patch.stub_extra    # the loader stub's setup
+        m[VSTACK:VSTACK + 2] = (0, 0)
         sim = self.sim(m, None)
-        sim.registers[12], sim.registers[24] = 0x7FF0, patch.setup_call
+        sim.registers[12], sim.registers[24] = VSTACK, patch.setup_call
         self.nx.start(sim, 0)
         _run(sim, 0)
 
