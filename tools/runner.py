@@ -2379,7 +2379,7 @@ def _a0_recording(ctx):
                 print('A0: the early comparison could not run (%s)' % str(e)[:200])
             pr['code_of'] = run['snapshot']
             save(ctx['rundir'], run)
-        code = pr['code'] or {}
+        code = pr.get('code') or {}                               # no start state (no snapshot): nothing was compared
         if code.get('other'):
             drop_recording(ctx, 'the recording %s is of another edition: in its first %d frames %d code bytes that nothing in the game '
                            'writes differ from the file to process' % (os.path.basename(rzx), code['frames'], code['differ']))
@@ -7255,6 +7255,12 @@ def selfcheck_trials():
             c_ok = c_kept and c_msg and DROP_KEY in c_msg and routed(cc)
             cs_ = a0ctx(rec('edited2.rzx', os.path.join(t, 'edited_rec.z80')), os.path.join(t, 'edited_rec.z80'), gf, mode='single')
             s_msg = _a0_rzx_code(cs_, [[0x8000, 0x800F]])             # single mode: the `- Snapshot code:` line is asked, nothing dropped
+            blank = a0ctx(r_ok, gs, os.path.join(t, 'good.z80'))      # no start state named yet: proved, nothing to compare
+            blank['run']['snapshot'] = None
+            try:
+                _a0_recording(blank)
+            except KeyError as e:
+                want(False, 'A0: a run with no snapshot crashed on the recording proof: %s' % e)
             sub = a0ctx(r_ok, gs, os.path.join(t, 'Game (named).tzx'))  # (5) the named file is absent: a substitute in its folder
             s_why = _a0_recording(sub)
             put('games/zed.md', a0_notes + '- File to process: game.z80: the tzx is absent; 165/165 code chunks of this z80 in the recording\n')
