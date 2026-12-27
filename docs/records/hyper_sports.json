@@ -202,8 +202,8 @@
  },
  "speed": {
   "build": "b003b7cecd38f69b0b6e46fda8576425",
-  "pace": 1.0,
-  "how": "the pace step of its B2 check (simulator; emulator 1.0000)",
+  "pace": 0.9983,
+  "how": "emulator, along the recording; random keys 1.0000",
   "date": "2026-12-28"
  },
  "mark": {

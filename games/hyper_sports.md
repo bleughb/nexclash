@@ -67,6 +67,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: hyper_sports.z80 (r
 - Pace loop: 0xABFA: 1.0000 worked out over the recording: 12 waits, 12 with hook work, 0 end a frame late
 - Pace loop: 0xD08C: 0.9973 worked out over the recording: 368 waits in 369 frames, 1 with hook work, which ends one frame late once
 - The other 21 loops of the recording: 0.9881 to 1.0000 (loop pace, whole recording).
+- Speed revisit: 2026-12-28, pace 0.9983 (emulator, along the recording; random keys 1.0000) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
 - Pace keys: F,G
 - Pace pass: 0x8BF9
 - Pace pass why: 0x8BF9 is the swimming game loop right after its HALT (0x8BF8): one pass a frame. The keys: 1, the name (H = A, F to "e", H = end), H = the dive after the gun, held from frame 880: the race loop starts at frame 897 to 899, and the emulator meter counts passes from the last key's press, so it must come before the first pass (at 900 the build's count opened 4 passes in, the original's 1, and the waits between attempts fell in different thirds: read as drift); the recording's one-frame taps are lost on a machine that starts some frames later. Not 0xB112: in swimming only the IM 2 handler calls it.
