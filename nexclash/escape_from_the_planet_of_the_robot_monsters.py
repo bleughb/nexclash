@@ -31,8 +31,8 @@ TAIL, TAIL_ROOM = S('tail.room'), 256           # not-address: a length
 BUF, LINES, WIDE, TOP = S('level.room') + 0x2500, 112, 32, 16       # not-address: the view's buffer behind the level's data; its size and place
 COLS = 18                                       # a figure's picture with its margin
 KINDS = ('jake', 'duke', 'robot', 'big_robot', 'hostage', 'pod', 'mine', 'ray', 'ring', 'smoke', 'sparks', 'item', 'points')
-COLOUR = dict(zip(KINDS, (0xFF, 0x1C, 0xFC, 0xE0, 0xFF, 0xFF, 0xE0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF)))    # not-address: Layer 2 colours
-NAMES = {0x1C: 'bright green', 0xFC: 'bright yellow', 0xE0: 'bright red', 0xFF: 'bright white'}      # not-address
+COLOUR = dict(zip(KINDS, (0xFF, 0x1C, 0xFC, 0x1F, 0xFF, 0xFF, 0xE0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF)))    # not-address: Layer 2 colours
+NAMES = {0x1F: 'bright cyan', 0x1C: 'bright green', 0xFC: 'bright yellow', 0xE0: 'bright red', 0xFF: 'bright white'}      # not-address
 PARTS = ('body', 'inside', 'line')              # lit dots; the mask's black; the 1-pixel line round it
 _FREE = [i for i in range(256) if i & 0x21 == 0x21]     # not-address: the lowest bits of green and blue
 ENTRY = {(k, p): _FREE[3 * i + j] for i, k in enumerate(KINDS) for j, p in enumerate(PARTS)}
