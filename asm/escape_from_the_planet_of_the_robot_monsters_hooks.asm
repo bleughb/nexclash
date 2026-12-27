@@ -13,7 +13,7 @@
 ; Memory: the code is in the alternate 48K ROM (slot 1); the game's own paging (port 0x7FFD) leaves that alone. While a hook works
 ; with interrupts off: slot 0 the data page, slot 5 the pictures, slots 6 and 7 the Layer 2 picture. Interrupts are on only with
 ; the game's own paging back.
-; Time: v_debt = T of the original not yet spent, in units of 4 T. The hooks' share is counted for memory that waits at 28 MHz.
+; Time: v_debt = T of the original not yet spent, in units of 8 T. The hooks' share is counted for memory that waits at 28 MHz.
         DEVICE ZXSPECTRUMNEXT
 ORGP    EQU 0x2000              ; not-address: the MMU slot 1 window
 PG_DATA EQU 25                  ; not-address: Next page of the data (24: the alternate ROM image)
@@ -212,6 +212,9 @@ h_fig:  bit 1,(ix+12)
         bsrl de,b
         add de,OWN_FIG
         call spend
+        ld a,(v_x)              ; the first two columns of cells are dark: a figure there is not seen
+        and 0xFE
+        jp z,back
 ; the picture's first line and how many: the margin above and below only where the figure is whole
         ld a,(v_row0)
         or a
@@ -501,8 +504,16 @@ room:   call owe
         ld a,(v_y)
         ld d,a
         call window
+        ld a,(v_y)              ; not below the view
+        ld b,a
+        ld a,LINES
+        sub b
+        ld b,a
         ld a,(v_rows)
-        push ix
+        cp b
+        jr c,.fits
+        ld a,b
+.fits:  push ix
         ld ixl,a
         ld a,(v_turn)
         ld b,a
@@ -547,7 +558,7 @@ room:   call owe
         jr .done
 
 ; ---------------------------------------------------------------- time
-; what the original's drawing of this record takes -> DE, and into v_debt. All but IX lost
+; what the original's drawing of this record takes -> DE in 4 T, and into v_debt. All but IX lost
 owe:    ld a,(v_flags)
         bit F_WIDE,a
         jr z,.fig
@@ -589,13 +600,19 @@ owe:    ld a,(v_flags)
         ld l,a
         add hl,de
         ex de,hl
+        push de
+        srl d
+        rr e
         ld hl,(v_debt)
         add hl,de
         ld (v_debt),hl
+        pop de
         ret
-; DE units spent. A, BC, IX kept, but HL and DE
+; DE times 4 T spent. A, BC, IX kept, but HL and DE
 spend:  push hl
         push af
+        srl d
+        rr e
         ld hl,(v_debt)
         or a
         sbc hl,de
@@ -613,7 +630,7 @@ h_show: di
         bit 7,h
         jr nz,.late
         ld a,l
-        and 7
+        and 3
         ld (v_debt),a
         xor a
         ld (v_debt + 1),a
@@ -621,7 +638,7 @@ h_show: di
         ei
         bit 7,h
         jr nz,.copy
-        ld de,0x10000 - 8       ; not-address: eight units a round
+        ld de,0x10000 - 4       ; not-address: four units a round
 .neg_wait:
 .w:     add hl,de               ; 32 T a round
         nop

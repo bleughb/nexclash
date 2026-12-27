@@ -479,7 +479,7 @@ class Machine:
             return
         y = patch.syms
         self.sim.low_writes = True
-        self.pages.update({y['PG_L2'] + i: [0] * PAGE for i in range(8)})
+        self.pages.update({y['PG_L2'] + i: [0] * PAGE for i in range(9)})         # not-address: one page behind them is mapped, never written
         self.pages.update({y['PG_ART'] + i: list(p) for i, p in enumerate(patch.art)})
         self.pages.update({0xFF: list(rom[:PAGE]), DATA_PAGE: list(patch.data), 4: None, 5: None, 10: None, 11: None})      # not-address: pages
         self.mem[ORG:ORG + PAGE] = list(patch.page)
@@ -534,9 +534,9 @@ class Machine:
             if pc == at and see:
                 see(R, m)
             if pc == wait and inject is None:               # the hook's waiting loop: its rounds but the last few in one go
-                k = (256 * R[RH] + R[RL]) // 8 - 3          # not-address: units a round
-                if k > 0 and m[wait] == 0x19:               # not-address: ADD HL,DE
-                    hl = 256 * R[RH] + R[RL] - 8 * k
+                k = (256 * R[RH] + R[RL]) // 4 - 3          # not-address: units a round
+                if k > 0 and m[wait + 4] == 0xDA:           # not-address: JP C: the loop is whole
+                    hl = 256 * R[RH] + R[RL] - 4 * k
                     R[RH], R[RL] = hl >> 8, hl & 255
                     R[RT] += 32 * k
             if inject is not None and n >= inject and R[RIFF]:
@@ -579,7 +579,7 @@ class Truth:
         self.items, self.unknown = [], []
 
     def _decoded(self, mem, start, h, wide, kind):
-        """-> (ink, body, entries): the whole picture in memory, a figure with a margin of one dot all round."""
+        """-> (ink, body, entries, mask): the whole picture in memory, a figure with a margin of one dot all round."""
         np = _np()
         raw = bytes(mem[start:start + (8 * h - 40 if wide else 4 * h)])                 # not-address: ten lines have no mask
         key = start, kind, raw
@@ -592,8 +592,8 @@ class Truth:
             else:
                 b = b.reshape(h, 4)
                 ink, mask = b[:, [1, 0]], b[:, [3, 2]]
-            ink = np.unpackbits(ink, axis=1) == 1
-            body = ink | (np.unpackbits(mask, axis=1) == 1)
+            ink, mask = np.unpackbits(ink, axis=1) == 1, np.unpackbits(mask, axis=1) == 1
+            body = ink | mask
             entry = None
             if kind:
                 pts = lambda a: {(int(x), int(y)) for y, x in zip(*np.nonzero(a))}
@@ -602,7 +602,7 @@ class Truth:
                 for part, at in (('line', line), ('inside', solid), ('body', pts(ink))):
                     for x, y in at:
                         entry[y + 1, x + 1] = ENTRY[kind, part]
-            self.cache[key] = ink, body, entry
+            self.cache[key] = ink, body, entry, mask
         return self.cache[key]
 
     def places(self, mem):
@@ -632,9 +632,10 @@ class Truth:
         if top + rows > h or not rows or wide and top:
             self.unknown.append(a)
             return
-        ink, body, entry = self._decoded(mem, start, h, wide, kind)
-        ink, body = ink[top:top + rows], body[top:top + rows]
         black = not wide and r[12] >> 4 & 1
+        ink, body, entry, mask = (None if q is None else q[top:top + rows] if i != 2 else q
+                                  for i, q in enumerate(self._decoded(mem, start, h, wide, kind)))
+        shade = mask if black else body                     # all black: the game leaves out the ink, also where no mask stands under it
         y, x = r[4], r[3] & (0xF8 if wide else 0xFE)        # not-address: a wide thing stands on whole cells
         if entry is not None:
             lo, hi = top + (top > 0), top + rows + 1 + (top + rows == h)
@@ -644,9 +645,9 @@ class Truth:
         if black:
             ink = _np().zeros_like(ink)
         if r[7] & 1 or not wide and r[12] & 8:
-            ink, body = ink[:, ::-1], body[:, ::-1]
+            ink, body, shade = ink[:, ::-1], body[:, ::-1], shade[:, ::-1]
             entry = None if entry is None else entry[:, ::-1]
-        self.items.append((kind, x, y, ink, body, entry, y - (top == 0)))
+        self.items.append((kind, x, y, ink, body, entry, y - (top == 0), shade))
         self.c['figures' if kind else 'room things'] += 1
 
     def paint(self, buf):
@@ -656,14 +657,16 @@ class Truth:
         whole = lambda v, t: np.pad(v, ((pad, pad), (pad, pad))).astype(t)
         clean = np.unpackbits(np.array(buf, np.uint8).reshape(LINES, WIDE), axis=1)
         room, both, own = whole(clean, np.uint8), whole(clean, np.uint8), whole(np.zeros_like(clean), np.uint8)
-        for kind, x, y, ink, body, entry, top in self.items:
+        for kind, x, y, ink, body, entry, top, shade in self.items:
             at = slice(y + pad, y + pad + ink.shape[0]), slice(x + pad, x + pad + ink.shape[1])
-            both[at][body] = ink[body]
+            both[at][shade] = ink[shade]
+            if kind and not x:
+                continue                                    # whole in the dark columns
             if kind:
                 e = slice(top + pad, top + pad + entry.shape[0]), slice(x - 1 + pad, x - 1 + pad + COLS)
                 own[e][entry > 0] = entry[entry > 0]
             else:
-                room[at][body] = ink[body]
+                room[at][shade] = ink[shade]
                 own[at][body] = 0
         cut = slice(pad, pad + LINES), slice(pad, pad + 256)
         return room[cut], own[cut], both[cut]
@@ -870,3 +873,265 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if p.lag > LAG:
             h.fail('time: the build falls behind (%d T)' % p.lag)
     return c, dict(ex), states, h.pair
+
+
+# ---- unit cases --------------------------------------------------------------------------------------------------------------
+class Bench:
+    """Passes made up from a state of the recording: the game's own drawer with records of our choice."""
+
+    def __init__(self, patch, state, speed=0):
+        self.regs, ram, self.banks = state
+        self.mem = list(ram)
+        patch.make(self.mem.__getitem__, self.banks[6])
+        self.patch, self.why = patch, []
+        self.pair = Pair(patch, self.mem, {i: v for i, v in enumerate(self.banks) if v}, speed)
+        at, w = P['draw.list'], lambda a: self.mem[a] + 256 * self.mem[a + 1]
+        self.owed = self.lines = 0
+        self.order, self.count, self.table = w(at + 11), w(at + 14), 256 * self.mem[at + 31]            # not-address: operands in the drawer
+
+    def go(self, records=None, pc=None, goal=None, kind='pass', inject=None, shift=0, poke=()):
+        """records: (kind, first line's address, x, y, lines, lines drawn, flags, turned round) far to near; None: the state's own"""
+        mem, regs = list(self.mem), list(self.regs)
+        if records is not None:
+            at = S('clean.entry') + 10                      # not-address: LD HL,n: the marks of the view's 49 tiles
+            marks = mem[at] + 256 * mem[at + 1]
+            mem[marks:marks + 49] = [0] * 49                # not-address: all to be drawn anew
+            mem[self.count] = len(records)
+            for i, r in enumerate(records):
+                at = TAIL + 14 * (i % 16)                   # not-address: a record's bytes
+                kind_no, a, x, y, h, rows, flags, turn = r
+                mem[at:at + 14] = [0, 0, 0, x, y, 0, kind_no, a & 0xFE | turn, a >> 8, h, 0, 0, flags, rows]
+                mem[self.order + 2 * i], mem[self.order + 2 * i + 1] = i, 0x80 + 2 * i          # not-address: places in the table
+                mem[self.table + 0x80 + 2 * i], mem[self.table + 0x81 + 2 * i] = at & 255, at >> 8
+        mem[S('copy.shift') + 1] = shift
+        for a, v in poke:
+            mem[a] = v
+        sp = regs[RSP]
+        if kind == 'copy':                                  # another user of the copy
+            sp -= 2
+            mem[sp], mem[sp + 1] = STOPAT & 255, STOPAT >> 8
+        regs[RSP], regs[RPC] = sp, pc or P['pass.draw']
+        self.pair.load(mem, regs, self.banks[4])
+        before = self.pair.b.now(), self.pair.o.now()
+        self.why += self.pair.step(kind, *(goal or (P['pass.cleaned'], sp)), inject=inject)
+        if kind == 'pass' and inject is None:
+            d = (self.pair.b.now() - before[0]) - (self.pair.o.now() - before[1])
+            owed, self.owed = self.owed, self.debt()
+            d += self.owed - owed                           # what the hooks know they are behind
+            lines = sum(len(i[3]) + 2 for i in self.pair.truth.items if i[0])
+            d += 36 * (lines - self.lines)                  # not-address: T a line: this pass pays for its clearing, which the next one does
+            self.lines = lines
+            if abs(d) > 5000:                               # not-address: T
+                self.why.append('time: a pass takes %d T more than the original\'s and the hooks do not know it' % d)
+
+    def debt(self):
+        lo, hi = self.pair.b.data('v_debt', 2)
+        return 8 * (lo + 256 * hi - (hi > 127) * ALL)       # not-address: a signed word
+
+
+STOPAT = 0x5BFC                                             # not-address: a return address of a unit case, never run
+
+
+class Enough(Exception):
+    """A broken build has been caught."""
+
+
+def unit_tests(patch, states, few=False):
+    """Cases the recording misses -> Counter; failures end in FAIL!"""
+    u = collections.Counter()
+
+    def done(name, bench):
+        u[name] += 1
+        for w in bench.why[:2]:
+            u['%s FAIL!' % name] += 1
+            u['  %s: %s' % (name, w)] += 1
+        if bench.why and few:
+            raise Enough
+        bench.why = []
+    try:
+        _cases(patch, states, few, done)
+    except Enough:
+        pass
+    return u
+
+
+def _cases(patch, states, few, done):
+    state = states[-1]
+    b = Bench(patch, state)
+    y = patch.syms
+    want = Patch(cmap={}).palette()
+    if patch.data[y['PAL']:y['PAL'] + 256] != want:
+        b.why.append('palette: a kind has another colour')
+    done('palette', b)
+    b.go()
+    b.go()
+    done('own pass', b)
+    # the last level's block holds pictures of its own
+    level = S('level.blocks') + 2 * POD_LEVEL
+    at = (b.mem[level] + 256 * b.mem[level + 1]) % hwaddr.BANK_SIZE
+    room = S('level.room')
+    b.mem[room + POD_AT:room + POD_AT + 384] = list(b.banks[6][at + POD_AT:at + POD_AT + 384])                          # not-address: 3 pictures
+    seen, things = set(), []
+    for kind, _n, a, h, wide, _d in groups(b.mem.__getitem__, b.banks[6]):
+        if a not in seen:
+            seen.add(a)
+            things.append((kind, a, h, wide))
+    desk = next(t for t in things if t[3])
+    beam = next(t for t in things if t[0] is None and not t[3])
+    who = next(t for t in things if t[0] == 'jake')
+    big = next(t for t in things if t[0] == 'big_robot')
+    rec = lambda t, x, y, flags=0, turn=0, no=0, top=0, rows=None: (no, t[1] + 4 * top, x, y, t[2], t[2] - top if rows is None else rows,
+                                                                    flags | (2 if t[3] else 0), turn)
+    step = 1 if not few else 7                              # not-address: a broken build shows itself sooner
+    for i in range(0, len(things), 2 * step):               # every picture, plain and turned round, at every shift, a room thing across it
+        two = things[i:i + 2]
+        for flags, turn in ((0, 0), (8, 0), (0, 1), (16, 0), (24, 1)):                                  # not-address: flag bits
+            r = []
+            for k, t in enumerate(two):
+                x = (40 + 2 * (i % 4) + 90 * k) & (0xF8 if t[3] else 0xFE)
+                r += [rec(who, x + 6, 20), rec(t, x, 30, flags if not t[3] else 0, turn), rec(desk, x + 8 & 0xF8, 50, 0, turn)]
+            b.go(r)
+        done('pictures', b)
+    for t in [e for e in things if e[1] - S('pic.fall') in range(0x260)][::step]:                       # not-address: the falls' bytes
+        b.go([rec(t, 60, 40, no=DUKE_FALLS), rec(t, 100, 40, no=4)])
+        done('second player\'s fall', b)
+    for t in (who, big, beam):
+        for x in (0, 2, 14, 16, 126, 222, 224, 230, 238):                                               # not-address: dots
+            b.go([rec(who, 120, 0), rec(t, x, 47, flags=x & 8), rec(beam, x & 0xFE, 60)])
+        for top in range(0, t[2], 9):
+            b.go([rec(t, 100, 0, top=top), rec(t, 140, 0, 8, top=top), rec(t, 180, 0, 16, top=top)])
+        for y0 in range(112 - t[2], 112, 5):
+            b.go([rec(t, 100, y0, rows=min(t[2], 112 - y0)), rec(t, 150, y0, 8, rows=min(t[2], 112 - y0))])
+        for y0 in range(0, 50, 3):
+            b.go([rec(t, 100, y0, rows=min(t[2], 112 - y0)), rec(t, 131, y0, 8, rows=min(t[2], 112 - y0)), rec(desk, 96, y0 + 12), rec(desk, 128, y0 + 20, turn=1)])
+        done('edges', b)
+    b.go([rec(who, 8 * i, 3 * i) for i in range(16)] + [rec(who, 100, 60)] * 8)
+    b.go([rec(who, 200, 60, flags=4), rec(who, 100, 60, flags=4 | 16)])         # not-address: outside the view: not drawn
+    b.go([])
+    b.go([])
+    done('many, none', b)
+    for s in (2, 4, 6, 0):
+        b.go(shift=s)
+        b.go([rec(who, 100, 80), rec(desk, 96, 83)], shift=s)
+    done('shaking', b)
+    b.go()
+    copy, sp = P['copy.entry'], b.regs[RSP]
+    b.go(pc=copy, goal=(STOPAT, sp), kind='copy')
+    done('other copy', b)
+    b.go()
+    b.go(pc=P['over.black'], goal=(P['over.black'] + 3, sp), kind='black')
+    done('black view', b)
+    b.go()
+    if not few:
+        for speed in (1, 2):
+            q = Bench(patch, state, speed)
+            q.go()
+            q.why = [w for w in q.why if not w.startswith('time')]
+            q.go(pc=copy, goal=(STOPAT, sp), kind='copy')
+            done('another speed', q)
+        for n in range(0, 26000, 650):                      # not-address: an interrupt before that instruction
+            b.go(inject=n)
+        b.why = [w for w in b.why if ': memory' not in w and ': registers' not in w]      # the handler's own counters and music move on in the build alone
+        done('interrupts', b)
+        for i, s in enumerate(states[:-1]):
+            q = Bench(patch, s)
+            q.go()
+            q.go()
+            done('other passes', q)
+
+
+def negative_patches():
+    """-> [(what is broken, Patch)]"""
+    nop = lambda n: bytes(n)
+
+    class Hole(Patch):
+        def make(self, peek, bank6):
+            Patch.make(self, peek, bank6)
+            y, d = self.syms, bytearray(self.data)
+            at = y['CHUNK'] + (S('pic.jake') - y['FROM'] >> 5)
+            d[at:at + 8] = b'\xff' * 8                      # not-address: pieces of the first pictures
+            self.data = bytes(d)
+            return self
+
+    class Tint(Patch):
+        def palette(self):
+            p = bytearray(Patch.palette(self))
+            p[ENTRY['robot', 'body']] = COLOUR['jake']
+            return bytes(p)
+
+    class Later(Patch):
+        """A picture stands one line lower in its page."""
+        def make(self, peek, bank6):
+            Patch.make(self, peek, bank6)
+            y, d = self.syms, bytearray(self.data)
+            at = d.index(S('pic.jake').to_bytes(2, 'little'), y['RECS']) + 5            # not-address: the place in its page
+            d[at] = d[at] + COLS & 255
+            self.data = bytes(d)
+            return self
+    out = [(what, Patch(cmap={}, poke=poke)) for what, poke in (
+        ('no wait for the original\'s time', {('h_show.neg_wait', 4): b'\x21'}),
+        ('the hidden picture is never shown', {('h_show.neg_flip', 1): b'\0'}),
+        ('old figures are not cleared', {'h_show.neg_clear': b'\xaf'}),
+        ('the second player falls in the first one\'s colour', {('h_fig.neg_duke', 1): b'\xfe'}),
+        ('a thing in front does not cut', {('room.neg_cut', 1): b'\0'}),
+        ('room things are left out', {'own.neg_own': nop(3)}),
+        ('the speed stays at 28 MHz', {'h_fig.neg_speed': nop(3)}),
+        ('Layer 2 stays on under texts', {'h_other.neg_other': nop(3)}),
+        ('Layer 2 stays on when the view goes black', {'h_black': nop(3)}))]
+    return out + [('a figure is shown without a picture', Hole(cmap={})), ('robots in the player\'s colour', Tint(cmap={})),
+                  ('a picture one line off', Later(cmap={}))]
+
+
+# ---- auto ---------------------------------------------------------------------------------------------------------------
+NEG_FRAMES = 1300                               # not-address: frames of a negative control's replay: the first passes
+STATE_FRAMES = 6000                             # not-address: a short run takes its states from here
+VIS_METHOD = 'the original\'s order, ink and masks'
+VIS_ZERO = 'every dot of every shown picture is compared with its figure\'s own colour'
+
+
+def auto(a, z80, name, out, say):
+    say('Game      : %s' % name)
+    say('Engine    : %s (figures on two Layer 2 pictures, in the game\'s own drawing order)' % GAME)
+    ok, patch = build(z80, out, name, say)
+    say('Colours   : %s; black inside and line; things of the room in the room\'s colours' % ', '.join('%s %s' % (k.replace('_', ' '), NAMES[COLOUR[k]]) for k in KINDS))
+    for r in list(a.rzx or []):
+        quick = getattr(a, 'quick', None)
+        patch = Patch(cmap={})                              # the figures' own colours: what the original's pictures give
+        c, ex, states, pair = verify(patch, r, stop=quick, collect=8)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if len(states) < 8:                                 # not-address: a short run: its unit cases need passes of the game
+            states = verify(Patch(cmap={}), r, stop=STATE_FRAMES, collect=8)[2]
+        if not quick and not c['figure dots compared']:
+            fails['no figure compared: nothing verified'] = 1
+        u = unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+        caught = {}
+        for nm, q in negative_patches():
+            caught[nm] = any(k.endswith('FAIL!') for k in unit_tests(q, states, few=True))
+            if not caught[nm]:
+                caught[nm] = any(k.endswith('!') for k in verify(q, r, stop=NEG_FRAMES)[0])
+        runchecks.negatives(runchecks.RUN, caught)
+        missed = [nm for nm, hit in caught.items() if not hit]
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Unit      : %s; negative controls: %d of %d caught' % (
+            ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('  ')), len(caught) - len(missed), len(caught)))
+        for k in sorted(u):
+            if k.startswith('  ') and ':' in k:
+                say('           %s' % k[:240])
+        cells = c['visible colour cells checked'] or (quick and u['pictures'])
+        vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, cells, 0, 0, VIS_ZERO)
+        if vc.get('status') == 'fail':
+            fails['visible colour cells: %s' % vc.get('why')] = 1
+        say('Visible   : method %s; cells checked %d; still a figure colour 0; original 0 (%s)' % (VIS_METHOD, cells, VIS_ZERO))
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %d passes, %d other copies, %d figures, %d room things, %d figure dots, passes with a figure without its picture %d -> %s' % (
+            os.path.basename(str(r)), c['frames'], c['pass events'], c['copy events'], c['figures'], c['room things'],
+            c['figure dots compared'], c['no picture: shown without one!'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        if pair and pair.n:
+            say('            time of a pass (drawing, copy, cleaning): %.4f of the original (%d of them; single ones %.4f to %.4f)' % (
+                pair.o_all / pair.b_all, pair.n, 1 / pair.worst[1], 1 / pair.worst[0]))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:300]))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

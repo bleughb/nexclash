@@ -297,6 +297,12 @@
    "addr": "0x5B00",
    "bytes": "085b",
    "note": "the block of the level that is played, 0x4AB bytes; in the last level 3 pictures of 32 lines stand 0x2DA bytes into it"
+  },
+  {
+   "name": "local.clean.entry",
+   "addr": "0xA3CF",
+   "bytes": "f3ed73",
+   "note": "the cleaning of the buffer: tiles whose mark is 0 are drawn anew; LD HL,marks stands 9 bytes on"
   }
  ]
 }
