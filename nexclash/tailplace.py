@@ -22,6 +22,88 @@ CARD = 'patch.tail-restore'
 FALLBACK = 0x5B00
 
 
+UNPROVEN = ('UNPROVEN: code followed from what ran (static flow, the paths the recording did not take) runs into it or stores there; '
+            'prove it or take another place')
+_TWO = frozenset((0x06, 0x0E, 0x16, 0x1E, 0x26, 0x2E, 0x36, 0x3E, 0xC6, 0xCE, 0xD6, 0xDE, 0xE6, 0xEE, 0xF6, 0xFE,
+                  0x10, 0x18, 0x20, 0x28, 0x30, 0x38, 0xD3, 0xDB, 0xCB))
+_THREE = frozenset((0x01, 0x11, 0x21, 0x31, 0x22, 0x2A, 0x32, 0x3A, 0xC2, 0xC3, 0xC4, 0xCA, 0xCC, 0xCD, 0xD2, 0xD4, 0xDA, 0xDC,
+                    0xE2, 0xE4, 0xEA, 0xEC, 0xF2, 0xF4, 0xFA, 0xFC))
+_INDEXED = frozenset((0x34, 0x35, 0x46, 0x4E, 0x56, 0x5E, 0x66, 0x6E, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77, 0x7E,
+                      0x86, 0x8E, 0x96, 0x9E, 0xA6, 0xAE, 0xB6, 0xBE))
+
+
+def _flow(mem, a):
+    """One instruction at a -> (length, falls through, jump or call target or None, addresses it stores at by number)"""
+    op, b1, b2, b3 = (mem[(a + i) & 0xFFFF] for i in range(4))
+    if op in (0xDD, 0xFD):
+        if b1 in (0xDD, 0xFD, 0xED):
+            return 1, True, None, ()
+        n = 4 if b1 in (0x36, 0xCB) else 3 if b1 in _INDEXED else 1 + (3 if b1 in _THREE else 2 if b1 in _TWO else 1)
+        nn = b2 | b3 << 8
+        return n, b1 != 0xE9, None, (nn, nn + 1) if b1 == 0x22 else ()
+    if op == 0xED:
+        nn, long = b2 | b3 << 8, b1 & 0xC7 == 0x43
+        return 4 if long else 2, b1 not in (0x45, 0x4D), None, (nn, nn + 1) if long and not b1 & 8 else ()
+    nn = b1 | b2 << 8
+    n = 3 if op in _THREE else 2 if op in _TWO else 1
+    rel = (a + 2 + b1 - 2 * (b1 & 128)) & 0xFFFF
+    target = nn if op in (0xC3, 0xCD) or op & 0xC7 in (0xC2, 0xC4) else rel if op in (0x10, 0x18, 0x20, 0x28, 0x30, 0x38) else None
+    stores = (nn,) if op == 0x32 else (nn, nn + 1) if op == 0x22 else ()
+    return n, op not in (0xC3, 0x18, 0xC9, 0xE9), target, stores
+
+
+def reached(mem, ran):
+    """mem: the 64K view; ran: the addresses of instructions that ran. -> the set of addresses that static flow from them reaches as
+    code (branches not taken, jumps and calls, falling through: a menu path the recording never took), or that such code stores at
+    by number. The other entries of a row of JPs count. Other jump tables and stores through pointers are not followed: outside this set is still no proof."""
+    out, done, todo = set(), set(), [a for a in ran if a >= 0x4000]
+    for a in [a for a in todo if a < 0xFFFE]:    # a table of JPs with one entry that ran: the others are entries too
+        for step in (-3, 3):
+            b = a + step
+            while mem[a] == 0xC3 and 0x4000 <= b < 0xFFFE and mem[b] == 0xC3:
+                todo.append(b)
+                b += step
+    while todo:
+        a = todo.pop()
+        if a in done or a < 0x4000 or a > 0xFFFF:
+            continue
+        done.add(a)
+        if a + 16 <= 0x10000 and not any(mem[a:a + 16]):
+            continue                                        # sixteen NOPs: empty memory, not code
+        n, falls, target, stores = _flow(mem, a)
+        out.update(range(a, min(0x10000, a + n)))
+        out.update(x & 0xFFFF for x in stores)
+        if target is not None:
+            todo.append(target)
+        if falls:
+            todo.append(a + n)
+    return out
+
+
+def reached_check():
+    """The planted menu path: code that ran branches past a span it did not take; the span is reached, a store there too, and the
+    plain build's search passes it over. -> list of failures"""
+    from .build import untouched_span
+    mem = bytearray(0x10000)
+    mem[0x8000:0x8006] = bytes((0xCA, 0x00, 0x60, 0xC3, 0x00, 0x80))                    # JP Z,0x6000 (never taken); JP 0x8000
+    mem[0x6000:0x6007] = bytes((0x3E, 0x01, 0x32, 0x00, 0x70, 0x18, 0xFE))              # LD A,1; LD (0x7000),A; JR $
+    mem[0x8100:0x8106] = bytes((0xC3, 0x00, 0x60, 0xC3, 0x00, 0x72))                    # a table: the first entry never ran
+    got = reached(mem, [0x8000, 0x8003])
+    if 0x6000 not in reached(mem, [0x8103]):
+        return ['tailplace: the other entry of a JP table is not followed']
+    bad = []
+    if not {0x6000, 0x6006, 0x7000} <= got or got & {0x6007, 0x7001, 0x9000}:
+        bad.append('tailplace: static flow from the code that ran is wrong (%s)' % sorted(got)[:12])
+    none = bytearray(0x10000)
+    free = untouched_span(none, none, lo=0x6000)
+    now = untouched_span(none, none, lo=0x6000, avoid=got)
+    if free != 0x6000 or now is None or got & set(range(now, now + 128)) or untouched_span(none, none, lo=0x6000, avoid=set()) != free:
+        bad.append('tailplace: the span search offers code a path not taken runs: %s / %s' % (free, now))
+    if reached(bytearray(0x10000), [0x8000]):
+        bad.append('tailplace: empty memory taken for code')
+    return bad
+
+
 def _length(p, s):
     """The tail's length as convert() measures it (z80tonex.convert's probe)."""
     alt = getattr(p, 'altrom', None)
@@ -229,7 +311,7 @@ def selfcheck(work):
     -> list of failures (empty = OK)."""
     import copy
     import os
-    bad = rom128_check(work)
+    bad = rom128_check(work) + reached_check()
     fill = lambda a: 0 if a < 0x5B00 else (a * 7 + (a >> 8) + 3) & 255
     for iff in (1, 0):
         z80, nex = os.path.join(work, 'tp_hard%d.z80' % iff), os.path.join(work, 'tp_hard%d.nex' % iff)
