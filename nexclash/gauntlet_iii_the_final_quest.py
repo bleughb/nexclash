@@ -1044,17 +1044,21 @@ def _cases(patch, states, few, done):
                 done('a hero turned round', b)
     # a walker with a type 13, 33 or 73 too far on, whatever stands there: every size for every size, clipped, covered
     lv, base = b.mem[S('var.level')], S('types')
+    here = dict(_here(b)[len(HERO_PIC):])                      # the level's pictures: lines by address
     groups = [q for q in patch.lib.tp.levels[5 * (lv >> 4) + (lv & 15)]['groups'] if q[2]]  # not-address: levels of a world
     for n, (first, _many, _size, _two, _step, _at) in enumerate(groups):
         for i, (past, size, a) in enumerate(((13, 1, 0xA1C0), (13, 2, 0x9B08), (13, 0, 0), (33, 0, 0), (7, 1, 0x9200), (73, 0, 0x8080))):        # not-address: types on, sizes, pictures
             t = first + past
+            if past == 7:                                       # its own type: size and picture go together, as the level's loader writes them
+                lines = here.get(a)
+                size = next((q for q in SIZE if SIZE[q][1] == lines), size)
             if t > 127:                                         # not-address: from here on an object is gone
                 continue
             keep = b.mem[base + 5 * t:base + 5 * t + 5]         # not-address: bytes a type
             b.mem[base + 5 * t:base + 5 * t + 5] = [size, a & 255, a >> 8, a & 255, a >> 8]     # not-address: as above
             b.begin()
             for j, (y, x) in enumerate(((40, 64), (0, 120), (-10, 0), (-20, 80), (110, 200), (125, 40), (60, 240), (56, 96))):                   # not-address: places here
-                if y > -SIZE[size][1] and (past != 7 or a in patch.lib.levels[5 * (lv >> 4) + (lv & 15)]):                                   # not-address: levels of a world; its own types
+                if y > -SIZE[size][1] and (past != 7 or a in here):                              # not-address: places here; its own types
                     b.plot(a, SIZE[size][1], y, x, bool(j + i & 1), j, stray=(t, first))
             b.copy()
             done('walkers that lost their type', b)

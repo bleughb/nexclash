@@ -61,6 +61,8 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - 2026-12-27 B1: hooks, engine, eight worlds from memory; unit cases pass, 13 of 13 planted faults caught.
 - 2026-12-28: the two lateness causes found; bounded rule in the check, with a unit case and a planted longer delay.
 - 2026-12-28: the bounded rule is gone: the second map and narrow figures are in time. Strayed walkers. First run in an emulator from the title: the game stood still (our pieces lay in the interrupt table's bytes) and the Warrior's first nine pictures were wiped by our start-up; both cured, each with a check.
+- 2026-12-28: a tall plain figure waited 65 T longer than the original, so 32 in a row passed the limit: OWE_TALL 84 to 83. The walker unit case gave a 16-line thing the size of a walker, a pair no level loader writes (state tables: size fits picture); the case now takes the size from the picture.
+- 2026-12-28: after that change: worlds 1, 3, 7, 8 (4,000 frames each) identical with all unit cases and planted faults; started from the title into world 1 in an emulator. The other worlds and the whole recordings are to be run again. MD5: sprites a3b5c95c76685654891951be90393b89, no outline 6a00fa5fe69381523ceb6e1e1ddce922, stray dd113b3b1765d59082d6215e9bf1fbd3.
 
 ## Lessons
 - [local: the picture data of a level equals the sum of its groups] worked: comparing the two for all forty levels showed that the loader's two steps add up, before any replay did.
@@ -70,6 +72,7 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - [local: a picture address no table held] worked: the write of the object's type, caught by address, led to a table read behind its end; computing that index for all forty levels showed every place of its kind.
 - [local: work nobody sees, with no time of its own in the original] worked: the next piece of the game's own work runs fast and pays for it; no rule in the check has to excuse it.
 - [local: late passes read hook by hook in windows of frames] worked: it named the map drawn twice without a copy, which the totals over 10,568 passes hid.
+- [local: a limit passed only by many figures of one kind in a row] worked: the lateness printed figure by figure showed a fixed overshoot each, a wait to shorten and no work to speed up.
 
 ## Technique use
 - patch.restore-speed: used
