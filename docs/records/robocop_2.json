@@ -1,0 +1,143 @@
+{
+ "name": "robocop_2",
+ "game": "RoboCop 2 (128K)",
+ "doc": "robocop_2.md",
+ "engine": "robocop_2",
+ "reference": "robocop_2",
+ "inputs": {
+  "snapshot": {
+   "name": "robocop_2.z80",
+   "md5": "8a979e3bf3762ab279af70191479f455",
+   "path": "robocop_2/robocop_2.z80",
+   "note": "the recording's own start state (the menu), proved to hold the released game"
+  },
+  "recordings": [
+   {
+    "name": "robocop_2.rzx",
+    "md5": "7e70a29f37b9e0f7788e9c905f5a0ceb",
+    "path": "robocop_2/robocop_2.rzx",
+    "role": "verify: one play from the menu through all seven stages to the ending (83175 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "robocop_2"
+ ],
+ "own_modules": [
+  "robocop_2"
+ ],
+ "data": [
+  "asm/robocop_2_hooks.asm",
+  "docs/profiles/robocop_2.json",
+  "docs/sites/robocop_2.json",
+  "docs/profiles/robocop_2_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "robocop_2.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: the replay with registers, memory, time and speaker at every hooked place, view and sprite layer against an independent model after every copy, door line and in the melts; unit cases through the game's own code for every picture, pose, pitch, door and melt; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "robocop_2.nex",
+   "md5": "212fa87baf01cb5d262adccedbab1730"
+  },
+  "sprites": {
+   "file": "robocop_2_sprites.nex",
+   "md5": "601b67b0eb85fbfb12df709db97e3a31"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "RoboCop 2 (128K)",
+  "engine_col": "robocop_2 (robocop_2.md)",
+  "build": "robocop_2_sprites.nex (figures of the platform stages as sprites over the game's own clean scenery)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:robocop_2"
+ ],
+ "techniques": [
+  {
+   "application": "robocop_2.figures",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the game's own drawer runs unchanged on a spare page; the buffer keeps the clean scenery",
+   "phases": []
+  },
+  {
+   "application": "robocop_2.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "patterns go into the half not on show; the sprites change with the copy",
+   "phases": []
+  },
+  {
+   "application": "robocop_2.speed",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time the 28 MHz copy wins is waited out, the speaker turning at its old places",
+   "phases": []
+  },
+  {
+   "application": "robocop_2.random",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook gives back the R the game's own code would have left",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/robocop_2.md#pacing-measurement"
+   ],
+   "coverage": "every copy and every drawer of the recording, memory waits counted",
+   "result": "copies at the original's time; the drawer's hook fits into the wait behind it"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/robocop_2.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording with every figure left out of the buffer",
+   "result": "the game never reads its figures back"
+  },
+  "decision": "figures of the platform stages as sprites over the clean scenery",
+  "next_experiment": "hardware: the figures show solid, one colour a kind, at the original speed, and melt with the view"
+ },
+ "built_from": {
+  "sources": "aabe81a6ba5ba39b",
+  "outputs": {
+   "sprites": "601b67b0eb85fbfb12df709db97e3a31"
+  }
+ },
+ "results": [
+  {
+   "application": "robocop_2.figures",
+   "check": "view and sprite layer against the model after every copy, registers and memory at every hooked place",
+   "scope": "the recording",
+   "evidence": "games/robocop_2.md#results",
+   "status": "pass",
+   "build": "601b67b0"
+  }
+ ]
+}
