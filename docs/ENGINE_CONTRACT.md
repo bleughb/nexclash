@@ -16,7 +16,7 @@ REQUIRED (doccheck):
 | `load_profile()` | profile json |
 | `auto(a, z80, name, out, say)` | plain + sprite build with boot checks, autosaves stripped, verify each `a.rzx` (`a.quick` = frames), unit tests + negative control, `say()` lines `Plain`, `Sprites`, `Verify`, `Unit`, `Result : PASSED / FAILED`; True on PASS |
 | `verify(patch, rzx_path, stop=None, collect=0, progress=None)` | differential test -> `(Counter, examples[, states])`; failure keys end in `!`; `collect=N`: N states a site kind for unit tests. Free-run engines (no RZX) take `(patch, z80, rzx=None, frames, keys, ...)` |
-| `unit_tests(patch, states, neg...)` | cases the RZX misses + negative control -> Counter, failures end in `!` |
+| `unit_tests(patch, states, neg...)` | cases the RZX misses + negative control -> Counter |
 | `CMP` | default: all but T, MEMPTR (`hooklib.CMP_R`); exceptions as above |
 
 REQUIRED, painting (older: paint_legacy.json; `NO_SPRITES = True`: `scenery_map` only):
@@ -28,19 +28,17 @@ REQUIRED, painting (older: paint_legacy.json; `NO_SPRITES = True`: `scenery_map`
 | `COLOURS`, `colour_identity(peek)` (+ `nex_peek` 128K) | map path (`recolour.build_colours_path`); its meaning |
 | `scenery_map(peek)` | attribute + tile map for a Layer 2 paint (`= scenerypaint.ula_map`) |
 
-The recipe's pictures (`nexclash/nxcrassets.py`) come from these two; an engine whose figures use other 16-colour blocks than
-the first also gives `figure_blocks(nex) -> {picture name or kind: block 0-15}`.
-
 OPTIONAL:
 
 | Name | Contract |
 |---|---|
 | `load_colours()`, `sheets(...)` / `capture(...)` | COLOURS.md |
+| `figure_blocks(nex)` | {picture or kind: its 16-colour block}, if not the first (nxcrassets.py) |
 | `playercolour.toggle(nex)` | old player option |
-| `negative_patch(patch)` / `negative_patches(...)` | broken builds: negative controls |
-| `boot_check(nex, z80, patch)` | 128K: own boot check (nextboot.check: 48K) |
-| `DECISIONS` | build facts for `auto --decisions` |
-| `hook_times(checker)` | hooks' total T (original, build): looppace.py |
+| `negative_patch(patch)` / `negative_patches(...)` | negative controls |
+| `boot_check(nex, z80, patch)` | 128K: own boot check |
+| `DECISIONS` | for `auto --decisions` |
+| `hook_times(checker)` | hooks' T (original, build): looppace.py |
 | `INTERIORS`, `TAIL_ADDR`, `ROM_ORG`, `ALT_PAGE` | addresses |
 | `delivery_tests(start, tapes)` | tape route (outputs.json `tape`): TAP1 loads every level, no prompt; negatives fail |
 
