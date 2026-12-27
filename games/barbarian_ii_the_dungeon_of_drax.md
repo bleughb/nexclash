@@ -119,11 +119,12 @@ GATE: CHECK - 1 CALL site never reached (attribute writer 0x6368).
 - [local: recording proof already printed, the drop was about two bytes] failed: the code comparison dropped the person's recording for 2 bytes the game writes itself (0x6153 operand, 0xA0A9 frame count); cost one survey run of about 25 minutes; `refs` shows the writers.
 - [local: this game only, needs checking at design] worked: `refs` plus `dis` from the main loop found the object compositor behind a pointer-table view without a buffer scan of the whole bank.
 
-- [kb] lesson.7ffd-write-maps-rom-over-slot-1: the design put the hook's pages into slots 0 and 1 with interrupts on and missed that the handler's 7FFD write takes them away; found at B1 before the first run by reading the handler.
+- [kb lesson.7ffd-write-maps-rom-over-slot-1] failed: the design put the hook's pages into slots 0 and 1 with interrupts on and missed that the handler's 7FFD write takes them away; found at B1 before the first run by reading the handler.
 - [local: a rule that scans and changes one array at once] failed: the shadow's dots were thinned while they were being counted, so a turned picture got another look than its mirror image; counting first and thinning after cured it. The dot-for-dot layer check showed it in the first 105 frames.
+- [local: found by the whole recording, not by made-up cases] failed: a creature far outside the view (its place kept in cells, up to 127 away) would come in again at the other side, because a sprite's place is 9 bits; such tiles are left out now and the unit cases hold two such places.
 - [local: the interrupt test belongs to this handler, others differ] worked: two interrupts at any instruction in both runs of the differential test proved the veneer; without it the hook never comes back.
 
-- [card: patch.display-atomic-switch] worked: a game that composes in spare cells and repoints a table has its own undo routine; calling that before the copy gives clean scenery without touching the plotter, and a second call does no harm.
+- [local: this game's own undo routine, others have none] worked: a game that composes in spare cells and repoints a table has its own undo routine; calling that before the copy gives clean scenery without touching the plotter, and a second call does no harm.
 - [local: found by drawing the table by program] failed: x read as a signed place gave whole figures at the left edge; the original drops every strip left of column 0. Only the whole recording showed it (232 of 7,560 pictures).
 
 ## Friction

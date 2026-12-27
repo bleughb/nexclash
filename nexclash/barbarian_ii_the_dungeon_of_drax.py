@@ -59,10 +59,7 @@ FOES = {1: ((3, 7, 'puff'), (10, 24, 'dinosaur'), (25, 38, 'savage'), (39, 44, '
         3: ((1, 7, 'puff'), (8, 9, 'fat_man'), (10, 22, 'pit_monster'), (23, 32, 'fat_man'), (33, 36, 'crawler'), (37, 41, 'snake'),
             (42, 47, 'dwarf'), (48, 49, 'fat_man'), (50, 57, 'eye')),
         4: ((1, 19, 'demon'), (20, 45, 'drax'), (46, 49, 'claw_beast'), (50, 56, 'drax'), (60, 60, 'claw_beast'))}
-OWNERS = {0xF749: 'dinosaur', 0xF852: 'savage', 0xF942: 'bird', 0xFA06: 'ape', 0xFAC4: 'vulture', 0xFB78: 'lizard', 0xF823: 'beast',
-          0xF93C: 'swordsman', 0xFA2B: 'hunchback', 0xFAE7: 'grub', 0xFBAE: 'mushroom', 0xFC8C: 'scorpion', 0xF407: 'pit_monster',
-          0xF4DC: 'fat_man', 0xF5D3: 'crawler', 0xF698: 'snake', 0xF756: 'eye', 0xF834: 'dwarf', 0xF6DD: 'claw_beast', 0xF7B8: 'demon',
-          0xF8DF: 'drax'}      # the creature's data at local.var.owner
+OWNERS = {S('local.owner.' + k): k for k in KINDS[2:23]}         # the creature's data, as local.var.owner points to it
 # one fixed colour a kind (the computer's 0-15). The hero has none of his own (his fill is the level's ink): dark white. Creatures:
 # colours the game shows, other than the ground they walk on (level 1 magenta, 2 yellow and cyan, 3 cyan and yellow, 4 cyan).
 COLOURS_OF = {'man': 7, 'princess': 7, 'dinosaur': 6, 'savage': 5, 'bird': 13, 'ape': 14, 'lizard': 5, 'vulture': 6, 'beast': 3, 'grub': 3,
@@ -466,7 +463,7 @@ STACK_MAX = 64                  # bytes below the game's SP (0xC000 at the copy)
 SPAN = (659, 664)               # not-address: lines the hook takes: the original's copy takes 151,099 T at least
 CMP = hooklib.CMP               # R is left out: no code that runs in the game reads it (one LD A,R, never reached)
 HERO, FOE, EFFECT = (0, 10), (10, 20), (20, 21)
-VIEW, VTABLE = (40, 160), 0xB900        # lines of the view; its table: 15 x 32 pointers
+VIEW, VTABLE = (40, 160), S('local.var.view')        # lines of the view; its table: 15 x 32 pointers
 UPLOAD_SHOWN = 'upload into a shown pattern!'
 
 
@@ -589,7 +586,7 @@ def figures_of(v):
             r = v[S('local.var.records') + 20 * i:][:20].astype(int)
             if r[0] & 1:
                 x = r[5] + 256 * r[6] - x0 & 0xFFFF
-                s = x - 0x10000 if x & 0x8000 else x
+                s = x - 0x10000 if x & 0x8000 else x              # not-address: a word's sign bit
                 c = (x & 255) - (x & 128) * 2
                 q.append((c, int(r[2]), int(r[7]), 2 if who == 'effect' else 1, int(r[12] + 256 * r[13]), int(r[0] >> 1 & 1), c != s))
         if not q:
@@ -612,8 +609,8 @@ def figures_of(v):
 def wanted(v, outline=True):
     """-> (the sprite layer as `layer` gives it, the original's ink and clear masks over the view)"""
     np = _np()
-    out = np.zeros((192 + 256, 256 + 512), np.uint16)
-    ink, clear = np.zeros((192 + 256, 256 + 512), bool), np.zeros((192 + 256, 256 + 512), bool)
+    out = np.zeros((192 + 256, 2560), np.uint16)
+    ink, clear = np.zeros((192 + 256, 2560), bool), np.zeros((192 + 256, 2560), bool)
     for who, p, k, level, q in figures_of(v):
         x0, y0 = min(s[0] for s in q), min(s[1] for s in q)
         B = np.zeros((8 * max(s[1] + s[3] - y0 for s in q), 8 * max(s[0] + s[2] - x0 for s in q)), np.uint8)
@@ -635,7 +632,7 @@ def wanted(v, outline=True):
                     for u in range(3):
                         for z in range(3):
                             cell[8 * cy:8 * cy + 8, 8 * cx:8 * cx + 8] |= t[u:u + 8, z:z + 8]
-            at = slice(128 + 40 + 8 * y, 128 + 40 + 8 * y + 8 * n), slice(256 + 8 * c, 256 + 8 * c + 8 * w)
+            at = slice(128 + 40 + 8 * y, 128 + 40 + 8 * y + 8 * n), slice(1152 + 8 * c, 1152 + 8 * c + 8 * w)
             if at[0].stop <= 128 + 40 + 120 and at[0].start >= 0 and at[1].start >= 0:
                 clear[at] |= cell == 1
                 ink[at] = ink[at] & (cell == 0) | (b == 1)
@@ -644,12 +641,12 @@ def wanted(v, outline=True):
         F[~keep] = 0
         if not outline:
             F[F == ROLES[2]] = 0
-        y, x = 128 + 40 + 8 * y0 - 1, 256 + 8 * x0 - 1
+        y, x = 128 + 40 + 8 * y0 - 1, 1152 + 8 * x0 - 1
         if y < 0 or x < 0 or y + F.shape[0] > out.shape[0] or x + F.shape[1] > out.shape[1]:
             continue
         z = out[y:y + F.shape[0], x:x + F.shape[1]]
         z[F != 0] = np.where(F == 1, colour_of(k, 1), colour_of(k, 2))[F != 0]
-    cutout = lambda a: a[128:320, 256:512]
+    cutout = lambda a: a[128:320, 1152:1408]
     out, ink, clear = (cutout(a).copy() for a in (out, ink, clear))
     for a in (out, ink, clear):
         a[:VIEW[0]] = 0
@@ -1037,8 +1034,8 @@ def _unit_cases(chk, states, enough):
                     o = owners[n % len(owners)]
                     m[S('local.var.owner')], m[S('local.var.owner') + 1] = o & 255, o >> 8
                     m[S('local.var.world')] = (0, 40, 255)[n % 3]
-                    put_figure(m, 'hero', strips_of(v, 'hero', p), (14, 3, 29, 1)[n % 4], (4, 5)[n % 2], turned, n % 8 == 3)
-                    put_figure(m, 'foe', strips_of(v, 'foe', j % FOE_PICS), (16, 28, 2, 9, 30)[n % 5], 4, turned ^ (n >> 1 & 1), n % 15 == 7)
+                    put_figure(m, 'hero', strips_of(v, 'hero', p), (14, 3, 29, 1, -60, 14, 62)[n % 7], (4, 5)[n % 2], turned, n % 8 == 3)
+                    put_figure(m, 'foe', strips_of(v, 'foe', j % FOE_PICS), (16, 28, 2, 9, 30, -52, 70)[n * 3 % 7], 4, turned ^ (n >> 1 & 1), n % 15 == 7)
                     put_figure(m, 'effect', strips_of(v, 'effect', 1 + n % EFFECTS), (n * 5) % 33 - 1, 3 + n % 13, n >> 2 & 1, n % 11 == 0)
                     run(pc, R, bytes(m[BASE_AT:]), banks, bank, AT_LINES[n % len(AT_LINES)])
 
@@ -1060,6 +1057,7 @@ NEGATIVES = (       # rule -> {label or (label, offset): bytes} written over the
     ('strips shown that the original drops', {'neg_cut': b'\0' * 3}),
     ('a severed head not in its owner\'s colour', {'neg_owner': b'\0' * 3}),
     ('a line too low', {('neg_y', 1): b'\x39'}),
+    ('a figure far outside comes in at the other side', {'neg_far': b'\0' * 3}),
     ('the colour of the figure before', {'neg_kind': b'\0'}),
     ('sprites stay on the blackened view', {('e_black', 3): b'\x01'}),
     ('the memory slot not put back', {('x_view', 15): bytes((HOOK_PAGE,))}),

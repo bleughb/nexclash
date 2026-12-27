@@ -451,7 +451,10 @@ tile:   ld e,(hl)
         jr .x
 .minus: or a
         sbc hl,de
-.x:     ld a,(v_attr2)
+.x:     ld a,h                                  ; a sprite's place is 9 bits: one far outside the view would come in again
+        cp 2
+.neg_far: jp nc,.away
+        ld a,(v_attr2)
         bit 0,h
         jr z,.x8
         inc a
@@ -511,6 +514,13 @@ tile:   ld e,(hl)
         outinb
         ENDR
         pop hl
+        ret
+.away:  pop hl
+        inc hl
+        inc hl
+        ld a,(v_left)
+        inc a
+        ld (v_left),a
         ret
 .lines: ld d,KEEP >> 8
         ld b,16
@@ -588,6 +598,7 @@ code_end:
 ; places the broken builds of the tests write to
 neg_clean EQU h_view.neg_clean
 neg_beam EQU below.neg_beam
+neg_far EQU tile.neg_far
 neg_time EQU rest.neg_time
 neg_half EQU figures.neg_half
 neg_her EQU figures.neg_her

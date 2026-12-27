@@ -20,7 +20,7 @@
    "name": "local.isr.vector",
    "addr": "0xBDBD",
    "kind": "data",
-   "bytes": "c3aaa0",
+   "bytes": "c3aaa000",
    "note": "JP 0xA0AA: where the interrupt vector leads; its operand is the hook's while it runs"
   },
   {
@@ -159,6 +159,138 @@
    "kind": "value",
    "value": "0xCC56",
    "note": "4 bytes a strip pair, in the level's bank"
+  },
+  {
+   "name": "local.owner.dinosaur",
+   "kind": "value",
+   "value": "0xF749",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.savage",
+   "kind": "value",
+   "value": "0xF852",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.bird",
+   "kind": "value",
+   "value": "0xF942",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.ape",
+   "kind": "value",
+   "value": "0xFA06",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.vulture",
+   "kind": "value",
+   "value": "0xFAC4",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.lizard",
+   "kind": "value",
+   "value": "0xFB78",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.beast",
+   "kind": "value",
+   "value": "0xF823",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.swordsman",
+   "kind": "value",
+   "value": "0xF93C",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.hunchback",
+   "kind": "value",
+   "value": "0xFA2B",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.grub",
+   "kind": "value",
+   "value": "0xFAE7",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.mushroom",
+   "kind": "value",
+   "value": "0xFBAE",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.scorpion",
+   "kind": "value",
+   "value": "0xFC8C",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.pit_monster",
+   "kind": "value",
+   "value": "0xF407",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.fat_man",
+   "kind": "value",
+   "value": "0xF4DC",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.crawler",
+   "kind": "value",
+   "value": "0xF5D3",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.snake",
+   "kind": "value",
+   "value": "0xF698",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.eye",
+   "kind": "value",
+   "value": "0xF756",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.dwarf",
+   "kind": "value",
+   "value": "0xF834",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.claw_beast",
+   "kind": "value",
+   "value": "0xF6DD",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.demon",
+   "kind": "value",
+   "value": "0xF7B8",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.owner.drax",
+   "kind": "value",
+   "value": "0xF8DF",
+   "note": "creature data, in the level's bank"
+  },
+  {
+   "name": "local.var.view",
+   "kind": "value",
+   "value": "0xB900",
+   "note": "the view table: 15 x 32 addresses of 9-byte cells"
   }
  ]
 }
