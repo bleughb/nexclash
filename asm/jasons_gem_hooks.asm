@@ -192,7 +192,7 @@ spd_f8: EOUT D_END
 b_clr:  BIN
         xor a
 .f:     push af
-        call hide
+        call hide_sprites
         pop af
         inc a
         cp NFIG
@@ -202,7 +202,7 @@ neg_clr: call flush
 
 b_off:  BIN
         ld a,F_MAN
-        call hide
+        call hide_sprites
 neg_off: call flush
         BOUT D_OFF
 
@@ -210,7 +210,7 @@ neg_off: call flush
 figure:                         ; A = figure, HL = screen byte, C = start pixel bit, DE = graphic
         ld (V_F),a
         push hl
-        call hide               ; its four sprites off; IX = its shadow
+        call hide_sprites               ; its four sprites off; IX = its shadow
         pop hl
         ld a,h                  ; a place outside the pixel area (the game XORs off the screen too): hidden
         sub SCR_HI
@@ -318,7 +318,7 @@ shadow:                         ; A = figure -> HL = its shadow attributes (FBYT
         inc h
         ret
 
-hide:                           ; A = figure: its sprites off in the shadow; IX = the shadow. Keeps BC, DE
+hide_sprites:                   ; A = figure: its sprites off in the shadow; IX = the shadow. Keeps BC, DE
         call shadow
         push hl
         pop ix
