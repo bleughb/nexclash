@@ -4,16 +4,18 @@ games/international_match_day.md; hooks: asm/international_match_day_hooks.asm; 
 docs/sites/international_match_day.json.
 
 The game draws each figure by XOR straight to the screen, old and new image in one pass, and repaints the colour cells
-under it. The build makes those stores NOPs and hooks the draw (e_pl: the new image as 2 x 2 4-bit patterns), the
+under it. The build makes those stores NOPs and hooks the draw (e_pl: the record's picture from the build's library), the
 ball draw (e_ball), the match loop after its draws (e_commit: sprites in depth order) and the match loop's exit
-(e_exit: all hidden). Hooks live in alt ROM image 1 and map their own RAM page at MMU3 with interrupts on (the IM 2
-handler never touches 0x6000-0x7FFF). The engine brings its own verify and boot check (the generic ones are 48K only).
+(e_exit: all hidden). The library holds every picture of the game's two tables as 4-bit tiles with body, inside, outline
+and socks as palette entries of their own, one copy a team; a palette row for each (team, strip, socks) in play. Hooks
+live in alt ROM image 1 and map their own RAM page at MMU3 with interrupts on (the IM 2 handler never touches
+0x6000-0x7FFF). The engine brings its own verify and boot check (the generic ones are 48K only).
 """
 import collections
 import hashlib
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, sitetable, simrun, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, simrun, visiblecheck
 
 ENGINE = 'international_match_day'
 T = sitetable.load(ENGINE)
@@ -29,6 +31,7 @@ BALL_LO, BALL_HI = S('local.ball.loop'), S('local.ball.end')
 RECS, ROWS = S('figure.table'), S('local.draw.rows')
 B_SCR, S_SCR = S('local.ball.screen'), S('local.shadow.screen')
 B_GFX, S_GFX = S('local.ball.gfx'), S('local.shadow.gfx')
+PICS, ARMS, BALL_IMG, SCROLL = S('picture.table'), S('arms.table'), S('local.ball.image'), S('local.scroll')
 TAIL = S('start.tail')
 TAIL_N = 60                             # not-address: the tail's free bytes (write-first in the recording and a free run)
 NOPS_WANT = {'xor': (0x12, 32), 'cell': (0x77, 6), 'ball': (0x12, 4)}   # not-address: opcode and store count per range
@@ -37,15 +40,20 @@ ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K page
 STPAGE, ST_BANK, GAMEPAGE = 26, 13, 11  # not-address: hook RAM page (asm STPAGE), its bank, MMU3's game page
 ST = 0x6000                             # not-address: MMU3's window (asm ST)
 ST_N = 0x2000                           # not-address: the page's size
-FIG, ENT, NENT, NFIG = 0x20, 8, 19, 17  # not-address: entry table offset in the page, entry size, entries, figures
+FIG, ENT, NENT, NFIG = 0x400, 32, 19, 17        # not-address: entry table offset in the page, entry size, entries, figures
 BALL_E, SHAD_E = 17, 18                 # not-address: ball and shadow entries
-E_SHOWN, V_BAD = 7, 22                  # not-address: entry field, hook RAM offset (asm)
-TSMR = 0x200                            # not-address: span tables in the page (asm TSMR, TSML = TSMR + 256)
-TSML = TSMR + 256
-NIBT = 0x800                            # not-address: nibble tables in the page (asm NIBT): ink i at + 0x200 i
-CPTR, CACHE_A, CACHE_B = 0x100, 0x430, 0x1C00   # not-address: image cache pointers and areas in the page (asm CPTR)
-SOLB, SOLS = 0x1800, 0x1A00           # not-address: solid nibble tables (asm SOLB, SOLS): the ball, the shadow
-PTGT = 0x140                            # not-address: pace targets in the page (asm PTGT)
+E_SHOWN, V_BAD, V_TOFF, V_TBALL = 3, 22, 28, 30  # not-address: entry field, hook RAM offsets (asm)
+PTGT, KIDX, BIDX, ROWK, ULA8, KBASE = 0x140, 0x200, 0x300, 0x380, 0x390, 0x3A0   # not-address: tables in the page (asm)
+DESC, DLEN = 0x800, 12                  # not-address: picture descriptions in the page (asm DESC)
+LIB_PAGE = 28                           # not-address: the picture library's first page (asm LIBPAGE)
+NPIC, NLEGS, NARMS, NROWS = 116, 72, 18, 12      # not-address: whole pictures, legs, raised arms, palette rows (asm)
+PROWS, AROWS, LROWS = 28, 18, 14        # not-address: rows of a picture, of raised arms, of the legs under them
+BODY, INSIDE, OUTLINE, SOCKS = 1, 2, 3, 4        # not-address: palette entries of every figure's row
+SHIRT = 18                              # not-address: a picture's rows above the legs: slits of 1 or 2 pixels there are inside
+TEAMS = ('team_1', 'team_2')
+INK8 = (0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)      # not-address: the eight bright inks as RRRGGGBB
+LINE8 = (0xFF, 0, 0, 0, 0, 0, 0, 0)     # not-address: strip ink -> colour of inside and outline: black, white in a black strip
+FREE11 = (0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF, 0x92, 0x02, 0x88, 0xFA)      # not-address: entries 5-15, for painting
 T_LINE = 228                            # not-address: T a video line, 128K timing
 # The original's time of the XOR draw (local.xor.dispatch to its return) and of the ball draw, T at 3.5 MHz: the mean over
 # the recording's first 9000 frames (19,861 draws, 3,450 ball draws, interrupts inside them included), by dispatch
@@ -53,8 +61,6 @@ T_LINE = 228                            # not-address: T a video line, 128K timi
 DRAW_T = {(1, 0): 2844, (1, 1): 3133, (2, 0): 5143, (2, 1): 5786, (3, 0): 6595, (3, 1): 7144, (4, 0): 5741,
           (4, 1): 6682, (5, 0): 7349, (5, 1): 9068, (6, 0): 6900, (6, 1): 7969}
 BALL_T = (1968, 2056)                   # shadow not shown, shown
-FILLN, SOCKROW, BALLINK, SHADINK = 9, 24, 8, 1   # not-address: pixel values and the socks rows (asm)
-NSETS = 31                              # not-address: figure pattern sets (asm)
 REC = 27                                # not-address: bytes a figure record
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
@@ -108,18 +114,111 @@ def nop_sites(peek):
     return out
 
 
-def nib_tables():
-    """{ink: (pixels 0-1 page, pixels 2-3 page)}: index = 4 image bits (high nibble) and their 4 span bits (low);
-    a pixel is 1 + ink where the image bit is set, FILLN inside the span, else 0 (asm NIB4)."""
-    out = {}
-    for ink in range(8):
-        a, b = bytearray(256), bytearray(256)
-        for idx in range(256):
-            bb, ss = idx >> 4, idx & 15
-            nib = [1 + ink if bb >> (3 - j) & 1 else FILLN if ss >> (3 - j) & 1 else 0 for j in range(4)]
-            a[idx], b[idx] = nib[0] << 4 | nib[1], nib[2] << 4 | nib[3]
-        out[ink] = (bytes(a), bytes(b))
+# ---- the picture library -------------------------------------------------------------------------------------------------
+
+def _bits(get, a, rows):
+    """A picture of rows x 2 bytes -> {(x, y)} of its set dots, y from the top."""
+    return {(x, y) for y in range(rows) for x in range(16) if (get(a + 2 * y) << 8 | get(a + 2 * y + 1)) >> (15 - x) & 1}
+
+
+def inside(body, shirt):
+    """The dots inside a figure: what no way leads to from around it (up, down, left, right). Above row `shirt` a slit of one
+    or two dots between body dots of its row, or one dot between two of its column, is a drawn line, not a gap: closed.
+    Below it (the legs) an open gap stays a gap: see-through."""
+    if not body:
+        return set()
+    xs, ys = [x for x, _ in body], [y for _, y in body]
+    x0, x1, y0, y1 = min(xs) - 1, max(xs) + 1, min(ys) - 1, max(ys) + 1
+    box = {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)}
+    slit = {(x, y) for x, y in box - body if y < shirt and (
+        (x, y - 1) in body and (x, y + 1) in body
+        or any((x - k - 1, y) in body and (x - k + w, y) in body for w in (1, 2) for k in range(w)))}
+    wall, seen, todo = body | slit, {(x0, y0)}, [(x0, y0)]
+    while todo:
+        x, y = todo.pop()
+        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if q in box and q not in seen and q not in wall:
+                seen.add(q)
+                todo.append(q)
+    return box - seen - body
+
+
+def parts(body, solid, socks=1000):     # not-address: no row is 1000
+    """-> {(x, y): palette entry} of a figure: socks from row `socks` down."""
+    out = {d: OUTLINE for d in figoutline.outline(body | solid)}
+    out.update({d: INSIDE for d in solid})
+    out.update({(x, y): SOCKS if y >= socks else BODY for x, y in body})
     return out
+
+
+def _tile(px, ox, oy):
+    dot = lambda x, y: px.get((ox + x, oy + y), 0)       # noqa: E731
+    return bytes(dot(x, y) << 4 | dot(x + 1, y) for y in range(16) for x in range(0, 16, 2))
+
+
+class Library:
+    """Every picture of the two tables, cut into 16 x 16 tiles round its own dots (outline included).
+    pix[i]: {(x, y): entry}, x from the picture's left column, y from its bottom row (0; above it below 0); desc: the
+    hooks' descriptions; tiles: one team's tiles; i = 0-115 whole pictures, 116-187 legs, 188-205 raised arms."""
+
+    def __init__(self, peek):
+        P = [_bits(peek, PICS + 2 * PROWS * p, PROWS) for p in range(NPIC)]
+        self.body = [{(x, y - PROWS + 1) for x, y in b} for b in P]
+        self.arms = [_bits(peek, ARMS + 2 * AROWS * q, AROWS) for q in range(NARMS)]
+        sock = PROWS - 8                         # not-address: the game paints the bottom colour cell in the socks' ink
+        whole = [parts(P[p], inside(P[p], SHIRT), sock) for p in range(NLEGS)]
+        for p in range(NLEGS, NPIC, 2):          # a dive: two halves side by side, one picture
+            b = P[p] | {(x + 16, y) for x, y in P[p + 1]}
+            px = parts(b, inside(b, PROWS))
+            cut = 99 if not P[p + 1] else -99 if not P[p] else 16   # not-address: an empty half: all of it to the other
+            whole += [{d: v for d, v in px.items() if d[0] < cut}, {(x - 16, y): v for (x, y), v in px.items() if x >= cut}]
+        top = PROWS - LROWS
+        legs = []
+        for p in range(NLEGS):
+            low = parts({d for d in P[p] if d[1] >= top}, {d for d in inside(P[p], SHIRT) if d[1] >= top}, sock)
+            legs.append({d: v for d, v in low.items() if d[1] >= top})       # the raised arms' last row lies above
+        self.pix = [{(x, y - PROWS + 1): v for (x, y), v in px.items()} for px in whole + legs]
+        self.pix += [{(x, y - AROWS - LROWS + 1): v for (x, y), v in parts(b, inside(b, SHIRT)).items()} for b in self.arms]
+        tiles, self.places, desc = [], [], bytearray()
+        for px in self.pix:
+            here, first = [], len(tiles)
+            if px:
+                x0, x1 = min(x for x, _ in px), max(x for x, _ in px)
+                y0, y1 = min(y for _, y in px), max(y for _, y in px)
+                for oy in range(y0, y1 + 1, 16):
+                    for ox in range(x0, x1 + 1, 16):
+                        t = _tile(px, ox, oy)
+                        if any(t):
+                            here.append((ox, oy, len(tiles)))
+                            tiles.append(t)
+            if len(here) > 4 or any(ox < -1 or oy > 0 for ox, oy, _ in here):
+                raise ValueError('a picture does not fit its sprites')
+            self.places.append(here)
+            d = bytes([len(here)]) + first.to_bytes(2, 'little') + b'\0' + b''.join(bytes([ox + 1, -oy]) for ox, oy, _ in here)
+            desc += d.ljust(DLEN, b'\0')
+        self.count, self.desc = len(tiles), bytes(desc)
+        ball = {(x, y) for y in range(5) for x in range(8) if peek(BALL_IMG - 9 + 2 * y) >> (7 - x) & 1}     # not-address: 5 rows
+        small = [ball_row(peek, k) for k in range(3)]
+        self.ball, self.small = ball, small
+        tiles = 2 * tiles + [_tile(parts(ball, set()), -1, -1)] + [_tile({d: BODY for d in b}, -1, -1) for b in small]
+        self.tiles = b''.join(tiles)
+        n = hwaddr.BANK_SIZE
+        self.banks = {LIB_PAGE // 2 + i: self.tiles[n * i:n * (i + 1)].ljust(n, b'\0') for i in range((len(self.tiles) + n - 1) // n)}
+
+
+def ball_row(peek, k):
+    """Shadow k at shift 0: 0 the ball's own bottom row, 1 and 2 the smaller ones."""
+    return {(x, 0) for x in range(8) if peek(BALL_IMG + 2 * k - 1) >> (7 - x) & 1}
+
+
+_LIBRARY = {}
+
+
+def library(peek):
+    key = bytes(peek(a) for a in range(PICS, ARMS + 2 * AROWS * NARMS)) + bytes(peek(a) for a in range(BALL_IMG - 9, BALL_IMG + 5))
+    if key not in _LIBRARY:
+        _LIBRARY[key] = Library(peek)
+    return _LIBRARY[key]
 
 
 def targets():
@@ -133,38 +232,32 @@ def targets():
     return out
 
 
-def state_page():
-    """The hook RAM page as the build loads it: entries hidden, image caches empty, span, nibble and solid tables, pace targets."""
+def state_page(lib, lost=()):
+    """The hook RAM page as the build loads it: entries hidden, tables, pace targets, the library's descriptions."""
     p = bytearray(ST_N)
     for k in range(NENT):
         p[FIG + k * ENT + E_SHOWN] = 0xFF
-    for x in range(256):
-        r = l = x
-        for s in (1, 2, 4):
-            r |= r >> s
-            l = (l | l << s) & 0xFF
-        p[TSMR + x], p[TSML + x] = r, l
-    for ink, (a, b) in nib_tables().items():
-        p[NIBT + 0x200 * ink:NIBT + 0x200 * ink + 256] = a
-        p[NIBT + 0x200 * ink + 256:NIBT + 0x200 * ink + 512] = b
-    for k in range(NFIG):                 # each figure's image cache (asm CPTR), marked empty
-        a = CACHE_A + 88 * k if k < 11 else CACHE_B + 88 * (k - 11)
-        p[CPTR + 2 * k:CPTR + 2 * k + 2] = (ST + a).to_bytes(2, 'little')
-        p[a] = 0xFF
+    p[V_TOFF:V_TOFF + 2], p[V_TBALL:V_TBALL + 2] = lib.count.to_bytes(2, 'little'), (2 * lib.count).to_bytes(2, 'little')
     for i, v in enumerate(targets()):
         p[PTGT + 2 * i:PTGT + 2 * i + 2] = v.to_bytes(2, 'little')
-    for page, ink in ((SOLB, BALLINK), (SOLS, SHADINK)):
-        for idx in range(256):
-            nib = [ink if (idx >> 4 | idx) >> (3 - j) & 1 else 0 for j in range(4)]
-            p[page + idx], p[page + 256 + idx] = nib[0] << 4 | nib[1], nib[2] << 4 | nib[3]
+    p[KIDX:KIDX + 256] = b'\xFF' * 256
+    for k in range(NFIG):
+        p[KIDX + (REC * k & 255)] = 0xFF if k in lost else k
+    for shift in range(8):
+        for k in range(3):
+            p[BIDX + 14 * shift + 2 * k] = shift | k << 4            # not-address: 14 bytes an image of the ball
+    p[ROWK:ROWK + NROWS] = b'\xFF' * NROWS
+    p[ULA8:ULA8 + 16] = bytes(INK8) + bytes(LINE8)
+    p[KBASE:KBASE + 22] = bytes(FREE11) * 2
+    p[DESC:DESC + len(lib.desc)] = lib.desc
     return bytes(p)
 
 
 class Patch:
     name = 'International Match Day: players, keeper, ball and shadow -> hardware sprites (alt ROM hooks, MMU3 hook RAM, XOR stores NOPed)'
 
-    def __init__(self, hooks=True, rom_code=None, keep_stores=False):
-        self.hooks = hooks
+    def __init__(self, hooks=True, rom_code=None, keep_stores=False, lost=(), spoil=None):
+        self.hooks, self.lost, self.spoil, self.lib = hooks, lost, spoil, None
         self.prof = load_profile() if hooks else None
         self.rom_code = (rom_code or bytes.fromhex(self.prof['hooks']['rom'])) if hooks else b''
         self.syms = {k: int(v, 16) for k, v in self.prof['hooks']['syms'].items()} if hooks else {}
@@ -211,7 +304,15 @@ class Patch:
                 ram[a - hwaddr.SCREEN:a - hwaddr.SCREEN + len(new)] = new
             snap.banks[5] = bytes(ram[:BANK_N])
             snap.banks[2] = bytes(ram[BANK_N:2 * BANK_N])
-            self.extra_banks[ST_BANK] = state_page() + bytes(ST_N)
+            top = snap.banks[0]
+            self.lib = library(lambda a: top[a - 0xC000] if a >= 0xC000 else ram[a - hwaddr.SCREEN])     # not-address: bank 0's place
+            self.page0 = state_page(self.lib, self.lost)
+            self.extra_banks[ST_BANK] = self.page0 + bytes(ST_N)
+            self.tiles = bytearray(self.lib.tiles)
+            if self.spoil:                              # a negative control's damage
+                self.spoil(self.lib, self.tiles)
+            n = BANK_N
+            self.extra_banks.update({b: bytes(self.tiles[n * i:n * (i + 1)]).ljust(n, b'\0') for i, b in enumerate(sorted(self.lib.banks))})
         self.extra_banks[ALT_BANK] = self.page + self.altrom_low[1]
 
 
@@ -237,43 +338,60 @@ def alt_of(patch):
 
 
 class Ns:
-    """The Next side that lasts from event to event: sprites, patterns, NextRegs, the hook RAM page."""
+    """The Next side that lasts from event to event: sprites, patterns, palette, NextRegs, the hook RAM page."""
 
     def __init__(self, patch):
         self.attrs = [[0] * 5 for _ in range(128)]
         self.pattern = bytearray(16384)         # not-address: size, mask or offset
         self.nr = {7: 0, 0x15: 0}
-        self.page = bytearray(state_page())
+        self.page = bytearray(patch.page0)
+        self.lib = patch.tiles
+        self.pal = [0] * 224 + list(patch.stub_extra[-32:])      # not-address: rows 14 and 15 from the loader's setup
         self.pace = collections.Counter()
 
     def copy(self):
         q = Ns.__new__(Ns)
         q.attrs = [list(a) for a in self.attrs]
         q.pattern, q.nr, q.page = bytearray(self.pattern), dict(self.nr), bytearray(self.page)
+        q.lib, q.pal = self.lib, list(self.pal)
         q.pace = collections.Counter()
         return q
 
 
 class _Next(hooklib.NextModel):
-    """NextModel plus MMU3: the hook RAM page swapped into the simulator's 0x6000-0x7FFF while mapped."""
+    """NextModel plus MMU3 (the hook RAM page and the library's pages in the simulator's 0x6000-0x7FFF) and the sprite palette."""
 
     def __init__(self, sim, ns, **kw):
         hooklib.NextModel.__init__(self, sim, **kw)
-        self.ns, self.mapped, self.under, self.bad = ns, False, None, []
+        self.ns, self.at3, self.under, self.bad = ns, GAMEPAGE, None, []
+
+    @property
+    def mapped(self):
+        return self.at3 != GAMEPAGE
 
     def nextreg(self, reg, v):
+        ns = self.ns
         if reg == 0x53:                         # not-address: NextReg MMU3
-            m = self.sim.memory
-            if v == STPAGE and not self.mapped:
+            m, was = self.sim.memory, self.at3
+            if was == GAMEPAGE:
                 self.under = bytes(m[ST:ST + ST_N])
-                m[ST:ST + ST_N] = self.ns.page
-                self.mapped = True
-            elif v == GAMEPAGE and self.mapped:
-                self.ns.page[:] = m[ST:ST + ST_N]
+            elif was == STPAGE:
+                ns.page[:] = m[ST:ST + ST_N]
+            n = ST_N * (v - LIB_PAGE)
+            if v == STPAGE and was != STPAGE:
+                m[ST:ST + ST_N] = ns.page
+            elif v == GAMEPAGE and was == STPAGE:
                 m[ST:ST + ST_N] = self.under
-                self.mapped = False
+            elif was == STPAGE and 0 <= n < len(ns.lib):
+                m[ST:ST + ST_N] = bytes(ns.lib[n:n + ST_N]).ljust(ST_N, b'\0')
             else:
-                self.bad.append((v, self.mapped))
+                self.bad.append((v, was))
+            self.at3 = v
+        elif reg == 0x41:                       # not-address: NextReg palette value
+            if ns.nr.get(0x43, 0) != 0x20:      # not-address: sprite palette, auto-increment
+                self.bad.append(('palette', ns.nr.get(0x43)))
+            i = self.nr.get(0x40, 0)            # not-address: NextReg palette index
+            ns.pal[i], self.nr[0x40] = v, i + 1 & 255
         hooklib.NextModel.nextreg(self, reg, v)
 
 
@@ -381,63 +499,71 @@ def _y_of(a):
     return ((a >> 8) & 7) | ((a >> 2) & 0x38) | (((a >> 8) << 3) & 0xC0)
 
 
-def _span(bits):
-    """bits: list of 0/1 left to right -> 1 from the first to the last set bit."""
-    on = [i for i, b in enumerate(bits) if b]
-    return [1 if on and on[0] <= i <= on[-1] else 0 for i in range(len(bits))]
+def team_of(mem, k):
+    """The team whose library a record shows (asm .tk)."""
+    if k < 16:                                  # not-address: a record's number
+        return k >> 3
+    return 1 if (mem[RECS + 14] ^ mem[RECS + REC * k + 14]) & 7 else 0
 
 
-def figure_image(mem, ix, hl):
-    """The new image the draw at local.draw.call shows for record IX: (key, {(x, y): pixel}) or None (no column on screen).
-    The image's last byte: the record's buffer +20 (bit 5 of +0 clear) or +22 (set); on the bottom-edge path (bit 6 set)
-    the copy the game rebuilt and hands the draw in HL (proved on the whole recording's draws)."""
+def place(mem, ix):
+    """(x of the picture's left column, y of its bottom row) on the screen, from the record."""
+    x = (mem[ix + 5] | mem[ix + 6] << 8) - 8 - (mem[SCROLL] | mem[SCROLL + 1] << 8) & 0xFFFE
+    return x - 0x10000 if x & 0x8000 else x, mem[ix + 7] + 40        # not-address: the view's first row
+
+
+def game_dots(mem, ix, hl):
+    """The dots of the new image the draw at local.draw.call puts on the screen for record IX, from the game's own buffer: its
+    last byte is the record's +20 (bit 5 of +0 clear) or +22 (set); on the bottom-edge path (bit 6 set) the copy the game
+    rebuilt and hands the draw in HL, less the columns cut at the right (proved on the whole recording's draws)."""
     rec = mem[ix:ix + REC]
-    cols = rec[2]
-    if not cols:
-        return None
-    a = rec[8] | rec[9] << 8
-    yb, col = _y_of(a), a & 31
+    cols, a = rec[2], rec[8] | rec[9] << 8
+    col, rows = a & 31, min(mem[ROWS] & 127, 32)
     left = col - 2 if cols < 3 and col < 16 else col - (cols - 1)
-    rows = min(mem[ROWS] & 127, 32)
-    p = hl if rec[0] & 0x40 else (rec[22] | rec[23] << 8) if rec[0] & 0x20 else (rec[20] | rec[21] << 8)
-    inks, inkk = 1 + (rec[14] & 7), 1 + (rec[15] & 7)
-    out = {}
-    for r in range(rows):
-        cr = 31 - r
-        bits = []
-        for j in (2, 1, 0):
-            b = mem[(p - 3 * r - j) & 0xFFFF]
-            bits += [(b >> (7 - i)) & 1 for i in range(8)]
-        sp = _span(bits)
-        ink = inkk if cr >= SOCKROW else inks
-        for i in range(24):
-            v = ink if bits[i] else FILLN if sp[i] else 0
-            if v:
-                out[(left * 8 + i, yb - r)] = v
-    return yb, out
+    yb = rec[7] + 40                            # not-address: the view's first row
+    if rec[0] & 0x40:
+        p = hl + (3 - cols if cols < 3 and col >= 16 else 0)
+        rows, yb = rows - (yb - _y_of(a)), _y_of(a)
+    else:
+        p = (rec[22] | rec[23] << 8) if rec[0] & 0x20 else (rec[20] | rec[21] << 8)
+    return {(left * 8 + 8 * j + i, yb - r) for r in range(rows) for j in range(3) for i in range(8)
+            if mem[p - 3 * r - 2 + j & 0xFFFF] >> (7 - i) & 1}
 
 
-def small_image(mem, scr, gfx, rows, ink):
+def on_screen(dots):
+    return {d for d in dots if 0 <= d[0] < 256 and 0 <= d[1] < 192}          # not-address: the screen in pixels
+
+
+def figure_image(lib, mem, ix):
+    """What the sprites must show for record IX: (key, {(x, y): (entry, colour)}, picture) or None (nothing on the screen)."""
+    rec = mem[ix:ix + REC]
+    if not rec[2]:
+        return None
+    x0, yb = place(mem, ix)
+    p, q = rec[3], rec[16]
+    px = dict(lib.pix[NPIC + NLEGS + q], **{}) if rec[0] & 1 else {}
+    px.update(lib.pix[NPIC + p if rec[0] & 1 else p])
+    s, line = INK8[rec[14] & 7], LINE8[rec[14] & 7]
+    rgb = {BODY: s, INSIDE: line, OUTLINE: line, SOCKS: INK8[rec[15] & 7]}
+    return yb, {(x0 + x, yb + y): (v, rgb[v]) for (x, y), v in px.items()}, (p, x0)
+
+
+def small_image(mem, scr, gfx, rows, shadow):
+    """The ball or its shadow from the game's own shifted image, the ball with its outline."""
     a = mem[scr] | mem[scr + 1] << 8
     if not hwaddr.SCREEN <= a < hwaddr.ATTR:
         return None
     p = mem[gfx] | mem[gfx + 1] << 8
     yb, left = _y_of(a), (a & 31) - 1
-    out = {}
-    for r in range(rows):
-        bits = []
-        for j in (1, 0):
-            b = mem[(p - 2 * r - j) & 0xFFFF]
-            bits += [(b >> (7 - i)) & 1 for i in range(8)]
-        sp = _span(bits)
-        for i in range(16):
-            if bits[i] or sp[i]:
-                out[(left * 8 + i, yb - r)] = ink
-    return yb, out
+    body = {(left * 8 + 8 * j + i, yb - r) for r in range(rows) for j in (0, 1) for i in range(8)
+            if mem[p - 2 * r - 1 + j & 0xFFFF] >> (7 - i) & 1}
+    if shadow:
+        return yb, {d: (BODY, 0) for d in body}, None
+    return yb, {d: (v, 0xFF if v == BODY else 0) for d, v in parts(body, set()).items()}, None
 
 
 def composite(model):
-    """model: {entry: (key, pixels)} -> {(x, y): pixel} on the screen, in the build's depth order."""
+    """model: {entry: (key, pixels, picture)} -> {(x, y): (entry, colour)} on the screen, in the build's depth order."""
     order = []
     if SHAD_E in model:
         order.append(SHAD_E)
@@ -447,14 +573,12 @@ def composite(model):
     order += sorted((k for k in model if k != SHAD_E), key=lambda k: (keys[k], k))
     out = {}
     for k in order:
-        for (x, y), v in model[k][1].items():
-            if 0 <= x < 256 and 0 <= y < 192:             # not-address: the screen in pixels
-                out[(x, y)] = v
-    return out
+        out.update(model[k][1])
+    return {d: v for d, v in out.items() if 0 <= d[0] < 256 and 0 <= d[1] < 192}       # not-address: the screen in pixels
 
 
 def sprite_pixels(ns):
-    """{(x, y): pixel} of the shown sprites on the screen (sprite 127 in front)."""
+    """{(x, y): (entry, colour)} of the shown sprites on the screen (sprite 127 in front)."""
     out = {}
     if not ns.nr.get(0x15, 0) & 1:
         return out
@@ -462,82 +586,109 @@ def sprite_pixels(ns):
         if not a[3] & 0x80:
             continue
         X, Y = a[0] | (a[2] & 1) << 8, a[1] | (a[4] & 1) << 8
-        base = (a[3] & 63) * 256 + (128 if a[4] & 0x40 else 0)
-        for j in range(16):
-            for i in range(16):
-                b = ns.pattern[(base + j * 8 + i // 2) & 0x3FFF]
-                v = (b >> 4 if not i & 1 else b) & 15
-                px, py = ((X + i) & 511) - 32, ((Y + j) & 511) - 32
-                if v and 0 <= px < 256 and 0 <= py < 192:   # not-address: the screen in pixels
-                    out[(px, py)] = v
+        base, row = (a[3] & 63) * 256 + (128 if a[4] & 0x40 else 0), a[2] & 0xF0
+        for n, b in enumerate(ns.pattern[base:base + 128]):
+            if b:
+                y = ((Y + (n >> 3)) & 511) - 32
+                for i, v in ((0, b >> 4), (1, b & 15)):
+                    x = ((X + 2 * (n & 7) + i) & 511) - 32
+                    if v and 0 <= x < 256 and 0 <= y < 192:      # not-address: the screen in pixels
+                        out[(x, y)] = v, ns.pal[row + v]
     return out
 
 
-def model_event(model, kind, mem, R):
-    """The design's model of the shown figures, updated at an event (before the code runs: the draw's inputs)."""
+def model_event(lib, model, kind, mem, R):
+    """The design's model of the shown figures, updated at an event (before the code runs: the draw's inputs).
+    -> the difference between the library's drawing and the dots the game itself draws (0)."""
     if kind == 'p':
         ix = R[8] << 8 | R[9]
         d = ix - RECS
         if 0 <= d < NFIG * REC and not d % REC:
-            img = figure_image(mem, ix, R[6] << 8 | R[7])
+            img = figure_image(lib, mem, ix)
             if img is None:
                 model.pop(d // REC, None)
             else:
                 model[d // REC] = img
+                return len(on_screen(game_dots(mem, ix, R[6] << 8 | R[7])) ^ on_screen(k for k, v in img[1].items() if v[0] in (BODY, SOCKS)))
     elif kind == 'x':
         model.clear()
+    return 0
 
 
 def model_ball(model, mem):
-    for k, scr, gfx, rows, ink in ((BALL_E, B_SCR, B_GFX, 5, BALLINK), (SHAD_E, S_SCR, S_GFX, 1, SHADINK)):
-        img = small_image(mem, scr, gfx, rows, ink)
+    for k, scr, gfx, rows in ((BALL_E, B_SCR, B_GFX, 5), (SHAD_E, S_SCR, S_GFX, 1)):
+        img = small_image(mem, scr, gfx, rows, k == SHAD_E)
         if img is None:
             model.pop(k, None)
         else:
             model[k] = img
 
 
+def bare_figures(model, ns):
+    """Figures with a dot on the screen that have no sprite shown."""
+    on = ns.nr.get(0x15, 0) & 1
+    return [k for k, v in model.items() if not (on and ns.page[FIG + ENT * k]) and on_screen(v[1])]
+
+
+def split_dives(model):
+    """1 when a diving keeper's two halves do not lie side by side (the outline is drawn for the two together)."""
+    b = model.get(16)
+    if not b or b[2][0] < NLEGS:
+        return 0
+    p, x = b[2]
+    mates = [v for k, v in model.items() if k < 16 and v[2][0] == p ^ 1]
+    return int(not any(v[0] == b[0] and v[2][1] - x == (16 if v[2][0] & 1 else -16) for v in mates)) if mates else 0
+
+
 # ---- verify ---------------------------------------------------------------------------------------------------------------
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
-    """Replay the original (C simulator); at every hook site run original and patched from the same state and compare
-    registers (R included) and memory; at each commit compare the shown sprites' pixels with the design's model of the
-    figures drawn. -> (Counter, examples[, states]); failures end in '!'."""
-    from . import rzx as RZ
-    c = collections.Counter()
-    ex = collections.defaultdict(list)
-    alt = alt_of(patch)
-    Sim = _rw()
-    ns = Ns(patch)
-    SITE_BYTES.clear()
-    for a, old, new in patch.sites:
-        SITE_BYTES.update(range(a, a + len(new)))
-    states, model, hits = [], {}, collections.Counter()
-    st = {'frame': 0}
-    fr = collections.Counter()
-    pace = collections.defaultdict(list)
+class Enough(Exception):
+    pass
 
-    def fail(k, info=()):
-        c[k + '!'] += 1
-        if len(ex[k]) < 5:
-            ex[k].append((st['frame'],) + tuple(info))
 
-    def on_pc(pc, sim):
-        hits[pc] += 1
+class Checker:
+    """One replay: at every hook site the original and the patched game from the same state (on_pc)."""
+
+    def __init__(self, patch, collect=0, enough=0):
+        self.patch, self.collect, self.enough = patch, collect, enough
+        self.c, self.ex = collections.Counter(), collections.defaultdict(list)
+        self.alt, self.Sim, self.ns = alt_of(patch), _rw(), Ns(patch)
+        SITE_BYTES.clear()
+        for a, _old, new in patch.sites:
+            SITE_BYTES.update(range(a, a + len(new)))
+        self.states, self.model, self.hits = [], {}, collections.Counter()
+        self.frame, self.fr, self.pace = 0, collections.Counter(), collections.defaultdict(list)
+        self.o = self.b = 0                     # running totals of the hook sites' T, original and build
+        self.passes = [0, 0]                    # the match loop's passes: extra T, late ones
+        self.drawn = set()                      # figures drawn since the last commit
+
+    def fail(self, k, info=()):
+        self.c[k + '!'] += 1
+        if len(self.ex[k]) < 5:
+            self.ex[k].append((self.frame,) + tuple(info))
+        if self.enough and sum(v for n, v in self.c.items() if n.endswith('!')) >= self.enough:
+            raise Enough
+
+    def on_pc(self, pc, sim):
+        self.hits[pc] += 1
         if pc in INTERIORS:
             return
-        kind = KINDS[pc]
+        c, ns, model, kind = self.c, self.ns, self.model, KINDS[pc]
         R = list(sim.registers)
         mem = flat64(sim.memory)
-        if collect and c['collected ' + kind] < collect:
+        if c['collected ' + kind] < self.collect:
             c['collected ' + kind] += 1
-            states.append((kind, pc, R, bytes(mem), ns.copy(), dict(model)))
-        model_event(model, kind, mem, R)
+            self.states.append((kind, pc, R, bytes(mem), ns.copy(), dict(model)))
+        off = model_event(self.patch.lib, model, kind, mem, R)
+        if off:
+            self.fail('p: the library\'s picture is not the one the game draws', (off,))
         c['events ' + kind] += 1
-        t_b = ns.pace[kind] - ns.pace[kind + 'o']
-        fl, oa, pa = hook_event(patch, kind, pc, mem, R, ns, alt, Sim)
-        fr['T'] += ns.pace[kind] - ns.pace[kind + 'o'] - t_b
-        fr[kind] += 1
+        was, was_o = ns.pace[kind], ns.pace[kind + 'o']
+        fl, oa, pa = hook_event(self.patch, kind, pc, mem, R, ns, self.alt, self.Sim)
+        o, b = ns.pace[kind + 'o'] - was_o, ns.pace[kind] - was
+        self.o, self.b = self.o + o, self.b + b
+        self.fr['T'] += b - o
+        self.fr[kind] += 1
         if oa is not None:
             if kind == 'b':
                 model_ball(model, oa)
@@ -546,10 +697,27 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 c['visible colour cells the original draw wrote'] += ns.cells
             c['visible colour cells a converted hook wrote (figure colour)'] += sum(
                 1 for a in range(hwaddr.ATTR, SCREEN_END) if pa[a] != mem[a])
+        if kind == 'p':
+            self.drawn.add(R[8] << 8 | R[9])
+        elif kind == 'b':
+            self.drawn.add(0)
+        elif kind == 'c':
+            self.drawn.clear()
+            c['passes'] += 1
+            bare = bare_figures(model, ns)
+            c['figures shown'] += len(model)
+            if bare:
+                self.fail('c: a figure without its sprite', bare)
+            if split_dives(model):
+                self.fail('c: a diving keeper\'s halves apart')
+        elif self.drawn:                        # the match left with figures drawn and no pass that shows them
+            self.fail('%s: figures drawn, never shown' % kind, (len(self.drawn),))
+            self.drawn.clear()
         if kind == 'c' and not fl:
             want, got = composite(model), sprite_pixels(ns)
             c['sprite pixels compared'] += len(set(want) | set(got))
             c['most figures'] = max(c['most figures'], len(model))
+            c['most sprites'] = max(c['most sprites'], sum(1 for a in ns.attrs if a[3] & 0x80))
             c['visible colour cells checked'] += len({(x >> 3, y >> 3) for x, y in want})
             if set(want) != set(got):
                 fl.append(('sprite pixels differ from the figures', len(set(want) - set(got)), len(set(got) - set(want))))
@@ -559,14 +727,32 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 if bad:
                     fl.append(('sprite pixel colours differ from the figures', bad))
         for k in fl:
-            fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
+            self.fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
 
-    def frame_end(sim):
-        st['frame'] += 1
+    def frame_end(self, sim):
+        self.frame += 1
         for k in ('T', 'p', 'c'):
-            pace[k].append(fr[k])
-        fr.clear()
-    fc, err = RZ.trace(rzx_path, PCS, on_pc, stop=stop, on_frame_end=frame_end)
+            self.pace[k].append(self.fr[k])
+        self.fr.clear()
+
+
+def hook_times(checker):
+    """Running totals of the hooks' T for looppace: (original, build)."""
+    return checker.o, checker.b
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, enough=0):
+    """Replay the original (C simulator); at every hook site run original and patched from the same state and compare
+    registers (R included) and memory; at each commit compare the shown sprites' pixels and colours with the design's model of
+    the figures drawn, whose body is the game's own image, and count figures without a sprite (0). enough: stop after so many
+    failures (a broken build). -> (Counter, examples[, states]); failures end in '!'."""
+    from . import rzx as RZ
+    k = Checker(patch, collect, enough)
+    c, ns, hits = k.c, k.ns, k.hits
+    try:
+        fc, err = RZ.trace(rzx_path, PCS, k.on_pc, stop=stop, on_frame_end=k.frame_end)
+    except Enough:
+        fc, err = k.frame, None
     if err:
         c['replay stopped: %s!' % err] += 1
     for a, b in INTERIORS.items():
@@ -574,16 +760,17 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['jump into a patched instruction (%X)!' % a] += 1
     c['frames'] = fc
     c['hooks never run'] = sum(1 for a in KINDS if not hits[a])
-    for k in 'pbcxs':
-        if ns.pace[k + '#']:
-            c['hook T/call %s' % k] = int(ns.pace[k] / ns.pace[k + '#'])
-            c['extra T/call %s' % k] = int((ns.pace[k] - ns.pace[k + 'o']) / ns.pace[k + '#'])
-    if pace['T']:
-        c['extra T a frame mean'] = int(sum(pace['T']) / len(pace['T']))
-        c['extra T a frame worst'] = max(pace['T'])
+    c['pattern sets short'] = ns.page[V_BAD]
+    for n in 'pbcxs':
+        if ns.pace[n + '#']:
+            c['hook T/call %s' % n] = int(ns.pace[n] / ns.pace[n + '#'])
+            c['extra T/call %s' % n] = int((ns.pace[n] - ns.pace[n + 'o']) / ns.pace[n + '#'])
+    if k.pace['T']:
+        c['extra T a frame mean'] = int(sum(k.pace['T']) / len(k.pace['T']))
+        c['extra T a frame worst'] = int(max(k.pace['T']))
     if progress:
         progress(fc, c)
-    return (c, dict(ex), states) if collect else (c, dict(ex))
+    return (c, dict(k.ex), k.states) if collect else (c, dict(k.ex))
 
 
 # ---- unit cases and broken builds ----------------------------------------------------------------------------------------
@@ -600,14 +787,52 @@ def unit_tests(patch, states, neg=None):
         for speed in hooklib.CLOCKS:
             ns = ns0.copy()
             model = dict(model0)
-            model_event(model, kind, mem, R)
+            model_event(patch.lib, model, kind, mem, R)
             fl, oa, pa = hook_event(patch, kind, pc, bytearray(mem), R, ns, alt, Sim, speed=speed)
             c['cases'] += 1
             if kind == 'c' and not fl and composite(model) != sprite_pixels(ns):
                 fl.append('sprite pixels differ from the figures')
             for k in fl:
                 c['%s at speed %d: %s!' % (kind, speed, k[0] if isinstance(k, tuple) else k)] += 1
+    draws, shows = ([v for v in states if v[0] == kind] for kind in 'pc')
+    if draws and shows:
+        picture_cases(patch, draws[-1], shows[-1], c, alt, Sim)
     return c
+
+
+def picture_cases(patch, draw, show, c, alt, Sim):
+    """Every picture of the library through the draw and the commit hook, one at a time: both teams, whole pictures, and every
+    pair of raised arms with two pairs of legs; strip and socks inks in turn (the palette rows come round again)."""
+    _, pc, R, mem, ns0, _ = draw
+    _, pc2, R2, mem2, _, _ = show
+    lib, n = patch.lib, 0
+    todo = [(p, None) for p in range(NPIC)] + [((5 * q + 17 * j) % NLEGS, q) for q in range(NARMS) for j in (0, 1)]
+    ns = ns0.copy()
+    for a in range(FIG, FIG + ENT * NENT, ENT):
+        ns.page[a] = 0
+    for team in (0, 8):                         # not-address: a record of each team
+        for p, q in todo:
+            n += 1
+            m = bytearray(mem)
+            ix = RECS + REC * (team + n % 8)
+            x = 57 + 2 * (n % 60) + (m[SCROLL] | m[SCROLL + 1] << 8)
+            m[ix], m[ix + 2], m[ix + 3], m[ix + 16] = m[ix] & 0xBE | (q is not None), 3, p, q or 0
+            m[ix + 5], m[ix + 6], m[ix + 7] = x & 255, x >> 8 & 255, 60 + n % 70
+            m[ix + 14], m[ix + 15] = n % 8, n // 8 % 8
+            r = list(R)
+            r[8], r[9] = ix >> 8, ix & 255
+            fl = hook_event(patch, 'p', pc, m, r, ns, alt, Sim)[0]
+            fl += hook_event(patch, 'c', pc2, bytearray(mem2), R2, ns, alt, Sim)[0]
+            want = {'k': figure_image(lib, m, ix)}
+            if composite({0: want['k']}) != sprite_pixels(ns):
+                fl.append('picture %d%s of team %d is not the library\'s' % (p, '' if q is None else ' under arms %d' % q, 1 + team // 8))
+            if (ns.page[FIG + ENT * (team + n % 8)] == 0) != (not lib.pix[p] and q is None):
+                fl.append('a picture without its sprite')
+            c['cases'] += 1
+            c['pictures'] += 1
+            for k in fl:
+                c['picture: %s!' % (k[0] if isinstance(k, tuple) else k)] += 1
+            ns.page[FIG + ENT * (team + n % 8)] = 0
 
 
 def _rom_with(patch, old, new, every=False):
@@ -622,18 +847,37 @@ def _rom_with(patch, old, new, every=False):
 
 
 NEG_FRAMES = 4000                       # not-address: frames a negative control replays (the match starts near 3170)
-NEGATIVES = ('sprites never shown', 'figures left on the screen', 'R not handed back', 'socks colour ignored')
+NEGATIVES = ('sprites never shown', 'figures left on the screen', 'R not handed back', 'socks colour ignored',
+             'a player without his sprite', 'gaps between the legs filled', 'the old picture kept')
+
+
+def _fill_gaps(lib, tiles):
+    """A control's damage: the standing players' see-through dots between their legs become body."""
+    for p in range(64, 72):                     # not-address: the standing pictures
+        for ox, oy, t in lib.places[p]:
+            for y in range(16):
+                for x in range(16):
+                    row = [lib.pix[p].get((ox + k, oy + y), 0) for k in range(16)]
+                    if oy + y > -9 and not row[x] and any(row[:x]) and any(row[x:]):
+                        for at in (t, t + lib.count):
+                            tiles[128 * at + 8 * y + x // 2] |= 0x01 if x & 1 else 0x10     # not-address: bytes a tile, a row
 
 
 def negative_patches(patch):
     out = []
     for n in NEGATIVES:
         if n == 'sprites never shown':
-            p = Patch(rom_code=_rom_with(patch, b'\xF6\xC0', b'\xF6\x40'))         # spr: OR 0xC0 -> OR 0x40
+            p = Patch(rom_code=_rom_with(patch, b'\xF6\xC0', b'\xF6\x40'))         # pat5: OR 0xC0 -> OR 0x40
         elif n == 'figures left on the screen':
             p = Patch(keep_stores=True)
         elif n == 'socks colour ignored':
-            p = Patch(rom_code=_rom_with(patch, b'\xFE\x18\x3A', b'\xFE\x40\x3A'))  # drow: CP SOCKROW -> CP 64
+            p = Patch(rom_code=_rom_with(patch, b'\x3A\x08\x60', b'\x3A\x07\x60'))  # row: LD A,(V_SOCK) -> (V_STRIP)
+        elif n == 'a player without his sprite':
+            p = Patch(lost=(5,))
+        elif n == 'gaps between the legs filled':
+            p = Patch(spoil=_fill_gaps)
+        elif n == 'the old picture kept':
+            p = Patch(rom_code=_rom_with(patch, b'\x2C\x78\xBE\x20', b'\x2C\x78\xBF\x20'))  # figure: CP (HL) -> CP A
         else:
             p = Patch(rom_code=_rom_with(patch, b'\xED\x4F', b'\x00\x00', every=True))  # every LD R,A: R left as the hooks leave it
         out.append((n, p))
@@ -644,6 +888,55 @@ def _applied(p, z80):
     from . import z80tonex as zt
     p.apply(zt.Z80Snapshot(z80))
     return p
+
+
+# ---- painting ------------------------------------------------------------------------------------------------------------
+
+COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', ENGINE + '_colours.json')
+LEGS_OPEN = 'legs drawn under raised arms: their top row goes on in the arms\' picture'
+RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(banks=tuple(range(LIB_PAGE // 2, LIB_PAGE // 2 + 6)), body=BODY, inside=INSIDE, outline=OUTLINE,
+                          bare={'shadow': 'a shadow on the ground, one row high'},
+                          open={'%s:legs_%d' % (t, p): LEGS_OPEN for t in TEAMS for p in range(NLEGS)}),
+            'note': 'figure parts (the "figures" section): each team has its own copy of every picture; entry 4 = socks'}
+scenery_map = scenerypaint.ula_map      # the pitch, lines and crowd are the screen's cells
+
+
+def paint_figures(nex):
+    """The library of a build as figures: team_1:12 (a player), team_1:dive_74 (both halves), team_1:legs_12, team_1:arms_3."""
+    from .recolour import nex_peek
+    lib, out = library(nex_peek(nex)), {}
+    for t, team in enumerate(TEAMS):
+        at = lambda i, dx=0: [(x + dx, y, n + t * lib.count) for x, y, n in lib.places[i]]      # noqa: E731,B023
+        for p in range(NLEGS):
+            out['%s:%d' % (team, p)] = ('at', at(p))
+            out['%s:legs_%d' % (team, p)] = ('at', at(NPIC + p))
+        for p in range(NLEGS, NPIC, 2):
+            out['%s:dive_%d' % (team, p)] = ('at', at(p) + at(p + 1, 16))
+        for q in range(NARMS):
+            out['%s:arms_%d' % (team, q)] = ('at', at(NPIC + NLEGS + q))
+    n = 2 * lib.count
+    out['ball'] = (1, [n])
+    out.update({'shadow:%d' % k: (1, [n + 1 + k]) for k in range(3)})
+    return out
+
+
+def recolour(nex, cmap):
+    """Painting goes by figure parts (the "figures" section, figpaint): the map of single dots stays empty."""
+    from . import recolour as rc
+    banks = rc.banks(nex)
+    if any(b not in banks for b in RECOLOUR['roles']['banks']) or bytes(banks[ALT_BANK][ROM_ORG - 0x2000:][:64]) != Patch().rom_code[:64]:   # not-address: the image's origin
+        raise ValueError('not this version\'s International Match Day sprite build')
+    if cmap:
+        raise ValueError('International Match Day: only the "figures" section can be painted')
+    return nex, {'banks changed': []}
+
+
+def colour_identity(peek):
+    """What a paint file's names mean: the pictures of the game whose two picture tables these are."""
+    d = hashlib.md5(bytes(peek(a) for a in range(PICS, ARMS + 2 * AROWS * NARMS)))
+    return {'schema': 1, 'game': ENGINE, 'engine': ENGINE, 'keys': 'figure parts by team and picture', 'inputs': d.hexdigest(),
+            'geometry': None}
 
 
 def boot_check(nex, z80, patch=None):
@@ -710,6 +1003,8 @@ def auto(a, z80, name, out, say):
                                                  'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:200]))
+        say('            figures shown %d in %d passes, none without its sprite: %s; most sprites %d' % (
+            cc['figures shown'], cc['passes'], not cc['c: a figure without its sprite!'], cc['most sprites']))
         say('            hook T per call: %s; extra over the original: %s; extra T a frame: mean %d, worst %d (of %d T a 128K frame)' % (
             {k[-1]: v for k, v in cc.items() if k.startswith('hook T/call')},
             {k[-1]: v for k, v in cc.items() if k.startswith('extra T/call')},
@@ -722,10 +1017,10 @@ def auto(a, z80, name, out, say):
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and (u['cases'] > 0 or not reached)
-        say('Unit      : %d cases (collected states x 4 speeds) -> %s' % (u['cases'], 'PASS' if not uf else 'FAIL %s' % uf))
+        say('Unit      : %d cases (collected states x 4 speeds; %d pictures) -> %s' % (u['cases'], u['pictures'], 'PASS' if not uf else 'FAIL %s' % uf))
         for n, p in negs:
             _applied(p, z80)
-            nc, _ = verify(p, r, stop=min(quick or NEG_FRAMES, NEG_FRAMES))
+            nc, _ = verify(p, r, stop=min(quick or NEG_FRAMES, NEG_FRAMES), enough=5)
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
             got = bool(k) if nc['events p'] or nc['events c'] else None
             outcomes[n] = True if outcomes.get(n) or got else got if outcomes.get(n) is None else outcomes[n]

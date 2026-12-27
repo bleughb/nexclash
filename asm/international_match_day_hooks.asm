@@ -6,17 +6,19 @@
 ; The game draws each figure by XOR straight to the screen, old and new image in one pass (the draw dispatch
 ; local.xor.dispatch, unrolled loops local.xor.loops), and repaints the colour cells under it (local.cell.paint).
 ; The build turns those stores into NOPs (same registers, same memory, only the screen is left alone) and:
-;   e_pl     (CALL of the XOR draw): the record's new image (its buffer, rows, screen place) becomes 2 x 2 16 x 16
-;            4-bit patterns in a free pattern set; pixel = 1 + ink (strip colour above the bottom 8 rows, socks
-;            colour there), FILLN inside the figure's row span (solid), 0 outside (transparent).
-;   e_ball   (CALL of the ball draw): ball (5 rows) and shadow (1 row) as one pattern each, double buffered.
+;   e_pl     (CALL of the XOR draw): the record's picture (IX+3; with bit 0 of IX+0 raised arms IX+16 over its legs) as
+;            up to four ready-made 4-bit tiles of the picture library (pages LIBPAGE up, one copy a team), uploaded into
+;            a free pattern set only when the picture changed; the sprites' attribute bytes kept in the figure's entry.
+;   e_ball   (CALL of the ball draw): ball and shadow, patterns 124-127 uploaded once.
 ;   e_commit (the match loop after every draw): sprites written in depth order, shadow first, then figures and
 ;            ball by bottom row (lower = nearer = in front; the ball by its shadow); the rest hidden.
 ;   e_exit   (the match loop's exit): every sprite hidden.
-; Hook RAM is Next page STPAGE mapped at MMU3 (0x6000-0x7FFF) while a hook runs, interrupts on: the IM 2 handler
-; pages only slot 6/7 through 7FFD (ROM 1 both times) and never reads or writes 0x6000-0x7FFF, and the hooks read
-; game data only at 0x8000 and up. Hooks run at 28 MHz and give the caller's speed back; R is handed back as the
-; original leaves it (the game reads R at local.r.read).
+; Colours: a palette row for each (team, strip ink, socks ink) in use, written when it first appears: entry 1 strip, 2 inside,
+; 3 outline, 4 socks; 5-15 are never written afterwards with anything but the team's own table (free for painting).
+; Hook RAM is Next page STPAGE mapped at MMU3 (0x6000-0x7FFF) while a hook runs (a library page there while a tile goes
+; out), interrupts on: the IM 2 handler pages only slot 6/7 through 7FFD (ROM 1 both times) and never reads or writes
+; 0x6000-0x7FFF, and the hooks read game data only at 0x8000 and up. Hooks run at 28 MHz and give the caller's speed
+; back; R is handed back as the original leaves it (the game reads R at local.r.read).
         DEVICE ZXSPECTRUMNEXT
 
 ROM_ORG   EQU 0x2300                            ; not-address: alt ROM image hook origin (ROM 0x22CB-0x3CFF never read)
@@ -27,61 +29,58 @@ ST        EQU 0x6000                            ; not-address: MMU3's window, wh
 HLIB_V_R  EQU ST + 0                            ; 3 bytes: R at entry, R to set, A saved
 V_SPD     EQU ST + 3                            ; the caller's speed
 V_RING    EQU ST + 4                            ; next pattern set to try (0 .. NSETS-1)
-V_P       EQU ST + 5                            ; 2 bytes: the image's last byte (bottom row, right byte)
-V_ROWS    EQU ST + 7                            ; image rows
-V_INKS    EQU ST + 8                            ; pixel value above SOCKROW (1 + strip ink)
-V_INKK    EQU ST + 9                            ; pixel value from SOCKROW down (1 + socks ink)
-V_CR      EQU ST + 10                           ; canvas row being decoded
-V_B0      EQU ST + 11                           ; 3 bytes: the row's image bytes, left to right
-V_S0      EQU ST + 14                           ; 3 bytes: the row's span (solid inside the figure)
-V_K       EQU ST + 17                           ; this entry
+V_ROW     EQU ST + 5                            ; attribute 2: the palette row in bits 7:4
+V_KIND    EQU ST + 6                            ; 0 / 1: the figure's team (its copy of the library)
+V_STRIP   EQU ST + 7                            ; strip ink
+V_SOCK    EQU ST + 8                            ; socks ink
+V_NEW     EQU ST + 9                            ; the picture changed: upload its tiles
+V_PN      EQU ST + 10                           ; next 4-bit pattern number
+V_CNT     EQU ST + 11                           ; sprites of the figure so far
+V_AP      EQU ST + 12                           ; 2 bytes: next attribute byte in the entry
+V_E       EQU ST + 14                           ; 2 bytes: the figure's entry
+V_X       EQU ST + 16                           ; 2 bytes: sprite X of the picture's column -1
 V_N       EQU ST + 18                           ; entries in the depth order
 V_USED    EQU ST + 19                           ; sprites the last commit wrote
-V_BALLN   EQU ST + 20                           ; 0 / 2: the ball's pattern pair
-V_BAD     EQU ST + 22                           ; no free pattern set (the verifier fails on it)
+V_BUP     EQU ST + 20                           ; ball and shadow patterns are up
+V_K       EQU ST + 21                           ; this figure's number
+V_BAD     EQU ST + 22                           ; no free pattern set, or a picture the library does not hold (the verifier fails on it)
 V_YB      EQU ST + 23                           ; bottom row on screen
-V_SX      EQU ST + 24                           ; 2 bytes: sprite X (9 bits)
-V_SY      EQU ST + 26                           ; sprite Y
-V_SN      EQU ST + 27                           ; 4-bit pattern number
-V_SPAL    EQU ST + 28                           ; attribute 2's palette offset bits
-V_SET     EQU ST + 29                           ; pattern set
-V_TP      EQU ST + 31                           ; nibble table page of the row being decoded
-V_RBP     EQU ST + 0xBE                         ; 2 bytes: next right-tile row record (RB)
+V_Y       EQU ST + 24                           ; sprite Y of the bottom row
+V_WAS     EQU ST + 25                           ; the figure's E_VIS before this draw
+V_BI      EQU ST + 26                           ; the ball image's shift (2:0) and shadow (5:4)
+V_PR      EQU ST + 27                           ; next palette row to take
+V_TOFF    EQU ST + 28                           ; 2 bytes: tiles in one team's library (the build stores it)
+V_TBALL   EQU ST + 30                           ; 2 bytes: the ball's first tile (the build stores it)
+OKEY      EQU ST + 0xC0                         ; the depth order's keys
+ORDER     EQU OKEY + 32                         ; the depth order's entries (same page as OKEY)
+PTGT      EQU ST + 0x140                        ; 2 x 9 x 2 + 2 x 2 bytes: pace targets (draw by dispatch x clear bit, ball by shadow)
 V_TGT     EQU ST + 0x1C0                        ; 2 bytes: the pace window's target (1/16 lines at 3.5 MHz)
 HLIB_V_PACE EQU ST + 0x1D0                      ; 26 bytes: the shared pace library's state, zero at start
 HLIB_PACE_NL EQU 311                            ; not-address: lines a frame, 128K timing
-PTGT      EQU ST + 0x140                        ; 2 x 9 x 2 + 2 x 2 bytes: pace targets (draw by dispatch x clear bit, ball by shadow)
-V_HLIN    EQU ST + 0x1C2                        ; 2 bytes: HL at the draw (the new image's last byte)
-V_WAS     EQU ST + 0x1C4                        ; the figure's E_VIS before this draw
-CPTR      EQU ST + 0x100                        ; NFIG x 2 bytes: each figure's image cache (rows, inks, image: 88 bytes)
-RB        EQU ST + 0x400                        ; 16 rows x 3 bytes: right tile (image byte, span, table page)
-NIBT      EQU ST + 0x800                        ; nibble tables: ink i (0-7) at NIBT + 0x200 i (pixels 0-1), + 0x100 (2-3)
-SOLB      EQU NIBT + 0x1000                       ; solid nibble tables (image or span = the colour): the ball (BALLINK)
-SOLS      EQU ST + 0x1A00                       ; ... and the shadow (SHADINK)
-FIG       EQU ST + 0x20                         ; NENT entries of ENT bytes
-OKEY      EQU ST + 0xC0                         ; the depth order's keys
-ORDER     EQU OKEY + 32                         ; the depth order's entries (same page as OKEY)
-TSMR      EQU ST + 0x200                        ; x | x>>1 | ... (from the leftmost set pixel to the right)
-TSML      EQU TSMR + 256                        ; x | x<<1 | ... (from the left to the rightmost set pixel)
-E_VIS     EQU 0                                 ; not-address: entry fields
-E_XL      EQU 1                                 ; not-address
-E_XH      EQU 2                                 ; not-address
-E_Y       EQU 3                                 ; not-address
-E_SET     EQU 4                                 ; not-address
-E_PAL     EQU 5                                 ; not-address
-E_KEY     EQU 6                                 ; not-address
-E_SHOWN   EQU 7                                 ; not-address: the set the last commit showed (0xFF none)
-ENT       EQU 8                                 ; not-address
-NFIG      EQU 17                                ; not-address: figure records (16 + the spare)
+KIDX      EQU ST + 0x200                        ; low byte of a record's offset -> its number, 0xFF none
+BIDX      EQU ST + 0x300                        ; ball image's offset -> V_BI
+ROWK      EQU ST + 0x380                        ; NROWS keys of the palette rows: team, strip x 4, socks x 32; 0xFF free
+ULA8      EQU ST + 0x390                        ; ink -> its bright colour
+CONTR     EQU ULA8 + 8                          ; strip ink -> the colour of inside and outline
+KBASE     EQU ST + 0x3A0                        ; 2 x 11 bytes: each team's entries 5-15
+FIG       EQU ST + 0x400                        ; NENT entries of ENT bytes
+DESC      EQU ST + 0x800                        ; pictures of DLEN bytes: tiles, first tile (2), 0, 4 x (dx + 1, rows above the bottom)
+E_VIS     EQU 0                                 ; not-address: entry fields: sprites shown (0 = hidden)
+E_SET     EQU 1                                 ; not-address: pattern set
+E_KEY     EQU 2                                 ; not-address: bottom row
+E_SHOWN   EQU 3                                 ; not-address: the set the last commit showed (0xFF none)
+E_KIND    EQU 4                                 ; not-address: what the set holds: team, picture (+5), arms + 1 (+6)
+E_ATTR    EQU 8                                 ; not-address: 4 x 5 attribute bytes
+ENT       EQU 32                                ; not-address
+NFIG      EQU 17                                ; not-address: figure records (16 + the keeper's second half)
 BALL_E    EQU 17                                ; not-address: the ball's entry
 SHAD_E    EQU 18                                ; not-address: the shadow's entry
-REC       EQU 27                                ; not-address: bytes a figure record
 NSETS     EQU 31                                ; not-address: pattern sets of 4 (patterns 0-123)
-BALLPAT   EQU 124                               ; not-address: ball 124 / 126, shadow 125 / 127
-FILLN     EQU 9                                 ; not-address: palette index of the solid fill (the pitch green)
-SOCKROW   EQU 24                                ; not-address: canvas rows 24-31 take the socks colour
-BALLINK   EQU 8                                 ; not-address: 1 + white
-SHADINK   EQU 1                                 ; not-address: 1 + black
+NROWS     EQU 12                                ; not-address: palette rows of the figures (14 the shadow, 15 the ball)
+NPIC      EQU 116                               ; not-address: whole pictures
+NLEGS     EQU 72                                ; not-address: pictures whose legs go under raised arms
+NARMS     EQU 18                                ; not-address: raised arms
+LIBPAGE   EQU 28                                ; not-address: the picture library's first page (bank 14)
 SPR_ON    EQU 0x01                              ; not-address: NR 0x15 sprites visible, S L U, not over the border
 DELTA_P   EQU 119                               ; not-address: R correction e_pl before the XOR draw
 DELTA_S   EQU 120                               ; not-address: R correction e_scene
@@ -109,7 +108,6 @@ e_pl:   nextreg MMU3,STPAGE
         push bc
         push de
         push hl
-        ld (V_HLIN),hl
         HLIB_SPEED_IN V_SPD
         call hlib_pace_open
         call figure
@@ -276,13 +274,17 @@ e_scene:
         nextreg MMU3,GAMEPAGE
         ret
 
-; ---- entry A -> HL (FIG + 8 A; the table stays inside one 256-byte page) ---------------------------------------------
-entry:  add a,a
-        add a,a
-        add a,a
-        add a,low FIG
+; ---- entry A -> HL (FIG + 32 A) ------------------------------------------------------------------------------------
+entry:  rrca
+        rrca
+        rrca
+        ld h,a
+        and 0xE0
         ld l,a
-        ld h,high FIG
+        ld a,h
+        and 0x1F
+        add a,high FIG
+        ld h,a
         ret
 
 ; ---- DE = screen address -> A = its pixel row (0-191) ---------------------------------------------------------------
@@ -303,497 +305,405 @@ ybot:   ld a,d
         or b
         ret
 
-; ---- one figure: entry k = (IX - table) / 27; hidden when no column is on screen -------------------------------------
+; ---- one figure: entry k by the record's place in the table; hidden when no column is on screen ------------------------
 figure: push ix
         pop hl
         ld de,SITE_FIGURE_TABLE
         or a
         sbc hl,de
         ret c                                   ; not a figure record: no sprite
-        ld b,0
-.k:     ld a,h
-        or a
-        jr nz,.sub
-        ld a,l
-        cp REC
-        jr c,.got
-.sub:   ld de,REC
-        or a
-        sbc hl,de
-        inc b
-        ld a,b
-        cp NFIG
-        ret nc
-        jr .k
-.got:   or a
-        ret nz                                  ; not at a record's start
-        ld a,b
+        ld h,high KIDX
+        ld a,(hl)
+        inc a
+        ret z
+        dec a
         ld (V_K),a
         call entry
-        ld a,(ix+2)                             ; columns on screen
-        or a
-        jr nz,.vis
-        ld (hl),a                               ; E_VIS = 0
-        ret
-.vis:   ld c,a
-        push hl
-        ld e,(ix+8)
-        ld d,(ix+9)                             ; new screen address: bottom row, right byte
-        call ybot
-        ld (V_YB),a
-        ld a,e
-        and 31
-        ld b,a                                  ; its column
-        ld a,c
-        cp 3
-        jr nc,.full
-        ld a,b
-        cp 16
-        jr nc,.full
-        ld a,b                                  ; cut at the left edge: the right byte is on screen
-        sub 2
-        jr .col
-.full:  ld a,c                                  ; whole, or cut at the right edge: the left byte is on screen
-        dec a
-        neg
-        add a,b
-.col:   ld l,a                                  ; A = the image's left column (signed)
-        add a,a
-        sbc a,a
-        ld h,a
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld de,32                                ; not-address: sprite X of screen column 0
-        add hl,de
-        ex de,hl
-        pop hl
-        push hl
+        ld (V_E),hl
         ld a,(hl)
         ld (V_WAS),a
-        ld (hl),1                               ; E_VIS
-        inc hl
-        ld (hl),e                               ; E_XL
-        inc hl
-        ld (hl),d                               ; E_XH
-        inc hl
-        ld a,(V_YB)
-        inc a                                   ; 32 + bottom row - 31: the top tile's Y
-        ld (hl),a                               ; E_Y
-        inc hl
-        inc hl
-        ld (hl),0                               ; E_PAL
-        inc hl
-        ld a,(V_YB)
-        ld (hl),a                               ; E_KEY
-        ld a,(SITE_LOCAL_DRAW_ROWS)
-        and 127
-        cp 33
-        jr c,.r
-        ld a,32
-.r:     ld (V_ROWS),a
-        ld hl,(V_HLIN)
-        bit 6,(ix+0)                            ; the bottom-edge path: the image the draw gets in HL (a rebuilt copy)
-        jr nz,.b
-        bit 5,(ix+0)                            ; the buffer just built: bit 5 clear = +20, set = +22
-        jr nz,.b2
-        ld l,(ix+20)
-        ld h,(ix+21)
-        jr .b
-.b2:    ld l,(ix+22)
-        ld h,(ix+23)
-.b:     ld a,(V_ROWS)                           ; the top row's left byte: last byte - 3 rows + 1
-        ld e,a
-        add a,a
-        add a,e
-        dec a
-        ld e,a
-        ld d,0
+        ld a,(ix+2)                             ; columns on screen
+        or a
+        jp z,.hide
+        ld a,(ix+7)
+        add a,40                                ; not-address: the view's first row: the picture's bottom row
+        jp c,.hide
+        cp 220                                  ; not-address: wholly below the screen
+        jp nc,.hide
+        ld (V_YB),a
+        add a,32
+        ld (V_Y),a
+        ld l,(ix+5)
+        ld h,(ix+6)
+        ld de,(SITE_LOCAL_SCROLL)
         or a
         sbc hl,de
-        ld (V_P),hl
+        res 0,l                                 ; the game shifts by 0, 2, 4, 6
+        ld de,32 - 8 - 1                        ; not-address: sprite X of screen column 0, the game's - 8, the margin
+        add hl,de
+        ld (V_X),hl
+; the team: records 0-7, 8-15; the keeper's second half goes with the team whose strip it wears
+        ld b,0
+        ld a,(V_K)
+        cp 8
+        jr c,.tk
+        inc b
+        cp 16
+        jr c,.tk
+        ld a,(SITE_FIGURE_TABLE + 14)
+        xor (ix+14)
+        and 7
+        jr nz,.tk
+        dec b
+.tk:    ld a,b
+        ld (V_KIND),a
         ld a,(ix+14)
         and 7
+        ld (V_STRIP),a
         add a,a
-        add a,high NIBT
-        ld (V_INKS),a                           ; strip colour's table page
+        add a,a
+        or b
+        ld c,a
         ld a,(ix+15)
         and 7
-        add a,a
-        add a,high NIBT
-        ld (V_INKK),a                           ; socks colour's table page
-; The image cache: the same rows, colours and image bytes as this figure's last upload, and the figure shown since
-; (a hidden figure's set may be another's now) -> its set already holds the patterns: nothing to upload.
-        call cache
-        jr nz,.up
-        pop hl
-        ret
-.up:    pop hl
-        call alloc
-        add a,a                                 ; set s: 4-bit patterns 4s .. 4s+3 = 256-byte slots 2s, 2s+1
-        ld bc,0x303B                            ; not-address: sprite slot / pattern select port
-        out (c),a
-        xor a
-        call fhalf
-        ld a,16
-        ; fall into fhalf
-
-; ---- canvas rows A .. A+15 streamed to the pattern port: the left tile (pixels 0-15) row by row, the right tile
-; (16-23, the rest clear) from RB after them. Nibbles from the ink's table (NIBT): index = 4 image bits, 4 span bits.
-        MACRO NIB4                              ; C = image byte, E = its span, D = table page: 4 bytes out
-        ld a,e
-        swapnib
-        and 0x0F
-        ld l,a
-        ld a,c
-        and 0xF0
-        or l
-        ld l,a
-        ld h,d
-        ld a,(hl)
-        out (0x5B),a
-        inc h
-        ld a,(hl)
-        out (0x5B),a
-        ld a,c
-        swapnib
-        and 0xF0
-        ld l,a
-        ld a,e
-        and 0x0F
-        or l
-        ld l,a
-        ld h,d
-        ld a,(hl)
-        out (0x5B),a
-        inc h
-        ld a,(hl)
-        out (0x5B),a
-        ENDM
-fhalf:  ld hl,RB
-        ld (V_RBP),hl
-        ld b,16
-.r:     push bc
-        push af
-        call frow
-        pop af
-        pop bc
-        inc a
-        djnz .r
-        ld hl,RB
-        ld b,16
-.t:     ld c,(hl)
-        inc l
-        ld e,(hl)
-        inc l
-        ld d,(hl)
-        inc l
-        push hl
-        NIB4
-        xor a
-        out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        pop hl
-        djnz .t
-        ret
-
-; canvas row A (0 top - 31 bottom; the image rows sit at the bottom, read top first from V_P)
-frow:   ld c,a
-        ld a,32
-        sub c
-        ld b,a
-        ld a,(V_ROWS)
-        cp b
-        jr nc,.img                              ; rows >= 32 - row: an image row
-        xor a
-        ld b,8
-.z:     out (0x5B),a
-        djnz .z
-        ld hl,(V_RBP)
-        ld (hl),a
-        inc l
-        ld (hl),a
-        inc l
-        ld (hl),high NIBT
-        inc l
-        ld (V_RBP),hl
-        ret
-.img:   ld a,c
-        cp SOCKROW
-        ld a,(V_INKS)
-        jr c,.st
-        ld a,(V_INKK)
-.st:    ld (V_TP),a
-        ld hl,(V_P)
-        ld de,V_B0
-        ldi
-        ldi
-        ldi
-        ld (V_P),hl
-        ld h,high TSMR                          ; span: from the leftmost set pixel to the right ...
-        ld a,(V_B0)
-        ld l,a
-        ld a,(hl)
-        ld (V_S0),a
-        ld a,l
-        or a
-        jr nz,.r1
-        ld a,(V_B0 + 1)
-        ld l,a
-        ld a,(hl)
-        ld (V_S0 + 1),a
-        ld a,l
-        or a
-        jr nz,.r2
-        ld a,(V_B0 + 2)
-        ld l,a
-        ld a,(hl)
-        ld (V_S0 + 2),a
-        jr .l
-.r1:    ld a,0xFF
-        ld (V_S0 + 1),a
-.r2:    ld a,0xFF
-        ld (V_S0 + 2),a
-.l:     ld h,high TSML                          ; ... and from the rightmost set pixel to the left
-        ld a,(V_B0 + 2)
-        ld l,a
-        ld a,(V_S0 + 2)
-        and (hl)
-        ld (V_S0 + 2),a
-        ld a,l
-        or a
-        jr nz,.o
-        ld a,(V_B0 + 1)
-        ld l,a
-        ld a,(V_S0 + 1)
-        and (hl)
-        ld (V_S0 + 1),a
-        ld a,l
-        or a
-        jr nz,.o
-        ld a,(V_B0)
-        ld l,a
-        ld a,(V_S0)
-        and (hl)
-        ld (V_S0),a
-.o:     ld a,(V_TP)
-        ld d,a
-        ld a,(V_B0)
-        ld c,a
-        ld a,(V_S0)
-        ld e,a
-        NIB4
-        ld a,(V_B0 + 1)
-        ld c,a
-        ld a,(V_S0 + 1)
-        ld e,a
-        NIB4
-        ld hl,(V_RBP)
-        ld a,(V_B0 + 2)
-        ld (hl),a
-        inc l
-        ld a,(V_S0 + 2)
-        ld (hl),a
-        inc l
-        ld (hl),d
-        inc l
-        ld (V_RBP),hl
-        ret
-
-; ---- V_B0..2 -> V_S0..2: pixels from the leftmost to the rightmost set pixel of the row ------------------------------
-span3:  ld h,high TSMR
-        ld c,0
-        ld a,(V_B0)
-        call .sr
-        ld (V_S0),a
-        ld a,(V_B0 + 1)
-        call .sr
-        ld (V_S0 + 1),a
-        ld a,(V_B0 + 2)
-        call .sr
-        ld (V_S0 + 2),a
-        ld h,high TSML
-        ld c,0
-        ld a,(V_B0 + 2)
-        call .sl
-        ld b,a
-        ld a,(V_S0 + 2)
-        and b
-        ld (V_S0 + 2),a
-        ld a,(V_B0 + 1)
-        call .sl
-        ld b,a
-        ld a,(V_S0 + 1)
-        and b
-        ld (V_S0 + 1),a
-        ld a,(V_B0)
-        call .sl
-        ld b,a
-        ld a,(V_S0)
-        and b
-        ld (V_S0),a
-        ret
-.sr:
-.sl:    ld l,a                                  ; A = table[A] OR seen; seen = 0xFF once a byte had a pixel
-        ld a,(hl)
+        ld (V_SOCK),a
+        rrca
+        rrca
+        rrca
         or c
-        inc l
-        dec l
-        ret z
-        ld c,0xFF
-        ret
-
-; Z = the cache holds this image; NZ = not (the cache now holds it, or is marked empty for over 28 rows)
-cache:  ld a,(V_K)
-        add a,a
-        add a,low CPTR
+        call row
+        swapnib
+        ld (V_ROW),a
+; the picture: BC = number, raised arms + 1 (0 none)
+        ld a,(ix+3)
+        cp NPIC
+        jp nc,.bad
+        ld b,a
+        ld c,0
+        bit 0,(ix+0)
+        jr z,.one
+        cp NLEGS
+        jr nc,.bad
+        ld a,(ix+16)
+        cp NARMS
+        jr nc,.bad
+        inc a
+        ld c,a
+.one:   ld hl,(V_E)
+        ld a,l
+        add a,E_KIND
         ld l,a
-        ld h,high CPTR
-        ld e,(hl)
-        inc l
-        ld d,(hl)                               ; DE = the figure's cache
-        push de
-        ld a,(V_ROWS)
-        dec a
-        cp 28
-        jr nc,.ms                               ; 0 or over 28 rows: never cached
         ld a,(V_WAS)
         or a
-        jr z,.ms
-        ld a,(V_ROWS)
-        ld b,a
-        ld a,(de)
-        cp b
-        jr nz,.ms
-        inc de
-        ld a,(V_INKS)
-        ld c,a
-        ld a,(de)
-        cp c
-        jr nz,.ms
-        inc de
-        ld a,(V_INKK)
-        ld c,a
-        ld a,(de)
-        cp c
-        jr nz,.ms
-        inc de
-        ld a,b
-        add a,a
-        add a,b
-        ld b,a                                  ; 3 bytes a row
-        ld hl,(V_P)
-.cm:    ld a,(de)
+        jr z,.new
+        ld a,(V_KIND)
         cp (hl)
-        jr nz,.ms
-        inc de
-        inc hl
-        djnz .cm
-        pop de
-        ret                                     ; Z
-.ms:    pop de
-        ld a,(V_ROWS)
-        dec a
-        cp 28
-        jr nc,.inv
-        inc a
-        ld (de),a
-        inc de
-        ld c,a
-        ld a,(V_INKS)
-        ld (de),a
-        inc de
-        ld a,(V_INKK)
-        ld (de),a
-        inc de
+        jr nz,.new
+        inc l
+        ld a,b
+        cp (hl)
+        jr nz,.new
+        inc l
         ld a,c
+        cp (hl)
+        ld a,0
+        jr z,.go                                ; its set holds the picture
+.new:   ld hl,(V_E)
+        ld a,l
+        add a,E_KIND
+        ld l,a
+        ld a,(V_KIND)
+        ld (hl),a
+        inc l
+        ld (hl),b
+        inc l
+        ld (hl),c
+        push bc
+        call alloc
         add a,a
-        add a,c
-        ld c,a
-        ld b,0
-        ld hl,(V_P)
-        ldir
-        or 1                                    ; NZ
+        ld bc,0x303B                            ; not-address: sprite slot / pattern select port
+        out (c),a                               ; set s: 4-bit patterns 4s .. = 256-byte slot 2s
+        pop bc
+        ld a,1
+.go:    ld (V_NEW),a
+        ld hl,(V_E)
+        inc l
+        ld a,(hl)                               ; E_SET
+        add a,a
+        add a,a
+        ld (V_PN),a
+        ld a,l
+        add a,E_ATTR - E_SET
+        ld l,a
+        ld (V_AP),hl
+        xor a
+        ld (V_CNT),a
+        ld a,c
+        or a
+        jr z,.whole
+        push bc
+        add a,NPIC + NLEGS - 1
+        call emit
+        pop bc
+        ld a,b
+        add a,NPIC
+        ld b,a
+.whole: ld a,b
+        call emit
+        ld hl,(V_E)
+        ld a,(V_CNT)
+        ld (hl),a                               ; E_VIS
+        inc l
+        inc l
+        ld a,(V_YB)
+        ld (hl),a                               ; E_KEY
         ret
-.inv:   ld a,0xFF
-        ld (de),a
-        or a                                    ; NZ (A = 0xFF)
+.bad:   ld hl,V_BAD
+        inc (hl)
+        ld hl,(V_E)
+.hide:  ld (hl),0
         ret
 
-; ---- a free pattern set for entry HL (not the one any entry holds or the last commit showed) -> A, E_SET ------------
-alloc:  push hl
-        ld b,NSETS
-.try:   ld a,(V_RING)
+; ---- palette key A -> its row A; a new one is written: 0, strip, inside, outline, socks, the team's 11 others ----------
+row:    ld hl,ROWK
+        ld b,NROWS
+.f:     cp (hl)
+        jr z,.got
+        inc l
+        djnz .f
+        ld c,a
+        ld hl,V_PR
+        ld a,(hl)
+        ld e,a
+        inc a
+        cp NROWS
+        jr c,.w
+        xor a
+.w:     ld (hl),a
+        ld a,e
+        add a,low ROWK
+        ld l,a
+        ld h,high ROWK
+        ld (hl),c
+        nextreg 0x43,0x20                       ; sprite palette 0, auto-increment
+        ld a,e
+        swapnib
+        nextreg 0x40,a
+        nextreg 0x41,0
+        ld a,(V_STRIP)
+        add a,low ULA8
+        ld l,a
+        ld h,high ULA8
+        ld a,(hl)
+        nextreg 0x41,a                          ; 1 strip
+        ld a,l
+        add a,8
+        ld l,a
+        ld a,(hl)
+        nextreg 0x41,a                          ; 2 inside
+        nextreg 0x41,a                          ; 3 outline
+        ld a,(V_SOCK)
+        add a,low ULA8
+        ld l,a
+        ld a,(hl)
+        nextreg 0x41,a                          ; 4 socks
+        ld hl,KBASE
+        ld a,(V_KIND)
+        or a
+        jr z,.k
+        ld hl,KBASE + 11
+.k:     ld b,11                                 ; not-address: entries 5-15
+.c:     ld a,(hl)
+        nextreg 0x41,a
+        inc l
+        djnz .c
+        ld a,e
+        ret
+.got:   ld a,NROWS
+        sub b
+        ret
+
+; ---- picture A: its sprites' attribute bytes at V_AP; a new picture's tiles to the pattern port ------------------------
+emit:   ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,de                               ; 12 a picture
+        ld de,DESC
+        add hl,de
+        ld a,(hl)
+        or a
+        ret z                                   ; an empty half
+        ld b,a
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        inc hl
+        push de
+        push bc
+        ld de,(V_AP)
+.t:     push hl
+        ld a,(hl)
+        ld hl,(V_X)
+        add hl,a
+        ld a,l
+        ld (de),a                               ; X
+        inc e
+        inc e
+        ld a,(V_ROW)
+        bit 0,h
+        jr z,.x
+        inc a
+.x:     ld (de),a                               ; palette row, X8
+        dec e
+        pop hl
+        inc hl
+        ld a,(V_Y)
+        sub (hl)
+        ld (de),a                               ; Y
+        inc hl
+        inc e
+        inc e
+        ld a,(V_PN)
+        ld c,a
+        inc a
+        ld (V_PN),a
+        ld a,c
+        call pat5
+        djnz .t
+        ld (V_AP),de
+        pop bc
+        pop hl                                  ; the first tile
+        ld a,(V_CNT)
+        add a,b
+        ld (V_CNT),a
+        ld a,(V_NEW)
+        or a
+        ret z
+        ld a,(V_KIND)
+        or a
+        jr z,upl
+        ld de,(V_TOFF)
+        add hl,de
+        ; fall into upl
+
+; B tiles from number HL to the pattern port (its index is set)
+upl:    push bc
+        push hl
+        ld a,l
+        and 63
+        ld d,a
+        ld e,0
+        srl d
+        rr e                                    ; its place in the page
+        add hl,hl
+        add hl,hl
+        ld a,h
+        add a,LIBPAGE
+        nextreg MMU3,a
+        ld a,d
+        add a,high ST
+        ld h,a
+        ld l,e
+        ld c,0x5B                               ; not-address: the pattern port
+        .128 outi
+        nextreg MMU3,STPAGE
+        pop hl
+        inc hl
+        pop bc
+        dec b
+        jp nz,upl
+        ret
+
+; 4-bit pattern number A -> attribute bytes 3 and 4 at DE
+pat5:   srl a
+        push af
+        or 0xC0                                 ; visible, 5th byte follows
+        ld (de),a
+        inc e
+        pop af
+        ld a,0x80                               ; 4-bit pattern, anchor, Y8 = 0
+        jr nc,.n
+        or 0x40                                 ; N6
+.n:     ld (de),a
+        inc e
+        ret
+
+; ---- a free pattern set for the entry V_E (not one a shown entry holds or the last commit showed) -> A, E_SET ----------
+alloc:  ld b,NSETS
+.try:   ld hl,V_RING
+        ld a,(hl)
         ld c,a
         inc a
         cp NSETS
         jr c,.w
         xor a
-.w:     ld (V_RING),a
+.w:     ld (hl),a
         push bc
         ld hl,FIG
         ld b,NFIG
+        ld de,ENT - E_SHOWN
 .chk:   ld a,(hl)
+        inc l
         or a
         jr z,.ns
-        push hl
-        ld de,E_SET
-        add hl,de
         ld a,(hl)
-        pop hl
         cp c
         jr z,.busy
-.ns:    push hl
-        ld de,E_SHOWN
-        add hl,de
+.ns:    inc l
+        inc l
         ld a,(hl)
-        pop hl
         cp c
         jr z,.busy
-        ld de,ENT
         add hl,de
         djnz .chk
         pop bc
-        ld a,c
         jr .take
 .busy:  pop bc
         djnz .try
         ld hl,V_BAD
         inc (hl)
+.take:  ld hl,(V_E)
+        inc l
+        ld (hl),c
         ld a,c
-.take:  pop hl
-        push hl
-        ld de,E_SET
-        add hl,de
-        ld (hl),a
-        pop hl
         ret
 
-; ---- ball (5 rows) and shadow (1 row): 2 bytes a row, one pattern each ---------------------------------------------
-ball:   ld a,(V_BALLN)
-        xor 2
-        ld (V_BALLN),a
-        ld de,(SITE_LOCAL_BALL_SCREEN)
+; ---- ball (5 rows) and shadow (1 row) --------------------------------------------------------------------------------
+ball:   ld hl,V_BUP
+        ld a,(hl)
+        or a
+        jr nz,.up
+        inc (hl)
+        ld bc,0x303B                            ; not-address: sprite slot / pattern select port
+        ld a,62                                 ; not-address: 4-bit pattern 124
+        out (c),a
+        ld hl,(V_TBALL)
+        ld b,4
+        call upl
+.up:    ld de,(SITE_LOCAL_BALL_SCREEN)
         ld hl,(SITE_LOCAL_BALL_GFX)
-        ld b,5                                  ; not-address: ball rows
-        ld a,high SOLB
-        ld c,BALL_E
+        ld bc,5 * 256 + BALL_E                  ; not-address: ball rows
         call small
         ld de,(SITE_LOCAL_SHADOW_SCREEN)
         ld hl,(SITE_LOCAL_SHADOW_GFX)
-        ld b,1
-        ld a,high SOLS
-        ld c,SHAD_E
+        ld bc,256 + SHAD_E                      ; not-address: one row
         ; fall into small
 
-; DE = screen address (bottom row, right byte), HL = the image's last byte, B = rows, A = colour, C = entry
-small:  ld (V_INKS),a
-        ld (V_INKK),a
-        ld a,b
-        ld (V_ROWS),a
-        ld (V_P),hl
+; DE = screen address (bottom row, right byte), HL = the image's last byte, B = rows, C = entry
+small:  push de
+        ld de,SITE_LOCAL_BALL_IMAGE
+        or a
+        sbc hl,de
+        ld h,high BIDX
+        ld a,(hl)
+        ld (V_BI),a
+        pop de
         ld a,c
         call entry
         ld a,d
@@ -803,6 +713,7 @@ small:  ld (V_INKS),a
         ld (hl),0                               ; off screen (0x2000: the game's "not drawn")
         ret
 .on:    push hl
+        push bc
         call ybot
         ld (V_YB),a
         ld a,e
@@ -815,105 +726,58 @@ small:  ld (V_INKS),a
         add hl,hl
         add hl,hl
         add hl,hl
-        ld de,32                                ; not-address: sprite X of screen column 0
+        ld a,(V_BI)
+        and 7
+        add hl,a
+        ld de,32 - 1                            ; not-address: sprite X of screen column 0, less the margin
         add hl,de
         ex de,hl
+        pop bc
         pop hl
-        push hl
-        ld (hl),1
-        inc hl
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        inc hl
-        ld a,(V_ROWS)
-        ld b,a
-        ld a,(V_YB)
-        add a,33
-        sub b                                   ; 32 + bottom row - (rows - 1)
-        ld (hl),a
-        inc hl
-        ld a,c
-        sub BALL_E
-        ld b,a
-        ld a,(V_BALLN)
-        add a,b
-        add a,BALLPAT
-        ld (hl),a                               ; E_SET = the pattern
-        inc hl
-        ld (hl),0
-        inc hl
-        ld b,a
+        ld (hl),1                               ; E_VIS
+        inc l
+        inc l
         ld a,(V_YB)
         ld (hl),a                               ; E_KEY
-        pop hl
+        ld a,l
+        add a,E_ATTR - E_KEY
+        ld l,a
+        ld (hl),e
+        inc l
+        ld a,(V_YB)
+        add a,32
+        sub b                                   ; the margin's row above the image
+        ld (hl),a
+        inc l
+        ld a,d
+        and 1
+        ld b,a
+        ld a,c
+        cp SHAD_E
+        ld a,124                                ; not-address: the ball's pattern
+        jr nz,.b
+        ld a,(V_BI)
+        swapnib
+        and 3
+        add a,125                               ; not-address: the shadows' patterns
+        ld c,0xE0
+        jr .p
+.b:     ld c,0xF0
+.p:     ex de,hl
+        ld h,a
         ld a,b
-        srl a                                   ; 256-byte slot, N6 to bit 7
-        jr nc,.p
-        or 0x80
-.p:     ld bc,0x303B                            ; not-address: sprite slot / pattern select port
-        out (c),a
-        xor a
-.row:   push af
-        call srow
-        pop af
-        inc a
-        cp 16
-        jr c,.row
-        ret
-
-; pattern row A of a small image: rows 0 .. rows-1 hold the image, top first
-srow:   ld c,a
-        ld a,(V_ROWS)
-        dec a
-        sub c                                   ; r: from the bottom
-        jr nc,.img
-        ld b,8
-        xor a
-.z:     out (0x5B),a
-        djnz .z
-        ret
-.img:   add a,a
-        inc a                                   ; 2 r + 1: back to the row's left byte
-        ld e,a
-        ld d,0
-        ld hl,(V_P)
-        or a
-        sbc hl,de
-        ld de,V_B0
-        ldi
-        ldi
-        xor a
-        ld (de),a                               ; a clear third byte: the span tables need no 2-byte form
-        call span3
-        ld a,(V_INKS)                           ; the solid table's page
-        ld d,a
-        ld a,(V_B0)
-        ld c,a
-        ld a,(V_S0)
-        ld e,a
-        NIB4
-        ld a,(V_B0 + 1)
-        ld c,a
-        ld a,(V_S0 + 1)
-        ld e,a
-        NIB4
-        ret
+        or c
+        ld (de),a
+        inc e
+        ld a,h
+        jp pat5
 
 ; ---- commit: depth order, attributes, the rest hidden ----------------------------------------------------------------
-commit: ld a,SHAD_E
-        call entry
-        ld a,(hl)
+commit: ld a,(FIG + ENT * SHAD_E)
         or a
         jr z,.ks
-        ld de,E_KEY
-        add hl,de
-        ld b,(hl)
-        ld a,BALL_E
-        call entry
-        ld de,E_KEY
-        add hl,de
-        ld (hl),b                               ; the ball's depth is its shadow's
+        ld a,(FIG + ENT * SHAD_E + E_KEY)
+        ld (FIG + ENT * BALL_E + E_KEY),a       ; the ball's depth is its shadow's
 .ks:    xor a
         ld (V_N),a
         ld hl,FIG + E_SHOWN
@@ -923,16 +787,19 @@ commit: ld a,SHAD_E
         add hl,de
         djnz .cs
         ld c,0
-.each:  ld a,c
-        call entry
-        ld a,(hl)
+        ld hl,FIG
+.each:  ld a,(hl)
         or a
         jr z,.nx
-        ld de,E_KEY
-        add hl,de
+        push hl
+        inc l
+        inc l
         ld b,(hl)
         call insert
-.nx:    inc c
+        pop hl
+.nx:    ld de,ENT
+        add hl,de
+        inc c
         ld a,c
         cp BALL_E + 1
         jr c,.each
@@ -940,11 +807,10 @@ commit: ld a,SHAD_E
         xor a
         out (c),a
         ld d,0                                  ; sprites written
-        ld a,SHAD_E
-        call entry
+        ld hl,FIG + ENT * SHAD_E
         ld a,(hl)
         or a
-        call nz,one
+        call nz,put
         ld a,(V_N)
         or a
         jr z,.hide
@@ -953,17 +819,11 @@ commit: ld a,SHAD_E
 .o:     push bc
         push hl
         ld a,(hl)
-        cp BALL_E
-        push af
         call entry
-        pop af
-        jr nz,.f
-        call one
-        jr .on
-.f:     call four
-.on:    pop hl
+        call put
+        pop hl
         pop bc
-        inc hl
+        inc l
         djnz .o
 .hide:  ld a,(V_USED)
         ld e,a
@@ -980,6 +840,26 @@ commit: ld a,SHAD_E
         inc d
         jr .h
 .done:  nextreg 0x15,SPR_ON
+        ret
+
+; entry HL: its sprites' attribute bytes to the port, E_SHOWN; D counts
+put:    ld b,(hl)
+        ld a,d
+        add a,b
+        ld d,a
+        inc l
+        ld e,(hl)
+        inc l
+        inc l
+        ld (hl),e                               ; E_SHOWN
+        ld a,l
+        add a,E_ATTR - E_SHOWN
+        ld l,a
+        ld a,b
+.q:     ld c,0x57                               ; not-address: the attribute port
+        .5 outi
+        dec a
+        jr nz,.q
         ret
 
 ; C = entry, B = its key: into the depth order (stable: equal keys keep entry order)
@@ -1019,111 +899,35 @@ insert: ld a,(V_N)
         inc (hl)
         ret
 
-; HL = entry -> V_SX, V_SY, V_SET, V_SPAL
-fields: inc hl
-        ld a,(hl)
-        ld (V_SX),a
-        inc hl
-        ld a,(hl)
-        ld (V_SX + 1),a
-        inc hl
-        ld a,(hl)
-        ld (V_SY),a
-        inc hl
-        ld a,(hl)
-        ld (V_SET),a
-        inc hl
-        ld a,(hl)
-        ld (V_SPAL),a
-        inc hl
-        inc hl
-        ret                                     ; HL at E_SHOWN
-
-; a ball / shadow entry: one sprite
-one:    call fields
-        ld a,(V_SET)
-        ld (V_SN),a
-        jr spr
-
-; a figure entry: four sprites (left / right, top / bottom)
-four:   call fields
-        ld a,(V_SET)
-        ld (hl),a                               ; E_SHOWN
-        add a,a
-        add a,a
-        ld (V_SN),a
-        call spr
-        call right
-        call spr
-        ld hl,(V_SX)
-        ld bc,-16                               ; not-address: back to the left tile
-        add hl,bc
-        ld (V_SX),hl
-        ld a,(V_SY)
-        add a,16
-        ld (V_SY),a
-        ld hl,V_SN
-        inc (hl)
-        call spr
-        call right
-        ; fall into spr
-
-; one 4-bit sprite from V_SX, V_SY, V_SN, V_SPAL; D counts
-spr:    ld a,(V_SX)
-        out (0x57),a
-        ld a,(V_SY)
-        out (0x57),a
-        ld a,(V_SX + 1)
-        and 1
-        ld b,a
-        ld a,(V_SPAL)
-        or b
-        out (0x57),a
-        ld a,(V_SN)
-        ld b,a
-        srl a
-        or 0xC0                                 ; visible, 5th byte follows
-        out (0x57),a
-        ld a,b
-        and 1
-        rrca
-        rrca                                    ; N6 to bit 6
-        or 0x80                                 ; 4-bit pattern, anchor, Y8 = 0
-        out (0x57),a
-        inc d
-        ret
-
-right:  ld hl,(V_SX)
-        ld bc,16                                ; not-address: one tile to the right
-        add hl,bc
-        ld (V_SX),hl
-        ld hl,V_SN
-        inc (hl)
-        ret
-
 ; ---- every sprite hidden, every entry cleared --------------------------------------------------------------------------
 hideall:
         nextreg 0x15,0
         ld hl,FIG
+        ld de,ENT - E_SHOWN
         ld b,SHAD_E + 1
 .l:     ld (hl),0
-        push hl
-        ld de,E_SHOWN
-        add hl,de
+        inc l
+        inc l
+        inc l
         ld (hl),0xFF
-        pop hl
-        ld de,ENT
         add hl,de
         djnz .l
+        ld hl,ROWK                              ; every palette row free: the next match may wear other colours
+        ld b,NROWS
+.r:     ld (hl),0xFF
+        inc l
+        djnz .r
+        xor a
+        ld (V_PR),a
         ret
 rom_end:
 
-; ---- the loader stub's setup: sprite palette, transparency, sprites off ----------------------------------------------
+; ---- the loader stub's setup: the shadow's and the ball's palette rows, transparency, sprites off ------------------------
         ORG 0xD000                              ; not-address: the loader stub's setup origin
 setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increment
-        nextreg 0x40,0
+        nextreg 0x40,14 * 16                    ; not-address: palette rows 14, 15
         ld hl,colours
-        ld b,16
+        ld b,32
 .p:     ld a,(hl)
         nextreg 0x41,a
         inc hl
@@ -1131,7 +935,8 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         nextreg 0x4B,0                          ; transparent pixel value 0
         nextreg 0x15,0                          ; sprites off until the first commit
         ret
-colours: DB 0x00,0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF,0x1C,0x00,0x00,0x00,0x00,0x00,0x00
+colours: DB 0x00,0x00,0x00,0x00,0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF,0x92,0x02,0x88,0xFA
+        DB 0x00,0xFF,0x00,0x00,0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF,0x92,0x02,0x88,0xFA
 setup_end:
 
         SAVEBIN "imd_rom.bin",ROM_ORG,rom_end-ROM_ORG
