@@ -68,8 +68,8 @@ HLIB_V_R EQU vr
         MACRO IM_OUT            ; no stack: h_land's lies above the game's by then
         ld (im_a),a
         ld a,GAME_I
+        im 1                    ; before I: an interrupt with IM 2 and the game's I would take its vector from the ROM
         ld i,a
-        im 1
         ld a,(im_a)
         ENDM
 

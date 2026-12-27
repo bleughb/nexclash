@@ -52,7 +52,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "auto: at every patched place the original against the build from the same state (registers with R, all RAM, the screen without the figures' pixels, CPU speed, time); the sprites against a list kept from the original's prints and variables, and that list against the original's own screen; no figure for a pass without its sprite, none left where the original shows none; unit cases at four speeds, every crash piece and edge, and 15 planted faults"
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, all RAM, the screen without the figures' pixels, CPU speed, time); the sprites against a list kept from the original's prints and variables, and that list against the original's own screen; no figure for a pass without its sprite, none left where the original shows none; unit cases at four speeds, every crash piece and edge, and 18 planted faults"
  },
  "outputs": {
   "plain": {
@@ -61,7 +61,7 @@
   },
   "sprites": {
    "file": "harrier_attack_sprites.nex",
-   "md5": "a825a35bc2cd3933327f3a65938332e1"
+   "md5": "5bbbf4028f999229638e4f784bcab77d"
   }
  },
  "repro": [],
@@ -113,7 +113,7 @@
  "built_from": {
   "sources": "7227eb65d53f1b00",
   "outputs": {
-   "sprites": "a825a35bc2cd3933327f3a65938332e1"
+   "sprites": "5bbbf4028f999229638e4f784bcab77d"
   }
  }
 }

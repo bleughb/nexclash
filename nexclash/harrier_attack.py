@@ -24,7 +24,7 @@ RAM, PAGE = hwaddr.BANK_SIZE, 0x2000                    # not-address: a Next me
 LIB_PAGE, LIB_AT = 26, 7 * PAGE                         # not-address: the patterns' Next page; slot 7
 SCRATCH, SCRATCH_END = S('scratch.area'), S('scratch.area') + 0xF00     # not-address: the hook area's size
 ROM_PAGE, ROM_REGS = 24, 0x386E     # not-address: the Next page and the empty ROM place of the start-up's register block (tailplace.PlainAltrom)
-IM_POINTS = 24                      # not-address: places in each hook where a unit case takes the interrupt
+IM_POINTS, IM_ENDS = 24, 40         # not-address: places spread over each hook where a unit case takes the interrupt; every one of the first and last
 TAIL_ADDR = 0xB000                                      # not-address: the start-up tail, in free RAM above the 16K game
 SETUP = 0xD000                                          # not-address: the loader stub's own setup origin
 PRINT, BUMP, SHIFT, TAIL = S('local.print.body'), S('local.scrollstart'), S('local.scrolldone'), S('local.frame.tail')
@@ -170,8 +170,8 @@ class Patch:
 
     altrom = None
 
-    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), own_rom=True):
-        """poke: {label: bytes} for a broken build; unhook: places left as the game's; own_rom False: the Next's own ROM left in."""
+    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), own_rom=True, late_im=False):
+        """poke: {label: bytes} for a broken build; unhook: places left as the game's; own_rom False: the Next's own ROM left in; late_im: I given back before IM 1."""
         self.prof, self.cmap = prof or load_profile(), cmap
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -181,6 +181,8 @@ class Patch:
         for k, v in (poke or {}).items():
             at = self.syms[k] - SCRATCH
             self.code[at:at + len(v)] = v
+        if late_im:
+            self.code = bytearray(bytes(self.code).replace(b'\xed\x56\xed\x47', b'\xed\x47\xed\x56'))       # not-address: IM 1 / LD I,A
         at = self.syms['colours'] - SETUP
         self.setup[at:at + 32 * len(KINDS)] = palette()
         self.stub_extra, self.unhook, self.extra_banks, self.art, self.sites = bytes(self.setup), unhook, {}, None, []
@@ -680,15 +682,18 @@ def interrupted(patch, state):
     R = list(R)
     R[26], R[27] = 1, 1
     out, total = [], None
-    for k in range(IM_POINTS + 1):
+    points = [None]
+    for k in points:                    # the first run has none: it gives the hook's length, then the places
         chk = Checker(patch)
         chk.own, chk.fig = dict(own), fig.copy()
         chk.nx.attrs[:] = [list(a) for a in attrs]
         chk.nx.nr.update(nr)
-        chk.irq = None if not k else (k - 1) * total // IM_POINTS
+        chk.irq = k
         chk.step(pc, list(R), mem.__getitem__)
-        if not k:
+        if k is None:
             total = chk.ran
+            points += sorted({n * total // IM_POINTS for n in range(IM_POINTS)} | set(range(min(IM_ENDS, total)))
+                             | set(range(max(0, total - IM_ENDS), total)))
             continue
         y, at = patch.syms, chk.at - SCRATCH
         if y['hlib_r_set'] <= chk.at < y['hlib_r_add'] + 24 or 0 <= at < len(patch.code) and patch.code[at:at + 2] == b'\xed\x4f' \
@@ -875,7 +880,8 @@ NEGATIVES = (('R not put back', dict(poke={'h_print.neg_r': bytes(3)})),
              ('the rocket shows before it is fired', dict(poke={'scan.neg_early': bytes(2)})),
              ('the map keeps its figures after play', dict(poke={'h_hide.neg_clr': b'\0'})),
              ('the fetches of an interrupt in a hook lost', dict(poke={'irq.neg_vr': bytes(3)})),
-             ('Sinclair\'s ROM not brought', dict(own_rom=False)))
+             ('Sinclair\'s ROM not brought', dict(own_rom=False)),
+             ('I given back while IM 2 still stands', dict(late_im=True)))
 
 
 def applied(patch, z80):
