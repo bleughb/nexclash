@@ -56,13 +56,17 @@ def load_profile():
 
 def is_inside_outing(snap):
     """The unpatched game's bytes at every named site, in a SkoolKit snapshot or a z80tonex one."""
+    from types import SimpleNamespace
     if getattr(snap, 'machine', None) is None and hasattr(snap, 'banks'):
-        from types import SimpleNamespace
-        if getattr(snap, 'is128', False):
-            return False
-        snap = SimpleNamespace(machine='48K', memory=bytes(hwaddr.BANK_SIZE) + bytes(snap.banks[5]) + bytes(snap.banks[2])
-                               + bytes(snap.banks[0]))
-    return T.accepts(snap)
+        mem = bytes(hwaddr.BANK_SIZE) + b''.join(bytes(snap.banks[b]) for b in (5, 2, top(snap)))
+    else:                                       # a 48K program: the recording's snapshot was made on a 128K, which changes nothing
+        mem = snap.memory
+    return T.accepts(SimpleNamespace(machine='48K', memory=mem))
+
+
+def top(snap):
+    """The bank at 0xC000."""
+    return snap.port7ffd & 7 if getattr(snap, 'is128', False) else 0
 
 
 # ---- pictures ---------------------------------------------------------------------------------------------------------
@@ -196,7 +200,7 @@ class Patch:
                     art.append(bytearray())
             at = len(art[i])
             art[i].extend(data)
-            return PG_ART + i, at + 0xC000                                  # not-address: slot 6
+            return PG_ART + i, at + 0xC000                                  # not-address: slot 6 begins there
         rows, self.pictures, self.blank = {}, {}, []
         ring = {}
         made = []
@@ -217,7 +221,7 @@ class Patch:
                 if kind != 'man':
                     rows[k] = bytes((16 * (KINDS.index(kind) + 1), 8 * w + 2, h + 2, 1, pg, at & 255, at >> 8, int(ring[kind])))
             if kind != 'man':
-                if (a + 2) >> 13 != (a + 1 + 2 * w * h) >> 13:              # not-address: 8K
+                if (a + 2) >> 13 != (a + 1 + 2 * w * h) >> 13:              # not-address: 8K pages
                     raise ValueError('a figure picture lies over a page\'s end: %04X' % a)
                 self.blank.append((a + 2, w * h))
         self.ring, have, places = {k for k in ring if ring[k]}, {}, {a for a, _n in self.blank}
@@ -255,7 +259,7 @@ class Patch:
         if not is_inside_outing(snap):
             raise ValueError('Not the supported Inside Outing snapshot')
         n = hwaddr.BANK_SIZE
-        ram = bytearray(bytes(n) + snap.banks[5] + snap.banks[2] + snap.banks[0])
+        ram = bytearray(bytes(n) + snap.banks[5] + snap.banks[2] + snap.banks[top(snap)])
         for a, old, _new in self.sites:
             if bytes(ram[a:a + 3]) != old:
                 raise ValueError('unexpected code at %04X' % a)
@@ -263,7 +267,7 @@ class Patch:
         self.empty(ram)
         for a, _old, new in self.sites:
             ram[a:a + 3] = new
-        snap.banks[5], snap.banks[2], snap.banks[0] = (bytes(ram[k * n:k * n + n]) for k in (1, 2, 3))
+        snap.banks[5], snap.banks[2], snap.banks[top(snap)] = (bytes(ram[k * n:k * n + n]) for k in (1, 2, 3))
         self.extra_banks = {PG_HOOK // 2: self.page + bytes(PAGE)}
         for at, pages in ((PG_ART, self.art), (PG_TRUE, self.true)):
             self.extra_banks.update(banked(at, pages))
@@ -332,7 +336,7 @@ def boot_check(nex, z80, patch):
                "HL'": s.hl_, "AF'": s.a_ * 256 + s.f_, 'SP': s.sp, 'I': s.i, 'IM': s.im, 'IFF': s.iff1,
                '7FFD': s.port7ffd & 0x3F}                         # not-address: port value
         bad += [(nexload, 'register at the game start', k, got[k], exp[k]) for k in exp if got[k] != exp[k]]
-        ram = bytes(hwaddr.BANK_SIZE) + bytes(s.banks[5]) + bytes(s.banks[2]) + bytes(s.banks[0])
+        ram = bytes(hwaddr.BANK_SIZE) + bytes(s.banks[5]) + bytes(s.banks[2]) + bytes(s.banks[top(s)])
         diffs = [a for a in range(hwaddr.SCREEN, len(ram)) if mem[a] != ram[a] and not TAIL <= a < TAIL + TAIL_ROOM]
         if diffs:
             bad.append((nexload, 'RAM at the game start differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
@@ -415,7 +419,7 @@ FAST28 = 6.4                                            # 28 MHz with memory tha
 STRIDE = 40                                             # not-address: every so many windows the painter's hooks run too
 SHOTS = (hwaddr.SCREEN, hwaddr.SCREEN + hwaddr.SCREEN_SIZE)
 COPIES = tuple(S(n) for n in ('object.copy', 'object.copy2', 'strip.copy'))
-PAINTS = tuple(S(n) for n in ('painter.call', 'painter.loose'))
+PAINTERS = tuple(S(n) for n in ('painter.call', 'painter.loose'))
 ROOMS = tuple(S(n) for n in ('strips.right', 'strips.left'))
 LIST = S('free.list')
 W0 = S('window')
@@ -787,7 +791,7 @@ class Watch:
         h.patch, h.stride, h.collect, h.begin, h.sink, h.wait = patch, stride, collect, begin, sink, bool(begin)
         h.order, h.c, h.ex, h.states, h.sim = [], collections.Counter(), collections.defaultdict(list), [], designsim
         h.inter = {a + k for a, old, _n in patch.sites if old[0] == CALL for k in (1, 2)}
-        h.live = {S('compose'), S('pass.start'), *(ROOMS if begin else ()), *PAINTS, *COPIES, *(a + 3 for a in COPIES), *h.inter}
+        h.live = {S('compose'), S('pass.start'), *(ROOMS if begin else ()), *PAINTERS, *COPIES, *(a + 3 for a in COPIES), *h.inter}
 
     def take(h):
         for what, info in h.pair.why:
@@ -822,10 +826,10 @@ class Watch:
             h.order, h.loose = [], 0
             h.first = (m.copy(), n, h.sim.T(m), m.fetchno())
             h.q = h.second(m)
-        elif pc in PAINTS:
+        elif pc in PAINTERS:
             i = m.reg('a')
             h.order.append(i)
-            h.loose += pc == PAINTS[1]
+            h.loose += pc == PAINTERS[1]
         elif pc in COPIES:
             if h.first is None:                         # the recording begins inside the first window
                 if not h.pair.c['windows']:
@@ -847,21 +851,21 @@ class Watch:
         sp = m.reg('sp')
 
         def stop_(z, p):                                # an icon of the panel gets its true picture for the call, as the build does
-            if p == PAINTS[1]:
+            if p == PAINTERS[1]:
                 i = z.reg('a')
                 if h.pair.kind_at(z.view(), i):
                     a, w, hh = shape(z.peek, z.peek(OBJ['picture'] + i))
                     true = [h.first[0].peek(a + 2 + k) for k in range(2 * w * hh)]
                     z.poke(a + 2, *true)
                     calls.append((a, w * hh))
-            elif p == PAINTS[1] + 3 and calls:
+            elif p == PAINTERS[1] + 3 and calls:
                 a, k = calls.pop()
                 z.poke(a + 2, *(b'\0\xFF' * k))
             return p == pc and z.reg('sp') == sp
         t0, f0 = h.sim.T(q), q.fetchno()
         try:
             for _k in range(400):                       # not-address: a budget
-                q.run(20000, {pc, *PAINTS, PAINTS[1] + 3}, stop_)                       # not-address: fetches a slice
+                q.run(20000, {pc, *PAINTERS, PAINTERS[1] + 3}, stop_)                       # not-address: fetches a slice
             h.c['the painter does not end!'] += 1
         except h.sim._Stop:
             pass
@@ -988,7 +992,7 @@ class Bench:
         live = self.w.live | {end}
         try:
             for _n in range(400):                           # not-address: a budget
-                m.run(20000, live, hit)                     # not-address: fetches
+                m.run(20000, live, hit)                     # not-address: fetches a slice
         except self.sim._Stop:
             pass
         if not stop:
@@ -1110,7 +1114,7 @@ def _cases(patch, states, done, few):
         b.put(1, hero, 99, 70)
         b.put(2, FRONT, 95, 80, depth=depth)
         b.draw(99, 115, 70, 112)
-        e = b.layer2()[78:114, 100:126]                     # not-address: dots
+        e = b.layer2()[78:114, 100:126]                     # not-address: dots of the window
         done('furniture', b, 'furniture on the wrong side' if (e == HOLE).any() == kept else None)
     good, steps, n = None, 0, 8 if few else 24              # not-address: places in the hook
     for k in [None] + list(range(n)):

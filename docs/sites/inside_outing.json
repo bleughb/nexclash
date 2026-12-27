@@ -41,18 +41,6 @@
    "note": "the window buffer to the screen; keeps every register"
   },
   {
-   "name": "local.copy.end",
-   "addr": "0xB0F7",
-   "bytes": "c9",
-   "note": "RET of the whole-byte copy"
-  },
-  {
-   "name": "local.copy.end2",
-   "addr": "0xB15B",
-   "bytes": "c9",
-   "note": "RET of the copy with edge masks"
-  },
-  {
    "name": "local.painter",
    "addr": "0xB16C",
    "bytes": "f5c5d5e5dde5",
@@ -75,12 +63,6 @@
    "addr": "0xA904",
    "bytes": "e52ac7672322",
    "note": "PUSH HL: behind its first three bytes"
-  },
-  {
-   "name": "local.interrupt.end",
-   "addr": "0xA919",
-   "bytes": "c9",
-   "note": "RET of the interrupt"
   },
   {
    "name": "local.pass.start",
@@ -258,9 +240,9 @@
   },
   {
    "name": "start.tail",
-   "addr": "0x64F1",
-   "bytes": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-   "note": "free bytes: the start-up tail"
+   "kind": "value",
+   "value": "0x64F1",
+   "note": "0x64F1-0x657F: zeros, never read, written or run: the start-up tail stays here"
   }
  ]
 }
