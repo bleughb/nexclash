@@ -14,6 +14,8 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 ## Suitability and coverage (stage 0)
 - Moving figures: yes, up to 19 records in one pass, in the room's ink.
 - Decision: suitable (figures, floor and walls share the ink and paper of their cells; telling people, robots and mines apart is the gain)
+- Open call 37050 -> 41806 (0x90BA -> 0xA34E): none. the survey reads figure plotter from a code signature, 19058720 pixel / 0 attribute bytes; machine search: 973452 frames explored from 5 start(s), nearest code run 58 bytes away at 36992 (0x9080). Disposition: entry: the copier is hooked at its own entry (local.copy.entry 0xA34E): `0x90B7 CALL 0x9785` clears the buffer and `0x90BA CALL 0xA34E` shows it when the count at 0xF3A5 reaches 11; the copier takes no arguments, h_other takes Layer 2 off and runs the copy.
+- Open call 38461 -> 41806 (0x963D -> 0xA34E): none. the survey reads figure plotter from a code signature, 19058720 pixel / 0 attribute bytes; machine search: 973452 frames explored from 5 start(s), nearest code run 5 bytes away at 38456 (0x9638). Disposition: entry: code 125 of the byte script read at 0x95D8: `0x963D CALL 0xA34E` with BC, DE and HL saved round it; same entry, no arguments, h_other as above.
 
 ## Patch plan
 - Structure: main loop 0xF09F. 0x9ABA sorts the records far to near (list 0xFF95, pointers 0xFD00, count 0xF3E7); 0x9B12 draws them into the buffer 0x8000 (32 x 112); 0xA34E copies it to lines 16-127; 0xA3CF draws the used tiles anew.
@@ -23,11 +25,12 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 - Routine 0xA34E: screen copier. Evidence: 0xA365 LDI; nine callers, only 0xF0B5 shows play.
 - Routine 0x7B55: attribute writer. Evidence: 0x7B75 LD (HL),A; at 0xEFC8 it paints the view black on black.
 - Decision Layer 2, not sprites: figures and furniture stand in front of each other in one depth order.
-- Default 1: every figure in its own colour, on Layer 2, in the game's order
+- Blitter evaluation: not used: ready coloured pictures go to Layer 2 by CPU (LDIX, LDIRX); with that a pass takes 1.0021 of the original's time over the whole recording (23,424 passes, single ones 0.87 to 1.22; simulator)
+- Default 1: met: every figure in its own colour, on Layer 2, in the game's order; whole recording (simulator, 67,799 frames): 106,712 figures over 23,424 passes, 0 passes with a figure without its picture
 - Default 2: met: desks, crates, doors, fences, gates, shadows and lift beams stay the game's own drawing in the cells' colours; in front of a figure their solid dots are open in Layer 2, so the room shows there
 - Default 3: met: the original's order (each pass compared)
 - Default 4: met: one fixed colour a kind; none is read from screen cells
-- Default 5: figures change with the copy; another user of the copy (texts, pictures) and the black view take them off
+- Default 5: met: figures change with the copy; h_other (another user of the copy: texts, pictures) and h_black (the black view) take Layer 2 off; unit cases "other copy" and "black view", planted faults 13 of 13 caught
 - Player colour: bright white 0xFF for the first player's lit dots, his body black as in his picture: dark white was tried first and has the very colour of the grey floors, where he was hard to find; the original shows him in the cells' ink (white 34 %, red 26 %, magenta 19 %), so no colour of its own
 - Second player: bright green 0x1C; not in the recording, proved by unit cases (his pictures, and the five of a fall that both players share)
 - Figure colours: robots bright yellow; big robot bright cyan (the red of his room is no colour of his own, and in red he was lost on its floor); mines and grenades bright green (in red they were lost on the red floors; the second player, also green, is told apart by his shape); people to rescue, pod people, shots, shock rings, smoke, sparks, things to pick up and points bright white
@@ -85,7 +88,7 @@ Behind the cleaning of the buffer (0xF0BB) all memory but the hidden columns of 
 
 ## Friction
 - reuse: [none: a new game with no engine]
-- retries: [none: no attempt was lost to the toolkit]
+- retries: [repair: A0 dropped the person's recording for one code byte (0x88EF) that differs from the clean dump; its proof (157/160 chunks) holds it] one A0 stop for that; [local: form of the notes] two A0 stops on friction and lesson lines
 - environment: [none: no workaround was needed]
 - hand-rolled: [local: the time fit and a side-by-side picture sheet; not kept]
 - scratch: [none: scratch scripts were dropped]

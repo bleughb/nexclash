@@ -38,18 +38,18 @@ _FREE = [i for i in range(256) if i & 0x21 == 0x21]     # not-address: the lowes
 ENTRY = {(k, p): _FREE[3 * i + j] for i, k in enumerate(KINDS) for j, p in enumerate(PARTS)}
 BLACK_AT = _FREE[3 * len(KINDS)]
 # site, kind (None: part of the room), pictures, lines, bytes from one to the next, 32 dots wide
-GROUPS = (('jake', 'jake', 15, 29, 116, 0), ('jake_thrown', 'jake', 3, 32, 128, 0), ('fall', 'jake', 1, 29, 116, 0),
-          ('fall.more', 'jake', 4, 29, 120, 0), ('jake_ladder', 'jake', 2, 30, 120, 0), ('duke', 'duke', 15, 29, 116, 0),
-          ('duke_thrown', 'duke', 3, 32, 128, 0), ('duke_ladder', 'duke', 2, 30, 120, 0), ('robot', 'robot', 6, 27, 108, 0),
-          ('robot.other', 'robot', 6, 29, 116, 0), ('hostage', 'hostage', 3, 29, 116, 0), ('hostage.other', 'hostage', 1, 26, 104, 0),
+GROUPS = (('jake', 'jake', 15, 29, 116, 0), ('thrown_jake', 'jake', 3, 32, 128, 0), ('fall', 'jake', 1, 29, 116, 0),
+          ('more_fall', 'jake', 4, 29, 120, 0), ('ladder_jake', 'jake', 2, 30, 120, 0), ('duke', 'duke', 15, 29, 116, 0),
+          ('thrown_duke', 'duke', 3, 32, 128, 0), ('ladder_duke', 'duke', 2, 30, 120, 0), ('robot', 'robot', 6, 27, 108, 0),
+          ('other_robot', 'robot', 6, 29, 116, 0), ('hostage', 'hostage', 3, 29, 116, 0), ('other_hostage', 'hostage', 1, 26, 104, 0),
           ('mine.flying', 'mine', 4, 23, 92, 0), ('mine.rolling', 'mine', 1, 16, 64, 0), ('grenade', 'mine', 1, 14, 56, 0),
           ('ray', 'ray', 10, 8, 32, 0), ('ring', 'ring', 6, 21, 84, 0), ('smoke', 'smoke', 4, 30, 120, 0), ('sparks', 'sparks', 3, 23, 92, 0),
           ('item', 'item', 2, 22, 88, 0), ('points', 'points', 1, 9, 36, 0), ('big_robot', 'big_robot', 4, 64, 256, 0),
           ('pod', 'pod', 3, 31, 124, 0), ('door', None, 2, 32, 128, 0), ('fence', None, 2, 28, 112, 0), ('gate', None, 2, 30, 120, 0),
-          ('gate.other', None, 1, 16, 64, 0), ('shadow', None, 1, 8, 32, 0), ('beam', None, 3, 32, 128, 0), ('desk', None, 3, 29, 192, 1),
+          ('other_gate', None, 1, 16, 64, 0), ('shadow', None, 1, 8, 32, 0), ('beam', None, 3, 32, 128, 0), ('desk', None, 3, 29, 192, 1),
           ('crate', None, 2, 29, 192, 1), ('broken', None, 6, 25, 160, 1))
 POD_LEVEL, POD_AT = 10, 0x2DA                   # not-address: the level whose block holds 3 more pictures of a kind, and where in it
-FALLS = ('fall', 'fall.more')                   # drawn for both players
+FALLS = ('fall', 'more_fall')                   # drawn for both players
 DUKE_FALLS = 5                                  # the kind number of the second player's fall
 JP, CALL = 0xC3, 0xCD                           # not-address: instructions
 HOOKS = (('draw.entry', 'h_fig', JP), ('pass.copy', 'h_show', CALL), ('copy.entry', 'h_other', JP), ('over.black', 'h_black', CALL))
