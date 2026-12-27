@@ -7,7 +7,7 @@
 ;   not shown when his picture changed, then a wait until the time of the draw left out has passed (a table: picture, side
 ;   he looks to, dots of shift).
 ; h_copy (the three CALLs of the copier): the copy, then both fighters' sprites; the one the game draws last in front.
-; h_hide (the screen's clearing): every sprite gone before the scene is.
+; hide_sprites (the screen's clearing): every sprite gone before the scene is.
 ; The game reads R (SITE_LOCAL_RANDOM_R): each hook leaves R as the original would.
 ; Memory: PAGE_A at MMU slot 1 for the whole game: hooks and state in 0x2000-0x2BFF, the ROM's own bytes above (the game
 ; reads ROM 0x3100-0x33FF and 0x3900-0x3AFF as tables, and the font). Slot 0: PG_TAB, then a page of tiles, only inside h_fig.
@@ -383,7 +383,7 @@ neg_d:  jr z,.o
         ret
 
 ; the screen is about to be cleared: LD HL,0x5800 replaced
-h_hide: ld a,r
+hide_sprites: ld a,r
         ld (V_R),a
         push bc
         push de

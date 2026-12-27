@@ -13,7 +13,7 @@
    "colours": "0xD03E",
    "h_copy": "0x21E9",
    "h_fig": "0x2000",
-   "h_hide": "0x2248",
+   "hide_sprites": "0x2248",
    "lists_end": "0x27A0",
    "neg_d": "0x2234",
    "neg_h": "0x210F",

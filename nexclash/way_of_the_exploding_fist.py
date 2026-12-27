@@ -40,7 +40,7 @@ BOTH, CLEAR = COPIES[0], S('local.scene.clear')
 WINDOW = S('buffer.base')
 KIND, SIDE, WIN_TOP, WIDTH = S('local.fig.kind'), S('local.fig.side'), S('local.win.top'), S('local.win.width')
 HOOKS = ((FIG1, 'local.fig.call1', 'h_fig'), (FIG2, 'local.fig.call2', 'h_fig'), (COPIES[0], 'local.copy.call1', 'h_copy'),
-         (COPIES[1], 'local.copy.call2', 'h_copy'), (COPIES[2], 'local.copy.call3', 'h_copy'), (CLEAR, 'local.scene.clear', 'h_hide'))
+         (COPIES[1], 'local.copy.call2', 'h_copy'), (COPIES[2], 'local.copy.call3', 'h_copy'), (CLEAR, 'local.scene.clear', 'hide_sprites'))
 INTERIORS = ()                  # every patched instruction keeps its length
 CMP = hooklib.CMP_R             # all but T, MEMPTR: R too (the game reads it)
 DEAD = (16, 17, 18, 19, 20, 21, 22, 23)        # not-address: AF', BC', DE', HL': only the draw leaves values there; every other user loads first

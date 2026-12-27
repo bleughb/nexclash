@@ -60,7 +60,7 @@ Techniques: none (cards used: see Technique use)
 - Default 1: met: both fighters in every pass; a pass without its sprite is counted and fails the verify: 0.
 - Default 2: met: the screen memory holds the game's own bare scenery, dot for dot (its pass with the draws taken out), all other memory the original's.
 - Default 3: met: checked against 0xC427 and the original's own screen at every pass.
-- Default 4: met: see Look.
+- Default 4: met: one fixed colour set a fighter, made at build time: fighter 1 black with bright white skin, fighter 2 the same with red dots in his cloth; nothing is read from screen cells.
 - Default 5: met: 0x5F22, before the clear.
 - Design asks: colour differs
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
@@ -74,7 +74,7 @@ Techniques: none (cards used: see Technique use)
 
 ## Friction
 - reuse: [local: nexclash/saboteur.py] ready-made pictures, checker and auto skeleton; the first design's tail restore kept.
-- retries: [none: no counted check used for this build]
+- retries: [local: start keys of the notes, one look at the older engine's red outline, notes left from the survey] no counted check used for this build
 - environment: [none: light runs only]
 - hand-rolled: [none: hooklib, figpaint, figoutline used]
 - scratch: [none: nothing kept outside the engine]

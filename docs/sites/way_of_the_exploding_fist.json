@@ -139,7 +139,7 @@
    "addr": "0x5F22",
    "bytes": "2100585d5413363f",
    "mask": "ffffffffffffffff",
-   "note": "PATCHED (CALL h_hide over LD HL,0x5800): a new scene starts: attributes, then pixels cleared, the scenery drawn, 0x6010 paints its colours; the hook hides the sprites first and loads HL"
+   "note": "PATCHED (CALL hide_sprites over LD HL,0x5800): a new scene starts: attributes, then pixels cleared, the scenery drawn, 0x6010 paints its colours; the hook hides the sprites first and loads HL"
   },
   {
    "name": "local.pass.apart",
