@@ -76,9 +76,9 @@ BODY, INSIDE, OUTLINE = 1, 2, 3                 # palette entries, the same in e
 ROLES = (BODY, INSIDE, OUTLINE)
 RED_DOT, CYAN_DOT = 6, 12                       # the motorbike's other two inks among entries 4-15
 # RRRGGGBB. Body: the figures' own ink, black. Lines: in the original the wall's paper; one fixed colour each: dark white for the
-# heroine and the bats, the green of most walls for guard and puma. What is thrown: white, as the game makes it against the sky.
-DARK_WHITE, GREEN, YELLOW, RED, BLUE = 0xB6, 0x18, 0xD8, 0xA0, 0x02         # not-address: colours
-COLOURS_OF = {'ninja': (0x00, DARK_WHITE, DARK_WHITE), 'guard': (0x00, GREEN, GREEN), 'puma': (0x00, GREEN, GREEN),
+# heroine and the bats, yellow for guard and puma, which is no room's main colour (their walls: green, blue). Thrown: white, the game's own against the sky.
+DARK_WHITE, YELLOW, RED, BLUE = 0xB6, 0xD8, 0xA0, 0x02         # not-address: colours
+COLOURS_OF = {'ninja': (0x00, DARK_WHITE, DARK_WHITE), 'guard': (0x00, YELLOW, YELLOW), 'puma': (0x00, YELLOW, YELLOW),
               'thrown': (0xFF, 0x00, 0x00), 'bat': (0x00, DARK_WHITE, DARK_WHITE), 'flame': (RED, 0x00, 0x00),
               'flame_yellow': (YELLOW, 0x00, 0x00), 'bike': (0x00, BLUE, BLUE), 'glider': (YELLOW, 0x00, 0x00),
               'ninja_red': (RED, 0x00, 0x00), 'ninja_magenta': (0xA2, 0x00, 0x00), 'ninja_cyan': (0x16, 0x00, 0x00),

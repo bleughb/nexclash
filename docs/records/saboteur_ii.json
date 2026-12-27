@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "saboteur_ii_sprites.nex",
-   "md5": "759253da54520d21ffe3aefb9c5ddf2f"
+   "md5": "ed5f12fd8afb2777406e1def33fd4ec1"
   }
  },
  "repro": [],
@@ -95,9 +95,9 @@
  },
  "plain_rom": "sinclair",
  "built_from": {
-  "sources": "cc369bd60b809fc8",
+  "sources": "b57153991733ed23",
   "outputs": {
-   "sprites": "759253da54520d21ffe3aefb9c5ddf2f"
+   "sprites": "ed5f12fd8afb2777406e1def33fd4ec1"
   }
  }
 }
