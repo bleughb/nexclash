@@ -57,6 +57,7 @@ Moving figures: likely (survey finding; preview shows figures on flat coloured p
 - Sound: the copier turns the speaker itself (0xAA25 OUT (0xFE),A): 32 passes a call, about 1,600 T each; a turn at every 0xAA1C-th pass, and 0xAA1C counts as 0 behind the first half; 7,406 turns in the recording. Hook 2 makes each turn at its old place, at most 852 T beside it.
 - Memory scan: 0xA410-0xA4EF: 0x5B filler below the interrupt's vector, never read, written or run in the whole recording and 31 runs of forced play: the place for a start-up tail. 0x5FCF is texts, not free. 0x6AE8 is the key definition's code, not free. No blank stretch of 64 bytes in banks 2 and 5.
 - Reads its own picture: no: see Dependency investigation.
+- Replaced loop: 0xA02D-0xA0A5: the hook runs all 8,192 pieces itself and leaves by the routine's own RET at 0xA0A6, never back into the loop
 - Figure buffer: 0x8000-0x8FFF: drawn by 0x9004-0x9044, 0x911F-0x9150, 0x951C-0x9540, 0x9726-0x9740, 0x9D16-0x9D30, 0x9E79-0x9EE0, 0x9F1E-0x9F50, 0x9308-0x9397; copied by 0xA92D-0xAA46, 0x9E4D-0x9E78, 0xA02D-0xA0A6: the figures are sprites, not drawn into it
 - Nearest finished game: batman_the_movie (figures from the game's records, one switch at the copy). Different here: the drawer runs unchanged on a spare page.
 - Default 1: met: hero, enemies, shots, missiles, things to pick up and explosions of the platform stages are sprites, solid.
