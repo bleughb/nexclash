@@ -1,0 +1,130 @@
+{
+ "name": "international_match_day",
+ "game": "International Match Day (128K)",
+ "doc": "international_match_day.md",
+ "engine": "international_match_day",
+ "reference": "international_match_day",
+ "inputs": {
+  "snapshot": {
+   "name": "international_match_day.z80",
+   "md5": "bed8e68db5a6796bdfcb9feb5864fdb9",
+   "path": "international_match_day/international_match_day.z80",
+   "note": "the user's snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "international_match_day.rzx",
+    "md5": "b0ddfc424fc0d0208c9a047cb6f5aa76",
+    "path": "international_match_day/international_match_day.rzx",
+    "role": "verify: menus, team choice and two matches with goal and half-time scenes (the quick checks replay the first 2,000 and 20,000 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "international_match_day"
+ ],
+ "own_modules": [
+  "international_match_day"
+ ],
+ "data": [
+  "asm/international_match_day_hooks.asm",
+  "docs/profiles/international_match_day.json",
+  "docs/sites/international_match_day.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "international_match_day.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: the replay with registers (R included) and RAM at every hook run; the sprite layer against the figure, ball and shadow model at every commit; sprites off over the full-screen scenes"
+ },
+ "outputs": {
+  "plain": {
+   "file": "international_match_day.nex",
+   "md5": "a20abec05faeb93841e9d848db2bd222"
+  },
+  "sprites": {
+   "file": "international_match_day_sprites.nex",
+   "md5": "542e2e2a7a3c1af1fc50d2741d7713c9"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "International Match Day (128K)",
+  "engine_col": "international_match_day (international_match_day.md)",
+  "build": "international_match_day_sprites.nex (players, keepers, ball and shadow as solid sprites over the unchanged pitch)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:international_match_day"
+ ],
+ "techniques": [
+  {
+   "application": "international_match_day.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the draw and ball hooks wait to the original draw's mean time by dispatch; the commit's time is a debt the draws repay",
+   "phases": []
+  },
+  {
+   "application": "international_match_day.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook keeps R as the original would (LD A,R at 0x8466 picks random numbers); the draw hook in two R windows round the game's own draw",
+   "phases": []
+  },
+  {
+   "application": "international_match_day.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/international_match_day.md"
+   ],
+   "coverage": "the recording's matches, every frame",
+   "result": "simulator 444 / 446 match passes; emulator meter 36.73 / 37.29 updates a second (0.985)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/international_match_day.md"
+   ],
+   "coverage": "every caller of the XOR draw and the ball draw",
+   "result": "the XOR stores become no-ops; the game reads no figure pixel back"
+  },
+  "decision": "sprites over the unchanged pitch",
+  "next_experiment": "hardware: the figures show, the scenes hide them"
+ },
+ "results": [
+  {
+   "application": "international_match_day.pace",
+   "check": "the sprite layer against the figure model at every commit, registers and RAM at every hook run",
+   "scope": "the recording",
+   "evidence": "games/international_match_day.md",
+   "status": "pass",
+   "build": "542e2e2a"
+  }
+ ]
+}
