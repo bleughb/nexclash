@@ -13,6 +13,7 @@ Layer 2 with a picture this module works out from the game's own masks, front ma
 """
 import collections
 import functools
+import hashlib
 import json
 import os
 
@@ -1062,11 +1063,11 @@ def negative_patches(tape_path):
         p.pages[PG_LV] = bytes(q)
 
     def block(p):                                               # a byte of a packed block
-        for k in sorted(p.pages):
-            if k == p.last:
-                q = bytearray(p.pages[k])
-                q[3] ^= 0x10                                    # not-address: a bit
-                p.pages[k] = bytes(q)
+        at = p.syms['blocks'] - ORG + 3                         # not-address: the first block's first piece
+        k, o = p.pages[PG_HOOK][at], int.from_bytes(p.pages[PG_HOOK][at + 1:at + 3], 'little')                 # not-address: its page and place
+        q = bytearray(p.pages[k])
+        q[o + 9] ^= 0x10                                        # not-address: a bit
+        p.pages[k] = bytes(q)
     return [('the pictures never change places', y('h_copy.neg_flip', jr)),
             ('the hidden picture is not cleared', y('clear.neg_clear', b'\x06\x01')),            # not-address: LD B,1 over INC B and the next byte
             ('figures stay under letters', y('h_char.neg_char', jr)),
@@ -1080,3 +1081,141 @@ def negative_patches(tape_path):
             ('two pictures of a level in each other\'s places', Lists(swap)),
             ('heroes without pictures', Lists(gone)),
             ('a damaged block of the tape', Lists(block))]
+
+
+# ---- building ---------------------------------------------------------------------------------------------------------------
+TAPE_SETS = [['3d75480d421c7d30ae3dc26ce89aae12']]                 # the tapes this build takes: files of a set by their MD5
+
+
+def build(z80, tape_path, out, name, say=print):
+    from . import figoutline, z80tonex as zt
+    md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    ok, first, files = True, None, {}
+    for suffix, what, kw in (('', 'Sprites   ', {}), ('_nooutline', 'No outline', dict(outline=False))):
+        p = Patch(tape_path, **kw)
+        f = os.path.join(str(out), name + '_sprites%s.nex' % suffix)
+        zt.convert(str(z80), f, None, True, quiet=True, patch=p)
+        bad = boot_check(f, z80, p)
+        ok = ok and not bad
+        files[suffix] = os.path.basename(f)
+        first = first or p
+        say('%s: %s  %s  boot %s' % (what, os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+    with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
+        json.dump({'default': files[''], 'plain': None, 'toggles': dict(figoutline.toggle(files['_nooutline']))}, f, indent=1)
+    return ok, first
+
+
+def boot_check(nex, z80, patch):
+    """Boot the .nex through its stub and tail, with and without NEXLOAD: paging as in the snapshot, every register and every RAM
+    byte 0x4000-0xFFFF the snapshot's own (the patched place included), but for the unused bytes the tail stands in; the pages of
+    hooks, pictures and blocks are the build's."""
+    import copy
+    from . import nextboot, recolour as rc, z80tonex as zt
+    bad = []
+    have = rc.banks(open(nex, 'rb').read())
+    for b, data in patch.extra_banks.items():
+        if bytes(have.get(b, b'')) != data:
+            bad.append('bank %d is not the build\'s' % b)
+    for nexload in (False, True):
+        s = zt.Z80Snapshot(str(z80))
+        copy.copy(patch).apply(s)
+        try:
+            st = nextboot.boot(nex, s.pc, nexload=nexload, sysrom=nextboot.system_rom3()[0], after=TAIL)
+        except (ValueError, RuntimeError) as e:
+            bad.append((nexload, 'boot never reached the game start', str(e)[:120]))
+            continue
+        R, mem = st['R'], st['mem']
+        w = lambda h, l: R[h] * 256 + R[l]                      # not-address: a pair
+        got = {'BC': w(2, 3), 'DE': w(4, 5), 'HL': w(6, 7), 'AF': w(0, 1), 'IX': w(8, 9), 'IY': w(10, 11), "BC'": w(18, 19),
+               "DE'": w(20, 21), "HL'": w(22, 23), "AF'": w(16, 17), 'SP': R[12], 'I': R[14], 'IM': R[27], 'IFF': R[26],
+               '7FFD': st['p7ffd'] & 0x3F}                      # not-address: port value
+        exp = {'BC': s.bc, 'DE': s.de, 'HL': s.hl, 'AF': s.a * 256 + s.f, 'IX': s.ix, 'IY': s.iy, "BC'": s.bc_, "DE'": s.de_,
+               "HL'": s.hl_, "AF'": s.a_ * 256 + s.f_, 'SP': s.sp, 'I': s.i, 'IM': s.im, 'IFF': s.iff1,
+               '7FFD': s.port7ffd & 0x3F}                       # not-address: port value
+        bad += [(nexload, 'register at the game start', k, got[k], exp[k]) for k in exp if got[k] != exp[k]]
+        ram = bytes(hwaddr.BANK_SIZE) + bytes(s.banks[5]) + bytes(s.banks[2]) + bytes(s.banks[0])
+        diffs = [a for a in range(hwaddr.SCREEN, len(ram)) if mem[a] != ram[a] and not TAIL <= a < TAIL + TAIL_ROOM]
+        if diffs:
+            bad.append((nexload, 'RAM at the game start differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
+    return bad
+
+
+# ---- painting -----------------------------------------------------------------------------------------------------------
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json'),
+            'clear': False,
+            'roles': dict(made='every kind has its own palette entries, set once or with its level', kinds=_KINDS, body=1, inside=2, outline=3,
+                          entries={k: tuple(ENTRY[k, p] for p in PARTS) for k in _KINDS}),
+            'note': 'A "figures" section colours whole kinds: heroes, hero_shot, arrow, magic, treasure, drink, drink_2, burst'}
+# the colours a "figures" section names, 1-15: 1 = the figure's own, 2 and 3 black (inside, outline), then white, dark white, dark red, red,
+# orange, yellow, green, dark green, cyan, blue, dark magenta, magenta
+PAINTS = (None, BLACK, BLACK, 0xFF, 0xB6, 0xA0, 0xE0, 0xF0, 0xFC, 0x1C, 0x14, 0x1F, 0x03, 0xA2, 0xE7)                # not-address: RRRGGGBB
+
+
+def dress_figures(nex, rules):
+    """A paint file's "figures" section on a built .nex: body, inside and outline of every fixed kind are palette entries of its own.
+    The monsters' colours come with their level: their place is in the page of lists."""
+    from . import figpaint, recolour as rc
+    bank = bytearray(rc.banks(nex).get(PG_HOOK // 2) or b'')
+    at = int(load_profile()['hooks']['syms']['pal'], 16) - ORG
+    if not bank or bank[at] != TRANS or bank[at + BLACK_AT] != BLACK:
+        raise ValueError('not a Gauntlet III build')
+    if any(':' in k for k in rules):
+        raise ValueError('figures: a whole kind takes a colour here')
+    for k in _KINDS:
+        rule = figpaint.rule_for(rules, k)
+        for part, place in (('body', 'body'), ('inside', 'inside'), ('outline', 'line')):
+            if part in rule:
+                n = rule[part]
+                bank[at + ENTRY[k, place]] = TRANS if not n and place == 'line' else BLACK if not n else COLOUR[k] if n == 1 else PAINTS[n - 1]
+    return rc.splice(nex, {PG_HOOK // 2: bytes(bank)})[0]
+
+
+# ---- auto ---------------------------------------------------------------------------------------------------------------
+VIS_METHOD = 'the original\'s order and masks'
+VIS_ZERO = 'every dot of every shown picture is compared with its figure\'s own colour'
+
+
+def auto(a, z80, name, out, say):
+    from . import runchecks, tapeset, visiblecheck
+    say('Game      : %s' % name)
+    say('Engine    : %s (figures on two Layer 2 pictures, all worlds from memory)' % GAME)
+    if not getattr(a, 'tape', None):
+        raise SystemExit('Gauntlet III needs its tape: --tape FILE')
+    tapeset.load([str(t) for t in a.tape], TAPE_SETS)
+    tp = str(list(a.tape)[0])
+    ok, patch = build(z80, tp, out, name, say)
+    for r in list(a.rzx or []):
+        quick = getattr(a, 'quick', None)
+        c, ex, states, pair = verify(patch, r, stop=quick, collect=4)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['figure dots compared']:
+            fails['no figure compared: nothing verified'] = 1
+        u = unit_tests(patch, states) if states else {'no state for the unit cases FAIL!': 1}
+        fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+        caught = {nm: any(k.endswith('FAIL!') for k in unit_tests(q, states, few=True)) for nm, q in negative_patches(tp)}
+        runchecks.negatives(runchecks.RUN, caught)
+        missed = [nm for nm, hit in caught.items() if not hit]
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Unit      : %s; negative controls: %d of %d caught' % (
+            ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('  ')), len(caught) - len(missed), len(caught)))
+        for k in sorted(u):
+            if k.startswith('  '):
+                say('           %s' % k[:240])
+        vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, c['figure dots compared'], 0, 0, VIS_ZERO)
+        if vc.get('status') == 'fail':
+            fails['visible colour cells: %s' % vc.get('why')] = 1
+        say('Visible   : method %s; dots checked %d; still a scenery colour 0; original 0 (%s)' % (VIS_METHOD, c['figure dots compared'], VIS_ZERO))
+        say('Pictures  : passes in which a shown figure has no picture: %d' % c['a figure is shown without its picture!'])
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %d passes, %d figures (%d behind scenery), %d figure dots -> %s' % (
+            os.path.basename(str(r)), c['frames'], c['copy events'], c['figure events'], c['covered'], c['figure dots compared'],
+            'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        if pair:
+            for k, (o, b, n) in sorted(pair.t.items()):
+                say('            time of a %s: %d T, original %d (%d of them)' % (k, b / n, o / n, n))
+            say('            a pass at any of its hooks: %d T early to %d T late' % (-pair.gaps[0], pair.gaps[1]))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:300]))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
