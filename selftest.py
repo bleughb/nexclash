@@ -2118,7 +2118,11 @@ def tools_check(src, ci=False):
     print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '
           'passes, the one that leaves it and the one that hides it all fail, a run with no window is NOT REACHED%s' % (
               'OK' if not wcb else 'FAIL', '' if not wcb else ' (%s)' % wcb[:3]))
-    bad = list(bad) + wcb
+    from nexclash import beamcheck as _bc
+    bcb = _bc.selfcheck()
+    print('%-4s tools: beamcheck on a made-up figure of two parts: set together it passes; its second part set after or in the beam, or '
+          'left on a new room, fails; an original as slow is no fault%s' % ('OK' if not bcb else 'FAIL', '' if not bcb else ' (%s)' % bcb[:2]))
+    bad = list(bad) + wcb + bcb
     from nexclash import figkit as _fk
     fkb = side.call(_fk.selfcheck)
     print('%-4s tools: figkit contract tests T1-T9 on a made-up game: a model figure kit passes each (hide, depth, solid, '
