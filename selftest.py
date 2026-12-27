@@ -971,6 +971,20 @@ def verification_selfcheck():
                 prf_ok = nxcout.qualified(prf) == (want != 'complete' and inj is not None or frozen and want != 'complete')
                 if got != want or not prf_ok:
                     bad.append('%s: %s (want %s), PRF1 %s' % (label, got, want, prf.get(nxcout.QUALIFY, 'complete')))
+        out = os.path.join(d, 'shared_folder')              # another game's build left in the -o folder is not judged
+        os.makedirs(out)
+        for f in ('mine_sprites.nex', 'left_behind.nex'):
+            open(os.path.join(out, f), 'wb').write(b'')
+        os.utime(os.path.join(out, 'left_behind.nex'), (1, 1))
+        cli._CHECKS.clear()
+        cli._AUTO.clear()
+        cli._AUTO.update(rzx=['synthetic.rzx'], quick=None, z80=None, started=os.path.getmtime(os.path.join(out, 'mine_sprites.nex')) - 2)
+        with mock.patch.object(nextboot, 'rom_paths', side_effect=OSError('stop here')) as seen, \
+                mock.patch.object(cli, 'print', create=True), mock.patch('builtins.print'):
+            cli._finish(out, 'mine', list(rep0))
+        judged = [os.path.basename(x) for x in seen.call_args[0][0]] if seen.call_args else None
+        if judged != ['mine_sprites.nex']:
+            bad.append('the ROM path check judges another game\'s build in the folder: %s' % judged)
     return bad
 
 
