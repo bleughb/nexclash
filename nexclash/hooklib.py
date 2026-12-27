@@ -457,6 +457,113 @@ def _t_r_broken(code, syms):
     return missed
 
 
+# --------------------------------------------------------------------------------- long pace
+
+LONG_HARNESS = os.path.join(LIB, 'hlib_long_selftest.asm')
+LONG_BROKEN = (                 # (what, the label that returns at once, TICK build): each must fail
+    ('the long wait never waits', 'hlib_long_wait', False), ('no frame counted by the interrupt', 'hlib_long_irq', False),
+    ('the handler\'s time counted', 'hlib_long_irq_end', False), ('a tick that counts nothing', 'hlib_long_tick', True))
+
+
+def long_target(t, t_line=224, lines=312):
+    """T-states at 3.5 MHz -> hlib_long_wait's target (DE = frames, HL = lines)."""
+    n = int(t + t_line // 2) // t_line
+    return n // lines, n % lines
+
+
+def _run_frames(sim, nm, entry, isr=None, line=248, limit=30000000):
+    """call() with an interrupt at `line` of every frame it is enabled in (isr None: interrupts off) -> (real time,
+    interrupts taken, instructions)."""
+    rg, mem, ops = sim.registers, sim.memory, sim.opcodes
+    sp = (rg[SP] - 2) & 0xFFFF
+    mem[sp], mem[sp + 1] = STOP & 255, STOP >> 8
+    rg[SP], rg[PC], rg[IFF] = sp, entry, int(isr is not None)
+    t0, last, taken, n = nm.now(), -1, 0, 0
+    frame_t = nm.t_line * nm.lines
+    while rg[PC] != STOP:
+        ops[mem[rg[PC]]]()
+        n += 1
+        if n > limit:
+            return None, taken, n
+        if isr is None:
+            continue
+        if rg[IFF]:
+            now = nm.now()
+            frame = int(now // frame_t)
+            if frame != last and nm.line() == line:
+                last, taken = frame, taken + 1
+                s = rg[SP] = (rg[SP] - 2) & 0xFFFF
+                mem[s], mem[s + 1] = rg[PC] & 255, rg[PC] >> 8
+                rg[PC], rg[IFF] = isr, 0
+    return nm.now() - t0, taken, n
+
+
+def _long_routine(code, syms):
+    """The original's routine at 3.5 MHz, no interrupt -> T."""
+    sim, nm = _machine(code, 0)
+    return _run_frames(sim, nm, syms['o_long'], limit=3000000)[0]
+
+
+def _t_long(tick, routine=None, patch=None, speeds=(0, 1)):
+    """A routine of over 3 seconds, displaced at 28 MHz and held: the hook takes the original's time at the incoming speed
+    (plus its interrupt handler's own), with interrupts on (the wrapper counts) or off (TICK: ticks count)."""
+    code, syms = assemble(LONG_HARNESS, ('HLIB_LONG_TICK',) if tick else ())
+    if patch:
+        code = bytearray(code)
+        code[syms[patch] - 0x8000] = 0xC9
+        code = bytes(code)
+    c = collections.Counter()
+    t = routine or _long_routine(code, syms)
+    c['routine, ms'] = int(t / 3500)
+    if t < 3 * 3500000:
+        c['routine under 3 seconds!'] += 1
+    frames, lines = long_target(t)
+    for k in speeds:
+        data = {0x9020: bytes((frames & 255, frames >> 8, lines & 255, lines >> 8, k, k))}
+        sim, nm = _machine(code, k, data=data)
+        got, taken, _ = _run_frames(sim, nm, syms['h_long'], None if tick else syms['isr'])
+        c['windows'] += 1
+        if got is None:
+            c['the wait does not end!'] += 1
+            continue
+        want = (t + taken * 3330) / (1 << k)         # the routine and the handler's own 3,330 T a frame, as the original
+        bad = pace_check(want, got, tol=max(8.0, 0.005 * want / 224))     # the handler in whole lines: up to 1 a frame
+        if bad:
+            c['%s MHz: %s' % (3.5 * (1 << k), bad)] += 1
+        c['worst, lines x100'] = max(c['worst, lines x100'], int(100 * abs(got - want) / 224))
+    return c
+
+
+def _t_long_stuck():
+    """No line counter, or (without HLIB_LONG_TICK) interrupts off: the wait gives up."""
+    bad = []
+    for what, tick, frozen in (('a standing line counter, ticks', True, 100), ('a standing line counter', False, 100),
+                               ('interrupts off without ticks', False, None)):
+        code, syms = assemble(LONG_HARNESS, ('HLIB_LONG_TICK',) if tick else ())
+        sim, nm = _machine(code, 0)
+        nm.frozen = frozen
+        rg = sim.registers
+        rg[D], rg[E], rg[H], rg[L], rg[A] = 0, 200, 0, 0, 0
+        if _run_frames(sim, nm, syms['hlib_long_wait'], limit=20000000)[0] is None:
+            bad.append('the long wait hangs with %s!' % what)
+    return bad
+
+
+def long_selfcheck():
+    """-> [(title, failures)]"""
+    out, t = [], None
+    for tick in (False, True):
+        c = _t_long(tick)
+        out.append(('hooklib long pace: a %d ms routine, interrupts %s, %d windows within %d.%02d lines'
+                    % (c['routine, ms'], 'off (ticks)' if tick else 'on (the wrapper counts)', c['windows'],
+                       c['worst, lines x100'] // 100, c['worst, lines x100'] % 100), [k for k in c if k.endswith('!')]))
+    missed = [what for what, label, tick in LONG_BROKEN
+              if not any(k.endswith('!') for k in _t_long(tick, patch=label, speeds=(0,)))]
+    out.append(('hooklib long pace: %d broken forms caught, and no hang without a counter' % len(LONG_BROKEN),
+                ['not caught: ' + m for m in missed] + _t_long_stuck()))
+    return out
+
+
 def _t_rom():
     """A hook at 0x2800 that keeps a variable beside itself, in ROM and in RAM, and one that keeps it at 0x9000."""
     from .sk import rw_simulator
@@ -1712,6 +1819,7 @@ def selfcheck():
     out.append(('hooklib R with interrupts on: %d broken forms caught, and the pair without hlib_r_isr' % len(R_BROKEN),
                 _t_r_broken(ic_, sy_) + ([] if any(k.endswith('!') for k in _t_r_isr(*assemble(R_HARNESS, ('NO_ISR',)), wrapped=False, quick=True))
                                          else ['the pair alone passes'])))
+    out += long_selfcheck()
     mc, rows = _t_matrix(code, syms)
     out.append(('hooklib every-site matrix: %d hooks x 4 incoming clocks, exit = incoming, results equal' % (
         mc['cases'] // 4), [k for k in mc if k.endswith('!')]))
