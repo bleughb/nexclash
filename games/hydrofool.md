@@ -153,7 +153,7 @@ The design's trial: the whole recording with 137,553 figures left out: every rec
 
 ## Friction
 - reuse: [local: the replay core of the inside_outing design]
-- retries: [none: no attempt lost]
+- retries: [repair: search the recording for a figure colour before calling it a fault] two free pre-checks stopped at bright green, which the original shows from frame 2925 on; the build's own scratch bytes and MD5s from another build command were ours
 - environment: [none: no workaround]
 - hand-rolled: [local: proof, forced play, route trial (named in RESUME.md)]
 - scratch: [none: nothing kept]
