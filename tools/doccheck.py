@@ -649,6 +649,41 @@ def colour_rule_selfcheck():
     return [] if ok else ['colour_rule_notes self-check failed: %r %r %r' % (f, w, st)]
 
 
+def own_contract(engines=None, records=None, is_new=None, source=None):
+    """A new engine with figure parts has a verify that calls lookcheck.own() (lookcheck.asks). New: none of its records is marked,
+    verified or on main; an older one is a warning. -> (fail lines, the names of older engines without it)"""
+    sys.path.insert(0, ROOT)
+    from nexclash import lookcheck, records as R
+    records = R.all_records() if records is None else records
+    is_new = is_new or newness()[0]
+
+    def read(mod):
+        with open(os.path.join(ROOT, 'nexclash', mod + '.py'), encoding='utf-8', errors='replace') as f:
+            return f.read()
+    fail, old = [], []
+    for mod in sorted({m for m, _ in _engines()}) if engines is None else engines:
+        src = (source or read)(mod)
+        if not lookcheck.unasked(src):
+            continue
+        lines = [lookcheck.asks(r, mod, src, released=bool(is_new) and not is_new('docs/records/%s.json' % r['name']))
+                 for r in records if r.get('engine') == mod] or [lookcheck.asks({}, mod, src)]
+        if all(lines):
+            fail.append(lines[0])
+        else:
+            old.append(mod)
+    return fail, old
+
+
+def own_contract_selfcheck():
+    """-> failures: a new engine without own() fails; one that calls it, a marked one and one on main do not"""
+    parts = "RECOLOUR = {'roles': {}}"
+    recs = [dict(name=n, engine=n) for n in ('new', 'main', 'asked')] + [dict(name='marked', engine='marked', mark='beta')]
+    f, old = own_contract(['new', 'main', 'marked', 'asked'], recs, is_new=lambda rel: 'main' not in rel,
+                          source=lambda m: parts + ('; lookcheck.own(checks, seen)' if m == 'asked' else ''))
+    ok = len(f) == 1 and 'nexclash/new.py' in f[0] and old == ['main', 'marked']
+    return [] if ok else ['own_contract self-check failed: %r %r' % (f, old)]
+
+
 def engine_one(engine):
     """The source-only engine contract lines of the upload for one engine (negative controls counted, auto(), on_desync):
     runner precheck."""
@@ -656,6 +691,7 @@ def engine_one(engine):
     out = [x for t, xs in fail.items() for x in ['%s: %s' % (t, y) for y in xs]]
     if os.path.exists(os.path.join(ROOT, 'nexclash', engine + '.py')):
         out += ['%s: %s' % (t, y) for t, xs in auto_contract().items() for y in xs if y in ('nexclash/%s.py' % engine, engine)]
+        out += own_contract([engine])[0]
     return out
 
 
@@ -753,6 +789,12 @@ def main():
         fail[k].extend(v)
     for k, v in pw.items():
         warn[k].extend(v)
+    of, old = own_contract()
+    if of + own_contract_selfcheck():
+        fail['engine contract: figures are compared with the original (nexclash/lookcheck.py own)'].extend(of + own_contract_selfcheck())
+    if old:
+        warn['engine contract: figures not yet compared with the original'].append('%d engines from before (python -m nexclash.lookcheck '
+                                                                                  'lists them)' % len(old))
     from nexclash import jnext as _jnext       # play profiles kept here name the bytes the input must change
     for f in sorted(glob.glob('docs/profiles/*.json')):
         try:

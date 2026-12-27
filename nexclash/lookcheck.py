@@ -5,6 +5,8 @@ sprite: nexclash/spritecheck.py.
 Own  - the figures' body dots against the ORIGINAL's screen or picture data. A verify that draws the wanted picture with the
        build's picture maker agrees with a wrong look (a figure filled and outlined by one path, plain by another).
 Ways - a kind that is a sprite in some passes and the game's own drawing in others: both must look the same.
+Sheet - the picture to look at: the original's screen from the simulator beside the engine's model of the same figure.
+       Own.add(..., screen=the original's 6,912 bytes) collects, own(..., sheet='x.png') writes it (no engine draws its own).
 written_outside() - outside a drawing window, what the hook WROTE, not only what was there: a "none" entry equal to the
        empty dot once copied a figure's dots there.
 
@@ -14,7 +16,9 @@ import glob
 import os
 import re
 
-from . import runchecks
+from . import looksbs, runchecks
+
+GREY, WHITE, RED, GREEN = (96, 96, 96), (255, 255, 255), (255, 64, 64), (64, 255, 64)
 
 OWN = "figures against the original's own dots"
 WAYS = 'one figure, one look'
@@ -48,14 +52,72 @@ def filled(dots):
     return {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) if (x, y) not in out}
 
 
+class Sheet:
+    """Rows of one figure each: the original's screen | the model alone | dots of both (white), the original's only (red), the
+    model's only (green). Kept: the first of each kind and the first of each kind that differs, `most` rows in all."""
+    def __init__(self, most=24):
+        self.most, self.rows, self.had = most, [], set()
+
+    def add(self, frame, kind, screen, model, ink=None, differs=False):
+        """model: the figure's dots at their screen places, a set (drawn white) or {(x, y): (r, g, b)}; ink: the original figure's
+        lit dots, for the third picture; screen: the ORIGINAL's 6,912 bytes at this pass"""
+        key = (kind, bool(differs))
+        if key in self.had or len(self.rows) >= self.most or not (model or ink):
+            return
+        self.had.add(key)
+        model = dict(model) if isinstance(model, dict) else dict.fromkeys(model, WHITE)
+        self.rows.append((frame, kind, bytes(screen[:6912]).ljust(6912, b'\x38'), model, None if ink is None else set(ink)))
+
+    def picture(self, scale=4, margin=4):
+        """-> (RGB bytes, width, height), or None without a row"""
+        boxes = []
+        for _, _, _, model, ink in self.rows:
+            xs, ys = zip(*(set(model) | (ink or set())))
+            boxes.append((min(xs) - margin, min(ys) - margin, max(xs) + margin + 1, max(ys) + margin + 1))
+        if not boxes:
+            return None
+        w, h = max(b[2] - b[0] for b in boxes), max(b[3] - b[1] for b in boxes)
+        wide, tall = 3 * w + 2 * margin, len(boxes) * (h + margin)
+        out = bytearray(wide * tall * 3)
+
+        def put(x, y, c):
+            out[(y * wide + x) * 3:(y * wide + x) * 3 + 3] = bytes(c)
+        for n, ((_, _, screen, model, ink), (x0, y0, _, _)) in enumerate(zip(self.rows, boxes)):
+            orig, top = looksbs.ula_picture(screen), n * (h + margin)
+            for j in range(h):
+                for i in range(w):
+                    x, y = x0 + i, y0 + j
+                    if 0 <= x < 256 and 0 <= y < 192:
+                        o = (y * 256 + x) * 3
+                        put(i, top + j, orig[o:o + 3])
+                    put(w + margin + i, top + j, model.get((x, y), GREY))
+                    if ink is not None:
+                        a, b = (x, y) in ink, (x, y) in model
+                        put(2 * (w + margin) + i, top + j, WHITE if a and b else RED if a else GREEN if b else GREY)
+        row = wide * 3
+        big = b''.join(b''.join(bytes(out[y * row + x * 3:y * row + x * 3 + 3]) * scale for x in range(wide)) * scale for y in range(tall))
+        return big, wide * scale, tall * scale
+
+    def write(self, path):
+        """-> the line of the verify's output: the file and what each row shows"""
+        got = self.picture()
+        if got is None:
+            return 'picture sheet: no figure to show'
+        with open(path, 'wb') as f:
+            f.write(looksbs.png_bytes(*got))
+        return 'picture sheet %s: original | model | both white, original only red, model only green; rows: %s' % (
+            path, ', '.join('%d %s frame %s' % (n + 1, r[1], r[0]) for n, r in enumerate(self.rows)))
+
+
 class Own:
     def __init__(self):
-        self.figures, self.wrong, self.first = 0, {}, None
+        self.figures, self.wrong, self.first, self.sheet = 0, {}, None, Sheet()
 
-    def add(self, frame, kind, body, ink, area=None, covered=()):
+    def add(self, frame, kind, body, ink, area=None, covered=(), screen=None):
         """One figure of one pass -> (dots lost, dots added). body: the sprite's body dots at their screen places; ink: the
         figure's lit dots read from the original's screen or picture data (lit()), never from the build's picture maker;
-        area: the dots it may fill: its mask, or filled(ink) where the design is solid (default: ink, the plain figure); covered: dots something in front takes."""
+        area: the dots it may fill: its mask, or filled(ink) where the design is solid (default: ink, the plain figure); covered: dots something in front takes;
+        screen: the original's 6,912 bytes of this pass, for the picture sheet."""
         covered = set(covered)
         body, ink = set(body) - covered, set(ink) - covered
         area = (ink if area is None else set(area) | ink) - covered
@@ -64,11 +126,14 @@ class Own:
         if lost or added:
             self.wrong[kind] = self.wrong.get(kind, 0) + 1
             self.first = self.first or (frame, kind, len(lost), len(added))
+        if screen is not None:
+            self.sheet.add(frame, kind, screen, body, ink, lost or added)
         return lost, added
 
 
-def own(checks, seen, declared=None):
-    """-> the line of the verify's output. declared: {kind: why its look differs from the original's}."""
+def own(checks, seen, declared=None, sheet=None):
+    """-> the line of the verify's output. declared: {kind: why its look differs from the original's}; sheet: a .png path for
+    the side-by-side picture of the figures given with their screen."""
     declared = {k: str(v).strip() for k, v in (declared or {}).items() if str(v or '').strip()}
     text = '%s: %d figures compared' % (OWN, seen.figures)
     if seen.wrong:
@@ -78,6 +143,8 @@ def own(checks, seen, declared=None):
     status = 'fail' if set(seen.wrong) - set(declared) else 'pass' if seen.figures else 'not measured'
     runchecks.add(checks, OWN, status, text if status == 'fail' or seen.wrong else '' if seen.figures else 'no figure compared',
                   True, dict(figures=seen.figures, wrong=sum(seen.wrong.values())))
+    if sheet:
+        text += chr(10) + seen.sheet.write(sheet)
     return text
 
 
@@ -119,14 +186,27 @@ def written_outside(was, now, window, may=(), empty=(0,)):
             if p not in window and get(was, p) != get(now, p) and not (get(was, p) in free and get(now, p) in free)}
 
 
+def unasked(source):
+    """True for an engine with figure parts (RECOLOUR['roles']) whose source never calls own()"""
+    return bool(re.search(r"""['"]roles['"]\s*:""", source)) and 'lookcheck.own(' not in source
+
+
+def asks(rec, engine, source, released=False):
+    """precheck: a new game (not released, no check mark, not verified) with figure parts and no own() -> the line, or None"""
+    if released or rec.get('mark') or rec.get('verified') or not unasked(source):
+        return None
+    return ('nexclash/%s.py has figure parts and never calls lookcheck.own(): a verify that asks only the build\'s own picture maker '
+            'passes a wrong look (docs/ENGINE_CONTRACT.md)' % engine)
+
+
 def missing(root=None):
-    """The engines with figure parts (RECOLOUR['roles']) that never call own(): a report, no check turns on it"""
+    """The engines with figure parts that never call own(): every one, released or not (asks() judges the new ones)"""
     root = root or os.path.join(os.path.dirname(os.path.abspath(__file__)))
     out = []
     for path in sorted(glob.glob(os.path.join(root, '*.py'))):
         with open(path, encoding='utf-8', errors='replace') as f:
             src = f.read()
-        if re.search(r"""['"]roles['"]\s*:""", src) and 'lookcheck.own(' not in src and os.path.basename(path) not in ('lookcheck.py', 'figpaint.py'):
+        if unasked(src) and os.path.basename(path) not in ('lookcheck.py', 'figpaint.py'):
             out.append(os.path.basename(path)[:-3])
     return out
 
@@ -154,6 +234,21 @@ def selfcheck():
         text = own(checks, seen, declared)
         if checks[0]['status'] != status:
             bad.append('lookcheck own, %s: %s' % (what, text))
+    import tempfile
+    seen, checks = Own(), []
+    for n in range(3):
+        seen.add(n, 'glider', ink, ink, screen=screen)
+    seen.add(3, 'glider', wide, ink, screen=screen)
+    with tempfile.TemporaryDirectory() as t:
+        path = os.path.join(t, 's.png')
+        text = own(checks, seen, sheet=path)
+        big, w, h = seen.sheet.picture(scale=1)
+        at = lambda x, y: tuple(big[(y * w + x) * 3:(y * w + x) * 3 + 3])          # noqa: E731
+        # the window starts 4 dots left of and above the figure; only the second row (the differing figure) has added dots (green)
+        wrong = not os.path.getsize(path) or len(seen.sheet.rows) != 2 or 'frame 3' not in text or GREEN not in {at(x, y) for x in range(w) for y in range(h // 2, h)}
+        wrong = wrong or GREEN in {at(x, y) for x in range(w) for y in range(h // 2)} or at(4, 4) != tuple(looksbs.ula_picture(bytes(screen).ljust(6912, b'\x38'))[(8 * 256 + 8) * 3:(8 * 256 + 8) * 3 + 3])
+    if wrong or Sheet().picture() is not None:
+        bad.append('lookcheck sheet: the rows or their pictures are wrong')
     checks = []
     own(checks, Own())
     ways(checks, Ways())
@@ -174,6 +269,11 @@ def selfcheck():
         bad.append('lookcheck: an outline beside the window, or a dot left alone, counted')
     if written_outside({}, {(1, 0): BODY}, inside, (OUT,)) != {(1, 0): (0, BODY)} or list(written_outside([0, 1], [0, 0], {0}, (OUT,))) != [1]:
         bad.append('lookcheck: a dot put or taken outside the window not seen')
+    parts = "RECOLOUR = {'roles': dict(body=1)}"
+    if not asks({'name': 'g'}, 'g', parts) or any(asks(r, 'g', s, rel) for r, s, rel in (
+            ({}, parts + '; lookcheck.own(checks, seen)', False), ({}, "RECOLOUR = {'colours': 1}", False), ({}, parts, True),
+            ({'mark': 'beta'}, parts, False), ({'verified': {'date': 'x'}}, parts, False))):
+        bad.append('lookcheck: which engines the precheck asks for own()')
     return bad
 
 

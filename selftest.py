@@ -829,6 +829,7 @@ def _run_one(rec, action, src, work, human, lines):
 
 def smoke_rzx_census(ez, er, ok):
     import rzx_census                           # probe (tools/probes/README.md): C-simulator PC census
+    ok('probe rzx_census: callers and frame buckets on a made-up recording', not rzx_census.selfcheck(), rzx_census.selfcheck())
     r = rzx_census.census(er, [40092, 43909], stop=300, sample_frames=[0, 1, 2],
                           memory=[(40092, 4)])
     ok('probe rzx_census (300 frames): ISR 40092 x299 from frame 0, 43909 x141017 (= scan --writers)',
@@ -1010,8 +1011,8 @@ def visible_gate_check():
     """The visible-colour-cells gate at the stamp boundary (no game data): missing report, zero cells, figure cells,
     an original with none and no reason -> no verified stamp; a valid report -> stamp; below the cut-off, unaffected.
     -> failures"""
-    from nexclash import lookcheck, runchecks, spritecheck, visiblecheck
-    bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + lookcheck.selfcheck()
+    from nexclash import lookcheck, runchecks, spritecheck, visiblecheck, zx0pack
+    bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + lookcheck.selfcheck() + zx0pack.selfcheck()
     with tempfile.TemporaryDirectory() as d:
         for label, args, want in (('missing', None, True), ('zero cells', ('m', 0, 0, 4), True),
                                   ('figure cells', ('m', 768, 2, 4), True), ('original 0, no reason', ('m', 768, 0, 0), True),

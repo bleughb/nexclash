@@ -285,6 +285,27 @@ def fault_tool(text, vocab, trouble=False):
     return None
 
 
+# something got through that should not have: always on the sheet, whatever its tag
+FOOLED = re.compile(r'\bpass(?:es|ed)\b|\bcould not see (?:it|them|this|that)\b|\bplanted faults?\b', re.I)
+
+
+def fooled_lines(notes):
+    """notes: [(game, text)] -> the trouble lines of any tag that say a check let something through (FOOLED)."""
+    out = []
+    for game, text in notes:
+        for sec in ('Friction', 'Lessons'):
+            for item in _bullets(text, sec):
+                key = item.split(':', 1)[0] if sec == 'Friction' else ''
+                body = item[len(key) + 1:].strip() if key else item
+                if (key and key not in TROUBLE_KEYS) or NOTHING.match(body) or not FOOLED.search(body):
+                    continue
+                if not key and not re.search(r'\bfail(?:ed)?\s*(?:\([^)]*\))?\s*:', body, re.I):
+                    continue
+                tags = TAG.findall(body)
+                out.append(dict(id='%s#%s' % (game, _hid(item)), game=game, tag=tags[0][0] if tags else '-', sec=sec, key=key, text=body))
+    return out
+
+
 def review_lines(notes):
     """notes: [(game, text)] -> [dict(id, game, tag, sec, key, text)] the trouble lines tagged local or none."""
     out = []
@@ -351,22 +372,43 @@ def review_pick(notes, vocab, seed=1):
             named += 1
             why[x['id']] = (why[x['id']] + ' ' if x['id'] in why else '') + t
     rest = [x for x in lines if x['id'] not in why]
+    fooled = {x['id']: x for x in fooled_lines(notes)}
+    mine = {x['id'] for x in lines}
+    for k, x in fooled.items():
+        why[k] = (why[k] + ' ' if k in why else '') + 'passed-wrong'
+        if k not in mine:
+            lines.append(x)
+    rest = [x for x in rest if x['id'] not in why]
     take = min(len(rest), max(5, round(len(rest) / 10)))
     for x in random.Random(seed).sample(rest, take):
         why[x['id']] = 'sample'
     rank = lambda x: (0, int(why[x['id']].split()[0][1:])) if re.match(r'G\d', why[x['id']]) else (1 + (why[x['id']] == 'sample'), 0)
     got = sorted((x for x in lines if x['id'] in why), key=lambda x: (rank(x), x['game'], x['id']))
-    return [(why[x['id']], x) for x in got], dict(lines=len(lines), named=named, grouped=grouped, sampled=take)
+    return [(why[x['id']], x) for x in got], dict(lines=len(lines), named=named, grouped=grouped, sampled=take, fooled=len(fooled))
 
 
-def review_sheet(picked, paths, seed, width=420):
+def _line_of(text, key, body):
+    """The line of the notes where a bullet starts (1-based), 0 when not found."""
+    want = ((key + ': ' if key else '') + body)[:40]
+    lines = text.replace('\r\n', '\n').split('\n')
+    for i, line in enumerate(lines):
+        if line.startswith('- ') and ' '.join([line[2:].strip()] + [x.strip() for x in lines[i + 1:i + 4]]).startswith(want):
+            return i + 1
+    return 0
+
+
+def review_sheet(picked, paths, seed, width=420, texts=None):
     """The sheet as text: comment lines (where the notes are), then id, game, tag, why, text, empty verdict."""
     head = ['# verdict: local | repair: <what to fix, 4+ words> | done in <tool or file> | duplicate of <id>  (docs/BATCH_REVIEW.md)',
             '# sample seed %d' % seed] + ['# notes\t%s\t%s' % kv for kv in sorted(paths.items())]
     rows_ = ['id\tgame\ttag\twhy\ttext\tverdict']
     for why, x in picked:
         t = ' '.join(((x['key'] + ': ' if x['key'] else '') + x['text']).split())
-        rows_.append('\t'.join((x['id'], x['game'], x['tag'], why, t if len(t) <= width else t[:width - 3] + '...', '')))
+        if len(t) > width:                                  # a cut text says where the whole of it stands
+            n = _line_of((texts or {}).get(x['game'], ''), x['key'], x['text'])
+            more = '... [whole: %s notes%s]' % (x['game'], ' line %d' % n if n else '')
+            t = t[:width - len(more)] + more
+        rows_.append('\t'.join((x['id'], x['game'], x['tag'], why, t, '')))
     return '\n'.join(head + rows_) + '\n'
 
 
@@ -388,7 +430,7 @@ def verdicts(rows_):
     for k, _, v in rows_:
         if not v:
             continue
-        m = re.match(r'(local\b|repair\s*:|done in\b|duplicate of\b)\s*(.*)$', v, re.I)
+        m = re.match(r'(local\b|repair\s*:|done in\b|duplicate of\b|being fixed\b)\s*:?\s*(.*)$', v, re.I)
         kind = m.group(1).lower().rstrip(' :') if m else ''
         arg = ' '.join(m.group(2).replace('[', '(').replace(']', ')').split()) if m else ''
         if not m or (kind == 'repair' and len(arg.split()) < 4) or (kind in ('done in', 'duplicate of') and not arg):
@@ -434,11 +476,15 @@ def retag(text, got, tool_ok):
         if not hit:
             continue
         k, (kind, arg) = hit
-        if kind == 'local':
+        if kind in ('local', 'being fixed'):                   # being fixed: the line stays until the cure is in
             done.append(k)
             continue
         block = '\n'.join(lines[a:b])
         m = re.search(r'\[(local|none)\b:?\s*([^\]]*)\]', block)
+        more = ''
+        if kind == 'done in' and not tool_ok(arg) and arg.split()[1:]:          # words after the tool's path: kept beside the tag
+            first = arg.split()[0].rstrip(':,;')
+            arg, more = first, ' ' + ' '.join(arg.split()[1:])
         if not m or (kind == 'done in' and not tool_ok(arg)):
             left.append(k)
             continue
@@ -447,7 +493,7 @@ def retag(text, got, tool_ok):
         if kind == 'repair':
             tag = '[repair: %s%s]' % (facts.group(0) if facts else '', arg)
         else:
-            tag = '[tool %s]' % arg
+            tag = '[tool %s]%s' % (arg, more)
         was = old[facts.end():] if facts else old
         lines[a:b] = (block[:m.start()] + tag + block[m.end():] + ' (was %s: %s)' % (m.group(1), was)).split('\n')
         done.append(k)
@@ -480,9 +526,9 @@ def review(rest):
                     with open(p, 'w', encoding='utf-8', newline='') as f:
                         f.write(new)
                 except OSError:
-                    left += [k for k in done if mine[k][0] != 'local']
+                    left += [k for k in done if mine[k][0] not in ('local', 'being fixed')]
                     continue
-            written += sum(mine[k][0] != 'local' for k in done)
+            written += sum(mine[k][0] not in ('local', 'being fixed') for k in done)
         for b in bad:
             print('BAD  ' + b)
         for k in sorted(left):
@@ -519,13 +565,13 @@ def review(rest):
         with open(p, encoding='utf-8') as f:
             notes.append((g, f.read()))
     picked, n = review_pick(notes, tool_names(), seed)
-    sheet = review_sheet(picked, paths, seed)
+    sheet = review_sheet(picked, paths, seed, texts=dict(notes))
     out = opt('-o') or 'review_sheet.tsv'
     with open(out, 'w', encoding='utf-8', newline='\n') as f:
         f.write(sheet)
     print('%s: %d games, %d trouble lines tagged local/none; on the sheet %d (names toolkit code %d, repeats across games %d, '
-          'sampled %d, seed %d); %d characters' % (out, len(paths), n['lines'], len(picked), n['named'], n['grouped'],
-                                                   n['sampled'], seed, len(sheet)))
+          'sampled %d, seed %d, something passed that should not %d); %d characters' % (out, len(paths), n['lines'], len(picked), n['named'], n['grouped'],
+                                                   n['sampled'], seed, n['fooled'], len(sheet)))
     return 0
 
 
@@ -1515,6 +1561,19 @@ def review_selfcheck():
     grouped = repair_groups(repairs(new, [])[0])
     if [(w, g) for w, g, _ in grouped] != [('keep the person recording', ['g1', 'g2'])]:
         bad.append('review: repairs not grouped: %s' % grouped)
+    fool = ('## Friction\n- retries: [kb lesson.x] the verify passed a wrong build\n## Lessons\n'
+            '- [tool tools/runner.py] failed: ' + 'a long story ' * 40 + 'and the look could not see it\n'
+            '- [local: one game] worked: the planted faults caught it\n- [local: the box was wrong] failed: the box was cut\n')
+    got_ = [(w, x) for w, x in review_pick([('g3', fool)], vocab, 3)[0] if 'passed-wrong' in w]
+    cut = review_sheet(got_, {'g3': 'c'}, 3, texts={'g3': fool})
+    if sorted(x['tag'] for _, x in got_) != ['kb', 'tool'] or '... [whole: g3 notes line 4]' not in cut \
+            or max(len(r.split('\t')[4]) for r in cut.splitlines() if r.startswith('g3#')) > 420:
+        bad.append('review: a line where something passed that should not have, or its cut: %s %s' % ([x['tag'] for _, x in got_], cut[-300:]))
+    words, probs = verdicts([('g#1', 'g', 'done in tools/runner.py capture timing'), ('g#2', 'g', 'being fixed: in the look')])
+    fixed = retag(note, {a: words['g#1']}, lambda x: x == 'tools/runner.py')
+    if probs or words['g#2'] != ('being fixed', 'in the look') or fixed[1] != [a] or '[tool tools/runner.py] capture timing (was local:' not in fixed[0] \
+            or retag(note, {a: words['g#2']}, bool)[:2] != (note, [a]):
+        bad.append('review: "done in" with words behind the path, or "being fixed": %s %s %s' % (words, probs, fixed[1:]))
     if retag(note, {}, bool)[0] != note or retag(note, {a: ('local', '')}, bool)[0] != note:
         bad.append('review: notes without a repair verdict are changed')
     return bad

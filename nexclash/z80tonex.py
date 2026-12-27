@@ -899,6 +899,12 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
         patch = plain_patch(snap, tail_req, keep_printer_buffer)
     if patch is not None:
         patch.apply(snap)
+        from .patchreads import patch_reads_problem
+        found = patch_reads_problem(patch)
+        if found and found[0]:
+            raise ValueError(found[1])
+        if found:
+            print('WARNING: ' + found[1])
     avoid = bool(patch is not None and patch.uses_printer_buffer) or keep_printer_buffer
     slot1 = getattr(patch, 'slot1', None) if patch is not None else None
     altrom = getattr(patch, 'altrom', None) if patch is not None else None
