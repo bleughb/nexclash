@@ -615,11 +615,14 @@ hook_end:
 setup:  nextreg 0x15,0
         nextreg 0x14,0xE3       ; not-address: the see-through colour
         nextreg 0x4A,0x16       ; behind everything: the computer's cyan, the sky
-        nextreg 0x43,0          ; the screen's first palette: ink 5 and paper 5 see-through
-        nextreg 0x40,5
-        nextreg 0x41,0xE3
-        nextreg 0x40,21
-        nextreg 0x41,0xE3
+        nextreg 0x43,0          ; the screen's first palette, all 32 entries: a machine may hold the see-through value in any
+        nextreg 0x40,0          ; (paper of bright black did); only ink 5 and paper 5 are see-through here
+        ld hl,ula
+        ld b,32
+.u:     ld a,(hl)
+        inc hl
+        nextreg 0x41,a
+        djnz .u
         nextreg 0x43,0x20       ; the sprites' first palette
         nextreg 0x40,0
         nextreg 0x4B,0          ; entry 0 of each row: see-through
@@ -664,6 +667,12 @@ setup:  nextreg 0x15,0
         ld a,7
         out (c),a               ; NextReg 7 selected, as every hook leaves it
         ret
+; inks 0-7, bright inks, papers 0-7, bright papers: the Next's own values of the ZX colours
+ula:    DB 0x00,0x02,0xA0,0xA2,0x14,0xE3,0xB4,0xB6   ; not-address: colours
+        DB 0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF   ; not-address: colours
+        DB 0x00,0x02,0xA0,0xA2,0x14,0xE3,0xB4,0xB6   ; not-address: colours
+.neg_bright:
+        DB 0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF   ; not-address: colours
 COLS    EQU 10                  ; not-address: palette rows
 colours: DS COLS*32             ; the build stores them
 setup_end:

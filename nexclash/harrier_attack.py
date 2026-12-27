@@ -159,6 +159,38 @@ def palette():
                                                                            BRIGHT if COLOUR_OF[k] == BLACK else BLACK, *FREE))
 
 
+# the colour the original shows for BRIGHT * 8 + colour, as the Next's 8-bit value (bright magenta: E7, as the Next gives it)
+ZX = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # not-address: colours
+
+
+def wrong_colours(writes):
+    """Every attribute byte through the screen palette the start-up leaves: -> [(attribute, 'ink' or 'paper', entry, value)] where
+    the Next would not show the original's colour. An entry not written counts as wrong (the machine's own value is unknown, and
+    may be the see-through one). See-through shows the colour behind everything (NextReg 0x4A)."""
+    ula, control, index, see, behind = {}, 0, 0, None, None
+    for r, v in writes:
+        if r == 0x43:                                   # not-address: NextRegs
+            control = v
+        elif r == 0x40:                                 # not-address: the same
+            index = v
+        elif r == 0x41:                                 # not-address: the same
+            if not control & 0x70:                      # not-address: the screen's first palette
+                ula[index] = v
+            index += 1
+        elif r == 0x14:                                 # not-address: the same
+            see = v
+        elif r == 0x4A:                                 # not-address: the same
+            behind = v
+    out = []
+    for a in range(256):
+        bright = a >> 3 & 8
+        for side, entry, colour in (('ink', bright + (a & 7), bright + (a & 7)), ('paper', 16 + bright + (a >> 3 & 7), bright + (a >> 3 & 7))):   # not-address: entries
+            value = ula.get(entry)
+            if value is None or (behind if value == see else value) != ZX[colour]:
+                out.append((a, side, entry, value))
+    return out
+
+
 # ---- the patch ---------------------------------------------------------------------------------------------------------------
 class Patch:
     name = 'Harrier Attack: figures -> hardware sprites behind the screen\'s ink (RAM hooks above the 16K game)'
@@ -179,8 +211,8 @@ class Patch:
         if SCRATCH + len(self.code) > SCRATCH_END:
             raise ValueError('hook code outside scratch.area')
         for k, v in (poke or {}).items():
-            at = self.syms[k] - SCRATCH
-            self.code[at:at + len(v)] = v
+            to, at = (self.setup, self.syms[k] - SETUP) if self.syms[k] >= SETUP else (self.code, self.syms[k] - SCRATCH)
+            to[at:at + len(v)] = v
         if late_im:
             self.code = bytearray(bytes(self.code).replace(b'\xed\x56\xed\x47', b'\xed\x47\xed\x56'))       # not-address: IM 1 / LD I,A
         at = self.syms['colours'] - SETUP
@@ -414,8 +446,11 @@ class Checker:
         if any(last.get(k) != v for k, v in want.items()) or bytes(nx.pattern[:PAGE]) != self.patch.lib[:PAGE] or nx.sel != 7:
             self.fail('the start-up does not set the sprites')
         colours = [v for r, v in nx.wrote_ if r == 0x44]
-        if bytes(colours) != palette() or [v for r, v in nx.wrote_ if r in (0x40, 0x41)] != [5, 0xE3, 21, 0xE3, 0]:     # not-address: palette entries
+        if bytes(colours) != palette():
             self.fail('the start-up does not set the colours')
+        wrong = wrong_colours(nx.wrote_)
+        if wrong:
+            self.fail('a screen colour differs from the original\'s', wrong[:3])
         nx.wrote_ = []
 
     def fail(self, k, info=()):
@@ -873,6 +908,7 @@ NEGATIVES = (('R not put back', dict(poke={'h_print.neg_r': bytes(3)})),
              ('the new column holds the old one', dict(poke={'h_bump.neg_col': b'\0'})),
              ('a taken figure stays', dict(poke={'cell.neg_drop': b'\x18\x02'})),
              ('left over sprites never hidden', dict(poke={'scan.neg_left': bytes(3)})),
+             ('bright black paper left see-through', dict(poke={'ula.neg_bright': b'\xe3'})),
              ('a piece shows a wrong picture', dict(poke={'scan.neg_code': b'\xd6\x04'})),
              ('one line too low', dict(poke={'spr.neg_y': b'\xc6\x20'})),
              ('sprites never switched on', dict(poke={'spr.neg_show': b'\xaf'})),
