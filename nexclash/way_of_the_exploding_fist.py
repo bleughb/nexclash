@@ -190,6 +190,14 @@ def body_of(ink, n=None):
     return ink - shadow, inside, shadow
 
 
+def cloth_of(lines, inside):
+    """Where the second fighter's pattern may leave a coloured dot: the first fighter's whole black areas (a dot of a 3 x 3 block of
+    ink), not beside skin on two sides or more. His drawn lines (face, hands, shoes) stay lines: black, as the first fighter's."""
+    block = {(x + i, y + j) for x, y in lines if all((x + a, y + b) in lines for a in range(3) for b in range(3))
+             for i in range(3) for j in range(3)}
+    return {(x, y) for x, y in block if sum((x + a, y + b) in inside for a, b in N4) < 2}
+
+
 def cover(dots):
     """The fewest 16 x 16 boxes, in bands of rows, that hold the dots -> [(x, y)]"""
     best = None
@@ -224,14 +232,14 @@ class Art:
                     continue
                 ink, second = ink_of(get, mine), ink_of(get, mine, True)
                 lines, inside, shadow = body_of(ink, n) if not ground else (set(), set(), ink)
-                solid = lines | inside
+                solid, wear = lines | inside, cloth_of(lines, inside)
                 edge = figoutline.outline(solid) if solid else set()
                 room = solid | shadow | figoutline.outline(solid | shadow)
                 places.append(cover(room))
                 for k in (0, 1):
                     v = dict.fromkeys(edge, OUTLINE)
                     v.update(dict.fromkeys(inside, INSIDE))
-                    v.update({d: BODY if k == 0 or d in second else DOTS for d in lines})
+                    v.update({d: BODY if k == 0 or d in second or d not in wear else DOTS for d in lines})
                     v.update({d: SHADOW for d in shadow if k == 0 or d in second})
                     looks[k].update({(d, ground): e for d, e in v.items()})
             for k in (0, 1):
@@ -607,7 +615,7 @@ class Checker:
 
     def dots(self, mem, k):
         """What the game's own draw puts on the screen for fighter k: (ink, everything it covers, the same without
-        the second fighter's cloth), from its draw into an empty and a full window."""
+        the second fighter's cloth, the ink without it), from its draw into an empty and a full window."""
         np = _np()
         pic = mem[S('local.fig2.picture' if k else 'local.fig1.picture')]
         x, y = (mem[S('local.fig2.place' if k else 'local.fig1.place') + i] for i in (0, 1))
@@ -616,8 +624,8 @@ class Checker:
         if key not in self.known:
             take = lambda j, f: np.unpackbits(np.frombuffer(draw(mem, pic, j, flip, x & 3, f)[0], np.uint8)).reshape(100, 80)       # noqa: E731  not-address
             a, b, w = take(k, 0), 1 - take(k, 255), 1 - take(0, 255)
-            self.known[key] = a, a | b, a | b | w | take(0, 0)
-        ink, full, whole = (np.zeros((192, 256), np.uint8) for _ in range(3))
+            self.known[key] = a, a | b, a | b | w | take(0, 0), take(0, 0)
+        ink, full, whole, plain = (np.zeros((192, 256), np.uint8) for _ in range(4))
         left = (x >> 2) * 8
         for r0, r1, at in ((GROUND - 100, 100, GROUND), (0, GROUND - 100, y)):           # not-address: the draw's test window: ground at 78
             h, w = min(r1 - r0, 192 - at), min(80, 256 - left)                           # not-address
@@ -627,7 +635,8 @@ class Checker:
                 ink[here] = np.where(part[1], part[0], ink[here])
                 full[here] |= part[1]
                 whole[here] |= part[2]
-        return ink, full, whole
+                plain[here] = np.where(part[2], part[3], plain[here])
+        return ink, full, whole, plain
 
     # one pass: from the first draw to the end of the copy that shows it
     def run_pass(self, mem, R, stop, line=0, speed=0, page=None, sprites=None):
@@ -734,14 +743,16 @@ class Checker:
         if lost:
             self.fail('a figure or a hole on the screen memory', (lost,))
         cells = np.zeros((24, 32), bool)
-        for k, (ink, full, whole) in self.shown.items():
+        for k, (ink, full, whole, plain) in self.shown.items():
             e = own[k]
             line, inside, ring, dark, open_ = e == BODY, e == INSIDE, e == OUTLINE, e == SHADOW, e == DOTS
             missing = int(((ink == 1) & ~(line | dark)).sum())
             under = int(((ink == 1) & ring).sum())      # his outline over his own shadow on the ground
             c['dots of a shadow under the outline'] += under
             missing -= under if mem[S('local.fig1.picture') + 2 * k] in LOW else 0
-            extra = int(((ink == 0) & (line | dark)).sum())
+            drawn = line & (ink == 0) & (plain == 1)    # a drawn line the cloth's pattern broke: whole, as the first fighter's
+            extra = int(((ink == 0) & (line | dark) & ~drawn).sum()) + (int(drawn.sum()) if k == 0 else 0)
+            c['dots of broken lines made whole'] += int(drawn.sum())
             body = line | inside | open_
             near = np.zeros_like(body)
             near[1:] |= body[:-1]
@@ -753,6 +764,10 @@ class Checker:
             c['kind ' + KINDS[k]] += 1
             if not e[TOP:].any():
                 self.fail('a figure for a pass without its sprite')
+            skin = np.pad(inside, 1).astype(np.uint8)
+            red = int((open_ & (skin[:-2, 1:-1] + skin[2:, 1:-1] + skin[1:-1, :-2] + skin[1:-1, 2:] > 1)).sum())
+            if red or (open_ & (plain == 0)).any():
+                self.fail('a cloth dot in the skin', (red,))
             if missing or extra or stray:
                 self.fail('%s: his sprites are not the game\'s figure' % KINDS[k], (missing, extra, stray, mem[S('local.fig1.picture') + 2 * k]))
             on = np.argwhere(ink)
@@ -771,6 +786,7 @@ class Checker:
         sure = (front > 0) & (e != OUTLINE)
         for k in now:                                   # a dot left out at the cloth's edge: the game leaves the scenery there
             sure &= ~((front >> 4 == k + 1) & (e != BODY) & (self.shown[k][1] == 0))
+            sure &= ~((front >> 4 == k + 1) & (e == BODY) & (self.shown[k][0] == 0) & (self.shown[k][3] == 1))      # a line made whole
         if len(now) == 2 and w1[::2] == w2[::2]:                             # both in one window: the front one's gaps show the back one here
             sure &= ((front >> 4) == order[1] + 1) | (self.shown[order[1]][1] == 0)
         else:
@@ -931,6 +947,12 @@ def _shift_look(art):
     art.pages[0][:PAGE] = art.pages[1][:PAGE]
 
 
+def _dots_look(art):
+    """A planted fault: cloth dots in the second fighter's skin."""
+    for p in art.pages[art.each:]:
+        p[:] = bytes((DOTS << 4 if b >> 4 == INSIDE else b & 0xF0) | (b & 15) for b in p)
+
+
 NEGATIVES = (('the fighters not shown', dict(poke={'neg_s': b'\0\0\0'})),
              ('R not set after the draw', dict(poke={'neg_r': b'\0\0'})),
              ('R not set after the copy', dict(poke={'neg_rc': b'\0\0'})),
@@ -940,7 +962,8 @@ NEGATIVES = (('the fighters not shown', dict(poke={'neg_s': b'\0\0\0'})),
              ('the draw\'s time not waited out', dict(poke={'neg_t': b'\x21\0\0'})),
              ('one fighter\'s draw left in', dict(unhook=(FIG2,))),
              ('the scene\'s clearing not hooked', dict(unhook=(CLEAR,))),
-             ('a picture\'s tiles are another\'s', dict(look=_shift_look)))
+             ('a picture\'s tiles are another\'s', dict(look=_shift_look)),
+             ('cloth dots in the skin', dict(look=_dots_look)))
 
 
 def applied(patch, z80):

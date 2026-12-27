@@ -33,7 +33,7 @@ Techniques: none (cards used: see Technique use)
 
 ## Look
 - Player colour: game ink 0, bright 0: black: his cloth and lines are the ink of the ground he stands on, black in all three scenes; skin and belt had the ground's yellow for want of a colour of their own: bright white
-- Figure colours: fixed: fighter 1 black, fighter 2 black with red dots where the original's cloth pattern leaves dots out, so the pattern that tells them apart stays and is a colour; skin and belts bright white, shadows black
+- Figure colours: fixed: fighter 1 black, fighter 2 black with red dots where the original's cloth pattern leaves dots out, so the pattern that tells them apart stays and is a colour; skin and belts bright white, shadows black. Red only in whole black areas (a dot of a 3 x 3 block of fighter 1's ink, not beside skin on two sides): the lines of face, hands and shoes, which the original's pattern breaks up, are black and whole as fighter 1's; all 59 pictures looked at
 - Figure outline: shape: 1 pixel, dark white, above, below, left and right of the body: he is mainly black, jumps in front of dark bushes, and the two often overlap. NXC option `No figure outlines`, off
 - See-through effect: no: every row is wiped between its first and last dot; solid here inside the drawing, open gaps show the scenery
 - Attribute squares: none: the fighters never coloured a cell, and the cells' colours no longer reach them
@@ -66,7 +66,7 @@ Techniques: none (cards used: see Technique use)
 - [local: this game's figure rows hold one span each, so its mask covers the gaps] worked: the game wipes from a row's first dot to its last, so its mask is no figure mask: ink plus what it encloses, with the shadow's hatch found by its beat and left out of the walls, gave 56 of 59 pictures right.
 - [kb lesson.left-out-draw-time-and-r-table: time and R of the draw] worked: its time and R depend only on picture, side and shift: 944 runs of the game's routine at build time (half a second) replace a factor measured at run time; 1.003 of the original's time.
 - [local: this game works out its windows before the draw, posed states start there] failed then worked: states posed at the draw itself had windows of other pictures; started where the game works the windows out, with the last places set too, all 241 agree.
-- [local: this engine's kept hook page holds code and state together] failed then worked: the kept hook page carried the good build's code, so eight faults of ten passed; only state and lists are carried now: 10 of 10 caught.
+- [local: this engine's kept hook page holds code and state together] failed then worked: the kept hook page carried the good build's code, so eight faults of ten passed; only state and lists are carried now: 11 of 11 caught.
 
 ## Friction
 - reuse: [local: nexclash/saboteur.py] ready-made pictures, checker and auto skeleton; the first design's tail restore kept.
@@ -87,4 +87,4 @@ Techniques: none (cards used: see Technique use)
 ## Stage log
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 B1, B2 of the first design (run-time cut); one counted check failed on the look.
-- 2026-12-27 engine rebuilt: ready-made pictures, bare scenery on the screen, time and R from a table; 4,200 frames identical (544 passes), 241 unit cases, 10 of 10 planted faults caught; the whole verify owed.
+- 2026-12-27 engine rebuilt: ready-made pictures, bare scenery on the screen, time and R from a table; 4,200 frames identical (544 passes), 241 unit cases, 11 of 11 planted faults caught; the whole verify owed.
