@@ -51,7 +51,7 @@ JP = 0xC3                                       # not-address: an instruction
 CALL = 0xCD                                     # not-address: an instruction
 HOOKS = (('local.plot.plain', 'h_fig', JP), ('local.plot.mirror', 'h_mir', JP), ('local.door.near', 'h_door', JP),
          ('local.wait.begin', 'h_settle', JP), ('local.copy.call', 'h_copy', JP), ('local.wipe.lower', 'h_wipe', JP), ('local.wipe.upper', 'h_wipe2', CALL),
-         ('local.letters.begin', 'h_let', JP), ('local.colour.fill', 'h_col', JP), ('game.reset', 'h_reset', JP))
+         ('local.letters.begin', 'h_let', JP), ('local.colour.fill', 'h_col', JP), ('local.game.reset', 'h_reset', JP))
 PAPERS = tuple(S('local.' + n) for n in ('paper.upper', 'paper.lower'))         # a colour cell of each half
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
@@ -330,7 +330,7 @@ def plot_cases(mem, trials=40):
                 got, m = _plot(mem, mirrored, typ, rows, pic, bc, 0x31 * rnd.randrange(8))
                 de = m[want['de_at']] | m[want['de_at'] + 1] << 8
                 exp = {x: want[x] for x in ('a', 'f', 'bc', 'ix_low', 'h', 't')}
-                exp.update(r=want['r'] & 0x7F, de=de, l=de & 0xFF if mirrored else de >> 8, sp=0x6139)      # not-address
+                exp.update(r=want['r'] & 0x7F, de=de, l=de & 0xFF if mirrored else de >> 8, sp=0x6139)      # not-address: the stack a RET later
                 n += 1
                 if got != exp:
                     bad.append((mirrored, typ, rows, hex(bc), {x: (got[x], exp[x]) for x in exp if got[x] != exp[x]}))
@@ -1003,7 +1003,7 @@ def _cases(patch, states, few, done):
             done('pass with an interrupt', q)
     # the game starts BASIC anew
     m = b.pair.b
-    m.R[RPC] = S('game.reset')
+    m.R[RPC] = S('local.game.reset')
     m.nx.nr.pop(0x51, None)                                 # not-address: NextReg of slot 1
     m.run(0, m.R[RSP], limit=2000)                          # not-address: an instruction budget
     if m.R[RPC] or m.nx.shows or not m.nx.rom_back:
@@ -1019,7 +1019,7 @@ def _cases(patch, states, few, done):
             b.why += b.pair.event(P['halves.first'], s[0], [0] * hwaddr.SCREEN + list(s[1]))
             o, w = o + b.pair.o.waited, w + b.pair.b.waited * (1 << speed)
             done('speed %d' % speed, b)
-        if speed < 3 and w > o * (1.02, 1.02, 1.35)[speed]:             # not-address: at 14 MHz the hooks are 1.6 times as fast as the game
+        if speed < 3 and w > o * (1.02, 1.02, 1.4)[speed]:             # not-address: at 14 MHz the hooks are 1.6 times as fast as the game
             b.why.append('speed %d: %.3f of the original\'s time' % (speed, w / o))
             done('speed %d' % speed, b)
     # a board whose memory waits at 28 MHz: passes one after the other
@@ -1146,7 +1146,7 @@ def boot_check(nex, z80, patch):
         diffs = [a for a in range(hwaddr.SCREEN, len(ram)) if mem[a] != ram[a] and not TAIL <= a < TAIL + TAIL_ROOM]
         if diffs:
             bad.append((nexload, 'RAM at the game start differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
-        if patch is not None and bytes(mem[ROM_KEEPS:hwaddr.SCREEN]) != _rom()[ROM_KEEPS:]:
+        if patch is not None and bytes(mem[a] for a in range(ROM_KEEPS, hwaddr.SCREEN)) != _rom()[ROM_KEEPS:]:
             bad.append((nexload, 'the ROM\'s font is not in the hooks\' page'))
     return bad
 

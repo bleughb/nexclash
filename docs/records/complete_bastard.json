@@ -1,0 +1,120 @@
+{
+ "name": "complete_bastard",
+ "game": "How to be a Complete Bastard (128K)",
+ "doc": "complete_bastard.md",
+ "engine": "complete_bastard",
+ "reference": "complete_bastard",
+ "inputs": {
+  "snapshot": {
+   "name": "complete_bastard.z80",
+   "md5": "1cf5800b48999fc80711bfaafd8b7763",
+   "path": "complete_bastard/complete_bastard.z80",
+   "note": "the recording's own start state, proved to hold the released game"
+  },
+  "recordings": [
+   {
+    "name": "complete_bastard.rzx",
+    "md5": "b004a3b46f02691429da48f16d654d5b",
+    "path": "complete_bastard/complete_bastard.rzx",
+    "role": "verify: one play from the menu to the ending (48438 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "complete_bastard"
+ ],
+ "own_modules": [
+  "complete_bastard"
+ ],
+ "data": [
+  "asm/complete_bastard_hooks.asm",
+  "docs/profiles/complete_bastard.json",
+  "docs/sites/complete_bastard.json",
+  "docs/profiles/complete_bastard_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "complete_bastard.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: the replay with registers and memory at every hooked place, screen and Layer 2 against a model of the original's own drawing order after every picture; unit cases through the game's own code; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "complete_bastard.nex",
+   "md5": "861b40d6af333fcc921a1cc3217b1d3a"
+  },
+  "sprites": {
+   "file": "complete_bastard_sprites.nex",
+   "md5": "2e59cde07373cff60e202ce56d7820a5"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "How to be a Complete Bastard (128K)",
+  "engine_col": "complete_bastard (complete_bastard.md)",
+  "build": "complete_bastard_sprites.nex (people on Layer 2 over the rooms without them)",
+  "software": "Built; the counted check is still to run",
+  "hardware": "Not tested.",
+  "next": "The counted check."
+ },
+ "checks": [
+  "asm2profile:complete_bastard"
+ ],
+ "techniques": [
+  {
+   "application": "complete_bastard.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "two Layer 2 pictures change places right behind the game's own copy",
+   "phases": []
+  },
+  {
+   "application": "complete_bastard.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "hooks run at 28 MHz and give the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "complete_bastard.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time the hooks win is waited out before the game goes on",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/complete_bastard.md#pacing-measurement"
+   ],
+   "coverage": "the first passes of the replay, build against original",
+   "result": "see Pacing measurement"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/complete_bastard.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording with the people's graphics blanked; every hooked place compared",
+   "result": "the game never reads its picture back"
+  },
+  "decision": "people on Layer 2 over the rooms without them, in the game's own drawing order",
+  "next_experiment": "the counted check, then hardware: Adrian black with the wall's colour round him, guests in their colours, at the original speed"
+ },
+ "results": []
+}

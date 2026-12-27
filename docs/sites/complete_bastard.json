@@ -20,13 +20,13 @@
    "name": "local.halves.first",
    "addr": "0x8411",
    "kind": "code",
-   "bytes": "cd1685",
+   "bytes": "cd16853a3682",
    "note": "CALL 0x8516 for the upper half"
   },
   {
    "name": "local.door.near",
    "addr": "0x85D8",
-   "bytes": "c30688",
+   "bytes": "c30688dd7e00",
    "note": "JP 0x8806: the near doorway, over everything"
   },
   {
@@ -45,7 +45,7 @@
   {
    "name": "local.plot.plain",
    "addr": "0xBF6A",
-   "bytes": "7e23fe01",
+   "bytes": "7e23fe01ca32",
    "note": "LD A,(HL); INC HL; CP 1: the plotter; HL = picture, BC = place, IXl = rows"
   },
   {
@@ -57,13 +57,13 @@
   {
    "name": "local.plot.plain.write",
    "addr": "0xBF9F",
-   "bytes": "f3ed73c8bf",
+   "bytes": "f3ed73c8bff9",
    "note": "DI; LD (0xBFC8),SP: three bytes a row"
   },
   {
    "name": "local.plot.mirror",
    "addr": "0xBFCC",
-   "bytes": "7e23fe01",
+   "bytes": "7e23fe01ca58",
    "note": "the same for a picture turned round"
   },
   {
@@ -76,21 +76,21 @@
    "name": "local.plot.mirror.write",
    "addr": "0xC003",
    "bank": 0,
-   "bytes": "f3ed732ec0",
+   "bytes": "f3ed732ec0f9",
    "note": "DI; LD (0xC02E),SP"
   },
   {
    "name": "local.plot.narrow.write",
    "addr": "0xC032",
    "bank": 0,
-   "bytes": "f3ed7354c0",
+   "bytes": "f3ed7354c0f9",
    "note": "DI; LD (0xC054),SP: two bytes a row"
   },
   {
    "name": "local.plot.narrow.mirror.write",
    "addr": "0xC058",
    "bank": 0,
-   "bytes": "f3ed737bc0",
+   "bytes": "f3ed737bc0f9",
    "note": "DI; LD (0xC07B),SP"
   },
   {
@@ -108,7 +108,7 @@
   {
    "name": "local.copy.call",
    "addr": "0xBED1",
-   "bytes": "cddfbe",
+   "bytes": "cddfbed92a68",
    "note": "CALL 0xBEDF, behind HALT and a wait of 18,200 T"
   },
   {
@@ -120,13 +120,13 @@
   {
    "name": "local.copy.done",
    "addr": "0xBED4",
-   "bytes": "d92a68bf",
+   "bytes": "d92a68bfd9fd",
    "note": "EXX; LD HL,(0xBF68): behind the copy"
   },
   {
    "name": "local.copy.return",
    "addr": "0xBEDE",
-   "bytes": "c9",
+   "bytes": "c92150c3dd21",
    "note": "RET"
   },
   {
@@ -139,61 +139,61 @@
   {
    "name": "local.wipe.lower",
    "addr": "0x932A",
-   "bytes": "212448",
+   "bytes": "2124480638c5",
    "note": "LD HL,0x4824: the lower half is cleared line by line"
   },
   {
    "name": "local.wipe.loop",
    "addr": "0x932D",
-   "bytes": "0638c5",
+   "bytes": "0638c5e53600",
    "note": "LD B,0x38; PUSH BC: 56 lines from HL"
   },
   {
    "name": "local.wipe.done",
    "addr": "0x9352",
-   "bytes": "26482e22",
+   "bytes": "26482e222268",
    "note": "LD H,0x48: behind the last line"
   },
   {
    "name": "local.wipe.upper",
    "addr": "0x7F2D",
-   "bytes": "cd2d93",
+   "bytes": "cd2d93c32a93",
    "note": "CALL 0x932D for the upper half, before the end texts and the menu"
   },
   {
    "name": "local.wipe.upper.done",
    "addr": "0x7F30",
-   "bytes": "c32a93",
+   "bytes": "c32a937932e6",
    "note": "JP 0x932A behind it"
   },
   {
    "name": "local.letters.begin",
    "addr": "0xB244",
-   "bytes": "473a2558",
+   "bytes": "473a25583209",
    "note": "LD B,A; LD A,(0x5825): a word in big letters made of colours, ink = paper"
   },
   {
    "name": "local.letters.rest",
    "addr": "0xB248",
-   "bytes": "3209b3",
+   "bytes": "3209b3788787",
    "note": "LD (0xB309),A: the colour to come back"
   },
   {
    "name": "local.colour.fill",
    "addr": "0xBB93",
-   "bytes": "0607c5",
+   "bytes": "0607c5775d54",
    "note": "LD B,7; PUSH BC: 7 cell rows of 24 at HL get the colour A"
   },
   {
    "name": "local.colour.done",
    "addr": "0xBBA6",
-   "bytes": "c9",
+   "bytes": "c96f2600545d",
    "note": "RET behind it"
   },
   {
-   "name": "game.reset",
+   "name": "local.game.reset",
    "addr": "0x8CD4",
-   "bytes": "c30000",
+   "bytes": "c300000601cd",
    "note": "JP 0"
   },
   {
@@ -276,14 +276,14 @@
   {
    "name": "local.pass.done",
    "addr": "0x8423",
-   "bytes": "c9",
+   "bytes": "c9cb7f28073d",
    "note": "RET: both halves made, copied, the buffer cleared"
   },
   {
    "name": "local.letters.back",
-   "addr": "0xB308",
-   "bytes": "3e00",
-   "note": "LD A,nn: the colour of the upper half comes back"
+   "kind": "value",
+   "value": "0xB308",
+   "note": "LD A,nn: the colour of the upper half comes back (the game writes nn)"
   },
   {
    "name": "local.paper.upper",

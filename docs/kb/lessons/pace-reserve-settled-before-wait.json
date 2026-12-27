@@ -1,0 +1,27 @@
+{
+ "id": "lesson.pace-reserve-settled-before-wait",
+ "kind": "method",
+ "claim": "In a pass of many hooked plots keep a reserve of some rounds while the view is made and wait it out in one hook before the pass's own wait; judge a pass from wait to wait.",
+ "limit": "For passes that end in a HALT or a poll, with work of the hooks on both sides of it.",
+ "evidence": [
+  {
+   "game": "games/complete_bastard.md",
+   "text": "Hooks that wait out each plot at once end late when the last ones need more than the original's share. With 100 rounds of 26 T kept back and settled before the HALT, 139 passes took 0.985 to 0.999 of the original's time from wait to wait, none longer.",
+   "quote": "keep a reserve of some rounds while the view is made and settle it before the wait",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "card": "patch.pace-limiter",
+ "words": [
+  "reserve",
+  "debt",
+  "HALT",
+  "pace",
+  "last hook",
+  "clearing"
+ ],
+ "review": "source-checked",
+ "as_of": "1.5.0"
+}
