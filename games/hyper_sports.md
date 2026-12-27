@@ -52,6 +52,17 @@ Stage: B2, engine rebuilt 2026-12-27 (ready-made pictures, all figures of all ev
 - New feature: Solid figures without colour clash in all six events
 - Design changes: the pattern made from the screen's bytes at each draw (fill by rows, colour read from the figure's cell) given up for pictures made at build time.
 - Pace start: 30:1; 65:G; 69:G; 73:G; 77:G; 81:G; 85:G; 89:G; 93:G; 97:G; 101:G; 105:G; 109:G; 113:G; 117:G; 121:G; 125:G; 145:G; 165:H; 177:G; 181:G; 185:G; 205:H; 217:F; 221:F; 241:H; 253:G; 257:G; 261:G; 265:G; 269:G; 273:G; 277:G; 281:G; 285:G; 289:G; 309:G; 325:H; 920-925:H
+- Pace loop: 0x67FD: 0.9990 worked out over the recording: 10539 waits, 10506 with hook work, 11 end a frame late
+- Pace loop: 0x803E: 1.0000 worked out over the recording: 10969 waits, 10957 with hook work, 0 end a frame late
+- Pace loop: 0x8BF8: 0.9995 worked out over the recording: 10757 waits, 10752 with hook work, 5 end a frame late
+- Pace loop: 0x940E: 1.0000 worked out over the recording: 1000 waits, 5 with hook work, 0 end a frame late
+- Pace loop: 0x9BB6: 0.9988 worked out over the recording: 21429 waits, 17280 with hook work, 21 end a frame late
+- Pace loop: 0xA449: 0.9731 worked out over the recording: 7347 waits, 7347 with hook work, 206 end a frame late
+- Pace loop: 0xA4F1: 1.0000 worked out over the recording: 2300 waits, 24 with hook work, 0 end a frame late
+- Pace loop: 0xA934: 1.0000 worked out over the recording: 11 waits, 11 with hook work, 0 end a frame late
+- Pace loop: 0xABFA: 1.0000 worked out over the recording: 12 waits, 12 with hook work, 0 end a frame late
+- Pace loop: 0xD08C: 0.9973 worked out over the recording: 368 waits in 369 frames, 1 with hook work, which ends one frame late once
+- The other 21 loops of the recording: 0.9881 to 1.0000 (loop pace, whole recording).
 - Pace keys: F,G
 - Pace pass: 0x8BF9
 - Pace pass why: 0x8BF9 is the swimming game loop right after its HALT (0x8BF8): one pass a frame; start keys = the recording's own key reads to the dive (frames 30-925); held F,G keep swimming. Not 0xB112: in swimming only the IM 2 handler calls it.
@@ -126,7 +137,7 @@ Stage: B2, engine rebuilt 2026-12-27 (ready-made pictures, all figures of all ev
 
 ## Friction
 - reuse: [none: no earlier game code reusable at A0 or A1]
-- retries: [none: no attempt lost; B1 passed on its first attempt]
+- retries: [local: two site names of this engine began alike] one stop of the free pre-check at B2, names changed; no attempt lost
 - environment: [none: no workaround needed]
 - hand-rolled: [local: rzx_census counts entries but gives no caller or frame bucket] one scratch replay hook recorded entry, caller (return address at SP) and 2000-frame bucket for 20 plotter entries and 27 store PCs over the whole recording (8 min)
 - scratch: [local: one census script kept outside the repo, findings in Observations]

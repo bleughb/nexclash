@@ -19,6 +19,16 @@
   {
    "n": 1,
    "stage": "B2",
+   "stop": "own rules: `python selftest.py --rules` names N line of your files, e"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "site names: site names LOCAL_CALL_ARROW and LOCAL_CALL_ARROW_ERASE"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
    "stop": "site names: site names LOCAL_CALL_ARROW and LOCAL_CALL_ERASE_ARROW"
   }
  ]

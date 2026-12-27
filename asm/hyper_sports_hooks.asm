@@ -217,7 +217,7 @@ wr_r:     ld a,(v_pic)
 
 ; ---- figures copied with their left or right part left out: A = bytes shown, HL screen, the graphic in the copy's operand ----
 h_horse2: ENTER R_J
-        ld de,(SITE_LOCAL_HORSE2_COPY+1)
+        ld de,(SITE_LOCAL_SECOND_HORSE_COPY+1)
         ld bc,(TP_HORSE)
         ld a,6                  ; not-address: bytes a row
         call clip
@@ -225,7 +225,7 @@ h_horse2: ENTER R_J
         call c,hide
         call nc,showx
         LEAVE
-        jp SITE_LOCAL_HORSE2_COPY
+        jp SITE_LOCAL_SECOND_HORSE_COPY
 h_judge: ENTER R_J
         ld de,(SITE_LOCAL_JUDGE_COPY+1)
         ld bc,(TP_JUDGE)
