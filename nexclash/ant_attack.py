@@ -29,7 +29,8 @@ GFX = S('gfx.table')
 ATTR0 = hwaddr.ATTR
 ROM_ORG = 0x386E                # not-address: the alt ROM image's free span starts here
 ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1 (0x2000-0x3FFF)
-SPAGE, PPAGE = 25, 26           # not-address: Next pages of the hooks' state and of the stored patterns (the asm's)
+SPAGE, PPAGE = 25, 26           # not-address: Next pages of the hooks' state and of the first cached patterns (the asm's)
+NPPAGE = 4                      # not-address: pages of cached patterns (banks 13 and 14)
 NR_SLOT6 = hwaddr.NR_MMU0 + 6   # not-address: the MMU slot the hooks map the state into
 NR_SLOT7 = hwaddr.NR_MMU0 + 7   # not-address: the MMU slot e_copy maps the stored patterns into
 SLOT6, SLOT7 = 6 * 0x2000, 7 * 0x2000  # not-address: first addresses of MMU slots 6 and 7
@@ -142,8 +143,9 @@ class Patch:
             ram[a - n:a - n + len(new)] = new
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
         self.info = tailplace.place(self, snap, keep_printer_buffer=True)
-        # page 25: the state, its code and silhouette; page 26: the stored patterns (zero)
-        self.extra_banks = {ALT_PAGE // 2: self.page + self.state0, PPAGE // 2: bytes(hwaddr.BANK_SIZE)}
+        # page 25: the state, its code and silhouette; pages 26-29: the cached patterns (zero)
+        self.extra_banks = {ALT_PAGE // 2: self.page + self.state0, PPAGE // 2: bytes(hwaddr.BANK_SIZE),
+                            PPAGE // 2 + 1: bytes(hwaddr.BANK_SIZE)}
 
 
 def build(z80, out, name, say=print):
@@ -253,13 +255,13 @@ class NextState:
         self.spi = self.spb = 0
         self.ports = []
         self.page = bytearray(patch.state0)
-        self.ppage = bytearray(0x2000)
+        self.ppages = [bytearray(0x2000) for _ in range(NPPAGE)]
         self.npat = self.natt = 0
 
     def copy(self, patch):
         n = NextState(patch)
         n.nr, n.attr, n.pat = dict(self.nr), [list(a) for a in self.attr], bytearray(self.pat)
-        n.page, n.ppage = bytearray(self.page), bytearray(self.ppage)
+        n.page, n.ppages = bytearray(self.page), [bytearray(p) for p in self.ppages]
         n.patp, n.spi, n.spb = self.patp, self.spi, self.spb
         return n
 
@@ -346,8 +348,8 @@ class _OvP(_Ov):
     def _where(self, a):
         if SLOT6 <= a < SLOT7 and self.ns.nr.get(NR_SLOT6) == SPAGE:
             return self.ns.page, a - SLOT6
-        if a >= SLOT7 and self.ns.nr.get(NR_SLOT7) == PPAGE:
-            return self.ns.ppage, a - SLOT7
+        if a >= SLOT7 and PPAGE <= self.ns.nr.get(NR_SLOT7) < PPAGE + NPPAGE:
+            return self.ns.ppages[self.ns.nr[NR_SLOT7] - PPAGE], a - SLOT7
         return None, 0
 
     def __getitem__(self, a):
@@ -556,7 +558,8 @@ class Model:
                 w = (cb + o) & 0xFFFF
                 if w in win:
                     clipped[win[w]] |= bits
-        ring = figoutline.outline(region) if outline else set()
+        shows = {q for q in region if not clipped[(q[1] - y0, (q[0] - x0) >> 3)] & (0x80 >> ((q[0] - x0) & 7))}
+        ring = figoutline.outline(shows) - region if outline else set()     # no outline beside a hidden pixel only
         pal = kind_of(g)
         out, hid = {}, set()
         for q in region | ring:
@@ -863,6 +866,9 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('the figure\'s kind not stored (wrong palette)', 'neg_ink', b'\0' * 3),
     ('the ink of each first pixel of a pair lost', 'neg_pix', b'\x87'),
     ('the graphic read from the wrong record byte', 'neg_g', b'\xdd\x7e\x01'),
+    ('patterns of another graphic kept in a slot (the key ignores the graphic)', 'neg_gk', b'\0' * 2),
+    ('outline left beside pixels a wall hides', 'neg_trim', b'\0' * 3),
+    ('a clipped figure\'s patterns left unmasked in one byte of four', 'neg_msk', b'\0'),
     ('a cube recorded into the wrong list (clip from a wrong cell)', 'neg_cub', b'\x26' + bytes([CHH])),
 )
 

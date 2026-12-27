@@ -17,8 +17,9 @@
 ;   the kind's byte in v_outl (the shared NXC option `No figure outlines` clears all four); every pixel a later cube
 ;   forces is clipped (the cube silhouette SIL, 16 rows of 2 bytes, the drawers' own constants: both drawers force
 ;   the same bits). 4 sprites of 16 x 16 (4-bit) a figure:
-;   sprites 4i .. 4i+3, so a later figure is in front. A pattern is uploaded only when it differs from the stored one
-;   (PATS, page PPAGE at slot 7), an attribute only when it changed; empty sprites and unused ones are hidden.
+;   sprites 4i .. 4i+3, so a later figure is in front. A graphic's unclipped patterns are built once and kept in a
+;   cache (pages PPAGE on, at slot 7); a slot's patterns are uploaded only when its graphic or clip changed, an
+;   attribute only when it changed; unused sprites are hidden.
 ; - e_bas (ROM STACK-BC, BASIC's return from USR): every sprite hidden once a screen other than play is drawn.
 ; Palette offset = the figure's kind (boy, girl, ant, other: by its graphic number); the colours of the four palettes
 ; are a table in the state page (PALT), never read from the screen. Slot 6 = state page SPAGE while a
@@ -32,7 +33,7 @@
         INCLUDE "lib/hlib_speed.asm"
 
 SPAGE   EQU 25                  ; not-address: Next page of the state (bank 12's upper half, built by the Patch)
-PPAGE   EQU 26                  ; not-address: Next page of the stored patterns (bank 13's lower half)
+PPAGE   EQU 26                  ; not-address: the first of the 4 Next pages of cached patterns (26-29: banks 13, 14)
 SSLOT   EQU 0x56                ; not-address: NextReg of MMU slot 6
 PSLOT   EQU 0x57                ; not-address: NextReg of MMU slot 7
 GPG6    EQU 0                   ; not-address: the 48K game's page at slot 6 (bank 0)
@@ -79,10 +80,15 @@ PALT    EQU ST+0x800            ; not-address: 4 kinds x 16 palette bytes (built
 PATB    EQU ST+0x900            ; not-address: 128 bytes: the pattern in work
 SIL     EQU ST+0x980            ; not-address: 32 bytes: the cube silhouette (forced bits, 16 rows x 2)
 PCODE   EQU ST+0xA00            ; not-address: the page's code
+CBUF    EQU ST+0x1800           ; not-address: 512 bytes: a clipped figure's patterns before the upload
+IDXH    EQU (ST+0x1A00)>>8      ; not-address: graphic -> its cache entry + 1 (0: not built)
+V_NX    EQU ST+0x28             ; not-address: the next free cache entry
+V_LNF   EQU ST+0x29             ; not-address: figures with sprites at the last copy
+NCACHE  EQU 64                  ; not-address: cache entries: 4 pages of 16
 TMPH    EQU PATB>>8             ; not-address: the outline's row dilation (72 bytes) before the pattern is built
 KEYH    EQU (ST+0x1000)>>8      ; not-address: NFIG x 256: the key of the figure each slot last built (head 4,
-                                ; VIS 72): the pattern cache; a slot whose key is unchanged keeps its sprites
-PATS    EQU 7*0x2000            ; not-address: slot 7 while e_copy works: 32 x 128 the patterns last uploaded
+                                ; VIS 72 at 4): a slot whose key is unchanged keeps its patterns
+PATS    EQU 7*0x2000            ; not-address: slot 7 while e_copy works: a page of 16 cached graphics' patterns
 
         ORG 0x386E
 ; ---- local.cube.jump: JP (IY) / NOP -> JP e_cube. HL = the cube's cell. Every register kept; R put back relatively
@@ -292,6 +298,7 @@ hide_all_sprites:
         push hl
         xor a
         ld (V_SHOWN),a
+        ld (V_LNF),a
 ha_k:   ld c,a
         add a,KEYH
         ld h,a
@@ -363,11 +370,11 @@ debt0:  ld hl,(V_DEBT)
         add hl,de
         ld (V_DEBT),hl
         ret
-; debt1: V_DEBT += the work's lines (the beam since V_L0, a frame of 312 or 262 lines added at a wrap), capped at
-; DCAP; then the copier's speed V_SS: the fastest whose saving fits the debt (the saving taken off), the caller's
-; own speed when that is not 3.5 MHz (no debt kept then)
-debt1:  call beam
+; lap: V_DEBT += the video lines since the last sample (V_L0), a frame of 312 or 262 lines added at a wrap. Called
+; after each figure: the whole work can be longer than a frame, one figure is not
+lap:    call beam
         ld de,(V_L0)
+        ld (V_L0),hl
         or a
         sbc hl,de
         jr nc,d1_p
@@ -383,6 +390,12 @@ debt1:  call beam
 d1_w:   add hl,de
 d1_p:   ld de,(V_DEBT)
         add hl,de
+        ld (V_DEBT),hl
+        ret
+; debt1: the rest of the work's lines, the debt capped at DCAP; then the copier's speed V_SS: the fastest whose
+; saving fits the debt (the saving taken off), the caller's own speed when that is not 3.5 MHz (no debt kept then)
+debt1:  call lap
+        ld hl,(V_DEBT)
         ld de,DCAP
         or a
         sbc hl,de
@@ -454,6 +467,7 @@ wk_l:   ld hl,V_NF
         cp (hl)
         jr nc,wk_hide
         call figure
+        call lap                ; the work so far, sampled within a frame
         ld hl,V_I
         inc (hl)
         jr wk_l
@@ -471,13 +485,20 @@ wk_k:   cp NFIG
         ld a,c
         inc a
         jr wk_k
-wk_s:   ld a,(V_NF)
+wk_s:   ld a,(V_LNF)          ; only the slots shown at the last copy can have sprites to hide
         add a,a
         add a,a
-wh_l:   cp 32
+        ld c,a
+        ld a,(V_NF)
+        ld (V_LNF),a
+        add a,a
+        add a,a
+wh_l:   cp c
         jr nc,wk_end
         ld (V_S),a
+        push bc
         call hide
+        pop bc
         ld a,(V_S)
         inc a
         jr wh_l
@@ -525,7 +546,9 @@ rom_end:
 
 ; ---- the state page's own code (Next page SPAGE at slot 6 while a hook runs) -------------------------------------
         ORG PCODE
-; figure: figure V_I -> its window, clip, outline, papers, then its 4 sprites
+; figure: figure V_I -> its window of visible pixels (the clip), then, when its graphic or clip changed, its 4
+; patterns (from the graphic's cached patterns, the clipped pixels taken out) and in any case its 4 attributes. A
+; figure that only moved keeps its patterns.
 figure: ld a,(V_I)
         add a,a
         add a,a
@@ -562,44 +585,23 @@ figure: ld a,(V_I)
         sra h
         rr l
         ld (V_Y),hl
-        ld a,c                  ; the graphic's address: gfx.table + (64 g & 0x3FFF)
-        rrca
-        rrca
-        and 63
-        add a,SITE_GFX_TABLE >> 8
-        ld d,a
-        ld a,c
-        and 3
-        rrca
-        rrca
-        ld e,a
-        ld h,REGH               ; window cleared: forced pixels and data 0, nothing clipped
-        call clr0
-        ld h,INKH
-        call clr0
-        ld h,VISH
+        ld h,VISH               ; nothing clipped
         ld l,0
-        ld b,72
-fg_v:   ld (hl),0xFF
-        inc l
-        djnz fg_v
-        ld hl,(REGH << 8) | 5     ; row 0 of the graphic = window row 1, bytes 1-2
-        ld b,16
-fg_g:   call gbyte
-        call gbyte
-        inc l
-        inc l
-        djnz fg_g
+        ld (hl),0xFF
+        ld de,(VISH << 8) | 1
+        ld bc,71
+        ldir
         call clip
+neg_trim:
+        call trim
         call kind
-        call fkey               ; the same key as this slot's last build: its sprites stand
-        ret z
-        call ring
+        call fkey               ; the same graphic and clip as this slot's last build: its patterns stand
+        call nz,pats
         xor a
         ld (V_PR),a
 fg_r:   xor a
         ld (V_PC),a
-fg_c:   call part
+fg_c:   call attr
         ld hl,V_PC
         inc (hl)
         ld a,(hl)
@@ -610,6 +612,278 @@ fg_c:   call part
         ld a,(hl)
         cp 2
         jr c,fg_r
+        ret
+; trim: an outline pixel stands only beside a figure pixel that shows: when a cube clips the figure, VIS loses
+; every pixel outside the figure that has no visible figure pixel above, below, left or right of it (else a figure
+; behind a wall leaves bits of its outline on the floor beside it). VIS &= REG | (the visible REG moved 1 pixel)
+trim:   ld hl,VISH << 8
+        ld a,0xFF
+        ld b,9
+tr_a:   DUP 8
+        and (hl)
+        inc l
+        EDUP
+        djnz tr_a
+        inc a
+        ret z                   ; nothing clipped: the whole outline stands
+        ld hl,INKH << 8         ; the visible REG as 2 bytes a row (bytes 1, 2; a row above and below empty) at
+        ld b,40                 ; INK 2 (r + 1), REG itself at INK 128 + 2 r
+        xor a
+tr_c:   ld (hl),a
+        inc l
+        djnz tr_c
+        ld l,128
+        ld b,36
+tr_d:   ld (hl),a
+        inc l
+        djnz tr_d
+        ld a,(V_GR)             ; REG: the graphic's forced pixels (mask 0 or data 1), window rows 1-16
+        ld c,a
+        rrca
+        rrca
+        and 63
+        add a,SITE_GFX_TABLE >> 8
+        ld d,a
+        ld a,c
+        and 3
+        rrca
+        rrca
+        ld e,a
+        ld l,130
+        ld b,32
+tr_g:   ld a,(de)
+        cpl
+        ld c,a
+        inc de
+        ld a,(de)
+        inc de
+        or c
+        ld (hl),a
+        inc l
+        djnz tr_g
+        ld e,4                  ; rv = REG & VIS: VIS bytes 5, 6, then 9, 10 ..
+        ld d,INKH
+        ld c,130
+        ld b,16
+tr_v:   ld h,VISH
+        ld a,e
+        add a,a
+        sub 3
+        ld l,a
+        ld a,(hl)
+        ld h,INKH
+        ld l,c
+        and (hl)
+        ld (de),a
+        inc e
+        inc c
+        ld h,VISH
+        ld a,e
+        add a,a                 ; e = 2 (r + 1) + 1, VIS byte 4 r + 2
+        sub 4
+        ld l,a
+        ld a,(hl)
+        ld h,INKH
+        ld l,c
+        and (hl)
+        ld (de),a
+        inc e
+        inc c
+        djnz tr_v
+        ld l,0                  ; row r: L = 2 r
+tr_k:   ld h,INKH
+        push hl
+        ld d,(hl)               ; above
+        inc l
+        ld e,(hl)
+        inc l
+        ld b,(hl)               ; the row
+        inc l
+        ld c,(hl)
+        inc l
+        ld a,(hl)               ; below
+        or d
+        ld d,a
+        inc l
+        ld a,(hl)
+        or e
+        ld e,a
+        ld a,b
+        srl a                   ; byte 1: moved right,
+        or d
+        ld d,a
+        ld a,c
+        rla
+        ld a,b
+        rla                     ; and left, with byte 2's first pixel
+        or d
+        ld d,a
+        ld a,b
+        rra
+        ld a,c
+        rra                     ; byte 2: moved right, with byte 1's last pixel,
+        or e
+        ld e,a
+        ld a,c
+        add a,a                 ; and left
+        or e
+        ld e,a
+        ld a,l
+        add a,128 - 5           ; not-address: REG of the row
+        ld l,a
+        ld a,(hl)
+        or d
+        ld d,a
+        inc l
+        ld a,(hl)
+        or e
+        ld e,a
+        pop hl
+        ld a,l
+        add a,a
+        ld l,a
+        ld h,VISH
+        ld a,b
+        rlca
+        and 1                   ; byte 0: the pixel left of byte 1's first
+        and (hl)
+        ld (hl),a
+        inc l
+        ld a,d
+        and (hl)
+        ld (hl),a
+        inc l
+        ld a,e
+        and (hl)
+        ld (hl),a
+        inc l
+        ld a,c
+        rrca
+        and 0x80                ; byte 3: the pixel right of byte 2's last
+        and (hl)
+        ld (hl),a
+        inc l
+        ld a,l
+        srl a
+        ld l,a
+        cp 36
+        jr c,tr_k
+        ret
+
+; pats: the slot's 4 patterns (512 bytes) uploaded: the graphic's cached patterns, or, when a cube clips the figure,
+; a copy of them (CBUF) with the clipped pixels taken out
+pats:   call cached             ; HL = the entry, its page at slot 7
+        ex de,hl
+        ld hl,VISH << 8
+        ld a,0xFF
+        ld b,9
+av_l:   DUP 8
+        and (hl)
+        inc l
+        EDUP
+        djnz av_l
+        inc a
+        ex de,hl
+        jr z,send
+        ld de,CBUF
+        ld bc,512
+        ldir
+        call mask
+        ld hl,CBUF
+send:   ld a,(V_I)              ; pattern slot 4 V_I: the first half of the 256-byte pattern 2 V_I
+        add a,a
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld c,PATP
+        ld a,16
+sn_l:   DUP 32
+        outi
+        EDUP
+        dec a
+        jr nz,sn_l
+        ret
+; mask: every clipped bit of VIS takes its pixel out of CBUF: window row r, byte k is at CBUF + 256 (r >> 4) +
+; 128 (k >> 1) + 8 (r & 15) + 4 (k & 1)
+mask:   ld hl,VISH << 8
+        ld de,CBUF
+mk_r:   call mbyte              ; k = 0
+        ld a,e
+        add a,4
+        ld e,a
+        call mbyte              ; k = 1
+        ld a,e
+        add a,124
+        ld e,a
+        call mbyte              ; k = 2
+        ld a,e
+        add a,4
+        ld e,a
+        call mbyte              ; k = 3
+        ld a,e
+        sub 124                 ; not-address: back to k = 0 of the next row (132 on, less 8)
+        ld e,a
+        cp 128
+        jr c,mk_n
+        ld e,0
+        inc d
+mk_n:   ld a,l
+        cp 72
+        jr c,mk_r
+        ret
+; mbyte: the VIS byte at HL (HL += 1) applied to the 4 pattern bytes at DE (DE kept)
+mbyte:  ld a,(hl)
+        inc l
+        cp 0xFF
+        ret z
+        ld c,a
+        push de
+        ld a,(de)               ; nothing in these 4 pattern bytes (most of a window is empty): done
+        ld b,a
+        inc e
+        ld a,(de)
+        or b
+        ld b,a
+        inc e
+        ld a,(de)
+        or b
+        ld b,a
+        inc e
+        ld a,(de)
+        or b
+        jr z,mb_x
+        dec e
+        dec e
+        dec e
+        sla c
+        sbc a,a
+        and 0xF0
+        ld b,a
+        sla c
+        sbc a,a
+        and 0x0F
+        or b
+        ld b,a
+        ld a,(de)
+        and b
+neg_msk:
+        ld (de),a
+        inc e
+        DUP 3
+        sla c
+        sbc a,a
+        and 0xF0
+        ld b,a
+        sla c
+        sbc a,a
+        and 0x0F
+        or b
+        ld b,a
+        ld a,(de)
+        and b
+        ld (de),a
+        inc e
+        EDUP
+mb_x:   pop de
         ret
 clr0:   ld l,0
         ld b,72
@@ -633,32 +907,41 @@ gbyte:  ld a,(de)
         inc l
         ret
 
-; clip: every cube from V_CI on clears the window bits its silhouette forces
+; clip: every cube from V_CI on clears the window bits its silhouette forces. cube - figure + 514 = 32 (dr + 16) +
+; (dc + 2) when the cube meets the window, so only a high byte below 5 is looked at further
 clip:   ld hl,514
         ld de,(V_B)
         or a
         sbc hl,de
-        ld (V_K),hl
+        ex de,hl                ; DE = 514 - the figure's buffer address
         ld a,(V_CI)
-        ld b,a
-cp_l:   ld a,(V_NC)
-        cp b
+        ld l,a
+        ld a,(V_NC)
+        sub l
         ret z
-        push bc
-        ld l,b
+        ld b,a                  ; the later cubes
         ld h,CLH
-        ld e,(hl)
+cp_l:   ld a,(hl)
+        add a,e
+        ld c,a
         inc h
-        ld d,(hl)
-        ld hl,(V_K)
-        add hl,de               ; cube - figure + 514 = 32 (dr + 16) + (dc + 2) when the cube meets the window
-        ld a,h
+        ld a,(hl)
+        adc a,d
+        dec h
         cp 5
-        jr nc,cp_n
-        ld a,l
+        jr c,cp_hit
+cp_n:   inc l
+        djnz cp_l
+        ret
+cp_hit: push bc
+        push de
+        push hl
+        ld h,a
+        ld a,c
         and 31
         cp 5
-        jr nc,cp_n
+        jr nc,cp_o
+        ld l,c
         ld c,a                  ; dc + 2
         ld a,l
         rlca
@@ -672,12 +955,13 @@ cp_l:   ld a,(V_NC)
         add a,a
         or e                    ; dr + 16
         cp 33
-        jr nc,cp_n
+        jr nc,cp_o
 neg_clip:
         call apply
-cp_n:   pop bc
-        inc b
-        jr cp_l
+cp_o:   pop hl
+        pop de
+        pop bc
+        jr cp_n
 ; apply: A = dr + 16, C = dc + 2: window row of silhouette row r = r + dr + 1, byte of silhouette byte k = k + dc + 1
 apply:  sub 15
         ld e,a
@@ -714,40 +998,133 @@ ap_n:   inc ix
         jr nz,ap_l
         ret
 
-; fkey: Z when slot V_I's stored key is this figure's (head, VIS, PAP); else NZ and the key stored
+; fkey: Z when slot V_I's stored key is this figure's (graphic, VIS); else NZ and the key stored. The patterns
+; depend on nothing else: the place on the screen is in the attributes only
 fkey:   ld a,(V_I)
         add a,KEYH
         ld h,a
         ld l,0
-        push hl
-        ld de,V_GR
-        ld b,4
-        call cmpn
+        ld a,(V_GR)
+        cp (hl)
+neg_gk:
         jr nz,fk_s
-        ld d,VISH
-        ld e,0
+        inc l
+        ld a,(hl)
+        dec a
+        jr nz,fk_s
+        ld l,4
+        ld de,VISH << 8
         ld b,72
-        call cmpn
+fk_c:   ld a,(de)
+        cp (hl)
         jr nz,fk_s
+        inc e
+        inc l
+        djnz fk_c
+        xor a                   ; Z: the same (INC L above left the flags of a count)
 neg_key:
-        pop hl
         ret
-fk_s:   pop de
-        ld hl,V_GR
-        ld bc,4
-        ldir
-        ld h,VISH
+fk_s:   ld a,(V_GR)
         ld l,0
+        ld (hl),a
+        inc l
+        ld (hl),1
+        ld l,4
+        ex de,hl
+        ld hl,VISH << 8
         ld bc,72
         ldir
         or 1
         ret
-cmpn:   ld a,(de)
-        cp (hl)
-        ret nz
-        inc de
-        inc hl
-        djnz cmpn
+
+; cached: the graphic's 4 unclipped patterns: HL = their address, their page at slot 7. Built on the first use (the
+; outline byte of its kind as it is then), 16 entries a page from page PPAGE on; all dropped when NCACHE are used
+cached: ld a,(V_GR)
+        ld l,a
+        ld h,IDXH
+        ld a,(hl)
+        or a
+        jr z,cd_new
+        dec a
+        jp entry
+cd_new: ld a,(V_NX)
+        cp NCACHE
+        jr c,cd_u
+        ld d,h
+        ld e,0
+        push hl
+        ld l,e
+        ld (hl),e
+        inc e
+        ld bc,255
+        ldir
+        pop hl
+        xor a
+cd_u:   ld c,a
+        inc a
+        ld (V_NX),a
+        ld (hl),a
+        ld a,c
+        call entry
+        push hl
+        call build
+        pop hl
+        ret
+; entry: A = entry number -> its page at slot 7, HL = its address (512 bytes an entry)
+entry:  ld l,a
+        swapnib
+        and 15
+        add a,PPAGE
+        nextreg PSLOT,a
+        ld a,l
+        and 15
+        add a,a
+        add a,PATS >> 8
+        ld h,a
+        ld l,0
+        ret
+; build: the graphic V_GR's patterns (window, outline, no clip) written at HL
+build:  push hl
+        ld a,(V_GR)             ; the graphic's address: gfx.table + (64 g & 0x3FFF)
+        ld c,a
+        rrca
+        rrca
+        and 63
+        add a,SITE_GFX_TABLE >> 8
+        ld d,a
+        ld a,c
+        and 3
+        rrca
+        rrca
+        ld e,a
+        ld h,REGH               ; window cleared: forced pixels and data 0
+        call clr0
+        ld h,INKH
+        call clr0
+        ld hl,(REGH << 8) | 5   ; row 0 of the graphic = window row 1, bytes 1-2
+        ld b,16
+bd_g:   call gbyte
+        call gbyte
+        inc l
+        inc l
+        djnz bd_g
+        call ring
+        pop ix
+        xor a
+        ld (V_PR),a
+bd_r:   xor a
+        ld (V_PC),a
+bd_c:   call part
+        ld hl,V_PC
+        inc (hl)
+        ld a,(hl)
+        cp 2
+        jr c,bd_c
+        ld hl,V_PR
+        inc (hl)
+        ld a,(hl)
+        cp 2
+        jr c,bd_r
         ret
 
 ; ring: RNG = the pixels above, below, left and right of the forced pixels, not forced (all 0 when the kind's
@@ -898,18 +1275,8 @@ neg_ink:
         ld (V_PAL),a
         ret
 
-; part: sprite 4 V_I + 2 V_PR + V_PC from window bytes 2 V_PC, 2 V_PC + 1, rows 16 V_PR on (18 rows)
-part:   ld a,(V_I)
-        add a,a
-        ld hl,V_PR
-        add a,(hl)
-        add a,a
-        ld hl,V_PC
-        add a,(hl)
-        ld (V_S),a
-        xor a
-        ld (V_NZ),a
-        ld ix,PATB
+; part: the 128 pattern bytes at IX (IX += 128) from window bytes 2 V_PC, 2 V_PC + 1, rows 16 V_PR on (18 rows)
+part:
         ld a,(V_PR)             ; first window row: 0 or 16
         swapnib
         ld b,16
@@ -945,7 +1312,7 @@ pt_z:   push af
         pop af
 pt_n:   inc a
         djnz pt_r
-        jp emit
+        ret
 ; pbyte: window byte L -> 4 pattern bytes at IX (IX += 4). D = bit 0 of each pixel's index, E = bit 1: body (data 1)
 ; 1, inside (data 0) 2, outline 3
 pbyte:  ld h,RNGH
@@ -961,16 +1328,9 @@ pbyte:  ld h,RNGH
         cpl
         and b
         or c
-        ld h,VISH
-        and (hl)
         ld e,a
-        ld a,d
-        and (hl)
-        ld d,a
-        or e
+        or d
         jr z,pb_0               ; nothing in this byte: 4 clear pattern bytes
-        ld a,1
-        ld (V_NZ),a
         ld b,4
 pb_l:   xor a
         sla e
@@ -996,51 +1356,16 @@ pb_0:   ld (ix+0),a
         add ix,de
         ret
 
-; emit: the part's pattern uploaded when it differs from the stored one; its attributes sent when they changed
-emit:   ld a,(V_NZ)
-        or a
-        jp z,hide
-        ld a,(V_S)              ; stored pattern: PATS + 128 V_S
-        rrca
-        ld e,a
-        and 0x80
-        ld d,a
-        ld a,e
-        and 0x7F
-        add a,PATS >> 8
-        ld h,a
-        ld l,d
-        ld de,PATB
-        ld b,128
-em_c:   ld a,(de)
-        cp (hl)
-        jr nz,em_u
-        inc de
-        inc hl
-        djnz em_c
-        jr em_a
-em_u:   ld a,(V_S)
-        rrca
-        ld e,a
-        and 0x80
-        ld d,a
-        ld a,e
-        and 0x7F
-        add a,PATS >> 8
-        ld h,a
-        ld l,d
-        ex de,hl
-        ld hl,PATB
-        ld bc,128
-        ldir
-        ld a,(V_S)              ; pattern slot: (S >> 1) | 0x80 for the second half
-        rrca
-        ld bc,HW_PORT_SPRITE_SLOT
-        out (c),a
-        ld hl,PATB
-        ld bc,(128 << 8) | PATP
-        otir
-em_a:   ld a,(V_XB)             ; X = 8 column + 24 + 16 V_PC
+; attr: sprite 4 V_I + 2 V_PR + V_PC: its attributes sent when they changed
+attr:   ld a,(V_I)
+        add a,a
+        ld hl,V_PR
+        add a,(hl)
+        add a,a
+        ld hl,V_PC
+        add a,(hl)
+        ld (V_S),a
+        ld a,(V_XB)             ; X = 8 column + 24 + 16 V_PC
         ld l,a
         ld h,0
         add hl,hl
@@ -1063,7 +1388,7 @@ em_a:   ld a,(V_XB)             ; X = 8 column + 24 + 16 V_PC
         ld a,h                  ; 0 <= Y < 512, else hidden
         cp 2
         jp nc,hide
-        ld ix,PATB              ; the new attributes in PATB (the pattern is stored)
+        ld ix,PATB              ; the new attributes in PATB
         ld (ix+0),e
         ld (ix+1),l
         ld a,(V_PAL)
