@@ -9,10 +9,10 @@ Stage: engine rebuilt 2026-12-28 (Layer 2 pictures); the counted whole verify, b
 128K file, bank 0 at 0xC000, 7FFD never written in play. IM 2: the vector's JR reads 0x0000 (0xF3 in the ROM and in every page the hooks map there). 
 - Pace start: 90-100:ENTER; 142-152:ENTER; 200-210:ENTER; 259-269:2; 370-380:N; 574-584:Z; 600-610:Q; 614-624:A; 657-667:O; 675-685:P; 717-727:SPACE; 788-798:4
 - Pace pass: 0x849D
-- Look moment 1: dragon with raised wing over the blue land: bright green, solid, black lines and outline; moon, castle and panel the same; tail one step apart (the wing beat of the two runs is a frame or two apart).
-- Look moment 2: another beat of wing and tail in each run; no gaps, nothing of the blue inside the body.
-- Look moment 3: wing down, tail curled: same figure, whole; shadow black under him.
-- Look moment 4: as moment 1; panel, heart and score the same.
+- Look moment 1: fault: bright green dragon with black line, wing raised in both; tail in another pose (R); a solid black bar stands under the belly: the whole shadow, whose top rows the original's dragon blanks; on the blue ground the tail's shading dots are black, blue in the original.
+- Look moment 2: fault: wing raised in ours, not in the original, and tail in another pose (R); a solid black bar stands under the belly: the whole shadow, whose top rows the original's dragon blanks.
+- Look moment 3: fault: wing as the original, tail in another pose (R); a solid black bar stands under the belly: the whole shadow, whose top rows the original's dragon blanks.
+- Look moment 4: fault: wing as the original, tail in another pose (R); a solid black bar stands under the belly: the whole shadow, whose top rows the original's dragon blanks; panel, moon and castle as the original.
 - The start keys are the recording's own menu keys: they define Q A O P SPACE.
 Recording: 105,771 frames of a person's play, from its own snapshot.
 
@@ -48,7 +48,8 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 
 ## Not covered
 - Pictures the recording never shows (they would be drawn by the game as before) and colours it never gives a known picture.
-- R: the game takes chances from R (LD A,R); in the build R runs differently, so guards and creatures can act differently from the original on the same keys. The check supplies the original's R.
+- R: the game takes chances from R (LD A,R, 39 places) and the hooks do not keep it (card patch.preserve-r: owed). With the same R values given to both runs, 367 passes made the same draw calls; without, dragon, wing and tail differ from the first pass on. Pace is not the cause.
+- Shadow: the game's drawer draws it whole and the dragon's mask then blanks its top rows; the hook skips that mask, so the whole shadow shows (open fault).
 
 ## Lessons
 - [local: a directory of the game's own pictures, read with its own drawer] worked: ink and mask of all 167 pictures came from running the drawer on an empty and on a full buffer; turned and shifted forms follow by two formulas checked on every picture.
@@ -60,6 +61,7 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - [local: a figure drawn after a wave] failed: figures on a layer of their own stood in front of the sea that the original draws over them. worked: the waves cut the layer too.
 - [local: the colours of one actor's pictures taken from one recording] failed: one dragon picture came in cyan once in 105,771 frames. worked: every picture of the dragon in both of its colours.
 - [local: the mask measured with colour cells left alone] failed: with a colour the drawer clears whole cells. worked: ask the original's pass which call cleared the dot.
+- [local: two runs compared at the same pass in a game that reads R] failed: poses differed and were taken for dither. worked: give both runs the same R values; then every draw call is equal and what still differs is the build's.
 
 ## Friction
 - reuse: [none: nothing to reuse]
@@ -78,3 +80,4 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - 2026-12-20 stage 0, A1, B1 (figures as sprites cut from the drawer's result at run time; given up).
 - 2026-12-28 rebuilt: ready-made pictures on two Layer 2 screens.
 - 2026-12-28 whole recording replayed: a missing dragon colour, waves over creatures and the check's own mask put right; all 11,872 passes clean in pieces.
+- 2026-12-28 look at equal R: tail and wing pose traced to R; uncut shadow found; look item h still fails.
