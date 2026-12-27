@@ -32,7 +32,7 @@ MAXBOX  EQU 24                  ; people of a picture that are remembered
 NTYPE   EQU 17                  ; types 0-16 are people
 MAXDEBT EQU 0x800               ; rounds of 26 T that later hooks make good for at most
 RESERVE EQU 100                 ; rounds the hooks stay ahead of the original while a view is made: the last ones may need more than their share
-SLOW_SETTLE EQU 9
+SLOW_SETTLE EQU 13
 ; the original's time from the hooked place to its return, in rounds
 OWE_ADRIAN EQU 219
 OWE_GUEST  EQU 231

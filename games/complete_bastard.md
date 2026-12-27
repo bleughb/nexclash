@@ -61,7 +61,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - Blitter evaluation: used for clearing only (a figure's 34 rows of 26 bytes on the page just hidden, and a cleared line's figure dots, by zxnDMA fill); not used for the figures, because their transparent dots must be skipped one by one (LDIX / LDDX) (docs/DDMA.md)
 - See-through effect: no: the masks blank the figure's body (0xBFA9 AND E)
 - Player colour: game ink 0, bright 0: every room writes one attribute with ink 0 into all cells of the view (0xBB93; seen 0x28, 0x38, 0x20, 0x30); he is the one all black person: his light dots and the line round him show the wall's own paper, written by the hook at 0xBB93 when a room's colour changes
-  CORRECTED 2026-12-26: was "dark white", is black, proven by COLOUR_MEASURED_1226.md (screens of the recording) and the owner's rule of 2026-12-26 (a character keeps the original's own colour). Outline and its margin stay switchable.
+  CORRECTED 2026-12-26: was "dark white", is black (screens of the recording: a character keeps its own colour). Outline and margin stay switchable.
 - Player figure: frame 7886, 81,26-91,57: record 0, the one the keys move (0x8342, 0x834A), beside the tree in the garden
 - Figure outline: shape: 1 pixel, up / down / left / right, in the room's paper colour, round Adrian; made round the whole figure, head and body together; the room for it is in every picture, guests have it clear (their colour stands out). NXC option `No figure outlines`, off
 - Mask used: the game's mask, holes between arms and body open as in the original
@@ -145,12 +145,14 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - R is not kept: read at 0x7D00 and 0x7D05 only, before the start state.
 
 ## Pacing measurement
-- measured (simulator, 28 MHz counted as 8 times 3.5 MHz), first 413 passes: from wait to wait 0.980 to 1.000 of the original's length (short and long ones), none longer; all together 0.996. No loop ends a frame late in the first 3,000 frames (0xBEC6: 165 waits, 0x901A, 0x7DB0, 0x9296: 1.0000). The original's memory waits are not in the model.
+- measured (simulator, 28 MHz counted as 8 times 3.5 MHz), first 413 passes: from wait to wait 0.980 to 1.000 of the original's length (short and long ones), none longer; all together 0.996. Memory waits of the original: not modelled.
 
 ## Dependency investigation
 People's graphics blanked over the whole recording change only the two buffers and one dead stack byte (0x6132): the game never reads its picture back. The verifier compares registers and memory again at every hooked place and goes on with the build's registers.
 
 ## Lessons
+- [local: reserve settled 4 rounds further] worked: 4 late passes (72 T over) now 32 T or more under
+- [local: trim of line dots beside covered parts] failed: 0.91 to 0.95 at ten things
 - [local: one compose buffer and one copy a pass] worked: the depth order, places and pictures read from the records gave every dot of 7,054 passes; the pass compared before the copy finds a wrong mask in seconds
 - [local: the record decides nothing, the type does] failed: record 0 was first taken for the player at all times; the forced action 4 turned him into a cooker
 - [local: forced actions found three events the recording never shows] worked: lights out, coloured 3D rooms and a reset stand in one jump table (0x8BEF); running all 23 entries took one minute
@@ -177,3 +179,4 @@ People's graphics blanked over the whole recording change only the two buffers a
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design: people on two Layer 2 pages, made in the game's own drawing order).
 - 2026-12-27 stage B1 (engine, unit cases, 17 broken builds caught; no counted check yet).
+- 2026-12-28 reserve 4 rounds less.
