@@ -1,0 +1,112 @@
+{
+ "name": "barbarian_ii_the_dungeon_of_drax",
+ "game": "Barbarian II: The Dungeon of Drax (128K)",
+ "doc": "barbarian_ii_the_dungeon_of_drax.md",
+ "engine": "barbarian_ii_the_dungeon_of_drax",
+ "reference": "barbarian_ii_the_dungeon_of_drax",
+ "inputs": {
+  "snapshot": {
+   "name": "barbarian_ii_the_dungeon_of_drax.z80",
+   "md5": "dc8b7175fe4eedb2e464e87e4c4d781d",
+   "path": "barbarian_ii_the_dungeon_of_drax/barbarian_ii_the_dungeon_of_drax.z80",
+   "note": "the recording's own start state (the menu), proved to hold the released game"
+  },
+  "recordings": [
+   {
+    "name": "barbarian_ii_the_dungeon_of_drax.rzx",
+    "md5": "1859c7db8e96789b64e540604e436c73",
+    "path": "barbarian_ii_the_dungeon_of_drax/barbarian_ii_the_dungeon_of_drax.rzx",
+    "role": "verify: one play from the menu through all four levels to the ending (53206 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "barbarian_ii_the_dungeon_of_drax"
+ ],
+ "own_modules": [
+  "barbarian_ii_the_dungeon_of_drax"
+ ],
+ "data": [
+  "asm/barbarian_ii_the_dungeon_of_drax_hooks.asm",
+  "docs/profiles/barbarian_ii_the_dungeon_of_drax.json",
+  "docs/sites/barbarian_ii_the_dungeon_of_drax.json",
+  "docs/profiles/barbarian_ii_the_dungeon_of_drax_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "barbarian_ii_the_dungeon_of_drax.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: the replay with registers, memory, time and two interrupts at every copy of the view, screen and sprite layer against the game's records; unit cases for every picture of man, princess and four levels both ways and at every edge; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "barbarian_ii_the_dungeon_of_drax.nex",
+   "md5": "9517583aacb8e59245df65ce94ddb696"
+  },
+  "sprites": {
+   "file": "barbarian_ii_the_dungeon_of_drax_sprites.nex",
+   "md5": "c0a8af990aa43e483e792e6654468e20"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Barbarian II: The Dungeon of Drax (128K)",
+  "engine_col": "barbarian_ii_the_dungeon_of_drax (barbarian_ii_the_dungeon_of_drax.md)",
+  "build": "barbarian_ii_the_dungeon_of_drax_sprites.nex (hero, creatures and effects as sprites over the game's own clean scenery)",
+  "software": "B1: identical to the recording; B2 not run",
+  "hardware": "Not tested.",
+  "next": "B2."
+ },
+ "checks": [
+  "asm2profile:barbarian_ii_the_dungeon_of_drax"
+ ],
+ "techniques": [
+  {
+   "application": "barbarian_ii_the_dungeon_of_drax.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "patterns go into the half not on show; the sprites change with the copy, below the view",
+   "phases": []
+  },
+  {
+   "application": "barbarian_ii_the_dungeon_of_drax.speed",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time the 28 MHz copy wins is waited out, counted in video lines",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/barbarian_ii_the_dungeon_of_drax.md#pacing-measurement"
+   ],
+   "coverage": "every copy of the recording",
+   "result": "the hook takes 660 lines; the original's copy takes at least 662"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/barbarian_ii_the_dungeon_of_drax.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording with the figures kept off the screen",
+   "result": "the game never reads its figures back"
+  },
+  "decision": "hero, creatures and effects as sprites over the game's own clean scenery",
+  "next_experiment": "hardware: figures solid, one colour a kind, at the original speed, music steady"
+ }
+}

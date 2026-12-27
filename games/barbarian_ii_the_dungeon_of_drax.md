@@ -115,6 +115,15 @@ GATE: CHECK - 1 CALL site never reached (attribute writer 0x6368).
 - Pace pass: 0x9E47
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## Results
+- B1, simulator, whole recording: 7,560 copies and 98 blackenings, each with interrupts falling into it: registers, memory, screen, sprite layer (13,353,838 dots) and time as they must be; 1,107 unit cases with and without outlines; 16 planted faults caught. Cells a figure stands in: 417,750, in the original 339,732 of them show figure dots in the cell's colour, in the build none. Two emulators: starts, plays, hero and ape as in the original's own pictures.
+
+## Pacing measurement
+- demonstrated (simulator): the hook takes 659 to 664 lines at every copy of the recording; the original's copy 662.7 lines (151,099 T) at the least with memory waits. No emulator pace run yet.
+
+## Dependency investigation
+The whole recording was replayed with the figures kept off the screen: all memory equal at 7,652 passes but dead bytes under the stack.
+
 ## Lessons
 - [local: recording proof already printed, the drop was about two bytes] failed: the code comparison dropped the person's recording for 2 bytes the game writes itself (0x6153 operand, 0xA0A9 frame count); cost one survey run of about 25 minutes; `refs` shows the writers.
 - [local: this game only, needs checking at design] worked: `refs` plus `dis` from the main loop found the object compositor behind a pointer-table view without a buffer scan of the whole bank.
