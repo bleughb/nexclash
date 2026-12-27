@@ -232,10 +232,12 @@ class Side:
 # selftest as before; the time table at the end of the run shows when one has grown slow enough to be named.
 CALLS_FIRST = (('nexclash.survey', 'selfcheck'),)
 CALLS_NEXT = (('sidecheck', 'sdsave_check'), ('nexclash.hooklib', 'selfcheck'), ('nexclash.screentext', 'selfcheck'),
-              ('nexclash.figkit', 'selfcheck'), ('nexclash.discover', 'selfcheck'))
+              ('nexclash.figkit', 'selfcheck'), ('nexclash.discover', 'selfcheck'),
+              ('nexclash.designcheck', 'selfcheck'), ('nexclash.records', 'selfcheck'))
 CALLS_LATER = (('nexclash.jnext', 'selfcheck'), ('nexclash.tapeclass', 'selfcheck'), ('nexclash.tape2snap', 'selfcheck'),
                ('nexclash.formats', 'selfcheck'), ('nexclash.search', 'selfcheck'), ('nexclash.nxbreader', 'selfcheck'),
-               ('nexclash.dma_check', 'selfcheck'), ('nexclash.hookdiff', 'selfcheck'))
+               ('nexclash.dma_check', 'selfcheck'), ('nexclash.hookdiff', 'selfcheck'),
+               ('nexclash.looppace', 'selfcheck'), ('nexclash.longrec', 'selfcheck'))
 
 
 def toolkit(src=''):
@@ -259,7 +261,7 @@ def toolkit(src=''):
     for m, f in CALLS_NEXT:
         s.add_call(m, f)
     s.add(tool('workflow_check'))
-    for name in ('group_merge', 'ownfiles', 'stage_close'):
+    for name in ('group_merge', 'ownfiles', 'stage_close', 'stoplog'):
         s.add(tool(name, '--selfcheck'))
     for m, f in CALLS_LATER:
         s.add_call(m, f)

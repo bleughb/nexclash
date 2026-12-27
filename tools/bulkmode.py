@@ -659,6 +659,8 @@ def figures(layer):
         return []
     if not box:
         return [None]
+    if getattr(layer, 'named', False):           # Layer 2 figures told by their palette entries (name_figures()): each its own
+        return [{n} for n in sorted(box)]
     from nexclash import figlog
     return figlog.tiles(box)
 
@@ -1167,6 +1169,22 @@ def _own_line(shot, part, sp):
             and bool(rim) and sum(at(p) != at(q) for p, q in rim) >= OWN_LINE * len(rim)) and ('mask' if hid else True)
 
 
+def _as_the_original(shot, part, sp):
+    """At this moment the original's own picture has every pixel of the figure's line, corner dots and all, in the line's colour, and most of the
+    line stands out from the ground there: the build added nothing that can be seen. Every pixel, where _own_line() asks for most; so less of the
+    outer side need show another colour (scenery of the line's colour beside it). This moment only: it says nothing of the figure elsewhere."""
+    from nexclash import figsplit
+    if not shot or not comparable(shot) or not shot.get('before_pic') or not sp.line:
+        return False
+    pic, std, front = shot['before_pic'], _std(), shot.get('layer') or part
+    at = lambda p: colour_class(tuple(pic[(p[1] * 256 + p[0]) * 3:(p[1] * 256 + p[0]) * 3 + 3]), std)        # noqa: E731
+    line = [p for p in sp.line if _on(p)]
+    if len(line) < INK_LEAST or any(front.get(p) != part[p] or at(p) != colour_class(tuple(part[p]), std) for p in line):
+        return False
+    rim = [at(q) != at(p) for p in line for q in figsplit._near([p], figsplit.N4) if q not in part and _on(q)]
+    return 2 * sum(rim) > len(rim)
+
+
 def _own_rims(part, sp):
     """Every outline colour is the colour of what it stands round (most of its pixels have it inside, within 3 pixels): two figures
     that touch, each with a rim in its own colour, not one outline in two."""
@@ -1264,6 +1282,8 @@ def outline_problems(layer, shot=None, own=None):
             s = figsplit.Split('unsure', part, 'a line with corners that the original has too: drawn by the game, or its mask\'s surround (then up, down, left, right only)')
         elif is_ is True:
             s = figsplit.Split('own', part, 'the line round it is the game\'s own')
+        elif s.kind == 'outline' and s.diagonal and not s.thick and _as_the_original(shot, part, s):
+            s = figsplit.Split('own', part, 'the original shows the whole line here, corner dots and all')
         each = [{part[p] for p in s.line if n in who.get(p, ())} for n in {n for p in part for n in who.get(p, ())}]
         if len(s.colours) > 1 and (each and not any(len(c) > 1 for c in each) or _own_rims(part, s)):       # one colour a sprite: two figures side by side?
             s.kind, s.why, s.colours = 'unsure', 'the outline has another colour in each sprite: one figure, or two side by side', frozenset()
@@ -2698,10 +2718,11 @@ class SpriteTap:
 class Layer2Layer(Layer):
     """A Layer 2 overlay as a layer (Layer2Tap.layer()): {(x, y): rgb} of its shown, non-transparent pixels. .lines: a line /
     wireframe overlay with no figure plotter (mark_overlay: the notes name Default 1 not covered): no figure, so no mask,
-    surround or outline is judged on it (figures() and _parts() see none)."""
+    surround or outline is judged on it (figures() and _parts() see none). .entry: {(x, y): palette entry}; .named: .who and .box hold
+    the figures' kinds by those entries (name_figures())."""
     def __init__(self, *a, **k):
         Layer.__init__(self, *a, **k)
-        self.lines = False
+        self.lines, self.named, self.entry = False, False, {}
 
 
 class Layer2Tap:
@@ -2775,6 +2796,7 @@ class Layer2Tap:
                 c = rgb[v]
                 if c is not None:
                     out[(x, y)] = c
+                    out.entry[(x, y)] = (v + off) & 0xFF
                     if (v + off) & 0xFF in self.first:
                         self.over[(x, y)] = c
         return out
@@ -2840,6 +2862,24 @@ def mark_overlay(shots, notes):
         if isinstance(s.get('layer'), Layer2Layer):
             s['layer'].lines = got = True
     return got
+
+
+def name_figures(shots, roles):
+    """Layer 2 figures of an engine that gives each kind palette entries of its own and says so (RECOLOUR['roles']['entries'], figpaint.py: {kind:
+    entries}): two kinds that touch are two figures, the ground between them a gap of neither. A layer with an entry no kind has stays one
+    figure, as without the line. -> how many moments' layers were named"""
+    of = {e: n for n, (_, es) in enumerate(sorted(((roles or {}).get('entries') or {}).items())) for e in es}
+    done = 0
+    for s in shots if of else ():
+        lay = s.get('layer')
+        if not isinstance(lay, Layer2Layer) or lay.lines or not lay or any(lay.entry.get(p) not in of for p in lay):
+            continue
+        lay.who = {p: [of[lay.entry[p]]] for p in lay}
+        for n in {q[0] for q in lay.who.values()}:
+            xs, ys = [p[0] for p, q in lay.who.items() if q[0] == n], [p[1] for p, q in lay.who.items() if q[0] == n]
+            lay.box[n] = (min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1)
+        lay.named, done = True, done + 1
+    return done
 
 
 def booted(nex, pc):
@@ -2929,6 +2969,68 @@ def paired(shot):
     return shot['after_scr'] is not None and same_state(shot['before_scr'], shot['after_scr'], shot['layer'])
 
 
+RECORDED_STEP, RECORDED_MOST = 25, 500_000      # item f: every 25th frame of the recording, 10,000 s of play at most
+
+
+def recorded_colours(recording, at, wanted, step=RECORDED_STEP, most=RECORDED_MOST, replay=None):
+    """Which of `wanted` (colour classes) the original's screen shows in play somewhere in a person's recording: {class: frame first
+    seen}. Play begins at the first run of the pass address `at`, so a colour of the title alone is none. Stops when all are found.
+    replay: tests pass a fake rzx.trace."""
+    from nexclash import bank128, rzx
+    std, found, play, n, last = _std(), {}, [False], [0], [None]
+    wanted, stop = set(wanted), type('Found', (Exception,), {})
+
+    def on_pass(pc, sim):
+        play[0] = True
+
+    def frame_end(sim):
+        n[0] += 1
+        if not play[0]:
+            return
+        if n[0] % step == 0:
+            scr = bank128.shown_screen(sim)
+            if scr != last[0]:
+                last[0] = scr
+                for c in shown_colours(scr, std):
+                    k = colour_class(c, std)
+                    if k in wanted:
+                        found.setdefault(k, n[0])
+                if wanted <= set(found):
+                    raise stop()
+    try:
+        (replay or rzx.trace)(recording, {at}, on_pass, stop=most, on_frame_end=frame_end)
+    except stop:
+        pass
+    return found
+
+
+def add_recorded(shots, recording, at, replay=None):
+    """Item f: the look plays a minute or two, the recording the whole game. A colour of the build's pictures that the original did not
+    show in the look's own run is looked for in the recording; found there, it joins 'run_colours' and the shots say where."""
+    from nexclash import pacerun
+    if not recording or not at or not shots:
+        return shots
+    std, seen = _std(), {}
+    have = {colour_class(tuple(c), std) for s in shots for c in s.get('run_colours') or ()} | {colour_class(DARK_WHITE, std)}
+    for s in shots:
+        for c in colours(s['after_pic']) if s.get('after_pic') is not None else ():
+            k = colour_class(tuple(c), std)
+            if k is not None and k not in have:
+                seen.setdefault(k, tuple(c))
+    if not seen:
+        return shots
+    try:
+        found = recorded_colours(str(recording), pacerun.addr(at) if isinstance(at, str) else at, seen, replay=replay)
+    except Exception as e:                       # noqa: BLE001 - a recording the replay cannot read proves nothing: the fault stands
+        print('look item f: the recording was not read: %s' % str(e)[:100])
+        return shots
+    for k, f in sorted(found.items(), key=lambda q: q[1]):
+        print('look item f: #%02X%02X%02X is not shown in the look\'s own run; the original shows it at frame %d of the recording' % (*seen[k], f))
+    for s in shots:
+        s['run_colours'] = sorted(set(map(tuple, s.get('run_colours') or ())) | {seen[k] for k in found})
+    return shots
+
+
 def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
             recording=None):
     """The look's moments (_capture). With a person's recording they are taken along the player's route; a run that does not
@@ -2945,14 +3047,14 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             if not off and 2 * len(apart) < len(got):
                 for s in got:
                     s['keys'] = 'the player\'s, along the recording'
-                return got
+                return add_recorded(got, recording, at)
             why = 'the run does not follow the recording at moment %s' % ', '.join(map(str, off)) if off else \
                 'along it the two pictures show the figures in different places at moment %s' % ', '.join(map(str, apart))
     got = _capture(snapshot, plain, sprites, start, keys, frames, moments, at, controls, restart, mask_lines)
     for s in got:
         s.pop('follows', None)
         s['keys'] = 'the held keys' + (' (not the recording\'s: %s)' % why if why else '')
-    return got
+    return add_recorded(got, recording, at)
 
 
 def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
@@ -3930,6 +4032,32 @@ def late_colour(late, early=50, frames=200):
     finally:
         pacerun.original_sim, globals()['booted'] = keep[0], keep[1]
         sk.Snapshot.get = keep[2]
+
+
+def _recorded_check(never, mag, fl):
+    """selfcheck: a colour the look's run never shows, in a made-up recording: on the title alone (still a fault), in play (none)."""
+    bad = []
+
+    def replay(title, late):
+        def trace(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
+            for f in range(1, 1001):
+                m = [0] * 65536
+                m[0x5800:0x5B00] = [0x18 if f < 100 and title or f >= late else 0x38] * 768
+                sim = type('S', (), {'memory': m})()
+                if f >= 100:
+                    on_pc(0x9000, sim)
+                on_frame_end(sim)
+            return 1000, None
+        return trace
+
+    def broken(*a, **k):
+        raise ValueError('desync')
+    for name, how, ok in (('title only', replay(True, 5000), False), ('in play', replay(False, 600), True), ('nowhere', replay(False, 5000), False),
+                          ('unreadable', broken, False)):
+        got = add_recorded([dict(s) for s in never], 'rec.rzx', '0x9000', how)
+        if (mag in got[0]['run_colours']) is not ok or bool(fl(got)) is ok:
+            bad.append('item f, a colour of the recording (%s): %r %r' % (name, got[0]['run_colours'], fl(got)[:1]))
+    return bad
 
 
 def _inked(scr, cx0, cy0, cx1, cy1):
@@ -5152,6 +5280,7 @@ def selfcheck():
     want(mag in lc[0]['run_colours'] and not fl(lc) and mag not in never[0]['run_colours'] and fl(never)
          and 'never shows over the run' in fl(never)[0],
          'item f over the run: late %r %r, never %r' % (lc[0]['run_colours'], fl(lc), fl(never)[:1]))
+    bad.extend(_recorded_check(never, mag, fl))
     want([x['passes'] for x in hm_text] == [x['passes'] for x in hm] and all(x['passes'] for x in hm_text),
          'a text pass address was not counted: %r' % [x['passes'] for x in hm_text])
     want(len(hm) == 4 and all(x['frame'] > 300 and x['passes'] for x in hm) and not still_screen(hm),
@@ -5343,6 +5472,31 @@ def selfcheck():
     want(isinstance(shown_layer(stap), Layer2Layer) and len(shown_layer(stap)) == 41
          and shown_layer(SpriteTap(None, None)) == {} and shown_layer(tap) == tap.layer(),
          'shown_layer: Layer 2 fallback %r, sprite build %r' % (len(shown_layer(stap)), len(shown_layer(tap))))
+    # a line the original's picture has whole, corner dots and all, is no outline of the build's; not on ground of the line's colour, nor with one
+    # corner dot more than the original has, nor where the original has a dot of it in another colour
+    got = []
+    lawn, least = bytes(6144) + bytes([0x20]) * 768, min(n8 - line4)                                      # green paper
+    for ground, orig in ((lawn, diag), (bytes(6912), diag), (lawn, {p_: c_ for p_, c_ in diag.items() if p_ != least}), (lawn, diag | {min(line4): (255, 0, 0)})):
+        view_ = lambda: looksbs.ula_picture(ground)      # noqa: E731 - draw_layer() draws into it
+        sh_ = dict(before_scr=ground, after_scr=ground, comparable=True, layer=diag, before_pic=looksbs.draw_layer(view_(), orig), after_pic=looksbs.draw_layer(view_(), diag))
+        got.append(bool([1 for k_, _, _ in outline_problems(diag, sh_, {}) if k_ == 'diagonal']))
+    want(got == [False, True, True, True], 'a line the original has whole: %r' % got)
+    # two Layer 2 figures that touch round one dot of the ground: one figure with a hole, as before, until the engine names the entries of
+    # each kind; then a gap between two, no fault. A hole in one of them stays a fault, and an entry no kind has names nothing
+    pg2 = {n: bytearray([0xE3]) * 8192 for n in range(16, 22)}
+    for y_ in range(10, 21):
+        pg2[16][y_ * 256 + 20:y_ * 256 + 30] = bytes([0x10]) * 10
+        pg2[16][y_ * 256 + 30:y_ * 256 + 40] = bytes([0x20]) * 10
+    pg2[16][15 * 256 + 30] = 0xE3
+    duo2 = lambda: Layer2Tap(dict(l2st, pages=pg2)).layer()        # noqa: E731
+    kinds2, got = {'entries': {'one': (0x10, 0x11), 'two': (0x20,)}}, []
+    for hole_, rule in ((None, None), (None, kinds2), (15 * 256 + 25, kinds2), (None, {'entries': {'one': (0x10,)}})):
+        kept_, pg2[16][15 * 256 + 25] = pg2[16][15 * 256 + 25], 0xE3 if hole_ else 0x10
+        l_ = duo2()
+        n_ = name_figures([{'layer': l_}], rule)
+        got.append((n_, sorted(mask_holes(l_)), len(figures(l_))))
+        pg2[16][15 * 256 + 25] = kept_
+    want(got == [(0, [(30, 15)], 1), (1, [], 2), (1, [(25, 15)], 2), (0, [(30, 15)], 1)], 'Layer 2 figures by their palette entries: %r' % got)
     # a line overlay in the paper's own colour (bright white on bright white): as figures it fails c and f; marked lines (Default 1 not
     # covered: no figure plotter) no mask, surround or figure colour is judged, and it is no 'no sprite' build
     bwhite = bytes(6144) + bytes([0x78]) * 768                     # bright white paper

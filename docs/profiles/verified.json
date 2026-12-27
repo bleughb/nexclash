@@ -4182,6 +4182,42 @@
     }
    ]
   },
+  "cc85a046552dca15dd9b3be4adcba629": {
+   "game": "Enigma Force (128K)",
+   "doc": "enigma_force.md",
+   "nex": {
+    "plain": "7c45c77b00dc668f5495866b59313a98",
+    "sprites": "56f8bdc62ee8d52db197340445912d36"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0077,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "enigma_force",
+     "game": "Enigma Force (128K)",
+     "doc": "enigma_force.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7c45c77b00dc668f5495866b59313a98",
+      "sprites": "56f8bdc62ee8d52db197340445912d36"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0077,
+      "date": "2026-12-27"
+     }
+    }
+   ]
+  },
   "be8f38faaafcb0717d7ea21fe5b43ccc": {
    "game": "Eugene - Lord of the Bathroom",
    "doc": "eugene_lord_of_the_bathroom.md",
@@ -8392,6 +8428,42 @@
     }
    ],
    "edition_of": "north_star"
+  },
+  "d8179d2eeebdfaf5757e953b80c74e61": {
+   "game": "Oddi the Viking (128K)",
+   "doc": "oddi_the_viking.md",
+   "nex": {
+    "plain": "e341ebdf8958be1ab9f34996a1c03747",
+    "sprites": "8b509c45644c1acfef51c5a267794fbc"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "oddi_the_viking",
+     "game": "Oddi the Viking (128K)",
+     "doc": "oddi_the_viking.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e341ebdf8958be1ab9f34996a1c03747",
+      "sprites": "8b509c45644c1acfef51c5a267794fbc"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-27"
+     }
+    }
+   ]
   },
   "5967a2ea00bd0ff5cea81778fb72eb0e": {
    "game": "Olli and Lissa: The Ghost of Shilmoore Castle",

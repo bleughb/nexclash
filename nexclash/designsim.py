@@ -54,6 +54,10 @@ class _Memory(Memory):
         """The core would take copies here: it gets the views themselves."""
 
 
+# T-states a line, a frame, lines before the first line of the picture
+TIMES = {'48K': (224, 69888, 64), '128K': (228, 70908, 63), 'Pentagon': (224, 71680, 80)}
+
+
 class M:
     """One machine. Registers by name (a, hl, ^bc, ixh ...), memory by CPU address."""
 
@@ -73,7 +77,14 @@ class M:
         self.held = None                                # {half row: bits}: a free run; None: the recording answers
         self.kemp = 0
         self.slots = None
+        self.last = None                                # the address of the last instruction run, None: not known
+        self.pentagon = False
         self.map()
+
+    @property
+    def times(self):
+        """-> (T a line, T a frame, lines before the picture) of the machine the state was made on"""
+        return TIMES['Pentagon' if self.pentagon else '128K' if self.is128 else '48K']
 
     def map(self):
         n = self.out7ffd
@@ -141,6 +152,7 @@ class M:
         m = M(bytearray(self.block), self.R, self.out7ffd, self.is128)
         m.base, m.t0, m.frame, m.fetches = self.base, self.t0, self.frame, self.fetchno()
         m.held, m.kemp = dict(self.held) if self.held is not None else None, self.kemp
+        m.last, m.pentagon = self.last, self.pentagon
         return m
 
     def fetchno(self):
@@ -158,10 +170,14 @@ class M:
                 self.held[row] = self.held.get(row, 0) | b
 
     def irq(self, c=None):
-        """What follows a frame: HALT is left and an enabled interrupt taken."""
-        pc = int(self.R[PC])
+        """What follows a frame: HALT is left and an enabled interrupt taken. A HALT the frame ended just before has not run yet: the
+        interrupt returns to it (skoolkit.rzxplay asks the same of the last instruction run)."""
+        pc, last = int(self.R[PC]), self.last
+        self.last = None
         if self.R[IFF]:
-            if self.peek(pc) == 0x76:
+            if self.peek(pc) == 0x76 and last in (None, pc):
+                if isinstance(c, Cov):
+                    c.woken(self, pc)
                 self.R[PC] = pc = pc + 1 & 0xFFFF
             if self.sim.accept_interrupt(self.R, self.memory, 0) is not False and c is not None:
                 c.interrupt(self, pc)
@@ -206,6 +222,7 @@ class M:
                 step(R[PC])                              # a hit may have moved the PC
 
         def trace(fc, pc, t0):                           # after an instruction = before the next one
+            self.last = pc
             if fc > 0:
                 pc = R[PC]
                 if step or stops is None or pc in stops:
@@ -217,6 +234,7 @@ class M:
                 last = self.sim.exec_frame(n, None, trace)
             else:
                 last = self.sim.exec_frame(n, None, None)
+            self.last = last
             self.left = 0
         finally:
             if c is not None:
@@ -343,6 +361,9 @@ def access(b):
     return (2, None, None) if z == 6 else (1, None, below)
 
 
+WAITER = 24
+
+
 class Cov:
     """Marks of every byte run, read and written over one or more runs."""
 
@@ -350,7 +371,8 @@ class Cov:
         self._ex, self._rd, self._wr = bytearray(SIZE), bytearray(SIZE), bytearray(SIZE)
         self.ex, self.rd, self.wr = (np.frombuffer(x, np.uint8) for x in (self._ex, self._rd, self._wr))
         self.nch, self.wpc, self.rpc = [0] * SIZE, [0] * SIZE, [0] * SIZE
-        self.rom_reads, self.rom_entries = {}, {}
+        self.rom_reads, self.rom_entries, self.rom_writes = {}, {}, {}      # {address of the instruction: {place in the ROM, for writes CPU address}}
+        self.watch, self.passed, self.waits, self.after, self.woke = frozenset(), set(), {}, {}, (None, 0)       # woken()
         self.cache, self.code, self.pend, self.outside = {}, bytearray(SIZE), [], None
 
     def settle(self, block):
@@ -366,15 +388,36 @@ class Cov:
     def _entry(self, off, pc):
         self.rom_entries.setdefault(off, set()).add(pc)
 
+    def woken(self, m, pc):
+        """An interrupt ends the HALT at pc. waits: {the loop's own address: {what of `watch` ran since the HALT before it, a frozenset:
+        [times, frames since that HALT, first frame]}}. The loop's own address: the CALL when the HALT stands in a routine of its own
+        (called at most WAITER bytes before it), else the HALT. after: {it: the loops whose wait came just before one of its own}"""
+        back = m.peekw(m.R[SP])
+        if m.peek(back - 3) == 0xCD and 0 <= pc - m.peekw(back - 2) <= WAITER:
+            pc = back - 3 & 0xFFFF
+        e = self.waits.setdefault(pc, {}).setdefault(frozenset(self.passed), [0, 0, m.frame])
+        e[0] += 1
+        was, n = self.woke
+        if was is not None:
+            e[1] += m.frame - n
+            self.after.setdefault(pc, set()).add(was)
+        self.woke = pc, m.frame
+        self.passed.clear()
+
     def interrupt(self, m, pc):
-        """The two bytes an interrupt pushes, its IM 2 vector and where it goes."""
+        """The two bytes an interrupt pushes, its IM 2 vector and where it goes. A table of 257 equal bytes is there for any value on
+        the bus: all of it counts as read."""
         for k in (0, 1):
             p = m.ph(m.R[SP] + k & 0xFFFF)
             self._wr[p], self.wpc[p] = 1, pc
             self.nch[p] += 1
         if m.R[27] == 2:
+            top = m.R[14] << 8
             for k in (255, 256):
-                self.read(m, m.ph((m.R[14] << 8) + k & 0xFFFF), pc)
+                self.read(m, m.ph(top + k & 0xFFFF), pc)
+            if top >= 0x4000 and not self._rd[m.ph(top)] and len({m.peek(top + k) for k in range(257)}) == 1:
+                for k in range(257):
+                    self.read(m, m.ph(top + k & 0xFFFF), pc)
         elif pc >= 0x4000:
             self._entry(m.ph(m.R[PC]) - 0x20000, pc)
         self.outside = None
@@ -388,6 +431,7 @@ class Cov:
         """-> f(pc): marks the instruction about to run"""
         R, block, cache, pend, code = m.R, m.block, self.cache, self.pend, self.code
         ex, rd, wr, wpc, rpc, settle = self._ex, self._rd, self._wr, self.wpc, self.rpc, self.settle
+        watch, passed = self.watch, self.passed
 
         def f(pc):
             if pend:
@@ -409,6 +453,8 @@ class Cov:
                     self.outside = None
             else:
                 self.outside = pc
+                if pc in watch:
+                    passed.add(pc)
             if got:
                 r, w = got
                 if r:
@@ -430,6 +476,8 @@ class Cov:
                                 k = slots[a >> 14] + (a & 0x3FFF)
                                 wr[k], wpc[k] = 1, pc
                                 pend.append((k, block[k]))
+                            elif pc >= 0x4000:
+                                self.rom_writes.setdefault(pc, set()).add(a)
                             a = a + 1 & 0xFFFF
         return f
 
@@ -449,6 +497,8 @@ def load(snap):
     plain = from_snapshot(CSimulator, snap, config={'int_active': 0})
     m = M(block, plain.registers, snap.out7ffd if is128 else 0, is128)
     m.R[CLOCK] = 0
+    head = getattr(snap, 'header', None) or ()           # SkoolKit names no Pentagon: hardware 9 of a .z80, machine 7, 13 or 14 of a .szx
+    m.pentagon = is128 and (snap.type == 'Z80' and len(head) > 34 and head[34] == 9 or snap.type == 'SZX' and len(head) > 6 and head[6] in (7, 13, 14))
     return m
 
 
@@ -544,8 +594,9 @@ def replay(path, c=None, marks=(), stop=None, each=None):
     return m, out, n, e
 
 
-def play(m, frames, stops, hit, keys=None, c=None, each=None, ft=70908):
-    """Free running from m; -> None, or why it ended early."""
+def play(m, frames, stops, hit, keys=None, c=None, each=None, ft=None):
+    """Free running from m, ft T a frame (None: its machine's); -> None, or why it ended early."""
+    ft = ft or m.times[1]
     live = set(stops)
     _LIVE.append(live)
     m.keys_idle()

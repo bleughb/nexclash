@@ -1,0 +1,20 @@
+{
+ "id": "lesson.look-gap-filled-by-a-neighbour",
+ "kind": "pitfall",
+ "claim": "Look item h can report a neighbour's pixels as a filled gap when two figures share grid-tile sprites: match each figure's own picture and mask to the frame before changing the engine.",
+ "limit": "One case seen. If the pixels lie in no neighbour's mask, the fault is real.",
+ "evidence": [
+  {
+   "game": "games/oddi_the_viking.md",
+   "text": "Frame 1111: 'sprite pixels over background' inside the viking's outline. All 60 sprite pixels in his box outside his mask were the skeleton's own ink, yellow, shown by the original too.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "stage": ["B1", "B2"],
+ "words": ["look", "item h", "gap filled", "neighbour figure", "grid tiles", "shared sprites", "touching"],
+ "next_check": "The look could give each sprite pixel to the figure whose game mask holds it, not to the sprite that shows it.",
+ "review": "extracted",
+ "as_of": "1.5.0"
+}

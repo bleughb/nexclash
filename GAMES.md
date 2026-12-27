@@ -80,6 +80,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Elevator Action (1987)(Quicksilva)(48K-128K) | not yet | Bronze | Dec 2026 |
 | Elite (1985)(Firebird) | not yet | Beta | Nov 2026 |
 | Elite (1985)(Firebird)[a] | [NXC ELITE128](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITE128%5D.nxc), [NXC ELITEJCV](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITEJCV%5D.nxc), [NXC a](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5Ba%5D.nxc) | Beta | Nov 2026 |
+| Enigma Force (128K) | not yet | Beta | Dec 2026 |
 | Espada Sagrada, La (1990)(Topo Soft) | not yet | Beta | Dec 2026 |
 | Eugene - Lord of the Bathroom (1999)(Manic Miner Technologies) | not yet | Beta | Dec 2026 |
 | Everyone's a Wally (1985)(Mikro-Gen) (updated) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Everyone%27s%20a%20Wally%20%281985%29%28Mikro-Gen%29/Everyone%27s%20a%20Wally%20%281985%29%28Mikro-Gen%29.nxc) | Bronze | Oct 2026 |
@@ -170,6 +171,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Nightshade (1985)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Nightshade%20%281985%29%28Ultimate%20Play%20The%20Game%29/Nightshade%20%281985%29%28Ultimate%20Play%20The%20Game%29%5Ba%5D%5Ba%5D.nxc) | Beta | Nov 2026 |
 | Nodes of Yesod (1985)(Odin Computer Graphics)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Nodes%20of%20Yesod%20%281985%29%28Odin%20Computer%20Graphics%29%28128K%29/Nodes%20of%20Yesod%20%281985%29%28Odin%20Computer%20Graphics%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | North Star (1988)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/North%20Star%20%281988%29%28Gremlin%20Graphics%20Software%29/North%20Star%20%281988%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
+| Oddi the Viking (128K) | not yet | Beta | Dec 2026 |
 | Official Father Christmas Game, The (1989)(Alternative) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Official%20Father%20Christmas%20Game%2C%20The%20%281989%29%28Alternative%29/Official%20Father%20Christmas%20Game%2C%20The%20%281989%29%28Alternative%29.nxc) | Beta | Nov 2026 |
 | Olli & Lissa - The Ghost of Shilmoore Castle (1986)(Firebird Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Olli%20%26%20Lissa%20-%20The%20Ghost%20of%20Shilmoore%20Castle%20%281986%29%28Firebird%20Software%29/Olli%20%26%20Lissa%20-%20The%20Ghost%20of%20Shilmoore%20Castle%20%281986%29%28Firebird%20Software%29.nxc) | Silver | Nov 2026 |
 | Olli & Lissa II - Halloween (1987)(Silverbird Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Olli%20%26%20Lissa%20II%20-%20Halloween%20%281987%29%28Silverbird%20Software%29/Olli%20%26%20Lissa%20II%20-%20Halloween%20%281987%29%28Silverbird%20Software%29.nxc) | Silver | Nov 2026 |

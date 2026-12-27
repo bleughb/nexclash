@@ -46,7 +46,7 @@ def shared_name(text):
     """The shared module a lesson's text names, or None."""
     m = SHARED.search(text)
     return next(g for g in m.groups() if g) if m else None
-TAG = re.compile(r'\[(card|doc|tool|backlog|probe|kb|local|deferred|none)\b([^\]]*)\]')
+TAG = re.compile(r'\[(card|doc|tool|backlog|probe|kb|local|deferred|repair|none)\b([^\]]*)\]')
 KB = os.path.join(ROOT, 'docs', 'kb', 'lessons')       # one file per shared lesson
 ALIKE = 0.5         # a new [local] lesson holding this share of a shared lesson's words gets a notice (not a failure:
 #                     measured 2026-11-23 on 347 retagged and 384 local bullets: 26% of the first, 3% of the second)
@@ -112,6 +112,11 @@ def game_rules(rel, t, cs, cost=None, kb=None, check_kb=False, verified=True):
         for c in causes:
             if c not in pool:
                 bad.append('%s: cost cause "%s" appears in no Friction "retries" line or "failed:" lesson' % (rel, c))
+    held = (cost or {}).get('stops', [])
+    if held and 'retries' in fr and fr['retries'].startswith('[none'):
+        import stoplog
+        bad.append('%s: Friction "retries" is [none], but the run was stopped %d time(s): %s. Say which were the game\'s own ("[local: ...]") and '
+                   'which the toolkit caused or should have said sooner ("[repair: <what to fix>]")' % (rel, sum(x['n'] for x in held), stoplog.words(held)))
     if {'design-change', 'wrong-hook-site'} & set(causes) and not _section(t, 'Design changes'):
         bad.append('%s: the cost log records %s: add "## Design changes" (what changed, why, the earlier warning sign)'
                    % (rel, ' / '.join(sorted({'design-change', 'wrong-hook-site'} & set(causes)))))
@@ -311,6 +316,9 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
     elif kind == 'local':
         if not re.match(r':\s*\S.{6,}', arg):
             return 'local tag needs a reason "[local: <reason>]"'
+    elif kind == 'repair':
+        if len(arg.lstrip(': ').split()) < 4:
+            return 'repair tag says what the toolkit should do better, 4 words or more: "[repair: <what to fix>]"'
     elif kind == 'deferred':
         m = re.match(r'(C2 #(\d+)|Open)\s*:\s*reconsider when\s+\S.{4,}$', arg)
         if not m:
@@ -1005,6 +1013,10 @@ def capture_selfcheck():
          {'stages': [{'retries': 2, 'causes': ['verifier-mistake']}]}, None, False),
         ('retries linked', lesson('- [local: the verifier missed a dead path] failed: x\n' + W) + '\n## Friction\n- retries: [local: two reruns, verifier-mistake]\n',
          {'stages': [{'retries': 2, 'causes': ['verifier-mistake']}]}, None, True),
+        ('retries [none], the run was stopped', lesson(F + W) + '\n## Friction\n- retries: [none: nothing went wrong]\n',
+         {'stages': [], 'stops': [dict(stage='B1', stop='look: item c', n=2)]}, None, False),
+        ('retries say what stopped the run', lesson(F + W) + '\n## Friction\n- retries: [repair: ask for the look lines in precheck] two stops\n',
+         {'stages': [], 'stops': [dict(stage='B1', stop='look: item c', n=2)]}, None, True),
         ('design change, no section', lesson(F + W) + '\n## Friction\n- retries: [local: reruns, design-change found late]\n',
          {'stages': [{'retries': 1, 'causes': ['design-change']}]}, None, False),
         ('technique corrected, no failed card lesson', lesson(F + W) + '\n## Technique use\n- c.one: corrected: the offset\n', None, None, False),

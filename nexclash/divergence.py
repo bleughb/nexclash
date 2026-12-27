@@ -1926,7 +1926,7 @@ def selfcheck():
     # that routine is counted from the hook's return, or the replay waits for a run that never comes; a lost register is still one
     for name, kw, want in (('', {}, ('PASS',)), (', a register lost', {'clobber': True}, ('FAULT', 'PARK')), (', R miscounted by 1', {'roff': 1}, ('FAULT', 'PARK'))):
         om, cm, rm = _pair(slow=24, borrow='twice', again=True, **kw)
-        res = check(om, cm, 0x8000, 40, spare=rm)
+        res = check(om, cm, 0x8000, 8 if kw else 40, spare=rm)     # a planted fault is met in every pass and costs 8 s each time
         if res['verdict'] not in want or res['passes'] < 4 or not res['divergences']:
             bad.append('divergence selfcheck a hook that runs the game\'s routine twice%s: %s after %d passes, want %s (%s)' % (name, res['verdict'], res['passes'], want, [
                 (d['cls'], d['why'][:200]) for d in res['divergences'] if d['cls'] != TIMING][:2]))

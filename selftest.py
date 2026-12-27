@@ -39,7 +39,8 @@
   read from $NEXCLASH_RECORDINGS/<folder>/<file>, the owner's local recordings, never in a repository), --stamp (write the
   passed results into the records: 'checked' after a rebuild, 'verified' after a re-verification),
   --jobs N (games in parallel), --human (also verify against the extra recordings a record lists), --recording (replay
-  the recordings even when the record has a finish proof: nexclash/finproof.py; else the proof, the recordings, a WARN),
+  the recordings even when the record has a finish proof: nexclash/finproof.py; else the proof, the recordings, a WARN;
+  and a recording of 500,000 frames or more whole: nexclash/longrec.py; else its start and 24 random sections),
   --work DIR (keep the run's folder and the failed commands' logs under DIR instead of the system temp folder, e.g.
   for a session that can only read its workspace; DIR gets a .gitignore of its own: it holds copies of the game files).
 
@@ -573,7 +574,14 @@ def _replay_route(rec, d, lines, rz):
         return None, None, 0
     if fp:
         lines.append('NOTE %s replays its recordings: %s' % (rec['name'], why))
-    return [os.path.join(d, r) for r in rz], None, 0
+    paths = [os.path.join(d, r) for r in rz]
+    if not QUICK and not RECORDING and all(os.path.exists(p) for p in paths):            # a full run: a very long recording by sample
+        from nexclash import longrec
+        paths, notes, stamp = longrec.choose(paths, [x['md5'] for x in (rec.get('outputs') or {}).values()], d)
+        lines.extend('NOTE %s: %s' % (rec['name'], n) for n in notes)
+        if stamp:
+            rec['_replay'] = stamp
+    return paths, None, 0
 
 
 def reverify(rec, d, lines, human=False, replay=None):
@@ -1908,9 +1916,11 @@ def tools_check(src, ci=False):
     from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk, simrun as _sr
     from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, cleanscenery as _cs, cleanedges as _ce, designcheck as _dc, gauntlet_art as _ga
     ci_skipped.clear()
-    bad = R.selfcheck() + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + _dc.selfcheck() + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    bad = side.call(R.selfcheck) + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + side.call(_dc.selfcheck) + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     sc = side.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
+    sl = side.run([sys.executable, os.path.join(HERE, 'tools', 'stoplog.py'), '--selfcheck'])      # what stopped a run, for the notes
+    bad += [] if sl.returncode == 0 else ['stoplog selfcheck']
     pp = side.run([sys.executable, os.path.join(HERE, 'tools', 'prepush.py'), '--selfcheck'])   # the CI workflow parser + skip rules
     bad += [] if pp.returncode == 0 else ['prepush selfcheck']
     for tool in ('ownfiles', 'group_merge'):                               # a game's PR holds its own files; the group merge: planted faults
@@ -2209,6 +2219,12 @@ def tools_check(src, ci=False):
           'refuses 128K; an engine\'s own machine class is taken%s' % (
               'OK' if not m128 else 'FAIL', '' if not m128 else ' (%s)' % str(m128)[:200]))
     cbad += len(m128)
+    from nexclash import longrec
+    lrbad = side.call(longrec.selfcheck)
+    print('%-4s tools: very long recordings on a made-up one - its parts are the recording, the scan over them answers as over the whole, a damaged '
+          'part is made anew, the random sections follow the builds, episodes are played whole%s' % (
+              'OK' if not lrbad else 'FAIL', '' if not lrbad else ' (%s)' % str(lrbad)[:200]))
+    cbad += len(lrbad)
     from nexclash import finproof
     fpbad = finproof.selfcheck()
     print('%-4s tools: finish proof (nexclash/finproof.py) on a made-up game: sites from a build, keys decoded from a '
@@ -2354,6 +2370,10 @@ def tools_check(src, ci=False):
     rbad = recorded.selfcheck()
     print('%-4s tools: recorded keys%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:200]))
     cbad += len(rbad)
+    from nexclash import looppace               # the pace of the original's own waiting loops from a recording
+    lbad = side.call(looppace.selfcheck)
+    print('%-4s tools: loop pace from a recording%s' % ('OK' if not lbad else 'FAIL', '' if not lbad else ' (%s)' % str(lbad)[:200]))
+    cbad += len(lbad)
     from nexclash import glidecheck             # the shared smooth scrolling (asm/lib/glide.asm)
     for name, gbad in glidecheck.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not gbad else 'FAIL', name, '' if not gbad else ' (%s)' % str(gbad)[:200]))

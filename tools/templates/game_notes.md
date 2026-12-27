@@ -37,7 +37,7 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 
 ## Friction
 - reuse: [none: <what could be reused>]
-- retries: [none: <attempts lost to a toolkit mistake; then --retries N --cause C at stage_close>]
+- retries: [none: <what stopped the run (python tools/stoplog.py RUNFOLDER): [local: why] the game's own, [repair: what the toolkit should fix] its own; --retries N --cause C at stage_close>]
 - environment: [none: <git / harness / network workaround>]
 - hand-rolled: [none: <missing command done by hand; disassembly recipe: docs/BRIEFING.md "SkoolKit Disassembler">]
 - scratch: [none: <scratch scripts: kept in tools/probes/ or dropped>]
