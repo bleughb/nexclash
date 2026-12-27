@@ -2642,14 +2642,14 @@ def _hook_spans(ctx):
         lists = [json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('executed') or []]
     except (OSError, ValueError):
         lists = []
-    fails = []
+    loops, fails = loopcheck.replaced_loops(_notes(ctx))
     for nx in nexes:
         try:
             pat, skip = loopcheck._ram_of_nex(nx, top)
         except (OSError, ValueError, KeyError) as e:
             fails.append('%s: not read (%s)' % (os.path.basename(nx), e))
             continue
-        res = loopcheck.hookspan(mem, pat, lists, is128, top, loopcheck.site_entries(ctx['slug']), pc, skip)
+        res = loopcheck.hookspan(mem, pat, lists, is128, top, loopcheck.site_entries(ctx['slug']), pc, skip, loops)
         print('HOOKSPAN %s: %s' % (os.path.basename(nx), res['status']))
         for x in res['unproven'][:6]:
             print('  UNPROVEN ' + x)
@@ -2665,7 +2665,8 @@ def _hook_spans(ctx):
         for t in sorted(set(harmless) - hit):
             print('  NO LONGER REPORTED %s: take it out of docs/loop_open.json hookspan_harmless (shrink-only)' % t)
     return ('a hook displaces an entry point (move the hook to the shared entry or give that path a trampoline; lesson '
-            'hook-overwrites-neighbouring-entry): ' + '; '.join(fails[:4])) if fails else None
+            'hook-overwrites-neighbouring-entry; a hook that runs a whole loop of the game itself: the notes line %s): ' % loopcheck.REPLACED_FORM +
+            '; '.join(fails[:4])) if fails else None
 
 
 B1_MISMATCH_STEP = ('the first differential check (B1 step 6) runs; a FAILED verify is not a B1 fail when RESUME.md (runner folder) '
@@ -5623,6 +5624,10 @@ def _early_static(ctx):
     def site_names(_):
         return _b1_files(ctx) if _exists(ctx, 'docs/sites/%s.json' % slug) else None    # no table: the build step says so
 
+    def spans(c):
+        why = _hook_spans(c)                    # no build yet, or a snapshot it cannot read: B1's own step says so
+        return why if (why or '').startswith('a hook displaces') else None
+
     def start_line(c):
         return None if _bulk(c) is None or _start_given(c) else 'the notes need `- Pace start: <keys>`: the keys that start a game from the title (docs/BULK.md)'
     return [('Blitter line', _b2_notes, 'WARN', NOT_BY_CHECK), ('pace start line', start_line, 'WARN', NOT_BY_CHECK)] * b2_ + [
@@ -5634,7 +5639,7 @@ def _early_static(ctx):
         ('open calls', _open_disposed, 'WARN', NOT_BY_CHECK),
         ('IM 2 vector', lambda c: _im2_vector(c, reports=False), 'FAIL', NOT_BY_CHECK),
         ('colour rule', colour_rule, 'FAIL', 'the upload check refuses it'),
-        ('own bytes lines', own_bytes, 'FAIL', NOT_BY_CHECK), ('look moment lines', moments, 'WARN', NOT_BY_CHECK),
+        ('hook spans', spans, 'FAIL', NOT_BY_CHECK), ('own bytes lines', own_bytes, 'FAIL', NOT_BY_CHECK), ('look moment lines', moments, 'WARN', NOT_BY_CHECK),
         ('paintable engine', paint, 'FAIL', 'the upload check refuses it'),
         ('visible colour', visible, 'WARN', 'B3\'s stamp refuses it'),
         ('notes figure lines', notes_figure_lines, 'FAIL', NOT_BY_CHECK),

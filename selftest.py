@@ -2356,6 +2356,10 @@ def tools_check(src, ci=False):
     rbad = recorded.selfcheck()
     print('%-4s tools: recorded keys%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:200]))
     cbad += len(rbad)
+    from nexclash import looppace               # the pace of the original's own waiting loops from a recording
+    lbad = side.call(looppace.selfcheck)
+    print('%-4s tools: loop pace from a recording%s' % ('OK' if not lbad else 'FAIL', '' if not lbad else ' (%s)' % str(lbad)[:200]))
+    cbad += len(lbad)
     from nexclash import glidecheck             # the shared smooth scrolling (asm/lib/glide.asm)
     for name, gbad in glidecheck.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not gbad else 'FAIL', name, '' if not gbad else ' (%s)' % str(gbad)[:200]))
