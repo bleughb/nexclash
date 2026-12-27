@@ -52,7 +52,7 @@ Stage: B1 built, uncounted checks pass; next the counted check, then B2. Inputs:
 - Player figure: frame 9044, 68,28-76,59: the record whose number is in 0x876F, alone in the room, the one the keys move
 - Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for all; a dot of the game's mask stays only inside the figure (closed in by it and its outline) or right beside a lit dot; lit dots without a black neighbour get one
 - Mask used: the game's own, holes open as in the original, without its wide edge and corner dots: the room shows there
-- Figure mask: red_hero all 10,3-29,14 body: the box is the look's region between the red hero and the green one, who touch; the 4 sprite pixels (81,37) (82,37) (81,38) (82,39) of frame 2956 are the green hero's own dots, in his colour, beside the rest of him. The original has them black under the red hero's wide mask edge, which this build leaves out. No gap of the red hero is filled.
+- Figure mask: red hero frame 2956 10,3-29,14 body: the box is the look's region between the red hero and the green one, who touch; the 4 sprite pixels (81,37) (82,37) (81,38) (82,39) of frame 2956 are the green hero's own dots, in his colour, beside the rest of him. The original has them black under the red hero's wide mask edge, which this build leaves out. No gap of the red hero is filled.
 - Figure colours: by who (+0 of the record; at 0xA8F5 HL = record + 0x19), and 0x876F for the steered one; in the ending (0xF254) by the picture table: 0xBAAE red, 0xC499 cyan, 0xC295 green, 0xCB71 yellow
 - Attribute squares: none: the view has one colour for all its cells
 - Items: things on the floor are cells of the map (0x843F), they stay in the room's colour; icons keep their colours
