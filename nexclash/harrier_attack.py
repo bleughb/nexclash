@@ -30,7 +30,7 @@ CRASH, LAND, HIDE, DOT = S('local.crash.done'), S('local.land.drawn'), S('local.
 PILOTS = (S('local.land.pilot'), S('local.land.pilot.again'), S('local.land.pilot.after'))
 # place: (site, hook, opcode, bytes replaced, name)
 HOOKS = {PRINT: ('local.print.body', 'h_print', 0xC3, 3, 'prints'), BUMP: ('local.scroll.start', 'h_bump', 0xCD, 3, 'scrolls'),
-         SHIFT: ('local.scroll.done', 'h_shift', 0xCD, 3, 'scrolled frames'), TAIL: ('local.frame.tail', 'h_tail', 0xCD, 3, 'frames'),
+         SHIFT: ('local.scroll.done', 'h_shift', 0xCD, 3, 'scrolled frames'), TAIL: ('local.frame.tail', 'h_tail', 0xCD, 3, 'finished passes'),
          CRASH: ('local.crash.done', 'h_crash', 0xCD, 3, 'crash steps'), LAND: ('local.land.drawn', 'h_land', 0xC3, 3, 'landing steps'),
          HIDE: ('local.play.exit', 'h_hide', 0xCD, 3, 'play ends')}
 HOOKS.update({a: (n, 'h_pilot', 0xCD, 3, 'landing waits') for a, n in zip(PILOTS, ('local.land.pilot', 'local.land.pilot.again', 'local.land.pilot.after'))})
