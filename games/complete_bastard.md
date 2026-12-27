@@ -145,7 +145,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - R is not kept: read at 0x7D00 and 0x7D05 only, before the start state.
 
 ## Pacing measurement
-- measured (simulator, 28 MHz counted as 8 times 3.5 MHz), first 139 passes: from wait to wait 0.985 to 0.999 of the original's length, none longer; whole passes together 1.003. The original's memory waits are not in the model.
+- measured (simulator, 28 MHz counted as 8 times 3.5 MHz), first 139 passes: from wait to wait 0.985 to 0.999 of the original's length, none longer; whole passes together 1.003. No loop ends a frame late in the first 3,000 frames (0xBEC6: 165 waits, 0x901A, 0x7DB0, 0x9296: 1.0000). The original's memory waits are not in the model.
 
 ## Dependency investigation
 People's graphics blanked over the whole recording change only the two buffers and one dead stack byte (0x6132): the game never reads its picture back. The verifier compares registers and memory again at every hooked place and goes on with the build's registers.
@@ -160,7 +160,7 @@ People's graphics blanked over the whole recording change only the two buffers a
 
 ## Friction
 - reuse: [none: nothing to reuse yet]
-- retries: [none: no attempt lost]
+- retries: [local: two stops before any test: a design line missing at A1, and at B1 a site name that was the start of another]
 - environment: [none: no workaround]
 - hand-rolled: [local: a side-by-side picture sheet from the simulator; not kept]
 - scratch: [none: key-press screen script dropped]

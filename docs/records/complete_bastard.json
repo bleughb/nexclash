@@ -56,11 +56,11 @@
  "outputs": {
   "plain": {
    "file": "complete_bastard.nex",
-   "md5": "861b40d6af333fcc921a1cc3217b1d3a"
+   "md5": "c824d9c26b7f23e3951ff40091c4bb00"
   },
   "sprites": {
    "file": "complete_bastard_sprites.nex",
-   "md5": "2e59cde07373cff60e202ce56d7820a5"
+   "md5": "6de309ff8cf9af4ae9d633debdf984f0"
   }
  },
  "repro": [],
