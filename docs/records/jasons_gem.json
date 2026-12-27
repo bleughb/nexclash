@@ -56,19 +56,19 @@
  "outputs": {
   "plain": {
    "file": "jasons_gem.nex",
-   "md5": "ba003c3a4222a3669a7b8c3d28a28b47"
+   "md5": "ca7b36aa5c32e498f340b6fc77034aa6"
   },
   "sprites": {
    "file": "jasons_gem_sprites.nex",
-   "md5": "15e0bad3468589079adc8fa482357825"
+   "md5": "b23128d8bd3458cf75a1fa4b3662bd74"
   },
   "nooutline": {
    "file": "jasons_gem_nooutline.nex",
-   "md5": "a2811354ea363c093e0fe52450fa37ed"
+   "md5": "e49a78179c97c34ac4fef37c55fc6fa0"
   },
   "seethrough": {
    "file": "jasons_gem_seethrough.nex",
-   "md5": "b370479ef047269de0df5dcb80bc0f07"
+   "md5": "b99a4671816a921d8f2114fb9d9fe6f4"
   }
  },
  "repro": [],
