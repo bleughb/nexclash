@@ -75,7 +75,7 @@ The required fields stay required.
 | faults | six faults in the list; the proof sees each | |
 | edges, exits, rcount | figures at the sides; registers behind the hooks; T and R formulas | |
 | changes | pictures of each large screen change, to be looked at | |
-| colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT | |
+| colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT. A kind whose `colour` is lost on what it stands on in over a quarter of its pictures: CANNOT SAY with a clearer one, unless it is the original's own or the entry gives its reason, `colour_why` | |
 | keys | every key and half row from states in play | |
 | list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. A design that takes figures at the draws has no `list`: say so in the notes. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
 | hidden | every place that takes a shown figure off the screen is in `hidden`. A figure drawn again close by moved and is not counted, so a hiding in the very frames of a move goes unseen; an end the recording never reaches is not covered | |

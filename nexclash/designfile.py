@@ -603,7 +603,8 @@ class Design:
         return per.get(self.player, collections.Counter()), ground
 
     def pictures(self):
-        """[(frame, RGB picture with the player's lit dots in the marker colour (1, 2, 3))], about 400 over the recording"""
+        """[(frame, RGB picture with the player's lit dots in the marker colour (1, 2, 3), (figure number of each lit dot or 0, [kind of figure 1,
+        2, ..]))], about 400 over the recording"""
         out, every = [], max(1, len(sim.recframes(self.RECS[0])) // 400)
 
         def use(n, m, rows, own, dots):
@@ -613,7 +614,7 @@ class Design:
             at, P = self.window.attributes(m), np.zeros(dots.shape + (3,), np.uint8)
             P[:] = PALETTE[np.where(dots == 1, at & 7, at >> 3 & 7) | at >> 3 & 8]
             P[mine] = (1, 2, 3)
-            out.append((n, P))
+            out.append((n, P, (np.where(dots == 1, own, 0).astype(np.uint8), [f[0].kind for f in rows])))
         self._seen(1, use)
         return out
 

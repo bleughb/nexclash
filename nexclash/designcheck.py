@@ -51,7 +51,7 @@ class Run:
 
     def __init__(self, design, out, tell=told):
         self.conf, self.game, self.OUT, self.tell = design, design.GAME, os.path.join(out, ''), tell
-        self.recs, self.results, self._cover = list(design.RECS), [], {}
+        self.recs, self.results, self._cover, self._kinds = list(design.RECS), [], {}, None
         os.makedirs(out, exist_ok=True)
 
     def say(self, ok, step, text):
@@ -71,6 +71,13 @@ class Run:
             m, _, n, e = sim.replay(rec, c)
             self._cover[rec] = c, m, n, e
         return self._cover[rec]
+
+    def gathered(self):
+        """The colours of the kinds (made once): (per kind, the scenery's, {kind: beside it})"""
+        if self._kinds is None:
+            per, ground = self.conf.kind_colours()
+            self._kinds = per, ground, getattr(self.conf, 'beside', {})
+        return self._kinds
 
     def quiet(self, c):
         return c
@@ -313,7 +320,7 @@ def selfcheck():
         quiet.update(folder=folder, rec=rec, design=design_of(at))
         for s in ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours', 'proof', 'faults', 'exits', 'rcount', 'changes', 'keys', 'find'):
             want('%s, right design' % s, ask(s), 'OK')
-        for s in ('names', 'sheet', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes', 'kinds'):
+        for s in ('names', 'sheet', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes', 'kinds', 'colour'):
             got = ask(s, plant=True)
             if got[0] != 'OK' or 'CAUGHT' not in got[1][-1][2]:
                 bad.append('designcheck: %s: planted fault not caught: %s' % (s, got[1]))
@@ -602,6 +609,13 @@ def _holes_check(folder, design, rec, at):
     alone = made_up(folder, 40, 'alone', [0x3D] * 12 + [0x3C] * 2 + [0x3D] * 18)[0]
     want('kinds, a guard in its room\'s ink', ask('kinds', room)['kinds'], True, 'beside them: guard')
     want('kinds, a guard in an ink of its own', ask('kinds', alone)['kinds'], False, 'guard is green')
+    white = dict(design['figures'][1], colour='white')        # on white paper
+    with open(os.path.join(folder, 'owns.py'), 'w', encoding='utf-8') as f:
+        f.write('from collections import Counter\n\n\ndef kind_colours():\n    return {"runner": Counter({0: 100}), "guard": Counter({7: 100})}, Counter({4: 100})\n')
+    for what, guard, more, ok, word in (('in the colour of its paper', white, {}, None, 'WARNING, a colour lost on what it stands on'),
+                                        ('with a reason', dict(white, colour_why='it blinks'), {}, True, 'it blinks'),
+                                        ('in its own colour', white, {'model': 'owns.py'}, True, 'its own colour in the original')):
+        want('colour, a guard ' + what, ask('colour', room, figures=[design['figures'][0], guard], **more)['colour'], ok, word)
     dark = [dict(design['figures'][0], name='dark', picture='0xB200')]
     for black, ok in ((False, None), (True, True)):
         want('sheet, a black picture', ask('sheet', figures=design['figures'] + [dict(dark[0], black=black)])['sheet'], ok, 'pictures')

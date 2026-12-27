@@ -898,6 +898,7 @@ def step_keys(d, plant):
 # --- pictures and colours -------------------------------------------------------------------------------------------------------------
 OFFERED = [('dark white', (182, 182, 182)), ('bright white', (255, 255, 255)), ('yellow', (255, 255, 0)), ('orange', (255, 146, 0)),
            ('bright cyan', (0, 255, 255)), ('bright green', (0, 255, 0)), ('red', (255, 0, 0)), ('bright magenta', (255, 0, 255))]
+LOST = .25                                               # share of its pictures in which a kind may stand on its own colour
 NEAR = 20.                                               # CIE Lab distance under which two colours are hard to tell apart
 
 
@@ -929,15 +930,20 @@ def filled(m):
         out = q
 
 
-def unseen(P):
-    """Share of the two dots round the player (marker (1, 2, 3)) that each colour on offer is too near to"""
-    H = (P == (1, 2, 3)).all(2)
+def around(P, H, others=None):
+    """The colours of the two dots round the figure whose lit dots are H, without the lit dots of `others`"""
     ys, xs = np.nonzero(H)
-    Q = P[max(0, ys.min() - 6):ys.max() + 7, max(0, xs.min() - 6):xs.max() + 7].copy()
-    H = (Q == (1, 2, 3)).all(2)
+    z = slice(max(0, ys.min() - 6), ys.max() + 7), slice(max(0, xs.min() - 6), xs.max() + 7)
+    Q, H = P[z].copy(), H[z]
     S = filled(H | grown(H, True) & (Q == 0).all(2))
     Q[Q == 215] = 182                                    # the Next's dark colours
-    c = lab(Q[grown(grown(S)) & ~S])
+    ring = grown(grown(S)) & ~S
+    return Q[ring if others is None else ring & ~others[z]]
+
+
+def unseen(P):
+    """Share of the two dots round the player (marker (1, 2, 3)) that each colour on offer is too near to"""
+    c = lab(around(P, (P == (1, 2, 3)).all(2)))
     return (np.sqrt(((c[:, None] - lab([v for _, v in OFFERED])[None]) ** 2).sum(2)) < NEAR).mean(0) if len(c) else np.zeros(len(OFFERED))
 
 
@@ -945,15 +951,97 @@ def called(a):
     return ('bright ' if a & 64 else '') + COLOURS[a & 7]
 
 
+def own_ink(c, common, near):
+    """The ink a kind has of its own: nearly all its lit dots `c`, neither the commonest of the scenery nor that beside it (`near`). Or None"""
+    a, n = c.most_common(1)[0] if c else (None, 0)
+    return a if n and a != common and n >= .9 * sum(c.values()) and near.get(True, 0) <= near.get(False, 0) else None
+
+
+def places(pics):
+    """{kind: [the colours round its figures, one array a picture]} from pictures that say whose dots are whose"""
+    out = collections.defaultdict(list)
+    for q in pics:
+        P, (own, kinds) = q[1], q[2]
+        for kind in dict.fromkeys(kinds):
+            at = [H for H in (own == k + 1 for k, v in enumerate(kinds) if v == kind) if H.sum() >= 8][:4]
+            c = [around(P, H, (own > 0) & ~H) for H in at]
+            if sum(map(len, c)):
+                out[kind].append(np.concatenate(c))
+    return out
+
+
+def lost_on(rings, colours):
+    """For each colour: (share of the pictures in which it is lost, mean share of dots too near to it, minus the mean distance). Lost: most of
+    what is not black round the figure is too near to it, and a quarter of all the dots there; for black: most of the dots."""
+    out = []
+    for col in lab(colours):
+        dark, lost, share, far = col[0] < 1, [], [], []
+        for c in rings:
+            v = np.sqrt(((lab(c) - col) ** 2).sum(1))
+            near = v < NEAR
+            lit = np.ones(len(c), bool) if dark else c.any(1)
+            lost.append(near.mean() >= .25 and near.sum() > lit.sum() / 2)
+            share.append(near.mean())
+            far.append(v.mean())
+        out.append((float(np.mean(lost)), float(np.mean(share)), -float(np.mean(far))))
+    return out
+
+
+def lost_kinds(d, pics, plant):
+    """Every kind's fixed colour against what stands round it -> ([warnings], [with a reason], kinds rated, or None: the pictures do not say whose dots are whose)"""
+    if any(len(q) < 3 for q in pics):
+        return [], [], None
+    given = {f.kind: f.colour for f in d.conf.figures}
+    why = {q.get('kind'): str(q['colour_why']).strip() for q in d.conf.data.get('figures', []) if q.get('colour_why')}
+    warn, said, rated, known = [], [], 0, None
+    for kind, rings in sorted(places(pics).items()):
+        if kind not in given or len(rings) < 4:
+            d.detail('colour', kind, 'seen in %d pictures: not rated' % len(rings))
+            continue
+        rated += 1
+        fixed = d.palette[given[kind]].copy()
+        if plant:                                        # the commonest colour round it that is not black
+            c = collections.Counter(tuple(x) for r in rings for x in r[r.any(1)].tolist()).most_common(1)
+            fixed = np.array(c[0][0] if c else (0, 0, 0))
+        fixed[fixed == 215] = 182
+        r = lost_on(rings, [fixed] + [v for _, v in OFFERED])
+        best = min(range(len(OFFERED)), key=lambda i: r[i + 1])
+        name = ('bright ' if given[kind] & 8 else '') + COLOURS[given[kind] & 7]
+        text = '%s (%s) is lost in %.0f %% of %d pictures; clearest: %s, %.0f %%' % (kind, name, 100 * r[0][0], len(rings), OFFERED[best][0], 100 * r[best + 1][0])
+        d.detail('colour', text)
+        if r[0][0] <= LOST:
+            continue
+        if known is None:
+            known = d.gathered() if d.conf.window or 'kind_colours' in vars(d.conf) else ({}, None, {})
+        per, ground, near = known
+        own = own_ink(per.get(kind), ground.most_common(1)[0][0] if ground else None, near.get(kind, {}))
+        if why.get(kind) and not plant:
+            said.append('%s: %s' % (text, why[kind]))
+        elif own is not None and own & 7 == given[kind] & 7 and not plant:
+            said.append('%s: its own colour in the original' % text)
+        else:
+            warn.append(text)
+    return warn, said, rated
+
+
 def step_colour(d, plant):
-    """The colours the original shows the player in, the scenery's beside it, and how often each colour on offer is hard to see."""
+    """The colours the original shows the player in, the scenery's beside it, how often each colour on offer is hard to see, and every kind
+    whose fixed colour is that of what it stands on."""
     if not d.conf.window and not {'own_colour', 'pictures'} <= set(vars(d.conf)):
         return cannot(d, 'colour', 'no data "proof", and no own_colour() and pictures() in the model file: NOT measured')
-    own, rest = d.conf.own_colour()
+    if 'own_colour' in vars(d.conf):
+        own, rest = d.conf.own_colour()
+    else:
+        per, rest, _ = d.gathered()                      # one pass for this step and kinds
+        own = per.get(d.conf.player, collections.Counter())
     total = sum(own.values())
     if not total:
         return cannot(d, 'colour', 'the player was never seen')
-    pics = [P for _, P in d.conf.pictures() if (P == (1, 2, 3)).all(2).sum() >= 20]
+    every = d.conf.pictures()
+    warn, said, rated = lost_kinds(d, every, plant)
+    if plant:
+        return planted(d, 'colour', warn, 'each kind in the colour round it -> ' + short(warn, 3)) if rated else cannot(d, 'colour', 'no kind rated: nothing to plant with')
+    pics = [q[1] for q in every if (q[1] == (1, 2, 3)).all(2).sum() >= 20]
     if not pics:
         return cannot(d, 'colour', 'no picture with 20 dots of the player')
     r = np.array([unseen(P) for P in pics])
@@ -967,16 +1055,18 @@ def step_colour(d, plant):
     worst = pics[int(np.argmax(r[:, 0]))].copy()
     worst[(worst == (1, 2, 3)).all(2)] = OFFERED[0][1]
     d.sheet([Image.fromarray(worst)], 1, 'colour.png', ['worst case in dark white'], 3)
-    return d.say(True, 'colour', 'the original shows the player in: %s; the scenery beside it: %s -> %s; hard to see in %d pictures: ' % (
+    kinds = '; the other kinds NOT rated: pictures() of the model file does not say whose dots are whose' if rated is None else '; %d kinds rated' % rated
+    kinds += ''.join('; ' + s for s in said) + (' -> WARNING, a colour lost on what it stands on (another colour, or its reason as "colour_why"): ' + '; '.join(warn) if warn else '')
+    return d.say(None if warn else True, 'colour', 'the original shows the player in: %s; the scenery beside it: %s -> %s; hard to see in %d pictures: ' % (
         words(own), words(rest), 'no colour of its own' if same else 'ITS OWN COLOUR: keep it', len(r))
-        + ', '.join('%s %.0f%%' % (c, 100 * q) for (c, _), q in zip(OFFERED, (r >= 1 / 3).mean(0))))
+        + ', '.join('%s %.0f%%' % (c, 100 * q) for (c, _), q in zip(OFFERED, (r >= 1 / 3).mean(0))) + kinds)
 
 
 def step_kinds(d, plant):
     """Each kind's own colour (nearly all its lit dots in one the scenery has not) is the one the design gives it."""
     if not d.conf.window and 'kind_colours' not in vars(d.conf):
         return cannot(d, 'kinds', 'no data "proof" and no kind_colours() in the model file: NOT measured')
-    per, ground = d.conf.kind_colours()
+    per, ground, beside = d.gathered()
     if not per:
         return cannot(d, 'kinds', 'no figure was seen')
     if plant:                                            # a kind given the next colour, and nothing beside it
@@ -984,7 +1074,7 @@ def step_kinds(d, plant):
         if k is None:
             return cannot(d, 'kinds', 'no kind with a lit dot: nothing to plant with')
         a = next(q for q in range(1, 8) if q != d.conf.figures[[f.kind for f in d.conf.figures].index(k)].colour & 7)
-        per, ground, d.conf.beside = {k: collections.Counter({a: 100})}, collections.Counter({a ^ 7: 100}), {}
+        per, ground, beside = {k: collections.Counter({a: 100})}, collections.Counter({a ^ 7: 100}), {}
     common, own, wrong, shared = ground.most_common(1)[0][0] if ground else None, [], [], []
     given = {f.kind: f.colour for f in d.conf.figures}
     for k, c in sorted(per.items()):
@@ -994,12 +1084,12 @@ def step_kinds(d, plant):
             continue
         a, n = c.most_common(1)[0]
         d.detail('kinds', k, total, [(hex(q), round(100 * v / total)) for q, v in c.most_common(3)])
-        near = getattr(d.conf, 'beside', {}).get(k, {})
+        near = beside.get(k, {})
         if near.get(True, 0) > near.get(False, 0):       # the scenery beside it has that colour: a room of one ink
             d.detail('kinds', k, 'the scenery beside it is %s too in %d of %d pictures' % (COLOURS[a & 7], near[True], sum(near.values())))
             if a != common and n >= .9 * total:
                 shared.append(k)
-        elif a != common and n >= .9 * total:
+        elif own_ink(c, common, near) is not None:
             own.append('%s: %s (%d %%)' % (k, COLOURS[a & 7], 100 * n // total))
             if k in given and given[k] & 7 != a & 7:
                 wrong.append('%s is %s in the original, %s in the design' % (k, COLOURS[a & 7], COLOURS[given[k] & 7]))
