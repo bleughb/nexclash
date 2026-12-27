@@ -75,6 +75,13 @@
    "note": "LD (0xA3C8),SP: the copy behind the music"
   },
   {
+   "name": "local.level.paint",
+   "addr": "0xF075",
+   "bytes": "cd557b3aa5f3",
+   "note": "a level starts: CALL the cell painter with the level data's attribute in A, over the view",
+   "bank": 0
+  },
+  {
    "name": "local.over.black",
    "addr": "0xEFC8",
    "bytes": "cd557b3e0f26",

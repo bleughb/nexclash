@@ -8,7 +8,8 @@
 ; its solid dots are taken off the figures drawn before it, so the room shows through in its own colours. h_show stands
 ; for the CALL of the copy: it waits out what the original's drawing would still take, lets the game copy, shows the
 ; hidden picture and clears the figures of the one now hidden. h_other: any other user of the copy (texts, pictures) takes
-; Layer 2 off. h_black: the same when the view is painted black after a game over.
+; Layer 2 off. h_black: the same when the view is painted black after a game over. h_ink: the game paints a level's cells in the
+; one attribute of its level data; the line round the figures takes that attribute's ink, the colour of the floors.
 ;
 ; Memory: the code is in the alternate 48K ROM (slot 1); the game's own paging (port 0x7FFD) leaves that alone. While a hook works
 ; with interrupts off: slot 0 the data page, slot 5 the pictures, slots 6 and 7 the Layer 2 picture. Interrupts are on only with
@@ -50,6 +51,7 @@ CHUNK   EQU 0x200               ; per 32 bytes from FROM the number of the pictu
 RECS    EQU 0x700               ; per picture: start (2), flags, lines, page, place in the page (2), number for the second player
 COST    EQU 0xC00               ; per way of drawing: T of a line / 2, rest / 4 (2)
 PAL     EQU 0xD00
+KINDS_N EQU 13                  ; kinds of figure, each with a line entry of its own
 F_ROOM  EQU 7
 F_WIDE  EQU 6
 F_DUKE  EQU 5                   ; the second player's kind takes the other picture
@@ -747,6 +749,35 @@ h_other: di
         jr copy
 h_black: call off
         jp SITE_LOCAL_CELLS_FILL
+; ---------------------------------------------------------------- a level's cells are painted, A = the level's attribute
+h_ink:  push af
+        push hl
+        push bc
+        ld c,a
+        and 7
+        bit 6,c
+        jr z,.dim
+        or 8
+.dim:   ld hl,inks
+        add hl,a
+        ld c,(hl)               ; the colour the ULA shows that ink in
+        ld hl,v_follow
+        ld b,KINDS_N
+.l:     ld a,(hl)
+        inc hl
+        or a
+        jr z,.n                 ; a paint file has given this kind's line a colour of its own
+        nextreg 0x40,a
+        ld a,c
+        nextreg 0x41,a
+.n:     djnz .l
+        pop bc
+        pop hl
+        pop af
+        jp SITE_LOCAL_CELLS_FILL
+; the Next's own ULA colours, RRRGGGBB: ink 0-7, then the bright ones (bright magenta is 0xE7, as 0xE3 is the transparent one)
+inks:   db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF    ; not-address: colours
+v_follow: ds KINDS_N            ; the line entries that take the level's colour (the build writes them; 0: not this one)
 off:    push af
         push bc
         ld bc,HW_PORT_LAYER2

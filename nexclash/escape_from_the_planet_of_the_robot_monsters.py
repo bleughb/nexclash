@@ -31,8 +31,11 @@ TAIL, TAIL_ROOM = S('tail.room'), 256           # not-address: a length
 BUF, LINES, WIDE, TOP = S('level.room') + 0x2500, 112, 32, 16       # not-address: the view's buffer behind the level's data; its size and place
 COLS = 18                                       # a figure's picture with its margin
 KINDS = ('jake', 'duke', 'robot', 'big_robot', 'hostage', 'pod', 'mine', 'ray', 'ring', 'smoke', 'sparks', 'item', 'points')
-COLOUR = dict(zip(KINDS, (0xFF, 0x1C, 0xFC, 0x1F, 0xFF, 0xFF, 0x1C, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF)))    # not-address: Layer 2 colours
-NAMES = {0x1F: 'bright cyan', 0x1C: 'bright green', 0xFC: 'bright yellow', 0xFF: 'bright white'}      # not-address
+COLOUR = dict(zip(KINDS, (0xB6, 0x77, 0xAC, 0x72, 0xD6, 0x75, 0xD5, 0xDA, 0x93, 0x92, 0xF0, 0x8E, 0xDA)))    # not-address: Layer 2 colours
+NAMES = dict(zip(KINDS, ('dark white', 'sky blue', 'amber brown', 'slate blue', 'rose tan', 'sage green', 'old gold', 'ivory',
+                         'lavender blue', 'grey', 'orange', 'muted violet', 'ivory')))
+INKS = bytes.fromhex('0002a0a21416b4b60003e0e71c1ffcff')          # the ULA's colours on the Next: ink 0-7, then bright
+FIRST_INK = 3                                   # the first level's ink: the line's colour until the game paints a level
 PARTS = ('body', 'inside', 'line')              # lit dots; the mask's black; the 1-pixel line round it
 _FREE = [i for i in range(256) if i & 0x21 == 0x21]     # not-address: the lowest bits of green and blue
 ENTRY = {(k, p): _FREE[3 * i + j] for i, k in enumerate(KINDS) for j, p in enumerate(PARTS)}
@@ -48,11 +51,15 @@ GROUPS = (('jake', 'jake', 15, 29, 116, 0), ('thrown_jake', 'jake', 3, 32, 128, 
           ('pod', 'pod', 3, 31, 124, 0), ('door', None, 2, 32, 128, 0), ('fence', None, 2, 28, 112, 0), ('gate', None, 2, 30, 120, 0),
           ('other_gate', None, 1, 16, 64, 0), ('shadow', None, 1, 8, 32, 0), ('beam', None, 3, 32, 128, 0), ('desk', None, 3, 29, 192, 1),
           ('crate', None, 2, 29, 192, 1), ('broken', None, 6, 25, 160, 1))
+# pictures with a dithered shadow below the figure: (kind, number) -> its first line
+SHADOWS = {('jake', 18): 25, ('jake', 19): 25, ('jake', 20): 25, ('jake', 21): 25, ('mine', 3): 15, ('mine', 5): 11,
+           ('sparks', 0): 20, ('sparks', 1): 20, ('sparks', 2): 20}
 POD_LEVEL, POD_AT = 10, 0x2DA                   # not-address: the level whose block holds 3 more pictures of a kind, and where in it
 FALLS = ('fall', 'more_fall')                   # drawn for both players
 DUKE_FALLS = 5                                  # the kind number of the second player's fall
 JP, CALL = 0xC3, 0xCD                           # not-address: instructions
-HOOKS = (('draw.entry', 'h_fig', JP), ('pass.copy', 'h_show', CALL), ('copy.entry', 'h_other', JP), ('over.black', 'h_black', CALL))
+HOOKS = (('draw.entry', 'h_fig', JP), ('pass.copy', 'h_show', CALL), ('copy.entry', 'h_other', JP), ('over.black', 'h_black', CALL),
+         ('level.paint', 'h_ink', CALL))
 # T of the original's drawing of one record: a line, the rest; by dot shift, mirrored, black; then 32 dots wide, plain and mirrored
 COSTS = ((144, 395), (297, 410), (196, 375), (356, 400), (136, 408), (225, 423), (162, 395), (258, 412), (175, -510), (290, -968))
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
@@ -131,12 +138,29 @@ def paint_entry(colour):
     return c & ~0x01 if c & 0x21 == 0x21 else c         # not-address: the lowest bit of blue
 
 
+def shape(ink, body):
+    """-> (solid, line) of a figure. A piece of its mask with no lit dot is a shadow (the dithered one under a falling figure, a
+    flying mine, a grenade, sparks): black dots as the game draws them, with the floor between them, so no line goes round it."""
+    left, shade = set(body), set()
+    while left:
+        piece = [left.pop()]
+        for x, y in piece:                              # grows while it is read
+            for at in [(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]:
+                if at in left:
+                    left.discard(at)
+                    piece.append(at)
+        if ink.isdisjoint(piece):
+            shade.update(piece)
+    solid, line = figoutline.trim(ink, body - shade)
+    return solid | shade, line - shade
+
+
 def picture(kind, number, h, wide, data, outline, cmap, skip):
     """The bytes of a picture as the hooks copy them: a figure with its margin, a room thing as holes."""
     ink, body = dots(data, h, wide)
     if kind is None:
         return bytes(0 if (x, y) in body else skip for y in range(h) for x in range(32 if wide else 16))
-    solid, line = figoutline.trim(ink, body)
+    solid, line = shape(ink, body)
     px = bytearray(COLS * (h + 2))
     for y in range(h + 2):
         for x in range(COLS):
@@ -176,6 +200,8 @@ class Patch:
         self.cmap = load_colours() if cmap is None else cmap
         code = bytearray.fromhex(h['code'])
         code[y['h_fig.ink'] + 1 - ORG] = BLACK_AT
+        at = y['v_follow'] - ORG
+        code[at:at + len(KINDS)] = bytes(ENTRY[k, 'line'] for k in KINDS)
         for k, v in (poke or {}).items():
             at = (y[k] if isinstance(k, str) else y[k[0]] + k[1]) - ORG
             code[at:at + len(v)] = v
@@ -194,7 +220,7 @@ class Patch:
     def palette(self):
         pal = bytearray(range(256))
         for (k, p), i in ENTRY.items():
-            pal[i] = COLOUR[k] if p == 'body' else BLACK
+            pal[i] = COLOUR[k] if p == 'body' else INKS[FIRST_INK] if p == 'line' else BLACK
         pal[0], pal[BLACK_AT] = TRANS, BLACK
         return bytes(pal)
 
@@ -329,11 +355,17 @@ def colour_identity(peek):
             'geometry': None}
 
 
+def _unfollowed(p, code):
+    """The hooks' code but for the bytes a paint file clears: the line entries that follow the level."""
+    at = p.syms['v_follow'] - ORG
+    return bytes(code[:at]) + bytes(code[at + len(KINDS):len(p.code)])
+
+
 def _built(nex):
     """A built sprite .nex -> (its banks, the unpatched game's bytes)."""
     from . import recolour as rc
     have, p = rc.banks(nex), Patch(cmap={})
-    if not {5, 2, 0, 6, ALT_PAGE // 2, p.syms['PG_ART'] // 2} <= set(have) or bytes(have[ALT_PAGE // 2][:len(p.code)]) != p.code:
+    if not {5, 2, 0, 6, ALT_PAGE // 2, p.syms['PG_ART'] // 2} <= set(have) or bytes(_unfollowed(p, have[ALT_PAGE // 2])) != _unfollowed(p, p.code):
         raise ValueError('not this version\'s Robot Monsters sprite build')
     built, fix = rc.nex_peek(nex), {}
     for a, old, new in p.sites:
@@ -367,6 +399,8 @@ def dress_figures(nex, rules):
             out[ALT_PAGE // 2][PAGE + y['PAL'] + e] = BLACK if not n else COLOUR[k] if n == 1 else PAINTS[n - 1]
             if part != 'outline':
                 continue
+            if n:                                       # a line of a colour of its own no longer follows the level
+                out[ALT_PAGE // 2][y['v_follow'] - ORG + KINDS.index(k)] = 0
             for b in full:
                 if not n:
                     out[b] = bytearray(out[b].replace(bytes((e,)), b'\0'))
@@ -398,7 +432,7 @@ KEPT = (8, 9, 10, 11, RSP, 14)                          # IX, IY, SP, I
 CMP = MAIN + KEPT + (RIFF,)                             # not compared: T, R, MEMPTR; A', F': the drawer leaves them as they fall (verify swaps them in)
 ALL = 0x10000                                           # not-address: 64K
 FAST28 = 6.4                                            # 28 MHz with memory that waits: what the hooks count with
-P = {n: S(n) for n in ('pass.draw', 'pass.copy', 'pass.copied', 'pass.cleaned', 'draw.list', 'draw.entry', 'copy.entry', 'over.black', 'draw.next')}
+P = {n: S(n) for n in ('pass.draw', 'pass.copy', 'pass.copied', 'pass.cleaned', 'draw.list', 'draw.entry', 'copy.entry', 'over.black', 'draw.next', 'level.paint')}
 
 
 class Next(hooklib.NextModel):
@@ -427,6 +461,11 @@ class Next(hooklib.NextModel):
         elif reg == 0x18:
             self.clip[self.clip_at] = v
             self.clip_at = self.clip_at + 1 & 3
+        elif reg == 0x40:                                   # not-address: NextReg numbers: the palette's index and value
+            self.pal_at = v
+        elif reg == 0x41:                                   # not-address
+            self.colours[self.pal_at] = v
+            self.pal_at = self.pal_at + 1 & 255              # not-address
         hooklib.NextModel.nextreg(self, reg, v)
 
     def write_port(self, regs, port, value, *x):
@@ -487,6 +526,7 @@ class Machine:
         self.pages.update({0xFF: list(rom[:PAGE]), DATA_PAGE: list(patch.data), 4: None, 5: None, 10: None, 11: None})      # not-address: pages
         self.mem[ORG:ORG + PAGE] = list(patch.page)
         self.nx = Next(self.sim, self.pages, speed=speed)
+        self.nx.colours = list(patch.data[y['PAL']:y['PAL'] + 256])             # as the set-up writes them
         self.y, self.wait = y, y['h_show.neg_wait']
         self.sites = [(a, list(new)) for a, _o, new in patch.sites]
 
@@ -604,7 +644,7 @@ class Truth:
             entry = None
             if kind:
                 pts = lambda a: {(int(x), int(y)) for y, x in zip(*np.nonzero(a))}
-                solid, line = figoutline.trim(pts(ink), pts(body))
+                solid, line = shape(pts(ink), pts(body))
                 entry = np.zeros((h + 2, COLS), np.uint8)
                 for part, at in (('line', line), ('inside', solid), ('body', pts(ink))):
                     for x, y in at:
@@ -736,7 +776,7 @@ class Pair:
                 self.o_all, self.b_all, self.n = self.o_all + to, self.b_all + tb, self.n + 1
                 self.lag = max(self.lag, self.b_all - self.o_all)
                 self.worst = [min(self.worst[0], tb / to), max(self.worst[1], tb / to)]
-        elif b.nx.shows:
+        elif b.nx.shows and kind != 'paint':
             out.append('%s: Layer 2 is still on' % kind)
         x, y = np.array(o.mem[hwaddr.SCREEN:ALL], np.uint8), np.array(b.mem[hwaddr.SCREEN:ALL], np.uint8)
         d = np.nonzero(x != y)[0] + hwaddr.SCREEN
@@ -970,6 +1010,35 @@ def _cases(patch, states, few, done):
     if patch.data[y['PAL']:y['PAL'] + 256] != want:
         b.why.append('palette: a kind has another colour')
     done('palette', b)
+    # a level is painted: the line takes its ink; the shadows are the game's own black dots
+    at, sp = P['level.paint'], b.regs[RSP]
+    for attr in (0x42, 0x07, 0x04, 0x0F, 0x05, 0x03, 0x47):             # not-address: the levels' attributes, and a bright one
+        regs = list(b.regs)
+        b.regs[RA], b.regs[RB], b.regs[RC], b.regs[RH], b.regs[RL] = attr, 28, 14, 2, 2                 # not-address: the call's own
+        b.go([], pc=at, goal=(at + 3, sp), kind='paint')
+        b.regs = regs
+        want = INKS[(attr & 7) | (attr >> 3 & 8)]                       # not-address: bit 6 is BRIGHT
+        if any(b.pair.b.nx.colours[ENTRY[k, 'line']] != want for k in KINDS):
+            b.why.append('level colour: the line has not the ink of attribute %02X' % attr)
+        if any(b.pair.b.nx.colours[ENTRY[k, 'body']] != COLOUR[k] for k in KINDS):
+            b.why.append('level colour: a figure\'s own colour was written')
+    done('level colour', b)
+    seen = set()
+    for kind, n, a, h, wide, raw in groups(b.mem.__getitem__, b.banks[6]):
+        top = SHADOWS.get((kind, n))
+        if top is None or a in seen:
+            continue
+        seen.add(a)
+        ink, body = dots(raw, h, wide)
+        row = b.patch.data[y['RECS']:y['COST']]
+        r = next(row[i:i + 8] for i in range(0, len(row), 8) if row[i] + 256 * row[i + 1] == a)
+        art, off = b.pair.b.pages[r[4]], r[5] + 256 * r[6] - y['ART']
+        want = [ENTRY[kind, 'inside'] if (u, v) in body - ink else 0 for v in range(top + 1, h) for u in range(16)]
+        if [art[off + COLS * (v + 1) + u + 1] for v in range(top + 1, h) for u in range(16)] != want:
+            b.why.append('shadow: %s %d has not the game\'s own dots and the floor between them' % (kind, n))
+    if len(seen) != len(SHADOWS):
+        b.why.append('shadow: %d of %d pictures with one seen' % (len(seen), len(SHADOWS)))
+    done('shadows', b)
     b.go()
     b.go()
     done('own pass', b)
@@ -1080,6 +1149,15 @@ def negative_patches():
             d[at] = d[at] + COLS & 255
             self.data = bytes(d)
             return self
+    class Ringed(Patch):
+        """The line goes round the shadows' dots too and fills them."""
+        def make(self, peek, bank6):
+            global shape
+            good, shape = shape, figoutline.trim
+            try:
+                return Patch.make(self, peek, bank6)
+            finally:
+                shape = good
     out = [(what, Patch(cmap={}, poke=poke)) for what, poke in (
         ('no wait for the original\'s time', {('h_show.neg_wait', 4): b'\x21'}),
         ('the wait lets interrupts in', {('h_show.neg_wait', 1): b'\xfb'}),
@@ -1091,9 +1169,11 @@ def negative_patches():
         ('the speed stays at 28 MHz', {'h_fig.neg_speed': nop(3)}),
         ('the copy\'s registers are not given back', {('h_show.neg_keep', 2): b'\xe1'}),
         ('Layer 2 stays on under texts', {'h_other.neg_other': nop(3)}),
-        ('Layer 2 stays on when the view goes black', {'h_black': nop(3)}))]
+        ('Layer 2 stays on when the view goes black', {'h_black': nop(3)}),
+        ('the line keeps one level\'s colour', {'h_ink': bytes((JP,)) + S('cells.fill').to_bytes(2, 'little')}))]
     return out + [('a figure is shown without a picture', Hole(cmap={})), ('robots in the player\'s colour', Tint(cmap={})),
-                  ('a picture one line off', Later(cmap={}))]
+                  ('a picture one line off', Later(cmap={})),
+                  ('a shadow filled black', Ringed(cmap={}))]
 
 
 # ---- auto ---------------------------------------------------------------------------------------------------------------
@@ -1107,7 +1187,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (figures on two Layer 2 pictures, in the game\'s own drawing order)' % GAME)
     ok, patch = build(z80, out, name, say)
-    say('Colours   : %s; black inside and line; things of the room in the room\'s colours' % ', '.join('%s %s' % (k.replace('_', ' '), NAMES[COLOUR[k]]) for k in KINDS))
+    say('Colours   : %s; black inside; line in the level\'s ink; things of the room in the room\'s colours' % ', '.join('%s %s' % (k.replace('_', ' '), NAMES[k]) for k in KINDS))
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         patch = Patch(cmap={})                              # the figures' own colours: what the original's pictures give
