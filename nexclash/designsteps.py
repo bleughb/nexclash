@@ -283,6 +283,48 @@ def turning(d):
     return count['same'], count['turned'], list(wrong.values())
 
 
+def whole_again(d, at, places):
+    """`repaired`: whenever the game reaches `at`, the bytes it damages and puts back are the start's -> (passes, [what else])"""
+    passes, wrong, places = 0, [], np.array(sorted(places))
+    for r in d.recs:
+        first = sim.openstart(r).mem[places].copy()
+
+        def hit(n, m, r=r, first=first):
+            nonlocal passes
+            passes += 1
+            off = np.nonzero(m.mem[places] != first)[0]
+            if len(off):
+                wrong.append('%d repaired byte(s) not as at the start when %s is reached, e.g. %04X at frame %d of %s' % (
+                    len(off), hx(at), sim.cpu(int(places[off[0]])), n, os.path.basename(r)))
+            return bool(len(off))
+        e = sim.walk(r, [at], hit)[2]
+        if e:
+            wrong.append('%s not replayed to its end: %s' % (os.path.basename(r), e))
+    return passes, wrong
+
+
+def loads(d):
+    """`loaded`: between two draws the bytes of a range change only when the value of its `level` changes too -> (changes seen, [refutations])"""
+    seen, wrong = 0, []
+    for r in d.recs:
+        was = {}
+
+        def hit(n, m, r=r, was=was):
+            nonlocal seen
+            for g, level in d.conf.LOADED:
+                lo, hi, p = spans(g)
+                now = level(m), m.mem[p:p + hi - lo + 1].tobytes()
+                old = was.get(g, now)
+                was[g] = now
+                seen += now[1] != old[1]
+                if now[1] != old[1] and now[0] == old[0]:
+                    wrong.append('%s called loaded once per level, but changed before frame %d of %s with the level still %d' % (g, n, os.path.basename(r), now[0]))
+        e = sim.walk(r, sorted(d.conf.draw_at), hit)[2]
+        if e:
+            wrong.append('%s not replayed to its end: %s' % (os.path.basename(r), e))
+    return seen, wrong
+
+
 def step_constant(d, plant):
     """Picture memory, the bytes under the hooks and the tables of `constant` never change their value; grouped by who writes."""
     c_, watched, turned = d.conf, [], ()
@@ -309,10 +351,13 @@ def step_constant(d, plant):
     if plant:
         p = int(np.argmax(changes[:0x20000]))
         watched = [(p, 1, sim.cpu(p), 'the most changed byte')]
+    loaded = {q for g, _ in c_.LOADED for lo, hi, p in [spans(g)] for q in range(p, p + hi - lo + 1)}
     by = {}                                              # by writer: one stray byte of a plotter is not lost among a loader's thousands
     for p, k, a, name in watched:
         for i in np.nonzero(changes[p:p + k])[0].tolist():
-            by.setdefault(writer[p + i], {}).setdefault(p + i, (a + i, name))
+            if plant or p + i not in loaded:
+                by.setdefault(writer[p + i], {}).setdefault(p + i, (a + i, name))
+    put_back = by.pop(c_.REPAIRED[0], None) if c_.REPAIRED and not plant else None
     bad = ['written from %s: %d byte(s), e.g. %04X in %s' % (hx(w), len(v), *min(v.values())) for w, v in sorted(by.items(), key=lambda q: len(q[1]))]
     if plant:
         return planted(d, 'constant', bad, '; '.join(bad))
@@ -324,6 +369,16 @@ def step_constant(d, plant):
             return cannot(d, 'constant', 'no picture called "mirrored" was drawn turned in the recording')
     else:
         note = ''
+    if c_.REPAIRED:
+        passes, wrong = whole_again(d, c_.REPAIRED[1], put_back) if put_back else (0, [])
+        bad += wrong
+        note += '; %d bytes damaged and put back by %s, as at the start at all %d passes of %s' % (len(put_back or ()), hx(c_.REPAIRED[0]), passes, hx(c_.REPAIRED[1]))
+        if not bad and not passes:
+            return cannot(d, 'constant', 'the repair declared by "repaired" was never seen: %d bytes, %d passes' % (len(put_back or ()), passes))
+    if c_.LOADED:
+        n, wrong = loads(d)
+        bad += wrong
+        note += '; %d loaded ranges, %d changes, each with a new level' % (len(c_.LOADED), n) if not wrong else ''
     d.detail('constant', *bad)
     if not bad and not pictures:
         return cannot(d, 'constant', 'only the hook sites watched (%d ranges, unchanged): no picture_memory or figures' % len(watched))

@@ -363,6 +363,7 @@ def selfcheck():
         bad += _strips_check(folder, quiet['design'])
         bad += _holes_check(folder, quiet['design'], rec, at)
         bad += _turned_check(folder, quiet['design'])
+        bad += _repairs_check(folder, quiet['design'])
         bad += _waits_check(folder, quiet['design'])
         bad += _frame_end_check(folder)
     designsteps.HELD, designsteps.STATES, designsteps.RANDOM = full
@@ -714,6 +715,35 @@ def _turned_check(folder, design):
         got = ask(name, extra, mirrored)
         if got[0] is not ok or word not in got[1]:
             bad.append('designcheck: constant, %s: %s' % (name, got))
+    return bad
+
+
+def _repairs_check(folder, design):
+    """Step constant: a table damaged and put back every pass (`repaired`), and one loaded for each level (`loaded`): both kept to and both broken."""
+    from skoolkit.z80 import Assembler
+    bad, path = [], os.path.join(folder, 'repairs.json')
+    spoil, level = ['LD HL,40960', 'LD A,(HL)', 'LD (HL),0', 'LD (HL),A'], ['LD HL,37120', 'INC (HL)', 'LD A,(HL)', 'AND 252', 'LD (37121),A', 'LD (40961),A']
+    for name, lines, field, ok, word in (
+            ('repaired', spoil, 'repaired', True, 'put back'), ('repaired_not', spoil + ['LD HL,37120', 'INC (HL)', 'LD A,(HL)', 'LD (40960),A'], 'repaired', False, 'written from'),
+            ('repaired_wrong', spoil[:3] + ['INC A', spoil[3]], 'repaired', False, 'not as at the start'), ('repaired_unsaid', spoil, None, False, 'written from'),
+            ('loaded', level, 'loaded', True, 'each with a new level'), ('loaded_twice', level[:3] + ['LD (40961),A', 'AND 252', 'LD (37121),A'], 'loaded', False, 'once per level'),
+            ('loaded_unsaid', level, None, False, 'written from')):
+        ram, a, at = bytearray(49152), 0x8000, []
+        ram[0x6000:0x6010] = bytes([0x5A, 0] * 8)
+        for op in ['EI', 'HALT'] + lines + ['NOP', 'JR 32769']:
+            b = Assembler().assemble(op, a)
+            ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+            at.append(a)
+            a += len(b)
+        q = dict(design, hooks=[], constant=['0xA000-0xA00F'], draws=[{'at': at[-2], 'x': 80, 'y': 80, 'picture': 0x9400}])
+        if field:
+            q[field] = {'by': at[2 + len(spoil) - 1 + (name == 'repaired_wrong')], 'at': at[-2]} if field == 'repaired' else [{'range': '0xA001-0xA001', 'level': 'peek(0x9101)'}]
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(q, f)
+        d = Run(designfile.read(path, [_play(folder, name, ram, 12, ['pc=32768', 'sp=65000'])]), os.path.join(folder, 'repairs'), lambda s: None)
+        d.step('constant', False)
+        if d.results[-1][1] is not ok or word not in d.results[-1][2]:
+            bad.append('designcheck: constant, %s: %s' % (name, d.results[-1][1:]))
     return bad
 
 

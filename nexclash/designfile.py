@@ -452,6 +452,9 @@ class Design:
         for k, why in self.EDGES_NEVER.items():
             if k not in ('x248', 'over', 'left', 'hidden') or not isinstance(why, str) or not why.strip() or k in self.EDGES:
                 raise Bad('edges never "%s": a side (x248, over, left, hidden) that is not in handled, with its reason' % k)
+        q = data.get('repaired')
+        self.REPAIRED = (num(q['by']), num(q['at'])) if q else None
+        self.LOADED = [(q['range'], expression(q['level'])) for q in data.get('loaded', [])]
         self.SPRITES = sprite_answer(data.get('sprites'))
         self.PICS = [(f.bank, a, f.w, f.h, len(f.planes)) for f in self.figures for a in f.at]
         self.KEYS = [k.split() for k in data.get('keys', [])]
@@ -464,7 +467,7 @@ class Design:
         self.timing = data.get('timing')
         if data.get('model'):
             self._model(os.path.join(folder, data['model']))
-        for g in self.FREE + self.ROMFREE + self.CONSTANT + self.PICTURE_MEMORY + ([self.TAIL] if self.TAIL else []):
+        for g in self.FREE + self.ROMFREE + self.CONSTANT + self.PICTURE_MEMORY + [g for g, _ in self.LOADED] + ([self.TAIL] if self.TAIL else []):
             try:
                 spans(g)
             except (ValueError, KeyError):
