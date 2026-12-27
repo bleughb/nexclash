@@ -30,8 +30,8 @@ TRANS, BLACK = 0xE3, 0x00                       # not-address: Layer 2 colours R
 TAIL, TAIL_ROOM = S('tail.place'), 128          # not-address: a length
 LINES, WIDE, COLS = 128, 32, 18                 # not-address: the view, a window, a picture with its margin
 KINDS = ('player', 'left_body', 'droid', 'shot', 'burst', 'plate')
-COLOUR = dict(zip(KINDS, (0xFF, 0x16, 0xB4, 0xB6, 0xB6, 0xB6)))         # not-address: Layer 2 colours
-NAMES = {0xFF: 'bright white', 0x16: 'cyan', 0xB4: 'yellow', 0xB6: 'white'}                         # not-address
+COLOUR = dict(zip(KINDS, (0xFF, 0x1F, 0xE7, 0xFC, 0xFC, 0xB6)))         # not-address: Layer 2 colours
+NAMES = {0xFF: 'bright white', 0x1F: 'bright cyan', 0xE7: 'bright magenta', 0xFC: 'bright yellow', 0xB6: 'white'}                         # not-address
 PARTS = ('body', 'inside', 'line')              # lit dots; the dots a picture clears; the 1-pixel line round it
 _FREE = [i for i in range(256) if i & 0x21 == 0x21]     # not-address: the lowest bits of green and blue
 ENTRY = {(k, p): _FREE[3 * i + j] for i, k in enumerate(KINDS) for j, p in enumerate(PARTS)}

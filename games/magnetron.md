@@ -29,13 +29,13 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 - Default 4: met: one fixed colour a kind; none is read from screen cells
 - Default 5: figures change at the moment the game's own copy of the window ends; a page of text (0xB129) and a new view (0xB4D2) take them off
 - Player colour: bright white 0xFF for the player's lit dots, his cleared dots black: the original shows him in the room's ink; dark white is lost on the dithered white floors
-- Figure colours: the body he leaves behind cyan (told from him by its own record, 0xBC8B), droids yellow, shots, bursts and class plates white, none bright; the inks the original has most often under droids and bursts are the same three
+- Figure colours: droids bright magenta 0xE7, shots and bursts bright yellow 0xFC, the body he leaves behind bright cyan 0x1F (told from him by its own record, 0xBC8B), class plates white 0xB6. In 87 room states of the first 42,000 frames the lit dots are green 37 %, cyan 30 %, white 14 %, yellow 14 %, red 4 % (4 states), none bright, none magenta. Compared enlarged on real floors: yellow droids were lost on yellow, bright red ones are weaker on black and near the red rooms; white shots were lost on white; the cyan body was lost on a cyan wall
 - Figure outline: mask: 1 pixel, up / down / left / right, black; the player's wide cleared surround is trimmed; the line goes round the whole of a figure of several pieces, never between them
 - Hit: the original fills the view's cells with green, cyan, yellow or white in turn while the player is hit; all figures take that ink in step (second Layer 2 palette), then their own colours again. The data byte v_may = 0 switches it off for a painter; no painted entry is overwritten.
 - Paint names from the start: RECOLOUR (player, left_body, droid, shot, burst, plate), COLOURS, colour_identity, scenery_map
 - Palette: 18 entries for body, inside and line of 6 kinds and one black; 236 entries free for painting, one transparent, one is a mark in the pictures
 - NXC options: no outline (the pictures' line dots open; same code, same speed)
-- Reads its own picture: no: buffer, screen and memory are compared behind every window
+- Reads its own picture: only the blinking stars do (0xB680, 0xB68B: a star is lit where the screen's byte is empty). A star can be lit behind a figure in the build, where Layer 2 hides it; its table then differs a little from the original's, and nothing else reads it. All else: buffer, screen and memory are compared behind every window
 - Next pages as built: 24 the alternate ROM image, 25 data, 32-35 and 36-39 the two pictures, from 42 the ready coloured pictures (6 pages)
 - Hook memory: alternate 48K ROM from 0x3000. The game reads 0x0000-0x03FF for its random numbers (0xAFFD) and runs over 0x0000-0x2FFE when it clears its room (LDIR 0xB190, values lost), so both see Sinclair's bytes; what that LDIR writes there is lost as on the original (the image is never opened for writing, and the hooks' pages are in slots 0 and 1 with interrupts off only).
 - Controls: kept.
@@ -56,6 +56,7 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 ## Results
 - demonstrated (simulator), recording's first 9,000 frames: 3,388 windows, 1,276 views, 10,925 figures, 1,153,860 figure dots: registers, memory, screen and Layer 2 as the original's own pieces and order give; 0 windows with a figure without its picture.
 - Lit dots on Layer 2 that the original's screen lacks at the end of a pass: 632 of 474,748 (0.13 %), in rooms with stars, whose blinking dots go through the original's figures.
+- demonstrated (simulator): stars stay on the screen: original and build run on by themselves for 10 passes from a star room (frame 1,142, no interrupts): 10 stars listed in both, 9 or 10 lit after each pass in both; 86 and 87 star writes.
 - Unit cases through the game's own walk (every picture at every shift, plates, the player's pieces, edges, many and none, wiped views, hit, left body, interrupts, 7 and 14 MHz callers) pass; 13 broken builds caught.
 - Not proven: the rest of the recording, a hit in the recording (first at frame 31,681; unit cases only), any emulator, any board.
 
@@ -71,7 +72,7 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 - The original's plotting takes 33,800 T in a median window and 107,200 T in the busiest; the hooks' own work is about 12,000 T and 25,000 T.
 
 ## Dependency investigation
-Behind every window all memory but the window's buffer, its place on the screen and the plotter's notes in its own code is the original's, so nothing reads the figures back.
+Behind every window all memory but the window's buffer, its place on the screen and the plotter's notes in its own code is the original's, so nothing but the blinking stars (see the patch plan) reads the figures back.
 
 ## Lessons
 - [local: only this game's plotter costs a fixed time a column] worked: the time of a dropped plotter can be reckoned column by column in the hook, exactly, from the picture's own heights and shifts; waits then need no measured table
@@ -94,6 +95,7 @@ Behind every window all memory but the window's buffer, its place on the screen 
 ## Stage log
 - 2026-12-27 stage A1 (design, replay proof over the whole recording).
 - 2026-12-28 stage B1 (engine, unit cases, 13 broken builds caught, short replay; no counted check yet).
+- 2026-12-28 colours: droids bright magenta (were yellow), shots and bursts bright yellow (were white), left body bright cyan (was cyan); data only.
 
 ## Lesson use
 - [none: no shared lesson decided anything here; the design came with its own proofs]
