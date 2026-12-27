@@ -31,9 +31,9 @@ TAIL, TAIL_ROOM = S('tail.room'), 256           # not-address: a length
 BUF, LINES, WIDE, TOP = S('level.room') + 0x2500, 112, 32, 16       # not-address: the view's buffer behind the level's data; its size and place
 COLS = 18                                       # a figure's picture with its margin
 KINDS = ('jake', 'duke', 'robot', 'big_robot', 'hostage', 'pod', 'mine', 'ray', 'ring', 'smoke', 'sparks', 'item', 'points')
-COLOUR = dict(zip(KINDS, (0xB6, 0x75, 0x4E, 0x4A, 0xD1, 0x4D, 0xA9, 0xD1, 0x6E, 0x92, 0xEC, 0x86, 0xDA)))    # not-address: Layer 2 colours
-NAMES = dict(zip(KINDS, ('dark white', 'sage green', 'steel blue', 'deep slate blue', 'skin', 'deep sage', 'muted crimson', 'skin',
-                         'lavender blue', 'grey', 'orange', 'deep violet', 'ivory')))
+COLOUR = dict(zip(KINDS, (0xB6, 0x72, 0x92, 0x6D, 0xB1, 0x71, 0x8E, 0xDA, 0x92, 0x92, 0xD1, 0x8E, 0xDA)))    # not-address: Layer 2 colours
+NAMES = dict(zip(KINDS, ('dark white', 'blue-grey', 'cool grey', 'mid grey', 'tan', 'sage', 'violet', 'ivory',
+                         'cool grey', 'grey', 'skin', 'violet', 'ivory')))
 INKS = bytes.fromhex('0002a0a21416b4b60003e0e71c1ffcff')          # the ULA's colours on the Next: ink 0-7, then bright
 FIRST_INK = 3                                   # the first level's ink: the line's colour until the game paints a level
 PARTS = ('body', 'inside', 'line', 'edge')      # lit dots; the mask's black; the lit ring round it; its outer dark dots
