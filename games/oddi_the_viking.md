@@ -113,10 +113,10 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Event ending: 0x8ABC: dissolve with figures, picture and sliding text of bank 3.
 - Not understood: none. Not reached: the pause key of a redefined keyboard.
 - Biggest risk: was the hook at 28 MHz against the interrupt that needs bank 0 at 0xC000: the hooks work in slots 1 and 5 with interrupts on, and the interrupt touches neither.
-- Look moment 1: same red room and four lives in both; viking dark white, skeleton bright yellow close on his right, each solid with its black edge; low walls cut the viking's feet as in the original.
-- Look moment 2: skeleton one step further right with its lower leg cut by the low wall as in the original (one walking pose apart); viking unchanged; three lives in both; nothing left behind where it stood.
-- Look moment 3: skeleton facing front, skull and ribs clear in yellow, floor lines seen between its legs; viking behind the low walls as in the original; two lives in both.
-- Look moment 4: skeleton further right with a bent arm, floor seen through the bend as in the original; viking unchanged; one life in both; no dots left on the floor.
+- Look moment 1: same room, four lives in both; viking dark white, skeleton bright yellow close on his right, both solid with black edges; low walls cut his feet as before.
+- Look moment 2: skeleton a step further right, lower leg cut by the low wall as in the original; viking unchanged; three lives in both; nothing left.
+- Look moment 3: skeleton facing front, skull and ribs clear, floor seen between its legs; viking behind the low walls; two lives in both.
+- Look moment 4: skeleton further right with a bent arm, floor seen through the bend; viking unchanged; one life in both; no dots left.
 - Design asks: effects, outlines, colour differs, items
 - Pace start: 50-60:1; 300-310:ENTER; 550-560:ENTER; 800-810:ENTER
 - Pace keys: P, A, O, Q
