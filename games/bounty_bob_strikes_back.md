@@ -75,6 +75,8 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 - Look moment 3: as moment 2, mutants further on; nothing left behind them.
 - Look moment 4: as moment 2; the ladder's rungs whole beside the figures.
 - Pace keys: K:RIGHT
+- Look: agent-judged 2026-12-27, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 546, (193, 177): look there); 4 moments, pace 1.01 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-27, B2 passed on the agent-judged look (4 moments, pace 1.01 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Verify (B2)
 - Method: at every patched place the original and the build from the same state to the same point (XOR and Bob: the caller's return): registers with R, all RAM, the screen (a figure: unchanged; Bob: the kept scenery), CPU speed, slots, stack; then the sprite layer dot for dot against pictures made from the bytes the original's plotter was given. A figure for a pass without its sprite, and a figure left where the original's screen no longer shows it, are failures.
