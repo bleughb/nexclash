@@ -135,8 +135,8 @@
  "checked": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/oddi_the_viking_hooks.asm": "ff39465e2d8fc4a4",
-   "docs/profiles/oddi_the_viking.json": "eb7a72b43b211747",
+   "asm/oddi_the_viking_hooks.asm": "cefaae685d000c93",
+   "docs/profiles/oddi_the_viking.json": "037956088e635521",
    "docs/profiles/oddi_the_viking_colours.json": "deb53360c778e80d",
    "docs/sites/oddi_the_viking.json": "40717187f740d4fd",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
@@ -164,7 +164,7 @@
    "nexclash/machine.py": "b326108b6fbd9bb3",
    "nexclash/nextboot.py": "4d672310e0acb360",
    "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
-   "nexclash/oddi_the_viking.py": "fb34ca356d5e994e",
+   "nexclash/oddi_the_viking.py": "c9a27ee296d48e4d",
    "nexclash/recolour.py": "982b91f047ba1217",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -183,8 +183,8 @@
    "nexclash/z80tonex.py": "af0ff07383929489",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "db5c3ad446b75dc9",
-   "proof": "a80facb53b2e08a9",
+   "recipe": "da6e86fdf585f51d",
+   "proof": "0fa773195c1f39f2",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "ac69b0d1f8040af8"
   },
