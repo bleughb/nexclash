@@ -57,6 +57,13 @@ V_CSPD  EQU ST+33               ; not-address: h_plot's caller speed (the plotte
 V_L0    EQU ST+34               ; not-address: 2 bytes: the beam line as h_plot started
 V_POLL  EQU ST+36               ; not-address: 2 bytes: line polls left (an emulator without a line counter)
 V_R     EQU ST+38               ; not-address: 4 bytes: an outline row moved right
+V_RTB   EQU ST+42               ; not-address: 2 bytes: entries built at run time (a count)
+V_LIB   EQU ST+44               ; not-address: 1 = the library holds the picture in work
+V_LHL   EQU ST+45               ; not-address: 2 bytes: its patterns in the window
+SR      EQU ST+0x90             ; not-address: 51: the picture in work: address 2, its 48 bytes, kind
+LIBPG   EQU 26                  ; not-address: the library's first page: the directory; entry pages follow
+LIBSLOT EQU 0x56                ; not-address: NextReg of MMU slot 6, the library's window while looked up
+LIB     EQU 0xC000              ; not-address: that window
 PLOTLN  EQU 113                 ; not-address: lines of 224 T the original plotter call takes at 3.5 MHz (25240 T)
 NBMAX   EQU 1                   ; not-address: entries built at most in one show call (the rest wait a pass)
 USE     EQU ST+0x40             ; not-address: NENT: the pass that last used each entry
@@ -70,13 +77,13 @@ OB      EQU CB+0x60             ; not-address: 48: clear pixels reached from the
 HB      EQU CB+0x90             ; not-address: 48: the holes (clear, not reached)
 REV     EQU ST+0x400            ; not-address: 256: bit-reversed bytes (Patch fills)
 MT      EQU ST+0x500            ; not-address: 4 x 256: byte -> pattern byte j, set pixels' nibbles 0xF (Patch fills)
-WK      EQU ST+0x1800           ; not-address: 4 buffers of 20 rows x 4 bytes (box rows -1..18, pixel 0 = bit 31)
+WK      EQU ST+0x16C0           ; not-address: 4 buffers of 20 rows x 4 bytes (box rows -1..18, pixel 0 = bit 31)
 WIK     EQU WK                  ; not-address: body
 WHO     EQU WK+80               ; not-address: inside
 WOU     EQU WK+160              ; not-address: outline
 WSO     EQU WK+240              ; not-address: body + inside
 PCODE   EQU ST+0x900            ; not-address: the page's code
-ENT     EQU ST+0x1000           ; not-address: NENT x 64: image address 2, its 48 bytes as built
+ENT     EQU ST+0x1800           ; not-address: NENT x 64: image address 2, its 48 bytes as built
 
 ; R: a JP hook reads R 7 M1s after the site (JP 1, 4 pushes, LD A,R 2); after the exit's LD R,A come 8 M1s, the
 ; displaced instruction (the original's own M1s) and the JP back: delta = -16. h_reset (a CALL site, the routine
@@ -596,16 +603,17 @@ lk_ok:  call stamp
         pop ix
         or a
         ret
-lk_rb:  call nbfull
-        jr nc,lk_def
+lk_rb:  call avail
+        jp nc,lk_def
         jr lk_b
-lk_col: call nbfull
+lk_col: call avail
         jr nc,lk_def
         call isused             ; the directory's entry holds another image: reused if this pass has not used it
         jr nz,lk_b
-lk_new: call nbfull
+        jr lk_n2
+lk_new: call avail
         jr nc,lk_def
-        ld a,(V_NE)
+lk_n2:  ld a,(V_NE)
         cp NENT
         jr c,lk_al
         ; full: evict the next entry this pass has not used
@@ -630,6 +638,7 @@ lk_z:   ld (hl),a
         ld (V_EMP),hl
         ld a,1
         ld (V_RST),a
+        nextreg LIBSLOT,0
         pop ix
         scf
         ret
@@ -667,6 +676,100 @@ lk_def: ld a,1                  ; no build left this call: the slot waits a pass
         ret
 nbfull: ld a,(V_NB)             ; carry = a build is still allowed this call
         cp NBMAX
+        ret
+
+; avail: the picture V_IMG of kind V_KIND into SR; carry = it can be had now: from the library (its page left in the
+; window) or built at run time (builds left this call)
+avail:  ld hl,(V_IMG)
+        ld (SR),hl
+        ld de,SR+2
+        ld bc,48
+        ldir
+        ld a,(V_KIND)
+        ld (de),a
+        call libf
+        ld a,0
+        adc a,0
+        ld (V_LIB),a
+        jp z,nbfull
+        scf
+        ret
+
+; libf: carry = the library holds SR (address, 48 bytes and kind all equal): V_LHL = its patterns, the page left in
+; the window; else the window is given back
+libf:   nextreg LIBSLOT,LIBPG
+        ld hl,(SR)
+        REPT 4
+        srl h
+        rr l
+        ENDR
+        ld a,(V_KIND)           ; the wizard's table, then the others'
+        or a
+        ld a,h
+        jr z,lf_t
+        add a,0x10
+lf_t:   add a,LIB>>8
+        ld h,a
+        ld a,(hl)               ; page number x 16 + place in the page
+        cp 0xFF
+neg_use:
+        jr z,lf_no
+        ld c,a
+        rrca
+        rrca
+        rrca
+        rrca
+        and 15
+        add a,LIBPG+1
+        nextreg LIBSLOT,a
+        ld a,c
+        and 15
+        ld b,a                  ; place
+        rrca
+        rrca
+        and 0xC0
+        ld l,a
+        ld a,b
+        srl a
+        srl a
+        add a,(LIB+0x1C00)>>8
+        ld h,a                  ; its record
+        ld a,b
+        add a,a
+        add a,LIB>>8
+        ld (V_LHL+1),a
+        xor a
+        ld (V_LHL),a
+        ld de,SR
+        ld b,51
+lf_c:   ld a,(de)
+        cp (hl)
+neg_lcmp:
+        jr nz,lf_no
+        inc de
+        inc hl
+        djnz lf_c
+        scf
+        ret
+lf_no:  nextreg LIBSLOT,0
+        or a
+        ret
+
+; libup: the library's 512 pattern bytes into entry V_E
+libup:  ld a,(V_E)
+        add a,a
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld hl,(V_LHL)
+        ld bc,0x005B            ; not-address: the patterns' port
+        ld d,8
+lu_l:
+        REPT 64
+        outinb
+        ENDR
+        dec d
+        jp nz,lu_l
+        nextreg LIBSLOT,0
         ret
 
 ; isused: entry V_E -> Z = this pass used it (USE = V_PASS)
@@ -710,7 +813,7 @@ eptr:   ld a,(V_E)              ; HL = ENT + 64 x entry
         add hl,de
         ret
 
-; DE = the image, HL = the entry's copy (64-aligned block): Z = the same 48 bytes
+; DE = the image, HL = the entry's copy (64-aligned block): Z = the same 48 bytes and kind
 cmp48:
         REPT 48
         ld a,(de)
@@ -719,26 +822,32 @@ cmp48:
         inc de
         inc l
         ENDR
-        xor a
+        ld a,(V_KIND)
+        cp (hl)
         ret
 
 ; ---- build: entry V_E from image V_IMG: copy, holes, two 4-bit patterns -------------------------------------------
-build:  ld hl,V_NB
-        inc (hl)
-        ld hl,(V_MISS)
+build:  ld hl,(V_MISS)
         inc hl
         ld (V_MISS),hl
         call eptr
-        ld de,(V_IMG)
-        ld (hl),e
-        inc l
-        ld (hl),d
-        inc l
         ex de,hl
+        ld hl,SR
         push de
-        ld bc,48
-        ldir                    ; the 48 bytes as built
-        pop hl                  ; the copy
+        ld bc,51
+        ldir                    ; address, the 48 bytes as built, kind
+        pop hl
+        ld a,(V_LIB)
+        or a
+        jp nz,libup
+        ld a,(V_NB)
+        inc a
+        ld (V_NB),a
+        ld bc,(V_RTB)
+        inc bc
+        ld (V_RTB),bc
+        inc hl
+        inc hl                  ; the copy
         push hl
         ld de,CB
         ld b,48

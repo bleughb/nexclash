@@ -8,7 +8,8 @@ image, byte column). The blank graphic's and the burst's pre-shifts show no spri
 local.slots.blank hides slots 1-5; local.slots.reset, local.play.clear and screen.clear hide all six. Each figure is
 solid: the clear pixels of its 24 x 16 box not 4-connected to the box edge are its inside (black), and a 1-pixel
 outline (black) runs round it. The body takes the slot's ink (+9, the game's own record), bright; no screen byte is
-read for a colour. Patterns are made by the hook; which palette entry each part takes is data (KTAB), so a paint file
+read for a colour. The patterns of every picture the game holds are made at build time (library(), in pages of the
+.nex); the hook uploads them, and builds itself only a picture the library does not hold (rewritten in play); which palette entry each part takes is data (KTAB), so a paint file
 and the outline option change nine bytes. The ULA keeps every byte (the game reads its colour cells for walls).
 """
 import collections
@@ -37,11 +38,23 @@ NR_SLOT3 = hwaddr.NR_MMU0 + 3   # not-address: the MMU slot a hook maps the stat
 GAME_P3 = 11                    # not-address: slot 3's page in 48K mapping (bank 5's upper half)
 SLOT3 = 3 * 0x2000              # not-address: the first address of MMU slot 3
 COLS_OFF, REV_OFF, TB_OFF, PCODE = 0x30, 0x400, 0x500, 0x900   # not-address: state page offsets (the asm's)
-ENT_OFF, NENT = 0x1000, 32      # not-address: cache entries in the state page, entries
+ENT_OFF, NENT = 0x1800, 32      # not-address: cache entries in the state page, entries
+WK_OFF = 0x16C0                 # not-address: the build's work rows: the page's code ends below them
 KTAB_OFF = 0x80                 # not-address: nine bytes: body, inside, outline entry x 0x11 of each kind
 V_MISS, V_EMP, V_EVI = 16, 18, 28   # not-address: state page counters (entries built, cache emptied, evicted)
 V_NB, V_DMASK, NBMAX = 30, 32, 1    # not-address: builds this call, slots deferred this call (bits), the asm's cap
 PATBYTES = 128 * 128            # not-address: sprite pattern memory (128 4-bit patterns of 128 bytes)
+V_RTB, V_LIB, SR_OFF = 42, 44, 0x90     # not-address: run-time builds, library flag, the picture in work (asm)
+LIB_PAGE, LIB_SLOT = 26, 6      # not-address: the library's first Next page (the asm's LIBPG), its MMU slot
+NR_LIB = hwaddr.NR_MMU0 + LIB_SLOT
+PER_PAGE, REC_AT = 14, 0x1C00   # not-address: entries a library page (512 pattern bytes each), their records' offset
+# The pictures the plotter can be given, from the code that sets a slot's graphic base (image = base + (x AND 6) x 24,
+# so a base gives four 48-byte images):
+WIZARD_BASES = (0xE074, 0xE134, 0xE1F4, 0xE2B4, 0xE374, 0xE434, 0xE4F4, 0xE5B4, 0xE034)   # not-address: graphics of the walking
+# directions (0xC7E0-0xC86B) and the two 4-entry tables of 0xB222 / 0xB2F5
+MONSTER_BASES = tuple(0x9344 + 192 * g for g in range(26))    # not-address: 0xC5F8 (192 x g, g below 26, + 0x9344)
+DISGUISE_BASES = tuple(b for b in MONSTER_BASES if b >> 8 == 0xA0)   # not-address: 0xBA64: slot 0 given base 0xA0xx
+AXE_BASES = tuple(a + 48 * k for a in (0xE644, 0xE7C4) for k in range(1, 9))   # not-address: 0xC945, 0xCA46
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
 CMP = hooklib.CMP_R             # every register, R included, not T, MEMPTR
 DEAD = 10                       # not-address: game stack bytes below SP a hook uses (return, AF, BC, DE, HL)
@@ -63,7 +76,7 @@ KINDS = ('wizard', 'monster', 'axe')
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
 COLOUR_NOTE = ('body = the figure\'s own ink (slot record +9) bright; inside and 1-pixel outline black; entries 4-15 free')
 RECOLOUR = dict(game=GAME, output='sprites', colours=COLOURS, clear=False,
-                roles=dict(made='sprite patterns are built at run time by the hook', kinds=KINDS, body=BODY,
+                roles=dict(made='sprite patterns: a library in the .nex, else the hook', kinds=KINDS, body=BODY,
                            inside=INSIDE, outline=EDGE),
                 note='figure parts only (the "figures" section): body, inside, outline of wizard, monster, axe')
 scenery_map = scenerypaint.ula_map      # the rooms' colours are the screen's cells
@@ -79,6 +92,59 @@ def _ktab(rows):
 
 def load_profile():
     return enginekit.load_profile(GAME)
+
+
+def pictures():
+    """(kind, image address) of every picture the library holds, in the library's order."""
+    out = []
+    for kind, bases in ((0, WIZARD_BASES + DISGUISE_BASES), (1, MONSTER_BASES), (2, AXE_BASES)):
+        out += [(kind, a) for a in sorted({b + 48 * s for b in bases for s in range(4)})]
+    return out
+
+
+def patterns(data, row):
+    """A picture's four 4-bit patterns (512 bytes: top left, top right, bottom left, bottom right) from its 48 bytes;
+    row = the kind's three KTAB bytes (body, inside, outline)."""
+    body = {(c, r) for r in range(16) for c in range(24) if data[3 * r + c // 8] & 0x80 >> (c & 7)}
+    inside = holes(data)
+    px = bytearray(32 * 32)
+    for part, n in ((body, row[0]), (inside, row[1]), (outline(body | inside), row[2])):
+        for c, r in part:
+            px[32 * (r + 1) + c + 1] = n & 15
+    out = bytearray()
+    for k in range(4):
+        for j in range(16):
+            at = 32 * (16 * (k >> 1) + j) + 16 * (k & 1)
+            out += bytes(px[at + 2 * i] << 4 | px[at + 2 * i + 1] for i in range(8))
+    return bytes(out)
+
+
+def library(mem, ktab):
+    """The library's pages from the image bytes of mem (address -> byte): the directory (two 4 KB tables, the wizard's
+    then the others', by image address >> 4: page x 16 + place, 0xFF none), then PER_PAGE entries a page."""
+    pics = pictures()
+    pages = [bytearray(b'\xff' * 0x2000)]
+    for n, (kind, a) in enumerate(pics):
+        pg, at = divmod(n, PER_PAGE)
+        if not at:
+            pages.append(bytearray(0x2000))
+        data = bytes(mem(a + i) for i in range(48))
+        key = (a >> 4) + (0x1000 if kind else 0)
+        assert pages[0][key] == 0xFF and pg < 15
+        pages[0][key] = pg << 4 | at
+        pages[-1][512 * at:512 * (at + 1)] = patterns(data, ktab[3 * kind:3 * kind + 3])
+        pages[-1][REC_AT + 64 * at:REC_AT + 64 * at + 51] = a.to_bytes(2, 'little') + data + bytes([kind])
+    return pages
+
+
+def records(pages):
+    """(entry page index, place, kind, address, 48 bytes) of every library entry."""
+    for pg in range(1, len(pages)):
+        for at in range(PER_PAGE):
+            r = pages[pg][REC_AT + 64 * at:REC_AT + 64 * at + 51]
+            a = r[0] | r[1] << 8
+            if a:
+                yield pg, at, r[50], a, bytes(r[2:50])
 
 
 def is_wizard_s_lair(snap):
@@ -115,7 +181,7 @@ class Patch:
         self.regblock = ROM_ORG + len(self.rom_code)
         if self.regblock + 20 > 0x3D00:
             raise ValueError('ROM hooks too long')
-        if PCODE + len(self.page_code) > ENT_OFF:
+        if PCODE + len(self.page_code) > WK_OFF:
             raise ValueError('state page code too long')
         self.slot1 = (ALT_PAGE, self.regblock)
         self.altrom = (ROM_ORG, self.regblock + 20)
@@ -140,6 +206,7 @@ class Patch:
             op = b'\xcd' if a in CALLED else b'\xc3'
             self.sites.append((a, old, (op + self.syms[sym].to_bytes(2, 'little')).ljust(n, b'\0')))
         self.extra_banks = {}
+        self.lib = []                   # the library's pages, made by apply() from the snapshot
 
     def apply(self, snap):
         if not is_wizard_s_lair(snap):
@@ -155,6 +222,11 @@ class Patch:
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
         self.info = tailplace.place(self, snap, keep_printer_buffer=True)
         self.extra_banks = {ALT_PAGE // 2: self.page + self.state0}    # pages 24 (alt ROM image 1) and 25 (state)
+        self.lib = [bytes(p) for p in library(lambda x: ram[x - n], self.state0[KTAB_OFF:KTAB_OFF + 9])]
+        flat = b''.join(self.lib)
+        flat += bytes(-len(flat) % hwaddr.BANK_SIZE)
+        for i in range(len(flat) // hwaddr.BANK_SIZE):
+            self.extra_banks[LIB_PAGE // 2 + i] = flat[i * hwaddr.BANK_SIZE:(i + 1) * hwaddr.BANK_SIZE]
 
 
 def build(z80, out, name, say=print):
@@ -188,7 +260,8 @@ def build(z80, out, name, say=print):
 # ---------------------------------------------------------------------------------------------
 class NextState:
     def __init__(self, patch, speed=0):
-        self.nr = {hwaddr.NR_TURBO: speed, NR_SLOT3: GAME_P3}
+        self.nr = {hwaddr.NR_TURBO: speed, NR_SLOT3: GAME_P3, NR_LIB: 0}
+        self.lib = patch.lib
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
         self.pat = bytearray(PATBYTES)
         self.pal = bytearray(256)
@@ -198,6 +271,7 @@ class NextState:
         self.now = 0.0                  # T at 3.5 MHz since the hook's start (each T at 28 MHz is 1/8)
         self.spi = self.spb = 0
         self.ports = []
+        self.libw = False
         self.page = bytearray(patch.state0)
         self.npat = self.natt = 0
         self.t0, self.lastline = 0, -1
@@ -314,12 +388,14 @@ class Model:
         self.dim = 0                    # figures whose middle cell is not bright (shown bright all the same)
         self.bursts = 0
         self.deferred = 0               # slots the build left to the ULA for one pass (its build cap was spent)
+        self.seen = set()               # (kind, image address, 48 bytes) of every figure drawn
 
     def copy(self):
         m = Model()
         m.slots = list(self.slots)
         m.bursts = self.bursts
         m.deferred = self.deferred
+        m.seen = self.seen
         m.dim = self.dim
         return m
 
@@ -340,6 +416,7 @@ class Model:
             a = get(hwaddr.ATTR + (min(y + 8, 191) >> 3) * 32 + min((lo & 31) + 1, 31))
             self.dim += not a & 0x40          # counted for the notes only: the build reads no cell
             data = bytes(get((img + k) & 0xFFFF) for k in range(48))
+            self.seen.add((kind_of(i), img, data))
             self.slots[i] = (x, y, data, NEXTCOL[get(r + 9) & 7 | 8])
 
     def event(self, kind, get):
@@ -412,9 +489,16 @@ class _OvP(_Ov):
     def _mapped(self, a):
         return SLOT3 <= a < SLOT3 + 0x2000 and self.ns.nr.get(NR_SLOT3) == SPAGE
 
+    def _lib(self, a):
+        p = self.ns.nr.get(NR_LIB, 0) - LIB_PAGE
+        return p if LIB_SLOT * 0x2000 <= a < (LIB_SLOT + 1) * 0x2000 and 0 <= p < len(self.ns.lib) else None
+
     def __getitem__(self, a):
         if a < hwaddr.BANK_SIZE:
             return self.alt[a]
+        p = self._lib(a)
+        if p is not None:
+            return self.ns.lib[p][a - LIB_SLOT * 0x2000]
         if self._mapped(a):
             return self.ns.page[a - SLOT3]
         v = self.ov.get(a)
@@ -428,6 +512,8 @@ class _OvP(_Ov):
     def __setitem__(self, a, v):
         if a < hwaddr.BANK_SIZE:
             self.roma.add(a)
+        elif self._lib(a) is not None:
+            self.ns.libw = True
         elif self._mapped(a):
             self.ns.page[a - SLOT3] = v
         else:
@@ -510,6 +596,11 @@ def event(patch, pc, get, R, ns, model, alt, psite):
         fl.append('NextReg selection left at %02X (not 7)' % ns.sel)
     if ns.nr.get(NR_SLOT3) != GAME_P3:
         fl.append('slot 3 left mapped to page %d' % ns.nr.get(NR_SLOT3))
+    if ns.nr.get(NR_LIB):
+        fl.append('the library left mapped (page %d)' % ns.nr.get(NR_LIB))
+    if ns.libw:
+        ns.libw = False
+        fl.append('a page of the library was written')
     if ports != ns.ports:
         fl.append('port writes differ %s %s' % (ports[:3], ns.ports[:3]))
     del ns.ports[:]
@@ -648,6 +739,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
             c['pattern bytes uploaded'] += h.ns.npat - np0
             c['sprite attribute bytes'] += h.ns.natt - na0
             c['hook T ' + kind] += t
+            if kind == 'plot' and h.ns.page[V_DMASK]:
+                c['passes with a figure that got no sprite'] += 1
             c['visible colour cells checked'] += vc[0]
             c['cells with a figure pixel not covered'] += vc[1]
             c['cells with the figure lit on the ULA (original)'] += vc[2]
@@ -670,6 +763,13 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
         c['cache entries built'] = w(V_MISS)
         c['cache emptied'] = w(V_EMP)
         c['cache entries evicted'] = w(V_EVI)
+        c['entries built at run time'] = w(V_RTB)
+    if c['passes with a figure that got no sprite']:    # must be 0: the player would see the see-through drawing
+        c['a shown figure had no sprite!'] = c['passes with a figure that got no sprite']
+    seen = getattr(getattr(hk, 'model', None), 'seen', set())
+    held = {(k, a, d) for _p, _s, k, a, d in records(patch.lib)}
+    c['different pictures drawn'] = len(seen)
+    c['different pictures drawn that the library does not hold'] = len(seen - held)
     c['figure draws over a cell that is not bright'] = getattr(getattr(hk, 'model', None), 'dim', 0)
     c['burst draws (no sprite)'] = getattr(getattr(hk, 'model', None), 'bursts', 0)
     c['slots deferred a pass (build cap)'] = getattr(getattr(hk, 'model', None), 'deferred', 0)
@@ -684,6 +784,32 @@ def hook_times(checker):
     return checker.orig, checker.build
 
 
+def library_cases(patch, alt, psite, c):
+    """Every library entry against the hook's own run-time build of the same 48 bytes and kind."""
+    from .simpool import machine
+    from .z80n import install
+    Sim = _rw()
+    ns = NextState(patch)
+    ns.nr[NR_SLOT3] = SPAGE
+    sp0, back = SLOT3 + 0x2FE, 0x8000     # not-address: a test stack and a sentinel return
+    for pg, at, kind, a, data in records(patch.lib):
+        ns.page[V_LIB] = ns.page[V_MISS] = 0
+        ns.page[14] = kind              # V_KIND
+        ns.page[8] = 0                  # V_E
+        ns.page[SR_OFF:SR_OFF + 51] = a.to_bytes(2, 'little') + data + bytes([kind])
+        ns.page[0x2FE:0x300] = back.to_bytes(2, 'little')   # not-address: the test stack's slot
+        R = [0] * 29
+        R[RSP], R[RPC] = sp0, patch.syms['build']
+        m = machine(Sim, _OvP(lambda x: 0, alt, psite, ns), R, 'p')
+        install(m, ns.nextreg)
+        m.set_tracer(_Ports(ns=ns))
+        ns.patp = 0
+        ok = _run(m, (back, sp0 + 2), ns) and bytes(ns.pat[:512]) == patch.lib[pg][512 * at:512 * (at + 1)]
+        c['library entry cases'] += 1
+        if not ok:
+            c['library entry differs from the hook\'s own build FAIL!'] += 1
+
+
 def unit_tests(patch, states):
     """Every captured hook state again at all four CPU speeds, from the replay's state and from an empty one; each hide
     hook also from every plot state with figures shown (its PC set to the hide site); every plot state also with each
@@ -692,6 +818,7 @@ def unit_tests(patch, states):
     alt = _alt(patch)
     psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
     shown = [s for s in states if s[0] == 'plot' and any(s[5].slots)]
+    library_cases(patch, alt, psite, c)
     cases = []
     for kind, pc, R, mem, ns0, m0 in states:
         cases.append((kind, pc, R, mem, ns0, m0, False))
@@ -707,6 +834,7 @@ def unit_tests(patch, states):
                     hit = True
             if hit:
                 cases.append(('plot rewritten', pc, R, m2, ns0, m0, False))
+                cases.append(('plot rewritten', pc, R, m2, None, None, True))
     for kind, pc, R, mem, ns0, m0 in shown[:4]:
         for site in (BLANK_SITE, RESET_SITE, CLEAR_SITE, CLS_SITE):
             # the plot first (sprites on), then the hide hook from the state after it
@@ -737,6 +865,8 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('a cache hit not compared (image rewritten in place)', 'neg_cmp', b'\xaf\0\0'),
     ('the holes left see-through', 'neg_hole', b'\xaf'),
     ('the outline not drawn', 'neg_out', b'\0\0\0'),
+    ('the library not used (a figure waits a pass)', 'neg_use', b'\x18'),
+    ('a library entry taken without its 48-byte compare', 'neg_lcmp', b'\0\0'),
 )
 
 
@@ -751,7 +881,15 @@ def negative_patches(patch):
         else:
             off = a - ROM_ORG
             rom[off:off + len(new)] = new
-        out.append((name, Patch(patch.prof, bytes(rom), bytes(page))))
+        q = Patch(patch.prof, bytes(rom), bytes(page))
+        q.lib = patch.lib
+        out.append((name, q))
+    q = Patch(patch.prof)               # a data fault: one pixel wrong in every library entry
+    lib = [bytearray(p) for p in patch.lib]
+    for pg, at, _k, _a, _d in records(patch.lib):
+        lib[pg][512 * at + 8 * 8 + 3] ^= 0x10
+    q.lib = [bytes(p) for p in lib]
+    out.append(('a wrong library entry', q))
     return out
 
 
@@ -767,6 +905,20 @@ def _state(nex):
     return ALT_PAGE // 2, data
 
 
+def _library_of(nex):
+    """-> the library's pages in a .nex of this build."""
+    from . import recolour as rc
+    banks = rc.banks(nex)
+    n = 1 + -(-len(pictures()) // PER_PAGE)
+    pages = []
+    for p in range(LIB_PAGE, LIB_PAGE + n):
+        bank = banks.get(p // 2)
+        if bank is None:
+            raise ValueError("not this version's Wizard's Lair sprite build (no library)")
+        pages.append(bytes(bank[p % 2 * 0x2000:(p % 2 + 1) * 0x2000]))
+    return pages
+
+
 def dress_figures(nex, rules):
     """A paint file's "figures" section as data: the nine bytes of KTAB (which entry each part of each kind takes)."""
     from . import figpaint, recolour as rc
@@ -778,11 +930,22 @@ def dress_figures(nex, rules):
         for j, part in enumerate(figpaint.PARTS):
             if part in rule:
                 new[at + 3 * i + j] = rule[part] * 0x11
-    return rc.splice(nex, {bank: bytes(new)})[0]
+    ktab = bytes(new[at:at + 9])
+    lib = [bytearray(p) for p in _library_of(nex)]
+    for pg, i, kind, _a, d in records(lib):
+        lib[pg][512 * i:512 * (i + 1)] = patterns(d, ktab[3 * kind:3 * kind + 3])
+    changed = {bank: bytes(new)}
+    banks = rc.banks(nex)
+    for i, p in enumerate(lib):
+        b = (LIB_PAGE + i) // 2
+        cur = bytearray(changed.get(b, banks[b]))
+        cur[i % 2 * 0x2000:(i % 2 + 1) * 0x2000] = p
+        changed[b] = bytes(cur)
+    return rc.splice(nex, changed)[0]
 
 
 def recolour(nex, cmap):
-    """The patterns are built by the hook: the map holds only the "figures" section (dress_figures)."""
+    """The patterns are the library's and the hook's: the map holds only the "figures" section (dress_figures)."""
     _state(nex)
     if cmap:
         raise ValueError("Wizard's Lair: only the \"figures\" section can be painted")
