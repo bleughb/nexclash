@@ -165,7 +165,7 @@
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/longrec.py": "0cc7972bebaaacbc",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextboot.py": "a5dbec6b4339d4e4",
    "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
    "nexclash/recolour.py": "982b91f047ba1217",
    "nexclash/recorder.py": "f88c159d655911f7",
@@ -194,13 +194,7 @@
   },
   "date": "2026-12-28",
   "accepted": "scuba_dive",
-  "via": "registered",
-  "visible_colour": {
-   "method": "every 25 frames, each play-area colour cell still holding a colour the figure colour writer 0xB72D set: each set ULA pixel there under a shown sprite pixel (the sprite colour shows) or not (the cell ink, a figure colour, shows); frames ending inside the scene drawer or a figure's draw loop left out (the ULA is half drawn)",
-   "checked": 80139,
-   "figure": 0,
-   "original": 51078
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "bcce324dec3a98a06d4f846b82580962",
