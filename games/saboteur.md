@@ -37,8 +37,9 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - Hooks: 0xB74B (room change: sprites off, compositor), 0xBA41 (each pass: compositor, figures), 0xB922, 0xBC13 and 0xBFE6 (menu, last page: sprites off), 0xBEDA (the end's text), and the three figure layers' JR Z -> JR. Entries: 117 bytes in the ROM's free range 0x386E (alt ROM image); the rest in a page of its own at slot 0 with its own stack, tile pages at slot 1. The game's RAM holds nothing else.
 - Interrupts are off at every pass of the recording (8,281) and at every room change; only the menu's clear is reached with them on: one that comes in those 30 instructions is answered with EI / RET.
 - What is in front: the foreground map 0x6F86 cuts every figure cell by cell with its own mask; where the background's code is 0xFF the original leaves the ninja's layer out, and so does the build; on a room's first pass the original leaves dog and guard out (operand 0xB1FA), and so does the build. The end's two lines of text cut the figures as in the original.
+- A covered part takes its outline and inside with it: a dot of 2 or 3 beside a covered dot of the figure shows only when it touches a body dot that is on show (8 neighbours). The covered dots that count: the body's, and those beside an outline dot that touches no body dot. Before, 3,186 of 8,526 passes (16,736 frames, 95 of 135 rooms) showed such dots: the ninja's hidden feet left two dashes on the sea bed. The hook trims a tile only where scenery stands before the figure's cells, from two planes a tile with one dot more on every side (128 bytes a tile, pages 38-47: 72 KB more); the lists moved to page 27.
 - Tiles go to the half of the pattern memory that is not on show; the 64 sprites change in one run, below the play area when the time allows. At most 26 at once in the recording, 41 possible.
-- Time: a figure's cell takes 2,030 to 3,053 T of the compositor (measured cell by cell); each picture's list holds its sum, and what the hook does not use is waited out on the video line: 1.005 of the original's time over the recording, 1.023 in the slowest pass at the slower core's memory speed.
+- Time: a figure's cell takes 2,030 to 3,053 T of the compositor (measured cell by cell); each picture's list holds its sum, and what the hook does not use is waited out on the video line: 1.018 of the original's time over the recording (1.005 before the trim of covered parts), 1.153 in the slowest pass at the slower core's memory speed.
 - The guard's shot (0xA4BE: a line XORed on the screen) stays on the ULA; it is behind the sprites where it touches one.
 
 ## Look
@@ -54,7 +55,7 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - Pace start: 86-100:P; 138-152:S; 209-223:8
 - Pace keys: 8,0
 - Pace pass: B148
-- The main loop has no HALT: it runs as fast as the compositor lets it; the hook's time above is its pace (at least 0.995 worked out).
+- The main loop has no HALT: it runs as fast as the compositor lets it; the hook's time above is its pace (0.982 worked out from the recording).
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0xB148: figure plotter. Evidence: 0xB29C LD (DE),A
@@ -93,6 +94,8 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - [kb lesson.fast-draw-must-pad-to-original-time] worked: leaving the figures out makes the compositor faster by 2,030 to 3,053 T a cell (13 cells for the standing ninja); each picture's list holds the time its cells took and the hook waits for the rest.
 - [local: buffers behind the hook page's end] failed: the copy of the foreground map ran 126 bytes past the page at slot 0 into slot 1, where the ROM swallows writes. The page check of the model found it; an ASSERT holds it now.
 
+- [local: cut by front scenery took the body only] failed: the outline is baked into the pictures, so a dot-for-dot cut left the outline of covered parts standing; model and hook cut alike and agreed. The verify now asks the rule itself (a dot beside a covered body dot needs a body dot on show), with its own planted fault.
+
 ## Friction
 - reuse: [none: no reusable gap seen]
 - retries: [local: form of the notes] the A0 check stopped twice on template text still standing (once `<machine, PC, IM, SP, ...>`, once `Routine <none yet>`); no attempt lost to the toolkit after that
@@ -111,3 +114,4 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - 2026-12-20 stage A1 (design: cell-map compositor, figure maps, no eligible card).
 - 2026-12-20 stage B1 (hooks, engine, both .nex boot; auto --quick 2000 PASSED).
 - 2026-12-27 rebuilt on the current rules: ready-made paintable pictures, foreground cut, outline as data, time given back; 16 planted faults.
+- 2026-12-28 outline and inside of covered parts off (look fault at the start, in the water); 17 planted faults.

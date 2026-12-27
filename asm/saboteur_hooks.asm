@@ -9,6 +9,10 @@
         DEVICE ZXSPECTRUMNEXT
 PG_HOOK EQU 26                                  ; not-address: 8K page of the hook, at slot 0
 PG_LIB  EQU 28                                  ; not-address: the pictures' tiles, 64 a page, at slot 1
+PG_LIST EQU 27                                  ; not-address: the pictures' lists, at slot 1
+PG_PLANE EQU 38                                 ; not-address: each tile's dots with one more on every side: body, figure
+PLANE   EQU 54                                  ; not-address: bytes a plane: 18 lines of 18 dots
+LISTMAX EQU 9 + 6 * 16                          ; not-address: a picture's list at most
 ROM_ORG EQU 0x386E                              ; not-address: free bytes (0xFF) of the 48K ROM, alt ROM image
 SETUP_ORG EQU 0xD000                            ; not-address: the loader stub's setup origin, outside the game's memory
 SLOT1   EQU 0x2000                              ; not-address: where a tile page stands
@@ -233,6 +237,7 @@ gather: call h_none
         ld (v_time),hl
         xor a
         ld (v_turned),a
+        nextreg 0x51,PG_LIST
         ld iy,v_recs
         ld ix,t_player
         ld hl,(v_pose)
@@ -413,7 +418,17 @@ draw:   ld a,(v_half)
         ret
 
 ; IX = list, DE = place
-picture: ld hl,(v_fg)
+picture: nextreg 0x51,PG_LIST                   ; its list stays at hand while the tiles' pages change
+        ld (v_at),de
+        push de
+        push ix
+        pop hl
+        ld de,v_list
+        ld bc,LISTMAX
+        ldir
+        ld ix,v_list
+        pop de
+        ld hl,(v_fg)
         add hl,de
         ld (v_cell0),hl
         ld hl,SITE_LOCAL_MAP_BG
@@ -428,6 +443,7 @@ picture: ld hl,(v_fg)
 .neg_y: ld (v_y),a
         ld a,l
         add a,COLS
+        ld (v_col),a
         add a,a
         add a,a
         add a,a
@@ -444,6 +460,7 @@ picture: ld hl,(v_fg)
         ld h,(ix+7)
         ld (v_seg),hl
         ld b,(ix+8)
+        call covers
         ld de,9
         add ix,de
 .t:     push bc
@@ -452,6 +469,173 @@ picture: ld hl,(v_fg)
         ld de,6
         add ix,de
         djnz .t
+        ret
+
+; does anything stand before the picture's own cells (6 x 7, a dog's 4 x 3, a thrown thing's one: no body dot is outside them)?
+; v_covers not 0: it may. IX = the list. B is kept.
+covers: push bc
+        xor a
+        ld (v_covers),a
+        ld bc,0x0706                            ; not-address: rows, cells
+        ld a,(ix+5)
+        cp 0x20                                 ; not-address: the dog's palette row
+        jr c,.s
+        ld bc,0x0304                            ; not-address
+        jr z,.s
+        ld bc,0x0101                            ; not-address
+.s:     ld (v_size),bc
+        ld hl,(v_back0)
+        ld de,(v_cell0)
+.r:     push bc
+        push de
+        push hl
+        ld b,c
+.c:     ld a,(de)
+        inc a
+        jr nz,.yes
+        ld a,(v_own)
+        or a
+        jr z,.n
+        ld a,(hl)
+        inc a
+        jr z,.yes
+.n:     inc de
+        inc hl
+        djnz .c
+        pop hl
+        ld bc,COLS
+        add hl,bc
+        pop de
+        ex de,hl
+        add hl,bc
+        ex de,hl
+        pop bc
+        djnz .r
+        pop bc
+        ret
+.yes:   pop hl
+        pop de
+        pop bc
+        ld a,1
+        ld (v_covers),a
+        call block
+        pop bc
+        ret
+
+; what lets through of the picture's own cells: v_cov, a bit a cell that does not (byte = row + 1, bit = column + 2), and the
+; block of see-through bits, 8 bytes a line (row + 1) x 8 + line, column + 2. Other bytes of it meet no body dot.
+block:  ld hl,v_cov
+        ld b,9
+        xor a
+.z:     ld (hl),a
+        inc hl
+        djnz .z
+        ld hl,(v_at)
+        ld (v_o),hl
+        ld hl,v_cov + 1
+        ld (v_covp),hl
+        ld hl,w_block + 64 + 2
+        ld (v_dst),hl
+        ld a,(v_size + 1)
+        ld b,a
+.r:     push bc
+        ld a,(v_col)
+        ld (v_x1),a
+        ld a,(v_size)
+        ld b,a
+        ld c,0x04                               ; not-address: the bit of column 0
+        ld hl,(v_o)
+        ld de,(v_dst)
+.c:     push hl                                 ; the cell's place in the map
+        ld a,(v_x1)
+        cp COLS
+        jr nc,.free
+        inc a
+        ld (v_x1),a
+        push de
+        ld de,-CELLS
+        add hl,de
+        pop de
+        jr c,.free
+        pop hl
+        push hl
+        ld a,(v_own)
+        or a
+        jr z,.fg
+        push de
+        ld de,SITE_LOCAL_MAP_BG
+        add hl,de
+        pop de
+        ld a,(hl)
+        pop hl
+        push hl
+        inc a
+        ld a,0
+        jr z,.got
+.fg:    push de
+        ld de,(v_fg)
+        add hl,de
+        pop de
+        ld a,(hl)
+.got:   cp 0xFF
+        jr z,.open
+        push de
+        ld e,a
+        ld hl,(v_covp)
+        ld a,(hl)
+        or c
+        ld (hl),a
+        ld d,17                                 ; not-address: bytes a cell of the foreground
+        mul d,e
+        ld hl,SITE_LOCAL_GFX_FG
+        add hl,de
+        pop de
+        push de
+        push bc
+        ld b,8
+.g:     ld a,(hl)
+        inc hl
+        ld c,a
+        ld a,(hl)
+        inc hl
+        cpl
+        and c
+        ld (de),a
+        ld a,8
+        add de,a
+        djnz .g
+        pop bc
+        pop de
+        jr .next
+.free:  ld a,0xFF
+.open:  ld h,d
+        ld l,e
+        push de
+        ld de,8
+        REPT 7
+        ld (hl),a
+        add hl,de
+        ENDR
+        ld (hl),a
+        pop de
+.next:  inc e
+        pop hl
+        inc hl
+        sla c
+        djnz .c
+        ld hl,(v_o)
+        ld a,COLS
+        add hl,a
+        ld (v_o),hl
+        ld hl,(v_dst)
+        ld a,64
+        add hl,a
+        ld (v_dst),hl
+        ld hl,v_covp
+        inc (hl)
+        pop bc
+        dec b
+        jp nz,.r
         ret
 
 ; IX = a tile: x and y from the picture's cell, first cell (offset in the map), number; IY = the next sprite
@@ -536,6 +720,7 @@ tile:   ld a,(v_x)
         inc hl
         or a
         jr nz,.s
+.neg_trim: call trim
         ld hl,(v_src)
         ld bc,0x005B                            ; not-address: the patterns' port
         ld a,4
@@ -605,6 +790,406 @@ cut:    push hl
         pop hl
         ret
 
+; ---- a covered part takes its outline and inside with it: a dot of them beside a covered dot of the figure stays only when it
+; touches a body dot that is on show. IX = the tile, cut in the buffer or not. Its planes are 18 lines of 3 bytes (the tile with one
+; dot more on every side): at 0 the dots that count when covered (the body's, and those beside an outline dot that touches no body),
+; then 12 bits: which of the cells left, first, second and right of its 3 rows hold such dots; at 64 the body's dots.
+trim:   ld a,(v_covers)
+        or a
+        ret z
+        ld a,(ix+4)                             ; its planes at hand, in the tiles' slot: as the tile itself is found
+        ld e,a
+        and 63
+        ld d,a
+        ld a,e
+        ld e,0
+        srl d
+        rr e                                    ; x 128
+        rlca
+        rlca
+        and 3
+        ld c,a
+        ld a,(ix+5)
+        add a,a
+        add a,a
+        or c
+        add a,PG_PLANE
+        ld c,a                                  ; the page
+        ld a,c
+        nextreg 0x51,a
+        ld hl,SLOT1
+        add hl,de
+        ld (v_planes),hl
+        ld a,54
+        add hl,a
+        ld e,(hl)
+        inc hl
+        ld d,(hl)                               ; DE = cells with body dots
+        ld a,d
+        or e
+        jp z,.out
+        ld (v_cells),de
+        ld a,(ix+1)                             ; 36 + 16 a tile down
+        sub 36
+        ld c,a
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl                               ; 128 a tile down
+        ld a,(ix+0)                             ; 32 + 16 a tile across (a thrown thing's: 36)
+        sub 32
+        rrca
+        rrca
+        rrca
+        and 31
+        ld b,a                                  ; 2 a tile across
+        add hl,a
+        ld de,w_block + 3 * 8                   ; line 3 of the row above the tile's
+        add hl,de
+        ld (v_line0),hl
+        ld a,c                                  ; do any of its cells with body dots cover? (v_cov byte = row + 1)
+        rrca
+        rrca
+        rrca
+        and 31
+        ld hl,v_cov
+        add hl,a
+        ld d,0
+        ld e,(hl)
+        inc hl
+        bsrl de,b
+        ld a,(v_cells)
+        and e
+        and 15
+        ld c,a
+        ld d,0
+        ld e,(hl)
+        inc hl
+        bsrl de,b
+        ld a,(v_cells)
+        swapnib
+        and e
+        and 15
+        or c
+        ld c,a
+        ld d,0
+        ld e,(hl)
+        bsrl de,b
+        ld a,(v_cells + 1)
+        and e
+        and 15
+        or c
+        jp z,.out                               ; nothing near its body covers
+        ; each line of 18: what is covered of the figure (w_hid) and what shows of its body (w_vis)
+        exx                                     ; the game's other registers are its own
+        push bc
+        push de
+        push hl
+        exx
+        ld a,(v_seg)
+        sub s_thrown & 255
+        ld (v_kind),a                           ; 0: a thrown thing's
+        exx
+        ld hl,(v_planes)
+        ld de,w_hid
+        ld c,0                                  ; not 0: something is covered
+        exx
+        ld hl,(v_line0)                         ; the block's line above the tile's first
+        ld c,18
+.l:     exx
+        ld a,(hl)
+        inc l
+        or (hl)
+        inc l
+        or (hl)
+        jr nz,.fig
+        ld (de),a                               ; no such dot on this line
+        set 6,e
+        ld (de),a
+        inc e
+        ld (de),a
+        res 6,e
+        ld (de),a
+        inc e
+        ld (de),a
+        set 6,e
+        ld (de),a
+        res 6,e
+        inc e
+        inc l
+        exx
+        ld a,8
+        add hl,a
+        jp .ln
+.fig:   dec l
+        dec l
+        exx
+        ld a,(v_kind)
+        or a
+        jr z,.thrown
+        ld a,(hl)                               ; 18 dots from the last of the cell on the left
+        rra
+        inc hl
+        ld a,(hl)
+        rra
+        ld (v_t + 1),a
+        inc hl
+        ld a,(hl)
+        rra
+        ld (v_t),a
+        inc hl
+        ld a,(hl)
+        rra
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        jr .t
+.thrown: inc hl                                 ; a thrown thing's: from dot 3 of the cell left of it
+        ld b,(hl)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld a,(hl)
+        ld d,b
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        ex de,hl
+        REPT 3
+        add a,a
+        adc hl,hl
+        ENDR
+        ex de,hl
+        ld (v_t),de                             ; (high byte the first)
+; see-through ixh, ixl, a
+.t:     exx
+        ld b,a
+        inc l
+        inc l
+        inc e
+        inc e
+        set 6,l                                 ; the body's plane, 64 bytes on
+        set 6,e
+        and (hl)
+        ld (de),a
+        res 6,e
+        res 6,l
+        ld a,b
+        cpl
+        and (hl)
+        ld (de),a
+        or c
+        ld c,a
+        dec l
+        dec e
+        ld a,(v_t)
+        ld b,a
+        set 6,l
+        and (hl)
+        res 6,l
+        set 6,e
+        ld (de),a
+        res 6,e
+        ld a,b
+        cpl
+        and (hl)
+        ld (de),a
+        or c
+        ld c,a
+        dec l
+        dec e
+        ld a,(v_t + 1)
+        ld b,a
+        set 6,l
+        and (hl)
+        res 6,l
+        set 6,e
+        ld (de),a
+        res 6,e
+        ld a,b
+        cpl
+        and (hl)
+        ld (de),a
+        or c
+        ld c,a
+        inc e
+        inc e
+        inc e
+        inc l
+        inc l
+        inc l
+        exx
+.ln:    dec c
+        jp nz,.l
+        call .page                              ; the tile's page back at slot 1
+        exx
+        ld a,c
+        pop hl
+        pop de
+        pop bc
+        exx
+        or a
+        ret z                                   ; no body dot of the tile is covered
+        ld a,(v_src+1)
+        cp BUF >> 8
+        jr z,.have
+        ld hl,(v_src)
+        ld de,BUF
+        ld (v_src),de
+        ld bc,128
+        ldir
+.have:  xor a
+.y:     ld (v_r),a
+        ld e,a
+        add a,a
+        add a,e
+        add a,w_hid & 255
+        ld l,a
+        ld h,WORK >> 8
+        call spread
+        jr z,.yn
+        ld (v_k),de                             ; beside what is covered: e = left, d = middle, c = right
+        ld a,c
+        ld (v_k + 2),a
+        ld a,(v_r)
+        ld e,a
+        add a,a
+        add a,e
+        add a,w_vis & 255
+        ld l,a
+        ld h,WORK >> 8
+        call spread
+        ld hl,v_k                               ; ... and not beside a body dot on show
+        ld a,e
+        cpl
+        and (hl)
+        ld b,a
+        inc hl
+        ld a,d
+        cpl
+        and (hl)
+        ld d,a
+        inc hl
+        ld a,c
+        cpl
+        and (hl)
+        add a,a                                 ; dots 0..15 of the 18 -> b, c
+        ld a,d
+        rla
+        ld c,a
+        ld a,b
+        rla
+        ld b,a
+        ld a,(v_r)
+        add a,a
+        add a,a
+        add a,a
+        add a,BUF & 255
+        ld e,a
+        ld d,BUF >> 8
+        ld a,b
+        call clear
+        ld a,e
+        add a,4
+        ld e,a
+        ld a,c
+        call clear
+.yn:    ld a,(v_r)
+        inc a
+        cp 16
+        jp c,.y
+        ret
+.out:                                           ; (nothing to trim: the tile's page back)
+.page:  ld a,(ix+4)
+        rlca
+        rlca
+        and 3
+        ld l,a
+        ld a,(ix+5)
+        add a,a
+        add a,a
+        or l
+        add a,PG_LIB
+        nextreg 0x51,a
+        ret
+
+; HL = three lines of three bytes -> e, d, c = all of them together and one dot to each side. Z: nothing
+spread: ld a,(hl)
+        inc l
+        ld d,(hl)
+        inc l
+        ld c,(hl)
+        inc l
+        REPT 2
+        or (hl)
+        inc l
+        ld e,a
+        ld a,d
+        or (hl)
+        inc l
+        ld d,a
+        ld a,c
+        or (hl)
+        inc l
+        ld c,a
+        ld a,e
+        ENDR
+        ld e,a
+        or d
+        or c
+        ret z
+        ld b,e                                  ; to the right
+        ld h,d
+        ld l,c
+        srl b
+        rr h
+        rr l
+        ld a,b
+        or e
+        ld b,a
+        ld a,h
+        or d
+        ld h,a
+        ld a,l
+        or c
+        ld l,a
+        sla c                                   ; to the left
+        rl d
+        rl e
+        ld a,l
+        or c
+        ld c,a
+        ld a,h
+        or d
+        ld d,a
+        ld a,b
+        or e
+        ld e,a
+        or 1                                    ; NZ
+        ret
+
+; A = the dots that go of eight (bit 7 the left one), DE = their four bytes in the buffer; DE kept
+clear:  or a
+        ret z
+        cpl
+        ld l,a
+        ld h,EXPAND >> 8
+        push de
+        REPT 4
+        ld a,(de)
+        and (hl)
+        ld (de),a
+        inc e
+        inc h
+        ENDR
+        pop de
+        ret
+
 ; ---- this pass's sprites on show, all at once
 flip:   ld bc,HW_PORT_SPRITE_SLOT
         xor a
@@ -622,6 +1207,29 @@ flip:   ld bc,HW_PORT_SPRITE_SLOT
 
         ALIGN 32
 v_recs: ds 4 * RECS                             ; (list, place) x 6
+v_at:   dw 0                                    ; the picture's place in the maps
+v_col:  db 0                                    ; and its column
+v_r:    db 0
+v_kind: db 0
+v_covers: db 0
+v_cells: dw 0
+v_size: dw 0                                    ; the picture's cells across, down
+v_line0: dw 0
+v_o:    dw 0
+v_covp: dw 0
+v_dst:  dw 0
+v_x1:   db 0
+v_t:    dw 0
+v_k:    ds 3
+v_planes: dw 0
+v_bp:   dw 0
+v_list: ds LISTMAX
+        ALIGN 256
+WORK:
+v_cov:  ds 128
+w_hid:  ds 64                                   ; 18 lines x 3 bytes
+w_vis:  ds 64                                   ; ... 64 further on (bit 6)
+w_block: ds 72 * 8 + 8                          ; see-through bits: (row + 1) x 8 + line, column + 2
 v_sp:   dw 0
 v_pose: dw 0
 v_place: dw 0
@@ -713,6 +1321,7 @@ neg_off EQU draw.neg_off
 neg_back EQU picture.neg_back
 neg_y EQU picture.neg_y
 neg_front EQU tile.neg_front
+neg_trim EQU tile.neg_trim
 
 ; =============================== start-up, run once by the loader's stub ===============================
         ORG SETUP_ORG

@@ -28,6 +28,9 @@ RAM = hwaddr.BANK_SIZE
 PAGE = 0x2000                   # not-address: a Next memory page
 ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1
 HOOK_PAGE, LIB_PAGE = 26, 28    # not-address: the asm's PG_HOOK, PG_LIB
+LIST_PAGE, PLANE_PAGE = 27, 38  # not-address: the asm's PG_LIST, PG_PLANE
+LISTS_AT = 0x2000               # not-address: the lists' page stands at slot 1
+PLANE_BYTES = 128               # not-address: a tile's two planes of 64 bytes, found as the tile is
 ROOM_END = 0x3D00               # not-address: end of the 48K ROM's free bytes
 COLS, ROWS = 30, 17             # not-address: the cell maps' size
 CELLS = COLS * ROWS
@@ -105,6 +108,14 @@ def poses(get):
     return out + [(thing_kind(c), c - FIRST_THROWN, c, 1, 1, [c], BIG, 0) for c in range(FIRST_THROWN, FIRST_THROWN + THROWN)]
 
 
+def counting(role):
+    """The dots that take outline and inside with them when covered: the body's, and those beside an outline or inside dot that
+    touches no body dot (it has nothing else to belong to)."""
+    np = _np()
+    far = (role > BODY) & ~near(role == BODY, True)
+    return (role == BODY) | (role > 0) & near(far, True)
+
+
 def dots(get, codes, cols, gfx, back=False):
     """Cells as dots -> (solid, ink); back: every byte turned round, as the original's mirror does."""
     np = _np()
@@ -152,6 +163,7 @@ class Art:
     def __init__(self, get, lists_at, segments, cmap=None):
         np = _np()
         self.tiles, self.at, self.lists, self.tables, self.boxes = [], {}, bytearray(), {k: [] for k in ('ninja', 'guard', 'dog', 'thrown')}, {}
+        self.planes = []            # what the hook trims by: each tile's dots that count when covered, and its body's
         used = set()
         for kind, n, addr, cols, rows, codes, gfx, layer in poses(get):
             thing = cols == 1
@@ -159,6 +171,9 @@ class Art:
             solid, ink = dots(get, codes, cols, gfx)
             pad = lambda a: np.pad(a, ((my, my), (mx, mx)))
             box = look(pad(solid), pad(ink))
+            roles = box.copy()                  # before any paint
+            cellwise = pad(np.array([c != NONE for c in codes]).reshape(rows, cols).repeat(8, 0).repeat(8, 1))
+            counts = counting(roles) & cellwise
             self.boxes[kind, n] = box
             for (y, b), v in ((k[2:], v) for k, v in (cmap or {}).items() if k[:2] == (kind, n)):
                 part = box[y, 8 * b:8 * b + 8]
@@ -167,6 +182,7 @@ class Art:
             lists = []
             for back in (True, False):
                 img = box[:, ::-1] if back else box
+                around, hide = (np.pad(a[:, ::-1] if back else a, 16) for a in (roles == BODY, counts))
                 cells = [codes[cols * (i // cols) + (cols - 1 - i % cols if back else i % cols)] for i in range(len(codes))]
                 first = next(i for i, c in enumerate(cells) if c != NONE)
                 t = (THING_T[kind] if thing else CELL_T[layer])[0 if back else 1]
@@ -179,6 +195,14 @@ class Art:
                         cell = (-COLS - 1) if thing else (2 * ty - 1) * COLS + 2 * tx - 1
                         body.append((40 - mx + 16 * tx, 40 - my + 16 * ty, cell, len(self.tiles)))
                         self.tiles.append((q[:, 0::2] << 4 | q[:, 1::2]).tobytes())
+                        win = (slice(16 * ty + 15, 16 * ty + 33), slice(16 * tx + 15, 16 * tx + 33))
+                        hid, bm = hide[win], around[win]
+                        ys, xs = hid.nonzero()                      # -> which of the 3 x 4 cells by the tile hold such dots
+                        col = (xs - 1 + 4) // 8 + 1 if thing else (xs - 1 + 8) // 8
+                        cells_ = sum(1 << v for v in set(((ys + 3) // 8 * 4 + col).tolist()))
+                        first_ = np.packbits(hid, axis=1).tobytes() + cells_.to_bytes(2, 'little')
+                        self.planes.append(first_.ljust(PLANE_BYTES // 2, b'\0')
+                                           + np.packbits(bm, axis=1).tobytes().ljust(PLANE_BYTES // 2, b'\0'))
                 self.at['%s:%d%s' % (kind, n, 'LR'[not back])] = ('at', [(x - 40 + mx, y - 40 + my, p) for x, y, _c, p in body])
                 lists.append(lists_at + len(self.lists))
                 word = lambda v: (v & 0xFFFF).to_bytes(2, 'little')             # not-address: 16 bits
@@ -251,18 +275,20 @@ class Patch:
 
     def set_art(self, get):
         y = self.syms
-        self.art = art = Art(get, y['lists'], (y['s_figure'], y['s_thrown']), self.cmap)
-        page = bytearray(self.code) + art.lists
+        self.art = art = Art(get, LISTS_AT, (y['s_figure'], y['s_thrown']), self.cmap)
+        page = bytearray(self.code)
         for k, t in (('ninja', 't_player'), ('guard', 't_guard'), ('dog', 't_dog'), ('thrown', 't_thrown')):
             data = art.table(k)
             page[y[t]:y[t] + len(data)] = data
-        if len(page) > y['HSTACK'] - y['STACKROOM']:
-            raise ValueError('the lists do not fit: %d bytes' % len(page))
+        if len(page) > y['HSTACK'] - y['STACKROOM'] or len(art.lists) > PAGE:
+            raise ValueError('the lists or the code do not fit: %d, %d bytes' % (len(art.lists), len(page)))
         page = page.ljust(y['EXPAND'], b'\0') + self.expand
-        tiles = b''.join(art.tiles)
-        self.pages = {HOOK_PAGE: bytes(page.ljust(PAGE, b'\0')), HOOK_PAGE + 1: bytes(PAGE)}
-        for i in range((len(tiles) + RAM - 1) // RAM * 2):
-            self.pages[LIB_PAGE + i] = tiles[PAGE * i:PAGE * (i + 1)].ljust(PAGE, b'\0')
+        self.pages = {HOOK_PAGE: bytes(page.ljust(PAGE, b'\0')), LIST_PAGE: bytes(art.lists).ljust(PAGE, b'\0')}
+        for first, data in ((LIB_PAGE, b''.join(art.tiles)), (PLANE_PAGE, b''.join(art.planes))):
+            for i in range((len(data) + RAM - 1) // RAM * 2):
+                self.pages[first + i] = data[PAGE * i:PAGE * (i + 1)].ljust(PAGE, b'\0')
+            if len(data) > PAGE * (PLANE_PAGE - LIB_PAGE):
+                raise ValueError('too many tiles: %d bytes' % len(data))
 
     def apply(self, snap):
         if snap.is128:
@@ -370,7 +396,8 @@ MOST_SPRITES = 64               # not-address: a half
 
 
 def figure_layers(v):
-    """[(kind, role of each dot of the play area)] of the game's maps in drawing order, before the foreground; and the raw layers."""
+    """[(kind, role of each dot of the play area, the dots that count when covered)] of the game's maps in drawing order, before
+    the foreground; and the raw layers."""
     np = _np()
     out, raw = [], []
     get = lambda a: int(v[a])
@@ -392,7 +419,8 @@ def figure_layers(v):
             own = np.zeros((ROWS, COLS), bool)
             own.reshape(-1)[cells] = True
             own = np.pad(own.repeat(8, 0).repeat(8, 1), 1)
-            out.append((kind, np.where(hidden, 0, look(np.pad(solid, 1) & own, np.pad(ink, 1) & own)[1:-1, 1:-1])))
+            full = look(np.pad(solid, 1) & own, np.pad(ink, 1) & own)[1:-1, 1:-1]
+            out.append((kind, np.where(hidden, 0, full), counting(full) & own[1:-1, 1:-1]))
     return out, raw
 
 
@@ -410,16 +438,26 @@ def lets_through(v, text=False):
     return o
 
 
+def seen(r, counts, through):
+    """A figure's dots on show. What scenery covers is not, and nor are the outline and inside that belong to a covered part: a dot
+    of 2 or 3 beside a covered dot of the figure (one of `counts`) shows only when it touches a body dot that is itself on show."""
+    np = _np()
+    r = np.where(through, r, 0)
+    of_hidden = near(counts & (r == 0), True) & ~near(r == BODY, True)
+    r[of_hidden & (r > BODY)] = 0
+    return r
+
+
 def wanted(v, text=False):
     """-> (sprite layer of the play area: 16 x palette row + entry, kinds in the maps, raw layers, what the foreground lets through)"""
     np = _np()
     layers, raw = figure_layers(v)
     through = lets_through(v, text)
     img = np.zeros((8 * ROWS, 8 * COLS), np.uint8)
-    for kind, r in layers:
-        r = np.where(through, r, 0)
+    for kind, r, counts in layers:
+        r = seen(r, counts, through)
         img[r > 0] = 16 * KINDS.index(kind) + r[r > 0]
-    return img, [(k, r) for k, r in layers], raw, through
+    return img, [(k, r) for k, r, _f in layers], raw, through
 
 
 def shown(nx):
@@ -854,6 +892,7 @@ NEGATIVES = (('the figures are not made', dict(poke={'neg_rec': b'\0\0\0'})),
              ('figures in front of the foreground', dict(poke={'neg_front': b'\0\0\0'})),
              ('the player in front of what hides him', dict(poke={'neg_back': b'\0\0\0'})),
              ('figures in front of the text', dict(poke={'neg_text': b'\0\0\0'})),
+             ('the outline of a hidden part on show', dict(poke={'neg_trim': b'\0\0\0'})),
              ('patterns into the half on show', dict(poke={'neg_half': b'\0\0'})),
              ('sprites of the pass before stay', dict(poke={('neg_off', 5): b'\0\0\0', ('neg_off', 8): b'\xc9'})),
              ('eight lines too high', dict(poke={'neg_y': b'\xaf\0\0'})),
