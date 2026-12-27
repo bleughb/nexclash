@@ -5878,6 +5878,20 @@ def _nexload_row(ctx, nexes):
                 '' if new else ' (released as it is: cure it in the next version)'))
 
 
+def _setup_row(ctx, nexes):
+    """-> (FAIL | WARN, line) or None: what a build's start-up left wrong in the Next's own memory (nexclash/setupcheck.py): sprite patterns read
+    past their page, a see-through hole in the screen's palette. A build byte-identical to the released one is a warning."""
+    from nexclash import setupcheck
+    released = _released_md5s(ctx['slug'])
+    bad, new = [], False
+    for p in nexes:
+        name, got = os.path.basename(p), setupcheck.of_build(p)[0]
+        if got:
+            bad.append('%s: %s' % (name, '; '.join(got)))
+            new = new or released.get(name) != hashlib.md5(open(p, 'rb').read()).hexdigest()
+    return ('FAIL' if new else 'WARN', ' | '.join(bad) + ('' if new else ' (released as it is: cure it in the next version)')) if bad else None
+
+
 def _paging_row(ctx, nexes):
     """-> (FAIL | WARN, line) or None. A 128K game's builds run a short while from the start (the notes' Pace start /
     Pace keys): a paging write a 128K and a Next take differently (nextboot.paging_trap) is a FAIL, for a build
@@ -6227,6 +6241,12 @@ def cmd_precheck(a, stages):
             got = ('WARN', 'could not be measured: %s' % str(e)[:200])
         if got:
             put('NEXLOAD', *got)
+        try:
+            got = _setup_row(ctx, nexes)
+        except (Exception, SystemExit) as e:        # noqa: BLE001
+            got = ('WARN', 'could not be measured: %s' % str(e)[:200])
+        if got:
+            put('start-up', *got)
         try:
             got = _paging_row(ctx, nexes)
         except (Exception, SystemExit) as e:        # noqa: BLE001
@@ -7986,6 +8006,22 @@ def selfcheck_precheck():
             want(code == 0 and 'PRECHECK WARN NEXLOAD: ' in out, 'the released build was turned red: %s' % out[-900:])
         finally:
             globals()['_nexload_used'], globals()['_released_md5s'] = used_keep, rel_keep
+        # a hole in the screen's palette the start-up leaves: the same rule
+        from nexclash import setupcheck
+        of_keep = setupcheck.of_build
+        try:
+            setupcheck.of_build = lambda p: (['screen palette entry 24 is not written'], [])
+            md5_ = hashlib.md5(b'sprites v2').hexdigest()
+            nex_ = os.path.join(rd, 'setup_sprites.nex')
+            open(nex_, 'wb').write(b'sprites v2')
+            for rel_, word_ in (({}, 'FAIL'), ({'setup_sprites.nex': md5_}, 'WARN')):
+                globals()['_released_md5s'] = lambda s, rel_=rel_: rel_
+                got_ = _setup_row({'slug': 'zed'}, [nex_])
+                want(got_ and got_[0] == word_ and 'entry 24' in got_[1], 'the start-up row: %r, want %s' % (got_, word_))
+            setupcheck.of_build = lambda p: ([], ['the start is not followed'])
+            want(_setup_row({'slug': 'zed'}, [nex_]) is None, 'the start-up row: a build with nothing wrong was named')
+        finally:
+            setupcheck.of_build, globals()['_released_md5s'] = of_keep, rel_keep
         # 128K paging: a write a Next takes otherwise is a FAIL for a new build, a warning for the released one
         row_keep, rel_keep = globals()['_is128'], globals()['_released_md5s']
         from nexclash import pagingrun, z80tonex
@@ -8055,6 +8091,7 @@ def selfcheck_precheck():
                              ('- Figure colours: game: a colour byte per figure\n', 'figure colours'),
                              ('- Default 1: not covered: no figure plotter\n', 'mark overlay'),
                              ('- Figure outline: none: the figures never merge\n', 'figoutline'),
+                             ('- Figure without outline: yellow kite: blue sky all round it\n', 'no outline'),
                              ('- Player colour: game ink 6, bright 1: the game paints him\n', 'playercolour'),
                              ('- Figure mask: walk frame all 0,0-3,3 hole: between the legs\n', 'figmask.overrides'),
                              ('- Game mask: walk: picture 0x9000, mask 0x9048, 24x24, cells, set: 0xE700 draws it\n', 'figmask.game mask lines')):
