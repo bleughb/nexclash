@@ -6,11 +6,13 @@ One renderer draws the play area: for each marked cell of 32 x 18 it stacks five
 foreground) into one cell. In the build it leaves the three figure maps out, and glider and motorbike are out of the foreground map
 while it runs; the hook behind it shows the pass's figures as ready-made pictures, made here from the game's own cells at build time,
 both ways round, as 4-bit tiles in pages of the .nex: 1 body, 2 the lines inside, 3 the outline, 4-15 free for painting. The
-foreground and the cells that hide figures cut them. What the figures' cells took in the original is waited out. Interrupts stay on.
+foreground and the cells that hide figures cut them. What the figures' cells took in the original is waited out,
+counted from the maps, picture or not; R leaves each hook as in the original. Interrupts stay on.
 
 Verify: the original and the patched code from the same recorded state at every patched place: registers, memory, the bare scenery,
 the time, and the sprite layer dot for dot against the figures the game's own stamps put into its maps (never the build's lists or
-tiles); those must fill the maps cell for cell, and the maps laid on the bare scenery must give the original's own screen.
+tiles); those must fill the maps cell for cell, and the maps laid on the bare scenery must give the original's own screen. Two
+guards in one map (three rooms): the original wipes or scrambles one of them there; each is judged whole, from its own stamp.
 """
 import collections
 import hashlib
@@ -49,7 +51,8 @@ HOOKS = ((ROOM, 'local.room.call', 'e_room'), (PASS, 'local.pass.call', 'e_pass'
          (FLASH, 'local.flash.clear', 'e_flash'))
 NAMES = {ROOM: 'rooms drawn', PASS: 'passes', STAMP: 'stamps', FLAME: 'flames', MENU: 'menus', CLEAR: 'screen clears', FLASH: 'flashes'}
 INTERIORS = ()                  # every patched instruction keeps its length; no jump leads into one
-CMP = hooklib.CMP               # all but R (the game draws its chances from it), T, MEMPTR
+CMP = hooklib.CMP_R             # R included: the game draws its chances from it
+RR = 15                         # not-address: the simulator's index of R
 
 
 def _np():
@@ -85,6 +88,7 @@ COLOURS_OF = {'ninja': (0x00, DARK_WHITE, DARK_WHITE), 'guard': (0x00, YELLOW, Y
               'ninja_yellow': (YELLOW, 0x00, 0x00), 'ninja_white': (DARK_WHITE, 0x00, 0x00)}
 FREE = (0x02, 0x03, 0xA0, 0xE0, 0xA2, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xFC, 0xFF)      # not-address: entries 4-15: the computer's colours
 COST = (2658, 3922, 2661, 3925, 2398, 3662)     # 3.5 MHz T of a figure's cell in the renderer: guards 1, guards 2, heroine; as drawn, turned
+FETCHES = (61, 93, 61, 93, 39, 71)    # its instruction fetches (R), the same way, less those of the jump past it
 LINE_T = 224                                    # not-address: T a line of a 48K frame
 GIRL_PICS = (0, 36, 70, 103, 137, 171, 205, 246, 288, 444, 486, 570, 612, 654, 696, 738)    # not-address: from local.pics.rolls on
 GIRL_HIT = 528                                  # not-address: the same; its cell 23 takes two looks
@@ -340,6 +344,7 @@ class Patch:
             put(y[k] + 1, T.expected(n)[1:3])
         put(y['colours'], palette())
         put(y['cost'], bytes(round(t * 8 / LINE_T) for t in COST))
+        put(y['rcost'], bytes(n & 255 for n in FETCHES))
         put(y['inks'], bytes(16 * INK_ROWS.get(i, 0) for i in range(8)))
         for k, v in (poke or {}).items():
             put(y[k] if isinstance(k, str) else y[k[0]] + k[1], v)
@@ -482,8 +487,7 @@ def build(z80, out, name, say=print):
 FAST = 6.5                      # 28 MHz over 3.5 with the memory's waits, the slower core's
 STACK_MAX = 80                  # not-address: bytes below the game's SP nothing lives in
 AREA = (slice(0, 8 * ROWS), slice(0, 8 * COLS))         # lines and dots of the play area on the screen
-SCRATCH = frozenset((S('local.mirror.byte'), S('local.mask.byte1'), S('local.mask.byte2'), S('local.mask.byte3'))) | frozenset(
-    S('local.cell.hand') + i for i in range(9))         # the renderer's cell in hand; operands of its mask and mirror
+SCRATCH = frozenset(S('local.cell.hand') + i for i in range(9))                 # the renderer's cell in hand
 SYSVARS = slice(hwaddr.ATTR + 0x400, hwaddr.ATTR + 0x4B6)       # not-address: what the ROM's interrupt routine writes
 FRAMES = hwaddr.ATTR + 0x478    # not-address: the ROM's count of interrupts
 OFF = 96                        # not-address: dots of room round the play area for pictures over its edge
@@ -554,17 +558,53 @@ def _look(v, kind, codes, cols, gfx, back):
     return _LOOKS[key]
 
 
+def guard_maps(v, stamps):
+    """Both guards' maps as the game's own two loops fill them from the pass's stamps, flame before stamp: a later one's cells, empty
+    ones too, take the place of an earlier one's. -> [two maps]"""
+    np = _np()
+    out, back = [np.full(CELLS, NONE, np.uint8) for _ in range(2)], v[BACK:BACK + CELLS]
+    for k, codes, cols, col, row, turned, fire in stamps:
+        for at, code, _i in flame_cells(back, fire, col, turned):
+            out[0][at] = code
+        for i, c in enumerate(codes):
+            x, y = col + (cols - 1 - i % cols if turned else i % cols), row + i // cols
+            if 0 <= x < COLS and 0 <= y < ROWS and back[COLS * y + x] < HIDES:
+                out[k][COLS * y + x] = c
+    return out
+
+
+def flame_cells(back, fire, col, turned):
+    """[(cell, code, number in FLAMES)] of a guard's flame: ten from its place, by the game's count of columns, up to one that hides."""
+    out, count = [], col - 1
+    for i in range(10) if fire is not None else ():         # not-address: cells of a flame
+        if 0 <= count < 25:                                 # not-address: the game's bound
+            if back[fire] >= HIDES:
+                break
+            n = 0 if i == 0 else 2 if i == 9 else 1
+            out.append((fire, FLAMES[n], n))
+        fire, count = (fire - 1, count - 1) if turned else (fire + 1, count + 1)
+    return out
+
+
+def shared(stamps):
+    """Two figures' cells in one map: there the original spoils one of them (one turned flag a map, and empty cells wipe)."""
+    owners = [{i for i, s in enumerate(stamps) if s[0] == k or not k and s[6] is not None} for k in (0, 1)]
+    return any(len(o) > 1 for o in owners)
+
+
 def wanted(v, stamps):
-    """The figures of a pass: stamps = [guards 1, guards 2] as the game stamped them, (codes, columns, column, row, turned) or None.
+    """The figures of a pass: stamps = [(map, codes, columns, column, row, turned, place of its flame or None)], guards and pumas as the
+    game stamped them, in its order: each one whole, turned as its own stamp says, a later one in front. Where each map has one
+    owner that is what the original shows; `shared` tells the other passes.
     -> (sprite layer: 16 x palette row + entry, [(row name, dots)], what lets figures through, cells no figure explains, front cells)"""
     np = _np()
     fr = front_codes(v)
     front = fr[1] if fr else None
     through = lets_through(v, front)
     img, seen = np.zeros((8 * ROWS, 8 * COLS), np.uint8), []
-    left = [v[mp:mp + CELLS].copy() for mp in MAPS]
+    left = v[MAPS[2]:MAPS[2] + CELLS].copy()
     back = v[BACK:BACK + CELLS]
-    grids = [q.reshape(ROWS, COLS) for q in (v[mp:mp + CELLS] for mp in MAPS)]
+    unknown = sum(int((v[MAPS[k]:MAPS[k] + CELLS] != m).sum()) for k, m in enumerate(guard_maps(v, stamps)))
 
     def lay(name, box, col, row, mx, cut):
         big = np.zeros((8 * ROWS + 2 * OFF, 8 * COLS + 2 * OFF), np.uint8)
@@ -575,28 +615,23 @@ def wanted(v, stamps):
         img[r > 0] = 16 * ROWS_OF.index(name) + r[r > 0]
         seen.append((name, r > 0))
 
-    def explain(k, codes, cols, col, row, turned):
-        for i, c in enumerate(codes):
-            x = col + (cols - 1 - i % cols if turned else i % cols)
-            at = COLS * (row + i // cols) + x
-            if c != NONE and 0 <= x < COLS and 0 <= row + i // cols < ROWS and back[at] < HIDES and left[k][at] == c:
-                left[k][at] = NONE
-
-    def one(k, st, kind, name, gfx):
+    def one(st, kind, name, gfx, there):
+        """there(cell): one of its cells shows there; without any not a dot of it, no outline either"""
         codes, cols, col, row, turned = st
-        rows = len(codes) // cols
-        if (grids[k][max(0, row):max(0, row + rows), max(0, col):max(0, col + cols)] == NONE).all():
-            return                              # wholly outside the maps or hidden: not a dot of it, no outline either
-        lay(name, _look(v, kind, codes, cols, gfx, turned), col, row, 8, through)
-        explain(k, codes, cols, col, row, turned)
-    if stamps[0]:
-        one(0, stamps[0], *(('puma', 'puma') if stamps[0][1] == 8 else ('guard', 'guard')), GUARD_GFX)
+        some = False
+        for i, c in enumerate(codes):
+            x, y = col + (cols - 1 - i % cols if turned else i % cols), row + i // cols
+            some = some or c != NONE and 0 <= x < COLS and 0 <= y < ROWS and there(COLS * y + x)
+        if some:
+            lay(name, _look(v, kind, codes, cols, gfx, turned), col, row, 8, through)
     lit = 'flame_yellow' if v[S('local.flash.colour')] & 4 == 0 else 'flame'         # the renderer turns the colour before it draws
-    for i in np.isin(left[0], FLAMES).nonzero()[0].tolist():
-        lay(flame_row(FLAMES.index(int(left[0][i])), lit), _look(v, 'flame', [int(left[0][i])], 1, GUARD_GFX, back_flag(v, 0)), i % COLS, i // COLS, 4, through)
-        left[0][i] = NONE
-    if stamps[1]:
-        one(1, stamps[1], *(('puma', 'puma') if stamps[1][1] == 8 else ('guard', 'guard')), GUARD_GFX)
+    for k in (0, 1):
+        for s in stamps:
+            if s[0] == k:
+                kind = 'puma' if s[2] == 8 else 'guard'                              # not-address: columns
+                one(s[1:6], kind, kind, GUARD_GFX, lambda at: back[at] < HIDES)
+            for at, code, n in flame_cells(back, s[6], s[3], s[5]) if k == 0 else ():
+                lay(flame_row(n, lit), _look(v, 'flame', [code], 1, GUARD_GFX, s[5]), at % COLS, at // COLS, 4, through)
     signed = lambda b: b - 256 if b > 127 else b            # noqa: E731
     a = int(v[GIRL]) | int(v[GIRL + 1]) << 8
     codes, turned = v[a:a + 42].tolist(), back_flag(v, 2)
@@ -607,8 +642,12 @@ def wanted(v, stamps):
         at = t[3] | t[4] << 8
         if t[0] and at < CELLS and v[MAPS[2] + at] == t[0] ^ 1:
             things.append((int(t[0] ^ 1), int(at)))
-            left[2][at] = NONE
-    one(2, girl, 'ninja', ROWS_OF[INK_ROWS.get(int(v[INK]) & 7, 0)], GIRL_GFX)
+            left[at] = NONE
+    one(girl, 'ninja', ROWS_OF[INK_ROWS.get(int(v[INK]) & 7, 0)], GIRL_GFX, lambda at: v[MAPS[2] + at] != NONE)
+    for i, c in enumerate(codes):               # her own cells are explained
+        x, y = girl[2] + (5 - i % 6 if turned else i % 6), girl[3] + i // 6                # not-address: her picture's columns
+        if c != NONE and 0 <= x < COLS and 0 <= y < ROWS and back[COLS * y + x] < HIDES and left[COLS * y + x] == c:
+            left[COLS * y + x] = NONE
     for c, at in things:
         k = thing_kind(c)
         lay(k, _look(v, k, [c], 1, GIRL_GFX, turned), at % COLS, at // COLS, 4, through)
@@ -621,7 +660,7 @@ def wanted(v, stamps):
                 break
         col = there[0] % COLS - codes.index(int(v[FORE + there[0]])) % cols
         lay(kind, _look(v, kind, codes, cols, None, False), col, row, 8, through)
-    return img, seen, through, sum(int((q != NONE).sum()) for q in left), front
+    return img, seen, through, unknown + int((left != NONE).sum()), front
 
 
 def shown(nx):
@@ -734,7 +773,7 @@ class Checker:
         self.nx = Next(self.sim, patch, self.rom_p, speed=speed, fast=FAST)
         self.c, self.ex = collections.Counter(), collections.defaultdict(list)
         self.states, self.collect, self.frame = [], collect, 0
-        self.stamps, self.screen = [None, None], None
+        self.stamps, self.fire, self.screen = [], None, None
         self.away, self.busy, self.ints = 0, False, 0
         self.on_screen = _screen_bytes()
 
@@ -774,8 +813,8 @@ class Checker:
             m[a:a + len(new)] = new
         r[:] = R
         nx.t_last = R[25]
-        r[24], low, due, inside = pc, R[12], self.ints, 0
-        self.waited = None
+        r[24], low, due, inside, served = pc, R[12], self.ints, 0, 0
+        self.waited, self.taken = None, 0
         for _ in range(3000000):                # not-address: instruction budget
             p = r[24]
             if p == stop and r[12] >= R[12]:
@@ -793,12 +832,16 @@ class Checker:
                 m2, r2 = quick_run(m, r, RENDER, back)
                 m[:], r[:] = m2, r2
                 continue
-            if self.ints and r[26]:             # not-address: the register that says interrupts are on
+            if r[12] > served:
+                served = 0
+            if self.ints and r[26] and not served:          # not-address: interrupts on, and the last one's routine is through
                 due -= 1
                 if due <= 0:
                     due, inside = self.ints, inside + 1
                     r[12] -= 2
-                    m[r[12]], m[r[12] + 1] = p & 255, p >> 8
+                    m[r[12]], m[r[12] + 1], served = p & 255, p >> 8, r[12]
+                    self.taken += self.rom_fetches(m, r) + 1
+                    r[RR] = r[RR] & 128 | r[RR] + 1 & 127       # not-address: the interrupt's own fetch
                     r[24], r[26] = 0x38, 0      # not-address: the interrupt's place in the ROM or in the page that stands there
                     continue
             if p == y['flip'] and self.waited is None:
@@ -807,12 +850,21 @@ class Checker:
             low = min(low, r[12])
         return 'the patched code did not come back'
 
+    def rom_fetches(self, m, r):
+        """What the ROM's interrupt routine adds to R by itself, from this state."""
+        m2 = bytearray(m)
+        m2[:PAGE], q = self.rom[:PAGE], list(r)
+        _word(m2, q[12], RENDER)                # back to a place the ROM does not have itself
+        q[24] = 0x38                            # not-address: the interrupt's place in the ROM
+        return quick_run(m2, q, 0x38, RENDER)[1][RR] - q[RR] & 127          # not-address: the interrupt's place in the ROM
+
     def keep(self, R, mem):
         """What the game is about to stamp."""
         a, n, cols, col = R[4] << 8 | R[5], R[2], R[3], R[0] - 256 if R[0] > 127 else R[0]
         ix = R[8] << 8 | R[9]
         row = mem[ix + 9] & 127
-        self.stamps[mem[ix + 9] >> 7] = (list(mem[a:a + n * cols]), cols, col, row - 128 if row > 63 else row, mem[FLAGS[2]] != 0)
+        self.stamps.append((mem[ix + 9] >> 7, list(mem[a:a + n * cols]), cols, col, row, mem[FLAGS[2]] != 0, self.fire))
+        self.fire = None
 
     def step(self, pc, R, mem, speed=None):
         np = _np()
@@ -822,14 +874,14 @@ class Checker:
         draws = pc in (PASS, ROOM)
         if pc == STAMP:
             self.keep(R, mem)
+        elif pc == FLAME:
+            self.fire = (R[6] << 8 | R[7]) - MAPS[0]
         if self.collect and len(self.states) < self.collect and pc == PASS and c[name] % 7 == 1:        # not-address: one in seven
             self.states.append((list(R), mem))
         if self.every > 1 and c[name] > 40 and pc == PASS and c[name] % self.every:                     # not-address: after the first 40
             c['not checked (sampled)'] += 1
-            self.screen, self.stamps = None, [None, None]
-            for k in ('r_guard1', 'r_guard2'):                          # the hook of this pass did not run: neither do its stamps stay
-                nx.hook[self.patch.syms[k] + 1] = 0
-            nx.hook[self.patch.syms['v_flames']] = 0
+            self.screen, self.stamps = None, []
+            nx.hook[self.patch.syms['v_recs']] = 0                      # the hook of this pass did not run: neither do its stamps stay
             return
         self.speed = nx.nr[7] & 3 if speed is None else speed
         nx.nr[7] = self.speed
@@ -858,6 +910,7 @@ class Checker:
             self.fail('stack deeper than allowed', (name, self.depth))
         # behind the renderer A holds the colour of the last cell when it was drawn; the game loads A anew at both places
         last = draws and mem[MARKS + CELLS - 1]
+        ro[RR] = ro[RR] & 128 | ro[RR] + self.taken & 127        # not-address: and what the interrupts in the hook fetch in the original too
         diff = [i for i in CMP if ro[i] != rp[i] and not (last and i < 2)]
         if diff:
             self.fail('registers differ', (name, tuple(diff), [ro[i] for i in diff], [rp[i] for i in diff]))
@@ -894,12 +947,16 @@ class Checker:
             return
         have = shown(nx)
         if not draws:
-            self.screen, self.stamps = None, [None, None]
+            self.screen, self.stamps = None, []
             if have.any():
                 self.fail('figures left on show behind a cleared screen', (name,))
             return
         want, seen, through, open_, front = wanted(v, self.stamps)
-        self.stamps = [None, None]
+        if shared(self.stamps):                 # judged by the game's own records alone, both figures whole
+            c['passes with two figures in one map'] += 1
+        elif any(back_flag(v, s[0]) != s[5] for s in self.stamps):
+            self.fail('a guard is not turned as his map says')
+        stamps, self.stamps = self.stamps, []
         c['sprite dots compared'] += int((want > 0).sum())
         c['most sprites'] = max(c['most sprites'], sum(1 for a in nx.attrs if a[3] & 0x80))
         if (have != want).any():
@@ -1059,18 +1116,14 @@ def unit_tests(patch, states, enough=None):
         _word(m, t + 3, place)
 
     def fire(m, R, col, row, flag, n):
-        """as the game's own loop: ten cells from there, one way or the other"""
-        at = MAPS[0] + COLS * row + col
+        """the flame of a guard at that column and row, as the game's own loop lays it; his stamp must follow"""
+        at = COLS * (row + 3) + col + (-1 if flag else 6)               # not-address: his hand's place in his picture
         m[FLAGS[2]] = flag
         q = list(R)
-        q[6], q[7] = at >> 8, at & 255
+        q[6], q[7] = MAPS[0] + at >> 8, MAPS[0] + at & 255
         go(FLAME, q, m, n)
-        for i, code in enumerate([FLAMES[0]] + [FLAMES[1]] * 8 + [FLAMES[2]]):
-            x = col - i if flag else col + i
-            if not 0 <= x < COLS or m[BACK + COLS * row + x] >= HIDES:
-                break
-            m[MAPS[0] + COLS * row + x] = code
-        m[FLAGS[0]] = flag
+        for cell, code, _n in flame_cells(m[BACK:BACK + CELLS], at, col, flag):
+            m[MAPS[0] + cell] = code
     try:
         for si, (R, mem) in enumerate(states):
             get = lambda a: mem[a]              # noqa: E731,B023
@@ -1102,7 +1155,9 @@ def unit_tests(patch, states, enough=None):
                         elif kind in ('guard', 'puma'):
                             guard(m, R, addr, cols, rows, col, row, flag, n % 2, n)
                         elif kind == 'flame':
-                            fire(m, R, 14 + 3 * num, 5 + num, flag, n)
+                            at = (14 + 6 * num - 27 * (num == 2) * flag, 5 + num, flag)      # not-address: in the middle and at both sides
+                            fire(m, R, *at, n)
+                            guard(m, R, S('local.pics.guards') - 177, 6, 7, *at, n // 2 % 2, n)       # not-address: the one who fires
                         else:
                             thing(m, num % 6, codes[0], COLS * row + col)
                         go(PASS, R, m, n)
@@ -1112,13 +1167,34 @@ def unit_tests(patch, states, enough=None):
             m = bytearray(open_)                # everything at once, one over the other
             pick = {k: next(p for p in every if p[0] == k and p[1] == 1) for k in ('ninja', 'puma', 'guard')}
             guard(m, R, pick['puma'][2], 8, 3, 10, 9, 1, 1, 0)
-            fire(m, R, 12, 8, 0, 0)
+            fire(m, R, 6, 5, 0, 0)
             guard(m, R, pick['guard'][2], 6, 7, 6, 5, 0, 0, 0)
             m[pick['ninja'][2]:pick['ninja'][2] + 42] = bytes(pick['ninja'][5])
             girl(m, R, pick['ninja'][2], 12, 6, 0)
             for i, code in enumerate((210, 213, 224, 225, 224, 225)):        # not-address: cell codes
                 thing(m, i, code, COLS * (2 + i) + 5 * i + 1)
             go(PASS, R, m, 1)
+            walk, puma = S('local.pics.guards'), S('local.pics.pumas')               # two in one map: apart, side by side, one over the other
+            for i, (dx, f1, f2, second, lit, beast2) in enumerate(((13, 0, 1, 0, 0, 0), (4, 0, 1, 0, 0, 0), (4, 1, 0, 1, 0, 0), (0, 0, 1, 0, 0, 0),
+                                                                   (9, 0, 1, 0, 1, 0), (9, 1, 1, 0, 2, 0), (-7, 0, 1, 1, 3, 0), (3, 1, 0, 0, 0, 1))):
+                m = bytearray(open_ if i % 2 else _empty(mem))
+                x, y = 8 + si, 4 + i % 3
+                if lit & 1:
+                    fire(m, R, x, y, f1, i)
+                guard(m, R, walk - 177, 6, 7, x, y, f1, second, i)                   # not-address: a picture's place
+                if lit & 2:
+                    fire(m, R, x + dx, y, f2, i)
+                guard(m, R, *((puma, 8, 3) if beast2 else (walk + 41, 6, 7)), x + dx, y, f2, second, i)           # not-address: the same
+                girl(m, R, S('local.pics.rolls') + GIRL_PICS[5], 20, 9, i & 1)
+                go(PASS, R, m, i)
+            for i, (code, sky) in enumerate(((210, 1), (211, 2), (213, 1), (218, 1), (223, 1), (224, 1))):       # not-address: codes in a flame, the sky's 1
+                m = bytearray(open_)
+                fire(m, R, 6, 5, 0, i)
+                guard(m, R, walk - 177, 6, 7, 6, 5, 0, 0, i)                         # not-address: a picture's place
+                girl(m, R, S('local.pics.rolls') + GIRL_PICS[5], 20, 9, 0)
+                m[BACK + 8 * COLS + 14] = sky                                        # not-address: a cell of the flame
+                thing(m, i, code, 8 * COLS + 14)                                     # not-address: the same
+                go(PASS, R, m, 4 * i)
             for kind, _f, _c, cols, rows, row, at in front_kinds():
                 for i, a in enumerate(at):
                     for col in (12, -3, 26):
@@ -1140,8 +1216,12 @@ def unit_tests(patch, states, enough=None):
 
 NOP3 = b'\0\0\0'
 NEGATIVES = (('the heroine is not shown', dict(poke={'neg_player': NOP3})),
-             ('the guards\' stamps are not kept', dict(poke={'neg_guard1': NOP3 + b'\0'})),
-             ('the second guard\'s stamp is not kept', dict(poke={'neg_guard2': NOP3 + b'\0'})),
+             ('the guards are not shown', dict(poke={'neg_guards': NOP3})),
+             ('one record a pass: the second guard of a map is lost', dict(poke={('neg_recs', 1): b'\1'})),
+             ('the time of the guards\' cells not counted', dict(poke={'cost': bytes(4)})),
+             ('operands of the loops left out not written', dict(poke={'neg_end': NOP3})),
+             ('R left as the hooks leave it', dict(poke={'neg_r': b'\0\0'})),
+             ('R without the fetches of the figures\' cells', dict(poke={'neg_skip': b'\0'})),
              ('flames left out', dict(poke={'neg_flames': NOP3})),
              ('thrown things and bats left out', dict(poke={'neg_things': NOP3})),
              ('glider and motorbike left on the screen', dict(poke={'neg_front': b'\xc9'})),
@@ -1195,9 +1275,9 @@ def auto(a, z80, name, out, say):
         u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
         say('Unit      : %d cases -> %s' % (u['unit cases'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
-        say('Verify    : %s  %d frames; %s; %d sprite dots; most sprites %d; %s; figures for a pass without their sprite: %d -> %s' % (
+        say('Verify    : %s  %d frames; %s; %d sprite dots; most sprites %d; %s; %d passes with two figures in one map; figures for a pass without their sprite: %d -> %s' % (
             os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[k], k) for k in NAMES.values()), c['sprite dots compared'],
-            c['most sprites'], ', '.join('%s %d' % (k, c['kind ' + k]) for k in ROWS_OF), c['a figure for a pass without its sprite!'],
+            c['most sprites'], ', '.join('%s %d' % (k, c['kind ' + k]) for k in ROWS_OF), c['passes with two figures in one map'], c['a figure for a pass without its sprite!'],
             'IDENTICAL' if not fails else 'FAILED %s' % fails))
         say('            time of the patched places %.4f of the original\'s; %d of %d changes with the beam in the play area' % (
             pace / 1000, c['changes with the beam in the play area'], c['passes']))

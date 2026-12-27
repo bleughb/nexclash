@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: at every patched place the original against the build from the same state (registers, all RAM, bare scenery, CPU speed, time); the sprite layer dot for dot against what the game's stamps put into its maps, and these against the original's own screen; no figure for a pass without its sprite, none left where the original's screen no longer shows it; unit cases for every picture both ways round and over the edges, with interrupts inside the hook; 20 planted faults"
+  "note": "auto: at every patched place the original against the build from the same state (registers, all RAM, bare scenery, CPU speed, time); the sprite layer dot for dot against what the game's stamps put into its maps, and these against the original's own screen; no figure for a pass without its sprite, none left where the original's screen no longer shows it; unit cases for every picture both ways round and over the edges, with interrupts inside the hook; two guards in one map judged whole from their own stamps; 24 planted faults"
  },
  "outputs": {
   "plain": {
@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "saboteur_ii_sprites.nex",
-   "md5": "ed5f12fd8afb2777406e1def33fd4ec1"
+   "md5": "c593af0765a596a5b9fb25b1a87c93e5"
   }
  },
  "repro": [],
@@ -97,7 +97,7 @@
  "built_from": {
   "sources": "b57153991733ed23",
   "outputs": {
-   "sprites": "ed5f12fd8afb2777406e1def33fd4ec1"
+   "sprites": "c593af0765a596a5b9fb25b1a87c93e5"
   }
  }
 }

@@ -41,10 +41,14 @@ Techniques: none (A1: no eligible card; the renderer leaves the figure layers ou
 - Interrupts are on at every pass of the recording (11,244) and stay on: the page at slot 0 hands each one to the ROM's routine and comes back; the unit cases put an interrupt every 977 and 1,733 instructions into the hook, and the ROM's count must hold them all. So the hooks stay on the game's stack and leave IY alone.
 - What is in front: the foreground map cuts every figure with its own mask, codes from 228 on whole; scenery codes from 199 on hide figures (the game's stamps leave those cells out). Order: guards 1, flames, guards 2, heroine, thrown things and bats, glider and motorbike.
 - Tiles go to the half of the pattern memory that is not on show; the 64 sprites change in one run, below the play area when the time allows. At most 35 at once in the parts replayed.
-- Time: a figure's cell takes 2,398 to 3,925 T of the renderer (measured cell by cell), a foreground cell 628; the hook counts the cells in the maps and waits out what it does not use: 1.001 to 1.012 of the original's time in the parts replayed.
+- Two in one map: a room has at most two guards or pumas (from the 101 records' stretches of rooms: 238 rooms; 1 + 1 in 106, two in the same map in row 16, rooms 12 to 14, guards 99 and 100). There the original goes wrong: a map has one turned flag (0x9687, 0x9688), so the first guard's cells are turned as the second one's, and 0xAB13 writes empty cells too, so the later one wipes what it covers. The build keeps a record for each stamp (room for 4) with its own side and its flame, and draws each whole, the later one in front. Seen in 28 passes of the recording (frames 52,519-52,800 and 53,558-53,682). No option for the original's look: the pictures cannot scramble themselves.
+- Time: a figure's cell takes 2,398 to 3,925 T of the renderer (measured cell by cell), a foreground cell 628; the hook counts the drawn cells of the three maps, picture known or not, and waits out what it does not use: 1.0020 of the original's time over the whole recording.
+- R: the game draws its chances from it (LD A,R at 0x898C, 0x89C4, 0x8A57, 0x8B11, 0x8BE5). Every hook leaves it as the original has it: R read before and behind the renderer, and for each cell left out its fetches (61 or 93 a guard's, 39 or 71 hers, 82 one of glider or motorbike; 2 less at her colour, but not in a flame). An interrupt in a hook adds the ROM routine's own fetches, no more; in which pass it falls depends on time, so a run may still differ from the original's as two runs of the original do.
+- Operands the renderer writes in the loops left out (0x9C84, 0x9CC8, 0x9D5A, 0x9E38) get the original's last value.
 - New feature: Heroine, guards, pumas and bats have an outline
 - New feature: Motorbike and glider without blue squares round them
 - New feature: No red or yellow square on the puma's head
+- New feature: Two guards close together: both whole, not scrambled
 
 ## Look
 - Player colour: game ink 0, bright 0: black: the ink 0x9D34 is 0 in all 11,244 passes of the recording; under current the game gives her another ink each pass (2, 3, 5, 6 or 7), and red in the last flight: the build follows with a palette row each
@@ -56,9 +60,10 @@ Techniques: none (A1: no eligible card; the renderer leaves the figure layers ou
 - Visible colour cells: method: each cell a figure stands in, its dots or colour in the screen memory: build 0, original 15,974 of 15,975 in the parts replayed
 
 ## Pace
-- Pace start: 74-80:K; 130-136:S
+- Pace start: 74-80:K; 130-136:S; 300-306:SPACE
 - Pace keys: m,n
-- Pace pass: 9BD3
+- Pace pass: 0x90A3
+- Build's own bytes: 0x9E44-0x9E4C: written by 0x9C2D-0x9E0C; read by 0x9C5C-0x9DAF: the renderer's cell in hand, made anew for each cell; the figures are left out of it
 - The main loop has no HALT: it runs as fast as the renderer lets it; the hook's time above is its pace (at least 0.99 worked out).
 
 ## Patch plan (STANDARD 4-5)
@@ -99,6 +104,8 @@ pixels) placed on the cell grid, never at pixel positions.
 - [local: a verify that asks the game's stamps, not its maps alone] worked: the pictures' codes, place and side are taken from what goes into the stamp, must fill the maps cell for cell, and the maps on the bare scenery must be the original's screen; it found the heroine drawn while a room is still empty of her, the foreground table read two codes off, and outlines at the edge for figures wholly outside, each in one short run.
 - [local: interrupts kept through a page at slot 0] worked: the page's byte before 0x38 switches the ROM back in, so its routine runs on; its RET lands in the alt ROM image, which switches the page in again. No interrupt off, none lost; it asks for the game's own stack and an untouched IY.
 - [local: a figure in the foreground map] worked: its cells are blanked only while the renderer runs and put back, so nothing the game reads changes and no stamp needs a hook.
+- [local: one record a map for what the game stamps into it] failed: 28 passes of the whole recording had two guards in one map; the recording's parts replayed before had none. The game's own table gives the most a room can hold: count it there before sizing a list. Warning sign: a map or layer that several figures share.
+- [local: R kept when the renderer runs shorter] worked: fetches counted per cell left out, checked with an interrupt at every instruction of a pass; the first count missed a thrown thing in front of a flame against the sky, found by the recording, now a unit case.
 - [local: work before the renderer at the game's clock] failed: the 160 cells of the motorbike's rows were searched at 3.5 MHz: 1.072 of the original's time in its rooms; at 28 MHz 1.012.
 
 ## Friction
@@ -119,3 +126,4 @@ pixels) placed on the cell grid, never at pixel positions.
 - 2026-12-20 stage A1 (design, bulk): renderer 0x9BD3 and block writer 0xAB13/0xB734 proven; Chosen none (0 eligible cards).
 - 2026-12-20 stage B1 (bulk): sites table, render hook (alt ROM + state page), six figure stores NOPed; plain and sprite .nex boot OK; auto --quick 2000 PASSED.
 - 2026-12-27 rebuilt on the current rules: ready-made paintable pictures, glider and motorbike as sprites, outline as data, interrupts kept, time given back; 20 planted faults.
+- 2026-12-28 two guards in one map drawn whole, time counted from the maps, R and the left-out loops' operands as in the original; whole recording clean; 24 planted faults; start keys corrected (a key after the briefing).

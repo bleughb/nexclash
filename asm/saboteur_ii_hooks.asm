@@ -4,7 +4,8 @@
 ; foreground) into one cell. Here it leaves the three figure maps out, and glider and motorbike are taken out of the foreground map
 ; while it runs; behind it the figures of the pass go on show as ready-made pictures (pages of the .nex), cut where the foreground or
 ; a cell that hides figures stands before them. What the figures' cells took in the original is waited out. New room, menu and
-; cleared screen: sprites off.
+; cleared screen: sprites off. Two guards or pumas may stand in one map (three rooms): each keeps its own record and is drawn whole.
+; R leaves every hook as the original has it: the game draws its chances from it.
 ; The game runs with interrupts on: they stay on, the page at slot 0 hands each one to the ROM (isr). So the hooks keep to the
 ; game's own stack and leave IY and the second register set alone. Entries: free bytes of the 48K ROM (alt ROM image).
         DEVICE ZXSPECTRUMNEXT
@@ -28,6 +29,7 @@ HIDES   EQU 199                                 ; not-address: scenery codes fro
 SOLID   EQU 228                                 ; not-address: foreground codes from here on are solid
 FLAME   EQU 163                                 ; not-address: a flame's codes: 163 nozzle, 164 middle, 165 end
 FLAMES  EQU 10                                  ; not-address: cells of a flame
+FLAME_COLS EQU 25                               ; not-address: the game lays a flame's cell up to this count of columns
 THINGS  EQU 6                                   ; not-address: thrown things and bats at a time
 FIRST_THING EQU 210                             ; not-address: their first cell code
 THING_CODES EQU 16                              ; not-address
@@ -38,35 +40,67 @@ R_COL   EQU 4
 R_ROW   EQU 5
 R_FLAG  EQU 6                                   ; 0 as drawn, 1 turned round
 R_MAP   EQU 7                                   ; 0 guards 1, 1 guards 2, 2 heroine
+R_FIRE  EQU 8                                   ; the first cell of its flame (high byte 0xFF: none)
+REC     EQU 10                                  ; not-address: bytes of a record
+RECS    EQU 4                                   ; not-address: records a pass. The game's 101 guards keep to their stretch of rooms: never
+                                                ; more than two in one room, in three rooms both in the same map
+CELLS   EQU ROWS * COLS
+; R as the original leaves it (it draws its chances from it): instruction fetches, hooklib.r_check
+R_PASS  EQU 85                                   ; not-address: a count
+R_ROOM  EQU 6                                   ; not-address: a count
+R_STAMP EQU 103                                   ; not-address: a count
+R_FLAME EQU 104                                   ; not-address: a count
+R_CLEAR EQU 12                                   ; not-address: a count
+R_ISR   EQU 19                                   ; not-address: a count: the interrupt's way in and out, between the two readings
+R_ISR2  EQU 8                                   ; not-address: a count: the same, before and behind them
+R_FRONT EQU 82                                  ; not-address: a count: a cell of glider or motorbike in the foreground map
         INCLUDE "lib/hlib_speed.asm"
 
 ; =============================== entries, in the alt ROM image ===============================
         ORG ROM_ORG
 e_menu:
 neg_menu: nextreg 0x15,0x00
+        call r_clear
 v_menu: ld hl,0                                 ; operand: the game's own, stored by the build
         ret
 e_clear: nextreg 0x15,0x00
+        call r_clear
 v_clear: ld hl,0
         ret
 e_flash:
 neg_flash: nextreg 0x15,0x00
+        call r_clear
 v_flash: ld hl,0
+        ret
+; ---- R without what these three take more than the original's one instruction
+r_clear: push af
+        push bc
+        ld a,r
+        ld b,a
+        sub R_CLEAR
+        xor b
+        and 0x7F
+        xor b
+        ld r,a
+        pop bc
+        pop af
         ret
 ; ---- a new room is drawn whole, the maps of figures are empty
 e_room:
 neg_hide: nextreg 0x15,0x00
         nextreg 0x50,PG_HOOK
-        ld a,1
+        ld a,R_ROOM                             ; not 0; and the fetches of this way in
         ld (v_room),a
 ; ---- each pass: the scenery, then the figures
 e_pass: nextreg 0x50,PG_HOOK
         call h_before
         nextreg 0x50,0xFF
         call SITE_LOCAL_RENDER_ENTRY
+        push af
         nextreg 0x50,PG_HOOK
         call h_after
         nextreg 0x50,0xFF
+        pop af
         ret
 ; ---- a guard or puma is stamped into its map: HL = there, DE = picture, A = column, IX = the guard
 e_stamp: push af
@@ -98,6 +132,8 @@ code:   ds 0x34                                 ; not-address
 to_rom: nextreg 0x50,0xFF                       ; the next byte fetched is the ROM's at 0x38
         jp isr
 isr:    push af
+        ld a,r
+        ld (v_ir),a
         push hl
         ld hl,isr_back
         ex (sp),hl
@@ -105,28 +141,126 @@ isr:    push af
         jp to_rom
 isr_end: ld a,(v_slot1)
         nextreg 0x51,a
+        push hl                                 ; R goes on by what the ROM's routine took alone; the hook's sum gets the same
+        ld a,(v_ir)
+        ld l,a
+        ld a,r
+        ld h,a
+        sub l
+        sub R_ISR
+        ld l,a
+        ld a,(v_isr)
+        add a,l
+        ld (v_isr),a
+        ld a,(v_ir)
+        add a,l
+        sub R_ISR2
+        xor h
+        and 0x7F
+        xor h
+        ld r,a
+        pop hl
         pop af
         ret
 
+; R at the hook's start, kept; no interrupt in it yet (one that falls between the two is seen: once more). A and flags are lost
+        MACRO R_IN
+        xor a
+        ld (v_isr),a
+        ld a,r
+        ld (v_r0),a
+        ld a,(v_isr)
+        or a
+        jr z,.r_in
+        ld a,-8                                 ; not-address: the fetches of the second try
+        ld (v_isr),a
+        ld a,r
+        ld (v_r0),a
+.r_in:
+        ENDM
+
+; (at) = R less the interrupts' fetches in the hook so far: between two of these stand the renderer and the interrupts in it.
+; more: what a second try adds. A, BC and flags are lost
+        MACRO R_NOW at,more
+        ld a,(v_isr)
+        ld c,a
+        ld a,r
+        ld b,a
+        ld a,(v_isr)
+        cp c
+        jr z,.at
+        ld c,a
+        ld a,r
+        sub more
+        ld b,a
+.at:    ld a,b
+        sub c
+        ld (at),a
+        ENDM
+
+; R = as at the start and A more, and what the interrupts in the hook took: until none has come between
+r_out:  push hl
+        push bc
+        ld b,a
+.again: ld a,(v_isr)
+        ld c,a
+        add a,b
+        ld hl,v_r0
+        add a,(hl)
+        xor (hl)
+        and 0x7F
+        xor (hl)
+.neg_r: ld r,a
+        ld a,(v_isr)
+        cp c
+        jr nz,.again
+        pop bc
+        pop hl
+        ret
+neg_r   EQU r_out.neg_r
+
+; ---- a record for each guard or puma: two may stand in one map, where the second one's cells take the place of the first one's
 h_stamp: push bc
-        ld bc,SITE_LOCAL_LAYER_GUARD1
         push af
+        R_IN
+        ld c,l
+        ld b,h
+        ld a,(v_recs)
+.neg_recs: cp RECS
+        jr nc,.full
+        inc a
+        ld (v_recs),a
+        dec a
+        push de
+        ld d,a
+        ld e,REC
+        mul d,e
+        ld hl,recs
+        add hl,de
+        pop de
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        push hl
+        ld hl,SITE_LOCAL_LAYER_GUARD1
         ld a,(ix+9)
         rlca
         jr nc,.one
-        ld bc,SITE_LOCAL_LAYER_GUARD2
-        or a
-        sbc hl,bc
-        ld (r_guard2+R_PLACE),hl
-.neg_guard2: ld (r_guard2+R_PIC),de
-        ld hl,r_guard2+R_COL
-        jr .rest
-.one:   or a
-        sbc hl,bc
-        ld (r_guard1+R_PLACE),hl
-.neg_guard1: ld (r_guard1+R_PIC),de
-        ld hl,r_guard1+R_COL
-.rest:  pop af
+        ld hl,SITE_LOCAL_LAYER_GUARD2
+.one:   ld a,c
+        sub l
+        ld c,a
+        ld a,b
+        sbc a,h
+        ld b,a
+        pop hl
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        inc hl
+        pop af
+        push af
         ld (hl),a
         inc hl
         ld a,(ix+9)
@@ -135,34 +269,44 @@ h_stamp: push bc
         inc hl
         ld a,(SITE_LOCAL_MIRROR_FLAG)
         ld (hl),a
+        inc hl
+        ld a,(ix+9)
+        rlca
+        and 1
+        ld (hl),a
+        inc hl
+        ld bc,(v_fire)
+        ld (hl),c
+        inc hl
+        ld (hl),b
+.full:  ld a,0xFF
+        ld (v_fire+1),a
+        ld a,R_STAMP
+        call r_out
+        pop af
         pop bc
         ret
+neg_recs EQU h_stamp.neg_recs
 
-neg_guard2 EQU h_stamp.neg_guard2
-neg_guard1 EQU h_stamp.neg_guard1
-
+; ---- the flame of the guard whose stamp comes next
 h_flame: push bc
+        R_IN
         ld bc,SITE_LOCAL_LAYER_GUARD1
         or a
         sbc hl,bc
+        ld (v_fire),hl
+        ld a,R_FLAME
+        call r_out
         pop bc
-        ld a,(v_flames)
-        cp 2
-        ret nc
-        inc a
-        ld (v_flames),a
-        dec a
-        ld a,(SITE_LOCAL_MIRROR_FLAG)
-        jr nz,.two
-        ld (v_flame1),hl
-        ld (v_flame1+2),a
-        ret
-.two:   ld (v_flame2),hl
-        ld (v_flame2+2),a
         ret
 
 ; ---- glider and motorbike stand in the foreground map: out of it while the renderer runs. The rooms that have them are known.
-h_before: xor a
+h_before: R_IN
+        call take_out
+        R_NOW v_r1,2                            ; not-address: a count
+        ret
+
+take_out: xor a
         ld (v_front),a
         ld (v_fronts),a
         ld hl,(SITE_LOCAL_ROOM)
@@ -239,10 +383,10 @@ h_before: xor a
         HLIB_SPEED_OUT_A v_speed
         ret
 
-neg_front EQU h_before.neg_front
+neg_front EQU take_out.neg_front
 
-h_after: push af
-        push bc
+h_after: push bc
+        R_NOW v_r2,7                            ; not-address: a count
         push de
         push hl
         push ix
@@ -256,6 +400,15 @@ h_after: push af
         ld e,T_FRONT
         mul d,e
         ld (v_time),de
+        ld a,(v_fronts)
+        ld d,a
+        ld e,R_FRONT
+        mul d,e
+        ld a,e
+        ld (v_rskip),a
+        ld a,(v_room)
+        or a
+        call z,tally                            ; a new room: no figure is in the maps yet
         call draw
         ld a,(v_front)
         or a
@@ -273,10 +426,16 @@ h_after: push af
 .s:     srl h
         rr l
         djnz .s
-        ld a,h
-        or l
-        jr z,.z
-        dec hl                                  ; what the hooks before this one took
+        ld a,(v_recs)                           ; less what the hooks take outside the wait: four lines, and four a stamp
+        add a,a
+        add a,a
+        add a,4
+        ld e,a
+        ld d,0
+        or a
+        sbc hl,de
+        jr nc,.z
+        ld hl,0
 .z:     ld (v_lines),hl
 .beam:  call tick                               ; HL = the line now
         ld de,-BELOW
@@ -292,17 +451,25 @@ h_after: push af
         call over
 .neg_time: jr c,.rest
         xor a                                   ; the next pass stamps its own
-        ld (r_guard1+R_PIC+1),a
-        ld (r_guard2+R_PIC+1),a
-        ld (v_flames),a
-        ld (v_room),a
+        ld (v_recs),a
         HLIB_SPEED_OUT_A v_speed
+        ld bc,(v_room)                          ; C
+        xor a
+        ld (v_room),a
+        ld a,(v_r2)                             ; the renderer's fetches, and those it left out
+        ld hl,v_r1
+        sub (hl)
+        ld hl,v_rskip
+.neg_skip: add a,(hl)
+        sub c
+        add a,R_PASS
+        call r_out
         pop ix
         pop hl
         pop de
         pop bc
-        pop af
         ret
+neg_skip EQU h_after.neg_skip
 neg_time EQU h_after.neg_time
 neg_keep EQU h_after.neg_keep
 
@@ -367,11 +534,29 @@ draw:   ld a,(v_half)
         ld a,(v_room)
         or a
         jr nz,.front                            ; she is not in the maps yet
-        ld ix,r_guard1
-        call figure
-.neg_flames: call flames
-        ld ix,r_guard2
-        call figure
+        xor a                                   ; the guards of the map behind, then those of the other
+.map:   ld (v_map),a
+        ld a,(v_recs)
+        or a
+        jr z,.next
+        ld b,a
+        ld ix,recs                              ; in the order of their stamps
+.g:     push bc
+        push ix
+        ld a,(v_map)
+        cp (ix+R_MAP)
+.neg_guards: call z,figure
+        pop ix
+        ld a,(v_map)
+        or a
+.neg_flames: call z,flame
+        ld de,REC
+        add ix,de
+        pop bc
+        djnz .g
+.next:  ld a,(v_map)
+        xor 1
+        jr nz,.map
         ld hl,(SITE_LOCAL_PLAYER_PICTURE)
         ld (r_player+R_PIC),hl
         ld hl,(SITE_LOCAL_PLAYER_PLACE)
@@ -415,6 +600,7 @@ draw:   ld a,(v_half)
         ret
 neg_half EQU draw.neg_half
 neg_flames EQU draw.neg_flames
+neg_guards EQU draw.neg_guards
 neg_ink EQU draw.neg_ink
 neg_player EQU draw.neg_player
 neg_things EQU draw.neg_things
@@ -479,95 +665,282 @@ neg_turn: jr z,.l
         ld (v_col),a
         ld a,(ix+R_ROW)
         ld (v_line0),a
-        call count
-        ld a,c
-        or a
+        call shows
         jp nz,picture
         ret                                     ; wholly outside or hidden
 
-; the figure's cells in its map, for the time they took: IX = record, HL = list
-count:  ld a,(hl)
-        ld b,a                                  ; rows
+; Z: none of the figure's cells is on the map: outside it, hidden, or (heroine) not stamped. IX = record, HL = list
+shows:  ld b,(hl)                               ; rows
         inc hl
-        ld a,(hl)
-        ld (.cols+1),a
-        ld a,(ix+R_MAP)
-        add a,a
-        ld hl,maps
-        add hl,a
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a
+        ld c,(hl)
+        ld l,(ix+R_PIC)
+        ld h,(ix+R_PIC+1)
         ld de,(v_place)
-        add hl,de
-        ld c,0
         ld a,(v_line0)
-        ld d,a
-.row:   ld a,d
-        cp ROWS
-        jr nc,.out
-        push hl
-.cols:  ld e,0
-.x:     ld a,(hl)
-        inc a
-        jr z,.e
-        inc c
-.e:     inc hl
-        dec e
-        jr nz,.x
-        pop hl
-.out:   ld a,COLS
-        add hl,a
-        inc d
-        djnz .row
-        ld a,(ix+R_MAP)                         ; eighths of a line a cell: by map, and more when turned round
-        add a,a
+        ld (v_sy),a
+.row:   push bc
+        push de
+        ld a,(v_col)
+        ld b,a
         bit 0,(ix+R_FLAG)
-        jr z,.t
+        jr z,.x
+        ld a,c                                  ; turned round: from its last column back
+        dec a
+        add de,a
+        add a,b
+        ld b,a
+.x:     ld a,(hl)
+        inc hl
         inc a
-.t:     ld hl,cost
-        add hl,a
-        ld e,(hl)
-        ld d,c
-        jp more
+        jr z,.n
+        ld a,b
+        cp COLS
+        jr nc,.n
+        ld a,(v_sy)
+        cp ROWS
+        jr nc,.n
+        push hl
+        ld hl,SITE_LOCAL_LAYER_BACK
+        bit 1,(ix+R_MAP)
+        jr z,.b
+        ld hl,SITE_LOCAL_LAYER_PLAYER
+.b:     add hl,de
+        ld a,(hl)
+        pop hl
+        jr nz,.girl
+        cp HIDES
+        jr nc,.n
+.yes:   pop de
+        pop bc
+        or 1
+        ret
+.girl:  inc a
+        jr nz,.yes
+.n:     bit 0,(ix+R_FLAG)
+        jr nz,.d
+        inc de
+        inc b
+        jr .e
+.d:     dec de
+        dec b
+.e:     dec c
+        jr nz,.x
+        pop de
+        pop bc
+        ld a,COLS
+        add de,a
+        ld a,(v_sy)
+        inc a
+        ld (v_sy),a
+        djnz .row
+        xor a
+        ret
 
-; D cells of E eighths of a line
-more:   mul d,e
+; ---- what the renderer left out: the cells it draws this pass that hold a figure, map by map, whether a picture is known or not.
+; Their time goes into v_time, their fetches into v_rskip
+tally:  xor a
+        ld (v_shock),a
+        ld hl,SITE_LOCAL_CELL_FLAGS
+        ld de,0                                 ; D guards 1, E guards 2, B heroine
+        ld bc,CELLS / 16
+        xor a
+.u:     REPT 16
+        cp (hl)
+        call nz,.cell                           ; A stays 0
+        inc hl
+        ENDR
+        dec c
+        jp nz,.u
+        push de
+        push de
+        push bc                                 ; operands the loops left out write as they go: as the last cell of each map leaves them
+        push de
+        ld hl,0
+        ld (v_best),hl
+        ld a,d
+        or a
+        jr z,.e1
+        ld hl,(v_end)
+        ld de,SITE_LOCAL_LAYER_GUARD1
+        ld bc,SITE_LOCAL_TILES_GUARD + 7        ; not-address: a cell's last line
+        ld a,(SITE_LOCAL_MIRROR_GUARD1)
+        call .end
+.neg_end: ld (SITE_LOCAL_MASK_BYTE1),a
+.e1:    pop de
+        ld a,e
+        or a
+        jr z,.e2
+        ld hl,(v_end+2)
+        ld de,SITE_LOCAL_LAYER_GUARD2
+        ld bc,SITE_LOCAL_TILES_GUARD + 7        ; not-address: a cell's last line
+        ld a,(SITE_LOCAL_MIRROR_GUARD2)
+        call .end
+        ld (SITE_LOCAL_MASK_BYTE2),a
+.e2:    pop bc
+        ld a,b
+        or a
+        jr z,.e3
+        push bc
+        ld hl,(v_end+4)
+        ld de,SITE_LOCAL_LAYER_PLAYER
+        ld bc,SITE_LOCAL_TILES_PLAYER + 7       ; not-address: a cell's last line
+        ld a,(SITE_LOCAL_MIRROR_FLAG)
+        call .end
+        ld (SITE_LOCAL_MASK_BYTE3),a
+        pop bc
+.e3:
+        ld a,(v_shock)                          ; the colour site: three NOPs for one LD, not reached where she stands in a flame
+        sub b
+        add a,a
+        ld hl,v_rskip
+        add a,(hl)
+        ld (hl),a
+        ld a,(SITE_LOCAL_MIRROR_FLAG)
+        ld c,4                                  ; not-address: her place in the tables
+        call .add
+        pop bc
+        ld a,(SITE_LOCAL_MIRROR_GUARD1)
+        ld c,0
+        call .add
+        pop bc
+        ld b,c
+        ld a,(SITE_LOCAL_MIRROR_GUARD2)
+        ld c,2
+.add:   or a                                    ; B cells, A the map's flag
+        jr z,.t
+        inc c
+.t:     ld a,c
+        ld hl,cost
+        add hl,a
+        ld d,b
+        ld e,(hl)
+        mul d,e
+        ld a,rcost - cost
+        add hl,a
+        ld a,(hl)
         ld hl,(v_time)
         add hl,de
         ld (v_time),hl
+        ld d,b
+        ld e,a
+        mul d,e
+        ld a,(v_rskip)
+        add a,e
+        ld (v_rskip),a
         ret
-
-; ---- flames: up to ten cells from their place, each one the map holds
-flames: ld a,(v_flames)
-        or a
-        ret z
-        ld hl,(v_flame1)
-        ld a,(v_flame1+2)
-        call .one
-        ld a,(v_flames)
-        dec a
-        ret z
-        ld hl,(v_flame2)
-        ld a,(v_flame2+2)
-.one:   ld (v_fflag),a
-        ld b,FLAMES
-.c:     push bc
-        push hl
-        ld (v_place),hl
-        ld de,SITE_LOCAL_LAYER_GUARD1
-        add hl,de
+.end:   push af                                 ; HL = the last cell of the map DE, BC = the last line of cell 0, A = turned
         ld a,(hl)
+        or a
+        sbc hl,de
+        ld d,a
+        ld e,8
+        mul d,e
+        ex de,hl
+        add hl,bc
+        ld c,(hl)
+        pop af
+        or a
+        jr z,.f
+        ld hl,(v_best)
+        or a
+        sbc hl,de
+        jr z,.last
+        jr nc,.f                                ; an earlier map's cell came later
+.last:  ld (v_best),de
+        ld a,c
+        ld (SITE_LOCAL_MIRROR_BYTE),a
+.f:     ld a,c
+        ret
+.cell:  push hl
+        add hl,SITE_LOCAL_LAYER_PLAYER - SITE_LOCAL_CELL_FLAGS
+        ld a,(hl)
+        add hl,CELLS
+        and (hl)
+        add hl,CELLS
+        and (hl)
+        inc a
+        jr nz,.some
+        pop hl
+        ret                                     ; A = 0
+.some:  add hl,-2 * CELLS
+        ld a,(hl)
+        cp 0xFF
+        jr z,.n3
+        inc b
+        ld (v_end+4),hl
+.n3:    add hl,CELLS                            ; the next map
+        inc a                                   ; Z: she is not here
+        ld a,(hl)
+        jr z,.n4
         sub FLAME
         cp 3
+        jr nc,.n4
+        push hl
+        add hl,-CELLS
+        ld a,(hl)
+        add hl,SITE_LOCAL_LAYER_BACK - SITE_LOCAL_LAYER_PLAYER
+        sub FIRST_THING                         ; a thing against the night sky is white: past the flame's test
+        cp 14                                   ; not-address: codes of thrown things, four in the middle are none
+        jr nc,.in
+        sub 4
+        cp 4
+        jr c,.in
+        ld a,(hl)
+        dec a                                   ; the sky's code is 1
+        jr z,.sky
+.in:    ld a,(v_shock)
+        inc a
+        ld (v_shock),a
+.sky:   pop hl
+.n4:    ld a,(hl)
+        inc a
+        jr z,.n1
+        inc d
+        ld (v_end),hl
+.n1:    add hl,CELLS
+        ld a,(hl)
+        inc a
+        jr z,.n2
+        inc e
+        ld (v_end+2),hl
+.n2:    pop hl
+        xor a
+        ret
+
+neg_end EQU tally.neg_end
+
+; ---- a guard's flame, as the game's own loop lays it: ten cells from its place, up to the first that hides. IX = his record
+flame:  ld a,(ix+R_FIRE+1)
+        inc a
+        ret z
+        ld e,(ix+R_FIRE)
+        ld d,(ix+R_FIRE+1)
+        ld c,(ix+R_COL)
+        dec c                                   ; the game's own count of columns
+        ld b,FLAMES
+.c:     ld a,c
+        cp FLAME_COLS
         jr nc,.none
-        add a,a
-        ld c,a
-        ld a,(v_fflag)
-        rrca
-        ld a,c
-        jr nc,.f
+        ld hl,SITE_LOCAL_LAYER_BACK
+        add hl,de
+        ld a,(hl)
+        cp HIDES
+        ret nc
+        push bc
+        push de
+        push ix
+        ld (v_place),de
+        ld a,b                                  ; nozzle, eight times the middle, end
+        cp FLAMES
+        ld c,0
+        jr z,.k
+        ld c,2
+        dec a
+        jr nz,.k
+        ld c,4
+.k:     ld a,c
+        bit 0,(ix+R_FLAG)
+        jr z,.f
         add a,6                                 ; not-address: three lists turned round follow
 .f:     ld c,a
         ld a,(SITE_LOCAL_FLASH_COLOUR)          ; red and yellow by turns: a palette row each
@@ -577,24 +950,17 @@ flames: ld a,(v_flames)
         add a,12                                ; not-address: the yellow one's lists
 .r:     ld hl,t_flame
         call cell
-        ld a,(v_fflag)
-        rrca
-        ld a,0
-        rla
-        ld hl,cost
-        add hl,a
-        ld e,(hl)
-        ld d,1
-        call more
-.none:  pop hl
+        pop ix
+        pop de
         pop bc
-        ld a,(v_fflag)
-        rrca
-        jr c,.d
-        inc hl
-        inc hl
-.d:     dec hl
-        djnz .c
+.none:  bit 0,(ix+R_FLAG)
+        jr nz,.d
+        inc de
+        inc c
+        jr .e
+.d:     dec de
+        dec c
+.e:     djnz .c
         ret
 
 ; ---- thrown things and bats, each one the heroine's map holds
@@ -626,14 +992,6 @@ things: ld ix,SITE_LOCAL_THINGS
         push ix
         call cell
         pop ix
-        ld a,(SITE_LOCAL_MIRROR_FLAG)
-        and 1
-        or 4
-        ld hl,cost
-        add hl,a
-        ld e,(hl)
-        ld d,1
-        call more
 .none:  ld de,7                                 ; not-address: bytes a thing
         add ix,de
         pop bc
@@ -950,19 +1308,27 @@ flip:   ld bc,HW_PORT_SPRITE_SLOT
         nextreg 0x15,SPR_ON
         ret
 
-; pic, place, column, row, flag, map
-r_guard1: db 0,0,0,0,0,0,0,0
-r_guard2: db 0,0,0,0,0,0,0,1
-r_player: db 0,0,0,0,0,0,0,2
-maps:   dw SITE_LOCAL_LAYER_GUARD1,SITE_LOCAL_LAYER_GUARD2,SITE_LOCAL_LAYER_PLAYER
+; pic, place, column, row, flag, map, flame
+recs:   ds REC * RECS                           ; this pass's guards and pumas
+r_player: db 0,0,0,0,0,0,0,2,0,0xFF
 cost:   ds 6                                    ; eighths of a line a cell: each map as drawn, turned round (the build stores them)
+rcost:  ds 6                                    ; its instruction fetches, the same way (the build stores them)
 inks:   ds 8                                    ; ink -> palette row x 16 of a heroine in it, 0 = her own (the build stores them)
 T_FRONT EQU 22                                  ; not-address: eighths of a line a cell of the foreground
-v_flame1: db 0,0,0
-v_flame2: db 0,0,0
-v_flames: db 0
+v_recs: db 0
+v_fire: dw 0xFFFF                               ; the flame just laid: its guard's stamp follows
+v_map:  db 0
+v_sy:   db 0
+v_shock: db 0                                   ; cells she shares with a flame
+v_rskip: db 0
+v_end:  dw 0,0,0                                ; the last cell of each map, guards 1, guards 2, heroine
+v_best: dw 0
+v_r0:   db 0                                    ; R at the hook's start, before and behind the renderer, at an interrupt
+v_r1:   db 0
+v_r2:   db 0
+v_ir:   db 0
+v_isr:  db 0                                    ; fetches of the interrupts in the hook
 v_room: db 0                                    ; not 0: a new room is drawn whole
-v_fflag: db 0
 v_front: db 0                                   ; 0 none, 1 glider or motorbike with its rider, 2 motorbike standing
 v_fronts: db 0
 v_fix:  dw 0
