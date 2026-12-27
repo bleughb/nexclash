@@ -5723,6 +5723,35 @@ def _nexload_row(ctx, nexes):
                 '' if new else ' (released as it is: cure it in the next version)'))
 
 
+def _paging_row(ctx, nexes):
+    """-> (FAIL | WARN, line) or None. A 128K game's builds run a short while from the start (the notes' Pace start /
+    Pace keys): a paging write a 128K and a Next take differently (nextboot.paging_trap) is a FAIL, for a build
+    byte-identical to the released one a warning."""
+    if not _is128(ctx):
+        return None
+    sys.path.insert(0, ROOT)
+    from nexclash import pacerun, pagingrun, simrun, z80tonex
+    start, keys, _ = _pace_inputs(ctx)
+    text = pacerun.start_keys(start or '')
+    after = max([(b if b is not None else a) + 1 for a, b, _ in simrun.parse_keys(text)] or [0])
+    sched = pacerun.schedule(text, pacerun.default_held(keys) if keys is None else _held(keys) or [], after)
+    pc = z80tonex.Z80Snapshot(build_snapshot(ctx)).pc
+    released = _released_md5s(ctx['slug'])
+    bad, new, unrun = [], False, []
+    for p in nexes:
+        traps, stopped = pagingrun.paging_run(p, pc, keys=sched, held_from=after)
+        name = os.path.basename(p)
+        if traps:
+            bad.append('%s: %s' % (name, pagingrun.paging_line(traps)))
+            new = new or released.get(name) != hashlib.md5(open(p, 'rb').read()).hexdigest()
+        elif stopped:
+            unrun.append('%s (%s)' % (name, stopped))
+    if bad:
+        return 'FAIL' if new else 'WARN', ('%s: send the write to 0x7FFD from a hook%s' % (
+            ' | '.join(bad), '' if new else ' (released as it is: cure it in the next version)'))
+    return ('WARN', 'not judged: the start test stopped early for ' + ', '.join(unrun)) if unrun else None
+
+
 def cmd_precheck(a, stages):
     """Free, never counted: the steps of B2's `check` that judge the build, on FOLDER/out's build with the same inputs: the
     dry runs (the pace inputs reach play in the simulator), a short JNext reach probe of every .nex (did play start with the
@@ -5798,6 +5827,12 @@ def cmd_precheck(a, stages):
             got = ('WARN', 'could not be measured: %s' % str(e)[:200])
         if got:
             put('NEXLOAD', *got)
+        try:
+            got = _paging_row(ctx, nexes)
+        except (Exception, SystemExit) as e:        # noqa: BLE001
+            got = ('WARN', 'could not be measured: %s' % str(e)[:200])
+        if got:
+            put('128K paging', *got)
     if stopped():
         print('PRECHECK STOP: nothing after this can make these pass. Fix every FAIL line above, then run precheck again '
               '(--anyway runs the rest now)')
@@ -7341,6 +7376,24 @@ def selfcheck_precheck():
             want(code == 0 and 'PRECHECK WARN NEXLOAD: ' in out, 'the released build was turned red: %s' % out[-900:])
         finally:
             globals()['_nexload_used'], globals()['_released_md5s'] = used_keep, rel_keep
+        # 128K paging: a write a Next takes otherwise is a FAIL for a new build, a warning for the released one
+        row_keep, rel_keep = globals()['_is128'], globals()['_released_md5s']
+        from nexclash import pagingrun, z80tonex
+        run_keep, snap_keep = pagingrun.paging_run, z80tonex.Z80Snapshot
+        try:
+            globals()['_is128'] = lambda c: True
+            pagingrun.paging_run = lambda *a_, **k_: ([('paging port 0x1nFD: planted', 0x13, 0x9000)], None)
+            z80tonex.Z80Snapshot = lambda p: argparse.Namespace(pc=0x8000)
+            code, out = go('precheck')
+            want(code == 1 and 'PRECHECK FAIL 128K paging: ' in out and '0x1nFD' in out,
+                 'a paging write the Next takes otherwise was not a FAIL: %s' % out[-900:])
+            globals()['_released_md5s'] = lambda s: {'zed_sprites.nex': hashlib.md5(b'sprites').hexdigest(),
+                                                     'zed.nex': hashlib.md5(b'plain').hexdigest()}
+            code, out = go('precheck')
+            want('PRECHECK WARN 128K paging: ' in out, 'the released 128K build was turned red: %s' % out[-900:])
+        finally:
+            globals()['_is128'], globals()['_released_md5s'] = row_keep, rel_keep
+            pagingrun.paging_run, z80tonex.Z80Snapshot = run_keep, snap_keep
         # the divergence check runs here too, after the pace: a hook side effect fails the precheck, an unproven one warns; neither
         # writes the notes nor counts (la_corona_encantada: a passing precheck, then a counted attempt)
         from nexclash import divergence

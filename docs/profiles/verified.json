@@ -1160,6 +1160,42 @@
     }
    ]
   },
+  "dc8b7175fe4eedb2e464e87e4c4d781d": {
+   "game": "Barbarian II: The Dungeon of Drax (128K)",
+   "doc": "barbarian_ii_the_dungeon_of_drax.md",
+   "nex": {
+    "plain": "9517583aacb8e59245df65ce94ddb696",
+    "sprites": "c0a8af990aa43e483e792e6654468e20"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "barbarian_ii_the_dungeon_of_drax",
+     "game": "Barbarian II: The Dungeon of Drax (128K)",
+     "doc": "barbarian_ii_the_dungeon_of_drax.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9517583aacb8e59245df65ce94ddb696",
+      "sprites": "c0a8af990aa43e483e792e6654468e20"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "date": "2026-12-27"
+     }
+    }
+   ]
+  },
   "7958abbaea66f9e9622803929099d7f6": {
    "game": "Barbarian: The Ultimate Warrior",
    "doc": "barbarian_the_ultimate_warrior.md",
@@ -6076,6 +6112,42 @@
     }
    ]
   },
+  "e2a775c6c56256c665c4ba1c03fb488a": {
+   "game": "Hydrofool (128K)",
+   "doc": "hydrofool.md",
+   "nex": {
+    "plain": "b3280595480d7a8ad4f1fc779c921158",
+    "sprites": "e8331b8a0a01aeb72864920395cab37e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0037,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "hydrofool",
+     "game": "Hydrofool (128K)",
+     "doc": "hydrofool.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b3280595480d7a8ad4f1fc779c921158",
+      "sprites": "e8331b8a0a01aeb72864920395cab37e"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0037,
+      "date": "2026-12-27"
+     }
+    }
+   ]
+  },
   "744a9304515fb959cc2cc2abdef7eb80": {
    "game": "Hysteria",
    "doc": "hysteria.md",
@@ -6446,6 +6518,46 @@
      "mark": "beta",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "ee5dbe762779c1ee0e9923d7bddc8620": {
+   "game": "Jason's Gem (48K)",
+   "doc": "jasons_gem.md",
+   "nex": {
+    "plain": "ca7b36aa5c32e498f340b6fc77034aa6",
+    "sprites": "b23128d8bd3458cf75a1fa4b3662bd74",
+    "nooutline": "e49a78179c97c34ac4fef37c55fc6fa0",
+    "seethrough": "b99a4671816a921d8f2114fb9d9fe6f4"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "jasons_gem",
+     "game": "Jason's Gem (48K)",
+     "doc": "jasons_gem.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ca7b36aa5c32e498f340b6fc77034aa6",
+      "sprites": "b23128d8bd3458cf75a1fa4b3662bd74",
+      "nooutline": "e49a78179c97c34ac4fef37c55fc6fa0",
+      "seethrough": "b99a4671816a921d8f2114fb9d9fe6f4"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-28"
      }
     }
    ]
@@ -8661,6 +8773,42 @@
    ],
    "edition_of": "olli_and_lissa_3"
   },
+  "1656c0c38cd836021ca35b96806e6097": {
+   "game": "Operation Wolf (128K)",
+   "doc": "operation_wolf.md",
+   "nex": {
+    "plain": "680ca40bd823ef78bb07c6e233295b2e",
+    "sprites": "ac145e3f23c4eb9d45a44a49f688dd3a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0097,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "operation_wolf",
+     "game": "Operation Wolf (128K)",
+     "doc": "operation_wolf.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "680ca40bd823ef78bb07c6e233295b2e",
+      "sprites": "ac145e3f23c4eb9d45a44a49f688dd3a"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0097,
+      "date": "2026-12-27"
+     }
+    }
+   ]
+  },
   "e9cb908bc86661ff81732665741393cc": {
    "game": "Pac-Mania (128K)",
    "doc": "pac_mania.md",
@@ -10017,6 +10165,42 @@
    ],
    "editions": [
     "robocop_edca7328"
+   ]
+  },
+  "8a979e3bf3762ab279af70191479f455": {
+   "game": "RoboCop 2 (128K)",
+   "doc": "robocop_2.md",
+   "nex": {
+    "plain": "212fa87baf01cb5d262adccedbab1730",
+    "sprites": "d4c4a5d412b21e9daec4c7096e6d8cf0"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "robocop_2",
+     "game": "RoboCop 2 (128K)",
+     "doc": "robocop_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "212fa87baf01cb5d262adccedbab1730",
+      "sprites": "d4c4a5d412b21e9daec4c7096e6d8cf0"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-27"
+     }
+    }
    ]
   },
   "ca7328a9629792941b496d38d246209c": {
@@ -11648,6 +11832,42 @@
      "mark": "bronze",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "8a87ff9640a4af9a666d53ab354f6747": {
+   "game": "The Sentinel (48K)",
+   "doc": "the_sentinel.md",
+   "nex": {
+    "plain": "f8aad438c88a943ad87bdcc47c4b0e32",
+    "sprites": "cf71ddea86c7e47e57f5a482cf88a697"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9881 of the original's speed",
+    "pace": 0.9881,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "the_sentinel",
+     "game": "The Sentinel (48K)",
+     "doc": "the_sentinel.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f8aad438c88a943ad87bdcc47c4b0e32",
+      "sprites": "cf71ddea86c7e47e57f5a482cf88a697"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9881 of the original's speed",
+      "pace": 0.9881,
+      "date": "2026-12-28"
      }
     }
    ]
