@@ -147,11 +147,62 @@ def headings():
 CONTRACT = ('auto', 'verify', 'unit_tests', 'load_profile', 'CMP')     # docs/ENGINE_CONTRACT.md REQUIRED
 
 
-def engine_contract():
+def unwritten(records=None):
+    """Engines a sites table registers before their module is written (stage B1 asks for the table first) and no record
+    uses yet -> their names: a warning line, not a check of a file that is not there."""
+    gone = {m for m, _ in _engines() if not os.path.exists(os.path.join(ROOT, 'nexclash', m + '.py'))}
+    if gone and records is None:
+        from nexclash import records as R
+        records = R.all_records()
+    return gone - {r.get('engine') for r in records or ()}
+
+
+def unwritten_selfcheck():
+    """Planted: a registered name with no module stops no engine check; with a record that uses it, it fails as any engine."""
+    global _engines
+    real, name = _engines, 'no_such_engine_planted'
+    rows = real()
+    _engines = lambda: rows + ((name, None),)                                                   # noqa: E731
+    try:
+        ok = (unwritten([]) == {name} and unwritten([{'engine': name}]) == set()
+              and name not in str(engine_contract([])) + str(auto_contract()) and name in str(engine_contract([{'engine': name}])))
+    except OSError as e:
+        ok = False and e
+    finally:
+        _engines = real
+    return [] if ok else ['unwritten engine self-check failed']
+
+
+ROOM_LINE = re.compile(r'(docs/techniques/[\w.-]+\.md): (\d+) words > (\d+)')
+
+
+def room_left(line, main_words):
+    """A card over its budget: the line with the words origin/main's card holds and the room a branch has, so two open pull
+    requests that each fit alone are read as such. main_words(path) -> words of its body there, or None."""
+    m = ROOM_LINE.search(line)
+    had = main_words(m.group(1)) if m else None
+    if had is None:
+        return line
+    return '%s; origin/main holds %d, so this branch has room for %d more: merge it first, then shorten' % (line, had, max(0, int(m.group(3)) - had))
+
+
+def _main_words(path):
+    import techindex
+    r = subprocess.run(['git', 'show', 'origin/main:' + path], cwd=ROOT, capture_output=True, text=True, encoding='utf-8')
+    try:
+        return len(techindex._meta(r.stdout)[1].split()) if not r.returncode else None
+    except ValueError:
+        return None
+
+
+def engine_contract(records=None):
     """docs/ENGINE_CONTRACT.md REQUIRED names in every module of nexclash/engines.py (read, not imported)."""
     out = collections.defaultdict(list)
     defs = module_names()                                # once: it parses every module (was once per engine, 90 s)
+    planned = unwritten(records)
     for mod, det in _engines():
+        if mod in planned:
+            continue
         names = defs.get(mod, set())
         miss = [x for x in ((det,) if det else ()) + CONTRACT if x not in (names, defs.get('detectors', set()))[x == det]]
         if miss:
@@ -176,6 +227,8 @@ def auto_contract():
     (without it a lost sync is a warning and the run passes on the frames before it)."""
     out = collections.defaultdict(list)
     for mod in sorted({m for m, _ in _engines()}):
+        if not os.path.exists(os.path.join(ROOT, 'nexclash', mod + '.py')):
+            continue                                        # engine_contract says so where a record uses it
         src = open(os.path.join(ROOT, 'nexclash', mod + '.py'), encoding='utf-8').read()
         calls = _facts(os.path.join(ROOT, 'nexclash', mod + '.py'))['calls']     # top-level function -> its call names
         c = set(calls.get('auto', ()))
@@ -289,7 +342,7 @@ def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=bo
     if records is None:
         from nexclash import records as R
         records = R.all_records()
-    engines = sorted({m for m, _ in _engines()}) if engines is None else engines
+    engines = sorted({m for m, _ in _engines()} - unwritten(records)) if engines is None else engines
     defs = module_names() if defs is None else defs
     if legacy is None:
         d = json.load(open(os.path.join(ROOT, PAINT_LEGACY), encoding='utf-8'))
@@ -670,6 +723,10 @@ def main():
                     warn['path does not exist'].append('%s  %s' % (loc, p))
     for k, v in engine_contract().items():
         fail[k].extend(v)
+    if unwritten():
+        warn['registered sites table, its engine not written yet'].extend('nexclash/%s.py' % m for m in sorted(unwritten()))
+    if unwritten_selfcheck():
+        fail['engine contract: unwritten engine self-check'].extend(unwritten_selfcheck())
     cf, cw, cs = colour_rule_notes()
     key = 'notes read the figure colour from the screen (owner rule 2026-12-22, doccheck.colour_rule_notes)'
     fail[key].extend(cf + colour_rule_selfcheck())
@@ -727,7 +784,9 @@ def main():
         fail['generated views out of date: run `python -m nexclash.records views`'].extend(v.replace(os.sep, '/') for v in views)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import techindex                      # technique cards, predicates, recipes (docs/techniques/STANDARD.md)
-    fail['technique cards / recipes (python tools/techindex.py)'].extend(techindex.check())
+    fail['technique cards / recipes (python tools/techindex.py)'].extend(room_left(x, _main_words) for x in techindex.check())
+    if room_left('docs/techniques/a.md: 610 words > 600 (size budget)', lambda p: 580).count('room for 20 more') != 1:
+        fail['technique cards / recipes (python tools/techindex.py)'].append('tools/doccheck.py room_left self-check failed')
     if not fail['technique cards / recipes (python tools/techindex.py)']:
         del fail['technique cards / recipes (python tools/techindex.py)']
     import knowledge                      # records' predicate values, docs/risks.json, the export (tools/knowledge.py)
