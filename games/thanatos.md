@@ -8,7 +8,6 @@ Stage: engine rebuilt 2026-12-28 (Layer 2 pictures); the counted whole verify, b
 ## Snapshot and start (0b)
 128K file, bank 0 at 0xC000, 7FFD never written in play. IM 2: the vector's JR reads 0x0000 (0xF3 in the ROM and in every page the hooks map there). 
 - Pace start: 90-100:ENTER; 142-152:ENTER; 200-210:ENTER; 259-269:2; 370-380:N; 574-584:Z; 600-610:Q; 614-624:A; 657-667:O; 675-685:P; 717-727:SPACE; 788-798:4
-- Figure mask: dragon frame all 20,28-125,49 body: single dots of the dotted shading along the underside of tail and body, each between two dots of its ink; the game's own mask clears them (0x7DF4); no gap between legs is among them
 - Pace pass: 0x849D
 - Look moment 1: dragon with raised wing over the blue land: bright green, solid, black lines and outline; moon, castle and panel the same; tail one step apart (the wing beat of the two runs is a frame or two apart).
 - Look moment 2: another beat of wing and tail in each run; no gaps, nothing of the blue inside the body.
