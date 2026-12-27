@@ -2969,6 +2969,68 @@ def paired(shot):
     return shot['after_scr'] is not None and same_state(shot['before_scr'], shot['after_scr'], shot['layer'])
 
 
+RECORDED_STEP, RECORDED_MOST = 25, 500_000      # item f: every 25th frame of the recording, 10,000 s of play at most
+
+
+def recorded_colours(recording, at, wanted, step=RECORDED_STEP, most=RECORDED_MOST, replay=None):
+    """Which of `wanted` (colour classes) the original's screen shows in play somewhere in a person's recording: {class: frame first
+    seen}. Play begins at the first run of the pass address `at`, so a colour of the title alone is none. Stops when all are found.
+    replay: tests pass a fake rzx.trace."""
+    from nexclash import bank128, rzx
+    std, found, play, n, last = _std(), {}, [False], [0], [None]
+    wanted, stop = set(wanted), type('Found', (Exception,), {})
+
+    def on_pass(pc, sim):
+        play[0] = True
+
+    def frame_end(sim):
+        n[0] += 1
+        if not play[0]:
+            return
+        if n[0] % step == 0:
+            scr = bank128.shown_screen(sim)
+            if scr != last[0]:
+                last[0] = scr
+                for c in shown_colours(scr, std):
+                    k = colour_class(c, std)
+                    if k in wanted:
+                        found.setdefault(k, n[0])
+                if wanted <= set(found):
+                    raise stop()
+    try:
+        (replay or rzx.trace)(recording, {at}, on_pass, stop=most, on_frame_end=frame_end)
+    except stop:
+        pass
+    return found
+
+
+def add_recorded(shots, recording, at, replay=None):
+    """Item f: the look plays a minute or two, the recording the whole game. A colour of the build's pictures that the original did not
+    show in the look's own run is looked for in the recording; found there, it joins 'run_colours' and the shots say where."""
+    from nexclash import pacerun
+    if not recording or not at or not shots:
+        return shots
+    std, seen = _std(), {}
+    have = {colour_class(tuple(c), std) for s in shots for c in s.get('run_colours') or ()} | {colour_class(DARK_WHITE, std)}
+    for s in shots:
+        for c in colours(s['after_pic']) if s.get('after_pic') is not None else ():
+            k = colour_class(tuple(c), std)
+            if k is not None and k not in have:
+                seen.setdefault(k, tuple(c))
+    if not seen:
+        return shots
+    try:
+        found = recorded_colours(str(recording), pacerun.addr(at) if isinstance(at, str) else at, seen, replay=replay)
+    except Exception as e:                       # noqa: BLE001 - a recording the replay cannot read proves nothing: the fault stands
+        print('look item f: the recording was not read: %s' % str(e)[:100])
+        return shots
+    for k, f in sorted(found.items(), key=lambda q: q[1]):
+        print('look item f: #%02X%02X%02X is not shown in the look\'s own run; the original shows it at frame %d of the recording' % (*seen[k], f))
+    for s in shots:
+        s['run_colours'] = sorted(set(map(tuple, s.get('run_colours') or ())) | {seen[k] for k in found})
+    return shots
+
+
 def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
             recording=None):
     """The look's moments (_capture). With a person's recording they are taken along the player's route; a run that does not
@@ -2985,14 +3047,14 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             if not off and 2 * len(apart) < len(got):
                 for s in got:
                     s['keys'] = 'the player\'s, along the recording'
-                return got
+                return add_recorded(got, recording, at)
             why = 'the run does not follow the recording at moment %s' % ', '.join(map(str, off)) if off else \
                 'along it the two pictures show the figures in different places at moment %s' % ', '.join(map(str, apart))
     got = _capture(snapshot, plain, sprites, start, keys, frames, moments, at, controls, restart, mask_lines)
     for s in got:
         s.pop('follows', None)
         s['keys'] = 'the held keys' + (' (not the recording\'s: %s)' % why if why else '')
-    return got
+    return add_recorded(got, recording, at)
 
 
 def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
@@ -3970,6 +4032,32 @@ def late_colour(late, early=50, frames=200):
     finally:
         pacerun.original_sim, globals()['booted'] = keep[0], keep[1]
         sk.Snapshot.get = keep[2]
+
+
+def _recorded_check(never, mag, fl):
+    """selfcheck: a colour the look's run never shows, in a made-up recording: on the title alone (still a fault), in play (none)."""
+    bad = []
+
+    def replay(title, late):
+        def trace(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
+            for f in range(1, 1001):
+                m = [0] * 65536
+                m[0x5800:0x5B00] = [0x18 if f < 100 and title or f >= late else 0x38] * 768
+                sim = type('S', (), {'memory': m})()
+                if f >= 100:
+                    on_pc(0x9000, sim)
+                on_frame_end(sim)
+            return 1000, None
+        return trace
+
+    def broken(*a, **k):
+        raise ValueError('desync')
+    for name, how, ok in (('title only', replay(True, 5000), False), ('in play', replay(False, 600), True), ('nowhere', replay(False, 5000), False),
+                          ('unreadable', broken, False)):
+        got = add_recorded([dict(s) for s in never], 'rec.rzx', '0x9000', how)
+        if (mag in got[0]['run_colours']) is not ok or bool(fl(got)) is ok:
+            bad.append('item f, a colour of the recording (%s): %r %r' % (name, got[0]['run_colours'], fl(got)[:1]))
+    return bad
 
 
 def _inked(scr, cx0, cy0, cx1, cy1):
@@ -5192,6 +5280,7 @@ def selfcheck():
     want(mag in lc[0]['run_colours'] and not fl(lc) and mag not in never[0]['run_colours'] and fl(never)
          and 'never shows over the run' in fl(never)[0],
          'item f over the run: late %r %r, never %r' % (lc[0]['run_colours'], fl(lc), fl(never)[:1]))
+    bad.extend(_recorded_check(never, mag, fl))
     want([x['passes'] for x in hm_text] == [x['passes'] for x in hm] and all(x['passes'] for x in hm_text),
          'a text pass address was not counted: %r' % [x['passes'] for x in hm_text])
     want(len(hm) == 4 and all(x['frame'] > 300 and x['passes'] for x in hm) and not still_screen(hm),

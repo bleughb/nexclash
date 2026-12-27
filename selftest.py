@@ -1911,6 +1911,8 @@ def tools_check(src, ci=False):
     bad = side.call(R.selfcheck) + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + side.call(_dc.selfcheck) + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     sc = side.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
+    sl = side.run([sys.executable, os.path.join(HERE, 'tools', 'stoplog.py'), '--selfcheck'])      # what stopped a run, for the notes
+    bad += [] if sl.returncode == 0 else ['stoplog selfcheck']
     pp = side.run([sys.executable, os.path.join(HERE, 'tools', 'prepush.py'), '--selfcheck'])   # the CI workflow parser + skip rules
     bad += [] if pp.returncode == 0 else ['prepush selfcheck']
     for tool in ('ownfiles', 'group_merge'):                               # a game's PR holds its own files; the group merge: planted faults

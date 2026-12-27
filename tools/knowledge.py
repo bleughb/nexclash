@@ -5,6 +5,9 @@
   python tools/knowledge.py coverage             what is recorded as data, and what is not yet
   python tools/knowledge.py cost [GAME]          stage cost per game (docs/kb/cost/, written by tools/stage_close.py) and
                                                  by failure cause (docs/kb/cost-causes.json); says when there is no data
+  python tools/knowledge.py repairs [-n N]       what the games' runs say the toolkit should repair: the open [repair: ...]
+                                                 tags of their notes, and the stops that N+ games met (3), written by the
+                                                 stage tool itself (tools/stoplog.py); docs/kb/repairs.json holds the done ones
   python tools/knowledge.py eligible GAME        cards eligible / excluded / deferred (STANDARD 5)
   python tools/knowledge.py precedent GAME [-n N]  games whose predicate values agree most
   python tools/knowledge.py risks GAME           hardware-risk items that apply (docs/risks.json)
@@ -91,7 +94,7 @@ SCHEMA = 1
 VALUES = ('true', 'false', 'unknown', 'conflicted')
 SOURCES = ('survey', 'scan', 'disassembly', 'verify', 'hardware', 'design')
 LEVELS = ('observed', 'inferred', 'demonstrated')
-TAG = re.compile(r'\[(card|doc|tool|backlog|probe|kb|local|deferred|none)\b:?\s*([^\]]*)\]')
+TAG = re.compile(r'\[(card|doc|tool|backlog|probe|kb|local|deferred|repair|none)\b:?\s*([^\]]*)\]')
 USE = re.compile(r'([\w./-]+):\s*(used|helped|no help|corrected)\b:?\s*(.*)')
 LUSE = re.compile(r'(lesson\.[a-z0-9-]+):\s*(used|helped|no help|corrected)\b:?\s*(.*)')   # "## Lesson use" lines
 RISKS = 'docs/risks.json'
@@ -186,6 +189,34 @@ def cost_rows():
     """One dict per stage of every docs/kb/cost/GAME.json (tools/stage_close.py writes them), with its game."""
     return [dict(x, game=json.loads(_read(rel)).get('game') or os.path.basename(rel)[:-5], _rel=rel)
             for rel in _rels('docs/kb/cost/*.json') for x in json.loads(_read(rel)).get('stages', [])]
+
+
+def repairs_done():
+    """docs/kb/repairs.json: {"<id>": "<what was done>"}, the id as `repairs` prints it. Maintainers write it, no game does."""
+    try:
+        return json.loads(_read('docs/kb/repairs.json'))
+    except OSError:
+        return {}
+
+
+def repairs(notes, costs, done=(), floor=3):
+    """notes: [(game, notes text)]; costs: [docs/kb/cost dicts] -> ([(id, game, request)], [(stop, games, times)]), what is done left
+    out. A stop's id is its name."""
+    asked, met_by = [], {}
+    for game, text in notes:
+        for sec in ('Friction', 'Lessons'):
+            for item in _bullets(text, sec):
+                for kind, arg in TAG.findall(item):
+                    if kind == 'repair':
+                        k = '%s#%s' % (game, _hid(arg.strip()))
+                        if k not in done:
+                            asked.append((k, game, ' '.join(arg.split())))
+    for c in costs:
+        for x in c.get('stops', []):
+            met_by.setdefault(x['stop'], {}).setdefault(c.get('game'), 0)
+            met_by[x['stop']][c.get('game')] += x['n']
+    often = [(s, len(g), sum(g.values())) for s, g in met_by.items() if len(g) >= floor and s not in done]
+    return sorted(asked), sorted(often, key=lambda x: (-x[1], -x[2], x[0]))
 
 
 def cost_problems():
@@ -977,6 +1008,12 @@ def selfcheck():
     if g != {'a': [2, 1.5, 15, 1, 100.0, 2], 'b': [1, 1, 1, 1, 50.0, 1]} or c != {
             'pacing': [2, 3, 150.0], 'none': [1, 0, 0.0], 'environment': [1, 1, 50.0]}:
         bad.append('selfcheck cost_summary: %s %s' % (g, c))
+    said = '# g\n\n## Friction\n- retries: [repair: name the wrong key in the message] twice\n- scratch: [none: no script was written]\n'
+    cost = [dict(game=x, stops=[dict(stage='B1', stop='look: item c', n=2)]) for x in ('a', 'b', 'c')] + [dict(game='a', stops=[dict(stage='B2', stop='x', n=9)])]
+    asked, often = repairs([('a', said)], cost)
+    if [x[1:] for x in asked] != [('a', 'name the wrong key in the message')] or often != [('look: item c', 3, 6)] \
+            or repairs([('a', said)], cost, {asked[0][0]: 'done', 'look: item c': 'done'}) != ([], []):
+        bad.append('selfcheck repairs: %s %s' % (asked, often))
     cs = {'patch.a': ('', dict(requires=['p.x'], rejects=['p.y'])), 'patch.b': ('', dict(requires=['p.z'], rejects=[]))}
     got = {c: s for c, s, _ in eligible({'p.x': 'true', 'p.y': 'false'}, cs, {})}
     if got != {'patch.a': 'eligible', 'patch.b': 'deferred'}:
@@ -1159,6 +1196,17 @@ def main(argv):
         twice = sorted(r['number'] for r in rows() if r['type'] == 'backlog' and '~' in r['id'])
         if twice:
             print('WARN BRIEFING C2 numbers given twice (a [backlog C2 #N] tag cannot tell them apart): %s' % twice)
+        return 0
+    if cmd == 'repairs':
+        asked, often = repairs([(os.path.basename(r)[:-3], _read(r)) for r in _rels('games/*.md')],
+                               [json.loads(_read(r)) for r in _rels('docs/kb/cost/*.json')], repairs_done(),
+                               int(rest[rest.index('-n') + 1]) if '-n' in rest else 3)
+        print('asked for in the notes, still open: %d' % len(asked))
+        for k, _, what in asked:
+            print('  %-40s %s' % (k, what))
+        print('stops that held up several games: %d' % len(often))
+        for s, games, n in often:
+            print('  %3d games %4d times  %s' % (games, n, s))
         return 0
     if cmd == 'cost':
         rs = [x for x in cost_rows() if not rest or x['game'] == rest[0]]
