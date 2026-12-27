@@ -14,5 +14,17 @@
    "units_total": null,
    "until": null
   }
+ ],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "reach, simulator, original"
+  }
  ]
 }

@@ -48,7 +48,7 @@ Moving figures: likely (pixels redrawn through 97% of 302 s). GATE: CHECK, 3 CAL
 - Risk: the first pass after a turn shows no rider for the ten scroll steps, as the original.
 - Pace pass: 0x6C00
 - Pace pass why: 0x6C00 starts each pass of the play loop; the loop waits for the frame counter 0x5C78 (0xEC00, 0xEBF3), with the engine's sound in the time left.
-- Pace start: 240-248:SPACE 340-348:ENTER
+- Pace start: 240-248:SPACE; 340-348:ENTER
 - Pace keys: M
 
 ## Verify (B2)
