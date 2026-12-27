@@ -26,6 +26,7 @@ Techniques: none (cards used: see Technique use)
 - A picture: parts, steps across (28 = 56 dots), rows; a part = x, y (255: on the ground, row 178), bytes, bytes a row, rows of ONE span each: left edge through table 0xB500, right edge through 0xB600, bytes between them whole. So the game wipes everything between a row's first and last dot. Looking left: table 0xB700; the sprites' own mirror does it. Fighter 2's cloth: tables 0xB800 / 0xB900 by odd and even row leave dots out.
 - Made at build time: 59 pictures for each fighter, 13 tiles at most, 482 in all, 64K a fighter, in banks 14-21; the tables (lists, time, R) in page 25; hooks and state in page 24 at slot 1 (0x2000-0x29FF; the ROM's own bytes above, which the game reads as tables: 0x3100-0x33FF, 0x3900-0x3AFF).
 - What is body: ink and what it encloses. The ground shadow is told by its hatch (two of three dots, one to the left a row down) and is no wall for the ground: the space between the legs over it is open. Three pictures needed a place named by hand (1 and 19: the belt's open end, 42: a foot whose edges are the hatch).
+- Pictures 5, 23, 42 and 43: the original cuts the feet off at the picture's right edge (column 55). Both fighters' feet get a black end in column 56, their fill and their outline (list `ENDS`); the turned picture follows. Checked in every unit case of these pictures.
 - What is in front: the game's flag 0xC427 (0: fighter 1 is drawn last); the last one takes the higher sprite numbers. A shadow on the ground lies behind its own fighter.
 - Tiles go to the half of his patterns that is not on show, only when his picture changes. At most 24 sprites in 4,200 frames, 26 possible.
 - R: the game reads it (0x9CA8, 0xA3FF, 0x97D2). The table holds the draw's own count for each picture, fighter, side and shift; the rows' part (one instruction for each set bit in the draw's multiplication 0xC319) is added. Checked at every pass.
@@ -66,7 +67,7 @@ Techniques: none (cards used: see Technique use)
 - [local: this game's figure rows hold one span each, so its mask covers the gaps] worked: the game wipes from a row's first dot to its last, so its mask is no figure mask: ink plus what it encloses, with the shadow's hatch found by its beat and left out of the walls, gave 56 of 59 pictures right.
 - [kb lesson.left-out-draw-time-and-r-table: time and R of the draw] worked: its time and R depend only on picture, side and shift: 944 runs of the game's routine at build time (half a second) replace a factor measured at run time; 1.003 of the original's time.
 - [local: this game works out its windows before the draw, posed states start there] failed then worked: states posed at the draw itself had windows of other pictures; started where the game works the windows out, with the last places set too, all 241 agree.
-- [local: this engine's kept hook page holds code and state together] failed then worked: the kept hook page carried the good build's code, so eight faults of ten passed; only state and lists are carried now: 11 of 11 caught.
+- [local: this engine's kept hook page holds code and state together] failed then worked: the kept hook page carried the good build's code, so eight faults of ten passed; only state and lists are carried now: 12 of 12 caught.
 
 ## Friction
 - reuse: [local: nexclash/saboteur.py] ready-made pictures, checker and auto skeleton; the first design's tail restore kept.
@@ -87,4 +88,4 @@ Techniques: none (cards used: see Technique use)
 ## Stage log
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 B1, B2 of the first design (run-time cut); one counted check failed on the look.
-- 2026-12-27 engine rebuilt: ready-made pictures, bare scenery on the screen, time and R from a table; 4,200 frames identical (544 passes), 241 unit cases, 11 of 11 planted faults caught; the whole verify owed.
+- 2026-12-27 engine rebuilt: ready-made pictures, bare scenery on the screen, time and R from a table; 4,200 frames identical (544 passes), 241 unit cases, 12 of 12 planted faults caught; the whole verify owed.

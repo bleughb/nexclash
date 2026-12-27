@@ -69,6 +69,8 @@ COLOURS_OF = {'player': (0x00, WHITE, DARK_WHITE, 0x00, 0x00), 'opponent': (0x00
 FREE = (0x03, 0xA0, 0xE0, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xD8, 0xFC)     # not-address: entries 6-15: the computer's colours
 # dots the flood finds open that are body: a belt whose end the drawing leaves open, a foot whose edges are the shadow's
 CLOSED = {1: ((12, 39, 13, 39), (12, 40, 22, 44)), 19: ((12, 38, 18, 40),), 42: ((40, 56, 41, 61), (40, 62, 42, 62))}
+# feet the original's drawing cuts off at the picture's right edge (column 55): (first row, last row) of the end drawn in column 56
+ENDS = {5: ((28, 30),), 23: ((38, 39),), 42: ((52, 54),), 43: ((52, 54), (62, 62))}
 LOW = (9, 10, 20, 21, 22, 23, 32, 58)            # pictures whose shadow stays on the ground: his outline may lie over it
 N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 N8 = N4 + ((1, 1), (-1, 1), (1, -1), (-1, -1))
@@ -231,6 +233,8 @@ class Art:
                     places.append([])
                     continue
                 ink, second = ink_of(get, mine), ink_of(get, mine, True)
+                ends = set() if ground else {(ACROSS, y) for a, b in ENDS.get(n, ()) for y in range(a, b + 1)}
+                ink, second = ink | ends, second | ends
                 lines, inside, shadow = body_of(ink, n) if not ground else (set(), set(), ink)
                 solid, wear = lines | inside, cloth_of(lines, inside)
                 edge = figoutline.outline(solid) if solid else set()
@@ -638,6 +642,21 @@ class Checker:
                 plain[here] = np.where(part[2], part[3], plain[here])
         return ink, full, whole, plain
 
+    def ends(self, mem, k):
+        """The ends drawn on fighter k's cut feet: (their dots, the room their fill may take beyond the game's own span)"""
+        np = _np()
+        pic, side = mem[S('local.fig1.picture') + 2 * k], mem[S('local.fig.sides') + k]
+        x, y = (mem[S('local.fig1.place') + 2 * k + i] for i in (0, 1))
+        dots, room = (np.zeros((192, 256), bool) for _ in range(2))
+        for a, b in ENDS.get(pic, ()):
+            for q in range(ACROSS - 14, ACROSS + 1):    # not-address: a foot's length
+                at = 2 * x + (ACROSS - 1 - q if side else q)
+                if 0 <= at < 256:
+                    room[y + a - 3:y + b + 2, at] = True
+                    if q == ACROSS:
+                        dots[y + a:y + b + 1, at] = True
+        return dots, room
+
     # one pass: from the first draw to the end of the copy that shows it
     def run_pass(self, mem, R, stop, line=0, speed=0, page=None, sprites=None):
         from skoolkit import CSimulator
@@ -751,7 +770,11 @@ class Checker:
             c['dots of a shadow under the outline'] += under
             missing -= under if mem[S('local.fig1.picture') + 2 * k] in LOW else 0
             drawn = line & (ink == 0) & (plain == 1)    # a drawn line the cloth's pattern broke: whole, as the first fighter's
-            extra = int(((ink == 0) & (line | dark) & ~drawn).sum()) + (int(drawn.sum()) if k == 0 else 0)
+            end, room = self.ends(mem, k)
+            c['dots of ends drawn on cut feet'] += int(end.sum())
+            if (end & ~line).any():
+                self.fail('a cut foot without its end', (int((end & ~line).sum()),))
+            extra = int(((ink == 0) & (line | dark) & ~drawn & ~end).sum()) + (int(drawn.sum()) if k == 0 else 0)
             c['dots of broken lines made whole'] += int(drawn.sum())
             body = line | inside | open_
             near = np.zeros_like(body)
@@ -759,7 +782,7 @@ class Checker:
             near[:-1] |= body[1:]
             near[:, 1:] |= body[:, :-1]
             near[:, :-1] |= body[:, 1:]
-            stray = int(((inside | open_) & (whole == 0)).sum()) + int((ring & ~near).sum()) + int((near & ~body & ~ring & ~dark).sum())
+            stray = int(((inside | open_) & (whole == 0) & ~room).sum()) + int((ring & ~near).sum()) + int((near & ~body & ~ring & ~dark).sum())
             c['ink dots compared'] += int(ink.sum())
             c['kind ' + KINDS[k]] += 1
             if not e[TOP:].any():
@@ -784,6 +807,8 @@ class Checker:
         scr, e = bits(o.memory), front & 15
         w1, w2 = (bytes(o.memory[S('local.win1.x') + i] for i in range(j, j + 4)) for j in (0, 4))
         sure = (front > 0) & (e != OUTLINE)
+        for k in now:
+            sure &= ~((front >> 4 == k + 1) & self.ends(mem, k)[0])
         for k in now:                                   # a dot left out at the cloth's edge: the game leaves the scenery there
             sure &= ~((front >> 4 == k + 1) & (e != BODY) & (self.shown[k][1] == 0))
             sure &= ~((front >> 4 == k + 1) & (e == BODY) & (self.shown[k][0] == 0) & (self.shown[k][3] == 1))      # a line made whole
@@ -909,6 +934,8 @@ def unit_tests(patch, states, enough=None):
         for a, e in ((STATE, STATE_END), (patch.syms['LISTS'], patch.syms['lists_end'])):      # the state kept, this build's own code
             chk.page[a - CODE:e - CODE] = page[a - CODE:e - CODE]
         c['unit cases'] += 1
+        if kind == 'both' and ENDS.get(name[1]):
+            c['cut feet cases'] += 1
         if kind == 'scene':
             chk.clear(mem, R)
         else:
@@ -919,6 +946,8 @@ def unit_tests(patch, states, enough=None):
             regs[24], regs[12] = S('local.pass.prepare'), R[12] + 2
             chk.check(m, regs, _word(m.__getitem__, regs[12]), (0, 1))
             ratio = chk.c['T build'] / max(1, chk.c['T original'])
+            if ENDS.get(name[1]) and not chk.c['dots of ends drawn on cut feet']:
+                chk.fail('no end looked at')
             c['worst unit pass, per mille of the original'] = max(c['worst unit pass, per mille of the original'], round(1000 * ratio))
         for k, v in chk.c.items():
             if k.endswith('!'):
@@ -953,6 +982,16 @@ def _dots_look(art):
         p[:] = bytes((DOTS << 4 if b >> 4 == INSIDE else b & 0xF0) | (b & 15) for b in p)
 
 
+def _open_look(art):
+    """A planted fault: the ends of picture 5's foot not drawn."""
+    for kind in KINDS:
+        for x, _y, p in art.at[kind + ':5'][1]:
+            page, at = art.pages[p * 128 // PAGE], p * 128 % PAGE          # not-address: bytes a pattern
+            for i in range(128 if x <= ACROSS < x + 16 else 0):             # not-address
+                if i & 7 == (ACROSS - x) >> 1:
+                    page[at + i] &= 0xF0 if ACROSS - x & 1 else 0x0F
+
+
 NEGATIVES = (('the fighters not shown', dict(poke={'neg_s': b'\0\0\0'})),
              ('R not set after the draw', dict(poke={'neg_r': b'\0\0'})),
              ('R not set after the copy', dict(poke={'neg_rc': b'\0\0'})),
@@ -963,7 +1002,8 @@ NEGATIVES = (('the fighters not shown', dict(poke={'neg_s': b'\0\0\0'})),
              ('one fighter\'s draw left in', dict(unhook=(FIG2,))),
              ('the scene\'s clearing not hooked', dict(unhook=(CLEAR,))),
              ('a picture\'s tiles are another\'s', dict(look=_shift_look)),
-             ('cloth dots in the skin', dict(look=_dots_look)))
+             ('cloth dots in the skin', dict(look=_dots_look)),
+             ('a cut foot left open', dict(look=_open_look)))
 
 
 def applied(patch, z80):
