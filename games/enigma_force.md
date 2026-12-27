@@ -106,6 +106,10 @@ Stage: B1 built, uncounted checks pass; next the counted check, then B2. Inputs:
 - Not understood: why the drawer now and then plots one person twice at the same place (seen in forced play); the same dots come out, and the hook does the same.
 - Design asks: effects, outlines, colour none
 - Controls: 1 keyboard, 2 Kempston, 3 Protek, 4 Sinclair, 5 Fuller, 0 starts: kept.
+- Look moment 1: same room; red hero left, yellow in front of the cyan one right, the round green hero behind them, each where the original has him and in his own colour, solid with black edges; room, portraits and icons the same; the pointer a few dots on.
+- Look moment 2: the round green hero now behind the red one, whose edge parts them; the cyan one behind the yellow one's shoulder; same poses and places; nothing left where they stood.
+- Look moment 3: as moment 2 in both; green hero's face clear beside the red one; panel scrolled alike.
+- Look moment 4: as moment 3 in both; door, floor lines and things on the floor whole round the figures; no dots left.
 - Pace start: 20-30:1; 60-70:0; 2050-2055:0
 - Pace keys: M, N, S, W, 0
 - Pace pass: 0xA426

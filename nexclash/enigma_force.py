@@ -58,7 +58,8 @@ HOOKS = (('local.interrupt.entry', 'h_first'), ('local.copy.end', 'h_show'), ('l
 RANDOM = range(hwaddr.BANK_SIZE * 2, hwaddr.BANK_SIZE * 3)      # the bytes the random numbers are read from
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(made='every kind has its own palette entries', kinds=KINDS, body=1, inside=2, outline=3),
+            'roles': dict(made='every kind has its own palette entries', kinds=KINDS, body=1, inside=2, outline=3,
+                          entries={k: tuple(ENTRY[k, p] for p in PARTS) for k in KINDS}),
             'note': 'Key kind:picture:line:byte (kind as in "figures"; picture 0-19 of its table; line 0-31; byte 0-2 from the left): '
                     '[its ink and mask bytes, its 8 colours RRRGGGBB; 0 = the figure\'s own colour, 256 = black]'}
 scenery_map = scenerypaint.ula_map              # the room's colours are the screen's cells
