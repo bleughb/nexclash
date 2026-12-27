@@ -13,7 +13,7 @@ The optional design.json field "list" (without it: CANNOT SAY):
 
 What it asks, over the window (designfigures.window): at every read, each figure the original drew that now stands on its screen dot
 for dot (STILL of its body) has an entry among those of the read before (with "kept": among the figures kept). A figure that is partly
-covered, or that "draws" or "figures" do not describe, is not asked about; nor is one whose every lit dot is a lit dot of figures drawn
+covered, or that "draws" or "figures" do not describe, is not asked about; nor is one whose lit dots (STILL of them) are lit dots of figures drawn
 after it that have an entry (an old strip under a wider new one). "in_play" as elsewhere.
 """
 import numpy as np
@@ -133,7 +133,7 @@ def run(d, plant):
                         for g, later, has in stand:
                             if has and later > born:
                                 lit[g.at] |= g.lit
-                        if lit[f.at][f.lit].all():
+                        if lit[f.at][f.lit].mean() >= STILL:
                             under += 1
                             continue
                     total += 1
