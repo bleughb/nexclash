@@ -119,14 +119,27 @@ def written_outside(was, now, window, may=(), empty=(0,)):
             if p not in window and get(was, p) != get(now, p) and not (get(was, p) in free and get(now, p) in free)}
 
 
+def unasked(source):
+    """True for an engine with figure parts (RECOLOUR['roles']) whose source never calls own()"""
+    return bool(re.search(r"""['"]roles['"]\s*:""", source)) and 'lookcheck.own(' not in source
+
+
+def asks(rec, engine, source, released=False):
+    """precheck: a new game (not released, no check mark, not verified) with figure parts and no own() -> the line, or None"""
+    if released or rec.get('mark') or rec.get('verified') or not unasked(source):
+        return None
+    return ('nexclash/%s.py has figure parts and never calls lookcheck.own(): a verify that asks only the build\'s own picture maker '
+            'passes a wrong look (docs/ENGINE_CONTRACT.md)' % engine)
+
+
 def missing(root=None):
-    """The engines with figure parts (RECOLOUR['roles']) that never call own(): a report, no check turns on it"""
+    """The engines with figure parts that never call own(): every one, released or not (asks() judges the new ones)"""
     root = root or os.path.join(os.path.dirname(os.path.abspath(__file__)))
     out = []
     for path in sorted(glob.glob(os.path.join(root, '*.py'))):
         with open(path, encoding='utf-8', errors='replace') as f:
             src = f.read()
-        if re.search(r"""['"]roles['"]\s*:""", src) and 'lookcheck.own(' not in src and os.path.basename(path) not in ('lookcheck.py', 'figpaint.py'):
+        if unasked(src) and os.path.basename(path) not in ('lookcheck.py', 'figpaint.py'):
             out.append(os.path.basename(path)[:-3])
     return out
 
@@ -174,6 +187,11 @@ def selfcheck():
         bad.append('lookcheck: an outline beside the window, or a dot left alone, counted')
     if written_outside({}, {(1, 0): BODY}, inside, (OUT,)) != {(1, 0): (0, BODY)} or list(written_outside([0, 1], [0, 0], {0}, (OUT,))) != [1]:
         bad.append('lookcheck: a dot put or taken outside the window not seen')
+    parts = "RECOLOUR = {'roles': dict(body=1)}"
+    if not asks({'name': 'g'}, 'g', parts) or any(asks(r, 'g', s, rel) for r, s, rel in (
+            ({}, parts + '; lookcheck.own(checks, seen)', False), ({}, "RECOLOUR = {'colours': 1}", False), ({}, parts, True),
+            ({'mark': 'beta'}, parts, False), ({'verified': {'date': 'x'}}, parts, False))):
+        bad.append('lookcheck: which engines the precheck asks for own()')
     return bad
 
 
