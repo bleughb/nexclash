@@ -34,16 +34,17 @@ LEFT, TOP = 16, 8                               # the view's place on the screen
 RECORD = 25                                     # not-address: bytes of a person's record
 KINDS = ('hero_red', 'hero_cyan', 'hero_green', 'hero_yellow', 'zoff', 'enemy_white', 'enemy_yellow', 'enemy_magenta',
          'enemy_green', 'shot')
-COLOUR = dict(zip(KINDS, (0xE0, 0x1F, 0x1C, 0xFC, 0xE7, 0xFF, 0xB4, 0xA2, 0x14, 0xFF)))      # not-address: Layer 2 colours
-COLOUR_NAMES = dict(zip(KINDS, ('bright red', 'bright cyan', 'bright green', 'bright yellow', 'bright magenta', 'bright white',
-                                'dark yellow', 'dark magenta', 'dark green', 'bright white')))
+# the heroes: the game's own four colours of the view (S('local.view.inks')), brightness included; its other people have none of their own
+COLOUR = dict(zip(KINDS, (0xE0, 0x16, 0x14, 0xB4, 0xE7, 0xFF, 0xFC, 0xA2, 0x1C, 0xFF)))      # not-address: Layer 2 colours
+COLOUR_NAMES = dict(zip(KINDS, ('bright red', 'cyan', 'green', 'yellow', 'bright magenta', 'bright white', 'bright yellow',
+                                'dark magenta', 'bright green', 'bright white')))
 ENEMIES = KINDS[5:9]
 TABLES = {S('local.figures.red'): (KINDS[0], 20), S('local.figures.cyan'): (KINDS[1], 20), S('local.figures.green'): (KINDS[2], 4),
           S('local.figures.yellow'): (KINDS[3], 20), S('local.figures.zoff'): (KINDS[4], 20), S('local.figures.enemies'): (None, 20),
           S('local.figures.blasts'): (KINDS[9], 11)}
 SIZE = {S('local.size.wide'): (3, 32), S('local.size.slim'): (2, 32), S('local.size.small'): (2, 16)}
 SIZES = list(SIZE.values())
-PARTS = ('body', 'inside', 'rim', 'line')       # lit dots; the mask's black; the mask's black at the edge; the line added round it
+PARTS = ('body', 'inside', 'rim', 'line')       # lit dots; the mask's black; the mask's black in the outline; the line added round it
 # Every kind has four palette entries of its own; they lie on colours one step beside a colour that stays, so that a painter has
 # nearly all 256. Entry 0 is transparent, BLACK_AT a black for painting.
 _FREE = [i for i in range(256) if i & 0x21 == 0x21]     # not-address: the lowest bits of green and blue
@@ -93,8 +94,9 @@ def boxed(ink, mask):
 
 def parts(ink, mask, box=False):
     """Rows of 0/1 -> the figure with a margin of one dot: 0 nothing, 1 body, 2 inside, 3 rim, 4 line (index into PARTS + 1).
-    The original gives (screen OR ink) AND mask: ink under the mask is lit, a mask dot 0 is black. box False: a picture that is
-    its own mask keeps only the black its dots enclose."""
+    The original gives (screen OR ink) AND mask: ink under the mask is lit, a mask dot 0 is black. Of that black only what the figure
+    closes in and the dots right above, below, left and right of a lit one stay: an outline is one dot wide and has no corners.
+    box False: a picture that is its own mask keeps only the black its dots enclose."""
     h, w = len(ink), len(ink[0])
     solid = [[1 if x and y else 2 if not y else 0 for x, y in zip(*r)] for r in zip(ink, mask)]
     if ink == mask and not box:
@@ -106,6 +108,15 @@ def parts(ink, mask, box=False):
                 todo += [(y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)]
     out = [[0] * (w + 2)] + [[0] + r + [0] for r in solid] + [[0] * (w + 2)]
     near = lambda y, x: [out[b][a] for b, a in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)) if 0 <= b < h + 2 and 0 <= a < w + 2]
+    if ink != mask:                                     # what the outside reaches between the outline's dots is no part of the figure
+        stop = {(y, x) for y in range(h + 2) for x in range(w + 2) if out[y][x] == 1 or 1 in near(y, x)}
+        todo = [(y, x) for y in range(h + 2) for x in range(w + 2) if y in (0, h + 1) or x in (0, w + 1)]
+        while todo:
+            y, x = todo.pop()
+            if 0 <= y < h + 2 and 0 <= x < w + 2 and (y, x) not in stop:
+                stop.add((y, x))
+                out[y][x] = 0
+                todo += [(y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)]
     line = [(y, x) for y in range(h + 2) for x in range(w + 2) if not out[y][x] and 1 in near(y, x)]
     rim = [(y, x) for y in range(h + 2) for x in range(w + 2) if out[y][x] == 2 and 0 in near(y, x)]
     for places, v in ((rim, 3), (line, 4)):
@@ -629,6 +640,17 @@ class Truth:
                         break
                     out = more
                 k &= ~out
+            elif ink != mask:                                   # black beside a lit dot, or where no way leads in from outside
+                way = ~i & ~near(i)
+                seen = np.zeros_like(k)
+                seen[[0, -1]] = seen[:, [0, -1]] = True
+                seen &= way
+                for _n in range(k.size):
+                    more = seen | near(seen) & way
+                    if (more == seen).all():
+                        break
+                    seen = more
+                k &= ~seen
             empty = ~(i | k)
             a = np.zeros(i.shape, np.uint8)
             for part, where in (('body', i), ('inside', k), ('rim', k & near(empty)), ('line', empty & near(i))):
@@ -707,7 +729,7 @@ EVENTS = {P['pass.begin']: ('pass', P['main.drawn'], KEPT), P['ending.begin']: (
           P['view.clear.begin']: ('clear', P['view.clear.done'], KEPT + (0, 2, 3, 4, 5, 6, 7) + tuple(range(16, 24))),
           P['random.read']: ('random number', None, KEPT + MAIN)}
 SLOW, FAST = 1.012, 0.985                               # a pass against the original's: bounds of its time
-PAID = 806                                              # T a pass gives back for the copy, the interrupts and the random numbers (SLOW_PASS)
+PAID = 806                                              # T a pass gives back for the copy and the interrupts (SLOW_PASS)
 SPARE = 1000                                            # T more or less that count for nothing in a short pass
 
 SHORT = 6000                                            # the same for a pass too short to hide a figure's work in: the next pass makes it good
@@ -799,6 +821,8 @@ class Pair:
             if tb < to * FAST - SPARE - self.lag:           # a pass may make good what the ones before it lost
                 why.append('%s: too fast (%d T for %d)' % (kind, tb, to))
             self.lag = max(0, self.lag + tb - to)
+        elif kind == 'random number' and not self.speed:        # its hook's time: the next pass makes it good
+            self.lag += tb - to
         return why
 
     def compare(self, kind, sp, regs):
@@ -987,6 +1011,12 @@ class Bench:
         self.step('random number', P['random.read'], None, KEPT + MAIN, set_=[(RSP, sp), (RH, at >> 8), (RL, at & 255)])
 
 
+def attribute_colour(a):
+    """A screen attribute's ink as a Layer 2 colour: level 7 of 7 when bright, else 5 (blue: 3 or 2 of 3)."""
+    r, g, b = a >> 1 & 1, a >> 2 & 1, a & 1
+    return r * 0xE0 + g * 0x1C + b * 3 if a & 0x40 else r * 0xA0 + g * 0x14 + b * 2     # not-address: colours
+
+
 class Enough(Exception):
     """A broken build has been caught."""
 
@@ -1027,6 +1057,10 @@ def _cases(patch, states, few, done):
     b.begin()
     b.plot(S('local.figures.red'), 12, 6 * WIDE + 8, 3)
     b.copy()
+    inks = S('local.view.inks')                             # the colour the game gives the view for each hero
+    if [b.pair.b.nx.palette[ENTRY[k, 'body']] for k in KINDS[:4]] != [attribute_colour(b.pair.o.mem[inks + i]) for i in range(4)]:
+        b.why.append('a hero has another colour than the game gives him')
+    done('colours of the heroes', b)
     for colour in (0x47, 0x09, 0x47, 0x09):                 # not-address: attributes
         b.ink(colour)
         done('ink of the view', b)
@@ -1171,7 +1205,30 @@ def negative_patches():
             Patch.make(self, peek)
             self.art = [bytes(self.change.get(v, v) for v in p) for p in self.art]
             return self
+
+    class Corner(Patch):
+        """One black dot of the game's mask left that touches the figure only corner to corner."""
+
+        def make(self, peek):
+            Patch.make(self, peek)
+            ink, mask, w, h = entry_of(peek, S('local.figures.red'), 12)        # not-address: a picture's number
+            lit, black = bits(peek, ink, w, h), bits(peek, mask, w, h)
+            on = lambda y, x: 0 <= y < h and 0 <= x < 8 * w and lit[y][x] and black[y][x]
+            dots = self.pics[0, 12][2]
+            at = next((y + 1) * (8 * w + 2) + x + 1 for y in range(h) for x in range(8 * w)
+                      if not black[y][x] and not dots[(y + 1) * (8 * w + 2) + x + 1]
+                      and any(on(y + j, x + i) for j in (-1, 1) for i in (-1, 1)))
+            d = self.syms['dirs'] - ORG + 4 * 12                                # not-address: its row of the table
+            page, a = self.page[d] - PG_ART, self.page[d + 1] + 256 * self.page[d + 2] + at
+            self.art[page] = self.art[page][:a] + bytes((ENTRY['hero_red', 'rim'],)) + self.art[page][a + 1:]
+            return self
     red, cyan = ENTRY['hero_red', 'body'], ENTRY['hero_cyan', 'body']
+
+    class Bright(Patch):
+        def palette(self):
+            pal = bytearray(Patch.palette(self))
+            pal[cyan] = 0x1F                                # not-address: bright cyan
+            return bytes(pal)
     return [('an interrupt in a hook runs the game at 28 MHz', y('h_int.neg_int', nop(3))),
             ('the figures do not come back with a copy', y('h_show.neg_gone', nop(2))),
             ('the pictures never change places', y('change.neg_flip', nop(3))),
@@ -1185,6 +1242,8 @@ def negative_patches():
             ('the speed is not given back', y('b_out.neg_speed', nop(3))),
             ('the bytes under the tail are lost', _no_tail()),
             ('no line round the figures', Wrong({ENTRY[k, 'line']: 0 for k in KINDS})),
+            ('one corner dot of the mask left', Corner(cmap={})),
+            ('a hero brighter than the game has him', Bright(cmap={})),
             ('two heroes in each other\'s colours', Wrong({red: cyan, cyan: red}))]
 
 

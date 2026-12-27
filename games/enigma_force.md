@@ -43,15 +43,15 @@ Stage: B1 built, uncounted checks pass; next the counted check, then B2. Inputs:
 - Default 1: every person and shot of 0xA636 (callers 0xA8F5, 0xB7E0, 0xF254) and every beam is shown in its own colour, on Layer 2 in place of hardware sprites, for the reason above
 - Default 2: met: rooms, doors, things on the floor, panel, pointer, texts stay on the ULA; the screen holds the room without its people
 - Default 3: met: the original's order, because the picture is made in the game's own order (each pass compared)
-- Default 4: met: one fixed colour per person, the colours the game's own panel gives them (table 0x81EE): red hero bright red, cyan hero bright cyan, green hero bright green, yellow hero bright yellow, Zoff bright magenta; enemies 5-6 bright white, 7-14 dark yellow, 15 up dark magenta (even) or dark green (odd). The hero you steer keeps his own colour (corrected 2026-12-26: the first design had him dark white; the recording's screens show the view in his colour). Beams and blasts bright white
+- Default 4: met: one fixed colour per person: the four heroes the game's own inks of the view, brightness included (see Player colour); the others have none of their own in the game: Zoff bright magenta; enemies 5-6 bright white, 7-14 bright yellow, 15 up dark magenta (even) or bright green (odd), so that none is a hero's double. Beams and blasts bright white
 - Default 5: figures stay as long as the original shows them: they change only at the copy, at a cell row whose ink becomes its paper, and at 0xA29E
 - Hide 0xA131: the original keeps its figures +0 frames (recording): CALL 0x8D9E with ink = paper before the report page; the hook goes with each cell row, no line early or late
 - Hide 0xA134: the original keeps its figures +0 frames (recording): CALL 0xA29E clears dots that are invisible already
 - See-through effect: no: the masks blank the body (0xA6C6 AND B); the XOR draws of the survey (0x8E2B, 0x8E2F, 0x8EB2) are the panel's pointer
-- Player colour: game by level: the game gives each hero a colour of his own (its panel table 0x81EE and the view's ink while he is steered): red (ink 2, bright), green (ink 4), cyan (ink 5), yellow (ink 6). He keeps it, steered or not; dark white for the steered one is an NXC option
+- Player colour: game by level: the game gives each hero a colour of his own: 0x9A78 holds 42 05 04 06, read at 0xA21D for the view: red (ink 2, bright), cyan (ink 5), green (ink 4), yellow (ink 6), these three not bright; his portrait has the same (panel table 0x81EE). He keeps it, steered or not; dark white for the steered one is an NXC option
 - Player figure: frame 9044, 68,28-76,59: the record whose number is in 0x876F, alone in the room, the one the keys move
-- Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for all; the masks hold most of it already, lit dots without a black neighbour get one
-- Mask used: the game's own, holes open as in the original
+- Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for all; a dot of the game's mask stays only inside the figure (closed in by it and its outline) or right beside a lit dot; lit dots without a black neighbour get one
+- Mask used: the game's own, holes open as in the original, without its wide edge and corner dots: the room shows there
 - Figure colours: by who (+0 of the record; at 0xA8F5 HL = record + 0x19), and 0x876F for the steered one; in the ending (0xF254) by the picture table: 0xBAAE red, 0xC499 cyan, 0xC295 green, 0xCB71 yellow
 - Attribute squares: none: the view has one colour for all its cells
 - Items: things on the floor are cells of the map (0x843F), they stay in the room's colour; icons keep their colours
@@ -116,13 +116,12 @@ Stage: B1 built, uncounted checks pass; next the counted check, then B2. Inputs:
 - New feature: Two pictures without a mask get a proper one
 
 ## Results
-- demonstrated (simulator), this build: the whole recording, 38,261 frames: 8,133 passes, 8,130 copies, 14,746 figures, 3,787 shots, 58,765 beam rounds, 111 picture forms, 5,835,949 figure dots, 1,826 random numbers and the ending: registers, memory, screen and Layer 2 IDENTICAL after every one.
-- Unit cases through the game's own code (every picture, both ways round, the right edge, dying enemies, unknown tables and beams, interrupts at any place, 3.5 to 28 MHz callers) pass; 14 broken builds caught.
+- demonstrated (simulator), this build: the whole recording, 38,261 frames: 8,133 passes, 8,130 copies, 14,746 figures, 3,787 shots, 58,765 beam rounds, 111 picture forms, 5,273,036 figure dots, 1,826 random numbers and the ending: registers, memory, screen and Layer 2 IDENTICAL after every one.
+- Unit cases through the game's own code (every picture, both ways round, the right edge, dying enemies, unknown tables and beams, interrupts at any place, 3.5 to 28 MHz callers) pass; 16 broken builds caught.
 - Looked at, original beside build: nine moments, among them six people with beams behind one and in front of another, blasts, two entry-19 pictures, a report page and a room change.
 - 418 calls draw nothing in the original (a picture whose routine is a RET); the game's own code runs them.
 - Not proven: any board; shift patterns of a beam that the recording does not hold (drawn by the game's own loop).
-- Open, look item f: table 0x81EE holds 05, 04, 06 for the cyan, green and yellow hero (not bright) and 0x42 for the red one (bright); the design's bright cyan, green and yellow are not on the original's screen in the look's run.
-- Open, look item c: the game's own mask blanks corner dots that touch the lit figure only diagonally (14 or 15 at a moment); kept as the design's mask line says, counted as outline by the look.
+- Open, look item h (frame 2956): "4 sprite pixels" from (81, 37) in a gap of the red hero. They are the green hero's own dots, who stands behind him: the look takes figures that touch on Layer 2 for one. The gap shows since the mask's wide edge is gone; the verifier finds every dot right. `- Game mask:` cannot name this game's masks (0 = black, lit dots lie where it is 1).
 - The toolkit's boot model sends writes under Layer 2's write mapping to RAM when slot 0 or 1 holds RAM: the sprite builds stop there at the first pass; they play in the game's own verifier and in the emulator.
 
 ## Engine (as built)
@@ -133,12 +132,12 @@ Stage: B1 built, uncounted checks pass; next the counted check, then B2. Inputs:
 - Interrupts stay on in the hooks. The handler's first bytes are hooked: when it interrupts a hook, the ROM goes back to slot 0 and the caller's speed is set until its RETI.
 - The two pictures change places right behind the copy; the hidden one is emptied when the next pass begins.
 - Start-up tail: the sprite builds put the 128 bytes at 0x71B7 back at the first interrupt. The plain build has no hook page: a small routine in the view buffer (0xFC00, always written before it is read) puts back the tail and the three bytes at the start address with all registers kept.
-- Random numbers: the reader at 0x86E2 gives the original bytes for the patched places; 764 T instead of 27 T (1,042 numbers in 20,000 frames), taken off the next wait.
+- Random numbers: the reader at 0x86E2 gives the original bytes for the patched places; 818 T instead of 27 T (1,042 numbers in 20,000 frames), booked at once and taken off the next pass.
 
 ## Pacing measurement
 - measured (emulated Next with memory waits, sprite build against plain, 600 updates, same keys): 0.7 and 0.9 % shorter in two runs; quiet third 0.5 and 0.9 %, busy third 0.5 % shorter; worst 20 updates 3.2 % longer (play drifts apart there).
-- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for the waits), whole recording: passes 0.973 of the original's time on average (99 % within 0.919 and 0.998); on purpose, as each pass gives back 806 T for what the hooks add elsewhere: copy +235 T of 31,437, view colour +230 T, a random number +737 T, each interrupt's entry. Clearing 1.003.
-- Five passes of 13,726 to 17,279 T are 2,400 to 4,700 T longer than the original's: too short for the work of their figure; the next pass makes it good.
+- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for the waits), whole recording: passes 0.969 of the original's time on average (99 % within 0.917 and 0.992); on purpose, as each pass gives back 806 T for what the hooks add elsewhere: copy +235 T of 31,437, view colour +230 T, each interrupt's entry +90 T; a random number's +791 T come off the next pass. Clearing 1.003.
+- Long passes, whole recording: 27 of 8,133 take longer than the original's (18,110 T together, at most 3,936), five of them by over 1,000 T (four of 13,726 T, one of 17,279 T: too short for the work of their figure); all passes together are 10.5 million T shorter. With the copy, interrupts and random numbers counted, 2 of 8,126 copies come one frame later than the original's and 96 one frame earlier: the loop is never behind the original's frame count and 94 frames ahead at the end.
 - Before the waits and the small costs were counted the same test showed 2.8 % longer (quiet third 4 %).
 
 ## Dependency investigation
@@ -153,6 +152,7 @@ The figures were taken out of the view buffer after every pass over the whole re
 - [local: fewer dots are also less time] worked: single passes were compared too fast as well as too slow; short passes that pay back an overdraft show up only there
 - [local: this game only, its buffer layout] worked: a writer scan of the copy routine's source (0xF600) finds the composer and the masked figure writers that the screen-writer table does not list, because they never touch the screen.
 - [local: numbers of this game's hooks; the rule is general] failed: hooks calibrated in a simulator without the memory waits of 28 MHz, and small costs outside the timed part (interrupt entry, random numbers, copy) left uncounted, played 2.8 % slow although every pass measured 1.005. Warning: run the emulator's speed test before calibrating a pass; an intro without figures that is already slower points at the uncounted entry. Cost: one round
+- [local: this game's reader hook; the rule is general] failed: a small hook's time covered by a flat share for each pass made 13 copies of the recording a frame late (2 since), where several random numbers fell in one round. Warning: book a hook's time at once, and count copies by frame, not only the average. Cost: one build
 
 ## Friction
 - reuse: [none: a new game with no engine]
@@ -172,4 +172,4 @@ The figures were taken out of the view buffer after every pass over the whole re
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
-- 2026-12-27 stage B1 (engine, unit cases, 14 broken builds caught, free pre-check; no counted check yet).
+- 2026-12-27 stage B1 (engine, unit cases, 16 broken builds caught, free pre-check; then the heroes' own inks and the 1-pixel outline; no counted check yet).

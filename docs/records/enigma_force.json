@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "enigma_force_sprites.nex",
-   "md5": "5d9b189ade44e6436241dabe956d9fd7"
+   "md5": "56f8bdc62ee8d52db197340445912d36"
   }
  },
  "repro": [],
@@ -117,9 +117,9 @@
   "next_experiment": "hardware: the figures show solid, each in his own colour, at the original speed"
  },
  "built_from": {
-  "sources": "b881d997faf23a67",
+  "sources": "7939cca398286643",
   "outputs": {
-   "sprites": "5d9b189ade44e6436241dabe956d9fd7"
+   "sprites": "56f8bdc62ee8d52db197340445912d36"
   }
  },
  "results": [
@@ -129,7 +129,7 @@
    "scope": "the recording",
    "evidence": "games/enigma_force.md#results",
    "status": "pass",
-   "build": "5d9b189a"
+   "build": "56f8bdc6"
   }
  ]
 }

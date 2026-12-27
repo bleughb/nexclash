@@ -356,6 +356,13 @@
    "note": "routine for 16 x 16"
   },
   {
+   "name": "local.view.inks",
+   "addr": "0x9A78",
+   "kind": "data",
+   "bytes": "42050406",
+   "note": "the view's colour for each steered hero: red, cyan, green, yellow (read at 0xA21D)"
+  },
+  {
    "name": "start.tail",
    "addr": "0x71B7",
    "kind": "data",

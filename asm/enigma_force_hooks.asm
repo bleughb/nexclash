@@ -38,8 +38,10 @@ SLOW_BEAM EQU 440
 FAST_FIG  EQU 2
 FAST_BEAM EQU 4
 FAST_PASS EQU 83
-; what a pass costs besides: the copy's hook, the interrupts' look where they are (4 to 5), a random number now and then
+; what a pass costs besides: the copy's hook, the interrupts' look where they are (4 to 5), and a little to be on the early side
 SLOW_PASS EQU 31
+; a random number through its hook: the next picture's hooks make it good
+SLOW_RND  EQU 30
 
         ORG ORGP
 v_span: DUP 2                   ; a picture's lines: first column drawn (64 bytes), last column drawn (64 bytes)
@@ -254,6 +256,10 @@ h_rnd:  ld a,(hl)
         push bc
         push de
         ex de,hl
+        ld hl,(v_debt)
+        ld bc,0x10000 - SLOW_RND
+        add hl,bc
+        ld (v_debt),hl
         ld hl,rtab
         ld b,NSITE
 .l:     ld a,e                  ; DE - the place: 0-2 is one of its patched bytes
