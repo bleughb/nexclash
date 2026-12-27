@@ -805,6 +805,13 @@ def main():
         if lf_size(f) - lesson_bytes(f) > cap:
             fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes, lesson sections apart' % (
                 f.replace(os.sep, '/'), lf_size(f) - lesson_bytes(f), cap))
+    from stage_close import stale_stage                  # a released game's `Stage:` line (with its own planted cases)
+    for f in glob.glob('games/*.md'):
+        rec = os.path.join('docs', 'records', os.path.basename(f)[:-3] + '.json')
+        words = stale_stage(open(f, encoding='utf-8').read())
+        if words and os.path.exists(rec) and (lambda r: r.get('mark') or r.get('verified'))(json.load(open(rec, encoding='utf-8'))):
+            warn['released game whose `Stage:` line still speaks of a failed or open check (tools/stage_close.py)'].append(
+                '%s  "%s"' % (f.replace(os.sep, '/'), words))
     for title, d in (('WARN', warn), ('FAIL', fail)):
         for k, v in d.items():
             print('%s %s (%d)' % (title, k, len(v)))

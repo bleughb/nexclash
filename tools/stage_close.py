@@ -189,6 +189,39 @@ def add_line(text, line):
     return text[:m.end()] + (body + nl if body else '') + line + nl + (nl if nxt else '') + text[end:]
 
 
+# a `Stage:` line that still speaks of a counted check that failed or is open, or of a parked stage
+STALE_STAGE = re.compile(r'(?i)\b(?:(?:failed|open) counted (?:check|attempt)|counted (?:check|attempt)s?\b[^.;]{0,30}?\b(?:failed|fails|open|left)\b|'
+                         r'(?:game|stage|[AB][0-3]) (?:is )?parked\b|parked at [AB][0-3])')
+STAGE_PARA = re.compile(r'(?m)^Stage:[^\n]*(?:\n(?!\s*\n|#|[-*] |[A-Z][\w ]{0,30}:)[^\n]+)*')       # the line and what it wraps onto
+
+
+def stale_stage(notes):
+    """The words of the notes' `Stage:` line(s) that speak of a failed or open counted check, else None."""
+    for m in STAGE_PARA.finditer((notes or '').replace('\r\n', '\n')):
+        w = STALE_STAGE.search(' '.join(m.group(0).split()))
+        if w:
+            return w.group(0)
+    return None
+
+
+def put_stage_line(notes, state):
+    """The notes with every old `Stage:` line replaced by one `Stage: <state>`; what the old one said of the inputs stays.
+    Notes without one are left as they are."""
+    crlf, text = '\r\n' in notes, notes.replace('\r\n', '\n')
+    old = [' '.join(m.group(0).split()) for m in STAGE_PARA.finditer(text)]
+    if not old:
+        return notes
+    kept = next((m.group(0).strip() for m in (re.search(r'Inputs:.*?(?=\s*Start with:|$)', o) for o in old) if m), '')
+    line = 'Stage: %s' % state + (' ' + kept.rstrip('.') + '.' if kept else '')
+    first = [True]
+
+    def swap(m):
+        out, first[0] = line if first[0] else '', False
+        return out
+    text = STAGE_PARA.sub(swap, text)
+    return text.replace('\n', '\r\n') if crlf else text
+
+
 def diff_of(learncheck, rel):
     """(the notes at the merge base, every changed path, the new lesson files), or None without a merge base."""
     base = learncheck.merge_base()
@@ -287,6 +320,14 @@ def selfcheck():
     sk = argparse.Namespace(stage='1', note='n', hours=None, calls=None, rounds=None, retries=0, cause=[], no_survey='design only, no survey yet')
     if 'survey skipped: design only, no survey yet' not in log_line(sk, '2026-01-02') or cost_entry(sk, '2026-01-02')['survey_skipped'] != 'design only, no survey yet':
         bad.append('--no-survey reason not recorded')
+    old = '## Next session\nStage: B2; one counted check\nfailed. Inputs: a.z80. Start with: fix it.\n\n## X\n'
+    new = put_stage_line(old, 'B2 passed.')
+    if not stale_stage(old) or new != '## Next session\nStage: B2 passed. Inputs: a.z80.\n\n## X\n' or stale_stage(new):
+        bad.append('stale Stage line: %r' % new)
+    if any(stale_stage('Stage: %s\n' % s) for s in ('B2 unparked; B3 next.', 'B2 passed. SD save (parked, Build).', 'B2 passed, one counted check passed.')):
+        bad.append('a finished Stage line read as stale')
+    if put_stage_line('# g\n', 'x') != '# g\n' or put_stage_line('Stage: a\r\n- b\r\n', 'c.') != 'Stage: c.\r\n- b\r\n':
+        bad.append('put_stage_line line ends / no line')
     lesson = '## Lessons\n- [tool tools/runner.py] failed: a planted lesson for a tool that is not changed\n'
     reach = lambda paths: [x for x in notes_problems('g', lesson, ('', paths, [])) if 'not changed in this diff' in x]
     if not reach({'games/g.md'}) or reach({'games/g.md', 'tools/runner.py'}):
@@ -358,7 +399,11 @@ def main(argv):
     line = log_line(a)
     print(line)
     text = open(path, encoding='utf-8', newline='').read()
-    open(path, 'w', encoding='utf-8', newline='').write(add_line(text, line))
+    new = add_line(text, line)
+    if stale_stage(new):                 # a closed stage never leaves a failed or open counted check in the Stage line
+        new = put_stage_line(new, '%s closed %s: %s.' % (a.stage, datetime.date.today().isoformat(), a.note.rstrip('.')))
+        print('the old `Stage:` line spoke of a failed or open check: replaced')
+    open(path, 'w', encoding='utf-8', newline='').write(new)
     cpath = os.path.join(ROOT, COST_DIR, a.game + '.json')
     old_cost = open(cpath, encoding='utf-8', newline='').read() if os.path.isfile(cpath) else None
     old = json.loads(old_cost) if old_cost is not None else None
