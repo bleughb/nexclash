@@ -938,7 +938,7 @@ def _a0_rzx_code(ctx, executed=None, written=()):
     if _is_tape(clean) and run.get('rzx') and os.path.isfile(run['rzx']):
         n = recproof.tape_laid(run['snapshot'], clean)
         print('Snapshot code: %s' % ('%d bytes of the tape lie in the RAM as they are on it, and were compared' % n if n else
-                                     'not compared: no block of the tape lies in the RAM as it is on it (packed)'))
+                                     'no block of the tape lies in the RAM as it is on it (packed): compared with its loaded state where that is the same game'))
     if own:
         line = ('Snapshot code: %d differing code bytes are run-time writes: the game writes or moves them itself (0x%04X ...), not a patch: the recording '
                 'is not dropped for them' % (len(own), own[0][0]))
@@ -961,10 +961,13 @@ def _a0_rzx_code(ctx, executed=None, written=()):
     text = '; '.join('0x%04X: %s here, %s in the clean dump' % (a, bytes(s).hex(' ').upper(), bytes(c).hex(' ').upper())
                      for a, s, c in runs[:8])
     print('Snapshot code: %d code bytes differ from the clean dump: %s' % (len(diff), text))
+    block = recproof.one_block(diff, executed)
+    if block:
+        print('Snapshot code: ' + block)
     if bulk:                     # bulk: the file to process wins; a recording that runs other code is of another release
         drop_recording(ctx, 'the recording %s runs %d code bytes that differ from the file to process and that nothing in the game '
                        'writes (%s)' % (os.path.basename(run['rzx']), len(diff),
-                                        text if len(diff) <= recproof.CODE_MAX else 'another edition or packed code'), (executed, written))
+                                        block or (text if len(diff) <= recproof.CODE_MAX else 'another edition or packed code')), (executed, written))
         return ctx.pop('dropped_now')
     if _note_line(_notes(ctx) or '', 'Snapshot code'):
         return None
@@ -2380,11 +2383,15 @@ def _a0_recording(ctx):
             pr['line'] += '; used from there: %s (of %s)' % (os.path.basename(rzx), os.path.basename(whole))
             key[3:] = [os.path.abspath(rzx), os.path.getsize(rzx), int(os.path.getmtime(rzx))]
         pr['key'] = key
+        try:
+            pr['beside'] = recproof.beside(path, run.get('rzx_whole') or rzx, pr) if pr['ok'] else ''      # once: it proves every file of the folder
+        except Exception as e:      # noqa: BLE001 - a hint only
+            pr['beside'] = 'the files beside it could not be compared (%s)' % str(e)[:120]
         run['rzx_proof'] = pr
         save(ctx['rundir'], run)
-    line = '%s: %s' % (PROOF_KEY, pr['line'])
-    print(line)
-    ctx.setdefault('report', []).append(line)
+    for line in filter(None, ('%s: %s' % (PROOF_KEY, pr['line']), pr.get('beside'))):
+        print(line)
+        ctx.setdefault('report', []).append(line)
     if not pr['ok']:
         drop_recording(ctx, 'the recording %s is not proved by content: %s' % (os.path.basename(rzx), pr['line']))
     elif not _note_line(_notes(ctx) or '', 'Snapshot code'):          # single mode too: another build's recording surveys another program
@@ -5174,6 +5181,12 @@ def cmd_check(a, stages):
             if not os.path.isfile(getattr(a, key)) and not absent_ok:
                 print('check: --%s %s: no such file' % (key, getattr(a, key)))
                 return 2
+            if key == 'rzx':                                # another machine's recording, as init takes it
+                _, kept, said, _ = _start_from(None, a.rzx, a.dir)
+                print('\n'.join(said), end='\n' if said else '')
+                if kept is None:
+                    continue
+                a.rzx = kept
             if key == 'snapshot' and _tape_line(a.snapshot):
                 print('check: --snapshot %s. Nothing was changed or counted' % _tape_line(a.snapshot))
                 return 2
