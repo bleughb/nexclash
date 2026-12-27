@@ -37,6 +37,42 @@ def report(checks, method, checked, figure, original, original_zero_reason=''):
     return runchecks.add(checks, NAME, status, why, True, cov)
 
 
+SETTLE_LIMIT = 4                # frame ends in a row inside a draw loop before their cells count all the same
+
+
+class Settled:
+    """Counts for report() where the cells are read at each frame end and a frame can end inside the game's own draw loop
+    (a figure half drawn, its colours not yet put right). loops: ((first, last PC), ...) of the declared draw loops only.
+    at(pc, checked, held): one frame end; checked / held: the cell indexes read and those holding a figure colour; the key
+    of a cell carries its screen where there are two. Mid-draw cells are not counted as they are: they are read again at the
+    first frame end outside the loops and count if they still hold. A loop never seen left (SETTLE_LIMIT frame ends, or the
+    run's end) counts what it showed, so a range that is the whole game excuses nothing."""
+
+    def __init__(self, loops):
+        self.loops, self.checked, self.figure, self.mid = tuple(loops), 0, 0, []
+
+    def at(self, pc, checked, held):
+        if any(a <= pc <= b for a, b in self.loops):
+            self.mid.append((set(checked), set(held)))
+            if len(self.mid) > SETTLE_LIMIT:
+                self._flush()
+            return
+        self.mid = []                                   # settled: what still holds is in this reading
+        self.checked += len(set(checked))
+        self.figure += len(set(held))
+
+    def _flush(self):
+        for checked, held in self.mid:
+            self.checked += len(checked)
+            self.figure += len(held)
+        self.mid = []
+
+    def result(self):
+        """-> (checked, figure) for report()."""
+        self._flush()
+        return self.checked, self.figure
+
+
 def applies(rec):
     """True for a record the gate covers: order >= CUTOFF or none yet; an edition of an older game is exempt."""
     n = rec.get('name', '')
@@ -107,4 +143,17 @@ def selfcheck():
         bad.append('visiblecheck: valid stored counts rejected')
     if not stored_problem(dict(rec, verified={'date': 'x'})) or stored_problem(dict(rec, order=1, verified={})):
         bad.append('visiblecheck: stored counts rule')
+    # a frame that ends inside the game's draw loop is read again outside it; colours that stay, or a loop never left, count
+    def settled(frames, loops=((0x9000, 0x90FF),)):
+        c = Settled(loops)
+        for pc, held in frames:
+            c.at(pc, range(768), held)
+        return c.result()[1]
+    for name, frames, want in (('mid-draw cells put right', ((0x9010, {5, 6}), (0x8000, ())), 0),
+                               ('mid-draw cells that stay', ((0x9010, {5}), (0x8000, {5})), 1),
+                               ('held outside the loop', ((0x8000, {7}),), 1),
+                               ('loop never left', ((0x9010, {5}),) * (SETTLE_LIMIT + 1), SETTLE_LIMIT + 1),
+                               ('run ends mid-draw', ((0x8000, ()), (0x9010, {5})), 1)):
+        if settled(frames) != want:
+            bad.append('visiblecheck %s: %d cells, want %d' % (name, settled(frames), want))
     return bad
