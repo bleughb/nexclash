@@ -376,7 +376,7 @@ def recolour(nex, cmap):
     def hit(key):
         k = key.split(':')
         z = kinds.get(':'.join(k[:2]))
-        return len(k) == 4 and z and k[2].isdigit() and k[3].isdigit() and int(k[2]) < z[1] and int(k[3]) < z[0]            # not-address
+        return len(k) == 4 and z and k[2].isdigit() and k[3].isdigit() and int(k[2]) < z[1] and int(k[3]) < z[0]            # not-address: a small number
     used = sum(1 for k in cmap if hit(k))
     return out, {'banks changed': changed, 'map entries used': used, 'map entries ignored': len(cmap) - used}
 
@@ -403,7 +403,7 @@ class Mem(list):
     nx = None
 
     def __setitem__(self, a, v):
-        if a.__class__ is int and a < hwaddr.SCREEN and self.nx is not None and self.nx.slot[a >> 13] == 0xFF:       # not-address
+        if a.__class__ is int and a < hwaddr.SCREEN and self.nx is not None and self.nx.slot[a >> 13] == 0xFF:       # not-address: a small number
             self.nx.c['a hook writes into the ROM: lost on the machine!'] += 1
             return
         list.__setitem__(self, a, v)
@@ -441,7 +441,7 @@ class Next(hooklib.NextModel):
                 self.c['Layer 2 is mapped!'] += 1
         elif not port & 0x8002:                             # not-address: the 128K's paging port
             self.put(0, 0xFF)                               # not-address: what the write does on the Next
-            self.put(1, 0xFF)                               # not-address
+            self.put(1, 0xFF)                               # not-address: a small number
             if self.music is not None:                      # bank 3 while the music plays, then bank 1 again
                 m, n = self.sim.memory, 3 * hwaddr.BANK_SIZE
                 now = m[n:ALL]
@@ -491,7 +491,7 @@ class Machine:
         a, nx = self.y[name] - ORG, self.nx
         p = self.mem[ORG:ORG + PAGE] if nx.slot[1] == PG_HOOK else nx.pages[PG_HOOK]
         v = sum(p[a + i] << 8 * i for i in range(n))
-        return v - 0x10000 if n == 2 and name == 'v_debt' and v > 0x7FFF else v                     # not-address: signed
+        return v - 0x10000 if n == 2 and name == 'v_debt' and v > 0x7FFF else v                     # not-address: a signed word
 
     def interrupt(self):
         R, ops, m = self.R, self.sim.opcodes, self.mem
@@ -535,7 +535,7 @@ ROW = [((y & 0xC0) << 5) | (y & 7) << 8 | (y & 0x38) << 2 for y in range(192)]  
 
 def lit(mem, base):
     np = _np()
-    a = np.array(mem[base:base + 6144], np.uint8)
+    a = np.array(mem[base:base + hwaddr.SCREEN_SIZE], np.uint8)
     return np.unpackbits(a[np.array(ROW)[:, None] + np.arange(32)], axis=1).astype(bool)
 
 
@@ -571,7 +571,7 @@ class Pair:
         a, b = self.a.mem, self.b.mem
         if a[hwaddr.SCREEN:ALL] == b[hwaddr.SCREEN:ALL]:
             return
-        skip = {s + i for s, _o, _n in self.patch.sites for i in range(3)} | set(range(P['free.list'], P['free.list'] + 64))    # not-address
+        skip = {s + i for s, _o, _n in self.patch.sites for i in range(3)} | set(range(P['free.list'], P['free.list'] + 64))    # not-address: a small number
         d = [i for i in range(hwaddr.SCREEN, ALL) if a[i] != b[i] and i not in skip and not sp - 40 <= i < sp and i not in screen]
         if d:
             self.fail('memory differs', '%d: %s' % (len(d), ['%04X %02X %02X' % (i, a[i], b[i]) for i in d[:4]]))
@@ -609,8 +609,8 @@ class Pair:
         if ta is None or loop is None or tb is None:
             return self.fail('a window does not end', (ta, loop, tb))
         now = B.picture()
-        self.memory(sp, range(hwaddr.SCREEN, hwaddr.SCREEN + 6144))
-        if B.mem[hwaddr.SCREEN:hwaddr.SCREEN + 6144] != mem[hwaddr.SCREEN:hwaddr.SCREEN + 6144]:
+        self.memory(sp, range(hwaddr.SCREEN, hwaddr.SCREEN + hwaddr.SCREEN_SIZE))
+        if B.mem[hwaddr.SCREEN:hwaddr.SCREEN + hwaddr.SCREEN_SIZE] != mem[hwaddr.SCREEN:hwaddr.SCREEN + hwaddr.SCREEN_SIZE]:
             self.fail('the build draws on the screen')
         self.ends(ta + loop, tb, sp)
         c = self.c
@@ -652,9 +652,12 @@ class Pair:
                 yy, xx = np.argwhere(q)[0]
                 self.fail(what, '%d dots, first %d,%d entry %02X (%s)' % (n(q), x0 + xx, y0 + yy, e[yy, xx], own['kind']))
         base = 16 * (KINDS.index(own['kind']) + 1) if own['kind'] else 0
-        want('dots behind a thing in front change', front & (e != before))
-        near = {}
-        lists = self.lists(m, own)
+        lists, near = self.lists(m, own), {}
+        gone = front & (before & 0xF0 == base) & (e == 0)   # the figure's own dots from before the thing came in front
+        want('dots behind a thing in front change', front & (e != before) & ~gone)
+        c['own old dots under a thing in front, gone'] += n(gone & (before != 0))
+        if own['kind'] and not any(r['kind'] == own['kind'] and r['moves'] for r in lists['front']):
+            want('own old dots under a thing in front stay', front & (e & 0xF0 == base))
         for r in lists['front'] + [own]:                    # whose outline may show here
             if r['moves'] and r['kind'] and not (r is own and own['hidden']):
                 near.setdefault(16 * (KINDS.index(r['kind']) + 1) + 3, []).append(r)
@@ -933,6 +936,14 @@ def _cases(patch, states, done, few):
     for i, n in ((1, 2), (0, 2)):
         b.draw(i, n)
         done('things behind and in front', b)
+    # a thing that comes in front of a figure's old dots; one of its own kind keeps them
+    for who in (('table', 0), ('furniture', 0), ('player', 2)):
+        b = Bench(patch, st)
+        b.put(0, ('player', 0), 99, 100)
+        b.draw(0, 1)
+        b.put(1, who, 97, 98, True, still=who[0] == 'furniture')
+        b.draw(0, 2)
+        done('comes in front', b)
     # more things than the lists hold
     b = Bench(patch, st)
     b.put(0, ('player', 0), 99, 100)
@@ -974,7 +985,7 @@ def _cases(patch, states, done, few):
     for row in range(8, 18):                                # not-address: rows of cells
         n = row + 1
         de = hwaddr.SCREEN + (n >> 3 << 11 | (n & 7) << 5) + 2                              # not-address: the screen's rows
-        R[4], R[5], R[6], R[7], R[RPC] = de >> 8, de & 255, de + 0x6100 >> 8, de & 255, P['room.rowend']         # not-address
+        R[4], R[5], R[6], R[7], R[RPC] = de >> 8, de & 255, (de >> 8) + (P['buffer.room'] - hwaddr.SCREEN >> 8), de & 255, P['room.rowend']         # not-address: a small number
         sp = R[RSP] = b.regs[RSP] - 2
         b.mem[sp], b.mem[sp + 1], b.mem[S('room.wide')] = 0, 1 + (row < 17), 28                              # not-address: rows left, cells
         b.pair.room(R, b.mem)
@@ -985,14 +996,14 @@ def _cases(patch, states, done, few):
     # ink = paper: figures are gone with the room's lines, and come back
     b = Bench(patch, st)
     b.put(0, ('player', 0), 99, 100)
-    keep = b.mem[hwaddr.ATTR:hwaddr.ATTR + 768]
+    keep = b.mem[hwaddr.ATTR:hwaddr.ATTR + hwaddr.ATTR_SIZE]
     for cell, shown in ((0x38, True), (0x3F, False), (0x00, False), (0x78, True), (0x28, True)):               # not-address: colours
-        b.mem[hwaddr.ATTR:hwaddr.ATTR + 768] = [cell] * 768
+        b.mem[hwaddr.ATTR:hwaddr.ATTR + hwaddr.ATTR_SIZE] = [cell] * hwaddr.ATTR_SIZE
         b.draw(0, 1)
         if b.pair.b.nx.shows != shown:
             b.pair.fail('figures and a room without lines', '%02X' % cell)
         done('ink and paper alike', b)
-    b.mem[hwaddr.ATTR:hwaddr.ATTR + 768] = keep
+    b.mem[hwaddr.ATTR:hwaddr.ATTR + hwaddr.ATTR_SIZE] = keep
     # the caller's speed; an interrupt anywhere in the hooks
     for speed in (1, 2, 3):
         b = Bench(patch, st, speed)
@@ -1038,6 +1049,7 @@ def negative_patches():
            ('the turned picture is not used', Patch(cmap={}, poke={('thing.neg_turn', 1): b'\x01'})),
            ('hidden figures are drawn', Patch(cmap={}, poke={('f_rows.neg_hidden', 4): b'\0\0'})),
            ('old dots stay', poke(rests__neg_rest=b'\x18')),
+           ('old dots stay in front of a thing', poke(eight__neg_under=b'\x18')),
            ('a new room keeps the old figures', Patch(cmap={}, poke={('f_room.neg_wipe', 7): b'\xAF'})),
            ('figures stay in a room without lines', poke(shades__neg_ink=b'\0\0')),
            ('pages are not put back behind an interrupt', poke(h_int__neg_int=b'\0\0\0\0')),

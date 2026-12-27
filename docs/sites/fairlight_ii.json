@@ -18,12 +18,14 @@
   },
   {
    "name": "local.page.own",
-   "addr": "0xBA00",
+   "kind": "value",
+   "value": "0xBA00",
    "note": "mask of the figure's own dots"
   },
   {
    "name": "local.page.front",
-   "addr": "0xB900",
+   "kind": "value",
+   "value": "0xB900",
    "note": "mask of what stands in front, a byte for 8 dots of the window"
   },
   {
@@ -64,22 +66,26 @@
   },
   {
    "name": "local.smc.shift",
-   "addr": "0x8F1A",
+   "kind": "value",
+   "value": "0x8F1A",
    "note": "operand: 7 less the dots the picture is shifted"
   },
   {
    "name": "local.smc.behind",
-   "addr": "0x8F37",
+   "kind": "value",
+   "value": "0x8F37",
    "note": "operand: 0 with things behind"
   },
   {
    "name": "local.smc.left",
-   "addr": "0x8F49",
+   "kind": "value",
+   "value": "0x8F49",
    "note": "operand: 0 when the window is cut on the left"
   },
   {
    "name": "local.smc.right",
-   "addr": "0x8F67",
+   "kind": "value",
+   "value": "0x8F67",
    "note": "operand: 0 when it is cut on the right"
   },
   {
@@ -102,7 +108,8 @@
   },
   {
    "name": "local.room.wide",
-   "addr": "0xC078",
+   "kind": "value",
+   "value": "0xC078",
    "note": "cells a row"
   },
   {
@@ -137,57 +144,68 @@
   },
   {
    "name": "local.records",
-   "addr": "0x9D90",
+   "kind": "value",
+   "value": "0x9D90",
    "note": "20 bytes each: x, y from below, width, height, picture, ..., type (+12), state (+16)"
   },
   {
    "name": "local.var.number",
-   "addr": "0x7B73",
+   "kind": "value",
+   "value": "0x7B73",
    "note": "the record at work, 7 is the first"
   },
   {
    "name": "local.var.over",
-   "addr": "0x7BC2",
+   "kind": "value",
+   "value": "0x7BC2",
    "note": "bytes right of the view, and 1"
   },
   {
    "name": "local.var.skip",
-   "addr": "0x7BC3",
+   "kind": "value",
+   "value": "0x7BC3",
    "note": "bytes left of the view, and 1"
   },
   {
    "name": "local.var.left",
-   "addr": "0x7BC4",
+   "kind": "value",
+   "value": "0x7BC4",
    "note": "its count in a line"
   },
   {
    "name": "local.var.top",
-   "addr": "0x7BC1",
+   "kind": "value",
+   "value": "0x7BC1",
    "note": "the window's first line, 191 less it"
   },
   {
    "name": "local.var.lines",
-   "addr": "0x7BD7",
+   "kind": "value",
+   "value": "0x7BD7",
    "note": "the window's lines"
   },
   {
    "name": "local.var.wide",
-   "addr": "0x7BE3",
+   "kind": "value",
+   "value": "0x7BE3",
    "note": "bytes a line"
   },
   {
    "name": "local.var.flags",
-   "addr": "0x7BE1",
+   "kind": "value",
+   "value": "0x7BE1",
    "note": "bit 0: in front, bit 1: something behind"
   },
   {
    "name": "local.buffer.room",
-   "addr": "0xA100",
+   "kind": "value",
+   "value": "0xA100",
    "note": "the clean room, laid out like the screen"
   },
   {
    "name": "local.limits",
-   "addr": "0xC030",
+   "kind": "value",
+   "value": "0xC030",
    "note": "the view: lowest line, last dot, first dot, top line"
   },
   {
@@ -204,17 +222,20 @@
   },
   {
    "name": "local.objects",
-   "addr": "0x7775",
+   "kind": "value",
+   "value": "0x7775",
    "note": "bank 5: width, lines and picture of every kind of thing"
   },
   {
    "name": "local.free.list",
-   "addr": "0xE22C",
+   "kind": "value",
+   "value": "0xE22C",
    "note": "bank 1, 0xE22C-0xE4D6: zeros, never read, written or run"
   },
   {
    "name": "start.tail",
-   "addr": "0x7AE9",
+   "kind": "value",
+   "value": "0x7AE9",
    "note": "0x7AE9-0x7B6F: zeros, never read, written or run: the start-up tail stays here"
   }
  ]

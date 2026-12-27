@@ -39,11 +39,11 @@ R_TYPE  EQU 12
 R_STATE EQU 16
 FIRST   EQU 7                   ; the number the game gives record 0
 ; the hooks' own time in units of 4 T at 3.5 MHz
-SLOW_ROWS EQU 128               ; h_rows' parts at the caller's speed, with h_own
+SLOW_ROWS EQU 170               ; h_rows' parts at the caller's speed, with h_own and an interrupt's look where it is
 SLOW_LIST EQU 58                ; a thing noted
 SLOW_ROOM EQU 100
-FAST_BASE EQU 230
-FAST_THING EQU 60               ; a thing's place worked out
+FAST_BASE EQU 119
+FAST_THING EQU 185              ; a thing's place worked out
 FAST_ROW EQU 24                 ; a line; and for each byte of it
 FAST_BYTE EQU 13
 FAST_LAYER EQU 9                ; a thing's line; its dots are added at 13/16
@@ -75,7 +75,8 @@ v_nl:   db 0                    ; layers
 v_lay:  dw 0
 v_cost: dw 0                    ; the fast part's time
 v_mode: db 0                    ; 1: a thing in front
-v_kind: db 0
+v_kind: db 0                    ; the figure's kind, also when it is hidden
+v_same: db 0                    ; 1: one of its kind stands in front of it
 v_box:  ds 4,0                  ; the figure's own dots now: x, line, end x, end line (0,0,0,0: none)
 v_win:  ds 4,0                  ; the game's window: x, line, end x, end line
 v_old:  ds 5,0
@@ -148,7 +149,7 @@ h_front:
 
 ; the caller's speed -> A. B, C lost
         MACRO SPEEDOF
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,7
         out (c),a
         inc b
@@ -596,12 +597,18 @@ f_rows: nextreg 0x51,PG_HOOK
         xor a
         ld (v_mode),a
         ld (v_kind),a
+        ld (v_same),a
         ; ---- things behind, the figure, things in front
         ld hl,L_NB
         ld a,(hl)
         ld hl,L_BACK
         call things
         ld ix,(L_OWN)
+        call entry
+        jr z,.gone
+        add hl,E_KIND
+        ld a,(hl)
+        ld (v_kind),a
 .neg_hidden: bit 5,(ix + R_STATE)
         jr nz,.gone
         call thing
@@ -617,6 +624,8 @@ f_rows: nextreg 0x51,PG_HOOK
         ld a,(v_h)
         ld b,a
         push bc
+        ld a,(v_kind)
+        ld ixl,a
         call rows
         pop bc
         ; ---- rows of cells that have dots now
@@ -846,8 +855,15 @@ thing:  call entry
         inc hl
         ld a,(hl)
         ld (v_k),a
-        ld (v_ent),bc
-        ; across
+        ld l,a
+        ld a,(v_mode)
+        or a
+        jr z,.across
+        ld a,(v_kind)
+        cp l
+        jr nz,.across
+        ld (v_same),a
+.across:
         ld l,(ix + R_X)
         ld h,0
         ld a,(v_x0)
@@ -969,8 +985,6 @@ thing:  call entry
 ; the figure's own dots in this window -> v_box, v_kind
 place:  call entry
         ret z
-        ld a,(v_k)
-        ld (v_kind),a
         push hl
         call window
         pop hl
@@ -1054,7 +1068,27 @@ VIEW_L  EQU 16                  ; not-address: the view's first dot
 VIEW_R  EQU 240                 ; not-address: behind its last one
 
 ; ---------------------------------------------------------------- the lines: C the first, B how many
-rows:   ld a,(v_c)
+rows:   push bc
+        ld a,(v_same)
+        or a
+        ld a,(L_NF)
+        jr z,.w
+        xor a
+.w:     ld (v_clean),a
+        or a
+        jr z,.t
+        ld a,(v_nw)             ; dots under a thing in front take a look each
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ld d,b
+        mul d,e
+        ld hl,(v_cost)
+        add hl,de
+        ld (v_cost),hl
+.t:     pop bc
+        ld a,(v_c)
         ld e,a
         ld d,high SITE_LOCAL_PAGE_FRONT      ; DE: the line's bytes in the mask of what stands in front
 .line:  push bc
@@ -1202,6 +1236,11 @@ rows:   ld a,(v_c)
 eight:
 .neg_front: or a
         jr z,.all
+        ld c,a
+        ld a,(v_clean)
+        or a
+        ld a,c
+        jr nz,.clean
         inc a
         jr z,.none
         dec a
@@ -1215,6 +1254,22 @@ eight:
         inc e
         EDUP
         ret
+; ... and where they are 1 the figure's own old dots go: it stood there before the thing in front came before it
+.clean: ld b,8
+.dot:   sla c
+        jr c,.under
+        ld a,(hl)
+.set:   ld (de),a
+.on:    inc l
+        inc e
+        djnz .dot
+        ret
+.under: ld a,(de)
+        and 0xF0
+        cp ixl
+.neg_under: jr nz,.on
+        xor a
+        jr .set
 .all:   DUP 8
         ldi
         EDUP
@@ -1370,16 +1425,17 @@ wipe:   ld a,b
         jr nz,.y
         ret
 v_form: db 0
+v_clean: db 0                   ; not 0: own dots under things in front are taken away
 v_pg:   db 0
 v_src:  dw 0
 v_pw:   db 0
 v_ph:   db 0
 v_k:    db 0
-v_ent:  dw 0
         ALIGN 256
 f_hi:
 
 ; ================================================================ tables (the build writes them)
+E_KIND  EQU 4
 E_PAGE  EQU 5                   ; an entry: picture, width, lines, kind, page and place of the picture and of its other form,
 E_TEST  EQU 12                  ; a byte that tells whether the set is turned round (its value at 11, its place at 12; 0xFFFF: never),
 E_BOX   EQU 14                  ; the dots it covers: first column, end, first line, end; turned round: first column, end
@@ -1389,11 +1445,11 @@ entries: ds 80 * E_SIZE,0
 pal:    ds 256,0xE3             ; not-address: Layer 2 colours by entry
 regs:   ds 20,0                 ; the start-up tail's register block
 code_end:
-        ASSERT code_end <= 0x4000
+        ASSERT code_end <= HW_SCREEN
 
 ; ================================================================ start-up, called by the loader's stub
-        ORG 0xD000              ; not-address: the stub's setup origin
-SETUP_WINDOW EQU 0xA000         ; not-address: slot 5
+        ORG 0xD000              ; not-address: the origin of the stub's setup
+SETUP_WINDOW EQU 0xA000         ; not-address: the window of slot 5
 setup:  nextreg 0x07,3          ; speed: start-up
         ld a,PG_L2
         ld b,6
