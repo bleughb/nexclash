@@ -139,7 +139,7 @@ The whole recording was replayed with the figures kept off the screen: all memor
 
 ## Friction
 - reuse: [none: survey, scan, dis and refs were enough]
-- retries: [none: no attempt lost]
+- retries: [local: form errors of the notes and one early test fault, all named above] the notes' form at A0 and A1, a recording dropped for two bytes the game writes itself; at B1 one whole run lost to made-up interrupts that nested
 - environment: [none: no git or harness workaround]
 - hand-rolled: [local: a short outside script listed the keys the recording presses]
 - scratch: [none: the key lister was dropped and stays outside the checkout]
