@@ -1,0 +1,178 @@
+{
+ "name": "gauntlet_iii_the_final_quest",
+ "game": "Gauntlet III: The Final Quest (128K)",
+ "doc": "gauntlet_iii_the_final_quest.md",
+ "engine": "gauntlet_iii_the_final_quest",
+ "reference": "gauntlet_iii_the_final_quest",
+ "inputs": {
+  "snapshot": {
+   "name": "gauntlet_iii_start.z80",
+   "md5": "1d106a1ec2aab9be2aad82157e98d8eb",
+   "path": "gauntlet_iii_the_final_quest/gauntlet_iii_start.z80",
+   "note": "start state of the introduction's recording: the title, front end in memory, no world loaded"
+  },
+  "recordings": [
+   {
+    "name": "gauntlet_iii_world_1.rzx",
+    "md5": "cc5a8adb450464c8908d00bd44bec0db",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_1.rzx",
+    "role": "verify: machine-played, world 1"
+   },
+   {
+    "name": "gauntlet_iii_world_2.rzx",
+    "md5": "de31fd47373d15edbe8f05d23d026ac1",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_2.rzx",
+    "role": "verify: machine-played, world 2"
+   },
+   {
+    "name": "gauntlet_iii_world_3.rzx",
+    "md5": "eaa105f1d73028b72d02f39de4c03ff7",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_3.rzx",
+    "role": "verify: machine-played, world 3"
+   },
+   {
+    "name": "gauntlet_iii_world_4.rzx",
+    "md5": "b44251164028f96931a377ba2325d2ba",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_4.rzx",
+    "role": "verify: machine-played, world 4"
+   },
+   {
+    "name": "gauntlet_iii_world_5.rzx",
+    "md5": "a7be21241dbfd82c5c111f791d6d6fcc",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_5.rzx",
+    "role": "verify: machine-played, world 5"
+   },
+   {
+    "name": "gauntlet_iii_world_6.rzx",
+    "md5": "8d050b6ddf56c7901bb02bab3186c73d",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_6.rzx",
+    "role": "verify: machine-played, world 6"
+   },
+   {
+    "name": "gauntlet_iii_world_7.rzx",
+    "md5": "23b238530a799006b3e498a50d2de9cd",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_7.rzx",
+    "role": "verify: machine-played, world 7"
+   },
+   {
+    "name": "gauntlet_iii_world_8.rzx",
+    "md5": "c326b77dea91362b8030efa4f13db7a5",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_8.rzx",
+    "role": "verify: machine-played, world 8"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "us_gold",
+    "files": [
+     {
+      "name": "Gauntlet III - The Final Quest (1991)(U.S. Gold)(128K).tap",
+      "md5": "3d75480d421c7d30ae3dc26ce89aae12",
+      "path": "gauntlet_iii_the_final_quest/Gauntlet III - The Final Quest (1991)(U.S. Gold)(128K).tap"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "gauntlet_iii_the_final_quest"
+ ],
+ "own_modules": [
+  "gauntlet_iii_the_final_quest"
+ ],
+ "data": [
+  "asm/gauntlet_iii_the_final_quest_hooks.asm",
+  "docs/profiles/gauntlet_iii_the_final_quest.json",
+  "docs/sites/gauntlet_iii_the_final_quest.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/dzx0.inc",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "gauntlet_iii_world_1.rzx",
+   "gauntlet_iii_world_2.rzx",
+   "gauntlet_iii_world_3.rzx",
+   "gauntlet_iii_world_4.rzx",
+   "gauntlet_iii_world_5.rzx",
+   "gauntlet_iii_world_6.rzx",
+   "gauntlet_iii_world_7.rzx",
+   "gauntlet_iii_world_8.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: every hooked routine on original and build, screen, buffer and Layer 2 against a model of the original's own order and masks; unit cases; planted faults"
+ },
+ "outputs": {
+  "sprites": {
+   "file": "gauntlet_iii_the_final_quest_sprites.nex",
+   "md5": "e095acfc06cba91eebd601c80f22730f"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Gauntlet III: The Final Quest (128K)",
+  "engine_col": "gauntlet_iii_the_final_quest (gauntlet_iii_the_final_quest.md)",
+  "build": "gauntlet_iii_the_final_quest_sprites.nex (figures on Layer 2, all worlds from memory)",
+  "software": "Built; the counted check is still to run",
+  "hardware": "Not tested.",
+  "next": "The counted check, then both emulators."
+ },
+ "checks": [
+  "asm2profile:gauntlet_iii_the_final_quest"
+ ],
+ "techniques": [
+  {
+   "application": "gauntlet_iii_the_final_quest.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "two Layer 2 pictures change places with the game's own copy",
+   "phases": []
+  },
+  {
+   "application": "gauntlet_iii_the_final_quest.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "hooks run at 28 MHz and give the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "gauntlet_iii_the_final_quest.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time the hooks win is waited out before the game goes on",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/gauntlet_iii_the_final_quest.md#pacing-measurement"
+   ],
+   "coverage": "1,001 frames of world 2",
+   "result": "see Pacing measurement"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/gauntlet_iii_the_final_quest.md#dependency-investigation"
+   ],
+   "coverage": "2,500 frames of world 2, every reader of the buffer marked",
+   "result": "only the plotters and the copy read the view buffer"
+  },
+  "decision": "figures on Layer 2 over the bare map, in the game's own drawing order",
+  "next_experiment": "the counted check, then emulators from the title through a world change"
+ },
+ "results": []
+}

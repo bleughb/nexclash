@@ -42,8 +42,8 @@ FAST_FIG   EQU 8
 FAST_LINE  EQU 87
 FAST_LINES EQU 62
 FAST_MASK  EQU 26               ; a line whose scenery mask is looked at takes this more
-FAST_TEST  EQU 147
-FAST_TESTS EQU 112
+FAST_TEST  EQU 145
+FAST_TESTS EQU 107
 FAST_COPY  EQU 352
 FAST_BOX   EQU 3
 FAST_CLR   EQU 65
@@ -80,6 +80,7 @@ boxb:   ds 1 + 4 * MAXBOX,0
 regs:   ds 20,0                 ; the start-up tail's register block
 
         INCLUDE "lib/hlib_speed.asm"
+        INCLUDE "lib/hlib_iff.asm"
         INCLUDE "lib/dzx0.inc"
 
 ; ---- DE rounds of the original against HL rounds of the hook at 28 MHz where memory waits; the rest is waited out.
@@ -328,7 +329,7 @@ h_fig:  ld (v_h),a
         ld hl,(v_hl)
         ld a,(v_h)
         cp 24
-        jp SITE_LOCAL_PIECES + x_orig - x_base
+        jp x_orig
 .drawn: pop ix
 .neg_slots: nextreg 0x50,0xFF
         call home
@@ -401,7 +402,7 @@ h_fig:  ld (v_h),a
         call settle
         pop hl
 .neg_end: exx
-        jp SITE_LOCAL_PIECES + x_ret - x_base
+        jp x_ret
 
 ; behind the scenery: 3 bytes of the game's front mask a line; a dot of the margin goes with the next dot of the figure.
 ; second set: HL = the line's mask, B = bytes of it, C = line (0: the upper margin), D = lines of the figure, E = lines tested
@@ -511,9 +512,9 @@ down:   exx
         ret
 ; one dot: carry: the scenery is in front
         MACRO DOT step
-        jr c,$ + 7
-        ld a,(hl)
-        or a
+        sbc a,a                 ; the same time whether it is hidden or not
+        cpl
+        and (hl)
         jr z,$ + 3
         ld (de),a
         step hl
@@ -577,7 +578,7 @@ h_map:  push hl
         pop de
         pop bc
 .out:   pop hl
-        jp SITE_LOCAL_PIECES + x_map - x_base
+        jp x_map
 
 ; the hidden picture is emptied where its figures stood. All but the index and second registers lost
 clear:  ld hl,(boxes)
@@ -689,7 +690,7 @@ h_copy: HLIB_SPEED_IN v_spd
         pop de
         pop bc
         pop af
-        jp SITE_LOCAL_PIECES + x_ret - x_base
+        jp x_ret
 
 ; ---------------------------------------------------------------- a character at row B, column C of the view
 h_char: ld hl,(v_shown)
@@ -725,7 +726,7 @@ h_char: ld hl,(v_shown)
         ld hl,24
         ld de,0
         call settle
-.out:   jp SITE_LOCAL_PIECES + x_char - x_base
+.out:   jp x_char
 
 ; ---------------------------------------------------------------- the picture at HL has been turned round by the game
 h_turn: push de
@@ -750,7 +751,7 @@ h_turn: push de
         add hl,0x10000 - SLOW_TURN
         ld (v_debt),hl
         pop de
-        jp SITE_LOCAL_PIECES + x_turn - x_base
+        jp x_turn
 
 ; ---------------------------------------------------------------- a level: its pictures' places, its colours, who the heroes are
 h_level: push bc
@@ -760,7 +761,7 @@ h_level: push bc
         pop hl
         pop de
         pop bc
-        jp SITE_LOCAL_PIECES + x_level - x_base
+        jp x_level
 level:  HLIB_SPEED_IN_ABC v_spd
         nextreg 0x50,PG_LV
         ld hl,tab + 2 * (0x920 - TABLO)         ; not-address: the first of a level's pictures, / 16
@@ -918,10 +919,11 @@ lv_sigs: dw 0                   ; places in the page of lists (the build writes 
 lv_heroes: dw 0
 blocks: ds 460,0                ; per block: where to, pieces, each piece's page and place (the build writes them)
 code_end:
-        ASSERT code_end <= 0x4000
+        ASSERT code_end <= HW_SCREEN
 
 ; ---- the pieces in the game's memory, behind its table of types; they come with the game's block (the build puts them there) ----
         ORG 0xD800              ; not-address: assembled here, run at SITE_LOCAL_PIECES
+        DISP SITE_LOCAL_PIECES
 x_base:
 e_16:   ld a,16
         jr e_in
@@ -953,16 +955,14 @@ e_char: push bc
         bit 4,b
         jp nz,SITE_LOCAL_CHAR_REST              ; the panel
         push af
-        ld a,i
+        HLIB_IFF_DI
         push af
-        di
         nextreg 0x51,PG_HOOK
         jp h_char
 x_char: nextreg 0x51,0xFF
         pop af
-        jp po,SITE_LOCAL_PIECES + .d - x_base
-        ei
-.d:     pop af
+        HLIB_IFF_EI
+        pop af
         pop hl                  ; the registers as they came
         pop de
         pop bc
@@ -979,16 +979,15 @@ e_turn: ld a,h
 x_turn: nextreg 0x51,0xFF
         pop hl
         jp SITE_LOCAL_TURN_REST
-e_level: ld a,i
+e_level:
+        HLIB_IFF_DI
         push af
-        di
         nextreg 0x51,PG_HOOK
         jp h_level
 x_level: nextreg 0x51,0xFF
         pop af
-        jp po,SITE_LOCAL_PIECES + .d - x_base
-        ei
-.d:     ld a,(SITE_LOCAL_VAR_LEVEL)
+        HLIB_IFF_EI
+        ld a,(SITE_LOCAL_VAR_LEVEL)
         jp SITE_LOCAL_LEVEL_REST
 e_load: ld a,(SITE_LOCAL_LOAD_NAME)
         nextreg 0x51,PG_HOOK
@@ -996,6 +995,7 @@ e_load: ld a,(SITE_LOCAL_LOAD_NAME)
         nextreg 0x51,0xFF
         ret
 x_end:
+        ENT
 ; the same in the front end's own loader
 f_load: ld a,(SITE_LOCAL_FRONT_LOAD_NAME)
         nextreg 0x51,PG_HOOK
@@ -1080,5 +1080,5 @@ setup_end:
 
         SAVEBIN "gau3_code.bin",ORGP,code_end-ORGP
         SAVEBIN "gau3_setup.bin",0xD000,setup_end-0xD000   ; not-address: the stub's setup origin
-        SAVEBIN "gau3_pieces.bin",x_base,x_end-x_base
+        SAVEBIN "gau3_pieces.bin",0xD800,x_end-x_base  ; not-address: where they are assembled
         SAVEBIN "gau3_front.bin",f_load,f_end-f_load

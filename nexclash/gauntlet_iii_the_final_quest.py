@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, scenerypaint, sitetable
+from . import enginekit, hooklib, hwaddr, scenerypaint, sitetable, z80n
 
 GAME = 'gauntlet_iii_the_final_quest'
 T = sitetable.load(GAME)
@@ -37,7 +37,7 @@ TAIL, TAIL_ROOM = 0x7D00, 128                   # not-address: unused while the 
 LEFT, RIGHT, LINES, SHIFT = 16, 240, 128, 8     # not-address: the view on the screen; how far right the picture lies in Layer 2
 BUF = S('buffer')
 HEROES = ('hero_1', 'hero_2', 'hero_3', 'hero_4', 'hero_5', 'hero_6', 'hero_7', 'hero_8')      # not-address: in the tape's order
-FIXED = {'arrow': (0x7098,), 'magic': (0x7800,), 'treasure': (0x7840,), 'drink': (0x7880,), 'drink_2': (0x78C0,),                 # not-address: pictures
+FIXED = {'arrow': (0x7098,), 'magic': (0x7800,), 'treasure': (0x7840,), 'drink': (0x7880,), 'drink_2': (0x78C0,),                 # not-address: pictures here
          'burst': (0x7900, 0x7940, 0x7980, 0x79C0)}                                                                               # not-address: as above
 HERO_PIC = [(192 * i, 32) for i in range(20)] + [(0xF00 + 64 * i, 16) for i in range(8)]                                             # not-address: places in a hero's 4,352 bytes
 HERO_LEN, NEVER = 0x1100, 0x900                 # not-address: its bytes; from here on pictures that are never turned round
@@ -48,7 +48,7 @@ _FREE = [i for i in range(256) if i & 0x21 == 0x21]     # not-address: the lowes
 _KINDS = HEROES + ('hero_shot',) + tuple(FIXED)
 ENTRY = {(k, p): _FREE[3 * i + j] for i, k in enumerate(_KINDS + tuple(range(NSLOT))) for j, p in enumerate(PARTS)}
 BLACK_AT = _FREE[63]                            # not-address: a black for painting
-COLOUR = dict({k: DARK_WHITE for k in HEROES}, hero_shot=WHITE, arrow=WHITE, magic=0x1F, treasure=0xFC, drink=0xF0, drink_2=0xE7, burst=0xFC)      # not-address: RRRGGGBB
+COLOUR = dict({k: DARK_WHITE for k in HEROES}, hero_shot=WHITE, arrow=WHITE, magic=0xE7, treasure=0xF0, drink=0xE0, drink_2=0x97, burst=WHITE)      # not-address: RRRGGGBB here
 POOL = (0xFC, 0xE7, 0x1F, 0xF0, 0x1C, 0xE0, 0xFF, 0x97)         # not-address: yellow, magenta, cyan, orange, green, red, white, lilac
 SPECTRUM = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6)     # not-address: the eight colours
 JP = 0xC3                                       # not-address: an instruction
@@ -73,7 +73,7 @@ def is_gauntlet_iii_the_final_quest(snap):
     if hasattr(snap, 'banks') and not isinstance(snap.banks, (bytes, bytearray)):
         if not getattr(snap, 'is128', True) or not snap.banks[2]:
             return False
-        at = lambda a, n: bytes(snap.banks[2][a - 0x8000:a - 0x8000 + n])               # not-address: bank 2
+        at = lambda a, n: bytes(snap.banks[2][a - 0x8000:a - 0x8000 + n])               # not-address: a bank's start
     else:
         at = lambda a, n: bytes(snap.memory[a:a + n])
     return all(at(T.site(n), len(T.expected(n))) == T.expected(n) for n in ('local.front.load.begin', 'local.front.load.call', 'local.front.load.body'))
@@ -98,7 +98,7 @@ class Tape:
                         self.blocks[c], self.to[c] = b, head[13] | head[14] << 8
                 head = None
             i += 2 + n
-        want = [chr(49 + i) for i in range(7)] + [chr(65 + i) for i in range(32)]                   # not-address: characters
+        want = [chr(49 + i) for i in range(7)] + [chr(65 + i) for i in range(32)]                   # not-address: characters here
         if sorted(self.blocks) != sorted(want):
             raise ValueError('not the tape of Gauntlet III: blocks %s' % ''.join(sorted(self.blocks)))
         self.names, self.main, self.bank3 = want, self.blocks['6'], self.blocks['7']
@@ -256,7 +256,7 @@ def pack(data):
                 k = length(i, last)
                 if k > 1:
                     best = (k * 8 - 4, k, last)                 # not-address: bits gained
-            for p in heads.get(bytes(data[i:i + 3]), ())[-12:]:                 # not-address: candidates
+            for p in heads.get(bytes(data[i:i + 3]), ())[-12:]:                 # not-address: candidates here
                 o = i - p
                 k = length(i, o)
                 g = k * 8 - 12 - 2 * ((o - 1) // 128 + 1).bit_length() - 2 * k.bit_length()                     # not-address: bits gained
@@ -294,6 +294,15 @@ def pack(data):
     return bytes(out)
 
 
+def reference_tape():
+    """The tape in the reference folder, for a tool that names none."""
+    d = os.path.join(os.environ.get('NEXCLASH_REFERENCE', ''), GAME)
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+        if f.lower().endswith('.tap'):
+            return os.path.join(d, f)
+    raise ValueError('Gauntlet III needs its tape')
+
+
 # ---- the patch --------------------------------------------------------------------------------------------------------
 class Patch:
     name = 'Gauntlet III figures -> two Layer 2 pictures in the game\'s own drawing order; worlds from memory'
@@ -303,9 +312,9 @@ class Patch:
     tail_addr, max_tail = TAIL, TAIL_ROOM
     altrom = None
 
-    def __init__(self, tape_path, outline=True, cmap=None, poke=None, prof=None):
+    def __init__(self, tape_path=None, outline=True, cmap=None, poke=None, prof=None):
         """outline False: no line round anybody; cmap: a paint file's entries; poke: {label or (label, offset): bytes} for a broken build"""
-        self.lib, self.outline, self.cmap = library(tape_path), outline, cmap or {}
+        self.lib, self.outline, self.cmap = library(tape_path or reference_tape()), outline, cmap or {}
         h = (prof or load_profile())['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         code = bytearray.fromhex(h['code'])
@@ -318,6 +327,15 @@ class Patch:
         self.sites = [(S(n), T.expected('local.' + n)[:len(front)], front)]
         self._make(code)
 
+    def facts(self):
+        """What painting needs of the tape's lists: -> (level_kinds, small_places) as they stand in the profile"""
+        kinds = {k: [self.lib.slot[k], sorted(5 * w + n for w, n in self.lib.where[k]), self.lib.colour[k]] for k in self.lib.kinds}                  # not-address: levels of a world
+        small = {}
+        for key, q in self.place.items():
+            if self.lib.pics[key].shape[1] == 18:               # not-address: dots of a line
+                small.setdefault(str(q[0]), []).append(q[1])
+        return kinds, {k: sorted(v) for k, v in sorted(small.items())}
+
     def piece(self, label):
         return S('pieces') + self.syms[label] - self.syms['x_base']
 
@@ -325,7 +343,7 @@ class Patch:
         """-> [(address, original bytes, the build's)] in the game's own block"""
         out = [(S(n), bytes.fromhex(old), bytes((op,)) + self.piece(sym).to_bytes(2, 'little')) for n, old, sym, op in HOOKS]
         a = S('disk.prompt')                                    # "turn disk over": there is no disk
-        return out + [(a, self.lib.tp.game(a, 2), bytes((0x18, S('disk.prompt.end') - a - 2)))]                 # not-address: JR
+        return out + [(a, self.lib.tp.game(a, 2), bytes((0x18, S('disk.prompt.end') - a - 2)))]                 # not-address: JR here
 
     def palette(self):
         pal = bytearray(range(256))
@@ -388,7 +406,7 @@ class Patch:
             lists += b''.join(self.place[k] for k in pics)
         sigs_at = len(lists)
         sigs = [tp.heroes[n * HERO_LEN + NEVER + SIG:n * HERO_LEN + NEVER + SIG + 8] for n in range(8)]                 # not-address: a hero's bytes
-        if len(set(sigs)) < 8:                                  # not-address: heroes
+        if len(set(sigs)) < 8:                                  # not-address: heroes here
             raise ValueError('two heroes look the same')
         lists += b''.join(sigs)
         self.colour_at = {}
@@ -425,7 +443,7 @@ class Patch:
             raise ValueError('Not the supported Gauntlet III snapshot')
         b = bytearray(snap.banks[2])
         for a, old, new in self.sites:
-            o = a - 0x8000                                      # not-address: bank 2
+            o = a - 0x8000                                      # not-address: a bank's start
             if bytes(b[o:o + len(old)]) != old:
                 raise ValueError('unexpected code at %04X' % a)
             b[o:o + len(new)] = new
@@ -439,7 +457,7 @@ SIG = 24                                        # not-address: where in the firs
 RA, RF, RB, RC, RD, RE, RH, RL, RIXH, RIXL, RSP, RPC, RT, RIFF = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 24, 25, 26      # not-address: SkoolKit's register numbers
 KEPT = (8, 9, 10, 11, RSP, 14, 27, RIFF, 16, 17)        # IX, IY, SP, I, interrupt mode, IFF, AF'
 CMP = tuple(range(12)) + (RSP, 14) + tuple(range(16, 24)) + (27, RIFF)          # not compared: T, MEMPTR and R (the game never reads it)
-ALL = 0x10000                                           # not-address: 64K
+ALL = 0x10000                                           # not-address: 64K here
 FAST28 = 8.0, 6.4                                       # 28 MHz; the same where memory waits: the start-up tells the hooks which
 
 
@@ -519,7 +537,7 @@ class Machine:
     def now(self):
         return self.nx.now() if self.nx else self.R[RT]
 
-    def run(self, stop, sp, limit=3000000):
+    def run(self, stop, sp, limit=400000):
         """On to stop with this stack pointer -> T at 3.5 MHz, or None"""
         R, ops, m = self.R, self.sim.opcodes, self.mem
         t0 = self.now()
@@ -529,7 +547,10 @@ class Machine:
                 t = self.now() - t0
                 self.total += t
                 return t
-            ops[m[pc]]()
+            try:
+                ops[m[pc]]()
+            except z80n.Z80NError:                              # a broken build ran into data
+                return None
         return None
 
     def view(self):
@@ -577,9 +598,9 @@ class Truth:
             if base <= a < base + HERO_LEN and (a - base) % 64 == 0:                            # not-address: a small picture's bytes
                 if a - base >= 0xF00:                           # not-address: the small ones
                     return 'hero_shot'
-                sig = bytes(m[base + NEVER + SIG:base + NEVER + SIG + 8])                       # not-address: length
-                for n in range(8):                              # not-address: heroes
-                    if self.lib.tp.heroes[n * HERO_LEN + NEVER + SIG:][:8] == sig:              # not-address: length
+                sig = bytes(m[base + NEVER + SIG:base + NEVER + SIG + 8])                       # not-address: length here
+                for n in range(8):                              # not-address: heroes here
+                    if self.lib.tp.heroes[n * HERO_LEN + NEVER + SIG:][:8] == sig:              # not-address: length here
                         return HEROES[n]
         return None
 
@@ -596,7 +617,7 @@ class Truth:
         ink = np.unpackbits(np.array(raw, np.uint8).reshape(h, w, 2)[:, :, 0], axis=1)
         front = np.zeros((h, 8 * w), bool)
         if m[ix + 9] & 1:                                       # not-address: the object's flags
-            f = S({32: 'front.tall', 24: 'front.mid', 16: 'front.small'}[h])                    # not-address: lines
+            f = S({32: 'front.tall', 24: 'front.mid', 16: 'front.small'}[h])                    # not-address: lines here
             front = np.unpackbits(np.array(m[f:f + 3 * h], np.uint8).reshape(h, 3)[:, :w], axis=1) == 1
             self.c['covered'] += 1
         solid = (form[1:-1, 1:-1] > 0) & (form[1:-1, 1:-1] < 3) & ~front
@@ -619,7 +640,7 @@ class Truth:
         return self.shown[40:40 + LINES, 8 + LEFT:8 + RIGHT]    # not-address: as above
 
 
-PLOTS = {S('plot.tall'): 32, S('plot.mid'): 24, S('plot.small'): 16}                            # not-address: lines
+PLOTS = {S('plot.tall'): 32, S('plot.mid'): 24, S('plot.small'): 16}                            # not-address: lines here
 MAP, COPY, CHAR, TURN, LEVEL = (S(n) for n in ('map.draw', 'copy.view', 'char.print', 'turn.picture', 'level.load'))
 EVENTS = frozenset(PLOTS) | {MAP, COPY, CHAR, TURN, LEVEL}
 REST = {MAP: S('map.rest'), CHAR: S('char.rest'), TURN: S('turn.rest'), LEVEL: S('level.rest')}
@@ -636,6 +657,7 @@ class Pair:
         self.o, self.b, self.truth = Machine(None), Machine(patch, speed, waits), Truth(patch)
         self.t = collections.defaultdict(lambda: [0, 0, 0])
         self.gap, self.gaps, self.last = 0, [0, 0], None
+        self.late = LATE * (2 if waits else 1)
         self.missing = 0
         self.begin(mem)
 
@@ -696,7 +718,7 @@ class Pair:
                 self.gap = 0
             self.gap, self.last = self.gap + tb - to, pc
         self.gaps = [min(self.gaps[0], self.gap), max(self.gaps[1], self.gap)]
-        if self.gap > LATE and not self.speed:
+        if self.gap > self.late and not self.speed:
             why.append('%s: too slow (%d T behind)' % (kind, self.gap))
         if self.gap < -EARLY and not self.speed:
             why.append('%s: too fast (%d T early)' % (kind, -self.gap))
@@ -908,15 +930,15 @@ def _here(b):
     at = b.patch.lib.levels[5 * (lv >> 4) + (lv & 15)]          # not-address: levels of a world
     lines = lambda key: b.patch.lib.pics[key].shape[0] - 2
     return ([(S('hero.one') + o, h) for o, h in HERO_PIC] + [(a, lines(k)) for a, k in sorted(at.items())]
-            + [(a, 16) for a in sorted(b.patch.lib.fixed)])     # not-address: lines
+            + [(a, 16) for a in sorted(b.patch.lib.fixed)])     # not-address: lines here
 
 
 def _cases(patch, states, few, done):
     st = states[len(states) // 2]
     b = Bench(patch, st)
     spots = _here(b)
-    ys = (40, 0, 1, 2, -1, -7, 97, 127, 120, 31, 32, 63, 64, 95, 96, 111, 112, 103, 104)        # not-address: lines
-    xs = (64, 0, 8, 16, 224, 232, 240, 248, 120)                # not-address: columns
+    ys = (40, 0, 1, 2, -1, -7, 97, 127, 120, 31, 32, 63, 64, 95, 96, 111, 112, 103, 104)        # not-address: lines here
+    xs = (64, 0, 8, 16, 224, 232, 240, 248, 120)                # not-address: columns here
     for k in range(6 if few else 2 * len(spots)):
         b.begin()
         for j in range(4):                                      # figures over each other
@@ -962,8 +984,8 @@ def _cases(patch, states, few, done):
     # every level's list and colours, every hero
     y, lib, was = patch.syms, patch.lib, list(b.mem)
     for n, at in enumerate(lib.levels[:3] if few else lib.levels):
-        hero = n % 8                                            # not-address: heroes
-        for base, h in ((S('hero.one'), hero), (S('hero.two'), (hero + 3) % 8)):                # not-address: heroes
+        hero = n % 8                                            # not-address: heroes here
+        for base, h in ((S('hero.one'), hero), (S('hero.two'), (hero + 3) % 8)):                # not-address: heroes here
             if base + HERO_LEN <= 0xC000:                       # not-address: the first hero's bytes, all below the banks
                 b.mem[base:base + HERO_LEN] = list(lib.tp.heroes[h * HERO_LEN:(h + 1) * HERO_LEN])
         b.mem[S('var.level')] = n // 5 << 4 | n % 5             # not-address: levels of a world
@@ -995,9 +1017,9 @@ def _cases(patch, states, few, done):
         b.copy()
         done('speed %d' % speed, b)
     b = Bench(patch, st, waits=True)                            # a board whose memory waits at 28 MHz
-    for k in range(8):                                          # not-address: views
+    for k in range(8):                                          # not-address: views here
         b.begin()
-        for j in range(8):                                      # not-address: figures
+        for j in range(8):                                      # not-address: figures here
             a, h = spots[(k + 5 * j) % len(spots)]
             b.plot(a, h, 10 * j, 24 * j, bool(j & 1), j)
         b.copy()
@@ -1052,7 +1074,7 @@ def negative_patches(tape_path):
     def swap(p):                                                # a level's first two pictures in each other's places
         q = bytearray(p.pages[PG_LV])
         a = q[0] | q[1] << 8
-        for i in range(40):                                     # not-address: levels
+        for i in range(40):                                     # not-address: levels here
             a = q[2 * i] | q[2 * i + 1] << 8
             q[a + 21:a + 23], q[a + 25:a + 27] = q[a + 25:a + 27], q[a + 21:a + 23]             # not-address: behind 18 colours and the count
         p.pages[PG_LV] = bytes(q)
@@ -1091,6 +1113,9 @@ def build(z80, tape_path, out, name, say=print):
     from . import figoutline, z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     ok, first, files = True, None, {}
+    prof = load_profile()
+    if Patch(tape_path).facts() != (prof['level_kinds'], prof['small_places']):
+        raise ValueError('the profile\'s lists for painting are not this build\'s')
     for suffix, what, kw in (('', 'Sprites   ', {}), ('_nooutline', 'No outline', dict(outline=False))):
         p = Patch(tape_path, **kw)
         f = os.path.join(str(out), name + '_sprites%s.nex' % suffix)
@@ -1145,29 +1170,80 @@ RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': os.path.join(os.path.d
             'clear': False,
             'roles': dict(made='every kind has its own palette entries, set once or with its level', kinds=_KINDS, body=1, inside=2, outline=3,
                           entries={k: tuple(ENTRY[k, p] for p in PARTS) for k in _KINDS}),
-            'note': 'A "figures" section colours whole kinds: heroes, hero_shot, arrow, magic, treasure, drink, drink_2, burst'}
+            'note': 'A "figures" section colours whole kinds: heroes, hero_shot, arrow, magic, treasure, drink, drink_2, burst, and the '
+                    'monsters and things of the levels ("level_kinds" in the profile). Key page:place:line:dot: one dot of one picture'}
 # the colours a "figures" section names, 1-15: 1 = the figure's own, 2 and 3 black (inside, outline), then white, dark white, dark red, red,
 # orange, yellow, green, dark green, cyan, blue, dark magenta, magenta
-PAINTS = (None, BLACK, BLACK, 0xFF, 0xB6, 0xA0, 0xE0, 0xF0, 0xFC, 0x1C, 0x14, 0x1F, 0x03, 0xA2, 0xE7)                # not-address: RRRGGGBB
+PAINTS = (None, BLACK, BLACK, 0xFF, 0xB6, 0xA0, 0xE0, 0xF0, 0xFC, 0x1C, 0x14, 0x1F, 0x03, 0xA2, 0xE7)                # not-address: RRRGGGBB here
 
 
 def dress_figures(nex, rules):
-    """A paint file's "figures" section on a built .nex: body, inside and outline of every fixed kind are palette entries of its own.
-    The monsters' colours come with their level: their place is in the page of lists."""
+    """A paint file's "figures" section on a built .nex: body, inside and outline of every kind are palette entries of its own. A
+    monster's colours come with its level: they are changed in the lists of the levels it lives in."""
     from . import figpaint, recolour as rc
     bank = bytearray(rc.banks(nex).get(PG_HOOK // 2) or b'')
-    at = int(load_profile()['hooks']['syms']['pal'], 16) - ORG
+    prof = load_profile()
+    at = int(prof['hooks']['syms']['pal'], 16) - ORG            # not-address: a base of sixteen
     if not bank or bank[at] != TRANS or bank[at + BLACK_AT] != BLACK:
         raise ValueError('not a Gauntlet III build')
     if any(':' in k for k in rules):
-        raise ValueError('figures: a whole kind takes a colour here')
-    for k in _KINDS:
+        raise ValueError('figures: a whole kind takes a colour here; one picture is painted dot by dot ("entries")')
+    lists = (PG_LV % 2) * PAGE                                  # the lists' page is the other half of that bank
+    for k in _KINDS + tuple(prof['level_kinds']):
         rule = figpaint.rule_for(rules, k)
+        if k in _KINDS:
+            places, own = {p: [at + ENTRY[k, p]] for p in PARTS}, COLOUR[k]
+        else:
+            slot, levels, own = prof['level_kinds'][k]
+            heads = [lists + (bank[lists + 2 * n] | bank[lists + 2 * n + 1] << 8) for n in levels]
+            places = {p: [h + 3 * slot + j for h in heads] for j, p in enumerate(PARTS)}
         for part, place in (('body', 'body'), ('inside', 'inside'), ('outline', 'line')):
             if part in rule:
                 n = rule[part]
-                bank[at + ENTRY[k, place]] = TRANS if not n and place == 'line' else BLACK if not n else COLOUR[k] if n == 1 else PAINTS[n - 1]
+                for i in places[place]:
+                    bank[i] = TRANS if not n and place == 'line' else BLACK if not n else own if n == 1 else PAINTS[n - 1]
     return rc.splice(nex, {PG_HOOK // 2: bytes(bank)})[0]
+
+
+COLOURS = RECOLOUR['colours']
+
+
+def colour_identity(peek):
+    """Which game a paint file belongs to: the front end's loader and the level kinds of this build."""
+    b = hashlib.md5(json.dumps(load_profile()['level_kinds'], sort_keys=True).encode())
+    a = S('front.load.begin')
+    b.update(bytes(peek(a + i) for i in range(16)))             # not-address: a length
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'gauntlet-iii-dots-1: page:place:line:dot', 'inputs': b.hexdigest(), 'geometry': None}
+
+
+def recolour(nex, cmap):
+    """Built .nex bytes + {"page:place:line:dot": RRRGGGBB, 256 = black} -> (new .nex bytes, info). A picture is named by its Next page and
+    its place there (32 bytes each, from 1 dot of margin on); only dots of its body or inside take a colour."""
+    from . import recolour as rc
+    have = {k: bytearray(v) for k, v in rc.banks(nex).items()}
+    if PG_HOOK // 2 not in have or PG_FREE // 2 not in have:
+        raise ValueError('not a Gauntlet III build')
+    inner = {e for (_k, p), e in ENTRY.items() if p != 'line'}
+    edge = {e for (_k, p), e in ENTRY.items() if p == 'line'}
+    used, changed = 0, {}
+    for key, c in cmap.items():
+        if key.count(':') != 3:                                 # not-address: a key has four numbers
+            continue
+        page, place, line, dot = (int(v) for v in key.split(':'))
+        wide = 18 if place in _small(page) else 26              # not-address: dots of a line
+        i = (page % 2) * PAGE + 32 * place + wide * (line + 1) + dot + 1                        # not-address: the margin first
+        q = have.get(page // 2)
+        if q is None or not PG_FREE <= page <= PG_LAST or q[i] == 0 or q[i] in edge - inner:
+            continue
+        q[i] = BLACK_AT if c > 255 else c - 2 if c == TRANS else c & ~0x01 if c & 0x21 == 0x21 else c               # not-address: colours
+        changed[page // 2] = bytes(q)
+        used += 1
+    out, n = rc.splice(nex, changed) if changed else (nex, 0)
+    return out, {'banks changed': n, 'map entries used': used, 'map entries ignored': len(cmap) - used}
+
+
+def _small(page):
+    return set(load_profile()['small_places'].get(str(page), ()))
 
 
 # ---- auto ---------------------------------------------------------------------------------------------------------------

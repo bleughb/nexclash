@@ -1,0 +1,63 @@
+# Gauntlet III: The Final Quest (128K, isometric dungeon game for one or two players, eight worlds from tape)
+
+Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
+
+## Next session
+Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state of the introduction's recording), the U.S. Gold tape, eight machine recordings (one a world). Hooks: asm/gauntlet_iii_the_final_quest_hooks.asm; engine and verifier: nexclash/gauntlet_iii_the_final_quest.py. Next: the counted check, both emulators from the title through a world change, a test on a board.
+
+## Structure (read in code, proved by the replay)
+- A pass is one run of the interrupt routine (IM 2, 0x8080), interrupts off, 4 frames as a rule: heroes turned round (0x8720), the view buffer 0xF000 copied to screen lines 0-127 (0x8EE9), the map drawn into the buffer anew (0x8B90), the figures over it (0x88F2), then movement. Music is called four times between them.
+- Plotters: 0x8AA3 (24 x 32), 0x8A9B (24 x 24), 0x8B22 (16 x 16): HL picture (ink byte, mask byte), B line (signed), C column, IX object. Bit 0 of the object's flags (IX+9): the scenery mask at 0x680C / 0x6824 / 0x683C (3 bytes a line) stays in front.
+- Types: 5 bytes each at 0x7D00: 0-21 first hero, 22-43 second, 44-47 burst, 48-52 magic, treasure, two drinks, arrow; 53 up are written by the level loader 0x906E from the level's list in bank 3 (0x70FE: eight worlds, five levels each). The groups of all forty lists fill their picture data exactly.
+- The map: words at 0x61AC up, its address table from 0x6100 (0x9136); position in 0x8CA6 (column) and 0x8CA8 (line); the routine that draws from it is 0x8B90.
+- Tape: the front end's loader 0x9322 (blocks 1-7), the game's 0x8086 (four blocks a world, 'A' up). Eight heroes of 4,352 bytes in blocks 3-5.
+
+## Patch plan
+- Chosen: Layer 2, not sprites: up to 20 figures of 24 x 32, cut dot by dot by the scenery. Rejected: patch.preserve-r (no LD A,R was run in the recordings read).
+- Design, a pass: the plotter hooks put the ready coloured picture on a hidden Layer 2 picture, in the game's own order; the buffer keeps the bare map. With the next copy the two pictures change places; the copy runs at 28 MHz and stays ahead of the beam (the original's is overtaken at line 68 and tears there). The picture now hidden is cleared behind the copy; then the original's time is waited out.
+- Design check: list: every type of all eight worlds has a picture and a colour; the forty level lists and the eight heroes are compared in the unit cases.
+- Design check: keys: the front end's own menus, unchanged (1 two players, 2 define controls, 0 choose players).
+- Design check: start: the title, with the front end in memory; every later block comes from the Next's pages.
+- Design check: exits: figures go with the next copy after the map was drawn without them (boxes, tables, level changes); a character printed over the view takes the dots in its cell away.
+- See-through effect: no: masks blank the figure's body.
+- Player colour: game ink of the level, bright 1: he has no colour of his own (one attribute for scenery and figures): dark white with a black line, readable on cyan, yellow, red and blue papers (sheet of eight worlds looked at).
+- Figure outline: shape: 1 pixel, up / down / left / right, black. NXC option `No figure outlines`, off.
+- Figure colours: by type: heroes dark white; shots, arrows and bursts bright white; magic bright magenta; treasure orange; drinks bright red and lilac; every monster one colour chosen once from its worlds' colours, never read from the screen.
+- Paint names: RECOLOUR (heroes, hero_shot, arrow, magic, treasure, drink, drink_2, burst: body, inside, line are palette entries of their own). Monsters and things of the levels are named by the profile's `level_kinds`; single dots by page and place.
+- Figures at column 240 and beyond show nothing: the game's own plotter runs there.
+- Next pages: hooks 24, lists 25, Layer 2 26-34, pictures and packed blocks 35-95: a Next with 1 MB is full.
+- New feature: All eight worlds load at once, no tape
+- New feature: No tearing of the view while it scrolls
+
+## Pacing measurement
+- Model of the Next, 1,001 frames of world 2: a copy 57,944 T for the original's 57,987; a figure 3,484 for 3,541; a pass at any hook at most 763 T early or 687 T late.
+- Text over the view (a level's message, 119 characters once) costs 575 T a character more than the original: about one frame a message.
+
+## Dependency investigation
+- Only the plotters and the copy read the buffer 0xF000 (2,500 frames of world 2 with every reader marked).
+
+## Not proven
+- The whole recordings (the first 1,401 frames of each world are clean), a real emulator or board, a world change in play, two players.
+
+## Stage log
+- 2026-12-27 B1: hooks, engine, eight worlds from memory; unit cases pass, 13 of 13 planted faults caught.
+
+## Lessons
+- [local: the picture data of a level equals the sum of its groups] worked: comparing the two for all forty levels showed that the loader's two steps add up, before any replay did.
+- [local: this game keeps a 3-byte front mask a line for each figure] worked: a mask test without branches (SBC A,A / CPL / AND (HL)) takes the same time for hidden and shown dots, so the wait can be reckoned.
+- [local: ink and mask swapped in the model] failed: the first model read mask before ink; the original's own buffer, compared after every plot, showed it at once.
+
+## Technique use
+- patch.restore-speed: used
+- patch.display-atomic-switch: used
+- patch.pace-limiter: used
+
+## Lesson use
+- [none: the design and one finished Layer 2 engine were read instead of the lesson cards]
+
+## Friction
+- reuse: [local: the machine model, picture model and pair of the newest Layer 2 engine were copied and changed; a shared module would save each new engine about 300 lines]
+- retries: [local: ink and mask swapped once in the model, the level loader's two steps read wrongly once; both shown by the first replay]
+- environment: [none: no workaround]
+- hand-rolled: [local: a ZX0 packer in plain Python (310 KB in 0.3 s, to 49 percent), because the toolkit's packer is an outside program]
+- scratch: [local: the front end run on with the tape answered from the file, from the title into the first world; not kept]
