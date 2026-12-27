@@ -23,7 +23,7 @@
    "note": "CALL 0xB096: a strip of a new room, 8 dots wide"
   },
   {
-   "name": "local.painter.call",
+   "name": "local.call_painter",
    "addr": "0xB874",
    "bytes": "cd6cb1c348b8",
    "note": "CALL 0xB16C: an object of the sorted list is painted into the window buffer; A: the object"
