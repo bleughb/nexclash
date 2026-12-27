@@ -58,7 +58,7 @@
   "tail": "tail at 0x5D03 (128 bytes no instruction read or wrote over the recording)",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/wizard_s_lair.json)",
  "routines": [
   {
    "routine": 57200,

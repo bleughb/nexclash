@@ -1,6 +1,6 @@
 # wizard_s_lair (48K, Wizard's Lair, Bubble Bus 1985, arcade-style maze action)
 ## Next session
-Stage: B2 to be re-run for the 2026-12-28 build (margin, outline, fixed colours, no attribute squares); A0, A1, B1 done, B2 passed 2026-12-22 for the first build. The recording is a machine playthrough, not a person's: it proves only the code it reached. Inputs: wizard_s_lair.z80 (snapshot, ad5be4c835c2 is the clean dump's MD5 prefix), wizard_s_lair.rzx (machine played, 70764 frames). Start with: B1 (engine unknown, stage 1 builds a new engine). A1 done: XOR figure plotter 0xDF70, overlay keeping the ULA, hooks at its 4 CALL sites.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: wizard_s_lair.z80 (reference repository) and a program-played recording.
 
 ## Snapshot and start (0b)
 48K, PC 0x0038 (ROM IM 1 handler, an interrupt just taken), IM 1, interrupts on (DI shown at entry), SP 0x5E01, border 0. Plain .nex boot: tail at 0x5D03, simulated boot OK.
@@ -133,3 +133,4 @@ Techniques: `patch.xor-overlay-keep-ula`
 - Colours (agent choice): body = slot ink (+9) bright, inside and outline black.
 - 2026-12-27 brought forward to today's rules (margin, outline, parts as data, no colour read from the screen); picture library; B2 check, look and emulator passes owed on this build.
 - 2026-12-28 no attribute squares (0xBC39 writes read instead), burst a sprite; B2 check, look and emulator passes owed.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
