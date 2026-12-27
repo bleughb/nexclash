@@ -14,7 +14,7 @@ Stage: B1 built, the short uncounted checks pass; next: the whole recording (eng
 
 ## Suitability and coverage (stage 0)
 Moving figures: yes (the player and guards, spiders and other objects in isometric rooms drawn in one ink on one paper). GATE: CHECK (one CALL at 0x7455 not reached; first 15000 of 46487 frames). Clash NONE: the gain is figures in their own fixed colour as sprites and a smoother view.
-- Open call 29781 -> 29930 (0x7455 -> 0x74EA): none. the survey reads screen copier from a code signature (read the code), 2232 pixel / 0 attribute bytes; machine search: 266294 frames explored from 5 start(s) (the snapshot; fairlight_ii.rzx frame 13108; fairlight_ii.rzx frame 14308; fairlight_ii.rzx frame 14583; fairlight_ii.rzx frame 14999); nearest code run: 17 bytes away at 29798 (0x7466); prompts answered: 2. Disposition: read at A1: it rolls the row of carried things upwards, in the panel, no figures
+- Open call 29781 -> 29930 (0x7455 -> 0x74EA): none. the survey reads screen copier from a code signature (read the code), 2232 pixel / 0 attribute bytes; machine search: 266294 frames explored from 5 start(s) (the snapshot; fairlight_ii.rzx frame 13108; fairlight_ii.rzx frame 14308; fairlight_ii.rzx frame 14583; fairlight_ii.rzx frame 14999); nearest code run: 17 bytes away at 29798 (0x7466); prompts answered: 2. Disposition: fallback: the original look is drawn there: it rolls the row of carried things upwards in the panel (read at A1), no figure is on it and nothing of it is patched
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
