@@ -130,30 +130,6 @@
    "note": "all cells of the view = A"
   },
   {
-   "name": "local.inset.left",
-   "addr": "0xA9F5",
-   "bytes": "cda3af110598",
-   "note": "CALL the copy of the corner picture on the left"
-  },
-  {
-   "name": "local.inset.left.shown",
-   "addr": "0xA9F8",
-   "bytes": "1105982130aa",
-   "note": "behind it"
-  },
-  {
-   "name": "local.inset.right",
-   "addr": "0xAA23",
-   "bytes": "cda3af111d98",
-   "note": "the one on the right"
-  },
-  {
-   "name": "local.inset.right.shown",
-   "addr": "0xAA26",
-   "bytes": "111d982130aa",
-   "note": "behind it"
-  },
-  {
    "name": "local.shell.mark",
    "addr": "0xBC8B",
    "bytes": "326f9f3eff32",

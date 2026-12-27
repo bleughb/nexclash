@@ -6,8 +6,8 @@
 ; stand for the CALLs of its piece plotter: the piece is not drawn but noted, and the time the plotter would have taken is worked
 ; out. h_show stands for the CALL of the copy: it puts the noted figures on the hidden one of two Layer 2 pictures, waits out the
 ; rest of the plotter's time, lets the game copy the (figureless) window and shows the hidden picture. h_page, h_room: the game
-; wipes or redraws the view: Layer 2 off. h_inset: a corner picture is copied over the view. h_shell: the record made next is the
-; body the player left behind. h_flash, h_calm: the whole view flashes when the player is hit, and stops.
+; wipes or redraws the view: Layer 2 off. h_shell: the record made next is the body the player left behind. h_flash, h_calm: the
+; whole view flashes when the player is hit, and stops.
 ;
 ; Memory: the code is in the alternate 48K ROM (slot 1). While a hook works with interrupts off: slot 0 the data page, slot 2 the
 ; pictures, slots 5 to 7 the Layer 2 picture. The plotter has interrupts off too, so the game loses no more of them than it did.
@@ -73,7 +73,6 @@ OWN_DRAW EQU 25                 ; a piece drawn ...
 OWN_LINE EQU 9                  ; ... and a line of it
 OWN_WIPE EQU 3300
 OWN_OFF EQU 60
-OWN_INSET EQU 700
 OWN_FLASH EQU 260
 
         ORG ORGP
@@ -476,8 +475,9 @@ compose: ld a,(SITE_LOCAL_WINDOW_CELL)
         dec b
         jr z,.lined
         inc l
-        bit F_PART,(hl)
+        ld a,(hl)
         dec l
+        and 1 << F_PART
         jr nz,.line
 .lined: pop hl
         push hl
@@ -818,44 +818,6 @@ off:    push af
         pop de
         pop bc
         pop af
-        ret
-
-; ---------------------------------------------------------------- a corner picture over the view: no figure's dots on it
-h_inset: call SITE_LOCAL_COPY_ENTRY
-        di
-        call fast
-        push af
-        ld a,(v_on)
-.neg_inset: or a
-        jp z,leave
-        ld de,OWN_INSET
-        call spend
-        call dirtybit
-        ld hl,v_dirty
-        and (hl)
-        jr nz,.shown            ; it is wiped before it is used
-        ld a,(v_pend)
-        or a
-        call nz,sync
-        call .place
-        call here
-        call clear
-.shown: call .place
-        ld a,(v_back)
-        xor PG_L2 ^ (PG_L2 + 4)
-        call map
-        call clear
-        call back
-        jp leave
-.place: ld a,(SITE_LOCAL_WINDOW_CELL)
-        add a,a
-        add a,a
-        add a,a
-        ld (v_x),a
-        ld a,(SITE_LOCAL_WINDOW_LINE)
-        ld (v_y),a
-        ld a,(SITE_LOCAL_PIECE_LINES)
-        ld (v_rows),a
         ret
 
 ; ---------------------------------------------------------------- the body the player left behind is listed next

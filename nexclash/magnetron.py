@@ -6,7 +6,7 @@ For every figure that moved the game makes a window of 32 dots by up to 40 lines
 back to front, and copies it to the screen. The build leaves the figures out of the window and puts them, in the same order, on the
 hidden one of two Layer 2 pictures, which is shown right behind the copy. The player and the body he left are put together from up to four pieces.
 
-verify() replays the recording on the original. Every window, page, room, corner picture and hit flash runs twice from the replay's state:
+verify() replays the recording on the original. Every window, page, room and hit flash runs twice from the replay's state:
 the original's code, and the build's real code on a model of the Next (8K slots, Layer 2 and its two palettes, speeds). The
 window must hold what the game's pieces give, the build's screen the clean room, and Layer 2 the figures, worked out here from the game's
 own bytes without the build's tables; Layer 2 is followed from one event to the next, so a figure left behind stays wrong. The replay
@@ -39,11 +39,11 @@ FLASH = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6)                # not-ad
 # the entries of the game's table of pictures, first and behind the last; the others are the room's things and text
 ENTRIES = 159                                   # not-address: words in the table
 GROUPS = (('player', 1, 19), ('player', 19, 27), ('player', 105, 108), ('droid', 108, 112), ('shot', 123, 135), ('burst', 135, 143), ('droid', 143, 159))
-PLATES = range(4, 28, 2)                        # the class numbers the game's records name
+PLATES = range(0, 32, 2)                        # the numbers of the 16 classes
 JP, CALL = 0xC3, 0xCD                           # not-address: instructions
 HOOKS = (('call.first', 'h_play', CALL), ('call.second', 'h_part', CALL), ('call.third', 'h_part', CALL), ('call.fourth', 'h_part', CALL),
          ('call.main', 'h_main', CALL), ('call.plate', 'h_plate', CALL), ('window.show', 'h_show', CALL), ('page.wipe', 'h_page', CALL),
-         ('room.show', 'h_room', JP), ('inset.left', 'h_inset', CALL), ('inset.right', 'h_inset', CALL), ('shell.mark', 'h_shell', CALL),
+         ('room.show', 'h_room', JP), ('shell.mark', 'h_shell', CALL),
          ('hit.flash', 'h_flash', CALL), ('hit.calm', 'h_calm', CALL))
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
@@ -201,7 +201,7 @@ class Patch:
         art, recs = [bytearray()], [bytes((0xFF,)) * 8 for _ in range(256)]             # not-address: 0xFF: no picture
         tab, twin = S('pictures'), y['PLATES'] + 32
         for i in range(ENTRIES):                                                        # the empty picture draws nothing
-            if not columns(peek, word(peek, tab + 2 * i)):
+            if not dots(columns(peek, word(peek, tab + 2 * i))):
                 recs[i] = bytes(8)
         for kind, n, cols in groups(peek):
             for k in (kind, 'left_body') if kind == 'player' else (kind,):
@@ -386,3 +386,446 @@ def recolour(nex, cmap):
     return out, {'banks changed': changed, 'map entries used': used, 'map entries ignored': len(cmap) - used}
 
 
+# ---- the machines -------------------------------------------------------------------------------------------------------
+RA, RF, RB, RC, RD, RE, RH, RL, RIX, RSP, RPC, RT, RIFF = 0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 24, 25, 26      # not-address: SkoolKit's register numbers
+MAIN = tuple(range(8)) + (8, 9) + tuple(range(16, 24))  # AF, BC, DE, HL, IX and the second set: what the plotter changes, too
+KEPT = (10, 11, RSP, 14, RIFF)                          # IY, SP, I, the interrupts
+CMP = MAIN + KEPT                                       # not compared: T, R, MEMPTR; behind a window MAIN: verify's replay goes on with the build's
+ALL = 0x10000                                           # not-address: 64K
+FAST28 = 6.4                                            # 28 MHz with memory that waits: what the hooks count with
+CALLS = {S('call.' + n): n for n in ('first', 'second', 'third', 'fourth', 'main', 'plate')}
+LIVE = {0: 0xFF, 2: 10, 3: 11, 4: 4, 5: 5, 6: 0, 7: 1}                                              # not-address: Next pages; 0xFF: the ROM
+
+
+def _np():
+    import numpy
+    return numpy
+
+
+class Next(hooklib.NextModel):
+    """NextRegs, the 8K slots, Layer 2 with its window and its two palettes."""
+
+    def __init__(self, sim, pages, **k):
+        self.pages, self.slot = pages, dict(LIVE)
+        self.pal, self.pal_at, self.clip, self.clip_at, self.shows = [[0] * 256, [0] * 256], 0, [0] * 4, 0, False
+        hooklib.NextModel.__init__(self, sim, fast=FAST28, rom=(ORG, ORG + PAGE), **k)
+
+    def put(self, s, v):
+        m, at = self.sim.memory, slice(s * PAGE, s * PAGE + PAGE)
+        if s not in self.slot or v not in self.pages:
+            self.c['an unknown page!'] += 1
+        elif v != self.slot[s]:
+            if self.slot[s] not in (0xFF, None):            # not-address: the ROM
+                self.pages[self.slot[s]] = m[at]
+            for q in [q for q in self.slot if self.slot[q] == v]:
+                self.pages[v] = m[q * PAGE:q * PAGE + PAGE]                         # one page in two slots: the other one must get its new page next
+                self.slot[q] = None
+            m[at] = self.pages[v]
+            self.slot[s] = v
+
+    def nextreg(self, reg, v):
+        if hwaddr.NR_MMU0 <= reg < hwaddr.NR_MMU0 + 8:
+            self.put(reg - hwaddr.NR_MMU0, v)
+        elif reg == 0x1C:                                   # not-address: NextReg numbers
+            self.clip_at = 0
+        elif reg == 0x18:
+            self.clip[self.clip_at] = v
+            self.clip_at = self.clip_at + 1 & 3
+        elif reg == 0x40:
+            self.pal_at = v
+        elif reg == 0x41:
+            self.pal[self.nr.get(0x43, 0) >> 6 & 1][self.pal_at] = v
+            self.pal_at = self.pal_at + 1 & 255
+        hooklib.NextModel.nextreg(self, reg, v)
+
+    def write_port(self, regs, port, value, *x):
+        if port == hwaddr.PORT_LAYER2:
+            self.shows = bool(value & 2)
+            if value & ~2:
+                self.c['a Layer 2 mapping!'] += 1
+        else:
+            hooklib.NextModel.write_port(self, regs, port, value, *x)
+
+
+class Machine:
+    """The original (patch None) or the build from the same memory and registers."""
+
+    def __init__(self, patch, speed=0):
+        from .build import rom48
+        from .sk import rw_simulator
+        from skoolkit.simulator import Simulator
+        rom = rom48()
+        self.patch, self.caller, self.bad, self.guard = patch, speed, [], False
+        self.sim = (Simulator if patch is None else rw_simulator())(list(rom) + [0] * (ALL - hwaddr.SCREEN), dict())
+        self.mem, self.R, self.nx = self.sim.memory, self.sim.registers, None
+        if patch is None:
+            return
+        y = patch.syms
+        self.sim.low_writes = True
+        self.pages = {y['PG_L2'] + i: [0] * PAGE for i in range(10)}                # not-address: two pages behind them are mapped, never written
+        self.pages.update({y['PG_ART'] + i: list(p) for i, p in enumerate(patch.art)})
+        self.pages.update({0xFF: list(rom[:PAGE]), DATA_PAGE: list(patch.data)})    # not-address: the ROM
+        self.pages.update({p: None for p in LIVE.values() if p != 0xFF})            # not-address: the ROM
+        self.mem[ORG:ORG + PAGE] = list(patch.page)
+        self.nx = Next(self.sim, self.pages, speed=speed)
+        self.nx.pal[0] = list(patch.palette())                                      # as setup leaves them
+        self.nx.nr[0x43], self.nx.clip = 0x10, [0, 255, 0, LINES - 1]               # not-address: NextReg 0x43
+        self.y, self.wait = y, y['h_show.neg_wait']
+        self.sites = [(a, list(new)) for a, _o, new in patch.sites]
+
+    def load(self, mem, regs):
+        self.mem[hwaddr.SCREEN:ALL] = mem[hwaddr.SCREEN:ALL]
+        t = self.R[RT]
+        self.R[:] = list(regs)[:len(self.R)]
+        self.R[RT] = t
+        if self.patch is not None:
+            for a, new in self.sites:
+                self.mem[a:a + 3] = new
+
+    def now(self):
+        return self.nx.now() if self.nx else self.R[RT]
+
+    def data(self, sym, n=1):
+        a = self.y[sym]
+        return (self.mem if self.nx.slot[0] == DATA_PAGE else self.pages[DATA_PAGE])[a:a + n]
+
+    def interrupt(self):
+        """The game's IM 2 handler from here to its RET."""
+        R, m, nx = self.R, self.mem, self.nx
+        if nx is not None and nx.slot != LIVE:
+            self.bad.append('interrupt: the hooks\' paging is on (%s)' % nx.slot)
+            return
+        sp, back, v = R[RSP], R[RPC], 256 * R[14] + 255     # not-address: the vector
+        R[RSP] = sp - 2 & 0xFFFF                            # not-address: 16 bits
+        m[R[RSP]], m[R[RSP] + 1] = back & 255, back >> 8
+        R[RPC], R[RIFF] = m[v] + 256 * m[v + 1], 0
+        for _n in range(400000):                            # not-address: an instruction budget
+            if R[RPC] == back and R[RSP] == sp:
+                return
+            self.sim.opcodes[m[R[RPC]]]()
+        self.bad.append('interrupt: the handler does not come back')
+
+    def run(self, stop, sp, see=None, inject=None):
+        """On to stop with this stack pointer -> T at 3.5 MHz, or None. see: called at the plotter's calls. inject: an interrupt at the
+        first place from that instruction on that lets it in."""
+        R, ops, m = self.R, self.sim.opcodes, self.mem
+        t0, wait = self.now(), getattr(self, 'wait', -1)
+        for n in range(900000):                             # not-address: an instruction budget
+            pc = R[RPC]
+            if pc == stop and R[RSP] == sp:
+                return self.now() - t0
+            if see and pc in CALLS:
+                see(CALLS[pc], R, m)
+            if pc == wait:                                  # the hook's waiting loop: its rounds but the last few in one go
+                hl = 256 * R[RH] + R[RL]
+                k = hl // 4 - 3                             # not-address: units a round
+                if k > 0 and m[wait + 4] == 0xDA:           # not-address: JP C: the loop is whole
+                    hl -= 4 * k
+                    R[RH], R[RL] = hl >> 8, hl & 255
+                    R[RT] += 32 * k
+            if inject is not None and n >= inject and R[RIFF]:
+                inject = None
+                self.interrupt()
+            ops[m[pc]]()
+        return None
+
+    def view(self):
+        """Layer 2 as the registers show it: 128 x 256 palette entries (0 = nothing)."""
+        nx, np = self.nx, _np()
+        if not nx.shows:
+            return np.zeros((LINES, 256), np.uint8)
+        first = 2 * nx.nr.get(0x12, 0)                      # not-address: NextReg 0x12: its 16K bank
+        return np.array([self.pages[first + i] for i in range(4)], np.uint8).reshape(LINES, 256)
+
+    def colours(self):
+        nx = self.nx
+        return bytes(nx.pal[nx.nr.get(0x43, 0) >> 2 & 1])   # not-address: NextReg 0x43: the Layer 2 palette on show
+
+
+# ---- what the original shows, from its own pieces, places and order ------------------------------------------------------
+KIND_AT = {i: kind for kind, lo, hi in GROUPS for i in range(lo, hi)}
+
+
+class Truth:
+    """The pieces of one window -> its bits, and the figures as palette entries; Layer 2 from one event to the next."""
+
+    def __init__(self):
+        np = _np()
+        self.c, self.cache, self.shell, self.unknown = collections.Counter(), {}, None, []
+        self.sheet, self.on, self.flash = np.zeros((LINES, 256), np.uint8), False, None
+
+    def begin(self):
+        self.figs, self.unknown = [], []
+
+    def art(self, mem, a, kind):
+        """The picture at a -> (dots, {place: entry}, {places of its line}, {places it clears outside itself})."""
+        cols = columns(mem.__getitem__, a)
+        key = kind, a, repr(cols)
+        if key not in self.cache:
+            d = dots(cols)
+            solid, line, over = layers(d, kind)
+            self.cache[key] = d, {p: ENTRY[kind, 'body' if d.get(p) else 'inside'] for p in solid}, line, over
+        return self.cache[key]
+
+    def see(self, call, R, mem):
+        """The plotter is called: a piece of the window's next figure."""
+        w = lambda a: mem[a] + 256 * mem[a + 1]
+        hl = 256 * R[RH] + R[RL]
+        a, x, y = w(hl), w(S('piece.x')), mem[S('piece.y')]
+        x, y = x - (x >> 15) * ALL, (y + 96 & 255) - 96     # not-address: 16 bits; how far above the window a piece can stand
+        at = w(S('walk.place'))
+        if call == 'plate':
+            kind = 'plate'
+        else:
+            n = hl - S('pictures') >> 1
+            if not dots(columns(mem.__getitem__, a)):
+                return
+            kind = KIND_AT.get(n)
+            if kind is None:
+                self.unknown.append(a)
+                return
+        if call in ('first', 'main') and kind == 'player':
+            if self.shell == (mem[S('walk.passes')], bytes(mem[at - 7:at + 1])):
+                kind = 'left_body'
+                self.c['pieces of the body left behind'] += 1
+        elif call in ('second', 'third', 'fourth') and self.figs:
+            kind = self.figs[-1][0]
+        art = self.art(mem, a, kind)
+        if call in ('first', 'main') or not self.figs:
+            self.figs.append([kind, []])
+            self.c['figures'] += 1
+        self.figs[-1][1].append((x, y, kind, art))
+
+    def paint(self, clean):
+        """clean: the room in the window, bits -> (what the original's window holds, the entries of one line more)."""
+        np = _np()
+        h = len(clean)
+        both, own = clean.copy(), np.zeros((h + 1, WIDE), np.uint8)
+        for _kind, pieces in self.figs:
+            for x, y, kind, (_d, _s, line, _o) in pieces:                           # the lines first: they lie under every piece of it
+                for px, py in line:
+                    if 0 <= x + px < WIDE and 0 <= y + py <= h:
+                        own[y + py, x + px] = ENTRY[kind, 'line']
+            for x, y, kind, (d, solid, _l, over) in pieces:
+                for (px, py), v in d.items():
+                    if 0 <= x + px < WIDE and 0 <= y + py < h:
+                        both[y + py, x + px] = v
+                for (px, py), v in solid.items():
+                    if 0 <= x + px < WIDE and 0 <= y + py <= h:
+                        own[y + py, x + px] = v
+                if kind in ('player', 'left_body'):
+                    for px, py in over:
+                        if 0 <= x + px < WIDE and 0 <= y + py <= h and own[y + py, x + px] not in (0, ENTRY[kind, 'line']):
+                            own[y + py, x + px] = ENTRY[kind, 'inside']
+        return both, own
+
+    def colours(self, patch):
+        pal = Patch.palette(patch)
+        return pal if self.flash is None else bytes(v if v in (TRANS, BLACK) else self.flash for v in pal)
+
+
+_ROWS = []
+
+
+def bitmap(mem, first, lines, cell, cells=4):
+    """Those lines of the screen: lines x dots."""
+    if not _ROWS:
+        for y in range(192):
+            _ROWS.append(hwaddr.SCREEN + ((y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2))      # not-address: the screen's line order
+    np = _np()
+    return np.unpackbits(np.array([mem[_ROWS[first + y] + cell:_ROWS[first + y] + cell + cells] for y in range(lines)], np.uint8), axis=1)
+
+
+SLOW, LAG = 1.012, 60000                                # a run of windows against the original's; T the build may ever be behind (two pictures wiped)
+EVENTS = {S('window.begin'): ('window', S('window.shown')), S('page.wipe'): ('page', S('page.goes')), S('room.show'): ('room', S('room.goes')),
+          S('shell.mark'): ('shell', S('shell.goes')), S('hit.flash'): ('flash', S('hit.flashed')), S('hit.calm'): ('calm', S('hit.calmed'))}
+
+
+class Pair:
+    def __init__(self, patch, speed=0):
+        self.patch, self.o, self.b, self.truth = patch, Machine(None, speed), Machine(patch, speed), Truth()
+        self.o_all, self.b_all, self.lag, self.worst, self.n, self.last = 0.0, 0.0, 0.0, [9.0, 0.0], 0, (0, 0)
+        self.want = None
+        code = S('plot.entry')
+        self.scratch = range(code, code + 0x180)        # not-address: the plotter keeps its notes in its own code
+
+    def load(self, mem, regs):
+        for q in (self.o, self.b):
+            q.load(mem, regs)
+
+    def step(self, kind, stop, sp, inject=None):
+        """Both machines from the loaded state to there -> problems."""
+        o, b, t, out, np = self.o, self.b, self.truth, [], _np()
+        t.begin()
+        miss = b.data('v_miss')[0]
+        a_in = o.R[RA]
+        to = o.run(stop, sp, see=t.see if kind == 'window' else None)
+        tb = b.run(stop, sp, inject=inject)
+        if to is None or tb is None:
+            return ['%s: the %s does not come to its end' % (kind, 'original' if to is None else 'build')]
+        out += b.bad + ['%s: %s' % (kind, k) for k in b.nx.c if k.endswith('!')]
+        b.bad = []
+        b.nx.c.clear()
+        if b.nx.nr[7] & 3 != b.caller:
+            out.append('%s: the speed is not the caller\'s' % kind)
+        if b.nx.slot != LIVE:
+            out.append('%s: the paging is not the game\'s' % kind)
+        wrong = [r for r in (KEPT if kind in ('window', 'shell', 'flash', 'calm') else CMP) if o.R[r] != b.R[r]]
+        if kind == 'room':
+            wrong = [r for r in wrong if r != RIFF]
+        if wrong:
+            out.append('%s: registers %s' % (kind, wrong))
+        self.last = to, tb
+        if kind == 'window' and inject is None:
+            self.o_all, self.b_all, self.n = self.o_all + to, self.b_all + tb, self.n + 1
+            self.lag = max(self.lag, self.b_all - self.o_all)
+            self.worst = [min(self.worst[0], tb / to), max(self.worst[1], tb / to)]
+        m, pk = o.mem, lambda n: o.mem[S(n)]
+        cell, line, lines = pk('window.cell'), pk('window.line'), pk('piece.lines')
+        if kind == 'window':
+            clean = np.unpackbits(np.array([m[S('room.clean') + 32 * (line + y) + cell:S('room.clean') + 32 * (line + y) + cell + 4]
+                                            for y in range(lines)], np.uint8), axis=1)
+            both, own = t.paint(clean)
+            n = int((bitmap(m, line, lines, cell) != both).sum())
+            if n:
+                out.append('model: the original shows something else (%d dots)' % n)
+            n = int((bitmap(b.mem, line, lines, cell) != clean).sum())
+            if n:
+                out.append('room: the window on the screen is not the clean room (%d dots)' % n)
+            own = own[:LINES - line]
+            t.sheet[line:line + len(own), 8 * cell:8 * cell + WIDE] = own
+            t.on = True
+            self.want = own
+            if b.data('v_miss')[0] != miss or t.unknown:
+                out.append('no picture: a figure shown without its picture (%s)' % ['%04X' % a for a in t.unknown[:4]])
+        elif kind in ('page', 'room'):
+            t.sheet[:] = 0
+            t.on, t.flash = False, None if t.on else t.flash
+        elif kind == 'shell':
+            r = S('record')
+            t.shell = pk('walk.passes'), bytes(m[r:r + 7]) + b'\xff'
+        elif kind == 'flash':
+            t.flash = FLASH[a_in & 7]
+        elif kind == 'calm':
+            t.flash = None
+        n = int((b.view() != t.sheet).sum())
+        if n:
+            out.append('figures: Layer 2 is not the figures (%s, %d dots)' % (kind, n))
+        if b.nx.shows != t.on:
+            out.append('figures: Layer 2 is %s (%s)' % ('off' if t.on else 'on', kind))
+        if b.colours() != t.colours(self.patch):
+            out.append('colours: not the figures\' own (%s)' % kind)
+        x, y = np.array(m[hwaddr.SCREEN:ALL], np.uint8), np.array(b.mem[hwaddr.SCREEN:ALL], np.uint8)
+        left = [a for a in (np.nonzero(x != y)[0] + hwaddr.SCREEN).tolist() if not self.allowed(kind, a, cell, line, lines)]
+        if left:
+            out.append('%s: memory (%d, %s)' % (kind, len(left), ['%04X' % a for a in left[:6]]))
+        return out
+
+    def allowed(self, kind, a, cell, line, lines):
+        """What may differ behind an event: the hooked places, dead stack; behind a window the plotter's notes in its own code, the window's
+        buffer and its place on the screen (compared as pictures)."""
+        if any(s <= a < s + 3 for s, _n in self.b.sites) or self.o.R[RSP] - 200 <= a < self.o.R[RSP]:                   # not-address: dead stack
+            return True
+        if kind != 'window':
+            return False
+        if a in self.scratch or a - S('window.buffer') in range(160):               # not-address: 40 lines of 4 bytes
+            return True
+        a -= hwaddr.SCREEN
+        return 0 <= a < 0x1000 and cell <= a & 31 < cell + 4 and line <= (a >> 5 & 0xC0 | a >> 8 & 7 | a >> 2 & 0x38) < line + lines    # not-address: the screen's order
+
+
+def hook_times(checker):
+    """-> T of the original and of the build in every window so far"""
+    p = checker.pair
+    return (p.o_all, p.b_all) if p else (0, 0)
+
+
+def flat(mem):
+    m = getattr(mem, 'memory', None)                        # a 128K's memory: the four banks in place
+    return [b for k in m[:4] for b in k] if m else mem
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    """-> (Counter, examples, states of windows for the unit cases, the Pair)"""
+    from .simrun import play_rzx
+    c, ex, states = collections.Counter(), collections.defaultdict(list), []
+    inter = {a + k for a, _o, _n in patch.sites for k in (1, 2)}
+    shown, ended = S('window.shown'), S('pass.end')
+
+    class H:
+        frame, pair, last, then = 0, None, 0, None
+
+        def on_sim(h, sim):
+            h.R, h.mem = sim.registers, sim.memory
+
+        def fail(h, w):
+            k = w.split(' (')[0]
+            c[k + '!'] += 1
+            if len(ex[k]) < 4:
+                ex[k].append((h.frame, w[:200]))
+
+        def on_desync(h, *a):
+            h.fail('replay: it lost its track (%s)' % (a[:2],))
+
+        def on_frame(h, n):
+            h.frame = n
+            if progress and n % 1000 == 0:
+                progress(n, c)
+
+        def before(h, pc):
+            last, h.last = h.last, pc
+            if h.then and pc == shown and h.R[RSP] == h.then[0]:
+                for r, v in zip(MAIN, h.then[1]):
+                    h.R[r] = v                              # the replay goes on with the build's registers
+                h.then = None
+            if pc in inter and not 0 < pc - last < 3 and last not in inter:
+                h.fail('jump: into a patched instruction (%04X %04X)' % (last, pc))
+            if pc == ended and h.pair and h.pair.truth.on:
+                h.whole()
+            e = EVENTS.get(pc)
+            if e is None:
+                return
+            kind, goal = e
+            mem = flat(h.mem)
+            if h.pair is None:
+                patch.make(mem.__getitem__)
+                h.pair = Pair(patch)
+            c['%s events' % kind] += 1
+            sp = h.R[RSP]
+            if kind == 'window' and collect and len(states) < collect and c['window events'] % 61 == 9:        # not-address: a stride
+                states.append((list(h.R), bytes(mem)))
+            h.pair.load(mem, h.R)
+            for w in h.pair.step(kind, goal, sp):
+                h.fail(w)
+            if kind == 'window':
+                h.then = sp, [h.pair.b.R[r] for r in MAIN]
+                k = h.pair.want
+                if k is not None and h.pair.truth.on:
+                    c['figure dots compared'] += int((k > 0).sum())
+                    c['visible colour cells checked'] += sum(bool(k[y:y + 8, x:x + 8].any()) for y in range(0, len(k), 8) for x in range(0, WIDE, 8))
+
+        def whole(h):
+            """The end of a pass: lit dots on Layer 2 that the original's screen does not have. (Its room can have changed under a figure.)"""
+            np, t = _np(), h.pair.truth
+            lit = np.isin(t.sheet, [ENTRY[k, 'body'] for k in KINDS])
+            n = int((lit & (bitmap([0] * hwaddr.SCREEN + list(h.mem.banks[5]), 0, LINES, 0, 32) == 0)).sum())
+            c['views'] += 1
+            c['views with a lit dot the original does not show'] += n > 0
+            c['lit dots the original does not show'] += n
+            c['lit dots in views'] += int(lit.sum())
+
+    h = H()
+    c['frames'] = play_rzx(rzx_path, h, stop=stop)
+    if h.pair:
+        c.update(h.pair.truth.c)
+        p = h.pair
+        c['picture forms seen'] = len(p.truth.cache)
+        if c['lit dots the original does not show'] * 500 > c['lit dots in views']:                                       # not-address: a five-hundredth
+            h.fail('views: figures stand where the original has none (%d dots)' % c['lit dots the original does not show'])
+        if p.n and p.b_all > p.o_all * SLOW + LAG:
+            h.fail('time: the build is slower (%.4f)' % (p.o_all / p.b_all))
+        if p.n and p.b_all < p.o_all / SLOW - LAG:
+            h.fail('time: the build is faster (%.4f)' % (p.o_all / p.b_all))
+        if p.lag > LAG + p.o_all / 500:                 # not-address: a five-hundredth of the time
+            h.fail('time: the build falls behind (%d T)' % p.lag)
+    return c, dict(ex), states, h.pair
