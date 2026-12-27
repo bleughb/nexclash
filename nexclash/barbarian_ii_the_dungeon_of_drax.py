@@ -383,6 +383,7 @@ class Patch:
                 raise ValueError('unexpected code at %04X' % a)
             ram[a - n:a - n + len(new)] = new
         snap.banks[5], snap.banks[2] = bytes(ram[:n]), bytes(ram[n:])
+        self.original = banks
         lists, tiles, _ = library(banks)
         tiles = tiles if self.outline else without_outline(tiles)
         self.pages = {HOOK_PAGE: self.code.ljust(PAGE, b'\0'), HERO_PAGE: lists[0], HERO_PAGE + 1: lists[1], FOE_PAGE: lists[2], FOE_PAGE + 1: lists[3]}
@@ -692,19 +693,19 @@ class Pair:
         self.nx = Next(self.sp_, patch, self.rom_p, speed=speed, t_line=T_LINE, lines=LINES, fast=FAST)
         self.depth = 0
 
-    def run(self, sim, stop, ints=(), watch=None, limit=6000000):     # not-address: instruction budget
+    def run(self, sim, stop, ints=(), watch=None, at=None, limit=6000000):     # not-address: instruction budget
         R, ops, mem = sim.registers, sim.opcodes, sim.memory
         sp = low = R[12]
         ints = sorted(ints, reverse=True)
         due = ints.pop() if ints else -1
         for n in range(limit):
             pc = R[24]
-            if n >= due >= 0:                   # an interrupt, as the machine takes one (not inside another)
+            if pc == at or n >= due >= 0:                   # an interrupt, as the machine takes one (not inside another)
                 if R[26]:
                     R[12] -= 2
                     mem[R[12]], mem[R[12] + 1] = pc & 255, pc >> 8
                     R[24], R[26] = S('local.isr.vector'), 0
-                    due = ints.pop() if ints else -1
+                    due, at = (ints.pop() if ints else -1), None
                     continue
             if watch and pc in watch:
                 watch[pc]()
@@ -714,7 +715,7 @@ class Pair:
                 return sp - low
         return None
 
-    def event(self, pc, R, ram, banks, top, line=100, speed=None, ints=()):
+    def event(self, pc, R, ram, banks, top, line=100, speed=None, ints=(), at=None):
         """One place from one state (ram: the original's 48K, bank `top` on top). -> faults"""
         np = _np()
         f, nx, so, sm, old = [], self.nx, self.so, self.sp_, self.old
@@ -737,12 +738,12 @@ class Pair:
             sp = R[12] - BASE_AT
             stop = ram[sp] | ram[sp + 1] << 8
         try:
-            depth = self.run(sm, stop, ints, {y['flip']: lambda: gone('flip'), y['rest']: lambda: gone('copied')})
+            depth = self.run(sm, stop, ints, {y['flip']: lambda: gone('flip'), y['rest']: lambda: gone('copied')}, at)
         except Exception as e:                  # a model failure is a failure of the case
-            return ['patched code raised %s %s at %04X' % (type(e).__name__, str(e)[:80], sm.registers[24])]
+            return [('patched code raised', type(e).__name__, str(e)[:80], '%04X' % sm.registers[24])]
         if depth is None:
-            return ['patched code did not come back (PC %04X)' % sm.registers[24]]
-        own = self.run(so, stop, ints)
+            return [('patched code did not come back', '%04X' % sm.registers[24])]
+        own = self.run(so, stop, (*ints, 100) if at else ints)
         self.took, self.t = (nx.now() - n0) / T_LINE, so.registers[25] - t0
         if nx.slots != {0: 0xFF, 1: 0xFF}:
             f.append(('memory slots not put back', str(nx.slots)))
@@ -816,7 +817,7 @@ class Checker:
         ram = bytearray(b[5]) + b[2] + b[top]
         self.step(pc, list(sim.registers), ram, {n: b[n] for n in (0, 1, 3, 4, 6, 7)}, top, int(sim.registers[25] // T_LINE) - TOP)
 
-    def step(self, pc, R, ram, banks, top, line, speed=None, ints=True):
+    def step(self, pc, R, ram, banks, top, line, speed=None, ints=True, place=None):
         np = _np()
         c, p = self.c, self.pair
         c['copies' if pc == COPY else 'blackenings'] += 1
@@ -825,10 +826,11 @@ class Checker:
         if self.collect and c['states', key] < self.collect:
             c['states', key] += 1
             self.states.append((pc, list(R), bytes(ram), {k: bytes(x) for k, x in banks.items()}, top, line))
-        at = (self.rnd.randrange(9000), self.rnd.randrange(9000, 16000)) if ints and pc == COPY else (self.rnd.randrange(400),) if ints else ()
-        for why in p.event(pc, R, ram, banks, top, line, speed, at):
-            why = (why,) if isinstance(why, str) else why
+        at = () if place else (self.rnd.randrange(60, 9000), self.rnd.randrange(9000, 16000)) if ints and pc == COPY else (self.rnd.randrange(400),) if ints else ()
+        for why in p.event(pc, R, ram, banks, top, line, speed, at, place):
             self.fail(why[0], why[1:])
+            if why[0].startswith('patched code'):
+                return
         nx = p.nx
         for k in [k for k in nx.c if k.endswith('!')]:
             self.fail(k[:-1], (nx.c.pop(k),))
@@ -860,13 +862,13 @@ class Checker:
             c['kind ' + KINDS[k]] += 1
             c['cut pictures'] += any(x[6] for x in q)
         flip, copied = p.lines['flip'], p.lines['copied']
-        if not 160 <= flip % LINES <= 246:
+        if not 160 <= flip % LINES <= 239:
             self.fail('the sprites change while the beam is in the view', (flip % LINES,))
         if copied - flip + flip % LINES > LINES + VIEW[0]:
             self.fail('the copy is not done when the beam comes back', (flip % LINES, copied - flip))
         c['slowest copy, lines'] = max(c['slowest copy, lines'], copied - flip)
         c['longest until the change, lines'] = max(c['longest until the change, lines'], int(flip - (line + LINES * T_LINE)))
-        if not SPAN[0] <= p.took <= SPAN[1]:
+        if not SPAN[0] <= p.took <= SPAN[1] + (25 if place else 0):      # an interrupt at the game's clock beside the hook's own work
             self.fail('the hook does not take the original\'s time', (round(p.took, 1),))
         c['T of the copies'] += p.t
         c['T of the copies, build'] += int(p.took * T_LINE)
@@ -893,3 +895,243 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, **k):
         chk.fail('replay stopped', (err,))
     c, ex = chk.result()
     return (c, ex, chk.states) if collect else (c, ex)
+
+
+# ---- painting ------------------------------------------------------------------------------------------------------------
+
+COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(made='a picture is cut into tiles at its own place in the grid', kinds=KINDS, body=1, inside=2, outline=3),
+            'note': 'figure parts only (the "figures" section): body, inside, outline of the 27 kinds, a palette row of 16 each'}
+scenery_map = scenerypaint.ula_map      # the scenery's colours are the screen's cells
+
+
+def _build_of(nex):
+    """-> (the .nex's banks, tiles as part codes, the kind of each, the tiles as they are now); ValueError for another build."""
+    from . import recolour as rc
+    np = _np()
+    b = rc.banks(nex)
+    hook = b.get(HOOK_PAGE // 2)
+    patch = Patch()
+    if hook is None or hook[:len(patch.code)] != patch.code:
+        raise ValueError('not this version\'s Barbarian II sprite build')
+    _, tiles, kind = library(b)
+    now = b''.join(b[LIB_PAGE // 2 + i] for i in range((lib_pages(tiles) + 1) // 2))
+    code = np.frombuffer(tiles, np.uint8).reshape(-1, 128)
+    return b, code, kind, np.frombuffer(now[:code.size], np.uint8).reshape(code.shape)
+
+
+def dress_figures(nex, rules):
+    """A paint file's "figures" section as data: the tiles with other palette entries for a kind's body, inside or outline."""
+    from . import figpaint, recolour as rc
+    np = _np()
+    b, code, kind, now = _build_of(nex)
+    out = now.copy()
+    for k, name in enumerate(KINDS):
+        rule = figpaint.rule_for(rules, name)
+        mine = np.nonzero(kind == k)[0]
+        for role, part in zip(ROLES, figpaint.PARTS):
+            if part not in rule or not len(mine):
+                continue
+            c, o = code[mine], out[mine]
+            o = np.where(c >> 4 == role, o & 0x0F | rule[part] << 4, o)
+            out[mine] = np.where(c & 15 == role, o & 0xF0 | rule[part], o).astype(np.uint8)
+    data, new, n = out.tobytes(), {}, hwaddr.BANK_SIZE
+    for i in range((len(data) + n - 1) // n):
+        part = data[i * n:(i + 1) * n]
+        new[LIB_PAGE // 2 + i] = part + b[LIB_PAGE // 2 + i][len(part):]
+    return rc.splice(nex, new)[0]
+
+
+def recolour(nex, cmap):
+    """Tiles are cut picture by picture: the map holds only the "figures" section (dress_figures)."""
+    _build_of(nex)
+    if cmap:
+        raise ValueError('Barbarian II: only the "figures" section can be painted')
+    return nex, {'banks changed': []}
+
+
+def colour_identity(peek):
+    """What a paint file's keys mean: the 27 kinds, in the game whose unpatched named code bytes these are."""
+    d = hashlib.md5()
+    for k in ('local.isr', 'local.copier', 'local.clean', 'local.compose'):
+        d.update(bytes(peek(S(k) + i) for i in range(len(T.expected(k)))))
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'figure kind: body, inside, outline', 'inputs': d.hexdigest(),
+            'geometry': None}
+
+
+# ---- unit cases and broken builds ----------------------------------------------------------------------------------------
+
+class Enough(Exception):
+    pass
+
+
+UNIT_EX = {}
+AT_LINES = (-40, 0, 100, 159, 200, 234, 246)    # not-address: lines of the view's frame at which a copy begins
+
+
+def put_figure(v, who, strips, column, row, turned, drop):
+    """A figure's strips into the game's records, as the game writes them"""
+    np = _np()
+    x0, first = int(v[S('local.var.world')]), {'hero': HERO, 'foe': FOE, 'effect': EFFECT}[who][0]
+    for r, o, w, g, rows in strips:
+        x = column - o - w if turned else column + o
+        far = x + x0 if not drop else x0 + (x & 255)            # drop: a byte's worth, the form the original leaves out
+        rec = bytes((1 | turned << 1, 0, row + r, rows, w, far & 255, far >> 8 & 255, w, 0, 0, 0, 0, g & 255, g >> 8, 0, 0, 0, 0, 0, 0))
+        v[S('local.var.records') + 20 * (first + r):][:20] = np.frombuffer(rec, np.uint8)
+
+
+def unit_tests(patch, states, enough=None):
+    """Every picture of the man, the princess and the four levels' creatures and effects, both ways round, at the middle and over every
+    edge of the view, with strips the original drops, two interrupts each, seven lines to begin at; an interrupt at every instruction
+    of the way in and out; each collected state at four
+    speeds and at every line. -> Counter, failures end in '!'."""
+    chk = Checker(patch)
+    try:
+        _unit_cases(chk, states, enough)
+    except Enough:
+        chk.c['cut short: enough failures'] += 1
+    UNIT_EX.clear()
+    UNIT_EX.update(chk.ex)
+    return chk.result()[0]
+
+
+def _unit_cases(chk, states, enough):
+    np = _np()
+
+    def run(*a, **k):
+        chk.c['cases'] += 1
+        chk.step(*a, **k)
+        if enough and sum(n for key, n in chk.c.items() if isinstance(key, str) and key.endswith('!')) >= enough:
+            raise Enough
+    for i, (pc, R, ram, banks, top, line) in enumerate(states):
+        for speed in range(4):
+            run(pc, R, ram, banks, top, AT_LINES[(i + speed) % len(AT_LINES)], speed=speed)
+    chk.pair.nx.nr[7] = 0
+    y = chk.pair.patch.syms                     # an interrupt at every instruction of the way in and out
+    ways = [y['e_view'] + i for i in (0, 1, 2, 5, 8, 12)] + [y['x_view'] + i for i in (0, 1, 4, 7, 8, 12, 16)] + [y['h_view'], y['h_view'] + 3]
+    for pc, R, ram, banks, top, line in [s for s in states if s[0] == COPY][-1:]:
+        for at in ways:
+            run(pc, R, ram, banks, top, 0, place=at)
+    copies = [s for s in states if s[0] == COPY]
+    if not copies:
+        return
+    pc, R, ram0, banks, _, _ = copies[0]
+    owners, n = list(OWNERS), 0
+    for level, bank in LEVEL_BANK.items():
+        for princess in (0, 1):
+            v = flat_of(patch_banks(chk), level, princess)
+            base = np.frombuffer(bytes(BASE_AT) + bytes(ram0), np.uint8).copy()
+            for a, size in ((S('local.table.heropics'), 0x2167), (S('local.herolevel.dots'), 0x2C8), (TOP_AT, hwaddr.BANK_SIZE)):     # not-address: bytes
+                base[a:a + size] = v[a:a + size]
+            base[0x9D99] = 0x10 | bank          # not-address: the paging port's copy
+            for i in range(21):
+                base[S('local.var.records') + 20 * i] = 0
+            pics = [p for p in range(HERO_PICS) if level == 1 or 51 <= p]
+            pics += [p for p in range(FOE_PICS - len(pics))]    # as many as the creatures need
+            for j, p in enumerate(pics):
+                for turned in (0, 1):
+                    n += 1
+                    m = base.copy()
+                    m[S('local.var.hero')], m[S('local.var.foe')] = p, j % FOE_PICS
+                    o = owners[n % len(owners)]
+                    m[S('local.var.owner')], m[S('local.var.owner') + 1] = o & 255, o >> 8
+                    m[S('local.var.world')] = (0, 40, 255)[n % 3]
+                    put_figure(m, 'hero', strips_of(v, 'hero', p), (14, 3, 29, 1)[n % 4], (4, 5)[n % 2], turned, n % 8 == 3)
+                    put_figure(m, 'foe', strips_of(v, 'foe', j % FOE_PICS), (16, 28, 2, 9, 30)[n % 5], 4, turned ^ (n >> 1 & 1), n % 15 == 7)
+                    put_figure(m, 'effect', strips_of(v, 'effect', 1 + n % EFFECTS), (n * 5) % 33 - 1, 3 + n % 13, n >> 2 & 1, n % 11 == 0)
+                    run(pc, R, bytes(m[BASE_AT:]), banks, bank, AT_LINES[n % len(AT_LINES)])
+
+
+def patch_banks(chk):
+    return chk.pair.patch.original
+
+
+NEGATIVES = (       # rule -> {label or (label, offset): bytes} written over the hooks
+    ('the interrupt handler takes the hook\'s page away', {'isr_out': b'\0' * 4}),
+    ('the interrupt handler takes the library\'s page away', {'i_slot0': b'\0' * 4}),
+    ('the figures left in the view\'s table', {'neg_clean': b'\0' * 3}),
+    ('the change before the beam has left the view', {'neg_beam': b'\0\0'}),
+    ('the copier\'s time not waited out', {'neg_time': b'\0\0'}),
+    ('patterns sent into the half on show', {('neg_half', 1): b'\0'}),
+    ('the man\'s pictures for the princess', {('neg_her', 1): b'\xff'}),
+    ('old sprites left on show', {'neg_off': b'\xaf\0\0'}),
+    ('no picture turned', {'neg_turn': b'\0\0'}),
+    ('strips shown that the original drops', {'neg_cut': b'\0' * 3}),
+    ('a severed head not in its owner\'s colour', {'neg_owner': b'\0' * 3}),
+    ('a line too low', {('neg_y', 1): b'\x39'}),
+    ('the colour of the figure before', {'neg_kind': b'\0'}),
+    ('sprites stay on the blackened view', {('e_black', 3): b'\x01'}),
+    ('the memory slot not put back', {('x_view', 15): bytes((HOOK_PAGE,))}),
+)
+
+
+def negative_patches():
+    return [(name, Patch(poke=rule)) for name, rule in NEGATIVES]
+
+
+# ---- auto ----------------------------------------------------------------------------------------------------------------
+
+VIS_METHOD = ('at every copy, the colour cells of the view a figure stands in, build and original: cells whose dots differ from the '
+              'clean scenery show the figure in the cell\'s own colour')
+NEG_WINDOW = 1500               # frames: the replay that gives the states and that a broken build must fail in when no unit case catches it
+
+
+def applied(patch, z80):
+    from . import z80tonex as zt
+    patch.apply(zt.Z80Snapshot(z80))
+    return patch
+
+
+def auto(a, z80, name, out, say):
+    say('Game      : %s' % name)
+    say('Engine    : %s (hero, creatures and effects -> sprites over the game\'s own clean scenery)' % GAME)
+    ok, files = build(z80, out, name, say)
+    say('Colours   : %s; lines, outlines and shadows black' % ', '.join('%s %d' % (k, v) for k, v in COLOURS_OF.items()))
+    with open(files['sprites'], 'rb') as f, open(files['nooutline'], 'rb') as g:
+        same = dress_figures(f.read(), {'*': {'outline': 0}}) == g.read()
+    ok = ok and same
+    say('Outline   : taken off the finished build as paint, no assembling: %s' % ('the same file' if same else 'ANOTHER FILE'))
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': os.path.basename(files['sprites']), 'plain': os.path.basename(files['plain'])}, f, indent=1)
+    patch, plainer = applied(Patch(), z80), applied(Patch(outline=False), z80)
+    outcomes = {}
+    quick = getattr(a, 'quick', None)
+    for r in list(a.rzx or []):
+        c, ex = verify(patch, r, stop=quick)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        ok = ok and not fails and c['copies'] > 0
+        say('Verify    : %s  %d frames; %d views, %d blackenings compared (registers, memory, screen, sprite layer, time, two interrupts '
+            'in each); %d sprite dots; most sprites %d -> %s' % (os.path.basename(str(r)), c['frames'], c['copies'], c['blackenings'],
+                                                                c['sprite dots compared'], c['most sprites'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:200]))
+        say('            copies: %.4f of the original\'s time without its memory waits; slowest copy of the scenery %d lines; %d pictures with '
+            'dropped strips; figures %s' % (c['T of the copies, build'] / max(1, c['T of the copies']), c['slowest copy, lines'],
+                                            c['cut pictures'], ', '.join('%s %d' % (k, c['kind ' + k]) for k in KINDS)))
+        vis = [c['visible cells ' + k] for k in ('checked', 'with a figure', 'with a figure, original')]
+        vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis)
+        ok = ok and vc.get('status') != 'fail'
+        say('Visible   : cells a figure stands in %d; with the figure in the cell\'s colour %d; original %d' % tuple(vis))
+        states = verify(patch, r, stop=NEG_WINDOW, collect=3)[2]
+        for label, p in (('outlines', patch), ('no outlines', plainer)):
+            u = unit_tests(p, states)
+            uf = {k: v for k, v in u.items() if k.endswith('!')}
+            ok = ok and not uf and u['cases'] > 0
+            say('Unit      : %s: %d cases (every picture of man, princess and four levels, both ways, at every edge; collected states x 4 '
+                'speeds) -> %s' % (label, u['cases'], 'PASS' if not uf else 'FAIL %s' % uf))
+            for k, v in list(UNIT_EX.items())[:6] if uf else ():
+                say('            %s: %s' % (k, str(v)[:200]))
+        for n, p in negative_patches():
+            applied(p, z80)
+            u = unit_tests(p, states, enough=3)
+            k = sum(v for kk, v in u.items() if kk.endswith('!'))
+            outcomes[n] = outcomes.get(n) or bool(k)
+            say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED'))
+    if a.rzx:
+        runchecks.negatives(runchecks.RUN, outcomes)
+    else:
+        say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
+    ok = ok and all(outcomes.values())
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

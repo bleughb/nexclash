@@ -21,7 +21,7 @@ MOST    EQU 64                                  ; not-address: sprites and patte
 PRINCESS EQU 53                                 ; not-address: the byte at local.hero.which with her pictures in
 SPR_ON  EQU 0x01                                ; not-address: NextReg 0x15: sprites on
 SHOWN_AT EQU 160                                ; not-address: first line below the view
-LATEST  EQU 245                                 ; not-address: last line at which the copier still ends before the view (102 lines)
+LATEST  EQU 238                                 ; not-address: last line at which the copier still ends before the view (108 lines with an interrupt)
 SPAN    EQU 660                                 ; not-address: lines the original's copy takes at least (151,099 T, 228 a line)
         INCLUDE "lib/hlib_speed.asm"
 
@@ -61,15 +61,14 @@ h_view: HLIB_SPEED_IN_ABC v_speed               ; A, B, C and the flags are the 
         ld hl,0
         ld (v_gone),hl
         call figures
-        call SITE_LOCAL_CLEAN                   ; the game's own: its table shows the scenery alone
+.neg_clean: call SITE_LOCAL_CLEAN                   ; the game's own: its table shows the scenery alone
 below:  call tick                               ; until the beam is below the view, with time for the whole copy before it comes back
-        ld de,SHOWN_AT
+        ld de,-SHOWN_AT
+        add hl,de                               ; a line above: a high number
+        ld de,LATEST - SHOWN_AT + 1
         or a
         sbc hl,de
-        jr c,below
-        ld de,LATEST - SHOWN_AT + 1
-        sbc hl,de
-        jr nc,below
+.neg_beam: jr nc,below
         call flip
         call SITE_LOCAL_COPIER                  ; the game's own: IX, IY, BC, F and the other set are what it leaves
         push af
@@ -79,7 +78,7 @@ rest:   call tick
         ld de,SPAN
         or a
         sbc hl,de
-        jr c,rest
+.neg_time: jr c,rest
         pop bc
         HLIB_SPEED_OUT_A v_speed
         pop af
@@ -127,7 +126,7 @@ rline:  ld bc,HW_PORT_NEXT_REG_SELECT
 
 ; ---- the sprites of this picture: list and patterns
 figures: ld a,(v_half)
-        xor MOST
+.neg_half: xor MOST
         ld (v_half),a                           ; the half that is not on show: patterns 0-63 or 64-127
         ld (v_pat),a
         rrca                                    ; two patterns a slot
@@ -143,7 +142,7 @@ figures: ld a,(v_half)
         ld (v_level),a
         ld c,a                                  ; the hero: page by man or princess, 80 pictures a level
         ld a,(SITE_LOCAL_HERO_WHICH)
-        cp PRINCESS
+.neg_her: cp PRINCESS
         ld a,PG_HERO
         jr nz,.man
         inc a
@@ -170,6 +169,7 @@ figures: ld a,(v_half)
         call foepage
         ld de,0x0120                            ; not-address: 1 record, palette row 2
         call draw
+.neg_off:
 .off:   ld a,(v_left)                           ; the rest of the 64: not on show
         or a
         ret z
@@ -252,7 +252,7 @@ draw:   ld a,e
         ret z                                   ; no figure
         ld a,(BUF+5)
         inc a
-        call z,ownerof                          ; a head or a hand: the kind of its owner
+.neg_owner: call z,ownerof                          ; a head or a hand: the kind of its owner
         dec a
         ld hl,(v_row)
         ld h,0
@@ -262,7 +262,7 @@ draw:   ld a,e
         srl l
         srl l
         add hl,de
-        ld (hl),a
+.neg_kind: ld (hl),a
         ld a,(SITE_LOCAL_VAR_WORLD)             ; column of the picture's own zero
         ld c,a
         ld a,(ix+5)
@@ -283,7 +283,7 @@ draw:   ld a,e
         ld a,(v_row)
         bit 1,(ix+0)
         jr z,.r0
-        or 8                                    ; not-address: the sprite's mirror bit
+.neg_turn: or 8                                    ; not-address: the sprite's mirror bit
 .r0:    ld (v_attr2),a
         ld a,(BUF+2)
         neg
@@ -292,10 +292,10 @@ draw:   ld a,e
         add hl,hl
         add hl,hl
         add hl,hl
-        ld de,40 + 32 - 16                      ; not-address: the view's first line, the border, the lists' bias
+.neg_y:  ld de,40 + 32 - 16                      ; not-address: the view's first line, the border, the lists' bias
         add hl,de
         ld (v_y),hl
-        call cuts
+.neg_cut: call cuts
         ld a,(BUF)
         ld b,a
         ld hl,BUF+6
@@ -585,6 +585,18 @@ owners: ds 72                                   ; and these: 24 x address, kind
         ALIGN 32
 colours: ds 1024                                ; 32 kinds x 16 colours x 2 bytes
 code_end:
+; places the broken builds of the tests write to
+neg_clean EQU h_view.neg_clean
+neg_beam EQU below.neg_beam
+neg_time EQU rest.neg_time
+neg_half EQU figures.neg_half
+neg_her EQU figures.neg_her
+neg_off EQU figures.neg_off
+neg_owner EQU draw.neg_owner
+neg_kind EQU draw.neg_kind
+neg_turn EQU draw.neg_turn
+neg_y EQU draw.neg_y
+neg_cut EQU draw.neg_cut
         ASSERT code_end <= HLIST
 
 ; =============================== start-up, run once by the loader's stub ===============================
