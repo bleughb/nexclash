@@ -484,7 +484,14 @@ def start_keys(text, gap=35, hold=5, first=5):
     if not text or SCHEDULE.match(text):
         return text
     keys = [k.strip().upper() for k in text.replace(',', ' then ').split(' then ') if k.strip()]
-    return '; '.join('%d-%d:%s' % (first + i * gap, first + i * gap + hold - 1, '+'.join(k.split())) for i, k in enumerate(keys))
+    out, at = [], first
+    for k in keys:
+        if re.match(r'WAIT \d+$', k):            # a start wait in frames (discover.given_start)
+            at += int(k.split()[1])
+            continue
+        out.append('%d-%d:%s' % (at, at + hold - 1, '+'.join(k.split())))
+        at += gap
+    return '; '.join(out)
 
 
 def first_pass(z80, cands, sched, phase, cap=None, contended=False):

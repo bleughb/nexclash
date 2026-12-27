@@ -223,7 +223,7 @@ def from_discover(rep, notes=None):
     if said_start:
         out['start'] = {'sequence': said_start, 'how': who_wrote(notes, start=True)}
     else:
-        seq = [k for k in re.split(r'\s+then\s+', str(rep.get('start') or '')) if k and k != 'none detected']
+        seq = [k for k in re.split(r'\s+then\s+', str(rep.get('start') or '')) if k and k != 'none detected' and not k.startswith('wait ')]
         out['start'] = {'sequence': seq, 'how': 'seen to respond' if seq else 'unknown'}
     effects = {e.get('key'): e for e in rep.get('key_effects') or []}
     keys, order = {}, []
