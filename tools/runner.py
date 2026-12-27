@@ -72,6 +72,7 @@ TARGETS_CSV = 'docs/targets.csv'                 # the target list: a game's bra
 # shared lessons (docs/kb/lessons): a game adds new files there, as learncheck asks (docs/LEARNING.md 3), and may add evidence of
 # its own to one; the one definition is learncheck.lesson_file / lesson_edit_problem. tools/ownfiles.py holds a pull request to this.
 import learncheck  # noqa: E402
+import stoplog  # noqa: E402
 
 
 def own_file(path, slug):
@@ -3650,15 +3651,18 @@ def _b2_look_bulk(ctx, capture=None):
                           'KEYS`)' % (lost[:300], PY))
     if ctx['pace_worst'] is None and str(pace_why or '').startswith((bulkmode.EMU_UNSET, bulkmode.EMU_NOT_STARTED)):
         return NotCounted('look: the pace is the emulator meter\'s and it could not run: %s' % pace_why)
-    if ctx.get('precheck'):                          # precheck: the measured checklist only; the moment lines are check's
+    stale = was.get('moments') and was.get('moments_md5') not in (None, md5) and \
+        {str(k): v for k, v in got.items()} == was.get('moments')
+    if ctx.get('precheck'):                          # precheck: the measured checklist; the moment lines it only asks for
+        if not faults and (missing or stale):
+            ctx['look_lines'] = ('look at the %d moments in %s now and write their `- Look moment K:` lines before `check`: %s' % (
+                len(shots), out, 'they are from the build before this one' if stale and not missing else 'missing: %s' % ', '.join(map(str, missing))))
         return Fault('look fault, item %s: %s' % (faults[0][0], faults[0][1][:300])) if faults else None
     if faults:
         return Fault('look fault, item %s (a fix for this run, not a question; pictures in %s): %s' % (faults[0][0], out, faults[0][1][:300]))
     nc = bulkmode.not_comparable(shots)              # no moment shows the original's screen: neither a pass nor a counted fault
     if nc:
         return 'look: %s (pictures in %s; the LOOK ALIGN lines say how each moment was aligned)' % (nc, out)
-    stale = was.get('moments') and was.get('moments_md5') not in (None, md5) and \
-        {str(k): v for k, v in got.items()} == was.get('moments')
     if missing or stale:
         return ('look: the measured checklist passed (%s); now look at the pictures yourself (%s, bulk_mK_flip.gif) and write one line '
                 'per moment in games/%s.md: `- Look moment K: <same room? every figure solid, the front one in front, colours clear, '
@@ -4953,6 +4957,7 @@ def cmd_next(a, stages):
     if set_start_key(run, sk, 'next'):
         print('Start key: %s (RUN.json `start_key`: the machine player presses it first; pace and the look use it when the notes '
               'have no `Pace start`)' % (run.get('start_key') or 'none (cleared)'))
+    stoplog.write(a.dir, run['game'], ROOT)
     if run.pop('await_next', None) is not None and not run['parked']:
         print('Starting stage %s (the stage before it passed).' % run['stage'])
     save(a.dir, run)
@@ -5860,6 +5865,8 @@ def cmd_precheck(a, stages):
             put('look', 'PASS' if got is None else 'FAIL', 'the measured checklist a-%s passed (check then asks for the '
                 '`- Look moment K:` lines)' % bulkmode.LOOK_ITEMS[-1][0] if got is None else ('%s (check would %s)' % (got, 'count it' if isinstance(got, Fault)
                                                                                       else 'not count it')))
+            if got is None and ctx.get('look_lines'):
+                put('look, moment lines', 'WARN', '%s (check stops on it, not counted)' % ctx['look_lines'])
         else:
             put('look', 'SKIP', 'single mode: the user\'s look')
     failed = [r for r in rows if r[1] == 'FAIL']
@@ -5870,6 +5877,7 @@ def cmd_precheck(a, stages):
     save(a.dir, run)
     journal(a.dir, run, 'precheck', 1 if failed else 0, line=line[:300], t0=t0, attempt=0,
             result='PRECHECK FAIL' if failed else 'PRECHECK PASS')
+    stoplog.write(a.dir, run['game'], ROOT)          # what held the run up so far, for the Friction line and the repair list
     print('PRECHECK %s (free: no attempt counted, nothing marked)%s' % ('FAIL: ' + line if failed else 'PASS',
                                                                          '' if failed else '; bulk B2 `check` takes this build now'))
     return 1 if failed else 0

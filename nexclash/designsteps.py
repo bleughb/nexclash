@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 from . import designsim as sim
-from .designfile import COLOURS, Fault, spans, place, tiles
+from .designfile import COLOURS, Fault, num, spans, place, tiles
 
 hx = '0x{:04X}'.format
 HELD = 150                                               # frames of a key test (step keys)
@@ -48,7 +48,7 @@ def step_proof(d, plant):
         return cannot(d, 'proof', 'the design has no "proof"')
     if plant:
         return step_faults(d, False)
-    most, proven = [], True                              # for the step paint: the sprites each recording's pictures asked for
+    most, proven, spanned = [], True, []                 # for the step paint: what each recording's pictures asked for
     for r in d.recs[:len(d.conf.RECS)]:
         f = Fault()
         k, n, e = replayed(d, f, r)
@@ -58,6 +58,8 @@ def step_proof(d, plant):
         q, proven = getattr(k, 'sprites', None), proven and ok
         if q is not None and q.pictures >= S['p'] > 0:
             most.append((q.most, q.frame, os.path.basename(r)))
+            if any(getattr(q, 'box', ())):
+                spanned.append((q.box, q.box_at))
         d.detail('proof', os.path.basename(r), dict(S), dict(c or {}), k.notes[:40], f.n.most_common())
         d.say(ok, 'proof', '%d of %d frames%s, %d pictures, %d figures, %d unexplained dots; %s' % (
             n, total, ' ' + e if e else '', S['p'], S['fig'], S['un'],
@@ -65,6 +67,8 @@ def step_proof(d, plant):
             if c else 'no "timing": early and late lines not computed'))
     if most and len(most) == len(d.recs[:len(d.conf.RECS)]):
         d.sprites = max(most) + (proven,)
+        if len(spanned) == len(most):
+            d.span = [max(b[0] for b, _ in spanned), max(b[1] for b, _ in spanned)], [max((b[k], at[k]) for b, at in spanned)[1] for k in (0, 1)], proven
 
 
 def step_faults(d, plant):
@@ -201,14 +205,17 @@ def step_rom(d, plant):
             if int(lo, 16) <= a <= int(hi or lo, 16):
                 return True
         return False
+    said = {num(a): v for a, v in d.conf.data.get('rom_writes', {}).items()}
     if plant:
         a = next((lo for lo, hi, _ in map(spans, d.conf.FREE) if hi - lo >= 3 and lo >= 0x4000), 0x5B00)
         m, c = sim.openstart(d.recs[0]), sim.Cov()
-        m.poke(a, 0x3A, 0x05, 0x00, 0xC9)                # LD A,(5) / RET
+        m.poke(a, 0x3A, 0x05, 0x00, 0x32, 0x07, 0x00, 0xC9)      # LD A,(5) / LD (7),A / RET
         m.call(a, c, t=70000)
-        seen = 5 in {o & 0x3FFF for o in c.rom_reads.get(a, ())}
-        return planted(d, 'rom', seen and not ok_at(a), 'LD A,(0x0005) put at %s and called: the marks %s it' % (hx(a), 'have' if seen else 'LACK'))
+        seen = 5 in {o & 0x3FFF for o in c.rom_reads.get(a, ())} and c.rom_writes.get(a + 3) == {7}
+        return planted(d, 'rom', seen and not ok_at(a) and a + 3 not in said, 'LD A,(0x0005) and LD (0x0007),A put at %s and called: the marks %s them' % (
+            hx(a), 'have' if seen else 'LACK'))
     reads, entries, cut, frames, ran, is128 = collections.defaultdict(set), collections.defaultdict(set), [], 0, 0, False
+    writes = collections.defaultdict(set)
     for r in d.recs:
         c, m, n, e = d.cover(r)
         total = len(sim.recframes(r))
@@ -217,6 +224,8 @@ def step_rom(d, plant):
             reads[k] |= v
         for k, v in c.rom_entries.items():
             entries[k] |= v
+        for k, v in c.rom_writes.items():
+            writes[k] |= v
         if e or n < total - 1:
             cut.append('%s stopped at %d of %d' % (os.path.basename(r), n, total))
 
@@ -234,12 +243,17 @@ def step_rom(d, plant):
     for o, v in sorted(entries.items()):
         a, w = o & 0x3FFF, sorted(v)
         row('RUN', '%s %s from %s' % ('interrupt at' if a in (0x38, 0x66) else 'runs', name(o), ','.join(map(hx, w[:4])) + (' +%d more' % (len(w) - 4) if len(w) > 4 else '')), a)
+    for pc, v in sorted(writes.items()):                 # harmless on the original; on the Next they reach whatever RAM is paged in there
+        out.append('%s WRITES to %s..%s (%d bytes): lost on the original, not in RAM the build pages in there' % (hx(pc), hx(min(v)), hx(max(v)), len(v)))
+        d.detail('rom', out[-1], said.get(pc, 'NOT DECLARED in rom_writes'))
+        if not str(said.get(pc, '')).strip():
+            bad.append(out[-1])
     q = np.nonzero(ran)[0]
     if len(q):
         d.detail('rom', 'ROM bytes run: %d, %s..%s' % (len(q), name(int(q[0])), name(int(q[-1]))))
     if cut:
         bad.append('NOT WHOLE: ' + '; '.join(cut))
-    return d.say(not bad, 'rom', '%d frames: %s' % (frames, 'no ROM read or run' if not out and not bad else ('all declared in rom_ok: ' if not bad else '%d of %d not declared in rom_ok: ' % (
+    return d.say(not bad, 'rom', '%d frames: %s' % (frames, 'no ROM read, run or written' if not out and not bad else ('all declared: ' if not bad else '%d of %d not declared (rom_ok; writes: rom_writes): ' % (
         len(bad), len(out))) + short(bad or out, 14)))
 
 
@@ -676,21 +690,23 @@ def step_exits(d, plant):
 
 
 def measured(d, q):
-    """{key: [(wanted, (T, R), where)]} of one drawer: first instruction up to and with its RET, calls with an interrupt inside left out"""
+    """{key: [(wanted, (T, R), where)]} of one drawer: first instruction up to and with its RET (or up to its "exit", a piece that
+    is no routine), calls with an interrupt inside left out"""
+    out = q.get('exit')
     got, a = collections.defaultdict(list), q['entry']
     for r in d.recs:
         live = [None]
 
         def hit(n, m, live=live):
             pc, sp = m.reg('pc'), m.reg('sp')
-            if live[0] and (pc, sp) == live[0][:2]:
+            if live[0] and pc == live[0][0] and (out is not None or sp == live[0][1]):
                 _, _, f0, t0, key, want, n0 = live[0]
                 sim.stop_at(pc, pc == a)
                 live[0] = None
                 if n == n0:
                     got[key].append((want, (None if want[0] is None else sim.T(m) - t0, m.fetchno() - f0), 'frame %d' % n))
             if pc == a and not live[0]:
-                back = m.peekw(sp)
+                back = m.peekw(sp) if out is None else out
                 sim.stop_at(back)
                 live[0] = (back, sp + 2 & 0xFFFF, m.fetchno(), sim.T(m), q['key'](m), q['want'](m), n)
         sim.walk(r, [a], hit)
@@ -698,7 +714,9 @@ def measured(d, q):
         m = sim.openstart(d.recs[0])
         setup(m)
         key, want, t0, f0 = q['key'](m), q['want'](m), sim.T(m), m.fetchno()
-        if m.call(a):
+        if out is not None:
+            m.reg('pc', a)
+        if m.runT(20 * 69888, None, stop=out) if out is not None else m.call(a):
             got[key].append((want, (None if want[0] is None else sim.T(m) - t0, m.fetchno() - f0), 'forced %d' % i))
     return got
 
@@ -862,6 +880,9 @@ def step_kinds(d, plant):
     given = {f.kind: f.colour for f in d.conf.figures}
     for k, c in sorted(per.items()):
         total = sum(c.values())
+        if not total:
+            d.detail('kinds', k, 'no lit dot seen')
+            continue
         a, n = c.most_common(1)[0]
         d.detail('kinds', k, total, [(hex(q), round(100 * v / total)) for q, v in c.most_common(3)])
         if a != common and n >= .9 * total:
@@ -877,14 +898,14 @@ def step_sheet(d, plant):
     it, ims, labels = d.conf.identities(), [], []
     if not it:
         return cannot(d, 'sheet', 'the design has no figures')
-    empty = []
+    empty, black = [], {q for f in getattr(d.conf, 'figures', ()) if f.black for a, n in zip(f.at, f.names) for q in (n, '%X %s' % (a, n))}
     for label, ink, body, col, *_ in it:
         P = np.zeros(ink.shape + (3,), np.uint8) + np.array([70, 70, 110], np.uint8)
         P[np.asarray(body, bool)] = 0
         P[np.asarray(ink) == 1] = d.palette[col]
         ims.append(Image.fromarray(np.kron(P, np.ones((4, 4, 1), np.uint8))))
         labels.append(label)
-        if not (np.asarray(ink) == 1).any():
+        if not (np.asarray(ink) == 1).any() and label not in black:
             empty.append(label)
     d.sheet(ims, 8, 'identity.png', labels, least=150)
     if empty:
@@ -919,7 +940,15 @@ def step_paint(d, plant):
         return d.say(True, 'paint', text + '; no sprites (declared, not proved): ' + said['layer2'])
     if said:
         w, h = said['grid']
-        return d.say(w * h <= 128, 'paint', text + '; all figures composed into a grid of %d x %d squares, %d sprites at once (declared, not proved)' % (w, h, w * h) + pal)
+        text += '; all figures composed into a grid of %d x %d squares, %d sprites at once' % (w, h, w * h)
+        got = getattr(d, 'span', None)
+        if not got:
+            return d.say(w * h <= 128, 'paint', text + ' (declared, not proved: no proof in this run)' + pal)
+        (wide, high), at, proven = got
+        text += '; the figures of one picture took at most %d dots across (frame %d) and %d down (frame %d)' % (wide, at[0], high, at[1])
+        if not proven:
+            return cannot(d, 'paint', text + '; the step proof is not OK, so the measure is not trusted')
+        return d.say(w * h <= 128 and wide <= w * 16 and high <= h * 16, 'paint', text + pal)
     if not at_once:
         return cannot(d, 'paint', text + '; no most_figures: sprites at once unknown')
     if at_once <= 128:

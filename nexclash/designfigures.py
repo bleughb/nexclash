@@ -41,6 +41,8 @@ def drawn(d, m):
         if got is None:
             continue
         kind, ink, body, dx, dy = got
+        if q.mirror(m):
+            ink, body = np.asarray(ink)[:, ::-1], np.asarray(body)[:, ::-1]
         x, y = q.x(m) + dx, q.y(m) + dy
         f = Figure(kind, x, y, ink, body)
         if f.on:

@@ -80,6 +80,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Elevator Action (1987)(Quicksilva)(48K-128K) | not yet | Bronze | Dec 2026 |
 | Elite (1985)(Firebird) | not yet | Beta | Nov 2026 |
 | Elite (1985)(Firebird)[a] | [NXC ELITE128](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITE128%5D.nxc), [NXC ELITEJCV](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITEJCV%5D.nxc), [NXC a](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5Ba%5D.nxc) | Beta | Nov 2026 |
+| Enigma Force (128K) | not yet | Beta | Dec 2026 |
 | Espada Sagrada, La (1990)(Topo Soft) | not yet | Beta | Dec 2026 |
 | Eugene - Lord of the Bathroom (1999)(Manic Miner Technologies) | not yet | Beta | Dec 2026 |
 | Everyone's a Wally (1985)(Mikro-Gen) (updated) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Everyone%27s%20a%20Wally%20%281985%29%28Mikro-Gen%29/Everyone%27s%20a%20Wally%20%281985%29%28Mikro-Gen%29.nxc) | Bronze | Oct 2026 |

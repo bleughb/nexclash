@@ -9,7 +9,7 @@ them before anything is built.
 One line a step. OK: proved over the whole recording. FAULT: the design is wrong there. CANNOT SAY: the design lacks what the step
 needs, or the recording never showed it; this is never an OK. NOT READY: a required fact is missing (named). Exit 0, 1, 3, 4.
 Details and pictures: `check/STEP.txt`, `check/*.png` beside the design (`--out DIR`). LOOK at identity.png.
-Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, list and slowdown: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
+Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, list, loops, slowdown and start: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
 `- Design check STEP: <what you found yourself, with the address>`. A run begun before this step, and a route that converts no figure, are not asked.
 
 ## How to fill it in
@@ -20,19 +20,19 @@ in a bank `"bank4:0xC000-0xC0FF"`. A value that depends on the moment is an expr
 | Required | What it says |
 |---|---|
 | `figures` | a list, one entry for the pictures of one kind and format (below) |
-| `draws` | the places that draw a figure: `at` (address of the first instruction), `x`, `y` in screen dots of the top left corner, `picture` (its address); optional `when` (only then a figure), `place` (where the game keeps the pointer to the picture), `dots`, `lines` (size when the picture is not listed) |
+| `draws` | the places that draw a figure: `at` (address of the first instruction), `x`, `y` in screen dots of the top left corner, `picture` (its address); optional `when` (only then a figure), `mirror` (true when this draw turns the picture left to right), `place` (where the game keeps the pointer to the picture), `dots`, `lines` (size when the picture is not listed) |
 | `player` | the `kind` of the figure the keys move |
 | `most_figures` | the most figures shown at once |
 | `hooks` | every address the build patches |
 | `sites` | the planned site names |
 | `free`, `tail` | memory the build takes; where the start-up tail goes (below 0xC000). `rom_free`: unused ROM bytes |
 | `rom_ok` | instructions that read the ROM and ROM entries the design handles, addresses or ranges; `[]` when there is none |
-| `proof` | `start` (the picture is complete without figures), `shown` (complete with them), addresses or lists; `buffer` (address, or `"screen"`), `bytes` a line, `lines`, `"rows": "up"` when line 0 is the lowest, `left`, `top` (screen dot of its corner), `draw`: `mask`, `or`, `xor` |
+| `proof` | `start` (the picture is complete without figures), `shown` (complete with them), addresses or lists; `buffer` (address, or `"screen"`), `bytes` a line, `lines`, `"rows": "up"` when line 0 is the lowest or `"screen"` for a buffer laid out like the screen, `left`, `top` (screen dot of its corner), `draw`: `mask`, `or`, `xor` |
 
 A figure entry: `name`, `kind`, `picture` (address, list of them, or `{"first": , "step": , "count": }`), `width` in bytes, `lines`, `planes`, `colour`
 (`"bright cyan"`: the one fixed colour of the kind). `planes` lists what the bytes hold: `ink` (1 = lit), `dark` (1 = black),
 `mask`. Optional: `by`: `block` (plane after plane, the default), `row`, `byte` (planes take turns); `order`: `down`, `up`, `columns`, `cells`;
-`mask`: `scenery` (a 1 keeps the scenery, the default) or `body` (a 1 is figure); `mask_at` (one mask for all); `mirror`; `mirrored`: true when the
+`mask`: `scenery` (a 1 keeps the scenery, the default) or `body` (a 1 is figure); `mask_at` (one mask for all); `mirror`; `black`: true when no dot of it is lit; `mirrored`: true when the
 game turns the picture left to right in its own memory (`constant` then wants every draw to be as loaded or the exact mirror); `bank`; `names`.
 
 | Optional | For the step |
@@ -42,10 +42,13 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | `picture_memory` (watched in place of the pictures), `constant` (ranges that must never change) | constant |
 | `not_pictures` (addresses looked at and found to be none) | neighbours |
 | `edges` `{"area": [first dot, end], "handled": {"x248": "why it is right"}, "never": {"left": "why it cannot occur"}}`; sides: `x248`, `over`, `left`, `hidden`. A `never` side seen in the recording is a FAULT | edges |
-| `sprites`, only for a design without a sprite set for each figure: `{"grid": [12, 10]}` (all figures composed into these 16 x 16 squares) or `{"layer2": "why no sprites"}`; taken as declared | paint |
+| `sprites`, only for a design without a sprite set for each figure: `{"grid": [12, 10]}` (all figures composed into these 16 x 16 squares; with proof in the run, what the figures of one picture span must fit) or `{"layer2": "why no sprites"}` | paint |
+| `rom_writes` `{"0xB190": "what keeps the Next's memory safe"}`: instructions that write below 0x4000. The original loses such a write; on the Next it lands in RAM the build pages in there | rom |
+| `loops` `{"0x9000": "how its pace is kept"}`: every loop beside the main one (`loop`) that waits by a HALT of its own and draws, by its HALT or by the CALL to a waiting routine; `{}` says there is none. After the build each gets its `- Pace loop:` line | loops |
+| `start`: the start keys, `"20-30:SPACE; 200-210:1"`, `""` when the snapshot stands in play, or `{"keys": , "frames": 900}` (how long play may take to begin after them); the notes' `- Pace start:` takes the same text | start |
 | `changes` `{"0x8123": "what this screen change is"}` | changes |
 | `timing` `{"at", "first_t", "line_t", "new_t", "up"}`: the original's copy, T-states to its first line and for each line; `new_t` the design's | proof, faults |
-| `drawers` `[{"name", "entry", "key": [expressions], "t", "r", "must": [[key values]], "force": [{"b": 2}]}]`: T-states and opcode fetches by formula | rcount |
+| `drawers` `[{"name", "entry", "key": [expressions], "t", "r", "must": [[key values]], "force": [{"b": 2}]}]`: T-states and opcode fetches by formula; `exit`: the address after a piece that ends without a RET | rcount |
 | `model`: a Python file beside the design | below |
 | `list` (one entry for each thing in the game's own list of figures): `at` (where the design reads it), `first`, `size`, `count`; `x`, `y` (screen dot, top left) and `when` (it gives a sprite), with ix the entry's address; `near` (8); `kept` `{"x", "y", "width", "lines", "when"}` for a design that keeps a figure until the game writes its place again: the dots each entry writes | list |
 | `hidden` `{"0x8414": "what the design does there", "0x9100-0x91FF": "..", "ink": ".."}`: the places (the instruction that writes the screen; `ink`: ink = paper) that take a shown figure off; `{}` says there is none | hidden |
@@ -64,7 +67,7 @@ The required fields stay required.
 | sheet | every picture decodes to something: identity.png | yes |
 | paint | a 1-dot paint margin fits the 128 sprites: `most_figures` x the largest picture's tiles; over that, the most one picture of the replay asked for (needs proof in the same run, else CANNOT SAY) | yes |
 | free | free memory is never read, written or run | yes |
-| rom | every ROM read and entry is declared | yes |
+| rom | every ROM read, entry and write is declared | yes |
 | constant | pictures, hook sites and tables never change | yes |
 | neighbours | no unlisted picture beside the listed ones, in tables or in `place` | yes |
 | proof | scenery + listed figures = the shown picture, dot for dot | |
@@ -75,10 +78,12 @@ The required fields stay required.
 | keys | every key and half row from states in play | |
 | list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. A design that takes figures at the draws has no `list`: say so in the notes. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
 | hidden | every place that takes a shown figure off the screen is in `hidden`. A figure drawn again close by moved and is not counted, so a hiding in the very frames of a move goes unseen; an end the recording never reaches is not covered | |
+| loops | every loop that waits by HALT and draws is known, so that its time is thought of before the build; a wait without HALT is not seen | |
+| start | the start keys lead into play in a free run of the original. Without the field it tries the recording's own and prints them | |
 | find | not a check: unused stretches of memory (only when named) | |
 | slowdown | not a proof: does the original slow down in busy scenes, and where the time goes (drawing, sound, game code, waiting, by routine). Information for the design, never a FAULT, and it stops stage A1 only when `loop` is missing; CANNOT SAY without `loop`, under 200 passes in play, or when the recording never gets busy. Read STEP.txt; `?` marks a guess (nexclash/designstep_slowdown.py says how far to trust the times) | |
 
-A recording proves what it shows and no more. The replay has no slow memory: `designsim.M.slow(clock)` gives a machine with the 48K's waits for a timing question.
+A recording proves what it shows and no more. Lines and frames are timed as on the recording's machine (48K, 128K or Pentagon). The replay has no slow memory: `designsim.M.slow(clock)` gives a machine with the 48K's waits for a timing question.
 A step of its own: `nexclash/designstep_NAME.py` with `run(d, plant)`; `--steps all` finds it. Self-check: `python -m nexclash.designcheck --selfcheck` (a made-up program).
 
 ## Two made-up designs

@@ -10,15 +10,21 @@ bytes a build puts there; none: all their bits turned over, then a third run wit
 compared. The same to the end: nothing in the recording depends on these bytes, whatever read them. A byte that changes, to the same value in
 both, is written before it is used: safe for a start-up tail, gone for a hook that wants to keep something there. Any other difference
 is a use: the blocks that cause it are found by halving, and the frame is run again instruction by instruction to name who read it.
+Once every one of these bytes holds in the second replay what it holds in the first, the two machines are the same and stay so to the end:
+the scan looks at the first WINDOWS frames for that before it plays the rest (The Sentinel's tail is written over in frame 385 of 4.4
+million). A long recording (nexclash/longrec.py) that never comes to that is played in parts, side by side, each from the original's own state
+with the values in the bytes that are still unwritten there.
 Limits: one recording proves the paths it plays; a read whose value changes nothing at any frame's end is not seen, and does
 no harm there; with `first` only the part to the recording's second snapshot counts (the build starts at the first).
 """
 import contextlib
 import os
 import sys
+import tempfile
 import zlib
 
 USED, WRITTEN, FREE = 'used', 'written first', 'untouched'
+WINDOWS = 2_000, 20_000, 200_000      # frames looked at for the end of all difference, each only in a recording four times as long
 
 
 class Block:
@@ -131,6 +137,11 @@ class _Run:
             if i not in was.events.get(n, {}) and i not in was.here(n) and v != self.own[i]:
                 self.used = n - 1
                 raise SystemExit
+
+    def differ(self):
+        """The changed cells that do not hold what they hold in the other replay, both at the same frame."""
+        return {self.cells[k + i] for (_, _, _, k), x, y in zip(self.runs, self.now, self.base.now) if x != y
+                for i, (p, q) in enumerate(zip(x, y)) if p != q and self.cells[k + i] in self.put}
 
     def here(self, n):
         """The cells this run had seen changed by frame n."""
@@ -261,11 +272,81 @@ def _reader(rzx, cells, frame, put, first):
 
 
 def scan(rzx, blocks, stop=None, first=False, log=None):
-    """The blocks' states over the recording (`stop`: its first frames only). -> dict(frames, of, desync); the results stand in the blocks."""
+    """The blocks' states over the recording (`stop`: its first frames only). -> dict(frames, of, desync, same: the frame from which on both
+    machines were the same, so that the rest was not played, or None; parts: how many it was played in, or None); the results stand in the blocks."""
+    from . import longrec
+    from .simrun import rzx_frames
+    of = rzx_frames(rzx)[0]
+    for w in WINDOWS:
+        if 4 * w > min(stop or of, of):
+            break
+        trial = [Block(b.name, b.cells, b.values) for b in blocks]
+        res = _scan(rzx, trial, w, first, log, of)
+        if not res['left'] and res['desync'] is None:
+            _take(blocks, trial)
+            return dict(res, frames=min(stop or of, of), same=w)
+    if of >= longrec.LONG and not stop:
+        res = _in_parts(rzx, blocks, of, log)
+        if res:
+            return res
+    return _scan(rzx, blocks, stop, first, log, of)
+
+
+def _take(blocks, done):
+    for b, x in zip(blocks, done):
+        b.state, b.frame, b.pc, b.at = x.state, x.frame, x.pc, x.at
+
+
+def _part(path, rows):
+    """One part of a long recording, in a process of its own. rows: [(name, cells, values)]. -> ([(state, frame, pc, address)], what _scan says)"""
+    bs = [Block(*r) for r in rows]
+    res = _scan(path, bs, None, True, None, None)
+    return [(b.state, b.frame, b.pc, b.at) for b in bs], res
+
+
+def _in_parts(rzx, blocks, of, log):
+    """scan() of a long recording over its parts. Every part is played with all the bytes changed; one that comes after some were written is played
+    once more with the rest of them only, when that could matter. -> as scan(), or None: it can not be cut, or a part lost the recording"""
+    from . import longrec
+    say = log or (lambda s: None)
+    with tempfile.TemporaryDirectory() as d:
+        ps = longrec.parts(rzx, of, d)
+        if not ps:
+            return None
+        say('wholescan: %d frames, played in %d parts side by side' % (of, len(ps)))
+        every = [(b.name, tuple(b.cells), b.values) for b in blocks]
+        got = longrec.side_by_side(_part, [(f, every) for *_, f in ps])
+        done, wrote = {}, {}
+        left = {c for b in blocks for c in b.cells}                 # still as the build left them, when the part begins
+        for (at, _, f), (states, res) in zip(ps, got):
+            rows = [(n, tuple(c for c in cells if c in left), v if v is None else bytes(x for x, c in zip(v, cells) if c in left))
+                    if k not in done else (n, (), v) for k, (n, cells, v) in enumerate(every)]
+            if not any(c for _, c, _ in rows):
+                break
+            if [r[1] for r in rows] != [r[1] for r in every] and any(s[0] == USED for s in states):
+                states, res = _part(f, rows)
+            if res['desync'] is not None:
+                return None
+            for k, s in enumerate(states):
+                if s[0] == USED and rows[k][1]:
+                    done[k] = (USED, s[1] + at) + tuple(s[2:])
+            for c, n in res['wrote'].items():
+                if c in left:
+                    wrote.setdefault(c, n + at)
+            left &= set(res['left'])
+    for k, b in enumerate(blocks):
+        ns = [wrote[c] for c in b.cells if c in wrote]
+        b.state, b.frame, b.pc, b.at = done[k] if k in done else (WRITTEN, min(ns), None, None) if ns else (FREE, None, None, None)
+    return {'frames': of, 'of': of, 'desync': None, 'same': None, 'parts': len(ps)}
+
+
+def _scan(rzx, blocks, stop, first, log, of):
+    """scan() played as it is. Its dict has also wrote {cell: first frame it changed in} and left: the cells that still differ at the end, all of
+    them when that is not known."""
     from .simrun import rzx_frames
     say = log or (lambda s: None)
     cells = {c for b in blocks for c in b.cells}
-    of = rzx_frames(rzx)[0]
+    of = of or rzx_frames(rzx)[0]
     base = _play(rzx, _Run(cells, {}, None, first), stop)
     left = [b for b in blocks if b.cells]
 
@@ -293,13 +374,14 @@ def scan(rzx, blocks, stop=None, first=False, log=None):
             if used(part, k, frame + 1)[0] is not None:
                 out += blame(part, k, frame)
         return out or bs                                          # only together: all of them
-    wrote = dict(base.wrote)
+    wrote, differ = dict(base.wrote), set()
     for k in range(2 if any(b.values is None for b in left) else 1):
         while left:
             frame, run = used(left, k, stop)
             if frame is None:
                 for c, n in run.wrote.items():
                     wrote[c] = min(n, wrote.get(c, n))
+                differ |= run.differ() if run.n == base.n else set(cells)
                 break
             say('wholescan: frame %d: the game uses one of %s' % (frame, ', '.join(b.name for b in left)[:200]))
             for b in blame(left, k, frame):
@@ -315,7 +397,7 @@ def scan(rzx, blocks, stop=None, first=False, log=None):
         if ns:
             b.state, b.frame = WRITTEN, min(ns)
     lost = getattr(base, 'lost', None)
-    return {'frames': min(base.n, of), 'of': of, 'desync': lost}
+    return {'frames': min(base.n, of), 'of': of, 'desync': lost, 'same': None, 'parts': None, 'wrote': wrote, 'left': sorted(differ, key=str)}
 
 
 def spans(texts, is128):
@@ -335,6 +417,8 @@ def row(b, rzx, res):
 
 def said(res):
     """How much of the recording was looked at."""
+    if res.get('same'):
+        return 'all %d frames of the recording, the same machine from frame %d at the latest' % (res['of'], res['same'])
     return 'all %d frames of the recording' % res['of'] if res['frames'] >= res['of'] - 1 else 'the first %d of the recording\'s %d frames%s' % (
         res['frames'], res['of'], ' (the replay lost it there)' if res['desync'] else '')
 
@@ -343,7 +427,6 @@ def selfcheck():
     """Made-up recordings, both ways: a late read, a late run and a changed-in-place byte are found with their frame and PC, a byte written first is
     told from one never touched, two users are told apart, a build's own bytes count by their values, the 128K's banks by their
     place; the same with no C simulator. -> [problems]"""
-    import tempfile
     import skoolkit.rzxplay as rz
     from skoolkit.snapshot import write_snapshot
     from .rzx import write_rzx

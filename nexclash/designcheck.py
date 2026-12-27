@@ -66,7 +66,8 @@ class Run:
     def cover(self, rec):
         """The marks of one whole recording (made once): (Cov, end state, frames, error)"""
         if rec not in self._cover:
-            c = sim.Cov()
+            c, data = sim.Cov(), self.conf.data
+            c.watch = frozenset(self.conf.HOOKS) | set(self.conf.draw_at) | ({designfile.num(data['loop'])} if 'loop' in data else set())
             m, _, n, e = sim.replay(rec, c)
             self._cover[rec] = c, m, n, e
         return self._cover[rec]
@@ -205,6 +206,10 @@ def stage(folder, notes, recordings, tell):
             json.dump(was, f, indent=1)
     for s, ok, text in was['rows']:
         tell('%s %s: %s' % (WORDS[ok], s, text[:300]))
+    with open(path, encoding='utf-8') as f:
+        start = json.load(f).get('start')
+    if start and not re.search(r'^- Pace start:', notes, re.M):       # the build's look, speed test and emulator runs begin with the same keys
+        tell('for the notes: `- Pace start: %s`' % (start if isinstance(start, str) else start['keys']))
     if was['missing']:
         return 'the design is not ready, it lacks: ' + '; '.join(was['missing'])
     bad = [s for s, ok, _ in was['rows'] if ok is False]
@@ -228,16 +233,16 @@ PROGRAM = {0x8000: ['EI', 'LD A,(23672)', 'HALT', 'LD HL,36864', 'LD DE,40960', 
                     'LD DE,31', 'ADD HL,DE', 'DJNZ 33297', 'RET']}
 
 
-def _play(folder, name, ram, frames, registers):
-    """A program played for some frames -> the path of its recording"""
+def _play(folder, name, ram, frames, registers, held=None):
+    """A program played for some frames, held(frame) = the keys down in it -> the path of its recording"""
     from skoolkit.snapshot import write_snapshot
     from . import rzx
     from .machine import Machine
     z80 = os.path.join(folder, name + '.z80')
     write_snapshot(z80, list(ram), registers, ['im=1', 'iff=1', 'border=0'])
     m, rows = Machine(z80), []
-    for _ in range(frames):
-        rows.append(m.frame())
+    for n in range(frames):
+        rows.append(m.frame(frozenset(held(n) if held else ())))
     out = os.path.join(folder, name + '.rzx')
     with open(z80, 'rb') as f:
         rzx.write_rzx(out, [(f.read(), rows)])
@@ -317,6 +322,9 @@ def selfcheck():
                 ('free', 'the buffer called free', lambda q: q['free'].append('0xA000-0xA00F'), 'FAULT'),
                 ('free', 'a tail above 0xC000', lambda q: q.update(tail='0xC100-0xC17F'), 'FAULT'),
                 ('rom', 'a ROM read not declared', lambda q: q.update(rom_ok=['0x0038']), 'FAULT'),
+                ('proof,paint', 'all figures in a grid that holds them', lambda q: q.update(sprites={'grid': [16, 8]}), 'OK'),
+                ('proof,paint', 'a grid too small for what the replay shows', lambda q: q.update(sprites={'grid': [2, 1]}), 'FAULT'),
+                ('proof', 'a mirrored draw that is none', lambda q: q['draws'][0].update(mirror='c == 0'), 'FAULT'),
                 ('constant', 'the buffer called a table', lambda q: q['constant'].append('0xA000-0xA1FF'), 'FAULT'),
                 ('neighbours', 'a third picture beside the two', lambda q: q.update(not_pictures=[]), 'FAULT'),
                 ('proof', 'the scenery taken before it is restored', lambda q: q['proof'].update(start=at[0x8000, 4]), 'FAULT'),
@@ -325,6 +333,8 @@ def selfcheck():
                 ('exits', 'hooks and no register claimed', lambda q: q.pop('unused_behind'), 'CANNOT SAY'),
                 ('exits', 'a place never passed', lambda q: q.update(unused_behind={'0xB000': 'a'}), 'CANNOT SAY'),
                 ('rcount', 'a formula one fetch out', lambda q: q['drawers'][0].update(r=str(FETCHES + 1)), 'FAULT'),
+                ('rcount', 'a piece up to an address, its RET not counted', lambda q: q['drawers'][0].update(exit=hex(at[0x8200, 27]), r=str(FETCHES - 1)), 'OK'),
+                ('rcount', 'a piece up to an address, a fetch too many', lambda q: q['drawers'][0].update(exit=hex(at[0x8200, 27])), 'FAULT'),
                 ('edges', 'nothing at the sides in the recording', None, 'CANNOT SAY'),
                 ('edges', 'a side the design does not name', lambda q: q['edges'].update(area=[0, 100]), 'FAULT'),
                 ('changes', 'a large change nobody looked at', lambda q: q.pop('changes'), 'CANNOT SAY'),
@@ -348,6 +358,8 @@ def selfcheck():
         bad += _figures_check(folder, quiet['design'])
         bad += _holes_check(folder, quiet['design'], rec, at)
         bad += _turned_check(folder, quiet['design'])
+        bad += _waits_check(folder, quiet['design'])
+        bad += _frame_end_check(folder)
     designsteps.HELD, designsteps.STATES, designsteps.RANDOM = full
     return bad
 
@@ -360,6 +372,7 @@ def _stage_check(folder, design, rec):
     bad, base = [], os.path.join(folder, 'run')
     edges = '- Design check edges: no figure goes there\n'
     edges += '- Design check list: no list in the made-up program\n- Design check hidden: its figures never reach the screen\n'
+    edges += '- Design check start: the snapshot stands in play\n'
     loop = edges + '- Design check slowdown: a made-up loop\n'
     os.makedirs(os.path.join(base, 'design'))
     said = stage(base, '', [rec], lambda s: None) or ''
@@ -539,6 +552,15 @@ def _holes_check(folder, design, rec, at):
     want('paint, over 128 measured', ask('paint,proof', figures=wide)['paint'], False, 'measured in the replay')
     want('paint, a grid', ask('paint', most_figures=70, sprites={'grid': [12, 10]})['paint'], True, '120 sprites')
     want('paint, a grid too large', ask('paint', sprites={'grid': [12, 11]})['paint'], False, '132 sprites')
+    m = sim.openstart(rec)
+    m.poke(0x4000, *np.random.RandomState(1).randint(0, 256, 6144).tolist())
+    same = [designfile.Window({'start': 1, 'shown': 2, **q}).bits(m) for q in ({}, {'buffer': 0x4000, 'rows': 'screen'})]
+    one = designfile.Design(design, [rec], folder).figures[0]
+    if (same[0] != same[1]).any() or any((np.asarray(a) != np.asarray(b)[:, ::-1]).any() for a, b in zip(one.decode(m.view(), 0x4000), one.turned().decode(m.view(), 0x4000))):
+        bad.append('designfile: a buffer laid out like the screen, or a picture turned left to right')
+    dark = [dict(design['figures'][0], name='dark', picture='0xB200')]
+    for black, ok in ((False, None), (True, True)):
+        want('sheet, a black picture', ask('sheet', figures=design['figures'] + [dict(dark[0], black=black)])['sheet'], ok, 'pictures')
     want('paint, Layer 2', ask('paint', most_figures=70, sprites={'layer2': 'drawn there'})['paint'], True, 'drawn there')
     never = {k: 'the field ends inside it' for k in ('x248', 'over', 'left', 'hidden')}
     want('edges, sides declared away', ask('edges', edges={'never': never})['edges'], True, 'the field ends inside it')
@@ -546,17 +568,26 @@ def _holes_check(folder, design, rec, at):
     seen, real, judged = [], sim.openstart, designfile.judge
     try:
         designfile.judge = lambda ev, *a: seen.append(a) or judged(ev, *a)
-        for is128 in (False, True):
-            def opened(p, is128=is128):
+        for is128, pentagon in ((False, False), (True, False), (True, True)):
+            def opened(p, is128=is128, pentagon=pentagon):
                 m = real(p)
-                m.is128 = is128
+                m.is128, m.pentagon = is128, pentagon
                 return m
             sim.openstart = opened
             designfile.Design(design, [rec], folder).beam(designfile.Fault())
     finally:
         sim.openstart, designfile.judge = real, judged
-    if seen != [(224, 69888, 64), (228, 70908, 63)]:
-        bad.append('designfile.beam: line, frame and top of a 48K and a 128K machine: %s' % seen)
+    if seen != [(224, 69888, 64), (228, 70908, 63), (224, 71680, 80)]:
+        bad.append('designfile.beam: line, frame and top of a 48K, a 128K and a Pentagon: %s' % seen)
+    from skoolkit.snapshot import Snapshot
+    from . import formats
+    made = os.path.join(folder, 'made.z80')
+    for hw, line in ((4, '128K'), (9, 'Pentagon')):
+        with open(made, 'wb') as f:
+            f.write(formats.made_z80(b'\0', hw=hw))
+        m = sim.load(Snapshot.get(made))
+        if m.times != sim.TIMES[line] or m.copy().times != m.times:
+            bad.append('designsim.load: hardware %d of a .z80 has the frame %s' % (hw, m.times))
     with open(os.path.join(folder, 'hides.py'), 'w', encoding='utf-8') as f:
         f.write('def window(d):\n    return d\n')
     try:
@@ -608,6 +639,80 @@ def _turned_check(folder, design):
         got = ask(name, extra, mirrored)
         if got[0] is not ok or word not in got[1]:
             bad.append('designcheck: constant, %s: %s' % (name, got))
+    return bad
+
+
+def _waits_check(folder, design):
+    """The steps loops and start, and a write to the ROM: a program that waits for SPACE, then plays; every 16th pass a fade of 5 frames runs
+    with the HALT of a routine of its own and draws too; LDIR once writes past 0xFFFF."""
+    from skoolkit.z80 import Assembler
+    bad, ram, at = [], bytearray(49152), {}
+
+    def asm(a, lines):
+        for i, op in enumerate(lines):
+            b = Assembler().assemble(op, a)
+            ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+            at[len(at)] = a
+            a += len(b)
+        return a
+    asm(0x8100, ['LD (18432),A', 'RET'])                 # the drawing
+    asm(0x8110, ['HALT', 'RET'])
+    a = asm(0x8000, ['EI', 'HALT', 'LD A,127', 'IN A,(254)', 'RRA', 'JR C,32769', 'LD HL,36864', 'LD DE,65534', 'LD BC,4', 'LDIR'])
+    ldir, loop = a - 2, a
+    a = asm(a, ['HALT', 'CALL 33024', 'HALT', 'LD HL,36608', 'INC (HL)', 'LD A,(HL)', 'AND 15', 'JR NZ,%d' % loop, 'LD B,5'])
+    fade = a
+    asm(a, ['CALL 33040', 'CALL 33024', 'DJNZ %d' % a, 'JR %d' % loop])
+    path = os.path.join(folder, 'waits.json')
+
+    def ask(step, rec, plant=False, **q):
+        q = dict(design, draws=[{'at': 0x8100, 'x': 0, 'y': 0, 'picture': '0x9400'}], hooks=[0x8100], in_play='peek(0x8F00) > 0', **dict({'rom_ok': []}, **q))
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(q, f)
+        d = Run(designfile.read(path, [rec]), os.path.join(folder, 'waits'), lambda s: None)
+        d.step(step, plant)
+        return d.results[-1][1:]
+    rec = _play(folder, 'waits', ram, 200, ['pc=32768', 'sp=65000'], lambda n: ['SPACE'] if 20 <= n < 30 else [])
+    good = {hex(fade): 'one copy a frame, 20,000 T to spare'}
+    for what, step, plant, q, ok, word in (
+            ('the fade is named by its CALL', 'loops', False, dict(loop=loop), None, '0x%04X: ' % fade),
+            ('declared', 'loops', False, dict(loop=loop, loops=good), True, '1 more, all declared'),
+            ('another declared', 'loops', False, dict(loop=loop, loops={'0x9000': 'one two three'}), False, '1 loops'),
+            ('no reason given', 'loops', False, dict(loop=loop, loops={hex(fade): 'ok'}), False, '1 loops'),
+            ('its plant', 'loops', True, dict(loop=loop, loops=good), True, 'CAUGHT'),
+            ('a write to the ROM', 'rom', False, {}, False, 'WRITES to 0x0000..0x0001'),
+            ('a write to the ROM declared', 'rom', False, dict(rom_writes={hex(ldir): 'the hook keeps ROM there'}, rom_ok=[0x38]), True, 'all declared'),
+            ('no start keys', 'start', False, dict(loop=loop), None, 'lead into play'),
+            ('the start key', 'start', False, dict(loop=loop, start=dict(keys='20-25:SPACE', frames=240)), True, ''),
+            ('a start key that does nothing', 'start', False, dict(loop=loop, start=dict(keys='20-25:ENTER', frames=240)), False, 'stood still'),
+            ('its plant', 'start', True, dict(loop=loop, start=dict(keys='20-25:SPACE', frames=240)), True, 'CAUGHT')):
+        got = ask(step, rec, plant, **q)
+        if got[0] is not ok or word not in got[1]:
+            bad.append('designcheck: %s, %s: %s' % (step, what, got))
+    return bad
+
+
+def _frame_end_check(folder):
+    """A frame of a recording that ends just before a HALT, and one that ends inside it: the replay goes the way of SkoolKit's own."""
+    from skoolkit.z80 import Assembler
+    from skoolkit.snapshot import write_snapshot
+    from . import rzx
+    bad, ram, a = [], bytearray(49152), 0x8000
+    for op in ['EI', 'INC A', 'LD (36864),A', 'HALT', 'INC B', 'LD HL,36865', 'LD (HL),B', 'JR 32769']:
+        b = Assembler().assemble(op, a)
+        ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+        a += len(b)
+    ram[0x51FF:0x5201], ram[0x5300:0x5302] = b'\x00\x93', b'\xFB\xC9'      # IM 2, I = 0x91: the interrupt is EI / RET at 0x9300
+    z80, out = os.path.join(folder, 'end.z80'), os.path.join(folder, 'end.rzx')
+    write_snapshot(z80, list(ram), ['pc=32768', 'sp=65000', 'i=145'], ['im=2', 'iff=1', 'border=0'])
+    with open(z80, 'rb') as f:
+        rzx.write_rzx(out, [(f.read(), [(3, b''), (40, b'')] + [(n, b'') for n in (8, 9, 8, 40)] * 4)])
+    want = []
+    rzx.scan(out, lambda n, mem: want.append((mem[36864], mem[36865], mem[64998], mem[64999])))
+    got = []
+    e = sim.replay(out, each=lambda n, m: got.append(tuple(m.peek(a) for a in (36864, 36865, 64998, 64999))))[3]
+    same = [q[:2] for q in got] == [q[:2] for q in want] and [q[2:] for q in got[:-1]] == [q[2:] for q in want[1:]]      # SkoolKit is asked before the interrupt
+    if e or not same or len({q[2] for q in got}) < 2:
+        bad.append('designsim: frames that end at a HALT: %s, SkoolKit %s (%s)' % (got[:4], want[:4], e))
     return bad
 
 

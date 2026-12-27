@@ -109,7 +109,9 @@ def split(pixels, ink=None):
     diagonal = {p for p in s.line & corner if d[p] == 1}
     thick = s.line - four - corner if t > 1 else set()                # at 1 deep: a thin stroke of the graphic in that colour
     if t == 1 and own and not any(pixels[p] in line and p not in own for p in s.body if d[p] > 2):
-        thick |= ring.get(2, set())                                 # the original's lines are known: a second pixel at one side
+        two = ring.get(2, set())                                    # the original's lines are known: a second pixel at one side, that is
+        far = ring[1] - _near(own | s.body - two, N4)               # one with an edge outside it that no pixel of the figure touches
+        thick |= {p for p in two if _near([p], N4) & far}
     if len(diagonal) >= max(2, ODD * len(corner)):
         s.diagonal = diagonal
     if len(thick) >= max(4, ODD * len(four - s.body)):
@@ -167,6 +169,13 @@ def selfcheck():
     want(not s.thick, 'a thin stroke of the graphic in the outline\'s colour was called a thick outline')
     side = {p for p in grow(man, N4, 2) if p[0] > 13} | grow(man, N4)
     want(split(fig(man, (side, K)), ink={(6, 6), (7, 6)}).thick, 'an outline 2 pixels thick at one side passed')
+    want(split(fig(man, (side, K)), ink=set(man)).thick, 'an outline 2 pixels thick at one side passed, every pixel of the original known')
+    sight = {(x, y): W for x in range(17) for y in range(17) if 42 < (x - 8) ** 2 + (y - 8) ** 2 < 66 or 8 in (x, y) and max(abs(x - 8), abs(y - 8)) > 2}
+    s = split(fig(sight, (grow(sight, N4), K)), ink=set(sight))
+    want(not s.thick, 'the outline in the corners of a gun sight was called a second pixel: %d' % len(s.thick))
+    slit = {p: c for p, c in man.items() if p[1] not in (7, 8) or p[0] < 6}
+    s = split(fig(slit, (grow(slit, N4), K)), ink=set(slit))
+    want(s.kind == 'outline' and not s.thick, 'the outlines of two parts that meet in a slit were called thick: %s %s' % (s.kind, len(s.thick)))
     # a second colour; no outline; a dither; a many-coloured figure; an outline cut off by the pattern's box; a thin figure
     ring = grow(man, N4)
     two = split(fig(man, ({p for p in ring if p[1] < 8}, K), ({p for p in ring if p[1] >= 8}, C)))
