@@ -92,7 +92,7 @@ Moving figures: likely (pixel memory redrawn through 99% of 300 s, 4+ frames a s
 
 ## Friction
 - reuse: [none: no earlier game code applies; new engine]
-- retries: [none: no attempt lost to a toolkit mistake]
+- retries: [local: two looks lost by the older engine of this game, and the outline line of the notes] two failed looks at B2 before the rebuild, one stop of the free pre-check
 - environment: [none: no workaround needed at this stage]
 - hand-rolled: [none: every step used a toolkit command]
 - scratch: [local: two throwaway probes, the toolkit has no record-size listing] record sizes at 0xB470 over 15000 frames, and verify + unit cases over 400 frames; not kept
