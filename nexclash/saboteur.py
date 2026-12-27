@@ -100,7 +100,7 @@ def poses(get):
     dead = S('local.pics.guard.dead')
     out = [('ninja', i, a, 6, 7, c, BIG, 0) for i, (a, c) in enumerate(big)]
     out += [('guard', i, a, 6, 7, [swap.get(c, c) for c in q], BIG, 2) for i, (a, q) in enumerate(big + [(dead, row(dead, 42))])]
-    dogs = [S('local.pics.dog') + 12 * i for i in range(4)] + [S('local.pics.dog.dead')]
+    dogs = [S('local.pics.dog') + 12 * i for i in range(4)] + [S('local.pics.deaddog')]
     out += [('dog', i, a, 4, 3, row(a, 12), SMALL, 1) for i, a in enumerate(dogs)]
     return out + [(thing_kind(c), c - FIRST_THROWN, c, 1, 1, [c], BIG, 0) for c in range(FIRST_THROWN, FIRST_THROWN + THROWN)]
 

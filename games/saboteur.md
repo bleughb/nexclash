@@ -57,7 +57,7 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - The main loop has no HALT: it runs as fast as the compositor lets it; the hook's time above is its pace (at least 0.995 worked out).
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0xB148: screen copier. Evidence: 0xB29C LD (DE),A
+- Routine 0xB148: figure plotter. Evidence: 0xB29C LD (DE),A
   Cell compositor of the five cell maps; the figure layers are skipped there for sprite cells.
 - Routine 0xB8D0: back buffer writer. Evidence: 0xB914 LD (HL),A
   Player, 6x7 cells into map 0x698C.
@@ -74,7 +74,7 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - Default 1: met: ninja, guard, dog and thrown things; a pass with a figure in the maps and no sprite is counted and fails the verify: 0.
 - Default 2: met: the play area's memory is the bare scenery, all other memory the original's at every hook.
 - Default 3: met: ninja, thrown things, dog, guard, then the foreground's mask, dot for dot against the original's own screen.
-- Default 4: met: see Look.
+- Default 4: met: one fixed colour a kind, set at build time (ninja, guard and dog black, thrown things by their code); none is read from screen cells while the game runs (see Look)
 - Default 5: met: room change, menu and last page switch the sprites off; at the frames' ends no figure stands where the original no longer shows it.
 - Design asks: effects, see-through
 - Approved: not yet (stage 0)
@@ -95,7 +95,7 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 
 ## Friction
 - reuse: [none: no reusable gap seen]
-- retries: [none: no attempts lost]
+- retries: [local: form of the notes] the A0 check stopped twice on template text still standing (once `<machine, PC, IM, SP, ...>`, once `Routine <none yet>`); no attempt lost to the toolkit after that
 - environment: [none: check exceeds the harness 180 s foreground limit and is moved to background; the runner resumes the running step on a repeat check]
 - hand-rolled: [none: no missing command]
 - scratch: [none: no scratch scripts]
