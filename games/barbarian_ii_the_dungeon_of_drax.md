@@ -13,7 +13,7 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, both .ne
 ## Suitability and coverage (stage 0)
 Moving figures: yes (preview: the barbarian and several creatures walk over a banded background; all figure pixels are black ink). Survey clash: CLEAR, 1.0% of frames, so the gain is colour and sprites or the smooth-view route.
 GATE: CHECK - 1 CALL site never reached (attribute writer 0x6368).
-- Open call 40714 -> 25448 (0x9F0A -> 0x6368): none. attribute-only: draws no pixels; machine search did not reach it (nearest code run 13 bytes away at 0x9EFD). Disposition: own-site: local.blacken (the hook stands at the routine itself, 0x6368, so every one of its callers is covered; 98 runs of it in the recording compared)
+- Open call 40714 -> 25448 (0x9F0A -> 0x6368): none. attribute-only: draws no pixels; machine search did not reach it (nearest code run 13 bytes away at 0x9EFD). Disposition: entry: `0x9F0A CD 68 63 CALL 0x6368`, and the hook stands at the entry of the routine itself (site local.blacken), so every one of its callers is covered; 98 runs of it in the recording compared
 - Machine-played calls: 1 (recording: aim.rzx, played_by machine; listed in survey/open_calls.json; a person's recording upgrades them)
 - Decision: suitable
 
@@ -59,7 +59,7 @@ GATE: CHECK - 1 CALL site never reached (attribute writer 0x6368).
 - Reads its own picture: no: the whole recording with the figures kept off the screen: all memory equal at all 7,652 passes but dead bytes under the stack (0xBFF5-0xBFF9, what the interrupt pushed).
 - Build's own bytes: 0xBDBE-0xBDBF: written by 0xB553-0xB571; read by 0xBDBD-0xBDBD: the operand of the interrupt vector's JP, the build's only while hook 1 runs and the game's own again behind it
 - Nearest finished game: Bounder and City Connection (one hook at the copy, figures from the game's records). Different here: the game itself takes the figures out of the picture (0xA9E7), so no plotter is changed.
-- Default 1: met: hero, creatures and effects are sprites, solid.
+- Default 1: not covered: the plotter 0xA62C itself runs unchanged into the game's spare cells (site local.compose, a compared address, no hook); before each copy at 0x9E47 the game's own clean-up 0xA9E7 takes the figures out of the view table again, and hero, creatures and effects are all shown as sprites, solid: nothing the plotter draws reaches the screen (0 visible cells with a figure over the whole recording).
 - Default 2: met: scenery, panels, heads, texts, torches, pools, things on the floor stay on the ULA.
 - Default 3: met: the records' order: hero, creature in front of him, effect in front of both.
 - Default 4: met: one fixed colour a kind, taken from colours the game shows and other than the ground of its level: man and princess dark white; dinosaur, vulture, demon yellow; ape, claw beast bright yellow; savage, lizard cyan; bird bright cyan; beast, grub, scorpion, pit monster, crawler, snake magenta; mushroom, hunchback, swordsman, fat man, dwarf, Drax bright magenta; eye and smoke bright white; blood bright red; fire bright yellow; a head or hand that flies off has its owner's colour (0x9C0F). Provisional. One table, no hook knows a colour.
@@ -116,6 +116,10 @@ GATE: CHECK - 1 CALL site never reached (attribute writer 0x6368).
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
+- Look moment 1: same ape, same kick; ape solid yellow, hero solid dark white with his own lines in front of volcano, pole and hills; shadows black; panel, energy bars and score the same.
+- Look moment 2: ape on the blood pool: yellow, its feet no longer red; the pool untouched around it; hero whole before the pole.
+- Look moment 3: both walking in the same places and poses, solid, the pole between them whole, nothing left where they stood before.
+- Look moment 4: hero on his knees, ape bent down: same poses, solid; hills and ground behind them as in the original.
 - B1, simulator, whole recording: 7,560 copies and 98 blackenings, each with interrupts falling into it: registers, memory, screen, sprite layer (13,353,838 dots) and time as they must be; 1,107 unit cases with and without outlines; 16 planted faults caught. Cells a figure stands in: 417,750, in the original 339,732 of them show figure dots in the cell's colour, in the build none. Two emulators: starts, plays, hero and ape as in the original's own pictures.
 
 ## Pacing measurement
