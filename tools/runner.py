@@ -1398,6 +1398,22 @@ def _player_sheet(ctx):
     return None
 
 
+def _design_check(ctx):
+    """A1: the design as data (FOLDER/design/design.json) through the quick steps of nexclash/designcheck.py. A run started before the
+    step existed has no such file: its report says so and nothing stops."""
+    if ctx.get('preview'):
+        return None
+    say = ctx.setdefault('report', []).append
+    if not ctx['run'].get('design_file') or bulkmode.no_sprite_route(_notes(ctx) or ''):
+        say('DESIGN CHECK: not asked for: %s' % ('this route converts no figure' if ctx['run'].get('design_file') else 'the run began before the step'))
+        return None
+    from nexclash import designcheck
+    why = designcheck.stage(ctx['rundir'], _notes(ctx) or '', [r for r in [ctx['run'].get('rzx')] if r], lambda t: say('DESIGN CHECK: ' + t))
+    if why:
+        raise Need('design check: ' + why)
+    return None
+
+
 def _player_colour_answered(ctx, ans):
     """The player's colour in the user's answer and in the notes are the same; no word about it keeps the notes' default."""
     from nexclash import playercolour, playersheet
@@ -2501,6 +2517,8 @@ FIGURE_LINES_B2 = ('the figure lines of the Patch plan are readable and the buil
 
 PLAYER_SHEET_STEP = ('the player\'s colour as a picture: FOLDER/design/player_colours.png from the notes\' `- Player figure:` line (this game\'s moment, '
                      'the player in each colour offered); no sheet: the report says why; never a stop')
+DESIGN_CHECK_STEP = ('the design as data, FOLDER/design/design.json (docs/DESIGN_CHECK.md), checked over the recording: a missing fact or a FAULT stops '
+                     'the stage, each CANNOT SAY has its `- Design check STEP: <what you found>` line in the notes')
 
 
 def _figure_lines(ctx):
@@ -2529,6 +2547,7 @@ def a1(ctx):
             Step(COLOUR_RULE_STEP, fn=_colour_rule),
             Step(FIGURE_LINES_STEP, fn=_figure_lines),
             Step(PLAYER_SHEET_STEP, fn=_player_sheet),
+            Step(DESIGN_CHECK_STEP, fn=_design_check),
             Step('bulk: the standing answers cover every question this design raises (`Design asks:`, `Question:` lines), recorded as '
                  '`Approved by standing answers of DATE (sha256 ...)`; else the game parks with the question (exit 4, FOLDER/QUESTIONS.md)',
                  fn=_a1_standing) if bulk else
@@ -2814,6 +2833,19 @@ def _record_nexes(slug):
                 if str(o.get('file') or '').endswith('.nex') and o.get('md5')}
     except (OSError, ValueError, AttributeError):
         return {}
+
+
+def _joystick_notice(ctx):
+    """precheck: a new game with fixed keys offers a joystick option or its notes say why not (nexclash/joyauto)."""
+    sys.path.insert(0, ROOT)
+    from nexclash import joyauto
+    try:
+        toggles = []
+        for f in glob.glob(os.path.join(ctx['rundir'], 'out', '*_outputs.json')):
+            toggles += list(json.load(open(f, encoding='utf-8')).get('toggles', {}))
+        return joyauto.notice(ctx['slug'], build_snapshot(ctx), _notes(ctx), toggles)
+    except (Exception, SystemExit) as e:        # noqa: BLE001 - a notice that could not be made stops nothing
+        return 'SKIP', 'not looked at: %s' % str(e)[:200]
 
 
 def _look_readers():
@@ -3283,12 +3315,56 @@ def _b2_look(ctx, make=None):
                    nexes[0] if nexes else 'FOLDER/out/*.nex', note))
 
 
-def _pace_inputs(ctx):
-    """(start keys, held keys or None, pass address text): the pace report's inputs, which the bulk look reuses."""
+def _from_recording(ctx, at):
+    """What a person's recording says of the pace inputs (nexclash/recorded.py inputs()), {} when there is none or no pass
+    address. Read once, kept in FOLDER/pace/recorded.json while the recording and the pass address stay."""
+    path = ctx['run'].get('rzx')
+    if not at or not _person_rzx(ctx) or not os.path.isfile(path):
+        return {}
+    sys.path.insert(0, ROOT)
+    from nexclash import pacerun, recorded
+    key = [os.path.getsize(path), int(os.path.getmtime(path)), at, recorded.VERSION]
+    cache = os.path.join(ctx['rundir'], 'pace', 'recorded.json')
+    try:
+        kept = json.load(open(cache, encoding='utf-8'))
+        if kept.get('key') == key:
+            return kept['inputs']
+    except (OSError, ValueError, KeyError, AttributeError):
+        pass
+    try:
+        got = recorded.inputs(recorded.read(path, pacerun.addr(at)))
+    except Exception as e:          # noqa: BLE001 - a recording the replay cannot read gives nothing
+        why = 'the recording was not read: %s' % str(e)[:100]
+        got = dict(start=None, start_why=why, keys=None, keys_why=why)
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    with open(cache, 'w', encoding='utf-8') as f:
+        json.dump({'key': key, 'inputs': got}, f, indent=1)
+    return got
+
+
+def _pace_from(ctx, read=None):
+    """The one source of the pace inputs -> (start keys, held keys or None, pass address text, [lines that say where each came
+    from]). The notes' lines win, then `--start-key`, then a person's recording, then the machine player's findings."""
     text, found = _notes(ctx) or '', _discover(ctx)
-    start = _note_line(text, 'Pace start') or ctx['run'].get('start_key') or found.get('start', '')
-    keys = _note_line(text, 'Pace keys') or ','.join(str(found.get('inputs', '')).split()[:2]) or None
-    return start, keys, _note_line(text, 'Pace pass')
+    at = _note_line(text, 'Pace pass')
+    start = _note_line(text, 'Pace start') or ctx['run'].get('start_key')
+    keys = _note_line(text, 'Pace keys') or None
+    said = []
+    got = {} if start and keys else (read or _from_recording)(ctx, at)
+    for name, given, value, why in (('start keys', start, got.get('start'), got.get('start_why')),
+                                    ('play keys', keys, ', '.join(got.get('keys') or []), got.get('keys_why'))):
+        if not given and value:
+            said.append('%s from the recording: %s' % (name, value))
+        elif not given and why:
+            said.append('%s not from the recording: %s' % (name, why))
+    start = start or got.get('start') or found.get('start', '')
+    keys = keys or ', '.join(got.get('keys') or []) or ','.join(str(found.get('inputs', '')).split()[:2]) or None
+    return start, keys, at, said
+
+
+def _pace_inputs(ctx):
+    """(start keys, held keys or None, pass address text): the pace report's inputs, which the bulk look reuses (_pace_from)."""
+    return _pace_from(ctx)[:3]
 
 
 def _held(keys):
@@ -3299,8 +3375,11 @@ def _held(keys):
 
 
 def _start_given(ctx):
-    """The start schedule pace and the look use was given: the notes' `Pace start` line, else the run's `--start-key`."""
-    return bool(_note_line(_notes(ctx) or '', 'Pace start') or ctx['run'].get('start_key'))
+    """The start schedule pace and the look use was given: the notes' `Pace start` line, the run's `--start-key`, or the keys a
+    person's recording pressed before play."""
+    text = _notes(ctx) or ''
+    return bool(_note_line(text, 'Pace start') or ctx['run'].get('start_key')
+                or _from_recording(ctx, _note_line(text, 'Pace pass')).get('start'))
 
 
 NEX_SP_STEP = 'every .nex in FOLDER/out has its header stack pointer in RAM'
@@ -3329,7 +3408,7 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
     lines). A 128K original runs with its paging for the pass counts (the emulator meter step measures its pace)."""
     sys.path.insert(0, ROOT)
     from nexclash import pacerun
-    s0, k0, a0 = _pace_inputs(ctx)
+    s0, k0, a0, said = _pace_from(ctx)
     start, keys, at = s0 if start is None else start, k0 if keys is None else keys, a0 if at is None else at
     try:
         at = pacerun.addr(at) if at else None
@@ -3340,9 +3419,10 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
     except (OSError, ValueError, AttributeError):
         sites = []
     try:
-        return (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, _held(keys), at,
-                                        pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES,
-                                        *([] if dry else [os.path.join(ctx['rundir'], 'dryrun')]))
+        problems, lines = (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, _held(keys), at,
+                                                   pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES,
+                                                   *([] if dry else [os.path.join(ctx['rundir'], 'dryrun')]))
+        return problems, ['Dry run: %s' % s for s in said] + lines
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
 
@@ -3419,9 +3499,10 @@ def _b2_out(ctx):
 
 
 def _emu_pace_argv(ctx):
-    start, keys, at = _pace_inputs(ctx)
+    start, keys, at, said = _pace_from(ctx)
     return ['tools/bulkmode.py', 'emupace', ctx['rundir'], build_snapshot(ctx), '--start', start or '', '--keys', keys or '',
-            '--pass', at or '']
+            '--pass', at or '', '--state', _note_line(_notes(ctx) or '', 'Pace state') or ''] + (
+                ['--recording', ctx['run']['rzx']] if _person_rzx(ctx) else []) + [x for s in said for x in ('--said', s)]
 
 
 PACE_FIX_STEP = ('a pace below the %.2f minimum is a fix this run makes, never a question: make the hooks faster from '
@@ -3436,6 +3517,20 @@ LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the chec
 
 
 PACE_PARK = 'still slower than the pace minimum'
+
+
+def _loops_open(ctx):
+    """pacerun.loops_open() on the run's snapshot, its survey and the game's sites (one of the three missing: nothing to say)."""
+    from nexclash import loopcheck, pacerun
+    try:
+        js = json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8'))
+        sites = json.load(open(os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']), encoding='utf-8'))['sites']
+        sim, snap = pacerun.original_sim(build_snapshot(ctx), allow128=True)
+    except Exception:           # noqa: BLE001 - a missing or unreadable input is another step's fail
+        return None
+    at, big = _pace_inputs(ctx)[2], js.get('machine') == '128K'
+    return pacerun.loops_open([sim.memory[i] for i in range(0x10000)], set(pacerun.site_addrs(sites)), loopcheck.ran_flags(
+        [js.get('executed')], big, snap.out7ffd & 7 if big else 0), pacerun.addr(at) if at else None, _notes(ctx) or '')
 
 
 def _b2_pace_fix(ctx):
@@ -3464,7 +3559,12 @@ def _b2_pace_fix(ctx):
         run['pace_fix'] = state
         save(ctx['rundir'], run)
     if verdict == 'ok':
-        return bulkmode.thirds_open(ctx['rundir'], _notes(ctx) or '')
+        need = bulkmode.emu_needed(pace, source)
+        if need and _bulk(ctx) is not None:
+            return NotCounted(need)
+        if need:
+            print('WARNING: %s' % need)
+        return bulkmode.thirds_open(ctx['rundir'], _notes(ctx) or '') or _loops_open(ctx)
     _speed_flag(ctx, pace, source)
     if verdict == 'park':
         _park_question(ctx, ['%s: pace %.4f (%s) after %d builds of faster hooks, minimum %.2f. The game stops here; an unpark with '
@@ -3501,9 +3601,10 @@ def _b2_look_bulk(ctx, capture=None):
     except ValueError as e:
         return 'look: `Pace pass`: %s' % e
     masks = figmask.game_mask_lines(notes)[0]
+    played = {'recording': ctx['run']['rzx']} if _person_rzx(ctx) else {}     # moments along the player's route
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
-                                              _held(keys), at=at, mask_lines=masks)
+                                              _held(keys), at=at, mask_lines=masks, **played)
         bulkmode.write_pictures(shots, out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
         return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])
@@ -3537,6 +3638,8 @@ def _b2_look_bulk(ctx, capture=None):
                    'pace': ctx['pace_worst'], 'pace_source': source, 'plain': os.path.basename(plain[0]) if plain else None,
                    'sprites': os.path.basename(sprites[0]), 'md5': md5, 'moments': was.get('moments'),
                    'moments_md5': was.get('moments_md5')}, f, indent=1)      # the agent's lines of the last build that passed
+    if played and shots and isinstance(shots[0], dict) and shots[0].get('keys'):
+        lines.append('look keys: %s' % shots[0]['keys'])
     ctx.setdefault('report', []).extend(lines)
     lost = bulkmode.not_reached(items)
     if lost:                                         # A230 (rebelstar B2): no figure reached, no build judged
@@ -4778,7 +4881,7 @@ def cmd_init(a, stages):
             os.rmdir(folder)
         return 2
     run = {'game': a.slug, 'path': a.path, 'stage': start, 'attempts': {k: 0 for k in stages}, 'fails': {},
-           'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
+           'design_file': True, 'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
            'snapshot': os.path.abspath(a.snapshot) if a.snapshot else None, 'rzx': os.path.abspath(a.rzx) if a.rzx else None}
     if (a.snapshot, a.rzx) != given:
         run['given'] = [os.path.abspath(g) for g in given if g]      # what the user handed in; `snapshot` / `rzx` were made from it
@@ -5470,6 +5573,36 @@ def _early_static(ctx):
             return 'nexclash/%s.py never calls visiblecheck.report(): no verified stamp (docs/ENGINE_CONTRACT.md)' % engine
         return None
 
+    def notes_figure_lines(_):
+        return trialchecks.figure_lines_problem(notes, kept=True)
+
+    def features(_):
+        from nexclash import newfeat
+        return '; '.join(newfeat.problems(newfeat.features(notes))) or None if '- New feature:' in notes else None
+
+    def size(_):
+        p = os.path.join(ROOT, 'games', '%s.md' % slug)
+        n = doccheck.lf_size(p) - doccheck.lesson_bytes(p) if os.path.exists(p) else 0
+        return 'games/%s.md: %d bytes apart from its lesson sections, the most is %d' % (
+            slug, n, doccheck.GAME_BUDGET) if n > doccheck.GAME_BUDGET else None
+
+    def contract(_):
+        return '; '.join(doccheck.engine_one(engine)) or None if engine else None
+
+    def record_fields(_):
+        from nexclash import records
+        try:
+            rec = json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % slug), encoding='utf-8'))
+        except (OSError, ValueError):
+            return None
+        return '; '.join(records.include_problems(rec) + records.grade_problems(rec) + records.blocked_problems(rec)) or None
+
+    def lessons(_):
+        import learncheck
+        if os.path.abspath(learncheck.ROOT) != os.path.abspath(ROOT):
+            return None
+        return '; '.join([x for x in learncheck.check() if 'games/%s.md' % slug in x][:3]) or None
+
     def site_names(_):
         return _b1_files(ctx) if _exists(ctx, 'docs/sites/%s.json' % slug) else None    # no table: the build step says so
     return [('Blitter line', _b2_notes, 'WARN', NOT_BY_CHECK)] * b2_ + [
@@ -5483,6 +5616,13 @@ def _early_static(ctx):
         ('own bytes lines', own_bytes, 'FAIL', NOT_BY_CHECK), ('look moment lines', moments, 'WARN', NOT_BY_CHECK),
         ('paintable engine', paint, 'FAIL', 'the upload check refuses it'),
         ('visible colour', visible, 'WARN', 'B3\'s stamp refuses it'),
+        ('notes figure lines', notes_figure_lines, 'FAIL', NOT_BY_CHECK),
+        ('new feature lines', features, 'WARN', 'the upload check refuses it'),
+        ('notes size', size, 'WARN', 'the upload check refuses it'),
+        ('engine contract', contract, 'FAIL', 'the upload check refuses it'),
+        ('record fields', record_fields, 'WARN', 'the upload check refuses it'),
+        ('lessons', lessons, 'WARN', 'the upload check refuses it'),
+        ('template text', _notes_unfilled, 'WARN', 'B3 refuses it')] * 1 + [
         ('own rules', _own_rules, 'FAIL', NOT_BY_CHECK)]                    # last: `selftest --rules` takes the longest
 
 
@@ -5622,6 +5762,7 @@ def cmd_precheck(a, stages):
     if sprites:
         early('figure lines', _figure_lines_built, 'FAIL', NOT_BY_CHECK)
         early('figure parts', lambda c: _figure_parts(c, nexes), 'FAIL', COUNTED)
+        put('joystick', *_joystick_notice(ctx))             # a notice, never a FAIL
         try:
             got = _nexload_row(ctx, nexes)
         except (Exception, SystemExit) as e:        # noqa: BLE001
@@ -5672,7 +5813,7 @@ def cmd_precheck(a, stages):
         if miss:
             put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
         else:
-            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '')
+            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '', state=_note_line(_notes(ctx) or '', 'Pace state') or '')
         pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'), notes=_notes(ctx) or '')
         third = bulkmode.thirds_open(a.dir, _notes(ctx) or '')
         drift = bulkmode.drift_open(a.dir, md5s.get(os.path.basename(sprites[0])) if sprites else None, _notes(ctx) or '', ctx.get('pace_worst'))
@@ -6501,6 +6642,9 @@ def selfcheck_bulk():
             want(need(_player_sheet, ctx) is None and 'cannot be told' in str(ctx['report']) and 'in words' not in str(ctx['report']),
                  'bulk A1: an unknown player figure stopped it, was not said, or was to be asked of the user')
             want(need(_player_sheet, dict(ctx, run=dict(run, mode='single'))) is None and 'in words' in ctx['report'][-1], 'single A1: no sheet, and nobody told to ask')
+            dc = dict(ctx, report=[], run=dict(run, rzx=None))
+            want(need(_design_check, dc) is None and 'began before' in str(dc['report'])
+                 and 'design.json' in str(need(_design_check, dict(dc, run=dict(dc['run'], design_file=True)))), 'A1: the design file is asked of a new run only')
             got = need(_a1_standing, ctx)
             ctx['run'] = run = load(rd)
             text = open(notes, encoding='utf-8').read()
@@ -6768,7 +6912,8 @@ def selfcheck_bulk():
              and f1b.startswith('pace fix, round 1 of 2') and f2.startswith('pace fix, round 2 of 2')
              and f3.startswith('PARK still slower than the pace minimum: pace 0.9300') and 'pace 0.93' in _note_line(t3, bulkmode.REVISIT)
              and 'pace 0.9300' in open(os.path.join(rd, 'QUESTIONS.md'), encoding='utf-8').read()
-             and pf(dict(b, pace_worst=0.97, run=load(rd))) == '' and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True))]
+             and pf(dict(b, pace_worst=1.17, run=load(rd))) == '' and pf(dict(b, pace_worst=0.97, run=dict(load(rd), mode='single'))) == ''
+             and isinstance(_b2_pace_fix(dict(b, pace_worst=0.97, run=load(rd))), NotCounted) and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True))]
              and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))],
              'bulk B2 pace fix: %r %r %r %r' % (f1[:80], f1b[:80], f2[:80], f3))
         # the simulator's figure does not hide the emulator meter's: the worse of the two meets the minimum, in the step and the flag
@@ -7128,6 +7273,13 @@ def selfcheck_precheck():
         want(code == 1 and all('PRECHECK FAIL %s: ' % n in out for n in ('own bytes lines', 'colour rule', 'paintable engine'))
              and 'PRECHECK STOP' in out and 'reach, simulator' not in out and load(rd)['precheck']['result'] == 'FAIL',
              'three planted notes / engine faults were not all said, or the run went on: %s %s' % (code, out[-900:]))
+        open(notes, 'w', encoding='utf-8').write(text0 + '- See-through effect: unsure\n- New feature: %s\n%s\n' % ('x' * 61, 'y ' * 13000))
+        json.dump(dict(rec, engine='zed_unpaintable', name=rec.get('name', 'zed'), blocked={'reason': ''}), open(recp, 'w'))
+        code, out = go('precheck')
+        want('blocked needs a one-line reason' in out, 'a planted record field fault was not said: %s' % out[-1500:])
+        want(code == 1 and all('PRECHECK %s: ' % n in out for n in ('FAIL notes figure lines', 'FAIL engine contract', 'WARN new feature lines',
+                                                                    'WARN notes size')) and 'reach, simulator' not in out,
+             'planted upload faults (figure line, engine contract, feature line, notes size) not all said at the start: %s' % out[-1500:])
         code, out = go('precheck', '--anyway')
         want(code == 1 and 'PRECHECK STOP' not in out and 'reach, simulator' in out, '--anyway did not go on: %s' % out[-900:])
         json.dump(rec, open(recp, 'w'))
@@ -8034,6 +8186,10 @@ def selfcheck_path():
              'the run\'s start key is not used by the machine, aim, pace and the look: %r' % argv1)
         want(start_key_value('cs+0 then n') == ('SHIFT+0 then N', None) and start_key_value(None) == (None, None)
              and start_key_value('') == ('', None) and start_key_value('FOO')[1], 'start key values: %r' % (start_key_value('cs+0 then n'),))
+        rec = lambda c, at: {'start': '30:1', 'start_why': None, 'keys': ['P', 'Q'], 'keys_why': None}      # noqa: E731
+        mine, theirs = _pace_from(sk, rec), _pace_from(nor, rec)
+        want(mine[0] == 'S then ENTER' and not any('start keys' in s_ for s_ in mine[3]) and theirs[0] == '30:1'
+             and 'start keys from the recording: 30:1' in theirs[3], 'the recording\'s keys: %r, %r' % (mine, theirs))
         rr = {'stage': 'A0', 'once': {'A0': [0, 1]}, 'pending': {'step': 1}}
         want(set_start_key(rr, 'N', 'check') and rr['start_key'] == 'N' and 'A0' not in rr['once'] and rr['pending'] is None
              and not set_start_key(rr, 'N', 'check') and set_start_key(rr, '', 'next') and 'start_key' not in rr and len(rr['start_keys']) == 2,

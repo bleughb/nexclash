@@ -156,7 +156,7 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   release command: `python -m nexclash.newfeat add PATCH.nxc GAME [GAME_2] --game SLUG` after the last `nxc.py set`, before
   make_nfo.py; `... check PATCH.nxc --game SLUG` fails on a line the patch lacks. They are INF1 `notes` ("New features: A; B."
   first: NXC Games' detail card, key I, "What it changes"; the .nfo's Note) and the main line's help on the patch's menu.
-  `changes` stays the history of versions. Not a new feature: colours, outlines, our own faults repaired, trainers.
+  `changes` stays the history of versions. Busy scenes without the slowdown: card patch.steady-busy-scenes. Not a new feature: colours, outlines, our own faults repaired, trainers.
 - Script the whole chain: each step writes a new file, and a later change means remaking from `make`.
 
 ## 6. Checks before committing

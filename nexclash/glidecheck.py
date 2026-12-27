@@ -9,6 +9,7 @@ before and after, tells the Reckoner the lists sent (sent) and the steps made (s
 """
 import collections
 import copy
+import math
 import os
 
 from . import hooklib, hwaddr, z80n
@@ -17,8 +18,10 @@ COUNTED = 12                            # frames counted after a step (asm GL_KM
 WAIT_UNIT = 4                           # T of 3.5 MHz in one step of a WAIT's place: 8 pixels
 # What a game tells of itself. step: pixels a step; glide: its frames (GL_NMIN); edge, hero_max, hero_swing: as in the asm; frame, line: T of a
 # frame, of a line; window: the view (left, top, right, bottom), pixels, right and bottom left out; hero_at(figs, peek): twice his place on
-# the screen or None; is_hero(figure); x: where a figure's tuple holds its place across, at rest
-View = collections.namedtuple('View', 'step glide edge hero_max hero_swing frame line window hero_at is_hero x')
+# the screen or None; is_hero(figure); x: where a figure's tuple holds its place across, at rest. The library's options: unit: 2 with GL_HALF
+# (half pixels), nr68: the other bits of NextReg 0x68; own(figure): true if it goes its own way (GL_OWN), own_max: GL_FAR
+View = collections.namedtuple('View', 'step glide edge hero_max hero_swing frame line window hero_at is_hero x unit nr68 own own_max',
+                              defaults=(1, 0, None, 0))
 
 
 def s8(v):
@@ -35,7 +38,7 @@ class Copper:
         self.cop, self.cadr, self.mode, self.done = bytearray(2048), 0, 0, 0
         self.pc, self.t, self.halted, self.spr, self.ula, self.l2 = 0, 0.0, True, 0, 0, 0
         self.samples, self.sampled, self.moved, self.lists, self.applied, self.number, self.rk = [], None, [], 0, 0, {}, None
-        self.layer, self.clip, self.clip_n, self.sel, self.pal = 0, list(clip), 0, 0, dict(pal or {})
+        self.layer, self.clip, self.clip_n, self.sel, self.pal, self.half = 0, list(clip), 0, 0, dict(pal or {}), 0
         self.c = collections.Counter()
 
     def picture(self):
@@ -48,7 +51,7 @@ class Copper:
         e.attrs, e.clip, e.pal, e.c = [list(a) for a in self.attrs], list(self.clip), dict(self.pal), collections.Counter()
         while e.mode == 1 and not e.halted:
             e._do()
-        if e.ula:
+        if e.ula or e.half:
             self.c['the view does not come to rest!'] += 1
         return e
 
@@ -85,6 +88,10 @@ class Copper:
             self.clip_n = (self.clip_n + 1) & 3
         elif r == 0x26:
             self.ula = v
+        elif r == 0x68 and self.v.unit == 2:
+            self.half = v >> 2 & 1
+            if v & ~4 != self.v.nr68:
+                self.c['NextReg 68 loses its other bits!'] += 1
         elif r == 0x16:
             self.l2 = v
         elif r:
@@ -107,7 +114,7 @@ class Copper:
         while self.sampled is not None and self.sampled < n:
             self.sampled += 1
             if self.rk:
-                self.samples.append(dict(t=self.sampled * self.v.frame + top, ula=s8(-self.ula & 255), l2=self.l2, attrs=[list(a) for a in self.attrs],
+                self.samples.append(dict(t=self.sampled * self.v.frame + top, ula=s8(-self.ula & 255) - (self.half and 0.5), l2=self.l2, attrs=[list(a) for a in self.attrs],
                                          clip=list(self.clip), pal=dict(self.pal), applied=self.applied,
                                          ring=self.picture() if self.layer and self.ula and self.sampled % self.rk.every == 0 else None))
         if self.sampled is None:
@@ -180,7 +187,7 @@ def list_faults(cop):
         r, v = cop[q], cop[q + 1]
         if (r, v) == (255, 255):
             return ['a list ends in HALT with the view out of its place!'] if ula else []
-        ula = v if r == 0x26 else ula
+        ula = v if r == 0x26 else ula & 255 | (v & 4) << 8 if r == 0x68 else ula
     return ['a list without a HALT!']
 
 
@@ -192,6 +199,7 @@ class Reckoner:
     def __init__(self, view, smooth=True, every=6):
         self.v, self.smooth, self.every, self.grounds, self.back = view, smooth, every, {}, None
         self.view = self.hero = self.was_v = self.was_h = 0
+        self.ways, self.was_own, self.own_moves = {}, {}, False
         self.n, self.k, self.figs, self.steps, self.rest, self.made, self.n_glide = view.glide, COUNTED, {0: {}}, [], 0, 0, 0
 
     def way(self, old, new, peek):
@@ -199,7 +207,7 @@ class Reckoner:
         a, b = self.v.hero_at(old, peek), self.v.hero_at(new, peek)
         if a is None or b is None or abs(a - b) > 2 * self.v.hero_max:
             return None
-        s = (a - b) // 2
+        s = (a - b) // 2 if self.v.unit == 1 else (a - b) / 2
         return 0 if -self.v.hero_swing <= s <= self.v.hero_swing else s
 
     def step(self, to, old, new, peek):
@@ -208,11 +216,18 @@ class Reckoner:
         self.view = max(-self.v.edge, min(self.v.edge, to + self.was_v))
         w = self.way(old, new, peek)
         self.hero = self.view if w is None else w + self.was_h
+        if self.v.own:                          # over the scenery: his way on the screen less the view's
+            was, self.ways, lim = self.was_own, {}, 2 * self.v.own_max
+            for a, f in new.items():
+                w = old[a][self.v.x] - f[self.v.x] - to if a in old and self.v.own(f) else None
+                if w is not None:               # further: a jump, he goes with the view
+                    self.ways[a] = max(-lim, min(lim, w + was.get(a, 0))) if abs(w) <= self.v.own_max else 0
         if not self.smooth:
-            self.view = self.hero = 0
+            self.view, self.hero, self.ways = 0, 0, {}
 
     def cut(self):
         self.view = self.hero = self.was_v = self.was_h = 0
+        self.ways, self.was_own = {}, {}
         self.k = COUNTED
 
     def frame(self):
@@ -220,8 +235,13 @@ class Reckoner:
         self.k = min(self.k + 1, COUNTED)
         left = max(self.n - self.k, 0) / self.n
         v, h = self.view * left, self.hero * left
-        near = lambda q: int(abs(q) + 0.5) * (1 if q > 0 else -1)
-        self.was_v, self.was_h = near(v), near(h)
+        u, share = self.v.unit, int(256 * left + 0.5) / 256         # rounded as the asm must: a half (4.5 of 5 at frame 1 of 10) hangs on the share's own rounding
+
+        def near(way):
+            q = int(abs(way) * share * u + 0.5) * (1 if way > 0 else -1)
+            return q / u if u > 1 else q
+        self.was_v, self.was_h, self.was_own = near(self.view), near(self.hero), {a: near(w) for a, w in self.ways.items()}
+        self.own_moves = any(self.was_own.values())
         return v, h
 
     def sent(self, n, figs, ground=None):
@@ -234,8 +254,8 @@ class Reckoner:
 
     def moved(self, figs, ula):
         """The figures of a list, at rest, where this frame must show them."""
-        x = self.v.x
-        return {a: f[:x] + (f[x] + (self.was_h if self.v.is_hero(f) else ula),) + f[x + 1:] for a, f in figs.items()}
+        x, whole = self.v.x, math.floor         # a sprite stands on whole pixels: a half one rounds down
+        return {a: f[:x] + (f[x] + whole(self.was_h if self.v.is_hero(f) else ula + self.was_own.get(a, 0)),) + f[x + 1:] for a, f in figs.items()}
 
 
 def beside(view, old, new, left):
@@ -273,14 +293,14 @@ def follow(scr, cutting, info, unlike, ready=None, ring_view=None, also=None):
         ula, l2, applied = s['ula'], s['l2'], s['applied']
         info['frames shown'] += 1
         info['frames of a glide'] += bool(v or h)
-        if abs(ula - v) > 0.51:                 # whole pixels
+        if abs(ula - v) > 0.51 / scr.v.unit:    # whole pixels, or halves
             bad.append(('shown: the view is not in its place', ula, round(v, 2)))
         if scr.layer and not cutting:
-            if s8((rk.rest - l2) & 255) != ula:
+            if s8((rk.rest - l2) & 255) != math.floor(ula):
                 bad.append(('shown: Layer 2 is not with the view', s8((rk.rest - l2) & 255), ula))
             if s['ring'] and rk.back is not None:
                 want = np.zeros((192, 256), np.uint8)
-                want[y0:y1, x0:x1] = np.roll(rk.back, ula, 1)[y0:y1, x0:x1]
+                want[y0:y1, x0:x1] = np.roll(rk.back, math.floor(ula), 1)[y0:y1, x0:x1]
                 got = ring_view(s['ring'], l2)
                 info['gliding views of Layer 2 compared'] += 1
                 info['colour pixels in them'] += int((want > 0).sum())
@@ -290,7 +310,7 @@ def follow(scr, cutting, info, unlike, ready=None, ring_view=None, also=None):
             bad += also(s)
         if applied < rk.made and rk.k == 1:
             info['figures a frame after the view'] += 1
-        elif (v or h) and applied in rk.figs and (ready is None or ready(s)):
+        elif (v or h or rk.own_moves) and applied in rk.figs and (ready is None or ready(s)):
             rk.n_glide += 1
             if rk.n_glide % rk.every == 0:
                 info['gliding pictures compared'] += 1
@@ -315,6 +335,17 @@ OWN_FAULTS = {                          # and those of the library's own test
     'the first part ends in HALT alone': ('gl_tail', b'\xDD\x36\0\xD0\xDD\x23\xDD\x36\0\xB7', b'\xDD\x36\0\xFF\xDD\x23\xDD\x36\0\xFF')}
 
 
+OPTION_FAULTS = {                       # in the options' code: a game that uses one plants these too (GL_HALF: the first two, GL_OWN: the others)
+    'a wrong half pixel': ('gl_band', b'\xE6\1\x87\x87', b'\xE6\0\x87\x87'),                      # AND 1, twice ADD A,A
+    'sprites that count halves as pixels': ('gl_sprites', b'\xCB\x2F', b'\0\0'),                    # SRA A
+    'a figure that judders against the scenery': ('gl_own', b'\xED\x52\xED\x34', b'\0\0\xED\x34'),       # SBC HL,DE (the view's step), ADD HL,nn
+    'what was left of his own way forgotten': ('gl_own', b'\x78\x86', b'\x78\0'),                  # LD A,B, ADD A,(HL)
+    'a figure that is new glides': ('gl_owns', b'\xE6\1\x87', b'\x3E\2\0')}                       # AND 1, ADD A,A: as if in the last list
+LIST_FAULTS = {                         # seen only when a list is replaced before it was shown, by a check that knows the pictures
+    'a waiting list taken for shown': ('gl_tail', b'\xA1\x4F', b'\0\x4F'),                          # AND C, LD C,A
+    'the marks of the list on show given up': ('gl_tail', b'\xE6\5\x5F', b'\xE6\4\x5F')}              # AND 5
+
+
 def with_fault(code, start, old, new):
     """The code with the first old bytes from start on replaced."""
     i = code.find(old, start)
@@ -323,12 +354,73 @@ def with_fault(code, start, old, new):
     return bytes(code[:i]) + new + bytes(code[i + len(old):])
 
 
+# ------------------------------------------------------------------------ does a game fit? One line of its design notes says so
+
+FACTS = {                               # what the line must state -> the words allowed (None: a number, or two, first the usual one: 3-7)
+    'axis': ('across', 'down', 'both', 'slanted'),              # the way the view moves
+    'step': None, 'frames': None,                               # pixels a step; frames of 50 a second from step to step
+    'bands': None,                                              # parts of the view that move at speeds of their own: 1 = all as one
+    'edge': ('spare', 'hidden', 'none'),                        # spare: a column beside the view is neither shown nor read; hidden: the
+                                                                # step's pixels may be covered at each side; none: neither
+    'figures': ('sprites', 'drawn'),                            # drawn: some moving picture stays in the game's own picture
+    'ways': ('view', 'own'),                                    # own: figures that walk are to glide too, not only the view and the hero
+    'walkers': None, 'sprites': None,                           # the most at once: figures with a way of their own; hardware sprites
+    'room': ('yes', 'no')}                                      # 3K in one page the hooks can have in slot 0
+LIST_WORDS, FRAME_WORDS = 1024, 9       # the Copper's memory; the words of a frame without its sprites
+
+
+def fits(line):
+    """'- Smooth scrolling facts: axis across; step 4; frames 5; ...' -> (verdict, options, reasons): 'fits the library', 'fits with ...',
+    'needs own work: ...' or 'not known: ...'. It judges the facts; that they are true, the design must show."""
+    said = dict(p.strip().split(None, 1) for p in line.split(':', 1)[-1].split(';') if len(p.split()) > 1)
+    said, lacks, n = {k: v.strip().lower() for k, v in said.items()}, [], {}
+    for k, words in FACTS.items():
+        v = said.get(k, '?')
+        if words is None:
+            try:
+                n[k] = [int(q) for q in v.split('-')]
+            except ValueError:
+                lacks.append(k)
+        elif v not in words:
+            lacks.append(k)
+    lacks += sorted(set(said) - set(FACTS))
+    if lacks:
+        return 'not known: ' + ', '.join(lacks), [], lacks
+    step, frames, own = max(n['step']), n['frames'][0], said['ways'] == 'own'
+    words = 5 * n['sprites'][0] + (min(max(n['frames']), COUNTED - 1) - 1) * n['sprites'][0] * 5 // 4 + COUNTED * FRAME_WORDS
+    no = [why for bad, why in (
+        (said['axis'] != 'across', 'the view moves %s, the library only across' % said['axis']),
+        (step > 8, 'steps of %d pixels, over 8' % step),
+        (not 2 <= frames < COUNTED, 'a step in %d frames, the library has 2 to %d' % (frames, COUNTED - 1)),
+        (n['bands'][0] != 1, '%d bands with speeds of their own' % n['bands'][0]),
+        (said['edge'] == 'none', 'nothing hides the edge'),
+        (said['figures'] == 'drawn', 'a moving picture is not a sprite'),
+        (own and n['walkers'][0] > 31, 'over 31 figures with ways of their own'),
+        (words > LIST_WORDS, 'the list needs about %d words of %d' % (words, LIST_WORDS)),
+        (said['room'] == 'no', 'no page for the list')) if bad]
+    if no:
+        return 'needs own work: ' + '; '.join(no), [], no
+    options = ['GL_HALF'] * any(q % frames for q in n['step']) + ['GL_OWN'] * own
+    return 'fits with ' + ' and '.join(options) if options else 'fits the library', options, []
+
+
+FITS = (                                # made-up lines and what must come out
+    ('axis across; step 8; frames 8-11; bands 1; edge spare; figures sprites; ways view; walkers 0; sprites 40; room yes', 'fits the library'),
+    ('axis across; step 4; frames 5; bands 1; edge hidden; figures sprites; ways own; walkers 8; sprites 30; room yes', 'fits with GL_HALF and GL_OWN'),
+    ('axis across; step 2-4; frames 2; bands 1; edge hidden; figures sprites; ways own; walkers 8; sprites 30; room yes', 'fits with GL_OWN'),
+    ('axis both; step 8; frames 4; bands 1; edge spare; figures sprites; ways view; walkers 0; sprites 20; room yes', 'needs own work: the view moves both'),
+    ('axis across; step 8; frames 8; bands 3; edge none; figures drawn; ways view; walkers 0; sprites 20; room no', 'needs own work: 3 bands'),
+    ('axis across; step 8; frames 11; bands 1; edge spare; figures sprites; ways view; walkers 0; sprites 90; room yes', 'needs own work: the list'),
+    ('axis across; step ?; frames 8; bands 1; edge spare; figures sprites; ways view; walkers 0; sprites 20', 'not known: step, room'))
+
+
 # --------------------------------------------------------------------------------------- the library's own test
 
 HARNESS = os.path.join(hooklib.ROOT, 'asm', 'lib', 'glide_selftest.asm')
 ORG, RAM, FIGS = 0x8000, 0xD000, 0xD020         # not-address: the test's code, its variables, its figures (asm V_, FIGS)
 T_LINE, T_LINES = 224, 312                      # not-address: 48K
 BEHIND = 190                                    # not-address: a line behind the view: where a step belongs
+PORT_PATTERN = 0x5B
 JUST, LATE = 18, 8                              # not-address: a line just before the view's, and lines that are too many from there
 
 
@@ -346,31 +438,56 @@ class _Model(hooklib.NextModel):
             return self.scr.shown_frames(self.now())
         return super().read_port(regs, port)
 
+    def write_port(self, regs, port, value, *x):
+        if port & 255 == PORT_PATTERN:                          # a picture sent: no sprite of the picture on show may use its slot
+            self.scr.run(self.now())
+            _, top, _, bottom = self.scr.v.window
+            if top <= self.line() < bottom and any(a[3] == 0x80 | self.pidx >> 8 for a in self.scr.attrs):
+                self.c['a picture on show was overwritten!'] += 1
+        super().write_port(regs, port, value, *x)
 
-def _test_view(step, glide, edge):
+
+class _Screen(Copper):
+    slots = b''                                                 # the model's pattern memory
+
+    def _look(self, until):
+        n = len(self.samples)
+        super()._look(until)
+        for s in self.samples[n:]:
+            s['slots'] = bytes(self.slots[::256])
+
+
+def _test_view(step, glide, edge, half=False, own=False):
     return View(step, glide, edge, 12, 2, T_LINE * T_LINES, T_LINE, (8, 24, 248, 184),
-                lambda figs, peek: 2 * figs[0][1] if 0 in figs else None, lambda f: f[0], 1)
+                lambda figs, peek: 2 * figs[0][1] if 0 in figs else None, lambda f: f[0] == 1, 1,
+                *(2, 8) if half else (1, 0), (lambda f: f[0] > 1) if own else None, 11)      # as in the asm: GL_NR68, GL_FAR
 
 
 def _on_show(places, window):
     return sorted((x, y) for x, y in places if window[0] - 16 < x < window[2] and window[1] - 16 < y < window[3])
 
 
-def glide_run(code, syms, way, layer2=True, step=8, glide=8, edge=9, every=(8, 8, 7, 10, 8, 14), steps=18, at=None, late=0, slow=0, smooth=True, figures=12):
+def glide_run(code, syms, way, layer2=True, step=8, glide=8, edge=9, every=(8, 8, 7, 10, 8, 14), steps=18, at=None, late=0, slow=0, smooth=True, figures=12,
+              half=False, own=False, slots=False, again=1):
     """A made-up game that scrolls one way (+1: the picture goes left) for some steps; figure 0 is the hero, who walks with or against it.
-    every: frames between steps, in turn; at: the line of every step (else behind the view); late: lines the step's list comes too late; slow: lines between the two parts of a list.
+    every: frames between steps, in turn; at: the line of every step (else behind the view); late: lines the step's list comes too late; slow: lines between the two parts of a list;
+    half, own, slots: the library's options, as assembled; again: how often every list is made, so that most are replaced before they are shown.
     -> Counter, keys that end in '!' are failures"""
     from skoolkit.simulator import Simulator
     m = [0] * 65536
     m[ORG:ORG + len(code)] = code
-    view, info, bad = _test_view(step, glide, edge), collections.Counter(), []
-    sim, scr = Simulator(m, {'SP': 0xFF00}), Copper(_test_view(step, glide, edge))
+    view, info, bad, stamps = _test_view(step, glide, edge, half, own), collections.Counter(), [], {}
+    sim, scr = Simulator(m, {'SP': 0xFF00}), _Screen(view)
     m, nm = sim.memory, _Model(sim, scr)
     z80n.install(sim, nm.nextreg)
+    scr.slots = nm.pattern
 
     def unlike(s, figs):
-        got = _on_show([((a[0] | (a[2] & 1) << 8) - 32, a[1] - 32) for a in s['attrs'] if a[3] & 0x80], view.window)
-        return len(set(got) ^ set(_on_show([f[1:3] for f in figs.values()], view.window)))
+        seen = [((a[0] | (a[2] & 1) << 8) - 32, a[1] - 32, a[3] & 63) for a in s['attrs'] if a[3] & 0x80]
+        if slots:                                               # and each with the picture that its list gave it
+            info['pictures compared'] += len(seen)
+            info.update(k for k, on in (("another list's picture!", s['slots'][p] != stamps[s['applied']] ^ y + 32) for x, y, p in seen) if on)
+        return len(set(_on_show([p[:2] for p in seen], view.window)) ^ set(_on_show([f[1:3] for f in figs.values()], view.window)))
 
     def to(frame, line):
         nm.real += max(0.0, frame * view.frame + line * T_LINE - nm.now())
@@ -380,16 +497,18 @@ def glide_run(code, syms, way, layer2=True, step=8, glide=8, edge=9, every=(8, 8
             m[a], m[a + 1] = v & 255, v >> 8 & 255
         m[RAM + 7] = len(figs)
         for k, (hero, x, y) in enumerate(figs.values()):
-            m[FIGS + 4 * k:FIGS + 4 * k + 4] = [hero, x + 32 & 255, x + 32 >> 8 & 255, y + 32]
+            m[FIGS + 4 * k:FIGS + 4 * k + 4] = [int(hero), x + 32 & 255, x + 32 >> 8 & 255, y + 32]
 
     def make(figs):
-        n = scr.lists
-        hooklib.call(sim, syms['gt_list'])
-        if scr.lists != n + 1:
-            info['a list was not sent once (%d)!' % (scr.lists - n)] += 1
-        scr.rk.sent(scr.lists, dict(figs))
+        for _ in range(again):
+            n = scr.lists
+            m[RAM + 8] = stamps[n + 1] = 37 * (n + 1) & 255
+            hooklib.call(sim, syms['gt_list'])
+            if scr.lists != n + 1:
+                info['a list was not sent once (%d)!' % (scr.lists - n)] += 1
+            scr.rk.sent(scr.lists, dict(figs))
     # the figures stand 40 pixels apart, some of them outside: they come in and leave at both edges, and cross 256
-    figs = {k: (k == 0, 120 if k == 0 else 40 * k - 130, 30 + 11 * k) for k in range(figures)}
+    figs = {k: (1 if k == 0 else k + 1 if own and k != 6 else 0, 120 if k == 0 else 40 * k - 130, 30 + 11 * k) for k in range(figures)}
     rest = 0
     m[RAM + 6] = rest
     tell(figs)
@@ -405,21 +524,26 @@ def glide_run(code, syms, way, layer2=True, step=8, glide=8, edge=9, every=(8, 8
         to(frame, BEHIND + 13 * i % 60 if at is None else at)
         scr.run(nm.now())
         bad += follow(scr, False, info, unlike)
-        rest = rest + way * step & 255
+        to_ = 0 if own and i % 7 == 5 else way * step           # with ways of their own the view may stand, the figures walk on
+        rest = rest + to_ & 255
         m[RAM + 6] = rest
         scr.moved.clear()
-        was, walk = dict(figs), (0, 0, way * step // 2, way * step, -way * 3, 30)[i % 6]     # pixels he moves on the screen; 30: a jump
+        was, walk = dict(figs), (0, 0, to_ // 2, to_, -way * 3, 30)[i % 6]     # pixels he moves on the screen; 30: a jump
         t = nm.now()
-        hooklib.call(sim, syms['gt_step'], {hooklib.C: way * step & 255})
-        figs = {k: (f[0], (f[1] + (walk if f[1] < 150 else -60) if f[0] else (f[1] - way * step + 160) % 480 - 160), f[2]) for k, f in figs.items()}
+        hooklib.call(sim, syms['gt_step'], {hooklib.C: to_ & 255})
+        # over the scenery: some stand, some walk with or against the view, one keeps his place on the screen, one jumps
+        paces = {k: (0, 2, -3, to_, -5 * way, 0, 0, 5, 40 * (i % 4 == 1), 1)[k % 10] if own else 0 for k in figs}
+        figs = {k: (f[0], (f[1] + (walk if f[1] < 150 else -60) if f[0] == 1 else (f[1] - to_ + paces[k] + 160) % 480 - 160), f[2]) for k, f in figs.items()}
+        if own and i % 3 == 0:
+            figs[5] = (6, 100 + i, 85)                          # he is back, elsewhere: no way from where he was
         tell(figs)
         make(figs)
-        scr.rk.steps.append((t, rest, scr.lists, None, way * step, was, dict(figs), None))
+        scr.rk.steps.append((t, rest, scr.lists, None, to_, was, dict(figs), None))
         if i % 3 == 1:                                          # a list between two steps, at any line: he stands still, one figure is gone
             to(frame + 3, 40 * i % T_LINES)
             scr.run(nm.now())
             bad += follow(scr, False, info, unlike)
-            figs = {k: f for k, f in figs.items() if k != 5}
+            figs = {k: (*f[:1], f[1] + 2 * (own and k == 3), f[2]) for k, f in figs.items() if k != 5}      # one walks between two steps
             tell(figs)
             make(figs)
         frame += every[i % len(every)]
@@ -438,11 +562,21 @@ def _fails(c):
     return ['%s (%d, %s)' % (k, c[k], c.get('first', '')) for k in c if str(k).endswith('!')]
 
 
+FOUR = dict(step=4, glide=5, edge=5, every=(5, 5, 6, 4, 5, 9))
+ALL = ('GL_LAYER2', 'GT_FOUR', 'GL_HALF', 'GL_OWN=16', 'GT_SLOTS'), dict(FOUR, half=True, own=True, slots=True, again=3)
+
+
 def selfcheck():
     """-> [(name, failures)]: the library both ways and in several forms against the Reckoner, then the planted faults."""
     out, n = [], collections.Counter()
     forms = {'Layer 2': (('GL_LAYER2',), {}), 'no Layer 2': ((), dict(layer2=False)),
-             'steps of 4 in 5 frames': (('GL_LAYER2', 'GT_FOUR'), dict(step=4, glide=5, edge=5, every=(5, 5, 6, 4, 5, 9)))}
+             'steps of 4 in 5 frames': (('GL_LAYER2', 'GT_FOUR'), FOUR),
+             'steps of 4 in 3 frames': (('GT_THREE',), dict(layer2=False, step=4, glide=3, edge=6, every=(3, 3, 4, 3, 5))),
+             'steps of 4 in 2 frames': (('GT_TWO',), dict(layer2=False, step=4, glide=2, edge=6, every=(2, 2, 3, 2, 4))),
+             'half pixels': (('GL_LAYER2', 'GT_FOUR', 'GL_HALF'), dict(FOUR, half=True)),
+             'own ways': (('GL_LAYER2', 'GL_OWN=16'), dict(own=True)),
+             'pictures, lists replaced': (('GL_LAYER2', 'GT_SLOTS'), dict(slots=True, again=3)),
+             'all together': ALL}
     bad = []
     for name, (defs, k) in forms.items():
         code, syms = hooklib.assemble(HARNESS, defs)
@@ -453,11 +587,14 @@ def selfcheck():
                 bad += ['%s, way %d: %s' % (name, way, q) for q in _fails(c)]
                 if not c['gliding pictures compared'] or not c['frames of a glide']:
                     bad.append('%s, way %d: nothing was compared!' % (name, way))
+                if k.get('slots') and not c['pictures compared']:
+                    bad.append('%s, way %d: no picture was compared!' % (name, way))
     code, syms = hooklib.assemble(HARNESS, ('GL_LAYER2',))
-    c = glide_run(code, syms, 1, smooth=False)
-    bad += ['option off: ' + q for q in _fails(c)] + (['option off: the view glides!'] if c['frames of a glide'] else [])
+    for defs, k in ((('GL_LAYER2',), {}), ALL):
+        c = glide_run(*hooklib.assemble(HARNESS, defs), 1, smooth=False, **k)
+        bad += ['option off: ' + q for q in _fails(c)] + (['option off: the view glides!'] if c['frames of a glide'] else [])
     out.append(('glidecheck: smooth scrolling (asm/lib/glide.asm), %d frames both ways against the reckoning, %d of a glide, %d times its sprites; '
-                'with and without Layer 2, two step sizes, a late second part, the option off' % (
+                'with and without Layer 2, half pixels, ways of their own, lists replaced, short steps, a late second part, the option off' % (
                     n['frames shown'], n['frames of a glide'], n['gliding pictures compared']), bad))
     view, sprites, layer = ('shown: the view is not in its place!', 'shown: the gliding figures are not in their places!',
                             'shown: Layer 2 is not with the view!')
@@ -474,15 +611,27 @@ def selfcheck():
         if 'HALT' in name:                                      # seen in the picture too, not only in the list
             fine = fine and all(g[view] for g in got)
         (caught if fine else missed).append('%s %r' % (name, hit))
+    code, syms = hooklib.assemble(HARNESS, ALL[0])
+    picture, over = "another list's picture!", 'a picture on show was overwritten!'
+    for name, (sym, old, new) in {**OPTION_FAULTS, **LIST_FAULTS}.items():
+        broken = with_fault(code, syms[sym] - ORG, old, new)
+        got = [glide_run(broken, syms, way, **ALL[1]) for way in (1, -1)]
+        hit = [g[picture] + g[over] if name in LIST_FAULTS else g[view if 'half' in name.split() else sprites] for g in got]
+        (caught if all(hit) else missed).append('%s %r' % (name, hit))
+    code, syms = hooklib.assemble(HARNESS, ('GL_LAYER2',))
     for way in (1, -1):
         good, c = (glide_run(code, syms, way, at=JUST, late=n_) for n_ in (0, LATE))      # the same lines, in time and too late
         (caught if c[view] and not _fails(good) else missed).append('a list too late for its line, way %d [%d]' % (way, c[view]))
     out.append(('glidecheck negative controls: %d broken builds and late lists caught (%s)' % (len(caught), '; '.join(caught)), ['%s: not caught' % q for q in missed]))
+    wrong = ['%s -> %s' % (q, fits(q)[0]) for q, w in FITS if not fits('- Smooth scrolling facts: ' + q)[0].startswith(w)]
+    out.append(('glidecheck: %d lines of design facts judged' % len(FITS), wrong))
     return out
 
 
 if __name__ == '__main__':
     import sys
+    if sys.argv[1:2] == ['--fits']:         # --fits "the line"
+        sys.exit(print(fits(' '.join(sys.argv[2:]))[0]))
     res = selfcheck()
     for name_, fails in res:
         print('%-4s %s%s' % ('OK' if not fails else 'FAIL', name_, '' if not fails else ' (%s)' % fails))
