@@ -60,8 +60,9 @@ KIND_OF = {b: k for a, z, k in OF_PICTURE for b in range(a, z + 1)}
 WITH_LEGS = (1, 2, 3, 4, 5, 6)                  # kinds whose legs are pictures 56-71
 SECOND = frozenset((*range(8), 13, 14, 15, 17, *range(20, 24), *range(40, 56), *range(56, 72), *range(72, 88)))
 #   the lower halves of two-part figures: their outline goes behind the upper half, so it needs tiles of its own
-COLOURS_OF = {'robocop': 15, 'gunman': 10, 'punk': 11, 'croucher': 2, 'machine_gunner': 3, 'sniper': 2, 'rocket_man': 2,
-              'small_robot': 10, 'big_robot': 3, 'bullet': 15, 'mine': 11, 'missile': 10, 'item': 15, 'explosion': 10}      # the computer's own 16 colours
+COLOURS_OF = {'robocop': 15, 'gunman': 10, 'punk': 11, 'croucher': 10, 'machine_gunner': 11, 'sniper': 10, 'rocket_man': 10,
+              'small_robot': 10, 'big_robot': 11, 'bullet': 15, 'mine': 11, 'missile': 10, 'item': 15, 'explosion': 10}      # the computer's own 16 colours; bright ones only: its screen shows no dark red or magenta
+INSIDE_OF = {'bullet': 15}      # a shot is black but for one dot: white inside its black edge; every other inside stays black
 MIRROR = bytes(int('{:08b}'.format(i)[::-1], 2) for i in range(256))
 
 
@@ -195,13 +196,14 @@ def rgb9(c):
 
 
 def palette():
-    """256 x 2 bytes: a row of 16 a kind; body in the kind's colour, inside and outline black, the rest free: the 12 colours below."""
+    """256 x 2 bytes: a row of 16 a kind; body in the kind's colour, inside (INSIDE_OF) and outline black, the rest free: the 12 colours below."""
     free = (7, 1, 2, 3, 4, 5, 6, 9, 10, 12, 13, 14)
     out = b''
     for row in range(16):
         cols = [0] * 16
         if row < len(KINDS):
             cols[ROLES[0]] = COLOURS_OF[KINDS[row]]
+            cols[ROLES[1]] = INSIDE_OF.get(KINDS[row], 0)
             cols[4:16] = free
         elif row == COVER_ROW:
             cols = [0, *range(1, 8), 0, *range(9, 16)]
@@ -1483,7 +1485,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (the figures of the platform stages -> sprites over the game\'s own clean scenery)' % GAME)
     ok, files = build(z80, out, name, say)
-    say('Colours   : %s; insides and outlines black' % ', '.join('%s %d' % (k, v) for k, v in COLOURS_OF.items()))
+    say('Colours   : %s; insides and outlines black, a shot\'s inside white' % ', '.join('%s %d' % (k, v) for k, v in COLOURS_OF.items()))
     with open(files['sprites'], 'rb') as f, open(files['nooutline'], 'rb') as g:
         same = dress_figures(f.read(), {'*': {'outline': 0}}) == g.read()
     ok = ok and same

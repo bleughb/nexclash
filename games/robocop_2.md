@@ -62,7 +62,7 @@ Moving figures: likely (survey finding; preview shows figures on flat coloured p
 - Default 1: met: hero, enemies, shots, missiles, things to pick up and explosions of the platform stages are sprites, solid.
 - Default 2: met: scenery, lifts, panel, energy box, sign and portrait stay on the ULA. Circuit: the cursor moves by whole tiles and brings its own cells, no clash. Gallery: targets stand still in black windows, the sight is two lines over the whole view. Both stay as they are.
 - Default 3: met: the records' order, higher in front.
-- Default 4: met: one fixed colour a kind: hero bright white; gunman bright red; punk bright magenta; croucher, sniper and rocket man dark red; machine gunner dark magenta; small robot bright red; big robot dark magenta; mine bright magenta; missiles and explosions bright red; shots and things to pick up bright white. Provisional. One table, no hook knows a colour.
+- Default 4: met: one fixed colour a kind: hero bright white; gunman bright red; punk bright magenta; croucher, sniper and rocket man bright red; machine gunner bright magenta; small robot bright red; big robot bright magenta; mine bright magenta; missiles and explosions bright red; things to pick up bright white; shots white inside their black edge (the original's are black but for one dot, lost on dark ground). Provisional. One table, no hook knows a colour.
 - Default 5: met: kept as the original: frame 9655 hero, punk and shots stand in the view in both pictures; no label turns sprites off, figures go when the game clears the view (doors, melts: with it).
 - Player colour: chosen ink 7, bright 1: the brief of this build (not the owner), 2026-12-27, "Hero bright white (measured clear in every stage; the original gives him no colour of his own": the window has one ink for scenery and figures, it changes with the stage; dark white, the default, is hard to see in 42 % of the pictures looked at, bright white in none
 - Player figure: frame 2399, 123,72-149,111: records 20 and 21, the box is their pictures
@@ -113,6 +113,10 @@ Moving figures: likely (survey finding; preview shows figures on flat coloured p
 - Not understood: none. Not reached: pictures 14, 15, 20, 33, 34, 36-39, 124-127, 144-147, 160-163: made by the build like the others, looked at on a sheet of the whole table.
 - New feature: figures in fixed colours, solid, with a black outline
 - Design asks: effects, outlines, colour differs, items
+- Look moment 1: hero white with his black lines, clear of the plant behind him; croucher's shirt and hands bright red, trousers black as before; three white shots, the third one lost in the plant in the original; energy box, scenery and panel the same.
+- Look moment 2: croucher at the left edge cut there as in the original, his gun arm clear over the reels; hero whole in front of the pipe; box and scores the same.
+- Look moment 3: hero between the pipes, legs apart from the scenery behind; the shot at the right edge cut there; nothing left of the men of moment 2.
+- Look moment 4: standing man and falling man bright magenta, hero in front of the falling one as before; clock white where it stood; lifts and box the same.
 - Pace start: 270-280:2; 555-565:0; 1100-1110:0
 - Pace keys: 7
 - Pace pass: 0xB548
@@ -152,9 +156,6 @@ The whole recording was replayed with the figures taken out of the buffer: all m
 - [local: 0x5FCF and 0x6AE8 hold texts and key-definition code] failed: the tail the survey offered (0x5FCF) and a stretch no run touched (0x6AE8) are texts and the key definition's code: read a stretch before calling it free.
 
 ## Open
-- Look, item c, corners: the energy box (176, 8) and the hero (127, 110) show the game's own black dots, as in the original's picture. `Game mask` lines cannot say it: the pictures are kept bottom row first, picture and mask bytes in turn.
-- Look, items c and f, shots: a shot is black with one light dot, as in the original; the check wants a tenth of it in another colour than the paper. Palette row 9, entry 2 (inside) in white would give that.
-- Look, item f: machine gunner and big robot are magenta, bright 0, which the original did not show in the run looked at.
 - Shared unit runner that keeps states; verifier rules: see Lessons.
 
 ## Friction
