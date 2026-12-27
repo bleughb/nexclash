@@ -2,6 +2,7 @@
 
     prove(file_path, rzx_path) -> {'hit', 'total', 'need', 'ratio', 'ok', 'line', 'segment', 'frame', 'written', 'parts'}
     python -m nexclash.recproof FILE RECORDING      one line; exit 0 proved, 1 not proved, 2 unreadable
+    python -m nexclash.recproof --all FOLDER RECORDING      every snapshot and tape of the folder, the best first
 
 The file to process is cut into 256-byte chunks (a snapshot: its RAM from 0x5B00 up, every bank of a 128K one; a tape: every data
 block of 256 bytes or more, flag and checksum bytes left out). A chunk with 8 distinct byte values or fewer (fill, blank
@@ -18,7 +19,13 @@ must also stand in the file with other addresses (akin()).
 Proved past its start (`segment`, `frame`), or one of several `parts` that do not follow on: part() writes the recording from there, and that is the one to use.
 
 Stage A0 (tools/runner.py) runs it before the survey. A failed proof drops the recording and the machine plays the file to
-process instead (never an owner question). It reads only the two files given; it looks for nothing else.
+process instead (never an owner question). It reads only the two files given; it looks for nothing else. beside() and --all read the given folder's files too, to name
+another that holds far more of the recording: a proof says the file is in it, not that no other title fits it better.
+
+Chunks prove most of the code, not every byte. code_diff() compares the code the recording runs with the file, byte by byte,
+and splits the differences: bytes the game itself writes (a self-modified operand, a saved pointer, a routine it builds in
+RAM) and code the file holds at another place (not yet moved to where it runs) are its state, not a patch; what is left is a patch (a trainer, a POKE) or another edition. probe() runs the first
+frames of the recording for it, so another edition is known before the survey.
 """
 import os
 import sys
@@ -34,6 +41,7 @@ MIN_SMALL = 8               # a small file (under 2 * MIN_CHUNKS chunks) needs h
 TAPE_UNLIKE = 16            # bytes of a tape's chunk that may differ from the RAM where it lies (pokes, variables)
 LOADED_MIN = 64             # bytes of code the tape's blocks do not cover, before its loaded state is compared there
 LOADED_UNLIKE = 0.02        # of those, at most this share may differ: else the state is not the game as the recording holds it
+BESIDE, BESIDE_MIN = 1.5, 32   # beside(): another file holding this many times the chunks, and this many more, is named
 SNAPSHOTS = ('.z80', '.sna', '.szx')
 TAPES = ('.tap', '.tzx')
 WEAK = 0.75                 # a proof on a smaller share of the chunks holds only when the code the recording runs is the file's too
@@ -355,6 +363,40 @@ def _found(cs, ram):
         row = row + 1 if c in ram else 0
         hit, best = hit + (row > 0), max(best, row)
     return hit, best
+
+
+def rank(paths, rzx_path):
+    """[(prove() result, path)] of the files that can be read, the one that holds most of the recording first."""
+    out = []
+    for p in paths:
+        try:
+            out.append((prove(p, rzx_path), p))
+        except Exception:      # noqa: BLE001 - an unreadable file holds nothing
+            continue
+    return sorted(out, key=lambda x: (x[0]['ok'], x[0]['hit'], x[0]['ratio']), reverse=True)
+
+
+def files_in(folder):
+    """The snapshots and tapes of a folder."""
+    return [os.path.join(folder, f) for f in sorted(os.listdir(folder)) if f.lower().endswith(SNAPSHOTS + TAPES)
+            and os.path.isfile(os.path.join(folder, f))]
+
+
+def beside(file_path, rzx_path, result):
+    """'' or a warning: another file in the file's own folder holds far more of the recording than the proved `result`, so the
+    recording may play that other title. A copy of the recording's own start state says nothing and is left out."""
+    start, others = recording_ram(rzx_path), []
+    for p in files_in(os.path.dirname(os.path.abspath(file_path))):
+        try:
+            if not os.path.samefile(p, file_path) and (is_tape(p) or snapshot_ram(p) != start):
+                others.append(p)
+        except Exception:      # noqa: BLE001 - an unreadable file holds nothing
+            continue
+    for r, p in rank(others, rzx_path)[:1]:
+        if r['ok'] and r['hit'] >= BESIDE * result['hit'] and r['hit'] - result['hit'] >= BESIDE_MIN:
+            return ('WARNING: %s, beside the file to process, holds far more of this recording (%d chunks against %d): see which '
+                    'title the recording plays (`--all FOLDER RECORDING` lists every file)' % (os.path.basename(p), r['hit'], result['hit']))
+    return ''
 
 
 def prove(file_path, rzx_path):
@@ -829,6 +871,14 @@ def selfcheck():
         p = prove(z80('still5.z80', still), several)
         if parts(several) != [(0, 2, 7)] or p['parts'] != 1 or 'start RAM' not in p['line']:
             bad.append('recproof: autosaves taken for new starts: %r, %s' % (parts(several), p['line']))
+        os.makedirs(os.path.join(t, 'two'))                        # a title that shares a third of the game, beside the game itself
+        share = bytearray(rival)
+        share[0x1B00:0x5B00] = game[0x1B00:0x5B00]
+        part_file, whole_file = z80(os.path.join('two', 'sequel.z80'), share), z80(os.path.join('two', 'game.z80'), game)
+        a, b = prove(part_file, r_same), prove(whole_file, r_same)
+        if not a['ok'] or 'game.z80' not in beside(part_file, r_same, a) or beside(whole_file, r_same, b) \
+                or rank(files_in(os.path.join(t, 'two')), r_same)[0][1] != whole_file:
+            bad.append('recproof: the better file beside a proved one: %r' % beside(part_file, r_same, a))
         rzxmod.write_rzx(several, [(z_o, [(100, [])])] * 3, creator='Fuse')
         if prove(f, several)['ok']:
             bad.append('recproof: a recording of several parts of another release was proved')
@@ -895,6 +945,11 @@ def main(argv=None):
         bad = selfcheck()
         print('\n'.join(bad) or 'recproof selfcheck: PASS')
         return 1 if bad else 0
+    if len(a) == 3 and a[0] == '--all':
+        rows = rank(files_in(a[1]), a[2])
+        for r, p in rows:
+            print(r['line'])
+        return 0 if rows and rows[0][0]['ok'] else 1
     if len(a) != 2:
         print(__doc__.split('\n\n')[0])
         return 2
