@@ -1,0 +1,165 @@
+{
+ "game": "Hydrofool (Faster Than Light 1987, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.plot.loop",
+   "addr": "0x825D",
+   "bytes": "326f82c51a2fa6ddb600771323dd2310f30e",
+   "note": "LD (0x826F),A, then the loop of the one plotter: HL buffer, DE mask, IX ink, B bytes, C rows"
+  },
+  {
+   "name": "local.plot.end",
+   "addr": "0x830E",
+   "bytes": "afc1d1e1dde1c9",
+   "note": "XOR A and the pops behind that loop"
+  },
+  {
+   "name": "local.copy.rows",
+   "addr": "0x9CC2",
+   "bytes": "f53e09c30f9d",
+   "note": "PUSH AF; LD A,9; JP 0x9D0F: a row of cells of the view to the screen; the head of its loop"
+  },
+  {
+   "name": "local.copy.end",
+   "addr": "0x9D27",
+   "bytes": "3a9361a7c0",
+   "note": "LD A,(0x6193): behind that loop"
+  },
+  {
+   "name": "local.room.dark",
+   "addr": "0x69BB",
+   "bytes": "dde53a7561",
+   "note": "PUSH IX; LD A,(0x6175): the colours of the view are about to be written"
+  },
+  {
+   "name": "local.room.lit",
+   "addr": "0x6A2F",
+   "bytes": "dde1c9210058",
+   "note": "POP IX; RET (and three bytes of the next routine): they are written"
+  },
+  {
+   "name": "local.routine.plot",
+   "addr": "0x8128",
+   "bytes": "dde5e5d5c532bd7fed53be7f21066c06",
+   "note": "the one plotter: A mode, C picture, B mask picture, DE place"
+  },
+  {
+   "name": "local.routine.interrupt",
+   "addr": "0x6AAA",
+   "bytes": "fde5dde5e5d5c5f52a785c232278",
+   "note": "the interrupt routine: the frame count at 0x5C78, the sound in bank 1"
+  },
+  {
+   "name": "local.routine.putback",
+   "addr": "0x835E",
+   "bytes": "21b9ff229461210000229661213c9d",
+   "note": "what the moving objects covered is put back, last first"
+  },
+  {
+   "name": "local.routine.objects",
+   "addr": "0x97BA",
+   "bytes": "dd6e05dd66063e98dd9617dd96078584",
+   "note": "one moving object: its place and picture, then the plotter in mode 1"
+  },
+  {
+   "name": "local.routine.front",
+   "addr": "0x9745",
+   "bytes": "dd7e07f53a0b610f0f0f5f1600212397",
+   "note": "the fixed scenery in front of a moving object is plotted again"
+  },
+  {
+   "name": "local.pics.table",
+   "addr": "0xA5DC",
+   "kind": "data",
+   "bytes": "dea90000dea984",
+   "note": "per picture 4 bytes: address, rows / 8, bytes wide (bit 7: stands mirrored now, so the site stops before the first live one)"
+  },
+  {
+   "name": "local.var.step",
+   "kind": "value",
+   "value": "0x826F",
+   "note": "operand in the plotter's loop: 32 less its bytes"
+  },
+  {
+   "name": "local.var.mode",
+   "kind": "value",
+   "value": "0x7FBD",
+   "note": "the plotter's mode: 1 a moving object, 0 fixed scenery, 5 panel"
+  },
+  {
+   "name": "local.var.picture",
+   "kind": "value",
+   "value": "0x8126",
+   "note": "the plotter's picture number"
+  },
+  {
+   "name": "local.var.across",
+   "kind": "value",
+   "value": "0x7FBE",
+   "note": "the plotter's x"
+  },
+  {
+   "name": "local.var.kept",
+   "kind": "value",
+   "value": "0x9D3C",
+   "note": "list of what the moving objects cover: place, bytes, rows, the bytes; ends with 0"
+  },
+  {
+   "name": "local.var.view",
+   "kind": "value",
+   "value": "0xE390",
+   "note": "the view buffer: 192 rows of 32 bytes"
+  },
+  {
+   "name": "local.var.boxleft",
+   "kind": "value",
+   "value": "0x610B",
+   "note": "left edge of the box of the object in hand, in dots"
+  },
+  {
+   "name": "local.var.boxright",
+   "kind": "value",
+   "value": "0x610D",
+   "note": "its right edge"
+  },
+  {
+   "name": "local.var.stride",
+   "kind": "value",
+   "value": "0x9D0A",
+   "note": "operand in the copier: 0x100 less its bytes"
+  },
+  {
+   "name": "local.var.ink",
+   "kind": "value",
+   "value": "0x6175",
+   "note": "the colour of the view: 0x40 + ink"
+  },
+  {
+   "name": "local.var.vector",
+   "kind": "value",
+   "value": "0x5D5E",
+   "note": "operand of the JP at 0x5D5D, where the interrupt arrives"
+  },
+  {
+   "name": "local.var.frames",
+   "kind": "value",
+   "value": "0x5C78",
+   "note": "interrupts counted"
+  },
+  {
+   "name": "local.var.room",
+   "kind": "value",
+   "value": "0x6126",
+   "note": "the room"
+  },
+  {
+   "name": "local.var.screen",
+   "kind": "value",
+   "value": "0x4000",
+   "note": "the screen; a stack below it is a hook's own"
+  }
+ ]
+}
