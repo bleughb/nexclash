@@ -39,10 +39,10 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Routine 0x738E: other. Evidence: 0x7478 LDIR
 - Chosen: patch.clean-scenery (routine.display_only_effects true: 0x8F5A LD (HL),A writes what nothing reads; without that loop the room stays clean on the ULA by itself); patch.pace-limiter (hook.faster_than_original true: 0x8F5A LD (HL),A stands in a loop of about 44,000 T that a 28 MHz loop replaces); patch.preserve-r (exec.game_reads_r true: 0x7F0F and 0x7E9D LD A,R). Rejected: patch.display-atomic-switch (one Layer 2 page, each window put right in one go); patch.scratch-redirect (nothing to redirect, the loop is replaced); patch.xor-shadow and patch.xor-overlay-keep-ula (masks, no XOR).
 - Decision Layer 2, not sprites: up to 40 x 34 dots, figures cut dot by dot by doors, stairs and each other, and the game hands out just that cut for each window. One Layer 2 page (256 x 192, 8 bits) over the ULA, cut to x 16-239, lines 24-175.
-- Design, hooks as built: 0x8AAA (a window begins: its record), 0x8C16 and 0x8B5F (a thing behind, a thing in front: noted), 0x8F01 (the cuts to the view are made: the loop over the lines is replaced), 0x6AC8 (a row of cells of the room copied: Layer 2 wiped there), 0xBF01 (an interrupt inside a hook). The A1 place 0x8E1E was given up: the game's own cutting code in front of 0x8F01 then runs as it is, with its own time and R.
+- Design, hooks as built: 0x8AAA (a window begins: its record), 0x8C16 and 0x8B5F (a thing behind, a thing in front: noted), 0x8F01 (the cuts to the view are made: the loop over the lines is replaced), 0x6AC8 (a row of cells of the room copied: Layer 2 wiped there), 0xBF01 (an interrupt inside a hook). Not 0x8E1E (A1): the game's own cutting code then runs as it is.
 - Design, a line: things behind, then the figure, then the outline of things in front go into a line buffer from ready coloured pictures; the buffer goes to Layer 2 only where page 0xB900 (what stands in front) lets it. What cannot move (type 1, or no weight) only makes holes: the room on the screen has it already.
 - Which display lines: the original's loop writes a window from top to bottom in 4,400-89,000 T while the beam runs; Layer 2 is written in one go at half that time.
-- replay proof: 13605 pictures, 19747 figures, 0 unexplained (every one of 6,381,921 figure dots by object); changes: 70 rooms, early 0, late 0 by more than one frame (planned times, nothing built); scenes forced: 56 runs of real play from 14 places (27,489 pictures, 36,894 figures, 0 differ), many deaths each followed by a new game, the question `0 to end game`; not reached: the ending, unvisited rooms
+- replay proof: 13605 pictures, 19747 figures, 0 unexplained (every one of 6,381,921 figure dots by object); changes: 70 rooms, early 0, late 0 by more than one frame; scenes forced: 56 runs of real play from 14 places (27,489 pictures, 36,894 figures, 0 differ), many deaths and new games; not reached: the ending, unvisited rooms
 - Sprite memory: not used.
 - Pace: its own run time. Loop time, counted: 290 T a byte (340 with things behind) and 300 T a row, middle 44,051 T, least 4,437 T. Paper count of hook 1: 139 bytes in the middle = 1,112 dots, about 3,000 T with ring, 1,500 T for each thing behind; the rest is waited out by rows, bytes, shift and way (exact counts from the listing). Expected 1.00.
 - Interrupts: IM 2, I 0xBE, vector at 0xBEFF -> 0xBF01, music in bank 3, bank put back from 0xBFFF. The loop runs with interrupts on: hook 1 keeps them on, stays in slots 0 and 1 (hook page and one Layer 2 page) and leaves slots 2 to 7 alone; the interrupt runs no ROM. The vector table is not uniform: the finished fairlight has the same trait, see its facts.
@@ -66,7 +66,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Default 5: met: see Hide and Event.
 - Player colour: game ink 0, bright 0: black lines, hair and boots, as the original; the light inside bright white: the original draws a white man (the room's paper)
 - Player figure: frame 151, 62,124-85,154: the player in the cyan first room
-- Figure outline: mask: 1 pixel, 4 neighbours, the room's main colour (dark white or dark cyan): the owner's words 2026-12-28. "outlines should be the same colour as the main screen". Every kind. The game's masks have their own light rim round most lines: those dots are the outline entry too (else white showed inside ours); a dot is added only where there is no rim. NXC option `No figure outlines`; it and `Black and white figures` turn each other off
+- Figure outline: mask: 1 pixel, 4 neighbours, the room's main colour (dark white or dark cyan): the owner's words 2026-12-28. "outlines should be the same colour as the main screen". Every kind. The masks' own light rim outside the black line is outline too (`rim_dots`, from the picture's bytes: outside beside it; or corner to corner by such a dot; or 1-2 dots joined to rim, no black between). The rest is body. A dot is added only where there is no rim. NXC option `No figure outlines`; it and `Black and white figures` turn each other off
 - See-through effect: no: masks; 0x701A draws room lines, not figures
 - Attribute squares: none: figures never write colours
 - Figure colours: by type: player bright white: the original's white man
@@ -129,7 +129,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 
 ## Results
 - demonstrated (simulator), B1 build: the first 5,500 frames: 2,360 windows, 1,411 passes, 214 room-copy rows, 795,883 figure dots, 39,381 of things behind, 155,841 under things in front: registers, R, memory, time and every Layer 2 dot as the original asks; no figure without its picture at the end of a pass.
-- Unit cases through the game's own code: all 56 ways through the replaced loop at four heights (R exact, time to 3 T), all 65 pictures (36 turned), hidden figure, long steps, comes in front, full lists, room rows, ink = paper, room colour, speeds, interrupts. 12 broken builds caught.
+- Unit cases through the game's own code: all 56 ways through the replaced loop at four heights (R exact, time to 3 T), all 65 pictures (36 turned), hidden figure, long steps, comes in front, full lists, room rows, ink = paper, room colour, speeds, interrupts. 14 broken builds caught (a rim dot as body; the rule eating the coat). The verify reads the rim from the picture's bytes by its own code.
 - Look moment 1: stairs room, grey: player bright white shirt, black hair and boots; guard black with red details; blue disc; star as original; gaps round figures dark white.
 - Look moment 2: long grey room: player as above, two blue discs, nothing left behind.
 - Look moment 3: same room, player and discs stepped on; door frames in front of him whole.
@@ -154,16 +154,17 @@ A1: lines 24-175 emptied every round, whole recording: memory equal. The game re
 
 ## Lessons
 - [local: a 128K game paging through port xxFD, as in another game's case] failed: the start check looked only at the first instruction, so a build that never started passed; watch the ports for a few frames. Cost: one build
-- [local: same check behaviour as on another game of this batch] worked: listing the differing bytes against the survey self-modifying list before the code check showed all 13 are rewritten operands, so the recording was kept without a second survey.
-- [local: particular to a game whose logic is a script interpreter] failed: the obvious main loop address is a script interpreter run many times a frame; counting how often each CALL target runs was needed to pick a pace pass.
+- [local: same check behaviour as on another game of this batch] worked: listing the differing bytes against the self-modifying list showed all 13 are operands, so no second survey.
+- [local: particular to a game whose logic is a script interpreter] failed: the obvious main loop is an interpreter run many times a frame; counting each CALL target found the pace pass.
 - [local: this game's own window pages, the card has the rule] worked: when a game keeps the clean room in a buffer and builds masks for each window, only its last loop has to go; the room on the ULA is then clean by itself and the masks tell every dot's owner.
-- [local: this game's windows of three dots of margin] failed: copying the game's windows one for one left coloured spots: a figure that moved further than the window's margin leaves a rest, hardly seen in the original's one ink, but bright in colour. Look for rests before copying windows.
+- [local: this game's windows of three dots of margin] failed: copying the windows one for one left coloured rests where a figure moved further than the margin. Cost: one build
 - [local: how this game stores its masks, 0 is the figure] failed: the masks were read the wrong way round at first; the picture sheet with mask colour showed it at once.
 
-- [local: a hook place, the idea is general] worked: hooking behind the game's own clipping code instead of in front of it kept that code's time and R as they are and left one closed formula for the loop. Cost: none
+- [local: a hook place, the idea is general] worked: hooking behind the game's own clipping code kept its time and R and left one closed formula for the loop. Cost: none
 - [local: the two mask pages this game makes per window] worked: ready coloured pictures and the front mask page were enough
-- [local: seen only by a count at the end of each pass] failed: old dots of a figure stayed where a thing had come in front of it since; every single window was right. Warning: also ask at the end of a pass whether a figure stands where its dots are. Cost: one build
-- [local: the number of pictures of this game] failed: one factor for a table of 256 places without two pictures on one place does not exist for 65 pictures; stepping on to the next place does. Cost: minutes
+- [local: seen only by a count at the end of each pass] failed: old dots stayed where a thing had come in front since, though every window was right: also check at the end of a pass that a figure stands where its dots are. Cost: one build
+- [local: how this game draws its masks' rim] failed: side-touching dots only left corner dots in the body's colour; a flood ate the white coat through line gaps. Two steps plus lone specks, judged on a sheet of every picture, worked. Cost: one repair round
+- [local: the number of pictures of this game] failed: no factor puts 65 pictures on 256 places without a clash; stepping on to the next free place does. Cost: minutes
 
 - [local: the colours of this game's figures] failed: bright yellow for a man the original draws white looked garish; an outline in the room's paper follows the game's own buffer colour, not the screen. Cost: one repair round
 

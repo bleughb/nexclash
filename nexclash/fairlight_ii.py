@@ -94,20 +94,56 @@ def dots(data, w, h):
     return [[data[w * y + x // 8] >> 7 - x % 8 & 1 for x in range(8 * w)] for y in range(h)]
 
 
+RIM_SPECK = 2                   # not-address: light dots; so few, joined to the rim with no black between, are rim as well
+
+
+def rim_dots(ink, mask):
+    """The light rim the game's own masks have outside a picture's black line, from its two bit pictures (dots(); mask 1 = outside).
+    -> {(line, dot)}. Rim: (1) a light dot of the mask with the outside right above, below, left or right; (2) a light dot with the
+    outside only corner to corner, where one of the two dots between is a dot of (1) that does not sit in a gap of the black line
+    (black on two opposite sides of it); (3) then, until nothing changes, a group of RIM_SPECK light dots or fewer that touches rim
+    by a side. Every other light dot is enclosed by the black line or part of a lit surface: body."""
+    h, w = len(ink), len(ink[0])
+    fig = lambda y, x: 0 <= y < h and 0 <= x < w and not mask[y][x]
+    black = lambda y, x: fig(y, x) and ink[y][x]
+    sides = lambda y, x: ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1))
+    lit = {(y, x) for y in range(h) for x in range(w) if fig(y, x) and not ink[y][x]}
+    gap = {(y, x) for y, x in lit if black(y - 1, x) and black(y + 1, x) or black(y, x - 1) and black(y, x + 1)}
+    rim = {(y, x) for y, x in lit if not all(fig(*q) for q in sides(y, x))}
+    rim |= {(y, x) for y, x in lit - rim for a in (-1, 1) for b in (-1, 1)
+            if not fig(y + a, x + b) and any(q in rim and q not in gap for q in ((y + a, x), (y, x + b)))}
+    while True:
+        seen, add = set(), set()
+        for p in lit - rim:
+            if p in seen:
+                continue
+            group, todo = {p}, [p]
+            while todo:
+                for q in sides(*todo.pop()):
+                    if q in lit and q not in rim and q not in group:
+                        group.add(q)
+                        todo.append(q)
+            seen |= group
+            if len(group) <= RIM_SPECK and any(q in rim for d in group for q in sides(*d)):
+                add |= group
+        if not add:
+            return rim
+        rim |= add
+
+
 def pattern(ink, mask, w, h, kind, paint=None):
     """Palette entries with a margin of one dot on every side: 0 nothing, body, ink, outline. The game's masks have a light rim of
-    their own round most lines: those dots of the mask (light, with a dot outside the mask right above, below, left or right) are the
-    outline, and only where the figure's edge has no such rim is a dot added beyond it, so the line is 1 dot wide everywhere. paint: {(line, byte): [entries]}."""
+    their own outside most of the black line (rim_dots()): those dots are the outline, and only where the figure's edge has no such
+    rim is a dot added beyond it. paint: {(line, byte): [entries]}."""
     ink, mask = dots(ink, w, h), dots(mask, w, h)
     W = 8 * w + 2
     out = [[0] * W for _ in range(h + 2)]
-    outside = lambda y, x: not (0 <= y < h and 0 <= x < 8 * w) or mask[y][x]
+    rim = rim_dots(ink, mask)
     for y in range(h):
         for x in range(8 * w):
             if not mask[y][x]:
-                rim = not ink[y][x] and any(outside(b, a) for b, a in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)))
                 out[y + 1][x + 1] = (((paint or {}).get((y, x // 8)) or [0] * 8)[x % 8]
-                                     or ENTRY[kind, 'outline' if rim else PARTS[ink[y][x]]])
+                                     or ENTRY[kind, 'outline' if (y, x) in rim else PARTS[ink[y][x]]])
     for y in range(h + 2):
         for x in range(W):
             if not out[y][x] and any(0 <= b < h + 2 and 0 <= a < W and out[b][a] and out[b][a] != ENTRY[kind, 'outline']
@@ -614,6 +650,33 @@ def grown(a):
     return b
 
 
+def rim_model(data, w, h):
+    """The verify's own reading of a picture's bytes as they lie in memory (ink, then mask; w bytes a line): -> (figure, rim), bool
+    arrays h x 8w. Says what rim_dots() says, worked out apart from it."""
+    np = _np()
+    a = np.unpackbits(np.array(data, np.uint8).reshape(2, h, w), axis=2).astype(bool)
+    ink, fig = np.pad(a[0] & ~a[1], 2), np.pad(~a[1], 2)
+    lit, at = fig & ~ink, lambda q, y, x: np.roll(q, (-y, -x), (0, 1))          # at(q, y, x)[p] = q[p + (y, x)]
+    sides = ((-1, 0), (1, 0), (0, -1), (0, 1))
+    beside = lambda q: np.logical_or.reduce([at(q, *d) for d in sides])
+    rim = lit & beside(~fig)
+    open_ = rim & ~(at(ink, -1, 0) & at(ink, 1, 0)) & ~(at(ink, 0, -1) & at(ink, 0, 1))
+    for y in (-1, 1):
+        for x in (-1, 1):
+            rim = rim | lit & ~at(fig, y, x) & (at(open_, y, 0) | at(open_, 0, x))
+    while True:
+        rest = lit & ~rim
+        n = rest & beside(rest)                                                  # not alone
+        one = rest & ~n
+        two = n & (sum(at(rest, *d).astype(int) for d in sides) == 1)
+        two = two & beside(two)                                                  # two that only have each other
+        reach = one | two
+        add = reach & beside(rim) | two & beside(two & beside(rim))
+        if not add.any():
+            return fig[2:-2, 2:-2], rim[2:-2, 2:-2]
+        rim = rim | add
+
+
 class Pair:
     """The original and the build side by side; the truth is the original's own masks and its new screen."""
 
@@ -737,20 +800,26 @@ class Pair:
         line = np.zeros_like(front)
         for v in near:
             line |= e == v
+        # the figure's own rim, from the bytes of its picture as they lie in memory now
+        yy, xx = np.ix_(np.arange(y0, y1 + 1) - (191 - own['y']), np.arange(x0, x1) - own['x'])
+        rimmed = np.zeros_like(front)
+        if own['kind']:
+            size = w * own['h']
+            fig, rim_of = rim_model([m[own['pic'] + i] for i in range(2 * size)], w, own['h'])
+            inside = (yy >= 0) & (yy < own['h']) & (xx >= 0) & (xx < 8 * w)
+            at_ = (np.clip(yy, 0, own['h'] - 1), np.clip(xx, 0, 8 * w - 1))
+            rimmed = inside & rim_of[at_]
+            want('the picture\'s mask is not the game\'s', ((inside & fig[at_]) != ~mask[1]) & (not own['hidden']))
         if own['moves']:                                    # the line round a thing in front lies over the figure
             over = grown(front) & (part == 3) & np.isin(e, [v for v, rs in near.items() if any(r is not own for r in rs)])
-            rim = ~s & ~mask[1] & grown(mask[1])
-            edge = np.zeros_like(front)
-            edge[[0, -1]] = edge[:, [0, -1]] = True
-            want('the figure\'s own dots', mine & ~over & (e != np.where(s, base + 2, np.where(rim, base + 3, base + 1)))
-                 & ~(edge & ~s & (e == base + 3)))
+            want('the figure\'s own dots', mine & ~over & (e != np.where(s, base + 2, np.where(rimmed, base + 3, base + 1))))
         if own['moves'] and not own['hidden']:
             ring = grown(~mask[1]) & mask[1] & ~front
-            tip = ~s & grown(mask[1])                       # where the game's own light rim is the line
-            tip[[0, -1]], tip[:, [0, -1]] = ~s[[0, -1]], ~s[:, [0, -1]]
-            want('the outline', ring & grown(~mask[1] & ~front & ~tip) & ((part != 3) | (e == 0)))
+            want('the outline', ring & grown(~mask[1] & ~front & ~rimmed) & ((part != 3) | (e == 0)))
             if not any(r['kind'] == own['kind'] for r in lists['front'] + lists['behind']):      # its line would look the same
-                want('a second line round the figure', ring & ~edge & ~grown(~mask[1] & (s | front | ~grown(mask[1]))) & (e == base + 3))
+                edge = np.zeros_like(front)
+                edge[[0, -1]] = edge[:, [0, -1]] = True
+                want('a second line round the figure', ring & ~edge & ~grown(~mask[1] & (front | ~rimmed)) & (e == base + 3))
             line |= ring & (part == 3)
             c['outline dots'] += n(ring)
         kinds = {16 * (KINDS.index(r['kind']) + 1) for r in lists['behind'] if r['kind'] and r['moves']}
@@ -1150,6 +1219,24 @@ def negative_patches():
            ('the outline keeps its first colour', poke(rim__neg_rim=b'\x18')),
            ('pages are not put back behind an interrupt', poke(h_int__neg_int=b'\0\0\0\0')),
            ('a picture one line off', shifted)]
+    def rimmed(change):
+        """A build whose pictures are coloured with another rim: change(rim, lit mask dots) -> the dots to colour as rim."""
+        p = Patch(cmap={})
+        build_ = p.make
+
+        def other(peek):
+            global rim_dots
+            keep = rim_dots
+            rim_dots = lambda ink, mask: change(keep(ink, mask), {(y, x) for y in range(len(ink)) for x in range(len(ink[0]))
+                                                                  if not mask[y][x] and not ink[y][x]})
+            try:
+                return build_(peek)
+            finally:
+                rim_dots = keep
+        p.make = other
+        return p
+    out.append(('a rim dot in the body\'s colour', rimmed(lambda rim, lit: set(sorted(rim)[1:]))))
+    out.append(('the rule eats the lit surfaces, the coat with them', rimmed(lambda rim, lit: lit)))
     # the loop's fetches: R off by one; its time: a byte's 58 T for things behind left out
     i = code.index(bytes((0xD6, 8, 0xAA, 0xE6, 0x7F)), at('f_rows'))         # not-address: SUB 8, XOR D, AND 0x7F
     out.append(('R is one off', Patch(cmap={}, poke={('f_rows', i - at('f_rows') + 1): b'\x07'})))
