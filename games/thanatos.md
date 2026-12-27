@@ -7,7 +7,8 @@ Stage: engine rebuilt 2026-12-28 (Layer 2 pictures); the counted whole verify, b
 
 ## Snapshot and start (0b)
 128K file, bank 0 at 0xC000, 7FFD never written in play. IM 2: the vector's JR reads 0x0000 (0xF3 in the ROM and in every page the hooks map there). 
-Pace start: 55:ENTER 94:ENTER 146:ENTER 259:2 370:N 574:Z 600:Q 614:A 657:O 675:P 717:SPACE 788:4 (the recording's own menu keys: it defines Q A O P SPACE; first picture about frame 797).
+- Pace start: 90-100:ENTER; 142-152:ENTER; 200-210:ENTER; 259-269:2; 370-380:N; 574-584:Z; 600-610:Q; 614-624:A; 657-667:O; 675-685:P; 717-727:SPACE; 788-798:4
+- The start keys are the recording's own menu keys: they define Q A O P SPACE.
 Recording: 105,771 frames of a person's play, from its own snapshot.
 
 ## How the game draws
