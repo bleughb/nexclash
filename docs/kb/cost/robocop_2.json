@@ -1,0 +1,56 @@
+{
+ "game": "robocop_2",
+ "stages": [],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "the recording was dropped"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: `POP AF` at N touches no memory"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "a hook displaces an entry point"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "branch touches files outside the game"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own bytes lines"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, original"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "verify: selftest --verify --quick N"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "pace: measured on the loop of the pass address only"
+  }
+ ]
+}

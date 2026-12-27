@@ -1,0 +1,219 @@
+{
+ "game": "robocop_2",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.draw.play",
+   "addr": "0xB548",
+   "bytes": "cd47aafb",
+   "note": "CALL 0xAA47 in the main loop: all figures into the buffer"
+  },
+  {
+   "name": "local.draw.start",
+   "addr": "0xB517",
+   "bytes": "cd47aacd",
+   "note": "the same, before a stage melts in"
+  },
+  {
+   "name": "local.draw.door",
+   "addr": "0xB228",
+   "bytes": "cd47aacd",
+   "note": "the same, before the view behind a door comes"
+  },
+  {
+   "name": "local.copy",
+   "addr": "0xB597",
+   "bytes": "cd2da9cd",
+   "note": "CALL 0xA92D: the buffer to the screen"
+  },
+  {
+   "name": "local.melt.loop",
+   "addr": "0xA02D",
+   "bytes": "2620d921",
+   "note": "LD H,0x20; EXX: the loop of the 8,192 pieces"
+  },
+  {
+   "name": "local.doorline.a",
+   "addr": "0x9E4D",
+   "bytes": "cd629ecd",
+   "note": "CALL 0x9E62: a line of the door"
+  },
+  {
+   "name": "local.doorline.b",
+   "addr": "0x9E50",
+   "bytes": "cd629e24",
+   "note": "the same, its fellow"
+  },
+  {
+   "name": "local.door.out",
+   "addr": "0xB20C",
+   "bytes": "cd0a9eaf",
+   "note": "CALL 0x9E0A: the emptied view, line by line"
+  },
+  {
+   "name": "local.door.in",
+   "addr": "0xB239",
+   "bytes": "cd0a9ecd",
+   "note": "the same with the view behind the door"
+  },
+  {
+   "name": "local.spare.bytes",
+   "addr": "0xA410",
+   "kind": "data",
+   "bytes": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+   "note": "224 filler bytes: the start-up tail (88) and the stubs"
+  },
+  {
+   "name": "local.drawer",
+   "addr": "0xAA47",
+   "bytes": "f3ed7304ab",
+   "note": "the drawer of the 22 records"
+  },
+  {
+   "name": "local.copier",
+   "addr": "0xA92D",
+   "bytes": "f33ae3a8fd6f3a1c",
+   "note": "the copier"
+  },
+  {
+   "name": "local.piece",
+   "addr": "0xA097",
+   "bytes": "472fa64f1aa0b177",
+   "note": "half a byte of the buffer into the screen"
+  },
+  {
+   "name": "local.line",
+   "addr": "0x9E62",
+   "bytes": "e5d5011b00",
+   "note": "27 bytes of the buffer into a line of the screen"
+  },
+  {
+   "name": "local.wipe",
+   "addr": "0x9E0A",
+   "bytes": "fd21000021",
+   "note": "64 frames, 2 lines each"
+  },
+  {
+   "name": "local.sign.draw",
+   "addr": "0x9E79",
+   "bytes": "3adea8b7",
+   "note": "the sign into the buffer, in front of the figures"
+  },
+  {
+   "name": "local.box.draw",
+   "addr": "0x9308",
+   "bytes": "ed734a9331",
+   "note": "the energy box, the same"
+  },
+  {
+   "name": "local.main.loop",
+   "addr": "0xB541",
+   "bytes": "f3cd2792cd23bd",
+   "note": "DI; CALL 0x9227 (scenery); CALL 0xBD23 (lifts). Not patched"
+  },
+  {
+   "name": "local.var.records",
+   "kind": "value",
+   "value": "0xA8A0",
+   "note": "22 records of 32 bytes, downwards"
+  },
+  {
+   "name": "local.var.blink",
+   "kind": "value",
+   "value": "0xA8E4",
+   "note": "counts down: odd: the hero is not drawn"
+  },
+  {
+   "name": "local.var.pitch",
+   "kind": "value",
+   "value": "0xAA1C",
+   "note": "operand: passes of the copier between two turns of the speaker"
+  },
+  {
+   "name": "local.var.speaker",
+   "kind": "value",
+   "value": "0xA8E3",
+   "note": "the last byte for the speaker"
+  },
+  {
+   "name": "local.var.lastline",
+   "kind": "value",
+   "value": "0x8FE2",
+   "note": "where the copier's last registers come from"
+  },
+  {
+   "name": "local.var.buffer",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "line y: + 256 * (y AND 15) + 2 * (y AND 0x70)"
+  },
+  {
+   "name": "local.var.sign",
+   "kind": "value",
+   "value": "0xA8DE",
+   "note": "not 0: a sign is up"
+  },
+  {
+   "name": "local.var.sign2",
+   "kind": "value",
+   "value": "0xA8FD",
+   "note": "not 0: the other sign"
+  },
+  {
+   "name": "local.var.signflash",
+   "kind": "value",
+   "value": "0x9E8F",
+   "note": "operand: turned at every draw, bit 7: without letters"
+  },
+  {
+   "name": "local.var.signtext",
+   "kind": "value",
+   "value": "0x9A6A",
+   "note": "mask and dots of the letters, 6 words a line, line 14 first"
+  },
+  {
+   "name": "local.var.signtext2",
+   "kind": "value",
+   "value": "0x9958",
+   "note": "the other letters"
+  },
+  {
+   "name": "local.var.signends",
+   "kind": "value",
+   "value": "0x9908",
+   "note": "its two ends: 5 steps of 8 words"
+  },
+  {
+   "name": "local.var.signstep",
+   "kind": "value",
+   "value": "0xA92A",
+   "note": "the step of the ends"
+  },
+  {
+   "name": "local.var.seed",
+   "kind": "value",
+   "value": "0xA031",
+   "note": "operand: the last place of the melt"
+  },
+  {
+   "name": "local.var.mover.x",
+   "kind": "value",
+   "value": "0xA90F",
+   "note": "the view has moved: twice the dots"
+  },
+  {
+   "name": "local.var.mover.y",
+   "kind": "value",
+   "value": "0xA910",
+   "note": "the same, lines"
+  },
+  {
+   "name": "local.var.stage",
+   "kind": "value",
+   "value": "0xA8D3",
+   "note": "stage: 0, 3 and 6 are platforms"
+  }
+ ]
+}
