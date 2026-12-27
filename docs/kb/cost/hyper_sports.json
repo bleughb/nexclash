@@ -1,0 +1,40 @@
+{
+ "game": "hyper_sports",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-22",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "own rules: `python selftest.py --rules` names N line of your files, e"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "reach, JNext, GAME.nex"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "site names: site names LOCAL_CALL_ARROW and LOCAL_CALL_ARROW_ERASE"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "site names: site names LOCAL_CALL_ARROW and LOCAL_CALL_ERASE_ARROW"
+  }
+ ]
+}
