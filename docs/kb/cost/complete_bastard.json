@@ -15,6 +15,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "reach, simulator, original"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "site names: site names LOCAL_BUFFER and LOCAL_BUFFER_CLEAR"
   }
  ]
