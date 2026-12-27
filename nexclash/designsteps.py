@@ -304,8 +304,9 @@ def whole_again(d, at, places):
 
 
 def loads(d):
-    """`loaded`: between two draws the bytes of a range change only when the value of its `level` changes too -> (changes seen, [refutations])"""
-    seen, wrong = 0, []
+    """`loaded`: between two draws the bytes of a range change only when the value of its `level` changes too -> (changes seen, [refutations],
+    [ranges whose level had one value in every recording])"""
+    seen, wrong, levels = 0, [], {}
     for r in d.recs:
         was = {}
 
@@ -314,6 +315,7 @@ def loads(d):
             for g, level in d.conf.LOADED:
                 lo, hi, p = spans(g)
                 now = level(m), m.mem[p:p + hi - lo + 1].tobytes()
+                levels.setdefault(g, set()).add(now[0])
                 old = was.get(g, now)
                 was[g] = now
                 seen += now[1] != old[1]
@@ -322,7 +324,13 @@ def loads(d):
         e = sim.walk(r, sorted(d.conf.draw_at), hit)[2]
         if e:
             wrong.append('%s not replayed to its end: %s' % (os.path.basename(r), e))
-    return seen, wrong
+    return seen, wrong, [g for g, v in levels.items() if len(v) == 1]
+
+
+def unread(d):
+    """The listed pictures no recording read a byte of: shown in identity.png only -> [address]"""
+    covers = [d.cover(r)[0] for r in d.recs]
+    return [a for b, a, w, h, n in listed(d) if not any(c.rd[place(b, a):place(b, a) + w * h * n].any() for c in covers)]
 
 
 def step_constant(d, plant):
@@ -376,10 +384,17 @@ def step_constant(d, plant):
         if not bad and not passes:
             return cannot(d, 'constant', 'the repair declared by "repaired" was never seen: %d bytes, %d passes' % (len(put_back or ()), passes))
     if c_.LOADED:
-        n, wrong = loads(d)
+        n, wrong, single = loads(d)
         bad += wrong
         note += '; %d loaded ranges, %d changes, each with a new level' % (len(c_.LOADED), n) if not wrong else ''
+    never = unread(d) if pictures and not c_.PICTURE_MEMORY else []
+    if never:
+        d.detail('constant', 'never read in a recording: ' + ' '.join('%04X' % a for a in never))
+        note += '; %d pictures no recording draws (%s): only a look at identity.png tells them right' % (len(never), short(['%04X' % a for a in never], 6))
     d.detail('constant', *bad)
+    if c_.LOADED and not bad and single:
+        return cannot(d, 'constant', 'the recording stays on one level, and %s is loaded for each: patterns made once are proven for this level only. A '
+                      'recording that changes level, or each level\'s data put there and drawn%s' % (', '.join(single), note))
     if not bad and not pictures:
         return cannot(d, 'constant', 'only the hook sites watched (%d ranges, unchanged): no picture_memory or figures' % len(watched))
     return d.say(not bad, 'constant', '%d ranges, %d bytes, %d recording(s)' % (len(watched), sum(q[1] for q in watched), len(d.recs))

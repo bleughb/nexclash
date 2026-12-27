@@ -40,7 +40,7 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | `recordings` (more of them, beside the design), `keys` (`["O P", "SPACE"]`), `in_play` (expression, true in play), `timer` (frames without a key) | keys, find |
 | `unused_behind` `{"0x8123": "a f de"}`: registers and flags the hook may destroy, by the address after it (a value that is only pushed, or lies in the other set, counts as unread) | exits |
 | `picture_memory` (watched in place of the pictures), `constant` (ranges that must never change) | constant |
-| `repaired` `{"by": "0x811C", "at": "0x811D"}`: the game damages watched bytes and puts them back; `by` writes them last, and at every pass of `at` all are as at the start. `loaded` `[{"range": , "level": "peek(0x9000)"}]`: loaded once per level; a change between two draws with `level` unchanged is a FAULT | constant |
+| `repaired` `{"by": "0x811C", "at": "0x811D"}`: the game damages watched bytes and puts them back; `by` writes them last, and at every pass of `at` all are as at the start. `loaded` `[{"range": , "level": "peek(0x9000)"}]`: loaded once per level; a change between two draws with `level` unchanged is a FAULT, one level in every recording CANNOT SAY: patterns made once are proven for that level only. Several tape blocks of one length and address are the sign of such a game | constant |
 | `not_pictures` (addresses looked at and found to be none) | neighbours |
 | `edges` `{"area": [first dot, end], "handled": {"x248": "why it is right"}, "never": {"left": "why it cannot occur"}}`; sides: `x248`, `over`, `left`, `hidden`. A `never` side seen in the recording is a FAULT | edges |
 | `sprites`, only for a design without a sprite set for each figure: `{"grid": [12, 10]}` (all figures composed into these 16 x 16 squares; with proof in the run, what the figures of one picture span must fit) or `{"layer2": "why no sprites"}` | paint |
@@ -69,7 +69,7 @@ The required fields stay required.
 | paint | a 1-dot paint margin fits the 128 sprites: `most_figures` x the largest picture's tiles; over that, the most one picture of the replay asked for (needs proof in the same run, else CANNOT SAY) | yes |
 | free | free memory is never read, written or run | yes |
 | rom | every ROM read, entry and write is declared | yes |
-| constant | pictures, hook sites and tables never change | yes |
+| constant | pictures, hook sites and tables never change; names the pictures no recording draws | yes |
 | neighbours | no unlisted picture beside the listed ones, in tables or in `place` | yes |
 | proof | scenery + listed figures = the shown picture, dot for dot | |
 | faults | six faults in the list; the proof sees each | |
