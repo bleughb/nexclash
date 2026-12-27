@@ -423,6 +423,27 @@ class Window:
         return a
 
 
+def beside(ink, rows, own, dots, P):
+    """[(kind, does a quarter of the scenery's lit dots within 16 dots of the figure have the figure's commonest ink)] of one picture. Cells
+    any figure stands in say nothing: the game may have coloured them for it. No entry for a figure with nothing lit beside it."""
+    out, (h, w) = [], own.shape
+    up, across = P.top % 8, P.left % 8
+    cells = np.zeros(((h + 14) // 8 + 1, (w + 14) // 8 + 1), bool)
+    y, x = np.nonzero(own > 0)
+    cells[(y + up) // 8, (x + across) // 8] = True
+    free = (own == 0) & (dots == 1) & ~cells.repeat(8, 0).repeat(8, 1)[up:up + h, across:across + w]
+    for k, f in enumerate(rows):
+        y, x = np.nonzero(own == k + 1)
+        lit = ink[(own == k + 1) & (dots == 1)]
+        if not len(lit):
+            continue
+        near = slice(max(y.min() - 16, 0), y.max() + 17), slice(max(x.min() - 16, 0), x.max() + 17)
+        there = ink[near][free[near]]
+        if len(there):
+            out.append((f[0].kind, bool((there == np.bincount(lit).argmax()).mean() >= .25)))
+    return out
+
+
 class Design:
     """The design of one game. Upper-case names are the ones the steps read; None or absent: the design does not say."""
 
@@ -564,9 +585,12 @@ class Design:
     def kind_colours(self):
         """-> ({kind: Counter of the attributes under its lit dots}, the same under the scenery's)"""
         per, ground = collections.defaultdict(collections.Counter), collections.Counter()
+        self.beside = collections.defaultdict(collections.Counter)      # {kind: {True: pictures in which the scenery beside it has its colour too, False: not}}
 
         def use(n, m, rows, own, dots):
             at = self.window.attributes(m)
+            for kind, same in beside(at & 7, rows, own, dots, self.window):
+                self.beside[kind][same] += 1
             for c, q in [(ground, (own == 0) & (dots == 1))] + [(per[f[0].kind], (own == k + 1) & (dots == 1)) for k, f in enumerate(rows)]:
                 v, z = np.unique(at[q] & 71, return_counts=True)
                 for x, y in zip(v.tolist(), z.tolist()):

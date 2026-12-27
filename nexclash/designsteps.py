@@ -979,7 +979,13 @@ def step_kinds(d, plant):
     per, ground = d.conf.kind_colours()
     if not per:
         return cannot(d, 'kinds', 'no figure was seen')
-    common, own, wrong = ground.most_common(1)[0][0] if ground else None, [], []
+    if plant:                                            # a kind given the next colour, and nothing beside it
+        k = next((k for k in sorted(per) if per[k] and any(f.kind == k for f in d.conf.figures)), None)
+        if k is None:
+            return cannot(d, 'kinds', 'no kind with a lit dot: nothing to plant with')
+        a = next(q for q in range(1, 8) if q != d.conf.figures[[f.kind for f in d.conf.figures].index(k)].colour & 7)
+        per, ground, d.conf.beside = {k: collections.Counter({a: 100})}, collections.Counter({a ^ 7: 100}), {}
+    common, own, wrong, shared = ground.most_common(1)[0][0] if ground else None, [], [], []
     given = {f.kind: f.colour for f in d.conf.figures}
     for k, c in sorted(per.items()):
         total = sum(c.values())
@@ -988,11 +994,19 @@ def step_kinds(d, plant):
             continue
         a, n = c.most_common(1)[0]
         d.detail('kinds', k, total, [(hex(q), round(100 * v / total)) for q, v in c.most_common(3)])
-        if a != common and n >= .9 * total:
+        near = getattr(d.conf, 'beside', {}).get(k, {})
+        if near.get(True, 0) > near.get(False, 0):       # the scenery beside it has that colour: a room of one ink
+            d.detail('kinds', k, 'the scenery beside it is %s too in %d of %d pictures' % (COLOURS[a & 7], near[True], sum(near.values())))
+            if a != common and n >= .9 * total:
+                shared.append(k)
+        elif a != common and n >= .9 * total:
             own.append('%s: %s (%d %%)' % (k, COLOURS[a & 7], 100 * n // total))
             if k in given and given[k] & 7 != a & 7:
                 wrong.append('%s is %s in the original, %s in the design' % (k, COLOURS[a & 7], COLOURS[given[k] & 7]))
     text = '%d kinds; a colour of their own (the design must give them this one): %s' % (len(per), ', '.join(own) or 'none')
+    text += '; in the colour of the scenery beside them: ' + ', '.join(shared) if shared else ''
+    if plant:
+        return planted(d, 'kinds', wrong, '; '.join(wrong))
     return d.say(not wrong, 'kinds', text + (' -> ' + '; '.join(wrong) if wrong else ''))
 
 
@@ -1001,6 +1015,12 @@ def step_sheet(d, plant):
     it, ims, labels = d.conf.identities(), [], []
     if not it:
         return cannot(d, 'sheet', 'the design has no figures')
+    if plant:                                            # the first picture that is not black, with nothing in it
+        dark = {n for f in getattr(d.conf, 'figures', ()) if f.black for n in f.names}
+        k = next((k for k, q in enumerate(it) if (np.asarray(q[1]) == 1).any() and q[0].split(' ', 1)[-1] not in dark), None)
+        if k is None:
+            return cannot(d, 'sheet', 'every picture is black: nothing to plant with')
+        it = [q if i != k else (q[0], np.zeros_like(np.asarray(q[1]))) + tuple(q[2:]) for i, q in enumerate(it)]
     empty, black = [], {q for f in getattr(d.conf, 'figures', ()) if f.black for a, n in zip(f.at, f.names) for q in (n, '%X %s' % (a, n))}
     for label, ink, body, col, *_ in it:
         P = np.zeros(ink.shape + (3,), np.uint8) + np.array([70, 70, 110], np.uint8)
@@ -1010,6 +1030,8 @@ def step_sheet(d, plant):
         labels.append(label)
         if not (np.asarray(ink) == 1).any() and label not in black:
             empty.append(label)
+    if plant:
+        return planted(d, 'sheet', it[k][0] in empty, 'picture %s emptied' % it[k][0])
     d.sheet(ims, 8, 'identity.png', labels, least=150)
     if empty:
         return cannot(d, 'sheet', '%d pictures; no lit dot in %s: a wrong address or format, or made in play -> identity.png' % (len(it), short(empty, 6)))

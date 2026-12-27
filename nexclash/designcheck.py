@@ -251,7 +251,7 @@ def _play(folder, name, ram, frames, registers, held=None, state=()):
     return out
 
 
-def made_up(folder, frames=40):
+def made_up(folder, frames=40, name='made_up', colours=None):
     """The program, played for some frames into a recording -> (its path, {instruction number of a block: address})"""
     from skoolkit.z80 import Assembler
     ram, at = bytearray(49152), {}
@@ -269,8 +269,8 @@ def made_up(folder, frames=40):
     for k, shape in enumerate(([0x0F, 0xF0], [0x3F, 0xFC], [0x7E, 0x3C])):     # the third stands behind the two the program draws
         put(0x9400 + 64 * k, shape * 16)
         put(0x9420 + 64 * k, [~v & 255 & ~(v << 1) for v in shape] * 16)
-    put(0x5800, ([0x38] * 12 + [0x47] * 2 + [0x38] * 18) * 2 + [0x38] * 704)
-    return _play(folder, 'made_up', ram, frames, ['pc=32768', 'sp=65000']), at
+    put(0x5800, (colours or [0x38] * 12 + [0x47] * 2 + [0x38] * 18) * 2 + [0x38] * 704)
+    return _play(folder, name, ram, frames, ['pc=32768', 'sp=65000']), at
 
 
 def design_of(at):
@@ -313,7 +313,7 @@ def selfcheck():
         quiet.update(folder=folder, rec=rec, design=design_of(at))
         for s in ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours', 'proof', 'faults', 'exits', 'rcount', 'changes', 'keys', 'find'):
             want('%s, right design' % s, ask(s), 'OK')
-        for s in ('names', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes'):
+        for s in ('names', 'sheet', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes', 'kinds'):
             got = ask(s, plant=True)
             if got[0] != 'OK' or 'CAUGHT' not in got[1][-1][2]:
                 bad.append('designcheck: %s: planted fault not caught: %s' % (s, got[1]))
@@ -598,6 +598,10 @@ def _holes_check(folder, design, rec, at):
     one = designfile.Design(design, [rec], folder).figures[0]
     if (same[0] != same[1]).any() or any((np.asarray(a) != np.asarray(b)[:, ::-1]).any() for a, b in zip(one.decode(m.view(), 0x4000), one.turned().decode(m.view(), 0x4000))):
         bad.append('designfile: a buffer laid out like the screen, or a picture turned left to right')
+    room = made_up(folder, 40, 'room', [0x3D] * 7 + [0x3C] * 11 + [0x3D] * 14)[0]     # the guard stands in a room of green ink, most scenery is cyan
+    alone = made_up(folder, 40, 'alone', [0x3D] * 12 + [0x3C] * 2 + [0x3D] * 18)[0]
+    want('kinds, a guard in its room\'s ink', ask('kinds', room)['kinds'], True, 'beside them: guard')
+    want('kinds, a guard in an ink of its own', ask('kinds', alone)['kinds'], False, 'guard is green')
     dark = [dict(design['figures'][0], name='dark', picture='0xB200')]
     for black, ok in ((False, None), (True, True)):
         want('sheet, a black picture', ask('sheet', figures=design['figures'] + [dict(dark[0], black=black)])['sheet'], ok, 'pictures')
