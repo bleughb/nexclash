@@ -67,7 +67,7 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 - A piece without a known picture is drawn by the game as before and counted; the verify fails when the count is not 0.
 
 ## Pacing measurement
-- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for the waits), first 9,000 frames: a window 0.999 times the original's speed over 3,388 windows; single windows 0.47 to 1.8, as a wiped picture or a costly window is paid back by the next ones.
+- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for the waits), first 9,000 frames: a window 1.0004 times the original's speed over 3,388 windows, never more than 94,000 T behind in all; single windows 0.47 to 1.83, as a wiped picture or a costly window is paid back by the next ones.
 - The original's plotting takes 33,800 T in a median window and 107,200 T in the busiest; the hooks' own work is about 12,000 T and 25,000 T.
 
 ## Dependency investigation
