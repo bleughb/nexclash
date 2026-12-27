@@ -4,7 +4,7 @@ Four checks a patch author runs on a BUILD in headless JNext, with the original 
 what the differential verifiers cannot see: a freeze after minutes of play, a slower game, a picture that
 is wrong between two frame ends, figures that look wrong. Each one warns and never refuses, and prints a
 result block (`<out>/RESULT.txt`) that games/<game>.md and the proof record quote. They are for going
-forward : run them on new builds; published games are not re-checked unless the owner
+forward: run them on new builds; published games are not re-checked unless the owner
 picks one. Game facts come in as arguments and a profile; nothing in them knows a game.
 
 ## Setup
