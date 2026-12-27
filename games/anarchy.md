@@ -60,6 +60,8 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 334 whole handlers ran on both machines from the same states: all memory equal but the made cells' own list, rows and shapes. So nothing the game decides reads a made cell of a figure.
 
 ## Lessons
+- [local: a burst's made cell over a block stays while a figure stands in it] failed: the original draws the figure there and marks the cell; the build drew nothing and set no mark, so its copy routine freed the cell, hid the figure and took less time and R. The build now sets the mark.
+- [local: three figures cut anew in one pass of this game] failed: the time counted for cutting was 700 T too high, so a pass with no wait left to absorb it came out shorter than the original's. Lowered from 3,000 to 2,800 T.
 - [local: the original can leave a stale cell after a column wipe] failed: a column of a new part of the room is copied while the interrupt frees a made cell in it; the original's screen keeps a piece of a figure that its room no longer holds. The check accepts that cell only while the build shows exactly the room.
 - [local: a burst over a block frees its cell in the copy routine] failed: the copy's own routine frees cells no figure stands in, and a block comes back beside a figure with its outline already over it. The figures are cut again behind that routine.
 - [local: the verifier compares only some stretches of this recording] failed: the build's hooks did not run where nothing was compared, so a new room was judged with stale made cells (R and time wrong). A wipe or cleared page now runs on the build there too.
@@ -87,4 +89,4 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 ## Stage log
 - 2026-12-27 stage A1 (design checked over the whole recording).
 - 2026-12-27 stage B1 (engine, hooks, verifier, unit cases, planted faults).
-- 2026-12-28 B1 repairs after the whole replay: cut again when a freed cell is a block; verifier keeps the build's state between compared stretches and judges stale cells.
+- 2026-12-28 B1 repairs after the whole replay: cut again when a freed cell is a block; verifier keeps the build's state between compared stretches and judges stale cells. The same day: a figure holds a burst's made cell; time counted for a cut lowered.

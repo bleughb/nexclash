@@ -1007,6 +1007,17 @@ def unit_tests(patch, states, records, few=False):
                     _made_in_the_build_too(b)
                 b.go('sprite.upload')
             done('a block comes back beside a figure', b)
+        for p in lying[:2]:                                     # a burst's cell under a figure stays made as long as the figure stands there
+            b.floor([0] * CELLS)
+            b.clear()
+            b.put(0, p, 120, 80)                                                                            # not-address: dots
+            for k in range(3):
+                b.go('compose.begin')
+                if not k:
+                    _made_over(b, range(CELLS), BLOCK_CODE)
+                    _made_in_the_build_too(b)
+                b.go('sprite.upload')
+            done('a made cell under a figure', b)
         for name, got in _left_over_cases():
             c['cases'] += 1
             if not got:
@@ -1098,6 +1109,7 @@ def negative_patches():
             ('see-through insides', Patch(change=swap(2, 0))),
             ('a block come back is not cut for', y('neg_settle', b'\xC9')),                              # not-address: RET
             ('made cells are not forgotten with the page', y('neg_off', bytes(6))),
+            ('a figure does not hold a made cell', y('neg_mark', bytes(2))),
             ('the player in another colour', y(('colours', 2), rgb9(6)))]
 
 

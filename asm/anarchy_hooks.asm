@@ -27,6 +27,7 @@ ATTR    EQU 0x58                ; not-address: high byte of the colour cells
 GUARD   EQU 222                 ; not-address: from this line to 249 no figure is begun: the interrupt comes at 248
 BLOCK   EQU 0x0C                ; not-address: cell codes from here to PANEL stand in front
 PANEL   EQU 0x2A                ; not-address: codes above it are made cells
+MARKS   EQU 0xE700              ; not-address: the made cells' list, 16 bytes a code; byte 4: a figure stands in it
 ; an entry: shown half then waiting half, 8 bytes each
 ON      EQU 0
 PIC     EQU 1
@@ -39,7 +40,7 @@ COST_BEGIN EQU 370
 COST_LATCH EQU 1500
 COST_CELL  EQU 26
 COST_MAKE  EQU 1150            ; patterns copied
-COST_CUT   EQU 3000            ; patterns cut
+COST_CUT   EQU 2800            ; patterns cut (measured: 3,780 T a latch in the middle case, 1,500 of them the latch's)
 
         ORG ORGP
 code:
@@ -249,7 +250,21 @@ times:  ld a,(iy+6)             ; row
         ld hl,38 + 363 + 458 + 29
         ld a,5 + 46 + 77 + 4
         jr .sum
-.made:  push hl
+; a cell the build has made (a burst's): the original's mark that a figure stands in it, or the copy frees it under the figure
+.made:  jr z,.nomark            ; the panel's code has no list entry
+        push hl
+        ld l,a
+        and 0x0F
+        add a,MARKS >> 8
+        ld h,a
+        ld a,l
+        and 0xF0
+        or 4
+        ld l,a
+.neg_mark:
+        ld (hl),0xFF
+        pop hl
+.nomark: push hl
         call stampat
 .made2: ld a,(v_pass)
         ld (hl),a
@@ -288,7 +303,7 @@ times:  ld a,(iy+6)             ; row
         ld e,a
         exx
         dec c
-        jr nz,.col
+        jp nz,.col
         exx
         ld (v_t),bc
         ld a,e
@@ -1156,6 +1171,7 @@ neg_hide EQU hide.neg_hide
 neg_recut EQU recut.neg_recut
 neg_b   EQU h_begin.neg_b
 neg_off EQU off.neg_off
+neg_mark EQU times.neg_mark
 neg_settle EQU h_settle.neg_settle
 neg_guard EQU again.neg_guard
         ASSERT code_end <= ORGP + 0x2000
