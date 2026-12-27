@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 rebuilt on 2026-12-28 to the painting contract (no counted check used since). Inputs: scuba_dive.z80 (md5 dc4eddc8be7dcf06ad45f5ab9a317c2c), scuba_dive.rzx (md5 23b12f7877e8ed621f0899d78db9e9af, 135,497 frames). Start with: the whole verify, looppace, precheck --verify, emulator pictures and speed test, then the B2 check.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: scuba_dive.z80 (reference repository) and its recording.
 
 ## Snapshot and start (0b)
 48K; PC 57 (0x0039); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 1. Plain: scuba_dive.nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (33 bytes the game reads there, first 0x5B05); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -121,3 +121,4 @@ Moving figures: likely (pixel memory redrawn through 99% of 300 s, 4+ frames a s
 - 2026-12-22 stage B1 (hooks, engine, sites table, booting builds).
 - 2026-12-22 stage B2 (first build; two failed checks).
 - 2026-12-28 stage B2 (engine rebuilt: ready-made paintable pictures, octopus a sprite, fixed colours and order).
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
