@@ -551,7 +551,7 @@ def figure_image(lib, mem, ix):
     px.update(lib.pix[NPIC + p if rec[0] & 1 else p])
     s, line = INK8[rec[14] & 7], LINE8[rec[14] & 7]
     rgb = {BODY: s, INSIDE: line, OUTLINE: line, SOCKS: INK8[rec[15] & 7]}
-    return yb, {(x0 + x, yb + y): (v, rgb[v]) for (x, y), v in px.items()}, (p, x0)
+    return yb, {(x0 + x, yb + y): (v, rgb[v]) for (x, y), v in px.items()}, (p, x0, mem[ix + 5] | mem[ix + 6] << 8)
 
 
 def small_image(mem, scr, gfx, rows, shadow):
@@ -637,13 +637,16 @@ def bare_figures(model, ns):
 
 
 def split_dives(model):
-    """1 when a diving keeper's two halves do not lie side by side (the outline is drawn for the two together)."""
+    """1 when a diving keeper's two halves do not lie side by side (the outline is drawn for the two together). Judged by the
+    places the game's own records held when each half was drawn: the game may draw one half a pass before the other while the
+    pitch scrolls, and then its own screen, like the sprites, holds them a scroll step apart for that pass. Where each half's
+    sprites then stand is judged against the game's own dots."""
     b = model.get(16)
     if not b or not b[1] or b[2][0] < NLEGS:       # an empty half may stand anywhere
         return 0
-    p, x = b[2]
+    p, _, x = b[2]
     mates = [v for k, v in model.items() if k < 16 and v[1] and v[2][0] == p ^ 1]
-    return int(not any(v[0] == b[0] and v[2][1] - x == (16 if v[2][0] & 1 else -16) for v in mates)) if mates else 0
+    return int(not any(v[0] == b[0] and v[2][2] - x == (16 if v[2][0] & 1 else -16) for v in mates)) if mates else 0
 
 
 # ---- verify ---------------------------------------------------------------------------------------------------------------
@@ -665,7 +668,9 @@ class Checker:
         self.states, self.model, self.hits = [], {}, collections.Counter()
         self.frame, self.fr, self.pace = 0, collections.Counter(), collections.defaultdict(list)
         self.o = self.b = 0                     # running totals of the hook sites' T, original and build
-        self.marks = []                         # settled() at every MARK_EVERY-th pass
+        self.marks = []                         # settled() and the cell paints at every MARK_EVERY-th pass
+        self.cells = {a for a in patch.stores if CELL_LO <= a < CELL_HI}    # the original's cell stores, watched in its run
+        self.paint = {}                         # square outside the view -> (what its last cell paint left, what it covered)
         self.drawn = set()                      # figures drawn since the last commit
 
     def fail(self, k, info=()):
@@ -675,7 +680,16 @@ class Checker:
         if self.enough and sum(v for n, v in self.c.items() if n.endswith('!')) >= self.enough:
             raise Enough
 
+    def painted(self, sim):
+        """The original's cell paint about to store: A into (HL); remembered for the squares outside the playing view."""
+        a = sim.registers[6] << 8 | sim.registers[7]
+        if hwaddr.ATTR <= a < SCREEN_END:
+            note_paint(self.paint, (a - hwaddr.ATTR) // 32, (a - hwaddr.ATTR) % 32, sim.memory[a], sim.registers[0])   # not-address: 32 squares a row
+
     def on_pc(self, pc, sim):
+        if pc in self.cells:
+            self.painted(sim)
+            return
         self.hits[pc] += 1
         if pc in INTERIORS:
             return
@@ -711,7 +725,7 @@ class Checker:
             self.drawn.clear()
             c['passes'] += 1
             if not c['passes'] % MARK_EVERY:
-                self.marks.append(settled(self.patch, mem))
+                self.marks.append(settled(self.patch, mem) + (dict(self.paint),))
             bare = bare_figures(model, ns)
             c['figures shown'] += len(model)
             if bare:
@@ -754,21 +768,37 @@ def stores_of(patch):
 
 def settled(patch, mem):
     """At a commit -> (digest of what must be the same with and without the figures' screen stores: all RAM above the screen but
-    the stores themselves and the dead stack, and paper and brightness of every square; the squares outside the playing view;
-    the figures' inks)."""
+    the stores themselves and the dead stack, and paper and brightness of every square; the squares outside the playing view)."""
     m = bytearray(mem)
     for a in patch.stores:
         m[a] = 0
     m[STACK_TOP - MAX_CLEARANCE:STACK_TOP] = bytes(MAX_CLEARANCE)
     outside = m[hwaddr.ATTR:hwaddr.ATTR + 32 * VIEW_ROWS[0]] + m[hwaddr.ATTR + 32 * VIEW_ROWS[-1] + 32:SCREEN_END]      # not-address: 32 squares a row
-    inks = {m[RECS + REC * k + n] & 7 for k in range(NFIG) for n in (14, 15)}
-    return hashlib.md5(m[SCREEN_END:] + bytes(v & 0xF8 for v in m[hwaddr.ATTR:SCREEN_END])).digest(), bytes(outside), inks
+    return hashlib.md5(m[SCREEN_END:] + bytes(v & 0xF8 for v in m[hwaddr.ATTR:SCREEN_END])).digest(), bytes(outside)
+
+
+def note_paint(paint, row, col, held, new):
+    """One cell paint of the original on a square outside the view (the crowd rows above it, the score line below), into paint:
+    {index in settled()'s outside squares: (the value the paint left, the game's own value it covered)}."""
+    if row in VIEW_ROWS:
+        return
+    i = 32 * (row if row < VIEW_ROWS[0] else row - len(VIEW_ROWS)) + col        # not-address: 32 squares a row
+    last, covered = paint.get(i, (None, None))
+    paint[i] = new, covered if held == last else held
+
+
+def crowd_wrong(was, now, paint):
+    """Squares outside the view that the build has wrong: was (original's) and now (build's) differ, except where the original's
+    own cell paint spoilt the square (it still holds what the paint left) and the build holds the value the paint covered."""
+    return sum(1 for i, (v, w) in enumerate(zip(was, now)) if v != w and paint.get(i) != (v, w))
 
 
 def squares(patch, rzx_path, marks, stop=None):
     """The build's own screen: the recording played with only the build's blanked stores (a NOP is one fetch like the store it
     replaces, so the recording stays in step). At every pass each square of the playing view must hold the pitch's own ink, and
-    everything else must be as in the original run (marks), crowd, clock and score included: the game never reads a figure's dot or colour back. -> Counter"""
+    everything else must be as in the original run (marks), crowd, clock and score included: the game never reads a figure's dot or
+    colour back. Outside the view the original's cell paint also reaches the crowd (a player near the top) and leaves it spoilt;
+    there the build must hold the crowd's own colours (crowd_wrong). -> Counter"""
     from . import rzx as RZ
     c, st = collections.Counter(), {'frame': 0}
     blank = stores_of(patch)
@@ -787,8 +817,8 @@ def squares(patch, rzx_path, marks, stop=None):
             was, now = marks[n // MARK_EVERY - 1], settled(patch, mem)
             if now[0] != was[0]:
                 c['the game reads a blanked dot or colour back!'] += 1
-            # outside the view only a square a figure had coloured in the original may differ
-            c['crowd or score squares changed!'] += sum(1 for v, w in zip(was[1], now[1]) if v != w and v & 7 not in was[2])
+            c['crowd or score squares changed!'] += crowd_wrong(was[1], now[1], was[2])
+            c['crowd squares the original spoils, kept whole'] += sum(1 for v, w in zip(was[1], now[1]) if v != w)
 
     def frame_end(sim):
         if not st['frame']:
@@ -819,7 +849,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, enough=0):
     k = Checker(patch, collect, enough)
     c, ns, hits = k.c, k.ns, k.hits
     try:
-        fc, err = RZ.trace(rzx_path, PCS, k.on_pc, stop=stop, on_frame_end=k.frame_end)
+        fc, err = RZ.trace(rzx_path, PCS | k.cells, k.on_pc, stop=stop, on_frame_end=k.frame_end)
     except Enough:
         fc, err = k.frame, None
     if err:
@@ -865,10 +895,45 @@ def unit_tests(patch, states, neg=None):
                 fl.append('sprite pixels differ from the figures')
             for k in fl:
                 c['%s at speed %d: %s!' % (kind, speed, k[0] if isinstance(k, tuple) else k)] += 1
+    crowd_cases(c)
+    dive_cases(c)
     draws, shows = ([v for v in states if v[0] == kind] for kind in 'pc')
     if draws and shows:
         picture_cases(patch, draws[-1], shows[-1], c, alt, Sim)
     return c
+
+
+def dive_cases(c):
+    """The rule for a diving keeper's halves: what it allows, and planted faults it must count."""
+    p, x, y = NLEGS, 500, 103                   # not-address: the first dive's left half, a place
+    half = lambda pic, at, row, seen: (row, {(seen, row): (BODY, 0)}, (pic, seen, at))
+    for name, mate, want in (('side by side', half(p + 1, x + 16, y, 116), 0),
+                             ('a half drawn a scroll step later', half(p + 1, x + 16, y, 118), 0),
+                             ('the halves apart in the game\'s places', half(p + 1, x + 18, y, 118), 1),
+                             ('the halves swapped', half(p + 1, x - 16, y, 84), 1),
+                             ('the halves on different rows', half(p + 1, x + 16, y - 3, 116), 1)):
+        c['cases'] += 1
+        if split_dives({16: half(p, x, y, 100), 0: mate}) != want:
+            c['dive rule: %s!' % name] += 1
+
+
+def crowd_cases(c):
+    """The rule for the squares outside the view: what it allows, and planted faults it must count."""
+    paint, crowd, spoilt, i = {}, 0x47, 0x40, 32 * 2 + 15       # not-address: white on black, black on black; row 2
+    note_paint(paint, 2, 15, crowd, spoilt)
+    note_paint(paint, 2, 15, spoilt, spoilt)                    # painted again: it still covers the crowd's value
+    note_paint(paint, VIEW_ROWS[0], 0, crowd, spoilt)           # inside the view: not kept
+    n = 32 * (24 - len(VIEW_ROWS))                              # not-address: 24 rows of 32 squares
+    was, good = bytearray([crowd]) * n, bytearray([crowd]) * n
+    was[i] = spoilt
+    bad_painted, bad_other = bytearray(good), bytearray(good)
+    bad_painted[i] = 0x42                                       # not-address: the build left a player's ink there
+    bad_other[i + 1] = spoilt                                   # the build blanked a square the game never painted
+    for name, now, want in (('the crowd kept whole', good, 0), ('a figure colour in a crowd square', bad_painted, 1),
+                            ('a crowd square the original never painted', bad_other, 1)):
+        c['cases'] += 1
+        if crowd_wrong(was, now, paint) != want or len(paint) != 1:
+            c['crowd rule: %s!' % name] += 1
 
 
 def picture_cases(patch, draw, show, c, alt, Sim):

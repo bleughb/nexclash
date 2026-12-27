@@ -14,5 +14,37 @@
    "units_total": null,
    "until": null
   }
+ ],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "A0",
+   "stop": "notes form: games/GAME.md"
+  },
+  {
+   "n": 2,
+   "stage": "B2",
+   "stop": "build: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "TypeError: unsupported operand type for //"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "missing line: Automap"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "build: GAME.nex a20abec0, GAME.nex 542e2e2a"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "notes figure lines"
+  }
  ]
 }
