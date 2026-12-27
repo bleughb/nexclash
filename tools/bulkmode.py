@@ -1169,6 +1169,22 @@ def _own_line(shot, part, sp):
             and bool(rim) and sum(at(p) != at(q) for p, q in rim) >= OWN_LINE * len(rim)) and ('mask' if hid else True)
 
 
+def _as_the_original(shot, part, sp):
+    """At this moment the original's own picture has every pixel of the figure's line, corner dots and all, in the line's colour, and most of the
+    line stands out from the ground there: the build added nothing that can be seen. Every pixel, where _own_line() asks for most; so less of the
+    outer side need show another colour (scenery of the line's colour beside it). This moment only: it says nothing of the figure elsewhere."""
+    from nexclash import figsplit
+    if not shot or not comparable(shot) or not shot.get('before_pic') or not sp.line:
+        return False
+    pic, std, front = shot['before_pic'], _std(), shot.get('layer') or part
+    at = lambda p: colour_class(tuple(pic[(p[1] * 256 + p[0]) * 3:(p[1] * 256 + p[0]) * 3 + 3]), std)        # noqa: E731
+    line = [p for p in sp.line if _on(p)]
+    if len(line) < INK_LEAST or any(front.get(p) != part[p] or at(p) != colour_class(tuple(part[p]), std) for p in line):
+        return False
+    rim = [at(q) != at(p) for p in line for q in figsplit._near([p], figsplit.N4) if q not in part and _on(q)]
+    return 2 * sum(rim) > len(rim)
+
+
 def _own_rims(part, sp):
     """Every outline colour is the colour of what it stands round (most of its pixels have it inside, within 3 pixels): two figures
     that touch, each with a rim in its own colour, not one outline in two."""
@@ -1266,6 +1282,8 @@ def outline_problems(layer, shot=None, own=None):
             s = figsplit.Split('unsure', part, 'a line with corners that the original has too: drawn by the game, or its mask\'s surround (then up, down, left, right only)')
         elif is_ is True:
             s = figsplit.Split('own', part, 'the line round it is the game\'s own')
+        elif s.kind == 'outline' and s.diagonal and not s.thick and _as_the_original(shot, part, s):
+            s = figsplit.Split('own', part, 'the original shows the whole line here, corner dots and all')
         each = [{part[p] for p in s.line if n in who.get(p, ())} for n in {n for p in part for n in who.get(p, ())}]
         if len(s.colours) > 1 and (each and not any(len(c) > 1 for c in each) or _own_rims(part, s)):       # one colour a sprite: two figures side by side?
             s.kind, s.why, s.colours = 'unsure', 'the outline has another colour in each sprite: one figure, or two side by side', frozenset()
@@ -5365,6 +5383,15 @@ def selfcheck():
     want(isinstance(shown_layer(stap), Layer2Layer) and len(shown_layer(stap)) == 41
          and shown_layer(SpriteTap(None, None)) == {} and shown_layer(tap) == tap.layer(),
          'shown_layer: Layer 2 fallback %r, sprite build %r' % (len(shown_layer(stap)), len(shown_layer(tap))))
+    # a line the original's picture has whole, corner dots and all, is no outline of the build's; not on ground of the line's colour, nor with one
+    # corner dot more than the original has, nor where the original has a dot of it in another colour
+    got = []
+    lawn, least = bytes(6144) + bytes([0x20]) * 768, min(n8 - line4)                                      # green paper
+    for ground, orig in ((lawn, diag), (bytes(6912), diag), (lawn, {p_: c_ for p_, c_ in diag.items() if p_ != least}), (lawn, diag | {min(line4): (255, 0, 0)})):
+        view_ = lambda: looksbs.ula_picture(ground)      # noqa: E731 - draw_layer() draws into it
+        sh_ = dict(before_scr=ground, after_scr=ground, comparable=True, layer=diag, before_pic=looksbs.draw_layer(view_(), orig), after_pic=looksbs.draw_layer(view_(), diag))
+        got.append(bool([1 for k_, _, _ in outline_problems(diag, sh_, {}) if k_ == 'diagonal']))
+    want(got == [False, True, True, True], 'a line the original has whole: %r' % got)
     # two Layer 2 figures that touch round one dot of the ground: one figure with a hole, as before, until the engine names the entries of
     # each kind; then a gap between two, no fault. A hole in one of them stays a fault, and an entry no kind has names nothing
     pg2 = {n: bytearray([0xE3]) * 8192 for n in range(16, 22)}
