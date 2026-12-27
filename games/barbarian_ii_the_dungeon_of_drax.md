@@ -13,7 +13,7 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, both .ne
 ## Suitability and coverage (stage 0)
 Moving figures: yes (preview: the barbarian and several creatures walk over a banded background; all figure pixels are black ink). Survey clash: CLEAR, 1.0% of frames, so the gain is colour and sprites or the smooth-view route.
 GATE: CHECK - 1 CALL site never reached (attribute writer 0x6368).
-- Open call 40714 -> 25448 (0x9F0A -> 0x6368): none. attribute-only: draws no pixels; machine search did not reach it (nearest code run 13 bytes away at 0x9EFD). Disposition: not yet (stage B1)
+- Open call 40714 -> 25448 (0x9F0A -> 0x6368): none. attribute-only: draws no pixels; machine search did not reach it (nearest code run 13 bytes away at 0x9EFD). Disposition: own-site: local.blacken (the hook stands at the routine itself, 0x6368, so every one of its callers is covered; 98 runs of it in the recording compared)
 - Machine-played calls: 1 (recording: aim.rzx, played_by machine; listed in survey/open_calls.json; a person's recording upgrades them)
 - Decision: suitable
 
@@ -40,7 +40,7 @@ GATE: CHECK - 1 CALL site never reached (attribute writer 0x6368).
 - Left edge: a strip whose place is left of the world's column 0 (byte 0xFB-0x80 after the subtraction) is dropped whole by the original: 232 pictures. The build clears those 8 lines in the patterns it sends.
 - Who is who: creature of the room by the pointer 0x9C0F: level 1 0xF749 dinosaur, 0xF852 savage, 0xF942 bird, 0xFA06 ape, 0xFAC4 vulture, 0xFB78 lizard; level 2 0xF823 beast, 0xF93C swordsman, 0xFA2B hunchback, 0xFAE7 grub, 0xFBAE mushroom, 0xFC8C scorpion; level 3 0xF407 pit monster, 0xF4DC fat man, 0xF5D3 crawler, 0xF698 snake, 0xF756 eye, 0xF834 dwarf; level 4 0xF6DD claw beast, 0xF7B8 demon, 0xF8DF Drax. Pictures 1-7 of levels 1-3 are the puff of smoke.
 - Routine 0xAA43: screen copier. Evidence: 0xAA57 LD (BC),A
-- Routine 0xA62C: back buffer writer. Evidence: 0xA7B0 LDI
+- Routine 0xA62C: figure plotter. Evidence: 0xA7B0 LDI
 - Routine 0x6368: attribute writer. Evidence: 0x6373 LDIR
 - Routine 0x618A: character printer. Evidence: 0x61BF LD (DE),A
 - Chosen: patch.display-atomic-switch (hook.updates_visible_image true: 0xAA57 LD (BC),A writes the shown screen); patch.pace-limiter (hook.faster_than_original true: the copy 0xAA43 runs at 28 MHz, 0x9E3C CP 7 keeps the pass). Rejected: patch.scratch-redirect (not needed: the game's own 0xA9E7 gives the clean table back; 0xAA0D LD (DE),A); patch.xor-shadow and patch.xor-overlay-keep-ula (mask and ink, no XOR); patch.preserve-r (no LD A,R in play, but R is given back all the same).
@@ -57,14 +57,14 @@ GATE: CHECK - 1 CALL site never reached (attribute writer 0x6368).
 - Hook memory: hook page in slot 1, lists and tiles in slot 0 while hook 1 runs; the ROM stands there else, because the texts read their letters from 0x3C00.
 - Memory scan: 0xB4FB-0xB6FF (zeros): not used and not written in the whole recording, nor in 40 runs of forced play: 88 bytes for the start-up tail, 59 for the stubs and the veneer. 0x6005 is not free.
 - Reads its own picture: no: the whole recording with the figures kept off the screen: all memory equal at all 7,652 passes but dead bytes under the stack (0xBFF5-0xBFF9, what the interrupt pushed).
-- Build's own bytes: three at 0x9E47, three at 0x6368, 59 stub bytes from 0xB553, and the operand at 0xBDBE while hook 1 runs; nothing reads them.
+- Build's own bytes: 0xBDBE-0xBDBF: written by 0xB553-0xB571; read by 0xBDBD-0xBDBD: the operand of the interrupt vector's JP, the build's only while hook 1 runs and the game's own again behind it
 - Nearest finished game: Bounder and City Connection (one hook at the copy, figures from the game's records). Different here: the game itself takes the figures out of the picture (0xA9E7), so no plotter is changed.
 - Default 1: met: hero, creatures and effects are sprites, solid.
 - Default 2: met: scenery, panels, heads, texts, torches, pools, things on the floor stay on the ULA.
 - Default 3: met: the records' order: hero, creature in front of him, effect in front of both.
 - Default 4: met: one fixed colour a kind, taken from colours the game shows and other than the ground of its level: man and princess dark white; dinosaur, vulture, demon yellow; ape, claw beast bright yellow; savage, lizard cyan; bird bright cyan; beast, grub, scorpion, pit monster, crawler, snake magenta; mushroom, hunchback, swordsman, fat man, dwarf, Drax bright magenta; eye and smoke bright white; blood bright red; fire bright yellow; a head or hand that flies off has its owner's colour (0x9C0F). Provisional. One table, no hook knows a colour.
 - Default 5: met: see Hide and Event.
-- Player colour: chosen ink 7, bright 0: the hero has no colour of his own (his fill is the level's ink, magenta on level 1, cyan and yellow later); dark white with his own black lines reads on every level
+- Player colour: dark white: the hero has no colour of his own (his fill is the level's ink, magenta on level 1, cyan and yellow later); dark white with his own black lines reads on every level
 - Player figure: frame 1310, 168,91-207,150: records 0 to 9, the box is his picture
 - Figure outline: mask: 1 pixel, black, above, below, left and right of the ink; one outline round all strips of a figure. Every picture's tiles hold the margin, outlined or not. NXC option `No figure outlines`, off
 - Holes: mask 1: open: what lies between legs and inside claws stays scenery; enclosed spots of up to 10 dots are black
@@ -122,6 +122,7 @@ GATE: CHECK - 1 CALL site never reached (attribute writer 0x6368).
 - [kb lesson.7ffd-write-maps-rom-over-slot-1] failed: the design put the hook's pages into slots 0 and 1 with interrupts on and missed that the handler's 7FFD write takes them away; found at B1 before the first run by reading the handler.
 - [local: a rule that scans and changes one array at once] failed: the shadow's dots were thinned while they were being counted, so a turned picture got another look than its mirror image; counting first and thinning after cured it. The dot-for-dot layer check showed it in the first 105 frames.
 - [local: found by the whole recording, not by made-up cases] failed: a creature far outside the view (its place kept in cells, up to 127 away) would come in again at the other side, because a sprite's place is 9 bits; such tiles are left out now and the unit cases hold two such places.
+- [local: the test's own fault, seen in one clash of random numbers] failed: 13 of 7,560 views differed because two made-up interrupts fell into each other, which a machine cannot do (a frame lies between them): the handler keeps one bank only. The original's own picture was wrong too: the sign to look at the test first.
 - [local: the interrupt test belongs to this handler, others differ] worked: two interrupts at any instruction in both runs of the differential test proved the veneer; without it the hook never comes back.
 
 - [local: this game's own undo routine, others have none] worked: a game that composes in spare cells and repoints a table has its own undo routine; calling that before the copy gives clean scenery without touching the plotter, and a second call does no harm.

@@ -30,23 +30,23 @@ SPAN    EQU 660                                 ; not-address: lines the origina
 e_view: push hl
         push de
         ld hl,isr
-        ld (SITE_LOCAL_ISR_OPERAND),hl
+        ld (SITE_LOCAL_VECTOR_OPERAND),hl
         nextreg 0x51,PG_HOOK
         jp h_view
 x_view: push hl
-        ld hl,SITE_LOCAL_ISR
-        ld (SITE_LOCAL_ISR_OPERAND),hl
+        ld hl,SITE_LOCAL_HANDLER
+        ld (SITE_LOCAL_VECTOR_OPERAND),hl
         pop hl
         nextreg 0x50,0xFF
         nextreg 0x51,0xFF
         ret
 e_black: nextreg 0x15,0x00
         ld hl,HW_ATTR + 160
-        jp SITE_LOCAL_BLACK_REST
+        jp SITE_LOCAL_REST_OF_BLACK
 isr:    push hl
         ld hl,isr_out
         ex (sp),hl
-        jp SITE_LOCAL_ISR
+        jp SITE_LOCAL_HANDLER
 isr_out: nextreg 0x51,PG_HOOK
 i_slot0: nextreg 0x50,0xFF                      ; operand: the page the hook has in slot 0
         ret

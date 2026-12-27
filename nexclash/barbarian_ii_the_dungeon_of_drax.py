@@ -18,7 +18,7 @@ ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1
 HOOK_PAGE, HERO_PAGE, FOE_PAGE, LIB_PAGE = 26, 27, 29, 32         # not-address: the asm's PG_HOOK, PG_HERO, PG_FOE, PG_LIB
 MOST_PAGE = 95                  # not-address: the last page of a 1 MB Next
 TAIL, TAIL_ROOM = S('local.spare.bytes'), 88        # zeros nothing reads or writes over the whole recording
-HOOKS = (('local.view.copy', 'e_view', 0xCD), ('local.view.black', 'e_black', 0xC3))      # not-address: CALL and JP
+HOOKS = (('local.view.copy', 'e_view', 0xCD), ('local.blacken', 'e_black', 0xC3))      # not-address: CALL and JP
 LEVEL_BANK = {1: 0, 2: 1, 3: 3, 4: 4}               # level -> its bank
 SWAPS = ((5, S('local.table.heropics'), 0, 0x2167), (6, 0xD700, 0x2167, 0x5F8))    # not-address: menu 5: man's place, bank 7 offset, bytes
 
@@ -453,7 +453,7 @@ def boot_check(nex, z80, patch):
 # from the build's lists or tiles: dot for dot, colour for colour. Two interrupts fall into both runs at any place: the handler's
 # paging takes the hook's pages away. The original's own view must be the clean one with the figures' dots on it.
 
-COPY, BLACK = S('local.view.copy'), S('local.view.black')
+COPY, BLACK = S('local.view.copy'), S('local.blacken')
 JOIN = COPY + 3                 # behind the CALL
 CLEANED = COPY + 12             # behind the original's own CALL of 0xA9E7
 PCS = [COPY, BLACK]
@@ -701,7 +701,7 @@ class Pair:
                 if R[26]:
                     R[12] -= 2
                     mem[R[12]], mem[R[12] + 1] = pc & 255, pc >> 8
-                    R[24], R[26] = S('local.isr.vector'), 0
+                    R[24], R[26] = S('local.vector.jump'), 0
                     due, at = (ints.pop() if ints else -1), None
                     continue
             if watch and pc in watch:
@@ -770,7 +770,7 @@ class Pair:
             d[a:a + len(new)] = False
         d[ro[12] - STACK_MAX:ro[12] ] = False    # below the game's SP: nothing lives there
         if pc == COPY:
-            rows, at = _screen_rows(), S('local.view.black')
+            rows, at = _screen_rows(), S('local.blacken')
             s = np.stack([pm[a:a + 32] for a in rows])
             want = self.clean[:, :, :8].transpose(0, 2, 1).reshape(120, 32)
             if (s != want).any():
@@ -823,7 +823,7 @@ class Checker:
         if self.collect and c['states', key] < self.collect:
             c['states', key] += 1
             self.states.append((pc, list(R), bytes(ram), {k: bytes(x) for k, x in banks.items()}, top, line))
-        at = () if place else (self.rnd.randrange(60, 9000), self.rnd.randrange(9000, 16000)) if ints and pc == COPY else (self.rnd.randrange(400),) if ints else ()
+        at = () if place else (self.rnd.randrange(60, 7500), self.rnd.randrange(10000, 16000)) if ints and pc == COPY else (self.rnd.randrange(400),) if ints else ()
         for why in p.event(pc, R, ram, banks, top, line, speed, at, place):
             self.fail(why[0], why[1:])
             if why[0].startswith('patched code'):
@@ -951,7 +951,7 @@ def recolour(nex, cmap):
 def colour_identity(peek):
     """What a paint file's keys mean: the 27 kinds, in the game whose unpatched named code bytes these are."""
     d = hashlib.md5()
-    for k in ('local.isr', 'local.copier', 'local.clean', 'local.compose'):
+    for k in ('local.handler', 'local.copier', 'local.clean', 'local.compose'):
         d.update(bytes(peek(S(k) + i) for i in range(len(T.expected(k)))))
     return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'figure kind: body, inside, outline', 'inputs': d.hexdigest(),
             'geometry': None}

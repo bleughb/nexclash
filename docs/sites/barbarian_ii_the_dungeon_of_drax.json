@@ -11,20 +11,20 @@
    "note": "CALL 0xAA2D in the main loop: the view table to the screen, the figures in it"
   },
   {
-   "name": "local.view.black",
+   "name": "local.blacken",
    "addr": "0x6368",
    "bytes": "21a05811",
    "note": "LD HL,0x58A0: the view is blackened (LDIR of its colours); 8 callers"
   },
   {
-   "name": "local.isr.vector",
+   "name": "local.vector.jump",
    "addr": "0xBDBD",
    "kind": "data",
    "bytes": "c3aaa000",
    "note": "JP 0xA0AA: where the interrupt vector leads; its operand is the hook's while it runs"
   },
   {
-   "name": "local.isr",
+   "name": "local.handler",
    "addr": "0xA0AA",
    "kind": "data",
    "bytes": "d5c5f5e5dde5fde5",
@@ -59,13 +59,13 @@
    "note": "zeros nothing reads or writes over the whole recording: the start-up tail and the hooks' stubs"
   },
   {
-   "name": "local.black.rest",
+   "name": "local.rest.of.black",
    "kind": "value",
    "value": "0x636B",
    "note": "behind LD HL"
   },
   {
-   "name": "local.isr.operand",
+   "name": "local.vector.operand",
    "kind": "value",
    "value": "0xBDBE",
    "note": "the operand of the vector's JP"
