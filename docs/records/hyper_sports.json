@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "hyper_sports_sprites.nex",
-   "md5": "e4b7e51243c9fe0f6595d1429354703c"
+   "md5": "b003b7cecd38f69b0b6e46fda8576425"
   }
  },
  "repro": [],
@@ -124,13 +124,13 @@
     "games/hyper_sports.md#design-rebuilt-2026-12-27"
    ],
    "status": "pass",
-   "build": "e4b7e512"
+   "build": "b003b7ce"
   }
  ],
  "built_from": {
-  "sources": "eeab46fe959ca126",
+  "sources": "cf3fc50871f397e3",
   "outputs": {
-   "sprites": "e4b7e51243c9fe0f6595d1429354703c"
+   "sprites": "b003b7cecd38f69b0b6e46fda8576425"
   }
  }
 }

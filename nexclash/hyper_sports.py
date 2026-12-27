@@ -53,13 +53,13 @@ SITES = {'local.call.swim': ('h_swim', 3), 'local.call.arrow': ('h_arrow', 3), '
          'local.call.target': ('h_targ', 3), 'local.call.target_erase': ('h_targ_e', 3), 'local.call.walker': ('h_walk', 3),
          'local.call.jump': ('h_jump', 3), 'local.call.vault': ('h_vault', 3), 'local.call.horse': ('h_horse', 3),
          'local.call.board': ('h_board', 3), 'local.call.horse2': ('h_horse2', 3), 'local.call.judge': ('h_judge', 3),
-         'local.call.crawl': ('h_crawl', 3), 'local.skeet.done': ('h_skeet', 4), 'local.attr.show': ('h_new', 3),
-         'local.lift.copy': ('h_lift', 3), 'local.call.landed': ('h_stand', 3), 'local.call.ready': ('h_ready', 3),
-         'local.call.setup': ('h_setup', 3), 'local.jp.clear': ('h_clear', 3), 'local.call.clear_vault': ('h_box', 3),
-         'local.call.clear_jump': ('h_box', 3), 'local.call.clear_archery': ('h_box', 3),
+         'local.call.crawl': ('h_crawl', 3), 'local.skeet.done': ('h_skeet', 4), 'local.attr.shown': ('h_new', 4),
+         'local.lift.copy': ('h_lift', 3), 'local.call.landed': ('h_stand', 3), 'local.call.ready': ('h_stand', 3),
+         'local.call.setup': ('h_setup', 3), 'local.call.clear_all': ('h_clear', 3), 'local.call.clear_vault': ('h_box', 3),
+         'local.call.clear_jump': ('h_box', 3), 'local.call.clear_archery': ('h_wipe', 3), 'local.call.clear_skeet': ('h_box', 3),
          'local.call.gone_vault': ('h_gone_v', 3), 'local.call.gone_jump': ('h_gone_j', 3)}
-GONE = {'local.call.gone_vault': (S_VAULT, 'local.jp.wipe'), 'local.call.gone_jump': (S_JUMP, 'local.jump.wipe')}     # slot, routine
-CLEARS = ('local.jp.clear', 'local.call.clear_vault', 'local.call.clear_jump', 'local.call.clear_archery')
+GONE = {'local.call.gone_vault': (S_VAULT, 'local.jp.wipe'), 'local.call.gone_jump': (S_JUMP, 'local.jp.wipe')}     # slot, routine
+CLEARS = ('local.call.clear_all', 'local.call.clear_vault', 'local.call.clear_jump', 'local.call.clear_skeet', 'local.call.clear_archery')
 AT = {S(n): n for n in SITES}
 SHOW = S('local.attr.show')
 INTER = {a + k: a for a, n in AT.items() for k in range(1, SITES[n][1])}
@@ -135,7 +135,7 @@ def _shifts(at, w, rows, n):
 def catalogue(get):
     """-> [(list name, kind, [(graphic, bytes a row, rows)])] in picture-number order: every graphic of the game's own tables."""
     swim = S('local.swim.table')
-    rec = [(_word(get, swim + 4 * i), get(swim + 4 * i + 2), get(swim + 4 * i + 3)) for i in range(26) if not 3 <= i <= 6]
+    rec = [(_word(get, swim + 4 * i), get(swim + 4 * i + 2), get(swim + 4 * i + 3)) for i in range(30) if not 3 <= i <= 6]
     g = [_word(get, S('local.sight.gfx') + 2 * i) for i in range(11)]
     pair = lambda a, n: [_word(get, a + 2 * i) for i in range(n)]     # noqa: E731
     run, vault, tumble = S('local.gfx.run'), S('local.gfx.vault'), S('local.gfx.tumble')
@@ -423,7 +423,7 @@ class NextState:
     """Sprites, patterns, NextRegs and the engine's pages between two hooks; real time by the CPU speed."""
 
     def __init__(self, patch, speed=0):
-        self.nr = {hwaddr.NR_TURBO: speed, 0x50: 0xFF}  # not-address: NextReg numbers
+        self.nr = {hwaddr.NR_TURBO: speed, 0x50: 0xFF, 0x15: 1}  # not-address: NextReg numbers
         self.attr = [[0] * 5 for _ in range(128)]
         self.pat = bytearray(128 * PAT)
         self.patp = self.sel = self.at = self.byte = 0
@@ -477,7 +477,7 @@ class NextState:
     def layer(self):
         """The sprite layer on the 256 x 192 screen: {(x, y): (palette, entry)}, a higher sprite in front."""
         out = {}
-        for a0, a1, a2, a3, a4 in self.attr:
+        for a0, a1, a2, a3, a4 in self.attr if self.nr[0x15] & 1 else ():       # not-address: NextReg number
             if a3 & 0x80:
                 if a3 & 0x40 == 0 or a4 & 0x80 == 0:
                     out[('not 4-bit', a0)] = (0, 0)
@@ -493,16 +493,16 @@ class Model:
     """The figures that must be on show: slot -> (kind, x, y, ink, mask), from the game's own registers and graphics."""
 
     def __init__(self):
-        self.figs, self.pend = {}, None
+        self.figs, self.dark = {}, 0          # dark 1: sprites off until the new screen; 2: on again for the first sights
 
     def copy(self):
         m = Model()
-        m.figs, m.pend = dict(self.figs), self.pend
+        m.figs, m.dark = dict(self.figs), self.dark
         return m
 
     def expected(self):
         out = {}
-        for s in sorted(self.figs):
+        for s in sorted(self.figs) if self.dark != 1 else ():
             for kind, x0, y0, ink, mask in self.figs[s]:
                 pal = ORDER.index(kind)
                 out.update(((x0 + x, y0 + y), (pal, v)) for (x, y), v in _figure(kind, ink, mask).items()
@@ -520,13 +520,12 @@ class Model:
         if name in GONE:
             self.figs.pop(GONE[name][0], None)
             return None
-        clears, name = name in CLEARS, name.split('.', 1)[1]
+        clears, dark, name = name in CLEARS, name != 'local.call.clear_archery', name.split('.', 1)[1]
         figs, draw = self.figs, lambda g, w, r: dots(get, g, w, r)     # noqa: E731
-        if clears or name == 'attr.show':
-            figs.clear()
-            if not clears and self.pend:                # drawn while the screen was dark
-                figs.update([self.pend])
-                self.pend = None
+        if clears or name == 'attr.shown':
+            if clears or not self.dark:
+                figs.clear()
+            self.dark = int(clears and dark)                 # what is drawn now shows with the new screen's colours
             return None
         if name == 'lift.copy':
             figs[len(SLOTS)] = lifter(get)
@@ -537,7 +536,10 @@ class Model:
                 return None
             s = S_SKEET + SKEET_IX.index(ix & 0xFF)
             figs.pop(s, None)
-            figs.update({S_HOUSE + i: [('house', 232 * i, 120, house(i), None)] for i in (0, 1)})
+            if self.dark:
+                self.dark = 2
+            else:
+                figs.update({S_HOUSE + i: [('house', 232 * i, 120, house(i), None)] for i in (0, 1)})
             if get(ix + 2) & 0x20:
                 return None
             x, y = at(_word(get, S('local.skeet.screen') + 1))
@@ -557,14 +559,10 @@ class Model:
         if name == 'setup':
             if A != 4 or HL != S('local.setup.table'):                  # not-address: the standing athlete's number
                 return None
-            self.pend = (S_JUMP, [('athlete', E & 0xF8, D, draw(S('local.gfx.ready'), 3, 40), None)])
-            return None
+            figs[S_JUMP] = [('athlete', E & 0xF8, D, draw(S('local.gfx.ready'), 3, 40), None)]
+            return S_JUMP
         if name in ('ready', 'landed'):
-            fig = (S_VAULT, [('athlete', E & 0xF8, D, draw(HL, C, B), None)])
-            if name == 'ready':
-                self.pend = fig
-                return None
-            figs.update([fig])
+            figs[S_VAULT] = [('athlete', E & 0xF8, D, draw(HL, C, B), None)]
             return S_VAULT
         if name.endswith('_erase'):
             figs.pop(S_ARROW if name == 'arrow_erase' else S_TARG, None)
@@ -729,8 +727,8 @@ def event(patch, pc, get, R, ns, model, alt, psite):
     stop = ((pc + 3) & 0xFFFF, R[RSP])
     if get(pc) != 0xCD:
         stop = (get(R[RSP]) | get((R[RSP] + 1) & 0xFFFF) << 8, (R[RSP] + 2) & 0xFFFF)
-    if name in CLEARS:                                  # up to the game's own routine, which may wait for a frame
-        stop = (S('local.clear.screen'), R[RSP]) if get(pc) != 0xCD else (S('local.jp.box'), (R[RSP] - 2) & 0xFFFF)
+    if name in CLEARS[:-1]:                             # up to the game's own routine, which may wait for a frame
+        stop = (S('local.jp.wipe') if name != 'local.call.clear_all' else S('local.box.wipe'), (R[RSP] - 2 * (get(pc) == 0xCD)) & 0xFFFF)
     if name in GONE:
         stop = S(GONE[name][1]), (R[RSP] - 2) & 0xFFFF
     o, p = _Ov(get), _OvP(get, alt, psite, ns)
@@ -786,19 +784,67 @@ def event(patch, pc, get, R, ns, model, alt, psite):
         cells.add(cl)
         if _lit(after, *q):
             lit.add(cl)
-            if q not in lay:
+            if q not in lay and _seen(after, *q):
                 uncov.add(cl)
     return fl, times, (len(cells), len(uncov), len(lit))
 
 
-def stale(get, model):
-    """Sprites where the original's screen shows no such figure: [slot]. A figure's ink half gone from the screen, or never in an ink
-    that shows, is an old copy; the skeet objects cross each other by XOR, the lifter's lower parts are covered by the upper ones."""
+PERSON = (S_VAULT, S_JUMP, S_WALK)                      # the athlete: the game never draws him twice
+
+
+def screen_of(get):
+    return bytes(get(a) for a in range(hwaddr.SCREEN, hwaddr.ATTR))
+
+
+def _bit(scr, x, y):
+    return scr[(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3] >> (7 - (x & 7)) & 1
+
+
+def range_clean(get, model):
+    """The skeet range without its objects: the game draws them by XOR, so the objects on show taken off again."""
+    scr = bytearray(screen_of(get))
+    for s in range(S_SKEET, S_BOARD):
+        for x, y in model.ink(s):
+            scr[(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3] ^= 0x80 >> (x & 7)
+    return bytes(scr)
+
+
+def amid(pc):
+    """The interrupt fell into the copy of a new screen's colours or of the weightlifter, or into the blacking of a box: half of it is
+    not there yet, or already gone."""
+    return any(S(n) <= pc < S(n) + k for n, k in (('local.attr.show', 12), ('local.lift.copy', 0x3B), ('local.box.colour', 0x20), ('local.box.wipe', 0x24)))      # not-address: the routines' lengths
+
+
+def stale(get, model, ns, clean=None):
+    """Old copies: sprites where the original's screen shows no such figure -> [what]. Every kind: at least half of the ink must be on
+    the screen in an ink that shows. Skeet objects: half of it must differ from the range without them (clean: range_clean at their
+    first look); the weightlifter: his parts as they cover each other; a trap house: still printed. And the athlete's sprite groups
+    that stand at once in the build: never two."""
     out = []
+    if model.dark:
+        return out
+    shown = [s for s in PERSON if ns.pages[TAB_PAGE][8 * s + 6]]        # not-address: the slot's sprites on show
+    if len(shown) > 1:
+        out.append('the athlete twice: slots %s' % shown)
     for s in model.figs:
-        ink = model.ink(s)
-        if ink and s < S_HOUSE and not S_SKEET <= s < S_BOARD and 2 * sum(_seen(get, *q) for q in ink) < len(ink):
-            out.append(s)
+        if s == len(SLOTS):
+            over = {}
+            for _k, x0, y0, ink, mask in model.figs[s]:
+                over.update({(x0 + x, y0 + y): 0 for x, y in mask})
+                over.update({(x0 + x, y0 + y): 1 for x, y in ink})
+            ink = [p for p, v in over.items() if v]
+            n = sum(_seen(get, *q) for q in ink)
+        else:
+            ink = model.ink(s)
+            if s >= S_HOUSE:
+                n = sum(_lit(get, *q) for q in ink)
+            elif S_SKEET <= s < S_BOARD:
+                alone = [q for q in ink if not any(q in model.ink(t) for t in range(S_SKEET, S_BOARD) if t != s)] if clean else []
+                ink, n = alone, sum(_lit(get, *q) != _bit(clean, *q) for q in alone)
+            else:
+                n = sum(_seen(get, *q) for q in ink)
+        if 2 * n < len(ink):
+            out.append('figure %d: %d of %d dots' % (s, n, len(ink)))
     return out
 
 
@@ -811,7 +857,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     psite = {a + k: v for a, _old, new in patch.sites for k, v in enumerate(new)}
 
     class H:
-        sim, frame, prev = None, 0, None
+        sim, frame, prev, clean = None, 0, None, None
 
         def get(h, a):
             m = h.sim.memory
@@ -847,10 +893,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if pc in INTER and prev not in (pc - 1, pc - 2, pc - 3):
                 h.fail('jump into a patched instruction', (pc,))
             sp = h.sim.registers[RSP]
-            if pc == S('local.im2.handler') and h.model.figs and _word(h.get, sp) != SHOW + 9:       # every frame; not amid the copy of a new screen's colours
+            if pc == S('local.im2.handler') and h.model.figs and not amid(_word(h.get, sp)):      # every frame
                 c['screens looked at for old copies'] += 1
-                for s in stale(h.get, h.model):
-                    h.fail('a sprite the original does not show', (s,))
+                skeet = any(S_SKEET <= s < S_BOARD for s in h.model.figs)
+                if S_HOUSE not in h.model.figs:
+                    h.clean = None
+                elif h.clean is None and skeet and not h.model.dark:
+                    h.clean = range_clean(h.get, h.model)
+                for what in stale(h.get, h.model, h.ns, h.clean):
+                    h.fail('an old copy of a figure', (what,))
             if pc not in AT:
                 return
             name = AT[pc]
@@ -892,9 +943,9 @@ def cases(get):
     scr = lambda x, y: hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x     # noqa: E731
     regs = lambda a=0, bc=0, de=0, hl=0, ix=0, r=0: {0: a, 2: bc >> 8, 3: bc & 255, 4: de >> 8, 5: de & 255, 6: hl >> 8, 7: hl & 255,     # noqa: E731
                                                      8: ix >> 8, 9: ix & 255, 15: r}
-    out, new = [], ('new screen', 'local.attr.show', regs(), {})
+    out, new = [], ('new screen', 'local.attr.shown', regs(), {})
     out.append(new)
-    for i in range(26):                                 # not-address: frames of the swimmers' table
+    for i in range(30):                                 # not-address: frames of the swimmers' table
         out.append(('swim %d' % i, 'local.call.swim', regs(i, 0, (64 + 32 * (i % 4)) << 8 | 96 + 8 * (i % 5), S('local.swim.table')), {}))
     out.append(new)
     num = {a: i for i, a in enumerate([_word(get, S('local.sight.gfx') + 2 * i) for i in range(11)])}
@@ -915,6 +966,8 @@ def cases(get):
         for i, (_k, a, w, r) in enumerate(cat['ATH'][-2:]):
             q = regs(4, r << 8 | w, 120 << 8 | 56 + 32 * i, a if site == 'vault' else S('local.setup.table'))
             out.append(('standing %s %d' % (site, i), 'local.call.' + ('setup' if site == 'jump' else ('ready', 'landed')[i]), q, {}))
+            out.append(('clear before him', 'local.call.clear_jump', regs(), {}))
+            out.append(('standing %s %d dark' % (site, i), *out[-2][1:]))
             out.append(('new screen with him', *new[1:]))
         out.append(new)
     for site, y, r in (('horse', 132, 32), ('board', 152, 12)):
@@ -981,7 +1034,7 @@ def unit_tests(patch, states=(), speeds=hooklib.CLOCKS, get=None, enough=None):
         ns, model = NextState(patch, speed), Model()
         ns.sel = 0x12                                   # not-address: a selection the interrupt hook must keep
         for name, site, regs, poke in cases(mem0.__getitem__):
-            if n and site != 'local.attr.show' and hash_of(name) % 7 != n:
+            if n and site != 'local.attr.shown' and hash_of(name) % 7 != n:
                 continue                                # every case at 3.5 MHz, each seventh at the other speeds
             mem, R = bytearray(mem0), [0] * 29          # not-address: the simulator's registers
             R[RSP], R[RPC], R[8], R[9], R[14] = 0x5BE0, S(site), 0xFE, 0x10, 0xFD       # not-address: values of SP, IX and I
@@ -1025,7 +1078,7 @@ NEGATIVES = (   # (name, arguments of the broken Patch): each must be caught by 
     ('the vaulter left behind the jumping athlete', dict(poke={'neg_go': b'\0\0\0'})),
     ('a cleared play area keeps its sprites', dict(poke={'neg_cl': b'\0\0\0'})),
     ('the standing athlete not shown', dict(poke={'neg_st': b'\0\0\0'})),
-    ('the athlete drawn on a dark screen forgotten', dict(poke={'neg_pe': b'\0\0\0'})),
+    ('a new screen stays without sprites', dict(poke={('neg_on', 3): b'\0'})),
     ('the trap houses not in front', dict(poke={'neg_ho': b'\0\0\0'})),
     ('the weightlifter not shown', dict(poke={'neg_lf': b'\0\0\0'})),
     ('new pictures not sent', dict(poke={'neg_up': b'\0\0\0'})),

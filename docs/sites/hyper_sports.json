@@ -755,46 +755,25 @@
    "note": "triple jump: 7 pictures of the set-up; number 4 is the standing athlete"
   },
   {
-   "name": "local.jp.clear",
-   "addr": "0xB094",
-   "bytes": "c305b4c37cb4",
-   "mask": "ffffffffffff",
-   "note": "JP table entry: the screen of the event before is taken away (every event's end)"
-  },
-  {
-   "name": "local.jp.box",
-   "addr": "0xB070",
-   "bytes": "c3fcb2c304b5",
-   "mask": "ffffffffffff",
-   "note": "JP table entry: a box of the colour screen filled with A"
-  },
-  {
    "name": "local.call.clear_vault",
-   "addr": "0xABDE",
-   "bytes": "cd70b0c1e1cd",
-   "mask": "ffffffffffff",
+   "addr": "0xABE3",
+   "bytes": "cd8bb0fdcb",
+   "mask": "ffffffffff",
    "note": "the play area blacked before each vault"
   },
   {
    "name": "local.call.clear_jump",
-   "addr": "0x6E10",
-   "bytes": "cd70b0c1e1cd",
-   "mask": "ffffffffffff",
+   "addr": "0x6E15",
+   "bytes": "cd8bb0fdcb",
+   "mask": "ffffffffff",
    "note": "the play area blacked before each triple jump"
   },
   {
    "name": "local.call.clear_archery",
-   "addr": "0x9C60",
-   "bytes": "cd70b0c1e1c3",
-   "mask": "ffffffffffff",
-   "note": "the jumping athlete's area painted over in archery"
-  },
-  {
-   "name": "local.clear.screen",
-   "addr": "0xB405",
-   "bytes": "fdcb3386af",
+   "addr": "0x9C65",
+   "bytes": "c38bb0fdcb",
    "mask": "ffffffffff",
-   "note": "clears the screen of the event before"
+   "note": "the jumping athlete's area painted over in archery"
   },
   {
    "name": "local.call.gone_vault",
@@ -805,9 +784,9 @@
   },
   {
    "name": "local.call.gone_jump",
-   "addr": "0x6891",
-   "bytes": "cda96821ca68",
-   "mask": "ffffffffffff",
+   "addr": "0x68C4",
+   "bytes": "cd8bb0c34d",
+   "mask": "ffffffffff",
    "note": "the triple jumper wiped from the screen before the jumping athlete takes his place"
   },
   {
@@ -818,11 +797,39 @@
    "note": "JP table entry: a box of the screen cleared"
   },
   {
-   "name": "local.jump.wipe",
-   "addr": "0x68A9",
-   "bytes": "3a1ffecb3fcb",
-   "mask": "ffffffffffff",
-   "note": "clears the triple jumper"
+   "name": "local.call.clear_skeet",
+   "addr": "0x8093",
+   "bytes": "cd8bb0fdcb",
+   "mask": "ffffffffff",
+   "note": "the range blacked before each skeet round"
+  },
+  {
+   "name": "local.call.clear_all",
+   "addr": "0xB419",
+   "bytes": "c3b4b32148",
+   "mask": "ffffffffff",
+   "note": "an event's end: the colours are black, the dots go next (JP)"
+  },
+  {
+   "name": "local.box.wipe",
+   "addr": "0xB3B4",
+   "bytes": "79953c4f78",
+   "mask": "ffffffffff",
+   "note": "a box of the screen cleared: its dots"
+  },
+  {
+   "name": "local.attr.shown",
+   "addr": "0xB487",
+   "bytes": "fdcb3386c9",
+   "mask": "ffffffffff",
+   "note": "a new screen's colours are all there"
+  },
+  {
+   "name": "local.box.colour",
+   "addr": "0xB2FC",
+   "bytes": "5d54cdb4b6",
+   "mask": "ffffffffff",
+   "note": "a box of the colour screen filled"
   }
  ]
 }

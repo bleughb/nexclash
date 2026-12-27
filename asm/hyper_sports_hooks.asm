@@ -59,9 +59,7 @@ C_TARG  EQU TP+16               ; not-address: number of the whole target's pict
 C_TOP   EQU TP+17               ; not-address: of the target without its first row, less 1
 C_HOUSE EQU TP+22               ; not-address: number of the left trap house's picture
 C_LIFT  EQU TP+18               ; not-address: first sprite, first pattern, patterns, palette of the weightlifter
-v_ps    EQU TP+24               ; not-address: a figure drawn before its screen's colours: slot (0: none), picture, x and line
-v_pp    EQU TP+25               ; not-address: engine constant
-v_pde   EQU TP+26               ; not-address: engine constant
+v_dark  EQU TP+24               ; not-address: the play area is dark: sprites off until the new screen
 T_PICL  EQU 0x100               ; not-address: engine constant
 T_PART  EQU 0x300               ; not-address: 16 bytes a part: tiles, first pattern, then x, y of each
 
@@ -126,8 +124,11 @@ sw_no:    LEAVE
 
 ; ---- skeet: RES 5,(IX+2) after an object's erase and draw ----
 h_skeet: ENTER R_D
+        nextreg 0x15,1          ; the first sights show one frame before their range
+        ld a,(v_dark)
+        ld b,a
         ld a,(T_SLOT+8*S_HOUSE+6)
-        or a
+        or b
 neg_ho: call z,houses
         push ix
         pop hl
@@ -305,19 +306,6 @@ h_stand: ENTER R_J
 neg_st: call nc,show
         LEAVE
         jp SITE_LOCAL_JP_COPY
-h_ready: ENTER R_J
-        ld bc,(TP_ATH)
-        call find
-        ld c,S_VAULT
-neg_pe: call nc,later
-        LEAVE
-        jp SITE_LOCAL_JP_COPY
-; the new screen is still dark: shown with its colours (h_new)
-later:  ld (v_pp),a
-        ld (v_pde),de
-        ld a,c
-        ld (v_ps),a
-        ret
 h_setup: ENTER R_J
         push de
         ld de,SITE_LOCAL_SETUP_TABLE
@@ -334,7 +322,7 @@ h_setup: ENTER R_J
         ld bc,(TP_ATH)
         call find
         ld c,S_JUMP
-        call later
+        call show
 .no:    LEAVE
         jp SITE_LOCAL_SWIM_DRAW
 
@@ -412,28 +400,34 @@ neg_r:  ld r,a
 
 ; ---- a new screen: every sprite hidden, the pictures in pattern memory forgotten ----
 h_new:  ENTER R_D
-neg_ha: call hideall
-        ld a,(v_ps)
-        or a
-        jr z,.no
-        ld c,a
+        ld a,(v_dark)
+        or a                    ; dark: the figures were taken away then, the ones there now belong to the new screen
+neg_ha: call z,hideall
         xor a
-        ld (v_ps),a
-        ld de,(v_pde)
-        ld a,(v_pp)
-        call show
-.no:    LEAVE
-        ld hl,SITE_LOCAL_ATTR_SAVE
-        jp SITE_LOCAL_ATTR_SHOW+3
+        ld (v_dark),a
+neg_on: nextreg 0x15,1
+        LEAVE
+        res 0,(iy+51)
+        jp SITE_LOCAL_ATTR_SHOWN+4
 ; the play area or the whole screen about to be taken away: the figures go with it
 h_clear: ENTER R_J
-neg_cl: call hideall
+neg_cl: call dark
         LEAVE
-        jp SITE_LOCAL_CLEAR_SCREEN
+        jp SITE_LOCAL_BOX_WIPE
 h_box:  ENTER R_J
+        call dark
+        LEAVE
+        jp SITE_LOCAL_JP_WIPE
+dark:   ld a,1
+        ld (v_dark),a
+        nextreg 0x15,0          ; what the game draws from here on shows with its colours (h_new)
+        jp hideall
+; archery: the jumping athlete's place is painted green with black ink, then his dots go: his sprite covers them until then
+h_wipe: call SITE_LOCAL_JP_WIPE
+        ENTER R_D
         call hideall
         LEAVE
-        jp SITE_LOCAL_JP_BOX
+        ret
 ; the standing athlete wiped: the jumping one takes his place
 h_gone_v: ENTER R_J
         ld c,S_VAULT
@@ -444,7 +438,7 @@ h_gone_j: ENTER R_J
         ld c,S_JUMP
         call hide
         LEAVE
-        jp SITE_LOCAL_JUMP_WIPE
+        jp SITE_LOCAL_JP_WIPE
 hideall: ld bc,SLOTP
         xor a
         out (c),a
