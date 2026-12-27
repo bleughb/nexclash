@@ -169,5 +169,60 @@
   "date": "2026-12-27",
   "accepted": "barbarian_ii_the_dungeon_of_drax",
   "via": "registered"
+ },
+ "speed": {
+  "build": "c0a8af990aa43e483e792e6654468e20",
+  "pace": 0.9999,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "c0a8af990aa43e483e792e6654468e20",
+   "date": "2026-12-27",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 761 (build frame 757): 2 open pixel(s) at (122, 149))",
+    "player-colour": "5 of 9 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 761 (build frame 757): 2 open pixel(s) at (122, 149))",
+    "h": "no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 0.9999,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "c0a8af990aa43e483e792e6654468e20",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
