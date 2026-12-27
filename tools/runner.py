@@ -5607,7 +5607,8 @@ def _early_static(ctx):
         return _b1_files(ctx) if _exists(ctx, 'docs/sites/%s.json' % slug) else None    # no table: the build step says so
     return [('Blitter line', _b2_notes, 'WARN', NOT_BY_CHECK)] * b2_ + [
         ('card budget', _card_budget, 'WARN', NOT_BY_CHECK)] + [
-        ('record', _b2_record, 'WARN', NOT_BY_CHECK), ('views', _views_fresh, 'WARN', NOT_BY_CHECK)] * b2_ + [
+        ('record', _b2_record, 'WARN', NOT_BY_CHECK), ('views', _views_fresh, 'WARN', NOT_BY_CHECK),
+        ('pace of other loops', _loops_open, 'WARN', NOT_BY_CHECK)] * b2_ + [
         ('approved defaults', _b2_defaults, 'WARN', NOT_BY_CHECK),
         ('site names', site_names, 'FAIL', NOT_BY_CHECK),
         ('open calls', _open_disposed, 'WARN', NOT_BY_CHECK),
@@ -7265,6 +7266,14 @@ def selfcheck_precheck():
         want(code == 1 and 'PRECHECK FAIL build' in out and 'reach,' not in out, 'precheck judged a stale build in out/: ' + out[-600:])
         open(nex_, 'wb').write(b'sprites')
         want(go('precheck')[0] == 0, 'precheck after the stale case does not pass again')
+        # a loop with its own HALT that the notes say nothing of: asked here, not only after the check's long runs (oddi_the_viking)
+        loops_keep = globals()['_loops_open']
+        try:
+            globals()['_loops_open'] = lambda c: 'pace: planted loop'
+            code, out = go('precheck')
+            want(code == 0 and 'PRECHECK WARN pace of other loops: pace: planted loop' in out, 'precheck did not ask for the other loops: ' + out[-900:])
+        finally:
+            globals()['_loops_open'] = loops_keep
         # the notes / record / file tests run first: every one is said, and a FAIL ends the run before anything emulates
         open(notes, 'w', encoding='utf-8').write(text0 + "- Build's own bytes: somewhere\n- Default 4: met: per frame the ink of "
                                                  'the screen cell under the figure\n')
