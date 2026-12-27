@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, both .nex). Next: the uncounted checks, then B2. Inputs: the 128K start state and one person's recording of 53,206 frames.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: the 128K start state and one person's recording of 53,206 frames.
 
 ## Snapshot and start (0b)
 128K, PC 0xA0AB (in the handler), IM 2 (I=0xBE, vector 0xBEFF -> 0xBDBD -> 0xA0AA), SP 0xBFEE, border 0, 7FFD 0x10 (ROM 1, bank 0). Play pages banks 0 and 6 at 0xC000; screen bank 5 only. Plain .nex: built with the tail at 0x6005 (WRONG place: the menu's option 5 runs code there, 0x6005-0x6049; use 0xB4FB-0xB6FF); boot not simulated (128K). Keys in the recording: 0 (frame 37) and SPACE (frame 150) from the start state, then Q, A, O, P and SPACE in play (read from replayed port reads; no Kempston reads).
@@ -164,3 +164,4 @@ The whole recording was replayed with the figures kept off the screen: all memor
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-27 stage B1 (engine, hooks, verifier, unit cases, planted faults).
+- 2026-12-27 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
