@@ -215,6 +215,8 @@ def notes_problems(game, text=None, diff=None):
     if diff:                                                    # a tag or a lesson file the full check refuses
         old, paths, added = diff
         bad += learncheck.change_problems(rel, old.replace('\r\n', '\n'), text.replace('\r\n', '\n'), paths, added)
+        if not old:                                             # a new game: its trouble lines state step and cost
+            bad += learncheck.fact_problems(rel, text)
     bad += [x for x in [notesfill.problem(rel, text)] if x]
     rec = os.path.join(ROOT, 'docs', 'records', game + '.json')
     if not os.path.isfile(rec) or learncheck.rules_apply(json.load(open(rec, encoding='utf-8'))):
@@ -290,6 +292,10 @@ def selfcheck():
     if not reach({'games/g.md'}) or reach({'games/g.md', 'tools/runner.py'}):
         bad.append('--dry-run passes a [tool] lesson whose tool the diff does not change (or refuses one it does): %r'
                    % reach({'games/g.md'}))
+    told = '## Friction\n- retries: [local: the start keys tried four times]\n'
+    asked = lambda old, t: [x for x in notes_problems('g', t, (old, set(), [])) if 'the cost inside the tag' in x]
+    if not asked('', told) or asked('# g\n', told) or asked('', told.replace('[local: ', '[local: at B1; cost 4 runs; ')):
+        bad.append('the step-and-cost form: not asked of a new game, asked of a released one, or refused when given')
     try:
         causes()
     except (OSError, ValueError, KeyError) as x:
