@@ -71,7 +71,7 @@ Proven at A1 (disassembly + `scan --writers` over frames 0-6000 of the recording
 lead "0x9BD3 copier" is wrong and "0x9B96 small-cell plot" is wrong. The game keeps the 18x32-cell play area as tile
 layers of 576 bytes and one renderer composes each flagged cell; figures are 6x7-cell blocks of tile numbers (48x56
 pixels) placed on the cell grid, never at pixel positions.
-- Routine 0x9BD3: other. Evidence: 0x9DA7 LD (HL),A
+- Routine 0x9BD3: figure plotter. Evidence: 0x9DA7 LD (HL),A
 - Routine 0xAB13: back buffer writer. Evidence: 0xAB51 LD (HL),A
 - Routine 0xB734: back buffer writer. Evidence: 0xB76A LD (HL),A
 - Routine 0xA7BC: rectangle filler. Evidence: 0xA7C5 LD (HL),255
