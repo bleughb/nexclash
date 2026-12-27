@@ -428,155 +428,155 @@
   {
    "name": "local.jp.swim",
    "addr": "0xB0C4",
-   "bytes": "c3ffb7",
-   "mask": "ffffff",
+   "bytes": "c3ffb7c314b8",
+   "mask": "ffffffffffff",
    "note": "JP table entry"
   },
   {
    "name": "local.jp.or",
    "addr": "0xB0F7",
-   "bytes": "c322ba",
-   "mask": "ffffff",
+   "bytes": "c322bac360ba",
+   "mask": "ffffffffffff",
    "note": "JP table entry"
   },
   {
    "name": "local.jp.copy",
    "addr": "0xB088",
-   "bytes": "c38ab3",
-   "mask": "ffffff",
+   "bytes": "c38ab3c3b4b3",
+   "mask": "ffffffffffff",
    "note": "JP table entry"
   },
   {
    "name": "local.jp.block_or",
    "addr": "0xB0AC",
-   "bytes": "c3d0b6",
-   "mask": "ffffff",
+   "bytes": "c3d0b6c3e7b6",
+   "mask": "ffffffffffff",
    "note": "JP table entry"
   },
   {
    "name": "local.jp.block_erase",
    "addr": "0xB0AF",
-   "bytes": "c3e7b6",
-   "mask": "ffffff",
+   "bytes": "c3e7b6c3ffb6",
+   "mask": "ffffffffffff",
    "note": "JP table entry"
   },
   {
    "name": "local.call.swim",
    "addr": "0x8CC2",
-   "bytes": "cdc4b0",
-   "mask": "ffffff",
+   "bytes": "cdc4b0c13a0c",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: swimmer of a lane"
   },
   {
    "name": "local.call.arrow",
    "addr": "0x9D02",
-   "bytes": "cdacb0",
-   "mask": "ffffff",
+   "bytes": "cdacb0afcd64",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: arrow draw"
   },
   {
    "name": "local.call.arrow_erase",
    "addr": "0x9CB8",
-   "bytes": "cdafb0",
-   "mask": "ffffff",
+   "bytes": "cdafb03a0afe",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: arrow erase"
   },
   {
    "name": "local.call.target",
    "addr": "0x9DF8",
-   "bytes": "c3acb0",
-   "mask": "ffffff",
+   "bytes": "c3acb0fdcb05",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: target draw (JP)"
   },
   {
    "name": "local.call.target_erase",
    "addr": "0x9DDF",
-   "bytes": "cdafb0",
-   "mask": "ffffff",
+   "bytes": "cdafb0fd340b",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: target erase"
   },
   {
    "name": "local.call.walker",
    "addr": "0xBB89",
-   "bytes": "cdd0b6",
-   "mask": "ffffff",
+   "bytes": "cdd0b6f13d32",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: jumping athlete between events, inside the IM 2 handler"
   },
   {
    "name": "local.call.jump",
    "addr": "0x6DCD",
-   "bytes": "cdf7b0",
-   "mask": "ffffff",
+   "bytes": "cdf7b0afed4f",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: triple jumper"
   },
   {
    "name": "local.call.vault",
    "addr": "0xAADA",
-   "bytes": "cdf7b0",
-   "mask": "ffffff",
+   "bytes": "cdf7b0afed4f",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: vaulter"
   },
   {
    "name": "local.call.horse",
    "addr": "0xAB13",
-   "bytes": "cdf7b0",
-   "mask": "ffffff",
+   "bytes": "cdf7b0fdcb05",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: vaulting horse"
   },
   {
    "name": "local.call.board",
    "addr": "0xAB3B",
-   "bytes": "cdf7b0",
-   "mask": "ffffff",
+   "bytes": "cdf7b0fdcb05",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: springboard"
   },
   {
    "name": "local.call.horse2",
    "addr": "0xAD00",
-   "bytes": "cd52ad",
-   "mask": "ffffff",
+   "bytes": "cd52adfdcb05",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: horse scrolled out on the left: A bytes a row"
   },
   {
    "name": "local.call.judge",
    "addr": "0x6F47",
-   "bytes": "c3726f",
-   "mask": "ffffff",
+   "bytes": "c3726f003a26",
+   "mask": "ffffff00ffff",
    "note": "the one place that draws or erases this figure: triple jump judge: A bytes a row (JP)"
   },
   {
    "name": "local.call.crawl",
    "addr": "0x6856",
-   "bytes": "c388b0",
-   "mask": "ffffff",
+   "bytes": "c388b03a0ffe",
+   "mask": "ffffffffffff",
    "note": "the one place that draws or erases this figure: sand measurer (JP)"
   },
   {
    "name": "local.horse2.copy",
    "addr": "0xAD52",
-   "bytes": "11",
-   "mask": "ff",
+   "bytes": "110000e547081a77",
+   "mask": "ff0000ffffffffff",
    "note": "clipped block copy; its LD DE operand is the graphic, written by the game"
   },
   {
    "name": "local.judge.copy",
    "addr": "0x6F72",
-   "bytes": "11",
-   "mask": "ff",
+   "bytes": "110000e547081a77",
+   "mask": "ff0000ffffffffff",
    "note": "clipped block copy; its LD DE operand is the graphic, written by the game"
   },
   {
    "name": "local.skeet.graphic",
    "addr": "0xB58F",
-   "bytes": "11",
-   "mask": "ff",
+   "bytes": "110000cd9eb5ddcb",
+   "mask": "ff0000ffffffffff",
    "note": "LD DE,nn before the draw: the object's graphic (operand written each time)"
   },
   {
    "name": "local.skeet.screen",
    "addr": "0xB58C",
-   "bytes": "21",
-   "mask": "ff",
+   "bytes": "210000110000cd9e",
+   "mask": "ff0000ff0000ffff",
    "note": "LD HL,nn before the draw: the object's screen address (operand written each time)"
   },
   {
@@ -589,8 +589,8 @@
   {
    "name": "local.walker.draw",
    "addr": "0xB6D0",
-   "bytes": "e5",
-   "mask": "ff",
+   "bytes": "e5cd5bb6d1c5e51a",
+   "mask": "ffffffffffffffff",
    "note": "block OR draw"
   },
   {
@@ -715,22 +715,22 @@
   {
    "name": "local.call.landed",
    "addr": "0xA8FF",
-   "bytes": "cd88b0",
-   "mask": "ffffff",
+   "bytes": "cd88b03e02cd",
+   "mask": "ffffffffffff",
    "note": "the vaulter stands after his landing, 3 x 40"
   },
   {
    "name": "local.call.ready",
    "addr": "0xAC13",
-   "bytes": "cd88b0",
-   "mask": "ffffff",
+   "bytes": "cd88b021110d",
+   "mask": "ffffffffffff",
    "note": "the vaulter stands before his run, 3 x 40"
   },
   {
    "name": "local.call.setup",
    "addr": "0xB7F3",
-   "bytes": "cdffb7",
-   "mask": "ffffff",
+   "bytes": "cdffb7e1dd23",
+   "mask": "ffffffffffff",
    "note": "signs and standing figures of a new screen: A = number in the table HL"
   },
   {
@@ -753,6 +753,76 @@
    "bytes": "dcfc021028cd0210e4f903182cfa021800e30328",
    "mask": "ffffffffffffffffffffffffffffffffffffffff",
    "note": "triple jump: 7 pictures of the set-up; number 4 is the standing athlete"
+  },
+  {
+   "name": "local.jp.clear",
+   "addr": "0xB094",
+   "bytes": "c305b4c37cb4",
+   "mask": "ffffffffffff",
+   "note": "JP table entry: the screen of the event before is taken away (every event's end)"
+  },
+  {
+   "name": "local.jp.box",
+   "addr": "0xB070",
+   "bytes": "c3fcb2c304b5",
+   "mask": "ffffffffffff",
+   "note": "JP table entry: a box of the colour screen filled with A"
+  },
+  {
+   "name": "local.call.clear_vault",
+   "addr": "0xABDE",
+   "bytes": "cd70b0c1e1cd",
+   "mask": "ffffffffffff",
+   "note": "the play area blacked before each vault"
+  },
+  {
+   "name": "local.call.clear_jump",
+   "addr": "0x6E10",
+   "bytes": "cd70b0c1e1cd",
+   "mask": "ffffffffffff",
+   "note": "the play area blacked before each triple jump"
+  },
+  {
+   "name": "local.call.clear_archery",
+   "addr": "0x9C60",
+   "bytes": "cd70b0c1e1c3",
+   "mask": "ffffffffffff",
+   "note": "the jumping athlete's area painted over in archery"
+  },
+  {
+   "name": "local.clear.screen",
+   "addr": "0xB405",
+   "bytes": "fdcb3386af",
+   "mask": "ffffffffff",
+   "note": "clears the screen of the event before"
+  },
+  {
+   "name": "local.call.gone_vault",
+   "addr": "0xA4B3",
+   "bytes": "cd8bb021caa4",
+   "mask": "ffffffffffff",
+   "note": "the vaulter wiped from the screen before the jumping athlete takes his place"
+  },
+  {
+   "name": "local.call.gone_jump",
+   "addr": "0x6891",
+   "bytes": "cda96821ca68",
+   "mask": "ffffffffffff",
+   "note": "the triple jumper wiped from the screen before the jumping athlete takes his place"
+  },
+  {
+   "name": "local.jp.wipe",
+   "addr": "0xB08B",
+   "bytes": "c3b4b3c3d6b3",
+   "mask": "ffffffffffff",
+   "note": "JP table entry: a box of the screen cleared"
+  },
+  {
+   "name": "local.jump.wipe",
+   "addr": "0x68A9",
+   "bytes": "3a1ffecb3fcb",
+   "mask": "ffffffffffff",
+   "note": "clears the triple jumper"
   }
  ]
 }

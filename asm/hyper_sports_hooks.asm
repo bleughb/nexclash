@@ -19,47 +19,50 @@ SLOTP   EQU 0x303B              ; not-address: sprite / pattern select port
 R_J     EQU 123                 ; not-address: R's correction at a CALL / JP site
 R_D     EQU 122                 ; not-address: the same where the hook runs the displaced instruction
 ; figures (slots): 0-3 swimmers by lane, 4-10 skeet objects, then:
-S_SKEET EQU 4                   ; not-address
-S_BOARD EQU 11                  ; not-address
-S_HORSE EQU 12                  ; not-address
-S_VAULT EQU 13                  ; not-address
-S_JUDGE EQU 14                  ; not-address
-S_CRAWL EQU 15                  ; not-address
-S_JUMP  EQU 16                  ; not-address
-S_TARG  EQU 17                  ; not-address
-S_ARROW EQU 18                  ; not-address
-S_WALK  EQU 19                  ; not-address
+S_SKEET EQU 4                   ; not-address: engine constant
+S_BOARD EQU 11                  ; not-address: engine constant
+S_HORSE EQU 12                  ; not-address: engine constant
+S_VAULT EQU 13                  ; not-address: engine constant
+S_JUDGE EQU 14                  ; not-address: engine constant
+S_CRAWL EQU 15                  ; not-address: engine constant
+S_JUMP  EQU 16                  ; not-address: engine constant
+S_TARG  EQU 17                  ; not-address: engine constant
+S_ARROW EQU 18                  ; not-address: engine constant
+S_WALK  EQU 19                  ; not-address: engine constant
 S_HOUSE EQU 20                  ; not-address: the two trap houses, in front of the clays
-NSLOT   EQU 22                  ; not-address
+NSLOT   EQU 22                  ; not-address: engine constant
 ; the table page, seen at 0x0000
 T_SLOT  EQU 0                   ; not-address: 8 bytes a slot: first sprite, most sprites, first pattern, palette, picture, half, shown, 0
-V       EQU 0xB0                ; not-address: variables
-v_x     EQU V                   ; not-address
-v_y     EQU V+2                 ; not-address
-v_pic   EQU V+3                 ; not-address
-v_sl    EQU V+4                 ; not-address
-v_n     EQU V+6                 ; not-address
-v_p     EQU V+7                 ; not-address
-v_pal   EQU V+8                 ; not-address
+V       EQU 0xB0                ; not-address: variables of the engine
+v_x     EQU V                   ; not-address: engine constant
+v_y     EQU V+2                 ; not-address: engine constant
+v_pic   EQU V+3                 ; not-address: engine constant
+v_sl    EQU V+4                 ; not-address: engine constant
+v_n     EQU V+6                 ; not-address: engine constant
+v_p     EQU V+7                 ; not-address: engine constant
+v_pal   EQU V+8                 ; not-address: engine constant
 v_lift  EQU V+9                 ; not-address: the parts are in pattern memory
-v_cnt   EQU V+10                ; not-address
-v_was   EQU V+11                ; not-address
-v_i     EQU V+12                ; not-address
-v_r     EQU V+14                ; not-address
+v_cnt   EQU V+10                ; not-address: engine constant
+v_was   EQU V+11                ; not-address: engine constant
+v_i     EQU V+12                ; not-address: engine constant
+v_r     EQU V+14                ; not-address: engine constant
 TP      EQU 0xC0                ; not-address: pointers to the lists of graphics (first picture number, then addresses)
-TP_SK   EQU TP                  ; not-address
-TP_ATH  EQU TP+2                ; not-address
-TP_HORSE EQU TP+4               ; not-address
-TP_BOARD EQU TP+6               ; not-address
-TP_JUDGE EQU TP+8               ; not-address
-TP_CRAWL EQU TP+10              ; not-address
-TP_ARROW EQU TP+12              ; not-address
-TP_WALK EQU TP+14               ; not-address
+TP_SK   EQU TP                  ; not-address: engine constant
+TP_ATH  EQU TP+2                ; not-address: engine constant
+TP_HORSE EQU TP+4               ; not-address: engine constant
+TP_BOARD EQU TP+6               ; not-address: engine constant
+TP_JUDGE EQU TP+8               ; not-address: engine constant
+TP_CRAWL EQU TP+10              ; not-address: engine constant
+TP_ARROW EQU TP+12              ; not-address: engine constant
+TP_WALK EQU TP+14               ; not-address: engine constant
 C_TARG  EQU TP+16               ; not-address: number of the whole target's picture
 C_TOP   EQU TP+17               ; not-address: of the target without its first row, less 1
 C_HOUSE EQU TP+22               ; not-address: number of the left trap house's picture
 C_LIFT  EQU TP+18               ; not-address: first sprite, first pattern, patterns, palette of the weightlifter
-T_PICL  EQU 0x100               ; not-address
+v_ps    EQU TP+24               ; not-address: a figure drawn before its screen's colours: slot (0: none), picture, x and line
+v_pp    EQU TP+25               ; not-address: engine constant
+v_pde   EQU TP+26               ; not-address: engine constant
+T_PICL  EQU 0x100               ; not-address: engine constant
 T_PART  EQU 0x300               ; not-address: 16 bytes a part: tiles, first pattern, then x, y of each
 
         MACRO R_KEEP k
@@ -153,14 +156,14 @@ neg_sk: call show
 sk_no:    LEAVE
         res 5,(ix+2)
         jp SITE_LOCAL_SKEET_DONE+4
-houses: ld de,0x7800            ; not-address: line 120, x 0
+houses: ld de,0x7800            ; not-address: place of a trap house
         ld a,(C_HOUSE)
         ld c,S_HOUSE
         push af
         call show
         pop af
         inc a
-        ld de,0x78E8            ; not-address: line 120, x 232
+        ld de,0x78E8            ; not-address: place of a trap house
         ld c,S_HOUSE+1
         jp show
 sktab:  db 0x30,0x3D,0x4A,0x57,0x14,0x22,0x29
@@ -192,7 +195,7 @@ h_horse: ENTER R_J
 h_board: ENTER R_J
         ld bc,(TP_BOARD)
         call find
-        ld bc,0x9800+S_BOARD    ; not-address
+        ld bc,0x9800+S_BOARD    ; not-address: engine constant
         call nc,wrap
         LEAVE
         jp SITE_LOCAL_JP_OR
@@ -302,6 +305,19 @@ h_stand: ENTER R_J
 neg_st: call nc,show
         LEAVE
         jp SITE_LOCAL_JP_COPY
+h_ready: ENTER R_J
+        ld bc,(TP_ATH)
+        call find
+        ld c,S_VAULT
+neg_pe: call nc,later
+        LEAVE
+        jp SITE_LOCAL_JP_COPY
+; the new screen is still dark: shown with its colours (h_new)
+later:  ld (v_pp),a
+        ld (v_pde),de
+        ld a,c
+        ld (v_ps),a
+        ret
 h_setup: ENTER R_J
         push de
         ld de,SITE_LOCAL_SETUP_TABLE
@@ -318,7 +334,7 @@ h_setup: ENTER R_J
         ld bc,(TP_ATH)
         call find
         ld c,S_JUMP
-        call show
+        call later
 .no:    LEAVE
         jp SITE_LOCAL_SWIM_DRAW
 
@@ -365,11 +381,11 @@ h_walk: R_KEEP R_J
         push bc
         push de
         push hl
-        ld bc,0x243B            ; not-address: NextReg select port
+        ld bc,HW_PORT_NEXT_REG_SELECT
         in a,(c)
         push af                 ; the interrupted code's selection
         HLIB_SPEED_IN_SP
-        ld bc,0x243B            ; not-address
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x50
         out (c),a
         inc b
@@ -384,7 +400,7 @@ neg_wa: call nc,show
         nextreg 0x50,0xFF
 wa_no:    HLIB_SPEED_OUT_SP
         pop af
-        ld bc,0x243B            ; not-address
+        ld bc,HW_PORT_NEXT_REG_SELECT
         out (c),a
         pop hl
         pop de
@@ -397,13 +413,42 @@ neg_r:  ld r,a
 ; ---- a new screen: every sprite hidden, the pictures in pattern memory forgotten ----
 h_new:  ENTER R_D
 neg_ha: call hideall
-        LEAVE
+        ld a,(v_ps)
+        or a
+        jr z,.no
+        ld c,a
+        xor a
+        ld (v_ps),a
+        ld de,(v_pde)
+        ld a,(v_pp)
+        call show
+.no:    LEAVE
         ld hl,SITE_LOCAL_ATTR_SAVE
         jp SITE_LOCAL_ATTR_SHOW+3
+; the play area or the whole screen about to be taken away: the figures go with it
+h_clear: ENTER R_J
+neg_cl: call hideall
+        LEAVE
+        jp SITE_LOCAL_CLEAR_SCREEN
+h_box:  ENTER R_J
+        call hideall
+        LEAVE
+        jp SITE_LOCAL_JP_BOX
+; the standing athlete wiped: the jumping one takes his place
+h_gone_v: ENTER R_J
+        ld c,S_VAULT
+neg_go: call hide
+        LEAVE
+        jp SITE_LOCAL_JP_WIPE
+h_gone_j: ENTER R_J
+        ld c,S_JUMP
+        call hide
+        LEAVE
+        jp SITE_LOCAL_JUMP_WIPE
 hideall: ld bc,SLOTP
         xor a
         out (c),a
-        ld b,128                ; not-address: sprites
+        ld b,128                ; not-address: sprites of the engine
         call none
         ld hl,T_SLOT+4
         ld de,6
@@ -452,7 +497,7 @@ lift:   ld a,(v_lift)
         out (c),a
         xor a
         ld (v_cnt),a
-        ld a,13                 ; not-address: parts
+        ld a,13                 ; not-address: parts of the engine
         ld (v_i),a
         ld hl,SITE_LOCAL_LIFT_RECORDS
 .p:     ld a,(hl)

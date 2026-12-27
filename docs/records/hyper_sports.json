@@ -16,7 +16,7 @@
     "name": "hyper_sports.rzx",
     "md5": "2c73ab82f5f46565600ae2c041a612de",
     "path": "hyper_sports/hyper_sports.rzx",
-    "role": "verify: all six events four times round (110914 frames)"
+    "role": "verify: a person's play of all six events, four rounds (110,914 frames)"
    }
   ]
  },
@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "auto: the replay with registers (R included), RAM, ports and speed at every figure hook (archery draw / erase, swimmers, skeet plotters, athlete draw / erase, the weightlifter copy) and the new-screen hide-all; the sprite layer against the figures (a model) after every hook; visible colour cells; unit tests at four speeds and negative controls"
+  "note": "auto: at every draw of a figure the original against the build (registers, R, RAM, ports), the sprite layer dot for dot against the game's own graphics, every frame a look for old copies; unit cases of every picture; 21 planted faults"
  },
  "outputs": {
   "plain": {
@@ -59,17 +59,17 @@
   },
   "sprites": {
    "file": "hyper_sports_sprites.nex",
-   "md5": "9db478fd6dd96b365ab561e77fdbd736"
+   "md5": "e4b7e51243c9fe0f6595d1429354703c"
   }
  },
  "repro": [],
  "status": {
   "title": "Hyper Sports (48K)",
   "engine_col": "hyper_sports (hyper_sports.md)",
-  "build": "hyper_sports_sprites.nex (the moving figures of all six events as sprites over the game's own pixels)",
-  "software": "Verified against the recording",
+  "build": "hyper_sports_sprites.nex (the moving figures of all six events as ready-made sprites; option: no figure outlines)",
+  "software": "light tests pass; the whole verify and both emulators to come",
   "hardware": "Not tested.",
-  "next": "Stage B3 (whole-recording verify) and a hardware round."
+  "next": "the whole verify, pace, both emulators, the B2 check"
  },
  "checks": [
   "asm2profile:hyper_sports"
@@ -100,29 +100,37 @@
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/hyper_sports.md#b2-progress-session-2"
+    "games/hyper_sports.md#design-rebuilt-2026-12-27"
    ],
-   "coverage": "the pace report: same keys, original against converted",
-   "result": "see games/hyper_sports.md B2 progress (session 2)"
+   "coverage": "parts of all six events",
+   "result": "the draws take 0.5 to 1.9% of a frame more; every loop waits for the frame"
   },
   "dependencies": {
    "evidence": [
-    "games/hyper_sports.md#b1-findings-whole-recording-110914-frames-nexclashpy-scan---writers"
+    "games/hyper_sports.md#design-rebuilt-2026-12-27"
    ],
-   "coverage": "every plotter caller of the six events and the new-screen copy",
-   "result": "the game's pixels stay on the ULA byte for byte; the game never sees the sprites"
+   "coverage": "every call that draws a figure",
+   "result": "the game's own draws still run: memory, registers and R stay the original's"
   },
-  "decision": "figures as sprites over the kept pixels, set at each draw call",
-  "next_experiment": "hardware: the figures show over the events at the game's speed"
+  "decision": "ready-made pictures shown at each figure's own draw call",
+  "next_experiment": "hardware: one round of the six events"
  },
  "results": [
   {
    "application": "hyper_sports.figures",
-   "check": "the sprite layer against the figures at every plotter hook and new screen",
-   "scope": "the recording",
-   "evidence": "games/hyper_sports.md#b2-progress-session-2",
+   "check": "the sprite layer against the game's graphics at every draw",
+   "scope": "unit cases of every picture; parts of all six events",
+   "evidence": [
+    "games/hyper_sports.md#design-rebuilt-2026-12-27"
+   ],
    "status": "pass",
-   "build": "9db478fd"
+   "build": "e4b7e512"
   }
- ]
+ ],
+ "built_from": {
+  "sources": "eeab46fe959ca126",
+  "outputs": {
+   "sprites": "e4b7e51243c9fe0f6595d1429354703c"
+  }
+ }
 }
