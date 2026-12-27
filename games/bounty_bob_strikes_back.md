@@ -53,8 +53,16 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 - Teleport dots (0x8BE3, graphics 35-39, white dots in a booth's black window) stay the original's on the screen, Bob off: an effect inside the scenery, no colour cell crossed. Rope, poles and hoist line (0xB418, 0xBB52, 0xBC2A, 0x97E7): one-dot white lines XORed by the game, on the screen as in the original.
 - Prizes stay scenery: the level build draws each once in its own cells and none moves; Bob and the mutants pass in front of them and no longer take or leave a colour there (the original leaves white cells behind a mutant).
 - Player colour: game ink 7, bright 0: Bob is drawn white in the scenery's white cells (0x8D8B is never called for him); dark white, with a black outline because he walks over white pillars, girders and booths on most levels.
+- Joystick: none: the game reads Kempston itself (0x89F0 and 0x8A04 IN A,(C) with BC=0x001F, AND 31; 0x89F8 marks it absent when a read gives 31)
 - Colours: mutants green (graphics 30, 33: ink 4 in 50,700 of 51,445 draws) and yellow (28, 29, 31, 32: ink 6 with BRIGHT on and off by turns, bright yellow taken); black outline (white scenery under both). Lifts, cage and hook white, cannon green: no outline (never over a like colour that matters), room for one kept.
+- Figure colours: game: mutant: the game writes their ink itself (0x8D9A LD (HL),A, colour at 0x85AA): green for graphics 30, 33 (ink 4 in 50,700 of 51,445 draws), yellow for 28, 29, 31, 32 (ink 6, BRIGHT by turns)
 - Depth: Bob in front of all; the original draws him over the scenery too and nothing after him but XORed figures, whose overlap inverts dots.
+- Blitter evaluation: not used: pictures stay in sprite memory and a draw writes only sprite attributes (Bob cut writes 4 patterns by the CPU); pace 0.983 to 1.004 of the original with the slower core's memory waits (simulator)
+- Default 1: not covered: 0xDA00 (OR draw that saves first) draws the objects of the table at 0xC52C (code 0xC844, graphics from 160); no run of the survey or the recording executed it, so they stay the game's own drawing; every figure the recording draws is a sprite
+- Default 2: met: scenery, HUD, score, digits, floor flash and prizes keep the game's own draw bodies on the screen
+- Default 3: met: Bob in front of all, as the original draws nothing over him but XORed figures
+- Default 4: met: one fixed colour a kind, chosen at build time; none is read from screen cells while the game runs
+- Default 5: met: e_clr takes every sprite off at the screen clear (0x88F3); planted faults "sprites never switched off" and "Bob never hidden" caught
 - New feature: Figures rise into view with a new level
 - Never in the recording: the level after 24 (local level byte 0x85CD = 25); callers 0xB821 (graphic from 0xA5E9) and 0x9645 (a mutant's erase): both reach the same XOR body, covered by unit cases of every picture at every shift. The high-score screen (code from 0xC000: birds, wheels, levers, a lift) is left as the original: the hook passes its callers through.
 - Pace pass: 0xB71E
@@ -92,11 +100,11 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 - [local: nothing reads the figures back] worked (B2): before keeping a game's own figure pixels under sprites, replay the whole recording with the stores turned into compares (same T and fetches): no byte outside the screen differed, so the overlay, its hole filling, colour picking and pattern cache (1,400 lines) were not needed
 - [local: levels drawn unseen, then scrolled in] failed (B2): lifts XORed during the level build were lost at the scroll, their next erase brought them in, and they stood inverted for the whole level; a check from the first clear of each level that asks whether the original still shows a figure found it
 - [local: a draw body used once by overwrite, then XORed] worked (B2): the cannon comes in at the level build's own call, so the first erase takes it out
-- [local: the plot sum reaches ROM] failed (B2): the screen address sum gives a figure above the top (y 0xC0-0xFF) an address in 0x3800-0x3FFF; the game keeps what it reads there (0x9535, 0x95B5, 0x95E8) and XORs it (0x8CE9), all written back only to ROM. Hooks at 0x386E changed those bytes; the lockstep verify plays over Sinclair's ROM and passed, rom_paths failed. They now stand at 0x2800.
+- [local: this game's own screen address sum wraps into ROM above the top] failed (B2): the screen address sum gives a figure above the top (y 0xC0-0xFF) an address in 0x3800-0x3FFF; the game keeps what it reads there (0x9535, 0x95B5, 0x95E8) and XORs it (0x8CE9), all written back only to ROM. Hooks at 0x386E changed those bytes; the lockstep verify plays over Sinclair's ROM and passed, rom_paths failed. They now stand at 0x2800.
 
 ## Friction
 - reuse: [local: B1 took the hook entry/exit shape, NextState, the verify loop and the negative-control frame from the sir_fred engine (shared scaffolding, own game logic)]
-- retries: [local: B2 attempt 1 failed quick 20000 (tail 0x622C read at frame 17290; images rewritten in place under the cache): fixed before attempt 2]
+- retries: [local: B2 attempt 1 failed quick 20000 (tail 0x622C read at frame 17290; images rewritten in place under the cache); check stops on a rules line, on Default lines and on a look fault] fixed before attempt 2
 - environment: [none: no workaround]
 - hand-rolled: [none: no hand-rolled steps]
 - scratch: [local: A1's census probe and B1's quick-verify and event ring-buffer probes live in the run folder, not in the repo]
