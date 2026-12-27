@@ -61,7 +61,7 @@
   },
   "sprites": {
    "file": "harrier_attack_sprites.nex",
-   "md5": "38c33d57372fd0a5d1d0b3b28177c7fd"
+   "md5": "def006ef8e50f073d32b26fef2211fc4"
   }
  },
  "repro": [],
@@ -113,7 +113,7 @@
  "built_from": {
   "sources": "7227eb65d53f1b00",
   "outputs": {
-   "sprites": "38c33d57372fd0a5d1d0b3b28177c7fd"
+   "sprites": "def006ef8e50f073d32b26fef2211fc4"
   }
  }
 }

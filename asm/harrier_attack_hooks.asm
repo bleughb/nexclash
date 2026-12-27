@@ -42,7 +42,7 @@ R_BUMP  EQU 109                  ; not-address: a count
 R_SHIFT EQU 109                  ; not-address: a count
 R_TAIL  EQU 109                  ; not-address: a count
 R_CRASH EQU 109                  ; not-address: a count
-R_LAND  EQU 110                  ; not-address: a count
+R_LAND  EQU 108                  ; not-address: a count
 R_PILOT EQU 108                  ; not-address: a count
 R_HIDE  EQU 109                  ; not-address: a count
 
@@ -265,10 +265,10 @@ h_land: IM_IN
         ld a,R_LAND
         call place
         pop af
+        HLIB_R_OUT
+        IM_OUT                  ; a held interrupt is taken here, with the game's word still on the stack
         pop hl
         ld a,(SITE_LOCAL_STATE_LANDING)
-        HLIB_R_OUT
-        IM_OUT
         jp SITE_LOCAL_LAND_DRAWN+4
 
 h_pilot: call SITE_LOCAL_PILOT_STEP
