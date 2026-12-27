@@ -1,0 +1,40 @@
+{
+ "game": "jasons_gem",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-20",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 4,
+   "stage": "B2",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "branch touches files outside the game"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "divergence: hook side effect at pass N, frame N"
+  }
+ ]
+}

@@ -8,6 +8,11 @@
    "game": "notes",
    "text": "Batch run 2026-12-22: depth faults from a wire under two birds and from an XOR ball over a line; a blinking pill colour failing f; random rooms compared; a 6-frame offset in a fighting game. Item f now counts the sprites and aligned scenery, leaving out cells that blink in the original.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/the_sentinel.md",
+   "text": "A build that draws its views sooner agreed with the original on 50 to 64 % of the scenery at three of four moments. Every frame's screen of both sides: the build's pictures are the original's of up to 285 frames later (100 %) and both end on the same one: further on, not a fault.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
