@@ -3,7 +3,7 @@
 Techniques: none
 
 ## Next session
-Stage: engine rebuilt 2026-12-28 (Layer 2 pictures); the whole verify, both emulators, the speed test and the look on a real screen are owed. No counted B2 check used.
+Stage: engine rebuilt 2026-12-28 (Layer 2 pictures); the counted whole verify, both emulators, the speed test and the look on a real screen are owed. No counted B2 check used.
 
 ## Snapshot and start (0b)
 128K file, bank 0 at 0xC000, 7FFD never written in play. IM 2: the vector's JR reads 0x0000 (0xF3 in the ROM and in every page the hooks map there). 
@@ -19,11 +19,13 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - Map: the object list walked by 0x8661; position 0xFD14.
 
 ## Build
-- Route: Layer 2, two screens of 128 lines. Counted over the whole recording: up to 45 figure pictures and 24,000 dots in one pass, about 20 pictures for the dragon alone, up to 40 x 30 dots each; 167 pictures in 262 colour pairs hold over 100,000 dots. 128 sprites / 64 patterns do not hold that, and one line can cross more than 12 of them.
+- Route: Layer 2, two screens of 128 lines. Counted over the whole recording: up to 45 figure pictures and 24,000 dots in one pass, about 20 pictures for the dragon alone, up to 40 x 30 dots each; 167 pictures in 293 colour pairs (every dragon picture in both of the dragon's colours, green and cyan) hold over 100,000 dots. 128 sprites / 64 patterns do not hold that, and one line can cross more than 12 of them.
 - h_fig (0x7DF4): a picture of the directory in one of its colours is copied, clipped and turned, to the hidden screen; landscape runs the game's drawer. h_pre (0x8473): waits the time the skipped drawer would have taken. h_commit (0x8498): after the copy, below the play area, the two screens change places; the other is emptied where it had been drawn on. h_hide (0xD0E4): no figures on a cleared screen.
 - The pictures are read from the game with its own drawer at build time: body = its ink; inside = dots the body encloses, or that stand between two body dots (shading at an open edge); line = up/down/left/right neighbours of the body. Every other dot the game's mask clears is see-through (4,987 dots in 152 pictures: under the horses, between legs and stones). No line where the mask leaves a joint between two parts of the dragon open. All 167 pictures looked at on one sheet: no exception needed.
 - Colours: each figure keeps the game's own colour (dragon green, serpent yellow...), BRIGHT as the drawer paints it; the line is black, because the original shows the rim of the mask as black on the blue ground and the red castles; it does not show on the black sky. Option: no outline (dots left out of the pictures, no other code).
 - Painting: 42 kinds with three palette entries each; from entry 127 on the palette is free. Box with one dot of margin round every picture.
+- The sea's waves (0x9C3F, 0x9D40) are drawn after the creatures that stand in it: before the game's drawer draws one, the hook takes away the figures' dots it covers (a second kind of picture, in the transparent entry).
+- A figure in colour makes the game's drawer clear the whole colour cells it stands in; the build does not. The check reads from the original's own pass which call cleared a dot, and counts such dots with the wider mask.
 - Moon and sun stay in the game's screen; the dragon passes in front of them.
 - New feature: figures no longer blank the landscape around them
 - Smooth scrolling later: possible in principle (the landscape comes from an object list with dot positions, and both layers are redrawn in every pass), but a pass takes 7 to 9 frames, so it needs in-between pictures or a much faster landscape drawer; no work done.
@@ -42,6 +44,10 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - [local: castle rubble in colour 0] failed: drawn as a figure it stood over the wall with its mask (153 dots the original hides). worked: colours 0 to 2 of the castles stay in the buffer.
 - [local: the game's mask as the figure's shape] failed: the mask clears whole blocks (a bar over an archer's head, a block between legs), which stand out black on the blue ground. worked: black only inside the body and one dot round it; the check counts apart the body dots that only the wider mask takes away.
 
+- [local: a figure drawn after a wave] failed: figures on a layer of their own stood in front of the sea that the original draws over them. worked: the waves cut the layer too.
+- [local: the colours of one actor's pictures taken from one recording] failed: one dragon picture came in cyan once in 105,771 frames. worked: every picture of the dragon in both of its colours.
+- [local: the mask measured with colour cells left alone] failed: with a colour the drawer clears whole cells. worked: ask the original's pass which call cleared the dot.
+
 ## Friction
 - reuse: [none: nothing to reuse]
 - retries: [none: no attempts lost to a toolkit mistake]
@@ -58,3 +64,4 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 ## Stage log
 - 2026-12-20 stage 0, A1, B1 (figures as sprites cut from the drawer's result at run time; given up).
 - 2026-12-28 rebuilt: ready-made pictures on two Layer 2 screens.
+- 2026-12-28 whole recording replayed: a missing dragon colour, waves over creatures and the check's own mask put right; all 11,872 passes clean in pieces.

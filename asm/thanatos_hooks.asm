@@ -24,6 +24,8 @@ D_FIRST EQU 0x91                ; not-address: high byte of the first picture's 
 D_HIGHS EQU 0x3F                ; not-address: that many high bytes
 D_ZERO  EQU 0x1A00              ; not-address: 256 zeros
 D_PAL   EQU 0x1B00              ; not-address: Layer 2 colours
+CUT_LO  EQU 0x9C                ; not-address: high bytes of the sea's waves (0x9C3F, 0x9D40), which are drawn over figures
+CUT_END EQU 0x9E                ; not-address: the first high byte above them
 D_LISTS EQU 0x1C00              ; not-address: rectangles of screen A; B 0x100 further
 PASS_T  EQU 4000                ; not-address: 3.5 MHz T a pass spends in the hooks beside the figures (measured)
 MAXREC  EQU 64                  ; not-address: rectangles a screen
@@ -33,9 +35,28 @@ MAXREC  EQU 64                  ; not-address: rectangles a screen
 h_fig:  push af
         ld a,(SITE_LOCAL_PLOTTER_DESCRIPTOR)
         cp 0x80                 ; scenery takes the colours it stands on: the game's own drawer
-        jr z,.plain
+        jr z,.scen
         ld (v_shift),a          ; the colour, for a moment
-        push bc
+        xor a
+        ld (v_cut),a
+        jr .go
+; a wave drawn over figures takes their dots away first; then the game's drawer draws it
+.scen:  ld a,h
+        cp CUT_LO
+        jr c,.plain
+        cp CUT_END
+        jr nc,.plain
+        ld a,(v_back)
+        or a
+        ld a,(v_num)
+        jr z,.num
+        ld a,(v_num+1)
+.num:   or a                    ; no figure on the hidden screen yet: nothing to take away
+        jr z,.plain
+        ld (v_cut),a
+        ld a,0x80
+        ld (v_shift),a
+.go:    push bc
         push de
         push hl
         call fast
@@ -44,9 +65,9 @@ h_fig:  push af
         ld c,a
         ld a,h
         sub D_FIRST
-        jr c,.none
+        jr c,h_none
         cp D_HIGHS
-        jr nc,.none
+        jr nc,h_none
         add a,a
         add a,D_PTR
         ld e,a
@@ -66,22 +87,25 @@ h_fig:  push af
         cp c
         jr z,found
         cp 0xFE                 ; end of the entries: its low byte may be L
-        jr z,.none
+        jr z,h_none
 .next:  inc de
         ld a,(de)
         cp 0xFE
-        jr z,.none
+        jr z,h_none
         ld a,15
         add de,a
         jr .look
-.none:  nextreg 0x50,0xFF
+        jr h_none
+.plain: pop af
+        ld ix,SITE_LOCAL_PLOTTER_DESCRIPTOR
+        jp SITE_LOCAL_PLOTTER_BODY
+; the game's own drawer, from inside the hook
+h_none: nextreg 0x50,0xFF
         call slow
         pop hl
         pop de
         pop bc
-.plain: pop af
-        ld ix,SITE_LOCAL_PLOTTER_DESCRIPTOR
-        jp SITE_LOCAL_PLOTTER_BODY
+        jr h_fig.plain
 
 ; the stack holds HL DE BC AF of the call
 found:  ex de,hl
@@ -333,6 +357,9 @@ s_step: ld bc,0
         jr nz,f_line
         call l2off
 f_off:
+        ld a,(v_cut)
+        or a
+        jp nz,h_none
         nextreg 0x50,0xFF
         call slow
         ld ix,SITE_LOCAL_PLOTTER_DESCRIPTOR
@@ -553,6 +580,7 @@ h_hide: xor a
         jp SITE_LOCAL_CLEAR+3
 
 v_shift: db 0
+v_cut:  db 0
 v_skip: db 0
 v_px:   db 0
 v_py:   db 0

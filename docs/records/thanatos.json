@@ -57,15 +57,15 @@
  "outputs": {
   "plain": {
    "file": "thanatos.nex",
-   "md5": "2fbf5214c4b706f6ccf044e57b51e6c3"
+   "md5": "153e0390436d71c41d1ac8b96fb68222"
   },
   "sprites": {
    "file": "thanatos_sprites.nex",
-   "md5": "7012827009a1f574694086e72475c396"
+   "md5": "3bee53f1d86eb381159f7166fe59a0aa"
   },
   "nooutline": {
    "file": "thanatos_sprites_nooutline.nex",
-   "md5": "b492d8e3cf440fa1fffe72070bdbf6ff"
+   "md5": "cbd781ffe348dd718b92fc95df418cd3"
   }
  },
  "repro": [],

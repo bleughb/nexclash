@@ -52,6 +52,10 @@ PICTURES = [(int(a, 16), tuple(c)) for a, c in TABLE['pictures']]
 _STARTS = [(int(a, 16), k) for a, k in TABLE['kinds']]
 
 
+CUTS = tuple(int(a, 16) for a in TABLE['cut'])      # scenery drawn over figures (the sea's waves): it takes their dots away
+CUT = TRANS                                     # not-address: the palette entry of that number is the transparent colour
+
+
 def kind_of(addr):
     return [k for a, k in _STARTS if a <= addr][-1]
 
@@ -176,6 +180,7 @@ def decode(base, addr):
                     across = {(x - 1, y), (x + 1, y)} <= set(by) or {(x, y - 1), (x, y + 1)} <= set(by)
                     p.rows[y][x] = 2 if across else 3           # between two dots of the body (shading at an open edge): inside
     p.wide = [bytes(C[y][x] and not p.rows[y][x] for x in range(w)) for y in range(h)]       # the game's mask clears it, the build does not
+    p.clear = [bytes(I[y][x] or C[y][x] for x in range(w)) for y in range(h)]     # all the game's drawer changes: ink and mask
     p.w, p.h, p.x0, p.y0 = w, h, x0 - 64, y0 - 70               # not-address: from the call's place (cell 8, line 70)
     p.lines, wide = base[addr], base[addr + 1]
     p.turn = (wide & 63) + 15 & 56                              # not-address: whole cells
@@ -192,7 +197,7 @@ def decoded(peek):
     key = hashlib.md5(base[lo:hi]).digest()
     if key not in _DECODED:
         _DECODED.clear()
-        _DECODED[key] = {a: decode(base, a) for a, _c in PICTURES}
+        _DECODED[key] = {a: decode(base, a) for a in [a for a, _c in PICTURES] + list(CUTS)}
     return _DECODED[key]
 
 
@@ -258,14 +263,18 @@ class Patch:
         self.page = bytes(page)
         self.pics = decoded(peek)
         pages, self.entries = [bytearray(rom[:1])], collections.defaultdict(list)
-        for a, cols in PICTURES:
+        for a, cols in PICTURES + [(a, (SCENERY,)) for a in CUTS]:
             p = self.pics[a]
             row, shift, rest = p.cost
             row = TABLE['lines'].get('%04X' % a, row)
             row, shift = (v * (p.lines - 1) / p.h for v in (row, shift))         # the box here is higher than the game's by its margin
             row -= LINE_T + DOT_T * p.w
             for c in cols:
-                data = dots(p, '%s_%s' % (kind_of(a), INKS[c]), a, self.outline, self.cmap)
+                if c == SCENERY:                # a cutter: no time the drawer would have taken, the hook's own comes off the account
+                    data, row, shift = bytes(CUT if v else 0 for line in p.clear for v in line), 0, 0
+                    rest = -p.h * (LINE_T + DOT_T * p.w)
+                else:
+                    data = dots(p, '%s_%s' % (kind_of(a), INKS[c]), a, self.outline, self.cmap)
                 if len(pages[-1]) + len(data) > PAGE:
                     pages.append(bytearray(rom[:1]))
                 at = len(pages[-1])
@@ -472,20 +481,36 @@ class Truth:
     def __init__(self, patch):
         self.pics, self.has = patch.pics, {(a, c) for a, cols in PICTURES for c in cols}
         self.data = {}
-        self.patch = patch
+        self.patch, self.missed = patch, []        # missed: (address, colour, line, cell, dots, flags, limit)
+
+    def who(self, mem, calls, at):
+        """The calls whose picture has a dot at `at`, for a report: ['address colour at line, cell+dots, flags, limit']."""
+        cut = self.cut
+        out = ['%04X %d at %d,%d+%d f%02X l%d' % (q[0], q[5], q[1], signed(q[2]), q[3], q[4], q[6])
+               for q in calls if self.paint(mem, [q], collections.Counter())[at]]
+        del self.missed[:]
+        self.cut = cut
+        return out
 
     def paint(self, mem, calls, c):
         out, self.cut = bytearray(WIDE * LINES), bytearray(WIDE * LINES)           # cut: the game's wider mask took what was there
-        n = 0
+        n, on = 0, False                        # on: a figure has reached the screen
         for hl, b, cc, a, flags, colour, limit in calls:
-            if (hl, colour) not in self.has:
+            cutter = colour == SCENERY and hl in CUTS
+            if cutter and not on:
+                continue
+            if (hl, colour) not in self.has and not cutter:
                 if not is_scenery(mem, hl, colour):
                     c['a figure for a pass without its picture!'] += 1
+                    self.missed.append((hl, colour, b, signed(cc), a, flags, limit))
                 continue
-            n += 1
-            p, kind = self.pics[hl], '%s_%s' % (kind_of(hl), INKS[colour])
-            if (hl, colour) not in self.data:
-                self.data[hl, colour] = dots(p, kind, hl, self.patch.outline, self.patch.cmap)
+            p = self.pics[hl]
+            if cutter:
+                self.data[hl, colour] = bytes(CUT if v else 0 for line in p.clear for v in line)
+            else:
+                n += 1
+                if (hl, colour) not in self.data:
+                    self.data[hl, colour] = dots(p, '%s_%s' % (kind_of(hl), INKS[colour]), hl, self.patch.outline, self.patch.cmap)
             d = self.data[hl, colour]
             x = signed(cc) * 8 + a + (p.turn - 9 - (p.x0 + p.w - 1) if flags & 128 else p.x0)
             y = signed(b) - (p.y0 + p.h - 1) if flags & 64 else b + p.y0
@@ -495,10 +520,11 @@ class Truth:
                 if flags & 128:
                     row, wide = row[::-1], wide[::-1]
                 at = (y + j) * WIDE
+                on = on or max(0, -x) < min(p.w, WIDE - x)
                 for i in range(max(0, -x), min(p.w, WIDE - x)):
                     if row[i]:
                         out[at + x + i], self.cut[at + x + i] = row[i], 0
-                    elif wide[i] and not flags & 32:            # not-address: the flag "without its mask"
+                    elif wide[i] and not flags & 32 and not cutter:            # not-address: the flag "without its mask"
                         self.cut[at + x + i] = 1
         c['pictures drawn'] += n
         c['most pictures in a pass'] = max(c['most pictures in a pass'], n)
@@ -507,6 +533,31 @@ class Truth:
 
 def screen_bits(mem):
     return [mem[RAM + ((y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2) + x] for y in range(LINES) for x in range(32)]      # not-address: the screen's order
+
+
+def cleared_by(mem, regs, dots):
+    """The original's pass once more: for each dot the drawer's call (as run_pass lists them) that last cleared it in the
+    back buffer; None: no call did."""
+    sim = _sim(mem, regs)
+    R, ops, m = sim.registers, sim.opcodes, sim.memory
+    at = [(BUF + 32 * (i // WIDE) + i % WIDE // 8, 7 - i % 8) for i in dots]
+    was, out, back, call, first, n = [0] * len(dots), [None] * len(dots), None, None, True, 0
+    while (R[RPC] != END or first) and n < QUICK:
+        first = False
+        pc = R[RPC]
+        if pc == DRAW:
+            sp = R[RSP]
+            back = (m[sp] | m[sp + 1] << 8, sp + 2)
+            call = (R[6] << 8 | R[7], R[2], R[3], R[0], m[DESC - 1] & 0xE0, m[DESC], m[LIMIT])      # not-address: as in run_pass
+        elif back and pc == back[0] and R[RSP] == back[1]:
+            back = None
+            for k, (a, b) in enumerate(at):
+                v = m[a] >> b & 1
+                if v != was[k]:
+                    out[k], was[k] = None if v else call, v
+        ops[m[pc]]()
+        n += 1
+    return out
 
 
 class Checker:
@@ -520,10 +571,15 @@ class Checker:
         self.lines_ = frozenset(ENTRY[k, 'line'] for k in KINDS)
         self.last, self.times = None, []
 
+    cases = 5                                   # first cases of each kind kept for the report: frame first
+
+    def note(self, k, frame, *info):
+        if len(self.ex[k]) < self.cases:
+            self.ex[k].append((frame,) + info)
+
     def bad(self, k, frame, *info):
         self.c[k + '!'] += 1
-        if len(self.ex[k]) < 5:
-            self.ex[k].append((frame,) + info)
+        self.note(k, frame, *info)
 
     def step(self, mem, regs, frame=0, look=False):
         c = self.c
@@ -561,7 +617,10 @@ class Checker:
                 self.bad(k[:-1], frame, v)
         if b[self.patch.syms['v_bad']]:
             self.bad('a figure for a pass without its picture', frame, 'more than the list holds')
+        del self.truth.missed[:]
         want, got = self.truth.paint(mem, calls, c), nx.l2[nx.nr[0x12]]
+        for q in self.truth.missed:
+            self.note('a figure for a pass without its picture', frame, '%04X colour %d at line %d cell %d+%d flags %02X limit %d' % q)
         if want != got:
             w = [i for i in range(len(want)) if want[i] != got[i]]
             self.bad('the shown picture differs', frame, len(w), divmod(w[0], WIDE), want[w[0]], got[w[0]])
@@ -578,6 +637,12 @@ class Checker:
         cells = {}
         ground = {(y, x) for q in calls if q[5] > 2 and q[5] != SCENERY and is_scenery(mem, q[0], q[5])     # moon and sun
                   for y in range((q[1] - mem[q[0]]) // 8, q[1] // 8 + 1) for x in range(signed(q[2]), signed(q[2]) + 4)}
+        hid = [i for i, v in enumerate(want) if v in self.bodies and not s[i >> 3] >> (7 - (i & 7)) & 1 and not self.truth.cut[i]]
+        # the original's own answer: a later figure drawn in colour clears the whole colour cells it stands in (no colour clash),
+        # which the decoded mask (colour cells left alone) does not show
+        for i, q in zip(hid, cleared_by(mem, regs, hid) if hid else ()):
+            if q is not None and (q[0], q[5]) in self.truth.has:
+                self.truth.cut[i] = 1
         for i, v in enumerate(want):
             if v:
                 c['dots compared'] += 1
@@ -585,6 +650,9 @@ class Checker:
                     c['body dots'] += 1
                     if not s[i >> 3] >> (7 - (i & 7)) & 1:
                         c['body dots only the game\'s wider mask takes away' if self.truth.cut[i] else 'body dots the original does not show'] += 1
+                        if not self.truth.cut[i] and len(self.ex['dots the original hides']) < self.cases:
+                            if not self.ex['dots the original hides'] or self.ex['dots the original hides'][-1][0] != frame:
+                                self.note('dots the original hides', frame, 'line %d dot %d' % divmod(i, WIDE), self.truth.who(mem, calls, i))
                     cells[i >> 11, i >> 3 & 31] = self.ink_of[v]
                 elif v in self.lines_:
                     c['line dots on the original\'s ink'] += s[i >> 3] >> (7 - (i & 7)) & 1
@@ -593,6 +661,10 @@ class Checker:
             holds = [m[0x5800 + 32 * y + x] & 0x47 == 0x40 | ink for m in (a, b)]                # not-address: the colour cells, BRIGHT and ink
             c['visible cells with a figure, original'] += holds[0]
             c['visible cells with a figure'] += holds[1] and (y, x) not in ground
+            if holds[1] and (y, x) not in ground and len(self.ex['visible colour cells']) < self.cases:
+                dot = next(i for i in range(y * 8 * WIDE, len(want)) if want[i] in self.bodies and i >> 11 == y and i >> 3 & 31 == x)
+                self.note('visible colour cells', frame, 'cell %d,%d ink %d attribute original %02X build %02X' % (y, x, ink, a[0x5800 + 32 * y + x], b[0x5800 + 32 * y + x]),      # not-address: the colour cells
+                          self.truth.who(mem, calls, dot))
         self.last = (so.memory, sp.memory, want) if look else None
 
     def result(self):
@@ -680,6 +752,35 @@ def figure_case(patch, truth, mem, addr, colour, place, limit=LINES, speed=0):
     return bad
 
 
+def cut_case(patch, truth, mem, figure, colour, wave, flags):
+    """A figure, then a wave drawn over it: the wave takes the figure's dots where the game's drawer changes the buffer."""
+    calls = [(figure, 90, 10, 2, 0, colour, LINES), (wave, 90, 10, 5, flags, SCENERY, LINES)]      # not-address: line, cell, dots
+    m = bytearray(mem)
+    m[:PAGE], m[ORG:ORG + PAGE] = _rom()[:PAGE], patch.page
+    for s, _o, new in patch.sites:
+        m[s:s + 3] = new
+    sim = _sim(m, [0] * 29)                                     # not-address: registers
+    nx = Next(sim, patch)
+    R, ops, mm = sim.registers, sim.opcodes, sim.memory
+    for addr, b, cc, a, fl, col, limit in calls:
+        mm[DESC - 1], mm[DESC], mm[LIMIT] = fl, col, limit
+        mm[CASE_STACK:CASE_STACK + 2] = CASE_BACK.to_bytes(2, 'little')
+        R[RPC], R[RSP], R[27], R[26], R[0], R[2], R[3], R[6], R[7] = DRAW, CASE_STACK, 2, 1, a, b, cc, addr >> 8, addr & 255
+        n = 0
+        while R[RPC] != CASE_BACK:
+            pc = R[RPC]
+            if pc < RAM and mm[pc] == 0xED and nx.port & 1 and mm[pc + 1] in (0xB0, 0xB4, 0xBC):    # not-address: block copies
+                nx.block(mm[pc + 1])
+            else:
+                ops[mm[pc]]()
+            n += 1
+            if n > 400000:                                      # not-address: instructions
+                return ['no return']
+    want = truth.paint(mem, calls, collections.Counter())
+    bad = [] if want == nx.l2[nx.nr[0x13]] and CUT in want else ['the sea does not cover the figure']
+    return bad + [k[:-1] for k in nx.c if k.endswith('!')]
+
+
 def clear_case(patch, mem):
     """The game clears the screen: the figures go with it, and the skipped instruction is done."""
     m = bytearray(mem)
@@ -719,6 +820,11 @@ def unit_tests(patch, states, few=False):
                     note(figure_case(patch, truth, mem, a, col, place, 124 if i % 3 == 0 else LINES, (n + i) % 4), '%04X' % a, col, place)      # not-address: a line
                 n += 1
         note(clear_case(patch, mem), 'the screen clear')
+        for wave in CUTS:
+            for fl in (0, 128):                                 # not-address: the flag "turned round"
+                note(cut_case(patch, truth, mem, 0x932C, 5, wave, fl), 'the sea', '%04X' % wave, fl)     # not-address: the city that stands in the sea
+        dragon = {a: set(cols) for a, cols in PICTURES if kind_of(a) == 'dragon'}
+        note([] if all({4, 5} <= s for s in dragon.values()) else ['a dragon picture without one of its two colours'], 'colours')
         for mem, regs in states[:1] if few else states:
             k = Checker(patch)
             for i in range(2):                                  # twice: the second pass finds what the first left
@@ -767,7 +873,8 @@ def negatives():
             ('figures left on a cleared screen', dict(poke=_swap(b'\xAF\x32' + y['v_shown'], b'\x00\x00\x00\x00'))),
             ('figures hollow', dict(spoil=_hollow)),
             ('black beyond the outline', dict(spoil=_wide)),
-            ('a picture missing', dict(spoil=_missing))]
+            ('a picture missing', dict(spoil=_missing)),
+            ('the sea does not cover the figures', dict(poke=_swap(b'\xFE\x9E', b'\xFE\x9C')))]
 
 
 # ---- builds -------------------------------------------------------------------------------------------------------------------
@@ -901,7 +1008,8 @@ def auto(a, z80, name, out, say):
             'original\'s ink %d; body dots only the game\'s wider mask takes away %d' % (pace, c['changes with the beam in the play area'],
                                                                                   c['line dots on the original\'s ink'], c['body dots only the game\'s wider mask takes away']))
         for k, v in ex.items():
-            say('            %s: %s' % (k, str(v)[:220]))
+            for q in v:
+                say('            %s: frame %s' % (k, str(q)[1:-1][:220]))
         if not i:
             outcomes = {}
             for n, kw in negatives():
