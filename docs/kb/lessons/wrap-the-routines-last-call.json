@@ -1,0 +1,29 @@
+{
+ "id": "lesson.wrap-the-routines-last-call",
+ "kind": "method",
+ "claim": "To run a hook after a routine without an extra call level, patch the routine's last CALL into a JP to the hook: the hook makes that CALL itself, then returns with the routine's own RET; re-write the one word the original's CALL leaves under SP (push and pop its return address) and the stack bytes match the original.",
+ "limit": "The last CALL must be followed by the RET and no jump may enter its operand; the hook runs on its own stack for its own work.",
+ "evidence": [
+  {
+   "game": "games/harrier_attack.md",
+   "text": "B1 2026-12-22: local.frame.tail CALL 0x6C77 / RET became JP h_tail; the verify compares every memory byte under SP with no slack and found none different over the quick window.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "wrap",
+  "last call",
+  "stack-neutral",
+  "under SP",
+  "call depth",
+  "hook after"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.0.11",
+ "stage": [
+  "B1"
+ ]
+}
