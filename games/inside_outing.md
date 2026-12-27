@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 built, the short uncounted checks pass; next: the whole recording (engine's verify), pre-check, counted check. Inputs: inside_outing.z80 (the recording's own start), one person's recording of 217,855 frames, all 27 rooms. Hooks: asm/inside_outing_hooks.asm; engine and verifier: nexclash/inside_outing.py.
+Stage: B1 built; next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one recording of 217,855 frames, all 27 rooms.
 
 ## Snapshot and start (0b)
 48K program in a file saved on a 128K (the sites table therefore says 128K; a 48K file of the same bytes is built only when this engine is called by name); PC 57517 (0xE0AD); IM 2, DI, I = 0xA8; up to 12 bytes below the interrupted SP; border 0. Plain: Inside Outing (1988)(Edge, The).nex: tail at 0x64E3 (128 bytes nothing touched in the survey's 15,000 frames; NOT free over the whole recording, see Memory scan); 0x5B00-0x5BFF kept (243 bytes the game reads there, first 0x5B01); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -124,21 +124,21 @@ Stage: B1 built, the short uncounted checks pass; next: the whole recording (eng
 - New feature: Thin black outline where a figure had none (option)
 
 ## Results
-- demonstrated (simulator), this build: the first 9,000 frames of the recording: 4,335 windows (383 strips of new rooms), 1,511 passes, 988,056 figure dots: every register with R, memory, the bare screen; the bare room with Layer 2 over it is the original's screen dot for dot but for the outline; no pass in which a figure on show has no dots.
+- demonstrated (simulator): the first 9,000 frames and frames 98,200-100,400: registers with R, memory, the bare screen, the picture dot for dot but for the outline; every figure on show has its dots.
 - Counted, not compared with the original's screen: dots of last columns the original leaves out. A window in which the original paints a figure with two pictures at once (50 in these frames, 372 dots, at most 247 in one) is compared with the same window painted by the original's own code from settled figures. A wrong dot of the original counts as known only until a window covers it; any other dot that differs at the end of a pass is a failure.
 - Every place where whole replays had found faults, frames 20000 to 39000 among them: none left.
-- Unit cases through the game's own code: all 49 pictures both ways, with a step that must leave nothing behind; cut at every edge; a new room both ways (same picture); recorded windows moved; a panel icon; furniture before and behind; other speeds; an interrupt at 24 places. A figure with two pictures; an outline that leaves a figure behind it; pieces of pictures. Fourteen broken builds, all caught.
+- Unit cases through the game's own code (all 49 pictures both ways, edges, new rooms, outlines, interrupts, speeds): 16 pass, 15 of 15 broken builds caught.
 - Paint: the outline comes off the finished build as paint and gives the option's build byte for byte; a paint map changes pictures and palette only; 12 of 16 entries of each kind are free.
 - Looked at, original beside build: twelve moments in nine rooms.
 - Seen in an emulator (JNext), sprites beside the plain build: menu, start, first two rooms, the same scenes at the same moments.
-- Start-up check: the alternate ROM and every page the start-up leaves are compared with the pages the verifier's model starts from; a start inside a replaced instruction is refused.
+- Start-up check compares the alternate ROM and every start-up page with the verifier's model.
 - Not proven: the rest of the recording (the man of the last room is in unit cases only); any board; a file saved before the game's set-up code ran.
 - Limit: a mirrored figure cut by the right edge between two bytes is garbled in the original; not met in the first 9,000 frames; the build draws it whole.
 - Limit: an outline dot of a figure that stands right beside a window (not in it) may be taken away until that figure is drawn again.
 - Limit: where furniture hides part of a figure, a single outline dot can stay beside the hidden part (12 of 4,122 passes). Not cured: trimming costs pace (0.9861 to about 0.980).
 
 ## Engine (as built)
-- Layer 2 entry = kind x 16 + 1 body, 2 inside, 3 outline; the other 12 of each kind are free for painting. Defaults are palette bytes (`BODY`), none read from the screen.
+- Layer 2 entry = kind x 16 + 1 body, 2 inside, 3 outline (0: the outline put where nothing was, same colour); the other 12 of each kind are free for painting. Defaults are palette bytes (`BODY`), none read from the screen.
 - Paging: the code stands in the alternate ROM from 0x2300 and again, with variables, in a RAM page that is in slot 1 in the fast part only; there slot 0 holds Layer 2 or the second picture, slot 6 the pictures. The ROM is back before game code runs: the game stores to ROM addresses (0xCA06, 0xE0CA) and reads the letters.
 - R: the painter's hook leaves 6 fetches more for each object; the copy's hook, which always follows, takes them off before anything reads R (0xD234).
 
@@ -160,6 +160,7 @@ The A1 run emptied the figures' pictures over the whole recording: all memory eq
 - [local: a flag in a page the ROM is filled from] failed: the start-up set "this is the RAM page" before the alternate ROM was filled from that page, so the ROM said the same and the first interrupt took the wrong way; the verifier's model set the flag for itself and never saw it. Now the flag stands where Sinclair's ROM holds 0; the boot check compares real pages.
 - [local: an entry of 0 used as a name] failed: 'no outline before' was 0, the same as an empty dot, so the outline round a window copied a figure's dots outside it. Check what is written, not only what was there.
 - [local: a start inside a replaced instruction] failed: the saved program counter was the third byte of a jump the build had put there.
+- [local: what an outline covered cannot be worked out later] worked: an outline put where nothing was has its own entry (0 of the kind); taking it away brought back a figure's column that no window had painted.
 - [local: a dot missing under the outline that was taken away] worked: an outline taken away must give back what stands behind it (nine passes).
 
 ## Friction
@@ -179,3 +180,4 @@ The A1 run emptied the figures' pictures over the whole recording: all memory eq
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-27 stage B1 (hooks, engine, unit cases, ten broken builds; the first 9,000 frames).
+- 2026-12-28 repair: one dot at a pass end (frame 98,836) after an outline was taken away; official sprites 16613398, plain a3ddf84b, no outline ac387921.

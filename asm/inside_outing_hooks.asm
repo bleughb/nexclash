@@ -1303,11 +1303,33 @@ spot:   ld a,b
         jr z,.own
         inc a
         cp 2
-        jr nc,.next             ; another figure
+        jr nc,.fig              ; a figure's dot, or an outline the ring put
         ld a,(hl)
         cp c
         jr nz,.next
+        and 0xF0                ; the ring's own entry: put where nothing was
         ld (de),a
+        jr .next
+.fig:   dec a
+        and 0x0F
+        jr nz,.next             ; a figure
+        ld a,(de)               ; the ring put it: of this object's kind, now or before?
+        xor b
+        and 0xF0
+        jr z,.mine
+        ld a,(de)
+        xor c
+        and 0xF0
+        jr nz,.next
+.mine:  ld a,(hl)
+        cp c
+        jr z,.next              ; it stays
+        inc a
+        cp 2
+        ld a,(hl)
+        jr c,.set               ; nothing, furniture
+        xor a                   ; a figure's dot that was never put there: it stays away
+.set:   ld (de),a
         jr .next
 .own:   ld a,(hl)               ; or what it stood on: a figure behind must not keep a gap
         ld (de),a

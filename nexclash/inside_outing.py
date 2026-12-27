@@ -204,6 +204,8 @@ class Patch:
         pal = bytearray([TRANS] * 256)
         for (k, p), i in ENTRY.items():
             pal[i] = BODY[k] if p == 'body' else BLACK if p == 'inside' or self.outline else TRANS
+            if p == 'outline':
+                pal[i - 3] = pal[i]                         # the same line, put where nothing was (the ring round a window)
         for have in (extra or {}).values():
             for c, i in have.items():
                 pal[i] = BLACK if c > 255 else c - 2 if c == TRANS else c             # not-address: a colour
@@ -459,6 +461,8 @@ def dress_figures(nex, rules):
             if name in rule:
                 new = (BODY[k] if rule[name] == 1 else PAINTS[rule[name] - 1]) if rule[name] else None
                 bank[at + ENTRY[k, part]] = new if new is not None else TRANS if part == 'outline' else BLACK
+                if part == 'outline':
+                    bank[at + ENTRY[k, part] - 3] = bank[at + ENTRY[k, part]]
     return rc.splice(nex, {PG_HOOK // 2: bytes(bank)})[0]
 
 
@@ -615,10 +619,11 @@ class Machine:
             ops[m[pc]]()
         return None
 
-    def picture(self):
-        """Layer 2: 192 x 256 palette entries."""
+    def picture(self, raw=False):
+        """Layer 2: 192 x 256 palette entries. raw False: an outline the ring put (entry 0 of a kind) reads as the outline."""
         np, nx = _np(), self.nx
-        return np.array([nx.pages[PG_L2 + i] for i in range(6)], np.uint8).reshape(192, 256)
+        a = np.array([nx.pages[PG_L2 + i] for i in range(6)], np.uint8).reshape(192, 256)
+        return a if raw else np.where((a != 0) & (a & 15 == 0), a | 3, a)
 
 
 ROW = [((y & 0xC0) << 5) | (y & 7) << 8 | (y & 0x38) << 2 for y in range(192)]          # not-address: the screen's lines
@@ -691,7 +696,9 @@ class Pair:
         of the window: the painter's hooks run too. whole: the original's screen with the window painted from settled figures (Watch.odd):
         there the original's own shows an object with two pictures at once, and the build is held against this one."""
         np, B, c = _np(), self.b, self.c
-        was = B.picture()
+        was = B.picture(True)
+        put = (was != 0) & (was & 15 == 0)                  # outline dots the ring put where nothing was
+        was = np.where(put, was | 3, was)
         strip = site == S('strip.copy')
         if full:
             B.load(full[0], full[1], self.bare)
@@ -795,7 +802,8 @@ class Pair:
             bad = free & ((ring == line) != (now[z2] == line))
             stood = was[z2] == line                         # an outline taken away leaves what stands behind it, no gap in a figure
             stood[y0 - t:y1 - t, 1:-1] = False
-            bad |= stood & (np.where(ring == HOLE, 0, ring) != np.where(now[z2] == HOLE, 0, now[z2]))
+            back = np.where((ring == HOLE) | put[z2] & (ring != line), 0, ring)      # put over nothing: nothing comes back
+            bad |= stood & (back != np.where(now[z2] == HOLE, 0, now[z2]))
             c['outline dots taken away over a figure'] += int((stood & (ring != line) & (ring != 0) & (ring != HOLE)).sum())
             c['outline dots round a window compared'] += int((free & (ring == line)).sum())
             if bad.any():
@@ -1335,6 +1343,18 @@ def _cases(patch, states, done, few):
     b.put(1, kinds['mouse'][0], 101, 80, depth=60)
     b.draw(101, 113, 80, 96)
     done('outline beside a figure not drawn yet', b)
+    # the ring puts an outline where nothing stands yet; when its object moves on, the figure under it is not put there
+    b = bench()
+    b.clear(3)
+    b.put(2, hero, 97, 60)
+    b.put(1, TOPPED, 101, 76, depth=60)
+    b.draw(101, 109, 76, 90)
+    put = b.layer2()[75, 108:118]                           # not-address: the line above the window (screen = game + 8)
+    b.put(1, TOPPED, 101, 80, depth=60)
+    b.draw(101, 109, 76, 94)
+    after = b.layer2()[75, 108:118]                         # not-address: the line above the window
+    done('outline taken back over nothing', b, 'no outline was put there' if not (put & 15 == 3).any() else
+         'a dot of the figure under it is there' if ((after != 0) & (after != HOLE)).any() else None)
     good, steps, n = None, 0, 8 if few else 24              # not-address: places in the hook
     for k in [None] + list(range(n)):
         b = bench(inject=None if k is None else int((2 * k + 1) * steps / (2 * n)))
@@ -1401,7 +1421,8 @@ def negative_patches():
             ('R is one off', poke((('f_window.neg_r', 1), b'\5'))),
             ('the copy\'s time is worked out wrong', poke((('wants.neg_time', 1), b'\x98'))),
             ('a picture one line off', shifted), ('a figure with two pictures is not seen', poke(('wider', b'\xC9'))),
-            ('an outline taken away leaves a gap', poke((('hdots', 23), b'\xAF'))),
+            ('an outline taken away leaves a gap', poke((('hdots', 56), b'\xAF'))),
+            ('an outline put over nothing brings a figure with it', poke((('hdots', 52), b'\0'))),
             ('a piece of a picture is not in the table', lost),
             ('an empty dot counts as the old outline', poke((('f_window.neg_old', 1), b'\0')))]
 
