@@ -19,11 +19,6 @@ Proved past its start (`segment`, `frame`), or one of several `parts` that do no
 
 Stage A0 (tools/runner.py) runs it before the survey. A failed proof drops the recording and the machine plays the file to
 process instead (never an owner question). It reads only the two files given; it looks for nothing else.
-
-Chunks prove most of the code, not every byte. code_diff() compares the code the recording runs with the file, byte by byte,
-and splits the differences: bytes the game itself writes (a self-modified operand, a saved pointer, a routine it builds in
-RAM) and code the file holds at another place (not yet moved to where it runs) are its state, not a patch; what is left is a patch (a trainer, a POKE) or another edition. probe() runs the first
-frames of the recording for it, so another edition is known before the survey.
 """
 import os
 import sys
@@ -37,6 +32,8 @@ RUN_FRAMES = 2000           # a file is run this long, a key of RUN_KEYS every 6
 RUN_KEYS = ('ENTER', 'SPACE', '0', 'N', '1', '2', 'S')
 MIN_SMALL = 8               # a small file (under 2 * MIN_CHUNKS chunks) needs half its chunks, at least this many
 TAPE_UNLIKE = 16            # bytes of a tape's chunk that may differ from the RAM where it lies (pokes, variables)
+LOADED_MIN = 64             # bytes of code the tape's blocks do not cover, before its loaded state is compared there
+LOADED_UNLIKE = 0.02        # of those, at most this share may differ: else the state is not the game as the recording holds it
 SNAPSHOTS = ('.z80', '.sna', '.szx')
 TAPES = ('.tap', '.tzx')
 WEAK = 0.75                 # a proof on a smaller share of the chunks holds only when the code the recording runs is the file's too
@@ -80,8 +77,9 @@ def tape_blocks(path):
         return [bytes(blk[1:-1]) for _, blk in read_blocks(f.read())[1] if len(blk) >= CHUNK]
 
 
-def tape_image(path, mem):
+def tape_image(path, mem, where=None):
     """The tape laid over the recording's RAM `mem` where its own blocks lie -> (the image, how many bytes of it are the tape's).
+    where: a set the tape's addresses are added to.
     A block's place is the one half its chunks (4 at least) are found at; a packed block has none, and `mem` stays there."""
     out, laid = bytearray(mem), set()
     for blk in tape_blocks(path):
@@ -101,7 +99,51 @@ def tape_image(path, mem):
             if lo < hi and sum(a != b for a, b in zip(mem[lo:hi], blk[lo - at:hi - at])) <= TAPE_UNLIKE:
                 out[lo:hi] = blk[lo - at:hi - at]
                 laid.update(range(lo, hi))
+    if where is not None:
+        where.update(laid)
     return bytes(out), len(laid)
+
+
+def from_loaded(mem, path, ref, code):
+    """tape_image() compares nothing where the tape's blocks do not lie as they are (packed, or a chunk patched all over). There
+    the tape's loaded state, else that state run on (played()), fills in `ref`, but only when it is the same game in the same form:
+    at most LOADED_UNLIKE of those bytes differ. A byte the state holds as 0, or among bytes that mostly differ, says nothing."""
+    laid = set()
+    tape_image(path, mem, laid)
+    out = [a for a in code if a not in laid]
+    if len(out) < LOADED_MIN:
+        return ref
+    states = []
+    for k, (_, z80) in enumerate(loaded(path)):
+        states.append(_state(path, k, z80, False))
+        if _unlike(mem, states[-1], out) > LOADED_UNLIKE * len(out):
+            states.append(_state(path, k, z80, True))
+    st = min((s for s in states if s), key=lambda s: _unlike(mem, s, out), default=None)
+    if st is None or _unlike(mem, st, out) > LOADED_UNLIKE * len(out):
+        return ref
+    full = bytearray(ref)
+    for a in out:
+        # 24 of the 32 bytes round it the same: a POKE, not a stack or a table the two states hold differently
+        if a < len(st) and st[a] != mem[a] and st[a] and sum(x == y for x, y in zip(mem[a - 16:a + 16], st[a - 16:a + 16])) >= 24:
+            full[a] = st[a]
+    return bytes(full)
+
+
+def _state(path, k, z80, run, cache={}):
+    """The flat RAM of the tape's loaded state `k`, run: played on (played()). Kept: probe() asks again every few seconds."""
+    key = os.path.abspath(path), os.path.getsize(path), os.path.getmtime(path), k, run
+    if key not in cache:
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, 'loaded.z80')
+            with open(p, 'wb') as f:
+                f.write(z80)
+            cache[key] = played(p) if run else _flat(_snapshot(p))
+    return cache[key]
+
+
+def _unlike(mem, state, addresses):
+    """How many of these bytes differ (one the state does not hold counts as differing)."""
+    return sum(a >= len(state) or mem[a] != state[a] for a in addresses)
 
 
 def tape_laid(snapshot, path):
@@ -512,7 +554,10 @@ def code_diff(snapshot, rzx, clean, executed, written=(), run=True, also=None):
     mem = _flat(s)
     ref = tape_image(clean, mem)[0] if is_tape(clean) else _flat(Snapshot.get(clean))
     top = min(len(mem), len(ref))
-    diff = [a for a in sorted({a for lo, hi in executed for a in range(max(lo, 0x4000), min(hi + 1, top))}) if mem[a] != ref[a]]
+    code = sorted({a for lo, hi in executed for a in range(max(lo, 0x4000), min(hi + 1, top))})
+    if is_tape(clean):
+        ref = from_loaded(mem, clean, ref, code)
+    diff = [a for a in code if mem[a] != ref[a]]
     if not diff:
         return [], []
     own = {a for lo, hi in written for a in range(lo, hi + 1)}
@@ -699,6 +744,16 @@ def selfcheck():
         open(packed, 'wb').write(len(body).to_bytes(2, 'little') + body)
         if tape_image(packed, _flat(_snapshot(g['start'])))[1] or code_diff(g['cheat'], g['rzx_cheat'], packed, *ran) != ([], []):
             bad.append('recproof: a packed tape was compared')
+        from .tape2snap import _tape, _block                        # its code packed on tape: compared as it loads
+        loader = bytes.fromhex('f3 210001 0600 10fe 2b 7c b5 20f7 37 3eff dd210090 110050 cd5605 f3 210090 010050 7e ee55 77 23 '
+                               '0b 78 b1 20f6 c30090')
+        own_tape = os.path.join(t, 'planted', 'own.tap')
+        with open(own_tape, 'wb') as fh:
+            fh.write(_tape(loader, _block(b'\xFF' + bytes(b ^ 0x55 for b in _flat(_snapshot(g['fresh']))[0x9000:0xE000]))))
+        for snap, rz, want in (('start', 'rzx', []), ('cheat', 'rzx_cheat', [0x9100])):
+            q = code_diff(g[snap], g[rz], own_tape, [[0x9000, 0x95FA]])
+            if not q or [x[0] for x in q[0]] != want:
+                bad.append('recproof: %s against its packed tape: %r' % (snap, q and q[0][:4]))
         big = random.Random(3).randbytes(0x20000)      # 128K: the banks not paged in count too
         write_snapshot(os.path.join(t, 'big.z80'), [list(big[k:k + 0x4000]) for k in range(0, 0x20000, 0x4000)], ['PC=32768'], ['7ffd=16'], '128K')
         if len(file_chunks(os.path.join(t, 'big.z80'))) != 0x20000 // CHUNK - 27:
@@ -817,7 +872,7 @@ def selfcheck():
         from .tape2snap import CODE, _tape, _block
         ram = bytearray(game)
         ram[0x5000:0x5000 + len(CODE)] = CODE
-        loader = bytes.fromhex('f3 21003a 0600 10fe 2b 7c b5 20f7 37 3eff dd210090 110050 cd5605 f3 210090 010050 7e ee55 77 23 0b 78 b1 20f6 c30090')
+        loader = bytes.fromhex('f3 210001 0600 10fe 2b 7c b5 20f7 37 3eff dd210090 110050 cd5605 f3 210090 010050 7e ee55 77 23 0b 78 b1 20f6 c30090')
         tape = os.path.join(t, 'own_loader.tap')
         open(tape, 'wb').write(_tape(loader, _block(b'\xFF' + bytes(b ^ 0x55 for b in ram[0x5000:0xA000]))))
         for name, base, want in (('unpacked', ram, True), ('unpacked_other', rival, False)):

@@ -389,7 +389,8 @@ After `--write`: `python -m nexclash.records views`.
 RUN.json `rzx_whole` the person's file; the notes say what was left out). Not proved, or its
   code is another edition's (seen before the survey), or in bulk differs at all (bytes the game writes itself never count) with no `- Snapshot
   code:` line: A0 drops it (`- Recording dropped:`) and names the file the recording does prove, to take first; none: the
-  machine plays. Never a question. A named file that is absent: `- File to process: <file>: <content reason>`.
+  machine plays. Never a question. A tape's code is compared where its blocks lie, elsewhere with its loaded state.
+  A named file that is absent: `- File to process: <file>: <content reason>`.
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
 - Sprites: the picture check draws anchor sprites, mirrored, turned and scaled (no relative sprites), over the ULA in the standard colours. A build that shows no sprite at a moment is judged on its Layer 2 (256 x 192 only, the first Layer 2 palette); with `- Default 1: not covered:` (no figure plotter) that overlay is lines, so items c-f judge no mask, surround or figure colour on it.
