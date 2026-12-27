@@ -333,6 +333,8 @@ def selfcheck():
                 ('exits', 'hooks and no register claimed', lambda q: q.pop('unused_behind'), 'CANNOT SAY'),
                 ('exits', 'a place never passed', lambda q: q.update(unused_behind={'0xB000': 'a'}), 'CANNOT SAY'),
                 ('rcount', 'a formula one fetch out', lambda q: q['drawers'][0].update(r=str(FETCHES + 1)), 'FAULT'),
+                ('rcount', 'a piece up to an address, its RET not counted', lambda q: q['drawers'][0].update(exit=hex(at[0x8200, 27]), r=str(FETCHES - 1)), 'OK'),
+                ('rcount', 'a piece up to an address, a fetch too many', lambda q: q['drawers'][0].update(exit=hex(at[0x8200, 27])), 'FAULT'),
                 ('edges', 'nothing at the sides in the recording', None, 'CANNOT SAY'),
                 ('edges', 'a side the design does not name', lambda q: q['edges'].update(area=[0, 100]), 'FAULT'),
                 ('changes', 'a large change nobody looked at', lambda q: q.pop('changes'), 'CANNOT SAY'),

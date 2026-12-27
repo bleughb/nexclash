@@ -483,7 +483,7 @@ class Design:
                     else:
                         m.poke(num(k), num(v))
             return f
-        return dict(name=q['name'], entry=num(q['entry']), key=lambda m: tuple(f(m) for f in key), want=lambda m: (t(m) if t else None, r(m)),
+        return dict(name=q['name'], entry=num(q['entry']), exit=num(q['exit']) if 'exit' in q else None, key=lambda m: tuple(f(m) for f in key), want=lambda m: (t(m) if t else None, r(m)),
                     must=[tuple(int(x) for x in k) for k in q.get('must', [])], force=[force(v) for v in q.get('force', [])])
 
     def _model(self, path):

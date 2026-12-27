@@ -48,7 +48,7 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | `start`: the start keys, `"20-30:SPACE; 200-210:1"`, `""` when the snapshot stands in play, or `{"keys": , "frames": 900}` (how long play may take to begin after them); the notes' `- Pace start:` takes the same text | start |
 | `changes` `{"0x8123": "what this screen change is"}` | changes |
 | `timing` `{"at", "first_t", "line_t", "new_t", "up"}`: the original's copy, T-states to its first line and for each line; `new_t` the design's | proof, faults |
-| `drawers` `[{"name", "entry", "key": [expressions], "t", "r", "must": [[key values]], "force": [{"b": 2}]}]`: T-states and opcode fetches by formula | rcount |
+| `drawers` `[{"name", "entry", "key": [expressions], "t", "r", "must": [[key values]], "force": [{"b": 2}]}]`: T-states and opcode fetches by formula; `exit`: the address after a piece that ends without a RET | rcount |
 | `model`: a Python file beside the design | below |
 | `list` (one entry for each thing in the game's own list of figures): `at` (where the design reads it), `first`, `size`, `count`; `x`, `y` (screen dot, top left) and `when` (it gives a sprite), with ix the entry's address; `near` (8); `kept` `{"x", "y", "width", "lines", "when"}` for a design that keeps a figure until the game writes its place again: the dots each entry writes | list |
 | `hidden` `{"0x8414": "what the design does there", "0x9100-0x91FF": "..", "ink": ".."}`: the places (the instruction that writes the screen; `ink`: ink = paper) that take a shown figure off; `{}` says there is none | hidden |

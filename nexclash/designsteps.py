@@ -690,21 +690,23 @@ def step_exits(d, plant):
 
 
 def measured(d, q):
-    """{key: [(wanted, (T, R), where)]} of one drawer: first instruction up to and with its RET, calls with an interrupt inside left out"""
+    """{key: [(wanted, (T, R), where)]} of one drawer: first instruction up to and with its RET (or up to its "exit", a piece that
+    is no routine), calls with an interrupt inside left out"""
+    out = q.get('exit')
     got, a = collections.defaultdict(list), q['entry']
     for r in d.recs:
         live = [None]
 
         def hit(n, m, live=live):
             pc, sp = m.reg('pc'), m.reg('sp')
-            if live[0] and (pc, sp) == live[0][:2]:
+            if live[0] and pc == live[0][0] and (out is not None or sp == live[0][1]):
                 _, _, f0, t0, key, want, n0 = live[0]
                 sim.stop_at(pc, pc == a)
                 live[0] = None
                 if n == n0:
                     got[key].append((want, (None if want[0] is None else sim.T(m) - t0, m.fetchno() - f0), 'frame %d' % n))
             if pc == a and not live[0]:
-                back = m.peekw(sp)
+                back = m.peekw(sp) if out is None else out
                 sim.stop_at(back)
                 live[0] = (back, sp + 2 & 0xFFFF, m.fetchno(), sim.T(m), q['key'](m), q['want'](m), n)
         sim.walk(r, [a], hit)
@@ -712,7 +714,9 @@ def measured(d, q):
         m = sim.openstart(d.recs[0])
         setup(m)
         key, want, t0, f0 = q['key'](m), q['want'](m), sim.T(m), m.fetchno()
-        if m.call(a):
+        if out is not None:
+            m.reg('pc', a)
+        if m.runT(20 * 69888, None, stop=out) if out is not None else m.call(a):
             got[key].append((want, (None if want[0] is None else sim.T(m) - t0, m.fetchno() - f0), 'forced %d' % i))
     return got
 
