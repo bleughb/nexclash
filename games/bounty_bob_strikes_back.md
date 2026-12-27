@@ -5,7 +5,7 @@
 Techniques: `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (pace and look) closes with this check; B3 (the whole-recording verify, after the owner's look) is next. Inputs: bounty_bob_strikes_back.z80 sha256 bf447940cf55, bounty_bob_strikes_back.rzx sha256 938796924a6e. Start with: `python tools/runner.py -d FOLDER next`. The pace window and the pattern cache are in; the look is owed to the owner.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: bounty_bob_strikes_back.z80 (reference repository) and its recording.
 
 ## Snapshot and start (0b)
 48K; PC 982 (0x03D6); IM 1, DI, I = 0x3F; up to 14 bytes below the interrupted SP; border 0. Plain: bounty_bob_strikes_back.nex: tail at 0x622C (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (30 bytes the game reads there, first 0x5B00); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -149,3 +149,4 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 ## Open
 - nexclash/tailplace.py: the converter's tail choice below the stack ignores bytes the survey saw read (this game: 0x6090, read at 0x60AC); fixed here by the engine's tail address.
 - nexclash/survey.py: the A0 finding in Lessons, for a toolkit PR.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
