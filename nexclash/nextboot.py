@@ -206,7 +206,7 @@ def boot_restores(nex, tail_pc, z80, sysrom=None):
     return {a for a in range(0x5B00, 0xC000) if st['mem'][a] == snap.read(a)}
 
 
-PROOF_STATE = re.compile(r'finish_proof_\d+\.rzx$')     # nexclash.finproof's state recordings (mid-game starts)
+PROOF_STATE = re.compile(r'(finish_proof_\d+|_section_[1-9]\d*)\.rzx$')     # recordings that start mid-game: nexclash.finproof's states, longrec's sections
 
 
 def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=None, unpacked_pc=None,
@@ -250,6 +250,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     The comparison still uses the bytes the NEX actually installed in that image.
     known: [(image, lo, hi, why)] differences a game's record accepts (its "rom_paths_known": Knight Tyme's Bridge
     star map, read from alt image 0 = the Next's ROM 0): listed as KNOWN, not faults; any other is a MISMATCH."""
+    from . import longrec
     builds, sysr = [], system_roms() or [None, None, None, sysrom or system_rom3()[0]]
     if sysrom is not None:
         sysr[3] = sysrom
@@ -395,7 +396,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             rd = sorted(a for a in tread if ta <= a < ta + tn and a not in restored.get(nex, ()))
             back = all(a in restored.get(nex, ()) for a in range(ta, ta + tn))
             if PROOF_STATE.search(name):        # a finish-proof state starts mid-game: the build's start is not in it
-                lines.append('            tail 0x%04X-0x%04X: not checked (a finish-proof state starts mid-game; the '
+                lines.append('            tail 0x%04X-0x%04X: not checked (this recording starts mid-game; the '
                              'start is checked on the recording)' % (ta, ta + tn - 1))
             elif rd:
                 faults.setdefault(name, []).append(('tail', rd[0]))
@@ -405,12 +406,12 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             elif back:
                 lines.append('            tail 0x%04X-0x%04X: put back to the snapshot\'s bytes by the build\'s boot code '
                              'before the game starts' % (ta, ta + tn - 1))
-            elif stop and want < total and ta >= 0x4000 and not rp['desync']:       # the start's bytes must hold to the recording's end, however short this run
+            elif (stop and want < total or longrec.whole_of(r)) and ta >= 0x4000 and not rp['desync']:       # the start's bytes must hold to the recording's end, however short this run
                 if start_pc is not None or unpacked_pc is not None:
                     lines.append('            tail 0x%04X-0x%04X: never read before written in %d of %d frames; the rest is not looked at (the build starts inside the '
                                  'recording)' % (ta, ta + tn - 1, done, total))
                 else:
-                    state, frame, pc, at, over, of = _tail_rest(r, ta, bytes(st_[a] for a in range(ta, ta + tn)))
+                    state, frame, pc, at, over, of = _tail_rest(longrec.whole_of(r) or r, ta, bytes(st_[a] for a in range(ta, ta + tn)))
                     if state == 'used':
                         faults.setdefault(name, []).append(('tail', at if at is not None else ta))
                         lines.append('            MISMATCH: the game uses the start-up tail\'s bytes later in the recording: 0x%04X-0x%04X, frame %d of %d%s; they hold the '
@@ -432,9 +433,11 @@ def _tail_rest(r, ta, tail):
     them (wholescan)? Kept with the replays (_cache_dir). -> (state, frame, pc, address, frames looked at, frames of the recording)"""
     import hashlib
     import json
-    from . import wholescan
-    with open(wholescan.__file__, 'rb') as f:
-        code = hashlib.md5(f.read()).hexdigest()
+    from . import longrec, wholescan
+    code = ''
+    for m in (wholescan, longrec):
+        with open(m.__file__, 'rb') as f:
+            code += hashlib.md5(f.read()).hexdigest()
     key, d = _cache_key(r, None, None, [code, ta, tail.hex()]), _cache_dir()
     path = os.path.join(d, 'tail_%s.json' % key) if d and key else None
     try:

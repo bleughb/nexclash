@@ -130,6 +130,11 @@ The ROM under the build. A build without an alternate ROM runs on the machine's 
 Free memory. The survey looks at the first 15,000 frames of a long recording, then for its start-up tail and every free span it lists in all of the rest
 (`nexclash/wholescan.py`, about 10,000 frames a second): a tail that is used gets another place, a span says free or NOT FREE. Before a hook keeps something in the
 game's memory: `python -m nexclash.wholescan REC.rzx 0xA-0xB [bankN:0xA-0xB]`. `rom_paths` looks for the tail to the recording's end on a `--quick` run too.
+Once every byte of the tail has been written over, the two machines are the same and the scan ends there.
+
+Very long recordings (`nexclash/longrec.py`, 500,000 frames or more). A scan plays them in ten parts side by side. A full `--verify` replays the first 20,000
+frames and 24 random sections of 2,000, one in each equal stretch, and looks for the start-up tail over all of it. The places follow from the recording's and the builds' MD5s: nobody picks them,
+and a changed build gets others. One faulty section fails the build. The run and the stamp (`replay`) say it was a sample, of how many frames; `--recording` replays every frame.
 
 The screen's memory (0x4000-0x5AFF) is not compared, because most builds draw there differently. A game that keeps variables in it, with a build
 that leaves the ULA screen as the original's, says so: `- Screen compared: <why>`. The check then compares it like all other memory.
