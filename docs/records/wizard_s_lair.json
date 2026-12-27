@@ -115,10 +115,10 @@
  ],
  "checked": {
   "deps": {
-   "asm/wizard_s_lair_hooks.asm": "b5af5c7591af1a3d",
-   "docs/profiles/wizard_s_lair.json": "7c47f425a71aa8be",
+   "asm/wizard_s_lair_hooks.asm": "88d3213b58d692a9",
+   "docs/profiles/wizard_s_lair.json": "c6e719cf1509d0e2",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "docs/sites/wizard_s_lair.json": "c61e8aa72585fe28",
+   "docs/sites/wizard_s_lair.json": "61ce1eaa2adf9e16",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "cd4b6016eeb5b778",
@@ -159,15 +159,15 @@
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
-   "nexclash/wizard_s_lair.py": "4bb3ede3e6682790",
+   "nexclash/wizard_s_lair.py": "d18139392d338756",
    "nexclash/z80n.py": "662fedf4fa6a2e4d",
    "nexclash/z80tonex.py": "af0ff07383929489",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "b7b226fe78a31a6c",
-   "proof": "59086255317dc664",
+   "recipe": "bfceb87c1c50fd9b",
+   "proof": "f347aed636aa02a6",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "8e6a01f96ee1179f"
+   "dispatch": "8a667d9fe432bde1"
   },
   "date": "2026-12-28",
   "accepted": "wizard_s_lair",
