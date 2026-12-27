@@ -1,0 +1,313 @@
+{
+ "game": "How to be a Complete Bastard (Virgin 1987, 128K file)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.pass.loop",
+   "addr": "0x81DE",
+   "bytes": "3a358232f587",
+   "note": "the main loop: LD A,(0x8235)"
+  },
+  {
+   "name": "local.half.begin",
+   "addr": "0x8516",
+   "bytes": "32f587224086",
+   "note": "a half of the view begins: HL = its buffer, A = the side it is seen from"
+  },
+  {
+   "name": "local.halves.first",
+   "addr": "0x8411",
+   "kind": "code",
+   "bytes": "cd1685",
+   "note": "CALL 0x8516 for the upper half"
+  },
+  {
+   "name": "local.door.near",
+   "addr": "0x85D8",
+   "bytes": "c30688",
+   "note": "JP 0x8806: the near doorway, over everything"
+  },
+  {
+   "name": "local.door.draw",
+   "addr": "0x8806",
+   "bytes": "f3ed73348831",
+   "note": "DI; LD (0x8834),SP: a doorway into the buffer at BC, 45 rows of 5 bytes"
+  },
+  {
+   "name": "local.door.table",
+   "addr": "0x885B",
+   "kind": "data",
+   "bytes": "ff00ff00ff00ff1ffffffff8f01000000f08f01000000f08f313ffffcfc8f3120000cf48f312ff00cf48ff1eff00ff78",
+   "note": "its mask and ink bytes: 6 rows, the row of all the others, the last row"
+  },
+  {
+   "name": "local.plot.plain",
+   "addr": "0xBF6A",
+   "bytes": "7e23fe01",
+   "note": "LD A,(HL); INC HL; CP 1: the plotter; HL = picture, BC = place, IXl = rows"
+  },
+  {
+   "name": "local.plot.plain.rest",
+   "addr": "0xBF6E",
+   "bytes": "ca32c03aa8c1",
+   "note": "JP Z,0xC032: two bytes wide"
+  },
+  {
+   "name": "local.plot.plain.write",
+   "addr": "0xBF9F",
+   "bytes": "f3ed73c8bf",
+   "note": "DI; LD (0xBFC8),SP: three bytes a row"
+  },
+  {
+   "name": "local.plot.mirror",
+   "addr": "0xBFCC",
+   "bytes": "7e23fe01",
+   "note": "the same for a picture turned round"
+  },
+  {
+   "name": "local.plot.mirror.rest",
+   "addr": "0xBFD0",
+   "bytes": "ca58c03aa8c1",
+   "note": "JP Z,0xC058"
+  },
+  {
+   "name": "local.plot.mirror.write",
+   "addr": "0xC003",
+   "bank": 0,
+   "bytes": "f3ed732ec0",
+   "note": "DI; LD (0xC02E),SP"
+  },
+  {
+   "name": "local.plot.narrow.write",
+   "addr": "0xC032",
+   "bank": 0,
+   "bytes": "f3ed7354c0",
+   "note": "DI; LD (0xC054),SP: two bytes a row"
+  },
+  {
+   "name": "local.plot.narrow.mirror.write",
+   "addr": "0xC058",
+   "bank": 0,
+   "bytes": "f3ed737bc0",
+   "note": "DI; LD (0xC07B),SP"
+  },
+  {
+   "name": "local.plot.plain.stack",
+   "kind": "value",
+   "value": "0xBFC7",
+   "note": "LD SP,nn: the plotter keeps the stack pointer in it"
+  },
+  {
+   "name": "local.plot.mirror.stack",
+   "kind": "value",
+   "value": "0xC02D",
+   "note": "the same, turned round"
+  },
+  {
+   "name": "local.copy.call",
+   "addr": "0xBED1",
+   "bytes": "cddfbe",
+   "note": "CALL 0xBEDF, behind HALT and a wait of 18,200 T"
+  },
+  {
+   "name": "local.copy.draw",
+   "addr": "0xBEDF",
+   "bytes": "2150c3dd2132",
+   "note": "LD HL,0xC350: both halves to the screen"
+  },
+  {
+   "name": "local.copy.done",
+   "addr": "0xBED4",
+   "bytes": "d92a68bf",
+   "note": "EXX; LD HL,(0xBF68): behind the copy"
+  },
+  {
+   "name": "local.copy.return",
+   "addr": "0xBEDE",
+   "bytes": "c9",
+   "note": "RET"
+  },
+  {
+   "name": "local.buffer.clear",
+   "addr": "0xC07F",
+   "bank": 0,
+   "bytes": "f3ed73a2c131",
+   "note": "the buffer gets the bare floor"
+  },
+  {
+   "name": "local.wipe.lower",
+   "addr": "0x932A",
+   "bytes": "212448",
+   "note": "LD HL,0x4824: the lower half is cleared line by line"
+  },
+  {
+   "name": "local.wipe.loop",
+   "addr": "0x932D",
+   "bytes": "0638c5",
+   "note": "LD B,0x38; PUSH BC: 56 lines from HL"
+  },
+  {
+   "name": "local.wipe.done",
+   "addr": "0x9352",
+   "bytes": "26482e22",
+   "note": "LD H,0x48: behind the last line"
+  },
+  {
+   "name": "local.wipe.upper",
+   "addr": "0x7F2D",
+   "bytes": "cd2d93",
+   "note": "CALL 0x932D for the upper half, before the end texts and the menu"
+  },
+  {
+   "name": "local.wipe.upper.done",
+   "addr": "0x7F30",
+   "bytes": "c32a93",
+   "note": "JP 0x932A behind it"
+  },
+  {
+   "name": "local.letters.begin",
+   "addr": "0xB244",
+   "bytes": "473a2558",
+   "note": "LD B,A; LD A,(0x5825): a word in big letters made of colours, ink = paper"
+  },
+  {
+   "name": "local.letters.rest",
+   "addr": "0xB248",
+   "bytes": "3209b3",
+   "note": "LD (0xB309),A: the colour to come back"
+  },
+  {
+   "name": "local.colour.fill",
+   "addr": "0xBB93",
+   "bytes": "0607c5",
+   "note": "LD B,7; PUSH BC: 7 cell rows of 24 at HL get the colour A"
+  },
+  {
+   "name": "local.colour.done",
+   "addr": "0xBBA6",
+   "bytes": "c9",
+   "note": "RET behind it"
+  },
+  {
+   "name": "game.reset",
+   "addr": "0x8CD4",
+   "bytes": "c30000",
+   "note": "JP 0"
+  },
+  {
+   "name": "local.free.ram",
+   "kind": "value",
+   "value": "0x5D34",
+   "note": "RAM the game never uses"
+  },
+  {
+   "name": "local.var.kind",
+   "kind": "value",
+   "value": "0xC1A8",
+   "note": "type of the thing being drawn: 0 Adrian, 1-8 men, 9-16 women"
+  },
+  {
+   "name": "local.var.head",
+   "kind": "value",
+   "value": "0xC1A6",
+   "note": "a guest's head: 0, 0x31, 0x62, 0x93"
+  },
+  {
+   "name": "local.var.keep.hl",
+   "kind": "value",
+   "value": "0xBF68",
+   "note": "HL' during the copy"
+  },
+  {
+   "name": "local.var.keep.iy",
+   "kind": "value",
+   "value": "0xBF66",
+   "note": "IY during the copy"
+  },
+  {
+   "name": "local.table.reverse",
+   "kind": "value",
+   "value": "0xFD00",
+   "note": "bytes turned round, made at the start"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0xC350",
+   "note": "the view: 112 rows of 26 bytes, 24 shown"
+  },
+  {
+   "name": "local.figures.adrian",
+   "addr": "0x6C51",
+   "kind": "data",
+   "bytes": "ff00ff04ff00ff80ff2eff00ff40df5b",
+   "note": "8 pictures of 32 rows, 193 bytes apart: mask and ink bytes, a count byte before each"
+  },
+  {
+   "name": "local.figures.men",
+   "addr": "0x6C81",
+   "kind": "data",
+   "bytes": "ffc0ff6eff00ffe0aff5ff00fff0aff5",
+   "note": "8 bodies of 24 rows, 193 apart (the lower rows of his pictures)"
+  },
+  {
+   "name": "local.figures.women",
+   "addr": "0x7259",
+   "kind": "data",
+   "bytes": "ffc0df7bff00fda0adb5ff00f990dc3b",
+   "note": "8 bodies of 24 rows, 145 apart"
+  },
+  {
+   "name": "local.figures.heads",
+   "addr": "0x76E1",
+   "kind": "data",
+   "bytes": "ff00ff0eff00ff00ff1fff00ff80df3b",
+   "note": "heads of 8 rows, 49 apart, four for each two types"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x5C7A",
+   "kind": "data",
+   "bytes": "0058ff0000000000",
+   "note": "the start-up tail stands here: 128 bytes the game never uses"
+  },
+  {
+   "name": "local.pass.done",
+   "addr": "0x8423",
+   "bytes": "c9",
+   "note": "RET: both halves made, copied, the buffer cleared"
+  },
+  {
+   "name": "local.letters.back",
+   "addr": "0xB308",
+   "bytes": "3e00",
+   "note": "LD A,nn: the colour of the upper half comes back"
+  },
+  {
+   "name": "local.paper.upper",
+   "kind": "value",
+   "value": "0x5825",
+   "note": "a colour cell of the upper half"
+  },
+  {
+   "name": "local.paper.lower",
+   "kind": "value",
+   "value": "0x5924",
+   "note": "a colour cell of the lower half"
+  },
+  {
+   "name": "local.wait.begin",
+   "addr": "0xBEBD",
+   "bytes": "fd2266bfd922",
+   "note": "LD (0xBF66),IY: both halves are made; HALT and the copy follow"
+  },
+  {
+   "name": "local.wait.rest",
+   "addr": "0xBEC1",
+   "bytes": "d92268bfd976",
+   "note": "EXX; LD (0xBF68),HL; EXX; HALT"
+  }
+ ]
+}
