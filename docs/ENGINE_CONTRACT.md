@@ -25,7 +25,7 @@ REQUIRED, painting (older: paint_legacy.json; `NO_SPRITES = True`: `scenery_map`
 |---|---|
 | `RECOLOUR = {...}` + `recolour(nex_bytes, cmap)` | one colour + pattern table per figure type a paint file replaces (COLOURS.md) |
 | `RECOLOUR['roles']`, `paint_figures(nex)` | figpaint.py: body, inside, outline: an entry each, run-time colours only there; 1 px margin round EVERY figure, outlined or not (over 128 sprites / patterns, pace under 0.96: ask the owner); gives the outline option |
-| `COLOURS`, `colour_identity(peek)` (+ `nex_peek` 128K) | map path (`recolour.build_colours_path`); its meaning |
+| `COLOURS`, `colour_identity(peek)` (+ `nex_peek` 128K) | map (`recolour.build_colours_path`) |
 | `scenery_map(peek)` | attribute + tile map for a Layer 2 paint (`= scenerypaint.ula_map`) |
 
 OPTIONAL:
@@ -34,7 +34,7 @@ OPTIONAL:
 |---|---|
 | `load_colours()`, `sheets(...)` / `capture(...)` | COLOURS.md |
 | `figure_blocks(nex)` | {picture or kind: its 16-colour block}, if not the first (nxcrassets.py) |
-| `playercolour.toggle(nex)` | old player option |
+| `playercolour.toggle(nex)` | old option |
 | `negative_patch(patch)` / `negative_patches(...)` | negative controls |
 | `boot_check(nex, z80, patch)` | 128K: own boot check |
 | `DECISIONS` | for `auto --decisions` |
