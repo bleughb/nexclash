@@ -67,7 +67,7 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 - Never in the recording: the level after 24 (local level byte 0x85CD = 25); callers 0xB821 (graphic from 0xA5E9) and 0x9645 (a mutant's erase): both reach the same XOR body, covered by unit cases of every picture at every shift. The high-score screen (code from 0xC000: birds, wheels, levers, a lift) is left as the original: the hook passes its callers through.
 - Pace pass: 0xB71E
 - Pace pass why: 0xB71E is the Bob draw call in each game pass; the dry run (Kempston right held after ENTER): 133 passes, the first at frame 490, 57 in the last quarter.
-- Pace start: 260-268:ENTER
+- Pace start: 260-300:ENTER
 - Pace keys: K:RIGHT
 
 ## Verify (B2)
@@ -101,6 +101,7 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 - [local: levels drawn unseen, then scrolled in] failed (B2): lifts XORed during the level build were lost at the scroll, their next erase brought them in, and they stood inverted for the whole level; a check from the first clear of each level that asks whether the original still shows a figure found it
 - [local: a draw body used once by overwrite, then XORed] worked (B2): the cannon comes in at the level build's own call, so the first erase takes it out
 - [local: this game's own screen address sum wraps into ROM above the top] failed (B2): the screen address sum gives a figure above the top (y 0xC0-0xFF) an address in 0x3800-0x3FFF; the game keeps what it reads there (0x9535, 0x95B5, 0x95E8) and XORs it (0x8CE9), all written back only to ROM. Hooks at 0x386E changed those bytes; the lockstep verify plays over Sinclair's ROM and passed, rom_paths failed. They now stand at 0x2800.
+- [local: a level built by the attract demo has no scroll-in] failed then worked: its figures waited 192 lines low for a scroll that never came, seen only on an emulator (the recording never plays the demo); the clear hook reads who built the level
 
 ## Friction
 - reuse: [local: B1 took the hook entry/exit shape, NextState, the verify loop and the negative-control frame from the sir_fred engine (shared scaffolding, own game logic)]
@@ -131,6 +132,7 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 - 2026-12-22 B2: image pool compare on every cache hit, Bob cached by graphic, lossy records at the byte column, per-graphic shift pointer, barrel-shift unshift, tail at 0x5D00, ROM-write check by address.
 - 2026-12-28 B2: engine rebuilt on main: bare scenery, ready-made paintable pictures, fixed colours, level rise, cannon at the build; no counted check run.
 - 2026-12-28 B2: hooks moved below the ROM the game reads (0x2800); the verify refuses a build that changes 0x3800-0x3FFF.
+- 2026-12-28 attract demo figures cured; 4,000 frames identical, 15 of 15 planted faults caught, speed 1.012 (emulator, equal moments).
 
 ## Open
 - nexclash/tailplace.py: the converter's tail choice below the stack ignores bytes the survey saw read (this game: 0x6090, read at 0x60AC); fixed here by the engine's tail address.
