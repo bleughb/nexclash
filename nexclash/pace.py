@@ -27,6 +27,9 @@ after the one before, with an interrupt taken between, is warned of as a JNext d
 Prints the table (pace/RESULT.txt, the lines a proof record quotes) and writes pace/pace.json. Warns when
 the penalty is beyond +-limit % (2: slower, or faster than the original's pace) or interrupts are held off
 over 5 ms longer than in the original; never refuses. docs/CHECKS.md.
+
+--core 3.03: JNext runs as core 3.02 (at 28 MHz every memory read waits one clock); with this it runs without these waits, as core 3.03.
+To see how much of a penalty they are, never the figure a build is held to (the simulator's report gives both: nexclash/pacerun.py).
 """
 import argparse
 import collections
@@ -40,6 +43,7 @@ DI_LINES = tuple(range(0, 311, 16))
 NO_PASS = 3000                    # frames after the start keys with no pass at all: the run ends, "not measured" (the runner's profile)
 SEEDS = 6                         # pairs of runs at most while the runs part early
 LEAST_S = 10                      # s of the original's time in equal states: fewer after a difference are no measurement
+CORE = {'3.02': (), '3.03': ('--experimental-core-30303',)}
 LONG_HOLD = 50                    # frames: a start key held longer (through menus) counts until its release
 DUP_T = 20000                     # T: a second probe hit closer than this around an interrupt is suspect (Booty's guard)
 
@@ -412,6 +416,7 @@ def main(argv=None):
     ap.add_argument('--limit', type=float, default=2.0, help='warn over this penalty %% (default 2)')
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--max-frames', type=int, default=60000, help='stop a run after this many frames')
+    ap.add_argument('--core', choices=('3.02', '3.03'), default='3.02', help='the core JNext runs as; 3.03 (experimental there) is a comparison only')
     ap.add_argument('--card', help='NextZXOS SD card image (default $NEXCLASH_JNEXT_CARD)')
     ap.add_argument('--jnext-home', help='HOME for JNext (default OUT/.jnext_home)')
     ap.add_argument('-o', '--out', default='pace', help='output folder (default ./pace)')
@@ -440,7 +445,7 @@ def main(argv=None):
                          % ', '.join('0x%04X' % x for x in reach if x not in state))
     def pair(seed, where):
         J.run_all([(prog, script(prog, prof, probe, a.updates, seed, o, a.max_frames, state + seen), os.path.join(where, tag), a.max_frames, card,
-                    a.jnext_home) for tag, prog, o in (('original', a.original, True), ('build', a.build, False))])
+                    a.jnext_home, CORE[a.core]) for tag, prog, o in (('original', a.original, True), ('build', a.build, False))])
         return load(os.path.join(where, 'original')) + load(os.path.join(where, 'build'))
 
     uo, co, ub, cb = pair(a.seed, out)
@@ -459,6 +464,8 @@ def main(argv=None):
                            recorded.apart(uo, ub, len(state), len(seen)) if route else ())
     if route:
         lines.insert(0, 'keys: the recording\'s, followed for %d of %d updates' % (followed, a.updates))
+    if a.core != '3.02':
+        lines.insert(0, 'core %s: without the read waits of 28 MHz: a comparison, not the figure the build is held to' % a.core)
     if res is not None and len(uo) > 1:          # the original's busy pass against its usual one (nexclash/steady.py)
         res['busy'] = round(steady.figures([(y['C'] - x['C']) / 8 for x, y in zip(uo, uo[1:])])[1], 2)
         if route:
@@ -468,7 +475,7 @@ def main(argv=None):
         if w:
             lines.insert(-1, w)
     J.result_block(lines, os.path.join(a.out, 'RESULT.txt'))
-    json.dump(dict(probe=probe, note=note, result=res), open(os.path.join(a.out, 'pace.json'), 'w'), indent=1)
+    json.dump(dict(probe=probe, note=note, core=a.core, result=res), open(os.path.join(a.out, 'pace.json'), 'w'), indent=1)
     return 0
 
 
