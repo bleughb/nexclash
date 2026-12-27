@@ -53,7 +53,7 @@ Stage: B2, engine rebuilt 2026-12-27 (ready-made pictures, all figures of all ev
 - Design changes: the pattern made from the screen's bytes at each draw (fill by rows, colour read from the figure's cell) given up for pictures made at build time.
 - Look moment 1: four swimmers in the same strokes and places, bright white; lane ropes, pool numbers, clock and records table the same.
 - Look moment 2: first lane at the blue edge, the others in the water: same places and poses.
-- Look moment 3: blue edges of lanes 3 and 4 in the same place, swimmers whole beside them.
+- Look moment 3: the blue edge of lane 3 in the same place, four swimmers whole, in the same poses; the clock the same to the digit.
 - Look moment 4: the finish: time shown in the top lane, BREATH sign over lane 2 in front of the swimmer as in the original.
 - Pace start: 200-207:1; 300-311:H; 350-352:F; 400-411:H; 880-905:H
 - Pace loop: 0x67FD: 0.9990 worked out over the recording: 10539 waits, 10506 with hook work, 11 end a frame late
