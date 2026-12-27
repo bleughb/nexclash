@@ -615,7 +615,7 @@ def loops_open(mem, sites, ran, at, notes):
         if not m and not (text.lower().startswith('not measured:') and len(text.split()) >= 6):
             ask.append('0x%04X (loop at 0x%04X, draws through the hook at 0x%04X)' % (halt, loop, site))
     return ask and ('pace: measured on the loop of the pass address only; the recording also ran %d loop(s) with a HALT of their own that draw through a hook: %s. '
-                    'Measure each (`python -m nexclash.pace` with an address in that loop as the probe and start keys that lead there), then write `- %s: 0xHALT: '
+                    'Measure each (`python -m nexclash.looppace` works all of them out from the recording; or `python -m nexclash.pace` with an address in that loop as the probe and start keys that lead there), then write `- %s: 0xHALT: '
                     '0.9871 <how>`, or `- %s: 0xHALT: not measured: <why its pace cannot suffer>`' % (len(ask), '; '.join(ask), LOOP_KEY, LOOP_KEY)) or None
 
 
