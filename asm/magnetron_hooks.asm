@@ -69,7 +69,7 @@ F_PLATE EQU 5
 F_CUTS  EQU 6                   ; in a picture's flags: it cuts
 ; the hooks' own time in units of 8 T
 OWN_PIECE EQU 55                ; a piece looked up and its time worked out
-OWN_SHOW EQU 158                ; a window: cleared, shown
+OWN_SHOW EQU 167                ; a window: cleared, shown
 OWN_SYNC EQU 13                 ; a line taken over from the shown picture
 OWN_DRAW EQU 25                 ; a piece drawn ...
 OWN_LINE EQU 9                  ; ... and a line of it
@@ -845,7 +845,7 @@ h_shell: ld (SITE_LOCAL_RECORD_FLAGS),a
         ld a,0xFF               ; no plate: the game writes this next
         ld (de),a
         ld a,(SITE_LOCAL_WALK_PASSES)
-        ld (v_pass),a
+.neg_shell: ld (v_pass),a
         jp leave
 
 ; ---------------------------------------------------------------- hit: every cell of the view in the ink of A, the figures too

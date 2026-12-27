@@ -834,3 +834,256 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if p.lag > LAG + p.o_all / 500:                 # not-address: a five-hundredth of the time
             h.fail('time: the build falls behind (%d T)' % p.lag)
     return c, dict(ex), states, h.pair
+
+
+# ---- unit cases --------------------------------------------------------------------------------------------------------------
+class Bench:
+    """Windows made up from a state of the recording: the game's own walk with records of our choice."""
+
+    def __init__(self, patch, state, speed=0):
+        self.regs, ram = state
+        self.mem = list(ram)
+        patch.make(self.mem.__getitem__)
+        self.why, self.pair, self.owed = [], Pair(patch, speed), 0
+
+    def event(self, kind, a=None, inject=None, poke=()):
+        """One hooked place by itself, from the state's memory."""
+        mem, regs = list(self.mem), list(self.regs)
+        for at, v in poke:
+            mem[at] = v & 255
+        pc = next(p for p, e in EVENTS.items() if e[0] == kind)
+        regs[RPC], regs[RIFF] = pc, 1                       # interrupts are on there, but for a pass's first window, which has a piece to switch them on
+        if a is not None:
+            regs[RA] = a
+        self.pair.load(mem, regs)
+        self.why += self.pair.step(kind, EVENTS[pc][1], regs[RSP], inject=inject)
+
+    def window(self, records=None, cell=10, line=40, lines=40, burst=0, inject=None):
+        """records: (entry of the picture table or (first, second, third, fourth) of the player, x and line on the screen, class or None), back to
+        front; None: the state's own window."""
+        poke = []
+        if records is not None:
+            poke = [(S('window.cell'), cell), (S('window.line'), line), (S('piece.lines'), lines), (S('piece.last'), lines - 1), (S('burst.on'), burst)]
+            at = S('depth.list')
+            for pic, x, y, plate_no in records:
+                him = isinstance(pic, tuple)
+                e = S('pictures') + 2 * (pic[0] if him else pic)
+                poke += zip(range(at, at + 8), (y, 0x80 if him else 1, x & 255, x >> 8 & 255, y, e & 255, e >> 8, 0xFF if plate_no is None else plate_no))      # not-address: a record's fields
+                if him:
+                    for n, i in zip(HIS, pic):
+                        e = S('pictures') + 2 * i
+                        w = T.expected('local.' + n)
+                        poke += [(w[1] + 256 * w[2], e & 255), (w[1] + 256 * w[2] + 1, e >> 8)]
+                at += 8
+            poke.append((at, 0xFF))                         # not-address: the list's end
+        o0, b0 = self.pair.o_all, self.pair.b_all
+        self.event('window', inject=inject, poke=poke)
+        if inject is None:
+            lo, hi = self.pair.b.data('v_debt', 2)
+            owed, self.owed = self.owed, 8 * (lo + 256 * hi - (hi > 127) * ALL)     # not-address: a signed word
+            d = self.pair.b_all - b0 - (self.pair.o_all - o0) + self.owed - owed
+            if abs(d) > 9000:                               # not-address: T
+                self.why.append('time: a window takes %d T more than the original\'s and the hooks do not know it' % d)
+
+
+HIS = ('his.first', 'his.second', 'his.third', 'his.fourth')
+
+
+class Enough(Exception):
+    """A broken build has been caught."""
+
+
+def unit_tests(patch, states, few=False):
+    """Cases the recording misses -> Counter; failures end in FAIL!"""
+    u = collections.Counter()
+
+    def done(name, bench):
+        u[name] += 1
+        for w in bench.why[:2]:
+            u['%s FAIL!' % name] += 1
+            u['  %s: %s' % (name, w)] += 1
+        if bench.why and few:
+            raise Enough
+        bench.why = []
+    try:
+        _cases(patch, states, few, done)
+    except Enough:
+        pass
+    return u
+
+
+def _cases(patch, states, few, done):
+    b = Bench(patch, states[-1])
+    y = patch.syms
+    if patch.data[y['PAL']:y['PAL'] + 256] != Patch(cmap={}).palette():
+        b.why.append('palette: a kind has another colour')
+    done('palette', b)
+    b.window()
+    b.window()
+    done('own window', b)
+    him, other = (1, 19, 12, 23), (107, 0, 0, 26)           # not-address: entries of the picture table
+    droid = 109                                             # not-address: an entry of the picture table
+    single = [i for kind, lo, hi in GROUPS for i in range(lo, hi)]
+    for i, n in enumerate(single[::7 if few else 1]):       # every picture, at every shift, behind and in front of others
+        b.window([(droid, 92, 74, None), (n, 90 + i % 8, 70 + i % 3, None), (n, 70 + i % 40, 79, None)])
+        done('pictures', b)
+    for n in PLATES:
+        b.window([(droid, 96 + n // 2, 78, n)])
+        done('plates', b)
+    for i, first in enumerate((1, 2, 3, 4, 5, 105, 106, 107)[::5 if few else 1]):                       # not-address: his bodies
+        for k in range(4):
+            b.window([(droid, 90, 66, 4), ((first, (0, 19, 20, 21)[k], (0, 11, 13, 17)[k], 23 + k), 92 + i, 78, None), (124, 84, 74, None)])
+        done('player', b)
+    for burst in (1,):
+        b.window([(other, 92, 78, None), (droid, 100, 76, None)], burst=burst)                          # his droid bursts: one piece of him
+        done('player bursting', b)
+    for cell, line, lines in ((0, 0, 32), (28, 0, 40), (0, 88, 40), (28, 96, 32), (12, 31, 40), (5, 63, 33), (7, 95, 33), (3, 104, 24)):
+        for dx in range(-17, 42, 6 if not few else 20):
+            for dy in range(-6, 62, 11 if not few else 30):
+                b.window([(him, 8 * cell + dx, line + dy, None), (droid, 8 * cell + 24 - dx, line + dy, 8)], cell, line, lines)
+        done('edges', b)
+    b.window([(droid, 81 + 2 * i, 60 + i, 4) for i in range(8)] + [(him, 100, 79, None)])
+    b.window([])
+    b.window([])
+    done('many, none', b)
+    for first in ('page', 'room'):                          # both pictures wiped, then one window after the other
+        b.window([(droid, 96, 78, 6)])
+        b.event(first)
+        for cell in (2, 20, 9):
+            b.window([(him, 8 * cell + 16, 78, None)], cell)
+        b.event(first)
+        b.event(first)
+        b.window([(him, 96, 78, None)])
+        done('view wiped: %s' % first, b)
+    for ink in (4, 5, 6, 7):
+        b.event('flash', a=ink)
+        b.window([(him, 96, 78, None), (droid, 90, 70, 4)])
+    b.event('calm')
+    b.event('flash', a=6)
+    b.event('room')
+    b.window([(him, 96, 78, None)])
+    done('hit', b)
+    r = S('record')
+    rec = (78, 0x80, 96, 0, 78, 0x80, 0x80, 0xFF)           # not-address: a record's fields
+    e = S('pictures') + 2 * him[0]
+    rec = rec[:5] + (e & 255, e >> 8, 0xFF)                 # not-address: no plate
+    b.event('shell', a=0x80, poke=list(zip(range(r, r + 8), rec)))
+    b.window([(him, 96, 78, None), (him, 100, 79, None)])
+    if few or b.pair.truth.c['pieces of the body left behind'] == 0:
+        b.why.append('left body: not met') if not few else None
+    done('left body', b)
+    if few:
+        return
+    for speed in (1, 2):
+        q = Bench(patch, states[-1], speed)
+        q.window([(him, 96, 78, None)])
+        q.event('room')
+        q.why = [w for w in q.why if not w.startswith('time')]
+        done('another speed', q)
+    for n in range(0, 9000, 450):                           # not-address: an interrupt before that instruction
+        b.window([(him, 96, 78, None), (droid, 90, 70, 4)], inject=n)
+    b.why = [w for w in b.why if ': memory' not in w and ': registers' not in w]          # the handler's own counters move on in the build alone
+    done('interrupts', b)
+    for s in states[:-1]:
+        q = Bench(patch, s)
+        q.window()
+        q.window()
+        done('other windows', q)
+
+
+def negative_patches():
+    """-> [(what is broken, Patch)]"""
+    nop = lambda n: bytes(n)
+
+    class Hole(Patch):
+        def make(self, peek):
+            Patch.make(self, peek)
+            d = bytearray(self.data)
+            d[self.syms['RECS'] + 8 * 109] = 0xFF           # not-address: 0xFF: no picture
+            self.data = bytes(d)
+            return self
+
+    class Tint(Patch):
+        def palette(self):
+            p = bytearray(Patch.palette(self))
+            p[ENTRY['droid', 'body']] = COLOUR['player']
+            return bytes(p)
+
+    class Later(Patch):
+        """A picture stands one line lower in its page."""
+        def make(self, peek):
+            Patch.make(self, peek)
+            d = bytearray(self.data)
+            at = self.syms['RECS'] + 8 * 109 + 1            # not-address: a picture's row
+            v = d[at] + 256 * d[at + 1] + COLS
+            d[at:at + 2] = v.to_bytes(2, 'little')
+            self.data = bytes(d)
+            return self
+    out = [(what, Patch(cmap={}, poke=poke)) for what, poke in (
+        ('no wait for the original\'s time', {('h_show.neg_wait', 4): b'\x21'}),
+        ('the hidden picture is never shown', {('h_show.neg_flip', 1): b'\0'}),
+        ('the last window is not taken over', {'compose.neg_sync': b'\xaf'}),
+        ('the window\'s old figures stay', {'clear.neg_clear': b'\xc9'}),
+        ('the game\'s own copy is left out', {'h_show.neg_copy': nop(3)}),
+        ('the speed stays at 28 MHz', {'piece.neg_speed': nop(3)}),
+        ('Layer 2 stays on under a page', {'off.neg_off': nop(2)}),
+        ('no flash when the player is hit', {'h_flash.neg_flash': b'\xaf'}),
+        ('the flash does not end', {'calm.neg_calm': nop(4)}),
+        ('the left body in the player\'s colour', {'h_shell.neg_shell': nop(3)}))]
+    return out + [('a figure is shown without a picture', Hole(cmap={})), ('droids in the player\'s colour', Tint(cmap={})),
+                  ('a picture one line off', Later(cmap={}))]
+
+
+# ---- auto ---------------------------------------------------------------------------------------------------------------
+NEG_FRAMES = 1300                               # not-address: frames of a negative control's replay: the first windows
+STATE_FRAMES = 3000                             # not-address: a short run takes its states from here
+VIS_METHOD = 'the original\'s order and dots'
+VIS_ZERO = 'every dot of every shown picture is compared with its figure\'s own colour'
+
+
+def auto(a, z80, name, out, say):
+    say('Game      : %s' % name)
+    say('Engine    : %s (figures on two Layer 2 pictures, in the game\'s own drawing order)' % GAME)
+    ok, patch = build(z80, out, name, say)
+    say('Colours   : %s; black inside and line; all in the flash\'s ink while the player is hit' % ', '.join('%s %s' % (k.replace('_', ' '), NAMES[COLOUR[k]]) for k in KINDS))
+    for r in list(a.rzx or []):
+        quick = getattr(a, 'quick', None)
+        patch = Patch(cmap={})                              # the figures' own colours: what the original's pictures give
+        c, ex, states, pair = verify(patch, r, stop=quick, collect=8)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if len(states) < 8:                                 # not-address: a short run: its unit cases need windows of the game
+            states = verify(Patch(cmap={}), r, stop=STATE_FRAMES, collect=8)[2]
+        if not quick and not c['figure dots compared']:
+            fails['no figure compared: nothing verified'] = 1
+        u = unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+        caught = {}
+        for nm, q in negative_patches():
+            caught[nm] = any(k.endswith('FAIL!') for k in unit_tests(q, states, few=True))
+            if not caught[nm]:
+                caught[nm] = any(k.endswith('!') for k in verify(q, r, stop=NEG_FRAMES)[0])
+        runchecks.negatives(runchecks.RUN, caught)
+        missed = [nm for nm, hit in caught.items() if not hit]
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Unit      : %s; negative controls: %d of %d caught' % (
+            ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('  ')), len(caught) - len(missed), len(caught)))
+        for k in sorted(u):
+            if k.startswith('  ') and ':' in k:
+                say('           %s' % k[:240])
+        cells = c['visible colour cells checked'] or (quick and u['pictures'])
+        vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, cells, 0, 0, VIS_ZERO)
+        if vc.get('status') == 'fail':
+            fails['visible colour cells: %s' % vc.get('why')] = 1
+        say('Visible   : method %s; cells checked %d; still a figure colour 0; original 0 (%s)' % (VIS_METHOD, cells, VIS_ZERO))
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %d windows, %d views, %d rooms, %d pages, %d figures, %d figure dots, windows with a figure without its picture %d -> %s' % (
+            os.path.basename(str(r)), c['frames'], c['window events'], c['views'], c['room events'], c['page events'], c['figures'],
+            c['figure dots compared'], c['no picture: a figure shown without its picture!'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        if pair and pair.n:
+            say('            time of a window (drawing, copy): %.4f of the original (%d of them; single ones %.4f to %.4f); lit dots the original does not show: %d of %d' % (
+                pair.o_all / pair.b_all, pair.n, 1 / pair.worst[1], 1 / pair.worst[0], c['lit dots the original does not show'], c['lit dots in views']))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:300]))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

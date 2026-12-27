@@ -32,6 +32,34 @@
    "bank": 0
   },
   {
+   "name": "local.his.first",
+   "addr": "0xC0A3",
+   "bytes": "2a509fcdc8aa",
+   "note": "LD HL,(9F50): his first piece",
+   "bank": 0
+  },
+  {
+   "name": "local.his.second",
+   "addr": "0xC0A9",
+   "bytes": "2a6ebfcdc8aa",
+   "note": "LD HL,(BF6E): the second",
+   "bank": 0
+  },
+  {
+   "name": "local.his.third",
+   "addr": "0xC0AF",
+   "bytes": "2a4a9fcdc8aa",
+   "note": "LD HL,(9F4A): the third",
+   "bank": 0
+  },
+  {
+   "name": "local.his.fourth",
+   "addr": "0xC0B5",
+   "bytes": "2a4e9f3a0a9f",
+   "note": "LD HL,(9F4E): the fourth, his head",
+   "bank": 0
+  },
+  {
    "name": "local.call.second",
    "addr": "0xC0AC",
    "bytes": "cdc8aa2a4a9f",
