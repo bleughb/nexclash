@@ -56,6 +56,9 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel, second build (2026-12-2
 - Plain .nex: `convert` on the .z80 of the SZX start state with `--tail 0x5B00` (see Snapshot and start).
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 - Owner words for the route (addendum of 2026-12-20, PROGRESS.md: sir_fred / avalon / ant_attack / the_sentinel to bulk with it, "Yes, all four"): "a goal is also to improve game smoothness. Refer hard drivin, castle master as two examples"; "to be clear, ANY game should be able to be improved, regarding ''faster computer turns'' - incorporate those types of speedups into an option in the NXC".
+- Speed revisit: 2026-12-27, pace 0.9882 (simulator; emulator 1.0000) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-27, checklist a-h passed (a, b, f, g, h); c, d, e not applicable (a route with no sprites); 4 moments, pace 0.99 (simulator; emulator 1.0000); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-27, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 1.0000); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Hooks (asm/the_sentinel_hooks.asm, 927 bytes): code and state in RAM page 24 at slot 1 (a copy of the 48K ROM's 0x2000-0x3FFF with the hooks in its 0xFF span from 0x386E and the state at 0x3CC0-0x3CFF; `ram_slot1_after_alt`); alt ROM image 1 = Sinclair's ROM whole (slot 0); tail at 0x5B00 (written first by the game), printer buffer put back after NEXLOAD.
