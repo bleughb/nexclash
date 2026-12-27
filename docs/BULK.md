@@ -149,7 +149,7 @@ it, with the jump as the reader.
 Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (free: no attempt, mark, flag or notes line;
 `--verify` first runs the 2000- and 20000-frame quick verifies, `--nex FILES` checks other files; `check` reuses a quick verify's pass, its own or `precheck --verify`'s, on the same build, inputs, package versions and `NEXCLASH_*` settings, notes edits aside: `REUSED`, `--rerun` runs it): one line per step for FOLDER/out's build: the
 dry runs, a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
-for 128K), the pace, the divergence check (48K; `check` takes its result) and the look's checklist. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
+for 128K), the pace, the divergence check (48K; `check` takes its result) and the look's checklist, and with `--verify` the planted faults counted. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
 MD5s with the same version of the checks, `Pace start` / `Pace keys` / `Pace pass` and the same look settings in the notes (`See-through`, `Figure colours`, `Figure outline`, `Figure mask`, `Player colour`, `Attribute squares`, a default not covered), when a 128K game's JNext is unset, when the look's moments reached no
 figure (start keys needed), or on an exception in the toolkit or the engine with no FAIL verdict before it.
 
@@ -174,7 +174,7 @@ A game with random numbers, or a pass that also runs before the figure's first s
 chaser's place). The meter then counts from their first change, compares only while they are equal in both runs and adds other keys' runs; too little of that is not measured.
 Passes of a title or menu before the last start key are never counted. The simulator's figure alone under 1.15 is no pass in bulk mode (it has been 18 % off): the emulator must
 measure. Another loop with its own HALT that the recording ran and that draws through a hook (a talking scene) is named and needs `- Pace loop: 0xHALT: 0.9871 <how>` or
-`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>`. A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
+`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). Give the passes with figures on show: an average with the empty ones hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
 (all 128K games, contended pages): 1,106 lines on the replay, 1,333 to 1,347 on the machine (Laser Squad): size it with
 `python -m nexclash.pacerun ORIGINAL.z80 --time 0xROUTINE --start KEYS` (T with and without waits, 48K and 128K). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).

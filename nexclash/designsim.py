@@ -490,17 +490,17 @@ def recframes(path):
     return out
 
 
-STOPS = set()                                            # the live stops of the walk or play under way
+_LIVE = []                                               # the stop sets of the walks and plays under way, the innermost last
 
 
 def stop_at(pc, on=True):
-    """Inside a hit(): stop at one address more, or no longer."""
-    (STOPS.add if on else STOPS.discard)(pc)
+    """Inside a hit(): stop at one address more, or no longer (the walk or play that called the hit, no other)."""
+    (_LIVE[-1].add if on else _LIVE[-1].discard)(pc)
 
 
 def walk(path, stops, hit, c=None, each=None, last=None):
-    STOPS.clear()
-    STOPS.update(stops)
+    live = set(stops)
+    _LIVE.append(live)
     m, n = None, 0
     try:
         for snap, b in _segments(path):
@@ -515,7 +515,7 @@ def walk(path, stops, hit, c=None, each=None, last=None):
                 if last and n >= last:
                     return m, n, None
                 m.data, m.at, m.end = data, f.start, f.end
-                pc = m.run(f.fetch_counter, STOPS, lambda q, pc, n=n: hit(n + 1, q), c)
+                pc = m.run(f.fetch_counter, live, lambda q, pc, n=n: hit(n + 1, q), c)
                 n += 1
                 if m.at < m.end:
                     return m, n, 'desync at %d: %d port readings left' % (n, m.end - m.at)
@@ -528,7 +528,7 @@ def walk(path, stops, hit, c=None, each=None, last=None):
     except Desync as e:
         return m, n, 'desync at %d: %s' % (n + 1, e)
     finally:
-        STOPS.clear()
+        _LIVE.pop()
     return m, n, None
 
 
@@ -546,14 +546,14 @@ def replay(path, c=None, marks=(), stop=None, each=None):
 
 def play(m, frames, stops, hit, keys=None, c=None, each=None, ft=70908):
     """Free running from m; -> None, or why it ended early."""
-    STOPS.clear()
-    STOPS.update(stops)
+    live = set(stops)
+    _LIVE.append(live)
     m.keys_idle()
 
     def at(q, pc):
         if T(q) - q.t0 >= ft:
             raise _Frame
-        return pc in STOPS and hit(f, q)
+        return pc in live and hit(f, q)
     try:
         for f in range(frames):
             if keys:
@@ -574,7 +574,7 @@ def play(m, frames, stops, hit, keys=None, c=None, each=None, ft=70908):
     except _Stop:
         return 'hit'
     finally:
-        STOPS.clear()
+        _LIVE.pop()
         m.keys()
     return None
 

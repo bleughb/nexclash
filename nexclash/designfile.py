@@ -95,6 +95,7 @@ class Figure:
         self.name, self.kind, self.colour = q['name'], q['kind'], colour(q['colour'])
         self.w, self.h, self.planes, self.by = int(q['width']), int(q['lines']), list(q['planes']), q.get('by', 'block')
         self.order, self.mirror, self.bank = q.get('order', 'down'), bool(q.get('mirror')), q.get('bank')
+        self.mirrored = bool(q.get('mirrored'))           # the game turns the picture left to right in its own memory
         self.mask, self.mask_at = q.get('mask', 'scenery'), num(q['mask_at']) if 'mask_at' in q else None
         if set(self.planes) - {'ink', 'mask', 'dark'} or not {'ink', 'dark'} & set(self.planes) or self.by not in ('block', 'row', 'byte') \
                 or self.order not in ('down', 'up', 'columns', 'cells') or self.mask not in ('scenery', 'body'):
@@ -213,6 +214,57 @@ def judge(events, line=224, frame=69888, top=64):
     return c
 
 
+def cut(dots):
+    """A set of dots -> 16 x 16 tiles: strips of 16 lines from the top, in each strip tiles from the left dot"""
+    out, L = [], set(dots)
+    while L:
+        y = min(q[1] for q in L)
+        strip = {q for q in L if q[1] < y + 16}
+        L -= strip
+        while strip:
+            x = min(q[0] for q in strip)
+            out.append((x, y))
+            strip = {q for q in strip if q[0] >= x + 16}
+    return out
+
+
+def tiles(mask):
+    """The dots of one figure -> (its 16 x 16 tiles, the tiles with 1 dot of margin all round)"""
+    dots = {(int(x), int(y)) for y, x in np.argwhere(np.asarray(mask, bool))}
+    return len(cut(dots)), len(cut({(x + i, y + j) for x, y in dots for i in (-1, 0, 1) for j in (-1, 0, 1)}))
+
+
+class Sprites:
+    """The most sprites (tiles with the margin) one game picture asked for in a replay, and its frame."""
+
+    def __init__(self):
+        self.most, self.frame, self.pictures, self._had = 0, 0, 0, {}
+
+    def add(self, n, masks):
+        """One game picture at frame n: the dots of each of its figures, a mask each"""
+        total = 0
+        for q in masks:
+            q = np.asarray(q, bool)
+            k = q.shape, q.tobytes()
+            if k not in self._had:
+                self._had[k] = tiles(q)[1]
+            total += self._had[k]
+        self.pictures += 1
+        if total > self.most:
+            self.most, self.frame = total, n
+
+
+def sprite_answer(q):
+    """The design's "sprites": None, {"grid": [columns, rows]} or {"layer2": "why"}"""
+    if q is None:
+        return None
+    if isinstance(q, dict) and list(q) == ['grid'] and isinstance(q['grid'], list) and len(q['grid']) == 2 and all(type(v) is int and v > 0 for v in q['grid']):
+        return q
+    if isinstance(q, dict) and list(q) == ['layer2'] and isinstance(q['layer2'], str) and q['layer2'].strip():
+        return q
+    raise Bad('sprites is {"grid": [columns, rows]} or {"layer2": "why"}')
+
+
 SCREEN_ROW = np.array([(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 for y in range(192)])
 
 
@@ -223,6 +275,7 @@ class Check:
         self.D, self.F, self.sink, self.P = design, fault or Fault(), sink, design.window
         self.S, self.notes, self.kinds = collections.Counter(un=0, p=0, fig=0), [], collections.Counter()
         self.clean, self.items, self.waiting = None, None, False
+        self.sprites = Sprites()
 
     def hit(self, n, m):
         pc, P = m.reg('pc'), self.P
@@ -261,6 +314,12 @@ class Check:
         self.S['p'] += 1
         self.S['fig'] += len(rows)
         self.S['most'] = max(self.S['most'], len(rows))
+        seen = []                                        # the figures with a dot inside the window, whole
+        for k, (f, a, x, y, v) in enumerate(rows):
+            if -f.h < y - self.P.top < b.shape[0] and -f.w * 8 < x - self.P.left < b.shape[1]:
+                ink, body = f.decode(v, a)
+                seen.append((ink == 1) | (body == 1))
+        self.sprites.add(n, seen)
         for f, a, *_ in rows:
             self.kinds[a] += 1
         self.bad(n, 'dots', int((b != self.P.bits(m)).sum()))
@@ -344,7 +403,11 @@ class Design:
         self.CHANGES = {num(a): v for a, v in data.get('changes', {}).items()}
         e = data.get('edges', {})
         self.EDGE_L, self.EDGE_W = e.get('area', (0, 256))
-        self.EDGES = dict(e.get('handled', {}))
+        self.EDGES, self.EDGES_NEVER = dict(e.get('handled', {})), dict(e.get('never', {}))
+        for k, why in self.EDGES_NEVER.items():
+            if k not in ('x248', 'over', 'left', 'hidden') or not isinstance(why, str) or not why.strip() or k in self.EDGES:
+                raise Bad('edges never "%s": a side (x248, over, left, hidden) that is not in handled, with its reason' % k)
+        self.SPRITES = sprite_answer(data.get('sprites'))
         self.PICS = [(f.bank, a, f.w, f.h, len(f.planes)) for f in self.figures for a in f.at]
         self.KEYS = [k.split() for k in data.get('keys', [])]
         self.TIMER, self.LAST = int(data.get('timer', 6000)), int(data.get('fault_frames', 20000))
@@ -403,11 +466,20 @@ class Design:
     def _model(self, path):
         sp = importlib.util.spec_from_file_location('design_model', path)
         mod = importlib.util.module_from_spec(sp)
-        mod.design, mod.Fault, mod.judge = self, Fault, judge
+        mod.design, mod.Fault = self, Fault
+        mod.judge = lambda events: judge(events, *self.beam_times())
         sp.loader.exec_module(mod)
         for k, v in vars(mod).items():
-            if not k.startswith('_') and (callable(v) and getattr(v, '__module__', '') == 'design_model' or k.isupper()):
+            own = callable(v) and getattr(v, '__module__', '') == 'design_model'
+            if own and k in vars(self) and not callable(vars(self)[k]):
+                raise Bad('the model %s has a function "%s", a name the design holds its own %s under: rename the function' % (
+                    os.path.basename(path), k, k))
+            if not k.startswith('_') and (own or k.isupper()):
                 setattr(self, k, v)
+
+    def beam_times(self):
+        """-> (T a line, T a frame, lines before the first screen line) of the machine the recording was made on"""
+        return (228, 70908, 63) if sim.openstart(self.RECS[0]).is128 else (224, 69888, 64)
 
     # --- what the steps call; a model file may bring its own ---
     def stops(self):
@@ -476,7 +548,8 @@ class Design:
     def beam(self, fault):
         """Copy times of the original against a design that changes the whole window in the first moment it is not shown. timing:
         {at, first_t, line_t, up, new_t}; needs the lines of the window the figures stand on."""
-        q, P, ev, frame = self.timing, self.window, [], 69888
+        q, P, ev = self.timing, self.window, []
+        line_t, frame, top = self.beam_times()
         rows = [[]]
 
         def sink(n, m, figs, own, dots):
@@ -488,12 +561,12 @@ class Design:
             c.hit(n, m)
             if m.reg('pc') == at:
                 t = sim.T(m) - m.t0
-                a, end = t % frame, (64 + P.top + P.lines) * 224
-                s = a if a >= end or a <= (64 + P.top) * 224 - new else end
+                a, end = t % frame, (top + P.top + P.lines) * line_t
+                s = a if a >= end or a <= (top + P.top) * line_t - new else end
                 ev.append((rows[0], lambda y, t=t: t + first + (P.top + P.lines - 1 - y if up else y - P.top) * line, lambda y, z=t - a + s + fault.late * frame: z))
                 rows[0] = []
         sim.walk(self.RECS[0], self.stops() + [at], hit)
-        return judge(ev)
+        return judge(ev, line_t, frame, top)
 
 
 PALETTE = np.array([[215 * (c >> 1 & 1), 215 * (c >> 2 & 1), 215 * (c & 1)] for c in range(8)]

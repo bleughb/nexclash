@@ -1,0 +1,220 @@
+{
+ "game": "Oddi the Viking (Digital Brains 2010, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.clean.fetch",
+   "addr": "0x93C9",
+   "bytes": "cd5c80cd6493",
+   "note": "CALL 0x805C: the clean room of a box into the work box, then the low walls"
+  },
+  {
+   "name": "local.figure.blit",
+   "addr": "0x93EC",
+   "bytes": "11527c06c01adda600",
+   "note": "LD DE,box; LD B,192: a picture of 32 x 48 through its mask into the box"
+  },
+  {
+   "name": "local.figure.end",
+   "addr": "0x93FD",
+   "bytes": "dde1cda992c9",
+   "note": "POP IX behind that loop"
+  },
+  {
+   "name": "local.piece.blit",
+   "addr": "0x94BB",
+   "bytes": "dd1919083e04910857",
+   "note": "ADD IX,DE; ADD HL,DE: a piece from the list of cells into the box"
+  },
+  {
+   "name": "local.piece.end",
+   "addr": "0x94EC",
+   "bytes": "f1c93aef7d",
+   "note": "POP AF; RET behind its loops"
+  },
+  {
+   "name": "local.show",
+   "addr": "0x9415",
+   "bytes": "cd3b80cd6493",
+   "note": "CALL 0x803B: the box to the screen"
+  },
+  {
+   "name": "local.room.copy",
+   "addr": "0x9061",
+   "bytes": "210060110040010018edb0",
+   "note": "LD HL,0x6000; LD DE,0x4000; LD BC,6144; LDIR: a new room to the screen"
+  },
+  {
+   "name": "local.room.done",
+   "addr": "0x906C",
+   "bytes": "cd4a8ecd",
+   "note": "the instruction behind that copy"
+  },
+  {
+   "name": "local.dissolve.step",
+   "addr": "0x7EF9",
+   "bytes": "d97afe00280815",
+   "note": "EXX; LD A,D; CP 0; JR Z: one line of every row of cells has moved one dot"
+  },
+  {
+   "name": "local.dissolve.start",
+   "addr": "0x7ECC",
+   "bytes": "afd3fed91100",
+   "note": "the dissolve"
+  },
+  {
+   "name": "local.pause.keep",
+   "addr": "0x8776",
+   "bytes": "cda77fdd2169",
+   "note": "CALL 0x7FA7: the place of the pause box is saved"
+  },
+  {
+   "name": "local.pause.back",
+   "addr": "0x87BA",
+   "bytes": "cdd67fc39a85",
+   "note": "CALL 0x7FD6: what stood there comes back"
+  },
+  {
+   "name": "local.routine.fetch",
+   "addr": "0x805C",
+   "bytes": "7832758079327a80",
+   "note": "B rows of C bytes of the clean room into the box at IX"
+  },
+  {
+   "name": "local.routine.show",
+   "addr": "0x803B",
+   "bytes": "7e324980237e324c80",
+   "note": "the box with its two header bytes to the screen"
+  },
+  {
+   "name": "local.routine.keep",
+   "addr": "0x7FA7",
+   "bytes": "0638214948",
+   "note": "saves the place of the pause box"
+  },
+  {
+   "name": "local.routine.back",
+   "addr": "0x7FD6",
+   "bytes": "0638215078",
+   "note": "puts it back"
+  },
+  {
+   "name": "local.call.single",
+   "addr": "0x8E14",
+   "bytes": "cdeb93cd0394",
+   "note": "CALL 0x93EB; the caller with one picture in its own operand"
+  },
+  {
+   "name": "local.call.gate",
+   "addr": "0x9285",
+   "bytes": "cdde93cd0394",
+   "note": "CALL 0x93DE; the caller for a gate that comes or goes"
+  },
+  {
+   "name": "local.list.end",
+   "addr": "0x92AE",
+   "bytes": "c82ae47d",
+   "note": "RET Z behind the test for the end of the list of figures"
+  },
+  {
+   "name": "local.pics.viking",
+   "addr": "0xBF26",
+   "kind": "data",
+   "bytes": "00041800008e9c00018eec0003b1f400",
+   "note": "the viking: 11 pictures of 192 ink and 192 mask bytes (from 0xBF16)"
+  },
+  {
+   "name": "local.pics.wall",
+   "addr": "0xAA66",
+   "kind": "data",
+   "bytes": "00000000000001000000078000001e80",
+   "note": "low walls and gates"
+  },
+  {
+   "name": "local.var.box",
+   "kind": "value",
+   "value": "0x7C52",
+   "note": "the box: 48 rows of 4 bytes"
+  },
+  {
+   "name": "local.var.room",
+   "kind": "value",
+   "value": "0x6000",
+   "note": "the clean room, as a screen"
+  },
+  {
+   "name": "local.var.at",
+   "kind": "value",
+   "value": "0x7DE4",
+   "note": "the row and column of the box"
+  },
+  {
+   "name": "local.var.page",
+   "kind": "value",
+   "value": "0x7DE1",
+   "note": "high byte of the picture the box routines work on: 0x40 the screen, 0x60 the clean room"
+  },
+  {
+   "name": "local.var.singlepic",
+   "kind": "value",
+   "value": "0x8DDF",
+   "note": "operand of LD HL: the picture the single caller draws"
+  },
+  {
+   "name": "local.var.who",
+   "kind": "value",
+   "value": "0x7DEF",
+   "note": "bits 6 and 7: the viking moves"
+  },
+  {
+   "name": "local.var.work",
+   "kind": "value",
+   "value": "0x7850",
+   "note": "work picture of 192 ink bytes and as many of mask"
+  },
+  {
+   "name": "local.var.mirror",
+   "kind": "value",
+   "value": "0x79F8",
+   "note": "the mirrored picture"
+  },
+  {
+   "name": "local.var.tell",
+   "kind": "value",
+   "value": "0x7ACE",
+   "note": "a byte of its mask: bit 4 is set in every picture of the viking and in none of a skeleton"
+  },
+  {
+   "name": "local.var.vikingpics",
+   "kind": "value",
+   "value": "0xBF16",
+   "note": "first of the viking's pictures"
+  },
+  {
+   "name": "local.var.wallpics",
+   "kind": "value",
+   "value": "0xAA66",
+   "note": "first of the low walls and gates, 0x300 bytes"
+  },
+  {
+   "name": "local.var.smoke",
+   "kind": "value",
+   "value": "0xC816",
+   "note": "smoke: four pictures of 32 x 32"
+  },
+  {
+   "name": "local.caller.single",
+   "kind": "value",
+   "value": "0x8E17",
+   "note": "return address of the single caller"
+  },
+  {
+   "name": "local.caller.gate",
+   "kind": "value",
+   "value": "0x9288",
+   "note": "return address of the gate caller"
+  }
+ ]
+}

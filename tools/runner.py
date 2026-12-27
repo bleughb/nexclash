@@ -3614,6 +3614,7 @@ def _b2_look_bulk(ctx, capture=None):
     see, why = bulkmode.see_through_setting(notes)  # per game, from the original's evidence (A1); the default is solid
     no_spr = bulkmode.no_sprite_route(notes)       # a route that converts no figure (notes: the sprite defaults not covered)
     bulkmode.mark_overlay(shots, notes)              # A223: a Layer 2 line overlay (Default 1 not covered) has no figure to mask
+    bulkmode.name_figures(shots, _figure_roles(ctx['slug']))     # Layer 2 figures by their kinds' palette entries, where the engine names them
     na = bulkmode.NO_SPRITE_NA if no_spr else ()
     _, gwhy = bulkmode.figure_colours_setting(notes)     # the game writes its figures' own colours (owner rule 2026-12-22)
     kept, kwhy = bulkmode.attribute_squares_setting(notes)  # an item that cannot be converted keeps its attribute squares
@@ -3898,9 +3899,11 @@ def reused_pass(ctx, step, run, key):
 
 
 def _build_files(ctx, pattern):
-    """B1: the build in FOLDER/out; B2: the newest verify run's `verify` folder (and FOLDER/out when it has none)."""
-    if ctx.get('stage') == 'B2':
-        for d in _verify_folders(ctx)[:1]:
+    """B1: the build in FOLDER/out; B2: the newest verify run's `verify` folder (and FOLDER/out when it has none). precheck
+    --verify: the folder of its own run."""
+    mine = ctx.get('verify_folder')
+    if mine or ctx.get('stage') == 'B2':
+        for d in [mine] if mine else _verify_folders(ctx)[:1]:
             got = sorted(glob.glob(os.path.join(d, '**', 'verify', pattern), recursive=True))
             if got:
                 return got
@@ -5507,6 +5510,7 @@ def _precheck_builds(a, ctx, put):
             if not passed:
                 break
         got = sorted(glob.glob(os.path.join(folder, '**', 'verify', '*.nex'), recursive=True)) if folder else []
+        ctx['verify_folder'] = folder
     elif a.nex:
         got = [os.path.abspath(f) for f in a.nex]
         for f in got:
@@ -5535,6 +5539,14 @@ def _engine_of(slug):
         return str(json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % slug), encoding='utf-8')).get('engine') or '')
     except (OSError, ValueError, AttributeError):
         return ''
+
+
+def _figure_roles(slug):
+    """The engine's RECOLOUR['roles'], {} without one."""
+    try:
+        return (getattr(importlib.import_module('nexclash.' + _engine_of(slug)), 'RECOLOUR', None) or {}).get('roles') or {}
+    except (ImportError, ValueError):
+        return {}
 
 
 def _early_static(ctx):
@@ -5605,9 +5617,13 @@ def _early_static(ctx):
 
     def site_names(_):
         return _b1_files(ctx) if _exists(ctx, 'docs/sites/%s.json' % slug) else None    # no table: the build step says so
-    return [('Blitter line', _b2_notes, 'WARN', NOT_BY_CHECK)] * b2_ + [
+
+    def start_line(c):
+        return None if _bulk(c) is None or _start_given(c) else 'the notes need `- Pace start: <keys>`: the keys that start a game from the title (docs/BULK.md)'
+    return [('Blitter line', _b2_notes, 'WARN', NOT_BY_CHECK), ('pace start line', start_line, 'WARN', NOT_BY_CHECK)] * b2_ + [
         ('card budget', _card_budget, 'WARN', NOT_BY_CHECK)] + [
-        ('record', _b2_record, 'WARN', NOT_BY_CHECK), ('views', _views_fresh, 'WARN', NOT_BY_CHECK)] * b2_ + [
+        ('record', _b2_record, 'WARN', NOT_BY_CHECK), ('views', _views_fresh, 'WARN', NOT_BY_CHECK),
+        ('pace of other loops', _loops_open, 'WARN', NOT_BY_CHECK)] * b2_ + [
         ('approved defaults', _b2_defaults, 'WARN', NOT_BY_CHECK),
         ('site names', site_names, 'FAIL', NOT_BY_CHECK),
         ('open calls', _open_disposed, 'WARN', NOT_BY_CHECK),
@@ -5761,6 +5777,9 @@ def cmd_precheck(a, stages):
             nexes, sprites = [], []
     if sprites:
         early('figure lines', _figure_lines_built, 'FAIL', NOT_BY_CHECK)
+        if ctx.get('verify_folder'):                         # B2's tests of the verify run's own reports
+            early('planted faults', lambda c: _negatives(c, NEGATIVES_NEEDED), 'FAIL', NOT_BY_CHECK)
+            early('IM 2 vector, build', _im2_vector, 'FAIL', NOT_BY_CHECK)
         early('figure parts', lambda c: _figure_parts(c, nexes), 'FAIL', COUNTED)
         put('joystick', *_joystick_notice(ctx))             # a notice, never a FAIL
         try:
@@ -7265,6 +7284,14 @@ def selfcheck_precheck():
         want(code == 1 and 'PRECHECK FAIL build' in out and 'reach,' not in out, 'precheck judged a stale build in out/: ' + out[-600:])
         open(nex_, 'wb').write(b'sprites')
         want(go('precheck')[0] == 0, 'precheck after the stale case does not pass again')
+        # a loop with its own HALT that the notes say nothing of: asked here, not only after the check's long runs (oddi_the_viking)
+        loops_keep = globals()['_loops_open']
+        try:
+            globals()['_loops_open'] = lambda c: 'pace: planted loop'
+            code, out = go('precheck')
+            want(code == 0 and 'PRECHECK WARN pace of other loops: pace: planted loop' in out, 'precheck did not ask for the other loops: ' + out[-900:])
+        finally:
+            globals()['_loops_open'] = loops_keep
         # the notes / record / file tests run first: every one is said, and a FAIL ends the run before anything emulates
         open(notes, 'w', encoding='utf-8').write(text0 + "- Build's own bytes: somewhere\n- Default 4: met: per frame the ink of "
                                                  'the screen cell under the figure\n')
@@ -7402,6 +7429,17 @@ def selfcheck_precheck():
         globals()['_quick_verify'] = lambda ctx, q: Step('verify', argv=['-c', code_ % (key.get(q) or key['word']), q], need=['SELFTEST PASSED'],
                                                          refuse=['no verify recipe'], reuse=lambda c: _verify_key(c))
         runs = lambda: len(open(count).read()) if os.path.exists(count) else 0
+        # the verify run's own report: a build whose verify caught too few planted faults is said here, not after the check's runs
+        os.makedirs(vd)
+        few, clean_ = {'check': 'negative controls', 'status': 'pass', 'coverage': {'caught': ['a', 'b']}}, {'check': 'verify', 'status': 'pass'}
+        json.dump({'checks': [few, clean_]}, open(os.path.join(vd, 'zed_checks.json'), 'w'))
+        key['k'] = 'K0'
+        c1, o1 = go('precheck', '--verify')
+        want(c1 == 1 and 'PRECHECK FAIL planted faults: 2 negative control(s) count, 3 needed' in o1, 'precheck --verify passed a build with two planted faults caught: ' + o1[-400:])
+        few['coverage']['caught'].append('c')
+        json.dump({'checks': [few, clean_]}, open(os.path.join(vd, 'zed_checks.json'), 'w'))
+        os.remove(count)
+        key['k'] = 'K1'
         chk = {'B2': Stage('B2', lambda c: [_quick_verify(c, '20000'), Step('planted', fn=lambda c2: NotCounted('stop here'))], text='Fake page\n')}
         c1, o1 = go('precheck', '--verify')
         c2, o2 = go('check', '--timeout', '60', stages=chk)
