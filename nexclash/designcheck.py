@@ -347,6 +347,7 @@ def selfcheck():
         bad += _slowdown_check(folder, quiet['design'])
         bad += _figures_check(folder, quiet['design'])
         bad += _holes_check(folder, quiet['design'], rec, at)
+        bad += _turned_check(folder, quiet['design'])
     designsteps.HELD, designsteps.STATES, designsteps.RANDOM = full
     return bad
 
@@ -564,7 +565,7 @@ def _holes_check(folder, design, rec, at):
     except designfile.Bad as e:
         if 'rename the function' not in str(e):
             bad.append('designcheck: a model function "window": %s' % e)
-    count, loop = [], at[0x8000, 2]
+    count, loop = [], at[0x8000, 3]                           # behind the HALT: a stop on it is passed at every repeat, 17,000 a frame
 
     def hit(n, m):
         count.append(n)
@@ -577,6 +578,36 @@ def _holes_check(folder, design, rec, at):
     ram[0x4000:0x400B] = bytes([0xF3, 0x01, 0, 0, 0xD9, 0x00, 0xD9, 0x06, 1, 0x18, 0xF6])   # DI: LD BC,0 / EXX / NOP / EXX / LD B,1 / JR
     exx = _play(folder, 'exx', ram, 4, ['pc=32768', 'sp=65000'])
     want('exits, a claim before EXX', ask('exits', exx, hooks=[], unused_behind={'0x8004': 'b', '0x8005': 'a'})['exits'], False, 'shadow name')
+    return bad
+
+
+def _turned_check(folder, design):
+    """Step constant on a program that turns its picture left to right in place every frame: `mirrored` allows that and nothing else."""
+    from skoolkit.z80 import Assembler
+    bad = []
+
+    def ask(name, extra, mirrored):
+        ram, a, at = bytearray(49152), 0x8000, []
+        ram[0x5000:0x5008] = bytes([0x80, 0xC0, 0xE0, 0xF0, 0x88, 0x84, 0x82, 0xFE])
+        for op in ['EI', 'HALT', 'LD HL,36864', 'LD B,8', 'LD C,(HL)', 'LD D,8', 'RLC C', 'RRA', 'DEC D', 'JR NZ,32778', 'LD (HL),A', 'INC HL', 'DJNZ 32775'] \
+                + extra + ['NOP', 'JR 32769']:
+            b = Assembler().assemble(op, a)
+            ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+            at.append(a)
+            a += len(b)
+        q = dict(design, player='one', draws=[{'at': at[-2], 'x': 80, 'y': 80, 'picture': 0x9000}], hooks=[], constant=[], figures=[
+            dict({'name': 'one', 'kind': 'one', 'picture': 0x9000, 'width': 1, 'lines': 8, 'planes': ['ink'], 'colour': 'black'}, **({'mirrored': True} if mirrored else {}))])
+        path = os.path.join(folder, 'turned.json')
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(q, f)
+        d = Run(designfile.read(path, [_play(folder, name, ram, 12, ['pc=32768', 'sp=65000'])]), os.path.join(folder, 'turned'), lambda s: None)
+        d.step('constant', False)
+        return d.results[-1][1], d.results[-1][2]
+    for name, extra, mirrored, ok, word in (('turned', [], True, True, 'turned'), ('turned_not_said', [], False, False, 'written from'),
+                                            ('turned_wrong', ['LD HL,36871', 'INC (HL)'], True, False, 'neither as loaded nor its mirror')):
+        got = ask(name, extra, mirrored)
+        if got[0] is not ok or word not in got[1]:
+            bad.append('designcheck: constant, %s: %s' % (name, got))
     return bad
 
 

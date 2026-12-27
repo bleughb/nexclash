@@ -8393,6 +8393,42 @@
    ],
    "edition_of": "north_star"
   },
+  "d8179d2eeebdfaf5757e953b80c74e61": {
+   "game": "Oddi the Viking (128K)",
+   "doc": "oddi_the_viking.md",
+   "nex": {
+    "plain": "e341ebdf8958be1ab9f34996a1c03747",
+    "sprites": "8b509c45644c1acfef51c5a267794fbc"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "oddi_the_viking",
+     "game": "Oddi the Viking (128K)",
+     "doc": "oddi_the_viking.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e341ebdf8958be1ab9f34996a1c03747",
+      "sprites": "8b509c45644c1acfef51c5a267794fbc"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-27"
+     }
+    }
+   ]
+  },
   "5967a2ea00bd0ff5cea81778fb72eb0e": {
    "game": "Olli and Lissa: The Ghost of Shilmoore Castle",
    "doc": "olli_and_lissa.md",
