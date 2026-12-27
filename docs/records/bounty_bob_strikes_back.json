@@ -55,11 +55,11 @@
  "outputs": {
   "plain": {
    "file": "bounty_bob_strikes_back.nex",
-   "md5": "248ffa4f84e7f4c156dd559904bded5e"
+   "md5": "f09e49318044cd4f9ebf6297a4f32190"
   },
   "sprites": {
    "file": "bounty_bob_strikes_back_sprites.nex",
-   "md5": "d83c0abff1d85bc09bf6e63543993362"
+   "md5": "039c99e7e626b599a3faba8e9372b00b"
   }
  },
  "repro": [],

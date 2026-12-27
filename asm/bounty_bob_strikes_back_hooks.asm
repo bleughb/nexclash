@@ -60,7 +60,9 @@ D_XOR   EQU (0-46-10)&0x7F      ; not-address: the same where one more jump choo
 D_BACK  EQU (0-34-9)&0x7F       ; not-address: R delta of xr_back
 D_BLD   EQU 0x7F-4              ; not-address: R delta of e_build
 
-        ORG 0x386E
+; The hooks stand below every ROM byte the game can read: a figure above the screen's top has its plot address in the ROM,
+; 0x3800-0x3FFF (the game's own screen address sum), where it must find Sinclair's bytes (0xFF, then the characters).
+        ORG 0x2800              ; not-address: the alt ROM image's hook origin (module ROM_ORG)
 ; ENTER: AF, BC on the game's stack (and one word for a moment), the caller's speed read, 28 MHz, the state page at
 ; slot 6, the game's SP kept, the hooks' own stack, every other register saved there, R read.
         MACRO ENTER

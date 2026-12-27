@@ -92,6 +92,7 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 - [local: nothing reads the figures back] worked (B2): before keeping a game's own figure pixels under sprites, replay the whole recording with the stores turned into compares (same T and fetches): no byte outside the screen differed, so the overlay, its hole filling, colour picking and pattern cache (1,400 lines) were not needed
 - [local: levels drawn unseen, then scrolled in] failed (B2): lifts XORed during the level build were lost at the scroll, their next erase brought them in, and they stood inverted for the whole level; a check from the first clear of each level that asks whether the original still shows a figure found it
 - [local: a draw body used once by overwrite, then XORed] worked (B2): the cannon comes in at the level build's own call, so the first erase takes it out
+- [local: the plot sum reaches ROM] failed (B2): the screen address sum gives a figure above the top (y 0xC0-0xFF) an address in 0x3800-0x3FFF; the game keeps what it reads there (0x9535, 0x95B5, 0x95E8) and XORs it (0x8CE9), all written back only to ROM. Hooks at 0x386E changed those bytes; the lockstep verify plays over Sinclair's ROM and passed, rom_paths failed. They now stand at 0x2800.
 
 ## Friction
 - reuse: [local: B1 took the hook entry/exit shape, NextState, the verify loop and the negative-control frame from the sir_fred engine (shared scaffolding, own game logic)]
@@ -121,6 +122,7 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 - 2026-12-21 B2: pattern cache by graphic, Bob mask fix, list slots, pace window round the XOR body, record.
 - 2026-12-22 B2: image pool compare on every cache hit, Bob cached by graphic, lossy records at the byte column, per-graphic shift pointer, barrel-shift unshift, tail at 0x5D00, ROM-write check by address.
 - 2026-12-28 B2: engine rebuilt on main: bare scenery, ready-made paintable pictures, fixed colours, level rise, cannon at the build; no counted check run.
+- 2026-12-28 B2: hooks moved below the ROM the game reads (0x2800); the verify refuses a build that changes 0x3800-0x3FFF.
 
 ## Open
 - nexclash/tailplace.py: the converter's tail choice below the stack ignores bytes the survey saw read (this game: 0x6090, read at 0x60AC); fixed here by the engine's tail address.

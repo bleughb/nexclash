@@ -23,7 +23,8 @@ S = T.site
 
 RAM, PAGE = hwaddr.BANK_SIZE, 0x2000                    # not-address: a Next memory page
 ALT_PAGE, SPAGE, LIB_PAGE = 24, 25, 26                  # not-address: Next pages: alt ROM image, the asm's SPAGE, LIB
-ROM_ORG, ROM_FREE_END = 0x386E, 0x3D00                  # not-address: the alt ROM image's free span
+ROM_ORG = 0x2800                                        # not-address: the hooks' origin in the alt ROM image (asm ORG)
+ROM_REACH = (0x3800, 0x4000)                            # not-address: ROM the game reads: plot addresses above the screen's top
 STATE = 6 * PAGE                                        # not-address: slot 6, where the state page stands in a hook
 SCREEN_END = hwaddr.ATTR + 0x300                        # not-address: end of the screen memory
 XOR, BOB, PUT, DIE = S('local.xor.body'), S('local.bob.body'), S('local.bob.putback'), S('local.bob.dying')
@@ -203,8 +204,8 @@ class Patch:
         regs = ROM_ORG + len(self.rom_code)
         self.slot1, self.altrom = (ALT_PAGE, regs), (ROM_ORG, regs + 20)
         rom = rom48()
-        if regs + 20 > ROM_FREE_END or any(b != 0xFF for b in rom[ROM_ORG:regs + 20]):
-            raise ValueError('the hooks\' range is not free (0xFF) in the 48K ROM')
+        if not PAGE <= ROM_ORG < regs + 20 <= ROM_REACH[0]:
+            raise ValueError('the hooks reach the ROM bytes the game reads')
         page = bytearray(rom[PAGE:RAM])
         page[ROM_ORG - PAGE:regs - PAGE] = self.rom_code
         self.page = bytes(page)
@@ -462,6 +463,10 @@ class Checker:
         self.fig = Figures()
         self.c, self.ex = collections.Counter(), collections.defaultdict(list)
         self.states, self.collect, self.frame, self.played, self.seen = [], collect, 0, False, set()
+        # the replay plays the game over Sinclair's ROM: what the game can read there must be the same in the build's
+        lo, hi = ROM_REACH
+        if self.rom[lo:hi] != self.rom_p[lo:hi]:
+            self.fail('ROM the game reads differs in the build')
 
     def fail(self, k, info=()):
         self.c[k + '!'] += 1
