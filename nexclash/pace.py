@@ -28,6 +28,13 @@ Prints the table (pace/RESULT.txt, the lines a proof record quotes) and writes p
 the penalty is beyond +-limit % (2: slower, or faster than the original's pace) or interrupts are held off
 over 5 ms longer than in the original; never refuses. docs/CHECKS.md.
 
+A game whose random numbers hang on R or on time plays two different games, and the state bytes part at once. The notes' line
+`- Pace constant: 0xAFFB: LD A,R: <what it feeds>` (the profile's `constant`, or --constant) names the read. Only when the real files gave no
+figure because their states part (never for keys that miss play, a stop, or missing `Pace state` bytes) the same bytes are changed in throwaway
+copies of both files (OUT/copies) and those are measured. The value is this tool's, never the notes'. The real files must still have run all their
+updates, and their hooks may take at most COPY_MORE times the copies' an update, else the copies show an easier game: not measured.
+The result line says it is from copies. The simulator's figure of the real files counts beside it as always.
+
 --core 3.03: JNext runs as core 3.02 (at 28 MHz every memory read waits one clock); with this it runs without these waits, as core 3.03.
 To see how much of a penalty they are, never the figure a build is held to (the simulator's report gives both: nexclash/pacerun.py).
 """
@@ -35,6 +42,7 @@ import argparse
 import collections
 import json
 import os
+import re
 from . import jnext as J
 from . import recorded, steady
 
@@ -44,6 +52,8 @@ NO_PASS = 3000                    # frames after the start keys with no pass at 
 SEEDS = 6                         # pairs of runs at most while the runs part early
 LEAST_S = 10                      # s of the original's time in equal states: fewer after a difference are no measurement
 CORE = {'3.02': (), '3.03': ('--experimental-core-30303',)}
+CONSTANT = 0x5A                   # what a read named by `Pace constant` gives in the copies
+COPY_MORE = 1.25                  # the real build's hook time an update over the copies': above it the copies are an easier game
 LONG_HOLD = 50                    # frames: a start key held longer (through menus) counts until its release
 DUP_T = 20000                     # T: a second probe hit closer than this around an interrupt is suspect (Booty's guard)
 
@@ -221,6 +231,98 @@ def other(orig, prof, card, home, work, seed, frames):
     for _, r in J.records(os.path.join(d, 'run.log'), ('HIT',)):
         hits[r['A']].append(r['C'])
     return steadiest(hits)
+
+
+def constant_place(text):
+    """'0xAFFB: LD A,R: the dice' or '0xC123 bank 3: ...' (a 128K game's bank at 0xC000) -> (address, bank or None). ValueError without words."""
+    m = re.match(r'\s*(?:0x|\$)?([0-9A-Fa-f]{4})(?:\s+bank\s+([0-7]))?\s*:\s*(\S.*)$', text or '')
+    if not m or len(m.group(3).split()) < 3 or int(m.group(1), 16) < 0x4000 or m.group(2) and int(m.group(1), 16) < 0xC000:
+        raise ValueError('`Pace constant` reads `0xADDRESS: <the read, and what it feeds>` (above 0xC000 of a 128K game `0xADDRESS bank N: ..`), not %r' % text)
+    return int(m.group(1), 16), None if m.group(2) is None else int(m.group(2))
+
+
+def constant_code(b, value=CONSTANT):
+    """The bytes of a read of R or of a memory cell -> as many bytes that load `value` instead, None for any other instruction."""
+    if b[:2] == b'\xED\x5F':                                       # LD A,R
+        return bytes([0x3E, value])
+    if b[0] == 0x3A:                                               # LD A,(nn)
+        return bytes([0x3E, value, 0])
+    if b[0] == 0x2A:                                               # LD HL,(nn)
+        return bytes([0x21, value, value])
+    if b[0] == 0xED and b[1] in (0x4B, 0x5B, 0x6B):                # LD BC / DE / HL,(nn)
+        return bytes([b[1] - 0x4A, value, value, 0])
+    return None
+
+
+def constant_copy(prog, place, out):
+    """A copy of a .nex or .z80 with the read at `place` (constant_place()) made constant -> (the read's bytes, the new ones). ValueError when the
+    bytes there are no such read, or the file does not hold that memory."""
+    a, bank = place
+    if bank is None:
+        bank = {1: 5, 2: 2, 3: 0}[a >> 14]
+    name = os.path.basename(prog)
+    if prog.lower().endswith('.nex'):
+        from .nextboot import nex_screen_size
+        from .z80tonex import BANK_FILE_ORDER
+        d = bytearray(open(prog, 'rb').read())
+        if d[:4] != b'Next' or not d[18 + bank]:
+            raise ValueError('%s holds no bank %d' % (name, bank))
+        at = 512 + nex_screen_size(d[10]) + 0x4000 * sum(1 for b in BANK_FILE_ORDER[:BANK_FILE_ORDER.index(bank)] if d[18 + b]) + (a & 0x3FFF)
+        was = bytes(d[at:at + 4])
+        new = constant_code(was)
+        if new:
+            d[at:at + len(new)] = new
+            open(out, 'wb').write(d)
+    else:
+        from skoolkit.snapshot import Snapshot
+        snap = Snapshot.get(prog)
+        big = len(snap.ram(-1)) == 0x20000
+        put, at = (snap.memory.banks[bank], a & 0x3FFF) if big else (snap.memory, a)
+        was = bytes(put[at:at + 4])
+        new = constant_code(was)
+        if new:
+            for i, v in enumerate(new):
+                put[at + i] = v
+            snap.write(out)
+    if not new:
+        raise ValueError('%s: %s at 0x%04X is no read of R or of a memory cell (LD A,R / LD A,(nn) / LD HL,(nn) / LD BC or DE,(nn))' % (
+            name, was.hex(' ').upper(), a))
+    return was[:len(new)], new
+
+
+def constant_pair(original, build, place, folder):
+    """Copies of both files with the same read made constant -> (original's copy, build's copy, words). ValueError: not that read, or not the same in both."""
+    os.makedirs(folder, exist_ok=True)
+    got = []
+    for tag, prog in (('original', original), ('build', build)):
+        path = os.path.join(folder, tag + '_constant' + os.path.splitext(prog)[1].lower())
+        got.append((path,) + constant_copy(prog, place, path))
+    if got[0][1:] != got[1][1:]:
+        raise ValueError('the read at 0x%04X is %s in the original and %s in the build' % (place[0], got[0][1].hex(' '), got[1][1].hex(' ')))
+    return got[0][0], got[1][0], 'the read at 0x%04X (%s) made constant (%s) in both' % (place[0], got[0][1].hex(' ').upper(), got[0][2].hex(' ').upper())
+
+
+def hook_ms(us):
+    """Hook time (28 MHz) an update of a run's update rows."""
+    return 1000.0 * (us[-1]['T28'] - us[0]['T28']) / MHZ28 / max(1, len(us) - 1) if us else 0.0
+
+
+def copies_wanted(uo, ub, nstate, updates, reach):
+    """May copies stand in for real files that gave no figure? None, or why not: only two whole runs of play whose states part."""
+    if not nstate:
+        return 'no `Pace state` bytes: nothing shows that the two runs part'
+    if min(len(uo), len(ub)) < 0.9 * updates:
+        return 'the real files made %d and %d of %d updates: they stop or never reach play' % (len(uo), len(ub), updates)
+    if reach and any(reached(us, reach) is None for us in (uo, ub)):
+        return 'the keys did not reach play in the real files'
+    return None if lockstep(uo, ub, nstate)[0] is not None else 'the real files stay in the same game'
+
+
+def copies_easier(real, copied):
+    """Why the copies' figure does not speak for the real build (hook time an update of each), or None."""
+    if real > COPY_MORE * copied + 0.2:
+        return 'the real build\'s hooks take %.2f ms an update, the copies\' %.2f ms: the copies play an easier game' % (real, copied)
+    return None
 
 
 def load(d):
@@ -405,6 +507,32 @@ def more_runs(pair, uo, ub, nstate, window, updates, seed, out):
     return got
 
 
+def from_copies(a, place, pair, probe, note, state, reach, uo, ub, lines, out):
+    """The real files gave no figure (lines): measure copies with the read at `place` made constant -> (lines, result or None; its
+    `copies` says what was changed). The last line is always one RESULT line."""
+    real = [('real files: ' + ln) if ln.startswith('RESULT') else ln for ln in lines]
+    no = lambda why: (real + ['RESULT: not measured: the real files part, and copies with a constant do not help: ' + why], None)
+    why = copies_wanted(uo, ub, len(state), a.updates, reach)
+    if why:
+        return no(why)
+    try:
+        orig, build, words = constant_pair(a.original, a.build, place, os.path.join(out, 'copies'))
+    except ValueError as e:
+        return no(str(e))
+    files = (orig, build)
+    co_, cc, cb_, bc = pair(a.seed, os.path.join(out, 'copies'), files)
+    more = more_runs(lambda k, d: pair(k, d, files), co_, cb_, len(state), a.window, a.updates, a.seed, os.path.join(out, 'copies'))
+    got, res = table(build, orig, probe, note, co_, cb_, cc, bc, len(state), a.window, a.limit, a.seed, reach, more, a.updates)
+    if res is None:
+        return no(got[-1])
+    easier = copies_easier(hook_ms(ub), hook_ms(cb_))
+    if easier:
+        return no(easier)
+    got[-1] += ' - FROM COPIES of both files, ' + words
+    res['copies'] = {'address': '0x%04X' % place[0], 'words': words, 'hook_ms_real': round(hook_ms(ub), 3), 'hook_ms_copies': round(hook_ms(cb_), 3)}
+    return real + got, res
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('build', help='the build (.nex)')
@@ -416,6 +544,7 @@ def main(argv=None):
     ap.add_argument('--limit', type=float, default=2.0, help='warn over this penalty %% (default 2)')
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--max-frames', type=int, default=60000, help='stop a run after this many frames')
+    ap.add_argument('--constant', help='the notes\' `Pace constant` line: the read of R or of a clock that makes two runs of the game part')
     ap.add_argument('--core', choices=('3.02', '3.03'), default='3.02', help='the core JNext runs as; 3.03 (experimental there) is a comparison only')
     ap.add_argument('--card', help='NextZXOS SD card image (default $NEXCLASH_JNEXT_CARD)')
     ap.add_argument('--jnext-home', help='HOME for JNext (default OUT/.jnext_home)')
@@ -443,9 +572,15 @@ def main(argv=None):
     if any(x not in state for x in reach):
         raise SystemExit('profile "reach" addresses must be in its "state" list (they are read from the logged state): %s'
                          % ', '.join('0x%04X' % x for x in reach if x not in state))
-    def pair(seed, where):
+    constant = a.constant or prof.get('constant')
+    try:
+        constant = constant and constant_place(constant)
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
+
+    def pair(seed, where, files=(a.original, a.build)):
         J.run_all([(prog, script(prog, prof, probe, a.updates, seed, o, a.max_frames, state + seen), os.path.join(where, tag), a.max_frames, card,
-                    a.jnext_home, CORE[a.core]) for tag, prog, o in (('original', a.original, True), ('build', a.build, False))])
+                    a.jnext_home, CORE[a.core]) for tag, prog, o in (('original', files[0], True), ('build', files[1], False))])
         return load(os.path.join(where, 'original')) + load(os.path.join(where, 'build'))
 
     uo, co, ub, cb = pair(a.seed, out)
@@ -453,7 +588,8 @@ def main(argv=None):
         followed = recorded.parted(uo, route['want'], len(state))
         uo, ub = uo[:followed], ub[:followed]
         co, cb = [c for c in co if c['U'] <= followed], [c for c in cb if c['U'] <= followed]
-    more = [] if route else more_runs(pair, uo, ub, len(state), a.window, a.updates, a.seed, out)
+    at_once = constant and copies_wanted(uo, ub, len(state), a.updates, []) is None and lockstep(uo, ub, len(state))[1] < 2 * a.window
+    more = [] if route or at_once else more_runs(pair, uo, ub, len(state), a.window, a.updates, a.seed, out)    # at_once: other keys would part too
     short = route and (followed < 2 * a.window or uo[followed - 1]['C'] - uo[0]['C'] < LEAST_S * MHZ28)
     if short:
         lines, res = ['RESULT: not measured: the original follows the recording for %d updates only (%d s are needed)'
@@ -464,6 +600,10 @@ def main(argv=None):
                            recorded.apart(uo, ub, len(state), len(seen)) if route else ())
     if route:
         lines.insert(0, 'keys: the recording\'s, followed for %d of %d updates' % (followed, a.updates))
+    if constant and res is not None:
+        lines.insert(-1, 'constant: not used: the real files gave a figure')
+    elif constant and not route:
+        lines, res = from_copies(a, constant, pair, probe, note, state, [state.index(x) for x in reach], uo, ub, lines, out)
     if a.core != '3.02':
         lines.insert(0, 'core %s: without the read waits of 28 MHz: a comparison, not the figure the build is held to' % a.core)
     if res is not None and len(uo) > 1:          # the original's busy pass against its usual one (nexclash/steady.py)
@@ -552,6 +692,64 @@ def selfcheck():
         lines, _ = table(prog, prog, 0x8000, 'given', moved, dupb, [], [], 2, 10, 2.0, 1, reach=[1])
         if not any('build: the probe fired twice' in ln for ln in lines):
             bad.append(('duplicate not reported', lines[1:3]))
+        # a read made constant, in copies: the same bytes in both, only a read, only when the real files part
+        ld = b'\x78\xED\x5F\xAE'                              # LD A,B / LD A,R / XOR (HL) at 0x8100
+        def nexfile(name, code, at=0x8100):
+            from .z80tonex import BANK_FILE_ORDER
+            head = bytearray(512)
+            head[:4] = b'Next'
+            head[18 + 5] = head[18 + 2] = head[18 + 0] = head[18 + 3] = 1
+            banks = {b: bytearray(0x4000) for b in (5, 2, 0, 3)}
+            banks[2 if at < 0xC000 else 3][at & 0x3FFF:(at & 0x3FFF) + len(code)] = code
+            path = os.path.join(t, name)
+            open(path, 'wb').write(bytes(head) + b''.join(bytes(banks[b]) for b in BANK_FILE_ORDER if b in banks))
+            return path
+        one, two, other_ = nexfile('one.nex', ld), nexfile('two.nex', ld + b'\xC9'), nexfile('other.nex', b'\x78\x3A\x78\x5C')
+        o_, b_, words = constant_pair(one, two, constant_place('0x8101: LD A,R: feeds the dice'), os.path.join(t, 'copies'))
+        for src, copy in ((one, o_), (two, b_)):
+            x, y = open(src, 'rb').read(), open(copy, 'rb').read()
+            if len(x) != len(y) or [(p, q) for p, q in zip(x, y) if p != q] != [(0xED, 0x3E), (0x5F, CONSTANT)]:
+                bad.append(('constant copy', src))
+        from skoolkit.snapshot import Snapshot, write_snapshot
+        for size, place, at in ((0xC000, '0x8101: LD A,R: the dice', 0x4101), (0x20000, '0x8101: LD A,R: the dice', 0x8101), (0x20000, 'C101 bank 3: LD A,R: the dice', 0xC101)):
+            ram = [0] * size
+            ram[at:at + 2] = ld[1:3]
+            z = os.path.join(t, 'c.z80')
+            write_snapshot(z, ram if size == 0xC000 else [ram[i:i + 0x4000] for i in range(0, size, 0x4000)], ['pc=32768'], [])
+            constant_copy(z, constant_place(place), os.path.join(t, 'd.z80'))
+            now = Snapshot.get(os.path.join(t, 'd.z80')).ram(-1)
+            if [(i, v) for i, (v, w) in enumerate(zip(now, ram)) if v != w] != [(at, 0x3E), (at + 1, CONSTANT)] or len(now) != size:
+                bad.append(('constant copy of a .z80', size, place))
+        far = nexfile('far.nex', ld, 0xC100)
+        if constant_copy(far, constant_place('C101 bank 3: LD A,R: the dice'), os.path.join(t, 'f.nex')) != (b'\xED\x5F', bytes([0x3E, CONSTANT])):
+            bad.append(('constant copy in a bank of a 128K game',))
+        for what, f in (('no read there', lambda: constant_pair(one, two, (0x8100, None), t)), ('another read in the build', lambda: constant_pair(one, other_, (0x8101, None), t)),
+                        ('a bank the file lacks', lambda: constant_copy(one, (0xC000, 7), os.path.join(t, 'n.nex'))), ('no words', lambda: constant_place('0x8101')),
+                        ('the screen ROM', lambda: constant_place('0x0101: LD A,R: feeds the dice'))):
+            try:
+                f()
+                bad.append(('constant: taken although: ' + what,))
+            except ValueError:
+                pass
+        if [constant_code(bytes(x)) for x in ((0x2A, 0x78, 0x5C, 0), (0xED, 0x5B, 0x78, 0x5C), (0xED, 0x7B, 0, 0x80), (0xDB, 0xFE, 0, 0), (0x7E, 0, 0, 0))] != [
+                bytes([0x21, 0x5A, 0x5A]), bytes([0x11, 0x5A, 0x5A, 0]), None, None, None]:
+            bad.append(('constant: the instructions',))
+        parts = [dict(r, S0=r['S0'] + 1) if r['u'] > 5 else r for r in moved]
+        for what, args, ok in (('two games', (moved, parts, 2, 50, [1]), True), ('the same game', (moved, moved, 2, 50, [1]), False), ('a build that stops', (moved, parts[:20], 2, 50, []), False),
+                               ('keys that miss play', (still, [dict(r, S0=0) for r in still], 2, 50, [1]), False), ('no state bytes', (moved, parts, 0, 50, []), False)):
+            if (copies_wanted(*args) is None) != ok:
+                bad.append(('constant: copies for %s' % what, copies_wanted(*args)))
+        # a slow build stays slow in the copies, and a copy that asks less of the hooks than the real game is refused
+        dear = lambda cost, hook: [dict(u=i + 1, F=i, INT=i, C=int(i * 1120000 * cost), T28=int(i * hook * 28000), S0=i, S1=i) for i in range(200)]    # noqa: E731
+        args = argparse.Namespace(original=one, build=two, updates=200, window=10, limit=2.0, seed=1)
+        for cost, hook, want in ((1.1, 3, 10.0), (1.0, 3, 0.0), (1.0, 1, None)):
+            real_b = [dict(r, S0=-1) for r in dear(1.0, 3)]
+            lines, res = from_copies(args, (0x8101, None), lambda k, d, f: (dear(1, 0), [], dear(cost, hook), []), 0x8000, 'given', [1, 2], [1], dear(1, 0), real_b,
+                                          ['PACE', 'RESULT: not measured: x'], os.path.join(t, 'fc'))
+            pen = res and round(res['phases'][0][1]['penalty'], 1)
+            if pen != want or bool((res or {}).get('copies')) != (want is not None) or sum(ln.startswith('RESULT') for ln in lines) != 1 or not lines[-1].startswith('RESULT') \
+                    or (want is None) != ('easier game' in lines[-1]) or (want is not None) != ('FROM COPIES' in lines[-1]):
+                bad.append(('from copies, cost %s, hooks %s ms' % (cost, hook), pen, lines[-1]))
         # a routine made faster and not padded back (lesson fast-draw-must-pad-to-original-time): the build doing the
         # same updates in 10% less time warns as faster than the original; the same time does not warn
         fast = [dict(r, C=int(r['C'] * 0.9)) for r in moved]
