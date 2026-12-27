@@ -1,0 +1,11 @@
+{
+ "game": "fairlight_ii",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own bytes lines"
+  }
+ ]
+}

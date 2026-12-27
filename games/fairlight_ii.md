@@ -53,12 +53,12 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Sound: music and effects in the interrupt; the beeper by the ROM at 0x67C8. No hook runs over them.
 - Memory scan: bank 1 0xE22C-0xE4D6, 0xDD69-0xDF0B (zeros), 0x7AE9-0x7B6F: never read, written or run in the recording and twelve runs of forced play.
 - Reads its own picture: no: whole recording with lines 24-175 emptied after every round: all memory equal at 13,605 places but for left-over bytes under the stack pointer (0x6111-0x6116).
-- Build's own bytes: 0x8E1E-0x8E20, 0x8C16-0x8C1A, 0x8B5F-0x8B61, 0x6AC8-0x6ACA. The game writes operands inside the replaced loop (0x8F1A, 0x8F37, 0x8F49, 0x8F67, 0x8F84), all set again before each use by code the hook skips.
+- Build's own bytes: 0x8F1A-0x8F1A, 0x8F37-0x8F37, 0x8F49-0x8F49, 0x8F67-0x8F67, 0x8F84-0x8F84: written by 0x8E1E-0x8F00; read by 0x8F01-0x8FA6: operands inside the replaced loop over a window's lines; each is set before every use, by the code in front of the loop that the hook skips with it. The patched places (0x8E1E, 0x8C16, 0x8B5F, 0x6AC8) need no range.
 - Nearest finished game: fairlight (Layer 2 over the untouched ULA). Different here: the clean room exists at 0xA100, so figures leave the ULA altogether and get a colour by kind.
 - Default 1: met: figures are solid, on Layer 2 in place of hardware sprites, for the reason above.
 - Default 2: met: rooms, fixed furniture, frame and panel stay on the ULA.
 - Default 3: met: the game's own cuts for each window.
-- Default 4: not met, on purpose: the black lines stay, the light inside of each moving kind has one fixed colour, because black on dark white figures are hard to find in the dithered rooms (compared original beside build). Things, furniture, table and slab as the original. NXC option `Black and white figures` gives the original's look (palette bytes only).
+- Default 4: not covered: on purpose: the black lines stay, the light inside of each moving kind has one fixed colour, because black on dark white figures are hard to find in the dithered rooms (compared original beside build). Things, furniture, table and slab as the original. NXC option `Black and white figures` gives the original's look (palette bytes only).
 - Default 5: met: see Hide and Event.
 - Player colour: game ink 0, bright 0: black lines, as the original; the light inside bright yellow: the easiest to find on the grey and the cyan walls of dark white, bright white and bright yellow (dark white melts into the walls, bright white is weaker on the grey floor)
 - Player figure: frame 151, 62,124-85,154: the player in the cyan first room
