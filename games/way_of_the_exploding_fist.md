@@ -27,7 +27,7 @@ Techniques: none (cards used: see Technique use)
 - Made at build time: 59 pictures for each fighter, 13 tiles at most, 482 in all, 64K a fighter, in banks 14-21; the tables (lists, time, R) in page 25; hooks and state in page 24 at slot 1 (0x2000-0x29FF; the ROM's own bytes above, which the game reads as tables: 0x3100-0x33FF, 0x3900-0x3AFF).
 - What is body: ink and what it encloses. The ground shadow is told by its hatch (two of three dots, one to the left a row down) and is no wall for the ground: the space between the legs over it is open. Three pictures needed a place named by hand (1 and 19: the belt's open end, 42: a foot whose edges are the hatch).
 - What is in front: the game's flag 0xC427 (0: fighter 1 is drawn last); the last one takes the higher sprite numbers. A shadow on the ground lies behind its own fighter.
-- Tiles go to the half of his patterns that is not on show, only when his picture changes. At most 21 sprites in 1,000 frames, 26 possible.
+- Tiles go to the half of his patterns that is not on show, only when his picture changes. At most 24 sprites in 4,200 frames, 26 possible.
 - R: the game reads it (0x9CA8, 0xA3FF, 0x97D2). The table holds the draw's own count for each picture, fighter, side and shift; the rows' part (one instruction for each set bit in the draw's multiplication 0xC319) is added. Checked at every pass.
 - Only the draw used, so not kept: the window 0xF730, the plotter's 0x8AE9-0x8B1E, 0xC407-0xC408, 0xC40B-0xC40E, 0xC412-0xC419, the bytes under the stack, the other register set (each other user loads it first: 0x5FCB, 0x9D69, 0x9D7F).
 
@@ -39,13 +39,12 @@ Techniques: none (cards used: see Technique use)
 - Attribute squares: none: the fighters never coloured a cell, and the cells' colours no longer reach them
 - Paint names: player, opponent, a palette row each: body 1, inside 2, outline 3, shadow 4, cloth dots 5 (fighter 2), entries 6-15 free (10). Pixels: KIND:picture[g]:x,y; the turned picture follows
 - Visible colour cells: method: each cell a fighter stands in (from the game's own draw): 1,000 frames: 12,167 checked, build 0, original 12,167
-- New feature: Fighters in fixed colours, no colour clash
 
 ## Pace
 - Pace start: 5-9:O
 - Pace keys: O,P,M
 - Pace pass: 0xC007
-- No frame sync, no interrupts: the game's speed is its code's time. The draw takes 50 to 959 lines (mean 423) by picture, side and shift: measured from the game's routine at build time (profile `draw`: `measure()`), waited out on the video line, less what the copy's hook used. 1,000 frames: 1.003 of the original's time, the worst pass 1.010.
+- No frame sync, no interrupts: the game's speed is its code's time. The draw takes 50 to 959 lines (mean 423) by picture, side and shift: measured from the game's routine at build time (profile `draw`: `measure()`), waited out on the video line, less what the copy's hook used. 4,200 frames: 1.003 of the original's time, the worst pass 1.010.
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0xC3E4: screen copier. Evidence: 0xC3F0 LDIR
@@ -64,10 +63,10 @@ Techniques: none (cards used: see Technique use)
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
 
 ## Lessons
-- [local: a row of one span] worked: the game wipes from a row's first dot to its last, so its mask is no figure mask: ink plus what it encloses, with the shadow's hatch found by its beat and left out of the walls, gave 56 of 59 pictures right.
-- [local: a draw left out in a game without frame sync] worked: its time and R depend only on picture, side and shift: 944 runs of the game's routine at build time (half a second) replace a factor measured at run time; 1.003 of the original's time.
-- [local: unit cases from the pass's preparation] failed then worked: states posed at the draw itself had windows of other pictures; started where the game works the windows out, with the last places set too, all 241 agree.
-- [local: broken builds in unit cases] failed then worked: the kept hook page carried the good build's code, so eight faults of ten passed; only state and lists are carried now: 10 of 10 caught.
+- [local: this game's figure rows hold one span each, so its mask covers the gaps] worked: the game wipes from a row's first dot to its last, so its mask is no figure mask: ink plus what it encloses, with the shadow's hatch found by its beat and left out of the walls, gave 56 of 59 pictures right.
+- [kb lesson.left-out-draw-time-and-r-table: time and R of the draw] worked: its time and R depend only on picture, side and shift: 944 runs of the game's routine at build time (half a second) replace a factor measured at run time; 1.003 of the original's time.
+- [local: this game works out its windows before the draw, posed states start there] failed then worked: states posed at the draw itself had windows of other pictures; started where the game works the windows out, with the last places set too, all 241 agree.
+- [local: this engine's kept hook page holds code and state together] failed then worked: the kept hook page carried the good build's code, so eight faults of ten passed; only state and lists are carried now: 10 of 10 caught.
 
 ## Friction
 - reuse: [local: nexclash/saboteur.py] ready-made pictures, checker and auto skeleton; the first design's tail restore kept.
@@ -81,10 +80,11 @@ Techniques: none (cards used: see Technique use)
 - patch.pace-limiter: used (hlib_pace lean: a window for each draw, the copy's hook as debt)
 
 ## Lesson use
+- lesson.left-out-draw-time-and-r-table: used: new card from this game.
 - lesson.a-page-over-the-rom-hides-its-font: used: the ROM's tables stay in the hook page.
 - lesson.look-holes-inside-original-figure: used: open gaps are the ground, not holes.
 
 ## Stage log
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 B1, B2 of the first design (run-time cut); one counted check failed on the look.
-- 2026-12-27 engine rebuilt: ready-made pictures, bare scenery on the screen, time and R from a table; 1,000 frames identical, 241 unit cases, 10 of 10 planted faults caught; the whole verify owed.
+- 2026-12-27 engine rebuilt: ready-made pictures, bare scenery on the screen, time and R from a table; 4,200 frames identical (544 passes), 241 unit cases, 10 of 10 planted faults caught; the whole verify owed.
