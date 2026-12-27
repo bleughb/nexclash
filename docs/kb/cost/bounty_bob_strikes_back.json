@@ -14,5 +14,37 @@
    "units_total": null,
    "until": null
   }
+ ],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "`python selftest.py --rules` names N line of your files, e.g. GAME"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "Default N is not met"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "Default N: the runner cannot measure it. Write `- Default N"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "SELFTEST FAILED: N problem"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item f"
+  }
  ]
 }
