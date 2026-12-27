@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B1 (hooks, engine, builds) done; the uncounted check passes all but the look, see Open. Inputs: robocop_2.z80 (the start state of the recording, with the code of the released game), robocop_2.rzx (one play of 83,175 frames, all seven stages to the end). The hooks: asm/robocop_2_hooks.asm; the verifier in nexclash/robocop_2.py.
+Stage: B1 (hooks, engine, builds) done; the uncounted check passes all but the look, whose one complaint (corner dots the original has too) the shared look rule now knows. Inputs: robocop_2.z80 (the start state of the recording, with the code of the released game), robocop_2.rzx (one play of 83,175 frames, all seven stages to the end). The hooks: asm/robocop_2_hooks.asm; the verifier in nexclash/robocop_2.py.
 
 ## Snapshot and start (0b)
 128K; snapshot taken from the recording: PC 0x9CB5, IM 2 (I=0xA4, vector 0xA4FF -> 0x5B5B -> 0x9CB4), DI, SP 0xBFFC, border 0, 7FFD 0x10, bank 0 at 0xC000. Plain .nex: tail at 0xA410 (filler, see Memory scan; the survey's 0x5FCF is WRONG: bytes the game reads in later stages and menus), printer buffer 0x5B00-0x5BFF is in use so keep_printer_buffer; simulated boot: the engine's own check.
@@ -127,7 +127,7 @@ Moving figures: likely (survey finding; preview shows figures on flat coloured p
 - demonstrated (simulator): 203 unit cases each with and without outlines pass; 20 broken builds caught.
 - Seen side by side (build before the last repair of time): stages 1, 4 and 7, the energy box over a figure, a door going and coming, a melt halfway.
 - Limit, made-up case only: a first copy after a door or melt that starts at view line 130 or later with the sign on can end a frame late; none in the recording.
-- Circuit and gallery stages have no hook at work: they run as in the original; their own look was not studied.
+- Circuit and gallery stages have no hook at work: they run as in the original. Seen in JNext from start states taken in the recording (frames 16900, 22956, 45642, 81687): last platform picture, reports, circuit, gallery, ending and name table are the original's, no figure left over; the gallery's targets come up at random.
 
 ## Engine (as built)
 - Pages: 26 hooks, lists and tables; 27 the figures' lists and the patterns of sign and box; 28 the drawer's spare page; 30-33 the patterns of a melt or door as they are now and whole; 34-38 the tiles. Stubs in the filler at 0xA468.
