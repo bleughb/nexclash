@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe; the game's own engine: the time a view saves given back and the pan step held as patch.pace-limiter says, R kept as patch.preserve-r says)
 
 ## Next session
-Stage: B2 (bulk, smoothness route), engine the_sentinel, second build (2026-12-23: the original's pace is the default). Inputs: the_sentinel.szx (md5 c9ce5584; `auto` writes it as a .z80 first), the_sentinel.rzx (md5 3579bad2, 4400283 frames). Next: a board test of the default build, then the optional full replay (B3).
+Stage: B2 passed, beta 1.0. Smoothness route, engine the_sentinel (the original's pace is the default). Inputs: the_sentinel.szx (md5 c9ce5584; `auto` writes it as a .z80 first), the_sentinel.rzx (md5 3579bad2, 4400283 frames). Verified by a sample of the recording: its first 20,000 frames and 24 sections at random places, 68,000 frames (1.5 %), not the whole. Next: a test on a board; the whole recording only if a fault shows.
 
 ## Snapshot and start (0b)
 48K, PC 0x0038 (ROM IM 1 handler), IM 1, SP 0xE30D, border 0; BASIC loader (CLEAR 26000, LOAD "Sentinel1"CODE 52480, USR 52480); plain-.nex boot: OK at A1 (tail at 0x5B00, simulated boot reaches the snapshot PC; only the 78 tail bytes differ, and every byte of 0x5B00-0x5BFF is written by the game before it is read: write-first, first write at 0xC181). The A0 failure "48K block is too short (24358 bytes)" was the converter reading the SZX as a version 1 .z80: the SZX start state is written as a .z80 first (SkoolKit, RAM and registers compared equal), then `convert --tail 0x5B00` (the converter finds no automatic place: SP 0xE30D is in the top 16K). SZX snapshot has an unsupported MFCE block (warning only).

@@ -46,7 +46,7 @@
   "tail": "FAILED: 48K block is too short (24358 bytes)",
   "boot": "not run"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/the_sentinel.json)",
  "routines": [
   {
    "routine": 46022,
