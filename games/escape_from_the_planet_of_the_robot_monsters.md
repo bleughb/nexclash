@@ -31,7 +31,7 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 - Default 3: met: the original's order (each pass compared)
 - Default 4: met: one fixed colour a kind; none is read from screen cells
 - Default 5: met: figures change with the copy; h_other (another user of the copy: texts, pictures) and h_black (the black view) take Layer 2 off; unit cases "other copy" and "black view", planted faults 13 of 13 caught
-- Player colour: bright white 0xFF for the first player's lit dots, his body black as in his picture: dark white was tried first and has the very colour of the grey floors, where he was hard to find; the original shows him in the cells' ink (white 34 %, red 26 %, magenta 19 %), so no colour of its own
+- Player colour: game ink 7, bright 1: white is the ink the original shows him in most; bright white 0xFF for the first player's lit dots, his body black as in his picture: dark white was tried first and has the very colour of the grey floors, where he was hard to find; the original shows him in the cells' ink (white 34 %, red 26 %, magenta 19 %), so no colour of its own
 - Second player: bright green 0x1C; not in the recording, proved by unit cases (his pictures, and the five of a fall that both players share)
 - Figure colours: robots bright yellow; big robot bright cyan (the red of his room is no colour of his own, and in red he was lost on its floor); mines and grenades bright green (in red they were lost on the red floors; the second player, also green, is told apart by his shape); people to rescue, pod people, shots, shock rings, smoke, sparks, things to pick up and points bright white
 - Figure outline: mask: 1 pixel, up / down / left / right, black; the mask's own wide edge is trimmed
