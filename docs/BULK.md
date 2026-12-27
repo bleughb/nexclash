@@ -297,7 +297,7 @@ under each figure at run time, so figures flickered colour as they moved:
   <reason and evidence>`.
 - Outlines: on by default when the sprites are single colour, and wherever a figure merges into objects or other sprites;
   1 pixel, only the up / down / left / right neighbours of the figure (no diagonals), one fixed colour: the play area's main background colour in its exact shade (black on black, dark white on
-  dark white: a clean gap, never a brighter ring); rooms of one colour each: that room's, from the game's room data; a mainly
+  dark white: a clean gap, never a brighter ring); a ring of lit dots the game's own picture already carries round its line IS the outline (that colour, never the body's; no second ring outside it); rooms of one colour each: that room's, from the game's room data; a mainly
   black figure the dark scenery swallows keeps a visible one, dark white. Where the original
   has its own see-through effect both looks are built: the standing design the default, the effect (outline only) an NXC option.
 
