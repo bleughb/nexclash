@@ -40,7 +40,8 @@ A figure entry: `name`, `kind`, `picture` (address, list of them, or `{"first": 
 | `unused_behind` `{"0x8123": "a f de"}`: registers and flags the hook may destroy, by the address after it | exits |
 | `picture_memory`, `constant` (ranges that must never change) | constant |
 | `not_pictures` (addresses looked at and found to be none) | neighbours |
-| `edges` `{"area": [first dot, end], "handled": {"x248": "why it is right"}}`; sides: `x248`, `over`, `left`, `hidden` | edges |
+| `edges` `{"area": [first dot, end], "handled": {"x248": "why it is right"}, "never": {"left": "why it cannot occur"}}`; sides: `x248`, `over`, `left`, `hidden`. A `never` side seen in the recording is a FAULT | edges |
+| `sprites`, only for a design without a sprite set for each figure: `{"grid": [12, 10]}` (all figures composed into these 16 x 16 squares) or `{"layer2": "why no sprites"}`; taken as declared | paint |
 | `changes` `{"0x8123": "what this screen change is"}` | changes |
 | `timing` `{"at", "first_t", "line_t", "new_t", "up"}`: the original's copy, T-states to its first line and for each line; `new_t` the design's | proof, faults |
 | `drawers` `[{"name", "entry", "key": [expressions], "t", "r", "must": [[key values]], "force": [{"b": 2}]}]`: T-states and opcode fetches by formula | rcount |
@@ -51,7 +52,8 @@ A figure entry: `name`, `kind`, `picture` (address, list of them, or `{"first": 
 | `loop`: the address every pass of the main loop reaches once; `routines` `{"0x9000": "sound: the engine noise"}` (`drawing`, `sound`, `waiting` or `game`) overrules the step's guess for a routine and all it calls; `in_play` | slowdown |
 
 A game that builds its pictures in a way no field covers brings a `model` file: functions there replace those of `Design` in nexclash/designfile.py
-with the same name (`stops`, `check`, `identities`, `kind_colours`, `own_colour`, `pictures`, `beam`, `in_play`, and `shape(m, picture)` -> (kind, ink, body, dots right, dots down) or None, the figure a draw puts up), and `proof` says `{"model": true}`.
+with the same name (`stops`, `check`, `identities`, `kind_colours`, `own_colour`, `pictures`, `beam`, `in_play`, and `shape(m, picture)` -> (kind, ink, body, dots right, dots down) or None, the figure a draw puts up), and `proof` says `{"model": true}`. A function must not take the name of something the design holds, such as `window`.
+A model's `check` object reports to paint what each picture asks for: its `self.sprites = Sprites()` (of designfile), given for each picture by `add` the frame and a dot mask of each figure.
 The required fields stay required.
 
 ## The steps
@@ -59,7 +61,7 @@ The required fields stay required.
 |---|---|---|
 | names | no site name begins another one | yes |
 | sheet | every picture decodes to something: identity.png | yes |
-| paint | a 1-dot paint margin fits the 128 sprites | yes |
+| paint | a 1-dot paint margin fits the 128 sprites: `most_figures` x the largest picture's tiles; over that, the most one picture of the replay asked for (needs proof in the same run, else CANNOT SAY) | yes |
 | free | free memory is never read, written or run | yes |
 | rom | every ROM read and entry is declared | yes |
 | constant | pictures, hook sites and tables never change | yes |

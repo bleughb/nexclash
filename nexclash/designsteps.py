@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 from . import designsim as sim
-from .designfile import COLOURS, Fault, spans, place
+from .designfile import COLOURS, Fault, spans, place, tiles
 
 hx = '0x{:04X}'.format
 HELD = 150                                               # frames of a key test (step keys)
@@ -48,17 +48,23 @@ def step_proof(d, plant):
         return cannot(d, 'proof', 'the design has no "proof"')
     if plant:
         return step_faults(d, False)
+    most, proven = [], True                              # for the step paint: the sprites each recording's pictures asked for
     for r in d.recs[:len(d.conf.RECS)]:
         f = Fault()
         k, n, e = replayed(d, f, r)
         total, S = len(sim.recframes(r)), k.S
         c = d.conf.beam(Fault()) if timed(d) else None
         ok = S['un'] == 0 and S['p'] > 0 and n >= total - 1 and not e and not (c and c['two'])
+        q, proven = getattr(k, 'sprites', None), proven and ok
+        if q is not None and q.pictures >= S['p'] > 0:
+            most.append((q.most, q.frame, os.path.basename(r)))
         d.detail('proof', os.path.basename(r), dict(S), dict(c or {}), k.notes[:40], f.n.most_common())
         d.say(ok, 'proof', '%d of %d frames%s, %d pictures, %d figures, %d unexplained dots; %s' % (
             n, total, ' ' + e if e else '', S['p'], S['fig'], S['un'],
             'changes %d: %d lines, %d one frame early, %d one frame late, %d two or more (computed)' % tuple(c[x] for x in ('changes', 'lines', 'early', 'late', 'two'))
             if c else 'no "timing": early and late lines not computed'))
+    if most and len(most) == len(d.recs[:len(d.conf.RECS)]):
+        d.sprites = max(most) + (proven,)
 
 
 def step_faults(d, plant):
@@ -439,7 +445,13 @@ def step_edges(d, plant):
         return cannot(d, 'edges', 'no draw ran at the addresses of draws')
     text = '; '.join('%s: %d (first %s)%s' % (SIDES[k], seen[k], first[k], ' handled: ' + c_.EDGES[k] if k in c_.EDGES else ' NOT IN THE DESIGN') for k in SIDES if seen[k])
     d.detail('edges', total[0], dict(seen), first)
-    never, idle = [SIDES[k] for k in SIDES if not seen[k] and k not in c_.EDGES], [SIDES[k] for k in c_.EDGES if not seen[k]]
+    wrong = ['%s: "%s"' % (SIDES[k], why) for k, why in c_.EDGES_NEVER.items() if seen[k]]
+    if wrong:
+        return d.say(False, 'edges', '%d draws; declared not to occur but seen: %s. %s -> edges.png' % (total[0], '; '.join(wrong), text))
+    text += ''.join('; %s: declared not to occur, never seen: %s' % (SIDES[k], why) for k, why in c_.EDGES_NEVER.items())
+    text = text.lstrip('; ')
+    never = [SIDES[k] for k in SIDES if not seen[k] and k not in c_.EDGES and k not in c_.EDGES_NEVER]
+    idle = [SIDES[k] for k in c_.EDGES if not seen[k]]
     if any(k not in c_.EDGES for k in seen):
         return d.say(False, 'edges', '%d draws; %s -> edges.png' % (total[0], text))
     if never:
@@ -600,7 +612,12 @@ def step_exits(d, plant):
             for a, v in ex.items():
                 plain = exits_run(d, r, {a: v}, {}, None, None, always)[0]
                 named += ['%s at %s is read' % (x, hx(a)) for x in v if exits_run(d, r, {a: v}, {}, {a: [x]}, plain, always)[1]]
-            bad.append('%s: %s (%s)' % (name, ', '.join(named) or 'differs only with several changed together', df))
+            why = ', '.join(named) or 'differs only with several changed together'
+            alt = always | {x[1:] if x[0] == '^' else '^' + x for x in always if x.lstrip('^') in list('afbcdehl')}
+            if alt != always and not exits_run(d, r, ex, {}, ex, exits_run(d, r, ex, {}, None, None, alt)[0], alt)[1]:
+                why += ('; nothing differs when the other set\'s names are left out too: after an EXX or EX AF,AF\' a claimed value goes on '
+                        'under the shadow name (^b), so claim that at the later places as well')
+            bad.append('%s: %s (%s)' % (name, why, df))
         for a, t in calls.items():
             plain = exits_run(d, r, {}, {a: t}, None, None, always)[0]
             _, df, count, _, _ = exits_run(d, r, {}, {a: t}, {}, plain, always)
@@ -840,20 +857,6 @@ def step_sheet(d, plant):
     return d.say(True, 'sheet', '%d pictures -> identity.png (LOOK at it)' % len(it))
 
 
-def cut(dots):
-    """A set of dots -> 16 x 16 tiles: strips of 16 lines from the top, in each strip tiles from the left dot"""
-    out, L = [], set(dots)
-    while L:
-        y = min(q[1] for q in L)
-        strip = {q for q in L if q[1] < y + 16}
-        L -= strip
-        while strip:
-            x = min(q[0] for q in strip)
-            out.append((x, y))
-            strip = {q for q in strip if q[0] >= x + 16}
-    return out
-
-
 def step_paint(d, plant):
     """Room for the paint margin: 1 dot round every picture must fit the 128 sprites at once; and the palettes the figures take."""
     it, had, colours, plain, wide, most = d.conf.identities(), set(), set(), 0, 0, 0
@@ -869,12 +872,30 @@ def step_paint(d, plant):
         if q in had:
             continue
         had.add(q)
-        a, b = len(cut(dots)), len(cut({(x + i, y + j) for x, y in dots for i in (-1, 0, 1) for j in (-1, 0, 1)}))
+        a, b = tiles(np.asarray(body, bool) | ink)
         plain, wide, most = plain + a, wide + b, max(most, b)
         d.detail('paint', '%-40s tiles %d, with the margin %d' % (label, a, b))
     at_once = d.conf.MOST_FIGURES * most
     text = '%d different pictures: %d patterns of 16 x 16 without a margin, %d with 1 dot all round (128 fit at once; more: upload in play), at most %d a picture' % (
         len(had), plain, wide, most)
+    pal = '; %d figure palettes of 16, each body + inside + outline, 12 entries free' % len(colours)
+    said = d.conf.SPRITES
+    if said and 'layer2' in said:
+        return d.say(True, 'paint', text + '; no sprites (declared, not proved): ' + said['layer2'])
+    if said:
+        w, h = said['grid']
+        return d.say(w * h <= 128, 'paint', text + '; all figures composed into a grid of %d x %d squares, %d sprites at once (declared, not proved)' % (w, h, w * h) + pal)
     if not at_once:
         return cannot(d, 'paint', text + '; no most_figures: sprites at once unknown')
-    return d.say(at_once <= 128, 'paint', text + ', %d sprites at once; %d figure palettes of 16, each body + inside + outline, 12 entries free' % (at_once, len(colours)))
+    if at_once <= 128:
+        return d.say(True, 'paint', text + ', %d sprites at once' % at_once + pal)
+    bound = ', at most %d x %d = %d sprites at once by the bound, over 128' % (d.conf.MOST_FIGURES, most, at_once)
+    got = getattr(d, 'sprites', None)
+    if not got:
+        return cannot(d, 'paint', text + bound + '; not measured: run the step proof with it (--steps proof,paint). A "model" check reports each picture by '
+                      'self.sprites.add, docs/DESIGN_CHECK.md')
+    n, frame, rec, proven = got
+    text += bound + '; measured in the replay: %d at most, at %s frame %d (holds only for what the recording reaches)' % (n, rec, frame)
+    if n <= 128 and not proven:
+        return cannot(d, 'paint', text + '; the step proof is not OK, so the measure is not trusted')
+    return d.say(n <= 128, 'paint', text + pal)
