@@ -1,0 +1,321 @@
+{
+ "name": "hyper_sports",
+ "game": "Hyper Sports (48K)",
+ "doc": "hyper_sports.md",
+ "engine": "hyper_sports",
+ "reference": "hyper_sports",
+ "inputs": {
+  "snapshot": {
+   "name": "hyper_sports.z80",
+   "md5": "0e5ba414ed955a226284007a05ae3594",
+   "path": "hyper_sports/hyper_sports.z80",
+   "note": "the recording's own starting snapshot (bulk batch_005)"
+  },
+  "recordings": [
+   {
+    "name": "hyper_sports.rzx",
+    "md5": "2c73ab82f5f46565600ae2c041a612de",
+    "path": "hyper_sports/hyper_sports.rzx",
+    "role": "verify: all six events, four rounds (110,914 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "hyper_sports"
+ ],
+ "own_modules": [
+  "hyper_sports"
+ ],
+ "data": [
+  "asm/hyper_sports_hooks.asm",
+  "docs/profiles/hyper_sports.json",
+  "docs/sites/hyper_sports.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "hyper_sports.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: at every draw of a figure the original against the build (registers, R, RAM, ports), the sprite layer dot for dot against the game's own graphics, every frame a look for old copies; unit cases of every picture; 21 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "hyper_sports.nex",
+   "md5": "b644fa4612237272e19cfae1ecd7d1f3"
+  },
+  "sprites": {
+   "file": "hyper_sports_sprites.nex",
+   "md5": "b003b7cecd38f69b0b6e46fda8576425"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Hyper Sports (48K)",
+  "engine_col": "hyper_sports (hyper_sports.md)",
+  "build": "hyper_sports_sprites.nex (the moving figures of all six events as ready-made sprites; option: no figure outlines)",
+  "software": "light tests pass; the whole verify and both emulators to come",
+  "hardware": "Not tested.",
+  "next": "the whole verify, pace, both emulators, the B2 check"
+ },
+ "checks": [
+  "asm2profile:hyper_sports"
+ ],
+ "techniques": [
+  {
+   "application": "hyper_sports.figures",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "the figure hooks with their expansion and fill tables in the whole alt ROM image the game never reads or runs; each figure shown as sprites at its draw",
+   "phases": []
+  },
+  {
+   "application": "hyper_sports.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original (the game reads R as a flag)",
+   "phases": []
+  },
+  {
+   "application": "hyper_sports.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back last",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/hyper_sports.md#design-rebuilt-2026-12-27"
+   ],
+   "coverage": "parts of all six events",
+   "result": "the draws take 0.5 to 1.9% of a frame more; every loop waits for the frame"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/hyper_sports.md#design-rebuilt-2026-12-27"
+   ],
+   "coverage": "every call that draws a figure",
+   "result": "the game's own draws still run: memory, registers and R stay the original's"
+  },
+  "decision": "ready-made pictures shown at each figure's own draw call",
+  "next_experiment": "hardware: one round of the six events"
+ },
+ "results": [
+  {
+   "application": "hyper_sports.figures",
+   "check": "the sprite layer against the game's graphics at every draw",
+   "scope": "unit cases of every picture; parts of all six events",
+   "evidence": [
+    "games/hyper_sports.md#design-rebuilt-2026-12-27"
+   ],
+   "status": "pass",
+   "build": "b003b7ce"
+  }
+ ],
+ "built_from": {
+  "sources": "cf3fc50871f397e3",
+  "outputs": {
+   "sprites": "b003b7cecd38f69b0b6e46fda8576425"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/hyper_sports_hooks.asm": "6e0c1d15248c9a70",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/hyper_sports.json": "f369348a002d69ea",
+   "docs/sites/hyper_sports.json": "0bbc7cc3f222890b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/hyper_sports.py": "34b1cfc1635832d3",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "a5dbec6b4339d4e4",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "7b9e897b84eb8f7c",
+   "proof": "73af798e9827027a",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "fad413e89f123119"
+  },
+  "date": "2026-12-28",
+  "accepted": "hyper_sports",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "b003b7cecd38f69b0b6e46fda8576425",
+  "pace": 0.9983,
+  "how": "emulator, along the recording; random keys 1.0000",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "b003b7cecd38f69b0b6e46fda8576425",
+   "date": "2026-12-28",
+   "not_met": {
+    "sprites-solid-depth": "declared: the default build is see-through as the original (`- See-through: yes`)"
+   },
+   "na": {
+    "figure-holes-see-through": "the default build is see-through"
+   },
+   "not_judged": {
+    "player-colour": "no figure shown has it (dark white, the default), and which one is the player is not known: look",
+    "items-no-attr-squares": "look item g: 8 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1380, cell (15, 8)): the figure's own square, or scenery? Look",
+    "outline-default-on": "the notes have no `- Figure outline:` line",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 1020, (119, 64): look there)",
+    "g": "8 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1380, cell (15, 8)): the figure's own square, or "
+   },
+   "pace": 1.0,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "b003b7cecd38f69b0b6e46fda8576425",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/hyper_sports_hooks.asm": "6e0c1d15248c9a70",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/hyper_sports.json": "f369348a002d69ea",
+   "docs/sites/hyper_sports.json": "0bbc7cc3f222890b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/hyper_sports.py": "34b1cfc1635832d3",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "7b9e897b84eb8f7c",
+   "proof": "73af798e9827027a",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "fad413e89f123119"
+  },
+  "date": "2026-12-28",
+  "accepted": "hyper_sports",
+  "via": "registered",
+  "visible_colour": {
+   "method": "after every draw, the colour cells under the figure's own ink: lit on the ULA in the original, and lit with no opaque sprite pixel over them in the build",
+   "checked": 1219384,
+   "figure": 0,
+   "original": 1218320
+  }
+ }
+}
