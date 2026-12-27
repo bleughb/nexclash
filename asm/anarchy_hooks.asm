@@ -8,6 +8,7 @@
 ;             the cells the original draws are given back: cells it would have had to make first cost more, so v_stamp knows them
 ;   h_show    the made cells go to the screen: the waiting figures are shown with them (before the first line of the picture)
 ;   h_first   a new room stands behind the closed curtain: the same without an interrupt
+;   h_settle  made cells nobody stands in go back to the room: one may be a block again, so the figures are cut again
 ;   h_recut   the colours have changed: a figure is cut where the ink is the paper, and at blocks and the panel, as the original's is
 ;   h_off     another part of the room comes in, or the page is cleared: no figures
 ;
@@ -772,6 +773,25 @@ h_show: call show
 ; ---- the first picture of a new room, behind the closed curtain ----
 h_first: call show
         jp SITE_LOCAL_OPEN
+; ---- made cells nobody stands in go back to the room, right behind the copy: a burst out cell may be a block again, and the
+; outline of a figure beside it, which the original never had in that cell, must go behind it ----
+h_settle: ld a,(SITE_LOCAL_MADE_COUNT)
+        and a
+        jp z,SITE_LOCAL_SETTLE  ; no burst: the usual case, 27 T more than the original
+        ld (v_made),a
+        call SITE_LOCAL_SETTLE
+        push af
+        push hl
+        ld a,(v_made)
+        ld hl,SITE_LOCAL_MADE_COUNT
+        cp (hl)
+        pop hl
+        jr z,.none              ; nothing was freed (the build's only made cells are bursts)
+        pop af
+.neg_settle:
+        jp recut
+.none:  pop af
+        ret
 
 show:   push af
         push bc
@@ -955,6 +975,7 @@ off:    push af
         jr nz,.f
         xor a
         ld (v_new),a
+.neg_off:
         call newpass
         call newpass            ; every made cell is free
         pop af
@@ -1084,6 +1105,7 @@ line:   ld bc,HW_PORT_NEXT_REG_SELECT
 
 v_speed: db 0
 v_new:  db 0
+v_made: db 0
 v_pass: db 2, 1                 ; this pass, the one before
 v_sweep: dw stamps
 v_debt: dw 0
@@ -1133,6 +1155,8 @@ neg_y   EQU attrs.neg_y
 neg_hide EQU hide.neg_hide
 neg_recut EQU recut.neg_recut
 neg_b   EQU h_begin.neg_b
+neg_off EQU off.neg_off
+neg_settle EQU h_settle.neg_settle
 neg_guard EQU again.neg_guard
         ASSERT code_end <= ORGP + 0x2000
 

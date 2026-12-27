@@ -21,7 +21,8 @@ PG_HOOK, PG_ART = 24, 26                        # not-address: Next pages
 TAIL, TAIL_ROOM = S('local.spare.bytes'), 128   # not-address: a length
 JP, CALL = 0xC3, 0xCD                           # not-address: instructions
 HOOKS = (('local.compose.begin', 'h_begin', JP), ('local.figure.latch', 'h_latch', JP), ('local.sprite.upload', 'h_show', CALL),
-         ('local.curtain.first', 'h_first', CALL), ('local.wipe.start', 'h_wipe', CALL), ('local.wipe.column', 'h_column', CALL),
+         ('local.curtain.first', 'h_first', CALL), ('local.settle.call', 'h_settle', CALL),
+         ('local.wipe.start', 'h_wipe', CALL), ('local.wipe.column', 'h_column', CALL),
          ('local.wipe.colour', 'h_colour', CALL), ('local.curtain.open', 'h_open', CALL), ('local.curtain.close', 'h_close', CALL),
          ('local.level.end', 'h_end', CALL), ('local.level.flash', 'h_flash', CALL), ('local.page.clear', 'h_clear', JP))
 
@@ -255,7 +256,7 @@ def boot_check(nex, z80, patch):
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'roles': dict(made='a picture is cut cell by cell, and its four patterns made, while the game runs', kinds=KINDS, body=1,
-                          inside=2, outline=3),
+                          inside=2, outline=3, bare={'shot': 'a ball with no black of its own: no inside to paint'}),
             'note': 'figure parts only (the "figures" section): body, inside, outline of the five kinds, a palette row of 16 each'}
 scenery_map = scenerypaint.ula_map              # the scenery's colours are the screen's cells
 
@@ -448,6 +449,13 @@ def speed_ok(speed):
     return speed < 3                            # at 28 MHz the hooks have no time to wait out
 
 
+def left_over(a, b, floor, made, stand):
+    """768 cells: the original's screen still shows what the room no longer holds, and no made cell will ever copy over it: a column of
+    a new part of the room was copied while the interrupt that frees its made cell came in between. No figure stands there, and the build
+    shows exactly the room's floor. a, b: the screens (768 x 8), floor: the room's shapes, made: cells in the list, stand: figure cells."""
+    return (a != floor).any(1) & (b == floor).all(1) & ~made & ~stand
+
+
 class Pair:
     """The two machines."""
 
@@ -474,7 +482,7 @@ class Pair:
         self.own = _own_places()
         self.pending, self.shown, self.composed = [], [], False
         self.kept, self.bare, self.last = None, {}, None
-        self.depth = 0
+        self.depth, self.left = 0, 0
         self.synced, self.valid = False, None
         self.passes, self.burst = 0, _np().zeros(CELLS, int) - 99
 
@@ -541,6 +549,16 @@ class Pair:
             if sp0 - 400 < R[RSP] < low:        # not-address: not the tables the game pops from
                 low = R[RSP]
         return False
+
+    def unseen(self, pc, R, ram):
+        """A wipe or a cleared page where nothing is compared: the build still passes it, and forgets its figures and made cells there.
+        Without this the next room is judged with what the build held rooms ago, which no build ever does: every new room of the game is
+        behind one of the two."""
+        self.load(R, ram)
+        if not self.run(self.b, pc + EVENTS[pc][1]):
+            raise RuntimeError('patched code did not come back')
+        self.nx.c.clear()
+        self.shown, self.pending, self.composed = [], [], False
 
     def whole(self, R, ram, line=INT_LINE):
         """The interrupt handler from its first instruction to its end: a pass of the game with everything that reads the made cells. The
@@ -693,6 +711,14 @@ class Pair:
         lit = cells((shot != mix) & (cut | (shot != mix)))
         # where a block has just burst, the last picture of the burst stands for a moment, in the original too when nobody passes
         lit &= (self.passes - self.burst > 4).reshape(24, 32)
+        m = self.o.memory
+        code = np.array(m[P['map']:P['map'] + CELLS])
+        made = np.zeros(CELLS, bool)
+        made[[c for c, _k in nodes(m)]] = True
+        room = np.array([m[int(SHAPE[k]) + y] for k in code for y in range(8)]).reshape(CELLS, 8)
+        old = left_over(a, b, room, made, cells(stand).ravel()).reshape(24, 32) & lit & can & self.valid
+        self.left = int(old.sum()) if kind in ('show', 'first') else 0
+        lit &= ~old
         if kind in ('show', 'first') and (lit & can & self.valid).any():
             f.append(('floor and figures do not make the original\'s picture', kind, int((lit & can & self.valid).sum()), [int(q[0]) for q in np.nonzero(lit & can & self.valid)]))
         self.original = int(cells(stand & (shot != np.unpackbits(b.astype(np.uint8).reshape(24, 32, 8).transpose(0, 2, 1).reshape(192, 32), axis=1))).sum())
@@ -731,6 +757,9 @@ class Checker:
         elif self.pair is None or not self.pair.synced or self.frame > max(FULL, self.since + SHORT):
             if self.pair:
                 self.pair.synced = False
+                if kind in ('wipe', 'clear'):
+                    b = sim.memory.banks
+                    self.pair.unseen(pc, list(sim.registers), bytes(b[5]) + bytes(b[2]) + bytes(b[0]))
             return
         c, R, b = self.c, list(sim.registers), sim.memory.banks
         ram = bytes(b[5]) + bytes(b[2]) + bytes(b[0])
@@ -780,6 +809,7 @@ class Checker:
             c['figure dots compared'] += q.dots
             c['visible cells checked'] += q.cells
             c['visible cells with a figure, original'] += q.original
+            c['cells the original leaves stale'] += q.left
         if kind == 'show':
             c['longest h_show and copy, T'] = max(c['longest h_show and copy, T'], int(q.t[1]))
         if self.collect and kind == 'pass':
@@ -949,6 +979,38 @@ def unit_tests(patch, states, records, few=False):
             b.poke(ATT, bytes(rnd.choice((0x47, 0x00)) for _ in range(CELLS)))                        # not-address: colours of a cell
             b.go('wipe.colour', ((RIFF, 1), (RC, 127)), line, True)                                 # not-address: a mask of bits
             done('interrupts on, line %d' % line, b)
+        lying = [p for p in pics if p not in UPRIGHT]
+        b.poke(ATT, bytes((0x47,)) * CELLS)                       # not-address: a colour: the lines above left cells hidden
+        for p in lying[:2 if few else len(lying)]:              # a new room behind a cleared page or a wipe: nothing is made any more
+            for place in ('page.clear', 'wipe.start'):
+                b.floor([0] * CELLS)
+                for k in range(2):
+                    b.clear()
+                    b.put(0, p, 120, 80)                                                                    # not-address: dots
+                    b.go('compose.begin')
+                    b.go('sprite.upload')
+                    b.go(place)
+                    b.go('new.map')
+                    b.q.valid = _np().ones(32, bool)
+                done('made cells forgotten at ' + place, b)
+        edge = [p for p in lying if look(*dots_of(b.q.v, NUMBER[p]))[:, 0].any()]                  # an outline left of the figure's own cells
+        if not edge:
+            c['no picture has an outline left of its cells!'] += 1
+        for p in edge[:2 if few else len(edge)]:                # a made cell nobody stands in any more turns out to be a block
+            b.floor([0] * CELLS)
+            for x in (118, 120):                                                                            # not-address: dots
+                b.clear()
+                b.put(0, p, x, 80)                                                                          # not-address: dots
+                b.go('compose.begin')
+                if x == 120:                                                                                # not-address: dots
+                    _made_over(b, [r * 32 + 14 for r in (10, 11, 12)], BLOCK_CODE)
+                    _made_in_the_build_too(b)
+                b.go('sprite.upload')
+            done('a block comes back beside a figure', b)
+        for name, got in _left_over_cases():
+            c['cases'] += 1
+            if not got:
+                c['left-over cell judged wrongly: %s!' % name] += 1
         if few:
             return c
         for speed in (1, 2, 3):                                 # the caller's own speed comes back
@@ -964,6 +1026,39 @@ def unit_tests(patch, states, records, few=False):
         if b is not None and b.why:
             c['stopped: %s!' % str(b.why[-1])[:160]] += 1
     return c
+
+
+BLOCK_CODE = 0x0C                                # not-address: a cell code that stands in front
+
+
+def _made_over(b, cells, code):
+    """The made cells among `cells` get this code of the room beneath."""
+    m = bytearray(BASE_AT) + b.ram
+    n = m[HEAD] | m[HEAD + 1] << 8
+    for _ in range(m[COUNT]):
+        if (m[n - 4] | m[n - 3] << 8) - P['map'] in cells:
+            b.poke(n - 5, bytes((code,)))
+        n = m[n] | m[n + 1] << 8
+
+
+def _made_in_the_build_too(b):
+    """The made cells of this state stand in the build as well, as a burst's do."""
+    m = b.q.b.memory
+    for a in b.q.own:
+        m[a] = b.ram[a - BASE_AT]
+    m[P['map']:P['map'] + CELLS] = list(b.ram[P['map'] - BASE_AT:P['map'] - BASE_AT + CELLS])
+
+
+def _left_over_cases():
+    """left_over judges only what it says: each of its four conditions, broken alone, leaves the cell to the floor check."""
+    np = _np()
+    floor, old = np.zeros((1, 8), int), np.ones((1, 8), int)
+    no, yes = np.zeros(1, bool), np.ones(1, bool)
+    return [('stale', bool(left_over(old, floor, floor, no, no)[0])),
+            ('the build shows something else', not left_over(old, old, floor, no, no)[0]),
+            ('the original is clean', not left_over(floor, floor, floor, no, no)[0]),
+            ('a made cell', not left_over(old, floor, floor, yes, no)[0]),
+            ('a figure stands there', not left_over(old, floor, floor, no, yes)[0])]
 
 
 def _room(b):
@@ -1001,6 +1096,8 @@ def negative_patches():
             ('the interrupt is not waited for', y('neg_guard', b'\xD6\x00\xFE\x00')),                    # not-address: SUB 0, CP 0
             ('no outlines', Patch(change=swap(3, 0))),
             ('see-through insides', Patch(change=swap(2, 0))),
+            ('a block come back is not cut for', y('neg_settle', b'\xC9')),                              # not-address: RET
+            ('made cells are not forgotten with the page', y('neg_off', bytes(6))),
             ('the player in another colour', y(('colours', 2), rgb9(6)))]
 
 
@@ -1038,6 +1135,7 @@ def auto(a, z80, name, out, say):
         vis = c['visible cells checked'], 0, c['visible cells with a figure, original']
         vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis)
         ok = ok and vc.get('status') != 'fail'
+        say('            cells the original leaves stale (a column copied over a made cell), where the build shows the room: %d' % c['cells the original leaves stale'])
         say('Visible   : cells a figure stands in %d; with the figure in the cell\'s colour %d; original %d' % vis)
         if len(records) < len(PICS):
             say('            %d of %d pictures seen in the recording' % (len(records), len(PICS)))

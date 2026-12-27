@@ -57,11 +57,11 @@
  "outputs": {
   "plain": {
    "file": "anarchy.nex",
-   "md5": "0462e2954c79e230fb7b25662352acef"
+   "md5": "3d0d2eb7d60a5e8c805dba5a1c74101a"
   },
   "sprites": {
    "file": "anarchy_sprites.nex",
-   "md5": "27c0d6af21ada350ef99b36012ff4cae"
+   "md5": "18dae8b9bcf13c7376cfdaf1aedca5ec"
   }
  },
  "repro": [],

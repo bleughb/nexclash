@@ -53,12 +53,16 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 - Pictures looked at (original beside the build's screen and sprite layer, frames 598, 1164, 1502, 1644, 1700, 2693, 3228): same places and poses, solid, one colour a kind, cut at blocks, panel and the black column of the wipe.
 
 ## Pacing measurement
+- Torn figures (simulator): the sprites are written right after the interrupt, the latest seen 15,862 T after it (some 1,700 passes measured); no figure of the whole recording stands above line 8, which the beam reaches at 16,188 T, so none was seen torn. The original has at most 70 made cells to copy, done by about 13,300 T: none torn either. The longest change in the engine's report ends the whole copy and the cutting behind it, not the sprite writes.
 - demonstrated (simulator, 28 MHz as 7.0 times 3.5): the figures' passes take 1.03 of the original's time, the whole handler 1.006; a pass stays two frames, because the handler ends far inside its frame. Longest change of the picture: 13,321 T after the hook at 0x871B; the first line of the picture comes 14,364 T after the interrupt. No emulator pace run yet.
 
 ## Dependency investigation
 334 whole handlers ran on both machines from the same states: all memory equal but the made cells' own list, rows and shapes. So nothing the game decides reads a made cell of a figure.
 
 ## Lessons
+- [local: the original can leave a stale cell after a column wipe] failed: a column of a new part of the room is copied while the interrupt frees a made cell in it; the original's screen keeps a piece of a figure that its room no longer holds. The check accepts that cell only while the build shows exactly the room.
+- [local: a burst over a block frees its cell in the copy routine] failed: the copy's own routine frees cells no figure stands in, and a block comes back beside a figure with its outline already over it. The figures are cut again behind that routine.
+- [local: the verifier compares only some stretches of this recording] failed: the build's hooks did not run where nothing was compared, so a new room was judged with stale made cells (R and time wrong). A wipe or cleared page now runs on the build there too.
 - [local: the made cells of this game] failed: the time given back was worked out from the build's own map, where no figure ever makes a cell; the original finds many cells made already (484 T in place of 859 T). Stamps of this pass and the last cured it; the check of R at every pass is what holds them.
 - [kb lesson.key-each-half-of-cut-patterns] failed: patterns cut at every pass took 7,000 T a figure, more than the original's drawing. A key for each half (picture, cuts, dots inside a cell) and a copy of 18 lines of 9 bytes brought it to 1,400 T for most and 4,400 T for a cut one.
 - [local: found by a unit case with ten figures] failed: a sum of time owed without a limit ran past 32,767 and turned into time to wait.
@@ -83,3 +87,4 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 ## Stage log
 - 2026-12-27 stage A1 (design checked over the whole recording).
 - 2026-12-27 stage B1 (engine, hooks, verifier, unit cases, planted faults).
+- 2026-12-28 B1 repairs after the whole replay: cut again when a freed cell is a block; verifier keeps the build's state between compared stretches and judges stale cells.

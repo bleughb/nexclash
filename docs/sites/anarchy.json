@@ -23,6 +23,12 @@
    "note": "CALL 0x8DB2: the pass that puts the made cells on the screen, right after an interrupt"
   },
   {
+   "name": "local.settle.call",
+   "addr": "0x871E",
+   "bytes": "cd638dcd",
+   "note": "CALL 0x8D63 behind the copy: made cells nobody stands in go back to the room"
+  },
+  {
    "name": "local.wipe.start",
    "addr": "0x9359",
    "bytes": "cdb28dcd",
