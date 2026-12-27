@@ -80,7 +80,7 @@ def run(d, plant):
             return d.say(None, 'start', 'the design has no "start", and the recording never draws a figure in play')
         from . import rzx
         text = rzx.start_keys(d.recs[0], stop=n + 1)[0] if n > 1 else ''
-        ok, seen, _ = tried(d, text)
+        ok, seen, _ = tried(d, text, AFTER + max(0, n - max([b for _, b, _ in schedule(text)] or [0])))         # play may begin long after the last key
         return d.say(None, 'start', 'the design has no "start" (the start keys). The recording is in play at frame %d; its own keys up to there %s: "%s" (%s)' % (
             n, 'lead into play' if ok else 'do NOT lead into play in a free run', text, seen))
     text, after = (q, AFTER) if isinstance(q, str) else (q['keys'], int(q.get('frames', AFTER)))
