@@ -9,7 +9,12 @@
 ;             then the game's own path runs unchanged on the real buffer (registers, R and memory exactly as the
 ;             original), and the trampoline puts the buffer rectangle back, so the figure never reaches the ULA.
 ;             Other callers: the original helper call.
-;   h_commit  (in place of the first instruction of the restore routine) writes the sprite list, hides the rest.
+;   h_copy    (in place of the first instruction of the copier) runs the copier, then writes the sprite list and hides the rest: the
+;             sprites change when the picture does, as the original's figures do (a room change shows the old room, figures and
+;             all, for 7 to 10 frames while the new one is composed).
+;   h_drop    (in place of the first instruction of the restore routine) forgets figures plotted and never copied.
+;   h_fade    (the screen dissolve at the end of a game) paints the shown figures into the display and takes the sprites off, so
+;             the figures dissolve with the picture.
 ; The hooks, their state and the scratch images live in the RAM page over MMU slot 1 (0x2000-0x3FFF), in bytes of the
 ; ROM the game never reads (from local.rom.free_from).
 
@@ -37,7 +42,7 @@ V_TX    EQU PCH + 0x91          ; not-address: tile column in work
 V_TY    EQU PCH + 0x92          ; not-address: tile row in work
 V_R     EQU PCH + 0x93          ; not-address: rows left in the tile
 V_T0    EQU PCH + 0x94          ; not-address: temp
-V_CNT   EQU PCH + 0x95          ; not-address: converted plots (a test counter)
+V_CNT   EQU PCH + 0x95          ; not-address: converted plots (a test counter); tiles left in the dissolve hook
 V_D     EQU PCH + 0x96          ; not-address: (2) real buffer address of a row byte less its scratch B address
 V_K     EQU PCH + 0x98          ; not-address: third key byte of the tile in work
 V_AO    EQU PCH + 0x99          ; not-address: (2) attribute rectangle origin
@@ -56,10 +61,14 @@ SVA     EQU MISC + 0xE0         ; not-address: the attribute cells saved by the 
 HLIB_PACE_NL EQU 311            ; not-address: lines a frame, 128K timing
 TILE    EQU PCH + 0x200         ; not-address: the tile in work (128 bytes of pixels, 128 zero bytes for the 8-bit slot)
 LIST    EQU PCH + 0x300         ; not-address: NSPR entries of 4 bytes: x low, y, palette offset << 4 | x bit 8, 0xC0 | slot
+FIGPG   EQU 25                  ; not-address: the 8K page after the hooks' own: each pattern slot's rows (64 x 64 bytes), then the list on show
+FIGS    EQU 0xE000              ; not-address: FIGPG's place while it is mapped (slot 7, interrupts off)
+FIGL    EQU FIGS + 0x1000       ; not-address: the list on show (256 bytes)
 SCRA    EQU 0x3400              ; not-address: scratch image on a zero background, 48 rows of 32 bytes
 SCRB    EQU SCRA + 0x600        ; not-address: scratch image on a 0xFF background
 
         INCLUDE "lib/hlib_speed.asm"
+        INCLUDE "lib/hlib_iff.asm"
         ORG 0x22D0              ; not-address: just above the ROM the game reads (local.rom.free_from)
         INCLUDE "lib/hlib_r.asm"
 
@@ -547,9 +556,9 @@ hash_rb:
         ld c,a
         ld a,(hl)
         inc hl
-        add a,d
+        adc a,d                 ; ADC, not ADD: with plain sums two of the recording's 885 tiles had one key
         ld d,a
-        add a,e
+        adc a,e
         ld e,a
         djnz .l
         ld a,c
@@ -671,6 +680,16 @@ find_slot:
         ld hl,TILE
         ld a,(V_T0)
         call hlib_pc_upload
+        ld a,(V_T0)             ; the tile's rows kept for the dissolve
+        ld e,a
+        ld d,64
+        mul d,e
+        ld a,d
+        or FIGS >> 8
+        ld d,a
+        ld hl,RBUF
+        ld bc,64
+        call fig_copy
         ld a,(V_T0)
         or a
         ret
@@ -685,7 +704,18 @@ find_slot:
         or a
         ret
 
-; ---- the commit: CALL h_commit / NOP replaces LD IX,(rect pointer) at the start of the restore routine -------------
+; ---- BC bytes from HL to DE with FIGPG in slot 7 instead of the game's page 1; interrupts off meanwhile. AF, BC, DE, HL lost
+fig_copy:
+        HLIB_IFF_DI
+        push af
+        nextreg 0x57,FIGPG
+        ldir
+        nextreg 0x57,1
+        pop af
+        HLIB_IFF_EI
+        ret
+
+; ---- the commit: CALL h_copy replaces LD BC,0x0F00 at the start of the copier --------------------------------------
 ; commit_core: the list to the sprite registers, the sprites the last update showed beyond it hidden, the list emptied
 commit_core:
         ld a,(V_N)
@@ -726,7 +756,13 @@ commit_core:
         djnz .h
 .nh:    ld a,e
         ld (V_PREV),a
-        xor a
+        or a
+        jr z,.nl
+        ld hl,LIST              ; the list on show, for the dissolve
+        ld de,FIGL
+        ld bc,NSPR * 4
+        call fig_copy
+.nl:    xor a
         ld (V_N),a
         ld a,(V_GEN)
         inc a
@@ -740,7 +776,8 @@ commit_core:
 .g:     ld (V_GEN),a
         ret
 
-h_commit:
+h_copy: ld bc,0x0F00            ; not-address: the instruction replaced
+        call SITE_COPIER_ENTRY + 3
         HLIB_R_IN
         HLIB_SPEED_IN V_SPD
         push af
@@ -751,38 +788,124 @@ h_commit:
         pop hl
         pop de
         pop bc
+        ld a,121                ; R: delta 1 - 4 - 4 (the original LD BC,nn is 1 M1; here CALL, LD, CALL before and RET after)
+        call hlib_r_set
         pop af
-        ld ix,(SITE_LOCAL_VAR_RECT_PTR)
+        inc sp                  ; past the copier's second instruction, which has run: back to its caller
+        inc sp
+        HLIB_SPEED_OUT V_SPD
+        HLIB_R_OUT
+        ret
+
+; ---- CALL h_drop / NOP replaces LD IX,(rect pointer) at the start of the restore routine: what is still in the list was plotted and
+; not copied (a room left in the middle of an update), and the original never shows it
+h_drop:
+        HLIB_R_IN
         push af
+        xor a
+        ld (V_N),a
+        ld ix,(SITE_LOCAL_VAR_RECT_PTR)
         ld a,123                ; R: delta 2 - 3 - 4 (the original LD IX,(nn) is 2 M1; here CALL, RET and NOP follow)
+        call hlib_r_set
+        pop af
+        HLIB_R_OUT
+        ret
+
+; ---- the dissolve: CALL h_fade replaces LD DE,0 at its start. The figures on show go into the display, then every sprite off
+h_fade:
+        HLIB_R_IN
+        HLIB_SPEED_IN V_SPD
+        push af
+        push bc
+        push de
+        push hl
+        push ix
+        ld a,(V_PREV)
+        or a
+        jr z,sprites_off
+        ld (V_CNT),a
+        ld hl,FIGL
+        ld de,LIST
+        ld bc,NSPR * 4
+        call fig_copy
+        ld hl,LIST
+.e:     ld a,(hl)
+        sub 32
+        ld (V_X),a
+        inc hl
+        ld a,(hl)
+        sub 32
+        ld (V_Y),a
+        inc hl
+        inc hl
+        ld a,(hl)
+        and 63
+        inc hl
+        push hl
+        ld e,a
+        ld d,64
+        mul d,e
+        ld a,d
+        or FIGS >> 8
+        ld h,a
+        ld l,e
+        ld de,RBUF
+        ld bc,64
+        call fig_copy
+        call draw_tile
+        pop hl
+        ld a,(V_CNT)
+        dec a
+        ld (V_CNT),a
+        jr nz,.e
+sprites_off:
+        xor a
+        ld (V_N),a
+        call commit_core
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        ld de,0
+        ld a,123                ; R: delta 1 - 2 - 4 (the original LD DE,nn is 1 M1; here CALL and RET)
         call hlib_r_set
         pop af
         HLIB_SPEED_OUT V_SPD
         HLIB_R_OUT
         ret
 
-; ---- the hide: CALL h_hide replaces LD DE,0x6201 at the start of the screen clear (room entry, menus): every sprite off
-h_hide:
-        HLIB_R_IN
-        HLIB_SPEED_IN V_SPD
-        push af
-        push bc
-        push de
-        push hl
-        xor a
-        ld (V_N),a
-        call commit_core
-        pop hl
-        pop de
-        pop bc
-        pop af
-        ld de,SITE_LOCAL_BUF_BACK + 1
-        push af
-        ld a,123                ; R: delta 1 - 2 - 4 (the original LD DE,nn is 1 M1; here CALL and RET)
-        call hlib_r_set
-        pop af
-        HLIB_SPEED_OUT V_SPD
-        HLIB_R_OUT
+; the tile in RBUF into the display at V_X, V_Y (x a multiple of 8), inside the play window as the sprites are
+draw_tile:
+        ld de,(V_X)
+        ld ix,RBUF
+        ld b,16
+.r:     ld a,d
+        cp 128
+        ret nc                  ; below the window, and so is the rest
+        call .b
+        ld a,e
+        add a,8
+        ld e,a
+        call .b
+        ld a,e
+        sub 8
+        ld e,a
+        inc d
+        djnz .r
+        ret
+.b:     ld a,e
+        cp 8
+        jr c,.o
+        cp 248
+        jr nc,.o
+        pixelad
+        ld a,(ix + 1)
+        cpl
+        and (hl)
+        or (ix + 0)
+        ld (hl),a
+.o:     inc ix
+        inc ix
         ret
 
 ; ---- the shots' attribute paint: CALL h_attr replaces CALL 0xF8A9 after the shots' plot. The game's own routine runs;
@@ -908,17 +1031,19 @@ attr_copy_back:
         djnz .r
         ret
 
+PLAYER  EQU 7                   ; not-address: Freddy, dark white in every pose. Walking, hanging, crouching, fighting, standing on the
+                                ; lift and his own explosion come from seven CALL sites (games/freddy_hardest.md "One figure, seven callers")
 callers:                        ; return address (CALL site + 3) and palette offset (Spectrum colour + 8 * bright)
         dw SITE_LOCAL_CALLER_FREDDY_MAIN + 3
-        db 15
+        db PLAYER
         dw SITE_LOCAL_CALLER_FREDDY_POSE2 + 3
-        db 15
+        db PLAYER
         dw SITE_LOCAL_CALLER_FIGHTER_A + 3
-        db 10
+        db PLAYER
         dw SITE_LOCAL_CALLER_FIGHTER_B + 3
-        db 10
+        db PLAYER
         dw SITE_LOCAL_CALLER_FIGHTER_C + 3
-        db 10
+        db PLAYER
         dw SITE_LOCAL_CALLER_BURSTS + 3
         db 14
         dw SITE_LOCAL_CALLER_ALIENS + 3
@@ -928,11 +1053,11 @@ callers:                        ; return address (CALL site + 3) and palette off
         dw SITE_LOCAL_CALLER_WEDGE + 3
         db 13
         dw SITE_LOCAL_CALLER_NPC + 3
-        db 11
+        db PLAYER
         dw SITE_LOCAL_CALLER_DOTS + 3
         db 14
         dw SITE_LOCAL_CALLER_EXPLOSION + 3
-        db 14
+        db PLAYER
         dw SITE_LOCAL_CALLER_SHIP + 3
         db 15
 NCALL   EQU 13

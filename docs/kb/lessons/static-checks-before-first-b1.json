@@ -1,0 +1,27 @@
+{
+ "id": "lesson.static-checks-before-first-b1",
+ "kind": "method",
+ "claim": "Run `selftest.py --rules` and the single-LD A,I audit before the first B1 check: site names that start another name, digit-only name parts or fewer than 4 compared bytes fail it.",
+ "limit": "These are the faults one game met; the checks take far less than a failed B1.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-26 frank_n_stein_re_booted: site names that are the start of another name, digit-only parts or fewer than 4 compared bytes failed the first B1 check.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "selftest --rules",
+  "site names",
+  "LD A,I",
+  "B1",
+  "compared bytes"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1"
+ ]
+}

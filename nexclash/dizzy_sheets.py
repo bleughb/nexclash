@@ -277,6 +277,9 @@ class Tid:
         from .recolour import splice
         pix = tid_pixels(self.frames, self.rows, cmap, self.pal)
         pats, table, n = (enc_tid128 if self.spec['encoder'] == 'tid128' else enc_series)(self.frames, pix)
+        most = self.spec.get('most', 128)
+        if n > most:
+            raise ValueError('%d patterns needed, only %d fit (the build\'s own hook keeps the rest)' % (n, most))
         tb, to = self.spec['table']
         cb, co = self.spec['count']
         new = {self.spec['pats']: pats + bytes(16384 - len(pats))}

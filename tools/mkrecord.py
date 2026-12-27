@@ -238,8 +238,10 @@ def main(argv, run=subprocess.run):
             '\n'.join(other)[:3000], '\nno output for %s' % missing if missing else ''))
     for k, f in spec['outputs'].items():
         rec['outputs'][k]['md5'] = got[f]
-    mark = rec.pop('mark', None)
+    mark, speed = rec.pop('mark', None), rec.pop('speed', None)
     rec['built_from'] = dict(marks.built_from(rec, ROOT), sources=source)      # what a board result is tied to (tools/marks.py)
+    if speed is not None:
+        rec['speed'] = speed                     # of another build now: every view says "not measured"
     if mark is not None:
         rec['mark'] = mark                       # the last field (marks.save)
     if spec.get('result'):

@@ -23,6 +23,8 @@ Each rule exists because the fault reached main once and was only found by runni
             defines delivery_tests; each shipped .nxc in docs/nxc_shipped.json is a build of main or names its open
             engine PR; the workflow holds the merge guard and the Windows job.
 
+  feature   a game's `- New feature:` line no .nxc can hold (nexclash/newfeat.py: over 60 characters, not ASCII...).
+
   credit    a github.com / gitlab.com / itch.io link whose owner is not on ALLOWED_OWNERS (the toolkit's own
             dependencies, the Next hardware docs and the NXC loader), or an attribution phrase ("disassembly by
             Name", "ported by Name", "port by Name", "reverse-engineered by Name"), in any tracked text file
@@ -38,6 +40,7 @@ hits than listed fails until its line is lowered or removed, and a line is never
     python tools/rulecheck.py --accept-nxc # rewrite docs/nxc_api.json from nexclash/nxc.py
 """
 import ast
+import gc
 import json
 import os
 import re
@@ -57,6 +60,7 @@ ALLOWED_OWNERS = {'bleughb', 'jattree', 'einar-saukas', 'z00m128', 'python-pillo
 _LINK = re.compile(r'(?:github\.com|gitlab\.com|[A-Za-z0-9-]+\.itch\.io|[A-Za-z0-9-]+\.github\.io)[/:]?([A-Za-z0-9_.-]*)')
 _ATTR = re.compile(r'\b(?:disassembl(?:y|ed)|reverse[- ]engineer(?:ed|ing)|ported|port|decompil(?:ation|ed))\s+by\s+'
                    r'(?:[A-Z@][A-Za-z0-9_-]+)')
+_HOSTS = ('github.com', 'gitlab.com', '.itch.io', '.github.io')      # every _LINK holds one of them
 _TEXT = ('.md', '.py', '.json', '.asm', '.inc', '.txt', '.csv', '.yml', '.yaml', '.bat', '.cfg', '.toml')
 
 
@@ -66,6 +70,8 @@ def credit_hits(files):
     for rel, text in sorted(files.items()):
         if rel in (CREDITS, 'tools/rulecheck.py') or rel.startswith('THIRD-PARTY-NOTICES'):
             continue
+        if not any(x in text for x in _HOSTS) and not _ATTR.search(text):
+            continue                                    # no line of it can hold a hit
         for n, line in enumerate(text.split('\n'), 1):
             for m in _LINK.finditer(line):
                 if m.group(1) and m.group(1) not in ALLOWED_OWNERS:
@@ -182,80 +188,120 @@ def call_problem(a, call):
     return 'missing %s' % ', '.join(missing) if missing else None
 
 
-def package_rules(sources):
+def package_rules(sources, local=None):
     """import, call over the nexclash package -> ([(rule, rel, line, message)], {nxc function: [caller 'rel:line']})"""
-    trees = {rel: ast.parse(src, rel) for rel, src in sources.items()}
+    # one syntax tree at a time: all of them together took 8 GB at 3,000 games
     mods = {rel[len('nexclash/'):-3] for rel in sources if rel.startswith('nexclash/') and rel.count('/') == 1}
-    facts = {m: _module_facts(trees['nexclash/%s.py' % m], sources['nexclash/%s.py' % m]) for m in mods}
+    # What a file says by itself, and what it uses of the package, are remembered between runs (nexclash/factcache.py): the first
+    # by its text, the second by its text and the names and signatures of every module whose name stands in it.
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import factcache
+    store = factcache.Store('rulecheck', os.path.abspath(__file__))
+
+    def alone(rel, src):
+        t = ast.parse(src, rel)
+        names, sigs, opaque = _module_facts(t, src)
+        return {'local': local_rules(rel, t), 'names': sorted(names), 'sigs': {k: ast.unparse(a) for k, a in sigs.items()}, 'opaque': bool(opaque)}
+
+    facts, marks = {}, {}
+    for rel, src in sorted(sources.items()):
+        m = rel[len('nexclash/'):-3]
+        if local is not None or m in mods:
+            a = store.get(lambda: alone(rel, src), 'alone', rel, src)
+            if local is not None:
+                local += [tuple(x) for x in a['local']]
+            if rel == 'nexclash/%s.py' % m and m in mods:
+                facts[m] = (set(a['names']), _Sigs(a['sigs']), a['opaque'])
+                marks[m] = factcache.digest(json.dumps([a['names'], a['sigs'], a['opaque']], sort_keys=True))
+    out, nxc_callers = [], {}
+    for rel, src in sorted(sources.items()):
+        if 'nexclash' not in src and not rel.startswith('nexclash/'):
+            continue                                        # it imports nothing of the package
+        seen = sorted((set(re.findall(r'\w+', src)) | {'__init__'}) & mods)
+        o, callers = store.get(lambda: _uses(rel, src, mods, facts), 'uses', rel, src, json.dumps([(m, marks[m]) for m in seen]))
+        out += [tuple(x) for x in o]
+        for fn, at in callers.items():
+            nxc_callers.setdefault(fn, []).extend(at)
+    return out, nxc_callers
+
+
+class _Sigs(dict):
+    """{function: its signature as text}, given as ast.arguments."""
+    def __getitem__(self, k):
+        return ast.parse('def f(%s): 0' % dict.__getitem__(self, k)).body[0].args
+
+
+def _uses(rel, src, mods, facts):
+    """One file's part of package_rules(): (its hits, {nxc function: [caller]})."""
     out, nxc_callers = [], {}
 
     def has(m, name):
         return facts[m][2] or name in facts[m][0] or name in mods
 
-    for rel, t in sorted(trees.items()):
-        inpkg = rel.startswith('nexclash/') and rel.count('/') == 1
-        alias, direct = {}, {}                              # local name -> {module} / {(module, function)}
-        for x in ast.walk(t):
-            if isinstance(x, ast.ImportFrom):
-                whole = x.module if x.level == 0 else ('nexclash.' + x.module if x.module else 'nexclash')
-                if not (whole == 'nexclash' or whole.startswith('nexclash.')) or (x.level and not inpkg) or x.level > 1:
+    t = ast.parse(src, rel)
+    inpkg = rel.startswith('nexclash/') and rel.count('/') == 1
+    alias, direct = {}, {}                              # local name -> {module} / {(module, function)}
+    for x in ast.walk(t):
+        if isinstance(x, ast.ImportFrom):
+            whole = x.module if x.level == 0 else ('nexclash.' + x.module if x.module else 'nexclash')
+            if not (whole == 'nexclash' or whole.startswith('nexclash.')) or (x.level and not inpkg) or x.level > 1:
+                continue
+            m = whole.split('.')[1] if '.' in whole else None
+            for a in x.names:
+                if a.name == '*':
                     continue
-                m = whole.split('.')[1] if '.' in whole else None
-                for a in x.names:
-                    if a.name == '*':
-                        continue
-                    if m is None:
-                        if a.name in mods:
-                            alias.setdefault(a.asname or a.name, set()).add(a.name)
-                        elif not has('__init__', a.name) if '__init__' in mods else True:
-                            out.append(('import', rel, x.lineno, 'from nexclash import %s: no such module' % a.name))
-                    elif m not in mods:
-                        out.append(('import', rel, x.lineno, 'nexclash.%s: no such module' % m))
-                        break
-                    else:
-                        direct.setdefault(a.asname or a.name, set()).add((m, a.name))
-                        if not has(m, a.name):
-                            out.append(('import', rel, x.lineno, 'nexclash.%s has no %s' % (m, a.name)))
-            elif isinstance(x, ast.Import):
-                for a in x.names:
-                    part = a.name.split('.')
-                    if part[0] == 'nexclash' and len(part) > 1:
-                        if part[1] not in mods:
-                            out.append(('import', rel, x.lineno, '%s: no such module' % a.name))
-                        elif a.asname:
-                            alias.setdefault(a.asname, set()).add(part[1])
-        rebound = set()                                     # a name the file binds itself may be anything: not judged
-        for x in ast.walk(t):
-            if isinstance(x, ast.Name) and isinstance(x.ctx, (ast.Store, ast.Del)):
-                rebound.add(x.id)
-            elif isinstance(x, ast.arg):
-                rebound.add(x.arg)
-            elif isinstance(x, (ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)):
-                rebound.add(x.name)
-        alias = {k: v for k, v in alias.items() if k not in rebound and len(v) == 1}
-        direct = {k: v for k, v in direct.items() if k not in rebound and len(v) == 1}
-        for x in ast.walk(t):
-            if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id in alias \
-                    and isinstance(x.ctx, ast.Load) and not x.attr.startswith('__'):
-                m, = alias[x.value.id]
-                if not has(m, x.attr):
-                    out.append(('import', rel, x.lineno, 'nexclash.%s has no %s' % (m, x.attr)))
-            if not isinstance(x, ast.Call):
-                continue
-            f, target = x.func, None
-            if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in alias:
-                target = (next(iter(alias[f.value.id])), f.attr)
-            elif isinstance(f, ast.Name) and f.id in direct:
-                target = next(iter(direct[f.id]))
-            if not target:
-                continue
-            m, fn = target
-            if m == 'nxc':
-                nxc_callers.setdefault(fn, []).append('%s:%d' % (rel, x.lineno))
-            if fn in facts[m][1]:
-                why = call_problem(facts[m][1][fn], x)
-                if why:
-                    out.append(('call', rel, x.lineno, 'nexclash.%s.%s: %s' % (m, fn, why)))
+                if m is None:
+                    if a.name in mods:
+                        alias.setdefault(a.asname or a.name, set()).add(a.name)
+                    elif not has('__init__', a.name) if '__init__' in mods else True:
+                        out.append(('import', rel, x.lineno, 'from nexclash import %s: no such module' % a.name))
+                elif m not in mods:
+                    out.append(('import', rel, x.lineno, 'nexclash.%s: no such module' % m))
+                    break
+                else:
+                    direct.setdefault(a.asname or a.name, set()).add((m, a.name))
+                    if not has(m, a.name):
+                        out.append(('import', rel, x.lineno, 'nexclash.%s has no %s' % (m, a.name)))
+        elif isinstance(x, ast.Import):
+            for a in x.names:
+                part = a.name.split('.')
+                if part[0] == 'nexclash' and len(part) > 1:
+                    if part[1] not in mods:
+                        out.append(('import', rel, x.lineno, '%s: no such module' % a.name))
+                    elif a.asname:
+                        alias.setdefault(a.asname, set()).add(part[1])
+    rebound = set()                                     # a name the file binds itself may be anything: not judged
+    for x in ast.walk(t):
+        if isinstance(x, ast.Name) and isinstance(x.ctx, (ast.Store, ast.Del)):
+            rebound.add(x.id)
+        elif isinstance(x, ast.arg):
+            rebound.add(x.arg)
+        elif isinstance(x, (ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)):
+            rebound.add(x.name)
+    alias = {k: v for k, v in alias.items() if k not in rebound and len(v) == 1}
+    direct = {k: v for k, v in direct.items() if k not in rebound and len(v) == 1}
+    for x in ast.walk(t):
+        if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id in alias \
+                and isinstance(x.ctx, ast.Load) and not x.attr.startswith('__'):
+            m, = alias[x.value.id]
+            if not has(m, x.attr):
+                out.append(('import', rel, x.lineno, 'nexclash.%s has no %s' % (m, x.attr)))
+        if not isinstance(x, ast.Call):
+            continue
+        f, target = x.func, None
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in alias:
+            target = (next(iter(alias[f.value.id])), f.attr)
+        elif isinstance(f, ast.Name) and f.id in direct:
+            target = next(iter(direct[f.id]))
+        if not target:
+            continue
+        m, fn = target
+        if m == 'nxc':
+            nxc_callers.setdefault(fn, []).append('%s:%d' % (rel, x.lineno))
+        if fn in facts[m][1]:
+            why = call_problem(facts[m][1][fn], x)
+            if why:
+                out.append(('call', rel, x.lineno, 'nexclash.%s.%s: %s' % (m, fn, why)))
     return out, nxc_callers
 
 
@@ -279,8 +325,8 @@ def nxc_rule(src, pinned, callers):
 
 
 def check(sources, pinned):
-    hits = [h for rel, src in sorted(sources.items()) for h in local_rules(rel, ast.parse(src, rel))]
-    more, callers = package_rules(sources)
+    hits = []
+    more, callers = package_rules(sources, hits)
     hits += more
     if 'nexclash/nxc.py' in sources:
         hits += nxc_rule(sources['nexclash/nxc.py'], pinned, callers)
@@ -366,6 +412,7 @@ def main(argv):
         bad = selfcheck()
         print('\n'.join(bad) if bad else 'rulecheck selfcheck: OK')
         return 1 if bad else 0
+    gc.disable()        # syntax trees hold no cycles, and the collector walks them again and again (at 3,000 games half the time)
     sources = _sources(ROOT)
     if '--accept-nxc' in argv:
         api = nxc_api(sources['nexclash/nxc.py'])
@@ -384,8 +431,12 @@ def main(argv):
     sys.path.insert(0, ROOT)
     from nexclash import loopcheck
     lines, lb = loopcheck.rules(ROOT)
+    from nexclash import newfeat
+    feat = newfeat.notes_check(ROOT)
     print('\n'.join(lines + ['FAIL loop     ' + x for x in lb]))
-    bad = len(hits) + len(stale) + len(lb)
+    for x in feat:
+        print('FAIL feature  ' + x)
+    bad = len(hits) + len(stale) + len(lb) + len(feat)
     print('rulecheck: %s (%d files, %d known hit(s) still open)' % ('%d problem(s)' % bad if bad else 'OK', len(sources), known))
     return 1 if bad else 0
 

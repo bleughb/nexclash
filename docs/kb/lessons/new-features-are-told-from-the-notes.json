@@ -1,0 +1,40 @@
+{
+ "id": "lesson.new-features-are-told-from-the-notes",
+ "kind": "owner-rule",
+ "claim": "Whatever a build does that the original does not (smooth scrolling, a joystick, saving, no tape between levels) is one `- New feature:` line in the notes, option or not; the packager puts it in the .nxc, no text by hand.",
+ "limit": "One notes file can serve several builds: a line only one of them holds true for stays out.",
+ "evidence": [
+  {
+   "game": "games/elite_std.md",
+   "text": "Commanders are saved to and loaded from the SD card, but the texts of the three published patches do not name it (whether those older builds hold it was not checked).",
+   "quote": "SD save: works on the owner's Next, all three versions",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/altered_beast.md",
+   "text": "The return to the title after game over stood only in the patch's history of versions, not in what the patch says it does.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "new feature",
+  "player text",
+  "INF1 notes",
+  "main line help",
+  "nxc",
+  "smooth scrolling",
+  "joystick",
+  "option"
+ ],
+ "enforced_by": [
+  "nexclash/newfeat.py",
+  "tools/rulecheck.py"
+ ],
+ "review": "source-checked",
+ "as_of": "1.5.0",
+ "stage": [
+  "B2"
+ ]
+}

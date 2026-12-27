@@ -1,0 +1,27 @@
+{
+ "id": "lesson.xor-of-both-screens-is-the-sprites",
+ "kind": "method",
+ "claim": "Where every figure is taken off the ULA: run original and build frame by frame on the same keys and XOR the original's visible pixels, the build's and the ink of the sprites on show. What is left is a figure too early, too late or missing.",
+ "limit": "Needs a build that keeps the original's time, and drops out of step after a random turn; single frames left are draws caught half-way.",
+ "evidence": [
+  {
+   "game": "games/underground.md",
+   "text": "Showed in two minutes a scene: an object left standing for 100 frames before the ending, a death scene a tenth too slow, one step of the wipe; in 1,345 frames with a lost life 6 differed, none of them a figure.",
+   "quote": "the original's visible pixels, the build's and the sprites' ink XORed must be nothing",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "XOR",
+  "both machines",
+  "frame by frame",
+  "figure too long",
+  "figure too early",
+  "sprite ink",
+  "same keys"
+ ],
+ "review": "extracted",
+ "as_of": "1.4.0"
+}

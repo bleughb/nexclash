@@ -1,0 +1,269 @@
+{
+ "name": "navy_moves",
+ "game": "Navy Moves, part 1 (48K)",
+ "doc": "navy_moves.md",
+ "engine": "navy_moves",
+ "reference": "navy_moves",
+ "inputs": {
+  "snapshot": {
+   "name": "navy_moves.z80",
+   "md5": "d41ea35f410b311e941c02f45739a440",
+   "path": "navy_moves/navy_moves.z80",
+   "note": "side A of the tape loaded, waiting at the menu, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "navy_moves.rzx",
+    "md5": "d9fdfb3f163d778f175d975b120949e1",
+    "path": "navy_moves/navy_moves.rzx",
+    "role": "verify: part 1 played from the menu to its end, the access code (47,568 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "navy_moves"
+ ],
+ "own_modules": [
+  "navy_moves"
+ ],
+ "data": [
+  "asm/navy_moves_hooks.asm",
+  "docs/profiles/navy_moves.json",
+  "docs/sites/navy_moves.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "navy_moves.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the build run in step with the original on its port reads and interrupts; after every copy the window to the pixel, every sprite and the clip window; after every pass all game memory; unit cases for every picture both ways, every copy, every speed, and 9 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "navy_moves.nex",
+   "md5": "007f1e9e011324a714297160fab2c914"
+  },
+  "sprites": {
+   "file": "navy_moves_sprites.nex",
+   "md5": "66dd8e8a03b51785670a94d4fe6cb7ce"
+  },
+  "nooutline": {
+   "file": "navy_moves_nooutline.nex",
+   "md5": "de12857bc0f08c6b3aae9f64bf6d2f55"
+  },
+  "seethrough": {
+   "file": "navy_moves_seethrough.nex",
+   "md5": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Navy Moves, part 1 (48K)",
+  "engine_col": "navy_moves (navy_moves.md)",
+  "build": "navy_moves_sprites.nex (every moving figure as a sprite, window and sprites changed together)",
+  "software": "Passed the checks of stage B2",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:navy_moves"
+ ],
+ "techniques": [
+  {
+   "application": "navy_moves.display",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites and window change in one go while the beam is outside the window",
+   "phases": []
+  },
+  {
+   "application": "navy_moves.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the copy at 28 MHz, the rest of the original copy's time waited out",
+   "phases": []
+  },
+  {
+   "application": "navy_moves.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the copy hook, the caller's speed back and in the interrupt handler",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/navy_moves.md#pacing-measurement"
+   ],
+   "coverage": "six scenes of all three zones in an emulated Next, the original beside the build",
+   "result": "0.999 to 1.010 of the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/navy_moves.md#build-b1"
+   ],
+   "coverage": "the recording, every pass",
+   "result": "nothing reads the figures back: memory is equal after every pass"
+  },
+  "decision": "the game's plotters keep working with their stores turned into loads; sprites from the noted calls at every copy",
+  "next_experiment": "hardware: figures whole, no tearing at the window's top and bottom, sound as in the original"
+ },
+ "built_from": {
+  "sources": "b03f06ff288471eb",
+  "outputs": {
+   "sprites": "66dd8e8a03b51785670a94d4fe6cb7ce",
+   "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
+   "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+  }
+ },
+ "results": [
+  {
+   "application": "navy_moves.display",
+   "check": "window, sprites and memory of the build against the original after every copy",
+   "scope": "the recording",
+   "evidence": "games/navy_moves.md#results",
+   "status": "pass",
+   "build": "66dd8e8a"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/navy_moves_hooks.asm": "6278d52593243c1d",
+   "docs/profiles/navy_moves.json": "abe4b25da5cf837d",
+   "docs/sites/navy_moves.json": "3888b08b811c1034",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/navy_moves.py": "9546a93ca44e6d66",
+   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "0ac5df46b996bb6f",
+   "proof": "1c2f0a087dd59b9f",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "52a83b8892ac5753"
+  },
+  "date": "2026-12-25",
+  "accepted": "navy_moves",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "66dd8e8a03b51785670a94d4fe6cb7ce",
+  "pace": 0.9942,
+  "worst": 0.9917,
+  "how": "emulator (JNext), start + speed test against navy_moves.nex",
+  "frames": 1435,
+  "updates": 190,
+  "date": "2026-12-25"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "66dd8e8a03b51785670a94d4fe6cb7ce",
+   "date": "2026-12-24",
+   "not_judged": {
+    "sprite-colours-fixed": "look item f: 2 figure(s) only crossed cells whose ink is their colour (first at frame 34 (180, 73)): one read from the cell would look the same",
+    "player-colour": "11 of 19 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: 2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 325 (build frame 326), cell (1, 12)): the figure's own square, or scenery? Look",
+    "figure-holes-see-through": "look item h: the gaps of 8 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 325 (build frame 326) at (163, 65))"
+   },
+   "look_open": {
+    "f": "2 figure(s) only crossed cells whose ink is their colour (first at frame 34 (180, 73)): one read from the cell would look the same",
+    "g": "2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 325 (build frame 326), cell (1, 12)): the figure'",
+    "h": "the gaps of 8 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 325 (build frame 326) at (163, 65))"
+   },
+   "pace": 0.9804,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "66dd8e8a03b51785670a94d4fe6cb7ce",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
+     "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

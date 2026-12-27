@@ -60,6 +60,7 @@ MIN_BLOB = 6                 # differing pixels in one 8-connected group before 
 MIN_MAJOR = 12               # a difference at least 4 x 4 pixels and this many is a figure-sized fault (else minor: a line, dots)
 MIN_FIGURE = 16              # opaque pixels of a sprite figure before it can be a ghost
 FORK_FRAMES = 3
+FAR_SP = 0x800               # a stack goes no deeper than this inside one routine (left())
 TABLE_RUN = 8
 TABLE_REACH = 384          # a table the routine indexes runs past the entries one run read: a pointer this near is into it
 SCRAMBLE = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) + tuple(range(16, 24))   # registers a driver must not take input from
@@ -689,27 +690,38 @@ def flat_build(mem):
 
 
 def own_bytes(o, b, gap=4):
-    """The build's own bytes in game memory: those that differ at the start. -> (set below 0xC000, {bank: set of 0xC000+})"""
+    """The build's own bytes in game memory: those that differ at the start, and the CALL or JP opcode in front of a changed
+    address (a hook put in a CALL's place keeps the opcode byte: without it the site is never seen as one).
+    -> (set below 0xC000, {bank: set of 0xC000+})"""
     lo, hi = set(), collections.defaultdict(set)
 
-    def fill(diff, out):
+    def fill(diff, out, op):
+        for a in diff:
+            if a - 1 not in out and op(a - 1) in (0xCD, 0xC3):
+                out.add(a - 1)
         for a, c in zip(diff, diff[1:] + [None]):
             out.add(a)
             if c is not None and c - a <= gap:
                 out.update(range(a, c))
     top = 0xC000 if (o.is128 and not b.flat) else 0x10000
-    fill([a for a in range(SCREEN_END, top) if o.peek(a) != b.peek(a)], lo)
+    fill([a for a in range(SCREEN_END, top) if o.peek(a) != b.peek(a)], lo, o.peek)
     if top == 0xC000:
         pages = b.st['pages']
         for k in range(8):
             ob = o.mem.banks[k]
             p0, p1 = pages.get(2 * k, bytes(8192)), pages.get(2 * k + 1, bytes(8192))
             d = [i for i in range(16384) if ob[i] != (p0[i] if i < 8192 else p1[i - 8192])]
-            fill([0xC000 + i for i in d], hi[k])
+            fill([0xC000 + i for i in d], hi[k], lambda a: ob[a - 0xC000] if a >= 0xC000 else None)
     return lo, dict(hi)
 
 
 # ------------------------------------------------------------------ the lockstep
+
+def left(sp0, sp):
+    """The routine entered with SP = sp0 is over: SP above it (its caller's return), or far below: sp0 was no stack but a graphics
+    pointer (a plotter that POPs its picture), and the game's own stack is back."""
+    return sp > sp0 or sp0 - sp > FAR_SP
+
 
 def _skey(k):
     """Sort key of a site (bank or None, address): 48K and 128K-high sites mix."""
@@ -757,6 +769,10 @@ class Run:
 
     def site(self, side, pc):
         return self.own(side, pc) and (side.bank() if pc >= 0xC000 and self.own_hi else None, pc) in self.sites
+
+    def over(self, span, R):
+        """The build's hooked routine (span: site, SP at it, count) is over."""
+        return left(span[1], R[12])
 
     def game_b(self, pc):
         b = self.b
@@ -847,14 +863,14 @@ class Run:
             n += 1
             win_n += 1
             prev = pc
-            if spans and (R[12] > spans[-1][1] or n - spans[-1][2] > SPAN_LIMIT):
+            if spans and (left(spans[-1][1], R[12]) or n - spans[-1][2] > SPAN_LIMIT):
                 key, sp0, n0 = spans.pop()
                 o.span = False
-                if R[12] <= sp0:
+                if not left(sp0, R[12]):
                     wcut = True
                 a = self.audit[key]
                 if audit:
-                    a['returns' if R[12] > sp0 else 'no_return'] += 1
+                    a['returns' if left(sp0, R[12]) else 'no_return'] += 1
                 if audit and o.reading is not None:
                     rd = {x for x in o.reading if x >= SCREEN_END and not sp0 - 64 <= x < sp0 + 16}
                     a['reads'] |= rd
@@ -1021,7 +1037,7 @@ class Run:
             w += 1
             if game:
                 gn += 1
-            if spans and (R[12] > spans[-1][1] or gn - spans[-1][2] > SPAN_LIMIT):
+            if spans and (self.over(spans[-1], R) or gn - spans[-1][2] > SPAN_LIMIT):
                 spans.pop()
                 b.span = False
             if bp.bad:

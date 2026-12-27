@@ -40,7 +40,7 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Outlines: <yes, ...>                   (no line: the rule below, on for single-colour sprites; `no`: the owner wants none)
     - Colour differs: <a figure whose data names another colour than the original shows: which fixed colour it gets>
     - Colour none: <a figure with no colour in its data: how its fixed colour is chosen, never from the cell>
-    - Player colour: <e.g. bright yellow>  (no line: dark white; never parks)
+    - Player colour: <e.g. bright yellow>  (only where the original gives none; no line: judged: white, dark white or black as it was drawn; never parks)
     - Unconvertible: <what the hooks cannot convert>
     - Pace threshold: 0.96                  (the least converted / original pass ratio; 0.96 is the minimum and the default)
     - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
@@ -58,6 +58,33 @@ that neither `Design asks` nor a standing answer covers (not a negated one: "no 
 `- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.
 
+### The design is a table that is replayed
+
+A design is not finished when it reads well. Write it as a table a script can run (every screen, every figure: which picture numbers it
+has, who draws it, in front of what, how it ends) and replay it against the game before the first hook:
+
+1. **Every recording, whole**, not one and not its first minutes. Each frame the table must name every figure on the screen; what it cannot name is a line to add.
+2. **Every key once in play, every timer run to its end** (time-out, pause, idle), with or without a recording: a recording shows only what that person did.
+3. **An identity sheet**: every picture number beside the figure and colour the table gives it, looked at. Numbers alone let a figure pass as another kind.
+4. **A figure of several parts** is one row with all its parts, and **every way it ends** (killed, off the edge, room change, game over) has its line.
+5. **Early or late is computed**, from the frame the original shows a change to the frame the table does, never judged by eye.
+6. **Planted faults**: take a row out, swap two kinds, end a figure a frame early. A replay that still passes checks nothing.
+7. **Hook variables never live in the alternate ROM**: a simulator keeps the write, the machine loses it.
+
+Without a recording, in this order: (1) read the game's tables; (2) set the level or room number and let the game run; (3) a machine player
+that reads the tables; (4) compare the hidden picture with the screen, pixel by pixel; (5) step 2 above; (6) marker bytes for free memory,
+read back at the end. It worked on three games that keep clean tables in memory; a game that draws by code without tables is not proven.
+Weak: the names of figures (use the sheet), waiting times, real speed, the order of events on the screen. Where there is a recording it
+stays the better judge of the final picture.
+
+## The pace in the divergence check
+
+The check runs twice. The first run gives the verdict; its clock has no ULA contention. The second has it (the 48K's pattern in the original, the
+Next's rule in the build: 3.5 MHz only, pages 10 and 11, NextReg 8 bit 6 = 0) and gives only the pace, because a hook held to the real time of a
+routine that copies the screen reads slow beside an original without waits. The report has both figures. When the second run lands in another
+verdict it says so in a `WITH THE ULA'S WAITS` line: read it, it may be a fault other keys would show; it is not counted. When it measured too
+little, the figure without the waits stays and the line says that. `the pace stands for N of M passes`: the rest had a hook call open.
+
 ## The build's own bytes (the divergence check)
 
 B2's divergence check compares all game memory and every register at each pass. A build that blanks the figure graphics and lets
@@ -71,6 +98,13 @@ by code the line does not name is a counted fault with its address, and so is co
 reader whose value then changes anything else fails too. At most 64 bytes a build in all, a named routine at most 2,048 bytes, never
 the screen or the system variables. The line stands in DIVERGENCE.txt, in the stage report and in what `marks.py release` says
 the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists who reads and writes a range: read that code, then write the line.
+
+A hook that runs a whole loop of the game itself (a melt, a wipe) leaves the loop's closing jump pointing into the hook's own bytes. The hook
+span test excuses a short loop by itself; a longer one needs its range, first byte = the hook, last = the closing jump's end:
+
+    - Replaced loop: 0xA02D-0xA0A5: the hook runs all 8,192 pieces and leaves by the routine's own RET
+
+The test then checks that nothing outside the range branches into it.
 
 A build that leaves its figures out of the buffer the game composes its picture in differs all over that buffer. It has a line of its own, of any size,
 one a buffer:
@@ -90,9 +124,24 @@ and also when the game reads its picture back from the screen (`nexclash/valuefl
 - The registers a plotter that did not run would have left are no fault when the original, run on with the build's values in them, overwrites them before it reads them; the report counts them.
 - Try a line by hand: `python -m nexclash.divergence ORIGINAL BUILD --at 0xPASS --figure "0xA-0xB: drawn by ...; copied by ...: <what>" --rzx REC`.
 
+The ROM under the build. A build without an alternate ROM runs on the machine's own 48K ROM, NextZXOS's, which differs from Sinclair's in 6,423 bytes.
+- The survey's plain conversion says when the start goes on through ROM code that is not there (BASIC's PAUSE, back into the statement loop). The plain build then brings Sinclair's ROM by itself;
+  the sprite build must too (card patch.whole-altrom-image). The boot check and `rom_paths` refuse a build without it.
+- "Only if the game itself returns to BASIC" is said, never a fault. Decide it when the game is new. Where a run shows the need, the record's `"plain_rom": "sinclair"` brings it.
+- A build that starts in BASIC is also held against every ROM instruction the original runs on its way into the game: hooks that stand on BASIC's own code break it. Move them, or start the build further on. Any change of a plain build or its ROM: start the FINAL files from cold on an emulator with the Next's ROM, with a key; a first repair passed every check here and showed garbage there.
+- A dump that cannot be built goes into docs/unsupported_dumps.json (reason, message, hint); the build and the gate refuse it by its MD5.
+- NextZXOS's interrupt routine calls 0x386E, in slot 1. A hook page there with interrupts on, or an own ROM filled from the Next's with other bytes there, crashes on the machine: a FAULT of the look, the divergence check and hookdiff. Bring Sinclair's ROM; a page that stays in slot 1 goes with it (`ram_slot1_after_alt`).
+- A write to port 0x7FFD puts the ROM back into slots 0 and 1. Where the game's interrupt handler makes one (music in another bank) and comes while a hook page is in slot 0 or 1, the hook goes on in the ROM: a FAULT of the look, the divergence check and hookdiff. Put a veneer in front of the handler that gives the slot its page back (card lesson.paging-write-hides-hook-code), or keep the hooks out of these slots.
+- A 128K game that runs ROM 0 (its BASIC, the menu, a return to BASIC at the end) needs a build that brings the 128K's ROM 0 (`patch.altrom0`): NextZXOS has another program there. `rom_paths` says it, for a plain build too. `tailplace.bring_rom128(patch, page)` gives a build both of the 128K's ROMs, the record's `"plain_rom": "128"` the plain one. `rom_paths` compares such a build with the 128K's own ROM 1, keypad code included; one byte of that code wrong and it is compared with the 48K ROM, as before.
+
 Free memory. The survey looks at the first 15,000 frames of a long recording, then for its start-up tail and every free span it lists in all of the rest
 (`nexclash/wholescan.py`, about 10,000 frames a second): a tail that is used gets another place, a span says free or NOT FREE. Before a hook keeps something in the
 game's memory: `python -m nexclash.wholescan REC.rzx 0xA-0xB [bankN:0xA-0xB]`. `rom_paths` looks for the tail to the recording's end on a `--quick` run too.
+Once every byte of the tail has been written over, the two machines are the same and the scan ends there.
+
+Very long recordings (`nexclash/longrec.py`, 500,000 frames or more). A scan plays them in ten parts side by side. A full `--verify` replays the first 20,000
+frames and 24 random sections of 2,000, one in each equal stretch, and looks for the start-up tail over all of it. The places follow from the recording's and the builds' MD5s: nobody picks them,
+and a changed build gets others. One faulty section fails the build. The run and the stamp (`replay`) say it was a sample, of how many frames; `--recording` replays every frame.
 
 The screen's memory (0x4000-0x5AFF) is not compared, because most builds draw there differently. A game that keeps variables in it, with a build
 that leaves the ULA screen as the original's, says so: `- Screen compared: <why>`. The check then compares it like all other memory.
@@ -110,16 +159,17 @@ it, with the jump as the reader.
 ## The bulk look (B2)
 
 Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (free: no attempt, mark, flag or notes line;
-`--verify` first runs the 20000-frame quick verify, `--nex FILES` checks other files; `check` reuses a quick verify's pass, its own or `precheck --verify`'s, on the same build, inputs, package versions and `NEXCLASH_*` settings, notes edits aside: `REUSED`, `--rerun` runs it): one line per step for FOLDER/out's build: the
+`--verify` first runs the 2000- and 20000-frame quick verifies, `--nex FILES` checks other files; `check` reuses a quick verify's pass, its own or `precheck --verify`'s, on the same build, inputs, package versions and `NEXCLASH_*` settings, notes edits aside: `REUSED`, `--rerun` runs it): one line per step for FOLDER/out's build: the
 dry runs, a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
-for 128K), the pace, the divergence check (48K; `check` takes its result) and the look's checklist. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
+for 128K), the pace, the divergence check (48K; `check` takes its result) and the look's checklist, and with `--verify` the planted faults counted. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
 MD5s with the same version of the checks, `Pace start` / `Pace keys` / `Pace pass` and the same look settings in the notes (`See-through`, `Figure colours`, `Figure outline`, `Figure mask`, `Player colour`, `Attribute squares`, a default not covered), when a 128K game's JNext is unset, when the look's moments reached no
 figure (start keys needed), or on an exception in the toolkit or the engine with no FAIL verdict before it.
 
 B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
 keys (`SPACE then ENTER`, `K:FIRE then 0` for Kempston fire, or `5-9:ENTER; 40-47:ENTER`) the `- Pace pass:` address (0xA432
 or A432) must run often on the original, and later on the build. A missing line or a failed dry run is a FAIL with its reason
-(fix the notes; no attempt, no park); a key the emulator meter cannot press is refused there too (one key table, `SYM` / `CAPS` included); `--start`, `--keys`, `--pass` try other values. `- Pace keys: K:LEFT, K:FIRE` (these when absent) are the held keys of every step, the emulator meter's too: it holds all of them until the first pass, then one at a time. After the verify runs, FOLDER/out gets
+(fix the notes; no attempt, no park); a key the emulator meter cannot press is refused there too (one key table, `SYM` / `CAPS` included); `--start`, `--keys`, `--pass` try other values. `- Pace keys: K:LEFT, K:FIRE` are the held keys of every step, the emulator meter's too: it holds all of them until the first pass, then one at a time.
+With a person's recording and a `Pace pass`, a missing `Pace start` / `Pace keys` comes from it (`nexclash/recorded.py`; the output says so; a press seen only by a read of several half-rows gives no start keys). The notes' lines win. The emulator meter then also plays the recording's keys at the same passes (busiest stretch included, while the original follows the recording) and the lower of the two figures counts; the look takes its moments along that route, else with the held keys, and says which. After the verify runs, FOLDER/out gets
 their build (this checkout's, checked against the record's MD5s; a build made with `--nex` gives `*_sprites.nex`): the pace and
 the look never use an older build. The plain build (or the original snapshot) and the sprite build run with the same keys
 (the pace start and held keys, not the recording) in the toolkit's simulator (its pace window starts at the original's first hooked pass, at most 9,000 frames in); four moments are compared, the sprite build's taken when it has run the pass
@@ -131,7 +181,14 @@ original, keyed to the `Pace pass` probe (none: its detector), over the whole ru
 of it below 0.96 beside a good whole run may only mean that the two runs drifted into different games: B2 stops, not counted, until the
 notes explain it, `- Pace third: quiet 0.8707: drift: <update or frame, what differs there>`, or `slow: <where>`: then it counts as the pace. Two runs
 in different games (over the run or a third of it, over a frame an update more than the hooks take while the simulator gives 0.96 or more, or a beeper only one run plays) are no measurement, whatever the figure:
-B2 stops, no attempt, no park and no pass, until a maintainer decides for that build (`- Pace drift decided:`); no words excuse a whole run that did not drift. The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
+B2 stops, no attempt, no park and no pass, until a maintainer decides for that build (`- Pace drift decided:`); no words excuse a whole run that did not drift.
+A game with random numbers, or a pass that also runs before the figure's first step: `- Pace state: 0x8496, 0x8497` names bytes that follow play (the player's or a
+chaser's place). The meter then counts from their first change, compares only while they are equal in both runs and adds other keys' runs; too little of that is not measured.
+Passes of a title or menu before the last start key are never counted. The simulator's figure alone under 1.15 is no pass in bulk mode (it has been 18 % off): the emulator must
+measure. Another loop with its own HALT that the recording ran and that draws through a hook (a talking scene) is named and needs `- Pace loop: 0xHALT: 0.9871 <how>` or
+`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). `python -m nexclash.looppace GAME ORIGINAL.z80 RECORDING.rzx` works them all out from the recording and prints the lines, for an engine with `hook_times(checker)` (its --help). Give the passes with figures on show: an average with the empty ones hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
+(all 128K games, contended pages): 1,106 lines on the replay, 1,333 to 1,347 on the machine (Laser Squad): size it with
+`python -m nexclash.pacerun ORIGINAL.z80 --time 0xROUTINE --start KEYS` (T with and without waits, 48K and 128K). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
 Helpers that share one emulator set `$NEXCLASH_JNEXT_LOCK` to one lock file (for example `/srv/bulk/JNEXT.lock`): every JNext
 launch takes it just before the emulator starts and gives it back when the emulator exits, so a verify that never starts the
@@ -158,12 +215,12 @@ the original also shows a figure vote, never scenery, and an XOR-drawn original 
 original shows no ink (with `- See-through: yes` the pieces of one outline sprite are one figure; a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
 after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
 ink of its game under it and still fails); f sprite colours stand out from the paper behind them, one fixed colour per figure type, chosen from the colours the original shows
-at some moment of its run (dark white is always allowed; any other colour fails; a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames;
+at some moment of its run (dark white is always allowed; any other colour fails; a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames, then the recording's play is searched (`recorded_colours`);
 counted on the sprites and the aligned scenery only, leaving out cells whose attribute blinks in the original within 12 frames,
 `bulkmode.compared_pixels`); g the HUD
 and scenery unchanged (cells away from the figures; other scenery at a moment with no sprite is not judged, with the shares). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
-shows the scenery (two figures that touch are judged each by itself); a sprite covering it past a 1-pixel surround fails; a closed plain region (a shirt or a ring) is asked, not failed; and
+shows the scenery (two figures that touch are judged each by itself; another figure standing in a gap, told by its sprites, fills nothing); a sprite covering it past a 1-pixel surround fails; a closed plain region (a shirt or a ring) is asked, not failed; and
 a `- Figure mask:` line in the notes settles one either way (matched by its size and place in the figure, and said in a `LOOK NOTE`). A gap the
 original's own mask blanks (its scenery ink is hidden there) may stay open or be filled in one fixed colour: neither c nor h
 fails; a fill in the colours of the cells behind fails h. The figure is the original's ink against the build's own screen, or
@@ -172,7 +229,7 @@ where the build keeps its figures there, against another moment of the room or p
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
-a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first.
+a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first. Where item e would fail, it also runs with its R register turned: a control run whose figures stand where the build's do judges the moment; in a game whose figures go by its timing, a moment with the two pictures in different states is "not comparable" for e (never a pass), and a sprite that stands through two moments still fails.
 Each moment is aligned by game progress (the `Pace pass` count, then the nearest screen within a 20th of the frames; without
 passes, the nearest screen either side of the frame) and a `LOOK ALIGN` line says how. A moment whose build picture still shows
 another room is "not comparable" (only the build's own checks there); with no comparable moment the look is not comparable: not a
@@ -211,16 +268,17 @@ character changing colours. Also for this one, (and every other game) - all the 
 It replaces Default 4's colour as "the colour the original shows" (2026-12-19), which builds read from the screen cell
 under each figure at run time, so figures flickered colour as they moved:
 
-- Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. The main player's body is
-  dark white (Spectrum white, not bright) unless the person making it picks another colour (`- Player colour: chosen ink N,
-  bright B: <who>, YYYY-MM-DD, "<their words>"`; `game ink N` only offers the game's own as the option `Player in game colour`, which B2 requires). A1 shows them the choice as a picture. `python
+- Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. A main player with a
+  colour of its own in the original, black included, keeps it (owner, 2026-12-26: "not every game should have a white character"):
+  `- Player colour: game ink N, bright B: <evidence>`, or `game by level: <evidence>`. White, dark white or black, judged by what reads best, only where it takes
+  each cell's colour: `dark white: <evidence>`. The person making it may pick another (`chosen ink N, bright B: <who>, YYYY-MM-DD, "<their words>"`). A1 shows them the choice as a picture. `python
   tools/runner.py -d FOLDER player` draws frames with their pixel scale, from the run's recording or, with none (or `--keys`), from
   the snapshot played with the start keys and moves; pick one where the figure the keys move stands clear of others and of
   detail, run it again with `FRAME X,Y` (a point on its middle) and copy the `- Player figure: frame N,
   X0,Y0-X1,Y1: <evidence>` line it prints (a player who stays put over a scrolling view too: a frame with a plain part behind
   him). `check` then makes `design/player_colours.png` in the run folder (never committed), the outline as the notes give it:
   look at it, the whole player and nothing else is in the new colour, or take another frame. `not told: <why>` only where the frames do not
-  show who the player is, or there is no recording and the start keys are not known; the colour is then asked in words. In bulk the answers' `Player colour:` key, else dark white, never a question. Two players: each its own fixed colour, player 1 the
+  show who the player is, or there is no recording and the start keys are not known; the colour is then asked in words. In bulk the notes' own colour, else the answers' `Player colour:` key, else dark white, never a question. Two players: each its own fixed colour, player 1 the
   chosen one (the toolkit's default, not the owner's words). Each other figure type gets one colour. A figure follows varying colours only
   where the game itself writes that figure's own colours: `- Figure colours: game: <figure>, <figure>: <evidence>`: it covers those figures only (`by type: <evidence>` where
   two types share one shape in their own fixed colours). A colour the original never shows fails item f unless the owner
@@ -264,7 +322,7 @@ is rechecked (a B3 pass, or `set`). A human mark (bronze, gold) never drops; the
 changes no digest. STATUS.md (column Mark), `docs/profiles/verified.json`, the `mark:` labels and the INF1 `mark=` line of
 the `.nxc` that `patch` writes show the shown mark. Gold comes only from the owner's own words, through `set`.
 
-Since 2026-12-21 a game's default release is **beta**, after B2: the stage close with the lessons in the shared files,
+Since 2026-12-21 a game's default release is **beta**, after B2: the stage close with its lessons (docs/LEARNING.md 3),
 the game PR on nexclash with its specnext files (before the push: main merged in, then `python tools/prepush.py`
 must PASS; it runs every CI step), and the `mark: beta` label (`python tools/marks.py release SLUG --beta
 --pr N --apply`; a B2 pass prints the line). B3 is optional: the upgrade to silver, gated on the owner's look, run later in
@@ -288,6 +346,38 @@ doccheck accepts a game without the paint names, or whose `- Default 4:` line tr
 pass tested exactly the recorded build from the present source (`built_from`, by mkrecord): another output or a changed game
 file ends it (rebuilt to the same MD5s: record the result again); a later fail refuses a new game, and warns for one on main. It is listed as
 RULES BEHIND.
+
+## Speed tag
+
+A game whose default build runs slower than the original says so (owner, 2026-12-24: "be sure to tag games that are <1.0 - there
+may be many reasons, so they should NOT fail"). The record field `speed` holds the pace of one build (its .nex MD5), the worst
+third, how and when it was measured, and the reason where known. The words are the same everywhere: "runs at 0.98 of the
+original's speed" (never rounded up), "full speed" from 1.00, "speed not measured" for no figure or another MD5. They stand in STATUS.md
+(column Speed), `docs/profiles/verified.json` (`speed`), the text after `patch`, and as the PR label `speed: below original`
+(`marks.py labels`, `marks.py release`). `python tools/marks.py speed` lists the games, slowest first; `speed GAME --reason TEXT`
+says why. A B2 pass writes the tag from its own pace step; `tools/speedtest.py` measures a released build. No figure is
+taken from prose. The tag fails nothing; the 0.96 minimum for a new build is separate and unchanged.
+
+## Start + speed test
+
+`tools/speedtest.py` measures a released game, for a release or an untagged one: it takes the plain and the default build (`--builds DIR`, found by
+the record's MD5s, else rebuilt), starts both in headless JNext (contended memory; set up as for the pace), presses the game's start keys, checks
+that play goes on and the figures show, and counts the same game updates in both, with the same keys, over at least 1,000 frames of play.
+
+    python tools/speedtest.py GAME [GAME ...] -j 2 --reference DIR --out DIR      (--all: every game; run again: goes on where it stopped)
+    python tools/speedtest.py GAME --write                                        (puts the result into the record's `speed` field)
+    python tools/playtest.py BUILD.nex --plain PLAIN.nex --start "150:space 220:1"  (starts and plays? OverSpec, $NEXCLASH_OVERSPEC; no JNext or CSpect needed)
+    python tools/speedtest.py --report --out DIR                                  (the results so far, slowest first)
+
+The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else a recording, else common
+ones. Only updates in which both runs show the same moment count, less the last stretch before they part; where a clock-driven random number
+makes them drift apart, up to six runs with other keys are added together. The address counted must run once per game loop: one that comes in
+bursts (once per figure) is changed for one that does not, or refused. A stretch in which the runs differ by more than the hooks can cost is another event,
+not speed: it is left out and counted (`apart`). It never guesses: `NOT REACHED` (no play, or no figures) and `NOT MEASURED` (too little of the same play)
+carry no figure, and `--write` leaves the record alone; the way out is a `- Pace start:` line in the notes. Look at `OUT/GAME/try0/look1.png`:
+plain and default build side by side. It measures one way of playing: a scrolling game whose player stands still reads too fast (one read
+0.998 with 1 screen shown and 0.93 while it scrolled), so read "N % of the picture moved" and give such a game its keys in the notes.
+After `--write`: `python -m nexclash.records views`.
 
 ## Limits, as built
 
@@ -314,6 +404,9 @@ display toggle that starts off, gives the build without it (`figoutline.toggle(<
 none offers `Figure outlines`, off (`figoutline.toggle_on(<build with>)`). Where the look is a taste call (an outline or the
 original's own see-through effect) both are built: the standing design is the default, the other an NXC option. The engine
 adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes: `- Figure outline: mask|shape|none: <evidence>`.
+Since 2026-12-26 (owner: "outlines are optional in NXC so should be togglable", "the safest is to always allow for it") every
+figure's sprites keep a 1-pixel margin, outline or not, and the option is pattern data only: an engine with `RECOLOUR['roles']` and
+`paint_figures` (`nexclash/figpaint`) needs no toggle code, its build gets the twin and the menu line from the patterns.
 
 The original's own see-through effects are looked for, not guessed (`nexclash/seethrough`, a provisional rule): figures XORed
 or ORed over scenery, figures wearing the colours of the cells they cross, a mask that leaves scenery showing. The survey prints

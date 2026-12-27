@@ -30,6 +30,10 @@ from nexclash import sitetable as ST        # noqa: E402
 OUT = 'derived'
 
 
+# engine: the name of its record, profile and kb entry, where it differs (its table came with the engine it replaced)
+FILES = {'wally2': 'everyones_a_wally_updated'}
+
+
 def _num(v):
     return int(v, 0) if isinstance(v, str) else int(v)
 
@@ -93,7 +97,7 @@ def _mask(ins_bytes):
 def load_reference_snapshot(root, ref, engine):
     """-> (snapshot, why): the primary snapshot of docs/records/<engine>.json from the reference folder, MD5-checked."""
     import hashlib
-    rp = os.path.join(root, 'docs', 'records', engine + '.json')
+    rp = os.path.join(root, 'docs', 'records', FILES.get(engine, engine) + '.json')
     if not ref or not os.path.exists(rp):
         return None, 'no reference snapshot'
     inp = json.load(open(rp, encoding='utf-8')).get('inputs', {}).get('snapshot') or {}
@@ -181,7 +185,7 @@ def table_for(engine, prof, kb, snap=None):
     sites.sort(key=lambda s: s['addr'])
     t = {'game': (prof.get('game') or (kb or {}).get('title') or engine), 'machine': machine, 'edition_of': None,
          'derived': 'from docs/profiles/%s.json signature, docs/kb/games/%s.json%s; reference only, no build dependency'
-                    % (engine, engine, ' and the reference snapshot' if snap is not None else ''),
+                    % (FILES.get(engine, engine), FILES.get(engine, engine), ' and the reference snapshot' if snap is not None else ''),
          'sites': sites}
     probs = ST.Table(t).problems()
     return (None, 'invalid: ' + '; '.join(probs)) if probs else (t, '')
@@ -200,7 +204,7 @@ def generate(root=ROOT, ref=None):
         if e not in gf or os.path.exists(os.path.join(root, 'docs', 'sites', e + '.json')):
             skipped[e] = 'has its own sites table' if e not in gf else 'has a real table'
             continue
-        pp, kp = (os.path.join(root, 'docs', d, e + '.json') for d in ('profiles', 'kb/games'))
+        pp, kp = (os.path.join(root, 'docs', d, FILES.get(e, e) + '.json') for d in ('profiles', 'kb/games'))
         prof = json.load(open(pp, encoding='utf-8')) if os.path.exists(pp) else None
         kb = json.load(open(kp, encoding='utf-8')) if os.path.exists(kp) else None
         if not isinstance(prof, dict):
@@ -246,7 +250,7 @@ def twin_groups(tables, root=ROOT):
     seen = {}
     for e in sorted(tables):
         keys = []
-        rp, pp = (os.path.join(root, 'docs', d, e + '.json') for d in ('records', 'profiles'))
+        rp, pp = (os.path.join(root, 'docs', d, FILES.get(e, e) + '.json') for d in ('records', 'profiles'))
         try:
             keys.append(('snap', json.load(open(rp, encoding='utf-8'))['inputs']['snapshot']['md5']))
         except (OSError, ValueError, KeyError, TypeError):
@@ -566,7 +570,7 @@ def negative_cases(tabs, root):
     """Planted faults the CI check must catch (no snapshot needed)."""
     bad = []
     for e, t in sorted(tabs.items()):
-        kp = os.path.join(root, 'docs', 'kb', 'games', e + '.json')
+        kp = os.path.join(root, 'docs', 'kb', 'games', FILES.get(e, e) + '.json')
         site = next((x for x in t['sites'] if not x.get('note', '').startswith('profile signature')
                      and len(x['bytes']) >= 16 and os.path.exists(kp)), None)
         if site is None:
@@ -719,12 +723,12 @@ def selfcheck(root=ROOT, ref=None, changed=None):
                 bad.append('gen_sites: %s: %s' % (e, t.problems()[0]))
             if e not in gf:
                 bad.append('gen_sites: %s is not a grandfathered engine' % e)
-            pp = os.path.join(root, 'docs', 'profiles', e + '.json')
+            pp = os.path.join(root, 'docs', 'profiles', FILES.get(e, e) + '.json')
             prof = json.load(open(pp, encoding='utf-8')) if os.path.exists(pp) else {}
             sigs = {('0x%04X' % x, h) for x, h in signatures(prof)}
             bad += ['gen_sites: %s %s is not in the profile' % (e, s['name']) for s in t.data['sites']
                     if s.get('note', '').startswith('profile signature') and (s['addr'], s['bytes']) not in sigs]
-            kp = os.path.join(root, 'docs', 'kb', 'games', e + '.json')
+            kp = os.path.join(root, 'docs', 'kb', 'games', FILES.get(e, e) + '.json')
             routines = json.load(open(kp, encoding='utf-8')).get('routines', []) if os.path.exists(kp) else []
             for x in t.data['sites']:
                 if not x.get('note', '').startswith('profile signature'):

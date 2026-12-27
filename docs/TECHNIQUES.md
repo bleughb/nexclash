@@ -176,7 +176,7 @@ What v2 adds:
     and the Layer 2 clip ($18) hides it while it is drawn. For us: a game that scrolls by redrawing
     its whole screen could have the redraw replaced like this ONLY where the game never reads the
     picture back. Not for Rainbow: its blit is inside the game's own 1.2 ms per frame
-    (games/rainbow_islands.md), so the hooks would save nothing.
+    (games/rainbow_z80n_facts.md), so the hooks would save nothing.
   * Line colour by self-modifying the immediate operand of every plotter (`ld (hl),n`) from a
     table of patch addresses - one write per colour change, nothing in the inner loop.
   * Boot: game RAM loaded into high banks, copied down by the .nex start code; the ULA picture is
@@ -314,7 +314,7 @@ What v2 adds:
   mode: 1-bit tile definitions, 8 bytes instead of 32, and the attribute's bits 7:1 are a 7-bit
   palette offset that colours the set bits. Spectrum cell graphics are 1-bit already, so text mode
   holds 4x the definitions in the same 8K, coloured per tile like ULA ink - a candidate for the
-  Rainbow tile budget (games/rainbow_islands.md Open 1). Stencil mode ($68 bit 0): pixel = ULA AND
+  Rainbow tile budget (games/rainbow_z80n_facts.md Open 1). Stencil mode ($68 bit 0): pixel = ULA AND
   tilemap colour, transparent if either is. Tilemap transparency $4C is compared before the
   palette offset (soft reset $0F; our setups write 0).
 - Hardware ground truth: a public Next hardware test suite (one test program per feature, with board
@@ -373,7 +373,8 @@ What v2 adds:
   the copper or a $1E/$1F poll.
 
 ### 1.9 Owning the display over an unchanged engine (R-Type, 2026-11-17; cards in docs/techniques)
-Scroll: `patch.layer2-half-pixel-scroll` (640x256, two screens half a pixel apart). Scenery in front,
+Scroll: `patch.layer2-half-pixel-scroll` (640x256, two screens half a pixel apart); scenery left on the ULA,
+coarse steps glided: `patch.ula-half-pixel-scroll` (Dun Darach). Scenery in front,
 cut by its own pixels: `patch.scenery-edge-masks`; what the original hid: `detect.behind-scenery`.
 Coarse steps: `patch.figure-glide` (port 303B shared with uploads). Flash: `optimise.flash-palette-offset`.
 Stills: `patch.copper-palette-bands` (a 320x256 x 256 picture needs no Copper), entered by
@@ -452,7 +453,7 @@ a published Next reference's test suite) where a technique there is mostly about
   * More tiles than one tile bank holds (Grodan backdrop.s): the copper rewrites the
     tile-definition base ($6F) and the default tile attribute ($6C, palette offset) at band
     boundaries (WAIT 80, ...), so each horizontal band of the screen has its own tile set and
-    colours. For us: Rainbow's 176-tile cache (games/rainbow_islands.md, tile budget) could get one
+    colours. For us: Rainbow's 176-tile cache (games/rainbow_z80n_facts.md, tile budget) could get one
     set per screen band - but tile definitions must sit in bank 5 / bank 7 (16K each; Rainbow uses
     bank 7's first 8K), so memory, not the copper, is the limit.
   * Sprite priority mid-frame (Gen4): MOVE $15 bit 6 at a line (which sprite number is on top), so
@@ -510,7 +511,7 @@ a published Next reference's test suite) where a technique there is mostly about
   its hardware slot, per slot its software tile, free slots in a linked list. A tile scrolling in
   takes a slot only on its first use (count 0 -> 1) and uploads its 32 bytes; a slot goes back to
   the free list when its count drops to 0. O(1) per tile, no search. Upload by DMA with a split
-  program (2.5). For us: Rainbow's tile cache (games/rainbow_islands.md, "Objects on the tilemap")
+  program (2.5). For us: Rainbow's tile cache (games/rainbow_z80n_design.md, "Objects on the tilemap")
   rebuilds per render from a key (hash + 16 probes) because its tiles are COMPOSED from objects, not
   copied, so a count-and-free-list allocator fits only where a cell's tile has a fixed source (a map
   tile); DMA helps only for copied tiles.

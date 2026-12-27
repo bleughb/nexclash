@@ -271,6 +271,8 @@ def install(sim, nextreg=None, strict=True):
             ed[op] = bad(op, 'not a Z80N instruction (a NOP on the Next; install(strict=False) allows it)')
         ed[0xB6] = bad(0xB6, 'LDIRSCALE: undocumented (LDIRX on 3.03 boards, nxsuite Z04); a hook writes ED B4')
     else:
+        for op in NOPS:                             # also where a strict install came first (nextboot.boot's simulator)
+            ed[op] = lambda: done(2, 8)
         ed[0xB6] = block(1, True)                   # as LDIRX: nxsuite Z04 on two 3.03 boards
     return sim
 

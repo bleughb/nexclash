@@ -10,7 +10,9 @@
 ;   list stays: a new view is copied twice before its figures are taken out;
 ; - e_new (after the erase) and e_fill (the buffer emptied for a new view): a new list. Plots between a copy and e_new are
 ;   the game's erase by XOR and are not listed;
-; - e_menu (the options menu clears the screen): all sprites off.
+; - e_menu (the options menu clears the screen): all sprites off;
+; - e_ground (a redraw, before the view's colours are written) and e_flash (the window's flash): the figures' lines take the ink of
+;   the view, their inside and outline its paper, from the bytes the game takes them from: palette entries 1-3, nothing else.
 ; Hooks are in the alt ROM image at ROM_ORG; the work is in the state page, at slot 0 inside the hooks with interrupts as
 ; the caller had them (one taken there is deferred: isr, frame). R is kept as the original would have it.
 ; - e_save / e_load (a saved game is the whole program): the tape carries the game's own bytes, the hooks are put back after.
@@ -49,6 +51,8 @@ D_SHOW  EQU 0
 D_NEW   EQU 75
 D_FILL  EQU 75
 D_MENU  EQU 72
+D_GROUND EQU 74
+D_FLASH EQU 74
 D_TAPE1 EQU 76
 D_TAPE2 EQU 76
 D_TAPE3 EQU 74
@@ -90,6 +94,16 @@ neg_menu:
         ldir
         ld (iy+14),7
         jp SITE_LOCAL_MENU_NEXT
+; ---- LD A,(inside a cave or hall) -> CALL e_ground: the view's colours for the figures ----
+e_ground:
+        FRAME ground,D_GROUND
+        ld a,(SITE_LOCAL_VIEW_INSIDE)
+        ret
+; ---- LD HL,the window's colour cells -> CALL e_flash (A = the colours they get) ----
+e_flash:
+        FRAME flash,D_FLASH
+        ld hl,HW_ATTR+8*32
+        ret
 ; ---- CALL save (two places) -> CALL e_save: a saved game holds the game's code, so the tape gets it as the game had it ----
 e_save:
 neg_tape:
@@ -550,6 +564,42 @@ of_o:     out (c),a
         djnz of_o
         ret
 
+; ground / flash: the figures are drawn in lines of the view's ink on its paper: entry 1 the lines, 2 the inside, 3 the outline
+flash:  ld hl,11                ; not-address: the caller's A
+        add hl,sp
+        ld a,(hl)
+        jr gr_set
+ground: ld a,(SITE_LOCAL_VIEW_INSIDE)
+        or a
+        ld a,0x30               ; not-address: the open land: black on yellow, a constant in the game too
+        jr z,gr_set
+        ld a,(SITE_LOCAL_VIEW_COLOUR)
+gr_set: ld c,a
+        and 7
+        call gr_rgb
+        nextreg 0x40,1
+        nextreg 0x41,a
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 7
+        call gr_rgb
+        nextreg 0x41,a
+        nextreg 0x41,a
+        ret
+gr_rgb: bit 6,c                 ; colour A of the view, bright as its cells are -> RRRGGGBB
+        jr z,gr_dim
+        add a,8
+gr_dim: ld hl,view_rgb
+        add a,l
+        ld l,a
+        ld a,(hl)
+        ret
+view_rgb:
+        db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
+        ASSERT high view_rgb == high (view_rgb+15)
+
 ; hide_sprites: every sprite off, nothing listed
 hide_sprites:   ld bc,HW_PORT_SPRITE_SLOT
         xor a
@@ -621,7 +671,7 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
 neg_depth:
         nextreg 0x15,0x01       ; sprites on, S over L over U, sprite 127 on top: later drawn in front
         ret
-colours:                        ; RRRGGGBB, filled by the build: 0 see-through, 1-7 the Spectrum colours, 8 black, 9-15 bright
+colours:                        ; RRRGGGBB, filled by the build: 0 see-through, 1 lines, 2 inside, 3 outline (ground), 4-15 for painting
         ds 16
 setup_end:
 

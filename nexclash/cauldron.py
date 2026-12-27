@@ -261,6 +261,7 @@ class NextState:
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
         self.pat = bytearray(16384)
         self.pidx = 0
+        self.sel = 0
         self.pages = {k: bytearray(v) for k, v in pages.items()}
         self.bad = []
 
@@ -270,6 +271,7 @@ class NextState:
         n.attr = [list(a) for a in self.attr]
         n.pat = bytearray(self.pat)
         n.pidx = self.pidx
+        n.sel = self.sel
         n.pages = {k: bytearray(v) for k, v in self.pages.items()}
         n.u = bytearray(self.u)
         return n
@@ -293,6 +295,8 @@ class NextState:
         elif port & 0xFF == 0x5B:
             self.pat[self.pidx % 16384] = v
             self.pidx += 1
+        elif port == 0x243B and v == 0x07:
+            self.sel = v                      # the speed latch selects NextReg 7
         else:
             self.bad.append(('OUT 0x%04X' % port,))
 
@@ -327,6 +331,8 @@ def _machine(Sim, mem, regs, ns, slot='o'):
 
     class Tr:
         def read_port(s, regs_, port):
+            if port == 0x253B and ns.sel == 0x07:       # the speed latch (HLIB_SPEED_IN) reads NextReg 7, nothing else is read
+                return ns.nr.get(0x07, 0) & 3
             ns.bad.append(('IN 0x%04X' % port,))
             return 0xFF
 

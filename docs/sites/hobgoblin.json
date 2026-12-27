@@ -1,0 +1,266 @@
+{
+ "game": "hobgoblin",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0x8F27",
+   "bytes": "cdd98fcd4e96",
+   "mask": "ffffffffffff",
+   "note": "one pass of play: picture 0x8FD9, moves and touches 0x964E"
+  },
+  {
+   "name": "local.picture.entry",
+   "addr": "0x8FD9",
+   "bytes": "cd4fa0cdc393",
+   "mask": "ffffffffffff",
+   "note": "one drawn picture: wait for the interrupt, tile list, figures into the list, copy, animated tiles; not patched"
+  },
+  {
+   "name": "local.figures.call",
+   "addr": "0x8FDF",
+   "bytes": "cd519ccd1194",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x9C51: the figures of the nine records go into the tile list; not patched (the verifier starts here)"
+  },
+  {
+   "name": "local.copy.call",
+   "addr": "0x8FE2",
+   "bytes": "cd1194cdea94",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x9411: the tile list goes to the screen; patched: CALL e_copy"
+  },
+  {
+   "name": "local.copy.back",
+   "addr": "0x8FE5",
+   "bytes": "cdea94212082",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x94EA after the copy; patched: CALL e_post"
+  },
+  {
+   "name": "local.copy.end",
+   "addr": "0x8FE8",
+   "bytes": "21208234c9",
+   "mask": "ffffffffff",
+   "note": "LD HL,(0x8220) / INC (HL) / RET: after the copy and the animated tiles; not patched"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x9411",
+   "bytes": "06590e482e023e08d9",
+   "mask": "ffffffffffffffffff",
+   "note": "the tile list to the screen, two halves by 0x942E, interrupts off, stack pointer in the list; not patched, runs at 28 MHz"
+  },
+  {
+   "name": "local.animate.entry",
+   "addr": "0x94EA",
+   "bytes": "3a20820f0fe6036f",
+   "mask": "ffffffffffffffff",
+   "note": "the animated tiles and the pick-ups' colour, one step a picture; not patched"
+  },
+  {
+   "name": "local.figure.store",
+   "addr": "0x9CE1",
+   "bytes": "dd7500dd7401c9",
+   "mask": "ffffffffffffff",
+   "note": "LD (IX+0),L / LD (IX+1),H / RET: a figure's cell into the tile list; patched to loads of the same length and time"
+  },
+  {
+   "name": "local.wait.entry",
+   "addr": "0xA04F",
+   "bytes": "3e013200823a0082a720fac9",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "waits for the next interrupt; not patched"
+  },
+  {
+   "name": "local.wait.loop",
+   "addr": "0xA054",
+   "bytes": "3a0082a720fa",
+   "mask": "ffffffffffff",
+   "note": "LD A,(0x8200) / AND A / JR NZ: its loop; not patched"
+  },
+  {
+   "name": "local.wait.flag",
+   "kind": "value",
+   "value": "0x8200",
+   "note": "cleared by the interrupt"
+  },
+  {
+   "name": "local.wait.frames",
+   "addr": "0xA049",
+   "bytes": "cd4fa010fbc9",
+   "mask": "ffffffffffff",
+   "note": "B waits for the interrupt; not patched"
+  },
+  {
+   "name": "local.window.clear",
+   "addr": "0xA143",
+   "bytes": "cd72a12a1582",
+   "mask": "ffffffffffff",
+   "note": "a window of the page is faded out and cleared; not patched"
+  },
+  {
+   "name": "local.fade.step",
+   "addr": "0xA1B7",
+   "bytes": "cd2da2d978d6",
+   "mask": "ffffffffffff",
+   "note": "one step of a fade-out: CALL 0xA22D (wait, colours to the screen); patched: CALL e_fade"
+  },
+  {
+   "name": "local.fade.back",
+   "addr": "0xA1BA",
+   "bytes": "d978d608470d",
+   "mask": "ffffffffffff",
+   "note": "after the step: EXX / LD A,B; not patched"
+  },
+  {
+   "name": "local.window.rows",
+   "kind": "value",
+   "value": "0x8217",
+   "note": "rows of the window that fades (columns: 0x8218, always 32)"
+  },
+  {
+   "name": "local.fade.copy",
+   "addr": "0xA230",
+   "bytes": "21005e110058",
+   "mask": "ffffffffffff",
+   "note": "the colours of a step to the screen; not patched"
+  },
+  {
+   "name": "local.fade.end",
+   "addr": "0xA1C2",
+   "bytes": "0610cd49a0c357a2",
+   "mask": "ffffffffffffffff",
+   "note": "LD B,16 / CALL 0xA049 / JP: all colours are 0 now; patched: JP e_hide"
+  },
+  {
+   "name": "local.end.clear",
+   "addr": "0x8F8F",
+   "bytes": "cd43a1dd2151",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA143 at the end of the level: the picture fades with its figures; not patched itself"
+  },
+  {
+   "name": "local.hiscore.clear",
+   "addr": "0x919C",
+   "bytes": "cd43a1dd211a",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA143 before the high score page: the picture fades with its figures; not patched itself"
+  },
+  {
+   "name": "local.fade.rest",
+   "addr": "0xA1C7",
+   "bytes": "c357a2cd1ba2",
+   "mask": "ffffffffffff",
+   "note": "JP 0xA257 after the 16 waits; not patched"
+  },
+  {
+   "name": "local.text.printer",
+   "addr": "0xA291",
+   "bytes": "dd7e01321382e61f",
+   "mask": "ffffffffffffffff",
+   "note": "prints a list of 16 x 8 letters; not patched"
+  },
+  {
+   "name": "local.over.call",
+   "addr": "0x8F5A",
+   "bytes": "cd91a2cdb9a0",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA291 with the GAME OVER box; patched: CALL e_box"
+  },
+  {
+   "name": "local.over.start",
+   "addr": "0x8F56",
+   "bytes": "dd212c86",
+   "mask": "ffffffff",
+   "note": "LD IX,the box: the game is over; not patched"
+  },
+  {
+   "name": "local.over.text",
+   "addr": "0x862C",
+   "bytes": "0a0b462525252525a50a0c462547414d",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the GAME OVER box: column, row, colour, letters",
+   "kind": "data"
+  },
+  {
+   "name": "local.quit.start",
+   "addr": "0x8E48",
+   "bytes": "310082fb3e01",
+   "mask": "ffffffffffff",
+   "note": "the title page; also where CAPS SHIFT with SPACE goes; not patched"
+  },
+  {
+   "name": "local.pictures.right",
+   "addr": "0x8CD5",
+   "bytes": "e89ceb9cf69c019d0c9d179d1b9d1f9d",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "pointers to 33 pictures facing right, then the same moved 4 pixels",
+   "kind": "data"
+  },
+  {
+   "name": "local.pictures.left",
+   "addr": "0x8D59",
+   "bytes": "e89cf89d039e0e9e199e249e289e2c9e",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the same facing left",
+   "kind": "data"
+  },
+  {
+   "name": "local.tiles.pixels",
+   "addr": "0xB100",
+   "bytes": "00000002a002a003c003c600c6000300",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the figures' tiles: eight pages of pixels, then a page of colours",
+   "kind": "data"
+  },
+  {
+   "name": "local.tiles.moved",
+   "addr": "0xBA00",
+   "bytes": "0000002a2a003c00000c60000c600030",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the same moved 4 pixels",
+   "kind": "data"
+  },
+  {
+   "name": "local.tiles.hero",
+   "addr": "0xB101",
+   "bytes": "000002a002a003c003c600c60003000f",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the hero's first tiles, one line of each",
+   "kind": "data"
+  },
+  {
+   "name": "local.records",
+   "kind": "value",
+   "value": "0x823C",
+   "note": "nine records of 23 bytes: +0 bit 7 in use, bit 3 faces left; +1 x, +2 y, +6 picture"
+  },
+  {
+   "name": "local.pickup.colour",
+   "kind": "value",
+   "value": "0xB960",
+   "note": "the colour byte of the pick-ups' tiles, changed by 0x94EA"
+  },
+  {
+   "name": "local.list.first",
+   "kind": "value",
+   "value": "0xDC00",
+   "note": "the tile list: rows of 32 tile addresses"
+  },
+  {
+   "name": "local.list.end",
+   "kind": "value",
+   "value": "0xDFFC",
+   "note": "its end"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x6100",
+   "note": "the start-up tail: 0x6100-0x7FF7 is blank and never read, written or run in the whole recording"
+  }
+ ]
+}

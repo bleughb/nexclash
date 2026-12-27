@@ -4,7 +4,7 @@
 ; The game draws everything as line art on the shown screen and finds crashes and hits by reading those pixels, so every
 ; write and every test stays. Where each figure is, its angle and whether it is shown are in memory at a few moments; the
 ; hooks read that and set 49 sprites that cover the line art exactly (solid inside, 1-pixel outline). They write nothing in
-; the game's memory and give back every register, the flags and R.
+; the game's memory and give back every register, the flags and R. The Kempston part (h_keys, h_poll, h_start) is apart from that.
 ;   t_pass    after the frame's wait, before the beam reaches the play area: all sprites
 ;   t_copy    the land is about to move by a cell (two frames of copying at any beam place, the line ship moving with it): waits
 ;             until the beam has left the play area, then the game copies, erases and draws at 28 MHz
@@ -92,6 +92,18 @@ t_wiped: push hl                ; the wipe's caller goes here
 t_hit:  ld (ix+0),0
         TRAMP h_hit
         ret
+; Kempston, our addition. t_keys: in place of the game's key read, called there only while K has chosen it (`choose`)
+t_keys: call SITE_LOCAL_KEY_READ
+        TRAMP h_keys
+        ret
+t_poll: TRAMP h_poll            ; A = the last key, as the displaced load, or what h_poll makes of it
+        ret
+t_start: TRAMP h_start
+        ret
+t_menu: call SITE_LOCAL_PRINT   ; the key screen's last line, then ours, by the game's own printer
+        ld hl,menu_line
+        jp SITE_LOCAL_PRINT
+menu_line: db 0x16,18,10,"K...KEMPSTON",0xFF       ; not-address: AT line, column
 low_end:
 
 ; ==== the hook page, slot 1 =========================================================================================
@@ -246,6 +258,200 @@ h_podded: ENTER
         pop ix
         call speed_out
 .out:   LEAVE 0x74              ; not-address: 1 - 7 - 6
+
+; ==== Kempston: our addition, the game has none =====================================================================
+; Chosen by K on the key screen and turned on and off by K on the high score page. Only then does the game's key read (one
+; CALL) go through t_keys: for a keyboard player that code is the game's own, and port 0x1F is never read.
+
+; behind the game's key read: a direction or button held clears the game's own flag of that key, as the key does
+h_keys: ENTER
+        ld a,1
+        ld (V_FIRE),a           ; fire held at the game's end does not start the next one
+        call stick
+        ld hl,SITE_LOCAL_KEYS_NOW       ; thrust, left, right, shield, fire: 0 = held
+        ld c,a
+        and 0x28                ; up, button 2
+neg_up: call nz,held
+        inc hl
+        bit 1,c
+neg_left: call nz,held
+        inc hl
+        bit 0,c
+        call nz,held
+        inc hl
+        bit 2,c
+        call nz,held
+        inc hl
+        bit 4,c
+        call nz,held
+        LEAVE 0x74              ; not-address: - 7 - 5: the trampoline's own CALL is one more
+held:   ld (hl),0
+        ret
+
+; A = the joystick: right, left, down, up, fire, button 2 in bits 0-5. Left and right at once is no joystick: nothing held
+stick:  in a,(0x1F)             ; not-address: the Kempston port
+        ld c,a
+        and 3
+        cp 3
+        ld a,c
+.negboth: ret nz
+        xor a
+        ret
+
+; the key screen waits for a key: K chooses the joystick and goes on as N does, N the keys alone
+h_poll: ENTER
+        ld hl,11                ; not-address: the A the trampoline gives back
+        add hl,sp
+        ld a,(SITE_LOCAL_LAST_KEY)
+        ld (hl),a
+        cp 'n'
+        jr z,.keys
+        or 0x20                 ; K with CAPS too
+        cp 'k'
+        jr nz,.out
+        ld (hl),'n'
+        ld a,1
+        call choose
+        jr .out
+.keys:  xor a
+        call choose
+.out:   LEAVE 0x75              ; not-address: 1 - 7 - 5
+
+; the high score page waits for a key, once a frame: K turns the joystick on and off and says so, any other key starts as
+; before, and so does the joystick's fire, pressed there anew
+h_start: ENTER
+        ld hl,SITE_LOCAL_LAST_KEY
+        ld a,(hl)
+        or 0x20                 ; K with CAPS too
+        cp 'k'
+        jr nz,.other
+        ld (hl),0
+        ld a,(V_KDOWN)          ; the same press still, repeated
+        or a
+        jr nz,.other
+        ld a,(V_KEMP)
+        xor 1
+        call choose
+.other: ld a,0xBF               ; not-address: the half row H to ENTER, bit 2 = K
+        in a,(0xFE)
+        cpl
+        and 4
+        ld (V_KDOWN),a
+        ld a,(V_KEMP)
+        or a
+.negport: jr z,.nofire
+        call stick
+        and 0x10
+        ld hl,V_FIRE
+        ld b,(hl)
+        ld (hl),a
+        jr z,.nofire
+        inc b
+        djnz .nofire            ; held since before
+        ld a,' '
+        ld (SITE_LOCAL_LAST_KEY),a
+.nofire: ld hl,11               ; not-address: as h_poll
+        add hl,sp
+        ld a,(SITE_LOCAL_LAST_KEY)
+        ld (hl),a
+        or a
+        call z,page_line
+        LEAVE 0x75              ; not-address: 1 - 7 - 5
+
+; the line on the high score page, in the page's own letters and colour, straight on the screen: the ROM's print variables stay
+page_line: ld b,PAGE_LEN
+        ld hl,PAGE_CELLS
+.a:     ld (hl),0x46            ; not-address: bright yellow, as the page
+        inc l
+        djnz .a
+        ld a,(V_KEMP)
+        or a
+        ld de,page_off
+        jr z,.d
+        ld de,page_on
+.d:     ld hl,PAGE_AT
+        ld b,PAGE_LEN
+.c:     push bc
+        push hl
+        ld a,(de)
+        inc de
+        push de
+        ex de,hl
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld bc,SITE_LOCAL_LETTERS
+        add hl,bc
+        ld b,8
+.r:     ld a,(hl)
+        ld (de),a
+        inc hl
+        inc d
+        djnz .r
+        pop de
+        pop hl
+        pop bc
+        inc l
+        djnz .c
+        ret
+page_off: db "k`kempston`off"
+PAGE_LEN EQU $ - page_off
+page_on: db "k`kempston`on`"
+PAGE_AT EQU HW_SCREEN + 0x1000 + 3*32 + 10      ; not-address: line 19, column 10
+PAGE_CELLS EQU HW_ATTR + 19*32 + 10             ; not-address
+
+; A = 1: Kempston on, 0: off. The connectors' mode (NR 0x05) goes with it, 60 Hz and scandoubler as they are: both to the mode
+; that answers on port 0x1F, so a joystick set to other keys (the option `Joystick: keys` too) presses none meanwhile, and
+; a Mega Drive pad stays one. AF, BC, HL lost
+choose: ld hl,V_KEMP
+        cp (hl)
+        ret z
+        ld (hl),a
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,5                  ; not-address: NR 0x05, joystick modes
+        out (c),a
+        inc b
+        in a,(c)
+        ld l,a
+        and 0x05                ; not-address: 60 Hz, scandoubler
+        ld h,a
+        ld a,(V_KEMP)
+        or a
+        jr z,.off
+        ld a,l
+        ld (V_MODES),a
+        ld a,h
+        or 0x50                 ; not-address: 001 and 001
+        ld h,a
+        ld a,l                  ; 101 and 110, a pad: 101
+        and 0xC8
+        cp 0x48
+        jr z,.pad1
+        cp 0x88
+        jr nz,.two
+.pad1:  set 3,h
+.two:   ld a,l
+        and 0x32
+        cp 0x12
+        jr z,.pad2
+        cp 0x22
+        jr nz,.on
+.pad2:  set 1,h
+.on:    out (c),h
+        ld hl,t_keys
+        jr .site
+.off:   ld a,(V_MODES)
+        and 0xFA                ; not-address: both connectors' bits
+        or h
+        out (c),a
+        ld hl,SITE_LOCAL_KEY_READ
+.site:  ld (SITE_LOCAL_KEY_CALL + 1),hl
+        ld a,1
+        ld (V_FIRE),a
+        ld (V_KDOWN),a
+        ret
 
 ; the sprite of the ship's shot in work
 own_now: ld ix,(SITE_LOCAL_OWN_RECORD)
@@ -577,7 +783,8 @@ T_WIPE_FREE EQU 524             ; not-address
         out (0x57),a            ; not-address: the sprite attribute port
         ENDM
 ; shield, pod, ship: sprites 0-11
-figures: ld bc,HW_PORT_SPRITE_SLOT
+figures: call ink
+        ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld de,(SITE_LOCAL_MID)  ; E = y up, D = x
@@ -593,6 +800,9 @@ figures: ld bc,HW_PORT_SPRITE_SLOT
         ld a,(SITE_LOCAL_SHIELD_KEY)
         or a
         jr nz,.noring
+        ld a,(SITE_LOCAL_SHIELD_TURN)   ; the game draws it every second pass: 1, this is the one
+        or a
+.negturn: jr z,.noring
         ld a,(SITE_LOCAL_ANGLE)
         ld l,a
         ld h,0
@@ -646,6 +856,31 @@ figures: ld bc,HW_PORT_SPRITE_SLOT
         ld e,C_SHIP
 
         jr quad
+
+; the lines of ship, pod, shield and own shots have the colour of this level's sky cells, as the original draws them: from the
+; game's own byte, written when it changes. AF, BC, DE, HL lost
+ink:    ld a,(SITE_LOCAL_SKY_COLOUR)
+        and 7
+        ld hl,V_INK
+        cp (hl)
+        ret z
+        ld (hl),a
+        ld e,a
+        ld d,0
+        ld hl,inks
+        add hl,de
+        ld c,(hl)
+        ld a,1                  ; not-address: entry 1 of the first four figure types
+        ld b,4
+.k:     nextreg 0x40,a
+        ld l,a
+        ld a,c
+        nextreg 0x41,a
+        ld a,l
+        add a,16
+        djnz .k
+        ret
+inks:   db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6     ; the Spectrum's colours, not bright
 
 ; B, C = the pod's middle. AF, DE, HL lost
 pod_place: ld de,(SITE_LOCAL_MID)
@@ -1065,6 +1300,11 @@ V_SEEN  EQU 0x3F14              ; not-address: the enemy shot in work was in the
 V_SLOT  EQU 0x3F15              ; not-address: the sprite being written
 V_PODON EQU 0x3F1A              ; not-address: the pod is on the screen
 V_EDGE  EQU 0x3F19              ; not-address: what V_SHOWN gets: 1, or 2 for an arm on the edge
+V_KEMP  EQU 0x3F1C              ; not-address: Kempston is chosen
+V_FIRE  EQU 0x3F1D              ; not-address: its fire was held at the last look
+V_KDOWN EQU 0x3F1E              ; not-address: the K key was held at the last look
+V_MODES EQU 0x3F1F              ; not-address: NR 0x05 before it was chosen
+V_INK   EQU 0x3F1B              ; not-address: the colour the figures have now, 0-7
 V_DO    EQU 0x3F16              ; not-address: JP to what `walk` does with each record
 V_SHOWN EQU 0x3E00              ; not-address: a byte a sprite number: the shot is shown
 V_RET   EQU 0x3F12              ; not-address: the wipe's caller
@@ -1121,10 +1361,10 @@ up:     ld hl,0x6000            ; not-address: memory slot 3, setup only
         db 0,body,0x00,0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0xE0,0x1C,0x1F,0xFC,0xFF
         ENDM
 palette:
-        TYPE 0xB6               ; ship (the player): dark white
-        TYPE 0xFC               ; pod: bright yellow
-        TYPE 0x1F               ; shield: bright cyan
-        TYPE 0xFF               ; own shots: bright white
+        TYPE 0xB4               ; ship (the player): the first level's yellow; `ink` gives these four each level's colour
+        TYPE 0xB4               ; pod
+        TYPE 0xB4               ; shield
+        TYPE 0xB4               ; own shots
         TYPE 0xE0               ; enemy shots: bright red
 setup_end:
 

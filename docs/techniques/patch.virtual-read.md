@@ -19,7 +19,7 @@
             "cross": ["the painter whose screen write was removed writes the hidden copy instead, every other writer of those cells writes both",
                       "hlib_vread runs with the game's memory map in: hook pages mapped out first"]},
   "owns": {"memory": "param", "hook_state": ["HLIB_V_VREAD"]},
-  "examples": ["metabolis", "incredible_shrinking_fireman-add-GPT6_ASTRA", "dizzy1", "treasure_island_dizzy", "heartland"],
+  "examples": ["metabolis", "dizzy1", "treasure_island_dizzy", "heartland"],
   "sources": ["asm/lib/hlib_vread.asm + nexclash/hooklib.py (the shared library)"]
 }
 ```

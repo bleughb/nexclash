@@ -9,7 +9,10 @@ Model, the same for both runs: Z80 T-states from SkoolKit's simulator; the frame
 The .nex is booted by the Next model (nextboot.boot) to the snapshot's PC and then runs on with every Z80N instruction
 (z80n.install); time advances by the NR 7 CPU speed in force at each instruction (3.5 / 7 / 14 / 28 MHz: 8 / 4 / 2 / 1
 master cycles a T), so a hook that switches to 28 MHz costs an eighth. NR 0x1E / 0x1F read the modelled beam.
-Not modelled: memory contention (none in either run), the Next's 28 MHz wait states, DMA transfer time (a build that
+Memory waits: measure() runs both sides on sk.contended_simulator (the 48K's in the original, the Next's own rule in the build: 3.5 MHz, pages 10
+and 11, NextReg 8 bit 6 = 0); other callers of run() get them by passing such a simulator. `--time ADDR` gives what one routine of
+the original (48K or 128K) takes with and without waits: the figure a pad or a pace window is sized with.
+Not modelled: the Next's 28 MHz wait states, DMA transfer time (a build that
 starts the DMA is reported unmeasured), 128K snapshots (refused: the emulator meter measures them; the dry run
 runs a 128K original for its pass counts only, original_sim allow128).
 
@@ -146,10 +149,10 @@ class Paging128:
             self.value = value
 
 
-def original_sim(z80, allow128=False):
+def original_sim(z80, allow128=False, contended=False):
     """The original snapshot in SkoolKit's simulator. 128K: refused for a pace ratio (its 70,908 T frame and contention are
     not modelled: the emulator meter measures it); allow128 runs it with its 7FFD paging on run()'s 48K frame, for game
-    progress only (the dry run's pass counts, the look's before pictures)."""
+    progress only (the dry run's pass counts, the look's before pictures). contended: a 48K's memory waits on run()'s clock."""
     from skoolkit.simulator import Simulator
     from skoolkit.simutils import from_snapshot
     snap = snapshot_of(z80)
@@ -160,31 +163,16 @@ def original_sim(z80, allow128=False):
         sim = from_snapshot(Simulator, snap)
         sim.set_tracer(Paging128(sim.memory, snap.out7ffd))
         return sim, snap
+    if contended:
+        from .sk import contended_simulator
+        Simulator = contended_simulator()
     return from_snapshot(Simulator, snap), snap
 
 
-def converted_sim(nex, pc, tail=True):
-    """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed."""
-    from . import nextboot, z80n
-    made, base = [], nextboot._rw_simulator
-
-    def capture():                                  # boot() keeps its simulator to itself: keep the one it makes
-        cls = base()
-
-        class Kept(cls):
-            def __init__(self, *a, **k):
-                cls.__init__(self, *a, **k)
-                made.append(self)
-        return Kept
-    nextboot._rw_simulator = capture
-    try:
-        st = nextboot.boot(nex, pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex) if tail else None)
-    finally:
-        nextboot._rw_simulator = base
-    sim = made[-1]
-    keep = (sim.after_ED[0x91], sim.after_ED[0x92])            # boot()'s NEXTREG: MMU and paging
-    z80n.install(sim, None, strict=False)
-    sim.after_ED[0x91], sim.after_ED[0x92] = keep
+def converted_sim(nex, pc, tail=True, sysrom=None, contended=False):
+    """nextboot.booted_sim(), with the writes and interrupts a ROM swallows noted (watch_rom)."""
+    from . import nextboot
+    sim, st = nextboot.booted_sim(nex, pc, tail, sysrom, contended)
     watch_rom(sim, st)
     return sim, st
 
@@ -197,7 +185,10 @@ def watch_rom(sim, st):
     A hook in the alternate ROM that keeps a variable beside itself never changes it on the machine; a verifier whose area is RAM
     passes it (Fist II: R, a speed and the time account wrong). A write of the byte that is there already changes nothing, what the
     game's own code writes there is the original's, and below 0x2000 only the build's own bytes count: a hook that does the game's drawing also
-    does its writes through a null pointer (Bubble Bobble, 0x0002-0x0015). With Layer 2 write-over on (port 0x123B) the write goes to Layer 2 (Elite)."""
+    does its writes through a null pointer (Bubble Bobble, 0x0002-0x0015). And every interrupt whose routine in NextZXOS's ROM
+    calls 0x386E while something else stands there, {('interrupt', page in slot 1): (times, where it came)}: a page of the build (Marsport 1.0), or 0xFF, an
+    alternate ROM filled from the Next's own with other bytes there (Match Day 1.0: a hang from the start). Sinclair's routine does not leave slot 0. The
+    first is seen on either ROM, the second only with NextZXOS's ($NEXCLASH_NEXT_ROM). With Layer 2 write-over on (port 0x123B) the write goes to Layer 2 (Elite)."""
     own, hook, R, mem, got = game_page(st), default_hook_code(), sim.registers, sim.memory, {}
     mine = lambda a: a >= 0x2000 or hook(a, st)                # noqa: E731
 
@@ -205,17 +196,57 @@ def watch_rom(sim, st):
         pc = R[24]
         if len(got) < ROM_WRITES and not st.get('l2_over') and (pc, a) not in got and (hook(pc, st) if pc < 0x4000 else not own(pc)) and mine(a) and mem[a] != v:
             got[(pc, a)] = (v, mem[a])
+    from . import z80tonex
     st['rom_writes'], st['on_lost'] = got, lost
+    call, (keys, jump) = sim.opcodes[0xCD], z80tonex.ROM3_KEYS
+
+    def called():
+        # the interrupt routine's CALL at 0x004A: NextZXOS's goes to 0x386E (JP 0x02BF there). With the Next's own ROM in slot 0 a page of the build
+        # in slot 1 stands in its way; an alternate ROM filled from the Next's own has the same CALL, and hooks or nothing there (Match Day 1.0)
+        # A page that holds the same JP is as good as the ROM .
+        if R[24] == 0x004A and st['mmu'][0] == 0xFF and (st['mmu'][1] != 0xFF and not st['nr'].get(0x8C, 0) & 0x80 or mem[0x4B] | mem[0x4C] << 8 == keys) and (
+                bytes(mem[keys + i] for i in range(3)) != jump):
+            key = ('interrupt', st['mmu'][1])
+            sp = R[12] + 8                                     # AF, HL, BC and DE lie above the return address
+            n, at = got.get(key, (0, mem[sp & 0xFFFF] | mem[(sp + 1) & 0xFFFF] << 8))
+            got[key] = n + 1, at
+        call()
+    sim.opcodes[0xCD] = called
     return got
+
+
+def note_pages(st, at, before, now):
+    """An interrupt came at `at`, inside a hook, and is over: the pages it changed are noted in st['rom_writes'], {('pages', slot): (times, at, page
+    before, page now)}. The hook runs on in another page, or on the ROM. A game's own routine that writes port 0x7FFD does that on the Next: the write
+    puts the ROM back into slots 0 and 1 and the paged bank into 6 and 7 (Thunderbirds 1.0; its music lies in another bank)."""
+    for k, (a, b) in enumerate(zip(before, now)):
+        if a != b:
+            n, *first = st['rom_writes'].get(('pages', k), (0, at, a, b))
+            st['rom_writes'][('pages', k)] = (n + 1, *first)
 
 
 def rom_writes_text(got):
     """One line for watch_rom()'s notes, None for none."""
     if not got:
         return None
+    turned = sorted((k[1],) + v for k, v in got.items() if k[0] == 'pages')
+    if turned:
+        slot, n, at, was, now = turned[0]
+        rest = rom_writes_text({k: v for k, v in got.items() if k[0] != 'pages'})
+        return ('an interrupt inside a hook changes the hook\'s pages: slot %d had page %d and has %s when it returns (%d times, first at 0x%04X): the game\'s routine writes port 0x7FFD, '
+                'which sets slots 0, 1, 6 and 7 on the machine (put the page back when the routine returns, keep the hooks out of these slots, or interrupts off for a short hook)' % (
+                    slot, was, 'the ROM' if now == 0xFF else 'page %d' % now, n, at)) + ('; ' + rest if rest else '')
+    ints = sorted((page, n, at) for (what, page), (n, at) in got.items() if what == 'interrupt')
+    got = {k: v for k, v in got.items() if k[0] != 'interrupt'}
+    text = ints and ('an interrupt runs the ROM\'s routine while %s (%d times, first at 0x%04X): NextZXOS\'s ROM calls 0x386E there, a crash on '
+                     'the machine (bring Sinclair\'s ROM: patch.altrom, or keep interrupts off while a page is there)' % (
+                         'the build\'s page %d stands in slot 1' % ints[0][0] if ints[0][0] != 0xFF else 'the build\'s own ROM has no such routine at 0x386E',
+                         sum(n for _, n, _ in ints), ints[0][2]))
+    if not got:
+        return text or None
     at = sorted({a for _, a in got})
     (pc, a), (v, was) = sorted(got.items())[0]
-    return ('a hook writes into ROM, the write is lost on the machine: %d address(es) from 0x%04X to 0x%04X, first by the hook code at 0x%04X: 0x%02X to '
+    return (text + '; ' if text else '') + ('a hook writes into ROM, the write is lost on the machine: %d address(es) from 0x%04X to 0x%04X, first by the hook code at 0x%04X: 0x%02X to '
             '0x%04X, which stays 0x%02X (keep a hook\'s variables in RAM: a page of its own or the game\'s free bytes)' % (len(at), at[0], at[-1], pc, v, a, was))
 
 
@@ -300,11 +331,15 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     counts, hooks = collections.Counter(), {}
     nr = st['nr'] if st is not None else {}
     mmu = st['mmu'] if st is not None else None
+    ula = sim if hasattr(sim, 'waits') else None                   # sk.contended_simulator: the ULA's waits go on the clock
+    if ula is not None:
+        ula.mmu = mmu
     own = game_page(st)
     if hook_code is None:
         hook_code = default_hook_code()
     busy = idle = 0
     inside, was_hook, was_ret = None, False, False                 # [entry, sp at entry]; the last instruction was hook code
+    cut = []                                                       # interrupts taken inside a hook: (return address, SP, the pages, where)
     frame, next_int, total = 0, frame_c, warm + frames
     nxt = [next_int]
     eds = sim.after_ED
@@ -322,6 +357,9 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     try:
         while frame < total:
             pc = R[24]
+            if cut and pc == cut[-1][0] and R[12] == cut[-1][1]:            # the interrupt that came inside a hook is over
+                _, _, before, at = cut.pop()
+                note_pages(st, at, before, mmu)
             if frame == warm and warm:
                 counts.clear(); hooks.clear(); busy = idle = 0
                 warm = 0
@@ -340,9 +378,13 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 R[24] = (pc + 1) % 65536
             else:
                 t0 = R[25]
+                if ula is not None:
+                    ula.waits, ula.clock = 0, 0 if nr.get(7, 0) & 3 or nr.get(8, 0) & 0x40 else cyc[0] // 8 % FRAME_T
                 ops[mem[pc]]()
                 sp = nr.get(7, 0) & 3
                 dc = (R[25] - t0) * MULT[sp]
+                if ula is not None:
+                    dc += ula.waits * 8
                 cyc[0] += dc
                 busy += dc
                 if in_hook:                                     # setdefault: a hook may span the warm-up's end,
@@ -356,6 +398,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 ports.hold(held(frame))
                 if on_frame is not None and on_frame(frame, counts):
                     total = frame
+                if R[26] and in_hook and 'rom_writes' in st:
+                    cut[:] = [c for c in cut if c[1] > R[12]] + [(R[24], R[12], list(mmu), R[24])]
                 if R[26] and cyc[0] < start + INT_T * 8:
                     sim.accept_interrupt(R, mem, pc)
                     cyc[0] += (13 if R[27] != 2 else 19) * 8
@@ -364,6 +408,51 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     finally:
         eds[0x57], eds[0x5F] = kept[0x57], kept[0x5F]
     return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': ports.dma, 'frames': frames}
+
+
+def first_use(sim, addrs, frames, keys=(), phase=0):
+    """The ORIGINAL run free (sim: original_sim; keys: a schedule) for up to `frames` frames:
+    {address: ('runs' | 'reads', frame)} for those of addrs it runs or reads before it writes them. It ends with the first
+    frame that shows one (one is enough)."""
+    left, used, frame = set(addrs), {}, [0]
+    base = type(sim.memory)
+
+    class Watched(base):
+        def __getitem__(self, a):
+            if a.__class__ is int and a in left:
+                left.discard(a)
+                used[a] = ('runs' if a == sim.registers[24] else 'reads', frame[0])
+            return base.__getitem__(self, a)
+
+        def __setitem__(self, a, v):
+            if a.__class__ is int:
+                left.discard(a)
+            base.__setitem__(self, a, v)
+
+    if base is list:
+        sim.memory = Watched(sim.memory)
+        sim.create_opcodes()                # the opcodes hold the memory they were made with
+    else:
+        sim.memory.__class__ = Watched      # a 128K machine's paged memory
+
+    def end(f, _counts):
+        frame[0] = f + 1
+        return bool(used) or not left
+    run(sim, frames, keys=keys, phase=phase, on_frame=end)
+    return used
+
+
+def first_use_selfcheck():
+    """A made-up program: it reads one byte before writing it, writes another first, and calls into a third."""
+    from skoolkit.simulator import Simulator
+    mem = [0] * 65536
+    code = bytes((0x3A, 0x10, 0x5B, 0x32, 0x11, 0x5B, 0x3A, 0x11, 0x5B, 0xCD, 0x20, 0x5B, 0x18, 0xFE))
+    mem[0x8000:0x8000 + len(code)] = code
+    mem[0x5B20] = 0xC9
+    sim = Simulator(mem, {'PC': 0x8000, 'SP': 0xF000}, {'iff': 0})
+    got = first_use(sim, (0x5B10, 0x5B11, 0x5B20, 0x5B30), 2)
+    want = {0x5B10: ('reads', 0), 0x5B20: ('runs', 0)}
+    return [] if got == want else ['first_use self-check: %r, expected %r' % (got, want)]
 
 
 def patched_sites(sites, snap, st):
@@ -398,7 +487,7 @@ def start_keys(text, gap=35, hold=5, first=5):
     return '; '.join('%d-%d:%s' % (first + i * gap, first + i * gap + hold - 1, '+'.join(k.split())) for i, k in enumerate(keys))
 
 
-def first_pass(z80, cands, sched, phase, cap=None):
+def first_pass(z80, cands, sched, phase, cap=None, contended=False):
     """The frame of the original's first pass of any candidate under this schedule (A225: the pace window starts there, so an
     intro or demo longer than the window is not counted as 0 passes); 0 when one runs in the first frame, None when none runs
     in `cap` frames (the window then starts at frame 0, as before, and the report says not measured)."""
@@ -410,16 +499,16 @@ def first_pass(z80, cands, sched, phase, cap=None):
         if any(counts.get(c) for c in cands):
             got.append(f - 1)                       # counts so far ran in frame f - 1 (on_frame comes at a frame's end)
             return True
-    run(original_sim(z80)[0], cap, cands, sched, phase=phase, on_frame=seen)
+    run(original_sim(z80, contended=contended)[0], cap, cands, sched, phase=phase, on_frame=seen)
     return got[0] if got else None
 
 
 def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms=None, start=''):
     """-> report dict. keysets: key lists; None = the default held keys (KEYS). start: start_keys() text, pressed the
     same frames in both runs; held keys begin when it ends."""
-    osim0, snap = original_sim(z80)
+    _, snap = original_sim(z80)
     phase = snap.tstates
-    sim0, st0 = converted_sim(nex, snap.pc)
+    sim0, st0 = converted_sim(nex, snap.pc, contended=True)
     found = patched_sites(sites, snap, st0)
     names = {a: n for a, n in found}
     cands = [at] if at is not None else [a for a, _ in found]
@@ -431,13 +520,19 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     for keys in keysets:
         keys = default_held(keys) if keys is None else held_keys(keys) or []
         sched = schedule(start, keys, after)
-        lead = first_pass(z80, cands, sched, phase)
+        plain = first_pass(z80, cands, sched, phase)
+        for waits in (True, False):                        # start keys that miss their menu on the slower machine: both sides without waits, and said
+            lead = plain and first_pass(z80, cands, sched, phase, cap=plain * 3 // 2 + 600, contended=True) if waits else plain
+            if waits and lead is None:
+                continue
+            o = run(original_sim(z80, contended=waits)[0], frames, cands, sched, phase=phase, warm=lead or 0)
+            if any(o['counts'].values()):
+                break
         res.setdefault('lead', []).append(lead)
-        o = run(original_sim(z80)[0], frames, cands, sched, phase=phase, warm=lead or 0)
-        if res['runs']:
-            sim0, st0 = converted_sim(nex, snap.pc)
+        if res['runs'] or not waits:
+            sim0, st0 = converted_sim(nex, snap.pc, contended=waits)
         c = run(sim0, frames, cands, sched, st=st0, phase=phase, warm=lead or 0)
-        res['runs'].append({'keys': keys, 'orig': o, 'conv': c})
+        res['runs'].append({'keys': keys, 'orig': o, 'conv': c, 'waits': waits})
     o0 = res['runs'][0]['orig']['counts']
     p = at if at is not None else pick_pass(cands, o0, frames)
     res['pass'] = p
@@ -445,9 +540,124 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     return res
 
 
+def own_loops(mem, sites, ran, at=None):
+    """The loops of a game with a HALT of their own that reach a hooked site and are not the loop of the pass address `at`: scenes, messages, a
+    second game part. The pace is measured on one loop only; a hook's time can cost such a scene its pace unseen (La Corona Encantada: the pass at 1.00,
+    a talking scene at 0.91). Read from the code (nexclash/codescan.py), not run: the sites' own code backwards over every CALL and JP to it.
+    mem: 64K of the original; sites: hooked addresses; ran: 64K flags of what the recording ran (loopcheck.ran_flags of the survey): code
+    it never reached is not listed, and data that looks like code neither. -> [(loop's first address, its HALT, the hooked site it reaches)]"""
+    from . import codescan as cs
+    body, target = {}, {}
+
+    def walk(e):                                           # the routine's instructions that ran: falling through and by its jumps
+        got, todo = {}, [e]
+        while todo and len(got) < 400:
+            a = todo.pop() & 0xFFFF
+            if a in got or a < 0x4000 or not ran[a]:
+                continue
+            got[a] = b = bytes(mem[a + i & 0xFFFF] for i in range(cs.length(mem, a)))
+            t = cs._jump(mem, a, b[0])
+            todo += [] if t is None else [t]
+            if b[0] not in (0xC9, 0x18, 0xC3, 0xE9) and b not in (b'\xED\x45', b'\xED\x4D', b'\xDD\xE9', b'\xFD\xE9'):
+                todo.append(a + len(b))
+        return got
+
+    def of(e):                                             # one routine: {address: bytes}, every CALL target in it
+        if e not in body:
+            body[e] = walk(e)
+            target[e] = {b[1] | b[2] << 8 for b in body[e].values() if len(b) == 3 and (b[0] == 0xCD or b[0] & 0xC7 == 0xC4)}
+        return body[e]
+    entries = {mem[a + 1] | mem[a + 2] << 8 for a in range(0x4000, 0xFFFD) if mem[a] in (0xCD, 0xC3) or mem[a] & 0xC7 == 0xC4}
+    entries = {e for e in entries if e >= 0x4000 and ran[e]}
+    draws, halts = {}, {}                                  # entry: the hooked site it runs into; entry: the HALT it runs into
+    for e in entries:
+        for a, b in of(e).items():
+            if a in sites and at != a:
+                draws.setdefault(e, a)
+            if b == b'\x76':
+                halts.setdefault(e, a)
+    for kind in (draws, halts):
+        for _ in range(4):                                 # four calls deep
+            more = {e: next(kind[t] for t in target[e] if t in kind) for e in entries if e not in kind and any(t in kind for t in target[e])}
+            if not more:
+                break
+            kind.update(more)
+    out = {}                                               # by HALT: loops that share one wait are one scene
+    for e in sorted(entries):
+        code = body[e]
+        for a, b in code.items():                          # a jump back closes a loop
+            t = cs._jump(mem, a, b[0])
+            if t is None or t > a or t not in code:
+                continue
+            inside = {x: y for x, y in code.items() if t <= x <= a}
+            calls = [y[1] | y[2] << 8 for x, y in sorted(inside.items()) if len(y) == 3 and (y[0] == 0xCD or y[0] & 0xC7 == 0xC4)]
+            draw = next((x for x in inside if x in sites and x != at), None) or next((draws[c] for c in calls if c in draws), None)
+            halt = next((x for x, y in inside.items() if y == b'\x76'), None) or next((halts[c] for c in calls if c in halts), None)
+            main = at is not None and (at in inside or any(at in of(c) or at == c for c in calls if c >= 0x4000))
+            if draw and halt and not main:
+                out.setdefault(halt, (t, halt, draw))
+    return sorted(out.values())
+
+
+LOOP_KEY = 'Pace loop'
+
+
+def loops_open(mem, sites, ran, at, notes):
+    """The line that asks for the pace of every other loop (own_loops), or None: each needs `- Pace loop: 0x924E: 0.9871 <how measured>` (the
+    HALT's address; the figure is held to PACE_MIN) or `- Pace loop: 0x924E: not measured: <why its pace cannot suffer>` in the notes."""
+    said = {int(m.group(1), 16): m.group(2).strip() for m in re.finditer(r'(?mi)^\s*[-*]\s*%s:\s*0x([0-9a-f]{4})\s*:\s*(.+)$' % LOOP_KEY, notes or '')}
+    ask = []
+    for loop, halt, site in own_loops(mem, sites, ran, at):
+        text = said.get(halt, '')
+        m = re.match(r'(\d\.\d+)\s+\S', text)
+        if m and float(m.group(1)) < PACE_MIN:
+            return 'pace: the loop with its HALT at 0x%04X runs at %s of the original, below the %.2f minimum: make its hooks faster' % (halt, m.group(1), PACE_MIN)
+        if not m and not (text.lower().startswith('not measured:') and len(text.split()) >= 6):
+            ask.append('0x%04X (loop at 0x%04X, draws through the hook at 0x%04X)' % (halt, loop, site))
+    return ask and ('pace: measured on the loop of the pass address only; the recording also ran %d loop(s) with a HALT of their own that draw through a hook: %s. '
+                    'Measure each (`python -m nexclash.looppace` works all of them out from the recording; or `python -m nexclash.pace` with an address in that loop as the probe and start keys that lead there), then write `- %s: 0xHALT: '
+                    '0.9871 <how>`, or `- %s: 0xHALT: not measured: <why its pace cannot suffer>`' % (len(ask), '; '.join(ask), LOOP_KEY, LOOP_KEY)) or None
+
+
 HOOK_PAGE = 25               # the selfchecks' hook state page (any page that is not the game's)
 DRY_FRAMES = 600             # frames after the start keys the dry run watches
 DRY_EVERY = 8               # the pass must run at least once every this many frames on average, and in the last quarter
+
+
+def routine_times(z80, entry, start='', keys=(), calls=6, phases=8, frames=LEAD_CAP):
+    """T of the original's routine at `entry` (left by a RET): [(plain T, [T with memory waits at each of `phases` places of the beam])] for its first
+    `calls` calls under these keys, interrupts off. 48K and 128K: SkoolKit's own CMIOSimulator, the 128K with its frame and its odd banks."""
+    import copy
+    from skoolkit.cmiosimulator import CMIOSimulator
+    from skoolkit.simulator import Simulator
+    from .simrun import parse_keys
+    sim, snap = original_sim(z80, allow128=True)
+    R, op, got = sim.registers, sim.memory[entry], []
+    was = sim.opcodes[op]
+
+    def seen():
+        if R[24] == entry and len(got) < calls:
+            got.append((copy.deepcopy(sim.memory), list(R)))
+        was()
+    sim.opcodes[op] = seen
+    after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start_keys(start))] or [0])
+    run(sim, frames, keys=schedule(start_keys(start), list(keys), after), phase=snap.tstates, on_frame=lambda f, c: len(got) >= calls)
+    big = len(sim.memory) == 0x20000
+    frame = 70908 if big else FRAME_T
+
+    def one(cls, mem, regs, at):
+        s = cls(copy.deepcopy(mem), config={'frame_duration': frame, 'int_active': 36 if big else INT_T})
+        s.registers[:len(regs)] = regs
+        q, m = s.registers, s.memory
+        q[25], q[26] = at, 0
+        sp = q[12]
+        ret = m[sp] | m[(sp + 1) & 0xFFFF] << 8
+        while q[24] != ret or q[12] != (sp + 2) & 0xFFFF:
+            if q[25] - at > 20 * frame:
+                raise Refused('0x%04X does not return within 20 frames' % entry)
+            s.opcodes[m[q[24]]]()
+        return q[25] - at
+    return [(one(Simulator, m, g, 0), [one(CMIOSimulator, m, g, frame * k // phases) for k in range(phases)]) for m, g in got]
 
 
 def site_addrs(sites):
@@ -461,13 +671,47 @@ def site_addrs(sites):
     return sorted(set(out))
 
 
-def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES):
+def screen_png(scr):
+    """A 6912-byte ULA screen -> PNG bytes, 512x384. Written here: this file is one of games' dependencies, and the
+    picture tools (looksbs) bring a development-only module with them."""
+    import struct
+    import zlib
+    pal = bytes((255 if i & 8 else 205) * (i >> b & 1) for i in range(16) for b in (1, 2, 0))
+    rows = bytearray()
+    for y in range(192):
+        a = ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2)
+        row = bytearray(1)                                      # filter: none
+        for x in range(32):
+            at, bits = scr[6144 + y // 8 * 32 + x], scr[a + x]
+            for k in range(8):
+                row += bytes([(at >> 3 & 8) | (at & 7 if bits & (0x80 >> k) else at >> 3 & 7)]) * 2
+        rows += row * 2
+
+    def chunk(tag, data):
+        return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 512, 384, 8, 3, 0, 0, 0)) + chunk(b'PLTE', pal)
+            + chunk(b'IDAT', zlib.compress(bytes(rows))) + chunk(b'IEND', b''))
+
+
+def screen_note(sim, folder, who):
+    """The screen the run ended on, saved in folder -> words for the fault line ('' without a folder)."""
+    if not folder:
+        return ''
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, 'dryrun_%s.png' % who)
+    with open(path, 'wb') as f:
+        f.write(screen_png(bytes(sim.memory[0x4000 + i] for i in range(6912))))
+    return '. The screen it ended on: %s' % path
+
+
+def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES, shots=None):
     """The pace inputs tried before any pace or picture check: the start keys, then the held keys (None: KEYS), on the
     original snapshot and, given one, on the build, in the simulator. The pass address (at, else the candidate the original
     ran most while at most once a frame) must run at least once every DRY_EVERY frames from its first pass on (a lead-in
     after the start keys, a demo or a level intro, is not held against it), and in the last quarter. A 128K original runs
     with its paging for the pass counts (original_sim allow128); refused there, the build alone is run.
-    -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot without both."""
+    -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot without both.
+    shots: a folder; a problem then saves and names the screen the run ended on."""
     from .simrun import parse_keys
     lines = []
     try:
@@ -535,7 +779,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         if p is None:
             return ['no candidate site ran at most once a frame and at all in the original %s: write `- Pace pass: 0xADDR`, '
                     'and check `- Pace start:` reaches play' % where], lines
-        probs = judge('original', oc, ofirst, omark)
+        probs = [x + screen_note(osim, shots, 'original') for x in judge('original', oc, ofirst, omark)]
     if nex and not probs:
         bsim, st = converted_sim(nex, snap.pc)
         bc, bfirst, bmark = side(bsim, st, snap.tstates)
@@ -544,7 +788,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
             bad = [b + ' (the original runs it: the build stalls or differs; fix the build)' for b in bad]
         elif bad:
             bad = [b + ' (the original is 128K and not run: the keys or the build)' for b in bad]
-        probs += bad
+        probs += [b + screen_note(bsim, shots, 'build') for b in bad]
     return probs, lines
 
 
@@ -586,10 +830,11 @@ def lines(res):
                                                             if None in (res.get('lead') or ()) else ''))
         return out, None
     lead = [x for x in res.get('lead') or () if x]
-    out.append('Pace: passes of 0x%04X (%s) in %d frames%s%s; the toolkit\'s simulator (no contention, NR 7 speed switches '
+    out.append('Pace: passes of 0x%04X (%s) in %d frames%s%s; the toolkit\'s simulator (%s memory waits, NR 7 speed switches '
                'counted): compare the ratios, not the counts' % (
                    p, res['pass_name'], fr, ' from the original\'s first hooked pass (frame %s)' % '/'.join(map(str, lead))
-                   if lead else '', ', start keys %s' % res['start'] if res.get('start') else ''))
+                   if lead else '', ', start keys %s' % res['start'] if res.get('start') else '',
+                   'with' if all(r.get('waits') for r in res['runs']) else 'WITHOUT the'))
     worst = best = None
     for r in res['runs']:
         o, c = r['orig']['counts'].get(p, 0), r['conv']['counts'].get(p, 0)
@@ -651,7 +896,17 @@ def lines(res):
 def _rom_writes_check():
     """watch_rom() on the boot's own model: a hook in the alternate ROM at 0x0800 that writes 0x2810 while it is ROM is noted;
     not the byte already there, not with a RAM page mapped there, not the game's own code writing there. -> failures"""
+    from . import z80tonex
     import tempfile
+    from . import nextboot
+    if nextboot.next_rom():                              # the cases count on Sinclair's bytes, also in a run that is given the Next's ROM
+        keep, nextboot.NEXT_ROM, env = nextboot.NEXT_ROM, None, os.environ.pop('NEXCLASH_NEXT_ROM', None)
+        try:
+            return _rom_writes_check()
+        finally:
+            nextboot.NEXT_ROM = keep
+            if env is not None:
+                os.environ['NEXCLASH_NEXT_ROM'] = env
     bad, hdr = [], bytearray(512)
     hdr[0:8] = b'NextV1.2'
     hdr[12:16] = bytes((0xF0, 0xBF, 0x00, 0xC0))             # SP 0xBFF0, PC 0xC000
@@ -680,6 +935,68 @@ def _rom_writes_check():
                 bad.append('rom writes, %s: %r, want %r' % (name, st['rom_writes'], want))
         except RuntimeError as e:
             bad.append('rom writes, %s: %s' % (name, e))
+        finally:
+            os.remove(nex)
+    # an interrupt (RST 0x38 does the same) in the ROM's routine: a page of the build in slot 1 and no ROM of its own is noted, with its place;
+    # with the ROM in slot 1, with a page in slot 2 alone, or with a ROM of the build's own it is not
+    for name, before, want in (('a page in slot 1', 'ED915118', {('interrupt', 24): (1, 0xC010)}), ('the ROM there', 'ED9151FF', {}), ('a page in slot 2', 'ED915218', {}), ('a page with the ROM\'s JP', 'ED915118', {}),
+                               ('a page, and a ROM of its own', 'ED915118' 'ED918C80', {}), ('that ROM like NextZXOS\'s, nothing at 0x386E', 'ED918C80', {('interrupt', 255): (1, 0xC010)})):
+        code = bytes.fromhex('ED918E03' + before + '00' * (11 - len(before) // 2) + 'FF' + '00' * 8)          # ROM 3 first
+        fd, nex = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, bytes(hdr) + code.ljust(16384, b'\0'))
+        os.close(fd)
+        try:
+            sim, st = converted_sim(nex, 0xC00F, tail=False)
+            R = sim.registers
+            if 'JP' in name:
+                for i, v in enumerate(z80tonex.ROM3_KEYS[1]):
+                    sim.memory[z80tonex.ROM3_KEYS[0] + i] = v
+            if 'own' in name or 'nothing' in name:              # the routine as Sinclair's has it, and as NextZXOS's
+                st['alt'][1][0x38:0x4D] = bytes.fromhex('F5E5C5D5' + '00' * 14 + ('CD6E38' if 'nothing' in name else 'CDBF02'))
+            for _ in range(40):                                # as far as the CALL: what comes then hangs on the ROM
+                if R[24] == 0x004D or R[24] >= 0xC010:
+                    break
+                sim.opcodes[sim.memory[R[24]]]()
+            if st['rom_writes'] != want or bool(want) != ('calls 0x386E' in str(rom_writes_text(st['rom_writes']))):
+                bad.append('an interrupt with %s: %r, want %r' % (name, st['rom_writes'], want))
+        except RuntimeError as e:
+            bad.append('an interrupt with %s: %s' % (name, e))
+        finally:
+            os.remove(nex)
+    return bad
+
+
+def _pages_check():
+    """An interrupt inside a hook whose routine writes port 0x7FFD: the hook's page is gone from slot 1 when it returns, and is noted; not when the
+    routine writes nothing or puts the page back, nor with interrupts off, nor where the interrupt finds the game's own code. -> failures"""
+    import tempfile
+    bad, hdr = [], bytearray(512)
+    hdr[0:8] = b'NextV1.2'
+    hdr[12:16] = bytes((0xF0, 0xBF, 0x00, 0xC0))             # SP 0xBFF0, PC 0xC000
+    hdr[18 + 10] = 1
+    hdr[139] = 10
+    page = 'ED915118'                                         # NEXTREG $51,24
+    out = 'C501FD7F3E10ED79C1'                                # PUSH BC / LD BC,0x7FFD / LD A,0x10 / OUT (C),A / POP BC
+    for name, start, iff, body, want in (('the port written', 0x2100, 1, out, 1), ('nothing written', 0x2100, 1, '', 0), ('the page put back', 0x2100, 1, out + page, 0),
+                                         ('interrupts off', 0x2100, 0, out, 0), ('in the game\'s code', 0xBC00, 1, out, 0)):
+        fd, nex = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, bytes(hdr) + bytes.fromhex('ED918E03' + page + '00').ljust(16384, b'\0'))
+        os.close(fd)
+        try:
+            sim, st = converted_sim(nex, 0xC008, tail=False)
+            R, mem = sim.registers, sim.memory
+            for a, code in ((0x2100, b'\x3C\x18\xFD'), (0xBC00, b'\x3C\x18\xFD'), (0xBE00, b'\xBD' * 257), (0xBDBD, bytes.fromhex('F5' + body + 'F1FBED4D'))):
+                for i, v in enumerate(code):                  # INC A / JR to it; the IM 2 table; PUSH AF ... POP AF / EI / RETI
+                    mem[a + i] = v
+            R[14], R[24], R[26], R[27] = 0xBE, start, iff, 2
+            try:
+                run(sim, 2, st=st)
+            except Exception:                                 # noqa: BLE001 - behind the fault anything may run
+                pass
+            got = st['rom_writes'].get(('pages', 1))
+            text = str(rom_writes_text(st['rom_writes']))
+            if (bool(got) and got[2:] == (24, 0xFF)) != bool(want) or ('slot 1 had page 24 and has the ROM' in text) != bool(want):
+                bad.append('an interrupt inside a hook, %s: %r, %s' % (name, got, text))
         finally:
             os.remove(nex)
     return bad
@@ -839,6 +1156,11 @@ def selfcheck():
         wrong, _ = dry_run('x.z80', None, 'SPACE', [], 0x9001, frames=80)
         picked, ln = dry_run('x.z80', None, 'SPACE', [], None, [0x9000, 0x8001], frames=80)
         badkey, _ = dry_run('x.z80', None, 'K:FIRE then FOO', [], 0x9000, frames=80)
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:          # a failed pass says which screen it sat on
+            stuck, _ = dry_run('x.z80', None, '', [], 0x9000, frames=80, shots=d)
+            if not stuck or 'dryrun_original.png' not in stuck[0] or not os.path.isfile(os.path.join(d, 'dryrun_original.png')):
+                bad.append('pacerun: a failed dry run names no screen: %r' % stuck)
     finally:
         globals()['original_sim'] = keep
     if ok or not none or 'never ran' not in none[0] or not wrong or picked or '0x9000' not in ln[0] or 'FOO' not in ''.join(badkey):
@@ -878,7 +1200,7 @@ def selfcheck():
     # 100-frame window (from frame 0 it saw no pass: "not measured"); with no pass inside the cap it stays not measured
     saved = {k: globals()[k] for k in ('original_sim', 'converted_sim', 'LEAD_CAP')}
     try:
-        globals().update(original_sim=lead(250), converted_sim=lambda nex, pc: (lead(250)(nex)[0], None))
+        globals().update(original_sim=lead(250), converted_sim=lambda nex, pc, **_: (lead(250)(nex)[0], None))
         lr = measure('x.z80', 'x.nex', (), 0x9000, 100, ((),), start='SPACE')
         lln, lw = lines(lr)
         globals()['LEAD_CAP'] = 200
@@ -934,7 +1256,7 @@ def selfcheck():
     if got != [INT_LINE, 311, 0, 247]:                    # hooks compare the line with 248 (cyclone, scooby_doo, rainbow)
         bad.append('pacerun: video line base: %r (the interrupt at line %d, the first pixel row 0)' % (got, INT_LINE))
     bad += _hook_page_check()
-    bad += _rom_writes_check()
+    bad += _rom_writes_check() + _pages_check() + _loops_check() + _waits_check()
     return bad
 
 
@@ -966,6 +1288,64 @@ def hook_page_sim(hook, page=HOOK_PAGE):
         R[24] = (R[24] + 4) % 65536
     sim.after_ED[0x91] = nn
     return sim, st
+
+
+def _waits_check():
+    """run() with a contended simulator: a loop that copies 2,048 bytes to the screen makes the passes SkoolKit's own contended machine makes (fewer
+    than without waits); at 28 MHz, with NextReg 8 bit 6 set, or copying elsewhere, nothing waits."""
+    from skoolkit.cmiosimulator import CMIOSimulator
+    from skoolkit.simulator import Simulator
+    from .sk import contended_simulator
+    cls, F = contended_simulator(), 20
+
+    def passes(kind, dst, nr=None):
+        mem = [0] * 65536
+        mem[0x8000:0x800D] = [0x21, 0, 0x98, 0x11, dst & 255, dst >> 8, 0x01, 0, 8, 0xED, 0xB0, 0x18, 0xF3]
+        s = kind(mem, {'PC': 0x8000}, config={'frame_duration': FRAME_T, 'int_active': INT_T})
+        s.registers[26] = 0
+        if kind is CMIOSimulator:                          # the reference: its own clock
+            n = 0
+            while s.registers[25] < F * FRAME_T:
+                n += s.registers[24] == 0x8000 and mem[0x8000] == 0x21
+                s.opcodes[s.memory[s.registers[24]]]()
+            return n
+        st = None if nr is None else {'nr': nr, 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'mem': mem}
+        return run(s, F, (0x8000,), st=st, hook_code=lambda pc, st: False)['counts'][0x8000]
+    plain, real, ours = passes(Simulator, 0x4800), passes(CMIOSimulator, 0x4800), passes(cls, 0x4800)
+    bad = [] if ours == real < plain else [('memory waits: copies in 20 frames without / SkoolKit / ours', plain, real, ours)]
+    got = [passes(cls, 0xA000), passes(cls, 0x4800, {8: 0x40}), passes(cls, 0x4800, {}), passes(cls, 0x4800, {7: 3})]
+    if got != [plain, plain, real, passes(Simulator, 0x4800, {7: 3})]:
+        bad.append(('memory waits where none are, or none on the Next at 3.5 MHz', plain, real, got))
+    return bad
+
+
+def _loops_check():
+    """own_loops() and loops_open(): the main loop calls the hooked plotter and waits; a scene has a HALT in a loop of its own round the same
+    plotter; a menu waits and draws nothing; the same scene bytes stand where nothing ran."""
+    mem = [0] * 65536
+
+    def put(a, *b):
+        mem[a:a + len(b)] = b
+    put(0x8000, 0xCD, 0x00, 0x90, 0x76, 0xCD, 0x00, 0x83, 0x18, 0xF7)          # main: CALL plotter, HALT, CALL scene, JR back
+    scene = (0xCD, 0x10, 0x90, 0xCD, 0x00, 0x90, 0x10, 0xF8, 0xC9)             # CALL wait, CALL plotter, DJNZ back, RET
+    put(0x8300, *scene)
+    put(0x8400, 0x76, 0x10, 0xFD, 0xC9)                                        # menu: HALT, DJNZ back, RET
+    put(0x8500, *scene)
+    put(0x8600, 0xC3, 0x00, 0x80, 0xCD, 0x00, 0x84, 0xCD, 0x00, 0x85)
+    put(0x9000, 0x3E, 0x01, 0xC9)                                              # the plotter, hooked at 0x9000
+    put(0x9010, 0x76, 0xC9)
+    ran = bytearray(65536)
+    for a, n in ((0x8000, 9), (0x8300, 9), (0x8400, 4), (0x9000, 3), (0x9010, 2)):
+        ran[a:a + n] = b'\x01' * n
+    bad, got = [], own_loops(mem, {0x9000}, ran, 0x8000)
+    if got != [(0x8300, 0x9010, 0x9000)]:
+        bad.append(('a scene with its own HALT', got))
+    said = lambda line: loops_open(mem, {0x9000}, ran, 0x8000, '- Pace pass: 0x8000\n' + line)    # noqa: E731
+    asked, ok, slow, why, short = (said(x) for x in ('', '- Pace loop: 0x9010: 0.9871 emulator, 400 updates\n', '- Pace loop: 0x9010: 0.9100 emulator\n',
+                                                     '- Pace loop: 0x9010: not measured: it only waits for a key\n', '- Pace loop: 0x9010: not measured: fine\n'))
+    if '0x9010 (loop at 0x8300' not in (asked or '') or ok or 'below the 0.96' not in (slow or '') or why or not short:
+        bad.append(('the notes answer for a loop', asked, ok, slow, why, short))
+    return bad
 
 
 def _hook_page_check():
@@ -1024,6 +1404,7 @@ def main(argv=None):
                     "or '5-9:SPACE; 40-44:ENTER' (0-based frames)")
     ap.add_argument('--dry-run', action='store_true', help='try the start keys, held keys and pass address first (the build is '
                     'optional): the pass must run often after the start keys; exit 1 with the reason when not')
+    ap.add_argument('--time', type=addr, metavar='ADDR', help='T of this routine of the original with and without memory waits (48K or 128K; needs ORIGINAL only)')
     ap.add_argument('--selfcheck', action='store_true')
     a = ap.parse_args(argv)
     if a.selfcheck:
@@ -1032,6 +1413,12 @@ def main(argv=None):
             print(x)
         print('pacerun selfcheck: %s' % ('FAIL' if b else 'PASS'))
         return 1 if b else 0
+    if a.time is not None:
+        got = routine_times(a.z80, a.time, a.start, held_keys(a.keys) or ())
+        for plain, waits in got:
+            print('0x%04X: %d T without memory waits, %d to %d T with them by the beam\'s place (%.2f to %.2f times)' % (
+                a.time, plain, min(waits), max(waits), min(waits) / plain, max(waits) / plain))
+        return 0 if got else print('0x%04X never ran: the start keys?' % a.time) or 1
     if a.dry_run:
         if not a.z80:
             ap.error('ORIGINAL.z80 is needed')

@@ -21,13 +21,12 @@ S = T.site
 CODE_PAGE, ROM_PAGE, PAT_PAGE = 24, 25, 26
 FIG, GFX, CLEAR = S('plotter.entry'), S('gfx.table'), S('screen.clear')
 COM = S('local.frame.routine') + 6                  # the frame routine's third CALL: the restore
-HELPER, RESTORE = S('local.figure.address'), S('local.restore.entry')
 NIMG = 96                                           # images in the pattern memory (the graphics table's first 96)
 NFIG = 16
 NSKIP = 6                                           # images 0-5 lie in the system variables: the ULA keeps them
 SITES = {   # addr: (original, opcode, hook symbol, resume, kind, bytes the stop leaves on the stack)
-    FIG: ('cd11bb', 0xCD, 'h_fig', HELPER, 'composer', 2),
-    COM: ('cd38bb', 0xCD, 'h_com', RESTORE, 'commit', 2),
+    FIG: ('cd11bb', 0xCD, 'h_fig', FIG + 3, 'composer', 0),
+    COM: ('cd38bb', 0xCD, 'h_com', COM + 3, 'commit', 0),
     CLEAR: ('210040', 0xC3, 'h_clr', CLEAR + 3, 'clear', 0),
 }
 INTERIORS = {a + k: a for a in SITES for k in (1, 2)}
@@ -518,6 +517,7 @@ def unit_tests(patch, states, neg=True):
             fl, st = _site_run(patch, site, R, mem, code, clock)
             for k in fl:
                 c['%s at clock %d: %s FAIL!' % (SITES[site][4], clock, k[:60])] += 1
+            st.code[patch.syms['v_spd'] - 0x2000] = 0         # the caller's speed, kept by the hooks: differs by design
             return st.nr.get(7, 0), (bytes(st.code[0x1600:0x1700]), sorted(st.layer().items()))
         k, rows = hooklib.every_site([pc], run)
         c.update(k)
@@ -546,7 +546,7 @@ def negative_patches(patch):
             ('sprites never committed', _broken(patch, 'com', b'\xc9')),
             ('sprites one pixel right', _broken(patch, 'fig.neg_x', b'\xC6\x21')),
             ('image number wrong', _broken(patch, 'fig.neg_img', b'\x00\x00')),
-            ('hook leaves the CPU at 28 MHz', _broken(patch, 'fig.neg_spd', bytes(3), 1)),
+            ('hook leaves the CPU at 28 MHz', _broken(patch, 'fig.neg_spd', bytes(3))),
             ('clear leaves the sprites', _broken(patch, 'clr', b'\xc9')),
             ('composer site not applied', no_site)]
 

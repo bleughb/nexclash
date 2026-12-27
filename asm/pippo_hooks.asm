@@ -25,7 +25,7 @@
 ; Patterns: 60 pictures of 4 tiles and the spring in every colour number, made by the engine from the game's own table (NEXT pages PAT_PAGE up). Each record has 3
 ; places of 4 patterns, one a pose, filled the first time a pose is shown.
 ; Pixel = the figure's own colour number (one fixed colour a type, never read from the screen), 2 its body's paper, 3 the
-; outline (black, 1 pixel, up/down/left/right). Colours: `figpal` here and FIGPAL in the engine (verify compares them).
+; outline (black, 1 pixel, up/down/left/right); the player 9, 4 and 5, which follow the board (`board`). Colours: `figpal` here and FIGPAL in the engine (verify compares them).
 ; Code: alternative ROM image, free end of the ROM, and the state page. STATE: slot 0 inside the interrupt hooks, slot 3 in the others
 ; (interrupts stay on there: the handler and the ROM's key scan use slots 0-2 and 4-5 only).
 ; R: the game takes random numbers from it (0xA433): every hook gives it back as the original has it.
@@ -49,12 +49,15 @@ V_GLIDE   EQU 0x0017                            ; not-address: 0: original movem
 V_CNT     EQU 0x0018                            ; not-address: pictures in this view
 V_BUB     EQU 0x0019                            ; not-address: 1: the view with the speech bubble
 V_CX      EQU 0x001A                            ; not-address: cut: the figure's left edge in 2 pixels
+V_FIX     EQU 0x001D                            ; not-address: bit 0, 1, 2: the player's body, inside, outline keep the palette's colour (paint file)
 V_WIPE    EQU 0x001B                            ; not-address: steps of the picture change so far
 V_CUTS    EQU 0x001E                            ; not-address: figures cut in this step
 V_ON      EQU 0x001C                            ; not-address: 1: sprites may be on
 RECTS     EQU 0x0020                            ; not-address: message and picture change: left, top, right, bottom (x in 2 pixels, sprite places)
 WIPED     EQU RECTS + 4                         ; not-address: the second of them
 LINE8     EQU 0x0028                            ; not-address: 8 bytes: a pattern row being cut
+V_CELL    EQU 0x0030                            ; not-address: the place on the board map under the player, 2 bytes
+V_TILE    EQU 0x0032                            ; not-address: the tile's colour number he has now
 LOG       EQU 0x0100                            ; not-address: 5 bytes a record (its low address): picture (0 none), x, y, the record's type
 FIG       EQU 0x0200                            ; not-address: 16 bytes a record, F_* below
 ATTR      EQU 0x0300                            ; not-address: 36 sprites of 5 attribute bytes, as sent
@@ -77,6 +80,9 @@ F_SPR     EQU 12                                ; not-address: its first sprite 
 F_PLACE   EQU 13                                ; not-address: 3 * record: its first pattern place (fixed)
 F_TYPE    EQU 14                                ; not-address: the record's type
 SPRING    EQU 7                                 ; not-address: the type whose pictures every thing borrows for a while
+PLAYER    EQU 9                                 ; not-address: the player's own palette entries: body, inside, outline
+INSIDE_P  EQU 4                                 ; not-address: as above
+OUTLINE_P EQU 5                                 ; not-address: as above
 SPRINGS   EQU 72                                ; not-address: pictures 72-95: the spring's 3 poses in the 8 colour numbers
 FIGURES   EQU 9                                 ; not-address: records
 SPRITES   EQU 36                                ; not-address: 4 a record
@@ -106,7 +112,7 @@ LAST_WAIT EQU 13                                ; not-address: the step from whi
 SPARE     EQU 2000                              ; not-address: loops of 26 T: the delay's time less its own at 28 MHz and the hooks'
 TOOK_CUT  EQU 380                               ; not-address: the same for each figure cut, on the safe side; an even number
 EARLY     EQU 1200                              ; not-address: loops of 26 T at 7 MHz from the copy's end to past the picture's last line
-BURN      EQU 618                               ; not-address: loops of 26 T: the copy's saved time less EARLY's and the hooks'
+BURN      EQU 609                               ; not-address: loops of 26 T: the copy's saved time less EARLY's and the hooks'
 BURN_MOVE EQU 15                                ; not-address: loops less for each figure that glides
 BURN_FIG  EQU 66                                ; not-address: loops less for each picture: its redraw and e_fig's time
 
@@ -171,6 +177,15 @@ e_tick: push af
         ld a,(V_MOV)
         or a
         call nz,glide
+        push hl                                 ; the tile under the player got another colour: so do his inside and outline
+        ld hl,(V_CELL)
+        ld a,(V_TILE)
+        cp (hl)
+        jr z,.same
+        push bc
+        call tile
+        pop bc
+.same:  pop hl
         ld a,(SITE_LOCAL_FRAME_COUNT)
         cp 2
         jr c,.out                               ; not three interrupts yet
@@ -401,6 +416,7 @@ show:   ld a,(V_FAST)
         add ix,de
         pop bc
         djnz .rec
+        call board
         call send
         ld a,(V_BUB)
         or a
@@ -464,6 +480,76 @@ border: ld de,0
         or e
         jr nz,.look
         ret
+
+; The player has the colours of the board, as the original shows him: his body the ink, his inside and outline the paper of the tile
+; under his middle, from the game's own tile colours and board map, never from the screen. Only palette entries 9, 4 and 5 are written;
+; over a hole they stay. HL = the entry's colour, A = the entry
+board:  ld a,(FIG + F_PIC)
+        or a
+        ret z
+        ld a,(FIG + F_UY)
+        add a,3
+        and 0x38                                ; not-address: row * 8
+        ld c,a
+        rrca
+        rrca
+        rrca
+        ld b,a
+        ld a,c
+        sub b
+        ld b,a                                  ; row * 7
+        ld a,(FIG + F_UX)
+        inc a
+        rrca
+        rrca
+        rrca
+        and 7
+        cp 7                                    ; not-address: off the board on the right
+        ret z
+        add a,b
+        cp 35                                   ; not-address: tiles
+        ret nc
+        ld hl,SITE_LOCAL_BOARD_MAP
+        add hl,a
+        ld (V_CELL),hl
+tile:   ld a,(hl)                               ; HL = the place on the map. AF, BC, HL lost
+        ld (V_TILE),a
+        or a
+        ret z
+        ld hl,SITE_LOCAL_BOARD_COLOURS
+        add hl,a
+        ld c,(hl)
+        ld a,(V_FIX)
+        ld b,a
+        ld a,c
+        and 7
+        bit 6,c
+        jr z,.ink
+        add a,8
+.ink:   ld hl,inks
+        add hl,a
+        ld a,PLAYER
+        rr b
+        call nc,.put
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 15
+        ld hl,inks
+        add hl,a
+        ld a,INSIDE_P
+        rr b
+        call nc,.put
+        ld a,OUTLINE_P
+        rr b
+        ret c
+.put:   nextreg 0x40,a
+        ld a,(hl)
+        nextreg 0x41,a
+        ret
+inks:   db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6      ; not-address: the Spectrum's colours, RRRGGGBB, then the bright ones
+        db 0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF      ; not-address: as above
 
 ; ATTR to the sprites
 send:   ld bc,HW_PORT_SPRITE_SLOT
@@ -1238,7 +1324,7 @@ OUTLINE   EQU 0x00                              ; not-address: black, every figu
         DB 0, 0, BODY, OUTLINE, 0, 0, 0, 0, a0, a1, a2, a3, a4, a5, a6, a7
         ENDM
 figpal: ; type      0     1     2     3     4     5     6     7
-        FIGSET 0x00, 0xB6, 0x00, 0xFC, 0xE3, 0x16, 0xB4, 0x1F   ; not-address: 1 the player: dark white (the owner's player colour)
+        DB 0, 0, BODY, OUTLINE, 0xB6, 0xB6, 0, 0, 0x00, 0x00, 0x00, 0xFC, 0xE3, 0x16, 0xB4, 0x1F   ; not-address: 1 the player: black till the first view; 4 and 5 his inside and outline
         FIGSET 0x1C, 0xE0, 0x14, 0xFF, 0xA0, 0x1F, 0x1C, 0xA2   ; not-address: 8-15
         FIGSET 0xFC, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF, 0x00, 0x00   ; not-address: 16-21
         DS 13 * 16,0                             ; not-address: the other palette offsets: unused

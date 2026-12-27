@@ -14,6 +14,11 @@
    "text": "Scenery masks come from a whole-level sky flood, keyed by cell content, with 1-2 px gaps as walls; per-cell runtime floods were too slow.",
    "quote": "sky flood, keyed by cell content, with 1-2 px gaps as walls, cost one lookup per staged cell.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-26 frank_n_stein_re_booted: dropping the paper rim round a line figure also dropped one-dot holes the lines shut in. Flood the paper from outside, up/down/left/right through non-line dots: what it cannot reach is solid. Test every picture, with a planted fault.",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",
@@ -24,7 +29,9 @@
   "flood",
   "mask",
   "see-through",
-  "gaps"
+  "gaps",
+  "line figure",
+  "paper rim"
  ],
  "review": "source-checked",
  "as_of": "0.1.7"

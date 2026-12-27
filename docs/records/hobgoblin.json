@@ -1,0 +1,351 @@
+{
+ "name": "hobgoblin",
+ "game": "Hobgoblin (128K)",
+ "doc": "hobgoblin.md",
+ "engine": "hobgoblin",
+ "reference": "hobgoblin",
+ "inputs": {
+  "snapshot": {
+   "name": "hobgoblin.z80",
+   "md5": "6c25ff513c42049e9c492131562d6a3e",
+   "path": "hobgoblin/hobgoblin.z80",
+   "note": "the file to process, at the title page"
+  },
+  "recordings": [
+   {
+    "name": "hobgoblin.rzx",
+    "md5": "d7c3e102b0ba8130fa11da214b73217b",
+    "path": "hobgoblin/hobgoblin.rzx",
+    "role": "verify: the whole game played by a person, to the golden orb and the high score page (25978 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "hobgoblin"
+ ],
+ "own_modules": [
+  "hobgoblin"
+ ],
+ "data": [
+  "asm/hobgoblin_hooks.asm",
+  "docs/profiles/hobgoblin.json",
+  "docs/sites/hobgoblin.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "hobgoblin.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: the replay with registers, R and RAM at every picture and fade; the sprites against the cells the game puts into its tile list, the picture against the original's, pixel by pixel; random scenes, GAME OVER over them and fades as unit cases"
+ },
+ "outputs": {
+  "plain": {
+   "file": "hobgoblin.nex",
+   "md5": "ae843df8d1be41afca60d57bd0f8a313"
+  },
+  "sprites": {
+   "file": "hobgoblin_sprites.nex",
+   "md5": "80dd1f0129e57862d3b18ba6f75554a1"
+  },
+  "nooutline": {
+   "file": "hobgoblin_nooutline.nex",
+   "md5": "83039cd5a1928b96b89dc10d5b1fa5ac"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Hobgoblin (128K)",
+  "engine_col": "hobgoblin (hobgoblin.md)",
+  "build": "hobgoblin_sprites.nex (hero, creatures, shots, puffs and pick-ups as sprites)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:hobgoblin"
+ ],
+ "techniques": [
+  {
+   "application": "hobgoblin.pace",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the copy at 28 MHz, the original's 387.9 lines (memory waits included) waited out to a fraction of a line; the fade's copy the same way",
+   "phases": []
+  },
+  {
+   "application": "hobgoblin.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites, colours and the view change below the window, between line 176 and line 64 of the next frame",
+   "phases": []
+  },
+  {
+   "application": "hobgoblin.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks and the copy, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "hobgoblin.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R given back as the original's code leaves it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/hobgoblin.md"
+   ],
+   "coverage": "1,356 copies timed with memory waits in the simulator, 294 pictures on the emulator",
+   "result": "2.348 frames a picture against 2.357"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/hobgoblin.md"
+   ],
+   "coverage": "the whole recording, all memory at every picture",
+   "result": "nothing reads the figures' cells in the tile list or on the screen but the fade's copy of the colours"
+  },
+  "decision": "sprites from the game's nine records, figures kept out of the tile list by a six-byte patch",
+  "next_experiment": "hardware: the figures show and fade, GAME OVER covers them, exit 0"
+ },
+ "built_from": {
+  "sources": "f3139856bc975e36",
+  "outputs": {
+   "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+   "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+  }
+ },
+ "results": [
+  {
+   "application": "hobgoblin.commit",
+   "check": "the sprites and the picture against the original's own cells at every picture",
+   "scope": "the recording",
+   "evidence": "games/hobgoblin.md#results",
+   "status": "pass",
+   "build": "cfe1a630"
+  }
+ ],
+ "speed": {
+  "build": "80dd1f0129e57862d3b18ba6f75554a1",
+  "pace": 0.9999,
+  "worst": 0.9998,
+  "how": "emulator (JNext), start + speed test against hobgoblin.nex",
+  "frames": 1471,
+  "updates": 698,
+  "date": "2026-12-26"
+ },
+ "checked": {
+  "deps": {
+   "asm/hobgoblin_hooks.asm": "2150abb82109141d",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/hobgoblin.json": "b886aef9b46ae1fc",
+   "docs/sites/hobgoblin.json": "0fe1ea54c6275296",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hobgoblin.py": "ca37da7b3e386162",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "c4ec1da83dbd98a1",
+   "proof": "a92cd8626b1c82c4",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "8a2a2d526bda92ed"
+  },
+  "date": "2026-12-26",
+  "accepted": "hobgoblin",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen attribute and pixels of every cell the game put a figure into, after each picture, build against original",
+   "checked": 101769,
+   "figure": 0,
+   "original": 101769,
+   "original_zero_reason": "no figure in the run"
+  }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "cfe1a6306acf8df225c0a41edd64536a",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 435, (131, 151): look there)",
+    "player-colour": "8 of 8 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 435, (131, 151): look there)",
+    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "cfe1a6306acf8df225c0a41edd64536a",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "80dd1f0129e57862d3b18ba6f75554a1",
+    "note": "the hero bright cyan, as the original writes him"
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/hobgoblin_hooks.asm": "2150abb82109141d",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/hobgoblin.json": "b886aef9b46ae1fc",
+   "docs/sites/hobgoblin.json": "0fe1ea54c6275296",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hobgoblin.py": "ca37da7b3e386162",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "c4ec1da83dbd98a1",
+   "proof": "a92cd8626b1c82c4",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "8a2a2d526bda92ed"
+  },
+  "date": "2026-12-26",
+  "accepted": "hobgoblin",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen attribute and pixels of every cell the game put a figure into, after each picture, build against original",
+   "checked": 101769,
+   "figure": 0,
+   "original": 101769,
+   "original_zero_reason": "no figure in the run"
+  }
+ }
+}

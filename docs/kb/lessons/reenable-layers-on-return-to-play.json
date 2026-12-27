@@ -10,7 +10,7 @@
    "shown_on": "mame"
   },
   {
-   "game": "games/rainbow_islands.md",
+   "game": "games/rainbow_z80n_design.md",
    "text": "On non-play screens the alt-ROM stubs write NextReg $15 = 0 (sprites off) and the next commit sets $15 = 1.",
    "quote": "off), then the original call. The next commit sets $15 = 1.",
    "shown_on": "unknown"

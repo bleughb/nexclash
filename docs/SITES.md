@@ -48,6 +48,9 @@ A new engine runs `selftest.py --rules` before its full verification: it also ho
 and a fix it asks for changes the hook bytes (Where Time Stood Still: a single LD A,I and 42 literals, found after the
 full run had started).
 
+`python -m nexclash.pokecheck GAME.z80 --rzx PLAY.rzx --sites GAME` replays and names each code site that is not the first byte of an
+instruction that ran (exit 1: inside one; `never ran` and a JP / CALL target are listed, not failed). A report, not a gate.
+
 ## The rule (enforced)
 For a game with a table, nexclash/<engine>.py, <engine>_verify.py and asm/<engine>_hooks.asm (plus the table's `files`)
 hold no integer 0x4000-0xFFFF (hex, binary, octal, decimal) nor a hwaddr value (ports, sizes from 0x100): take them from

@@ -32,6 +32,12 @@
    "text": "The cache was keyed by graphic number, but the character choice copies another set over graphics 0-63: a second game with another character could show the first one's images. The leave-play hook now empties the keys; the build without that is caught.",
    "quote": "The leave-play hook empties the cache",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/freddy_hardest.md",
+   "text": "A 24-bit key of running byte sums gave two of 885 tiles one key: another figure's tile for one update. Adding with carry costs nothing and parts them. Collect the tiles of the whole recording once and try hash variants on them offline.",
+   "quote": "Two of the 885 different tiles of the recording had one 24-bit key",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

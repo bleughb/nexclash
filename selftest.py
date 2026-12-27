@@ -39,7 +39,8 @@
   read from $NEXCLASH_RECORDINGS/<folder>/<file>, the owner's local recordings, never in a repository), --stamp (write the
   passed results into the records: 'checked' after a rebuild, 'verified' after a re-verification),
   --jobs N (games in parallel), --human (also verify against the extra recordings a record lists), --recording (replay
-  the recordings even when the record has a finish proof: nexclash/finproof.py; else the proof, the recordings, a WARN),
+  the recordings even when the record has a finish proof: nexclash/finproof.py; else the proof, the recordings, a WARN;
+  and a recording of 500,000 frames or more whole: nexclash/longrec.py; else its start and 24 random sections),
   --work DIR (keep the run's folder and the failed commands' logs under DIR instead of the system temp folder, e.g.
   for a session that can only read its workspace; DIR gets a .gitignore of its own: it holds copies of the game files).
 
@@ -456,7 +457,7 @@ def delivery_check(rec, out, lines, tapes):
 def recolour_guard(rec, out, lines, cmd, d):
     """Engines with recolour (nexclash/recolour.py guard): the game built again with an empty colour
     map; recolour must turn each build into the other byte for byte, so it never drifts from the builder."""
-    from nexclash import recolour as rc
+    from nexclash import figpaint, recolour as rc
     from nexclash import coloursheet as cs
     mod = rc.engines().get(rec['name'])
     if not mod or not mod.RECOLOUR.get('outputs', (mod.RECOLOUR.get('output'),)):
@@ -479,6 +480,10 @@ def recolour_guard(rec, out, lines, cmd, d):
         ok, info = rc.guard(open(p, 'rb').read(), open(pb, 'rb').read(), mod)
         lines.append('%-4s %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], o, info))
         bad += not ok
+        if figpaint.roles(mod):                      # the engine declares its figures' parts (docs/ENGINE_CONTRACT.md)
+            wrong, facts = figpaint.check(open(p, 'rb').read(), mod)
+            lines.append('%-4s %s figure parts %s: %s' % ('FAIL' if wrong else 'OK', rec['name'], o, '; '.join(wrong) or facts))
+            bad += bool(wrong)
     return bad
 
 
@@ -569,7 +574,14 @@ def _replay_route(rec, d, lines, rz):
         return None, None, 0
     if fp:
         lines.append('NOTE %s replays its recordings: %s' % (rec['name'], why))
-    return [os.path.join(d, r) for r in rz], None, 0
+    paths = [os.path.join(d, r) for r in rz]
+    if not QUICK and not RECORDING and all(os.path.exists(p) for p in paths):            # a full run: a very long recording by sample
+        from nexclash import longrec
+        paths, notes, stamp = longrec.choose(paths, [x['md5'] for x in (rec.get('outputs') or {}).values()], d)
+        lines.extend('NOTE %s: %s' % (rec['name'], n) for n in notes)
+        if stamp:
+            rec['_replay'] = stamp
+    return paths, None, 0
 
 
 def reverify(rec, d, lines, human=False, replay=None):
@@ -1254,14 +1266,8 @@ def adopt_dispatch(src):
 # Pairs are (earlier row, later row) in table order; the earlier one wins in engines.find.
 DISPATCH_OVERLAPS = {
     ('cauldron_v11', 'cauldron'): 'opt-in row (a condition on the auto arguments): the rework of the base game',
-    ('wally2', 'wally'): 'opt-in row: the rework of the base game',
     ('jetpac_v11', 'jetpac'): 'opt-in row: the rework of the base game',
     ('matchday_v2', 'matchday'): 'opt-in row: the rework of the base game',
-    ('rainbow_z80n', 'rainbow'): 'opt-in row: the Z80N rework of the base game',
-    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'incredible_shrinking_fireman_add_opus'):
-        'opt-in row (ASTRA edition) over the OPUS row on the same dump',
-    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'finders_keepers'):
-        'opt-in row over a real overlap: the Fireman dump is also a Finders Keepers dump to that detector',
     ('incredible_shrinking_fireman_add_opus', 'finders_keepers'):
         'real overlap: table order decides (the Fireman row is first)',
     ('kosmos', 'heartbroken'): 'real overlap: table order decides (Kosmos is first)',
@@ -1723,6 +1729,12 @@ def dispatch_planted_check():
 
 
 
+def shared_name_rules(sources=None, own=None):
+    """hooklib.shared_names() as `--rules` lines: it takes seconds, so not only inside the tool checks of an upload."""
+    from nexclash import hooklib
+    return ['nexclash/' + x for x in hooklib.shared_names(sources, own)]
+
+
 def dependency_rule_check():
     """The dependency rule of records.py: no record depends on the launcher or on a development-only module (a change
     to record / survey / scan / ... code never makes a game due); the build core and the engine table are dependencies
@@ -1773,6 +1785,11 @@ def dependency_rule_check():
     line, ab = sites.audit_open_check()          # the audits' known offenders (docs/audit_open.json): shrink-only
     print(line)
     bad += ab + sites._t_audit_open_rules()
+    bad += shared_name_rules()
+    planted = {'g': 'from . import hooklib\n\n\nclass Model(hooklib.NextModel):\n    rom = 1\n'}
+    got = shared_name_rules(planted, {'rom'})
+    if len(got) != 1 or not got[0].startswith('nexclash/g.py'):
+        bad.append('planted: a model with the shared model\'s own name was not reported: %s' % got)
     return bad
 
 
@@ -1835,8 +1852,10 @@ def ci_known_open(bad):
 def tools_ci(check=None):
     """--tools-ci: run the checks that need no game data. A crash fails; skipped checks are counted, never passed.
     -> exit status. `check` replaces tools_check (planted tests)."""
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import sidecheck
     try:
-        bad = (check or (lambda: tools_check('', ci=True)))()
+        bad = (check or sidecheck.timed(lambda: tools_check('', ci=True)))()    # ends with the slowest ten
     except Exception as e:
         import traceback
         traceback.print_exc()
@@ -1889,38 +1908,48 @@ def tools_check(src, ci=False):
     (~1 min). Returns the number of failures. A session that improves a command keeps these passing
     and adds a check for what it added (one easy game is enough: the commands are game-independent)."""
     from nexclash import snapinfo, memscan, isrinfo, drawcost
-    workflow = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import sidecheck                            # the slow independent checks start now, side by side (its PIECES);
+    side = sidecheck.toolkit(src)               # side.run / side.call hand each one's result over where it was run
+    workflow = side.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
     from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk, simrun as _sr
-    from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, cleanscenery as _cs, cleanedges as _ce, gauntlet_art as _ga
+    from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, cleanscenery as _cs, cleanedges as _ce, designcheck as _dc, gauntlet_art as _ga
     ci_skipped.clear()
-    bad = R.selfcheck() + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
-    sc = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
+    bad = side.call(R.selfcheck) + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + side.call(_dc.selfcheck) + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    sc = side.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
-    pp = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'prepush.py'), '--selfcheck'])   # the CI workflow parser + skip rules
+    sl = side.run([sys.executable, os.path.join(HERE, 'tools', 'stoplog.py'), '--selfcheck'])      # what stopped a run, for the notes
+    bad += [] if sl.returncode == 0 else ['stoplog selfcheck']
+    pp = side.run([sys.executable, os.path.join(HERE, 'tools', 'prepush.py'), '--selfcheck'])   # the CI workflow parser + skip rules
     bad += [] if pp.returncode == 0 else ['prepush selfcheck']
+    for tool in ('ownfiles', 'group_merge'):                               # a game's PR holds its own files; the group merge: planted faults
+        bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', tool + '.py'), '--selfcheck']).returncode == 0 else [tool + ' selfcheck']
     for mode in ('--selfcheck', ''):                                      # docs/stages briefs: budget, no local path, EXIT line, commands exist
-        sg = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stagecheck.py')] + ([mode] if mode else []))
+        sg = side.run([sys.executable, os.path.join(HERE, 'tools', 'stagecheck.py')] + ([mode] if mode else []))
         bad += [] if sg.returncode == 0 else ['stagecheck ' + (mode or 'pages')]
-    bad += [] if subprocess.run([sys.executable, '-W', 'ignore', os.path.join(HERE, 'tools', 'merge_safety_check.py')]).returncode == 0 else ['merge safety checks']   # a hostile zip is refused, nothing written or run
-    dp = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'depcheck.py'), '--selfcheck'])    # dependency list, table, pins, planted failures
+    bad += [] if side.run([sys.executable, '-W', 'ignore', os.path.join(HERE, 'tools', 'merge_safety_check.py')]).returncode == 0 else ['merge safety checks']   # a hostile zip is refused, nothing written or run
+    dp = side.run([sys.executable, os.path.join(HERE, 'tools', 'depcheck.py'), '--selfcheck'])    # dependency list, table, pins, planted failures
     bad += [] if dp.returncode == 0 else ['depcheck selfcheck']
-    ei = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'export_ingredients.py'), '--selfcheck'])    # ingredients pack writer, made-up game
+    ei = side.run([sys.executable, os.path.join(HERE, 'tools', 'export_ingredients.py'), '--selfcheck'])    # ingredients pack writer, made-up game
     bad += [] if ei.returncode == 0 else ['export_ingredients selfcheck']
-    rn = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'runner.py'), '--selfcheck'])    # stage runner: next / check / park / journal scrub
+    rn = side.run([sys.executable, os.path.join(HERE, 'tools', 'runner.py'), '--selfcheck'])    # stage runner: next / check / park / journal scrub
     bad += [] if rn.returncode == 0 else ['runner selfcheck']
-    bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), '--selfcheck']).returncode == 0 else ['marks selfcheck']    # check marks: derive, stage hooks, demote, labels; synthetic records
-    bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), 'list', '--counts']).returncode == 0 else ['marks: a record\'s mark is malformed']
-    bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'tiercheck.py'), '--selfcheck']).returncode == 0 else ['tiercheck selfcheck']    # tier tasks: a right and a wrong answer each
-    bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'asm2profile.py'), '--selfcheck']).returncode == 0 else ['asm2profile selfcheck']    # A151: prefix names, macro labels (pinned sjasmplus)
-    bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'dmalint.py'), '--selfcheck']).returncode == 0 else ['dmalint selfcheck']    # DMA packet lint: a planted fault per check, end to end with the pinned sjasmplus
+    bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), '--selfcheck']).returncode == 0 else ['marks selfcheck']    # check marks: derive, stage hooks, demote, labels; synthetic records
+    bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'speedtest.py'), '--selfcheck']).returncode == 0 else ['speedtest selfcheck']    # start + speed test: made-up runs, no emulator
+    bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'playtest.py'), '--selfcheck']).returncode == 0 else ['playtest selfcheck']
+    bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), 'list', '--counts']).returncode == 0 else ['marks: a record\'s mark is malformed']
+    bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'tiercheck.py'), '--selfcheck']).returncode == 0 else ['tiercheck selfcheck']    # tier tasks: a right and a wrong answer each
+    bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'asm2profile.py'), '--selfcheck']).returncode == 0 else ['asm2profile selfcheck']    # A151: prefix names, macro labels (pinned sjasmplus)
+    bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'dmalint.py'), '--selfcheck']).returncode == 0 else ['dmalint selfcheck']    # DMA packet lint: a planted fault per check, end to end with the pinned sjasmplus
+    bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'sidecheck.py'), '--selfcheck']).returncode == 0 else ['sidecheck selfcheck']    # the side-by-side runner itself: failing, crashing, hanging and never-collected pieces
     for mode in ('--selfcheck', 'rules'):       # closed-loop checks: planted faults fail, clean cases pass; then main's CI part
-        lp = subprocess.run([sys.executable, '-m', 'nexclash.loopcheck', mode], cwd=HERE)
+        lp = side.run([sys.executable, '-m', 'nexclash.loopcheck', mode], cwd=HERE)
         bad += [] if lp.returncode == 0 else ['loopcheck ' + mode]
-    hb = subprocess.run([sys.executable, '-m', 'nexclash.handback', '--selfcheck'], cwd=HERE)    # contribute's .nxc refusal and analysis-only note
+    hb = side.run([sys.executable, '-m', 'nexclash.handback', '--selfcheck'], cwd=HERE)    # contribute's .nxc refusal and analysis-only note
     bad += [] if hb.returncode == 0 else ['handback selfcheck']
     bad += [] if 'NEXCLASH_REFERENCE' in no_reference_line('') and '\n' not in no_reference_line('') else ['no-reference line']
-    gs = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'gen_sites.py'), '--selfcheck'] + (['--reference', src] if src else []), capture_output=True, text=True)
+    gs = side.run([sys.executable, os.path.join(HERE, 'tools', 'gen_sites.py'), '--selfcheck'] + (['--reference', src] if src else []), capture_output=True, text=True)
     bad += [] if gs.returncode == 0 else ['gen_sites selfcheck: ' + gs.stdout.strip()[:300]]      # derived sites tables
     bad += [b for r in R.all_records() for b in R.evidence_problems(r)]
     bad += [b for r in R.all_records() for b in R.include_problems(r)]
@@ -1939,6 +1968,11 @@ def tools_check(src, ci=False):
               'OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
     bad = list(bad) + gb
     from nexclash import editions as _ed
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import nextrom
+    nr = nextrom.selfcheck()
+    print('%-4s tools: the Next\'s own ROM is found and set; a missing one, or a name with no file, is said loudly%s' % ('OK' if not nr else 'FAIL', '' if not nr else ' (%s)' % nr[:3]))
+    bad = list(bad) + nr
     eb = _ed.selfcheck() + _ed.problems()          # made-up records and snapshots, no game data
     print('%-4s tools: editions - views group an edition under its primary, the edition rules, the record attach makes (machine '
           'recordings labelled), footprint acceptance (never overrides a detector, one table only)%s' % (
@@ -2048,14 +2082,20 @@ def tools_check(src, ci=False):
               'OK' if not bkb else 'FAIL', '' if not bkb else ' (%s)' % bkb[:3]))
     bad = list(bad) + bkb
     from nexclash import hookdiff as _hd
-    hdb = _hd.selfcheck()
+    hdb = side.call(_hd.selfcheck)
     print('%-4s tools: hookdiff on a made-up game, no recording: a do-nothing build and the fixed hook pass; the hook that hides '
           'the figure under a box and the one that draws it upright in a turned world fail, the turning table writer found '
           'UNPROVEN and run through its room routine; a build that enters the game past a key wait is met there%s' % (
               'OK' if not hdb else 'FAIL', '' if not hdb else ' (%s)' % hdb[:3]))
     bad = list(bad) + hdb
+    from nexclash import windowcheck as _wc
+    wcb = _wc.selfcheck()
+    print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '
+          'passes, the one that leaves it and the one that hides it all fail, a run with no window is NOT REACHED%s' % (
+              'OK' if not wcb else 'FAIL', '' if not wcb else ' (%s)' % wcb[:3]))
+    bad = list(bad) + wcb
     from nexclash import figkit as _fk
-    fkb = _fk.selfcheck()
+    fkb = side.call(_fk.selfcheck)
     print('%-4s tools: figkit contract tests T1-T9 on a made-up game: a model figure kit passes each (hide, depth, solid, '
           'clip, outline, set-up, upload, R/IFF, cost) and each negative fails; hookdiff agrees on clip and set-up%s' % (
               'OK' if not fkb else 'FAIL', '' if not fkb else ' (%s)' % fkb[:3]))
@@ -2066,14 +2106,21 @@ def tools_check(src, ci=False):
           '50 Hz in one write, a QAOP patch passes joystick to keys with R and flags kept; wrong bit, missing site, R off '
           'and a wrong mode are caught%s' % ('OK' if not jyb else 'FAIL', '' if not jyb else ' (%s)' % jyb[:3]))
     bad = list(bad) + jyb
+    from nexclash import joyauto as _joyauto
+    jab = side.call(_joyauto.selfcheck)
+    print('%-4s tools: joystick for new games on made-up data: Kempston reads and menu words found, the route from the '
+          'keys, the option made from a finished .nex, released games left alone, the pre-check notice; look-alike bytes, '
+          'half a pair of keys and measured-only keys are not taken%s' % ('OK' if not jab else 'FAIL', '' if not jab else ' (%s)' % jab[:3]))
+    bad = list(bad) + jab
     from nexclash import survey as _survey
-    hb = _survey.selfcheck()
+    hb = side.call(_survey.selfcheck)
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '
           '"not supported" result in survey.md / survey.json, no traceback%s' % (
               'OK' if not hb else 'FAIL', '' if not hb else ' (%s)' % hb[:3]))
     bad = list(bad) + hb
     from nexclash import codescan as _cs, pokecheck as _pk, memscan as _ms, build as _bd
-    cb = _cs.selfcheck() + _pk.selfcheck()
+    from nexclash import nextmodel as _nm
+    cb = _cs.selfcheck() + _pk.selfcheck() + _nm.selfcheck()
     rd, wr = bytearray(65536), bytearray(65536)
     rd[0x5B00:0x9000] = b'\x01' * (0x9000 - 0x5B00)
     wr[0x9000 + 100] = 1
@@ -2092,7 +2139,7 @@ def tools_check(src, ci=False):
             cb.append('memscan: unclear range message %s' % e)
     print('%-4s tools: code signatures (routine roles, refs by kind, R use, stack unwinds, beam-chase delays, self-modifying '
           'writes), the POKE check, a tail placed on bytes the recording never touched, bytes read in 0x5B00-0x5BFF kept after '
-          'NEXLOAD, the same plain tail rebuilt from stored decisions, plain 128K scan ranges%s' % (
+          'NEXLOAD, the same plain tail rebuilt from stored decisions, plain 128K scan ranges, the start registers of the model%s' % (
               'OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
     from nexclash import surveyclash as _sc
@@ -2105,10 +2152,7 @@ def tools_check(src, ci=False):
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
         'OK' if not sb2 else 'FAIL', '' if not sb2 else ' (%s)' % sb2[:3]))
     bad = list(bad) + sb2
-    from nexclash import sdsave as _sd
-    import tempfile as _tf
-    with _tf.TemporaryDirectory() as _d:
-        sdb = _sd.selfcheck(quiet=True) + _sd.hwtest(_d, quiet=True)
+    sdb = side.call(sidecheck.sdsave_check)
     print('%-4s tools: SD save module - tape SAVE / LOAD to a .TAP on the card, printing to .TXT and COPY to .PBM, every disk call in the hardware-proven '
           'layout, broken builds fail, the hardware test passes on the model (docs/SDSAVE.md)%s' % ('OK' if not sdb else 'FAIL', '' if not sdb else ' (%s)' % sdb[:3]))
     bad = list(bad) + sdb
@@ -2175,6 +2219,12 @@ def tools_check(src, ci=False):
           'refuses 128K; an engine\'s own machine class is taken%s' % (
               'OK' if not m128 else 'FAIL', '' if not m128 else ' (%s)' % str(m128)[:200]))
     cbad += len(m128)
+    from nexclash import longrec
+    lrbad = side.call(longrec.selfcheck)
+    print('%-4s tools: very long recordings on a made-up one - its parts are the recording, the scan over them answers as over the whole, a damaged '
+          'part is made anew, the random sections follow the builds, episodes are played whole%s' % (
+              'OK' if not lrbad else 'FAIL', '' if not lrbad else ' (%s)' % str(lrbad)[:200]))
+    cbad += len(lrbad)
     from nexclash import finproof
     fpbad = finproof.selfcheck()
     print('%-4s tools: finish proof (nexclash/finproof.py) on a made-up game: sites from a build, keys decoded from a '
@@ -2203,7 +2253,7 @@ def tools_check(src, ci=False):
           'HALT test on the next instruction is caught%s' % ('OK' if not rpbad else 'FAIL', '' if not rpbad else ' (%s)' % str(rpbad)[:200]))
     cbad += len(rpbad)
     from nexclash import screentext             # `record` reads the screen text (made-up fonts and screens)
-    tbad = screentext.selfcheck()
+    tbad = side.call(screentext.selfcheck)
     print('%-4s tools: screen text - ROM / CHARS / RAM fonts, inverse and hidden cells, no text from graphics; prompt '
           'rules and control hints (ROM menu, any key, quoted keys, FIRE, yes / no, other-language words, key choices '
           'with no verb, tape wording with no key asked for and typed input stop, BASIC noted: each with a near miss); '
@@ -2213,7 +2263,7 @@ def tools_check(src, ci=False):
               'OK' if not tbad else 'FAIL', '' if not tbad else ' (%s)' % str(tbad)[:300]))
     cbad += len(tbad)
     from nexclash import search                 # `python -m nexclash.search`: a made-up game, no game data
-    sbad = search.selfcheck()
+    sbad = side.call(search.selfcheck)
     print('%-4s tools: search recorder - weighted saved-state search to 4+ rooms as ONE replaying segment, '
           'record.json valid for records (tool by base names, declared cheats), dropped states freed, desync / failed '
           'check / unreached state are WARNINGs (exit 3), old side files cleared, pokes (wrong original or 128K bank '
@@ -2221,25 +2271,25 @@ def tools_check(src, ci=False):
               'OK' if not sbad else 'FAIL', '' if not sbad else ' (%s)' % str(sbad)[:300]))
     cbad += len(sbad)
     from nexclash import discover, screenread    # A0 discovery: made-up font, screens, prompts and game, no game data
-    dsb = screenread.selfcheck() + discover.selfcheck()
+    dsb = screenread.selfcheck() + side.call(discover.selfcheck)
     print('%-4s tools: discovery - own font found in memory (odd address, letters-only, inverse, bold, hidden rows), prompt rules with never-press words, a far room aimed at and reached (replay proves it), a dead address NOT REACHED%s' % ('OK' if not dsb else 'FAIL', '' if not dsb else ' (%s)' % str(dsb)[:300]))
     cbad += len(dsb)
     from nexclash import tape2snap              # `python -m nexclash.tape2snap`: made-up tapes, no game data
-    tsb = tape2snap.selfcheck()
+    tsb = side.call(tape2snap.selfcheck)
     print('%-4s tools: tape2snap - made-up tapes: loader + code = RUNNING (exit 0; tape left or cut = exit 3 unless --accept-tape-left), '
           'a GO TO loop, DI + JR $, a frozen or undrawn screen are never RUNNING, a wrong checksum / BASIC only / junk / unsupported '
           'first block / bad output name are a WARNING or a refusal, the format comes from the content, --time-cap stops the ladder%s' % (
               'OK' if not tsb else 'FAIL', '' if not tsb else ' (%s)' % str(tsb)[:300]))
     cbad += len(tsb)
     from nexclash import tapeclass              # `python -m nexclash.tapeclass`: made-up tapes, no game data
-    tcb = tapeclass.selfcheck()
+    tcb = side.call(tapeclass.selfcheck)
     print('%-4s tools: tapeclass - made-up tapes: one load = single-load, a screen reloaded or a short stub overlapped is not an overlay, '
           'CODE loads sharing one address range (3+) or data over RAM = level-overlay, 3+ BASIC programs over RAM = independent-parts, '
           'headerless data and a TZX block it cannot step over are reported, markers are only a lead, TAP and TZX agree%s' % (
               'OK' if not tcb else 'FAIL', '' if not tcb else ' (%s)' % str(tcb)[:300]))
     cbad += len(tcb)
     from nexclash import diskboot, foreign, formats, pulses, startstate      # `nexclash.py load`: made-up files of every type, no game data
-    ldb = formats.selfcheck() + foreign.selfcheck() + startstate.selfcheck() + pulses.selfcheck() + diskboot.selfcheck()
+    ldb = side.call(formats.selfcheck) + foreign.selfcheck() + startstate.selfcheck() + pulses.selfcheck() + diskboot.selfcheck()
     print('%-4s tools: load - each file type named by content, good files read and damaged ones refused in words; a +3 / Pentagon state is '
           'relabelled only when its run used nothing a 128K lacks (1FFD, TR-DOS, other ROM bytes, a recording out of sync: refused); archives, '
           'tapes and .sp / .slt end as a state with the code in it; a CSW gives its ROM blocks back or plays as recorded, generalised TZX data '
@@ -2293,7 +2343,7 @@ def tools_check(src, ci=False):
           'no reference folder: as before)%s' % ('OK' if not gbad else 'FAIL', '' if not gbad else ' (%s)' % str(gbad)[:300]))
     cbad += len(gbad)
     from nexclash import jnext                 # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
-    for name, jbad in jnext.selfcheck():
+    for name, jbad in side.call(jnext.selfcheck):
         print('%-4s tools: %s%s' % ('OK' if not jbad else 'FAIL', name, '' if not jbad else ' (%s)' % str(jbad)[:200]))
         cbad += len(jbad)
     from nexclash import nxcout                 # .nxc output: vendored packager + ZX0 pinned, metadata rules
@@ -2301,14 +2351,35 @@ def tools_check(src, ci=False):
     print('%-4s tools: nxc - nexclash/nxc.py and tools/zx0 match their pins; PRF1, target, patch_by rules%s' % (
         'OK' if not nbad else 'FAIL', '' if not nbad else ' (%s)' % str(nbad)[:200]))
     cbad += len(nbad)
+    from nexclash import newfeat                # the notes' "- New feature:" lines in the .nxc
+    nbad = newfeat.selfcheck()
+    print('%-4s tools: nxc - new features of the notes are told in the patch, a missing or too long one fails, none: same bytes%s' % (
+        'OK' if not nbad else 'FAIL', '' if not nbad else ' (%s)' % str(nbad)[:200]))
+    cbad += len(nbad)
     from nexclash import hooklib                # shared hook library for new engines (asm/lib; refactor plan 26)
-    for name, hbad in hooklib.selfcheck():
+    for name, hbad in side.call(hooklib.selfcheck):
         if ci:
             hbad = ci_known_open(hbad)
         print('%-4s tools: %s%s' % ('OK' if not hbad else 'FAIL', name, '' if not hbad else ' (%s)' % str(hbad)[:200]))
         cbad += len(hbad)
+    from nexclash import steady                 # the option "No busy-scene slowdown" (asm/lib/hlib_steady.asm)
+    for name, sbad in steady.selfcheck():
+        print('%-4s tools: %s%s' % ('OK' if not sbad else 'FAIL', name, '' if not sbad else ' (%s)' % str(sbad)[:200]))
+        cbad += len(sbad)
+    from nexclash import recorded               # the player's keys from a recording (made-up replay)
+    rbad = recorded.selfcheck()
+    print('%-4s tools: recorded keys%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:200]))
+    cbad += len(rbad)
+    from nexclash import looppace               # the pace of the original's own waiting loops from a recording
+    lbad = side.call(looppace.selfcheck)
+    print('%-4s tools: loop pace from a recording%s' % ('OK' if not lbad else 'FAIL', '' if not lbad else ' (%s)' % str(lbad)[:200]))
+    cbad += len(lbad)
+    from nexclash import glidecheck             # the shared smooth scrolling (asm/lib/glide.asm)
+    for name, gbad in glidecheck.selfcheck():
+        print('%-4s tools: %s%s' % ('OK' if not gbad else 'FAIL', name, '' if not gbad else ' (%s)' % str(gbad)[:200]))
+        cbad += len(gbad)
     from nexclash import nxbreader              # the shared .nxb reader (asm/lib/nxb_reader.asm)
-    for name, xbad in nxbreader.selfcheck():
+    for name, xbad in side.call(nxbreader.selfcheck):
         print('%-4s tools: %s%s' % ('OK' if not xbad else 'FAIL', name, '' if not xbad else ' (%s)' % str(xbad)[:200]))
         cbad += len(xbad)
     from nexclash import recipe_codecs          # recipe assets both ways (docs/formats/NXB.md "Recipes")
@@ -2317,7 +2388,7 @@ def tools_check(src, ci=False):
           'loading screen)%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:200]))
     cbad += len(rbad)
     from nexclash import dma_check
-    dbad = dma_check.selfcheck()
+    dbad = side.call(dma_check.selfcheck)
     print('%-4s tools: DMA policies, assembled hooks, functional model, negative controls and profiler%s' % (
         'OK' if not dbad else 'FAIL', '' if not dbad else ' (%s)' % str(dbad)[:300]))
     cbad += len(dbad)
@@ -2350,10 +2421,11 @@ def tools_check(src, ci=False):
           'palette_check: %d palettes, %d warn (report only)%s' % (
               'OK' if not mbad else 'FAIL', seen, len(off), '' if not mbad else ' (%s)' % str(mbad)[:200]))
     cbad += len(mbad)
-    rbad = [(n, i) for n, good, i in rom_data_check() if not good]
+    rbad = [(n, i) for n, good, i in rom_data_check() + rom0_check() if not good]
     print('%-4s tools: rom paths - a ROM byte the build holds differently and the game reads as data fails; the IM 2 vector, a replaced '
-          'instruction and rom_paths_known pass%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:400]))
+          'instruction and rom_paths_known pass; a game that runs the 128K\'s ROM 0 needs a build that brings it%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:400]))
     cbad += len(rbad)
+    cbad += len(side.close())                   # a piece started and never read is a failure
     rec = R.load('chuckie_egg')
     work = tempfile.mkdtemp(prefix='nexclash_tools_')
     if ci:                                      # the rest of this function replays Chuckie Egg from the reference folder
@@ -2805,6 +2877,61 @@ def keypad_check():
     return out
 
 
+def rom0_check():
+    """A game that runs the 128K's ROM 0 needs a build that brings it (no game data: one synthetic frame, 0x0018 run with ROM 0 selected): a plain
+    build and an alt ROM build with another program there -> MISMATCH; image 0 holding the 128K's ROM 0, only a read of it, or the same address
+    run in ROM 1 -> no fault. -> [(name, ok, info)]"""
+    from types import SimpleNamespace
+    from unittest import mock
+    from skoolkit import ROM128, read_bin_file
+    from nexclash import nextboot as nb, simrun, z80tonex as zt
+    rom0, rom1 = list(read_bin_file(ROM128[0], 16384)), list(read_bin_file(ROM128[1], 16384))
+    other = [0] * 16384
+
+    class Mem(list):
+        o7ffd = 0
+    out = []
+    for what, image0, sel, pc, want in (
+            ('a plain build', None, 0, 0x0018, True), ('another program in image 0', other, 0, 0x0018, True),
+            ('the 128K\'s ROM 0 in image 0', rom0, 0, 0x0018, False), ('a plain build, the byte only read', None, 0, 0x8000, False),
+            ('a plain build, ROM 1 selected', None, 0x10, 0x0018, False)):
+        st = dict(nr={0x8C: 0x80 if image0 else 0}, mmu=[255] * 8, p1ffd=4, alt=[bytearray(image0 or other), bytearray(rom1)], mem=rom1 + [0] * 49152)
+
+        def replay(path, hooks, stop=None, keep_snapshots=False, sel=sel, pc=pc):
+            mem = Mem((rom1 if sel else rom0) + [0] * 49152)
+            mem.o7ffd = sel
+            hooks.on_sim(SimpleNamespace(memory=mem))
+            hooks.on_frame(1)
+            hooks.on_read(0x0018, pc, mem)
+            return 1
+        with mock.patch.object(nb, 'tail_of', return_value=(0x8000, 0x5B00, 20)), mock.patch.object(nb, 'boot', return_value=st), \
+                mock.patch.object(simrun, 'rzx_frames', return_value=(1, 1)), mock.patch.object(simrun, 'play_rzx', replay):
+            kind, lines, faults, cover = nb.rom_paths(['k.nex'], ['k.rzx'], sysrom=bytes(zt.rom48()))['k.nex']
+        named = any("runs the 128K's ROM 0 (1 addresses, first 0x0018)" in x and 'MISMATCH' in x for x in lines)
+        out.append(('rom paths: %s: %s' % (what, 'the ROM 0 fault' if want else 'no ROM 0 fault'), named == want and (not want or bool(faults.get('k.rzx'))), lines[:3]))
+    # the keypad code of the 128K's ROM 1: its call site 0x004A run with ROM 1 selected
+    s48, torn = list(zt.rom48()), list(rom1)
+    torn[0x3900] ^= 1                                       # not-address: one byte of the keypad code
+    calls = s48[:0x4A] + rom1[0x4A:0x4D] + s48[0x4D:]       # not-address: the CALL alone
+    for what, image, want in (('the 128K\'s ROM 1 whole', rom1, False), ('the 48K ROM', s48, False), ('the 128K\'s ROM 1, a keypad byte wrong', torn, True),
+                              ('the 48K ROM with the call into nothing', calls, True)):
+        st = dict(nr={0x8C: 0x80}, mmu=[255] * 8, p1ffd=4, alt=[bytearray(rom0), bytearray(image)], mem=list(image) + [0] * 49152)
+
+        def replay1(path, hooks, stop=None, keep_snapshots=False):
+            mem = Mem(rom1 + [0] * 49152)
+            mem.o7ffd = 0x10
+            hooks.on_sim(SimpleNamespace(memory=mem))
+            hooks.on_frame(1)
+            for a in (0x4A, 0x4B, 0x4C):                    # not-address: CALL 0x386E there, CALL 0x02BF in the 48K ROM
+                hooks.on_read(a, 0x4A, mem)
+            return 1
+        with mock.patch.object(nb, 'tail_of', return_value=(0x8000, 0x5B00, 20)), mock.patch.object(nb, 'boot', return_value=st), \
+                mock.patch.object(simrun, 'rzx_frames', return_value=(1, 1)), mock.patch.object(simrun, 'play_rzx', replay1):
+            kind, lines, faults, cover = nb.rom_paths(['k.nex'], ['k.rzx'], sysrom=bytes(zt.rom48()))['k.nex']
+        out.append(('rom paths, the 128K\'s keypad code: %s: %s' % (what, 'a fault' if want else 'no fault'), bool(faults.get('k.rzx')) == want, lines[:3]))
+    return out
+
+
 def runtime_entry_check():
     """A proven loader handoff excludes only its prefix, never later ROM faults."""
     from types import SimpleNamespace
@@ -2882,7 +3009,7 @@ def rom_data_check():
                     hooks.on_read(r[0], r[1], mem)
             return 1
         with mock.patch.object(nb, 'tail_of', return_value=(0x8000, 0x5B00, 20)), mock.patch.object(nb, 'boot', return_value=state), \
-                mock.patch.object(nb, 'boot_restores', return_value=set()), \
+                mock.patch.object(nb, 'boot_restores', return_value=set()), mock.patch.object(nb, 'rom_missing', return_value=None), \
                 mock.patch.object(zt, 'load_snapshot', return_value=SimpleNamespace(read=game.__getitem__)), \
                 mock.patch.object(simrun, 'rzx_frames', return_value=(1, 1)), mock.patch.object(simrun, 'play_rzx', replay):
             report = nb.rom_paths(['t_sprites.nex'], ['t.rzx'], z80='t.z80', known=known)
@@ -3471,6 +3598,8 @@ def main():
         bad = sorted(flags - known - {'--help'})
         return 2 if bad else 0
     if '--rules' in flags:                      # no game data: the dependency rule (CI runs it on every pull request)
+        import gc
+        gc.disable()                            # as in tools/rulecheck.py
         bad = dependency_rule_check()
         print(chr(10).join(bad) or 'dependency rule: OK')
         return 1 if bad else 0
@@ -3509,6 +3638,15 @@ def main():
         return 1
     if not os.path.isdir(src):
         sys.exit(no_reference_line(src))
+    # one game: checked against the Next's own ROM whenever it is there; the whole catalogue only when the caller sets it (most stamps were
+    # made on Sinclair's ROM: all of those replays would be due). Without it the run says so, first and last
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import nextrom
+    given, line = nextrom.settle(os.environ, (src,), choose='--game' in flags)
+    print(line, flush=True)
+    if not given:
+        import atexit
+        atexit.register(print, '\n' + line)
     if '--smoke' in flags:
         smoke(src)
     if '--canary' in flags:

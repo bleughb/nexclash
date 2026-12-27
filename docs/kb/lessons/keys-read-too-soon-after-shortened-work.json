@@ -1,0 +1,29 @@
+{
+ "id": "lesson.keys-read-too-soon-after-shortened-work",
+ "kind": "pitfall",
+ "claim": "When a build makes the work between two key readings shorter (after a pause, a stage start or end, a box, a menu), a tapped key is still down at the next reading and counts twice: a pause key pauses again.",
+ "limit": "Keep the original's time from one reading to the next; test every key at taps of 2 to 25 frames against the original.",
+ "evidence": [
+  {
+   "game": "games/carlos_sainz.md",
+   "text": "After a pause the keys were read again after about 2 frames instead of 7: the pause key paused again at every tap length, on two emulators. Two B2 passes had not seen it.",
+   "quote": "the keys were read again while the key was still down, and the game paused again",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "card": "patch.pace-limiter",
+ "words": [
+  "key",
+  "tap",
+  "pause",
+  "resume",
+  "menu",
+  "reading",
+  "pace",
+  "input"
+ ],
+ "review": "extracted",
+ "as_of": "1.4.0"
+}

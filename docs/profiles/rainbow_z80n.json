@@ -560,7 +560,7 @@
   "background": {}
  },
  "fills": {
-  "_doc": "Opaque object code -> its inside pixels (8 rows, bit 7 = left): enclosed paper of the object, the 2x2 groups (codes c..c+3 from 23, TL TR BL BR) joined, codes 15-22 alone. From python -m nexclash.rainbow fills (each island's graphics read by the game itself; identical on all 7 islands: True).",
+  "_doc": "Opaque object code -> its inside pixels (8 rows, bit 7 = left): enclosed paper of the object, the 2x2 groups (codes c..c+3 from 23, TL TR BL BR) joined, codes 15-22 alone. From a command of the first engine, removed (each island's graphics read by the game itself; identical on all 7 islands: True).",
   "15": "00040a1428502000",
   "16": "00205028140a0400",
   "17": "0010221022040000",

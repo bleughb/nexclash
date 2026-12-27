@@ -247,6 +247,16 @@ def load(game, directory=DIR):
         return Table(json.load(f), directory)
 
 
+def name_clash(names):
+    """The first pair where one site name is the start of another: the assembler's defines would substitute the short one inside
+    the long one."""
+    keys = sorted(re.sub(r'[^A-Za-z0-9]', '_', n).upper() for n in names)
+    for a, b in zip(keys, keys[1:]):
+        if b.startswith(a + '_'):
+            return a, b
+    return None
+
+
 def load_any(game, directory=DIR):
     """A real table, else the DERIVED one (docs/sites/derived/<game>.json, tools/gen_sites.py): reference data for the
     footprint test of an existing engine, never a dependency of the game (records.sites_data ignores it)."""

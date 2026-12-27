@@ -62,7 +62,7 @@
   "tail": "compact tail at 0xAA9B (dead stack) + register block in RAM page at slot 1",
   "boot": "MISMATCH [('slots 0/1 differ from the expected ROM image', 7791, [8192, 8193, 8194, 8195, 8196, 8197]), ('MMU', [255, 24, 10, 11, 4, 5, 0, 1])]"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/olli_and_lissa_3.json)",
  "routines": [
   {
    "routine": 34915,

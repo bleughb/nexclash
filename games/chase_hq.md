@@ -7,6 +7,9 @@ Build: `nexclash.py auto` writes `chase_hq.nex` (default, 2f6628a5), `chase_hq_s
 Checks: `selftest.py --game chase_hq` rebuilds and compares the three MD5s (stamp: checked). No RZX verifier in the engine yet: `verify` and `unit_tests` say so; the proofs are the pilot run's ("Evidence").
 Pending: hardware checklist; an RZX verifier for the current hook set; compiling the art pages from an in-repo colour map; stage 2-5 pace.
 
+## New features
+- New feature: Faster road and scenery, original pace as an option
+
 ## Facts
 - Main loop 8444, player update B063; road geometry B9F4 (called at 846B), road pixels C452 (8471), roadside and traffic 8F5F (849B), screen copy BC3E (84BC). Back buffer F000-FFFF: 128 rows of 32 bytes for screen rows 64-191.
 - The game disables interrupts in play and draws with SP. The road renderer reads the printer buffer 5B00-5BFF and writes to ROM while clipping (MMU0 must be the ROM's again before original code runs).
@@ -70,6 +73,7 @@ Nothing has run on a Next. To check: start-up and the briefing; the 28 MHz windo
 - Pace: stages 2-5, briefing and attract targets not re-measured since 1.1.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [deferred Open: reconsider when the Enhanced painting next changes (an in-repo colour map and compiler then)] The Enhanced pages are compiled from the painting over stage graphics captured from the running game, so main cannot make them from the snapshot; they are a local input (`chase_hq_art.bin`). An in-repo colour map and an engine-side compiler (as Gunfright's) would remove it.
 - [kb lesson.asm2profile-savebin: one source, three sets] The three published hidden-ROM pages differ only in their pace edits, so one source with CHQ_SET covers them; the two set sources carry their own SAVEBIN lines because asm2profile reads SAVEBIN names from the top-level file only, and the shared source's SAVEBINs are guarded off for them.
 - [local: separate assemblies in one source] Five units assembled separately in the pilot (steering, row plotter, dashboard, motion, HUD) assemble to the same bytes as one source with a MODULE each, each SAVEBIN before the next unit reuses its addresses.
@@ -90,3 +94,6 @@ Nothing has run on a Next. To check: start-up and the briefing; the 28 MHz windo
 - 2026-11-08 1.2 Orig. pace follows the original per update; .nxc 1.2 published (nxc 238e98a).
 - 2026-11-08 Upstream: engine, `auto`, registration and record; the 1.2 bytes rebuilt exactly; the --tools IFF audit failed on two single LD A,I reads.
 - 2026-11-08 1.3: both reads made interrupt-safe (iff_off); new MD5s in all three modes, pace unchanged; review .nxc built, not yet published.
+
+## Lesson use
+- [none: only "New feature" lines were added]

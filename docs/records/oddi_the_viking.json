@@ -1,0 +1,262 @@
+{
+ "name": "oddi_the_viking",
+ "game": "Oddi the Viking (128K)",
+ "doc": "oddi_the_viking.md",
+ "engine": "oddi_the_viking",
+ "reference": "oddi_the_viking",
+ "inputs": {
+  "snapshot": {
+   "name": "oddi_the_viking.z80",
+   "md5": "d8179d2eeebdfaf5757e953b80c74e61",
+   "path": "oddi_the_viking/oddi_the_viking.z80",
+   "note": "the recording's own start state (the loader's wait for a key), proved to hold the released game"
+  },
+  "recordings": [
+   {
+    "name": "oddi_the_viking.rzx",
+    "md5": "55360aa7524458f1665b9851d4d13745",
+    "path": "oddi_the_viking/oddi_the_viking.rzx",
+    "role": "verify: one play from the menu through all 40 rooms to the ending (166732 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "oddi_the_viking"
+ ],
+ "own_modules": [
+  "oddi_the_viking"
+ ],
+ "data": [
+  "asm/oddi_the_viking_hooks.asm",
+  "docs/profiles/oddi_the_viking.json",
+  "docs/sites/oddi_the_viking.json",
+  "docs/profiles/oddi_the_viking_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "oddi_the_viking.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: the replay with registers and memory at every hooked place, screen and sprite layer against an independent model after every box; unit cases through the game's own code for every picture, wall, gate, pause and dissolve; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "oddi_the_viking.nex",
+   "md5": "e341ebdf8958be1ab9f34996a1c03747"
+  },
+  "sprites": {
+   "file": "oddi_the_viking_sprites.nex",
+   "md5": "8b509c45644c1acfef51c5a267794fbc"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Oddi the Viking (128K)",
+  "engine_col": "oddi_the_viking (oddi_the_viking.md)",
+  "build": "oddi_the_viking_sprites.nex (figures as sprites over the room without them)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:oddi_the_viking"
+ ],
+ "techniques": [
+  {
+   "application": "oddi_the_viking.figures",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "figures go into a second box; the sprites are made from it at the game's own copy",
+   "phases": []
+  },
+  {
+   "application": "oddi_the_viking.scenery",
+   "id": "patch.scenery-edge-masks",
+   "revision": 1,
+   "target": "low walls and gates drawn after a figure cut it",
+   "phases": []
+  },
+  {
+   "application": "oddi_the_viking.speed",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the time the 28 MHz hooks win is waited out before the copy",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/oddi_the_viking.md#pacing-measurement"
+   ],
+   "coverage": "the speed test: same keys, plain conversion against the sprite build",
+   "result": "see Pacing measurement"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/oddi_the_viking.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording with every figure left out; every hooked place compared",
+   "result": "the game never reads its figures back"
+  },
+  "decision": "figures as sprites over the room without them",
+  "next_experiment": "hardware: the figures show solid, one colour a kind, at the original speed"
+ },
+ "built_from": {
+  "sources": "3ebc33601891ae07",
+  "outputs": {
+   "sprites": "8b509c45644c1acfef51c5a267794fbc"
+  }
+ },
+ "results": [
+  {
+   "application": "oddi_the_viking.figures",
+   "check": "screen and sprite layer against the model after every box, registers and memory at every hooked place",
+   "scope": "the recording",
+   "evidence": "games/oddi_the_viking.md#results",
+   "status": "pass",
+   "build": "8b509c45"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/oddi_the_viking_hooks.asm": "cefaae685d000c93",
+   "docs/profiles/oddi_the_viking.json": "037956088e635521",
+   "docs/profiles/oddi_the_viking_colours.json": "deb53360c778e80d",
+   "docs/sites/oddi_the_viking.json": "40717187f740d4fd",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "f31cb51c8d9d00ce",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "4d672310e0acb360",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/oddi_the_viking.py": "c9a27ee296d48e4d",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "da6e86fdf585f51d",
+   "proof": "0fa773195c1f39f2",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "ac69b0d1f8040af8"
+  },
+  "date": "2026-12-27",
+  "accepted": "oddi_the_viking",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "8b509c45644c1acfef51c5a267794fbc",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "8b509c45644c1acfef51c5a267794fbc",
+   "date": "2026-12-27",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 7 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 1411 (build frame 1406) at (131, 125))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "the gaps of 1 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 1411 (build frame 1406) at (131, 125))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "0d7dece604719688745e246c7a2139c7",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "8b509c45644c1acfef51c5a267794fbc",
+    "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

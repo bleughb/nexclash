@@ -1,7 +1,7 @@
 {
  "id": "lesson.cell-sampled-colours-flicker",
  "kind": "pitfall",
- "claim": "A sprite coloured from the screen cell under it at run time changes colour as it crosses cells, seen as flicker on hardware: give each figure type one fixed colour (player dark white) and a one-colour outline.",
+ "claim": "A sprite coloured from the screen cell under it at run time changes colour as it crosses cells, seen as flicker on hardware: give each figure type one fixed colour (player: its own, else dark white) and a one-colour outline.",
  "limit": "Where the game writes a figure's own colours the sprite may follow them (`- Figure colours: game: <evidence>`). The look follows each figure over its run only: a figure those keys never bring on screen is not checked.",
  "evidence": [
   {

@@ -13,6 +13,11 @@ b2, c1, s3/d1, u2, u3, s8/t5, r6, r7, r8) as quazatron-<run>.rzx. Proofs: pilot 
 Techniques: `detect.buffer-layout-producer`, `detect.drawing-parameters`, `verify.model-reconstruction`,
 `verify.paint-follows-drawing`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
+## New features
+- New feature: Smooth scrolling (option)
+- New feature: Centred view, your droid stays mid-screen (option)
+- New feature: Space also fires (option)
+
 ## Inputs
 Snapshot at the game's own CONTROL SELECTION screen (IM 2, I = 0x9C, ISR 0xE6E6 -> 0xBD2D beeper); not mid-game,
 no pokes (the .pok's original bytes match). 48K only: no 128K release in the archive, no .256. Tape: no standard
@@ -74,6 +79,7 @@ ends. Neither asks for a value.
   recipe; its recordings are the proof matrix's, kept for the port.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: the record's target (2026-11-30)] The .nxc's nex_md5 named the 1.3 base after the 1.4 and 1.5 patch rewrites; the target is what applying the patch gives, and an engine whose auto returned False never got nexclash.py's automap-off finish.
 - [local: this engine's history] A branch published from an older main is upstreamed by checking that main's copy of
   the engine equals the branch's base, then taking the branch's files and judging each main-only fix against them
@@ -258,3 +264,6 @@ ends. Neither asks for a value.
 - Proofs (v1.2's matrix, pilot s5/qz runall): 43 replays and 16 negatives equal to v1.2's logs line for line
   (175,717 frames, 8,664 clock cases; 16/16 detected): the picture is unchanged. Review build: pilot
   runs/quazatron/rebuild-20261108 (not published).
+
+## Lesson use
+- [none: only "New feature" lines were added]

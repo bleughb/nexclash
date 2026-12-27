@@ -54,7 +54,8 @@ Recording of the file to process: proved by content (131 of 186 chunks).
 - Player colour: dark white (the default); in the original he has the level's colour, or a white or yellow square.
 - Player state: while a power lasts the original flashes his square (0x6037, 0x616B-0x6192). The build shows it by the game's own pictures of him (other graphics 3-25), his colour stays. No `Player in game colour` option: the game gives him no fixed colour of his own (0x6037 follows the level).
 - Player figure: frame 8071, 128,79-145,95: the round figure at the fixed middle of the scrolling view, queued after the enemies by 0x621C with E = 64, D = 56
-- Figure outline: shape: bright white, 1 pixel, up / down / left / right of the whole figure (its body and its own black line). The original clears a light surround round every figure, in the level's colour, so it stands off the black pattern of the floor; A1 left it out, and on the grey levels the dark white player was then hard to find. One colour for all figures (palette place 15, `RING`), changed in one place. NXC option `No figure outlines` gives the build without it.
+- Figure outline: shape: bright white, 1 pixel, up / down / left / right of the whole figure (its body and its own black line). The original clears a light surround round every figure, in the level's colour, so it stands off the black pattern of the floor; A1 left it out, and on the grey levels the dark white player was then hard to find. One colour for all figures (palette place 15, `RING`), changed in one place. NXC option `No figure outlines`: pattern data alone (figpaint).
+- Paintable: black lines 2, type colour 1, outline 15; 3-14 free.
 - Figure body: mask 0 with no ink, enclosed by the black line: solid in the figure's colour; pixels outside the line are open (between the hippo's legs, round the shot).
 - Items: the pills are tiles of the maze (they scroll with it, in its colour, no square) and stay; everything the queue draws is a sprite.
 - Unconvertible: the special squares and tracks that are maze tiles, the pills and the door stay as the original.
@@ -66,6 +67,7 @@ Recording of the file to process: proved by content (131 of 186 chunks).
 - Pace: every update lasts as long as the original's. e_note costs 182 T a figure, e_show about 120 T an update and 260 T a pattern (28 MHz); the plotter, which shows nothing now, runs at 28 MHz too and e_after waits out its own time less those costs (tables PAD, PART_TURNS). In the emulator, update by update on the game's own demo while both runs hold the same game (45 updates, 1 to 6 figures): within about 50 T on average, of 200,000 to 330,000. Target 1.00, floor 0.96. Two free runs part after 80 to 90 updates (see R below), so a ratio over a free run compares two different games.
 - Registers and stack: e_note uses DE and BC only (loaded at 0x930E-0x9316 before use); e_show may use everything but SP (0x945A reloads IX, the handler saved the rest at 0x950F). 0x945A and 0x95B0 use SP as a data pointer, no hook runs inside them.
 - Memory: hook code, variables and tables are one RAM page at slot 1 for the whole run: over the whole recording the game reads no ROM above 0x0315 (0x0000-0x015F for a delay, the rest for noise and random numbers), runs none, never pages, and its handler does not touch slot 1. The game's memory holds nothing of the build but its patched bytes. The start-up tail keeps 0x5B01.
+- ROM bytes: 28 of those the random numbers read (0x83C4 XOR (HL), 0x0002-0x0073) differ in the Next's own ROM; no other instruction reads them but the delay: other random choices, nothing else (rom_paths_known).
 - R: 0x83C0 LD A,R feeds the ghosts' choices: both hooks give R back exactly. HALT counts R too, so any hook time changes the ghosts' later choices: two free runs part after about 85 updates (a different game, not a slower one).
 - Controls: the menu has keyboard, joystick and Sinclair choices and redefine (its own Kempston choice stays); nothing to add.
 - Pace start: 50-60:5
@@ -95,6 +97,7 @@ Recording of the file to process: proved by content (131 of 186 chunks).
 - [local: the card added-hook-time-costs-whole-frames states this rule and holds its six examples already] failed: a wait set from the simulator alone (update time equal to 16 T there) still came 60 T and 100 T a figure late in the emulator, and two of the first 45 updates of the demo lost a frame. Cost: one more build. Earlier warning sign: the game's stack and variables lie in contended memory, so its own code runs slower when a hook moves it against the beam.
 - [local: the card added-hook-time-costs-whole-frames states this rule and holds its six examples already] worked: logging the cycle counter at five addresses in both builds, update by update while the game is the same, told the hook's cost from the game's own and gave the correction in one run of a minute.
 - [local: this game's shift routine] worked: comparing the sprites with the pixels the original had just drawn found that the game cuts a mirrored figure where its shift leaves three bytes; the build shows the whole figure.
+- [local: a second build's marker byte outside the patterns] worked: dropped; recolour() reads one outline dot instead.
 
 ## Friction
 - reuse: [local: no engine with a whole-run hook page on a 128K game was at hand] the engine follows Preliminary Monty (event differentials) and Zombie Calavera Prologue (paint map, pictures)
@@ -108,6 +111,7 @@ Recording of the file to process: proved by content (131 of 186 chunks).
 - patch.display-atomic-switch: used (all sprites in one burst before the beam reaches the view)
 
 ## Lesson use
+- lesson.outline-is-paint-not-code: used
 - lesson.port-ff-timex: used: the three port 0xFF writes become reads, as in Mad Mix 2
 - lesson.nop-stores-keep-timing: used: the plotter runs in full and writes back what it read
 
@@ -116,3 +120,4 @@ Recording of the file to process: proved by content (131 of 186 chunks).
 - 2026-12-22 stage A1 (design: queue and copier read, queue census, plan).
 - 2026-12-23 stage B1 (hooks, engine, differential replay; the queue hook and the way the plotter is silenced changed against the plan).
 - 2026-12-23 stage B2 (outline in place of the light surround, patterns sent each update, ghosts coloured by the game's own state, the wait measured in the emulator; passed at the first counted check).
+- 2026-12-27: outline and colours are paint; default build as before. The no-outline build lost its marker byte (0 now, as in the default build; only the toolkit read it): new MD5.

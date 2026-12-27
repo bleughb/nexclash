@@ -14,6 +14,12 @@
    "text": "With K alone, updates with many figures ran +10% while quiet ones ran -3%; a fixed debt per figure and a higher K flattened it, whole runs within 2%.",
    "quote": "With K alone, updates with many figures ran +10% while quiet ones ran -3%: a window scales the logic, not a per-figure cost.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/thunderbirds.md",
+   "text": "One K for the pass (6.5) ran a contended window copy short, which gains 9.8 at 28 MHz: play at 1.16. The time counted from the copy, the figures and the stores (fitted over the recording) gives 1.00 in play and menu.",
+   "quote": "The time is counted instead from what the pass did",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

@@ -176,7 +176,7 @@
    "name": "local.player.ink",
    "kind": "value",
    "value": "0x5DB6",
-   "note": "the player's ink: 0xA92A writes it into his cells after its plot (paper kept), so the hook reads this byte for the player's colour (the cells still hold the old one at the plot)"
+   "note": "the player's ink: 0xA92A writes it into his cells after its plot (paper kept), so the hook reads this byte for the player's colour (the cells still hold the old one at the plot); the bubble's hook reads it too (3 at every frame of the recording)"
   },
   {
    "name": "local.menu_cls_a",
@@ -274,6 +274,89 @@
    "bytes": "cd6361cd",
    "mask": "ffffffff",
    "note": "after the clearing loop of a lost life: sprites_off_hl goes on here. Not patched"
+  },
+  {
+   "name": "local.delay.loop",
+   "addr": "0xA633",
+   "bytes": "2b7cb520fbc9",
+   "mask": "ffffffffffff",
+   "note": "the game's own delay, HL steps of 26 T (DEC HL / LD A,H / OR L / JR NZ / RET; the LD HL before it is changed by the game: its speed), run for each empty place of the figure walk. Patched: DEC HL / LD A,H / OR L -> JP e_dly, which repays the plotter windows' debt from it"
+  },
+  {
+   "name": "local.bubble.draw",
+   "addr": "0xACA7",
+   "bytes": "1100ad010518",
+   "mask": "ffffffffffff",
+   "note": "the speech bubble of a lost life: LD DE,the picture / LD BC,24 rows of 5 bytes, at H = x, L = y, before the call that stores it. Patched: LD DE -> JP e_bub, which shows a solid bubble of sprites and leaves the store out"
+  },
+  {
+   "name": "local.bubble.picture",
+   "addr": "0xAD00",
+   "bytes": "0007ffff00",
+   "mask": "ffffffffff",
+   "note": "the bubble's picture, 24 rows of 5 bytes (its first row). Read by the hook, not patched"
+  },
+  {
+   "name": "local.game_over",
+   "addr": "0xDD8C",
+   "bytes": "11c0dd010c00",
+   "mask": "ffffffffffff",
+   "note": "the last life lost, no high score: LD DE,the words / LD BC,12 / the ROM's PR-STRING. Patched: LD DE -> JP e_over, which leaves the words' cells out of the bubble's sprites"
+  },
+  {
+   "name": "local.game_over.words",
+   "addr": "0xDDC0",
+   "bytes": "160b0b47",
+   "mask": "ffffffff",
+   "note": "AT 11,11 and GAME OVER. Not patched"
+  },
+  {
+   "name": "local.cube.lid",
+   "addr": "0xC814",
+   "bytes": "702d2d7001bb5d118240c3b06d",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the goal cube's repaint: the lid's two lower cells get the front's colour with ink 0 (LD (HL),B / DEC L / DEC L / LD (HL),B), then the lid's ink from the painter. Patched: LD (HL),B / DEC L / DEC L -> JP e_cube, which writes the second value at once"
+  },
+  {
+   "name": "local.cube.paint",
+   "addr": "0x6DB5",
+   "bytes": "0a477ee6f8b077",
+   "mask": "ffffffffffffff",
+   "note": "the cube painter after its address reckoning: (BC) = the lid's ink, HL = the cube's first cell. Entered by e_cube, not patched"
+  },
+  {
+   "name": "local.cube.paint_done",
+   "addr": "0x6DDD",
+   "bytes": "c900007d",
+   "mask": "ffffffff",
+   "note": "the cube painter's RET"
+  },
+  {
+   "name": "local.cube.ink",
+   "kind": "value",
+   "value": "0x5DBB",
+   "note": "where the game keeps the ink of the goal cube's lid (a level start sets it). Read by e_cube, not patched"
+  },
+  {
+   "name": "local.bubble.stored",
+   "addr": "0xACB1",
+   "bytes": "e1cd1f95eb0e04",
+   "mask": "ffffffffffffff",
+   "note": "after the call that stores the bubble: POP HL (its x, y) / the address of its cells / four rows. e_bub goes on here: the store is left out. Not patched"
+  },
+  {
+   "name": "local.bubble.ink",
+   "addr": "0xACBE",
+   "bytes": "e6f8f602",
+   "mask": "ffffffff",
+   "note": "the bubble's 5 x 4 cells: AND 0xF8 / OR 2 (red ink, their paper and BRIGHT kept). Patched: AND 0xFF / OR 0 (the same time), every cell keeps its colours"
+  },
+  {
+   "name": "local.bubble.done",
+   "addr": "0xACCA",
+   "bytes": "2178ad0612",
+   "mask": "ffffffffff",
+   "note": "after the bubble's cells: LD HL,its tune / LD B. Not patched"
   }
  ]
 }

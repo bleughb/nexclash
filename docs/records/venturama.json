@@ -1,0 +1,273 @@
+{
+ "name": "venturama",
+ "game": "Venturama (48K)",
+ "doc": "venturama.md",
+ "engine": "venturama",
+ "reference": "venturama",
+ "inputs": {
+  "snapshot": {
+   "name": "venturama.z80",
+   "md5": "61996c3065a6242b8ce43525fbd361f9",
+   "path": "venturama/venturama.z80",
+   "note": "the recording's start: the title, waiting for a key"
+  },
+  "recordings": [
+   {
+    "name": "venturama.rzx",
+    "md5": "193bf0925a7c2b0a4ba7e868cac218f4",
+    "path": "venturama/venturama.rzx",
+    "role": "verify: one whole game played to its end (27,490 frames, 53 rooms drawn)"
+   }
+  ]
+ },
+ "modules": [
+  "venturama"
+ ],
+ "own_modules": [
+  "venturama"
+ ],
+ "data": [
+  "asm/venturama_hooks.asm",
+  "docs/profiles/venturama.json",
+  "docs/sites/venturama.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "venturama.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the original and the build whole and in step: registers, all memory, all colours at every hook, the screen once a pass, the finished picture against the original after every interrupt, each change between scenery and sprite as the beam sees it, 12 scenes (every creature room, lost lives, all ends), every sprite after every interrupt (its way, its pixels, its colour, at rest the original's own pixels); unit cases for all pictures, rides, tamed creatures, cleared rooms, pages and three fades in a row with and without the glide, 19 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "venturama.nex",
+   "md5": "0ff126374524e9041a7ebe6197bf00cc"
+  },
+  "sprites": {
+   "file": "venturama_sprites.nex",
+   "md5": "d5771f63064d4ac67b0c123fde88a01c"
+  },
+  "nooutline": {
+   "file": "venturama_nooutline.nex",
+   "md5": "b5b320776e58b85d536320fef4c5be56"
+  },
+  "steps": {
+   "file": "venturama_steps.nex",
+   "md5": "5ce16fb76aeb536c1ddd1ead305138a3"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Venturama (48K)",
+  "engine_col": "venturama (venturama.md)",
+  "build": "venturama_sprites.nex (player, creatures and raft as sprites that glide from cell to cell)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:venturama"
+ ],
+ "techniques": [
+  {
+   "application": "venturama.glide",
+   "id": "patch.figure-glide",
+   "revision": 1,
+   "target": "whole-cell steps every 3 to 8 frames shown a pixel or two a frame, moved in the frame interrupt",
+   "phases": []
+  },
+  {
+   "application": "venturama.rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "the game runs the ROM all the time: the whole ROM stays, stubs and an empty font in its spare bytes, a JP at the interrupt handler",
+   "phases": []
+  },
+  {
+   "application": "venturama.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/venturama.md#results"
+   ],
+   "coverage": "every hook of the whole recording",
+   "result": "the ROM prints the same characters; the hooks count their own time and give it back by printing single characters at 28 MHz: 137 T a frame off over the recording, 3 in the first 8,000 frames"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/venturama.md#results"
+   ],
+   "coverage": "the recording, every hook and pass",
+   "result": "colours are read back and stay equal; no pixel of a figure is read"
+  },
+  "decision": "the game's own prints from an empty font, sprites set as goals and moved by the interrupt",
+  "next_experiment": "hardware: no jerk or torn figure while walking, exit 0"
+ },
+ "built_from": {
+  "sources": "42412953ab65fe49",
+  "outputs": {
+   "sprites": "d5771f63064d4ac67b0c123fde88a01c",
+   "nooutline": "b5b320776e58b85d536320fef4c5be56",
+   "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
+  }
+ },
+ "results": [
+  {
+   "application": "venturama.glide",
+   "check": "registers, memory, colours and every sprite of the build against the original, the screen once a pass",
+   "scope": "the recording",
+   "evidence": "games/venturama.md#results",
+   "status": "pass",
+   "build": "d5771f63"
+  }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0038",
+   "to": "0x003A",
+   "why": "Intentional three-byte jump to the IM 1 hook (e_isr) in the alt ROM image 1; the verify follows it at every recorded interrupt, and the displaced instructions run at its end"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/venturama_hooks.asm": "3ff83d8d111d0d4b",
+   "docs/profiles/venturama.json": "630033ed286eee91",
+   "docs/sites/venturama.json": "ff945102b028d07d",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/venturama.py": "92fd85ec66ea4397",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "1269513b93fecd04",
+   "proof": "36b218c01dc09647",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "bb8ba1fa25654d06"
+  },
+  "date": "2026-12-25",
+  "accepted": "venturama",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "d5771f63064d4ac67b0c123fde88a01c",
+  "pace": 1.0292,
+  "worst": 0.906,
+  "how": "emulator (JNext), start + speed test against venturama.nex",
+  "frames": 2367,
+  "updates": 200,
+  "date": "2026-12-25"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "d5771f63064d4ac67b0c123fde88a01c",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: 1 figure(s) only crossed cells whose ink is their colour (first at frame 160 (224, 32)): one read from the cell would look the same",
+    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 411, cell (28, 4)): the figure's own square, or scenery? Look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "1 figure(s) only crossed cells whose ink is their colour (first at frame 160 (224, 32)): one read from the cell would look the same",
+    "g": "1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 411, cell (28, 4)): the figure's own square, or s"
+   },
+   "pace": 0.999,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "d5771f63064d4ac67b0c123fde88a01c",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "b5b320776e58b85d536320fef4c5be56",
+     "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

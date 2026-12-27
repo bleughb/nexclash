@@ -20,6 +20,7 @@ take the alt ROM image from alt_image(patch): what the stub leaves there, over t
 
     python -m nexclash.nextboot GAME_sprites.nex GAME.z80 [PATCHED_REFERENCE_UNUSED]
 """
+import hashlib
 import os
 import re
 import sys
@@ -205,7 +206,7 @@ def boot_restores(nex, tail_pc, z80, sysrom=None):
     return {a for a in range(0x5B00, 0xC000) if st['mem'][a] == snap.read(a)}
 
 
-PROOF_STATE = re.compile(r'finish_proof_\d+\.rzx$')     # nexclash.finproof's state recordings (mid-game starts)
+PROOF_STATE = re.compile(r'(finish_proof_\d+|_section_[1-9]\d*)\.rzx$')     # recordings that start mid-game: nexclash.finproof's states, longrec's sections
 
 
 def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=None, unpacked_pc=None,
@@ -249,6 +250,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     The comparison still uses the bytes the NEX actually installed in that image.
     known: [(image, lo, hi, why)] differences a game's record accepts (its "rom_paths_known": Knight Tyme's Bridge
     star map, read from alt image 0 = the Next's ROM 0): listed as KNOWN, not faults; any other is a MISMATCH."""
+    from . import longrec
     builds, sysr = [], system_roms() or [None, None, None, sysrom or system_rom3()[0]]
     if sysrom is not None:
         sysr[3] = sysrom
@@ -281,6 +283,15 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     # read_image is asked only on behalf of builds with alt ROM images (the others read the normal paging selection)
     read_image = read_image if any(alt_on for _n, _k, alt_on, *_x in builds) else None
     out.update({nex: (kind, [], {}, {}) for nex, kind, *_ in builds})
+    if z80 is not None and unpacked_pc is None:                  # a build with no ROM of its own runs on whatever 48K ROM the machine has
+        start = zt.load_snapshot(z80)
+        for nex, kind, alt_on, *_ in builds:
+            lacks = rom_missing(nex, start, tails[nex][0] if start_pc is None else start_pc, z80)
+            if lacks:
+                note, must = lacks
+                out[nex][1].append('%s: %s%s' % (os.path.basename(nex), 'MISMATCH: ' * must, note))
+                if must:
+                    out[nex][2]['the start'] = [('start', (zt.rom_start(start)[0] or [start.pc])[0])]
     if not builds:
         return out
     o48, o128 = _roms()
@@ -346,9 +357,10 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             if rp['only']:
                 o = sorted(rp['only'])
                 lines.append('            128K ROM 1 only: %d bytes the game runs or reads are the 128K ROM 1\'s keypad code '
-                             '(first 0x%04X, PC 0x%04X frame %d), which the Next\'s ROM 3 never had: not compared; its call '
-                             'sites are compared with the 48K ROM'
-                             % (len(o), o[0], rp['only'][o[0]][0], rp['only'][o[0]][1]))
+                             '(first 0x%04X, PC 0x%04X frame %d), %s'
+                             % (len(o), o[0], rp['only'][o[0]][0], rp['only'][o[0]][1],
+                                'which the build brings, every byte: its call sites are compared with the 128K\'s ROM 1' if _has_keypad(nx[1] or b'', o128[1]) else
+                                'which the Next\'s ROM 3 never had: not compared; its call sites are compared with the 48K ROM'))
             if how == 'last frame':
                 lines.append('            port readings end in the recording\'s last frame (%d): frames 1-%d checked' % (total, done))
             elif how == 'partial':
@@ -370,13 +382,21 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
                 if v:
                     lines.append('            reads %d ROM bytes held differently on the Next %s: %s' % (
                         len(v), why, ', '.join('%s0x%04X' % (img(k[0]), k[1]) for k in v[:8])))
+            rom0 = sorted(k & 0x3FFF for k in rp['first'] if type(k) is int and k >> 15 & 1 and not k >> 16 and not k >> 14 & 1) if rp['is128'] else []
+            if rom0:                                                 # run, not read: the 128K's editor ROM; NextZXOS's ROM 0 is another program
+                have, own0 = _x[0]['alt'][0] if alt_on else None, zt.rom128_0()
+                lost = [a for a in rom0 if have is None or have[a] != own0[a]]
+                if lost:
+                    faults[name] = faults.get(name, []) + [(0, lost[0], 'run')]
+                    lines.append('            MISMATCH: the game runs the 128K\'s ROM 0 (%d addresses, first 0x%04X), which the Next does not have: the build must bring it '
+                                 '(patch.altrom0)' % (len(lost), lost[0]))
             if unk:
                 lines.append('            ROM select %s not modelled (a Next system ROM other than ROM3)' % ', '.join(map(str, unk)))
             ta, tn, st_ = tails[nex][1], tails[nex][2], state_of[nex]['mem']
             rd = sorted(a for a in tread if ta <= a < ta + tn and a not in restored.get(nex, ()))
             back = all(a in restored.get(nex, ()) for a in range(ta, ta + tn))
             if PROOF_STATE.search(name):        # a finish-proof state starts mid-game: the build's start is not in it
-                lines.append('            tail 0x%04X-0x%04X: not checked (a finish-proof state starts mid-game; the '
+                lines.append('            tail 0x%04X-0x%04X: not checked (this recording starts mid-game; the '
                              'start is checked on the recording)' % (ta, ta + tn - 1))
             elif rd:
                 faults.setdefault(name, []).append(('tail', rd[0]))
@@ -386,12 +406,12 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             elif back:
                 lines.append('            tail 0x%04X-0x%04X: put back to the snapshot\'s bytes by the build\'s boot code '
                              'before the game starts' % (ta, ta + tn - 1))
-            elif stop and want < total and ta >= 0x4000 and not rp['desync']:       # the start's bytes must hold to the recording's end, however short this run
+            elif (stop and want < total or longrec.whole_of(r)) and ta >= 0x4000 and not rp['desync']:       # the start's bytes must hold to the recording's end, however short this run
                 if start_pc is not None or unpacked_pc is not None:
                     lines.append('            tail 0x%04X-0x%04X: never read before written in %d of %d frames; the rest is not looked at (the build starts inside the '
                                  'recording)' % (ta, ta + tn - 1, done, total))
                 else:
-                    state, frame, pc, at, over, of = _tail_rest(r, ta, bytes(st_[a] for a in range(ta, ta + tn)))
+                    state, frame, pc, at, over, of = _tail_rest(longrec.whole_of(r) or r, ta, bytes(st_[a] for a in range(ta, ta + tn)))
                     if state == 'used':
                         faults.setdefault(name, []).append(('tail', at if at is not None else ta))
                         lines.append('            MISMATCH: the game uses the start-up tail\'s bytes later in the recording: 0x%04X-0x%04X, frame %d of %d%s; they hold the '
@@ -413,9 +433,11 @@ def _tail_rest(r, ta, tail):
     them (wholescan)? Kept with the replays (_cache_dir). -> (state, frame, pc, address, frames looked at, frames of the recording)"""
     import hashlib
     import json
-    from . import wholescan
-    with open(wholescan.__file__, 'rb') as f:
-        code = hashlib.md5(f.read()).hexdigest()
+    from . import longrec, wholescan
+    code = ''
+    for m in (wholescan, longrec):
+        with open(m.__file__, 'rb') as f:
+            code += hashlib.md5(f.read()).hexdigest()
     key, d = _cache_key(r, None, None, [code, ta, tail.hex()]), _cache_dir()
     path = os.path.join(d, 'tail_%s.json' % key) if d and key else None
     try:
@@ -688,6 +710,12 @@ def _cache_put(key, res):
         pass
 
 
+def _has_keypad(img, rom1):
+    """img, a build's ROM 1, holds the 128K's keypad code, every byte of it (the zeros after it may hold a start-up's register block)."""
+    end = max(a for a in range(KEYPAD_CODE, 0x3D00) if rom1[a]) + 1         # not-address: the ROM font starts there
+    return bytes(img[KEYPAD_CODE:end]) == bytes(rom1[KEYPAD_CODE:end])
+
+
 def _tables(builds, rp, o48, o128, sysr, snap=None):
     """Per build, one replay's (rp: _observe) ROM differences: [(nex, image per ROM select, the addresses where it
     differs from the recording's ROM, the recording's ROMs, diff)], diff {(sel, a, 'run' / 'next' / 'data' / 'vector' /
@@ -700,11 +728,12 @@ def _tables(builds, rp, o48, o128, sysr, snap=None):
     if rp['first128'] is None:
         return []
     is128, rom1 = rp['first128'], o48 if rp['rom1'] else None
-    orig = ([o128[0], list(rom1)] if rom1 is not None else o128) if is128 else [o48, o48]
+    orig, hy = ([o128[0], list(rom1)] if rom1 is not None else o128) if is128 else [o48, o48], None
     if is128 and rom1 is None:
         # SkoolKit's 128K ROM 1 is the 48K ROM + keypad code: new code at 0x386E-0x3CFF and 6 call sites
         # into it (0x004B ...). The Next's ROM 3, a 128K game's ROM 1 there, is the 48K ROM: the call
-        # sites are compared with the 48K ROM's bytes, the keypad code is listed, not compared.
+        # sites are compared with the 48K ROM's bytes, the keypad code is listed, not compared; but a build that brings
+        # the 128K's ROM 1 whole is compared with that (_has_keypad: every byte of the code, or the call sites lead astray).
         hy = list(o128[1])
         for a in range(KEYPAD_CODE):
             if hy[a] != o48[a]:
@@ -724,6 +753,8 @@ def _tables(builds, rp, o48, o128, sysr, snap=None):
                     img = b''.join((rom if st['mmu'][slot] == 0xFF else view)[slot * 8192:(slot + 1) * 8192]
                                    for slot in (0, 1))
             nx[sel] = img
+            if sel and hy is not None:              # a build with the keypad code itself: ROM 1 is the recording's own, call sites and all
+                orig = [o128[0], o128[1] if img is not None and _has_keypad(img, o128[1]) else hy]
             d[sel] = {a for a in range(0x4000) if img[a] != orig[sel][a]} if img is not None else None
         reads = [(k, pc, f, False) for k, (pc, f) in rp['first'].items() if type(k) is tuple or k >> 15] + \
             [(k, pc, f, True) for (k, pc), f in rp['data'].items()]
@@ -805,7 +836,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     rom = sysrom if sysrom is not None else rom48()
     others = system_roms()                     # NextZXOS's ROMs 0-2 when the 64K file is given
     st = {'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 2 * entry_bank, 2 * entry_bank + 1], 'nr': {0x8C: 0, 0x08: 0, **(nr or {})}, 'p7ffd': 0x00, 'p1ffd': 0,
-          'alt': [bytearray(16384), bytearray(16384)], 'bad': [], 'sel': 0, 'ports': {}, 'nrlog': [], 'on_lost': None, 'l2_over': 0}
+          'alt': [bytearray(16384), bytearray(16384)], 'bad': [], 'sel': 0, 'ports': {}, 'nrlog': [], 'on_lost': None, 'l2_over': 0, 'l2_map': 0, 'l2_bank': 0}
 
     def page(n):
         pg = pages.get(n)                  # not setdefault: it built an 8K default on every access (Codex P2)
@@ -816,13 +847,20 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     def romn():
         return ((st['p1ffd'] >> 2) & 1) << 1 | ((st['p7ffd'] >> 4) & 1)
 
+    full = set()                               # the alternate ROM images seen to hold something
+
     class Mem(list):
         def __getitem__(s, a):
             m = st['mmu'][a >> 13]
             if m == 0xFF:
                 n, r = romn(), st['nr'][0x8C]
                 if r & 0xC0 == 0x80:
-                    return st['alt'][n & 1][a]
+                    img = st['alt'][n & 1]
+                    if n & 1 not in full:                  # looked at once: all 00 = nothing ever filled it
+                        if not any(img):
+                            raise RuntimeError('boot: %04X runs a blank alternate ROM: bring Sinclair\'s ROM (plain_rom)' % a)
+                        full.add(n & 1)
+                    return img[a]
                 if n != 3:
                     st['bad'].append(('read of ROM %d' % n, a))
                     return others[n][a] if others else 0
@@ -830,6 +868,12 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
             return page(m)[a & 0x1FFF]
 
         def __setitem__(s, a, v):
+            if st['l2_over'] and a < (0xC000 if st['l2_map'] >= 0xC0 else 0x4000):     # Layer 2 goes before RAM and ROM alike
+                over = st['l2_map']
+                first = st['nr'].get(0x13, 11) if over & 8 else st['nr'].get(0x12, 8)
+                third = a >> 14 if over >= 0xC0 else over >> 6
+                page(2 * (first + st['l2_bank'] + third) + (a >> 13 & 1))[a & 0x1FFF] = v
+                return
             m = st['mmu'][a >> 13]
             if m == 0xFF:
                 if st['nr'][0x8C] & 0xC0 == 0xC0:
@@ -957,8 +1001,11 @@ class NextPorts:
     def write_port(self, regs, port, value, *x):
         st = self.st
         st['ports'][port] = value              # last value written to each port (e.g. 0x123B)
-        if port == 0x123B and not value & 0x10:                 # bit 4: the bank offset, the switches keep their state
-            st['l2_over'] = value & 1          # Layer 2 write-over: a write to 0x0000-0x3FFF goes to Layer 2, not to the ROM
+        if port == 0x123B and value & 0x10:                     # bit 4: the bank offset, the switches keep their state
+            st['l2_bank'] = value & 7
+        elif port == 0x123B:
+            st['l2_map'] = value               # bits 7-6: which 16K (3: all 48K, 0x0000-0xBFFF), bit 3: the shadow picture's
+            st['l2_over'] = value & 1          # Layer 2 write-over: a write there goes to Layer 2, not to the RAM or ROM
         if port == 0x243B:
             st['sel'] = value
         elif port == 0x253B:
@@ -1015,6 +1062,14 @@ def _tail_addr(nex):
         return None
 
 
+def nexload_lost(nex, s):
+    """The addresses of the snapshot's bytes (s: z80tonex.Z80Snapshot) in 0x5B00-0x5BFF that the build holds at its start
+    without NEXLOAD and loses with it (the worst-case loader model)."""
+    tail = _tail_addr(nex)
+    plain, nl = boot(nex, s.pc, after=tail)['mem'], boot(nex, s.pc, nexload=True, after=tail)['mem']
+    return [a for a in range(0x5B00, 0x5C00) if nl[a] != s.read(a) and plain[a] == s.read(a)]
+
+
 def nexload_check(nex, z80):
     """The build booted to the snapshot's PC twice, with the printer buffer as NEXLOAD leaves it and without:
     -> (failures, warnings). A failure: the snapshot's stack is in 0x5B00-0x5BFF and its top 16 bytes (or up to
@@ -1023,16 +1078,12 @@ def nexload_check(nex, z80):
     other snapshot bytes there lost to NEXLOAD (harmless only if the game writes them before reading them), or a
     stack there with a start the boot model does not follow. keep_printer_buffer (z80tonex) puts them back."""
     s = zt.Z80Snapshot(z80)
-    want = bytes(s.read(a) for a in range(0x5B00, 0x5C00))
     stack = 0x5B00 <= s.sp < 0x5C00
     try:
-        tail = _tail_addr(nex)
-        m0, m1 = boot(nex, s.pc, after=tail)['mem'], boot(nex, s.pc, nexload=True, after=tail)['mem']
-        plain, nl = bytes(m0[a] for a in range(0x5B00, 0x5C00)), bytes(m1[a] for a in range(0x5B00, 0x5C00))
+        lost = [a - 0x5B00 for a in nexload_lost(nex, s)]
     except (ValueError, RuntimeError, KeyError) as e:
         return [], (['stack at 0x%04X in the printer buffer and the start not followed (%s): prove NEXLOAD keeps it'
                      % (s.sp, str(e)[:60])] if stack else [])
-    lost = [i for i in range(256) if nl[i] != want[i] and plain[i] == want[i]]
     top = range(s.sp - 0x5B00, min(256, s.sp - 0x5B00 + 16)) if stack else range(0)
     hit = [i for i in lost if i in top]
     fails = ['the stack at 0x%04X is in the printer buffer and NEXLOAD overwrites %d of its top bytes: '
@@ -1060,6 +1111,110 @@ def automap_check(nex):
     return bad
 
 
+START_STEPS = 300000         # instructions a set-up hook may take to hand over to the game
+
+
+def booted_sim(nex, pc, tail=True, sysrom=None, contended=False):
+    """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed. sysrom: the machine's 48K ROM.
+    contended: in a simulator that notes the ULA's waits (sk.contended_simulator). -> (simulator, state)"""
+    from . import sk, z80n
+    global _rw_simulator
+    made, base = [], _rw_simulator
+
+    def capture():                                  # boot() keeps its simulator to itself: keep the one it makes
+        cls = sk.contended_simulator(rw=True) if contended else base()
+
+        class Kept(cls):
+            def __init__(self, *a, **k):
+                cls.__init__(self, *a, **k)
+                made.append(self)
+        return Kept
+    _rw_simulator = capture
+    try:
+        st = boot(nex, pc, sysrom=sysrom or system_rom3()[0], nexload=True, after=_tail_addr(nex) if tail else None)
+    finally:
+        _rw_simulator = base
+    sim = made[-1]
+    keep = (sim.after_ED[0x91], sim.after_ED[0x92])            # boot()'s NEXTREG: MMU and paging
+    z80n.install(sim, None, strict=False)
+    sim.after_ED[0x91], sim.after_ED[0x92] = keep
+    return sim, st
+
+
+_START_PATHS = {}
+
+
+def start_path(z80):
+    """The ROM code the original runs from its snapshot, a key pressed, until its own code at 0x5D00 or above runs: {(ROM 0 / 1, address): opcode}.
+    A 128K's keypad code is left out (Sinclair's 48K ROM has none), unless the start itself stands in it."""
+    from .simrun import free_run
+    with open(z80, 'rb') as f:
+        key = hashlib.md5(f.read()).hexdigest()
+    if key not in _START_PATHS:
+        class Path:
+            """The opcode fetches below 0x4000 until the first at 0x5D00 or above."""
+            def __init__(self):
+                self.got, self.pad = {}, None
+
+            def on_read(self, a, pc, mem):
+                if a != pc:
+                    return
+                if self.pad is None:
+                    self.pad = KEYPAD_CODE <= pc < 0x3D00                                 # not-address: the ROM's
+                if pc >= 0x5D00:
+                    raise InGame
+                elif pc < 0x4000 and (self.pad or not KEYPAD_CODE <= pc < 0x3D00):          # not-address: the ROM's
+                    low = 1 if len(getattr(mem, 'roms', ())) < 2 or mem.o7ffd & 0x10 else 0
+                    self.got.setdefault((low, pc), (mem.roms[low] if hasattr(mem, 'roms') and len(mem.roms) > 1 else zt.rom48())[pc])
+
+            def on_write(self, *_):
+                pass
+
+        class InGame(Exception):
+            """The game's own code runs."""
+        path = Path()
+        try:
+            free_run(z80, START_FRAMES, path, '3-9:SPACE')
+        except InGame:
+            pass
+        _START_PATHS[key] = path.got
+    return _START_PATHS[key]
+
+
+START_FRAMES = 60            # frames the original's start is followed
+
+
+def rom_missing(nex, snap, pc=None, z80=None):
+    """What a build lacks of Sinclair's ROM where the snapshot's start may go -> (its report line, True: the start itself goes there), or None. Asked of the
+    bytes, not of $8C: an alternate ROM filled from the machine's own ROM is no better than none (the first form of Dizzy 5's repair). The boot stands on
+    a ROM with filler in every place NextZXOS's may differ, so the answer is the same whichever ROM is at hand. A build that starts in its own code
+    (a set-up hook in its ROM) is run on until it has left that: only then it stands where the game goes on. z80: the snapshot's file: a build that
+    starts where it does is also held against every ROM instruction the original runs on its way into the game (start_path): hooks may stand on
+    BASIC's own code (Cybernoid 3381e00a: the expression routines, a 0x2800 image)."""
+    rom = bytearray(system_rom3()[0])
+    for a, b in zt.ROM3_OTHER[1:]:                                                        # the restarts (the first range) do the same in NextZXOS's
+        rom[a:b + 1] = b'\x3B' * (b + 1 - a)
+    (sim, st), own = booted_sim(nex, snap.pc if pc is None else pc, sysrom=bytes(rom)), zt.rom48()
+    R, mem = sim.registers, sim.memory
+    mine = lambda p: p < 0x3FFC and any(mem[a] not in (own[a], rom[a]) for a in range(p, p + 4))          # noqa: E731 - the build's own code
+    top, left = R[12], START_STEPS
+    if mine(R[24]):
+        while left and (mine(R[24]) or R[12] < top):
+            sim.opcodes[mem[R[24]]]()
+            left -= 1
+    now, later = found = zt.rom_start(snap, R[24], R[12], lambda a: mem[a]) if left else ([], zt.rom_start(snap)[1])
+    if not all(mem[a] == own[a] for w in now + later for a in range(w, w + 4)):
+        return zt.rom_note(snap, found), bool(now)
+    if z80 is not None and left and snap.pc < 0x4000 and R[24] == snap.pc:
+        alt, low = st['nr'].get(0x8C, 0) & 0x80, (1 if not snap.is128 or snap.port7ffd & 0x10 else 0)
+        view = lambda k, a: mem[a] if k == low else st['alt'][k][a] if alt else rom[a] if k else -1        # noqa: E731
+        other = sorted((k, a) for (k, a), op in start_path(z80).items() if view(k, a) not in ((op, own[a]) if k and not 0x386E <= a < 0x3D00 else (op,)))          # not-address: the 128K's keypad code
+        if other:
+            return ('the start runs %d places in the ROM where the build has other code (first 0x%04X%s): the way from BASIC into the game breaks there (hooks '
+                    'out of BASIC\'s code, or a start further on)' % (len(other), other[0][1], ' of the 128K\'s ROM 0' if not other[0][0] else '')), True
+    return None
+
+
 def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     """Boot the NEX and compare with the snapshot: registers (except R), RAM 0x4000-0xFFFF (patched
     RAM from the NEX's own banks 5/2/0, except the tail bytes), what slots 0/1 show (ROM3 or
@@ -1067,12 +1222,17 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back)."""
     import copy
     s = zt.Z80Snapshot(z80)
+    if patch is None:
+        patch = zt.plain_patch(s, tail[0] if tail else None)
     if patch is not None:
         patch = copy.deepcopy(patch)          # apply() again on a fresh snapshot, caller's object untouched
         patch.apply(s)
+    needs = rom_missing(nex, zt.Z80Snapshot(z80), pc=s.pc, z80=z80)         # an engine's apply() may move the start (a file saved inside the ROM's interrupt)
     sysrom = sysrom if sysrom is not None else system_rom3()[0]
     st = boot(nex, s.pc, nexload=nexload, sysrom=sysrom, after=_tail_addr(nex))
     R, mem, bad = st['R'], st['mem'], list(st['bad'])
+    if needs and needs[1]:                               # Marsport 1.0: a reset at the first key on a Next, and every check passed on Sinclair's ROM
+        bad.append(('no ROM of its own', needs[0]))
     w = lambda h, l: R[h] * 256 + R[l]
     got = {'BC': w(2, 3), 'DE': w(4, 5), 'HL': w(6, 7), 'AF': w(0, 1), 'IX': w(8, 9), 'IY': w(10, 11),
            "BC'": w(18, 19), "DE'": w(20, 21), "HL'": w(22, 23), "AF'": w(16, 17), 'SP': R[12], 'I': R[14],
@@ -1192,6 +1352,21 @@ def selfcheck():
             finally:
                 NextPorts.write_port = port
                 os.remove(nex3)
+        # Layer 2 write-over lies before RAM in slot 0 too (Enigma Force: its writes landed in the hook page): first 16K, bank offset 1,
+        # second 16K, all 48K, off
+        code4 = bytes.fromhex('ED91501E' '013B12' '3E01ED79' '3EA5320100' '3E11ED79' '3E5A320200' '3E41ED79' '3E3C320320' '3EC1ED79'
+                              '3E77320180' '3E00ED79' '3E99320400')
+        fd, nex4 = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, bytes(hdr) + code4.ljust(16384, b'\0'))
+        os.close(fd)
+        try:
+            pg = boot(nex4, 0xC000 + len(code4), limit=100)['pages']
+            got = [pg.get(n, bytes(8192))[a] for n, a in ((16, 1), (18, 2), (21, 3), (22, 1), (30, 4))]
+            left = [pg.get(n, bytes(8192))[a] for n, a in ((30, 1), (30, 2), (4, 1))]
+            if got != [0xA5, 0x5A, 0x3C, 0x77, 0x99] or any(left):
+                bad.append('boot: Layer 2 write-over: %r in its pages, %r left in RAM' % (got, left))
+        finally:
+            os.remove(nex4)
         r = rom_paths([nex], [nex + '.rzx'])                 # no start-up tail: reported, nothing replayed
         if r[nex][0] != 'boot' or 'BOOT FAILED' not in r[nex][1][0]:
             bad.append('rom_paths: a .nex that does not boot was not reported (%s)' % (r[nex][:2],))
@@ -1214,12 +1389,29 @@ def selfcheck():
         bad.append('nextboot selfcheck raised %r' % e)
     finally:
         os.remove(nex)
+    # the alternate ROM: on a Next it holds NextZXOS's own code, here nothing until the build writes it (the Next ROM's BEEPER
+    # turns it on). A read of an image nothing filled stops the boot; one the set-up filled first is read as before
+    switch = lambda v: bytes((0xED, 0x91, 0x8C, v))
+    for label, fill in (('blank', b''), ('filled', switch(0xC0) + bytes.fromhex('3EC9' '320100'))):
+        code = fill + switch(0x80) + bytes.fromhex('3A0100')              # LD A,(0x0001)
+        fd, nex = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, bytes(hdr) + code + bytes(16384 - len(code)))
+        os.close(fd)
+        try:
+            boot(nex, 0xC000 + len(code))
+            said = None
+        except RuntimeError as e:
+            said = str(e)
+        os.remove(nex)
+        if ('blank alternate ROM' in (said or '')) != (label == 'blank') or (label == 'filled' and said):
+            bad.append('alternate ROM, %s: %r' % (label, said))
     return bad + regblock_selfcheck()
 
 
 def regblock_selfcheck():
     """A synthetic 48K snapshot + hook page, booted through the real stub: clean hooks pass check(); hook bytes under
-    the register block are reported (the Inferno m3a layout). -> list of failures."""
+    the register block are reported (the Inferno m3a layout); a patch whose apply() moves the start out of the ROM's interrupt
+    routine is booted to the moved start, not to the file's. -> list of failures."""
     import tempfile
     from .build import altrom_image
     hdr = bytearray(30)
@@ -1233,15 +1425,19 @@ def regblock_selfcheck():
         stub_extra, setup_call, hook_page_data, extra_banks, uses_printer_buffer = b'', None, b'', {}, False
         tail_addr = 0xA000
 
+        start = None
+
         def apply(self, snap):
-            pass
+            snap.pc = self.start or snap.pc
     bad = []
     with tempfile.TemporaryDirectory() as d:
         z80, nex = os.path.join(d, 'g.z80'), os.path.join(d, 'g.nex')
-        with open(z80, 'wb') as f:
-            f.write(bytes(hdr) + bytes(ram))
-        for label, under in (('clean', False), ('overlap', True)):
+        for label, under, pc, start in (('clean', False, 0x8000, None), ('overlap', True, 0x8000, None), ('moved start', False, 0x0049, 0x8000)):
+            hdr[6:8] = pc.to_bytes(2, 'little')
+            with open(z80, 'wb') as f:
+                f.write(bytes(hdr) + bytes(ram))
             p = P()
+            p.start = start
             page, rb, span = altrom_image(rom48(), 0x386E, bytes([0xC9] * 16))
             p.slot1, p.altrom = (24, rb), span
             if under:                                            # cap_in at rom_end + 3, as Inferno m3a
@@ -1259,7 +1455,7 @@ def regblock_selfcheck():
             if under and (not found or found[0][1] != 5):
                 bad.append('regblock: hook bytes under the register block not reported (%s)' % (got,))
             if not under and got:
-                bad.append('regblock: clean layout reported %s' % (got,))
+                bad.append('regblock: %s layout reported %s' % (label, got))
     return bad
 
 

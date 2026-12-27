@@ -237,21 +237,56 @@ def hook_spans(orig, patched, skip=()):
     return out
 
 
-def hookspan(orig, patched, executed_lists=(), is128=False, top=0, entries=(), pc=None, skip=()):
+REPLACED = '- Replaced loop:'       # a notes line: a hook at 0xA runs the game's whole loop 0xA-0xB itself and goes on elsewhere
+REPLACED_FORM = '`- Replaced loop: 0xA-0xB: <why the build never comes back into it, 5 words or more>`'
+
+
+def replaced_loops(notes):
+    """The notes' `- Replaced loop:` lines -> ([(first, last)], [problem])."""
+    loops, bad = [], []
+    for line in notes.splitlines():
+        if line.startswith(REPLACED):
+            m = re.fullmatch(r'\s*0x([0-9A-Fa-f]{4})-0x([0-9A-Fa-f]{4}):\s*(\S.*)', line[len(REPLACED):])
+            if not m or int(m[1], 16) >= int(m[2], 16) or len(m[3].split()) < 5:
+                bad.append('%s: write it as %s' % (line[:60], REPLACED_FORM))
+            else:
+                loops.append((int(m[1], 16), int(m[2], 16)))
+    return loops, bad
+
+
+def _outside(targets, first, last):
+    """Branches from outside a declared loop to a place inside it other than its first byte: [(target, source)]."""
+    return [(t, x) for t, srcs in sorted(targets.items()) if first < t <= last for x in srcs if not first <= x <= last]
+
+
+def hookspan(orig, patched, executed_lists=(), is128=False, top=0, entries=(), pc=None, skip=(), loops=()):
     """Check 3. -> {'spans', 'fail': [text], 'unproven': [text], 'status'}: a branch target (from the static reach of the
     runs, or of the start PC) or a sites-table entry strictly inside a hook's displaced bytes FAILS; a CALL / JP byte
     pattern outside that reach (code or data?) naming such an address, or a target only the loop closing just after the
-    span branches to (the loop the hook replaces), is UNPROVEN."""
+    span branches to (the loop the hook replaces), is UNPROVEN. loops: the replaced loops the notes declare (replaced_loops):
+    a branch back from inside one is UNPROVEN too, however long the loop is, when the hook starts at the loop's first byte
+    and nothing outside the loop branches into it; a declared loop that is not so FAILS."""
     spans = hook_spans(orig, patched, skip=skip)
     flags = ran_flags(executed_lists, is128, top)
     seeds = _starts(orig, flags) + ([pc] if pc is not None and pc >= 0x4000 else []) + [e for e in entries if e >= 0x4000]
     seen, targets = reach(orig, seeds, flags)
     inside = {a: (s, e) for s, e in spans for a in range(s + 1, e)}
-    fail, unproven = [], []
+    fail, unproven, whole = [], [], {}
+    for first, last in loops:
+        out = _outside(targets, first, last)
+        if patched[first:last + 1] == orig[first:last + 1]:
+            continue                            # a build without that hook (the plain conversion): the loop runs as it was
+        if first not in [s for s, _e in spans]:
+            fail.append('the notes\' replaced loop 0x%04X-0x%04X: no hook starts at 0x%04X' % (first, last, first))
+        elif out:
+            fail.append('the notes\' replaced loop 0x%04X-0x%04X: 0x%04X outside it branches to 0x%04X inside it' % (
+                first, last, out[0][1], out[0][0]))
+        else:
+            whole[first] = last
     for t, srcs in sorted(targets.items()):
         if t in inside:
             s, e = inside[t]
-            far = [x for x in srcs if not (e <= x < e + LOOP_SPAN and orig[x] in RELS)]
+            far = [x for x in srcs if not (e <= x < e + LOOP_SPAN and orig[x] in RELS) and not s < x <= whole.get(s, s)]
             text = '0x%04X (from %s) is inside the hook at 0x%04X (displaced 0x%04X-0x%04X)' % (
                 t, ', '.join('0x%04X' % x for x in (far or srcs)[:4]), s, s, e - 1)
             if far:
@@ -325,12 +360,14 @@ def tape_facts(src):
 
 def tape_problems(root=ROOT, records=None):
     """Check 5: [engine module] that makes a tape start while no module of its game defines delivery_tests."""
-    facts = {}
+    from .factcache import Store
+    facts, store = {}, Store('loopcheck', os.path.abspath(__file__))
     for p in sorted(glob.glob(os.path.join(root, 'nexclash', '*.py'))):
         if os.path.basename(p) == 'loopcheck.py':
             continue                        # this module names the pattern
         try:
-            facts[os.path.basename(p)[:-3]] = tape_facts(open(p, encoding='utf-8').read())
+            src = open(p, encoding='utf-8').read()
+            facts[os.path.basename(p)[:-3]] = store.get(lambda: tape_facts(src), src)
         except (SyntaxError, UnicodeDecodeError):
             continue
     if records is None:
@@ -650,6 +687,22 @@ def selfcheck():
     lone = _mem({0x7000: bytes([0xCD, 0x77, 0xA2, 0xC9]), 0xA277: orig[0xA277:0xA281]})   # only the loop's own JR re-enters
     h = hookspan(lone, bytearray(lone[:0xA277]) + bytes([0xC3, 0x00, 0xE0]) + lone[0xA27A:], pc=0x7000)
     want(not h['fail'] and h['unproven'], 'hookspan: the loop the hook replaces failed, or went unlisted: %s' % h)
+    long = _mem({0x7000: bytes([0xCD, 0x77, 0xA2, 0xC9]), 0xA277: bytes([0x26, 0x20, 0xD9]) + bytes(0x70) + bytes([0xC2, 0x79, 0xA2, 0xC9])})
+    longb = bytearray(long[:0xA277]) + bytes([0xC3, 0x00, 0xE0]) + long[0xA27A:]           # its closing JP is 0x70 bytes on
+    want(hookspan(long, longb, pc=0x7000)['fail'], 'hookspan: a far jump into the span passed without a replaced-loop line')
+    line = '- Replaced loop: 0xA277-0xA2EC: the hook runs every round and returns itself'
+    loops, bad = replaced_loops(line)
+    want(loops == [(0xA277, 0xA2EC)] and not bad, 'hookspan: a replaced-loop line is not read: %s %s' % (loops, bad))
+    want(all(replaced_loops(x)[1] for x in ('- Replaced loop: 0xA277', line[:36], '- Replaced loop: 0xA2EC-0xA277: a b c d e')),
+         'hookspan: a replaced-loop line without its range or reason passed')
+    h = hookspan(long, longb, pc=0x7000, loops=loops)
+    want(not h['fail'] and h['unproven'], 'hookspan: a declared replaced loop failed, or went unlisted: %s' % h)
+    entered = bytearray(long)
+    entered[0x7003:0x7007] = bytes([0xCD, 0x90, 0xA2, 0xC9])                                # a CALL into the loop's middle
+    h = hookspan(entered, bytearray(entered[:0xA277]) + bytes([0xC3, 0x00, 0xE0]) + entered[0xA27A:], pc=0x7000, loops=loops)
+    want(any('outside it' in x for x in h['fail']), 'hookspan: a replaced loop entered from outside passed: %s' % h)
+    want(any('no hook starts' in x for x in hookspan(long, longb, pc=0x7000, loops=[(0xA278, 0xA2EC)])['fail']),
+         'hookspan: a replaced loop without a hook at its first byte passed')
     ko = {'hookspan': {'g': ['0x1234']}, 'hookspan_harmless': {'g': {'0x820F': 'x' * MIN_EVIDENCE + ' games/g.md'}}}
     want(hookspan_known('g', ko) == (['0x1234'], {'0x820F': ko['hookspan_harmless']['g']['0x820F']}) and
          not harmless_problems(ko), 'hookspan: a proven-harmless entry with evidence is refused, or not read: %s' % ko)

@@ -211,7 +211,11 @@ hooks at 0x2300 since round 4 (the loader's prints need the ROM at 0x2211); ever
 - jattree/nxc: make_nfo says "Default (the game's own)" for a patch whose default is a painted look (`colours_label`):
   the test copy's .nfo has the line corrected by hand.
 
+## Dumps not supported
+- 44c393d6 and a5b862f4 (docs/unsupported_dumps.json): both start in 128K BASIC, the second in the ROM's keypad code; hooks stand there: a reset, or no key taken. Later: start behind BASIC.
+
 ## Lessons
+- [kb lesson.start-and-interrupt-on-the-nexts-own-rom: another dump that starts in BASIC] failed: two dumps
 - [local: a census per recording; struct addresses at the entry (0xFED8 + 10j)] A whole-recording census of every draw
   path answered coverage.
 - [deferred Open: reconsider when the engine converts the shifted copies (a line for patch.xor-overlay-keep-ula)]
@@ -257,12 +261,13 @@ hooks at 0x2300 since round 4 (the loader's prints need the ROM at 0x2211); ever
 - hand-rolled: [local: the loader harness's every-combination run (bb_harness_check.py) and OverSpec runs from the menu]
 - scratch: [none: the scratch scripts stay in the session folder, none belongs in the repo]
 
+## Lesson use
+- [none: two dumps taken off the list]
+
 ## Stage log
 - 2026-11-30, stages 0-1 (analysis and design), about 3 h, ~70 tool calls, 1 owner round (colours: the arcade's).
-- 2026-11-30, stage 2 round 2 (paths A, A', D, verify, unit, negatives, pace, soak, record), about 7 h, ~200 tool calls.
-- 2026-11-30, stage 2 round 3 (paths B, C, E; Enhanced colours; recolour and sheets; both looks verified; a two-player
-  recording; OverSpec pace, soak, captures; the loader studied), about 6 h, ~200 tool calls, 0 owner rounds; whole
-  reads: bubble_bobble.py and its asm.
-- 2026-11-30, round 4 (NXC 1.0: feeder, installer, trainers, fix-off plain .nex, checks, test copy), about 7 h,
-  ~250 tool calls, 0 owner rounds; whole reads: none new.
-- 2026-11-30, round 5 (the owner's report: controls paths, the heading, automap, the ROM exit, the gate), ~150 tool calls.
+- 2026-11-30, stage 2 round 2 (paths A, A', D), about 7 h, ~200 tool calls.
+- 2026-11-30, stage 2 round 3 (paths B, C, E; Enhanced colours), about 6 h, ~200 tool calls, 0 owner rounds.
+- 2026-11-30, round 4 (NXC 1.0), about 7 h,
+  ~250 tool calls, 0 owner rounds.
+- 2026-11-30, round 5 (the owner's report), ~150 tool calls.

@@ -24,6 +24,9 @@ Open: route 1: the first calibration interrupt's extra ~574 T (0.06 %), sub-unit
   1.2 = JNext / 3.02); the time-out path is the recorded u554 + synthetic states only. K on the board unmeasured. Ladder (rung 10
   off): JNext 6 / 863 updates over 10.3 frames, worst 11.7 (section "N ladder").
 
+## New features
+- New feature: Smoother 3D view, 2 to 4 times the pictures
+
 ## Facts
 - Tape (.tap = .tzx data): BASIC `HD 128K`, code 100 @ 30000, 5,000 @ 32960, 200 @ 43616, BASIC, one 41,400-byte block @ 24000. Single load.
 - Snapshot: 128K, 7FFD 0x13 (ROM 1, bank 3 at C000), IM 2, I = 0xC1, vector table 0xC100 -> handler 0xC0C0 (CALL 0xC261 / EI / RET), SP 0xFFFA. Starts on the title screen.
@@ -80,6 +83,7 @@ Open: route 1: the first calibration interrupt's extra ~574 T (0.06 %), sub-unit
 - lesson.7ffd-write-maps-rom-over-slot-1: used: the hook page mapped again after the game's 7FFD writes, unchanged in phase 2
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.jnext-28mhz-ratio-varies: K 6.17-6.28 by scene in JNext] observed: the render's 3.5 MHz : 28 MHz ratio moves with the scene's contention share; a fixed K lagged, the latest calibration sample tracks it.
 - [kb lesson.runtime-k-calibration: a 3.5 MHz re-render on scratch pages measures K] demonstrated: calibration render with IM 2 through the hook page, kept samples -0.14 .. +0.43 % of the original render's time over the whole RZX.
 - [kb lesson.sp-as-data-pointer: an interrupt push lands in the render's SP-walked data] demonstrated: the render POPs object lists and ROM bytes, so the calibration handler must put the 2 pushed bytes back from genuine memory.

@@ -1,0 +1,26 @@
+{
+ "id": "lesson.do-nothing-build-answers-first",
+ "kind": "method",
+ "claim": "When a design rests on a display route no engine has used (bank 7 shown by a 48K game), first build one that only shows the game's own picture that way, and run the boot check, the look, the divergence check and an emulator on it.",
+ "limit": "It proves the route and the start state, not the pace of the real hooks.",
+ "evidence": [
+  {
+   "game": "games/through_the_trap_door.md",
+   "text": "2026-12-24: the game's screen copied to bank 7 once a pass and shown through port 0x7FFD bit 3 (lock lifted by NR 0x08 bit 7, slot 1 mapped again after the write): ten minutes, every check read it, and the divergence check showed that the snapshot leaves interrupts on, which the design had wrong.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "bank 7",
+  "shadow screen",
+  "first build",
+  "display route"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}

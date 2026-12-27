@@ -3,15 +3,18 @@
 ;
 ; 1. The game draws every figure with one call into a picture buffer, then copies the changed rectangle to the screen. h_pic notes the
 ;    figure and sends the drawing into the ROM: writes are lost; registers, R and time stay the original's (card patch.scratch-redirect).
-; 2. At the game's own copy the noted figures become a sprite list, which the COPPER writes in one burst below the view (or at once when
-;    the beam is there already): nothing waits for the beam, and interrupts, off 97 % of the time in this game, are not needed. New
-;    patterns go only into slots neither the list on show nor the one waiting uses; the list's last move is a number in NextReg 0x7F,
-;    by which the next one knows whether it was shown (card patch.display-atomic-switch).
+; 2. At the game's own copy the noted figures become a list for the COPPER (fist_ii_smooth.asm, lib/glide.asm): the sprites' places in one burst below
+;    the view (or at once when the beam is there already), then, frame by frame, the way the view still has to go. Nothing waits for the
+;    beam, and interrupts, off 97 % of the time in this game, are not needed. New patterns go only into slots neither the list on show nor
+;    the one waiting uses; a number in NextReg 0x7F says how much of the list was shown (card patch.display-atomic-switch).
 ; 3. Cells whose ink and paper are one colour hide a figure in the original: solid Layer 2 cells with the palette's priority bit, on a
 ;    ring of 32 map columns that scrolls with the game's copy. The option Clean scenery is data on the same ring (pages PG_OPT1/2).
 ; 4. The time account (debt): hooks book their cost in turns of 26 T; the scenery composer runs at 28 MHz and pays them back, and waits
 ;    out the rest of its own time at the game's speed.
+; 5. The outline has the main colour of the background where the player stands (`ground`): a table by place and map column, made with the
+;    build from the game's own maps, never a cell of the screen. It changes with a sprite list, below the view.
         DEVICE ZXSPECTRUMNEXT
+        INCLUDE "lib/glide_setup.asm"
 ROM_ORG EQU 0x2800                              ; not-address: the alt ROM image's hook origin
 HLIB_V_R EQU 0
 PG_ENG  EQU 32                                  ; not-address: 8K page: state, slot tables, the pictures' records
@@ -37,7 +40,7 @@ D_STEP  EQU 84
 D_END   EQU 118
 D_ROW   EQU 101
 COL_W   EQU 195                                 ; not-address: turns of 46 T after a fast column of cells
-WAIT_R  EQU 3788                                ; not-address: turns of 26 T that end a scroll step
+WAIT_R  EQU 3788 - 300                          ; not-address: the glide's list takes that much of it
 WAIT_L  EQU WAIT_R
 PREP_T  EQU 125                                 ; not-address: turns of 26 T a new column of the layer costs
 PIC_T   EQU 20                                  ; not-address: the same, a noted figure
@@ -47,8 +50,7 @@ COM_T   EQU 171                                 ; not-address: the same, a sprit
         ORG ROM_ORG
         INCLUDE "lib/hlib_r.asm"
 E_R     EQU 0                                   ; 0-2 HLIB_V_R
-E_GEN   EQU 4                                   ; the number of the last list, 1-127
-E_PEND  EQU 5                                   ; the list the Copper has not acknowledged yet, 0 = none
+E_PEND  EQU 5                                   ; 1: a list waits that was not seen on show yet
 E_NPEND EQU 6                                   ; sprites in it
 E_NSHOW EQU 7                                   ; sprites on show
 E_ROT   EQU 8                                   ; where the search for a free slot goes on
@@ -64,11 +66,15 @@ E_LOST  EQU 19                                  ; sprites left out: no slot free
 E_UP    EQU 20                                  ; patterns loaded (for the measurement)
 E_WHOLE EQU 23                                  ; 1: the list also opens the sprite window
 E_UPC   EQU 21                                  ; patterns loaded for this list
-E_LATE  EQU 22                                  ; lists replaced before the Copper showed them
 E_DEBT  EQU 24                                  ; the time account, turns of 26 T (word)
 E_SPD   EQU 26                                  ; the caller's speed, in h_row and h_col
 E_RSV   EQU 27                                  ; R, in h_row
 E_DARK  EQU 28                                  ; 1: the view is black (game over, the end) until a place is painted
+E_GND   EQU 29                                  ; the outline's colour for this part of the place (the page holds the first)
+E_GSHW  EQU 30                                  ; the one on show
+E_GPND  EQU 31                                  ; the one in the list that waits
+E_AREA  EQU 32                                  ; the place on the screen
+E_NEW   EQU 33                                  ; 1: a new place, the colour holds at once, dead zone or not
 STATE   EQU 0x40                                ; 12 figures of 8 bytes: picture, flags, X (word), Y, noted, layer, palette
 NEWF    EQU 0xA0
 MARK    EQU 0x100                               ; a slot: bit 0 on show, bit 1 in the list that waits
@@ -76,8 +82,9 @@ SPATL   EQU 0x180
 SPATH   EQU 0x200
 PATS    EQU 0x300                               ; not-address: state page offset; a pattern's slot, 0xFF = none (two pages)
 PICS    EQU 0x800                               ; the pictures (build time): words, then records
-COPL    EQU 184                                 ; the Copper's line: the first below the view
-COPE    EQU 304                                 ; from COPL to here the list may run at once
+GROUND  EQU 0x1200                              ; page PG_HID: a word a place -> its columns: their number, a byte each (0-15, bit 7: near a border)
+GPAL    EQU 0x1F00                              ; page PG_HID: the outline's colour of each of the 16
+OUTL    EQU 3                                   ; the outline's entry in each figure's palette: the only one written while the game runs
 
         MACRO E_IN
         nextreg 0x50,PG_ENG
@@ -276,67 +283,16 @@ commit:
         ld l,a
         djnz .g
         ld a,c
+        ld hl,G_NEWP
+        or (hl)
         or a
         ret z
+        call ground
 ; the list
-build:  ld bc,HW_PORT_NEXT_REG_SELECT           ; not while the Copper is at work (line COPL and the next)
-.b:     ld a,0x1E
-        out (c),a
-        inc b
-        in a,(c)
-        rra
-        dec b
-        jr c,.go
-        ld a,0x1F
-        out (c),a
-        inc b
-        in a,(c)
-        dec b
-        sub COPL
-        cp 2
-        jr c,.b
-.go:    nextreg 0x62,0                          ; Copper stopped
-        ld a,0x7F
-        out (c),a
-        inc b
-        in a,(c)
-        ld hl,E_PEND
-        ld d,(hl)
-        ld e,1                                  ; E: which marks stay
-        ld b,128
-        ld hl,MARK
-        inc d
-        dec d
-        jr z,.keep                              ; none waited
-        cp d
-        jr nz,.late
-.fired: ld a,(hl)                               ; it is on show now
-        rrca
-        and 1
-        ld (hl),a
-        inc l
-        djnz .fired
-        ld a,(E_NPEND)
-        ld (E_NSHOW),a
-        jr .mk
-.late:  ld a,(E_LATE)
-        inc a
-        ld (E_LATE),a
-        ld a,(E_NPEND)                          ; never shown: its sprites may not stay behind either
-.keep:  ld a,(hl)
-        and e
-        ld (hl),a
-        inc l
-        djnz .keep
-.mk:    xor a
-        ld (E_N),a
-        nextreg 0x61,a
-        nextreg 0x62,a
-        nextreg 0x63,0x80                       ; WAIT line COPL
-        nextreg 0x63,COPL
-        nextreg 0x63,0x34                       ; sprite 0
-        nextreg 0x63,a
-        ld (E_LAY),a
+build:
+        push ix
+        call gl_begin
+.lays:  ld (E_LAY),a
 .lay:   ld de,order
 .f:     ld a,(de)
         inc de
@@ -360,6 +316,7 @@ build:  ld bc,HW_PORT_NEXT_REG_SELECT           ; not while the Copper is at wor
         ld a,l
         sub 6
         ld l,a
+        call gl_whose
         ld a,(hl)
         ld (E_FL),a
         inc l
@@ -382,82 +339,105 @@ build:  ld bc,HW_PORT_NEXT_REG_SELECT           ; not while the Copper is at wor
         jr nz,.lay
         ld a,(E_N)                              ; the sprites of before that are not used now
         ld c,a
-        ld a,(E_NSHOW)
+        call gl_most
         sub c
         jr c,.end
         jr z,.end
         ld b,a
-.h:     nextreg 0x63,0x78
-        nextreg 0x63,0
+.h:     COP 0x78
+        COP 0
         djnz .h
-.end:   ld a,(E_GEN)
-        inc a
-        and 0x7F
-        jr nz,.g1
-        inc a
-.g1:    ld (E_GEN),a
-        ld (E_PEND),a
+.end:
         ld a,(E_WHOLE)
         or a
         jr z,.nw
-        xor a
-        ld (E_WHOLE),a
         push bc
         ld hl,whole
         ld b,10
 .wl:    ld a,(hl)
         inc hl
-        nextreg 0x63,a
+        COPA
         djnz .wl
         pop bc
-.nw:    ld a,(E_GEN)
-        nextreg 0x63,0x7F                       ; the acknowledgement
-        nextreg 0x63,a
-        nextreg 0x63,0xFF                       ; HALT
-        nextreg 0x63,0xFF
+.nw:    ld a,(E_PEND)                           ; another colour of the outline: with this list. On show is the waiting list's if that has
+        ld hl,G_FIRED                           ; come (a list that was replaced never counts)
+        and (hl)
+        ld hl,E_GSHW
+        jr z,.gw
+        inc hl                                  ; E_GPND
+.gw:    ld a,(E_GND)
+        cp (hl)
+        jr z,.gs
+        ld d,a
+        ld e,OUTL
+        ld b,8
+.gl:    COP 0x40
+        ld a,e
+        COPA
+        add a,16
+        ld e,a
+        COP 0x41
+        ld a,d
+        COPA
+        djnz .gl
+.gs:    jp gl_tail
+
+; The outline's colour: by the place and the map column under the player's middle, from the table. Near a border the colour stays as it is
+; (no change to and fro). Page PG_ENG in slot 0. AF, BC, DE, HL lost
+ground: ld a,(STATE)
+        or a
+        ret z                                   ; no player
+        ld a,(SITE_ROOM_STATE)
+        ld hl,E_AREA
+        cp (hl)
+        ret nz                                  ; the last step before a new place: the old one is still on the screen
+        ld hl,(STATE + 2)
+        ld de,-16                               ; 32 of the sprite's origin, 16 to his middle
+        add hl,de
+        ld b,5
+.x:     add hl,hl
+        djnz .x
+        ld c,h                                  ; the screen column (0 = -1)
+        dec c
+        ld a,(SITE_LOCAL_VIEW_LEFT)
+        add a,c
+        bit 7,c
+        jr z,.p
+        jr c,.p
+        xor a                                   ; left of the map
+.p:     ld c,a
+        ld a,(SITE_ROOM_STATE)
+        nextreg 0x50,PG_HID
+        add a,a
+        ld l,a
+        ld h,high GROUND
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
         ld a,c
-        ld (E_NPEND),a
-        ld b,a                                  ; what this list cost: 71 turns, 5 a sprite, 15 a pattern
-        add a,a
-        add a,a
-        add a,b
-        ld b,a
-        call book
-        ld a,(E_UPC)
-        ld b,a
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        sub b
-        ld b,a
-        call book
-        ld b,COM_T
-        call book
-        xor a
-        ld (E_UPC),a
-        ld bc,HW_PORT_NEXT_REG_SELECT           ; the beam below the view already (a scroll step's copy is): at once
-        ld a,0x1E
-        out (c),a
-        inc b
-        in a,(c)
-        rra
-        dec b
-        ld a,0x1F
-        out (c),a
-        inc b
-        in a,(c)
-        jr c,.hi
-        cp COPL
-        jr nc,.now
-        jr .arm
-.hi:    cp COPE - 256
-        jr nc,.arm
-.now:   nextreg 0x61,0
-        nextreg 0x62,0
-        nextreg 0x63,0                          ; no wait
-        nextreg 0x63,0
-.arm:   nextreg 0x62,0x40                       ; once from the start
+        cp (hl)
+        jr c,.in
+        ld a,(hl)
+        dec a
+.in:    inc hl
+        add hl,a
+        ld c,(hl)
+        ld a,c
+        and 15
+        ld l,a
+        ld h,high GPAL
+        ld b,(hl)
+        nextreg 0x50,PG_ENG
+        ld hl,E_NEW
+        ld a,(hl)
+        or a
+        jr nz,.set
+        bit 7,c
+        ret nz
+.set:   ld (hl),0
+        ld a,b
+        ld (E_GND),a
         ret
 
 ; A = 0-11 -> HL = the object's address; BC, DE kept
@@ -525,7 +505,7 @@ figure: ld a,c
         ld b,a                                  ; screen line + 32
         sub 40                                  ; 24 + 32 - 16
         cp 176
-        jr nc,.skip
+        jp nc,.skip
         ld a,c                                  ; X + dx, signed
         ld l,a
         rla
@@ -534,18 +514,9 @@ figure: ld a,c
         push de
         ld de,(E_X)
         add hl,de
-        ld de,24                                ; 8 + 32 - 16
-        or a
-        sbc hl,de
         pop de
-        ld a,h
-        or a
-        jr nz,.skip
-        ld a,l                                  ; 0-255: at least one pixel in the view
-        add a,24
-        ld c,a
-        ld a,0
-        adc a,a
+        call gl_place
+        jr nc,.skip
         push af                                 ; X bit 8
         push bc
         call slot                               ; A = its slot, NC = none free
@@ -557,12 +528,12 @@ figure: ld a,c
         jr nc,.none
         inc a
         ld (E_N),a
-        nextreg 0x63,0x35
+        COP 0x35
         ld a,c
-        nextreg 0x63,a
-        nextreg 0x63,0x36
+        COPA
+        COP 0x36
         ld a,b
-        nextreg 0x63,a
+        COPA
         ld a,(E_FL)                             ; mirror bits: 3 X, 2 Y
         ld d,a
         and 1
@@ -575,22 +546,23 @@ figure: ld a,c
         ld a,(E_PAL)
         or d
         ld d,a
+        call gl_note
         pop af
         or d
-        nextreg 0x63,0x37
-        nextreg 0x63,a
+        COP 0x37
+        COPA
         ld a,e
         srl a
         or 0xC0
-        nextreg 0x63,0x38
-        nextreg 0x63,a
+        COP 0x38
+        COPA
         ld a,e
         rrca
         rrca
         and 0x40
         or 0x80                                 ; 4 bits a pixel, the slot's lowest bit
-        nextreg 0x63,0x79
-        nextreg 0x63,a
+        COP 0x79
+        COPA
 .skip:  pop hl
         pop bc
         dec b
@@ -611,7 +583,7 @@ slot:   ld hl,PATS
         dec a
         ld l,a
         ld h,high MARK
-        set 1,(hl)
+        set 2,(hl)
         scf
         ret
 .load:  push hl
@@ -628,7 +600,8 @@ slot:   ld hl,PATS
         pop hl
         or a
         ret
-.free:  ld (hl),2
+.free:
+        ld (hl),4
         ld c,l                                  ; C = the slot
         ld a,l
         inc a
@@ -752,6 +725,10 @@ e_full: call SITE_SCREEN_CLEAR
         call sprites_off
         xor a
         ld (E_DARK),a
+        inc a
+        ld (E_NEW),a
+        ld a,(AREA)
+        ld (E_AREA),a
         nextreg 0x50,CR_PG1
         nextreg 0x1C,1                          ; Layer 2 is whole again
         nextreg 0x18,8
@@ -815,6 +792,7 @@ sprites_off:
         djnz .n
         ld a,1
         ld (E_WHOLE),a
+        call gl_cut
         jp build
 
 ; A = the area, C = a map column: the hiding runs of that column into the ring's column V_RX. Page CR_PG1 in slot 0 on return.
@@ -963,6 +941,8 @@ e_prepl: PREP 0,-1,SITE_LOCAL_STEP_LEFT_BODY
         add a,on
 .same:  ld (CR_COL),a
         call cr_scroll
+        ld c,8 * on
+        call gl_step
         ld a,D_STEP
         call hlib_r_set
         pop de
@@ -1149,9 +1129,11 @@ colfast: nextreg 0x07,3
         pop bc
         pop af
         ret
+        INCLUDE "fist_ii_smooth.asm"
 rom_end:
         ORG 0xD000                              ; not-address: the loader stub's setup origin
 setup:  CS_SETUP pals, 6, 184
+        GL_SETUP 8,247,0,191                    ; columns 1-30
         nextreg 0x1C,1
         nextreg 0x18,8
         nextreg 0x18,247
@@ -1189,16 +1171,27 @@ setup:  CS_SETUP pals, 6, 184
         ld a,(hl)
         inc hl
         nextreg 0x41,a
+        push hl                                 ; entries 4-15 of each figure: free for painting
+        push bc
+        ld hl,ppal
+        ld b,12
+.pp:    ld a,(hl)
+        inc hl
+        nextreg 0x41,a
+        djnz .pp
+        pop bc
+        pop hl
         ld a,c
         add a,16
         ld c,a
         djnz .p
-        nextreg 0x43,0
+        nextreg 0x43,0xA0                       ; palette writes go to the sprites from here on (the outline, by the Copper), one entry each
         ret
 hpal:   DB 0x00,0x80, 0x03,0x81, 0xFF,0x81, 0xFC,0x80
 pals:   DB 0xE3,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
         DB 0xE3,0xB4,0x16,0x14,0xA2,0xA0,0x02,0x00,0xFF,0xFC,0x1F,0x1C,0xE7,0xE0,0x03,0x00
 ; black line, body, outline: player, the last opponent, kinds 1-4, shadows, stars and animals
+ppal:   DB 0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x03,0xE0,0xE7,0x1C,0x1F,0xFC
 spal:   DB 0,0xB6,0xB6, 0,0xFF,0xB6, 0,0xFC,0xB6, 0,0x1F,0xB6, 0,0xE0,0xB6, 0,0x03,0xB6, 0,0,0, 0,0xFF,0xB6
 setup_end:
         SAVEBIN "fist2_rom.bin",ROM_ORG,rom_end-ROM_ORG

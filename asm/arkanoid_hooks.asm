@@ -1,7 +1,7 @@
 ; Arkanoid (Imagine, 1987, 48K) - hardware sprites OVER the game's XOR figures (overlay, LEARNINGS 2.1d).
 ; Every ULA write stays: an alien's erase tests its own XOR pixels for overlap (0x8917 AND L), so the
 ; game reads figure pixels, and an overlay needs no virtual read. Sprites sit exactly on the ink pixels.
-; All hooks live in alt ROM image 1 at 0x386E, stateless (no RAM but dead stack), 28 MHz inside.
+; All hooks live in alt ROM image 1 at 0x20A0, stateless (no RAM but dead stack), 28 MHz inside.
 ; Site -> hook (displaced instructions are emulated at the hook's end; nexclash/arkanoid.py SITES):
 ;   0x93E7 ball draw   0x9420 balls erase all   0x8FD2 CALL 0x9429 one lost ball
 ;   0x9C63 bat draw    0x9BC6 big bat draw      0x9B7D bat erase
@@ -49,7 +49,7 @@ GBASE   EQU 0xA0    ; high byte of the first graphics byte with colour data
         pop af
         ENDM
 
-        ORG 0x386E
+        ORG 0x20A0          ; not in 0x3800-0x3AFF: the game reads the $FF there (an alien below the screen)
 ; ---- balls: DE = screen, HL = graphics (5 rows x 2 bytes), IX = ball ------------------------
 e_bd:   HK_IN
         call ballno
@@ -691,6 +691,6 @@ enh:    ld a,e
         ret
 enh_end:
 
-        SAVEBIN "ar_rom.bin",0x386E,rom_end-0x386E
+        SAVEBIN "ar_rom.bin",0x20A0,rom_end-0x20A0
         SAVEBIN "ar_setup.bin",0xD000,setup_end-0xD000
         SAVEBIN "ar_enh.bin",0x0000,enh_end

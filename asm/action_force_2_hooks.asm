@@ -23,7 +23,16 @@ FG_LIMIT EQU 247                ; tile ids from here up are never drawn in front
 FLAGS   EQU SITE_LOCAL_FLAG_MAP
 HLIB_V_R EQU v_r
 DELTA_COM EQU 116               ; R: original M1s minus the hook's (hooklib.r_delta), measured by the verify
-DELTA_CLR EQU 116
+DELTA_CLR EQU 114
+DELTA_IN EQU 0                  ; (any constant: DELTA_OUT makes up for both)
+DELTA_OUT EQU 108
+; The account (v_debt, units of 512 T at 3.5 MHz): what the commit costs is owed, and paid back by running the game's tile
+; compose of a record's OLD place (9,200 T a call) at 28 MHz, a call at a time, so an update takes the original's time
+OWE_COM EQU 1                   ; a commit
+OWE_REC EQU 6                   ; an active record
+OWE_PAT EQU 10                  ; its patterns built
+PAID    EQU 14                  ; a compose at 28 MHz
+OWE_MAX EQU 60                  ; no more than this is carried on
 
         INCLUDE "lib/hlib_speed.asm"
         ORG 0x2000
@@ -55,7 +64,13 @@ com:    HLIB_R_IN
         jr nc,.bad              ; a box past the right edge (never in the recording): counted, hidden
         call cells
         call cached
-        call nz,pats
+        ld a,OWE_REC
+        jr z,.owe
+        call pats
+        ld a,OWE_REC+OWE_PAT
+.owe:   ld hl,v_debt
+        add a,(hl)
+        ld (hl),a
         call attrs
         jr .next
 .bad:   ld hl,v_bad
@@ -68,6 +83,14 @@ com:    HLIB_R_IN
         ld a,b
         cp NREC
         jr c,.rec
+        ld hl,v_debt
+        ld a,(hl)
+        add a,OWE_COM
+        jp m,.low               ; paid ahead
+        cp OWE_MAX
+        jr c,.low
+        ld a,OWE_MAX
+.low:   ld (hl),a
         ld a,DELTA_COM
         call hlib_r_set
         pop ix
@@ -76,6 +99,44 @@ com:    HLIB_R_IN
 .neg_spd: HLIB_SPEED_OUT_SP
         pop bc
         pop af
+        HLIB_R_OUT
+        ret
+
+; ---------------------------------------------------------------- the compose of an old place: at 28 MHz while time is owed
+pay:    call pay_in
+        call SITE_LOCAL_COMPOSE ; (it reads and writes 0x5B00 up only: this page may stay)
+        jp pay_out
+
+pay_in: HLIB_R_IN
+        push af
+        push bc
+        ld a,(v_debt)
+        sub PAID/2
+.neg_pay: jp m,.no              ; less than half a call owed: at the game's own speed
+        sub PAID-PAID/2
+        ld (v_debt),a
+        HLIB_SPEED_IN_ABC v_spd
+        ld a,1
+        ld (v_fast),a
+.no:    ld a,DELTA_IN
+        call hlib_r_set
+        pop bc
+        pop af
+        HLIB_R_OUT
+        ret
+
+pay_out: HLIB_R_IN
+        push af
+        ld a,DELTA_OUT
+        call hlib_r_set
+        ld a,(v_fast)
+        or a
+        jr z,.no
+        xor a
+        ld (v_fast),a
+        ld a,(v_spd)
+.neg_spd: nextreg 0x07,a
+.no:    pop af
         HLIB_R_OUT
         ret
 
@@ -118,6 +179,7 @@ hide4:  ld a,(v_slot)
 ; cells: IX = record. v_cut[4j+i] = 0 where the window cell (i, j) is drawn over the record (records 1-4: flag bit 6
 ; and tile id below FG_LIMIT), else 0xFF; v_col = the most common colour (ink + 8 x bright) of the screen cells under
 ; the box that are not cut (ties: the lowest colour)
+; v_pp[4j+i] = the paper nibble pair of the screen cell (i, j) under the box (0 for a row the figure does not meet)
 cells:  ld hl,v_cnt
         ld b,16
         xor a
@@ -135,19 +197,18 @@ cells:  ld hl,v_cnt
         ld (v_rows),a           ; cell rows the figure's 32 pixel rows meet: 4 or 5
         xor a
         ld (v_any),a
-        ld hl,v_cut
-        ld (v_ptr),hl
         ld e,(ix+2)
-        ld d,(ix+3)             ; the window's top-left cell (tile map offset = screen cell)
-        ld c,0
-.row:   ld b,0
-.cell:  push bc
-        push de
-        ld hl,SITE_MAP_CELLS
-        add hl,de
+        ld d,(ix+3)             ; DE = the window's top-left cell (tile map offset = screen cell)
+        push ix
+        ld a,(v_rows)
+        ld ixh,a                ; rows left
+        ld ixl,low v_cut        ; the cell's place in v_cut (and 20 on, in v_pp)
+.cell:  ld c,0xFF
         ld a,(v_rec)
         or a
         jr z,.keep
+        ld hl,SITE_MAP_CELLS
+        add hl,de
         ld a,(hl)
         cp FG_LIMIT
         jr nc,.keep
@@ -155,47 +216,60 @@ cells:  ld hl,v_cnt
         add hl,de
 .neg_fg: bit FG_BIT,(hl)
         jr z,.keep
+        inc c                   ; a cell of the record is cut
         ld a,1
-        ld (v_any),a            ; a cell of the record is cut
-        xor a
-        jr .put
-.keep:  ld a,0xFF
-.put:   ld hl,(v_ptr)
-        ld (hl),a
-        inc hl
-        ld (v_ptr),hl
-        or a
-        jr z,.skip
-        ld a,c
-        ld hl,v_rows
-        cp (hl)
-        jr nc,.skip
+        ld (v_any),a
+.keep:  ld a,ixl
+        ld l,a
+        ld h,high v_cut
+        ld (hl),c
         ld hl,HW_ATTR
         add hl,de
-        ld a,(hl)
+        ld b,(hl)
+        ld a,b
+        rrca
+        rrca
+        rrca
+        and 15                  ; the paper + 8 x bright
+.neg_pap: call colnib           ; (a negative control: XOR A, the body left see-through)
+        ld h,a
+        ld a,ixl
+        add a,v_pp-v_cut
         ld l,a
+        ld a,h
+        ld h,high v_pp
+        ld (hl),a
+        ld a,c
+        or a
+        jr z,.skip
+        ld a,b
         and 7
-        bit 6,l
+        bit 6,b
         jr z,.nb
         or 8
-.nb:    ld hl,v_cnt
-        add a,l
-        ld l,a
+.nb:    ld l,a                  ; (v_cnt starts a page)
+        ld h,high v_cnt
         inc (hl)
-.skip:  pop de
-        inc de
-        pop bc
-        inc b
-        ld a,b
-        cp 4
-        jr c,.cell
+.skip:  inc de
+        inc ixl
+        ld a,ixl
+        and 3                   ; (v_cut lies on a multiple of 4)
+        jr nz,.cell
         ld hl,28
         add hl,de
         ex de,hl
-        inc c
-        ld a,c
-        cp 5
-        jr c,.row
+        dec ixh
+        jr nz,.cell
+        ld a,ixl
+        pop ix
+        cp low v_cut+20
+        jr z,.five
+        ld hl,v_pp+16           ; no fifth row: its papers are 0 in the key
+        ld b,4
+.z5:    ld (hl),0
+        inc hl
+        djnz .z5
+.five:
         ld hl,v_cnt
         ld bc,0x1000            ; B = 16 colours, C = the best count
         ld de,0                 ; D = this colour, E = the best colour
@@ -216,43 +290,6 @@ cells:  ld hl,v_cnt
         ld a,(ix+1)
         and 7
         ld (v_y7),a
-; v_pp[4j+i] = the paper nibble pair of the screen cell (i, j) under the box (0 for a row the figure does not meet)
-        ld hl,v_pp
-        ld e,(ix+2)
-        ld d,(ix+3)
-        ld c,0
-.pr:    ld b,4
-.pc:    push hl
-        ld a,c
-        ld hl,v_rows
-        cp (hl)
-        ld a,0
-        jr nc,.pput
-        ld hl,HW_ATTR
-        add hl,de
-        ld a,(hl)
-        rrca
-        rrca
-        rrca
-        and 7
-        bit 6,(hl)
-        jr z,.neg_pap
-        or 8
-.neg_pap: call colnib    ; (a negative control: XOR A, the body left see-through)
-.pput:  pop hl
-        ld (hl),a
-        inc hl
-        inc de
-        djnz .pc
-        push hl
-        ld hl,28
-        add hl,de
-        ex de,hl
-        pop hl
-        inc c
-        ld a,c
-        cp 5
-        jr c,.pr
         ret
 
 ; colnib: A = a colour (0-7 + 8 x bright) -> A = its 4-bit pixel as a pair (16 x n + n): n = the colour, black is 8
@@ -338,11 +375,55 @@ cached: ld a,(v_rec)
         or 1                    ; NZ
         ret
 
-; pats: the record's quadrants q = 0..3 (q and 1 = right, q and 2 = lower) as 4-bit patterns v_slot + q, from the live
-; image (4 bytes x 32 rows at IX+4/5, the mask 128 bytes on), split first into outline, body and paper (split)
+; PIXELS: HL = an image byte -> its 8 pixels as four pattern bytes, two 4-bit pixels each; HL one on. AF, BC, DE lost. The cut byte and
+; the colours (C = the paper pair, B = that XOR the outline pair) are written in by pats.
+PX_CUT  EQU 9                   ; not-address: places in PIXELS
+PX_COL  EQU 14                  ; not-address
+        MACRO PIXELS
+        ld e,(hl)               ; data: the outline
+        set 7,l
+        ld a,(hl)
+        res 7,l
+        cpl
+        or e                    ; what the figure covers
+        and 0                   ; the cut byte (operand at PX_CUT)
+        jr z,.none
+        push hl
+        ld bc,0                 ; the colours (operand at PX_COL)
+        ld h,high LUT
+        ld l,a
+        ld d,h
+        REPT 3
+        ld a,(de)
+        and b
+        xor c
+        and (hl)
+        out (0x5B),a
+        inc d
+        inc h
+        ENDR
+        ld a,(de)
+        and b
+        xor c
+        and (hl)
+        out (0x5B),a
+        pop hl
+        jr .next
+.none:  out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+.next:  inc l
+        ENDM
+
+; pats: the record's quadrants q = 0..3 (q and 1 = right, q and 2 = lower) as 4-bit patterns v_slot + q, straight from the
+; live image (4 bytes x 32 rows at IX+4/5, the mask 128 bytes on). A byte's pixels: the outline's colour where data is 1, the
+; cell's paper where the body is (mask 0 and data 0: the pixels the original clears), else 0 (transparent); a cut cell: all 0.
+; A quadrant goes in runs of rows that lie in one cell row: a run's cut bytes and papers are written into the two PIXELS below.
 pats:   ld l,(ix+4)
         ld h,(ix+5)
-.neg_cut: call split
+        ld (v_ptr),hl
+        push ix                 ; IXH and IXL count the rows
         xor a
         ld (v_q),a
 .q:     ld hl,v_slot
@@ -353,116 +434,89 @@ pats:   ld l,(ix+4)
 .ev:    ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,(v_q)
-        ld l,0
+        ld e,0                  ; E = the byte's place in the image, C = the pixel row in the cell grid (y and 7 + image row)
+        ld hl,v_y7
+        ld c,(hl)
         bit 1,a
         jr z,.top
-        ld l,64                 ; the lower quadrants: image rows 16-31
+        ld e,64                 ; the lower quadrants: image rows 16-31
+        push af
+        ld a,c
+        add a,16
+        ld c,a
+        pop af
 .top:   and 1
         jr z,.left
+        inc e
+        inc e                   ; the right quadrants: bytes 2 and 3 of a row
+.left:  add a,a
+        ld b,a                  ; B = the left cell column, 0 or 2
+        ld hl,(v_ptr)
+        ld a,l
+        add a,e
+        ld l,a                  ; (an image starts at a page: SET 7,L finds the mask)
+        ld ixh,16               ; rows left
+.run:   push hl
+        ld a,c
+        rrca
+        and 0x1C                ; 4 x the cell row
+        add a,b
+        add a,low v_cut
+        ld l,a
+        ld h,high v_cut
+        ld a,(hl)
+        ld (.p1+PX_CUT),a
         inc l
-        inc l                   ; the right quadrants: bytes 2 and 3 of a row
-.left:  ld h,high v_ink
-        ld b,16
-.r:     push bc
-        call byte2
+        ld a,(hl)
+        ld (.p2+PX_CUT),a
+        ld a,l
+        add a,v_pp-v_cut-1
+        ld l,a
+        ld e,(hl)               ; the papers
         inc l
-        call byte2
+        ld d,(hl)
+        ld a,(v_ii)
+        ld l,a
+        ld a,e
+        ld (.p1+PX_COL),a
+        xor l
+        ld (.p1+PX_COL+1),a
+        ld a,d
+        ld (.p2+PX_COL),a
+        xor l
+        ld (.p2+PX_COL+1),a
+        ld a,c                  ; the run: to the cell's end or the quadrant's
+        and 7
+        neg
+        add a,8
+        cp ixh
+        jr c,.r1
+        ld a,ixh
+.r1:    ld ixl,a
+        add a,c
+        ld c,a
+        ld a,ixh
+        sub ixl
+        ld ixh,a
+        pop hl
+        push bc
+.row:
+.p1:    PIXELS
+.p2:    PIXELS
         inc l
         inc l
-        inc l
+        dec ixl
+        jp nz,.row
         pop bc
-        djnz .r
+        ld a,ixh
+        or a
+        jp nz,.run
         ld hl,v_q
         inc (hl)
         ld a,(hl)
         cp 4
-        jr c,.q
-        ret
-
-; split: HL = the image -> v_ink (data 1), v_bod (mask 0 and data 0: the pixels the original clears) and v_ppb (the
-; paper pair of each byte's cell), each byte ANDed with the cut byte of its cell
-split:  ld de,v_ink
-        ld a,(v_y7)
-        ld c,a                  ; C = the pixel row in the cell grid (y and 7 + image row)
-        ld b,32
-.m:     push bc
-        ld a,c
-        rrca
-        rrca
-        rrca
-        and 0x1F
-        add a,a
-        add a,a
-        add a,low v_cut
-        ld c,a                  ; C = low byte of this row's cut bytes (v_cut and v_pp in one 256-byte page)
-        REPT 4
-        push hl
-        ld h,high v_cut
-        ld l,c
-        ld b,(hl)               ; B = the cut byte
-        ld a,l
-        add a,v_pp-v_cut
-        ld l,a
-        ld a,(hl)               ; A = the paper pair
-        inc d
-        ld (de),a               ; v_ppb
-        dec d
-        pop hl
-        ld a,(hl)
-        set 7,l
-        or (hl)
-        res 7,l
-        cpl
-        and b
-        set 7,e
-        ld (de),a               ; v_bod: neither data nor mask
-        res 7,e
-        ld a,(hl)
-        and b
-        ld (de),a               ; v_ink
-        inc hl
-        inc e
-        inc c
-        ENDR
-        pop bc
-        inc c
-        dec b
-        jp nz,.m                ; (too far for DJNZ)
-        ret
-
-; byte2: HL = v_ink + o -> the 8 pixels of image byte o as four pattern bytes, two 4-bit pixels each: the outline
-; nibble where data is 1, the cell's paper where the body is, else 0 (transparent). HL kept; AF, BC, DE lost
-        MACRO NIB2 k
-        ld d,high LUT+k
-        ld a,(de)               ; outline pixels of this pair as 0xF nibbles
-        and l                   ; in the outline colour
-        ld h,a
-        ld a,e
-        ld e,c
-        ld c,a                  ; E = body bits, C = outline bits
-        ld a,(de)
-        and b                   ; body pixels in the paper colour
-        or h
-        out (0x5B),a
-        ld a,e
-        ld e,c
-        ld c,a                  ; back: E = outline bits
-        ENDM
-byte2:  ld e,(hl)               ; outline bits
-        set 7,l
-        ld c,(hl)               ; body bits
-        res 7,l
-        inc h
-        ld b,(hl)               ; paper pair
-        dec h
-        push hl
-        ld a,(v_ii)
-        ld l,a
-        NIB2 0
-        NIB2 1
-        NIB2 2
-        NIB2 3
-        pop hl
+        jp c,.q
+        pop ix
         ret
 
 ; attrs: the four sprites v_slot.. at the record's place: x = 32 + 8 column + 16 (right), y = 32 + row + 16 (lower)
@@ -521,10 +575,6 @@ code_end:
         ORG 0x2800              ; not-address: code page, the image copies (256 bytes a record: data and mask)
 v_copy: ds 256*NREC,0
         ASSERT $ <= LUT
-        ORG 0x3400              ; not-address: code page, a build's split image (one 256-byte page and one more)
-v_ink:  ds 128,0
-v_bod:  ds 128,0
-v_ppb:  ds 128,0
         ORG 0x3600              ; not-address: code page, the key each record's sprites were built with (32 a record)
 v_key:  ds 32*NREC,0
         ASSERT $ <= 0x3700
@@ -546,10 +596,14 @@ v_q:    db 0
 v_ir:   db 0
 v_bad:  db 0
 v_any:  db 0
+v_debt: db 0                    ; signed: time owed to the game, units of 512 T
+v_fast: db 0                    ; 1 = a compose runs at 28 MHz
+v_spd:  db 0                    ; the caller's speed meanwhile
 v_valid: ds NREC,0              ; per record: 1 = its sprites' patterns are built from v_copy, uncut
 vars_end:
         ASSERT vars_end <= 0x3780
         ASSERT high v_cut == high (v_pp+19)
+        ASSERT low v_cnt == 0 && (low v_cut & 3) == 0
 
 ; ---- veneers: the same bytes in the alt ROM the game sees and in the code page
         ORG 0x386E
@@ -560,22 +614,25 @@ h_com:  nextreg 0x51,CODE_PAGE
         nextreg 0x51,255
         ld ix,SITE_FIGURE_TABLE
         jp SITE_LOCAL_COMMIT+4
-; the screen clear's LD DE,nn -> JP h_clr
-h_clr:  nextreg 0x51,CODE_PAGE
+; the CALL of the tile compose for a record's old place -> CALL h_old
+h_old:  nextreg 0x51,CODE_PAGE
+        call pay
+        jr v_ret
+; every sprite off, for the three below
+v_hide: nextreg 0x51,CODE_PAGE
         call clr
-        nextreg 0x51,255
+v_ret:  nextreg 0x51,255
+        ret
+; the screen clear's LD DE,nn -> JP h_clr
+h_clr:  call v_hide
         ld de,HW_ATTR+0x2FE
         jp SITE_SCREEN_CLEAR+3
 ; the cut-scene fill's LD (nn),A -> JP h_fill
-h_fill: nextreg 0x51,CODE_PAGE
-        call clr
-        nextreg 0x51,255
+h_fill: call v_hide
         ld (SITE_LOCAL_VAR_FILL),a
         jp SITE_LOCAL_FILL+3
 ; the scene redraw's LD HL,screen -> JP h_map
-h_map:  nextreg 0x51,CODE_PAGE
-        call clr
-        nextreg 0x51,255
+h_map:  call v_hide
         ld hl,HW_SCREEN
         jp SITE_LOCAL_MAP_REDRAW+3
 regblock:

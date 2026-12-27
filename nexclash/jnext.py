@@ -657,8 +657,35 @@ def errors(log):
 from .coloursheet import rgb333     # one definition (the Dizzy 1 sheet uses it too)
 
 
+def bulk():
+    """tools/bulkmode.py: its Layer 2 reader, screen comparison and figure parts are used here, not written a second time."""
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools')
+    if d not in sys.path:
+        sys.path.append(d)
+    import bulkmode
+    return bulkmode
+
+
+NEXT_RAM = 0x40000                      # mem/ram.bin of the Next model: 8K page 0 starts here (below: ROMs, DivMMC); other models: at 0
+
+
+def layer2_of(l2, pal, ram):
+    """A snapshot's Layer 2 state (state/layer2.json, state/palette.json, the Next model's RAM) -> tools/bulkmode.py Layer2Layer: {(x, y): rgb} of the
+    pixels on show over the paper, empty while Layer 2 is off."""
+    bank = l2['active_bank']
+    at = lambda k: NEXT_RAM + k * 8192
+    st = {'nr': {0x12: bank, 0x14: pal.get('global_transparency', 0xE3), 0x16: l2['scroll_x'], 0x17: l2['scroll_y'],
+                 0x70: l2['resolution'] << 4 | l2['palette_offset']}, 'ports': {0x123B: 2 if l2['enabled'] else 0},
+          'pages': {k: ram[at(k):at(k + 1)] for k in range(2 * bank, 2 * bank + 6) if at(k + 1) <= len(ram)}}
+    tap = bulk().Layer2Tap(st)
+    p, base = bytes.fromhex(pal['layer2_rgb333']), 512 if pal.get('active_l2_second') else 0
+    tap.pal9 = [p[base + 2 * i] | p[base + 2 * i + 1] << 8 for i in range(256)]
+    tap.clip = [l2['clip_x1'], l2['clip_x2'], l2['clip_y1'], l2['clip_y2']]
+    return tap.layer()
+
+
 class Frame:
-    """One JNext .jns snapshot: the sprite layer (rendered), the ULA screen bytes and palettes."""
+    """One JNext .jns snapshot: the sprite layer (rendered), Layer 2, the ULA screen bytes and palettes."""
 
     def __init__(self, path):
         z = zipfile.ZipFile(path)
@@ -670,6 +697,12 @@ class Frame:
         vram = z.read('mem/bank5-vram.bin')
         shadow = self.ren.get('shadow_screen_en') and 'mem/bank7-bram.bin' in z.namelist()
         self.ula = (z.read('mem/bank7-bram.bin') if shadow else vram)[:6912]
+        man = json.loads(z.read('manifest.json')) if 'manifest.json' in z.namelist() else {}
+        self.next = man.get('model', {}).get('machine', 'next') == 'next'
+        if not self.next:                           # a .z80 played on a 48K / 128K model: its screen is in RAM, bank5-vram stays empty
+            mmu = json.loads(z.read('state/mmu.json'))
+            at = 0x4000 * (7 if mmu.get('port_7ffd', 0) & 8 else 5)
+            self.ula = z.read('mem/ram.bin')[at:at + 6912]
         self.attrs = bytes.fromhex(self.spr['attributes'])
         p = bytes.fromhex(self.pal['sprite_rgb333'])
         base = 512 if self.pal.get('active_spr_second') else 0
@@ -770,6 +803,14 @@ class Frame:
                     out[(x - x0, y - y0)] = c
         return out
 
+    def layer2(self):
+        """Layer 2 on show (layer2_of); empty on another model than the Next."""
+        z = zipfile.ZipFile(self.path)
+        if not self.next or 'state/layer2.json' not in z.namelist():
+            return {}
+        l2 = json.loads(z.read('state/layer2.json'))
+        return layer2_of(l2, self.pal, z.read('mem/ram.bin')) if l2['enabled'] else {}
+
     def figures(self):
         """Sprites joined into figures: an anchor with its relatives, then figures whose boxes touch."""
         groups = {}
@@ -813,6 +854,11 @@ def _touch(a, b):
         return False
     sb = set(b)
     return any((x + dx, y + dy) in sb for x, y in a for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+
+
+def attr_score(a, b):
+    """Share of the 768 attribute cells equal in two ULA screens (0-1)."""
+    return sum(1 for i in range(6144, 6912) if a[i] == b[i]) / 768.0
 
 
 def png_paper(path):
@@ -1090,8 +1136,9 @@ def selfcheck():
             ('soak: still-picture and tight-loop detectors (synthetic)', soak.selfcheck()),
             ('pace: penalty by update windows, quiet / busy thirds, lockstep, keys that never change a "reach" byte, '
              'a duplicate probe hit around an interrupt (synthetic)', pace.selfcheck()),
-            ('flicker: out of step, vanished figure, one-frame attribute change (synthetic)', flicker.selfcheck()),
-            ('looksheet: straight cut, drawn line, vanishing colour, white rim (synthetic)', looksheet.selfcheck())]
+            ('flicker: out of step, vanished figure, one-frame attribute change; figures on Layer 2 off for one frame or ten alternate ones, the '
+             'original doing the same, no figure in either layer = proves nothing (synthetic)', flicker.selfcheck()),
+            ('looksheet: straight cut, drawn line, vanishing colour, white rim, a figure on Layer 2, no figure at all (synthetic)', looksheet.selfcheck())]
 
 
 def live_check(z80, work):

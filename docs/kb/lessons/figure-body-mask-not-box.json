@@ -18,6 +18,11 @@
    "game": "notes",
    "text": "2026-12-22: over patterned scenery with a mask that blanks a closed gap, the look failed the open gap (item c) and the fixed fill (item h) and passed only the fill sampled from the cell; now both honest builds pass, and a fill in two cells' colours fails.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-27 sai_combat: over 52 pictures a test from shape alone was sure of 257 gaps (4 px or more) that the game's own mask marks over 90 % body: areas enclosed by lines. The game's mask decides.",
+   "shown_on": "analysis"
   }
  ],
  "level": "demonstrated",
@@ -30,7 +35,8 @@
   "solid",
   "sprite",
   "bulk look",
-  "item h"
+  "item h",
+  "enclosed by lines"
  ],
  "enforced_by": [
   "nexclash/figmask.py",

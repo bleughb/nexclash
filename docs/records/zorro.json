@@ -1,0 +1,273 @@
+{
+ "name": "zorro",
+ "game": "Zorro (48K)",
+ "doc": "zorro.md",
+ "engine": "zorro",
+ "reference": "zorro",
+ "inputs": {
+  "snapshot": {
+   "name": "zorro.z80",
+   "md5": "55dee0215529af326a5b2958e472c702",
+   "path": "zorro/zorro.z80",
+   "note": "the recording's own start state, in BASIC at ENTER YOUR JOYSTICK"
+  },
+  "recordings": [
+   {
+    "name": "zorro.rzx",
+    "md5": "1143c31366df64e7568fe3c02fcf05bb",
+    "path": "zorro/zorro.rzx",
+    "role": "verify: the whole game played by a person, all 15 rooms to the end page (47,759 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "zorro"
+ ],
+ "own_modules": [
+  "zorro"
+ ],
+ "data": [
+  "asm/zorro_hooks.asm",
+  "docs/profiles/zorro.json",
+  "docs/sites/zorro.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "zorro.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 10,
+  "note": "auto: every box by the original's code and the build's from one state (registers with R, all memory); after each the sprite layer against a model made from the records and picture bytes in the original's memory, and every pixel and colour cell of the screen; every row of a new room; every picture at every kind of place, the end page, BASIC's CLS; forced scenes (hit, last life, random keys); 12 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "zorro.nex",
+   "md5": "e8bc019a7e0658f7b5416bd29cee1bc8"
+  },
+  "sprites": {
+   "file": "zorro_sprites.nex",
+   "md5": "89c53019740973519f5c55581d7aa687"
+  },
+  "sprites_nooutline": {
+   "file": "zorro_nooutline.nex",
+   "md5": "be29cf605e29524a29d189235eca1871"
+  },
+  "sprites_red": {
+   "file": "zorro_red.nex",
+   "md5": "548cceb5da9b236210f76d67683a5896"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Zorro (48K)",
+  "engine_col": "zorro (zorro.md)",
+  "build": "zorro_sprites.nex (hero, guard, swords and every thing of a room as sprites in fixed colours)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:zorro"
+ ],
+ "techniques": [
+  {
+   "application": "zorro.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all sprites in one burst in place of the game's copy of a box; the box itself is shown before the figures are drawn into it",
+   "phases": []
+  },
+  {
+   "application": "zorro.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R as the original's at the end of every hook",
+   "phases": []
+  },
+  {
+   "application": "zorro.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks at 28 MHz, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/zorro.md#build-b1"
+   ],
+   "coverage": "every box of the recording",
+   "result": "1,570 T a box in a pass of 240,000 to 330,000 T"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/zorro.md#build-b1"
+   ],
+   "coverage": "all game memory after every box",
+   "result": "the game's own memory stays the original's"
+  },
+  "decision": "the box is shown before the figures are drawn into it; sprites from the records",
+  "next_experiment": "hardware: no torn figure at a fast walk, a clean change of room"
+ },
+ "built_from": {
+  "sources": "c45c8c458f393b51",
+  "outputs": {
+   "sprites": "aaf05804800f5ddfa235535f62df06d0",
+   "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+   "sprites_red": "f0612aab5384572833523659c84d289f"
+  }
+ },
+ "results": [
+  {
+   "application": "zorro.show",
+   "check": "registers with R, all game memory, the sprite layer and every pixel of the screen after every box",
+   "scope": "the recording and four forced scenes",
+   "evidence": "games/zorro.md#build-b1",
+   "status": "pass",
+   "build": "aaf05804"
+  }
+ ],
+ "speed": {
+  "build": "89c53019740973519f5c55581d7aa687",
+  "pace": 0.9939,
+  "worst": 0.9922,
+  "how": "emulator (JNext), start + speed test against zorro.nex",
+  "frames": 1439,
+  "updates": 427,
+  "date": "2026-12-25"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/zorro_hooks.asm": "eeaa9f602775431a",
+   "docs/profiles/zorro.json": "9b73a22c4574e2e1",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/zorro.json": "b48c03ebc5ed7d83",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "nexclash/zorro.py": "c9db03a81cb95b86",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "ff21c7a5ea203b9a",
+   "proof": "5286546ca43d484d",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "8a48ccbd5a398504"
+  },
+  "date": "2026-12-26",
+  "accepted": "zorro",
+  "via": "registered"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "aaf05804800f5ddfa235535f62df06d0",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: frame 1479 (build frame 1484): the notes call a gap of bull_head body, the build leaves one of that size and place open (at (243, 160))",
+    "player-colour": "8 of 25 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 8 figure(s), never read at any moment (first frame 579 (build frame 581) at (234, 162)); the outline of 3 black figure(s) beside outlined ones (first frame 579 (build frame 581) at (195, 172)): a black outline would look the same: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 579 (build frame 581) at (19, 94))"
+   },
+   "look_open": {
+    "c": "frame 1479 (build frame 1484): the notes call a gap of bull_head body, the build leaves one of that size and place open (at (243, 160)); the outline of 1 of 8 f",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 294, (55, 34): look there)",
+    "h": "the gaps of 2 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 579 (build frame 581) at (19, 94))"
+   },
+   "pace": 0.9938,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "aaf05804800f5ddfa235535f62df06d0",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+     "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+     "sprites_red": "f0612aab5384572833523659c84d289f"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "89c53019740973519f5c55581d7aa687",
+    "note": "Zorro black in a ring of the walls' colour, blue in the caves, as in the original"
+   }
+  ]
+ }
+}

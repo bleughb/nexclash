@@ -1,9 +1,9 @@
 # Arkanoid (Imagine, 1987; 48K) - engine `arkanoid` (pilot: unattended, no hardware)
 
 ## Next session
-Stage: 4 (hardware + colour)    State: stages 0-3 done unattended, verify stamped; never run on a Next or in CSpect or JNext.
+Version 1.1, 2026-12-25: the hooks no longer lie in ROM space the game reads ("1.1" below). 1.0 played on a KS3 (owner, 2026-11-26).
 Inputs: pilot run folder: arkanoid.z80 md5 1f0faef5 (archive), recordings work/ark_*.rzx (work/bot.py, work/rec.py).
-Start with: the owner's decision under "How much clash"; if yes, the hardware checklist.
+Open: a play of 1.1 on a board; the owner's decision under "How much clash".
 Read: this file. Open: "Defaults taken", "How much clash", floating bus on the Next.
 
 Techniques: `detect.gameplay-screen-readers` (recipe and results: docs/records/arkanoid.json)
@@ -80,7 +80,8 @@ Attribute paint of the figures is kept (the overlay keeps every write): paper ne
 ink only touches cells with no other pixels, except Doh's face under a bullet (repainted each pass by 0x9892; inferred, not measured).
 
 ## Build design
-Sites: asm/arkanoid_hooks.asm header, nexclash/arkanoid.py SITES. Memory: alt ROM image 1 at 0x386E (hooks 1059 bytes);
+Sites: asm/arkanoid_hooks.asm header, nexclash/arkanoid.py SITES. Memory: alt ROM image 1 at 0x20A0 (1080 bytes with the palette; INPUT, PLOT, CIRCLE
+and DRAW of BASIC, which neither the start nor the game runs; from 0x24FB on the start of two dumps does). 1.0 had them at 0x386E: see 1.1 below;
 no RAM but dead stack (28 bytes below SP; 0x5E40-0x5EB5 proven unused); tail at 0x5B00. Patterns are uploaded at each
 plot from the game's own pointer at 28 MHz (rows only).
 Verify: per site, original and patched from one state to the common resume point, all registers but R/T/MEMPTR, all memory
@@ -111,7 +112,7 @@ Attract demo: 0x8DC6 leaves the demo when NO key is held, so with no key it runs
 3. Speed: hooks cost about 11,000 T per frame (estimate, T / 6) against a loop that waits for the end of the display: any dropped frame shows here.
 4. Round clear, door exit, life lost, game over: no stray sprite on the next screen. Attract demo and its exit.
 5. Doh: bullets over the face stay green.
-Hardware risk review (PLAYBOOK 6b): DivMMC: hooks 0x386E-0x3C91, not in 0x3D00-0x3DFF. Interrupts: on at only one hook event (0x8025 from
+Hardware risk review (PLAYBOOK 6b): DivMMC: hooks 0x20A0-0x24EB, not in 0x3D00-0x3DFF. Interrupts: on at only one hook event (0x8025 from
 the title), hook keeps SP on the stack and IX/IY/I. Raster: sprites change where the figures are redrawn, after the wait, as the ULA does;
 tearing unmeasured. Emulator differences: floating bus above.
 
@@ -119,7 +120,14 @@ tearing unmeasured. Emulator differences: floating bus above.
 - Owner: is this small clash worth a sprite build with its hook cost? BRIGHT: keep the game's dimming in shadow cells or not?
 - Next's floating bus on port 0xFF; real speed; a human recording; rounds and endings listed under Inputs.
 
+### 1.1 (2026-12-25): the hooks out of the ROM space the game reads
+An alien below the screen gets the attribute address 0x38xx and pixel addresses 0x39E6-0x39FF. Its erase (0x8A47..) ANDs its own pixels:
+any overlap is a hit. The original reads $FF there; 1.0 had hook code there, so it could see a hit that is none (found by the ROM path
+check, never seen in play). The hooks are at 0x20A0 now and 0x386E-0x3CFF is $FF as in the original; the ROM path check needs no exception.
+
 ## Lessons
+- [kb lesson.alt-rom-spare-area-read: hooks out of the $FF space the game reads] worked (1.1): code at 0x20A0-0x24EB, over BASIC's INPUT and
+  graphics commands. The first try, 0x2400, broke the start of two dumps: they come in through BASIC, which runs from 0x24FB on (the boot check).
 - [local: guard every displaced byte] apply() checked 3 bytes at sites that displace 4-6 (LD (nn),SP at 0x93E7, the
   5-byte run at 0x9420): DISPLACED now holds each site's full span (Codex, 2026-11-22). Outputs unchanged.
 - [deferred Open: reconsider when a maintainer reviews the pilot] demonstrated: a game that polls the floating bus hangs `record`, `survey` and every free run (machine.py returns 0xFF on odd ports). Add a floating bus to Machine; nothing in docs/ mentions it. Workaround: work/arkm.py.
@@ -129,6 +137,9 @@ tearing unmeasured. Emulator differences: floating bus above.
 - [local: only XOR overlays have such a parity check] demonstrated: an overlay needs no model of the ULA: one independent parity check on the game's XOR writes caught the Disrupt case and every pixel negative.
 - [local: this verify's compare points] observed: checking figures only after the redraw missed "sprite left on after erase": 2 of 8 negatives until the loop head was compared too.
 - [deferred Open: reconsider when a maintainer reviews the pilot] inferred: 11,000 T per frame is large for what it buys; a pattern cache would cut the bat's uploads. Not done, given the small gain.
+
+## Lesson use
+- lesson.alt-rom-spare-area-read: used (1.1: the ROM path check named the addresses the game reads)
 
 ## Technique use
 - detect.gameplay-screen-readers: helped: named the question; `scan --writers` + disassembly found the alien erase test.

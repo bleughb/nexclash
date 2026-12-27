@@ -1,0 +1,342 @@
+{
+ "game": "spindizzy",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0xB200",
+   "bytes": "c3feb200",
+   "note": "the game's start, the address the BASIC line calls (RANDOMIZE USR): JP 0xB2FE; both builds start here"
+  },
+  {
+   "name": "local.compose.entry",
+   "addr": "0xC4CD",
+   "bytes": "2100eb228db3af32",
+   "note": "the compositor: builds every touched cell in the buffer at 0xEB00 and copies the cells to the screen; hooked: runs at 28 MHz inside a wait for the original time"
+  },
+  {
+   "name": "local.compose.body",
+   "addr": "0xC4D0",
+   "bytes": "228db3af328fb3fd",
+   "note": "its second instruction, where the hook goes on"
+  },
+  {
+   "name": "local.compose.copy",
+   "addr": "0xC508",
+   "bytes": "2100eb228db3fd21",
+   "note": "all cells are built: LD HL,0xEB00 before the copy loop; hooked: the wait"
+  },
+  {
+   "name": "local.compose.copy2",
+   "addr": "0xC50B",
+   "bytes": "228db3fd2190b3",
+   "note": "the instruction after it"
+  },
+  {
+   "name": "local.cell.start",
+   "addr": "0xC540",
+   "bytes": "cd42b8fd6e01fd6602",
+   "note": "a cell: CALL the clearing of its buffer (IY = the first node of the cell); hooked"
+  },
+  {
+   "name": "local.cell.clear",
+   "addr": "0xB842",
+   "bytes": "06103e00e52a8db3",
+   "note": "clears the 16 bytes of a cell"
+  },
+  {
+   "name": "local.cell.piece1",
+   "addr": "0xC56D",
+   "bytes": "cda2c518ec",
+   "note": "CALL the piece writer, a piece between two tile layers; hooked"
+  },
+  {
+   "name": "local.cell.tile",
+   "addr": "0xC577",
+   "bytes": "cd05b9fde1",
+   "note": "CALL the tile layer; hooked"
+  },
+  {
+   "name": "local.cell.piece2",
+   "addr": "0xC583",
+   "bytes": "cda2c518f6",
+   "note": "CALL the piece writer, a piece in front of all layers; hooked"
+  },
+  {
+   "name": "local.tile.layer",
+   "addr": "0xB905",
+   "bytes": "feffc8321db9e6fc",
+   "note": "draws the tile layer A of a cell (mask at IY, picture at HL, 0xB850)"
+  },
+  {
+   "name": "local.tile.writer",
+   "addr": "0xB850",
+   "bytes": "0610ed5b8db31afda600b612",
+   "note": "merges 16 bytes of a tile layer into the cell buffer"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xC5A2",
+   "bytes": "c5e5fd6e04fd6605",
+   "note": "the piece writer: IY = node (+1/+2 cell, +3 depth, +4/+5 picture, +6 offset, +7 lines)"
+  },
+  {
+   "name": "local.node.next",
+   "addr": "0xC3F6",
+   "bytes": "fd7e00fd6ffe00",
+   "note": "the next node of the list"
+  },
+  {
+   "name": "local.piece.merge",
+   "addr": "0xC3C1",
+   "bytes": "79b1c87bed5b8db3",
+   "note": "merges a piece into the cell buffer through its mask"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xB863",
+   "bytes": "ed5b8db306081a77",
+   "note": "copies a finished cell to the screen"
+  },
+  {
+   "name": "local.copier.body",
+   "addr": "0xB867",
+   "bytes": "06081a771c2c1a",
+   "note": "the copier after it has read its source: LD B,8"
+  },
+  {
+   "name": "local.copy.call",
+   "addr": "0xC52A",
+   "bytes": "cd63b82a8db3",
+   "note": "CALL the copier for a cell; hooked: it copies the clean cell"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0xC877",
+   "bytes": "af3296c73a89c7fe",
+   "note": "the pass: right after the compositor in the play loop"
+  },
+  {
+   "name": "local.play.craft",
+   "addr": "0xC86E",
+   "bytes": "cd45c6cd8dd5",
+   "note": "CALL the piece maker for the craft"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xB5C8",
+   "bytes": "21004011014001ff17",
+   "note": "clears the whole screen (title, menus, map, game over); hooked: sprites off"
+  },
+  {
+   "name": "local.room.redraw",
+   "addr": "0xB927",
+   "bytes": "cd6ab9cd4ad0cd1acd",
+   "note": "paints the room over the old one, 24 rows of cells from the top"
+  },
+  {
+   "name": "local.room.row",
+   "addr": "0xB938",
+   "bytes": "0610e5c5e5ebcdeb",
+   "note": "one row of cells"
+  },
+  {
+   "name": "local.room.rowend",
+   "addr": "0xB966",
+   "bytes": "0d20cfc9",
+   "note": "DEC C / JR NZ: a row is painted; hooked: the sprites are cut to the rows below"
+  },
+  {
+   "name": "local.room.done",
+   "addr": "0xB969",
+   "bytes": "c93a3dca",
+   "note": "RET after the last row (and the first byte of the colour routine)"
+  },
+  {
+   "name": "local.print.char",
+   "addr": "0xB7EB",
+   "bytes": "d7c1d1e1c9",
+   "note": "RST 16 and the way out of the print routine; hooked: a printed cell cuts the figures"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0xB96A",
+   "bytes": "3a3dca473a3eca80",
+   "note": "the colours of the room"
+  },
+  {
+   "name": "local.form.roll",
+   "addr": "0xDD8C",
+   "bytes": "2100a11100eb010002",
+   "note": "a form change: rolls the pictures 0xA100-0xACFF by 1,024 bytes"
+  },
+  {
+   "name": "local.breakup",
+   "addr": "0xC5D8",
+   "bytes": "22d4c5ed53d6c5",
+   "note": "the craft breaks into four copies"
+  },
+  {
+   "name": "local.play.start",
+   "addr": "0xC7E2",
+   "bytes": "210000224bca",
+   "note": "a game starts"
+  },
+  {
+   "name": "local.nodes.old",
+   "addr": "0xC483",
+   "bytes": "fd2103b2fd45cd",
+   "note": "before a new drawing: the nodes of the last one become erasers of their cells"
+  },
+  {
+   "name": "local.nodes.reset",
+   "addr": "0xC3DD",
+   "bytes": "3e003203b22106b2",
+   "note": "the list of nodes emptied (a jewel taken, a room set up): nothing of the last drawing is taken back"
+  },
+  {
+   "name": "local.pieces.figure",
+   "addr": "0xC64A",
+   "bytes": "7b070707e6074f32",
+   "note": "the piece maker of a 16 x 16 figure: HL = x, DE = y, the picture page at 0xC644"
+  },
+  {
+   "name": "local.pieces.put",
+   "addr": "0xC692",
+   "bytes": "e5cd86bad4aac6e1",
+   "note": "two pieces side by side: HL = column, row; DE = picture, B = offset, C = lines"
+  },
+  {
+   "name": "local.title",
+   "addr": "0xBF42",
+   "bytes": "3e0732e5b532485c",
+   "note": "the title page"
+  },
+  {
+   "name": "local.box",
+   "addr": "0xBD3E",
+   "bytes": "cd7ebd2124be",
+   "note": "the result box"
+  },
+  {
+   "name": "local.wait.box",
+   "addr": "0xBD4A",
+   "bytes": "3efedbfecb4720f8",
+   "note": "the result box is drawn: the wait for a key"
+  },
+  {
+   "name": "local.step.drawn",
+   "addr": "0xC634",
+   "bytes": "2ad2c501c0000922",
+   "note": "one step of the break-up is drawn"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0xB436",
+   "bytes": "f3fbc92286b4e12288b4dd",
+   "note": "the IM 2 handler: DI / EI / RET (then other code)"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0xA100",
+   "kind": "data",
+   "bytes": "00c000000fe000007ff00000fffc0000",
+   "note": "the craft in its present form: 4 of 8 places 2 pixels apart (64 bytes each), the masks 256 bytes on; the snapshot holds the first form"
+  },
+  {
+   "name": "local.gfx.jewel",
+   "addr": "0x9B00",
+   "kind": "data",
+   "bytes": "0000000000000000000180000007e000001af80000657e00018abf8001155f80",
+   "note": "the jewel: 4 pictures of 32 x 16, the masks 256 bytes on"
+  },
+  {
+   "name": "local.gfx.tilemasks",
+   "addr": "0x9400",
+   "kind": "data",
+   "bytes": "fffefff8ffe0ff80fe00f800e00080007fff1fff07ff01ff007f001f00070001",
+   "note": "tile masks, 16 bytes each"
+  },
+  {
+   "name": "local.gfx.tiles",
+   "addr": "0x9500",
+   "kind": "data",
+   "bytes": "0001000600180060018006001800600080006000180006000180006000180006",
+   "note": "tile pictures, 16 bytes each"
+  },
+  {
+   "name": "map.cells",
+   "kind": "value",
+   "value": "0xED00",
+   "note": "the room: 24 rows of 16 cells of 8 bytes (four layers, tile and depth)"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xEB00",
+   "note": "the cell buffer, 16 bytes a cell"
+  },
+  {
+   "name": "local.buffer.at",
+   "kind": "value",
+   "value": "0xB38D",
+   "note": "word: the cell in the buffer being built"
+  },
+  {
+   "name": "local.cell.at",
+   "kind": "value",
+   "value": "0xB348",
+   "note": "word: the map address of the cell being built"
+  },
+  {
+   "name": "local.node.table",
+   "kind": "value",
+   "value": "0xB206",
+   "note": "the nodes, 8 bytes each"
+  },
+  {
+   "name": "local.cell.count",
+   "kind": "value",
+   "value": "0xB38F",
+   "note": "cells built so far"
+  },
+  {
+   "name": "local.node.free",
+   "kind": "value",
+   "value": "0xB204",
+   "note": "the first free node, 0: the 30 are used up and further pieces are dropped"
+  },
+  {
+   "name": "local.cell.list",
+   "kind": "value",
+   "value": "0xB390",
+   "note": "the screen address of each built cell, a word each"
+  },
+  {
+   "name": "local.figure.page",
+   "kind": "value",
+   "value": "0xC644",
+   "note": "the picture page the figure piece maker uses"
+  },
+  {
+   "name": "local.gfx.flash",
+   "kind": "value",
+   "value": "0xFC00",
+   "note": "the empty column that flashes over a taken jewel"
+  },
+  {
+   "name": "local.depth",
+   "kind": "value",
+   "value": "0xB91D",
+   "note": "the depth of the pieces made next"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0xB180",
+   "note": "128 zero bytes up to 0xB200, untouched in the whole recording: the hooks' entries (room data lies before them)"
+  }
+ ]
+}

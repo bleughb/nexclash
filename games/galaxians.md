@@ -13,6 +13,7 @@ Open: not covered by the recording (listed below); hardware play of the build.
 Moving figures yes: pixel memory redrawn through 96% of the analysed seconds; preview shows aliens in formation and diving, the ship, shots. GATE: CHECK, 1 CALL site unreached: 0x62E7 calling 0x5CE2 (full screen clear/draw routine, writes 6144 pixel + 769 attribute bytes by block copy), reached once from another site; it is a screen builder, not a figure plotter: note only. No desync warning. Exit met: yes (only a non-figure site is unreached, no desync). Machine: human recording.
 
 ## Observations (basis; scope: this recording)
+- Figure plotters: 0x5FB8-0x6023: the XOR plotter and the one that tests for a hit
 - observed: routine 0x5FB8 draws 8-wide byte columns by XOR into the screen (LD A,(DE); XOR (HL); LD (DE),A; next row via the pixel-row address step), 504722 pixel bytes, 26985 calls, T median 1102, callers 0x5F26 (HUD/lives row at 0x7C0A, 140 calls, x 208-255) and 0x5F53 (figures via 0x5F47, x 8-207).
 - observed: routine 0x5FE1 is a second XOR plotter that first tests AND/CP against the screen byte and branches to 0x6012 on overlap (collision test, reads the screen); 502867 pixel bytes, 26883 calls, T median 1494, called from 0x5D7A and 0x6213 (preview group 9, x 8-207).
 - observed: 0x5EDF and 0x5F07 paint attributes after each 0x5FB8 figure plot (93362 and 16929 attribute bytes): only into cells whose attribute is non-zero (AND A / JR Z skip), writing colour D; so figures paint attribute cells.
@@ -55,6 +56,7 @@ The game reads figure pixels back only in the checking plotter 0x5FE1 (an AND/CP
 - Hardware: not played.
 
 ## Lessons
+- [local: windowcheck] worked, but NOT REACHED: nothing is drawn over a figure in 5,000 frames of the recording.
 - [local: XOR plotters whose attribute painting depends on non-zero cells] Galaxians paints attribute cells only where they are non-zero, so colour clash behaves differently from a plain overwrite.
 - [none: no reusable finding yet, stage 2 will tell]
 

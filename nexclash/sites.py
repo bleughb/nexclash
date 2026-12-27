@@ -216,24 +216,31 @@ def engine_modules(root=ROOT):
     return enginerows.names(root)
 
 
-def game_files(root, engine, table):
-    """The game's own files: nexclash/<e>.py and <e>_*.py, every module and asm file of its records, asm/<e>*.asm,
-    the table's own `files`."""
-    cand = set(table.data.get('files', []))
-    for sub, ext in (('nexclash', '.py'), ('asm', '.asm')):
-        d = os.path.join(root, sub)
-        if os.path.isdir(d):
-            cand |= {'%s/%s' % (sub, f) for f in os.listdir(d) if f.endswith(ext) and (f == engine + ext or f.startswith(engine + '_'))}
-    rd = os.path.join(root, 'docs', 'records')
+def own_index(root):
+    """What game_files() looks up, read once for all engines: -> ({'nexclash': [file], 'asm': [file]}, {module: [record]})."""
+    names = {sub: [f for f in os.listdir(os.path.join(root, sub)) if f.endswith(ext)] if os.path.isdir(os.path.join(root, sub)) else []
+             for sub, ext in (('nexclash', '.py'), ('asm', '.asm'))}
+    rd, by = os.path.join(root, 'docs', 'records'), {}
     for f in sorted(os.listdir(rd)) if os.path.isdir(rd) else []:
         try:
             rec = json.load(open(os.path.join(rd, f), encoding='utf-8'))
         except ValueError:
             continue
-        if isinstance(rec, dict) and engine in rec.get('modules', []):
-            cand |= {'nexclash/%s.py' % m for m in rec.get('modules', []) + rec.get('own_modules', [])
-                     if m not in ('sitetable', 'hwaddr')}
-            cand |= {x for x in rec.get('data', []) if x.endswith('.asm')}
+        for m in set(rec.get('modules', [])) if isinstance(rec, dict) else ():
+            by.setdefault(m, []).append(rec)
+    return names, by
+
+
+def game_files(root, engine, table, index=None):
+    """The game's own files: nexclash/<e>.py and <e>_*.py, every module and asm file of its records, asm/<e>*.asm,
+    the table's own `files`."""
+    cand = set(table.data.get('files', []))
+    names, by = index or own_index(root)
+    for sub, ext in (('nexclash', '.py'), ('asm', '.asm')):
+        cand |= {'%s/%s' % (sub, f) for f in names[sub] if f == engine + ext or f.startswith(engine + '_')}
+    for rec in by.get(engine, []):
+        cand |= {'nexclash/%s.py' % m for m in rec.get('modules', []) + rec.get('own_modules', []) if m not in ('sitetable', 'hwaddr')}
+        cand |= {x for x in rec.get('data', []) if x.endswith('.asm')}
     return {p: open(os.path.join(root, p), encoding='utf-8').read() for p in sorted(cand) if os.path.exists(os.path.join(root, p))}
 
 
@@ -372,7 +379,7 @@ def rules_report(root=ROOT, base=None, engines=None, ci=None):
     gf = _load_json(os.path.join(d, 'grandfathered.json'), {}).get('engines', [])
     engines = engine_modules(root) if engines is None else engines
     bad = exemption_problems(ex, root)
-    used, markers = set(), []
+    used, markers, index = set(), [], own_index(root)
     tables = [f[:-5] for f in sorted(os.listdir(d)) if f.endswith('.json') and f[:-5] not in ST.RESERVED]
     for g in tables:
         if g not in engines:
@@ -380,7 +387,7 @@ def rules_report(root=ROOT, base=None, engines=None, ci=None):
             continue
         t = ST.load(g, d)
         bad += ['%s: %s' % (g, p) for p in t.problems(vocab, kinds_of)]
-        bad += literal_problems(t, game_files(root, g, t), ex, used, markers)
+        bad += literal_problems(t, game_files(root, g, t, index), ex, used, markers)
     for i, e in enumerate(ex.get('literals', [])):
         game = next((g for g in tables if e.get('file', '').startswith(('nexclash/%s' % g, 'asm/%s' % g))), None)
         if i not in used:
@@ -463,7 +470,15 @@ def main(argv=None):
             sib = t.data.get('siblings')
             if sib and not diff:
                 print('note: this table shares derived bytes with a sibling group (%s): a match means this game or one of them' % ', '.join(sib))
-            return 3 if diff else 0
+            # the table's own rules (vocabulary, one name the start of another): seconds here, minutes inside B1's check
+            voc = where if os.path.exists(os.path.join(where, 'vocabulary.json')) else ST.DIR
+            own = t.problems(ST.vocabulary(voc), ST.vocabulary_kinds(voc))
+            clash = ST.name_clash([x.get('name', '') for x in t.data.get('sites', [])])
+            own += ['site names %s and %s: one is the start of the other, which breaks the assembler defines' % clash] if clash else []
+            built = os.path.exists(os.path.join(where, '..', 'records', a[1] + '.json'))      # a finished game keeps its names
+            for p in own:
+                print('TABLE %s%s' % (p, ' (a note: this game has its record)' if built else ''))
+            return 3 if diff or own and not built else 0
     except FileNotFoundError as e:
         print('sites: %s' % e)
         return 1
@@ -761,6 +776,22 @@ def selfcheck():
     expect('a tag without a reason fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555  # not-address:\n'}), 'without a reason')
     expect('a one-word tag fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555  # not-address: size\n'}), 'without a reason')
     expect('an untagged size fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555\n'}), 'literal 0x5555')
+    # ---- 8: `check` states the table rules B1 would refuse later
+    keep = globals()['_snapshot']
+    globals()['_snapshot'] = lambda p: _good_snap()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'sites'))
+            twice = [{'name': 'local.hud', 'addr': '0xA000', 'bytes': '01020304'}, {'name': 'local.hud_row', 'addr': '0xA000', 'bytes': '01020304'},
+                     {'name': 'figure.size', 'kind': 'code', 'addr': '0xA000', 'bytes': '01020304'}]
+            json.dump(clone(sites=twice), open(os.path.join(tmp, 'sites', 'zed.json'), 'w'))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main(['check', 'zed', 'x', '--dir', os.path.join(tmp, 'sites')])
+            if code != 3 or 'one is the start' not in out.getvalue() or 'the vocabulary allows' not in out.getvalue():
+                bad.append('sites check is silent about the table rules: %s %s' % (code, out.getvalue()))
+    finally:
+        globals()['_snapshot'] = keep
     # ---- 7: the template for new engines (tools/templates/named_sites) stays valid and literal-free
     tdir = os.path.join(ROOT, 'tools', 'templates', 'named_sites')
     if os.path.isdir(tdir):

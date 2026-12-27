@@ -8,6 +8,11 @@
    "text": "Append whole streams, publish valid last, validate live bytes; no reset with current or pending owners.",
    "quote": "Append whole streams in 136–215, publish valid last, validate live",
    "shown_on": "unknown"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-27 rod_land: the shared pattern cache knows one tile size and uploads at once; a list made a pass ahead must not overwrite places still shown.",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",
@@ -18,7 +23,10 @@
   "valid flag",
   "live bytes",
   "pending owner",
-  "reset"
+  "reset",
+  "pattern cache",
+  "tile size",
+  "pass ahead"
  ],
  "review": "extracted",
  "as_of": "0.1.8"

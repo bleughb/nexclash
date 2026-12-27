@@ -28,6 +28,16 @@ STD = [(0, 0, 0), (0, 0, 205), (205, 0, 0), (205, 0, 205), (0, 205, 0), (0, 205,
        (0, 0, 0), (0, 0, 255), (255, 0, 0), (255, 0, 255), (0, 255, 0), (0, 255, 255), (255, 255, 0), (255, 255, 255)]
 
 
+# The ULA's colours on a Next as it starts (levels 0, 5 and 7 of 7): the 'before' of a pair is drawn with these, as the 'after'
+# side is; STD (205) is a picture of the original machine.
+NEXT16 = [tuple(182 if v == 205 else v for v in c) for c in STD]
+
+
+def next_levels(pic):
+    """A picture with the ULA's 205 brought to the 182 a Next shows, sprites' own values as they are."""
+    return bytearray(bytes(pic).translate(bytes.maketrans(bytes([205]), bytes([182]))))
+
+
 # ---- pictures: a flat bytearray of RGB, W x H ----
 def ula_picture(scr, ink16=None, paper16=None, flash=False):
     """A 6912-byte ULA screen -> a W*H*3 bytearray (bright from the attribute; ink16 / paper16: the 16 ULA colours)."""
@@ -253,11 +263,6 @@ def _unlzw(blob, bits, count, pal):
 
 
 # ---- matching ----
-def attr_score(a, b):
-    """Share of the 768 attribute cells equal in two ULA screens (0-1)."""
-    return sum(1 for i in range(6144, 6912) if a[i] == b[i]) / 768.0
-
-
 def _frame_view(path):
     from . import jnext as J
     f = J.Frame(path)
@@ -267,6 +272,7 @@ def _frame_view(path):
 def pick(before, after, moments=1):
     """before: [(frame, scr)]; after: [(name, scr, layer)] -> the best `moments` pairs (i, j, score), different frames each side;
     a build frame with no sprite pixel is not chosen."""
+    from .jnext import attr_score
     cand = sorted(((attr_score(b[1], a[1]), i, j) for i, b in enumerate(before) for j, a in enumerate(after) if a[2]),
                   key=lambda t: -t[0])
     got, ui, uj = [], set(), set()
@@ -284,7 +290,7 @@ def pick(before, after, moments=1):
 def write_pair(out, name, before_pic, after_pic, scale=3, delay_cs=100):
     """-> {before, after, gif: path, sizes}. before_pic / after_pic: W*H*3 bytearrays."""
     b, w, h = scaled(before_pic, scale)
-    a, _, _ = scaled(after_pic, scale)
+    a, _, _ = scaled(next_levels(after_pic), scale)        # the build is seen on a Next: a sprite in the ground's colour is not darker
     paths = {'before': os.path.join(out, name + '_before.png'), 'after': os.path.join(out, name + '_after.png'),
              'gif': os.path.join(out, name + '_flip.gif')}
     open(paths['before'], 'wb').write(png_bytes(b, w, h))
@@ -340,7 +346,7 @@ def make(z80, rzx, out, build=None, jns=None, name=None, moments=1, scale=3, sam
         f, bscr = before[i]
         p, ascr, layer, i16, p16 = after[j]
         tag = name if moments == 1 else '%s_m%d' % (name, k + 1)
-        r = write_pair(out, tag, ula_picture(bscr), draw_layer(ula_picture(ascr, i16, p16), layer), scale)
+        r = write_pair(out, tag, *pair_pictures(bscr, ascr, i16, p16, layer), scale)
         r.update(before_frame=f, after_snapshot=os.path.basename(p), match=round(s, 3), sprite_pixels=len(layer))
         res['pairs'].append(r)
     if not res['pairs']:
@@ -366,6 +372,11 @@ def main(argv=None):
     return 0
 
 
+def pair_pictures(bscr, ascr, i16, p16, layer):
+    """-> (before, after): the original's screen and the build's, both in the colours a Next shows."""
+    return ula_picture(bscr, NEXT16, NEXT16), draw_layer(ula_picture(ascr, i16, p16), layer)
+
+
 def selfcheck():
     ok = True
 
@@ -374,6 +385,14 @@ def selfcheck():
         if not c:
             print('FAIL looksbs: ' + msg)
             ok = False
+    import tempfile
+    ground = ula_picture(bytes(6144) + bytes([6 << 3]) * 768)               # yellow paper, and a sprite in the Next's yellow on it
+    with tempfile.TemporaryDirectory() as d:
+        write_pair(d, 'g', ground, draw_layer(bytearray(ground), {(0, 0): (182, 182, 0)}), 1)
+        write_pair(d, 'h', ground, ula_picture(bytes(6144) + bytes([6 << 3]) * 768, NEXT16, NEXT16), 1)
+        png = lambda n: open(os.path.join(d, n), 'rb').read()
+        want(png('g_after.png') == png('h_after.png') and png('g_before.png') != png('g_after.png'),
+             'a sprite in the ground\'s colour differs from the ground in the after picture, or the before picture lost the original\'s')
     # GIF: round trip through the reader, two pictures, 1 s each, loops; many colours force the reduction
     import random
     rnd = random.Random(5)
@@ -434,6 +453,13 @@ def selfcheck():
         want(all(os.path.isfile(r[k]) for k in ('before', 'after', 'gif')) and r['sizes']['gif'] > 100, 'write_pair files')
         w, h, fr, dl = gif_decode(open(r['gif'], 'rb').read())
         want((w, h) == (512, 384) and dl == [100, 100] and fr[0] != fr[1], 'GIF of the pair does not alternate')
+    # an unchanged screen in the Next's own colours looks the same before and after
+    s3 = bytearray(6912)
+    s3[0:6144] = bytes([0x0F]) * 6144
+    s3[6144:] = bytes([0x0A]) * 768                      # red ink on blue paper, not bright
+    nxt = [tuple((c >> b & 1) * v for b in (1, 2, 0)) for v in (182, 255) for c in range(8)]      # RGB333 levels 5 and 7
+    b3, a3 = pair_pictures(bytes(s3), bytes(s3), nxt, nxt, {})
+    want(b3 == a3, 'an unchanged screen differs between before and after (%r / %r)' % (tuple(b3[0:3]), tuple(a3[0:3])))
     print('looksbs selfcheck: %s' % ('OK' if ok else 'FAILED'))
     return 0 if ok else 1
 

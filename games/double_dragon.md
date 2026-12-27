@@ -6,6 +6,9 @@ The owner chose cyan and black for moving figures on 2026-11-28. The Stage 3 sof
 
 Double Dragon 1.1 (2026-12-01, built, not on hardware): the fix off runs without a tape. See "Tape start". The fix-on and plain MD5s are unchanged.
 
+## New features
+- New feature: No tape loading between the missions
+
 ## Target and start
 
 The specified TOSEC TAP is 172,027 bytes, MD5 `11bdbca5dedd65688699b1a646ccd36c`. Its 20 blocks include a 6,912-byte display at file offset 4,128, MD5 `260999cf3f031e93c6fe722f435f7143`. Block 5 has extra trailing bytes. The game asks for exactly 6,912. Use `build_screen=4128`.
@@ -133,6 +136,7 @@ The owner reversed the earlier decision on 2026-12-01. Round 3 let the fix off r
 - Fix on. Byte-identical: sprites `db4bc831a4bf171efbf59ba1801775f7`, plain `34cba67385395864db8818e020f18d97`. `PATCH_VERSION` is 1.1.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 
 - [local: Double Dragon mission boundaries] The seven start snapshots contain seven overlays. Keeping each snapshot recovers all the recorded play and identifies all seven trainer sites.
 - [local: Double Dragon figure colours] A complete cycle of sort, save, draw, display and reverse restore exposes both overlap and inherited scenery ink. A final screen alone cannot identify a fixed figure colour.

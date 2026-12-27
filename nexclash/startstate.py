@@ -5,7 +5,8 @@ What the file is comes from nexclash/formats.py (by content). Then, by type:
 - the same made on a +2A / +3 / Pentagon   nexclash/foreign.py runs it: proved to be a plain 128K state, or refused with the reason
 - .sp, .slt   the snapshot in it; an .slt's levels are NOT in the state (the game asks an emulator for them as it is played)
 - .rzx   its start state, and the recording itself when it had to be relabelled (GAME.rzx beside GAME.z80)
-- tapes   nexclash/tape2snap.py loads them; its outcome states and warnings apply unchanged
+- tapes   nexclash/tape2snap.py loads them; its outcome states and warnings apply unchanged. A program that measures the beam once as it
+  starts gives its state at the loader's USR call ("start" in OUT.load.json), or a WARNING when that call cannot be proven
 - disks, cartridges   a snapshot saved on it, or its own BASIC loader run with the files handed to it (nexclash/disks.py, diskboot.py): no disk
   ROM is needed; protected disks, +3DOS calls and a game's own sector code are refused by name
 - .zip .gz   the game inside; more than one candidate is a question (--member), never a pick
@@ -201,6 +202,9 @@ def _tape(kind, data, r, base, machine):
     if more:
         r['status'] = LOOK
         r['warnings'].append('tape is left after this point (%s): the state is where the load stopped, later parts are not in it' % more)
+    if info.get('start'):                               # a one-time beam measurement: a warning, but the state is as good as it was
+        r['start'] = info['start']
+        r['warnings_ok' if info['start']['taken_at'] == 'entry' else 'warnings'].append(info['start']['text'])
     r['warnings_ok'].append(T.LABEL)
 
 

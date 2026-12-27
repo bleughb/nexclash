@@ -357,9 +357,10 @@ def choices(scr, box, own=None, now=None):
     apart = lambda c, seen: min([far(_rgb(c), s) for s in seen] or [999])                     # noqa: E731
     seen_well = lambda c: all(abs(_lum(_rgb(c)) - _lum(s)) >= LIGHTER for s in near)          # noqa: E731
     clear = lambda c: apart(c, scene) >= APART and seen_well(c)                               # noqa: E731
-    out = [((playercolour.DARK_WHITE, 0), 'the default' + (', as in the original here' if now == (playercolour.DARK_WHITE, 0) else ''))]
-    if own and own != out[0][0]:
-        out.append((own, "the game's own colour"))
+    white = (playercolour.DARK_WHITE, 0)
+    out = [(white, 'the default' + (', as in the original here' if now == white else ''))]
+    if own and own != white:                                        # the original's own colour is the default (owner, 2026-12-26)
+        out = [(own, "the default, the game's own colour"), (white, 'as a player with no colour of its own')]
     elif now and now != out[0][0]:
         out.append((now, 'as in the original here'))
     left, most = [(i, b) for b in (1, 0) for i in range(1, 8)], len(out) + OTHERS
@@ -572,11 +573,11 @@ def selfcheck():
     seen = choices(night, box, None, drawn_in(night, l2))
     want(drawn_in(night, l2) == (5, 1) and seen[1]['name'] == 'bright cyan' and seen[1]['why'].startswith('as in the original here')
          and not any('blue' in x['name'] for x in seen) and all(x['why'] == 'stands out here' for x in seen[2:]), 'cyan on black: %r' % seen)
-    want('as in the original' not in str(choices(scr, box, None, drawn_in(scr, light))) and choices(night, box, (1, 0))[1]['why'].endswith('hard to see here'),
+    want('as in the original' not in str(choices(scr, box, None, drawn_in(scr, light))) and choices(night, box, (1, 0))[0]['why'].endswith('hard to see here'),
          'a black figure given the paper\'s colour, or dark blue on black not said to be hard to see')
     want('as in the original' in choices(room((80, 98), 7), box, None, (7, 0))[0]['why'] and 'hard to see' in choices(room((80, 98), 0x38), box)[0]['why']
          and 'hard' not in choices(room((80, 98), 7), box)[0]['why'], 'dark white on black or on white labelled wrong')
-    want([x['why'] for x in choices(scr, box, (6, 1))[:2]] == ['the default', "the game's own colour"], 'the game\'s own colour is not second')
+    want([x['why'] for x in choices(scr, box, (6, 1))[:2]] == ["the default, the game's own colour", 'as a player with no colour of its own'], 'the game\'s own colour is not first')
     pic = picture(scr, body, light, (6, 1))
     at = lambda x, y: tuple(pic[(y * 256 + x) * 3:(y * 256 + x) * 3 + 3])                     # noqa: E731
     want(at(85, 100) == (255, 255, 0) and at(79, 100) == (0, 0, 0) and at(86, 116) != (255, 255, 0) and at(5, 5) == (0, 205, 205),
@@ -657,7 +658,7 @@ def selfcheck():
             globals()['_font'] = real
     with tempfile.TemporaryDirectory() as tmp:
         p, why = make(note + '- Player colour: game ink 6, bright 1: the record at 0x9000\n', 'z', lambda k: ('r', None), tmp, lambda *a: (scr, others))
-        want(why is None and os.path.getsize(p) > 500 and [x['name'] for x in offered(tmp)][:2] == ['dark white', 'bright yellow'], 'no sheet: %s' % why)
+        want(why is None and os.path.getsize(p) > 500 and [x['name'] for x in offered(tmp)][:2] == ['bright yellow', 'dark white'], 'no sheet: %s' % why)
         want(make('', 'z', lambda k: ('r', None), tmp, lambda *a: 1 / 0)[0] is None and offered(os.path.join(tmp, 'none')) == [], 'a sheet with no player named')
     return bad
 

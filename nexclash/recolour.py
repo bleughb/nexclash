@@ -43,6 +43,8 @@ import importlib
 import json
 import os
 
+from . import figpaint
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -127,12 +129,26 @@ def load_map(path, mod):
         pal = json.load(open(path)).get('palette')
         if pal is not None:
             m['palette'] = pal
+    if os.path.exists(path):
+        rules = json.load(open(path)).get(figpaint.SECTION)
+        if rules:
+            m[figpaint.SECTION] = figpaint.check_rules(rules)
     return m
 
 
 def entries(m):
-    """The map's colour entries, without its palette (what the sheet code and merge take)."""
-    return {k: v for k, v in m.items() if k != 'palette'}
+    """The map's colour entries, without its palette and figure parts (what the sheet code and merge take)."""
+    return {k: v for k, v in m.items() if k not in ('palette', figpaint.SECTION)}
+
+
+def repaint(mod, nex, cmap):
+    """The engine's recolour, then the paint file's "figures" section (figpaint: body, inside, outline) on the patterns."""
+    rules = cmap.get(figpaint.SECTION)
+    out, info = mod.recolour(nex, {k: v for k, v in cmap.items() if k != figpaint.SECTION})
+    if rules:
+        out, changed = figpaint.dress(out, mod, rules)
+        info = dict(info, **{'figure parts': ', '.join(sorted(rules)), 'banks changed': sorted(set(info.get('banks changed') or []) | set(changed))})
+    return out, info
 
 
 def shown_palette(m, mod, layout=None):
@@ -151,9 +167,10 @@ def save_map(m, path, note):
     import json
     from . import coloursheet as cs
     cs.save(entries(m), path, note)
-    if 'palette' in m:
+    more = [k for k in ('palette', figpaint.SECTION) if k in m]
+    if more:
         d = json.load(open(path))
-        d['palette'] = m['palette']
+        d.update((k, m[k]) for k in more)
         json.dump(d, open(path, 'w'), indent=0)
 
 
@@ -167,7 +184,7 @@ def pick(nex, game=None):
     why = []
     for name, mod in sorted(eng.items()):
         try:
-            mod.recolour(nex, build_map(mod))   # its checks; the result is thrown away
+            repaint(mod, nex, build_map(mod))   # its checks; the result is thrown away
             return name, mod
         except ValueError as e:
             why.append('%s: %s' % (name, e))
@@ -250,7 +267,7 @@ def current_map(nex, mod, nex_path, onto=None):
     it explicitly. None when nothing reproduces the build (the caller refuses)."""
     if onto:
         m = load_map(onto, mod)
-        same = mod.recolour(nex, m)[0] == nex
+        same = repaint(mod, nex, m)[0] == nex
         return m, '--onto %s%s' % (onto, '' if same else ' (NOTE: it does not reproduce this build\'s colours)')
     side = os.path.splitext(nex_path)[0] + '_colours.json'
     default = 'the build default'
@@ -259,7 +276,7 @@ def current_map(nex, mod, nex_path, onto=None):
     for where, m in (('sidecar %s' % os.path.basename(side), load_map(side, mod) if os.path.exists(side) else None),
                      (default, build_map(mod, nex)),
                      ('the empty map (unpainted build)', {})):
-        if m is not None and mod.recolour(nex, m)[0] == nex:
+        if m is not None and repaint(mod, nex, m)[0] == nex:
             return m, where
     return None, None
 
@@ -318,8 +335,7 @@ def run(nex_path, colours, layout=None, game=None, output=None, say=print, onto=
                                      os.path.basename(nex_path))[0]))
         say('current map: %s (%d entries)' % (where, len(entries(cur))))
         merged, mconf = cs.merge(base, chg, meta, entries(cur))
-        if 'palette' in cur:
-            merged['palette'] = cur['palette']        # the build's palette stays; the sheet changes entries only
+        merged.update((k, cur[k]) for k in ('palette', figpaint.SECTION) if k in cur)     # stay; the sheet changes entries only
         sheet = cs.load_layout(lay)
         if replace and mod.RECOLOUR.get('palette') and 'build_palette' in sheet:
             merged['palette'] = sheet['build_palette']
@@ -349,7 +365,7 @@ def run(nex_path, colours, layout=None, game=None, output=None, say=print, onto=
         note = mod.map_note(merged) if hasattr(mod, 'map_note') else mod.RECOLOUR.get('note', '')
         save_map(merged, tj, note)
         merged = load_map(tj, mod)
-        out, info = mod.recolour(nex, merged)
+        out, info = repaint(mod, nex, merged)
         from .z80tonex import automap_off
         out = automap_off(out)                        # an older build given: its start gets automap off too
         files[cj] = tj
@@ -415,8 +431,8 @@ def guard(nex, blank, mod):
     -> (ok, info)."""
     cmap = build_map(mod, nex)
     try:
-        down, _ = mod.recolour(nex, {})
-        up, _ = mod.recolour(blank, cmap)
+        down, _ = repaint(mod, nex, {})
+        up, _ = repaint(mod, blank, cmap)
     except ValueError as e:
         return False, 'refused its own build: %s' % e
     nb = banks(nex)
@@ -435,8 +451,8 @@ def guard_rework(nex, mod):
     reproduces it, and the build recoloured to every pixel's default comes back with that map. -> (ok, info)."""
     try:
         cmap = mod.default_map_for_nex(nex)
-        same = mod.recolour(nex, cmap)[0]
-        up = mod.recolour(mod.recolour(nex, {})[0], cmap)[0]
+        same = repaint(mod, nex, cmap)[0]
+        up = repaint(mod, repaint(mod, nex, {})[0], cmap)[0]
     except ValueError as e:
         return False, 'refused its own build: %s' % e
     if same != nex or up != nex:
@@ -503,7 +519,7 @@ def selfcheck():
         bad.append('spliced a bank the .nex lacks')
     except ValueError:
         pass
-    return bad
+    return bad + figpaint.selfcheck()
 
 
 def _main(argv=None):

@@ -19,7 +19,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hudson_hawk_art as art, hwaddr, joystick, runchecks, sitetable, visiblecheck
+from . import enginekit, hooklib, hudson_hawk_art as art, hwaddr, joystick, runchecks, sitetable, visiblecheck
 from .scenerypaint import ula_map as scenery_map
 
 ENGINE = 'hudson_hawk'
@@ -746,6 +746,9 @@ def _applied(p, z80):
 
 COLOURS = art.COLOURS
 RECOLOUR = {'game': 'hudson_hawk', 'output': 'sprites', 'colours': COLOURS, 'clear': True,
+            # body: the figure's black lines; inside: its fill
+            'roles': dict(banks=tuple(range(art.FIRST_BANK, art.FIRST_BANK + art.BANKS)), body=art.LINE, inside=art.BODY,
+                          outline=art.RING, bare={'page mark': 'the byte the hook finds its page by, no figure'}),
             'types': {t[0]: t[2] for t in art.TYPES},       # each figure type's one fixed colour (paper + 8 * bright)
             'note': 'Keys: bank:address:row:byte of an unshifted image, one pixel row and one byte round its box'}
 
@@ -760,6 +763,23 @@ def nex_peek(nex):
 
 def colour_identity(peek):
     return art.identity({b: bytes(peek(b << 16 | a) for a in range(BANK_N)) for b in art.GRAPHICS})
+
+
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint), from the build's own image records; and the first pattern of
+    every page, which holds the hook's mark and no figure."""
+    from . import recolour as rc
+    b, patch, out, seen = rc.banks(nex), Patch(), {}, {}
+    rec = ROM_ORG - 0x2000 + patch.syms['t_low'] - ROM_ORG + art.NIMG       # not-address: size, mask or offset
+    for n, im in enumerate(art.images(b[5] + b[2] + b[0], b)):
+        r = b[ALT_BANK][rec + n * art.RECLEN:rec + (n + 1) * art.RECLEN]
+        first = ((r[2] - 2 * art.FIRST_BANK) * art.PAGE + (r[3] | r[4] << 8)) // art.PATLEN
+        cols, rows = r[7] & 15, r[7] >> 4
+        k = seen[im.type] = seen.get(im.type, -1) + 1
+        out['%s:%d' % (im.type, k)] = (cols, list(range(first, first + cols * rows)))
+    for p in range(2 * art.BANKS):
+        out['page mark:%d' % p] = (1, [p * art.PAGE // art.PATLEN])
+    return out
 
 
 def recolour(nex, cmap):
@@ -849,13 +869,7 @@ def auto(a, z80, name, out, say):
     zt.convert(z80, spr, TAIL, True, quiet=True, patch=patch)
     bad2 = boot_check(spr, z80, patch)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
-    # the NXC option 'No figure outlines' (nexclash/figoutline): the same build with the outline's pixels transparent
-    plainer = Patch(ring=False)
-    nofile = os.path.join(out, name + '_nooutline.nex')
-    zt.convert(z80, nofile, TAIL, True, quiet=True, patch=plainer)
-    bad3 = boot_check(nofile, z80, plainer)
-    say('No outline: %s  %s  boot %s (NXC option: %s)' % (os.path.basename(nofile), md5(nofile),
-                                                          'OK' if not bad3 else 'MISMATCH %s' % str(bad3[:3])[:200], figoutline.MENU))
+    plainer = Patch(ring=False)             # for the unit tests; the NXC's outline option is made from the patterns (figpaint)
     # the NXC option 'Joystick: Sinclair 1' (nexclash/joystick, route 1: a mode, no patch): the game's own menu line 2
     # (JOYSTICK) reads the Sinclair keys, so joystick 1 in that mode plays it
     stick, joyfile = joystick.parse('sinclair1'), os.path.join(out, name + '_joystick.nex')
@@ -867,9 +881,9 @@ def auto(a, z80, name, out, say):
                                                       'mode, keys and boot OK' if not jb else 'FAILED %s' % str(jb[:3])[:200], stick.menu()))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': os.path.basename(spr), 'plain': os.path.basename(plain),
-                   'toggles': {**figoutline.toggle(os.path.basename(nofile)), **joystick.toggle(os.path.basename(joyfile), stick)}}, f, indent=1)
+                   'toggles': joystick.toggle(os.path.basename(joyfile), stick)}, f, indent=1)
     patch.ims = plainer.ims = images_of(z80)
-    ok = not bad and not bad2 and not bad3 and not jb
+    ok = not bad and not bad2 and not jb
     outcomes = {}
     quick = getattr(a, 'quick', None)
     for r in list(a.rzx or []):

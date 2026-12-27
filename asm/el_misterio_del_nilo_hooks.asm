@@ -41,13 +41,16 @@ V_L     EQU 0x1E11
 V_J     EQU 0x1E12
 V_P0    EQU 0x1E13      ; 2
 V_P1    EQU 0x1E15      ; 2
-V_PP    EQU 0x1E17      ; 2
+V_LN    EQU 0x1E17
 V_ROWMAP EQU 0x1E19     ; 2
 V_ANY   EQU 0x1E1B
 V_SPR   EQU 0x1E1C
-V_VIS0  EQU 0x1E1D
-V_VIS1  EQU 0x1E1E
+V_MAPO  EQU 0x1E1D
+V_SEG   EQU 0x1E1E
 V_BLK   EQU 0x1E1F
+V_FN    EQU 0x1E23      ; figure entries in use lie below this one
+V_SP    EQU 0x1E21      ; 2: the stack pointer while PATBUF is cleared
+V_TOP   EQU 0x1E20      ; sprites in use lie below this one
 
         MACRO ENTER
         push af
@@ -70,8 +73,19 @@ V_BLK   EQU 0x1E1F
 
         ORG 0x386E
 ; ---- CALL figure.setup -> CALL e_fig: the set-up, then the figure's sprites (IX = the record) ----
-e_fig:  call SITE_LOCAL_FIGURE_SETUP
-        ENTER
+; The set-up runs at 28 MHz too, with the ROM mapped as it was: that time pays for the hook's own.
+e_fig:  ENTER
+        nextreg HW_NR_MMU0,ROMPG
+        pop hl
+        pop de
+        pop bc
+        pop af
+        call SITE_LOCAL_FIGURE_SETUP
+        push af
+        push bc
+        push de
+        push hl
+        nextreg HW_NR_MMU0,STATE
 neg_fig:
         call fig_make
         LEAVE
@@ -153,6 +167,13 @@ fig_make:
         inc a
         ld (V_OWN),a
         ld (hl),3               ; new, not shown yet
+        ld c,a
+        ld a,(V_FN)
+        cp c
+        jr nc,.fn
+        ld a,c
+        ld (V_FN),a
+.fn:
         inc hl
         ld a,(V_XC)
         ld (hl),a
@@ -205,11 +226,13 @@ fig_make:
         ret
 
 ; block: the 16 x 16 sprite at (V_BX, V_BY) of the figure
-block:  ld hl,PATBUF
-        ld de,PATBUF + 1
-        ld bc,127
-        ld (hl),0
-        ldir
+block:  ld (V_SP),sp            ; PATBUF cleared by pushes (the game runs with interrupts off, checked at every hook)
+        ld sp,PATBUF + 128
+        ld de,0
+        DUP 64
+        push de
+        EDUP
+        ld sp,(V_SP)
         xor a
         ld (V_ANY),a
         ld a,(V_BY)
@@ -244,106 +267,33 @@ block:  ld hl,PATBUF
         add hl,de
         add hl,de
         ld (V_P1),hl
-        ld hl,PATBUF
-        ld (V_PP),hl
-        xor a
-        ld (V_J),a
-.line:  ld a,(V_L)
-        ld hl,V_LINES
-        cp (hl)
-        jp nc,.done
-        ld a,(V_Y)              ; map row of this line
+        ld a,(V_LINES)          ; the block's lines: 16, or what is left
         ld hl,V_L
-        add a,(hl)
-        rrca
-        rrca
-        rrca
-        and 31
-        ld h,a
-        ld l,0
-        srl h
-        rr l
-        srl h
-        rr l
-        ld de,SITE_LOCAL_TILEMAP_BASE
-        add hl,de
-        ld a,(V_XC)
-        ld b,a
-        ld a,(V_BX)
-        add a,a
-        add a,b
-        add a,a
-        ld e,a
-        ld d,0
-        add hl,de               ; map entry of column 2bx
-        ld c,0xFF               ; visibility of column 2bx and 2bx + 1
-        ld a,(V_BEHIND)
-        or a
-        jr nz,.v0
-        bit 7,(hl)
-        jr z,.v0
-        ld c,0
-.v0:    ld a,c
-        ld (V_VIS0),a
-        ld c,0xFF
-        ld a,(V_BEHIND)
-        or a
-        jr nz,.v1
-        inc hl
-        inc hl
-        bit 7,(hl)
-        jr z,.v1
-        ld c,0
-.v1:    ld a,c
-        ld (V_VIS1),a
-        ld a,(V_BX)             ; column 0 present
-        add a,a
-        ld b,a
-        ld a,(V_COLS)
-        cp b
-        jr z,.c1
-        jr c,.c1
-        ld hl,(V_P0)
-        ld a,(V_VIS0)
-        ld c,a
-        ld de,(V_PP)
-        call colb
-.c1:    ld a,(V_BX)
+        sub (hl)
+        cp 17
+        jr c,.n16
+        ld a,16
+.n16:   ld (V_J),a
+        push ix
+        push iy
+        ld ix,(V_P0)
+        ld de,PATBUF
+        xor a
+        ld (V_MAPO),a
+        call strip
+        ld a,(V_BX)             ; the second column, when the figure has one there
         add a,a
         inc a
-        ld b,a
-        ld a,(V_COLS)
-        cp b
-        jr z,.c2
-        jr c,.c2
-        ld hl,(V_P1)
-        ld a,(V_VIS1)
-        ld c,a
-        ld de,(V_PP)
-        inc de
-        inc de
-        inc de
-        inc de
-        call colb
-.c2:    ld hl,(V_P0)
-        inc hl
-        inc hl
-        ld (V_P0),hl
-        ld hl,(V_P1)
-        inc hl
-        inc hl
-        ld (V_P1),hl
-        ld hl,(V_PP)
-        ld de,8
-        add hl,de
-        ld (V_PP),hl
-        ld hl,V_L
-        inc (hl)
-        ld hl,V_J
-        inc (hl)
-        ld a,(hl)
-        cp 16
-        jp c,.line
+        ld hl,V_COLS
+        cp (hl)
+        jr nc,.one
+        ld ix,(V_P1)
+        ld de,PATBUF + 4
+        ld a,2
+        ld (V_MAPO),a
+        call strip
+.one:   pop iy
+        pop ix
 .done:  ld a,(V_ANY)
         or a
         ret z                   ; nothing to see in this block: no sprite
@@ -365,6 +315,13 @@ block:  ld hl,PATBUF
         ld a,l                  ; sprite index = pattern index
         ld (V_SPR),a
         ld c,a
+        ld hl,V_TOP
+        cp (hl)
+        jr c,.top
+        inc a
+        ld (hl),a
+        ld a,c
+.top:
         srl a
         bit 0,c
         jr z,.u
@@ -372,8 +329,10 @@ block:  ld hl,PATBUF
 .u:     ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld hl,PATBUF
-        ld bc,0x805B            ; not-address: 128 bytes to port 0x5B
-        otir
+        ld c,0x5B               ; not-address: 128 bytes to port 0x5B
+        DUP 128
+        outi
+        EDUP
         ld a,(V_SPR)            ; the attributes (5 bytes) into SPATT + 5 * sprite
         ld l,a
         ld h,0
@@ -428,56 +387,117 @@ block:  ld hl,PATBUF
         ld (de),a               ; A4
         ret
 
-; colb: HL = the column's (mask, graphic) pair, C = visibility mask (FF / 00), DE = four pattern bytes. Sets V_ANY.
-colb:   ld a,(hl)
-        inc hl
-        ld b,(hl)
+; strip: a column of the block, V_J lines: IX = its (mask, graphic) pairs, DE = its place in PATBUF (8 bytes a line), V_MAPO = 0 / 2:
+; its map entry past the block's first. The foreground bit is asked once for each tile the column crosses; a hidden piece stays 0.
+strip:  ld a,(V_J)
+        ld iyh,a                ; lines left
+        ld a,(V_Y)
+        ld hl,V_L
+        add a,(hl)
+        ld (V_LN),a             ; the screen line
+.seg:   ld a,(V_LN)
+        and 7
+        ld b,a
+        ld a,8
+        sub b                   ; lines to the tile's end
+        cp iyh
+        jr c,.s1
+        ld a,iyh
+.s1:    ld iyl,a
+        ld (V_SEG),a
+        ld a,(V_BEHIND)
+        or a
+        jr nz,.l
+        ld a,(V_LN)             ; the map entry
+        rrca
+        rrca
+        rrca
+        and 31
+        ld h,a
+        ld l,0
+        srl h
+        rr l
+        srl h
+        rr l
+        ld bc,SITE_LOCAL_TILEMAP_BASE
+        add hl,bc
+        ld a,(V_XC)
+        ld b,a
+        ld a,(V_BX)
+        add a,a
+        add a,b
+        add a,a
+        ld c,a
+        ld b,0
+        add hl,bc
+        ld a,(V_MAPO)
+        ld c,a
+        add hl,bc
+        bit 7,(hl)
+        jr z,.l
+        ld a,(V_SEG)            ; behind a foreground tile: past it
+        add a,a
+        ld c,a
+        add ix,bc
+        add a,a
+        add a,a
+        add a,e
+        ld e,a
+        jr .next
+.l:     ld b,(ix+1)
+        ld a,(ix+0)
         or b
         cpl
-        and c
-        ld l,a                  ; black bits
-        ld a,b
-        and c                   ; ink bits
-        ld c,l
-        ld l,a
-        or c
-        jr z,.n
+        ld c,a                  ; black bits
+        ld l,b                  ; ink bits
+        or b
+        jr z,.none
         ld a,1
         ld (V_ANY),a
-.n:     ld h,T1H
-        ld b,T1H
+        ld h,T1H
+        ld b,h
+        DUP 3
         ld a,(bc)
         add a,a
         or (hl)
         ld (de),a
-        inc de
+        inc e
         inc h
         inc b
+        EDUP
         ld a,(bc)
         add a,a
         or (hl)
         ld (de),a
-        inc de
-        inc h
-        inc b
-        ld a,(bc)
-        add a,a
-        or (hl)
-        ld (de),a
-        inc de
-        inc h
-        inc b
-        ld a,(bc)
-        add a,a
-        or (hl)
-        ld (de),a
+        ld a,e
+        add a,5
+        jr .d
+.none:  ld a,e
+        add a,8
+.d:     ld e,a
+        inc ix
+        inc ix
+        dec iyl
+        jr nz,.l
+.next:  ld a,(V_SEG)
+        ld b,a
+        ld hl,V_LN
+        add a,(hl)
+        ld (hl),a
+        ld a,iyh
+        sub b
+        ld iyh,a
+        jp nz,.seg
         ret
 
 ; win_mark: every shown figure overlapping the window becomes dead (2)
 win_mark:
+        ld a,(V_FN)
+        or a
+        ret z
+        ld b,a
         push ix
         ld ix,FIGS
-        ld b,32
         ld a,(SITE_LOCAL_WINDOW_VARS)
         ld c,a
         ld a,(SITE_LOCAL_WINDOW_VARS + 2)
@@ -529,10 +549,15 @@ clear_all:
 
 ; commit: dead figures' sprites hidden and freed, new figures' sprites shown
 commit: ld hl,SPOWN
-        ld c,0
+        ld bc,0                 ; C = the sprite, B = one past the last still in use
+        ld a,(V_TOP)
+        or a
+        jr z,.figs
 .s:     ld a,(hl)
         or a
         jr z,.n
+        ld b,c
+        inc b
         dec a
         add a,a
         add a,a
@@ -578,22 +603,34 @@ commit: ld hl,SPOWN
         ld (hl),0
 .n:     inc hl
         inc c
-        ld a,c
-        cp 128
+        ld a,(V_TOP)
+        cp c
         jr nz,.s
-        ld hl,FIGS              ; states: 2 -> free, 3 -> shown
+        ld a,b
+        ld (V_TOP),a
+.figs:  ld hl,FIGS              ; states: 2 -> free, 3 -> shown
+        ld a,(V_FN)
+        or a
+        ret z
+        ld b,a
         ld de,8
-        ld b,32
+        ld c,0                  ; one past the last entry still in use
 .t:     ld a,(hl)
+        or a
+        jr z,.w
         cp 2
         jr nz,.u
         ld (hl),0
         jr .w
-.u:     cp 3
-        jr nz,.w
-        ld (hl),1
+.u:     ld (hl),1
+        ld a,(V_FN)
+        sub b
+        inc a
+        ld c,a
 .w:     add hl,de
         djnz .t
+        ld a,c
+        ld (V_FN),a
         ret
 page_end:
 

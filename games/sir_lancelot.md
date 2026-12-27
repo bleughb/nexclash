@@ -3,11 +3,12 @@
 Techniques: `patch.xor-overlay-keep-ula`, `detect.gameplay-screen-readers`, `patch.tail-restore`
 
 ## Next session
+Version 1.1 (2026-12-25): the original's speed, see "1.1"; owed: a board test.
 Round 2 built (2026-12-13, builder): the attribute shadow is in the engine; full verify over the whole recording (48,188 frames) PASSED, see "Round 2 build result". Draft PR 522 stays a draft; the owner decides about merge.
 Built from the design in "Round 2: attribute shadow (design)": hidden colour map at 0xD800 (visible map | 0x8000), one cell-address hook at 0x60B7 (A and flags kept), seven dual-store hooks plus the unreached death flash (0x5CC9), one copy at start-up. The visible map holds scenery colours only; the painter's figure colours go to the hidden map.
 Stage: 3 done on the draft branch (engine, hooks, record, verify over 48,188 frames, 113,094 figure hooks, 363,191 cell-address calls); stamped on the branch only.
 Inputs: game snapshot (md5 1432a6fb752b) and one human recording of 48,188 frames, staged in the reference folder as sir_lancelot.
-Open: the not-covered list below; the pace is a model estimate, not a measured run (no JNext pace run); the first owner play on hardware.
+Open: the not-covered list below; the first owner play on hardware.
 
 ## Snapshot and start (0b)
 48K. PC 0x03D6 is in the ROM beeper routine (game sound call), not a BASIC loader: the game is running, loader_snapshot false. IM 1, DI, I 0x3F, SP 0x5BF3 (printer buffer), border 0. Plain game.nex boots in simulation OK; WARNING stack in the printer buffer, and 26 bytes of 0x5B00-0x5BFF are read before the game writes them: the build needs keep_printer_buffer and a tail elsewhere.
@@ -98,7 +99,11 @@ No frame sync, interrupts off: the game runs as fast as it can, so only added ti
 ## Dependency investigation
 Screen writers: the plotter (figures and scenery items, XOR), the room clear LDIR, cell printers. The game reads figure pixels (collision test 0x6112) and painted attribute cells (0x5F93, 0x6411, 0x5F54), so every ULA write stays and the painter stays (probe: a virtual attribute plane without painter writes changed 226 cells in 1,500 frames and the compare readers read them). Coverage: the 5,001-frame recording; reads past it inspected only in the disassembly.
 
+## 1.1 (2026-12-25): the original's speed
+1.0 ran at 0.960. Nothing syncs the game, so all hook time counted. Now the game's collision test after the plot runs at 28 MHz inside the hook and pays for the sprite upload (0x6112, up to 2,100 T; the hook returns for it). That gave 1.031, so 640 T of waiting follow at the game's speed: JNext 1.009, worst third 1.009.
+
 ## Lessons
+- [kb lesson.pace-repay-places] worked: the game's collision test after the plot runs at 28 MHz inside the hook and pays for the sprite upload.
 - [kb lesson.figure-colour-cells-read-back-as-map: Sir Lancelot reads painted attribute cells as a ladder/wall/figure map] failed: skipping the painter (clash removal) cannot work: probes showed 0x5F93, 0x6411 and 0x5F54 read painted cells and a plane without the painter differed in 226 cells within 1,500 frames. Cost: only the overlay with the painter was built in round 1. Warning sign: 0x615D reads each cell before writing it, and the stage-1 plan already called the shadow doubtful.
 - [kb lesson.figure-colour-cells-read-back-as-map: round 1 verified the wrong thing] failed: the overlay-only build passed a full 48,188-frame verify and 8/8 negatives yet kept the clash, because every check compared sprite pixels with what the plotter XORed and none looked at cell colours. Warning sign: a goal (no clash) with no check that can fail on it. Cost: a second round.
 - [card patch.tail-restore §Failure lookup] worked: the ROM-path check (frame 249) found the game reading 0x5BB5 and more below the stack before writing them; moving the tail to 0x5B00 and putting it back from the alt ROM before the game starts fixed it. Applies when the snapshot's SP is in the printer buffer.

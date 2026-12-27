@@ -19,6 +19,12 @@
    "text": "The owner made the effect this game's default: XOR pixels and cell colours stay on the ULA, the sprites hold the outline only (one option byte away from solid figures). Hide the outline of a figure behind another while their boxes meet: it cuts through the front one's body, which is no sprite.",
    "quote": "with outlines alone, the outline of a figure behind cuts through the body of the one in front",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "The see-through default is for the moving figures. A picture the game stores over the scenery (no XOR), here the speech bubble of a lost life, is made solid by sprites in every build: its holes are signs to be read.",
+   "quote": "a picture stored over the scenery, whose signs have to be read",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

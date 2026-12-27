@@ -149,7 +149,6 @@ semantics avoid repeated CPU/setup work. Frozen/deprecated variants are not auto
 | Profile Three Weeks in Paradise / Knight Tyme / Spellbound Magic Knight | Layer 2 or sprite commit paths may have copy/upload work; measure before proposing changes. | Existing notes do not establish a DDMA bottleneck or hardware speedup. |
 | Lower evidence: Chuckie Egg; Dizzy V, Dizzy 6, Fantasy World Dizzy, Magicland Dizzy, Treasure Island Dizzy; Jetpac; Lode Runner; Nemesis; Rambo; Renegade 128; Starquake; Lunar Jetman; Robin of the Wood | No documented DDMA-specific bottleneck established in this review. Profile the active engine and recordings first. | Do not alter working conversions on throughput claims alone. |
 | No conversion to optimise: Crystal Kingdom Dizzy | Plain-only conversion; include this checklist if sprite work is resumed. | No current sprite hook to benchmark. |
-| Frozen/superseded: original Rainbow and original Everyone's a Wally | Consider only if explicitly requested; use their successors for the first experiment. | Keep excluded/frozen builds unchanged. |
 
 Prototype implemented: synthetic differential check of Rainbow’s exact 20 x 64-byte rectangle,
 source stride 64 and destination stride 80, using CPU / ordinary DMA / DDMA. No Layer 2 XY.

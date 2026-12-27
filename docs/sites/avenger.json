@@ -1,0 +1,285 @@
+{
+ "game": "avenger",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0xA0D4",
+   "bytes": "cd01dacd71ac",
+   "mask": "ffffffffffff",
+   "note": "one pass of play; interrupts are never on"
+  },
+  {
+   "name": "local.pass.draw",
+   "addr": "0xA4C4",
+   "bytes": "2acdcafd21c7a8",
+   "mask": "ffffffffffffff",
+   "note": "the seven records in the order of their feet go to the composer; not patched (the verifier starts here)"
+  },
+  {
+   "name": "local.pass.view",
+   "addr": "0xA4E3",
+   "bytes": "cdaea7cd7cc4",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA7AE: view copied, map put back; not patched"
+  },
+  {
+   "name": "local.pass.think",
+   "addr": "0xA4E6",
+   "bytes": "cd7cc4cdcdb8",
+   "mask": "ffffffffffff",
+   "note": "after the view; not patched (the verifier ends here)"
+  },
+  {
+   "name": "local.picture.shifted",
+   "addr": "0xA5C5",
+   "bytes": "cdf8ad3333dd",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xADF8 in the shifted composer; patched: CALL e_pic"
+  },
+  {
+   "name": "local.picture.even",
+   "addr": "0xA818",
+   "bytes": "cdf8ad6069c1",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xADF8 in the composer on a cell edge; patched: CALL e_pic"
+  },
+  {
+   "name": "local.picture.mirrored",
+   "addr": "0xAB6D",
+   "bytes": "cdf8add9e1dd",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xADF8 in the mirrored composer; patched: CALL e_pic"
+  },
+  {
+   "name": "local.picture.find",
+   "addr": "0xADF8",
+   "bytes": "dd7e0cfe032849fe",
+   "mask": "ffffffffffffffff",
+   "note": "adds the step to the picture DE and the mask BC of record IX (and may beep); not patched"
+  },
+  {
+   "name": "local.view.call",
+   "addr": "0xB297",
+   "bytes": "cda8b23aa6d2b7",
+   "mask": "ffffffffffffff",
+   "note": "CALL 0xB2A8 with the view's registers; patched: CALL e_copy"
+  },
+  {
+   "name": "local.view.back",
+   "addr": "0xB29A",
+   "bytes": "3aa6d2b7c44cd2c9",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,(0xD2A6) after the copy; patched: CALL e_post"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xB2A8",
+   "bytes": "060ec5dde5d9c1c5",
+   "mask": "ffffffffffffffff",
+   "note": "14 rows of 23 cells from the map to the screen; not patched, runs at 28 MHz"
+  },
+  {
+   "name": "local.items.ink",
+   "addr": "0xDB02",
+   "bytes": "3a35db3ce6033235",
+   "mask": "ffffffffffffffff",
+   "note": "steps the ink in the colours of the things' tiles; not patched"
+  },
+  {
+   "name": "local.wipe",
+   "addr": "0xCD16",
+   "bytes": "afd3fe2100401101",
+   "mask": "ffffffffffffffff",
+   "note": "the whole screen cleared: every way out of play; patched: CALL e_wipe"
+  },
+  {
+   "name": "local.close.entry",
+   "addr": "0xD214",
+   "bytes": "212558113b58060b",
+   "mask": "ffffffffffffffff",
+   "note": "the picture closes column by column; not patched"
+  },
+  {
+   "name": "local.close.step",
+   "addr": "0xD236",
+   "bytes": "cd32bfd9c110",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xBF32 after each two columns; patched: CALL e_close"
+  },
+  {
+   "name": "local.close.end",
+   "addr": "0xD248",
+   "bytes": "32a6d2c9",
+   "mask": "ffffffff",
+   "note": "LD (0xD2A6),A: the picture is closed; patched: CALL e_shut"
+  },
+  {
+   "name": "local.last.turn",
+   "addr": "0xDB89",
+   "bytes": "cdf2bfc10b",
+   "mask": "ffffffffff",
+   "note": "CALL 0xBFF2 after each turn of the last scene's running inks; patched: JP e_run"
+  },
+  {
+   "name": "local.last.first",
+   "addr": "0xDB72",
+   "bytes": "210058010002",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x5800 at the head of a turn; patched: JP e_turn"
+  },
+  {
+   "name": "local.last.cell",
+   "addr": "0xDB78",
+   "bytes": "567ae6f85f7a",
+   "mask": "ffffffffffff",
+   "note": "the turn's loop over the cells; not patched"
+  },
+  {
+   "name": "local.last.back",
+   "addr": "0xDB8C",
+   "bytes": "c10b78b120df",
+   "mask": "ffffffffffff",
+   "note": "after the beep of a turn; not patched"
+  },
+  {
+   "name": "local.last.tick",
+   "addr": "0xBFF2",
+   "bytes": "cd89b126586f",
+   "mask": "ffffffffffff",
+   "note": "the beep of a turn; not patched"
+  },
+  {
+   "name": "local.last.start",
+   "addr": "0xDB6E",
+   "bytes": "019001c52100",
+   "mask": "ffffffffffff",
+   "note": "the inks of the whole screen run round, 400 turns; not patched"
+  },
+  {
+   "name": "local.open.step",
+   "addr": "0xD29A",
+   "bytes": "cd32bfd9c110",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xBF32 after each two rows; patched: CALL e_open"
+  },
+  {
+   "name": "local.open.end",
+   "addr": "0xD2A1",
+   "bytes": "af32a6d2",
+   "mask": "ffffffff",
+   "note": "the picture is open; not patched"
+  },
+  {
+   "name": "local.beep.step",
+   "addr": "0xBF32",
+   "bytes": "423e32c60a10fc57",
+   "mask": "ffffffffffffffff",
+   "note": "the beep of a step, D = steps left; not patched"
+  },
+  {
+   "name": "local.text.entry",
+   "addr": "0xBC1C",
+   "bytes": "08e5d9e17ce6180f",
+   "mask": "ffffffffffffffff",
+   "note": "prints a text of 8 x 8 letters at HL from DE to a 0; patched: JP e_text"
+  },
+  {
+   "name": "local.text.body",
+   "addr": "0xBC1F",
+   "bytes": "e17ce6180f0f0fc6",
+   "mask": "ffffffffffffffff",
+   "note": "after the three displaced instructions; not patched"
+  },
+  {
+   "name": "local.pictures.ninja",
+   "addr": "0x5ED0",
+   "bytes": "00000000000000e00000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "pictures of the ninja, 32 x 32, cell by cell, the masks behind them",
+   "kind": "data"
+  },
+  {
+   "name": "local.pictures.beasts",
+   "addr": "0x73D0",
+   "bytes": "60c000888c8a0a8955bc9cfc4d7e050e",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "pictures of the beasts, bursts and smoke, 24 x 24: two steps, two masks",
+   "kind": "data"
+  },
+  {
+   "name": "local.gfx.first",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "first picture: fifteen things, 16 x 16, 32 bytes each with a mask behind; the ninja's from +0x3C0, the beasts' from +0x18C0"
+  },
+  {
+   "name": "local.record.first",
+   "kind": "value",
+   "value": "0xAE6A",
+   "note": "seven records of 28 bytes"
+  },
+  {
+   "name": "local.order.list",
+   "kind": "value",
+   "value": "0xCACD",
+   "note": "address of the list of the records, first drawn first"
+  },
+  {
+   "name": "local.view.origin",
+   "kind": "value",
+   "value": "0xB275",
+   "note": "map address of the view's corner less 97"
+  },
+  {
+   "name": "local.view.zero",
+   "kind": "value",
+   "value": "0xDD9F",
+   "note": "its value for the level's corner"
+  },
+  {
+   "name": "local.view.closed",
+   "kind": "value",
+   "value": "0xD2A6",
+   "note": "not 0: the picture is closed, the copy writes no colours"
+  },
+  {
+   "name": "local.moves",
+   "kind": "value",
+   "value": "0xB0AB",
+   "note": "the keys of the pass: low 4 bits 0, the ninja stands"
+  },
+  {
+   "name": "local.text.kwon",
+   "kind": "value",
+   "value": "0xCEC3",
+   "note": "KWON HAS REPLENISHED-"
+  },
+  {
+   "name": "local.items.step",
+   "kind": "value",
+   "value": "0xDB35",
+   "note": "the things' ink, 0 to 3"
+  },
+  {
+   "name": "local.tile.first",
+   "kind": "value",
+   "value": "0xF000",
+   "note": "the tiles, 8 bytes each"
+  },
+  {
+   "name": "local.tile.colours",
+   "kind": "value",
+   "value": "0xDC00",
+   "note": "the colour byte of each tile"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x8600",
+   "note": "the start-up tail: 0x8140-0x86FF is blank and was not read, written or run in the whole recording"
+  }
+ ]
+}

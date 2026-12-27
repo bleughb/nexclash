@@ -63,6 +63,10 @@ Prototype tests (smoke.py, compare.py, gameover.py; emulator order CSpect then J
 r_type/intake/tools/README.md.
 Tape route (branch r-type-tape, 2026-12-01): "Tape route" below; next the .nxc (nxc.py make, its 3 targets).
 
+## New features
+- New feature: Smooth scrolling, half a pixel at a time
+- New feature: Animated intro screen before the game (option)
+
 ## Spec-screen intro (2026-11-20)
 RC1's standalone front end (R-Type_SpecNext_V1.2.NEX, owner hardware PASS; owner's r9-wireframe
 sources, its own loader reading the game from its file): reference continuation/history-2026-11.md.
@@ -169,6 +173,7 @@ display: no hardware result claimed. Tape build: levels 5-8 (banks 58-61) untest
   screen, once jattree/nxc PR 9 is merged and nxc.py is re-vendored (card patch.loading-screen-from-tape).
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [card patch.layer2-half-pixel-scroll §Use / do not use] Scenery stepping 1 px per 4 frames judders on smooth
   sprites; Layer 2 640x256 scrolls only whole pixels, so two screens (one half a pixel on) halve it.
 - [card patch.scenery-edge-masks §Failure lookup] Per-cell runtime floods were too slow; masks from a whole-level

@@ -1,0 +1,265 @@
+{
+ "name": "video_pool",
+ "game": "Video Pool (48K)",
+ "doc": "video_pool.md",
+ "engine": "video_pool",
+ "reference": "video_pool",
+ "inputs": {
+  "snapshot": {
+   "name": "video_pool.z80",
+   "md5": "177d1df167c04d613866176c5f6ed51d",
+   "path": "video_pool/video_pool.z80",
+   "note": "the file to process, in the intro"
+  },
+  "recordings": [
+   {
+    "name": "rec.rzx",
+    "md5": "5c29ce2116b9d9c34f2464aed1aba7a7",
+    "path": "video_pool/rec.rzx",
+    "role": "verify: a person's whole game, twelve tables and the name entry (48,042 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "video_pool"
+ ],
+ "own_modules": [
+  "video_pool"
+ ],
+ "data": [
+  "asm/video_pool_hooks.asm",
+  "docs/profiles/video_pool.json",
+  "docs/sites/video_pool.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rec.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: every interrupt of the replay run whole, and every draw, clear and first half of a move outside it: the original with its ball drawer silent and the converted game from one state: registers with R, memory and screen equal, the hooks' list equal to the list the game's own draws make, every sprite pixel against the balls' own graphics, no sprite written while the beam is on its lines; the collected events at the four speeds, 640 made-up draws at the edges and under the beam, clears with balls everywhere; both option builds; 12 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "video_pool.nex",
+   "md5": "9610ac66f52d2058040c2b42887f2300"
+  },
+  "sprites": {
+   "file": "video_pool_sprites.nex",
+   "md5": "9932483bf0b0565927fd2b714dbd43b8"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Video Pool (48K)",
+  "engine_col": "video_pool (video_pool.md)",
+  "build": "video_pool_sprites.nex (the seven balls and the aim cross as sprites in fixed colours over the unchanged table)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:video_pool"
+ ],
+ "techniques": [
+  {
+   "application": "video_pool.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R given back by every hook as the original leaves it: the game aims with it",
+   "phases": []
+  },
+  {
+   "application": "video_pool.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the silent drawer at 28 MHz, the caller's speed back after it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/video_pool.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "a break shot frame by frame in an emulator with memory waits; every interrupt of the replay in the simulator",
+   "result": "a draw takes the original's time; the build at most 2 frames ahead during a break shot, level again after it"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/video_pool.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every interrupt and draw of the replay with the ball drawer silent",
+   "result": "registers and memory stay the original's: nothing reads the balls' pixels"
+  },
+  "decision": "sprites switched as the game's XOR draws switch the balls",
+  "next_experiment": "hardware: the balls roll as in the original, none is left behind, the break shot keeps its speed"
+ },
+ "built_from": {
+  "sources": "6c4130d02b743e68",
+  "outputs": {
+   "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
+  }
+ },
+ "results": [
+  {
+   "application": "video_pool.r",
+   "check": "registers with R, memory and screen after every interrupt and every draw outside it; every sprite pixel against the balls' graphics",
+   "scope": "the recording",
+   "evidence": "games/video_pool.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "913714c0"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/video_pool_hooks.asm": "756c2fa678140704",
+   "docs/profiles/video_pool.json": "e8bf4dac0de9fbc0",
+   "docs/sites/video_pool.json": "6fb596ad2cb0dd7d",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/video_pool.py": "67e8fa611687503d",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "63a2fa79bf222345",
+   "proof": "28d0c1f417de9d4a",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "1759fe3cf3425f89"
+  },
+  "date": "2026-12-26",
+  "accepted": "video_pool",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "9932483bf0b0565927fd2b714dbd43b8",
+  "pace": 0.9824,
+  "worst": 0.96,
+  "how": "emulator (JNext), start + speed test against video_pool.nex",
+  "frames": 1424,
+  "updates": 1227,
+  "date": "2026-12-26"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "913714c0eb85a552af9a8ecb1649bbb1",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 1461 (build frame 1459): 1 open pixel(s) at (3, 128))",
+    "player-colour": "4 of 27 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 7 figure(s), never read at any moment (first frame 1461 (build frame 1459) at (0, 128))",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1461 (build frame 1459) at (0, 128))"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 7 figure(s), never read at any moment (first frame 1461 (build frame 1459) at (0, 128)); holes in 1 figure(s) the original never shows in th",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 861, (197, 98): look there)",
+    "h": "the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1461 (build frame 1459) at (0, 128))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "e26bb2625f25cf4e0cea2722ec69dc49",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "913714c0eb85a552af9a8ecb1649bbb1",
+    "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "9932483bf0b0565927fd2b714dbd43b8",
+    "note": "the cue ball black as in the original; the option for it is gone"
+   }
+  ]
+ }
+}

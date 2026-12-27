@@ -298,7 +298,7 @@ def loaded(path, cache={}):
             with tempfile.TemporaryDirectory() as td:
                 out = os.path.join(td, 'loaded.z80')
                 try:
-                    if tape2snap.convert(path, out, machine)['z80']:
+                    if tape2snap.convert(path, out, machine, entry=False)['z80']:
                         with open(out, 'rb') as f:
                             cache[key].append((machine, f.read()))
                 except Exception:      # noqa: BLE001 - a second look: without it the tape's own blocks decide

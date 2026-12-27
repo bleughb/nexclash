@@ -34,8 +34,11 @@ PG, ALT_PAGE, L2PG, CVPG, ARTPG = 26, 24, 32, 38, 44        # not-address: Next 
 ROM_ORG = 0x386E                                            # not-address: the alt ROM image's free area
 DIR = 0x1000                                                # not-address: the directory in page PG
 ART = 0x6000                                                # not-address: slot 3, where a page of pictures is mapped
-TRANS, OUTL, BLACK = 0xE3, 0x01, 0x00                       # not-address: Layer 2 colours
+TRANS, OUTL, BLACK = 0xE3, 0x01, 0x04                       # not-address: Layer 2 pixels (asm colours: entries of their own)
+S_LINE, S_BODY, S_INSIDE = 0x00, 0x20, 0x24                 # not-address: a soldier's outline, body and inside
+LINES = 2                                                   # not-address: pixels under it are outlines
 DARK_WHITE, BRIGHT_WHITE = 0xB6, 0xFF
+PALETTE = {S_LINE: DARK_WHITE, OUTL: 0, BLACK: 0, S_BODY: 0, S_INSIDE: DARK_WHITE}       # not-address: every other entry is its own number
 RED, CYAN, MAGENTA = 0xE0, 0x1F, 0xE7                       # the game's own bright red, cyan, magenta
 BODIES = set(range(16, 24)) | set(range(40, 48))            # soldiers drawn in two plots: the upper half, over the legs
 LEGS = set(range(0, 10)) | set(range(24, 34))
@@ -110,7 +113,7 @@ def graphics(peek):
 def kind_of(key):
     """-> (name, colour) of a figure, None for what stays on the ULA."""
     t, n = key
-    return ('soldier', DARK_WHITE) if t == 0 else OBJECTS.get(n)
+    return ('soldier', S_BODY) if t == 0 else OBJECTS.get(n)
 
 
 def enclosed(ink, w, h, floor=False, lid=False):
@@ -139,7 +142,7 @@ def between(ink):
             and min(cols[x]) < y < max(cols[x])}
 
 
-def picture(key, gfx, outline=True, cmap=None, player=DARK_WHITE):
+def picture(key, gfx, outline=True, cmap=None, player=S_BODY):
     """{(x, y): colour} that a plot of the graphic puts on the canvas (TRANS included), and the pixels it puts there only
     where the canvas does not hold the figure's own colour. y from -1 to rows, x from -1 to the width."""
     w, rows = gfx[key]
@@ -157,18 +160,19 @@ def picture(key, gfx, outline=True, cmap=None, player=DARK_WHITE):
     paper = key[0] == 1 and key[1] in PAPER_FIGURES
     if key[0] == 1 and key[1] in GAPPED:
         inner |= between(ink)
-    out.update({p: colour if paper else BLACK for p in inner})
+    line, dark = (S_LINE, S_INSIDE) if kind[0] == 'soldier' else (OUTL, BLACK)
+    out.update({p: colour if paper else dark for p in inner})
     out.update({p: BLACK if paper else colour for p in ink})
     if outline:
         for p in figoutline.outline(inner) - ink if paper else figoutline.outline(ink | inner):     # a coat's line is its edge
             if low and p[1] == len(rows):
-                over[p] = OUTL
+                over[p] = line
             else:
-                out[p] = OUTL
+                out[p] = line
     for y in range(len(rows)):
         e = (cmap or {}).get('%d:%d:%d' % (key[0], key[1], y))
         if e and e[0] == rowkey(rows[y]):
-            out.update({(x, y): v for x, v in enumerate(e[1]) if v is not None and (x, y) in ink | inner})
+            out.update({(x, y): BLACK if v in PALETTE else v for x, v in enumerate(e[1]) if v is not None and (x, y) in ink | inner})
     return out, over
 
 
@@ -180,7 +184,7 @@ def mirrored(pix, w):
     return {(8 * w - 1 - x, y): v for (x, y), v in pix.items()}
 
 
-def encode(key, gfx, pix, over, player=DARK_WHITE):
+def encode(key, gfx, pix, over, player=S_BODY):
     """A picture as the kernel reads it: rows, figure?, own colour, then the rows from the one above the graphic to the one
     below it: runs of (bit 7 last of the row, bit 6 not over the own colour, column + 1), pixels, colours."""
     kind = kind_of(key)
@@ -203,7 +207,7 @@ def encode(key, gfx, pix, over, player=DARK_WHITE):
     return bytes(out)
 
 
-def tables(peek, outline=True, cmap=None, player=DARK_WHITE):
+def tables(peek, outline=True, cmap=None, player=S_BODY):
     """-> (the 2K directory, the pages of pictures)"""
     gfx = graphics(peek)
     d, pages, seen = bytearray(0x800), [bytearray()], {}
@@ -277,7 +281,7 @@ class Patch:
     keep_printer_buffer = True              # the game's stack and variables
     hook_page_data = b''
 
-    def __init__(self, prof=None, outline=True, cmap=None, player=DARK_WHITE, code=None):
+    def __init__(self, prof=None, outline=True, cmap=None, player=S_BODY, code=None):
         from .build import rom48
         self.prof = prof or load_profile()
         h = self.prof['hooks']
@@ -342,7 +346,7 @@ class Model(hooklib.NextModel):
 
     def __init__(self, sim, pages, **kw):
         self.pages, self.at = pages, {0: 0xFF, 1: 0xFF, 3: GAME3}
-        self.feed, self.outs, self.short, self.pal = collections.deque(), [], 0, {}
+        self.feed, self.outs, self.short, self.pal, self.entry = collections.deque(), [], 0, {}, 0
         hooklib.NextModel.__init__(self, sim, **kw)
         self.rom = [sim.memory[0:PAGE], sim.memory[PAGE:2 * PAGE]]
 
@@ -354,6 +358,11 @@ class Model(hooklib.NextModel):
                 self.pages[self.at[s]] = m[lo:lo + PAGE]
             m[lo:lo + PAGE] = self.rom[s] if v == 0xFF else self.pages[v]
             self.at[s] = v
+        if reg == 0x40:                                     # not-address: palette index
+            self.entry = v
+        elif reg == 0x41:                                   # not-address: palette value, the index steps on
+            self.pal[self.entry] = v
+            self.entry = self.entry + 1 & 255
         hooklib.NextModel.nextreg(self, reg, v)
 
     def read_port(self, regs, port):
@@ -477,7 +486,7 @@ class Truth:
     def compare(self, layer):
         """Layer 2 against what the original shows -> {fault or count: pixels}"""
         np, want = self.np, self.shown
-        fig, line = want != TRANS, layer == OUTL
+        fig, line = want != TRANS, layer < LINES
         near = self.line[1:193, 1:257]
         beside = np.zeros_like(fig)
         beside[1:] |= fig[:-1]
@@ -740,7 +749,7 @@ def unit_tests(patch, states, neg=True, few=False):
         truth.step(pc, m, regs[0])
         got = t.layer(CVPG)
         if pc != COPY:
-            line = got == OUTL
+            line = got < LINES
             if (got != truth.buf)[~line].any():
                 k = truth.np.argwhere((got != truth.buf) & ~line)
                 why.append('canvas: %d pixels, first %s' % (len(k), k[0]))
@@ -784,7 +793,7 @@ def unit_tests(patch, states, neg=True, few=False):
                 if why is None:
                     continue
                 got = t.layer(CVPG)
-                line = got == OUTL
+                line = got < LINES
                 if (got != truth.buf)[~line].any():
                     k = truth.np.argwhere((got != truth.buf) & ~line)
                     why.append('graphic %s turned %d at %d,%d: %d canvas pixels, first %s' % (key, turned, x, y, len(k), k[0]))
@@ -863,6 +872,19 @@ def raster(patch, t, put, canvas, m, regs, line):
     return len(torn)
 
 
+def palette_test(patch, states):
+    """The set-up run as the start stub runs it: Layer 2's palette is the one the pictures are made for."""
+    c = collections.Counter()
+    t = Twin(patch, [0] * hwaddr.SCREEN + list(states[0][2]), states[0][1])
+    at = patch.setup_call
+    t.mem[at:at + len(patch.stub_extra)] = list(patch.stub_extra)
+    t.mem[STOPAT - 2:STOPAT] = [STOPAT & 255, STOPAT >> 8]
+    t.R[RSP], t.R[RPC] = STOPAT - 2, at
+    ok = t.run({STOPAT}, 3000000) is not None and t.nx.pal == {k: PALETTE.get(k, k) for k in range(256)}
+    c['palette ok' if ok else 'palette FAIL!'] += 1
+    return c
+
+
 def negative_patches(patch):
     """Broken builds the checks must catch."""
     def code(sym, new, off=0):
@@ -890,11 +912,19 @@ def negative_patches(patch):
             b[k:k + 3], b[k + 3:k + 6] = b[k + 3:k + 6], b[k:k + 3]
         q.hookpage = bytes(b)
         return q
+
+    def stub(old, new):
+        q = copy.copy(patch)
+        if patch.stub_extra.count(old) != 1:
+            raise ValueError('the set-up holds the colours %d times' % patch.stub_extra.count(old))
+        q.stub_extra = patch.stub_extra.replace(old, new)
+        return q
     return [('walls do not hide a figure', without(WALL)),
             ('the canvas is never cleared', code('canvas', b'\xC9')),
             ('Layer 2 is not copied', code('l2row', b'\xC9')),
             ('pictures the wrong way round', swapped()),
-            ('player red', art(lambda p: bytes(RED if v == DARK_WHITE else v for v in p))),
+            ('player red', art(lambda p: bytes(RED if v == S_BODY else v for v in p))),
+            ('soldiers\' line black', stub(b'\x00\xB6\x01\x00', b'\x00\x00\x01\x00')),
             ('the end does not melt Layer 2', without(MELT)),
             ('old outlines stay', code('ringrow', b'\xC9'))]
 
@@ -927,9 +957,9 @@ def build(z80, out, name, say=print):
     return ok, first
 
 
-FIGURE_COLOURS = {'the four soldiers': 'dark white', 'droid': 'bright cyan', 'flying machines and balls': 'bright magenta',
+FIGURE_COLOURS = {'the four soldiers': 'black, dark white inside and round them', 'droid': 'bright cyan', 'flying machines and balls': 'bright magenta',
                   'guns, gunners, turrets, darts': 'bright red', 'shots, grenades, the scientists\' coats': 'bright white',
-                  'lines in a figure, outline': 'black'}
+                  'lines in the other figures, their outline': 'black'}
 NEG_FRAMES = 1500                               # not-address: frames of a negative control's replay
 
 
@@ -949,12 +979,13 @@ def auto(a, z80, name, out, say):
         if not u['graphic ok']:
             fails['no unit case ran'] = 1
         mc = melt_test(patch, states)
+        mc.update(palette_test(patch, states))
         fails.update({k: v for k, v in mc.items() if k.endswith('FAIL!')})
         u.update(mc)
         caught = {}
         for nm, q in negative_patches(patch):
             hit = any(k.endswith('FAIL!') for k in unit_tests(q, states, few=True)) or any(
-                k.endswith('FAIL!') for k in melt_test(q, states))
+                k.endswith('FAIL!') for k in {**melt_test(q, states), **palette_test(q, states)})
             if not hit:
                 hit = any(k.endswith('!') for k in verify(q, r, stop=min(quick or NEG_FRAMES, NEG_FRAMES))[0])
             caught[nm] = hit

@@ -133,15 +133,17 @@ name:
         ld (0x3E88),hl
         call effect_clock_open
         ELSE
-        call hlib_pace_open
         ; New patterns go into spare slots BEFORE the original plot changes the ULA;
         ; the exit only switches the attributes (card patch.display-atomic-switch).
         ; Uploading at the exit left the new ULA pose under the old sprites for
         ; about 50 lines: two poses at once, the player's "brighter" frame.
-        call hlib_nest_open
+        ; The window opens after the upload: every line inside it counts K (6.5)
+        ; times, the bookkeeping of a nested hook too (1.2 ran at 0.957 for it).
+        call hlib_debt_open
         call render
         xor a
-        call hlib_nest_close
+        call hlib_debt_close
+        call hlib_pace_open
         ENDIF
         IF family = 2
         RESTORE qdisp, -39

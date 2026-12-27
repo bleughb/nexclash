@@ -1,0 +1,25 @@
+{
+ "id": "lesson.known-routine-calibrates-28mhz",
+ "kind": "method",
+ "claim": "A long routine of fixed length in every pass measures the machine's own 28 MHz factor: divide its known time by the video lines it took, and price the rest of the pass with it.",
+ "evidence": [
+  {
+   "game": "games/carlos_sainz.md",
+   "text": "The road drawer has two known lengths; the factor it gives per pass held the pace within 2 percent on an emulator and in the simulator at 6.5 and 8.",
+   "quote": "timing it gives this machine's 28 MHz factor at every pass",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "K factor",
+  "28 MHz",
+  "pace",
+  "calibration",
+  "line clock"
+ ],
+ "card": "patch.pace-limiter",
+ "review": "source-checked",
+ "as_of": "1.4.0"
+}

@@ -4,9 +4,9 @@ docs/sites/city_connection.json ("register": true; no game address stands in thi
 
 The game draws its figures into a picture buffer (a whole screen in the Spectrum's order), tests them there against each other
 and copies the buffer to the screen: all of that still runs. A figure's body is the ink of the cells it stands on; only its
-colour is wrong. So it stays on the ULA and a sprite that covers its whole body lies on it: the body in one fixed colour a
-figure kind (KINDS), what the figure's own mask blanks inside it black, and a 1-pixel black outline (up, down, left, right),
-which is the ring the game's mask blanks round the body. One hook, at the copy: it reads the figures from the game's records,
+colour is wrong. So it stays on the ULA and a sprite that covers its whole body lies on it: the body, what the figure's own mask
+blanks inside it and a 1-pixel outline (up, down, left, right; the ring the game's mask blanks round the body), each in one fixed
+palette entry a figure kind (KINDS). The car is black, its windows and its outline dark white; the others have black details and outlines. One hook, at the copy: it reads the figures from the game's records,
 shows the sprites and copies while the beam is below the picture, and waits until the original's copy would have ended.
 """
 import collections
@@ -36,15 +36,19 @@ NFIX, SPIECE, SDYN = 94, 94, 110        # pattern slots: fixed, the car's pieces
 SCREEN_TOP = hwaddr.ATTR + 767
 LINE = 224                      # not-address: T a line
 
-SPECTRUM = [0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]   # indices 1-15
-BLACK, WHITE, RED = 8, 7, 2
-BRED, BYELLOW, BWHITE = 10, 14, 15
-OUTLINE = BLACK                 # the 1-pixel outline of every figure: change it here
-KINDS = {'car': WHITE, 'van': BRED, 'cat': BWHITE, 'balloon': BYELLOW, 'oil': BYELLOW, 'spike': BRED, 'can': RED}   # all on show in the first city
+# ---- the colours: palette entries of a figure kind's body, inside (windows, details) and outline ----
+CAR, CAR_IN, CAR_OUT, IN, OUT, BRED, BWHITE, BYELLOW, RED = range(1, 10)
+PALETTE = [0x00, 0xB6, 0xB6, 0x00, 0x00, 0xE0, 0xFF, 0xFC, 0xA0,        # RRRGGGBB, entries 1-9 as named above
+           0x02, 0x03, 0x14, 0x1C, 0x1F, 0xE7]                          # entries 10-15, for painting: no figure has them
+KINDS = {'car': (CAR, CAR_IN, CAR_OUT), 'van': (BRED, IN, OUT), 'cat': (BWHITE, IN, OUT), 'balloon': (BYELLOW, IN, OUT),
+         'oil': (BYELLOW, IN, OUT), 'spike': (BRED, IN, OUT), 'can': (RED, IN, OUT)}
+PARTS = ('body', 'inside', 'outline')   # what a paint file's "figures" section changes
+BLANK = {CAR_IN, CAR_OUT, IN, OUT}      # entries that lie on blanked pixels, never on a figure's ink
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'city_connection_colours.json')    # a painting read back; none yet
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/city_connection_colours.json', 'clear': False,
             'note': 'City Connection colour map (docs/COLOURS.md): key = picture byte (hex address, check = its value), bit = '
-                    'pixel; a painted pixel of a figure takes the Spectrum colour given, the rest keep the figure kind\'s.'}
+                    'pixel; a painted pixel of a figure takes the palette entry given (10-15 for painting), the rest keep the figure kind\'s. '
+                    '"figures": {"*", kind or kind:picture: {"body", "inside", "outline": entry}}, outline 0: none.'}
 scenery_map = scenerypaint.ula_map
 
 COPY, LOOP, END = S('local.copy.wait'), S('local.copy.loop'), S('local.copy.end')
@@ -138,21 +142,34 @@ def load_colours(path=None):
     p = path or build_colours_path(COLOURS)
     if not os.path.exists(p):
         return {}
+    from . import coloursheet
     d = json.load(open(p))
-    return d.get('map', d) if isinstance(d, dict) else {}
+    return dict(coloursheet.load(p) if 'entries' in d else {}, **({'figures': d['figures']} if d.get('figures') else {}))
+
+
+def parts(cmap, f):
+    """The palette entries of a figure's body, inside and outline: its kind's, or a paint file's "figures" section."""
+    out = dict(zip(PARTS, KINDS[f[1]]))
+    name = f[0].split(' ')
+    for k in ('*', f[1], '%s:%s' % (f[1], name[1] if name[1:] else name[0])):
+        for part, v in ((cmap or {}).get('figures') or {}).get(k, {}).items():
+            if part not in PARTS or type(v) is not int or not (part != 'outline') <= v <= 15:
+                raise ValueError('figures %s: %s %r' % (k, part, v))
+            out[part] = v
+    return out
 
 
 def figure_pixels(peek, f, cmap=None, outline=True):
-    """{(x, y): palette index} of a figure: ink in its kind's colour, enclosed blanks black, a 1-pixel outline."""
+    """{(x, y): palette index} of a figure: ink, enclosed blanks, a 1-pixel outline (0: none, its room stays)."""
     ink, cut = raw(peek, f)
     w, h = 8 * f[4], f[5]
     body = set(ink) | enclosed(ink, cut, w, h)
-    col = KINDS[f[1]]
-    out = {p: OUTLINE for p in figoutline.outline(body)} if outline else {}
+    part = parts(cmap, f)
+    out = {p: part['outline'] if outline else 0 for p in figoutline.outline(body)}
     if f[1] == 'can':           # it stands on the road: no line below it
         out = {p: v for p, v in out.items() if p[1] < 8}
     for p in body:
-        v = col if p in ink else BLACK
+        v = part['body' if p in ink else 'inside']
         a, bit = ink.get(p) or cut.get(p)
         e = (cmap or {}).get('%04X' % a)
         if e and e[0] == peek(a) and e[2][bit]:
@@ -557,7 +574,7 @@ def layer(items, road):
     out = {}
     for item, p, ink, cut in items:
         for q, v in p.items():
-            if in_view(q):
+            if v and in_view(q):
                 out[q] = v
     return {q: v for q, v in out.items() if (q[0] >> 3, q[1] >> 3) not in road}
 
@@ -671,12 +688,12 @@ def picture_check(m, canvas, get, o, p, c):
     if got != want:
         a, b = set(got.items()), set(want.items())
         fl.append('sprites: %d pixels shown, %d expected; first extra %s missing %s' % (len(got), len(want), sorted(a - b)[:3], sorted(b - a)[:3]))
-    if [m.pal.get(i + 1) for i in range(15)] != SPECTRUM or m.clip != [VIEW[0], VIEW[2], VIEW[1], VIEW[3]]:
+    if [m.pal.get(i + 1) for i in range(15)] != PALETTE or m.clip != [VIEW[0], VIEW[2], VIEW[1], VIEW[3]]:
         fl.append('sprite colours or clip window differ')
     cans = {(k[0][1] >> 3, k[0][2] >> 3) for k in items if k[0][0] == canvas.can}
     loose = set()               # where an outline may stand on scenery the mask leaves: only the lines counted below
     for item, px, ink, cut in items:
-        loose |= {q for q, v in px.items() if v == BLACK and q not in cut}
+        loose |= {q for q, v in px.items() if v in BLANK and q not in cut}
     scr = hwaddr.SCREEN - BUF
     for ry in range(24):
         for cx in range(3, 29):
@@ -699,7 +716,7 @@ def picture_check(m, canvas, get, o, p, c):
     c['visible colour cells holding a figure colour'] += len(held)
     if held:
         fl.append('can: its colour stays in cell %s' % (held[0],))
-    # every pixel of the original's picture: a figure's ink must lie under its colour, a black sprite pixel on a blank one
+    # every pixel of the original's picture: a figure's ink must lie under its colour, an inside or outline pixel on a blank one
     if not canvas.patch.cmap:
         bad = 0
         body = set()
@@ -708,12 +725,12 @@ def picture_check(m, canvas, get, o, p, c):
         for q in body:
             if in_view(q) and (q[0] >> 3, q[1] >> 3) not in road:
                 c['picture pixels compared'] += 1
-                if got.get(q, BLACK) == BLACK and q in loose:       # the outline of a figure in front of it
+                if got.get(q, OUT) in BLANK and q in loose:       # the outline of a figure in front of it
                     c['outline pixels on a figure behind'] += 1
                 else:
-                    bad += got.get(q, BLACK) == BLACK or not Canvas.bit(get, q)
+                    bad += got.get(q, OUT) in BLANK or not Canvas.bit(get, q)
         for q, v in got.items():
-            if v == BLACK and Canvas.bit(get, q):
+            if v in BLANK and Canvas.bit(get, q):
                 if q in loose:
                     c['outline pixels on scenery'] += 1
                 else:
@@ -915,6 +932,7 @@ NEGATIVES = {   # name: (block, symbol, offset, bytes)
     'pieces of another picture of the car': ('page', 'neg_pieces', 0, b'\x00\x00\x00'),
     'the car stays in the dark of the warp ride': ('page', 'neg_fade', 0, b'\x3C'),
     'R one off': ('rom', 'neg_r', 1, None),
+    'the car in another colour': ('setup', 'colours', 0, b'\xB6'),
     'outline drawn thick': None,
 }
 
@@ -928,7 +946,7 @@ def _broken(patch, what):
         def prepare(peek):
             base(peek)
             t = bytearray(q.pattern_banks[PBANKS[0]])
-            t[:NFIX * 128] = bytes(v or OUTLINE * 0x11 for v in t[:NFIX * 128])
+            t[:NFIX * 128] = bytes(v or CAR_OUT * 0x11 for v in t[:NFIX * 128])
             q.pattern_banks[PBANKS[0]] = bytes(t)
             return q
         q.prepare = prepare
@@ -937,7 +955,7 @@ def _broken(patch, what):
     prof = copy.deepcopy(patch.prof)
     h = prof['hooks']
     b = bytearray(bytes.fromhex(h[block]))
-    o = int(h['syms'][sym], 16) - (ROM_ORG if block == 'rom' else 0) + off
+    o = int(h['syms'][sym], 16) - {'rom': ROM_ORG, 'setup': SETUP_ORG}.get(block, 0) + off
     new = bytes([b[o] + 1 & 127]) if new is None else new
     b[o:o + len(new)] = new
     h[block] = b.hex().upper()

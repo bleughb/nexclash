@@ -1,0 +1,24 @@
+{
+ "id": "lesson.design-is-a-table-that-is-replayed",
+ "kind": "method",
+ "claim": "Write the design as a table a script can run and replay it over every recording, whole, before the first hook: every figure on every frame has its row, and planted faults (a row out, two kinds swapped) must be caught.",
+ "limit": "A recording shows only what that person did: press every key once and run every timer to its end as well. Steps: docs/BULK.md.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "One design passed its reading and let a figure's wings be cut in flight; a replay over the whole recording shows it. In another game the recording's player never paused and never let the time run out.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "design table",
+  "design replay",
+  "planted fault",
+  "every timer",
+  "pause key"
+ ],
+ "review": "extracted",
+ "as_of": "1.4.0"
+}

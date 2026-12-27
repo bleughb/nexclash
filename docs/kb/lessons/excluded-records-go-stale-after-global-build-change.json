@@ -6,7 +6,7 @@
   {
    "game": "docs/MAINTAIN.md",
    "text": "Rainbow Islands and Wally are excluded from every automatic check, so a merge that changes every output left their records one change behind.",
-   "quote": "are EXCLUDED from every automatic",
+   "quote": "EXCLUDED from every automatic check",
    "shown_on": "analysis"
   },
   {

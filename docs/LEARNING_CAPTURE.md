@@ -13,8 +13,8 @@ Each "## Lessons" bullet is `- [tag] failed|worked|process: text`.
 - `process:` a finding about the way of working (batching, hand-over, checks), not about a game.
 - At least one `failed:` and one `worked:` bullet, or `- [none: why] failed: -` / `- [none: why] worked: -`
   for the kind with nothing. A plain `- [none: why]` no longer covers a game.
-- A failed technique reaches its card: tag the bullet `[card <id> §Did not work when]` and add that section
-  to the card (when it fails, the sign that warned, what to do instead). A "## Technique use" line `no help` or
+- A failed technique reaches its card: tag the bullet `[card <id> §Did not work when]` and add a lesson file with
+  `"card": "<id>"` (when it fails, the sign that warned, what to do instead). A "## Technique use" line `no help` or
   `corrected` for a card needs such a bullet. A worked technique is `[card <id> §...]` too (use / helped line).
 - `[local: reason]` needs 25+ characters that say what is true of this game only ("this game only" fails).
   A game whose lessons are all `[local]` / `[none]` prints a WARNING (a reviewer looks, not a failure).
@@ -25,6 +25,8 @@ must not be `[none]`, a non-`[none]` `failed:` lesson must exist, and each logge
 `retries` line or a `failed:` bullet. Cause `design-change` or `wrong-hook-site` needs a "## Design changes"
 section (what changed, why, the earlier warning sign). A hook-site table that changed between stage 2 and the
 final record without a logged cause is a manual rule: say so under "## Design changes" (not machine-detected).
+The stage tool writes every stop of the run into the cost file (`stops`): then `retries` cannot be `[none]`. Say which were
+the game's own (`[local: ...]`) and which the toolkit caused or should have said sooner (`[repair: ...]`).
 
 ## 3. Research database entry (cut-off)
 A game record needs docs/kb/games/<game>.json, and its outcome is not "analysed" once the record is verified.

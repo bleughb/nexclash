@@ -31,7 +31,7 @@ CONTRIB = os.path.join(ROOT, 'docs', 'contribute.json')
 MANIFEST = os.path.join(ROOT, 'MANIFEST.json')
 # what a contribution may contain (package-relative), and what it never may
 ALLOWED = ('nexclash/*', 'asm/*', 'docs/*', 'games/*', 'tools/*', '.github/*', '.claude/*',
-           'nexclash.py', 'selftest.py', 'STATUS.md', 'README.md', 'CLAUDE.md', 'CONTRIBUTING.md',
+           'nexclash.py', 'selftest.py', 'STATUS.md', 'GAMES.md', 'README.md', 'CLAUDE.md', 'CONTRIBUTING.md',
            'requirements.txt', 'VERSION', 'LICENSE', 'THIRD-PARTY-NOTICES', '.gitignore')
 GAME_DATA = ('.z80', '.rzx', '.nex', '.sna', '.szx', '.tap', '.tzx', '.dsk', '.scr', '.bin', '.rom', '.pzx',
              '.zip', '.png', '.gif')
@@ -67,7 +67,7 @@ def artifact_state(path):
 
 def output_paths(out, name, since=None):
     """(plain, sprite build) of a build in `out`: NAME.nex and NAME_sprites.nex, or the names its engine declared in
-    NAME_outputs.json (docs/ENGINE_CONTRACT.md "Outputs"; Fireman ASTRA). since: a declaration written before it is
+    NAME_outputs.json (docs/ENGINE_CONTRACT.md "Outputs"; Atic Atac v1.4). since: a declaration written before it is
     an earlier build's, not this one's (nxcout.manifest's rule), and is ignored."""
     plain, spr = name + '.nex', name + '_sprites.nex'
     decl = os.path.join(out, name + '_outputs.json')
@@ -79,7 +79,7 @@ def output_paths(out, name, since=None):
 
 def match_release(known, got):
     """The release of this snapshot whose outputs `got` ({kind: md5}) reproduces, or None. Every release counts: a
-    frozen or alternate release shares the snapshot (Everyone's a Wally, Fireman OPUS / ASTRA, Rainbow)."""
+    frozen or alternate release shares the snapshot (Jetpac v1.1, Atic Atac v1.3 / v1.4)."""
     variants = known.get('variants') or [dict(known, record=known.get('doc'), args=[])]
 
     def same(v):                                # its sprite build, and every other build it pins (a rework may pin no
@@ -88,6 +88,13 @@ def match_release(known, got):
         return default is not None and default == got.get('sprites') and \
             all(n[k] == got[k] for k in got if k != 'sprites' and k in n)
     return next((v for v in variants if same(v)), None)
+
+
+def speed_line(release):
+    """What a player is told of the speed of a release of verified.json (nexclash/speedtag.py)."""
+    from nexclash import speedtag
+    words = (release.get('speed') or {}).get('text') or speedtag.NONE
+    return 'Speed not measured.' if words == speedtag.NONE else 'Speed: %s.' % words
 
 
 def cmd_patch(a, cmd_auto):
@@ -128,6 +135,7 @@ def cmd_patch(a, cmd_auto):
         return 1
     if known and getattr(a, 'allow_60hz', False):
         print('Recognised snapshot: %s (games/%s); --allow-60hz output has not been compared to the reference.' % (known['game'], known.get('doc', '?')))
+        print(speed_line({}))
     elif known:
         got = {'plain': md5(plain) if os.path.exists(plain) else None, 'sprites': md5(spr)}
         hit = match_release(known, got)
@@ -138,11 +146,14 @@ def cmd_patch(a, cmd_auto):
             known['game'], known.get('doc', '?'), 'is identical to' if same else 'DIFFERS from',
             (' (%s)' % ' '.join(hit['args'] + ['%s=%s' % kv for kv in sorted(hit.get('env', {}).items())])
              if hit.get('args') or hit.get('env') else '') if same else ' (report this: %s)' % got))
+        if same:
+            print(speed_line(hit))
     else:
         print('PATCHED: your snapshot is not byte-identical to the one we verified, but every patch site')
         print('held the original bytes, so the same patch applied. To prove it for YOUR snapshot, record')
         print('an RZX in Fuse (docs/RECORDING_CHECKLIST.md) and run:')
         print('    python nexclash.py verify %s --rzx YOUR.rzx' % z80)
+        print(speed_line({}))
     if known and not getattr(a, 'allow_60hz', False) and not same:
         return 1
     from nexclash import nxcout                 # GAME.nxc (nexclash/nxcout.py); the .nex files only with --nex
@@ -398,7 +409,8 @@ def contribution_pair(report):
     return list(read_report_artifacts(report, Path(report).read_bytes()))
 
 
-GENERATED_VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json')
+GENERATED_VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md') + tuple(
+    'docs/%s/%s.md' % (d, c) for d in ('status', 'checksums') for c in ('0-9',) + tuple('abcdefghijklmnopqrstuvwxyz'))      # nexclash/records.py VIEW_FILES
 
 
 def drop_generated_views(files):

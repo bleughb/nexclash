@@ -5,6 +5,9 @@ Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve
 ## Next session
 Stage: B2 PASS again (2026-12-23), beta. The build that passed first showed some changes of view half made for one frame (Results, "A change of view"); the copy and the swap now keep off the beam. Inputs: mercenary.z80 sha256 b92e4408d791, mercenary.rzx sha256 c6b4314da6ef. Next: a board test of the default build and of its two options (never run on a board); SD save (parked, Build).
 
+## New features
+- New feature: Full speed, no wait for the original pace (option)
+
 ## Snapshot and start (0b)
 48K; PC 45030 (0xAFE6); IM 2, EI, I = 0x98; up to 24 bytes below the interrupted SP; border 0. Plain: mercenary.nex: tail at 0x5CF8 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (25 bytes the game reads there, first 0x5B02); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 
@@ -91,6 +94,7 @@ Stage: B2 PASS again (2026-12-23), beta. The build that passed first showed some
 - Look moment 4: turned away: the road dark white and the craft's edge grey in the same places, nothing left of the last view; the message line is further on than in the original (it shows STATUS REPORT, the original's is still empty).
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: lesson.publication-raster-phase already says it; nothing new for the shared lesson] failed: the lesson was there and no test asked for its phase sweep (now beam_cases): a hook that changes two layers, a 28 MHz ULA copy and a Layer 2 swap, was called atomic because the swap is one register; the frame between them showed half of each. Memory compares, layer compares at the end of the hook and pictures taken by pass cannot see it: only the time of each write against the beam can.
 - [local: one more way to do what lesson.publication-raster-phase asks, for a view shown on two layers] worked: no waiting for the frame's edge: swap first and copy ahead of the beam, or copy behind the beam and swap below the view; only 89 of 312 lines need a wait, and the pace window takes it off its pad (pace unchanged).
 - [none: the survey ran as designed; three checks timed out waiting (540 s each) while the second survey ran, no attempt counted] failed: none

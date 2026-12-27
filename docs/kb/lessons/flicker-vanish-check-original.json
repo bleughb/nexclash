@@ -14,6 +14,12 @@
    "text": "Stormlord 1.1 (JNext, level 4, both looks): 30 and 35 vanished-figure flags, every other frame; the frame's end fell between a row's clear and its plot, the original's own erase-then-draw window; each flagged frame's picture shows the figure (lit pixels in its box unchanged).",
    "quote": "the frame's end: on level 4 that fell between a row's clear and its plot every update (30 and 35 flags), the",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "A player's report of glitches on a status picture: every frame of build and original compared, the same one-frame marks as often in both. The game repaints its cells in two steps, 300 T apart, wherever the beam is. Cure: the final value at the first step, no beam timing needed.",
+   "quote": "were caught at the same rate in the original, before anything was changed",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

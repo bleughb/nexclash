@@ -46,7 +46,7 @@
   "tail": "FAILED: 48K block is too short (19223 bytes)",
   "boot": "not run"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/zombie_calavera_prologue.json)",
  "routines": [
   {
    "routine": 57435,

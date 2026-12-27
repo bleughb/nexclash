@@ -1,4 +1,4 @@
-; Rainbow Islands (128K), the sky fix rework (engine rainbow_z80n_sky, games/rainbow_islands.md "Rework (opt-in)"):
+; Rainbow Islands (128K), the sky fix rework (engine rainbow_z80n_sky, games/rainbow_z80n.md "Rework (opt-in)"):
 ; the loading screen stub of the published .nxc only. The sky code itself is built by nexclash/rainbow_z80n_sky.py
 ; (sky_code); the hooks are Dean's asm/rainbow_z80n_hooks.asm, unchanged. Profile: docs/profiles/rainbow_z80n_sky.json.
         DEVICE ZXSPECTRUMNEXT

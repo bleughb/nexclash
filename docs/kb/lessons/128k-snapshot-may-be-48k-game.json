@@ -4,7 +4,7 @@
  "claim": "SUCCESS (triage): a snapshot labelled 128K may hold a 48K game; decide by counting 7FFD writes, AY writes and ROM fetches over the recording. Generic verify refuses 128K: the engine brings its own verify.",
  "evidence": [
   {
-   "game": "games/everyones_a_wally.md",
+   "game": "games/everyones_a_wally_updated.md",
    "text": "128K snapshot (7FFD=0x10: ROM1, bank 0) of a 48K game: never writes 7FFD, beeper only, never reads the ROM.",
    "quote": "Never writes 7FFD, beeper only, never reads the ROM.",
    "shown_on": "analysis"
