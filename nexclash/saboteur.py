@@ -387,12 +387,14 @@ def build(z80, out, name, say=print):
 
 # ---- the verifier: what the screen must show, from the game's own maps ---------------------------------------------------------
 
-FAST = 6.5                      # 28 MHz over 3.5 with the memory's waits, the slower core's
+FAST = 6.75                     # 28 MHz over 3.5 with the memory's waits, the slower core's (the hook's KFAST / 16)
 STACK_MAX = 64                  # not-address: bytes below the game's SP nothing lives in
 AREA = (slice(8, 8 + 8 * ROWS), slice(8, 8 + 8 * COLS))         # lines and dots of the play area on the screen
 SCRATCH = frozenset(range(ENTRY - 10, ENTRY)) | {S('local.mirror.read') + 19}     # the compositor's cell in hand; its mirror's own operand
 TEXT_CELLS = ((2, 7, 15), (4, 5, 20))   # row, column, cells of the end's two lines, in the maps
 MOST_SPRITES = 64               # not-address: a half
+MANY = 170                      # not-address: marked cells from which the compositor runs at the game's clock (the hook's MANY)
+OWE_MOST = 3 * 312 * 224        # not-address: T of work the hook carries over at most (its OWEMOST lines)
 
 
 def figure_layers(v):
@@ -574,6 +576,7 @@ class Checker:
         self.states, self.collect, self.frame = [], collect, 0
         self.last = self.screen = None
         self.away, self.busy = 0, False
+        self.ahead = 0              # T the passes so far ran over the original's time: what a later pass may make up
         self.on_screen = _screen_bytes()
 
     def fail(self, k, info=()):
@@ -620,7 +623,9 @@ class Checker:
                 return None
             if p == ENTRY:                      # the compositor itself: plain Z80 code at the game's own clock
                 back = m[r[12]] | m[r[12] + 1] << 8
-                if nx.nr.get(7, 0) & 3 != self.speed or nx.slots != {0: 0xFF, 1: 0xFF}:
+                # behind a pass's hook it runs at 28 MHz unless very many cells are marked; at a room change as the game runs it
+                many = sum(m[S('local.map.dirty') + i] for i in range(CELLS)) >= MANY
+                if nx.nr.get(7, 0) & 3 != (3 if pc == CALL2 and not many else self.speed) or nx.slots != {0: 0xFF, 1: 0xFF}:
                     return 'the compositor does not run as the game runs it'
                 m2, r2 = quick_run(m, r, ENTRY, back)
                 m[:], r[:] = m2, r2
@@ -683,8 +688,12 @@ class Checker:
             d[a:a + len(new)] = False
         d[ro[12] - STACK_MAX:ro[12]] = False
         d[list(SCRATCH)] = False
-        if pc == CALL2 and took < t / (1 << self.speed) - 2 * LINE_T:
-            self.fail('quicker than the original', (name, int(took), t, self.speed))
+        # a pass whose work outlasts the figures' time is slower; later passes may take that much off their wait, no more
+        if pc == CALL2:
+            want = t / (1 << self.speed)
+            if took < want - self.ahead - 10 * LINE_T:      # a line at 28 MHz is over six of the game's
+                self.fail('quicker than the original', (name, int(took), t, self.speed, int(self.ahead)))
+            self.ahead = min(OWE_MOST, max(0, self.ahead + took - want))
         c['T original'] += t
         c['T build'] += took
         if pc in (CALL1, CALL2):
@@ -704,6 +713,7 @@ class Checker:
         if pc == STAMP:
             return
         if pc in (CALL1, MENU, WON):
+            self.ahead = 0
             self.screen = self.last = None
             if have.any():
                 self.fail('figures left on show behind a cleared screen', (name,))
@@ -897,6 +907,7 @@ NEGATIVES = (('the figures are not made', dict(poke={'neg_rec': b'\0\0\0'})),
              ('sprites of the pass before stay', dict(poke={('neg_off', 5): b'\0\0\0', ('neg_off', 8): b'\xc9'})),
              ('eight lines too high', dict(poke={'neg_y': b'\xaf\0\0'})),
              ('the figures\' time not given back', dict(poke={'neg_time': b'\0\0'})),
+             ('work taken from the wait that was never done', dict(poke={'neg_debt': b'\x11\xff\0\0'})),
              ('dog and guard on the first pass of a room', dict(poke={'neg_first': b'\0'})),
              ('IX not the original\'s', dict(poke={'neg_ix': b'\0\0\0\0'})),
              ('things thrown left out', dict(poke={'neg_thrown': b'\0\0\0'})),

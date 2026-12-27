@@ -39,7 +39,8 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - What is in front: the foreground map 0x6F86 cuts every figure cell by cell with its own mask; where the background's code is 0xFF the original leaves the ninja's layer out, and so does the build; on a room's first pass the original leaves dog and guard out (operand 0xB1FA), and so does the build. The end's two lines of text cut the figures as in the original.
 - A covered part takes its outline and inside with it: a dot of 2 or 3 beside a covered dot of the figure shows only when it touches a body dot that is on show (8 neighbours). The covered dots that count: the body's, and those beside an outline dot that touches no body dot. Before, 3,186 of 8,526 passes (16,736 frames, 95 of 135 rooms) showed such dots: the ninja's hidden feet left two dashes on the sea bed. The hook trims a tile only where scenery stands before the figure's cells, from two planes a tile with one dot more on every side (128 bytes a tile, pages 38-47: 72 KB more); the lists moved to page 27.
 - Tiles go to the half of the pattern memory that is not on show; the 64 sprites change in one run, below the play area when the time allows. At most 26 at once in the recording, 41 possible.
-- Time: a figure's cell takes 2,030 to 3,053 T of the compositor (measured cell by cell); each picture's list holds its sum, and what the hook does not use is waited out on the video line: 1.018 of the original's time over the recording (1.005 before the trim of covered parts), 1.153 in the slowest pass at the slower core's memory speed.
+- Time: the compositor runs at 28 MHz behind the pass's hook (170 or more marked cells: at the game's clock, it would take over a frame). The hook counts its video lines, takes them 6.75 times (108 sixteenths, measured on the emulator), adds the figures' cells (2,030 to 3,053 T each, in the picture's list) and waits that out. Work that outlasts it is taken from later waits (at most 3 frames). Over the recording 1.006 of the original's time.
+- Speed before this: emulator ratio 0.945. The simulator's 0.98 and 1.018 were long averages; the start is the covered part (boat, pier), where trimming outlasted the figures' time on every pass, at 28 MHz with its read waits (about 1.8 times the simulator's T). The emulator now: 1.01 over 200 passes (keys 8, 0), worst 20 passes 0.97.
 - The guard's shot (0xA4BE: a line XORed on the screen) stays on the ULA; it is behind the sprites where it touches one.
 
 ## Look
@@ -54,8 +55,9 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 ## Pace
 - Pace start: 86-100:P; 138-152:S; 209-223:8
 - Pace keys: 8,0
-- Pace pass: B148
-- The main loop has no HALT: it runs as fast as the compositor lets it; the hook's time above is its pace (0.982 worked out from the recording).
+- Pace pass: BA44
+- The main loop has no HALT: it runs as fast as the compositor lets it; the hook's time above is its pace.
+- The pass counted is 0xBA44, the return from the compositor's call: 0xB148 is called from inside the hook now, where nothing can be compared.
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0xB148: figure plotter. Evidence: 0xB29C LD (DE),A
@@ -96,6 +98,8 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 
 - [local: cut by front scenery took the body only] failed: the outline is baked into the pictures, so a dot-for-dot cut left the outline of covered parts standing; model and hook cut alike and agreed. The verify now asks the rule itself (a dot beside a covered body dot needs a body dot on show), with its own planted fault.
 
+- [local: hook work behind a sprite build that has no HALT] failed: the figures' own time was all the hook had; cutting covered figures outlasted it at the start (emulator 0.945, simulator average 1.018). worked: run the displaced compositor at 28 MHz and give back its time by counted video lines: room to spare, no per-cell model of it.
+
 ## Friction
 - reuse: [none: no reusable gap seen]
 - retries: [local: form of the notes] the A0 check stopped twice on template text still standing (once `<machine, PC, IM, SP, ...>`, once `Routine <none yet>`); no attempt lost to the toolkit after that
@@ -115,3 +119,4 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - 2026-12-20 stage B1 (hooks, engine, both .nex boot; auto --quick 2000 PASSED).
 - 2026-12-27 rebuilt on the current rules: ready-made paintable pictures, foreground cut, outline as data, time given back; 16 planted faults.
 - 2026-12-28 outline and inside of covered parts off (look fault at the start, in the water); 17 planted faults.
+- 2026-12-28 speed: compositor at 28 MHz with its time counted by video lines, overrun carried; 18 planted faults.

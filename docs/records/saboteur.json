@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 10,
-  "note": "auto: at every patched place the original against the build from the same state (registers, all RAM, bare scenery, CPU speed, time); the sprite layer dot for dot against the game's cell maps, and these against the original's own screen; no figure for a pass without its sprite, none left where the original's screen no longer shows it; outline and inside of covered parts off; unit cases for every picture both ways round; 17 planted faults"
+  "note": "auto: at every patched place the original against the build from the same state (registers, all RAM, bare scenery, CPU speed, time); the sprite layer dot for dot against the game's cell maps, and these against the original's own screen; no figure for a pass without its sprite, none left where the original's screen no longer shows it; outline and inside of covered parts off; unit cases for every picture both ways round; 18 planted faults"
  },
  "outputs": {
   "plain": {
@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "saboteur_sprites.nex",
-   "md5": "ee83bf24ebb253cca0387003122aa46c"
+   "md5": "77f19a15cf72f96b2953808b870c0c70"
   }
  },
  "repro": [],
@@ -81,7 +81,7 @@
     "games/saboteur.md#pace"
    ],
    "coverage": "the recording, one pass in eight",
-   "result": "the main loop has no HALT; the patched places take 1.018 of the original's time"
+   "result": "the main loop has no HALT; the patched places take 1.006 of the original's time"
   },
   "dependencies": {
    "evidence": [
@@ -97,7 +97,7 @@
  "built_from": {
   "sources": "81a8b66dc58c234b",
   "outputs": {
-   "sprites": "ee83bf24ebb253cca0387003122aa46c"
+   "sprites": "77f19a15cf72f96b2953808b870c0c70"
   }
  }
 }

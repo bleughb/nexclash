@@ -23,6 +23,9 @@ SPR_ON  EQU 0x01                                ; not-address: NextReg 0x15: spr
 BELOW   EQU 144                                 ; not-address: first line below the play area
 LATEST  EQU 300                                 ; not-address: last line at which the change is done before the beam is back
 LINES   EQU 312                                 ; not-address: lines of a 48K frame
+OWEMOST EQU 3 * LINES                           ; not-address: lines of work that may stand open at most
+KFAST   EQU 108                                 ; not-address: sixteenths: the compositor's time at the game's clock over its time at 28 MHz
+MANY    EQU 170                                 ; not-address: marked cells from which it runs at the game's clock (at 28 MHz over a frame: lines lost)
 EXPAND  EQU 0x1800                              ; not-address: 4 x 256: two dots' mask of a line of eight, pair by pair
 HLIST   EQU 0x1C00                              ; not-address: 64 x 5 attribute bytes
 BUF     EQU 0x1D40                              ; not-address: a tile that is cut
@@ -53,6 +56,10 @@ v_won:  ld hl,0                                 ; operand: the game's own
 hide:   nextreg 0x50,PG_HOOK
 neg_hide: nextreg 0x15,0x00
         call h_none
+        push hl
+        ld hl,0
+        ld (v_debt),hl                          ; a new screen: nothing open
+        pop hl
         nextreg 0x50,0xFF
         ret
 ; ---- the player is stamped: his picture and place, before a room's own code changes them
@@ -65,7 +72,13 @@ e_stamp: nextreg 0x50,PG_HOOK
         ld hl,SITE_LOCAL_MAP_LAYER2
         ret
 ; ---- each pass: the scenery, then the figures
-e_comp: call SITE_LOCAL_COMPOSE_ENTRY
+e_comp: nextreg 0x50,PG_HOOK
+        ld (v_sp),sp
+        ld sp,HSTACK
+        call h_open
+        ld sp,(v_sp)
+        nextreg 0x50,0xFF
+        call SITE_LOCAL_COMPOSE_ENTRY
         nextreg 0x50,PG_HOOK
         ld (v_sp),sp
         ld sp,HSTACK
@@ -103,18 +116,76 @@ h_none: push hl                                 ; no figure is on show; AF is th
         pop hl
         ret
 
+; before the compositor: 28 MHz (the game's speed where so many cells are marked that it would take over a frame), and the
+; video line it starts on
+h_open: push af
+        push bc
+        push de
+        push hl
+        HLIB_SPEED_IN_ABC v_speed
+        ld hl,SITE_LOCAL_MAP_DIRTY
+        ld a,-MANY                              ; a cell's mark is 0 or 1: carry at the MANYth
+        ld b,CELLS / 2
+        ld c,KFAST
+.c:     add a,(hl)
+        jr c,.many
+        inc hl
+        add a,(hl)
+        jr c,.many
+        inc hl
+        djnz .c
+        ld a,(v_speed)                          ; a game already at 28 MHz: the line count is its own time
+        cp 3
+        jr nz,.set
+        ld c,16 << 3                            ; (the sum is divided by 8 below, as the game runs)
+        jr .set
+.many:  ld a,(v_speed)
+        nextreg 0x07,a
+        ld c,16                                 ; not-address: sixteenths: its own time, times 2 a step of the game's clock
+        or a
+        jr z,.set
+        ld b,a
+.d:     sla c
+        djnz .d
+.set:   ld a,c
+        ld (v_k16),a
+        call rline
+        ld (v_last),hl
+        ld hl,0
+        ld (v_gone),hl
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+
 h_comp: push af
         push bc
         push de
         push hl
         push iy
         push ix
-        HLIB_SPEED_IN_ABC v_speed
-        call rline
-        ld (v_last),hl
-        ld hl,0
-        ld (v_gone),hl
+        call tick                               ; the compositor's lines
+        ld hl,(v_gone)
+        nextreg 0x07,3
+        ld (v_comp),hl
         call gather
+        ld a,(v_k16)                            ; v_time += compositor's lines x K: its time at the game's clock, in sixteenths
+        ld e,a
+        ld a,(v_comp)
+        ld d,a
+        mul d,e
+        ld hl,(v_time)
+        add hl,de
+        ld a,(v_comp + 1)
+        ld d,a
+        ld a,(v_k16)
+        ld e,a
+        mul d,e
+        ld a,h
+        add a,e
+        ld h,a
+        ld (v_time),hl
         ld hl,SITE_LOCAL_MAP_FG
         ld (v_fg),hl
         call draw
@@ -125,6 +196,23 @@ h_comp: push af
 .s:     srl h
         rr l
         djnz .s
+        ; the hook's own work can be longer than the figures' time (a covered figure is trimmed): what it ran over is taken from
+        ; the next passes' waits, with one line a pass for the entry itself
+.neg_debt: ld de,(v_debt)
+        ld a,8                                  ; the entry and the count of the marks: about 8 lines
+        add de,a
+        or a
+        sbc hl,de
+        ld de,0
+        jr nc,.paid
+        xor a                                   ; not all paid: -HL lines stay open
+        sub l
+        ld e,a
+        sbc a,a
+        sub h
+        ld d,a
+        ld hl,0
+.paid:  ld (v_debt),de
         ld (v_lines),hl
 .beam:  call tick                               ; HL = the line now
         ld de,-BELOW
@@ -139,6 +227,21 @@ h_comp: push af
 .rest:  call tick
         call over
 .neg_time: jr c,.rest
+        ld hl,(v_gone)                          ; how far past the time: open for the next pass
+        ld de,(v_lines)
+        or a
+        sbc hl,de
+        jr c,.kept
+        ld de,(v_debt)
+        add hl,de
+        ld de,OWEMOST
+        or a
+        sbc hl,de
+        add hl,de                               ; carry: under the most
+        jr c,.low
+        ex de,hl
+.low:   ld (v_debt),hl
+.kept:
         HLIB_SPEED_OUT_A v_speed
         pop ix
         ld a,(v_turned)                         ; the original's mirror leaves its table in IX
@@ -1238,6 +1341,9 @@ v_turned: db 0
 v_last: dw 0
 v_gone: dw 0
 v_time: dw 0
+v_comp: dw 0                                    ; lines the compositor took
+v_k16:  db 0                                    ; what one of them is at the game's clock, sixteenths
+v_debt: dw 0                                    ; lines of work not yet taken from a wait
 v_lines: dw 0
 v_fg:   dw 0
 v_want: dw 0
@@ -1309,6 +1415,7 @@ code_end:
         ASSERT FGMAP + CELLS + 2 * FGSIDE <= SLOT1
 ; places the broken builds of the tests write to
 neg_beam EQU h_comp.neg_beam
+neg_debt EQU h_comp.neg_debt
 neg_time EQU h_comp.neg_time
 neg_ix EQU h_comp.neg_ix
 neg_text EQU h_text.neg_text
