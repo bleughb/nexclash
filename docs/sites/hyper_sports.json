@@ -1,0 +1,758 @@
+{
+ "game": "hyper_sports",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.swim.draw",
+   "addr": "0xB7FF",
+   "bytes": "d5cd0fb85e",
+   "mask": "ffffffffff",
+   "note": "swimmer frame: A = frame, DE = screen y/x; looks up the frame record (graphic, C bytes, B rows) and JPs local.block.copy (via JP table 0xB0C4, callers 0x8CC5, 0x8F86)"
+  },
+  {
+   "name": "local.swim.jp",
+   "addr": "0xB80C",
+   "bytes": "c38ab387",
+   "mask": "ffffffff",
+   "note": "JP local.block.copy at the end of local.swim.draw (then its frame lookup 0xB80F): graphic HL, C bytes x B rows, screen line D / x E; the swimmer hook site (3 bytes)"
+  },
+  {
+   "name": "local.swimret.lane",
+   "addr": "0x8CC5",
+   "bytes": "c13a0cfe",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table 0xB0C4) of local.swim.draw in the swimmer loop: one swimmer a lane, lane line D = 64/96/128/160"
+  },
+  {
+   "name": "local.block.copy",
+   "addr": "0xB38A",
+   "bytes": "e5cd5bb6",
+   "mask": "ffffffff",
+   "note": "overwrite block copy: graphic HL, C bytes x B rows, to the screen place DE (local.screen.addr): the swimmer blocks, paper bytes included"
+  },
+  {
+   "name": "local.screen.addr",
+   "addr": "0xB65B",
+   "bytes": "7ae6c0cb",
+   "mask": "ffffffff",
+   "note": "D = pixel line, E = x pixel -> HL screen address (shared by every plotter)"
+  },
+  {
+   "name": "local.skeet.object",
+   "addr": "0xB51C",
+   "bytes": "dd4e04dd4605",
+   "mask": "ffffffffffff",
+   "note": "skeet object IX: erase at the old place, draw at the new, each through the XOR plotter; operands 0xB566-0xB58F self-modified (no patch there)"
+  },
+  {
+   "name": "local.skeet.erase_call",
+   "addr": "0xB56F",
+   "bytes": "cd9eb5dd",
+   "mask": "ffffffff",
+   "note": "CALL local.skeet.xor8: the erase half (old place)"
+  },
+  {
+   "name": "local.skeet.draw_call",
+   "addr": "0xB592",
+   "bytes": "cd9eb5dd",
+   "mask": "ffffffff",
+   "note": "CALL local.skeet.xor8: the draw half (new place)"
+  },
+  {
+   "name": "local.skeet.xor8",
+   "addr": "0xB59E",
+   "bytes": "06081aae",
+   "mask": "ffffffff",
+   "note": "XOR plotter 2 bytes x 8 rows, graphic DE, screen HL; its DJNZ returns to 0xB5A0 (no hook over 0xB59E-0xB5A0)"
+  },
+  {
+   "name": "local.skeet.xor16",
+   "addr": "0xB5C1",
+   "bytes": "06101aae",
+   "mask": "ffffffff",
+   "note": "XOR plotter 3 bytes x 16 rows, graphic DE, screen HL; DJNZ back to 0xB5C3"
+  },
+  {
+   "name": "local.skeet.plotters",
+   "addr": "0xBD65",
+   "kind": "data",
+   "bytes": "9eb5c1b5",
+   "mask": "ffffffff",
+   "note": "the XOR plotter addresses (local.skeet.xor8, local.skeet.xor16) that 0xB63A / 0xB63E copy into the CALL operands of local.skeet.erase_call / draw_call before every skeet object (the skeet hook site: the table points at the hooks)"
+  },
+  {
+   "name": "local.arch.draw",
+   "addr": "0xB6D0",
+   "bytes": "e5cd5bb6",
+   "mask": "ffffffff",
+   "note": "OR block: graphic DE, B bytes x C rows at screen y/x HL (archery figures; callers 0x9D05, 0x9BBD, 0xBB8C)"
+  },
+  {
+   "name": "local.arch.erase",
+   "addr": "0xB6E7",
+   "bytes": "e5cd5bb6",
+   "mask": "ffffffff",
+   "note": "AND-NOT block, the same layout, called before local.arch.draw"
+  },
+  {
+   "name": "local.archret.big_erase",
+   "addr": "0xBB65",
+   "bytes": "3a54bb87",
+   "mask": "ffffffff",
+   "note": "return of the CALL local.arch.erase of the 3 x 40 figure (figure 0)"
+  },
+  {
+   "name": "local.archret.big_draw",
+   "addr": "0xBB8C",
+   "bytes": "f13d3254",
+   "mask": "ffffffff",
+   "note": "return of the CALL local.arch.draw of the 3 x 40 figure (figure 0)"
+  },
+  {
+   "name": "local.archret.small_erase",
+   "addr": "0x9CBB",
+   "bytes": "3a0afefe",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table) local.arch.erase of the 3 x 8 figure (figure 1)"
+  },
+  {
+   "name": "local.archret.small_draw",
+   "addr": "0x9D05",
+   "bytes": "afcd64b0",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table) local.arch.draw of the 3 x 8 figure (figure 1)"
+  },
+  {
+   "name": "local.archret.tall_erase",
+   "addr": "0x9DE2",
+   "bytes": "fd340bcd",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table) local.arch.erase of the 2 x up-to-40 figure (figure 2)"
+  },
+  {
+   "name": "local.archret.tall_draw",
+   "addr": "0x9BBD",
+   "bytes": "cd0fa1cd",
+   "mask": "ffffffff",
+   "note": "return address on the stack at local.arch.draw of the 2 x up-to-40 figure (figure 2; reached through 0x9D90)"
+  },
+  {
+   "name": "local.athlete.draw",
+   "addr": "0xBA22",
+   "bytes": "ed7375bd",
+   "mask": "ffffffff",
+   "note": "OR plotter from an SP stream: LD (local.athlete.sp_save),SP / LD SP,HL; graphic HL, screen DE, B rows of 4 or 6 bytes (R bit 7); no hook inside (SP is data)"
+  },
+  {
+   "name": "local.athret.a_erase",
+   "addr": "0xAAC7",
+   "bytes": "3a25feed",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table) local.athlete.erase of vault figure a (rows 24-56) (figure 12)"
+  },
+  {
+   "name": "local.athret.a_draw",
+   "addr": "0xAADD",
+   "bytes": "afed4ffd",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table) local.athlete.draw of vault figure a (figure 12)"
+  },
+  {
+   "name": "local.athret.b_erase",
+   "addr": "0xAB05",
+   "bytes": "fd5e0c16",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table) local.athlete.erase of vault figure b (32 rows) (figure 13)"
+  },
+  {
+   "name": "local.athret.b_draw",
+   "addr": "0xAB16",
+   "bytes": "fdcb0556",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table) local.athlete.draw of vault figure b (figure 13)"
+  },
+  {
+   "name": "local.athret.c_erase",
+   "addr": "0xAB2D",
+   "bytes": "fd5e0a16",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table) local.athlete.erase of vault figure c (12 rows) (figure 14)"
+  },
+  {
+   "name": "local.athret.c_draw",
+   "addr": "0xAB3E",
+   "bytes": "fdcb055e",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table) local.athlete.draw of vault figure c (figure 14)"
+  },
+  {
+   "name": "local.athret.d_erase",
+   "addr": "0x6DBA",
+   "bytes": "3a24feed",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table) local.athlete.erase of triple jump figure d (rows 32-48) (figure 15)"
+  },
+  {
+   "name": "local.athret.d_draw",
+   "addr": "0x6DD0",
+   "bytes": "afed4fc9",
+   "mask": "ffffffff",
+   "note": "return of the CALL (JP table) local.athlete.draw of triple jump figure d (figure 15)"
+  },
+  {
+   "name": "local.athlete.rbit_draw",
+   "addr": "0xBA3B",
+   "bytes": "ed5ffa48ba",
+   "mask": "ffffffffff",
+   "note": "LD A,R / JP M: R bit 7 picks 4 or 6 bytes a row in local.athlete.draw"
+  },
+  {
+   "name": "local.athlete.erase",
+   "addr": "0xBA60",
+   "bytes": "ed7375bd",
+   "mask": "ffffffff",
+   "note": "AND-NOT of the previous frame from the same SP stream layout, before local.athlete.draw"
+  },
+  {
+   "name": "local.athlete.rbit_erase",
+   "addr": "0xBA7D",
+   "bytes": "ed5ffa8cba",
+   "mask": "ffffffffff",
+   "note": "LD A,R / JP M in local.athlete.erase"
+  },
+  {
+   "name": "local.pixels.plot",
+   "addr": "0xB9B4",
+   "bytes": "fdcb056e",
+   "mask": "ffffffff",
+   "note": "60 single screen bytes from the lists 0xFF85/0xFFFD (AND-NOT then OR); LD R,A at 0xBA07; 0xBA0A path ORs 120 bytes; SP is data inside"
+  },
+  {
+   "name": "local.lift.part",
+   "addr": "0x796E",
+   "bytes": "0600c501",
+   "mask": "ffffffff",
+   "note": "masked writer into the back buffer 0x9800-0x9AFF (AND mask, OR graphic); operands 0x7972-0x7978 self-modified"
+  },
+  {
+   "name": "local.lift.copy",
+   "addr": "0x78A1",
+   "bytes": "116048cd7fb0",
+   "mask": "ffffffffffff",
+   "note": "copies the 8 x 96 back buffer to the screen at 0x4860 by an SP stream (callers 0x752E, 0x7B37); SP is data inside"
+  },
+  {
+   "name": "local.lift.clear",
+   "addr": "0x788C",
+   "bytes": "ed73f67d",
+   "mask": "ffffffff",
+   "note": "clears the back buffer by PUSH (SP is data inside)"
+  },
+  {
+   "name": "local.text.char",
+   "addr": "0xB1BC",
+   "bytes": "06081a0077",
+   "mask": "ffffff00ff",
+   "note": "character printer, 8 bytes a cell; 0xB1BF self-modified (mask 00)"
+  },
+  {
+   "name": "local.track.marks",
+   "addr": "0xB8FA",
+   "bytes": "fdcb056e",
+   "mask": "ffffffff",
+   "note": "track marks scroller (scenery, unchanged)"
+  },
+  {
+   "name": "local.track.rbit",
+   "addr": "0xB928",
+   "bytes": "ed5ff230b9",
+   "mask": "ffffffffff",
+   "note": "LD A,R / JP P in local.track.marks"
+  },
+  {
+   "name": "local.rng",
+   "addr": "0xB504",
+   "bytes": "2104fe4e",
+   "mask": "ffffffff",
+   "note": "random number generator (not a plotter)"
+  },
+  {
+   "name": "local.pool.scroll",
+   "addr": "0x9478",
+   "bytes": "b0d13e08",
+   "mask": "ffffffff",
+   "note": "pool lines scroller (scenery, unchanged)"
+  },
+  {
+   "name": "local.pool.clear",
+   "addr": "0x9179",
+   "bytes": "328291cd",
+   "mask": "ffffffff",
+   "note": "clears a 2-byte column, 32 rows (swimming, unchanged)"
+  },
+  {
+   "name": "local.attr.ink",
+   "addr": "0x87A0",
+   "bytes": "7c0f0f0f",
+   "mask": "ffffffff",
+   "note": "attribute writer, keeps paper/bright, sets ink C (skeet, unchanged)"
+  },
+  {
+   "name": "local.attr.show",
+   "addr": "0xB47C",
+   "bytes": "210098110058",
+   "mask": "ffffffffffff",
+   "note": "copies the colour screen kept at 0x9800 to 0x5800 (768 bytes, JP table 0xB097): a new screen at every event start, menu and title (frames 35, 410, 3279, 7609, 10818, 18312, 23380 of the recording); the hide-all hook site (3 bytes)"
+  },
+  {
+   "name": "local.attr.cycler",
+   "addr": "0xD222",
+   "bytes": "21805801",
+   "mask": "ffffffff",
+   "note": "bright-ink cycler over 0x5880-0x5AFF (effect, unchanged)"
+  },
+  {
+   "name": "local.im2.handler",
+   "addr": "0xFEFE",
+   "bytes": "f3f5d9cd",
+   "mask": "ffffffff",
+   "note": "IM 2 handler (I = 0xFD): reads the interrupted IX/IY, 16 bytes of stack"
+  },
+  {
+   "name": "local.rset.a",
+   "addr": "0xAAB4",
+   "bytes": "ed4fed5b",
+   "mask": "ffffffff",
+   "note": "LD R,A in the vault code (R as a flag)"
+  },
+  {
+   "name": "local.rset.b",
+   "addr": "0xAACA",
+   "bytes": "ed4fed5b",
+   "mask": "ffffffff",
+   "note": "LD R,A in the vault code"
+  },
+  {
+   "name": "local.rset.c",
+   "addr": "0xAADE",
+   "bytes": "ed4ffdcb",
+   "mask": "ffffffff",
+   "note": "LD R,A in the vault code"
+  },
+  {
+   "name": "local.rset.d",
+   "addr": "0xB90D",
+   "bytes": "ed4f0604",
+   "mask": "ffffffff",
+   "note": "LD R,A in local.track.marks"
+  },
+  {
+   "name": "local.rset.e",
+   "addr": "0xB93C",
+   "bytes": "ed4fc94f",
+   "mask": "ffffffff",
+   "note": "LD R,A in local.track.marks"
+  },
+  {
+   "name": "local.rset.f",
+   "addr": "0xBA07",
+   "bytes": "ed4fc9ed",
+   "mask": "ffffffff",
+   "note": "LD R,A at the end of local.pixels.plot"
+  },
+  {
+   "name": "local.rset.g",
+   "addr": "0x6DBD",
+   "bytes": "ed4fed5b",
+   "mask": "ffffffff",
+   "note": "LD R,A in the triple jump code"
+  },
+  {
+   "name": "local.swim.table",
+   "addr": "0x958C",
+   "kind": "data",
+   "bytes": "90cb0210b0cb0210",
+   "mask": "ffffffffffffffff",
+   "note": "swimmer frame records (graphic, C, B) indexed by A*4"
+  },
+  {
+   "name": "local.athlete.sp_save",
+   "kind": "value",
+   "value": "0xBD75",
+   "note": "SP save of local.athlete.draw/erase and local.pixels.plot"
+  },
+  {
+   "name": "local.lift.sp_save",
+   "kind": "value",
+   "value": "0x7DF6",
+   "note": "SP save of local.lift.copy/clear"
+  },
+  {
+   "name": "local.lift.screen",
+   "kind": "value",
+   "value": "0x4860",
+   "note": "LD DE operand of local.lift.copy: D = line 72, E = x 96 (the weightlifter's place on the screen)"
+  },
+  {
+   "name": "local.attr.save",
+   "kind": "value",
+   "value": "0x9800",
+   "note": "LD HL operand of local.attr.show: the colour screen kept in the shared scratch 0x9800"
+  },
+  {
+   "name": "local.lift.buffer",
+   "kind": "value",
+   "value": "0x9800",
+   "note": "weightlifter back buffer 0x9800-0x9AFF, 8 bytes x 96 rows"
+  },
+  {
+   "name": "local.lift.records",
+   "kind": "value",
+   "value": "0xFF14",
+   "note": "weightlifter part records, 3 bytes each (13 parts)"
+  },
+  {
+   "name": "local.pixels.list_a",
+   "kind": "value",
+   "value": "0xFF85",
+   "note": "pixel object screen addresses, buffer A"
+  },
+  {
+   "name": "local.pixels.list_b",
+   "kind": "value",
+   "value": "0xFFFD",
+   "note": "pixel object screen addresses, buffer B"
+  },
+  {
+   "name": "local.jp.swim",
+   "addr": "0xB0C4",
+   "bytes": "c3ffb7",
+   "mask": "ffffff",
+   "note": "JP table entry"
+  },
+  {
+   "name": "local.jp.or",
+   "addr": "0xB0F7",
+   "bytes": "c322ba",
+   "mask": "ffffff",
+   "note": "JP table entry"
+  },
+  {
+   "name": "local.jp.copy",
+   "addr": "0xB088",
+   "bytes": "c38ab3",
+   "mask": "ffffff",
+   "note": "JP table entry"
+  },
+  {
+   "name": "local.jp.block_or",
+   "addr": "0xB0AC",
+   "bytes": "c3d0b6",
+   "mask": "ffffff",
+   "note": "JP table entry"
+  },
+  {
+   "name": "local.jp.block_erase",
+   "addr": "0xB0AF",
+   "bytes": "c3e7b6",
+   "mask": "ffffff",
+   "note": "JP table entry"
+  },
+  {
+   "name": "local.call.swim",
+   "addr": "0x8CC2",
+   "bytes": "cdc4b0",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: swimmer of a lane"
+  },
+  {
+   "name": "local.call.arrow",
+   "addr": "0x9D02",
+   "bytes": "cdacb0",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: arrow draw"
+  },
+  {
+   "name": "local.call.arrow_erase",
+   "addr": "0x9CB8",
+   "bytes": "cdafb0",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: arrow erase"
+  },
+  {
+   "name": "local.call.target",
+   "addr": "0x9DF8",
+   "bytes": "c3acb0",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: target draw (JP)"
+  },
+  {
+   "name": "local.call.target_erase",
+   "addr": "0x9DDF",
+   "bytes": "cdafb0",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: target erase"
+  },
+  {
+   "name": "local.call.walker",
+   "addr": "0xBB89",
+   "bytes": "cdd0b6",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: jumping athlete between events, inside the IM 2 handler"
+  },
+  {
+   "name": "local.call.jump",
+   "addr": "0x6DCD",
+   "bytes": "cdf7b0",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: triple jumper"
+  },
+  {
+   "name": "local.call.vault",
+   "addr": "0xAADA",
+   "bytes": "cdf7b0",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: vaulter"
+  },
+  {
+   "name": "local.call.horse",
+   "addr": "0xAB13",
+   "bytes": "cdf7b0",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: vaulting horse"
+  },
+  {
+   "name": "local.call.board",
+   "addr": "0xAB3B",
+   "bytes": "cdf7b0",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: springboard"
+  },
+  {
+   "name": "local.call.horse2",
+   "addr": "0xAD00",
+   "bytes": "cd52ad",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: horse scrolled out on the left: A bytes a row"
+  },
+  {
+   "name": "local.call.judge",
+   "addr": "0x6F47",
+   "bytes": "c3726f",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: triple jump judge: A bytes a row (JP)"
+  },
+  {
+   "name": "local.call.crawl",
+   "addr": "0x6856",
+   "bytes": "c388b0",
+   "mask": "ffffff",
+   "note": "the one place that draws or erases this figure: sand measurer (JP)"
+  },
+  {
+   "name": "local.horse2.copy",
+   "addr": "0xAD52",
+   "bytes": "11",
+   "mask": "ff",
+   "note": "clipped block copy; its LD DE operand is the graphic, written by the game"
+  },
+  {
+   "name": "local.judge.copy",
+   "addr": "0x6F72",
+   "bytes": "11",
+   "mask": "ff",
+   "note": "clipped block copy; its LD DE operand is the graphic, written by the game"
+  },
+  {
+   "name": "local.skeet.graphic",
+   "addr": "0xB58F",
+   "bytes": "11",
+   "mask": "ff",
+   "note": "LD DE,nn before the draw: the object's graphic (operand written each time)"
+  },
+  {
+   "name": "local.skeet.screen",
+   "addr": "0xB58C",
+   "bytes": "21",
+   "mask": "ff",
+   "note": "LD HL,nn before the draw: the object's screen address (operand written each time)"
+  },
+  {
+   "name": "local.skeet.done",
+   "addr": "0xB595",
+   "bytes": "ddcb02ae",
+   "mask": "ffffffff",
+   "note": "RES 5,(IX+2) after an object's erase and draw; bit 5 set: not drawn"
+  },
+  {
+   "name": "local.walker.draw",
+   "addr": "0xB6D0",
+   "bytes": "e5",
+   "mask": "ff",
+   "note": "block OR draw"
+  },
+  {
+   "name": "local.target.graphic",
+   "addr": "0xC9A2",
+   "bytes": "00300030",
+   "mask": "ffffffff",
+   "note": "the target's picture, 2 bytes x 40 rows"
+  },
+  {
+   "name": "local.sight.gfx",
+   "addr": "0xBD4A",
+   "bytes": "50c370c3b0c3",
+   "mask": "ffffffffffff",
+   "note": "skeet pictures by number"
+  },
+  {
+   "name": "local.gfx.run",
+   "addr": "0x72C2",
+   "bytes": "98dc38ddd8dd78de18dfb8df58e0f8e098e138e2",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "10 running frames, 4 x 40"
+  },
+  {
+   "name": "local.gfx.hop",
+   "addr": "0x72E6",
+   "bytes": "0460f460e461d462",
+   "mask": "ffffffffffffffff",
+   "note": "triple jump: 4 frames, 6 x 40"
+  },
+  {
+   "name": "local.gfx.vault",
+   "addr": "0xAF2E",
+   "bytes": "cce4a8000ce620008ce71800ace820002ceab8006ce5a800cce620001ce818006ce920000cebb800",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "10 frames: address, rows (+128: 4 bytes a row), 0"
+  },
+  {
+   "name": "local.gfx.tumble",
+   "addr": "0xAF56",
+   "bytes": "eceb6cececec6cedeced6ceeecee6cef",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "8 frames, 4 x 32"
+  },
+  {
+   "name": "local.gfx.step",
+   "addr": "0x63D4",
+   "bytes": "0001f000",
+   "mask": "ffffffff",
+   "note": "triple jump, 4 x 44"
+  },
+  {
+   "name": "local.gfx.leap",
+   "addr": "0x6484",
+   "bytes": "00007000",
+   "mask": "ffffffff",
+   "note": "triple jump, 4 x 48"
+  },
+  {
+   "name": "local.gfx.land",
+   "addr": "0x6544",
+   "bytes": "0001f000",
+   "mask": "ffffffff",
+   "note": "triple jump, 4 x 32"
+  },
+  {
+   "name": "local.gfx.fall",
+   "addr": "0xF4E4",
+   "bytes": "0000000f",
+   "mask": "ffffffff",
+   "note": "the fall, 6 x 30"
+  },
+  {
+   "name": "local.gfx.horse",
+   "addr": "0xAF1E",
+   "bytes": "98d958da18dbd8db",
+   "mask": "ffffffffffffffff",
+   "note": "4 frames, 6 x 32"
+  },
+  {
+   "name": "local.gfx.board",
+   "addr": "0xAF26",
+   "bytes": "18d878d8d8d838d9",
+   "mask": "ffffffffffffffff",
+   "note": "4 frames, 6 x 12"
+  },
+  {
+   "name": "local.gfx.judge",
+   "addr": "0x72D6",
+   "bytes": "5cfafcfa9cfb3cfc",
+   "mask": "ffffffffffffffff",
+   "note": "4 frames, 5 x 40"
+  },
+  {
+   "name": "local.gfx.measure",
+   "addr": "0x72DE",
+   "bytes": "245e9c5e145f8c5f",
+   "mask": "ffffffffffffffff",
+   "note": "4 frames, 5 x 24"
+  },
+  {
+   "name": "local.gfx.arrow",
+   "addr": "0xC9F0",
+   "bytes": "00000000",
+   "mask": "ffffffff",
+   "note": "2 graphics, 3 x 8"
+  },
+  {
+   "name": "local.gfx.jumper",
+   "addr": "0xE378",
+   "bytes": "00000000",
+   "mask": "ffffffff",
+   "note": "2 graphics, 3 x 40"
+  },
+  {
+   "name": "local.lift.parts",
+   "addr": "0x7DF0",
+   "bytes": "f4656c6603180000b466fc6603180000a2f5c2f502100000e2f512f60214000042f65af60308000072f692f602100000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "17 parts of 8 bytes: graphic, mask, bytes a row, rows"
+  },
+  {
+   "name": "local.call.landed",
+   "addr": "0xA8FF",
+   "bytes": "cd88b0",
+   "mask": "ffffff",
+   "note": "the vaulter stands after his landing, 3 x 40"
+  },
+  {
+   "name": "local.call.ready",
+   "addr": "0xAC13",
+   "bytes": "cd88b0",
+   "mask": "ffffff",
+   "note": "the vaulter stands before his run, 3 x 40"
+  },
+  {
+   "name": "local.call.setup",
+   "addr": "0xB7F3",
+   "bytes": "cdffb7",
+   "mask": "ffffff",
+   "note": "signs and standing figures of a new screen: A = number in the table HL"
+  },
+  {
+   "name": "local.gfx.ready",
+   "addr": "0xE300",
+   "bytes": "00f80003",
+   "mask": "ffffffff",
+   "note": "standing athlete, 3 x 40"
+  },
+  {
+   "name": "local.gfx.landed",
+   "addr": "0xF46C",
+   "bytes": "01f00007",
+   "mask": "ffffffff",
+   "note": "standing athlete, 3 x 40"
+  },
+  {
+   "name": "local.setup.table",
+   "addr": "0x71CE",
+   "bytes": "dcfc021028cd0210e4f903182cfa021800e30328",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "triple jump: 7 pictures of the set-up; number 4 is the standing athlete"
+  }
+ ]
+}

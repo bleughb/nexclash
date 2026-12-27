@@ -1,0 +1,128 @@
+{
+ "name": "hyper_sports",
+ "game": "Hyper Sports (48K)",
+ "doc": "hyper_sports.md",
+ "engine": "hyper_sports",
+ "reference": "hyper_sports",
+ "inputs": {
+  "snapshot": {
+   "name": "hyper_sports.z80",
+   "md5": "0e5ba414ed955a226284007a05ae3594",
+   "path": "hyper_sports/hyper_sports.z80",
+   "note": "the recording's own starting snapshot (bulk batch_005)"
+  },
+  "recordings": [
+   {
+    "name": "hyper_sports.rzx",
+    "md5": "2c73ab82f5f46565600ae2c041a612de",
+    "path": "hyper_sports/hyper_sports.rzx",
+    "role": "verify: all six events four times round (110914 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "hyper_sports"
+ ],
+ "own_modules": [
+  "hyper_sports"
+ ],
+ "data": [
+  "asm/hyper_sports_hooks.asm",
+  "docs/profiles/hyper_sports.json",
+  "docs/sites/hyper_sports.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "hyper_sports.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: the replay with registers (R included), RAM, ports and speed at every figure hook (archery draw / erase, swimmers, skeet plotters, athlete draw / erase, the weightlifter copy) and the new-screen hide-all; the sprite layer against the figures (a model) after every hook; visible colour cells; unit tests at four speeds and negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "hyper_sports.nex",
+   "md5": "b644fa4612237272e19cfae1ecd7d1f3"
+  },
+  "sprites": {
+   "file": "hyper_sports_sprites.nex",
+   "md5": "9db478fd6dd96b365ab561e77fdbd736"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Hyper Sports (48K)",
+  "engine_col": "hyper_sports (hyper_sports.md)",
+  "build": "hyper_sports_sprites.nex (the moving figures of all six events as sprites over the game's own pixels)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "Stage B3 (whole-recording verify) and a hardware round."
+ },
+ "checks": [
+  "asm2profile:hyper_sports"
+ ],
+ "techniques": [
+  {
+   "application": "hyper_sports.figures",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "the figure hooks with their expansion and fill tables in the whole alt ROM image the game never reads or runs; each figure shown as sprites at its draw",
+   "phases": []
+  },
+  {
+   "application": "hyper_sports.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original (the game reads R as a flag)",
+   "phases": []
+  },
+  {
+   "application": "hyper_sports.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back last",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/hyper_sports.md#b2-progress-session-2"
+   ],
+   "coverage": "the pace report: same keys, original against converted",
+   "result": "see games/hyper_sports.md B2 progress (session 2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/hyper_sports.md#b1-findings-whole-recording-110914-frames-nexclashpy-scan---writers"
+   ],
+   "coverage": "every plotter caller of the six events and the new-screen copy",
+   "result": "the game's pixels stay on the ULA byte for byte; the game never sees the sprites"
+  },
+  "decision": "figures as sprites over the kept pixels, set at each draw call",
+  "next_experiment": "hardware: the figures show over the events at the game's speed"
+ },
+ "results": [
+  {
+   "application": "hyper_sports.figures",
+   "check": "the sprite layer against the figures at every plotter hook and new screen",
+   "scope": "the recording",
+   "evidence": "games/hyper_sports.md#b2-progress-session-2",
+   "status": "pass",
+   "build": "9db478fd"
+  }
+ ]
+}
