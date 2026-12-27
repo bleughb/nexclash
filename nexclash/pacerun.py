@@ -786,6 +786,55 @@ def screen_note(sim, folder, who):
     return '. The screen it ended on: %s' % path
 
 
+def sat_range(pcs, gap=32):
+    """pcs: the PC at frame ends. -> (lo, hi, how many) of the stretch of code (addresses at most gap apart) they fell in
+    most, None: none."""
+    runs = []
+    for a in sorted(pcs):
+        if runs and a - runs[-1][1] <= gap:
+            runs[-1][1:] = [a, runs[-1][2] + 1]
+        else:
+            runs.append([a, a, 1])
+    return tuple(max(runs, key=lambda r: r[2])) if runs else None
+
+
+def screen_text(mem, font=None):
+    """The words on the screen in the ROM's font (or the one CHARS points at, in RAM): rows with 3 or more readable
+    characters, inverse cells too. font: the 768 bytes of characters 32-127 (None: the 48K ROM's). '' when none."""
+    if font is None:
+        try:
+            from .build import rom48
+            font = bytes(rom48()[0x3D00:0x4000])
+        except (OSError, ImportError, ValueError, SystemExit):
+            font = b''
+    fonts, chars = [font], mem[0x5C36] + 256 * mem[0x5C37] + 256
+    if 0x5C00 <= chars <= 0xFD00:
+        fonts.append(bytes(mem[chars + i] for i in range(768)))
+    glyphs = {}
+    for f in fonts:
+        for i in range(1, len(f) // 8):                        # 0 is the space
+            g = bytes(f[8 * i:8 * i + 8])
+            if any(g) and any(x != 255 for x in g):
+                glyphs.setdefault(g, chr(32 + i))
+                glyphs.setdefault(bytes(x ^ 255 for x in g), chr(32 + i))
+    out = []
+    for row in range(24):
+        a = 0x4000 + ((row & 0x18) << 8) + ((row & 7) << 5)
+        line = ''.join(glyphs.get(bytes(mem[a + col + 256 * y] for y in range(8)), ' ') for col in range(32))
+        if sum(c.isalnum() for c in line) >= 3:
+            out.append(' '.join(line.split()))
+    return ' / '.join(out)
+
+
+def where_note(sim, pcs):
+    """Where a run that did not pass sat -> words for the fault line: the code it was in at most frame ends of the last
+    quarter, and the text its screen shows where the font is readable."""
+    at = sat_range(pcs)
+    said = '. It sat in 0x%04X-0x%04X (%d of %d frame ends)' % (at[0], at[1], at[2], len(pcs)) if at else ''
+    text = screen_text(sim.memory)
+    return said + ('; the screen reads "%s"' % text[:200] if text else '; no text readable on the screen')
+
+
 def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES, shots=None):
     """The pace inputs tried before any pace or picture check: the start keys, then the held keys (None: KEYS), on the
     original snapshot and, given one, on the build, in the simulator. The pass address (at, else the candidate the original
@@ -793,7 +842,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
     after the start keys, a demo or a level intro, is not held against it), and in the last quarter. A 128K original runs
     with its paging for the pass counts (original_sim allow128); refused there, the build alone is run.
     -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot without both.
-    shots: a folder; a problem then saves and names the screen the run ended on."""
+    A problem says where the run sat (where_note()); shots: a folder; it then saves and names the screen the run ended on."""
     from .simrun import parse_keys
     lines = []
     try:
@@ -821,16 +870,18 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
     last = after + frames - max(1, frames // 4)
 
     def side(sim, st, phase):
-        first, mark = {}, {}
+        first, mark, pcs = {}, {}, []
 
         def seen(f, counts):
+            if f >= last:
+                pcs.append(sim.registers[24])
             for c in cands:
                 if counts.get(c) and c not in first:
                     first[c] = f
             if f == last:
                 mark.update(counts)
         r = run(sim, frames, cands, sched, st=st, phase=phase, warm=after, on_frame=seen)
-        return r['counts'], first, mark
+        return r['counts'], first, mark, pcs
     where = 'in %d frames after the start keys (frame %d on)' % (frames, after)
 
     def judge(who, counts, first, mark):
@@ -854,23 +905,23 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass 0x%04X; the original is '
                      '128K (not modelled): the build alone' % (text or 'none', ','.join(held) or 'none', after, frames, p))
     else:
-        oc, ofirst, omark = side(osim, None, snap.tstates)
+        oc, ofirst, omark, opcs = side(osim, None, snap.tstates)
         p = at if at is not None else pick_pass(cands, oc, frames)
         lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass %s' % (
             text or 'none', ','.join(held) or 'none', after, frames, '0x%04X' % p if p is not None else 'none'))
         if p is None:
             return ['no candidate site ran at most once a frame and at all in the original %s: write `- Pace pass: 0xADDR`, '
                     'and check `- Pace start:` reaches play' % where], lines
-        probs = [x + screen_note(osim, shots, 'original') for x in judge('original', oc, ofirst, omark)]
+        probs = [x + where_note(osim, opcs) + screen_note(osim, shots, 'original') for x in judge('original', oc, ofirst, omark)]
     if nex and not probs:
         bsim, st = converted_sim(nex, snap.pc)
-        bc, bfirst, bmark = side(bsim, st, snap.tstates)
+        bc, bfirst, bmark, bpcs = side(bsim, st, snap.tstates)
         bad = judge('build', bc, bfirst, bmark)
         if bad and osim is not None:
             bad = [b + ' (the original runs it: the build stalls or differs; fix the build)' for b in bad]
         elif bad:
             bad = [b + ' (the original is 128K and not run: the keys or the build)' for b in bad]
-        probs += [b + screen_note(bsim, shots, 'build') for b in bad]
+        probs += [b + where_note(bsim, bpcs) + screen_note(bsim, shots, 'build') for b in bad]
     return probs, lines
 
 
@@ -1233,6 +1284,16 @@ def selfcheck():
         m[0x8000:0x8010] = [0xFB, 0x01, 0xFE, 0x7F, 0xED, 0x78, 0x1F, 0x38, 0xF8, 0xFB, 0x76, 0xCD, 0x00, 0x90, 0x18, 0xF9]
         m[0x9000] = 0xC9
         return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0}), type('S', (), {'tstates': 0, 'pc': 0x8000})()
+    from .build import rom48
+    font = bytes(rom48()[0x3D00:0x4000])
+    m = [0] * 65536
+    for col, ch in enumerate('PRESS KEY 1'):                       # third row, the last word in inverse
+        for y in range(8):
+            m[0x4040 + col + 256 * y] = font[8 * (ord(ch) - 32) + y] ^ (255 if col > 5 else 0)
+    if screen_text(m, font) != 'PRESS KEY 1' or screen_text([0] * 65536, font):
+        bad.append('pacerun (X1): screen text read %r' % screen_text(m, font))
+    if sat_range([0x8001, 0x8006, 0x8004, 0x38, 0x9000]) != (0x8001, 0x8006, 3) or sat_range([]) is not None:
+        bad.append('pacerun (X1): the range sat in: %r' % (sat_range([0x8001, 0x8006, 0x8004, 0x38, 0x9000]),))
     keep = keep_orig = globals()['original_sim']
     globals()['original_sim'] = waiter
     try:
@@ -1246,6 +1307,8 @@ def selfcheck():
             stuck, _ = dry_run('x.z80', None, '', [], 0x9000, frames=80, shots=d)
             if not stuck or 'dryrun_original.png' not in stuck[0] or not os.path.isfile(os.path.join(d, 'dryrun_original.png')):
                 bad.append('pacerun: a failed dry run names no screen: %r' % stuck)
+            elif 'It sat in 0x800' not in stuck[0]:                  # X1: the SPACE wait at 0x8001-0x8008
+                bad.append('pacerun (X1): a failed dry run does not say where the game sat: %r' % stuck[0])
     finally:
         globals()['original_sim'] = keep
     if ok or not none or 'never ran' not in none[0] or not wrong or picked or '0x9000' not in ln[0] or 'FOO' not in ''.join(badkey):

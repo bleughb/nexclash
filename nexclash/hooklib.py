@@ -539,18 +539,26 @@ def hide_cases(states, sites, run, speeds=4, per_site=4):
     return c
 
 
-def every_site(sites, run, clocks=CLOCKS):
+def every_site(sites, run, clocks=CLOCKS, windows=()):
     """The every-site matrix template. run(site, clock) -> (exit NR 7, state) for one hook entered at that
     clock from the same machine state (state: anything comparable - the CMP registers, a memory hash, the
     sprite layer; leave out what the hook's own timing changes). -> (Counter, rows); failures end in '!'.
-    A new engine's unit_tests call it with every hook site and the states its verify collected."""
+    A new engine's unit_tests call it with every hook site and the states its verify collected.
+    windows: the sites that open a padded pace window (the game's routine goes on at 28 MHz, a later hook hands the clock
+    back). For these run(site, clock) -> (NR 7 the game goes on with, NR 7 after the window's end, state), both from ONE
+    machine run from the site to past the closing hook: the first must be 28 MHz, the second the incoming clock."""
     c, rows = collections.Counter(), []
     for s in sites:
         base = None
         for k in clocks:
-            speed, state = run(s, k)
+            if s in windows:
+                inner, speed, state = run(s, k)
+            else:
+                (speed, state), inner = run(s, k), 3
             c['cases'] += 1
             bad = []
+            if inner != 3:
+                bad.append('the pace window does not run at 28 MHz!')
             if speed != k:
                 bad.append('exit speed is not the incoming clock!')
             if base is None:
@@ -882,6 +890,25 @@ def _t_commit(code, syms, setup=None):
     if not c['upload into a shown pattern!']:
         del c['upload into a shown pattern!']
     return c
+
+
+def _t_windows():
+    """every_site's window rule on made-up runs: a right window passes; a clock kept, a slow window, an opener not declared
+    and a plain hook that leaves 28 MHz are caught. -> failures."""
+    def run(inner, end, window):
+        return lambda site, k: (inner(k), end(k), 0) if window else (end(k), 0)
+    fast, back = (lambda k: 3), (lambda k: k)
+    bad = []
+    for name, windows, fn, want in (
+            ('a window', ('w',), run(fast, back, True), []),
+            ('a window that keeps 28 MHz at its end', ('w',), run(fast, fast, True), ['exit speed is not the incoming clock!']),
+            ('a window at the caller\'s clock', ('w',), run(back, back, True), ['the pace window does not run at 28 MHz!']),
+            ('a window not declared', (), run(fast, fast, False), ['exit speed is not the incoming clock!']),
+            ('a plain hook', (), run(fast, back, False), [])):
+        got = sorted(x for x in every_site(['w'], fn, windows=windows)[0] if x.endswith('!'))
+        if got != want:
+            bad.append('every_site, %s: %s, want %s' % (name, got, want))
+    return bad
 
 
 def _t_matrix(code, syms):
@@ -1699,6 +1726,8 @@ def selfcheck():
                 % (good['room hook ok'], broken['room hook FAIL!']),
                 [] if good['room hook ok'] == 8 and not good['room hook FAIL!'] and broken['room hook FAIL!'] == 8
                 else ['hide_cases does not tell a hiding hook from a leaking one!']))
+    out.append(('hooklib every-site matrix, a pace window: the opener goes on at 28 MHz, the window\'s end hands the clock back',
+                _t_windows()))
     vc = _t_vread(code, syms)
     vt, vm = vread_cost(vc['ranges'])
     out.append(('hooklib virtual read: %d patched bytes (alt ROM, sites, tail, hook RAM, hidden copy) read the original, '
