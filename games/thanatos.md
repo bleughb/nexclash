@@ -1,0 +1,55 @@
+# Thanatos (128K file, Durell 1986)
+
+## Next session
+Stage: engine rebuilt 2026-12-28 (Layer 2 pictures); the whole verify, both emulators, the speed test and the look on a real screen are owed. No counted B2 check used.
+
+## Snapshot and start (0b)
+128K file, bank 0 at 0xC000, 7FFD never written in play. IM 2: the vector's JR reads 0x0000 (0xF3 in the ROM and in every page the hooks map there). Recording: 105,771 frames of a person's play, from its own snapshot.
+
+## How the game draws
+- One pass: landscape and castles, then creatures, then the dragon, all into a back buffer (dots 0x6000-0x6FFF, colour cells 0x7000-0x71FF); then 0x8473 plays the tune and the copier 0x849D PUSHes the buffer to the screen (rows 12-15 first) and clears it. No HALT: a pass takes 4 to 17 frames, mostly 7 to 9.
+- 0x7DF4 is the one masked drawer: HL = picture (lines, width and mask kind, dots), B = its lowest line (highest when upside down), C = cell, A = dots to the right, 0x7AD2 = flags (bit 7 turned round, 6 upside down, 5 without its mask), 0x7AD3 = colour. Colour 128 = "as the cells are": landscape.
+- 0x830A sets the lowest line for pictures (0x7E68): 124 while creatures are drawn, so that the sea covers the serpent.
+- The castles' filler (0x8CE8) reads the buffer's colour cells (bit 1 = red): red, blue and black castle parts must stay in the buffer. Lines (0x831E) are castle outlines and gates.
+- 0xD0E4 clears the screen for title and menus.
+- Map: the object list walked by 0x8661; position 0xFD14.
+
+## Build
+- Route: Layer 2, two screens of 128 lines. Counted over the whole recording: up to 45 figure pictures and 24,000 dots in one pass, about 20 pictures for the dragon alone, up to 40 x 30 dots each; 167 pictures in 262 colour pairs hold over 100,000 dots. 128 sprites / 64 patterns do not hold that, and one line can cross more than 12 of them.
+- h_fig (0x7DF4): a picture of the directory in one of its colours is copied, clipped and turned, to the hidden screen; landscape runs the game's drawer. h_pre (0x8473): waits the time the skipped drawer would have taken. h_commit (0x8498): after the copy, below the play area, the two screens change places; the other is emptied where it had been drawn on. h_hide (0xD0E4): no figures on a cleared screen.
+- The pictures are read from the game with its own drawer at build time: body = its ink, inside = what its mask closes, line = the mask's rim (a picture without a mask: one dot round it). Gaps the mask leaves open stay open; no line where the mask leaves a joint between two parts of the dragon open.
+- Colours: each figure keeps the game's own colour (dragon green, serpent yellow...), BRIGHT as the drawer paints it; the line is black, because the original shows the rim of the mask as black on the blue ground and the red castles; it does not show on the black sky. Option: no outline (dots left out of the pictures, no other code).
+- Painting: 42 kinds with three palette entries each; from entry 127 on the palette is free. Box with one dot of margin round every picture.
+- Moon and sun stay in the game's screen; the dragon passes in front of them.
+- New feature: figures no longer blank the landscape around them
+- Smooth scrolling later: possible in principle (the landscape comes from an object list with dot positions, and both layers are redrawn in every pass), but a pass takes 7 to 9 frames, so it needs in-between pictures or a much faster landscape drawer; no work done.
+
+## Pace
+- The hooks save most of the drawer's time and h_pre gives it back: measured T a line for every picture (docs/profiles/thanatos_pictures.json), T a dot of shift by width and mask kind. Whole passes take 0.9996 to 1.004 of the original's time over five parts of the recording; one pass can be up to 13 % off, the next ones make up for it where the wait for the beam is the cause.
+
+## Not covered
+- Pictures the recording never shows (they would be drawn by the game as before) and colours it never gives a known picture.
+- R: the game takes chances from R (LD A,R); in the build R runs differently, so guards and creatures can act differently from the original on the same keys. The check supplies the original's R.
+
+## Lessons
+- [local: a directory of the game's own pictures, read with its own drawer] worked: ink and mask of all 167 pictures came from running the drawer on an empty and on a full buffer; turned and shifted forms follow by two formulas checked on every picture.
+- [local: a line round every part of a figure made of parts] failed: the dragon's neck and tail got black seams at the joints. worked: a line only where the game's own mask has its rim.
+- [local: time of a skipped routine] failed: call times from a replay with interrupts were 4 to 8 % too long. worked: the same calls timed without interrupts.
+- [local: castle rubble in colour 0] failed: drawn as a figure it stood over the wall with its mask (153 dots the original hides). worked: colours 0 to 2 of the castles stay in the buffer.
+
+## Friction
+- reuse: [none: nothing to reuse]
+- retries: [none: no attempts lost to a toolkit mistake]
+- environment: [none: no workaround needed]
+- hand-rolled: [none: no command done by hand]
+- scratch: replay of a part of the recording from a saved state
+
+## Technique use
+- [none: no card or probe used this stage]
+
+## Lesson use
+- lesson.back-buffer-displayed-frame (the figures change places after the copy)
+
+## Stage log
+- 2026-12-20 stage 0, A1, B1 (figures as sprites cut from the drawer's result at run time; given up).
+- 2026-12-28 rebuilt: ready-made pictures on two Layer 2 screens.

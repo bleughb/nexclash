@@ -1,0 +1,118 @@
+{
+ "game": "thanatos",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x7DF4",
+   "bytes": "dd21d37add5eff",
+   "mask": "ffffffffffffff",
+   "note": "the masked drawer of scenery and figures (AND mask, OR graphic into the back buffer, then the cells' attribute): LD IX,descriptor. Patched: JP h_fig"
+  },
+  {
+   "name": "local.plotter.body",
+   "addr": "0x7DF8",
+   "bytes": "dd5eff329c7e",
+   "mask": "ffffffffffff",
+   "note": "the drawer after its LD IX: h_fig goes on here for scenery"
+  },
+  {
+   "name": "local.plotter.descriptor",
+   "kind": "value",
+   "value": "0x7AD3",
+   "note": "the drawer's descriptor (IX): +0 colour, -1 flags; the operand of plotter.entry's LD IX (bytes d37a there)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x849D",
+   "bytes": "ed73428508d9dd6e",
+   "mask": "ffffffffffffffff",
+   "note": "the back buffer copier: LD (sp save),SP / EX AF,AF' / EXX / LD L,(IX+0): PUSHes each buffer row to the screen and clears it (A rows)"
+  },
+  {
+   "name": "local.copier.call",
+   "addr": "0x8498",
+   "bytes": "cd9d84fb",
+   "mask": "ffffffff",
+   "note": "the frame's second copier call (screen rows 0-11; rows 12-15 came first) / EI: the frame is complete on the screen after it. Patched: CALL h_commit"
+  },
+  {
+   "name": "local.copier.rows",
+   "addr": "0x8545",
+   "kind": "data",
+   "bytes": "0050e04fc04fa04f804f604f404f204f",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the copier's screen line table from the bottom (line 127 at 0x4FE0 first): buffer line y goes to screen line y"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0xBBB6",
+   "kind": "data",
+   "bytes": "10ce1c607878715b3c3c3c3c3535352d",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "start-up tail place: never read, written or run in the whole recording (scan, games/thanatos.md)"
+  },
+  {
+   "name": "local.commit",
+   "addr": "0x8473",
+   "bytes": "f3cdc7ccf3cdc7cc",
+   "note": "the frame is ready: DI / CALL tune, twice, then the copier. Patched: JP h_pre"
+  },
+  {
+   "name": "local.commit.tune",
+   "kind": "value",
+   "value": "0xCCC7",
+   "note": "the tune routine the frame calls"
+  },
+  {
+   "name": "local.clear",
+   "addr": "0xD0E4",
+   "bytes": "21ff5a11fe5a",
+   "note": "clears the whole screen (title, menus): LD HL,0x5AFF. Patched: JP h_hide"
+  },
+  {
+   "name": "local.pass.end",
+   "addr": "0x849B",
+   "bytes": "fbc9",
+   "note": "EI / RET: the copied frame stands"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0x6000",
+   "note": "the back buffer: 0x1000 bytes of dots, 0x200 colour cells"
+  },
+  {
+   "name": "local.scenery.moon",
+   "kind": "value",
+   "value": "0x9DA0",
+   "note": "the picture of the moon: stays in the buffer"
+  },
+  {
+   "name": "local.scenery.sun",
+   "kind": "value",
+   "value": "0x9DC2",
+   "note": "the picture drawn with it at the edges of the land: stays in the buffer"
+  },
+  {
+   "name": "local.scenery.none",
+   "kind": "value",
+   "value": "0xB5A9",
+   "note": "an empty picture"
+  },
+  {
+   "name": "local.copier.sp",
+   "kind": "value",
+   "value": "0x8542",
+   "note": "operand of the LD SP,nn at the end of the copier: SP kept there while it copies"
+  },
+  {
+   "name": "local.plotter.limit",
+   "kind": "value",
+   "value": "0x7E68",
+   "note": "operand of CP n in the drawer: the first line a picture that is not upside down may not reach (128; 124 while the creatures are drawn)"
+  }
+ ]
+}

@@ -1,0 +1,109 @@
+{
+ "name": "thanatos",
+ "game": "Thanatos (128K)",
+ "doc": "thanatos.md",
+ "engine": "thanatos",
+ "reference": "thanatos",
+ "inputs": {
+  "snapshot": {
+   "name": "thanatos.z80",
+   "md5": "eb99db9686147fc12483870789cf762f",
+   "path": "thanatos/thanatos.z80",
+   "note": "the recording's own start snapshot"
+  },
+  "recordings": [
+   {
+    "name": "thanatos.rzx",
+    "md5": "489144b74175d23acf1495c405884af8",
+    "path": "thanatos/thanatos.rzx",
+    "role": "verify: a person's play (105,771 frames, from its own start snapshot)"
+   }
+  ]
+ },
+ "modules": [
+  "thanatos"
+ ],
+ "own_modules": [
+  "thanatos"
+ ],
+ "data": [
+  "asm/thanatos_hooks.asm",
+  "docs/profiles/thanatos.json",
+  "docs/profiles/thanatos_pictures.json",
+  "docs/profiles/thanatos_colours.json",
+  "docs/sites/thanatos.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "thanatos.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: every pass of the main loop in the original and the build from the same state (all RAM below the play area, registers, the drawer's calls, time); the shown Layer 2 screen dot for dot against the pictures painted from the game's own calls, and against the original's ink; no figure for a pass without its picture, no old copy left; unit cases for every picture over every edge, turned both ways, at the four speeds; 9 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "thanatos.nex",
+   "md5": "2fbf5214c4b706f6ccf044e57b51e6c3"
+  },
+  "sprites": {
+   "file": "thanatos_sprites.nex",
+   "md5": "4ef467893fa86fa3ffb396894af4cb63"
+  },
+  "nooutline": {
+   "file": "thanatos_sprites_nooutline.nex",
+   "md5": "9cbcd0fa6b9e2096bc2e5662e0007394"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Thanatos (128K)",
+  "engine_col": "thanatos (thanatos.md)",
+  "build": "thanatos_sprites.nex (the figures as solid pictures over the landscape; option: no outlines)",
+  "software": "Rebuilt 2026-12-28; the whole verify of this build is owed.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:thanatos"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/thanatos.md#pace"
+   ],
+   "coverage": "about 40,000 frames in five parts of the recording",
+   "result": "the main loop has no HALT; whole passes take 0.9996 to 1.004 of the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/thanatos.md#how-the-game-draws"
+   ],
+   "coverage": "the drawer's callers, the castles' filler, the copier, the screen clear",
+   "result": "only the castles read the buffer back, and their parts stay in it; interrupts stay on"
+  },
+  "decision": "the game draws the landscape alone, the figures are ready-made pictures on two Layer 2 screens",
+  "next_experiment": "hardware: fly, breathe fire, pass a castle, cross the sea"
+ },
+ "plain_rom": "sinclair",
+ "built_from": {
+  "sources": "b57153991733ed23",
+  "outputs": {
+   "sprites": "ed5f12fd8afb2777406e1def33fd4ec1"
+  }
+ }
+}
