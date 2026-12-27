@@ -191,5 +191,62 @@
   "date": "2026-12-27",
   "accepted": "enigma_force",
   "via": "registered"
+ },
+ "speed": {
+  "build": "56f8bdc62ee8d52db197340445912d36",
+  "pace": 1.0077,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "56f8bdc62ee8d52db197340445912d36",
+   "date": "2026-12-27",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 2356 (build frame 2359): 1 open pixel(s) at (168, 25))",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "the game sets the player's colour by level: look that each level has its own",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 2356 (build frame 2359) at (132, 38))"
+   },
+   "look_open": {
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 2356 (build frame 2359): 1 open pixel(s) at (168, 25))",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 2356 (build frame 2359) at (132, 38))"
+   },
+   "pace": 1.0077,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "56f8bdc62ee8d52db197340445912d36",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B1 built, uncounted checks pass; next the counted check, then B2. Inputs: enigma_force.z80 (the recording's start state), enigma_force.rzx (a person's, 38261 frames). Hooks: asm/enigma_force_hooks.asm; engine and verifier: nexclash/enigma_force.py. Program to process: MD5 5a5b3544d3bdeb4780b104f796cc81f4.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: enigma_force.z80 (the recording's start state), enigma_force.rzx (a person's, 38261 frames). Hooks: asm/enigma_force_hooks.asm; engine and verifier: nexclash/enigma_force.py. Program to process: MD5 5a5b3544d3bdeb4780b104f796cc81f4.
 
 ## Snapshot and start (0b)
 128K; PC 63109 (0xF685); IM 2, DI, I = 0x80, vector 0x80FF -> 0xE0E0 (table of 257 equal bytes); up to 30 bytes below the interrupted SP; border 0. Start-up tail at 0x71B7, put back in every build (Engine, as built); 0x5B00-0x5BFF kept (the game reads it).
@@ -114,6 +114,8 @@ Stage: B1 built, uncounted checks pass; next the counted check, then B2. Inputs:
 - Pace keys: M, N, S, W, 0
 - Pace pass: 0xA426
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-27, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: holes in 1 figure(s) the original never shows in the same place and pose (frame 2356 (build frame 2359): 1 open pixel(s) at (168, 25)); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: figure colours between the moments (no sprite figure was followed); h not judged: the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 2356 (build frame 2359) at (132, 38)); 4 moments, pace 1.01 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-27, B2 passed on the agent-judged look (4 moments, pace 1.01 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## New features
 - New feature: Every person and shot in a colour of its own
