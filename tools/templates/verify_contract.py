@@ -29,7 +29,8 @@ def check_cases(cases, exercise, checks, only=None, sample=1):
     even for a rerun: a successful sample is incomplete evidence for the full gate.
     Feed checks into the run report/stamp; exit via runchecks.exit_code(checks).
     Use caseselect.rerun(command, failures) to print the failed-case command.
-    New games: also visiblecheck.report(checks, method, checked, figure, original) (colour cells on screen).
+    New games: also visiblecheck.report(checks, method, checked, figure, original) (colour cells on screen)
+    and spritecheck.report(checks, seen) (passes in which a shown figure has no sprite).
     """
     if sample < 1:
         raise ValueError('sample must be >= 1')

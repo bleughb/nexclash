@@ -71,7 +71,7 @@ compare CMP, memory, sprite pixels; keep 5 failures per key. Count site writes a
 INTERIORS (1-byte first instruction: count the next bytes against the site's own count, SEQUELS). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
 Fail if a hook writes the alternate ROM (lost)
 A hook round a routine meets the original at its CALLER return; skip nested sites (`span`).
-New games (order >= 440): `visiblecheck.report(checks, method, checked, figure, original)` - screen colour cells; no report, no verified stamp.
+New games: `visiblecheck.report(checks, method, checked, figure, original)` - screen colour cells; none, no stamp; `spritecheck.report`: lost sprites.
 Shortcut (Nemesis): the full patched path for the first N calls, then trampoline + original.
 `simpool.machine`: one simulator a slot, named.
 

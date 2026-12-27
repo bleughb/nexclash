@@ -5561,7 +5561,7 @@ def _early_static(ctx):
     reads cures it, so no later step of this precheck can stand. WARN: a fix that leaves this precheck good."""
     import doccheck
     sys.path[:0] = [ROOT] if ROOT not in sys.path else []
-    from nexclash import divergence, visiblecheck
+    from nexclash import divergence, spritecheck, visiblecheck
     slug, b2_ = ctx['slug'], ctx['run']['stage'] == 'B2'
     notes, engine = _notes(ctx) or '', _engine_of(ctx['slug'])
 
@@ -5579,6 +5579,17 @@ def _early_static(ctx):
         n = [int(k) for k in re.findall(r'(?m)^\s*[-*]\s*%s (\d+)' % bulkmode.MOMENT, notes)]
         short = [k for k in bulkmode.moment_lines(notes, max(n, default=0))[1] if k in n]
         return '`- %s %s:` says fewer than 3 words: the look takes it as missing' % (bulkmode.MOMENT, short[0]) if short else None
+
+    def without(_):
+        rec, src = {'name': slug}, ''
+        try:
+            with open(os.path.join(ROOT, 'nexclash', '%s.py' % engine), encoding='utf-8', errors='replace') as f:
+                src = f.read()
+            with open(os.path.join(ROOT, 'docs', 'records', '%s.json' % slug), encoding='utf-8') as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            pass                                         # no record yet: a new game
+        return spritecheck.asks(rec, engine, src) if src else None
 
     def visible(_):
         rec = {'name': slug}
@@ -5641,7 +5652,7 @@ def _early_static(ctx):
         ('colour rule', colour_rule, 'FAIL', 'the upload check refuses it'),
         ('hook spans', spans, 'FAIL', NOT_BY_CHECK), ('own bytes lines', own_bytes, 'FAIL', NOT_BY_CHECK), ('look moment lines', moments, 'WARN', NOT_BY_CHECK),
         ('paintable engine', paint, 'FAIL', 'the upload check refuses it'),
-        ('visible colour', visible, 'WARN', 'B3\'s stamp refuses it'),
+        ('visible colour', visible, 'WARN', 'B3\'s stamp refuses it'), ('figures without a sprite', without, 'WARN', NOT_BY_CHECK),
         ('notes figure lines', notes_figure_lines, 'FAIL', NOT_BY_CHECK),
         ('new feature lines', features, 'WARN', 'the upload check refuses it'),
         ('notes size', size, 'WARN', 'the upload check refuses it'),
