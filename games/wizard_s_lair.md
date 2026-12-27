@@ -61,7 +61,8 @@ Stage: B2 to be re-run for the 2026-12-28 build (margin, outline, fixed colours,
 - Pace pass why: 0xC73C is the main loop's CALL 0xDF70, once a pass after the frame HALT; dry run (0 at frames 100-110, Kempston right held): 695 passes in 1500 frames, the first at frame 692, 375 in the last quarter.
 - Snapshot code: the 20 code bytes at 0xC747-0xC77F that differ from the clean dump are the recording author's key choice (A0); kept.
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
-- Look: agent-judged 2026-12-21 on the first build (d6f39396), a to g passed; the look of the present build is owed.
+- Look: agent-judged 2026-12-27, checklist a-h passed (a, b, c, d, e, f, g, h); g not judged: items the notes keep on the ULA ("the plotter, room tiles 0xEA65/0xEAC7, glyphs 0xDEA9, ROM text, the HUD bars and the lift wireframe all run unchanged an"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`; 4 moments, pace 1.00 (simulator; emulator 1.0017); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-27, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator; emulator 1.0017); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## B2 (2026-12-22, first build d6f39396)
 - Speed: the plotter's call takes a constant 25240 T at 3.5 MHz; h_plot runs it at 28 MHz and waits until 113 lines from its entry (card hook-routine-at-28mhz-in-one-window). Simulator pace 584 / 584 passes, divergence 0.

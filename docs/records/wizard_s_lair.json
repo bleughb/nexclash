@@ -172,5 +172,59 @@
   "date": "2026-12-28",
   "accepted": "wizard_s_lair",
   "via": "registered"
+ },
+ "speed": {
+  "build": "6026f723e36f8d0ddcba677a5fdf5d38",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check (simulator; emulator 1.0017)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "6026f723e36f8d0ddcba677a5fdf5d38",
+   "date": "2026-12-28",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "player-colour": "3 of 9 figures shown have it (ink 7, bright 1, the game's own), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"the plotter, room tiles 0xEA65/0xEAC7, glyphs 0xDEA9, ROM text, the HUD bars and the lift wireframe all run unchanged an\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`"
+   },
+   "look_open": {
+    "g": "items the notes keep on the ULA (\"the plotter, room tiles 0xEA65/0xEAC7, glyphs 0xDEA9, ROM text, the HUD bars and the lift wireframe all run unchanged an\"), wh"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "6026f723e36f8d0ddcba677a5fdf5d38",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
