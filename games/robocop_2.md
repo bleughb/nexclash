@@ -121,6 +121,7 @@ Moving figures: likely (survey finding; preview shows figures on flat coloured p
 - Pace start: 270-280:2; 555-565:0; 1100-1110:0
 - Pace keys: 7
 - Pace pass: 0xB548
+- Pace loop: 0x9E24: 0.9857 worked out over the recording: 1152 waits, all with hook work, 17 end a frame late: the first line of 17 of the 18 doors, whose hook takes 86,287 T once
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
@@ -161,7 +162,7 @@ The whole recording was replayed with the figures taken out of the buffer: all m
 
 ## Friction
 - reuse: [none: survey only]
-- retries: [none: no counted attempt lost]
+- retries: [repair: name the loops with a HALT of their own before the last stage] the pace of the doors' loop was asked for only in B2; the look's outline fault, start keys that never reached play and a hook over an entry point were ours
 - environment: [none: no workaround]
 - hand-rolled: [local: replay of the whole recording with side by side pictures; the time of the copier and the melt with memory waits]
 - scratch: [none: scratch kept outside the repository]
