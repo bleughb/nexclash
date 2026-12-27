@@ -61,17 +61,17 @@ boot register/R/RAM proof with and without NEXLOAD; it reports the first entry f
 
 ## Hook library (new engines; old ones keep theirs)
 asm/lib/hlib_*.asm + nexclash/hooklib.py: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
-(default), HLIB_IFF_DI/_EI; pace: hlib_pace_wait; sprites: hlib_pc_upload, hlib_commit, hlib_draw16. unit_tests: `hooklib.every_site`, `hide_cases`. Record: `hooklib.FILES` in `shared_data`.
+(default), HLIB_IFF_DI/_EI; pace: hlib_pace_wait; sprites: hlib_pc_upload, hlib_commit, hlib_draw16. unit_tests: `hooklib.every_site` (`windows=`), `hide_cases`. Record: `hooklib.FILES` in `shared_data`.
 ENGINE_TEMPLATES.
 
-## Verify loop (as chuckie.verify)
-At each RZX hook site run original and patched code from a copy to return (`simpool.machine`),
+## Verify loop (as chuckie)
+At each hook site run original and patched code from a copy to return (`simpool.machine`),
 compare CMP, memory, sprite pixels; keep 5 failures per key. Count site writes and jumps into
 INTERIORS (1-byte first instruction: count the next bytes against the site's own count, SEQUELS). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
 Fail if a hook writes the alternate ROM (lost)
 A hook round a routine meets the original at its CALLER return; skip nested sites (`span`).
 New games: `visiblecheck.report(checks, method, checked, figure, original)` (`Settled`, `held_cells`); none, no stamp.
-Shortcut: the full patched path for N calls, then trampoline + original.
+Shortcut: full patched path for N calls, then trampoline + original.
 
 
 ## Look checks (new engines; the build's picture maker cannot judge it)
