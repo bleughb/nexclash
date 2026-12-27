@@ -84,7 +84,7 @@ pixels) placed on the cell grid, never at pixel positions.
 - Default 1: met: a pass with a figure in the maps and no sprite is counted and fails the verify: 0.
 - Default 2: met: the play area's memory is the bare scenery, all other memory the original's at every hook.
 - Default 3: met: maps' order, hiding cells and the foreground's mask, checked against the original's own screen.
-- Default 4: met: see Look.
+- Default 4: met: one fixed colour a kind, a palette row each (heroine, guard, puma, bat black); only the game's own changes of ink are followed; none is read from screen cells.
 - Default 5: met: new room, menu, cleared screen and white flash switch the sprites off; at the frames' ends no figure stands where the original no longer shows it.
 - Effects: the shock on the energy bar 0xEF9C stays as the original (ULA).
 - Design asks: effects, see-through, colour differs, unconvertible
