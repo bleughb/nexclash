@@ -120,6 +120,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Hop 'n' Chop v1 (1995)(Redwood Designs)(48K-128K) | not yet | Beta | Dec 2026 |
 | Hudson Hawk (1991)(Ocean)(128K) | not yet | Bronze | Dec 2026 |
 | Hydrofool (128K) | not yet | Beta | Dec 2026 |
+| Hyper Sports (48K) | not yet | Beta | Dec 2026 |
 | Hysteria (1987)(Software Projects) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Hysteria%20%281987%29%28Software%20Projects%29/Hysteria%20%281987%29%28Software%20Projects%29.nxc) | Beta | Nov 2026 |
 | Ikari Warriors (1988)(Elite Systems)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
 | Impossaball (1987)(Hewson Consultants)(48K-128K) | not yet | Beta | Dec 2026 |
@@ -271,6 +272,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Where Time Stood Still (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Where%20Time%20Stood%20Still%20%281988%29%28Ocean%29/Where%20Time%20Stood%20Still.nxc) | Silver | Dec 2026 |
 | Who Dares Wins II (1986)(Alligata Software) | not yet | Beta | Dec 2026 |
 | Winter Sports (1985)(Electric Dreams Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Winter%20Sports%20%281985%29%28Electric%20Dreams%20Software%29/Winter%20Sports%20%281985%29%28Electric%20Dreams%20Software%29.nxc) | Beta | Nov 2026 |
+| Wizard's Lair (48K) | not yet | Beta | Dec 2026 |
 | Yie Ar Kung-Fu (1985)(Imagine Software)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Yie%20Ar%20Kung-Fu%20%281985%29%28Imagine%20Software%29/Yie%20Ar%20Kung-Fu%20%281985%29%28Imagine%20Software%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Zombie Calavera Prologue (2010)(Ubhres Productions)(ES) | not yet | Beta | Dec 2026 |
 | Zorro (1986)(U.S. Gold) | not yet | Beta | Dec 2026 |

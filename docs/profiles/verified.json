@@ -6148,6 +6148,42 @@
     }
    ]
   },
+  "0e5ba414ed955a226284007a05ae3594": {
+   "game": "Hyper Sports (48K)",
+   "doc": "hyper_sports.md",
+   "nex": {
+    "plain": "b644fa4612237272e19cfae1ecd7d1f3",
+    "sprites": "b003b7cecd38f69b0b6e46fda8576425"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9983 of the original's speed",
+    "pace": 0.9983,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "hyper_sports",
+     "game": "Hyper Sports (48K)",
+     "doc": "hyper_sports.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b644fa4612237272e19cfae1ecd7d1f3",
+      "sprites": "b003b7cecd38f69b0b6e46fda8576425"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9983 of the original's speed",
+      "pace": 0.9983,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "744a9304515fb959cc2cc2abdef7eb80": {
    "game": "Hysteria",
    "doc": "hysteria.md",
@@ -13056,6 +13092,42 @@
      "mark": "beta",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "167bc2f24face6b24b04435158b7e018": {
+   "game": "Wizard's Lair (48K)",
+   "doc": "wizard_s_lair.md",
+   "nex": {
+    "plain": "2fa83f1d1efaa96968bbca393b7fbc64",
+    "sprites": "6026f723e36f8d0ddcba677a5fdf5d38"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "wizard_s_lair",
+     "game": "Wizard's Lair (48K)",
+     "doc": "wizard_s_lair.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2fa83f1d1efaa96968bbca393b7fbc64",
+      "sprites": "6026f723e36f8d0ddcba677a5fdf5d38"
+     },
+     "grade": "machine-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-28"
      }
     }
    ]
