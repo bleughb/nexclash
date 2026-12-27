@@ -123,6 +123,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - Design asks: effects, outlines, colour none
 - Controls: O, P, Q, A, SPACE; F; ENTER with G quits; Kempston, Sinclair and cursor on the menu (0xB37B, 0xB35D): kept.
 - Pace start: 30-40:6
+- observed: known limit: a covered guest keeps up to 23 line dots beside the covered part (308 of 497 pictures); trimming them costs 5,000 to 11,000 T a pass (pace 0.91 to 0.95). The line has the wall's colour: not seen in JNext at any of 8 moments.
 - Pace keys: P A O Q
 - Pace pass: 0xBEBD
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
