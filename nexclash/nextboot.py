@@ -1229,7 +1229,7 @@ def nexload_check(nex, z80):
     the Wood started anyway on NextZXOS 2.10, see NEXLOAD_PRINTER). A warning:
     other snapshot bytes there lost to NEXLOAD (harmless only if the game writes them before reading them), or a
     stack there with a start the boot model does not follow. keep_printer_buffer (z80tonex) puts them back."""
-    s = zt.Z80Snapshot(z80)
+    s = zt.load_snapshot(z80)
     stack = 0x5B00 <= s.sp < 0x5C00
     try:
         lost = [a - 0x5B00 for a in nexload_lost(nex, s)]
@@ -1376,13 +1376,13 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     ROM3 + alt ROM patch bytes), paging lock, $8C. Returns a list of problems (empty = OK).
     nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back)."""
     import copy
-    s = zt.Z80Snapshot(z80)
+    s = zt.load_snapshot(z80)
     if patch is None:
         patch = zt.plain_patch(s, tail[0] if tail else None)
     if patch is not None:
         patch = copy.deepcopy(patch)          # apply() again on a fresh snapshot, caller's object untouched
         patch.apply(s)
-    needs = rom_missing(nex, zt.Z80Snapshot(z80), pc=s.pc, z80=z80)         # an engine's apply() may move the start (a file saved inside the ROM's interrupt)
+    needs = rom_missing(nex, zt.load_snapshot(z80), pc=s.pc, z80=z80)         # an engine's apply() may move the start (a file saved inside the ROM's interrupt)
     sysrom = sysrom if sysrom is not None else system_rom3()[0]
     st = boot(nex, own_start(nex, s.pc), nexload=nexload, sysrom=sysrom, after=_tail_addr(nex))
     R, mem, bad = st['R'], st['mem'], list(st['bad'])

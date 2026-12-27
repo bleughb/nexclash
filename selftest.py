@@ -971,6 +971,20 @@ def verification_selfcheck():
                 prf_ok = nxcout.qualified(prf) == (want != 'complete' and inj is not None or frozen and want != 'complete')
                 if got != want or not prf_ok:
                     bad.append('%s: %s (want %s), PRF1 %s' % (label, got, want, prf.get(nxcout.QUALIFY, 'complete')))
+        out = os.path.join(d, 'shared_folder')              # another game's build left in the -o folder is not judged
+        os.makedirs(out)
+        for f in ('mine_sprites.nex', 'left_behind.nex'):
+            open(os.path.join(out, f), 'wb').write(b'')
+        os.utime(os.path.join(out, 'left_behind.nex'), (1, 1))
+        cli._CHECKS.clear()
+        cli._AUTO.clear()
+        cli._AUTO.update(rzx=['synthetic.rzx'], quick=None, z80=None, started=os.path.getmtime(os.path.join(out, 'mine_sprites.nex')) - 2)
+        with mock.patch.object(nextboot, 'rom_paths', side_effect=OSError('stop here')) as seen, \
+                mock.patch.object(cli, 'print', create=True), mock.patch('builtins.print'):
+            cli._finish(out, 'mine', list(rep0))
+        judged = [os.path.basename(x) for x in seen.call_args[0][0]] if seen.call_args else None
+        if judged != ['mine_sprites.nex']:
+            bad.append('the ROM path check judges another game\'s build in the folder: %s' % judged)
     return bad
 
 
@@ -1484,6 +1498,15 @@ def snapshot_types_check():
                 bad.append('%s .szx read differently from its .z80: %s' % (machine, diff))
             if loopcheck._ram_of_snapshot(s) != loopcheck._ram_of_snapshot(z):
                 bad.append('%s: loopcheck._ram_of_snapshot reads the .szx differently' % machine)
+            try:                                          # the plain conversion: the same .nex from either
+                made = []
+                for p in (z, s):
+                    zt.convert(p, p + '.nex', quiet=True)
+                    made.append(open(p + '.nex', 'rb').read())
+                if made[0] != made[1] or nextboot.check(s + '.nex', s) != nextboot.check(z + '.nex', z):
+                    bad.append('%s: the plain conversion of the .szx differs from the .z80\'s' % machine)
+            except ValueError as e:
+                bad.append('%s: the plain conversion of a .szx failed: %s' % (machine, e))
             if nextboot.boot_restores(os.path.join(d, 'unused.nex'), a.pc, s) != set():    # tail jumps straight to the game
                 bad.append('%s: boot_restores did not read the .szx' % machine)
             try:
@@ -1611,6 +1634,18 @@ def mkrecord_check(mkrecord):
             if rt.get('rom_paths_known') != [{'lo': 1}] or rt.get('zz_unknown') != {'kept': 1} or rt.get('order') != 7 \
                     or [t['id'] for t in rt['techniques']] != ['t.x', 't.pace'] or rt['outputs']['plain']['md5'] != 'a' * 32:
                 bad.append('mkrecord: a rerun dropped a field or entry the record held and the SPEC does not set: %s' % sorted(rt))
+            held['inputs'] = dict(held['inputs'], tapes=[{'set': 'old', 'files': []}])       # a tape the SPEC does not name stays
+            json.dump(held, open(rp, 'w'), indent=1)
+            with contextlib.redirect_stdout(io.StringIO()):
+                mkrecord.main([os.path.join(d, 'spec.json'), os.path.join(d, 'ref')], run=fake(ok))
+            kept = json.load(open(rp))['inputs'].get('tapes')
+            tape = os.path.join(d, 'side.tap')
+            open(tape, 'wb').write(b'tape')
+            made = mkrecord.stage_tapes(dict(spec, tapes=[{'set': 'new', 'files': [[tape, 'g.tap']]}]), os.path.join(d, 'ref'))
+            if kept != [{'set': 'old', 'files': []}] or made != [{'set': 'new', 'files': [
+                    {'name': 'g.tap', 'md5': hashlib.md5(b'tape').hexdigest(), 'path': 'g/g.tap'}]}]:
+                bad.append('mkrecord: tapes: %s kept, %s made' % (kept, made))
+            json.dump(held, open(rp, 'w'), indent=1)
             first = open(rp, 'rb').read()
             try:
                 with contextlib.redirect_stdout(io.StringIO()):

@@ -58,6 +58,7 @@ def place(p, s, keep_printer_buffer=False):
         return done
     n = _length(p, s)
     if getattr(p, 'tail_addr', None) is not None:
+        zt.choose_tail_addr(s, n, p.tail_addr)             # the converter's own limit, said here and not at the first build
         info = {'mode': 'engine', 'tail': p.tail_addr, 'length': n, 'restore': None,
                 'why': 'set by the engine (patch.tail_addr)'}
     else:
@@ -341,6 +342,17 @@ def selfcheck(work):
         bad.append('tailplace: a record with another word for the ROM was taken')
     except ValueError:
         pass
+
+    for at, ok in ((0x9F00, True), (0xC5B3, False)):       # an engine's own tail: the converter's limit is said here
+        class Own:
+            uses_printer_buffer, tail_addr, altrom, slot1 = False, at, None, None
+        try:
+            place(Own(), zt.Z80Snapshot(easy))
+            said = ''
+        except ValueError as e:
+            said = str(e)
+        if (not said) is not ok or said and '0xC000' not in said:
+            bad.append('tailplace: an engine\'s tail at 0x%04X: %r' % (at, said[:120]))
 
     class NoAlt:
         uses_printer_buffer, tail_addr, altrom, slot1 = False, None, None, None

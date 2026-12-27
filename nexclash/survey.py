@@ -1368,7 +1368,7 @@ def joystick_section(z80, out, js, executed=None):
     The keys come from the machine player's report beside the survey folder, where there is one."""
     from . import controls, joyauto, z80tonex as zt
     try:
-        snap = zt.Z80Snapshot(z80)
+        snap = zt.load_snapshot(z80)
         rep = controls.discover_report(os.path.dirname(os.path.abspath(out)))
         record = controls.from_discover(rep) if rep else None
         found = joyauto.look(snap.banks, snap.is128, record, executed=executed)

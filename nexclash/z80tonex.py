@@ -894,7 +894,7 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
                              build_stub `printer`)
     """
     force50 = force50 and not ALLOW_60HZ
-    snap = Z80Snapshot(src)
+    snap = load_snapshot(src)                       # .z80, or a .szx / .sna start state
     if patch is None:
         patch = plain_patch(snap, tail_req, keep_printer_buffer)
     if patch is not None:
@@ -971,7 +971,7 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
 
     if not quiet:
         kind = '128K' if snap.is128 else '48K'
-        print('Snapshot : %s (version %d, %s)' % (os.path.basename(src), snap.version, kind))
+        print('Snapshot : %s (version %s, %s)' % (os.path.basename(src), snap.version, kind))
         print('  PC=%04X SP=%04X  IM %d  interrupts %s  border %d' % (
             snap.pc, snap.sp, snap.im, 'enabled' if snap.iff1 else 'disabled', snap.border))
         if snap.iff1 != snap.iff2:
