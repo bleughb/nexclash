@@ -921,13 +921,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             for k in fl:
                 h.fail('%s: %s' % (name, k))
 
-    play_rzx(rzx_path, H(), stop=stop)
+    h = H()
+    h.c = c                                              # hook_times reads the times here
+    play_rzx(rzx_path, h, stop=stop)
     return c, ex, states
 
 
 def hook_times(checker):
     """The draws' total 3.5 MHz T, hooks included: (the original's, the build's)."""
-    c = getattr(checker, 'c', checker)
+    c = checker if isinstance(checker, dict) else checker.c
     return c['T original'], c['T build']
 
 
