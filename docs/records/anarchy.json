@@ -1,0 +1,113 @@
+{
+ "name": "anarchy",
+ "game": "Anarchy (128K machine)",
+ "doc": "anarchy.md",
+ "engine": "anarchy",
+ "reference": "anarchy",
+ "inputs": {
+  "snapshot": {
+   "name": "anarchy.z80",
+   "md5": "96c77509e05030f71b126475feed5d65",
+   "path": "anarchy/anarchy.z80",
+   "note": "the recording's own start state"
+  },
+  "recordings": [
+   {
+    "name": "anarchy.rzx",
+    "md5": "781c2fe88f94b2c79643bf3fcbefe633",
+    "path": "anarchy/anarchy.rzx",
+    "role": "verify: one person's play (118555 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "anarchy"
+ ],
+ "own_modules": [
+  "anarchy"
+ ],
+ "data": [
+  "asm/anarchy_hooks.asm",
+  "docs/profiles/anarchy.json",
+  "docs/sites/anarchy.json",
+  "docs/profiles/anarchy_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "anarchy.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: every hooked place on both machines from the recording's states (all of the first 6,000 frames, then behind every new part of a room): registers, memory, R, sprite layer, floor; every 8th interrupt handler whole; unit cases for every picture, blocks and hidden cells, colours that change, the interrupt's line; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "anarchy.nex",
+   "md5": "0462e2954c79e230fb7b25662352acef"
+  },
+  "sprites": {
+   "file": "anarchy_sprites.nex",
+   "md5": "27c0d6af21ada350ef99b36012ff4cae"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Anarchy (128K machine)",
+  "engine_col": "anarchy (anarchy.md)",
+  "build": "anarchy_sprites.nex (tank, machines, boxes and shots as sprites over the bare floor)",
+  "software": "B1: identical over the first 3,600 frames of the recording; whole recording and B2 not run",
+  "hardware": "Not tested.",
+  "next": "B1's whole replay, then B2."
+ },
+ "checks": [
+  "asm2profile:anarchy"
+ ],
+ "techniques": [
+  {
+   "application": "anarchy.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "patterns go into the half not on show; the sprites change right after the interrupt, with the made cells",
+   "phases": []
+  },
+  {
+   "application": "anarchy.speed",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time of the cells the original draws is waited out, figure by figure, with R",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/anarchy.md#pacing-measurement"
+   ],
+   "coverage": "3,600 frames of the recording",
+   "result": "the whole interrupt handler takes 1.006 of the original's time; a pass stays two frames"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/anarchy.md#dependency-investigation"
+   ],
+   "coverage": "334 whole handlers on both machines",
+   "result": "the game never reads the cells its figures make"
+  },
+  "decision": "tank, machines, boxes and shots as sprites, cut where the original has them behind something",
+  "next_experiment": "hardware: figures solid, one colour a kind, gone behind blocks and the panel, original speed"
+ }
+}

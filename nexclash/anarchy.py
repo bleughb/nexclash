@@ -13,7 +13,7 @@ from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, s
 GAME = 'anarchy'
 T = sitetable.load(GAME)
 S = T.site
-PAGE = hwaddr.BANK_SIZE // 2
+PAGE, CELLS = hwaddr.BANK_SIZE // 2, hwaddr.ATTR_SIZE
 ORG = 0x2000                                    # not-address: slot 1, where the hooks' page stands
 BASE_AT, TOP_AT = 0x4000, 0xC000                # not-address: where the game's memory and its top bank begin
 ALL = 0x10000                                   # not-address: 64K
@@ -30,7 +30,7 @@ HOOKS = (('local.compose.begin', 'h_begin', JP), ('local.figure.latch', 'h_latch
 KINDS = ('player', 'spinner', 'hunter', 'box', 'shot')
 _AT = S('local.pictures')                       # the first picture; the others by their distance from it
 PICTURES = (('player', (0x000, 0x060), (0x4C0, 0x7C0)), ('spinner', (0x0C0, 0x120, 0x180, 0x1E0), (0x10C0, 0x13C0, 0x16C0, 0x19C0)),
-            ('hunter', (0x240, 0x2A0), (0xAC0, 0xDC0)), ('box', (0x300, 0x360, 0x3C0, 0x420), (0x1CC0, 0x1FC0, 0x22C0, 0x25C0)),
+            ('hunter', (0x240, 0x2A0), (0xAC0, 0xDC0)), ('box', (0x2A0 + 0x60, 0x360, 0x3C0, 0x420), (0x1CC0, 0x1FC0, 0x22C0, 0x25C0)),
             ('shot', (), (0x480, 0x28C0)))      # not-address: distances
 PICS = [(_AT + d, kind, 24 if i == 0 else 16) for kind, *two in PICTURES for i, q in enumerate(two) for d in q]
 UPRIGHT = {_AT + d for _k, up, _l in PICTURES for d in up} | {_AT + 0x480}               # not-address: a distance
@@ -313,6 +313,7 @@ P = {k: S('local.' + k) for k in ('compose.begin', 'figure.latch', 'figure.draw'
                                   'open', 'new.map', 'bursts', 'handler', 'made.count', 'scroll', 'records', 'map')}
 SCR, ATT = BASE_AT, S('local.page.clear') and 0x5800                 # not-address: the screen and its colour cells
 COUNT, HEAD = P['made.count'], P['made.count'] + 1
+CMP = MAIN + KEPT                       # EVENTS names what the game's own code leaves free behind a place; R is compared at every pass
 CLOBBER = tuple(range(8)) + tuple(range(16, 24))
 # place -> (kind, the join: a distance behind it, an address, or None = the caller, registers free by the game's own code there)
 EVENTS = {P['compose.begin']: ('pass', None, (0, 1, 6, 7) + tuple(range(16, 24))),
@@ -354,7 +355,7 @@ def _own_places():
 
 
 def nodes(m):
-    """The made cells of memory m: [(cell 0-767, its code in the room, code it stands under)]"""
+    """The made cells of memory m: [(cell 0-767, its code in the room)]"""
     out, n = [], m[HEAD] | m[HEAD + 1] << 8
     for _ in range(m[COUNT]):
         at = m[n - 4] | m[n - 3] << 8
@@ -430,8 +431,8 @@ def layer(nx):
 def seen(m):
     """The cells (24 x 32) a figure can be seen in: no block or panel, ink other than paper"""
     np = _np()
-    code = np.array(m[P['map']:P['map'] + 768], np.uint8).reshape(24, 32)
-    at = np.array(m[ATT:ATT + 768], np.uint8).reshape(24, 32)
+    code = np.array(m[P['map']:P['map'] + CELLS], np.uint8).reshape(24, 32)
+    at = np.array(m[ATT:ATT + CELLS], np.uint8).reshape(24, 32)
     return ~((code >= 0x0C) & (code <= 0x2A)) & ((at >> 3 & 7) != (at & 7))
 
 
@@ -475,7 +476,7 @@ class Pair:
         self.kept, self.bare, self.last = None, {}, None
         self.depth = 0
         self.synced, self.valid = False, None
-        self.passes, self.burst = 0, _np().zeros(768, int) - 99
+        self.passes, self.burst = 0, _np().zeros(CELLS, int) - 99
 
     # -- states
     def load(self, R, ram):
@@ -506,14 +507,14 @@ class Pair:
         """At a new map: nobody is made, the build's list is the original's"""
         for a in self.own:
             self.b.memory[a] = self.o.memory[a]
-        self.b.memory[P['map']:P['map'] + 768] = self.o.memory[P['map']:P['map'] + 768]
+        self.b.memory[P['map']:P['map'] + CELLS] = self.o.memory[P['map']:P['map'] + CELLS]
         self.synced = True
 
     def copied(self, ram, column):
         """A column of a new part of the room has been copied in the recording. An interrupt may have come in between and seen half of it:
         the build's own column is then the copy of its own cells."""
         m = self.b.memory
-        for c in range(column, 768, 32) if column < 32 else ():
+        for c in range(column, CELLS, 32) if column < 32 else ():
             k = m[P['map'] + c]
             if k != 0x2A:
                 self.bare[c] = [ram[int(a) - BASE_AT] for a in CELL[c]]
@@ -610,7 +611,7 @@ class Pair:
             self.shown, self.pending, self.composed = [], [], False
         if kind == 'pass':
             self.passes += 1
-            code = np.array(b.memory[P['map']:P['map'] + 768])
+            code = np.array(b.memory[P['map']:P['map'] + CELLS])
             self.burst[code > 0x2A] = self.passes            # the build's own made cells: a block bursts there
         if kind in ('wipe', 'new map'):
             self.valid = np.zeros(32, bool)     # the old room still stands in these columns: no picture to compare there
@@ -638,7 +639,7 @@ class Pair:
         for m, v in ((self.o.memory, om), (self.b.memory, bm)):
             for c, code in nodes(m):
                 v[P['map'] + c] = code
-        d[P['map']:P['map'] + 768] = om[P['map']:P['map'] + 768] != bm[P['map']:P['map'] + 768]
+        d[P['map']:P['map'] + CELLS] = om[P['map']:P['map'] + CELLS] != bm[P['map']:P['map'] + CELLS]
         d[SCR:SCR + 6144] = False               # not-address: the screen's dots: below
         if d.any():
             q = np.nonzero(d)[0]
@@ -831,13 +832,13 @@ class Bench:
         for c, code in nodes(ram):
             ram[P['map'] + c] = code
         ram[P['records']:P['records'] + 150] = bytes(150)
-        for c in range(768):                    # the floor as the map has it
+        for c in range(CELLS):                    # the floor as the map has it
             k = ram[P['map'] + c]
             if k != 0x2A:
                 for y, a in enumerate(CELL[c]):
                     ram[int(a)] = ram[int(SHAPE[k]) + y]
         self.ram = ram[BASE_AT:]
-        self.poke(ATT, bytes((0x47,)) * 768)    # not-address: bright white on black
+        self.poke(ATT, bytes((0x47,)) * CELLS)    # not-address: bright white on black
         self.go('new.map')
         self.q.valid = np.ones(32, bool)
 
@@ -846,7 +847,7 @@ class Bench:
         old = _room(self)
         code = bytes(k if q != 0x2A else q for k, q in zip(codes, old))
         self.poke(P['map'], code)
-        for q in range(768):
+        for q in range(CELLS):
             if code[q] != 0x2A:
                 for y, a in enumerate(CELL[q]):
                     self.ram[int(a) - BASE_AT] = self.ram[int(SHAPE[code[q]]) + y - BASE_AT]
@@ -913,29 +914,29 @@ def unit_tests(patch, states, records, few=False):
         b.go('sprite.upload')
         done('nobody', b)
         for k in range(12 if few else 60):                      # blocks and hidden cells, colours that change under standing figures
-            b.floor([rnd.choice((0, 1, 5, 11, 12, 13, 0x29)) for _ in range(768)])                       # not-address: cell codes
+            b.floor([rnd.choice((0, 1, 5, 11, 12, 13, 0x29)) for _ in range(CELLS)])                       # not-address: cell codes
             inks = (0x47, 0x47, 0x47, 0x0E, 0x00, 0x09, 0x12, 0x1B, 0x49, 0x52, 0x5B)               # not-address: colours of a cell
-            b.poke(ATT, bytes(rnd.choice(inks) for _ in range(768)))
+            b.poke(ATT, bytes(rnd.choice(inks) for _ in range(CELLS)))
             b.clear()
             for i in range(rnd.randrange(1, 11)):
                 b.put(i, rnd.choice(pics), rnd.randrange(0, 240), rnd.randrange(0, 168))            # not-address: dots
             b.go('compose.begin')
             if k & 1:                                           # between the drawing and the copy
-                b.poke(ATT, bytes(rnd.choice(inks) for _ in range(768)))
+                b.poke(ATT, bytes(rnd.choice(inks) for _ in range(CELLS)))
             if k % 5 == 0:
                 b.q.valid = np.zeros(32, bool)                  # nobody has copied the made cells to the screen here
             b.go('curtain.first' if k % 5 == 0 else 'sprite.upload')
             done('blocks and hidden cells', b)
             for place in ('level.flash', 'level.end', 'wipe.column', 'wipe.colour', 'curtain.open', 'curtain.close'):
-                b.poke(ATT, bytes(rnd.choice(inks) if rnd.random() < 0.4 else v for v in b.ram[ATT - BASE_AT:ATT - BASE_AT + 768]))
+                b.poke(ATT, bytes(rnd.choice(inks) if rnd.random() < 0.4 else v for v in b.ram[ATT - BASE_AT:ATT - BASE_AT + CELLS]))
                 b.go(place, ((RA, rnd.randrange(24)), (RC, 127), (RIFF, 0)))                        # not-address: a mask of bits
                 done('colours change: ' + place, b)
             if k % 4 == 3:
                 b.go('page.clear' if k & 4 else 'wipe.start')
                 done('no figures', b)
                 b.q.valid = np.ones(32, bool)
-        b.floor([0] * 768)
-        b.poke(ATT, bytes((0x47,)) * 768)                       # not-address: a colour
+        b.floor([0] * CELLS)
+        b.poke(ATT, bytes((0x47,)) * CELLS)                       # not-address: a colour
         b.clear()
         for i in range(8):
             b.put(i, pics[(3 * i) % len(pics)], 20 + 48 * (i % 4), 32 + 64 * (i // 4))              # not-address: dots
@@ -945,7 +946,7 @@ def unit_tests(patch, states, records, few=False):
             done('standing figures', b)
         # interrupts on: none may fall into the short parts that shut them out
         for line in range(200, 256, 3):                         # not-address: video lines
-            b.poke(ATT, bytes(rnd.choice((0x47, 0x00)) for _ in range(768)))                        # not-address: colours of a cell
+            b.poke(ATT, bytes(rnd.choice((0x47, 0x00)) for _ in range(CELLS)))                        # not-address: colours of a cell
             b.go('wipe.colour', ((RIFF, 1), (RC, 127)), line, True)                                 # not-address: a mask of bits
             done('interrupts on, line %d' % line, b)
         if few:
@@ -967,7 +968,7 @@ def unit_tests(patch, states, records, few=False):
 
 def _room(b):
     m = bytearray(BASE_AT) + b.ram
-    code = bytearray(m[P['map']:P['map'] + 768])
+    code = bytearray(m[P['map']:P['map'] + CELLS])
     for q, k in nodes(m):
         code[q] = k
     return code

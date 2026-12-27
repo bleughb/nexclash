@@ -1,0 +1,81 @@
+# Anarchy (Hewson / Rack It 1987, 48K game on a 128K; tank maze seen from above)
+
+Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`
+
+## Next session
+Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the three .nex). Next: the whole replay, the pace of the six loops, the uncounted checks with emulators, then B2. Inputs: the recording's own start state and one person's recording of 118,555 frames.
+
+## Snapshot and start (0b)
+128K state in 48K mode: PC 0xE787, SP 0xFFF8, IM 2 (I 0xFE, vector 0xFDFD), interrupts off, 7FFD 0x30 (locked: ROM 1, bank 0). The game never reads or runs 0x0000-0x3FFF. Free all through the recording: 0x60E0-0x63FF (the start-up tail stands there), bank0:0xE0F8-0xE39F.
+
+## Observations (basis; scope: this recording)
+- observed: the interrupt handler 0x8567 does the work, in turn: one frame 0x86FB (moves, bursts 0x9058, figures 0x8F38), the next 0x871A (made cells to the screen 0x8DB2, list settled 0x8D63, scrolling 0x9312). So a pass is two frames, 622 lines, always.
+- observed: 0x8DE0 masks a figure into copies of the floor cells it covers ("made cells", codes above 0x2A in the map 0xFA00); blocks (0x0C-0x29) and the panel (0x2A) stay in front.
+- observed: 0x9359-0x938E brings another part of the room in, column by column, with interrupts on: passes go on in between.
+- observed: no LD A,R runs in the game.
+
+## Patch plan (STANDARD 4-5)
+- First questions: clash: yes, everybody has the floor's red and yellow. BASIC: no. Edition: one load. In play: yes.
+- Records: ten of 15 bytes from 0xE472: +0/1 list of pictures by way of looking (+9), +2 frame, +3/4 x (eighths, cells), +5/6 y, +8 bit 7 in use. The later record stands in front.
+- Pictures: 26 of 16 x 16 dots, ink and mask bytes, 0xB210-0xDAD0; upright ones move up and down only, lying ones sideways by two dots.
+- Routine 0x8E4A: figure plotter. Evidence: 0x8EEF LD (DE),A
+- Routine 0x8DB2: cell copier. Evidence: 0x8DC7 LD (HL),C
+- Hook memory: one RAM page always in slot 1 (code, records of its own, keys, stamps, palette); the pictures' page in slot 0 only while interrupts are off.
+- Hook 0x8F38: the pass begins: nobody waits any more.
+- Hook 0x8E4A: a figure's place, picture and cuts; its four patterns go into the half of its slots that is not on show, or none are sent when a half holds them already (picture, cuts, dots inside a cell as key). T and R of the cells the original would have drawn are worked out cell by cell and given back: a cell costs 859 T when it must be made first, 484 T when it is made, 105 T behind a block; `stamps` knows which cells the original would have made in this pass or the last.
+- Hook 0x871B: the waiting figures are shown; cuts are looked at again, the colours may have changed.
+- Hook 0x930E: the same behind the closed curtain of a new room.
+- Hooks 0x9383, 0x938B, 0x93C5, 0x93DB, 0x97CF, 0xA6EA: colours have changed: figures whose cuts differ get new patterns in place.
+- Hooks 0x9359, 0x87B5: no figures.
+- Cut rule: a cell of the figure (outline included) is clear when its code is 0x0C-0x2A or its colour byte has ink = paper (black, and 0x09 0x12 0x1B 0x49 0x52 0x5B in the wipe and the flash).
+- Interrupts: hooks that run with interrupts on do one figure at a time with them off, and begin none from line 222 to 249: the interrupt comes at line 248.
+- Sprite memory: 10 figures x 4 patterns of 16 x 16, 4 bits, in two halves: 80 of 128 patterns, 40 sprites; 18 x 18 dots of them used, so the outline's dot is there all round.
+- R: given back exactly at 0x8E4A and 0x8F38. The copies of figure cells the original makes in 0x8DB2 and 0x8D63 are not made: about 320 T a cell, which pays for h_show; T and R of these are not given back.
+- Default 1: met: nobody is drawn into cells.
+- Default 2: met: floor, blocks, bursts, panel, curtain stay on the ULA.
+- Default 3: met: the records' order.
+- Default 4: met: one fixed colour a kind: tank dark white, spinner bright cyan, hunter bright magenta, box bright green, shot bright yellow.
+- Default 5: met: see Hide.
+- Player colour: dark white: the tank has no colour of its own (it takes the floor's yellow on red, white on black, by the cell)
+- Figure outline: mask: 1 pixel, black, above, below, left and right of the ink, on the outside. NXC option `No figure outlines`, off
+- Holes: the black the original's mask keeps stays black; the floor between a spinner's four squares stays floor.
+- Paint names: player, spinner, hunter, box, shot: body 1, inside 2, outline 3 of a palette row each, 4-15 free (12).
+- Hide 0x9359: figures go as the new part of the room begins; the next pass (at most two frames) shows them again.
+- New feature: machines and tank keep their colours while the floor flashes
+- Loop 0x930E, 0x93F9, 0x9401, 0x8B2B, 0x8C1C, 0x92B7: one HALT a pass each. Work of a curtain step with ten figures cut anew: 20,000 T at most in the model, a frame has 70,908 T. To be measured.
+
+## Results
+- B1, simulator, frames 1 to 3,600: 1,344 passes, 1,793 pictures (739,822 figure dots), 334 whole interrupt handlers: registers, memory, R, sprite layer and floor as they must be. 569 unit cases with and without outlines; 15 of 15 planted faults caught. Not seen there: the hunter's four pictures (they come later).
+- Pictures looked at (original beside the build's screen and sprite layer, frames 598, 1164, 1502, 1644, 1700, 2693, 3228): same places and poses, solid, one colour a kind, cut at blocks, panel and the black column of the wipe.
+
+## Pacing measurement
+- demonstrated (simulator, 28 MHz as 7.0 times 3.5): the figures' passes take 1.03 of the original's time, the whole handler 1.006; a pass stays two frames, because the handler ends far inside its frame. Longest change of the picture: 13,321 T after the hook at 0x871B; the first line of the picture comes 14,364 T after the interrupt. No emulator pace run yet.
+
+## Dependency investigation
+334 whole handlers ran on both machines from the same states: all memory equal but the made cells' own list, rows and shapes. So nothing the game decides reads a made cell of a figure.
+
+## Lessons
+- [local: the made cells of this game] failed: the time given back was worked out from the build's own map, where no figure ever makes a cell; the original finds many cells made already (484 T in place of 859 T). Stamps of this pass and the last cured it; the check of R at every pass is what holds them.
+- [kb lesson.key-each-half-of-cut-patterns] failed: patterns cut at every pass took 7,000 T a figure, more than the original's drawing. A key for each half (picture, cuts, dots inside a cell) and a copy of 18 lines of 9 bytes brought it to 1,400 T for most and 4,400 T for a cut one.
+- [local: found by a unit case with ten figures] failed: a sum of time owed without a limit ran past 32,767 and turned into time to wait.
+- [local: only a game whose passes run on inside a column by column wipe] failed: an interrupt falls into the copy of a column: the state then holds half a column of the original, and the build's floor was taken from it. The build's own column is worked out again when the copy is done.
+- [local: the first bench stood behind a closed curtain] failed: cases for the edges passed because no cell was visible; a planted fault ("a dot to the side") caught late showed it.
+
+- [local: this game reads no random number from R, others may] worked: running the whole interrupt handler twice from the same state, the second time with bare floor under the figures, proved in seconds that nothing reads the cells they make.
+
+## Friction
+- reuse: [none: hooklib, tailplace, figpaint were enough]
+- retries: [local: all named above] the pattern writer three times
+- environment: [none: no workaround]
+- hand-rolled: [none: nothing outside the engine is needed]
+- scratch: [none: timing scripts stay outside the checkout]
+
+## Technique use
+- [none: no card or probe used this stage]
+
+## Lesson use
+- [none: none applied by name]
+
+## Stage log
+- 2026-12-27 stage A1 (design checked over the whole recording).
+- 2026-12-27 stage B1 (engine, hooks, verifier, unit cases, planted faults).
