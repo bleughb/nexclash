@@ -39,7 +39,7 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 - Reads its own picture: only the blinking stars do (0xB680, 0xB68B: a star is lit where the screen's byte is empty). A star can be lit behind a figure in the build, where Layer 2 hides it; its table then differs a little from the original's, and nothing else reads it. All else: buffer, screen and memory are compared behind every window
 - Next pages as built: 24 the alternate ROM image, 25 data, 32-35 and 36-39 the two pictures, from 42 the ready coloured pictures (6 pages)
 - Hook memory: alternate 48K ROM from 0x3000. The game reads 0x0000-0x03FF for its random numbers (0xAFFD) and runs over 0x0000-0x2FFE when it clears its room (LDIR 0xB190, values lost), so both see Sinclair's bytes; what that LDIR writes there is lost as on the original (the image is never opened for writing, and the hooks' pages are in slots 0 and 1 with interrupts off only).
-- Controls: kept.
+- Controls: the game's own menu, kept: 1 keyboard, 2 cursor joystick, 3 Sinclair joystick (6 left, 7 right, 8 down, 9 up, 0 fire), 4 Kempston; then ENTER (table read from the code, 0xEE4B); nothing to add.
 - Pace start: 10-20:3; 100-110:ENTER; 310-320:0
 - Pace keys: 6, 7, 8, 9, 0
 - Pace pass: 0xC122
@@ -71,11 +71,20 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 ## Pacing measurement
 - measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for the waits), first 9,000 frames: a window 1.0004 times the original's speed over 3,388 windows, never more than 94,000 T behind in all; single windows 0.47 to 1.83, as a wiped picture or a costly window is paid back by the next ones.
 - The original's plotting takes 33,800 T in a median window and 107,200 T in the busiest; the hooks' own work is about 12,000 T and 25,000 T.
+- Random numbers (0xAFEF): A = R XOR a ROM byte at a counter (0xB000, 0-0x03FF). R counts instructions run; the hooks run others than the plotter they replace and do not keep R. So the enemies of original and build move differently after the first windows, and in JNext with the loaders' own R even the first room differs: a meter figure from such runs is no measurement (0.5076, 2026-12-28).
+- measured (emulator, JNext, 2026-12-28): build 6d0d4a54 against the plain build, in copies of both with only `LD A,R` at 0xAFFB made `LD A,0x5A` (the same game in both): 1,160 updates in 2 runs, the player and one droid on screen: whole 1.0006, quiet third 0.998, busy third 1.004 (original time / build time); game state equal to update 563 of each run. Not measured there: a room with more figures (the simulator's whole recording covers those).
+
+## Look
+- Look moment 1: build 6d0d4a54: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's.
+- Look moment 2: build 6d0d4a54: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's, the stars in the same places.
+- Look moment 3: build 6d0d4a54: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's.
+- Look moment 4: build 6d0d4a54: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's, nothing left behind.
 
 ## Dependency investigation
 Behind every window all memory but the window's buffer, its place on the screen and the plotter's notes in its own code is the original's, so nothing but the blinking stars (see the patch plan) reads the figures back.
 
 ## Lessons
+- [local: this game, and any whose random numbers come from R] worked: a game whose random numbers use R can be timed in the emulator by making `LD A,R` a constant in throwaway copies of both builds: same game in both runs; the real files drift (speed test and pace meter both say nothing)
 - [local: only this game's plotter costs a fixed time a column] worked: the time of a dropped plotter can be reckoned column by column in the hook, exactly, from the picture's own heights and shifts; waits then need no measured table
 - [local: only this game's hooks walk a list of player pieces this way] failed: DEC L between BIT and JR changed the zero flag, and the piece behind a player was drawn with the line's picture; the replay's Layer 2 comparison showed 15 wrong dots. Warning: test the flag last
 - [local: only this game clears its room with an LDIR that runs on over the ROM] failed: hooks at 0x2000 of the alternate ROM were read by that LDIR; the ROM path check named it. Warning: place the hooks behind the highest ROM byte the game reads
@@ -96,6 +105,7 @@ Behind every window all memory but the window's buffer, its place on the screen 
 ## Stage log
 - 2026-12-27 stage A1 (design, replay proof over the whole recording).
 - 2026-12-28 stage B1 (engine, unit cases, 13 broken builds caught, short replay; no counted check yet).
+- 2026-12-28 pace in JNext: see Pacing measurement (random numbers; a maintainer's decision is still needed for the check).
 - 2026-12-28 colours: droids bright magenta (were yellow), shots and bursts bright yellow (were white), left body bright cyan (was cyan); data only.
 
 ## Lesson use
