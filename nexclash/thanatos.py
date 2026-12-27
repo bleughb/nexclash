@@ -109,7 +109,8 @@ def _rom():
 # ---- the pictures, read with the game's own drawer --------------------------------------------------------------------------
 
 class Pic:
-    """One picture as drawn unturned: rows of parts (0 outside, 1 body, 2 inside, 3 line) with a margin of one dot; x0, y0: its
+    """One picture as drawn unturned: rows of parts (0 outside, 1 body, 2 inside, 3 line) with a margin of one dot. What the game's
+    mask clears further out than one dot is see-through (the mask is wider than the figure in places). x0, y0: its
     corner from the call's place; lines, bytes, mask kind: its head in the game."""
 
 
@@ -170,10 +171,11 @@ def decode(base, addr):
     for y in range(h):
         for x in range(w):
             if not p.rows[y][x]:
-                if any(I[b][a] for a, b in near(x, y)):
-                    p.rows[y][x] = 3 if C[y][x] or not masked else 0      # no line where the game's mask leaves a joint open
-                elif C[y][x]:
-                    p.rows[y][x] = 2                            # the mask covers it further out than one dot
+                by = [(a, b) for a, b in near(x, y) if I[b][a]]
+                if by and (C[y][x] or not masked):              # no line where the game's mask leaves a joint open
+                    across = {(x - 1, y), (x + 1, y)} <= set(by) or {(x, y - 1), (x, y + 1)} <= set(by)
+                    p.rows[y][x] = 2 if across else 3           # between two dots of the body (shading at an open edge): inside
+    p.wide = [bytes(C[y][x] and not p.rows[y][x] for x in range(w)) for y in range(h)]       # the game's mask clears it, the build does not
     p.w, p.h, p.x0, p.y0 = w, h, x0 - 64, y0 - 70               # not-address: from the call's place (cell 8, line 70)
     p.lines, wide = base[addr], base[addr + 1]
     p.turn = (wide & 63) + 15 & 56                              # not-address: whole cells
@@ -473,7 +475,7 @@ class Truth:
         self.patch = patch
 
     def paint(self, mem, calls, c):
-        out = bytearray(WIDE * LINES)
+        out, self.cut = bytearray(WIDE * LINES), bytearray(WIDE * LINES)           # cut: the game's wider mask took what was there
         n = 0
         for hl, b, cc, a, flags, colour, limit in calls:
             if (hl, colour) not in self.has:
@@ -488,13 +490,16 @@ class Truth:
             x = signed(cc) * 8 + a + (p.turn - 9 - (p.x0 + p.w - 1) if flags & 128 else p.x0)
             y = signed(b) - (p.y0 + p.h - 1) if flags & 64 else b + p.y0
             for j in range(max(0, -y), min(p.h, (LINES if flags & 64 else limit) - y)):
-                row = d[(p.h - 1 - j if flags & 64 else j) * p.w:][:p.w]
+                line = p.h - 1 - j if flags & 64 else j
+                row, wide = d[line * p.w:][:p.w], p.wide[line]
                 if flags & 128:
-                    row = row[::-1]
+                    row, wide = row[::-1], wide[::-1]
                 at = (y + j) * WIDE
                 for i in range(max(0, -x), min(p.w, WIDE - x)):
                     if row[i]:
-                        out[at + x + i] = row[i]
+                        out[at + x + i], self.cut[at + x + i] = row[i], 0
+                    elif wide[i] and not flags & 32:            # not-address: the flag "without its mask"
+                        self.cut[at + x + i] = 1
         c['pictures drawn'] += n
         c['most pictures in a pass'] = max(c['most pictures in a pass'], n)
         return out
@@ -578,7 +583,8 @@ class Checker:
                 c['dots compared'] += 1
                 if v in self.bodies:
                     c['body dots'] += 1
-                    c['body dots the original does not show'] += not s[i >> 3] >> (7 - (i & 7)) & 1
+                    if not s[i >> 3] >> (7 - (i & 7)) & 1:
+                        c['body dots only the game\'s wider mask takes away' if self.truth.cut[i] else 'body dots the original does not show'] += 1
                     cells[i >> 11, i >> 3 & 31] = self.ink_of[v]
                 elif v in self.lines_:
                     c['line dots on the original\'s ink'] += s[i >> 3] >> (7 - (i & 7)) & 1
@@ -739,6 +745,13 @@ def _hollow(pages, _d):
                 p[i] = 0
 
 
+def _wide(pages, d):
+    """The first picture with the corners of its box black: more than body, inside and outline."""
+    e = d[D_ENTRIES + 2:]
+    page, at = pages[e[2] - PG_DIR - 1], e[3] | e[4] << 8
+    page[at] = page[at + e[5] - 1] = ENTRY[KINDS[0], 'line']
+
+
 def _missing(_pages, d):
     d[D_ENTRIES + 3] ^= 0x40                    # not-address: the first picture's colour
 
@@ -753,6 +766,7 @@ def negatives():
             ('the speed not given back', dict(poke=_swap(b'\xED\x92\x07', b'\xED\x92\x0E'))),
             ('figures left on a cleared screen', dict(poke=_swap(b'\xAF\x32' + y['v_shown'], b'\x00\x00\x00\x00'))),
             ('figures hollow', dict(spoil=_hollow)),
+            ('black beyond the outline', dict(spoil=_wide)),
             ('a picture missing', dict(spoil=_missing))]
 
 
@@ -884,7 +898,8 @@ def auto(a, z80, name, out, say):
             'picture: %d -> %s' % (os.path.basename(str(r)), c['frames'], c['passes'], c['pictures drawn'], c['most pictures in a pass'],
                                    c['dots compared'], c['a figure for a pass without its picture!'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         say('            time of whole passes %.4f of the original\'s; %d screen changes with the beam in the play area; line dots on the '
-            'original\'s ink %d' % (pace, c['changes with the beam in the play area'], c['line dots on the original\'s ink']))
+            'original\'s ink %d; body dots only the game\'s wider mask takes away %d' % (pace, c['changes with the beam in the play area'],
+                                                                                  c['line dots on the original\'s ink'], c['body dots only the game\'s wider mask takes away']))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:220]))
         if not i:

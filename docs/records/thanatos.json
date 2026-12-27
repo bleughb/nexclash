@@ -52,7 +52,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: every pass of the main loop in the original and the build from the same state (all RAM below the play area, registers, the drawer's calls, time); the shown Layer 2 screen dot for dot against the pictures painted from the game's own calls, and against the original's ink; no figure for a pass without its picture, no old copy left; unit cases for every picture over every edge, turned both ways, at the four speeds; 9 planted faults"
+  "note": "auto: every pass of the main loop in the original and the build from the same state (all RAM below the play area, registers, the drawer's calls, time); the shown Layer 2 screen dot for dot against the pictures painted from the game's own calls, and against the original's ink; no figure for a pass without its picture, no old copy left; unit cases for every picture over every edge, turned both ways, at the four speeds; 10 planted faults"
  },
  "outputs": {
   "plain": {
@@ -61,11 +61,11 @@
   },
   "sprites": {
    "file": "thanatos_sprites.nex",
-   "md5": "4ef467893fa86fa3ffb396894af4cb63"
+   "md5": "7012827009a1f574694086e72475c396"
   },
   "nooutline": {
    "file": "thanatos_sprites_nooutline.nex",
-   "md5": "9cbcd0fa6b9e2096bc2e5662e0007394"
+   "md5": "b492d8e3cf440fa1fffe72070bdbf6ff"
   }
  },
  "repro": [],

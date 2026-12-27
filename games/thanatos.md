@@ -21,7 +21,7 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 ## Build
 - Route: Layer 2, two screens of 128 lines. Counted over the whole recording: up to 45 figure pictures and 24,000 dots in one pass, about 20 pictures for the dragon alone, up to 40 x 30 dots each; 167 pictures in 262 colour pairs hold over 100,000 dots. 128 sprites / 64 patterns do not hold that, and one line can cross more than 12 of them.
 - h_fig (0x7DF4): a picture of the directory in one of its colours is copied, clipped and turned, to the hidden screen; landscape runs the game's drawer. h_pre (0x8473): waits the time the skipped drawer would have taken. h_commit (0x8498): after the copy, below the play area, the two screens change places; the other is emptied where it had been drawn on. h_hide (0xD0E4): no figures on a cleared screen.
-- The pictures are read from the game with its own drawer at build time: body = its ink, inside = what its mask closes, line = the mask's rim (a picture without a mask: one dot round it). Gaps the mask leaves open stay open; no line where the mask leaves a joint between two parts of the dragon open.
+- The pictures are read from the game with its own drawer at build time: body = its ink; inside = dots the body encloses, or that stand between two body dots (shading at an open edge); line = up/down/left/right neighbours of the body. Every other dot the game's mask clears is see-through (4,987 dots in 152 pictures: under the horses, between legs and stones). No line where the mask leaves a joint between two parts of the dragon open. All 167 pictures looked at on one sheet: no exception needed.
 - Colours: each figure keeps the game's own colour (dragon green, serpent yellow...), BRIGHT as the drawer paints it; the line is black, because the original shows the rim of the mask as black on the blue ground and the red castles; it does not show on the black sky. Option: no outline (dots left out of the pictures, no other code).
 - Painting: 42 kinds with three palette entries each; from entry 127 on the palette is free. Box with one dot of margin round every picture.
 - Moon and sun stay in the game's screen; the dragon passes in front of them.
@@ -40,6 +40,7 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - [local: a line round every part of a figure made of parts] failed: the dragon's neck and tail got black seams at the joints. worked: a line only where the game's own mask has its rim.
 - [local: time of a skipped routine] failed: call times from a replay with interrupts were 4 to 8 % too long. worked: the same calls timed without interrupts.
 - [local: castle rubble in colour 0] failed: drawn as a figure it stood over the wall with its mask (153 dots the original hides). worked: colours 0 to 2 of the castles stay in the buffer.
+- [local: the game's mask as the figure's shape] failed: the mask clears whole blocks (a bar over an archer's head, a block between legs), which stand out black on the blue ground. worked: black only inside the body and one dot round it; the check counts apart the body dots that only the wider mask takes away.
 
 ## Friction
 - reuse: [none: nothing to reuse]
