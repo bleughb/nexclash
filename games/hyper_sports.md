@@ -5,7 +5,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2, engine rebuilt 2026-12-27 (ready-made pictures, all figures of all events); next: the whole verify, pace, both emulators, then the B2 check. Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: hyper_sports.z80 (reference repository) and a machine-played recording.
 
 ## Snapshot and start (0b)
 48K; PC 65278 (0xFEFE); IM 2, DI, I = 0xFD; up to 16 bytes below the interrupted SP; border 0. Plain: hyper_sports.nex: tail at 0x5C59 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (36 bytes the game reads there, first 0x5BA7); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -165,3 +165,4 @@ Stage: B2, engine rebuilt 2026-12-27 (ready-made pictures, all figures of all ev
 - 2026-12-22 stage B2 session 1 (swimmers, skeet, athletes hooked; quick verify IDENTICAL; stopped, no attempt).
 - 2026-12-22 stage B2 session 2 (weightlifter, hide-all, table expansion, solid fill; verify IDENTICAL, 27001 frames).
 - 2026-12-27 stage B2 (engine rebuilt: ready-made pictures, 26 hooks; light tests pass; no attempt).
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
