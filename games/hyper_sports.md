@@ -55,7 +55,7 @@ Stage: B2, engine rebuilt 2026-12-27 (ready-made pictures, all figures of all ev
 - Look moment 2: first lane at the blue edge, the others in the water: same places and poses.
 - Look moment 3: blue edges of lanes 3 and 4 in the same place, swimmers whole beside them.
 - Look moment 4: the finish: time shown in the top lane, BREATH sign over lane 2 in front of the swimmer as in the original.
-- Pace start: 200-207:1; 300-311:H; 350-352:F; 400-411:H; 900-905:H
+- Pace start: 200-207:1; 300-311:H; 350-352:F; 400-411:H; 880-905:H
 - Pace loop: 0x67FD: 0.9990 worked out over the recording: 10539 waits, 10506 with hook work, 11 end a frame late
 - Pace loop: 0x803E: 1.0000 worked out over the recording: 10969 waits, 10957 with hook work, 0 end a frame late
 - Pace loop: 0x8BF8: 0.9995 worked out over the recording: 10757 waits, 10752 with hook work, 5 end a frame late
@@ -69,7 +69,7 @@ Stage: B2, engine rebuilt 2026-12-27 (ready-made pictures, all figures of all ev
 - The other 21 loops of the recording: 0.9881 to 1.0000 (loop pace, whole recording).
 - Pace keys: F,G
 - Pace pass: 0x8BF9
-- Pace pass why: 0x8BF9 is the swimming game loop right after its HALT (0x8BF8): one pass a frame. The keys: 1, the name (H = A, F to "e", H = end), H = the dive after the gun; the recording's one-frame taps are lost on a machine that starts some frames later. Not 0xB112: in swimming only the IM 2 handler calls it.
+- Pace pass why: 0x8BF9 is the swimming game loop right after its HALT (0x8BF8): one pass a frame. The keys: 1, the name (H = A, F to "e", H = end), H = the dive after the gun, held from frame 880: the race loop starts at frame 897 to 899, and the emulator meter counts passes from the last key's press, so it must come before the first pass (at 900 the build's count opened 4 passes in, the original's 1, and the waits between attempts fell in different thirds: read as drift); the recording's one-frame taps are lost on a machine that starts some frames later. Not 0xB112: in swimming only the IM 2 handler calls it.
 - Blitter evaluation: CPU: at most 12 tiles of 128 bytes a figure and picture change, sent by unrolled OUTI at 28 MHz (about 25,000 T of 28 MHz); a DMA burst would save about 1% of a frame at most; not built.
 
 ## Patch plan (STANDARD 4-5)
@@ -137,6 +137,7 @@ Stage: B2, engine rebuilt 2026-12-27 (ready-made pictures, all figures of all ev
 - [local: Hyper Sports negative controls in a short verify window] failed: a 2000-frame quick run reached only swimming, so 7 of 11 controls counted as missed; fix: a control no unit case reached is None; only a reached, uncaught control fails; warning sign: controls missed in the short run but caught in the 27000-frame verify
 - [local: Hyper Sports skeet CALL operands rewritten every frame from a table] worked: patching the 4-byte plotter table the game copies into the operands (not the self-modified operands) made the skeet hooks reachable with no game write over a patch site; the verify starts the patched machine at the hook at the plotter entry
 - [local: Hyper Sports drew six events' figures through shared plotters] failed: hooks on the plotters with the caller as the figure's name left every other writer out (clipped copies for the horse and the judge, block copies for standing athletes), and old sprites stayed; the verify compared sprites with its own model only, so it passed; worked: a look at every interrupt whether at least half of each shown figure's ink is still lit in an ink that shows
+- [local: Hyper Sports emulator pace read as drift] failed: the last start key (900) came after the race loop's first pass, and the build runs about 2 frames off the frame-keyed schedule, so its update count opened 3 passes later than the original's and the 193-frame wait between attempts moved into another third ("63.9 ms more an update", hooks 0.3 ms); fix: last start key pressed before the first pass, so both counts open at pass 1; warning sign: RESULT.txt "opened after 1 passes of the original and 4 of the build", whole-run ratio 1.0000
 - [local: Hyper Sports weightlifter] worked: rebuilding the game's back buffer from its part records (13 parts, 1,602 of 1,602 copies equal) turned 1,161 poses into 17 pictures
 
 ## Friction
