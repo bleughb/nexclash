@@ -1,0 +1,266 @@
+{
+ "game": "Inside Outing (The Edge 1988, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.object.copy",
+   "addr": "0xBC85",
+   "bytes": "cd96b02b3d10",
+   "note": "CALL 0xB096: the window of an object that changed goes to the screen; A: the object"
+  },
+  {
+   "name": "local.object.copy2",
+   "addr": "0xBD5E",
+   "bytes": "cd96b0e1c1f1",
+   "note": "CALL 0xB096: the same for one object"
+  },
+  {
+   "name": "local.strip.copy",
+   "addr": "0xB042",
+   "bytes": "cd96b03a8e67",
+   "note": "CALL 0xB096: a strip of a new room, 8 dots wide"
+  },
+  {
+   "name": "local.painter.call",
+   "addr": "0xB874",
+   "bytes": "cd6cb1c348b8",
+   "note": "CALL 0xB16C: an object of the sorted list is painted into the window buffer; A: the object"
+  },
+  {
+   "name": "local.painter.loose",
+   "addr": "0xB6A6",
+   "bytes": "cd6cb12318f6",
+   "note": "CALL 0xB16C: an object outside the sort (panel, things always in front) is painted; A: the object, HL: the list"
+  },
+  {
+   "name": "local.copy",
+   "addr": "0xB096",
+   "bytes": "f5c5d5e53a90",
+   "note": "the window buffer to the screen; keeps every register"
+  },
+  {
+   "name": "local.copy.end",
+   "addr": "0xB0F7",
+   "bytes": "c9",
+   "note": "RET of the whole-byte copy"
+  },
+  {
+   "name": "local.copy.end2",
+   "addr": "0xB15B",
+   "bytes": "c9",
+   "note": "RET of the copy with edge masks"
+  },
+  {
+   "name": "local.painter",
+   "addr": "0xB16C",
+   "bytes": "f5c5d5e5dde5",
+   "note": "paints object A into the window buffer; keeps every register"
+  },
+  {
+   "name": "local.compose",
+   "addr": "0xB606",
+   "bytes": "f5c5d5e5dde5",
+   "note": "puts a window together in its buffer: collects, sorts, paints"
+  },
+  {
+   "name": "local.interrupt.entry",
+   "addr": "0xA901",
+   "bytes": "f3f5c5e52ac7",
+   "note": "DI; PUSH AF; PUSH BC; PUSH HL: the interrupt"
+  },
+  {
+   "name": "local.interrupt.rest",
+   "addr": "0xA904",
+   "bytes": "e52ac7672322",
+   "note": "PUSH HL: behind its first three bytes"
+  },
+  {
+   "name": "local.interrupt.end",
+   "addr": "0xA919",
+   "bytes": "c9",
+   "note": "RET of the interrupt"
+  },
+  {
+   "name": "local.pass.start",
+   "addr": "0xAA18",
+   "bytes": "cd0fbecdfdcd",
+   "note": "the game loop, behind its wait for four interrupts"
+  },
+  {
+   "name": "local.strips.right",
+   "addr": "0xAFED",
+   "bytes": "cd03b0c608fe",
+   "note": "a new room from left to right: CALL 0xB003"
+  },
+  {
+   "name": "local.strips.left",
+   "addr": "0xAFFA",
+   "bytes": "cd03b0d60830",
+   "note": "a new room from right to left: CALL 0xB003"
+  },
+  {
+   "name": "local.strip.back",
+   "kind": "value",
+   "value": "0xAFF0",
+   "note": "return address of a strip going right; its low byte tells the direction"
+  },
+  {
+   "name": "local.window",
+   "kind": "value",
+   "value": "0x678C",
+   "note": "the window: x0, x1, both rounded to bytes, y0, y1 (game x 0 is screen x 8)"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0xDDEE",
+   "note": "the window buffer"
+  },
+  {
+   "name": "local.obj.flags",
+   "kind": "value",
+   "value": "0x5D80",
+   "note": "a byte an object: 1 mirrored when last placed, 4 in the sort, 5 there, 6 picture + 1, 7 mirrored"
+  },
+  {
+   "name": "local.obj.left",
+   "kind": "value",
+   "value": "0x6280",
+   "note": "left end, cut to the view"
+  },
+  {
+   "name": "local.obj.right",
+   "kind": "value",
+   "value": "0x6300",
+   "note": "right end, cut to the view; 0: not shown"
+  },
+  {
+   "name": "local.obj.top",
+   "kind": "value",
+   "value": "0x6380",
+   "note": "first line, cut to the view"
+  },
+  {
+   "name": "local.obj.bottom",
+   "kind": "value",
+   "value": "0x6400",
+   "note": "last line + 1, cut to the view"
+  },
+  {
+   "name": "local.obj.side",
+   "kind": "value",
+   "value": "0x6480",
+   "note": "the side the picture starts from: left, mirrored right, not cut"
+  },
+  {
+   "name": "local.obj.picture",
+   "kind": "value",
+   "value": "0x6580",
+   "note": "number of the picture"
+  },
+  {
+   "name": "local.obj.line",
+   "kind": "value",
+   "value": "0x6680",
+   "note": "first line, not cut"
+  },
+  {
+   "name": "local.room.before",
+   "kind": "value",
+   "value": "0x6796",
+   "note": "number of the room before; 255: the menu"
+  },
+  {
+   "name": "local.obj.y2",
+   "kind": "value",
+   "value": "0x6200",
+   "note": "y + size"
+  },
+  {
+   "name": "local.obj.x2",
+   "kind": "value",
+   "value": "0x6180",
+   "note": "x + size"
+  },
+  {
+   "name": "local.obj.z",
+   "kind": "value",
+   "value": "0x6080",
+   "note": "height in the room"
+  },
+  {
+   "name": "local.obj.y",
+   "kind": "value",
+   "value": "0x6000",
+   "note": "place in the room, y"
+  },
+  {
+   "name": "local.obj.x",
+   "kind": "value",
+   "value": "0x5F80",
+   "note": "place in the room, x"
+  },
+  {
+   "name": "local.obj.number",
+   "kind": "value",
+   "value": "0x5E80",
+   "note": "number of the picture as the game stores it"
+  },
+  {
+   "name": "local.hero.number",
+   "kind": "value",
+   "value": "0x679C",
+   "note": "the object the player moves"
+  },
+  {
+   "name": "local.objects",
+   "kind": "value",
+   "value": "0x6798",
+   "note": "number of objects + 1"
+  },
+  {
+   "name": "local.pictures",
+   "kind": "value",
+   "value": "0x6805",
+   "note": "a word a picture: its place less 0x6803; there bytes a line, lines, then ink and mask in turn"
+  },
+  {
+   "name": "local.shapes",
+   "kind": "value",
+   "value": "0xD8E6",
+   "note": "8 bytes a picture 0-127: x, y, width, lines ..."
+  },
+  {
+   "name": "local.shapes2",
+   "kind": "value",
+   "value": "0xDBC6",
+   "note": "the same for 128-255"
+  },
+  {
+   "name": "local.in.play",
+   "kind": "value",
+   "value": "0xDFC6",
+   "note": "not 0 in play"
+  },
+  {
+   "name": "local.room",
+   "kind": "value",
+   "value": "0x6792",
+   "note": "number of the room"
+  },
+  {
+   "name": "local.free.list",
+   "kind": "value",
+   "value": "0x6700",
+   "note": "free bytes 0x6700-0x677F: the hooks note the order of the painted objects here"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x64F1",
+   "bytes": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "note": "free bytes: the start-up tail"
+  }
+ ]
+}
