@@ -831,6 +831,7 @@ def machine_play_lines(ctx, passed=False):
     out = ['MACHINE PLAY (played_by machine): rooms seen %s; RAM code %s; search %s.' % (
         rooms if rooms is not None else 'not counted', rep.get('ram_code', '?'),
         'stalled (%s)' % rep.get('stuck', 'stuck.txt') if rep.get('stuck') else 'ran its budget')]
+    out += ['WARNING: ' + w for w in rep.get('warnings') or []]
     sweep = rep.get('start_sweep') or []
     if rep.get('start_key') or sweep:
         out.append('Start keys: %s (%s)%s. Another start key: `--start-key KEY` on next / check (a key that picks a mode, such as '
@@ -2147,7 +2148,7 @@ def _start_key_arg(ctx):
     return ['--start-key', k] if k else []
 
 
-START_KEY_HELP = ('the start keys the machine player presses first, e.g. "S", "S then ENTER", "CS+0" (a chord); "" clears. Kept in '
+START_KEY_HELP = ('the start keys the machine player presses first, e.g. "S", "S then ENTER", "CS+0" (a chord), "1 then wait 600 then ENTER"; "" clears. Kept in '
                   'RUN.json; at A0 a change makes the machine play again. Without one the machine tries each start key that '
                   'starts something and keeps the one that reaches more distinct routines')
 
