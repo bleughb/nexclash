@@ -323,9 +323,16 @@ f_room: nextreg 0x51,PG_HOOK
         ld (v_debt),hl
         ld a,0xFF
         ld (v_sl0),a
-        ld a,(v_r)              ; 4 fetches on the way in, 7 on the way out, 3 in the original
+        ld hl,9                 ; the game's B on the stack, below the hook's four words
+        add hl,sp
+        ld d,4 + 7 - 3          ; 4 fetches on the way in, 7 on the way out, 3 in the original
+        ld a,(hl)
+        dec a
+        jr nz,.more
+        inc d                   ; the last row: a jump more
+.more:  ld a,(v_r)
         ld e,a
-        sub 4 + 7 - 3
+        sub d
         xor e
         and 0x7F
         xor e

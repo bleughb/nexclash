@@ -5,6 +5,12 @@
  "register": true,
  "sites": [
   {
+   "name": "local.window.begin",
+   "addr": "0x8A98",
+   "bytes": "11d47be5dde1",
+   "note": "draws a record: HL its place; ends with the last loop's RET"
+  },
+  {
    "name": "local.window.own",
    "addr": "0x8AAA",
    "bytes": "2100bacd058e",
