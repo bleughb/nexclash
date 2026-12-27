@@ -51,7 +51,7 @@ Stage: B2, engine rebuilt 2026-12-27 (ready-made pictures, all figures of all ev
 - Painting: body 1, inside 2, outline 3, entries 4 to 15 free in each kind's palette (14 kinds); 203 pictures, 1 pixel of room round all.
 - New feature: Solid figures without colour clash in all six events
 - Design changes: the pattern made from the screen's bytes at each draw (fill by rows, colour read from the figure's cell) given up for pictures made at build time.
-- Pace start: 30:1; 65:G; 69:G; 73:G; 77:G; 81:G; 85:G; 89:G; 93:G; 97:G; 101:G; 105:G; 109:G; 113:G; 117:G; 121:G; 125:G; 145:G; 165:H; 177:G; 181:G; 185:G; 205:H; 217:F; 221:F; 241:H; 253:G; 257:G; 261:G; 265:G; 269:G; 273:G; 277:G; 281:G; 285:G; 289:G; 309:G; 325:H; 920-925:H
+- Pace start: 200-207:1; 300-311:H; 350-352:F; 400-411:H; 900-905:H
 - Pace loop: 0x67FD: 0.9990 worked out over the recording: 10539 waits, 10506 with hook work, 11 end a frame late
 - Pace loop: 0x803E: 1.0000 worked out over the recording: 10969 waits, 10957 with hook work, 0 end a frame late
 - Pace loop: 0x8BF8: 0.9995 worked out over the recording: 10757 waits, 10752 with hook work, 5 end a frame late
@@ -65,7 +65,7 @@ Stage: B2, engine rebuilt 2026-12-27 (ready-made pictures, all figures of all ev
 - The other 21 loops of the recording: 0.9881 to 1.0000 (loop pace, whole recording).
 - Pace keys: F,G
 - Pace pass: 0x8BF9
-- Pace pass why: 0x8BF9 is the swimming game loop right after its HALT (0x8BF8): one pass a frame; start keys = the recording's own key reads to the dive (frames 30-925); held F,G keep swimming. Not 0xB112: in swimming only the IM 2 handler calls it.
+- Pace pass why: 0x8BF9 is the swimming game loop right after its HALT (0x8BF8): one pass a frame. The keys: 1, the name (H = A, F to "e", H = end), H = the dive after the gun; the recording's one-frame taps are lost on a machine that starts some frames later. Not 0xB112: in swimming only the IM 2 handler calls it.
 - Blitter evaluation: CPU: at most 12 tiles of 128 bytes a figure and picture change, sent by unrolled OUTI at 28 MHz (about 25,000 T of 28 MHz); a DMA burst would save about 1% of a frame at most; not built.
 
 ## Patch plan (STANDARD 4-5)

@@ -24,6 +24,11 @@
   {
    "n": 1,
    "stage": "B2",
+   "stop": "reach, JNext, GAME.nex"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
    "stop": "site names: site names LOCAL_CALL_ARROW and LOCAL_CALL_ARROW_ERASE"
   },
   {
