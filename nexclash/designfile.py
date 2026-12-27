@@ -7,6 +7,7 @@ its functions replace the ones of `Design` with the same name.
 """
 import ast
 import collections
+import copy
 import importlib.util
 import json
 import os
@@ -95,6 +96,7 @@ class Figure:
         self.name, self.kind, self.colour = q['name'], q['kind'], colour(q['colour'])
         self.w, self.h, self.planes, self.by = int(q['width']), int(q['lines']), list(q['planes']), q.get('by', 'block')
         self.order, self.mirror, self.bank = q.get('order', 'down'), bool(q.get('mirror')), q.get('bank')
+        self.black = bool(q.get('black'))                 # it has no lit dot, and that is right
         self.mirrored = bool(q.get('mirrored'))           # the game turns the picture left to right in its own memory
         self.mask, self.mask_at = q.get('mask', 'scenery'), num(q['mask_at']) if 'mask_at' in q else None
         if set(self.planes) - {'ink', 'mask', 'dark'} or not {'ink', 'dark'} & set(self.planes) or self.by not in ('block', 'row', 'byte') \
@@ -107,7 +109,14 @@ class Figure:
         self.names = q.get('names') or ([self.name] if len(self.at) == 1 else ['%s %d' % (self.name, k + 1) for k in range(len(self.at))])
         if len(self.names) != len(self.at):
             raise Bad('figures[%d] (%s): %d names for %d pictures' % (i, self.name, len(self.names), len(self.at)))
-        self.size = self.w * self.h * len(self.planes)
+        self.size, self._turned = self.w * self.h * len(self.planes), None
+
+    def turned(self):
+        """The same pictures drawn left to right the other way (a draw with "mirror")"""
+        if self._turned is None:
+            self._turned = copy.copy(self)
+            self._turned.mirror = not self.mirror
+        return self._turned
 
     def _rows(self, b):
         """The bytes of one plane in the game's order -> lines from the top, dots from the left"""
@@ -239,6 +248,14 @@ class Sprites:
 
     def __init__(self):
         self.most, self.frame, self.pictures, self._had = 0, 0, 0, {}
+        self.box, self.box_at = (0, 0), (0, 0)           # the widest and the highest stretch the figures of one picture took, with their frames
+
+    def span(self, n, dots):
+        """One game picture at frame n: every dot any figure has in it, one mask (for a design with a grid)"""
+        dots = np.asarray(dots, bool)
+        size = [int(q[-1] - q[0]) + 1 if len(q) else 0 for q in (np.nonzero(dots.any(0))[0], np.nonzero(dots.any(1))[0])]
+        self.box_at = tuple(n if v > w else f for v, w, f in zip(size, self.box, self.box_at))
+        self.box = tuple(map(max, size, self.box))
 
     def add(self, n, masks):
         """One game picture at frame n: the dots of each of its figures, a mask each"""
@@ -283,7 +300,7 @@ class Check:
             self.clean, self.items = P.bits(m), []
         for d in self.D.draw_at.get(pc, ()):
             if self.items is not None and d.when(m):
-                self.items.append((d.x(m), d.y(m), d.picture(m)))
+                self.items.append((d.x(m), d.y(m), d.picture(m), bool(d.mirror(m))))
         if pc in P.shown and self.items is not None:
             self.shown(n, m)
             self.items = None
@@ -295,8 +312,10 @@ class Check:
 
     def shown(self, n, m):
         view, rows = {}, []
-        for x, y, a in self.items:
+        for x, y, a, *turned in self.items:
             f = self.D.by_picture.get(a)
+            if f is not None and any(turned):
+                f = f.turned()
             if f is None:
                 self.bad(n, 'picture %04X is not in figures' % a, 1)
                 continue
@@ -320,6 +339,7 @@ class Check:
                 ink, body = f.decode(v, a)
                 seen.append((ink == 1) | (body == 1))
         self.sprites.add(n, seen)
+        self.sprites.span(n, own > 0)
         for f, a, *_ in rows:
             self.kinds[a] += 1
         self.bad(n, 'dots', int((b != self.P.bits(m)).sum()))
@@ -360,13 +380,16 @@ class Window:
         self.left, self.top, self.up, self.draw = int(q.get('left', 0)), int(q.get('top', 0)), q.get('rows') == 'up', q.get('draw', 'mask')
         if self.draw not in ('mask', 'or', 'xor'):
             raise Bad('proof: draw is mask, or, or xor')
+        self.screen = q.get('rows') == 'screen'
+        if self.screen and (self.bytes, self.lines) != (32, 192):
+            raise Bad('proof: a buffer with its rows laid out like the screen has 32 bytes and 192 lines')
 
     def bits(self, m):
         if self.buffer is None:
             v = m.scr()[SCREEN_ROW[self.top:self.top + self.lines, None] + self.left // 8 + np.arange(self.bytes)[None, :]]
         else:
             v = m.view()[(self.buffer + np.arange(self.bytes * self.lines)) & 0xFFFF].reshape(self.lines, self.bytes)
-            v = v[::-1] if self.up else v
+            v = v[SCREEN_ROW // 32] if self.screen else v[::-1] if self.up else v
         return np.unpackbits(v, axis=1)
 
     def attributes(self, m):
@@ -431,7 +454,7 @@ class Design:
             lack = [k for k in DRAW if k not in q]
             if lack:
                 raise Bad('draws[%d] lacks %s' % (i, ', '.join(lack)))
-            d = types.SimpleNamespace(when=expression(q.get('when', 1)), **{k: expression(q[k]) for k in ('x', 'y', 'picture')})
+            d = types.SimpleNamespace(when=expression(q.get('when', 1)), mirror=expression(q.get('mirror', 0)), **{k: expression(q[k]) for k in ('x', 'y', 'picture')})
             size = [expression(q[k]) if k in q else None for k in ('dots', 'lines')]
             at = num(q['at'])
             self.draw_at[at].append(d)
@@ -460,7 +483,7 @@ class Design:
                     else:
                         m.poke(num(k), num(v))
             return f
-        return dict(name=q['name'], entry=num(q['entry']), key=lambda m: tuple(f(m) for f in key), want=lambda m: (t(m) if t else None, r(m)),
+        return dict(name=q['name'], entry=num(q['entry']), exit=num(q['exit']) if 'exit' in q else None, key=lambda m: tuple(f(m) for f in key), want=lambda m: (t(m) if t else None, r(m)),
                     must=[tuple(int(x) for x in k) for k in q.get('must', [])], force=[force(v) for v in q.get('force', [])])
 
     def _model(self, path):
@@ -479,7 +502,7 @@ class Design:
 
     def beam_times(self):
         """-> (T a line, T a frame, lines before the first screen line) of the machine the recording was made on"""
-        return (228, 70908, 63) if sim.openstart(self.RECS[0]).is128 else (224, 69888, 64)
+        return sim.openstart(self.RECS[0]).times
 
     # --- what the steps call; a model file may bring its own ---
     def stops(self):

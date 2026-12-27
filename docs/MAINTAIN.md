@@ -66,9 +66,10 @@ Left for maintainers:
 - Promote a candidate card to `active` only with scoped local evidence (a record `pass` result); count cross-game
   validation in DISTINCT games (`--usage` "games N"); a probe to a shared command when a second game uses it.
 - `python tools/learncheck.py --usage`: cards that never help or keep being corrected: revise or deprecate.
-- Old games with "## Lesson candidates": migrate when next touched. A lesson seen in 2+ games goes into LEARNINGS /
+- Old "## Lesson candidates": migrate when touched. A lesson seen in 2+ games goes into LEARNINGS /
   BRIEFING, merged into the existing line on the same subject, never beside it.
 - `python tools/knowledge.py recurring`: terms the [local] lessons of 3+ games share; sweep the real ones into
   docs/kb/lessons/ (`[kb lesson.<id>]`). Also `gate`, `promote`, `duplicates`, `stale` (its docstring).
-- `python tools/knowledge.py coverage` / `eval` / `export`: data recorded (docs/risks.json), precedents vs cards used.
+- `python tools/knowledge.py repairs`: what the runs ask to be repaired; done: docs/kb/repairs.json.
+- `knowledge.py coverage` / `eval` / `export`: data recorded.
 Then `python tools/doccheck.py` must pass.

@@ -4182,6 +4182,42 @@
     }
    ]
   },
+  "cc85a046552dca15dd9b3be4adcba629": {
+   "game": "Enigma Force (128K)",
+   "doc": "enigma_force.md",
+   "nex": {
+    "plain": "7c45c77b00dc668f5495866b59313a98",
+    "sprites": "56f8bdc62ee8d52db197340445912d36"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0077,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "enigma_force",
+     "game": "Enigma Force (128K)",
+     "doc": "enigma_force.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7c45c77b00dc668f5495866b59313a98",
+      "sprites": "56f8bdc62ee8d52db197340445912d36"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0077,
+      "date": "2026-12-27"
+     }
+    }
+   ]
+  },
   "be8f38faaafcb0717d7ea21fe5b43ccc": {
    "game": "Eugene - Lord of the Bathroom",
    "doc": "eugene_lord_of_the_bathroom.md",

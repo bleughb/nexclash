@@ -306,7 +306,7 @@ def run(d, plant):
             raise ValueError('routines %s: "%s" begins with none of drawing, sound, waiting, game' % (a, v))
         declared[num(a)], words[num(a)] = kind.strip(), text.strip()
     first = sim.openstart(d.recs[0])
-    frame, line = (70908, 228) if first.is128 else (69888, 224)
+    line, frame, _ = first.times
     rows, outside = pass_times(d, loop, frame)
     if rows:
         limit = FAR * statistics.median(r[0] for r in rows)
