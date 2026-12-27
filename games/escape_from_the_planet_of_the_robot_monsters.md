@@ -44,10 +44,11 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 - Reads its own picture: no: buffer, screen and memory are compared behind the cleaning of every pass
 - Next pages as built: 24 the alternate ROM image, 25 data, 32-35 and 36-39 the two pictures, from 42 the ready coloured pictures (9 pages)
 - Hook memory: alternate 48K ROM 0x2000-0x3BFF, which the game never reads or runs; port 0x7FFD leaves it alone
-- Controls: kept.
+- Controls: kept. The survey finds no read of a Kempston port; the game reads keys only, 6 7 8 9 0 (Sinclair joystick) among them.
+- Joystick: none: the game's own choice is the Sinclair joystick, which a Next's joystick port can be set to
 - Pace start: 10-14:SPACE; 60-64:A; 110-114:SPACE; 600-604:0; 700-704:0; 900-904:0; 1000-1004:0
 - Pace keys: 6, 7, 8, 9, 0
-- Pace pass: 0xA34E
+- Pace pass: 0x9ABA
 
 ## Design check
 - Design check sheet: the shadow at 0xEA2C is all black by its bytes (mask only); no other picture of the table is without lit dots
