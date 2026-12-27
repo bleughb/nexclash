@@ -58,7 +58,7 @@
   },
   "sprites": {
    "file": "escape_from_the_planet_of_the_robot_monsters_sprites.nex",
-   "md5": "caffac9a6c9175a6b247c526a1060289"
+   "md5": "2847c002469888cbe10c0e923a71d092"
   }
  },
  "repro": [],
@@ -117,7 +117,7 @@
  "built_from": {
   "sources": "8a988b0134cfa8f8",
   "outputs": {
-   "sprites": "caffac9a6c9175a6b247c526a1060289"
+   "sprites": "2847c002469888cbe10c0e923a71d092"
   }
  },
  "results": [

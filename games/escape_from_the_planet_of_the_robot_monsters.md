@@ -30,7 +30,7 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 - Default 2: met: desks, crates, doors, fences, gates, shadows and lift beams stay the game's own drawing in the cells' colours; in front of a figure their solid dots are open in Layer 2, so the room shows there
 - Default 3: met: the original's order (each pass compared)
 - Default 4: met: one fixed colour a kind; none is read from screen cells
-- Default 5: met: figures change with the copy; h_other (another user of the copy: texts, pictures) and h_black (the black view) take Layer 2 off; unit cases "other copy" and "black view", planted faults 13 of 13 caught
+- Default 5: met: figures change with the copy; h_other (another user of the copy: texts, pictures) and h_black (the black view) take Layer 2 off; unit cases "other copy" and "black view", planted faults 14 of 14 caught
 - Player colour: game ink 7, bright 1: white is the ink the original shows him in most; bright white 0xFF for the first player's lit dots, his body black as in his picture: dark white was tried first and has the very colour of the grey floors, where he was hard to find; the original shows him in the cells' ink (white 34 %, red 26 %, magenta 19 %), so no colour of its own
 - Second player: bright green 0x1C; not in the recording, proved by unit cases (his pictures, and the five of a fall that both players share)
 - Figure colours: robots bright yellow; big robot bright cyan (the red of his room is no colour of his own, and in red he was lost on its floor); mines and grenades bright green (in red they were lost on the red floors; the second player, also green, is told apart by his shape); people to rescue, pod people, shots, shock rings, smoke, sparks, things to pick up and points bright white
@@ -47,8 +47,10 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 - Controls: kept. The survey finds no read of a Kempston port; the game reads keys only, 6 7 8 9 0 (Sinclair joystick) among them.
 - Joystick: none: the game's own choice is the Sinclair joystick, which a Next's joystick port can be set to
 - Pace start: 10-14:SPACE; 60-64:A; 110-114:SPACE; 600-604:0; 700-704:0; 900-904:0; 1000-1004:0
-- Pace keys: 6, 7, 8, 9, 0
+- Pace keys: 9, 6, 7, 8, 0
 - Pace pass: 0x9ABA
+- Pace state: 0x9F0B, 0x9F0C
+- Pace loop: 0x7B23: 1.0000 worked out over the recording: 1,117 waits in 1,123 frames; its copy goes through h_other, which only takes Layer 2 off (about 100 T beside the copy)
 
 ## Design check
 - Design check sheet: the shadow at 0xEA2C is all black by its bytes (mask only); no other picture of the table is without lit dots
@@ -62,7 +64,7 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 
 ## Results
 - demonstrated (simulator), recording's first 3,000 frames: 922 passes, 2,828 figures, 3,613 room things, 620,789 figure dots: registers, memory, screen and Layer 2 as the original's own masks and order give; 0 passes with a figure without its picture
-- Unit cases through the game's own code (every picture, both ways round, black, edges, clipped above and below, second player, last level's pictures, shaking, interrupts, 7 and 14 MHz callers) pass; 13 broken builds caught.
+- Unit cases through the game's own code (every picture, both ways round, black, edges, clipped above and below, second player, last level's pictures, shaking, interrupts, 7 and 14 MHz callers) pass; 14 broken builds caught.
 - The copy's registers are given back behind the flip: a pass with no tile to clean (music bank switch or copy leaves BC, the cleaning ends with it in the second set) came out wrong at 4 known frames; both stretches replayed identical, a unit case and a planted fault cover it.
 - Not proven: the whole recording with this build, any emulator, any board.
 
@@ -73,14 +75,27 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 - A record without a known picture is drawn by the game as before and counted; the verify fails when the count is not 0.
 
 ## Pacing measurement
+- pre-check meter (random keys): 1.038 over the run, thirds 1.081 and 1.024 (above 1.02: a little fast).
+- emulator meter with the 28 Dec wait (player's place equal, three seeds): original / build 1.033, 1.048, 1.038, lowest third 1.017; interrupts 8.3 to 9.7 a second in the original, 9.5 to 9.9 in the build. Speed test 1.0099, lowest third 1.0038.
 - measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for the waits), first 3,000 frames: drawing, copy and cleaning 1.0009 times the original's speed over 922 passes, single passes 0.985 to 1.011.
 - The original's drawing takes 39,600 T in a median pass and 106,700 T in the busiest; the hooks' own work is reckoned at 13,600 T and 50,000 T.
 - Reckoned, not measured: without memory waits a pass is about 1 % shorter.
 
+- The build waits with interrupts off (h_show): the original draws with them off most of the time and loses most 50 Hz interrupts; a wait that let them in took 2 to 3 times as many, each about 4,000 to 6,000 T of music player, which the emulator meter showed as 0.94 (27 Dec build).
+- Measured from equal states (simulator, ULA waits and interrupts on both sides, 8 states, 8 passes each, 2 frame phases): original / build 1.0035, single runs 0.988 to 1.016; before the cure 0.985.
+
 ## Dependency investigation
 Behind the cleaning of the buffer (0xF0BB) all memory but the hidden columns of the buffer and the drawer's own notes in its code is the original's, so nothing reads the figures back.
 
+## Look
+- Look moment 1: same room and score; every figure a solid outlined sprite in its kind's colour, front over back, room things in the room's ink; a mine and a smoke puff are not in the original's picture (the two runs are a few passes apart); one small all-black shape on the floor where the original has a speckled one, which the pre-check flags as a figure without an outline (likely the black pass of a hit figure, not proved)
+- Look moment 2: same room, the two games already apart (score 390 and 400); player black with white dots and line, robots yellow, mine green, smoke white; no figure see-through, none without colour
+- Look moment 3: same score; player, smoke and two robots crowded: the white smoke over the player reads as one white mass with him, the robots stay distinct; the original draws the same overlap in one ink
+- Look moment 4: same room, games apart (score 990 and 900); player, robots, person at the desk and smoke solid and easy to tell apart
+
 ## Lessons
+- [local: the player's record stays at one address here] worked: `Pace state` on the player's place (0x9F0B, 0x9F0C) lets the emulator meter count only while both runs are in the same game; the first of the `Pace keys` must be one that moves him (9 does), or nothing is counted
+- [local: the game's drawing runs with interrupts off and the hooks' wait replaces it] failed: the wait let interrupts in, so the build took 2 to 3 times the original's interrupts and was slower in the emulator while a replay's clock said equal. Warning: a wait that stands for code run with interrupts off keeps them off; compare interrupt counts from equal states
 - [kb lesson.layer2-room-things-cut-figures] worked: things that belong to the room can stay in the ULA picture in the cells' own colours although figures pass behind them: draw them with the game's own code and take their solid dots off the Layer 2 figures drawn before
 - [local: this game's records lie in slots 5 to 7, which its hooks change] failed: a hook read the record's flags after it had changed the slot the record stands in; mines came out black or turned round. Warning: read all of a record before the first page change
 - [local: this game copies a level's block from bank 6 over the first one] worked: compare every picture with the start state's bytes, not only for changes during the recording: three pictures of the last level are not there at the start and come from bank 6
@@ -106,6 +121,8 @@ Behind the cleaning of the buffer (0xF0BB) all memory but the hidden columns of 
 - 2026-12-27 the first player's lit dots bright white in place of dark white, after a look at the grey floors.
 - 2026-12-27 stage B1 (engine, unit cases, 12 broken builds caught, short replay; no counted check yet).
 
+- 2026-12-28 the wait keeps interrupts off (true speed below the replay's figure: more interrupts taken); unit check and planted fault.
+- 2026-12-28 look moments judged; pace keys start with 9.
 - 2026-12-28 registers after the copy given back (B'C' differed on passes with nothing to clean).
 
 ## Lesson use

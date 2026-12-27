@@ -530,12 +530,16 @@ class Machine:
         place from that instruction on that lets it in."""
         R, ops, m = self.R, self.sim.opcodes, self.mem
         t0, at, wait = self.now(), P['draw.entry'], getattr(self, 'wait', -1)
+        held = []
         for n in range(limit):                              # not-address: an instruction budget
             pc = R[RPC]
             if pc == stop and R[RSP] == sp:
                 return self.now() - t0
             if pc == at and see:
                 see(R, m)
+            if wait > 0 and pc == wait + 2 and R[RIFF] and not held:        # behind the loop's first two instructions
+                held.append(pc)                             # the original's drawing loses most interrupts, so must the wait
+                self.bad.append('the wait lets interrupts in')
             if pc == wait and inject is None:               # the hook's waiting loop: its rounds but the last few in one go
                 k = (256 * R[RH] + R[RL]) // 4 - 3          # not-address: units a round
                 if k > 0 and m[wait + 4] == 0xDA:           # not-address: JP C: the loop is whole
@@ -1078,6 +1082,7 @@ def negative_patches():
             return self
     out = [(what, Patch(cmap={}, poke=poke)) for what, poke in (
         ('no wait for the original\'s time', {('h_show.neg_wait', 4): b'\x21'}),
+        ('the wait lets interrupts in', {('h_show.neg_wait', 1): b'\xfb'}),
         ('the hidden picture is never shown', {('h_show.neg_flip', 1): b'\0'}),
         ('old figures are not cleared', {'h_show.neg_clear': b'\xaf'}),
         ('the second player falls in the first one\'s colour', {('h_fig.neg_duke', 1): b'\xfe'}),

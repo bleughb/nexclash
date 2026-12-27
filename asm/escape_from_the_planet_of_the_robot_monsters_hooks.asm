@@ -634,8 +634,7 @@ h_show: di
         ld (v_debt),a
         xor a
         ld (v_debt + 1),a
-.late:  nextreg 0x50,0xFF
-        ei
+.late:  nextreg 0x50,0xFF       ; interrupts stay off: the original loses most of them while it draws, the wait does so too
         bit 7,h
         jr nz,.copy
         ld de,0x10000 - 4       ; not-address: four units a round
