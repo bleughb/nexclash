@@ -33,6 +33,8 @@ OWE_ROW EQU 7                                   ; not-address: a piece: a row ..
 OWE_BYTE EQU 11                                 ; not-address: ... and 8 times what a byte drawn takes more than one skipped
 MAXDEBT EQU 60                                  ; not-address: lines the next boxes make good for at most
 MAXWAIT EQU 300                                 ; not-address: lines one wait may take (under a frame)
+PASSPAY EQU 137                                 ; not-address: lines a pass of the dissolve wins at 7 MHz, without the memory waits it has at 3.5
+PASSFAST EQU 95                                 ; not-address: lines it takes then; more is the interrupt's, which won as much again
         INCLUDE "lib/hlib_speed.asm"
 
         MACRO HOOKIN
@@ -1137,17 +1139,21 @@ h_room: ld hl,SITE_LOCAL_VAR_ROOM
         ld sp,(v_sp)
         jp x_room
 
-; 0x7EF9: the picture dissolves: one line of every row of cells, HL's, has just gone one dot to the right inside its cells
+; 0x7EF9: the picture dissolves: one line of every row of cells, HL's, has just gone one dot to the right inside its cells.
+; A step of the dissolve is 1 to 8 passes and one HALT; D' = passes still to come. The game has no time to spare here, so its
+; next pass gets 7 MHz (v_lent) and what that wins, less this hook's own lines, is waited out before it; the last wait but none
+; pays for the hook after it too, and with D' = 0 the game has its own speed again, before the HALT. The wait counts lines at
+; 3.5 MHz, so an interrupt in it takes its full time on top, as in the original. Only for a game at 3.5 MHz.
 h_diss: ld (v_sp),sp
         ld sp,HSTACK
         push af
+        ld a,(v_freep)
+        cp (FREE + NTILE) & 255
+        jp z,.none                              ; no figure on show
         push bc
         push de
         push hl
         push ix
-        ld a,(v_freep)
-        cp (FREE + NTILE) & 255
-        jr z,.none                              ; no figure on show
         ld a,h
         and 7
         add a,a
@@ -1155,6 +1161,8 @@ h_diss: ld (v_sp),sp
         add a,a
         ld (.line+1),a                          ; the line's first byte in a tile
         HLIB_SPEED_IN_SP
+        call rline
+        ld (v_line),hl
         nextreg 0x55,PG_POOL
         ld hl,MAP
 .m:     ld a,(hl)
@@ -1198,14 +1206,87 @@ h_diss: ld (v_sp),sp
         xor a
         ld (v_cut),a
         nextreg 0x55,5                          ; not-address: the game's own page
-        HLIB_SPEED_OUT_SP
-.none:  pop ix
+        pop af                                  ; the speed the last pass had
+        ld b,a
+        or a
+        jr z,.pay
+        dec a
+        jr nz,.same
+        ld a,(v_lent)
+        or a
+        jr nz,.pay
+.same:  xor a                                   ; the player's own speed: as it is
+        ld (v_lent),a
+        ld a,b
+        jr .speed
+.pay:   ld a,(v_lent)                           ; how much longer than alone the pass at 7 MHz took: half an interrupt
+        or a
+        ld l,0
+        jr z,.first
+        ld hl,(v_line)
+        ld de,(v_out)
+        call since
+        ld a,l
+        sub PASSFAST
+        jr nc,.more
+        xor a
+.more:  ld l,a
+.first: ld a,l
+        ld (v_late),a
+        exx
+        ld a,d
+        exx
+        or a
+        jr z,.last
+        push af
+        call .lines
+        ld c,l
+        ld a,(v_late)
+        add a,PASSPAY
+        sub c
+        ld c,l
+        ld b,a
+        pop af
+        dec a
+        ld a,b
+        jr nz,.all
+        sub c                                   ; the hook after the last pass: as long as this one
+.all:   call .count
+        call rline
+        ld (v_out),hl
+        ld a,1
+        jr .lend
+.last:  ld a,(v_late)
+        call .count
+!neg_slow: ld a,0
+.lend:  ld (v_lent),a
+.speed: nextreg 0x07,a
+        pop ix
         pop hl
         pop de
         pop bc
-        pop af
+.none:  pop af
         ld sp,(v_sp)
         jp x_diss
+.lines: call rline                              ; -> HL = lines since this hook began
+        ld de,(v_line)
+        jp since
+.count: nextreg 0x07,0                          ; speed: inside the hook: A lines go by at 3.5 MHz; the way out writes the speed due
+        or a
+        ret z
+        ld e,a
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,0x1F
+        out (c),a
+        inc b
+        in d,(c)
+.same_line: in a,(c)
+        cp d
+        jr z,.same_line
+        ld d,a
+        dec e
+!neg_pad: jr nz,.same_line
+        ret
 
 ; a line of a tile at HL: each half (8 dots) one dot to the right. HL + 8
 right:  ld c,2
@@ -1417,16 +1498,19 @@ v_from: dw 0
 v_newp: dw 0
 v_oldp: dw 0
 v_freep: dw FREE + NTILE
+code_end:
+        ASSERT code_end <= BOXP
+        ORG 0x3D00                              ; not-address: behind the tables, zeros in the build
+v_new:  ds 16
+v_old:  ds 16
 r_af:   dw 0
 r_bc:   dw 0
 r_de:   dw 0
 r_hl:   dw 0
 r_ix:   dw 0
-        ALIGN 16
-v_new:  ds 16
-v_old:  ds 16
-code_end:
-        ASSERT code_end <= BOXP
+v_out:  dw 0                                    ; the line the pass at 7 MHz began in
+v_late: db 0
+v_lent: db 0                                    ; 1: the dissolve's next pass runs at 7 MHz by this hook's doing
 
 ; =============================== start-up, called once by the loader stub ===============================
         ORG 0xD000                              ; not-address: the loader stub's own setup origin

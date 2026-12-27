@@ -120,6 +120,11 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Design asks: effects, outlines, colour differs, items
 - Pace start: 50-60:1; 300-310:ENTER; 550-560:ENTER; 800-810:ENTER
 - Pace keys: P, A, O, Q
+- Pace loop: 0x7F13: 1.0000 the recording's dissolve with figures, 15 steps, 82 frames both (simulator, waits, interrupts); before the repair 82 against 92, 0.8913
+- Pace loop: 0x9D0A: 1.0000 whole recording, frames of the original against the build's at every HALT
+- Pace loop: 0x8CB4: 1.0000 the same
+- Pace loop: 0x80CD: 1.0000 the same
+- Pace loop: 0x8D89: 0.9998 the same
 - Pace pass: 0x93B4
 - Standing answers used: defaults of 2026-12-19
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
@@ -128,9 +133,10 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 
 ## Results
 - demonstrated (simulator): the recording's first 20,000 frames, 6 rooms: 2,304 boxes compared (registers, memory, screen, sprite layer), 1,012,782 figure dots, at most 15 sprites: IDENTICAL; time of the boxes 0.998 of the original. 180 unit cases with and without outlines pass; 21 broken builds caught.
-- demonstrated (simulator), this build: the whole recording, 166,732 frames, all 41 room events: 23,705 boxes compared, 10,354,302 figure dots, at most 21 sprites, 123,624 screens: IDENTICAL; time of all boxes 0.9997 of the original, one box 0.979 to 1.048.
-- demonstrated (JNext): play reached in all three builds; OverSpec playtest with keys: PLAYS.
-- Pause and dissolve: in the original's whole recording (166,732 frames) the dissolve starts at frames 59, 404, 652, 2161, 166328 and 166579, the pause never. The build's whole-recording replay meets one dissolve with figures on the screen, identical; OverSpec, this build, shows the figures dissolving with the room at a game over, as the plain build's room does. The pause is tested by unit cases only.
+- demonstrated (simulator), build before the dissolve's repair (its other hooks are unchanged): the whole recording, 166,732 frames, all 41 room events: 23,705 boxes compared, 10,354,302 figure dots, at most 21 sprites, 123,624 screens: IDENTICAL; time of all boxes 0.9997 of the original, one box 0.979 to 1.048.
+- demonstrated (JNext; OverSpec: PLAYS), same earlier build: play reached.
+- Pause and dissolve: in the original's whole recording (166,732 frames) the dissolve starts at frames 59, 404, 652, 2161, 166328 and 166579, the pause never. One has figures on the screen (166328, 10 tiles): identical at each of its 92 passes and 15 HALTs, new build too; OverSpec, earlier build, showed them dissolving with the room. The pause is tested by unit cases only.
+- Dissolve, its time: a step is 1 to 8 passes (54,100 T each with waits) and a HALT, no time to spare; the hook's 2,200 T (1 tile) to 11,400 T (21) a pass made 10 of 15 steps a frame late. Now the next pass of a step runs at 7 MHz and the hook waits out what that wins, less its own time, counted in lines at 3.5 MHz (an interrupt keeps its full length). Step of 8 passes, 21 tiles: 443,240 T original, 442,526 build (simulator, waits and interrupts, mean of 4 places of the frame). One pass alone is unpaid: over about 19 tiles the first step can end a frame late, once a dissolve. The interrupt only sends music, no timing of its own.
 - Look item h at frame 1111 (5 pixels) was the neighbouring skeleton's ink, not a fault: viking and skeleton share sprite tiles; see the Figure mask line.
 
 ## Engine (as built)
@@ -154,6 +160,8 @@ The trial of the route (Patch plan) drew no figure over the whole recording: the
 - [local: B1 hands back the loop's end registers] worked: no empty picture was needed: for a figure the game's loop is left out altogether; the design's empty pair was dropped, the whole 20,000 frames compare identical.
 - [kb lesson.look-gap-filled-by-a-neighbour: evidence here] worked: each figure's own picture and mask matched to the frame (skeleton exact, 100 %) showed the 5 "filled gap" pixels are the skeleton's ink; the engine stayed as it was.
 - [local: a skipped piece also skips the walk to its first byte] failed: the hooks paid for the pieces the game no longer draws, but not for its walk to each piece's first byte: single boxes were too fast, the total hid it. Warning: look at the fastest box of the whole recording, not only at the total. Cost: one new build and its checks.
+- [local: an average over scenes with and without figures hides a slow one] failed: the dissolve's HALT stood at 0.9758 over all dissolves of the recording, while the one with figures alone ran at 0.89. Warning: give a loop's pace for the scenes that carry figures, apart from the empty ones. Cost: a repair after the build was finished.
+- [local: lend the game's next pass 7 MHz and wait out the gain] worked: for a loop with no spare time; the wait counts raster lines at 3.5 MHz, so it needs no table for the tiles and an interrupt in it is not swallowed (a wait to a target line lost up to 22,000 T a step that way).
 
 ## Friction
 - reuse: [local: the replay core and the layers of the inside_outing design]

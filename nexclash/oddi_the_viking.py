@@ -470,6 +470,7 @@ class Pair:
         self.box = bytes(BOX_LEN)               # the build's own box
         self.depth = 0
         self.times = [0.0, 0.0]                 # of the box in hand: the original's and the build's, 3.5 MHz T
+        self.lent = False                       # the dissolve's next pass runs at 7 MHz by the hook's doing, the game's own speed is 3.5
 
     def run(self, sim, exits, limit=3000000):     # not-address: instruction budget
         R, ops, mem = sim.registers, sim.opcodes, sim.memory
@@ -495,8 +496,11 @@ class Pair:
         nx = self.nx
         nx.fresh(pat)
         if speed is not None:
-            nx.nr[7] = speed
-        was = nx.nr[7] & 3
+            nx.nr[7], self.lent = speed, False
+        was = 0 if self.lent else nx.nr[7] & 3
+        # the one hook that may leave another speed, and then must: figures on show, 3.5 MHz, a pass still to come in the step (D')
+        lend = kind == 'diss' and not was and R[20] > 0 and any(a[3] & 0x80 for a in nx.attrs)
+        self.lent = lend
         so, sm = self.so, self.sp_
         so.memory[:] = flat
         so.registers[:] = R
@@ -525,8 +529,8 @@ class Pair:
             f.append(('registers differ', tuple(diff), [ro[i] for i in diff], [rp[i] for i in diff]))
         if nx.slots != nx.HOME:
             f.append(('memory slots not put back', dict(nx.slots)))
-        if nx.nr[7] & 3 != was:
-            f.append(('speed not restored', nx.nr[7] & 3, was))
+        if nx.nr[7] & 3 != (1 if lend else was):
+            f.append(('speed not restored', nx.nr[7] & 3, was, 'passes to come %d' % R[20]))
         if depth > STACK_MAX:
             f.append(('stack deeper than allowed', depth))
         self.depth = max(self.depth, depth)
@@ -915,6 +919,157 @@ class Case:
         self.event('show', 'at %d,%d' % (self.at & 255, self.at >> 8), de=self.at)
 
 
+STEP_AT, STEP_END, STEP_HOOK, STEP_JOIN = 0x7ED6, 0x7F13, 0x7EF9, 0x7EFD      # not-address: the dissolve's step, its HALT, the hook, its way back
+FRAME_128, LINE_128, LINES_128 = 70908, 228, 311        # not-address: the 128K's frame, line (T) and lines
+STEP_STARTS = 4                 # places of the frame a step is timed from, with the game's interrupts
+STEP_SLACK = 2000               # not-address: T a step of the build may be off the original, in the mean of the places
+STEP_FIGURES = {0: (), 1: (((14, 6), None),), 21: (((15, 7), 7), ((21, 7), 7), ((9, 6), 5))}     # tiles on show: boxes with their picture (None: one small piece)
+
+
+def step_original(ram, R, passes, start=0, ints=False):
+    """One step of the original's dissolve with the 128K's memory waits. -> (the 48K after it, registers, [T of each pass, the last with
+    the way to the HALT])."""
+    from skoolkit import CCMIOSimulator
+    from skoolkit.pagingtracer import Memory
+    banks = [bytearray(hwaddr.BANK_SIZE) for _ in range(8)]
+    for i, b in enumerate((5, 2, 0)):
+        banks[b][:] = ram[i * hwaddr.BANK_SIZE:(i + 1) * hwaddr.BANK_SIZE]
+    mem = Memory(banks, 0x10)
+    mem.convert()
+    sim = CCMIOSimulator(mem, config={'frame_duration': FRAME_128, 'int_active': 36})      # not-address: T the 128K's interrupt line is low
+    sr = sim.registers
+    for i, v in enumerate(R):
+        sr[i] = v
+    sr[25] = last = start
+    sr[26] = int(ints)
+    out = []
+    for _ in range(passes):
+        sim.run(sr[24], STEP_HOOK, ints)
+        out.append(sr[25] - last)
+        last = sr[25]
+        sim.run(STEP_HOOK, STEP_JOIN, ints)
+    sim.run(sr[24], STEP_END, ints)
+    out[-1] += sr[25] - last
+    return bytes(_flat(mem.banks)), list(sr), out
+
+
+def step_build(pair, ram, R, speed, first, start=0, ints=False):
+    """The same step in the build. `first`: T of each pass of the original at 3.5 MHz with waits (they hold for a pass of the build at that
+    speed; faster, the Next waits for no memory). -> (faults, the build's 48K after it, registers, T of the step)."""
+    nx, sim, f = pair.nx, pair.sp_, []
+    pat = bytearray(pair.rom_p) + ram
+    for a, old, new in pair.patch.sites:
+        pat[a:a + len(new)] = new
+    nx.fresh(pat)
+    nx.nr[7], pair.lent = speed, False
+    was = nx.t_line, nx.lines
+    nx.t_line, nx.lines = LINE_128, LINES_128
+    sr = sim.registers
+    sr[:] = R
+    sr[26] = int(ints)
+    nx.t_last, nx.real, k, ops, mem = sr[25], float(start), 0, sim.opcodes, sim.memory
+
+    def interrupts(t):
+        """The interrupts of the last pass at the original's time run without a clock: the music goes on."""
+        for _ in range(int(nx.now() // FRAME_128) - int(t // FRAME_128)) if ints else ():
+            t, back = nx.now(), (sr[24], sr[12])
+            sim.accept_interrupt(sr, mem, STEP_JOIN)
+            while (sr[24], sr[12]) != back:
+                ops[mem[sr[24]]]()
+            nx.real, nx.t_last = t, sr[25]
+
+    def run(to, late):
+        """To one of these addresses; the frame's interrupt at its line."""
+        for _ in range(200000):                 # not-address: instruction budget
+            pc = sr[24]
+            ops[mem[pc]]()
+            if late and nx.now() >= late and sr[26]:
+                late += FRAME_128
+                sim.accept_interrupt(sr, mem, pc)
+            if sr[24] in to:
+                return
+        raise RuntimeError('the step does not end (PC %04X)' % sr[24])
+    frame = lambda: (nx.now() // FRAME_128 + 1) * FRAME_128 if ints else 0
+    try:
+        while True:                             # from the end of a hook to the next one, then the hook
+            t0, s0 = nx.now(), nx.nr[7] & 3
+            run((STEP_HOOK, STEP_END), frame() if s0 else 0)
+            if not s0:                          # the way to the HALT is in the last pass's time already
+                nx.real, nx.t_last = t0 + (first[k] if k < len(first) else 0), sr[25]
+                interrupts(t0)
+            if sr[24] == STEP_END:
+                if s0 != speed:
+                    f.append('speed not restored at the HALT: %d for %d' % (s0, speed))
+                break
+            k += 1
+            run((STEP_JOIN,), frame())
+        total = nx.now() - start
+    finally:
+        nx.t_line, nx.lines = was
+    return f, bytearray(mem[BASE_AT:]), list(sr), total
+
+
+def step_cases(patch, states, new, done, note=None):
+    """Whole steps of the dissolve, 1 to 8 passes, with 0, 1 and 21 tiles on show, at four speeds: registers, memory and sprites at the HALT;
+    at 3.5 MHz also the time of the step, with the 128K's memory waits and the game's interrupts, from several places of the frame."""
+    np = _np()
+    base = next(s for s in states if s[0] == 'diss')
+    kept = {}
+    for tiles, boxes in STEP_FIGURES.items():
+        for speed in range(4):
+            for passes in range(1, 9):
+                k = new(speed)
+                for (col, row), p in boxes:
+                    k.start(col, row)
+                    if p is None:
+                        k.piece(*k.picture(0), 18, 1, 9, 77)
+                    else:
+                        k.figure(p)
+                    k.show()
+                nx = k.pair.nx
+                shown = sum(1 for a in nx.attrs if a[3] & 0x80)
+                if shown != tiles:
+                    k.faults.append('step: %d tiles on show, not %d' % (shown, tiles))
+                saved = nx.save()
+                R = list(base[1])
+                R[24], R[25], R[20], R[21], R[26] = STEP_AT, 0, passes - 1, passes - 1, 0
+                if (tiles, passes) not in kept:     # the speed plays no part in the original
+                    kept[tiles, passes] = step_original(k.ram, R, passes)
+                ram, ro, first = kept[tiles, passes]
+                f, got, rp, _ = step_build(k.pair, k.ram, R, speed, first)
+                k.faults += ['step: ' + x for x in f]
+                nx.c[UPLOAD_SHOWN] = 0          # as after every pass of the dissolve: in place, meant so
+                if any(ro[i] != rp[i] for i in CMP):
+                    k.faults.append('step: registers differ %s' % [i for i in CMP if ro[i] != rp[i]])
+                d = np.frombuffer(bytes(ram), np.uint8) != np.frombuffer(bytes(got), np.uint8)
+                for a, old, new_ in patch.sites:
+                    d[a - BASE_AT:a - BASE_AT + len(new_)] = False
+                d[R[12] - STACK_MAX - BASE_AT:R[12] - BASE_AT] = False      # below the game's SP
+                if d.any():
+                    k.faults.append('step: memory differs at %d places' % d.sum())
+                for n in range(passes):
+                    k.model.line(7 - n)
+                if (layer(nx) != k.model.sx).any():
+                    k.faults.append('step: sprites differ at the HALT')
+                if not speed:
+                    o, b = [], []
+                    for start in range(0, FRAME_128, FRAME_128 // STEP_STARTS):
+                        t = step_original(k.ram, R, passes, start, True)[2]
+                        nx.load(saved)
+                        f, _, _, n = step_build(k.pair, k.ram, R, speed, t, start, True)
+                        k.faults += ['step with interrupts: ' + x for x in f]
+                        o.append(sum(t))
+                        b.append(n)
+                    nx.c[UPLOAD_SHOWN] = 0
+                    want, has = sum(o) / len(o), sum(b) / len(b)
+                    if note:
+                        note(tiles, passes, o, b)
+                    if abs(has - want) > (STEP_SLACK if passes > 1 else 2500 + 430 * tiles):       # not-address: a single pass is not paid for: the hook's own time
+                        k.faults.append('step time: off the original')
+                        EXAMPLES.setdefault('step time', '%d passes, %d tiles: %d T for %d' % (passes, tiles, has, want))
+                done('dissolve steps', k)
+
+
 class Enough(Exception):
     """A broken build has shown itself."""
 
@@ -1031,10 +1186,13 @@ def _unit_cases(patch, states, enough, c):
             k.start(14, 6)
             k.show()
             done('pause', k)
+    if 'diss' in have:
+        step_cases(patch, states, new, done)
     # each collected state again, at every speed
     for kind, R, ram, saved, box, layers, boxes in states:
         for speed in range(4):
             pair.nx.load(saved)
+            pair.nx.pages[HOOK_PAGE][patch.syms['v_lent'] - PAGE] = 0       # each speed as a step's first pass finds it
             pair.box = box
             m = Model(_rows(patch))
             m.load(layers)
@@ -1075,6 +1233,8 @@ NEGATIVES = (       # rule -> {label or (label, offset): bytes} written over the
     ('figures over the pause box', {'neg_pause': b'\0\0\0'}),
     ('figures cut after the pause', {'neg_back': b'\0\0\0'}),
     ('the dissolve pulls dots across cells', {'neg_drop': b'\0'}),
+    ('the dissolve\'s last pass leaves 7 MHz behind', {('neg_slow', 1): b'\1'}),
+    ('the dissolve\'s fast passes not waited out', {'neg_pad': b'\0\0'}),
     ('the memory slot not put back', {('x_ret', 3): bytes((HOOK_PAGE,))}),
 )
 
