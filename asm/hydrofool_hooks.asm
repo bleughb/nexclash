@@ -1268,13 +1268,13 @@ flip:   ld a,(v_set)
         or a
 !neg_dark: call z,on
         pop bc
-off:    ld a,b
+sprites_off: ld a,b
         cp c
         ret z
         nextreg 0x34,a
 !neg_off: nextreg 0x38,0
         inc b
-        jr off
+        jr sprites_off
 on:     ld a,(v_end)
         ld c,a
         ld a,(v_set)
@@ -1300,7 +1300,7 @@ h_dark: ENTER
         ld b,a
         ld a,(v_end)
         ld c,a
-!neg_darkoff: call off
+!neg_darkoff: call sprites_off
 .lit:   ld hl,0                                 ; nothing of the game's is left out here: what this took is made up for later
         LEAVE
 !neg_rd: ld a,102

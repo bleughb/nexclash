@@ -50,6 +50,7 @@
    "neg_y": "0x2A60",
    "ptimes": "0x22BA",
    "setup": "0xD000",
+   "sprites_off": "0x2A86",
    "stubs_end": "0x21D4",
    "v_dark": "0x2D97",
    "v_end": "0x2D94",

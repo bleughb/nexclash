@@ -56,7 +56,7 @@ Stage: B1 (engine, unit cases, broken builds, free pre-check) done; next: the co
 - Memory scan: free over the whole recording and in forced play with menu and second game: zeros 0xA01A-0xA3FF (998 bytes, bank 2) and 0x5D60-0x5E23 (196). The empty pair takes 160 bytes at 0xA01A; the start-up tail goes to 0x5D61 as the survey found.
 - Start: PC 0xFC50 in the game's own code, not in the ROM; own letters; ROM code runs only early in the recording (from 0x0038, IM 1), not later: the ROM comes with the build.
 - Reads its own picture: no: see the trial of the route.
-- Build's own bytes: 0x825D-0x825F, 0x9CC2-0x9CC4, 0x69BB-0x69BF, 0x6A2F-0x6A31; no other code reads them. The game writes operands and opcodes at 0x6499, 0x64CD, 0x6A19-0x6A22, 0x6AF8, 0x6AFB, 0x7D12, 0x7E4C, 0x7E4E, 0x8224, 0x823B, 0x8240, 0x826F, 0x829D, 0x82CE, 0x834D, 0x8351, 0x97E2, 0x99D1, 0x9CBB, 0x9CBE, 0x9CC1, 0x9D0A, 0x9D14.
+- Hooked places: 0x825D-0x825F, 0x9CC2-0x9CC4, 0x69BB-0x69BF, 0x6A2F-0x6A31; no other code reads them. The game writes operands and opcodes at 0x6499, 0x64CD, 0x6A19-0x6A22, 0x6AF8, 0x6AFB, 0x7D12, 0x7E4C, 0x7E4E, 0x8224, 0x823B, 0x8240, 0x826F, 0x829D, 0x82CE, 0x834D, 0x8351, 0x97E2, 0x99D1, 0x9CBB, 0x9CBE, 0x9CC1, 0x9D0A, 0x9D14.
 - Default 1: met: diver, creatures and things are sprites, solid, cut by what stands in front.
 - Default 2: met: rocks, weeds, shells, panel, texts stay on the ULA; so do shadow, whirlpool, anemone and sand, which belong to the room.
 - Default 3: met: the game's own order and masks.
