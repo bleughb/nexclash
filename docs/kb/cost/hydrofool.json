@@ -1,0 +1,26 @@
+{
+ "game": "hydrofool",
+ "stages": [],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look fault, item f"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "the recording was dropped"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own bytes lines"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "verify: selftest --verify --quick N"
+  }
+ ]
+}
