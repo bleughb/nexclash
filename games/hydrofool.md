@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.scenery-edge-masks`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B1: engine, unit cases, broken builds done; the free pre-check stops at look item f only (see Results). Next: settle that, the counted check, then a test on a board. Inputs: hydrofool.z80, hydrofool.rzx (MD5 e2a775c6, e956e2f1). Hooks: asm/hydrofool_hooks.asm; verifier in nexclash/hydrofool.py.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: hydrofool.z80, hydrofool.rzx (MD5 e2a775c6, e956e2f1). Hooks: asm/hydrofool_hooks.asm; verifier in nexclash/hydrofool.py.
 
 ## Snapshot and start (0b)
 - 128K, PC 0xFC50 (RAM), 7FFD 0x10 (ROM 1, bank 0 at 0xC000, screen 5), IM 1 in the snapshot with DI; IM 2 (I=0xE2, handler entry 0x5D5D) during play, SP 0x5D3E, border 0.
@@ -174,3 +174,4 @@ The design's trial: the whole recording with 137,553 figures left out: every rec
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-27 stage B1 (engine, unit cases, broken builds; free pre-check open at look item f; no counted check yet).
+- 2026-12-27 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
