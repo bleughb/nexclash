@@ -70,6 +70,10 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 - Pace pass: 0xB71E
 - Pace pass why: 0xB71E is the Bob draw call in each game pass; the dry run (Kempston right held after ENTER): 133 passes, the first at frame 490, 57 in the last quarter.
 - Pace start: 260-300:ENTER
+- Look moment 1: every mutant whole and green, where the original's take white from ledges and ladders; Bob white at the foot of the ladder; ledges, prizes, doors and panel the same; the points beside him blink (the game's own digits, off at this frame of the build).
+- Look moment 2: mutants yellow and whole on ledges and ladders, Bob on the ladder; the rest the same.
+- Look moment 3: as moment 2, mutants further on; nothing left behind them.
+- Look moment 4: as moment 2; the ladder's rungs whole beside the figures.
 - Pace keys: K:RIGHT
 
 ## Verify (B2)
