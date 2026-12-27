@@ -1,0 +1,16 @@
+{
+ "game": "magnetron",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "`- Clean scenery:` line needed in the Patch plan"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "site names: site names LOCAL_RECORD and LOCAL_RECORD_FLAGS"
+  }
+ ]
+}
