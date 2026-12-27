@@ -193,7 +193,7 @@
   "via": "registered"
  },
  "speed": {
-  "build": "0d7dece604719688745e246c7a2139c7",
+  "build": "8b509c45644c1acfef51c5a267794fbc",
   "pace": 1.0,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-27"
@@ -215,7 +215,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "0d7dece604719688745e246c7a2139c7",
+   "build": "8b509c45644c1acfef51c5a267794fbc",
    "date": "2026-12-27",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
@@ -238,6 +238,18 @@
     "date": null,
     "build": "0d7dece604719688745e246c7a2139c7",
     "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "8b509c45644c1acfef51c5a267794fbc",
+    "note": "rebuilt under the same version number",
     "mark": "beta",
     "earned": "2026-12-27",
     "by": "stage B2",
