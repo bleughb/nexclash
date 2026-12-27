@@ -105,7 +105,7 @@
  },
  "checked": {
   "deps": {
-   "asm/jasons_gem_hooks.asm": "c97c296a0119e112",
+   "asm/jasons_gem_hooks.asm": "833d3ba129baac37",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/jasons_gem.json": "f2799965dce424b5",
