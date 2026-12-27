@@ -100,7 +100,7 @@ Techniques: none (A1: no eligible card; the game's own overlay engine)
 
 ## Friction
 - reuse: [none: own engine; the patch, build and boot-check helpers came from the shared toolkit]
-- retries: [none: no attempt lost to a toolkit mistake]
+- retries: [local: start keys, notes form and one hook fault of this engine] the start keys tried four times until the pass ran, one template line at A0, one file outside the game at B1, and the hook state in game RAM that failed one divergence check (lesson above); none was a toolkit mistake
 - environment: [none: local clone, no network]
 - hand-rolled: [local: auto has no stop-at-first-failure view with the sprite state] an event-by-event checker over the whole recording (stops at the first failing event and prints the sprite attributes). auto stops at the first failure without the sprite state, so it was hard to debug.
 - scratch: [local: game-specific probes and checker] probes, the event checker and the B2 hook-cost probe in the run folder's scratch, not kept in the repo (game-specific)
