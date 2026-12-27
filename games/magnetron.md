@@ -1,0 +1,99 @@
+# Magnetron (isometric droid game, plays in 48K of a 128K)
+
+Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
+
+## Next session
+Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace loop, precheck, then the counted check and emulator pictures. Hooks: asm/magnetron_hooks.asm; engine and verifier: nexclash/magnetron.py.
+
+## Snapshot and start (0b)
+The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K ROM, bank 0); both are renamed 128K, nothing else changed (the toolkit's route for such a state). The game never pages. PC 0xE6E6, IM 2, I = 0xEB, DI, SP 0x61A4. Start-up tail at 0x8000 (128 bytes no instruction reads, writes or runs in the whole recording).
+- Recording: a machine player's, 200,079 frames, 28,321 passes with 65,790 windows.
+- Machine: a Pentagon frame is 71,680 T without slow memory; the Next at 128K timing has 70,908 T and slow memory at 0x4000-0x7FFF. The build therefore plays as the game does on a 128K, not as in the recording: about 1 % more interrupts a second of play, the copy to the screen a little slower. Pace is compared with the unpatched game on the same Next, never with the Pentagon.
+
+## Suitability and coverage (stage 0)
+- Moving figures: yes, up to 10 records in one pass, in the ink of the room.
+- Decision: suitable (figures, floor and walls share the ink and paper of their cells)
+
+## Patch plan
+- Structure: main loop 0xA340. 0xB7FD builds the depth list 0xEC02 (8 bytes a record: depth, flags, x, y, picture word, class); 0xBFDF makes a window for each record: 0xAF28 clean room 0xF000 -> buffer 0xEF20 (4 cells, 32 or 40 lines), the walk 0xC061 over ALL records back to front, 0xAFA3 window -> screen.
+- Position: 0x9F08 (x, 16 bits) and 0x9F0A (line) in the window, whose corner is 0x9F0C (cells) and 0x9F0F. Room: drawn once into 0xF000, copied whole by 0xB4D2.
+- A picture (table 0x8080, 159 words): a number of columns, each dx, dy, lines (bit 7: clears dots), a byte a line.
+- Routine 0xAAC8: figure plotter. Evidence: 0xABA5 LD (HL),A; replaced at its six CALLs in the walk 0xC0A6-0xC119.
+- Routine 0xAFA3: screen copier. Evidence: 0xAFCF LDI; replaced at 0xC122; its CALLs at 0xA9F5 and 0xAA23 always copy to line 144, below the view (0xAAA6 LD A,144), and stay.
+- Routine 0xB4D2: screen copier. Evidence: 0xB4FA LD (HL),E; the whole view: figures off first.
+- Routine 0xADC1: attribute writer. Evidence: 0xADCB LDIR; the flash when the player is hit (0xA3EA) and other pages.
+- Decision Layer 2, not sprites: up to 10 figures of up to four pieces cover each other in one depth order.
+- Default 1: every figure in its own colour, on Layer 2, in the game's order
+- Default 2: met: nothing of the room is ever drawn over a figure; the room is one flat picture and the depth list holds figures only
+- Default 3: met: the original's order (each window compared)
+- Default 4: met: one fixed colour a kind; none is read from screen cells
+- Default 5: figures change at the moment the game's own copy of the window ends; a page of text (0xB129) and a new view (0xB4D2) take them off
+- Player colour: bright white 0xFF for the player's lit dots, his cleared dots black: the original shows him in the room's ink; dark white is lost on the dithered white floors
+- Figure colours: the body he leaves behind cyan (told from him by its own record, 0xBC8B), droids yellow, shots, bursts and class plates white, none bright; the inks the original has most often under droids and bursts are the same three
+- Figure outline: mask: 1 pixel, up / down / left / right, black; the player's wide cleared surround is trimmed; the line goes round the whole of a figure of several pieces, never between them
+- Hit: the original fills the view's cells with green, cyan, yellow or white in turn while the player is hit; all figures take that ink in step (second Layer 2 palette), then their own colours again. The data byte v_may = 0 switches it off for a painter; no painted entry is overwritten.
+- Paint names from the start: RECOLOUR (player, left_body, droid, shot, burst, plate), COLOURS, colour_identity, scenery_map
+- Palette: 18 entries for body, inside and line of 6 kinds and one black; 236 entries free for painting, one transparent, one is a mark in the pictures
+- NXC options: no outline (the pictures' line dots open; same code, same speed)
+- Reads its own picture: no: buffer, screen and memory are compared behind every window
+- Next pages as built: 24 the alternate ROM image, 25 data, 32-35 and 36-39 the two pictures, from 42 the ready coloured pictures (6 pages)
+- Hook memory: alternate 48K ROM from 0x3000. The game reads 0x0000-0x03FF for its random numbers (0xAFFD) and runs over 0x0000-0x2FFE when it clears its room (LDIR 0xB190, values lost), so both see Sinclair's bytes; what that LDIR writes there is lost as on the original (the image is never opened for writing, and the hooks' pages are in slots 0 and 1 with interrupts off only).
+- Controls: kept.
+- Pace start: 10-20:3; 100-110:ENTER; 310-320:0
+- Pace keys: 6, 7, 8, 9, 0
+- Pace pass: 0xC122
+
+## Design check
+- Design check list: figures are taken at the game's own calls of its plotter, not from a list read at one place; every call of every window is compared
+- Design check sheet: the pictures at 0x849F, 0x84AC, 0x84B7, 0x84C4 only clear dots: the black lines in the player's face
+- Design check exits: the replay goes on with the registers the build leaves behind each window (0xC125), so a register the game still needs would throw it off; the checker's own step has not finished
+- Design check beam: the picture changes when the original's copy ends; whole recording by the design's proof: 2.8 % of lines one frame late, none early, none two or more
+
+## New features
+- New feature: The player, droids and shots in colours of their own
+- New feature: Black outline round the figures (option)
+
+## Results
+- demonstrated (simulator), recording's first 9,000 frames: 3,388 windows, 1,276 views, 10,925 figures, 1,153,860 figure dots: registers, memory, screen and Layer 2 as the original's own pieces and order give; 0 windows with a figure without its picture.
+- Lit dots on Layer 2 that the original's screen lacks at the end of a pass: 632 of 474,748 (0.13 %), in rooms with stars, whose blinking dots go through the original's figures.
+- Unit cases through the game's own walk (every picture at every shift, plates, the player's pieces, edges, many and none, wiped views, hit, left body, interrupts, 7 and 14 MHz callers) pass; 13 broken builds caught.
+- Not proven: the rest of the recording, a hit in the recording (first at frame 31,681; unit cases only), any emulator, any board.
+
+## Engine (as built)
+- h_main, h_play, h_part, h_plate (the six CALLs): a piece is noted, not drawn; the plotter's own time for it is worked out from its columns, exactly (6,000 random pieces: none off by more than 8 T).
+- h_show (0xC122): clears the window's place on the hidden picture, after taking over the last window from the shown one; draws the noted pieces, a player's lines before his pieces; waits out the plotter's time with interrupts off, as the plotter has them; lets the game copy; shows the hidden picture.
+- One line more than the window is drawn: the figures' feet stand on its last line, and their outline needs the next.
+- After a page or a new view each picture is wiped whole when it is next used, in the time of two windows.
+- A piece without a known picture is drawn by the game as before and counted; the verify fails when the count is not 0.
+
+## Pacing measurement
+- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for the waits), first 9,000 frames: a window 0.999 times the original's speed over 3,388 windows; single windows 0.47 to 1.8, as a wiped picture or a costly window is paid back by the next ones.
+- The original's plotting takes 33,800 T in a median window and 107,200 T in the busiest; the hooks' own work is about 12,000 T and 25,000 T.
+
+## Dependency investigation
+Behind every window all memory but the window's buffer, its place on the screen and the plotter's notes in its own code is the original's, so nothing reads the figures back.
+
+## Lessons
+- [local: only this game's plotter costs a fixed time a column] worked: the time of a dropped plotter can be reckoned column by column in the hook, exactly, from the picture's own heights and shifts; waits then need no measured table
+- [local: this game's list walk] failed: DEC L between BIT and JR changed the zero flag, and the piece behind a player was drawn with the line's picture; the replay's Layer 2 comparison showed 15 wrong dots. Warning: test the flag last
+- [local: this game clears its room with an LDIR that runs on over the ROM] failed: hooks at 0x2000 of the alternate ROM were read by that LDIR; the ROM path check named it. Warning: place the hooks behind the highest ROM byte the game reads
+- [local: this game's corner pictures] failed: the design took two copies at 0xA9F5 and 0xAA23 for places in the view; the line set before them is 144, below it, and two hooks were dropped
+
+## Friction
+- reuse: [none: a new game with no engine]
+- retries: [none: no attempt was lost to the toolkit]
+- environment: [none: no workaround was needed]
+- hand-rolled: [local: the time fit and a side-by-side picture sheet; not kept]
+- scratch: [none: scratch scripts were dropped]
+
+## Technique use
+- patch.restore-speed: used
+- patch.display-atomic-switch: used
+- patch.pace-limiter: used
+
+## Stage log
+- 2026-12-27 stage A1 (design, replay proof over the whole recording).
+- 2026-12-28 stage B1 (engine, unit cases, 13 broken builds caught, short replay; no counted check yet).
+
+## Lesson use
+- lesson.layer2-room-things-cut-figures: no help: no part of this game's room is drawn over a figure
