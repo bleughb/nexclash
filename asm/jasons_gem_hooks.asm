@@ -51,9 +51,9 @@ PAGE_LEN EQU 0x2000     ; not-address: one 8K page
 ISR_K   EQU 10          ; not-address: p_isr's M1s (acknowledge + 6 + LD A,R) and the 3 after its LD R,A
 ; R deltas (mod 128; card patch.preserve-r, lib/hlib_r.asm): M1s the original runs from the site to the return point
 ; minus the hook's M1s through HLIB_R_IN and after HLIB_R_OUT's LD R,A; measured by the verifier (R compared).
-D_PLOT  EQU 110         ; not-address: before a plot
-D_END   EQU 111         ; not-address: after a plot of the overwrite plotter's callers
-D_ENDX  EQU 113         ; not-address: after the XOR plotter
+D_PLOT  EQU 109         ; not-address: before a plot of the overwrite plotter's callers
+D_X     EQU 111         ; not-address: before the XOR plotter
+D_END   EQU 112         ; not-address: after a plot
 D_CLR   EQU 110         ; not-address
 D_OFF   EQU 110         ; not-address
 
@@ -77,12 +77,12 @@ PAD_X   EQU 88          ; not-address
         push ix
         HLIB_SPEED_IN_SP
         ENDM
-        MACRO BPLOT pad
+        MACRO BPLOT pad,delta
         ld hl,pad
         ld (V_PAD),hl
         pop af                  ; HLIB_SPEED_IN_SP's: the caller's speed
         ld (V_SPD),a
-        ld a,D_PLOT
+        ld a,delta
         call hlib_r_set
         pop ix
         pop hl
@@ -151,7 +151,7 @@ b_f8:   BIN
         ld c,a
         ld a,F_MAN
 neg_f8: call figure
-        BPLOT PAD_F8
+        BPLOT PAD_F8,D_PLOT
 
 b_f16:  BIN
         ld hl,(SITE_LOCAL_FIG16_POS)
@@ -160,7 +160,7 @@ b_f16:  BIN
         ld c,a
         ld a,F_LANDER
 neg_f16: call figure
-        BPLOT PAD_F16
+        BPLOT PAD_F16,D_PLOT
 
 b_f32:  BIN
         ld hl,(SITE_LOCAL_FIG32_POS)
@@ -169,7 +169,7 @@ b_f32:  BIN
         ld c,a
         ld a,F_CRAFT
 neg_f32: call figure
-        BPLOT PAD_F32
+        BPLOT PAD_F32,D_PLOT
 
 b_x:    BIN                     ; HL screen byte, DE graphic; the calling site says which object
         push hl
@@ -184,11 +184,10 @@ neg_xb: jr c,.a
         inc a
 .a:     ld c,0x80               ; byte aligned
 neg_fx: call figure
-        BPLOT PAD_X
+        BPLOT PAD_X,D_X
 
 b_end:                          ; after the plot
 spd_f8: EOUT D_END
-b_endx: EOUT D_ENDX
 
 b_clr:  BIN
         xor a
@@ -476,7 +475,7 @@ e_x:    nextreg HW_NR_MMU0,PAGE
         call SITE_LOCAL_XOR_ENTRY
         nextreg HW_NR_MMU0,PAGE
         HLIB_R_IN
-        call b_endx
+        call b_end
         HLIB_R_OUT
         nextreg HW_NR_MMU0,ROMPG
         jp s_pend

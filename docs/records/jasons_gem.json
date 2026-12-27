@@ -50,27 +50,36 @@
    "jasons_gem.rzx"
   ],
   "auto_record": false,
-  "minutes": 10,
-  "note": "auto: at every hook site the original against the patched code (every register, R included; all RAM: the hook state is in the hook page at slot 0; CPU speed); the sprite layer against the plotter model (pixels, solid inside, depth); visible colour cells; unit tests at each CPU speed and an interrupt at five points of each hook kind against the original taking it at the return; 11 negative controls"
+  "minutes": 15,
+  "note": "auto: at every hook site the original against the build from the same state up to the plot's return (every register, R included; all RAM; CPU speed); the sprite layer against the plotter model (pixels, parts, depth); at the frames' ends no figure where the original's screen no longer shows it; visible colour cells; unit tests at each CPU speed, every picture, every clear, an interrupt at five or six points of each hook kind; 15 planted faults"
  },
  "outputs": {
   "plain": {
    "file": "jasons_gem.nex",
-   "md5": "8dbde904a5f6a1052ca2d503b2a6e269"
+   "md5": "ba003c3a4222a3669a7b8c3d28a28b47"
   },
   "sprites": {
    "file": "jasons_gem_sprites.nex",
-   "md5": "1302e33d01ad10b7be41cbf5d1eaa451"
+   "md5": "15e0bad3468589079adc8fa482357825"
+  },
+  "nooutline": {
+   "file": "jasons_gem_nooutline.nex",
+   "md5": "a2811354ea363c093e0fe52450fa37ed"
+  },
+  "seethrough": {
+   "file": "jasons_gem_seethrough.nex",
+   "md5": "b370479ef047269de0df5dcb80bc0f07"
   }
  },
  "repro": [],
+ "plain_rom": "sinclair",
  "status": {
   "title": "Jason's Gem (48K)",
   "engine_col": "jasons_gem (jasons_gem.md)",
-  "build": "jasons_gem_sprites.nex (the figures as sprites in front of the unchanged screen)",
-  "software": "Verified against the recording",
+  "build": "jasons_gem_sprites.nex (the figures as sprites in front of the unchanged screen; options: no outlines, original see-through)",
+  "software": "Rebuilt 2026-12-27; the whole verify of this build is owed.",
   "hardware": "Not tested.",
-  "next": "A hardware round."
+  "next": "The whole verify, then a hardware round."
  },
  "checks": [
   "asm2profile:jasons_gem"

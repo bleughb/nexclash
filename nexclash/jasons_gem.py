@@ -23,7 +23,8 @@ import hashlib
 import json
 import os
 
-from . import figoutline, hwaddr, runchecks, scenerypaint, seethrough, sitetable, visiblecheck
+from . import figoutline, hwaddr, runchecks, scenerypaint, seethrough, sitetable, tailplace, visiblecheck
+from .z80tonex import rom48
 from .hooklib import CMP_R as CMP
 
 TREG = 25                       # not-address: SkoolKit's T register index
@@ -40,6 +41,7 @@ STUB = S('scratch.area')
 STUB_LEN = 1536                 # not-address: bytes of scratch.area
 PAGE8K = 0x2000                 # not-address: one 8K page
 PAGE, ROMPG = 21, 0xFF          # not-address: z80tonex.STUB_PAGE_HI, the ROM in slot 0
+ALT_PAGE, ALT_ORG, REGBLOCK = 24, 0x2000, 0x386E      # not-address: the upper half of Sinclair's ROM, the start-up's registers in it
 PATBANK = 11                    # not-address: the extra bank of patterns (asm PATPAGE = its first page)
 WINDOW, SLOT5 = 0xA000, 5       # not-address: slot 5, the setup's window on the patterns, and the 48K's page there
 IM1 = 0x0038                    # not-address: the IM 1 vector (ROM; the hook page's own while it is in slot 0)
@@ -177,13 +179,17 @@ class Patch:
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.stubs = bytes.fromhex(h['stubs'])
-        self.page = bytearray.fromhex(h['page'])
+        self.hooks = bytearray.fromhex(h['page'])
         self.stub_extra = bytes.fromhex(h['setup'])
         if self.syms['stubs'] != STUB or len(self.stubs) > STUB_LEN:
             raise ValueError('the stubs are not assembled into scratch.area')
-        if self.syms['page'] != 0 or len(self.page) > PAGE8K:
+        if self.syms['page'] != 0 or len(self.hooks) > PAGE8K:
             raise ValueError('the hook page is not assembled at slot 0 in one 8K page')
         self.tail_addr = None
+        # Sinclair's ROM as the build's own (as tailplace.PlainAltrom): the game calls BEEPER (0xC2D0), which NextZXOS's ROM continues
+        # in a second ROM
+        self.page = rom48()[ALT_ORG:][:PAGE8K]
+        self.slot1, self.altrom, self.sinclair_rom = (ALT_PAGE, REGBLOCK), (REGBLOCK, REGBLOCK + 20), True
         self.cmap, self.see, self.art, self.pats = cmap, see, None, b''
         jp = lambda t: b'\xC3' + t.to_bytes(2, 'little')
         call = lambda t: b'\xCD' + t.to_bytes(2, 'little')
@@ -199,19 +205,19 @@ class Patch:
 
     @property
     def hook_page_data(self):
-        return bytes(self.page)
+        return bytes(self.hooks)
 
     @property
     def extra_banks(self):
-        return {PATBANK: self.pats.ljust(RAM, b'\0')}
+        return {PATBANK: self.pats.ljust(RAM, b'\0'), ALT_PAGE // 2: bytes(self.page) + bytes(PAGE8K)}
 
     def set_art(self, get):
         self.art = Art(get, self.cmap, self.see)
         self.pats = self.art.pats
         at = self.syms['LIB']
-        if at + len(self.art.lib) != len(self.page):
+        if at + len(self.art.lib) != len(self.hooks):
             raise ValueError('the picture table does not fit its place in the hook page')
-        self.page[at:] = self.art.lib
+        self.hooks[at:] = self.art.lib
 
     def apply(self, snap):
         if snap.is128:
@@ -230,6 +236,7 @@ class Patch:
             ram[a - RAM:a - RAM + len(new)] = new
         ram[STUB - RAM:STUB - RAM + len(self.stubs)] = self.stubs
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:RAM]), bytes(ram[RAM:2 * RAM]), bytes(ram[2 * RAM:])
+        self.tail_info = tailplace.place(self, snap, True)
 
 
 # ---- paint (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------
@@ -503,7 +510,7 @@ def setup_machine(patch):
     nm.set_speed(0)
     nm.c.clear()
     nm.page = bytearray(PAGE8K)
-    nm.page[:len(patch.page)] = patch.page
+    nm.page[:len(patch.hooks)] = patch.hooks
     stub = bytearray(STUB_LEN)
     stub[:len(patch.stubs)] = patch.stubs
     return nm, stub
@@ -619,10 +626,10 @@ def event(patch, pc, m, R, nm, stub, model, c, irq=None):
         return fl
     c['figure pixels compared'] += len(want)
     c['overlaps checked'] += sum(1 for g, img in model.img.items() if g != f and not want.keys().isdisjoint(img))
-    cells = {SCREEN + SCREEN_SIZE + 32 * (y >> 3) + (x >> 3) for x, y in want if 0 <= x < 256 and 0 <= y < 192}
+    cells = {hwaddr.ATTR + 32 * (y >> 3) + (x >> 3) for x, y in want if 0 <= x < 256 and 0 <= y < 192}
     c['visible colour cells checked'] += len(cells)
     c['visible colour cells holding a figure colour'] += sum(pmem[a] != m[a] for a in cells)
-    c['attribute bytes the original plot wrote'] += sum(mo[a] != m[a] for a in range(SCREEN + SCREEN_SIZE, SCREEN + SCREEN_SIZE + 768))
+    c['attribute bytes the original plot wrote'] += sum(mo[a] != m[a] for a in range(hwaddr.ATTR, hwaddr.ATTR + hwaddr.ATTR_SIZE))
     lost = 0 if kind == 'creature' else len(off_screen(want, mo))
     if lost:
         fl.append('the picture\'s ink is not where the original draws it (%d pixels)' % lost)
@@ -831,11 +838,11 @@ def _broken(patch, what):
     q = copy.deepcopy(patch)
     for sym, off, new in FAULTS.get(what, ()):
         a = q.syms[sym] + off
-        q.page[a:a + len(new)] = new
+        q.hooks[a:a + len(new)] = new
     if what == 'interrupt moves R':
         a = q.syms['p_isr'] + 10
-        assert q.page[a] == 0xD6                    # SUB ISR_K -> one less: R one on after the interrupt
-        q.page[a + 1] -= 1
+        assert q.hooks[a] == 0xD6                    # SUB ISR_K -> one less: R one on after the interrupt
+        q.hooks[a + 1] -= 1
     elif what in ('holes inside a figure', 'no outline'):
         e = INSIDE if what.startswith('holes') else RING
         q.pats = bytes((0 if b >> 4 == e else b & 0xF0) | (0 if b & 15 == e else b & 15) for b in q.pats)
