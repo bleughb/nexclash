@@ -1,0 +1,206 @@
+{
+ "game": "Operation Wolf (Ocean 1988, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.pass.begin",
+   "addr": "0x9DF8",
+   "bytes": "f30e06111000",
+   "note": "DI; LD C,6; LD DE,16: the figures of a pass begin, six depths of sixteen objects"
+  },
+  {
+   "name": "local.plot.object",
+   "addr": "0x9E4E",
+   "bytes": "269a0e07e9d9",
+   "note": "LD H,9Ah; LD C,7; JP (HL): a figure; SP = its data (mask, ink), DE = place in the buffer, B = rounds, L = 4 x bytes a row"
+  },
+  {
+   "name": "local.plot.done",
+   "addr": "0x9E53",
+   "bytes": "d9fd1910ac0d",
+   "note": "EXX: behind the plotter"
+  },
+  {
+   "name": "local.sight.draw",
+   "addr": "0x9EB6",
+   "bytes": "0e07d17ea3b2",
+   "note": "LD C,7; POP DE: the sight, 16 x 16 dots at HL"
+  },
+  {
+   "name": "local.sight.done",
+   "addr": "0x9EF0",
+   "bytes": "31aeb3cd44a5",
+   "note": "LD SP: behind the sight"
+  },
+  {
+   "name": "local.copy.begin",
+   "addr": "0x9D4B",
+   "bytes": "31cfa80614d9",
+   "note": "LD SP; LD B,20: the copy of the buffer to the view, interrupts off"
+  },
+  {
+   "name": "local.copy.row",
+   "addr": "0x9D50",
+   "bytes": "d901ff04d1e1",
+   "note": "EXX; LD BC,4FFh: a row of cells"
+  },
+  {
+   "name": "local.copy.end.row",
+   "addr": "0x9DB8",
+   "bytes": "d9109531aeb3",
+   "note": "EXX; DJNZ: the end of each row"
+  },
+  {
+   "name": "local.copy.done",
+   "addr": "0x9DBB",
+   "bytes": "31aeb33e003c",
+   "note": "LD SP: behind the copy"
+  },
+  {
+   "name": "local.fade.loop",
+   "addr": "0x9CA9",
+   "bytes": "f52100580118",
+   "note": "PUSH AF; LD HL: the view in one colour less"
+  },
+  {
+   "name": "local.fade.step",
+   "addr": "0x9CB8",
+   "bytes": "3df2a99ccd3d",
+   "note": "DEC A; JP P: the next colour"
+  },
+  {
+   "name": "local.fade.done",
+   "addr": "0x9CBC",
+   "bytes": "cd3da8210f7f",
+   "note": "CALL: behind the fading"
+  },
+  {
+   "name": "local.view.clear",
+   "addr": "0xA83F",
+   "bytes": "21004001c017",
+   "note": "LD HL,4000h; LD BC: the view is cleared"
+  },
+  {
+   "name": "local.dissolve.line",
+   "addr": "0x7F81",
+   "bytes": "06175dd978d9",
+   "note": "LD B,17h; LD E,L: a line of the dissolving view, 23 bytes"
+  },
+  {
+   "name": "local.dissolve.next",
+   "addr": "0x7F99",
+   "bytes": "6bcd80a50d20",
+   "note": "LD L,E; CALL: behind it"
+  },
+  {
+   "name": "local.bank.switch",
+   "addr": "0x7F72",
+   "bytes": "01fd7fed79fb",
+   "note": "LD BC,7FFDh; OUT (C),A: the scene's memory bank"
+  },
+  {
+   "name": "local.object.turn",
+   "addr": "0xA05F",
+   "bytes": "010000dd7e06",
+   "note": "LD BC,0; LD A,(IX+6): a hit object turns into another kind, FFh: into none"
+  },
+  {
+   "name": "local.object.make",
+   "addr": "0x9FFE",
+   "bytes": "3acb9ad90821",
+   "note": "LD A,(..); EXX: a new object of the kind at HL + 1"
+  },
+  {
+   "name": "local.main.halt",
+   "addr": "0x9AD2",
+   "bytes": "76cd64a2cdff",
+   "note": "HALT: a pass of the main loop waits for the interrupt"
+  },
+  {
+   "name": "local.sight.pictures",
+   "kind": "value",
+   "value": "0xBB4E",
+   "note": "three pictures of 64 bytes"
+  },
+  {
+   "name": "local.var.scene",
+   "kind": "value",
+   "value": "0x9AB9",
+   "note": "the scene, 0 to 5"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "the view before it is shown: 192 lines as the screen's; the view is lines 32-191, columns 6-28"
+  },
+  {
+   "name": "local.objects",
+   "kind": "value",
+   "value": "0x9800",
+   "note": "16 objects of 16 bytes: picture, x, y ...; +11 depth"
+  },
+  {
+   "name": "local.table.page",
+   "kind": "value",
+   "value": "0x9E46",
+   "note": "the high byte of the scene's picture table"
+  },
+  {
+   "name": "local.sight.place",
+   "kind": "value",
+   "value": "0x9E60",
+   "note": "column and row of the sight in the buffer"
+  },
+  {
+   "name": "local.table.kinds",
+   "kind": "value",
+   "value": "0xFFF5",
+   "note": "the scene's table of object kinds"
+  },
+  {
+   "name": "local.table.pictures",
+   "kind": "value",
+   "value": "0xFFED",
+   "note": "the scene's table of pictures"
+  },
+  {
+   "name": "local.done.objects",
+   "kind": "value",
+   "value": "0x9E5C",
+   "note": "behind the figures of a pass"
+  },
+  {
+   "name": "local.kind.parameter",
+   "kind": "value",
+   "value": "0x9ACB",
+   "note": "the kind a new object is made of stands behind it"
+  },
+  {
+   "name": "local.plot.narrow",
+   "addr": "0xA5B3",
+   "bytes": "d17ea3b2772c",
+   "note": "POP DE; LD A,(HL); AND E; OR D: the plotter of one width, entered by the JP (HL) of plot.object; the build does not come here for a picture it knows"
+  },
+  {
+   "name": "local.start.routine",
+   "kind": "value",
+   "value": "0xFBF0",
+   "note": "bank 0, behind the last byte of its last picture (0xFBE7): empty bytes the game never touches in the whole recording; the build's start routine and the bytes under the start-up tail"
+  },
+  {
+   "name": "local.object.kind",
+   "addr": "0xA075",
+   "bytes": "210000874f09",
+   "note": "a turned object: A = its new kind, 0 is none of the scene's"
+  },
+  {
+   "name": "local.make.table",
+   "kind": "value",
+   "value": "0xA020",
+   "note": "the operand of object.make that holds the scene's table of object kinds"
+  }
+ ]
+}
