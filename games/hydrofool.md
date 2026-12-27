@@ -102,9 +102,10 @@ Stage: B1: engine, unit cases, broken builds done; the free pre-check stops at l
 - Event ending: room 1: score table over a black view, diver, ball and fixed scenery on show; figures stay.
 - Not understood: none. Not reached: the menu's music switch (key 5).
 - Biggest risk: time: the game has no spare time in 72 percent of its passes, and the hook's work is counted on paper.
-- Look moment 1: white room with four red slugs, the diver between them.
-- Look moment 2: a jellyfish and the diver touching, each in its own colour.
-- Look moment 3: a thing on top of a shelf weed, yellow, nothing in front of it.
+- Look moment 1: the same cave, sign, oil can and meter; the baby whale solid green in front of the ledge, the diver white at the top right, both whole, nothing left behind (the whale swims by chance: turned the other way).
+- Look moment 2: the same cave; whale green, diver white, the ball on the floor white with its own dots, all where the original has them, scenery untouched around them.
+- Look moment 3: the same cave; the whale green on the left where the original has it at the right (its path is chance, the original has just touched the diver: other sign and score), diver white, no trace of either behind.
+- Look moment 4: the same cave; the whale green in front of the white ball and of two shells, solid, no shell shows through; the diver white at the right as in the original.
 - Design asks: effects, outlines, colour differs, items
 - Pace start: 250-262:3; 450-480:C
 - Pace keys: 6, 7, 8, 9
