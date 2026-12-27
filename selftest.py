@@ -1484,6 +1484,15 @@ def snapshot_types_check():
                 bad.append('%s .szx read differently from its .z80: %s' % (machine, diff))
             if loopcheck._ram_of_snapshot(s) != loopcheck._ram_of_snapshot(z):
                 bad.append('%s: loopcheck._ram_of_snapshot reads the .szx differently' % machine)
+            try:                                          # the plain conversion: the same .nex from either
+                made = []
+                for p in (z, s):
+                    zt.convert(p, p + '.nex', quiet=True)
+                    made.append(open(p + '.nex', 'rb').read())
+                if made[0] != made[1] or nextboot.check(s + '.nex', s) != nextboot.check(z + '.nex', z):
+                    bad.append('%s: the plain conversion of the .szx differs from the .z80\'s' % machine)
+            except ValueError as e:
+                bad.append('%s: the plain conversion of a .szx failed: %s' % (machine, e))
             if nextboot.boot_restores(os.path.join(d, 'unused.nex'), a.pc, s) != set():    # tail jumps straight to the game
                 bad.append('%s: boot_restores did not read the .szx' % machine)
             try:
