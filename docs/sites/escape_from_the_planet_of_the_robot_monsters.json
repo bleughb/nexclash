@@ -113,7 +113,7 @@
    "bank": 0
   },
   {
-   "name": "local.pic.jake_thrown",
+   "name": "local.pic.thrown_jake",
    "addr": "0xCE5C",
    "bytes": "700070008807",
    "note": "3 of 32 lines: thrown",
@@ -127,14 +127,14 @@
    "bank": 0
   },
   {
-   "name": "local.pic.fall.more",
+   "name": "local.pic.more_fall",
    "addr": "0xE2F8",
    "bytes": "c007c0072008",
    "note": "4 pictures of 29 lines, 120 bytes apart",
    "bank": 0
   },
   {
-   "name": "local.pic.jake_ladder",
+   "name": "local.pic.ladder_jake",
    "addr": "0xDE50",
    "bytes": "000000000c00",
    "note": "2 of 30 lines",
@@ -148,14 +148,14 @@
    "bank": 0
   },
   {
-   "name": "local.pic.duke_thrown",
+   "name": "local.pic.thrown_duke",
    "addr": "0xCFDC",
    "bytes": "700070008807",
    "note": "3 of 32 lines",
    "bank": 0
   },
   {
-   "name": "local.pic.duke_ladder",
+   "name": "local.pic.ladder_duke",
    "addr": "0xDF40",
    "bytes": "000000000c00",
    "note": "2 of 30 lines",
@@ -168,7 +168,7 @@
    "note": "6 pictures of 27 lines"
   },
   {
-   "name": "local.pic.robot.other",
+   "name": "local.pic.other_robot",
    "addr": "0xBE0C",
    "bytes": "000000000000",
    "note": "6 pictures of 29 lines"
@@ -181,7 +181,7 @@
    "bank": 0
   },
   {
-   "name": "local.pic.hostage.other",
+   "name": "local.pic.other_hostage",
    "addr": "0xD2C4",
    "bytes": "6c5cfc7fba5a",
    "note": "1 of 26 lines",
@@ -285,7 +285,7 @@
    "bank": 0
   },
   {
-   "name": "local.pic.gate.other",
+   "name": "local.pic.other_gate",
    "addr": "0xF110",
    "bytes": "000000e00060",
    "note": "1 of 16 lines",
