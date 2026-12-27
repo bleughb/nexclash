@@ -31,15 +31,15 @@ TAIL, TAIL_ROOM = S('tail.room'), 256           # not-address: a length
 BUF, LINES, WIDE, TOP = S('level.room') + 0x2500, 112, 32, 16       # not-address: the view's buffer behind the level's data; its size and place
 COLS = 18                                       # a figure's picture with its margin
 KINDS = ('jake', 'duke', 'robot', 'big_robot', 'hostage', 'pod', 'mine', 'ray', 'ring', 'smoke', 'sparks', 'item', 'points')
-COLOUR = dict(zip(KINDS, (0xB6, 0x77, 0xAC, 0x72, 0xD6, 0x75, 0xD5, 0xDA, 0x93, 0x92, 0xF0, 0x8E, 0xDA)))    # not-address: Layer 2 colours
-NAMES = dict(zip(KINDS, ('dark white', 'sky blue', 'amber brown', 'slate blue', 'rose tan', 'sage green', 'old gold', 'ivory',
-                         'lavender blue', 'grey', 'orange', 'muted violet', 'ivory')))
+COLOUR = dict(zip(KINDS, (0xB6, 0x75, 0x4E, 0x4A, 0xD1, 0x4D, 0xA9, 0xD1, 0x6E, 0x92, 0xEC, 0x86, 0xDA)))    # not-address: Layer 2 colours
+NAMES = dict(zip(KINDS, ('dark white', 'sage green', 'steel blue', 'deep slate blue', 'skin', 'deep sage', 'muted crimson', 'skin',
+                         'lavender blue', 'grey', 'orange', 'deep violet', 'ivory')))
 INKS = bytes.fromhex('0002a0a21416b4b60003e0e71c1ffcff')          # the ULA's colours on the Next: ink 0-7, then bright
 FIRST_INK = 3                                   # the first level's ink: the line's colour until the game paints a level
-PARTS = ('body', 'inside', 'line')              # lit dots; the mask's black; the 1-pixel line round it
+PARTS = ('body', 'inside', 'line', 'edge')      # lit dots; the mask's black; the lit ring round it; its outer dark dots
 _FREE = [i for i in range(256) if i & 0x21 == 0x21]     # not-address: the lowest bits of green and blue
-ENTRY = {(k, p): _FREE[3 * i + j] for i, k in enumerate(KINDS) for j, p in enumerate(PARTS)}
-BLACK_AT = _FREE[3 * len(KINDS)]
+ENTRY = {(k, p): _FREE[len(PARTS) * i + j] for i, k in enumerate(KINDS) for j, p in enumerate(PARTS)}
+BLACK_AT = _FREE[len(PARTS) * len(KINDS)]
 # site, kind (None: part of the room), pictures, lines, bytes from one to the next, 32 dots wide
 GROUPS = (('jake', 'jake', 15, 29, 116, 0), ('thrown_jake', 'jake', 3, 32, 128, 0), ('fall', 'jake', 1, 29, 116, 0),
           ('more_fall', 'jake', 4, 29, 120, 0), ('ladder_jake', 'jake', 2, 30, 120, 0), ('duke', 'duke', 15, 29, 116, 0),
@@ -54,6 +54,7 @@ GROUPS = (('jake', 'jake', 15, 29, 116, 0), ('thrown_jake', 'jake', 3, 32, 128, 
 # pictures with a dithered shadow below the figure: (kind, number) -> its first line
 SHADOWS = {('jake', 18): 25, ('jake', 19): 25, ('jake', 20): 25, ('jake', 21): 25, ('mine', 3): 15, ('mine', 5): 11,
            ('sparks', 0): 20, ('sparks', 1): 20, ('sparks', 2): 20}
+HALVES = ('big_robot', 'ring')                  # one half of the thing: the other half stands beside it
 POD_LEVEL, POD_AT = 10, 0x2DA                   # not-address: the level whose block holds 3 more pictures of a kind, and where in it
 FALLS = ('fall', 'more_fall')                   # drawn for both players
 DUKE_FALLS = 5                                  # the kind number of the second player's fall
@@ -138,9 +139,14 @@ def paint_entry(colour):
     return c & ~0x01 if c & 0x21 == 0x21 else c         # not-address: the lowest bit of blue
 
 
-def shape(ink, body):
-    """-> (solid, line) of a figure. A piece of its mask with no lit dot is a shadow (the dithered one under a falling figure, a
-    flying mine, a grenade, sparks): black dots as the game draws them, with the floor between them, so no line goes round it."""
+def shape(ink, body, half=False):
+    """A figure's dots by the picture's own bytes (lit: ink; dark: mask without ink) -> {part: dots}, and 'added'.
+    line: the lit dots outside the dark line, reached from outside the figure through lit or empty dots (up, down, left, right; a
+    one-dot gap in the dark line lets nothing in) and touching a dark dot: the ring the game shows in the floor's colour.
+    body: the other lit dots. edge: the dark dots that meet the outside, the game's own dark line. inside: the other dark dots,
+    and every dot of a shadow (a piece of the mask with no lit dot, or single dots dithered below the feet).
+    added: dots outside the figure where a lit body dot would touch the scenery: black, ours, the only ones not in the picture.
+    half: the picture is drawn beside another half of the same thing (HALVES): its left and right edges are not the outside."""
     left, shade = set(body), set()
     while left:
         piece = [left.pop()]
@@ -151,8 +157,22 @@ def shape(ink, body):
                     piece.append(at)
         if ink.isdisjoint(piece):
             shade.update(piece)
-    solid, line = figoutline.trim(ink, body - shade)
-    return solid | shade, line - shade
+    body, dark = body - shade, body - ink - shade
+    near = lambda x, y: [(x + i, y + j) for i, j in figoutline.NEAR4]
+    out = lambda q: q not in body and q not in shade and not (half and not 0 <= q[0] < 16)
+    start = {p for p in ink if any(map(out, near(*p)))}
+    gaps = {(x, y) for x, y in ink - start if {(x - 1, y), (x + 1, y)} <= dark or {(x, y - 1), (x, y + 1)} <= dark}
+    reached, todo = set(start), list(start)
+    for p in todo:                                      # grows while it is read
+        for q in near(*p):
+            if q in ink and q not in reached and q not in gaps:
+                reached.add(q)
+                todo.append(q)
+    line = {(x, y) for x, y in reached if any((x + i, y + j) in dark for i in (-1, 0, 1) for j in (-1, 0, 1))}
+    lit = ink - line
+    edge = {p for p in dark if any(map(out, near(*p))) and any(q in body for q in near(*p))}
+    added = {q for p in lit for q in near(*p) if out(q)}
+    return {'body': lit, 'line': line, 'edge': edge, 'inside': dark - edge | shade, 'added': added}
 
 
 def picture(kind, number, h, wide, data, outline, cmap, skip):
@@ -160,12 +180,17 @@ def picture(kind, number, h, wide, data, outline, cmap, skip):
     ink, body = dots(data, h, wide)
     if kind is None:
         return bytes(0 if (x, y) in body else skip for y in range(h) for x in range(32 if wide else 16))
-    solid, line = shape(ink, body)
+    parts = shape(ink, body, kind in HALVES)
+    solid = parts['body'] | parts['inside'] | parts['edge']
     px = bytearray(COLS * (h + 2))
     for y in range(h + 2):
         for x in range(COLS):
             at = (x - 1, y - 1)
-            part = 'body' if at in ink else 'inside' if at in solid else 'line' if at in line and outline else None
+            part = next((p for p in PARTS if at in parts[p]), None)
+            if not outline and part == 'line':
+                part = None
+            if outline and at in parts['added']:
+                part = 'edge'
             if part:
                 px[COLS * y + x] = ENTRY[kind, part]
     for y in range(h):
@@ -389,23 +414,24 @@ def dress_figures(nex, rules):
     y = Patch(cmap={}).syms
     if any(':' in k for k in rules):
         raise ValueError('figures: a whole kind takes a colour here; one picture is painted byte by byte ("entries")')
+    bare = Patch(cmap={}, outline=False).make(peek, bytes(have[6])).artbanks()
     out = {b: bytearray(have[b]) for b in (ALT_PAGE // 2, *full)}
+    built = Patch(cmap={}).palette()
     for k in KINDS:
         rule = figpaint.rule_for(rules, k)
-        for part, place in (('body', 'body'), ('inside', 'inside'), ('outline', 'line')):
+        for part, places in (('body', ('body',)), ('inside', ('inside',)), ('outline', ('line', 'edge'))):
             if part not in rule:
                 continue
-            n, e = rule[part], ENTRY[k, place]
-            out[ALT_PAGE // 2][PAGE + y['PAL'] + e] = BLACK if not n else COLOUR[k] if n == 1 else PAINTS[n - 1]
+            n, entries = rule[part], [ENTRY[k, p] for p in places]
+            for e in entries:                           # an outline that goes takes its colour with it: the build's own again
+                colour = built[e] if part == 'outline' and not n else BLACK if not n else COLOUR[k] if n == 1 else PAINTS[n - 1]
+                out[ALT_PAGE // 2][PAGE + y['PAL'] + e] = colour
             if part != 'outline':
                 continue
-            if n:                                       # a line of a colour of its own no longer follows the level
-                out[ALT_PAGE // 2][y['v_follow'] - ORG + KINDS.index(k)] = 0
-            for b in full:
-                if not n:
-                    out[b] = bytearray(out[b].replace(bytes((e,)), b'\0'))
-                elif out[b].count(e) < full[b].count(e):
-                    out[b] = bytearray(e if v == e and not o else o for o, v in zip(out[b], full[b]))
+            # a ring of a colour of its own no longer follows the level
+            out[ALT_PAGE // 2][y['v_follow'] - ORG + KINDS.index(k)] = 0 if n else ENTRY[k, 'line']
+            for b in full:                              # without an outline: the ring and our dots open, the game's dark line stays
+                out[b] = bytearray(v if o not in entries or z == o else (o if n else z) for v, o, z in zip(out[b], full[b], bare[b]))
     return rc.splice(nex, {b: bytes(v) for b, v in out.items()})[0]
 
 
@@ -644,9 +670,9 @@ class Truth:
             entry = None
             if kind:
                 pts = lambda a: {(int(x), int(y)) for y, x in zip(*np.nonzero(a))}
-                solid, line = shape(pts(ink), pts(body))
+                parts = shape(pts(ink), pts(body), kind in HALVES)
                 entry = np.zeros((h + 2, COLS), np.uint8)
-                for part, at in (('line', line), ('inside', solid), ('body', pts(ink))):
+                for part, at in [('edge', parts['added'])] + [(p, parts[p]) for p in PARTS]:
                     for x, y in at:
                         entry[y + 1, x + 1] = ENTRY[kind, part]
             self.cache[key] = ink, body, entry, mask
@@ -1039,6 +1065,40 @@ def _cases(patch, states, few, done):
     if len(seen) != len(SHADOWS):
         b.why.append('shadow: %d of %d pictures with one seen' % (len(seen), len(SHADOWS)))
     done('shadows', b)
+    # dot for dot: with the level's own colours a sprite is the game's picture (every picture of the table)
+    seen, ours = set(), 0
+    for kind, n, a, h, wide, raw in groups(b.mem.__getitem__, b.banks[6]):
+        if kind is None or a in seen or not b.patch.outline:
+            continue
+        seen.add(a)
+        ink, body = dots(raw, h, wide)
+        row = b.patch.data[y['RECS']:y['COST']]
+        r = next(row[i:i + 8] for i in range(0, len(row), 8) if row[i] + 256 * row[i + 1] == a)
+        art, off = b.pair.b.pages[r[4]], r[5] + 256 * r[6] - y['ART']
+        at = {(x - 1, v - 1): art[off + COLS * v + x] for v in range(h + 2) for x in range(COLS)}
+        e = {p: ENTRY[kind, p] for p in PARTS}
+        near = lambda u, v: [(u + i, v + j) for i, j in figoutline.NEAR4]
+        out = lambda q: q not in body and not (kind in HALVES and not 0 <= q[0] < 16)
+        dark = body - ink
+        solid = {q for q in dark if any(r in body for r in near(*q))}           # not a dithered shadow's single dots
+        wrong = []
+        if any(at[p] not in (e['inside'], e['edge']) for p in dark):
+            wrong.append('a dark dot is not black')
+        if any(at[p] not in (e['body'], e['line']) for p in ink):
+            wrong.append('a lit dot is not lit')
+        if any(at[p] != e['edge'] for p in solid if any(map(out, near(*p))) and any(q in ink for q in body)
+               and any(q in ink for u in near(*p) for q in near(*u))):
+            wrong.append('the outer dark line is missing')
+        if any(at[p] != e['line'] for p in ink if any(map(out, near(*p)))
+               and any((p[0] + i, p[1] + j) in solid for i, j in figoutline.NEAR4)):
+            wrong.append("a lit dot outside the dark line is not the ring")
+        added = {p for p, c in at.items() if c and p not in body}
+        ours += len(added)
+        if any(at[p] != e['edge'] or not any(at.get(q) == e['body'] and q in ink for q in near(*p)) for p in added):
+            wrong.append('a dot of ours beside no lit body dot: a second ring')
+        if wrong:
+            b.why.append('dots: %s %d: %s' % (kind, n, ', '.join(wrong)))
+    done('dot for dot', b)
     b.go()
     b.go()
     done('own pass', b)
@@ -1149,15 +1209,23 @@ def negative_patches():
             d[at] = d[at] + COLS & 255
             self.data = bytes(d)
             return self
-    class Ringed(Patch):
-        """The line goes round the shadows' dots too and fills them."""
-        def make(self, peek, bank6):
-            global shape
-            good, shape = shape, figoutline.trim
-            try:
-                return Patch.make(self, peek, bank6)
-            finally:
-                shape = good
+    def drawn_as(fault):
+        """The pictures made with another shape()."""
+        class Faulty(Patch):
+            def make(self, peek, bank6):
+                global shape
+                good, shape = shape, lambda ink, body, half=False: fault(ink, body, good(ink, body, half))
+                try:
+                    return Patch.make(self, peek, bank6)
+                finally:
+                    shape = good
+        return Faulty(cmap={})
+    ringed = lambda r, at: {(x + i, y + j) for x, y in at for i, j in figoutline.NEAR4} - at
+    solid = lambda r: r['body'] | r['inside'] | r['edge'] | r['line']
+    filled = drawn_as(lambda ink, body, r: dict(r, added=r['added'] | ringed(r, r['inside'])))
+    bare = drawn_as(lambda ink, body, r: dict(r, edge=set()))
+    own_colour = drawn_as(lambda ink, body, r: dict(r, body=ink, line=set()))
+    twice = drawn_as(lambda ink, body, r: dict(r, added=r['added'] | ringed(r, solid(r))))
     out = [(what, Patch(cmap={}, poke=poke)) for what, poke in (
         ('no wait for the original\'s time', {('h_show.neg_wait', 4): b'\x21'}),
         ('the wait lets interrupts in', {('h_show.neg_wait', 1): b'\xfb'}),
@@ -1173,7 +1241,9 @@ def negative_patches():
         ('the line keeps one level\'s colour', {'h_ink': bytes((JP,)) + S('cells.fill').to_bytes(2, 'little')}))]
     return out + [('a figure is shown without a picture', Hole(cmap={})), ('robots in the player\'s colour', Tint(cmap={})),
                   ('a picture one line off', Later(cmap={})),
-                  ('a shadow filled black', Ringed(cmap={}))]
+                  ('a shadow filled black', filled),
+                  ('the game\'s outer dark line is missing', bare), ('the picture\'s own ring in the body\'s colour', own_colour),
+                  ('a second ring', twice)]
 
 
 # ---- auto ---------------------------------------------------------------------------------------------------------------
@@ -1187,7 +1257,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (figures on two Layer 2 pictures, in the game\'s own drawing order)' % GAME)
     ok, patch = build(z80, out, name, say)
-    say('Colours   : %s; black inside; line in the level\'s ink; things of the room in the room\'s colours' % ', '.join('%s %s' % (k.replace('_', ' '), NAMES[k]) for k in KINDS))
+    say('Colours   : %s; the game\'s dark line black; its lit ring in the level\'s ink; things of the room in the room\'s colours' % ', '.join('%s %s' % (k.replace('_', ' '), NAMES[k]) for k in KINDS))
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         patch = Patch(cmap={})                              # the figures' own colours: what the original's pictures give

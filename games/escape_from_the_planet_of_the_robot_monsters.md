@@ -29,20 +29,20 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 - Default 1: met: every figure in its own colour, on Layer 2, in the game's order; whole recording (simulator, 67,799 frames): 106,712 figures over 23,424 passes, 0 passes with a figure without its picture
 - Default 2: met: desks, crates, doors, fences, gates, shadows and lift beams stay the game's own drawing in the cells' colours; in front of a figure their solid dots are open in Layer 2, so the room shows there
 - Default 3: met: the original's order (each pass compared)
-- Default 4: met: one fixed colour a kind; none is read from screen cells; the line round them takes each level's ink from the game's data
-- Default 5: met: figures change with the copy; h_other (another user of the copy: texts, pictures) and h_black (the black view) take Layer 2 off; unit cases "other copy" and "black view", planted faults 16 of 16 caught
+- Default 4: met: one fixed colour a kind; none is read from screen cells; the lit ring a picture brings takes each level's ink from the game's data
+- Default 5: met: figures change with the copy; h_other (another user of the copy: texts, pictures) and h_black (the black view) take Layer 2 off; unit cases "other copy" and "black view", planted faults 19 of 19 caught
 - Player colour: dark white: the original gives him none of his own, he takes the cells' ink (white 34 %, red 26 %, magenta 19 %); his lit dots 0xB6, his body black as in his picture
-- Second player: sky blue 0x77, apart from the first by colour; not in the recording, proved by unit cases (his pictures, and the five of a fall that both players share)
-- Figure colours (the original gives no kind a colour; calm ones by the owner's rule): robots amber brown 0xAC; big robot slate blue 0x72; people to rescue rose tan 0xD6; pod people sage 0x75; mines and grenades old gold 0xD5; shots and points ivory 0xDA; shock rings lavender 0x93; smoke grey 0x92; sparks orange 0xF0; things to pick up muted violet 0x8E
-- Figure outline: mask: 1 pixel, up / down / left / right, in the colour of the level's floors (owner 2026-12-28: "outlines should be the same colour as the main screen"); the mask's own wide edge is trimmed
-- Level colours: the cells over the view take one attribute, the byte before the pointer at 0x5B04 of the level's block; level 0 0x03, levels 1, 3, 5, 7, 9 0x42, level 2 0x07, level 4 0x04, levels 6 and 8 0x0F, level 10 0x05. The paper is black (blue on 6 and 8); the floors are the INK, so the line takes the ink: magenta, bright red, white, green, white, cyan
-- Line colour in the build: h_ink at the CALL of 0xF075 writes the 13 line entries when the game paints a level; a paint file that gives a kind's line a colour clears its byte in v_follow
-- Shadows: the dithered shadow under a falling player, a flying mine, a grenade and sparks has no line and nothing between its dots (up to 2026-12-28 the line filled it solid black)
+- Second player: sage green 0x75, apart from the first by colour; not in the recording, proved by unit cases (his pictures, and the five of a fall that both players share)
+- Figure colours (the original gives no kind a colour; default set "quiet", the owner's choice still open): robots steel blue 0x4E; big robot deep slate blue 0x4A; people to rescue and shots skin 0xD1; pod people deep sage 0x4D; mines and grenades muted crimson 0xA9; points ivory 0xDA; shock rings lavender 0x6E; smoke grey 0x92; sparks orange 0xEC; things to pick up deep violet 0x86. A change is palette entries only
+- Figure outline: mask: the picture's own, dot for dot: its dark dots are drawn black as they are (the outer ones are the figure's outline entry); where it brings a lit ring outside them (the players, most people, some pod people) that ring is the outline entry and takes the level's floor colour; a black dot of ours stands only where a lit body dot would touch the scenery: 15 dots in 4 pictures (robot 8: 1; person 3: 6; shock ring 4: 6; pod 5: 2). The option without outlines takes away those dots and the ring (the floor behind shows), never the game's dark line
+- Level colours: the cells over the view take one attribute, the byte before the pointer at 0x5B04 of the level's block; level 0 0x03, levels 1, 3, 5, 7, 9 0x42, level 2 0x07, level 4 0x04, levels 6 and 8 0x0F, level 10 0x05. The paper is black (blue on 6 and 8); the floors are the INK, so the ring takes the ink: magenta, bright red, white, green, white, cyan. On levels 6 and 8 the original's dark dots show the blue paper; the figures' are black
+- Ring colour in the build: h_ink at the CALL of 0xF075 writes the 13 ring entries when the game paints a level; a paint file that gives a kind's outline a colour clears its byte in v_follow
+- Shadows: the dithered shadow under a falling player, a flying mine, a grenade, sparks and at the players' feet has nothing of ours round its dots
 - Black for a pass: a figure hit by a shot is all black for one pass, as in the original
 - Edge: cell columns 0, 1, 30, 31 are black on black in play (checked at every pass): Layer 2's window is x 16-239; a figure at x 0 is not drawn
 - Shaking: 0xA35A moves the view down by 0-2 lines; Layer 2's scroll register and window follow
 - Paint names from the start: RECOLOUR (jake, duke, robot, big_robot, hostage, pod, mine, ray, ring, smoke, sparks, item, points), COLOURS, colour_identity, scenery_map
-- Palette: 39 entries for body, inside and line of 13 kinds and one black; 216 entries free for painting, one transparent; while the game runs only the 13 line entries are written, once a level
+- Palette: 53 entries (body, inside, ring and outer dark line of 13 kinds, and one black); 202 entries free for painting, one transparent; while the game runs only the 13 ring entries are written, once a level
 - NXC options: no outline (the pictures' line dots open; same code, same speed)
 - Reads its own picture: no: buffer, screen and memory are compared behind the cleaning of every pass
 - Next pages as built: 24 the alternate ROM image, 25 data, 32-35 and 36-39 the two pictures, from 42 the ready coloured pictures (9 pages)
@@ -63,11 +63,11 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 
 ## New features
 - New feature: Every person, robot and shot in a colour of its own
-- New feature: Outline round the figures, floor's colour (option)
+- New feature: The floor-coloured ring round figures can be off
 
 ## Results
 - demonstrated (simulator), recording's first 3,000 frames: 922 passes, 2,828 figures, 3,613 room things, 620,789 figure dots: registers, memory, screen and Layer 2 as the original's own masks and order give; 0 passes with a figure without its picture
-- Unit cases through the game's own code (every picture, both ways round, black, edges, clipped above and below, second player, last level's pictures, shaking, interrupts, 7 and 14 MHz callers, the line's colour for every level's attribute, the shadows' bytes) pass; 16 broken builds caught.
+- Unit cases through the game's own code (every picture, both ways round, black, edges, clipped above and below, second player, last level's pictures, shaking, interrupts, 7 and 14 MHz callers, the line's colour for every level's attribute, the shadows' bytes, every picture dot for dot against its sprite) pass; 19 broken builds caught.
 - The copy's registers are given back behind the flip: a pass with no tile to clean (music bank switch or copy leaves BC, the cleaning ends with it in the second set) came out wrong at 4 known frames; both stretches replayed identical, a unit case and a planted fault cover it.
 - Not proven: the whole recording with this build, any emulator, any board.
 
@@ -92,12 +92,12 @@ Behind the cleaning of the buffer (0xF0BB) all memory but the hidden columns of 
 
 ## Look
 - Look moment 1: (black line, before 2026-12-28) a flying mine's dithered shadow was a solid black shape: a fault of the build, cured (see Shadows)
-- Look moment 2: (built code on the recording's passes, original beside build) levels 0, 1, 2, 4, 6: the line is the floor's own colour and disappears into it; it still opens a gap round a figure over the black tile lines and dotted walls; figures read by their black body and coloured dots
-- Look moment 3: robots amber and people rose tan read on the white and blue-white floors; the dark white player reads by his black body, his lit edge dots merge with a white floor
-- Look moment 4: (emulator, from the title, level 0) title and text screens as the original; flying mines stand over their dithered shadows, the floor between the dots; the two runs drift a few passes apart
+- Look moment 2: (built code on the recording's passes, original beside build, enlarged 8 times) level 1: the hero reads as in the original, black body with a ring of the floor's red round it, his inside dots dark white; no floor line is cut farther than the original cuts it
+- Look moment 3: levels 2 and 6: the robot, the person and the flying mine keep the game's closed black line, with one colour inside and no pale patch or second ring; the mine's face shows; the shadow under it stays speckled
+- Look moment 4: (emulator, from the title, level 0, an earlier build) title and text screens as the original; flying mines stand over their dithered shadows; the two runs drift a few passes apart
 
 ## Lessons
-- [local: this game's pictures carry dithered shadows in their masks] failed: a line round every mask piece filled the floor between a shadow's dots, black on black, and the verify's model used the same function. Warning: give mask pieces with no lit dot no line, and check them against the picture's own bytes
+- [local: this game's pictures carry their own outlines, dark or lit ring] failed: the mask's edge was trimmed as a surround and our line put there, which gave a second ring beside the lit one and lost the dark one, and a line round a shadow filled it. Warning: compare every picture dot for dot with the sprite before drawing any line of your own; a check that shares the builder's function cannot see this
 - [local: the player's record stays at one address here] worked: `Pace state` on the player's place (0x9F0B, 0x9F0C) lets the emulator meter count only while both runs are in the same game; the first of the `Pace keys` must be one that moves him (9 does), or nothing is counted
 - [local: the game's drawing runs with interrupts off and the hooks' wait replaces it] failed: the wait let interrupts in, so the build took 2 to 3 times the original's interrupts and was slower in the emulator while a replay's clock said equal. Warning: a wait that stands for code run with interrupts off keeps them off; compare interrupt counts from equal states
 - [kb lesson.layer2-room-things-cut-figures] worked: things that belong to the room can stay in the ULA picture in the cells' own colours although figures pass behind them: draw them with the game's own code and take their solid dots off the Layer 2 figures drawn before
@@ -120,6 +120,7 @@ Behind the cleaning of the buffer (0xF0BB) all memory but the hidden columns of 
 
 ## Stage log
 - 2026-12-28 line round the figures in the level's ink; calm colours; shadows drawn as the game draws them.
+- 2026-12-28 the line corrected: the game's dark line stays, its lit ring is the outline, nothing added but 15 dots; colours redone, choice open.
 - 2026-12-27 stage A1 (design, replay proof over the whole recording).
 - 2026-12-28 mines and grenades bright green in place of bright red.
 - 2026-12-27 the big robot bright cyan in place of bright red, after a look at his red room.
