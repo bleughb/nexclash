@@ -57,6 +57,7 @@ v_inks  EQU 0x128               ; line and inside of the player, of his left bod
 v_which EQU 0x12E
 v_mark  EQU 0x12F
 v_fill  EQU 0x130
+v_cuts  EQU 0x131
 v_may   EQU 0x12C               ; 0: the figures do not flash (a painter's choice)
 LIST    EQU 0x140               ; per piece: number, flags, x, line in the window
 COST    EQU 0x200               ; per place in the window: T of a line, T of the rest above 696
@@ -65,13 +66,15 @@ RECS    EQU 0x400               ; per picture: page (0xFF none, 0 empty), place 
 F_FIRST EQU 7                   ; flags: the first piece of a player, a further piece of him, a plate
 F_PART  EQU 6
 F_PLATE EQU 5
+F_CUTS  EQU 6                   ; in a picture's flags: it cuts
 ; the hooks' own time in units of 8 T
-OWN_PIECE EQU 60                ; a piece looked up and its time worked out
-OWN_SHOW EQU 330                ; a window: cleared, shown
+OWN_PIECE EQU 55                ; a piece looked up and its time worked out
+OWN_SHOW EQU 158                ; a window: cleared, shown
 OWN_SYNC EQU 13                 ; a line taken over from the shown picture
 OWN_DRAW EQU 25                 ; a piece drawn ...
 OWN_LINE EQU 9                  ; ... and a line of it
-OWN_WIPE EQU 3300
+OWN_CUT EQU 18                  ; ... and one of a part that cuts
+OWN_WIPE EQU 3520
 OWN_OFF EQU 60
 OWN_FLASH EQU 260
 
@@ -644,6 +647,11 @@ draw:   ld (v_which),a
         ld d,(hl)
         inc hl
         ld b,(hl)               ; B = its lines
+        inc hl
+        inc hl
+        ld a,(hl)
+        and 1 << F_CUTS
+        ld (v_cuts),a
         ex de,hl                ; HL = its dots
         ld a,c
         cp PLATES + 32
@@ -661,10 +669,7 @@ draw:   ld (v_which),a
         ld d,COLS
         mul d,e
         add hl,de               ; the line's picture is behind it
-.dots:  pop de
-        ld a,d
-        and 1 << F_FIRST | 1 << F_PART
-        ld c,a                  ; C = 0: no part of a player
+.dots:  pop de                  ; its number and flags
         pop de
         bit 7,d
         jr z,.in
@@ -716,8 +721,15 @@ draw:   ld (v_which),a
         push bc
         push hl
         push de
-        ld e,b
+        ld a,(v_which)
+        dec a
         ld d,OWN_LINE
+        jr z,.fast
+        ld a,(v_cuts)
+        or a
+        jr z,.fast
+        ld d,OWN_CUT
+.fast:  ld e,b
         mul d,e
         add de,OWN_DRAW
         call spend
@@ -730,7 +742,8 @@ draw:   ld (v_which),a
         ld a,(v_which)
         or a
         jr nz,.solid
-        or c
+        ld a,(v_cuts)
+        or a
         jr nz,.parts
 .solid:
 .r:     push de

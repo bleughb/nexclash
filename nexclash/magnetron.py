@@ -129,6 +129,9 @@ def layers(d, kind):
     return solid & set(d), line, set(d) - solid
 
 
+BASE = lambda n: n < 6 or n >= 105              # not-address: the pictures of the player's whole body, always his first piece: they cut nothing
+
+
 def picture(kind, number, d, outline, cmap, cut):
     """-> (first line, lines, dots, the line's dots or None): a picture as the hooks copy it. A part of the player keeps the line round it
     apart, as his pieces are put together at run time, and its cleared dots outside itself cut the pieces under it."""
@@ -140,7 +143,7 @@ def picture(kind, number, d, outline, cmap, cut):
     at = lambda x, y: COLS * (y - top) + x + 9
     for p in line if outline else ():
         (rim if parts else px)[at(*p)] = ENTRY[kind, 'line']
-    for p in over if parts else ():
+    for p in over if parts and not BASE(number) else ():
         px[at(*p)] = cut
     first = min(y for _x, y in d)
     for x, y in solid:
@@ -211,7 +214,7 @@ class Patch:
                 if i is None:
                     i = len(art)
                     art.append(bytearray())
-                row = bytes((y['PG_ART'] + i,)) + (y['ART'] + len(art[i])).to_bytes(2, 'little') + bytes((h, top & 255, 0x80 if rim else 0))       # not-address: flags
+                row = bytes((y['PG_ART'] + i,)) + (y['ART'] + len(art[i])).to_bytes(2, 'little') + bytes((h, top & 255, (0x80 if rim else 0) | (0x40 if rim and not BASE(n) else 0)))       # not-address: flags
                 art[i] += px
                 if k == 'left_body':
                     recs[n] = recs[n][:6] + bytes((twin, 0))
@@ -557,13 +560,15 @@ class Truth:
     def begin(self):
         self.figs, self.unknown = [], []
 
-    def art(self, mem, a, kind):
+    def art(self, mem, a, kind, n):
         """The picture at a -> (dots, {place: entry}, {places of its line}, {places it clears outside itself})."""
         cols = columns(mem.__getitem__, a)
         key = kind, a, repr(cols)
         if key not in self.cache:
             d = dots(cols)
             solid, line, over = layers(d, kind)
+            if kind in ('player', 'left_body') and BASE(n):
+                over = set()
             self.cache[key] = d, {p: ENTRY[kind, 'body' if d.get(p) else 'inside'] for p in solid}, line, over
         return self.cache[key]
 
@@ -590,7 +595,7 @@ class Truth:
                 self.c['pieces of the body left behind'] += 1
         elif call in ('second', 'third', 'fourth') and self.figs:
             kind = self.figs[-1][0]
-        art = self.art(mem, a, kind)
+        art = self.art(mem, a, kind, None if call == 'plate' else n)
         if call in ('first', 'main') or not self.figs:
             self.figs.append([kind, []])
             self.c['figures'] += 1
