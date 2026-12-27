@@ -77,7 +77,7 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel, second build (2026-12-2
 
 ## Verify (B2)
 - The player's pace (goes for each enemy turn against the original, 1.00 = the same; the enemies' clock 0x83B1 runs with the time a go takes):
-  - Over the recording (`looks()`, every view, wait, fill and step): 1.00 (0.996 over 20,000 frames: 184 views, 175 waits, 33 fills, 1,160 steps; the original's times with the ULA's share). The verify fails outside 0.97 to 1.03; the first beta's default (now "Quick turning") is a negative control and fails it.
+  - Over the recording (`looks()`, every view, wait, fill and step): 1.00 (0.996 over 20,000 frames: 184 views, 175 waits, 33 fills, 1,160 steps; the original's times with the ULA's share). The verify fails outside 0.97 to 1.03 in a window and outside 0.99 to 1.01 over all together; "Quick turning" is a negative control and fails it. 24 sections from the middle of play (2,000 frames each): 0.992 to 0.997, together 0.995; the 0.3 to 0.8 % are the hooks' own lines, no kind of play is worse.
   - In an emulator with the ULA's share, every go by itself, the same keys on both sides (21 turns left, 10 looks down): 1,333.9 frames in the original, 1,336.9 in the default build (0.998), no go more than a frame apart but the one across the change of keys.
   - "Quick turning" gives about 1.6 times the goes for each enemy turn (free play in the simulator, 73 goes: an enemy turn every 20 goes against 12).
   - A tap of about 6 frames turns the view, the original needs the key held until the strip is drawn (about 28 frames); the next turn can start no sooner than in the original.
@@ -109,6 +109,8 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel, second build (2026-12-2
 - [local: a wait with the keys shut, e_main] failed (B2, 2026-12-23, build 6591c93a, found by the tester): a key pressed in the wait was old when the main loop began: U lost while held. First repair, the interrupt routine let at the keys in the wait: presses right, but the sights walked on and a held turn took 0.81 of its time; dropped. Then the hook looked for new presses only (002e74f0): one begun while the picture slid was lost. `key_cases` tests all three beside the original
 - [kb lesson.game-clock-ticked-by-draw-loop: pan loop 0xB31B] process: a game clock that a drawing loop ticks once per step (here the pan) runs faster when that loop runs at 28 MHz; hold those steps to their original time while the other renders run free.
 
+- [local: windows of a long recording, looks()] failed (full verify, 2026-12-28): 17 of 24 sections from the middle of play failed, all by the check. The first view of a section (it measures the machine) was left out while its wait was counted: 0.64 to 0.99 read for 0.992 to 0.997. The unit cases called sound at 28 MHz a fault where the game itself runs at 28 MHz. A section with no new view or no pan cannot catch a fault in that hook. Now both sides of that view count, an OUT (254) must run at the game's own speed, and hooks that never ran and planted faults are judged over all windows.
+
 ## Friction
 - reuse: [local: probe_a1/tsplit.py, a T split by innermost known routine with the ISR apart, written for this game's renderer list; a shared form would take the routine list as arguments]
 - retries: [repair: a very long recording needs a check that ends in hours] the replay of 4.4 million frames held the last check up for days, now played in parts and by sample; the look's start keys that never reached play and a stray branch file were ours
@@ -133,3 +135,4 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel, second build (2026-12-2
 - 2026-12-22 B2 (bulk): visible colour report, pace and blitter lines, record.
 - 2026-12-22 B2 again on current main: the paint names, the divergences and the look's differences explained; the .nex files unchanged.
 - 2026-12-23 second build: the original's pace as the default (time given back), pictures whole, options Quick turning and Fast slide; B2 again.
+- 2026-12-28 the full verify's section failures judged: faults of the check, not of the build; the check repaired, the .nex files unchanged.
