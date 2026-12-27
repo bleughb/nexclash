@@ -1,0 +1,242 @@
+{
+ "game": "Gauntlet III: The Final Quest (U.S. Gold 1991, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.front.load.begin",
+   "addr": "0x9322",
+   "bytes": "f3c630326b93",
+   "note": "DI; ADD A,0x30; LD (0x936B),A: a block of the tape by its number, before the game itself is loaded"
+  },
+  {
+   "name": "local.front.load.call",
+   "addr": "0x9332",
+   "bytes": "cd3993af",
+   "note": "CALL 0x9339: read headers until the name is right, then the block"
+  },
+  {
+   "name": "local.front.load.body",
+   "addr": "0x9339",
+   "bytes": "dd217093111100af37cd5605f32171",
+   "note": "that routine; the build puts its own piece here"
+  },
+  {
+   "name": "local.front.load.name",
+   "kind": "value",
+   "note": "the last character of the name looked for",
+   "value": "0x936B"
+  },
+  {
+   "name": "local.world.load.call",
+   "addr": "0x8096",
+   "note": "CALL 0x809D: the game's own loader: headers until the name is right, then the block (at 0x8086: A = part number)",
+   "bytes": "cd9d80afd3fec9dd"
+  },
+  {
+   "name": "local.load.name",
+   "note": "the last character of the name looked for",
+   "kind": "value",
+   "value": "0x80CF"
+  },
+  {
+   "name": "local.disk.prompt",
+   "addr": "0x8377",
+   "note": "CALL 0xCC3B; CALL 0x8E81: \"turn disk over then press any key\"",
+   "bytes": "cd3bcccd818e3180"
+  },
+  {
+   "name": "local.disk.prompt.end",
+   "addr": "0x837D",
+   "note": "LD SP,0x8080: behind it",
+   "bytes": "318080cdc3912100"
+  },
+  {
+   "name": "local.plot.tall",
+   "addr": "0x8AA3",
+   "note": "LD DE,0x680C: 24 x 32, HL = picture, B, C = line, column, IX = object",
+   "bytes": "110c68cd2c8ad978"
+  },
+  {
+   "name": "local.plot.tall.rest",
+   "addr": "0x8AA6",
+   "note": "CALL 0x8A2C behind it: clipping",
+   "bytes": "cd2c8ad978a7c8d9"
+  },
+  {
+   "name": "local.plot.mid",
+   "addr": "0x8A9B",
+   "note": "LD DE,0x6824: 24 x 24",
+   "bytes": "112468cd518a1806"
+  },
+  {
+   "name": "local.plot.mid.rest",
+   "addr": "0x8A9E",
+   "note": "CALL 0x8A51 behind it",
+   "bytes": "cd518a1806110c68"
+  },
+  {
+   "name": "local.plot.small",
+   "addr": "0x8B22",
+   "note": "LD DE,0x683C: 16 x 16",
+   "bytes": "113c68cd768ad978"
+  },
+  {
+   "name": "local.plot.small.rest",
+   "addr": "0x8B25",
+   "note": "CALL 0x8A76 behind it",
+   "bytes": "cd768ad978a7c8d9"
+  },
+  {
+   "name": "local.plot.return",
+   "addr": "0x8919",
+   "note": "POP HL behind a figure",
+   "bytes": "e12c20d8c9ddcb09"
+  },
+  {
+   "name": "local.front.tall",
+   "note": "the scenery in front of a figure, 3 bytes a line (24 x 32)",
+   "kind": "value",
+   "value": "0x680C"
+  },
+  {
+   "name": "local.front.mid",
+   "note": "the same, 24 x 24",
+   "kind": "value",
+   "value": "0x6824"
+  },
+  {
+   "name": "local.front.small",
+   "note": "the same, 16 x 16",
+   "kind": "value",
+   "value": "0x683C"
+  },
+  {
+   "name": "local.map.draw",
+   "addr": "0x8B90",
+   "note": "LD A,(0x8CA8): the map into the buffer",
+   "bytes": "3aa88ced44e60f6f"
+  },
+  {
+   "name": "local.map.rest",
+   "addr": "0x8B93",
+   "note": "NEG behind it",
+   "bytes": "ed44e60f6f878785"
+  },
+  {
+   "name": "local.copy.view",
+   "addr": "0x8EE9",
+   "note": "LD IY,0xF002: the buffer to the screen, lines 0-127",
+   "bytes": "fd2102f03e3fcdf4"
+  },
+  {
+   "name": "local.copy.both",
+   "addr": "0x8EED",
+   "note": "LD A,0x3F behind it: both halves",
+   "bytes": "3e3fcdf48e3e4767"
+  },
+  {
+   "name": "local.char.print",
+   "addr": "0x8E9F",
+   "note": "PUSH BC; PUSH DE; PUSH HL: a character at row B, column C",
+   "bytes": "c5d5e507070757e6"
+  },
+  {
+   "name": "local.char.rest",
+   "addr": "0x8EA2",
+   "note": "RLCA behind it",
+   "bytes": "07070757e6f85faa"
+  },
+  {
+   "name": "local.turn.picture",
+   "addr": "0x8720",
+   "note": "LD A,H; OR L; JR Z: a hero's picture is turned round in place",
+   "bytes": "7cb52838165edd2e"
+  },
+  {
+   "name": "local.turn.rest",
+   "addr": "0x8724",
+   "note": "LD D,0x5E behind it",
+   "bytes": "165edd2e205e1a32"
+  },
+  {
+   "name": "local.turn.none",
+   "addr": "0x875C",
+   "note": "HL = 0: the time only",
+   "bytes": "2100001100000136"
+  },
+  {
+   "name": "local.level.load",
+   "addr": "0x906E",
+   "note": "LD A,(0x8301): a level's pictures and lists",
+   "bytes": "3a0183e60f3c872a"
+  },
+  {
+   "name": "local.interrupt.end",
+   "addr": "0x82F7",
+   "note": "RET: the end of the interrupt routine, which is a whole pass of the game",
+   "bytes": "c9cd587018e80000"
+  },
+  {
+   "name": "local.level.rest",
+   "addr": "0x9071",
+   "note": "AND 15 behind it",
+   "bytes": "e60f3c872a0c83cd"
+  },
+  {
+   "name": "local.buffer",
+   "note": "the view buffer: 128 lines of 32 bytes",
+   "kind": "value",
+   "value": "0xF000"
+  },
+  {
+   "name": "local.var.bank",
+   "note": "the bank at 0xC000",
+   "kind": "value",
+   "value": "0x8312"
+  },
+  {
+   "name": "local.var.level",
+   "note": "world and level, a half byte each",
+   "kind": "value",
+   "value": "0x8301"
+  },
+  {
+   "name": "local.var.fine.y",
+   "note": "the view's line on the map",
+   "kind": "value",
+   "value": "0x8CA8"
+  },
+  {
+   "name": "local.hero.one",
+   "note": "the first player's 28 pictures",
+   "kind": "value",
+   "value": "0xA500"
+  },
+  {
+   "name": "local.hero.two",
+   "note": "the second player's",
+   "kind": "value",
+   "value": "0xB600"
+  },
+  {
+   "name": "local.pieces",
+   "note": "unused bytes behind the table of types: the build's small pieces",
+   "kind": "value",
+   "value": "0x7EB8"
+  },
+  {
+   "name": "local.world.table",
+   "note": "the worlds' lists of levels (bank 3)",
+   "kind": "value",
+   "value": "0x70FE"
+  },
+  {
+   "name": "local.types",
+   "note": "5 bytes a type: size and flags, two pictures",
+   "kind": "value",
+   "value": "0x7D00"
+  }
+ ]
+}
