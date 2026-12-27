@@ -119,6 +119,8 @@ def names_of(text):
     if text == 'all':
         return list(QUICK + SLOW) + own
     out = [s.strip() for s in text.split(',') if s.strip()]
+    if {'quick', 'stage', 'all'} & set(out):               # a set and more steps: each once, in this order
+        return list(dict.fromkeys(n for s in out for n in names_of(s)))
     bad = [s for s in out if s not in QUICK + SLOW + MORE and s not in own]
     if bad:
         raise designfile.Bad('no step %s (steps: %s)' % (', '.join(bad), ' '.join(QUICK + SLOW + MORE + tuple(own))))
@@ -315,6 +317,8 @@ def selfcheck():
             got = ask(s, plant=True)
             if got[0] != 'OK' or 'CAUGHT' not in got[1][-1][2]:
                 bad.append('designcheck: %s: planted fault not caught: %s' % (s, got[1]))
+        if names_of('stage,changes,proof') != names_of('stage') + ['changes'] or names_of('names,quick') != list(dict.fromkeys(['names'] + list(QUICK))):
+            bad.append('designcheck: a set of steps and more steps: %s' % names_of('stage,changes,proof'))
         for s, what, change, word in (
                 ('names', 'one site name begins another', lambda q: q['sites'].append('copier.b'), 'FAULT'),
                 ('sheet', 'a picture address with nothing there', lambda q: q['figures'][1].update(picture='0xB200'), 'CANNOT SAY'),

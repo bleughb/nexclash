@@ -5632,8 +5632,8 @@ def _early_static(ctx):
         return None if _bulk(c) is None or _start_given(c) else 'the notes need `- Pace start: <keys>`: the keys that start a game from the title (docs/BULK.md)'
     return [('Blitter line', _b2_notes, 'WARN', NOT_BY_CHECK), ('pace start line', start_line, 'WARN', NOT_BY_CHECK)] * b2_ + [
         ('card budget', _card_budget, 'WARN', NOT_BY_CHECK)] + [
-        ('record', _b2_record, 'WARN', NOT_BY_CHECK), ('views', _views_fresh, 'WARN', NOT_BY_CHECK),
-        ('pace of other loops', _loops_open, 'WARN', NOT_BY_CHECK)] * b2_ + [
+        ('record', _b2_record, 'WARN', NOT_BY_CHECK), ('views', _views_fresh, 'WARN', NOT_BY_CHECK)] * b2_ + [
+        ('pace of other loops', _loops_open, 'WARN', NOT_BY_CHECK),          # at B1 too: timing a loop takes a while (robocop_2 met it at B2)
         ('approved defaults', _b2_defaults, 'WARN', NOT_BY_CHECK),
         ('site names', site_names, 'FAIL', NOT_BY_CHECK),
         ('open calls', _open_disposed, 'WARN', NOT_BY_CHECK),
@@ -7303,6 +7303,11 @@ def selfcheck_precheck():
             globals()['_loops_open'] = lambda c: 'pace: planted loop'
             code, out = go('precheck')
             want(code == 0 and 'PRECHECK WARN pace of other loops: pace: planted loop' in out, 'precheck did not ask for the other loops: ' + out[-900:])
+            at_b2 = load(rd)
+            save(rd, dict(at_b2, stage='B1'))
+            out = go('precheck')[1]
+            save(rd, at_b2)
+            want('PRECHECK WARN pace of other loops: pace: planted loop' in out, 'precheck did not ask for the other loops at B1: ' + out[-900:])
         finally:
             globals()['_loops_open'] = loops_keep
         # the notes / record / file tests run first: every one is said, and a FAIL ends the run before anything emulates
