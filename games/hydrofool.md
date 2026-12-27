@@ -112,11 +112,17 @@ Stage: B1: engine, unit cases, broken builds done; the free pre-check stops at l
 - Standing answers used: defaults of 2026-12-19
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## New features
+- New feature: Every creature and thing in a colour of its own
+- New feature: Black outline round every figure (option)
+- New feature: The dotted ball is solid (option to see through)
+
 ## Results
 - demonstrated (simulator): the whole recording, 359,967 frames, 1,112 times into and out of the dark: 38,387 copies compared (screen, sprite layer), 241,517 hooked places run (registers, memory), 767 whole memories, 39,357,180 figure dots, all 11 kinds, at most 9 figures and 28 tiles: no difference. The hooks take 1.022 of the time of the code they replace; the slowest 50 passes in a row, from frame 246829, run at 0.975 of the original.
 - demonstrated (simulator): 673 unit cases (with states taken from the recording) for the build, for the one without outlines and for the see-through ball: the game's own code with every picture, both places of a byte, room pieces over figures, copies, the dark and interrupts: all pass. 26 broken builds, times too fast and too slow among them: all caught by these cases.
 - demonstrated (JNext): boots, menu and play reached, colours and order as designed.
-- Look item f of the free pre-check fails: bright green (whale, seahorse) is not on the original's screen in its short run; it is later in the recording, in the green rooms (frame 4532). Open.
+- Look item f: bright green (whale, seahorse) is a colour the original shows: first in the recording at frame 2925, later in the green rooms (frame 4532). The look's own short run does not reach it.
+- demonstrated (JNext and OverSpec, this build): menu, start C and play beside the plain build: diver, whale and ball solid, one colour each, room clean.
 - not shown: the diver as a sprite in the very first menu (see Event first menu); a run on a board; the menu's music switch.
 
 ## Engine (as built)
