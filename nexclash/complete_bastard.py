@@ -34,9 +34,9 @@ BUF, HALF, ROW = S('local.buffer'), 56, 26      # rows of a half; bytes of a row
 LEFT, RIGHT, TOP, BOTTOM = 32, 224, 8, 128      # the view on the screen: columns, lines (64-71 between the halves)
 KINDS = ('adrian',) + tuple('guest_%02d' % i for i in range(1, 17))              # not-address: by the game's type number
 # Adrian is black as the game has him; every guest one fixed colour by type, so that two people with one head, and people who meet, differ
-BODY = (BLACK, 0xFC, 0xA2, 0xA2, 0x02, 0x1C, 0xE0, 0x02, 0xFC, 0x03, 0xFC, 0xE7, 0x02, 0x03, 0xE0, 0xE7, 0xFC)      # not-address: RRRGGGBB
-NAMES = {0x00: 'black', 0xFC: 'bright yellow', 0xA2: 'magenta', 0x02: 'blue', 0x1C: 'bright green', 0xE0: 'bright red',      # not-address
-         0x03: 'bright blue', 0xE7: 'bright magenta'}                                                                          # not-address
+BODY = (BLACK, 0x64, 0xA2, 0xA2, 0x02, 0x08, 0xE0, 0x02, 0x64, 0x03, 0x62, 0x80, 0x02, 0x03, 0xE0, 0x80, 0x62)      # not-address: RRRGGGBB
+NAMES = {0x00: 'black', 0x64: 'brown', 0xA2: 'magenta', 0x02: 'blue', 0x08: 'dark green', 0xE0: 'bright red',      # not-address
+         0x03: 'bright blue', 0x80: 'dark red', 0x62: 'purple'}                                                                          # not-address
 LIGHT = 0xFF                                    # not-address: the light dots of a guest: bright white
 PARTS = ('body', 'inside', 'line')              # the game's ink; the light dots of its mask; the line added round both
 # Every kind has three palette entries of its own; they lie on colours one step beside a colour that stays, so that a painter has
