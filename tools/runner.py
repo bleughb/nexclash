@@ -2148,7 +2148,7 @@ def _start_key_arg(ctx):
     return ['--start-key', k] if k else []
 
 
-START_KEY_HELP = ('the start keys the machine player presses first, e.g. "S", "S then ENTER", "CS+0" (a chord); "" clears. Kept in '
+START_KEY_HELP = ('the start keys the machine player presses first, e.g. "S", "S then ENTER", "CS+0" (a chord), "1 then wait 600 then ENTER"; "" clears. Kept in '
                   'RUN.json; at A0 a change makes the machine play again. Without one the machine tries each start key that '
                   'starts something and keeps the one that reaches more distinct routines')
 
