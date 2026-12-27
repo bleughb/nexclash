@@ -50,45 +50,31 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: the replay with registers (R included), RAM, ports, speed and slot 6 at every hook (the XOR body compared at its caller's return, its pace window included); the sprite layer against the figures the XOR toggles and Bob's masked draw (a model independent of the hooks) after every hook; the list order (latest draw in front); visible colour cells; unit tests at four speeds and negative controls"
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, all RAM, the bare scenery, CPU speed, slots, time); the sprite layer dot for dot against pictures made from the bytes the original's plotter was given; no figure without its sprite, none left behind; unit cases at four speeds and planted faults"
  },
  "outputs": {
   "plain": {
    "file": "bounty_bob_strikes_back.nex",
-   "md5": "f09e49318044cd4f9ebf6297a4f32190"
+   "md5": "248ffa4f84e7f4c156dd559904bded5e"
   },
   "sprites": {
    "file": "bounty_bob_strikes_back_sprites.nex",
-   "md5": "5601e386d04deca608aed9dbd554f910"
+   "md5": "d83c0abff1d85bc09bf6e63543993362"
   }
  },
  "repro": [],
  "status": {
   "title": "Bounty Bob Strikes Back! (48K)",
   "engine_col": "bounty_bob_strikes_back (bounty_bob_strikes_back.md)",
-  "build": "bounty_bob_strikes_back_sprites.nex (Bob, the mutants, lifts, machinery and prizes as solid sprites over the game's own pixels)",
-  "software": "Verified against the recording",
+  "build": "bounty_bob_strikes_back_sprites.nex (Bob, mutants, lifts, hoist cage and cannon as ready-made sprites over the bare scenery)",
+  "software": "Checked over the start of every level the recording plays; the whole recording is owed",
   "hardware": "Not tested.",
-  "next": "Stage B3 (whole-recording verify) and a hardware round."
+  "next": "The whole-recording verify, emulator pictures, then a hardware round."
  },
  "checks": [
   "asm2profile:bounty_bob_strikes_back"
  ],
  "techniques": [
-  {
-   "application": "bounty_bob_strikes_back.figures",
-   "id": "patch.xor-overlay-keep-ula",
-   "revision": 3,
-   "target": "the shared plotter's XOR body: each figure a sprite over the unchanged ULA, the XOR kept",
-   "phases": []
-  },
-  {
-   "application": "bounty_bob_strikes_back.patterns",
-   "id": "optimise.pattern-cache",
-   "revision": 4,
-   "target": "each graphic's unshifted image built once into patterns, keyed by graphic (Bob: and his mask); sprites at byte column x 8 + shift",
-   "phases": []
-  },
   {
    "application": "bounty_bob_strikes_back.pace",
    "id": "patch.pace-limiter",

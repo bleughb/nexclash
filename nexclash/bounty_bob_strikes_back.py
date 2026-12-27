@@ -418,7 +418,7 @@ class Next(hooklib.NextModel):
         self.store = {p: bytearray(b) for p, b in patch.pages.items()}
         self.slots = {6: 0, 7: 1}                       # not-address: slots: the game's own pages in a 48K layout
         hooklib.NextModel.__init__(self, sim, **k)
-        self.sel = 7                                    # as the start-up and every hook leave it
+        self.write_port(None, hwaddr.PORT_NEXT_REG_SELECT, 7)      # as the start-up and every hook leave it
         self.pattern[:len(patch.art.tiles) * 128] = b''.join(patch.art.tiles)           # not-address: as the start-up left them
 
     def slot_to(self, s, v):
