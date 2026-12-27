@@ -29,6 +29,8 @@ RAM = hwaddr.BANK_SIZE
 PAGE = 0x2000                   # not-address: a Next memory page
 ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1
 HOOK_PAGE, LIB_PAGE = 26, 28    # not-address: the asm's PG_HOOK, PG_LIB
+PLANE_PAGE = 38                 # not-address: the asm's PG_PLANE
+PLANE_BYTES = 128               # not-address: a tile's two planes of 64 bytes, found as the tile is
 ROOM_END = 0x3D00               # not-address: end of the 48K ROM's free bytes
 COLS, ROWS = 32, 18             # not-address: the cell maps' size
 CELLS = COLS * ROWS
@@ -80,10 +82,11 @@ ROLES = (BODY, INSIDE, OUTLINE)
 RED_DOT, CYAN_DOT = 6, 12                       # the motorbike's other two inks among entries 4-15
 # RRRGGGBB. Body: the figures' own ink, black. Lines: in the original the wall's paper; one fixed colour each: dark white for the
 # heroine and the bats, yellow for guard and puma, which is no room's main colour (their walls: green, blue). Thrown: white, the game's own against the sky.
-DARK_WHITE, YELLOW, RED, BLUE = 0xB6, 0xD8, 0xA0, 0x02         # not-address: colours
+DARK_WHITE, YELLOW, RED = 0xB6, 0xD8, 0xA0                   # not-address: colours
+ULA_YELLOW = 0xB4                                              # not-address: the screen's own yellow, the glider's
 COLOURS_OF = {'ninja': (0x00, DARK_WHITE, DARK_WHITE), 'guard': (0x00, YELLOW, YELLOW), 'puma': (0x00, YELLOW, YELLOW),
               'thrown': (0xFF, 0x00, 0x00), 'bat': (0x00, DARK_WHITE, DARK_WHITE), 'flame': (RED, 0x00, 0x00),
-              'flame_yellow': (YELLOW, 0x00, 0x00), 'bike': (0x00, BLUE, BLUE), 'glider': (YELLOW, 0x00, 0x00),
+              'flame_yellow': (YELLOW, 0x00, 0x00), 'bike': (0x00, 0x00, 0x00), 'glider': (ULA_YELLOW, 0x00, 0x00),
               'ninja_red': (RED, 0x00, 0x00), 'ninja_magenta': (0xA2, 0x00, 0x00), 'ninja_cyan': (0x16, 0x00, 0x00),
               'ninja_yellow': (YELLOW, 0x00, 0x00), 'ninja_white': (DARK_WHITE, 0x00, 0x00)}
 FREE = (0x02, 0x03, 0xA0, 0xE0, 0xA2, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xFC, 0xFF)      # not-address: entries 4-15: the computer's colours
@@ -150,6 +153,24 @@ def dots(get, codes, cols, gfx, back=False):
     return (solid[:, ::-1], ink[:, ::-1]) if back else (solid, ink)
 
 
+def counting(role):
+    """The dots that take outline and inside with them when covered: the body's, and those beside an outline or inside dot that
+    touches no body dot (it has nothing else to belong to)."""
+    np = _np()
+    far = (role > BODY) & (role < 4) & ~near(role == BODY, True)          # not-address: entries from 4 on are paint
+    return (role == BODY) | (role > 0) & near(far, True)
+
+
+def seen_of(r, counts, through):
+    """A figure's dots on show. What scenery covers is not, and nor are the outline and inside that belong to a covered part: a dot
+    of them beside a covered dot of the figure (one of `counts`) shows only when it touches a body dot that is itself on show."""
+    np = _np()
+    out = np.where(through, r, 0)
+    of_hidden = near(counts & (out == 0), True) & ~near(out == BODY, True)
+    out[of_hidden & (r > BODY)] = 0
+    return out
+
+
 def near(a, eight):
     """The dots beside those of `a`"""
     np = _np()
@@ -202,12 +223,15 @@ def look(solid, ink):
     return out
 
 
-def front_look(get, kind, codes, cols):
+FRONT_INKS = {'bike': {BODY: 0, RED_DOT: 2, CYAN_DOT: 5}, 'glider': {INSIDE: 0, BODY: 6}}      # not-address: entry -> ink
+
+
+def front_look(get, kind, codes, cols, filled=False):
     """Glider and motorbike: foreground cells, each with its own two colours -> the picture with its margin (8 at the sides, 4)."""
     np = _np()
     rows = len(codes) // cols
-    img, sky = np.zeros((8 * rows + 8, 8 * cols + 16), np.uint8), np.zeros((8 * rows + 8, 8 * cols + 16), bool)
-    entry = {'bike': {0: BODY, 2: RED_DOT, 5: CYAN_DOT}, 'glider': {0: INSIDE, 6: BODY}}[kind]
+    img = np.zeros((8 * rows + 8, 8 * cols + 16), np.uint8)
+    entry = {i: e for e, i in FRONT_INKS[kind].items()}
     for i, c in enumerate(codes):
         if c == NONE:
             continue
@@ -217,19 +241,19 @@ def front_look(get, kind, codes, cols):
         y, x = 8 * (i // cols) + 4, 8 * (i % cols) + 8
         paper = att >> 3 & 7
         img[y:y + 8, x:x + 8] = np.where(d, entry[att & 7], np.where(m, 0, entry.get(paper, 0)))
-        sky[y:y + 8, x:x + 8] = ~m & ~d & (paper not in entry)          # the night sky's blue inside its cells
-    full = img > 0
-    close = near(full, False) & ~full
-    img[(sky & gaps(full)) | gaps(full | close)] = INSIDE
-    img[close & (img == 0)] = OUTLINE
-    return img
+    if filled:                                  # only a planted fault: gaps filled and an outline round it
+        full = img > 0
+        close = near(full, False) & ~full
+        img[gaps(full | close)] = INSIDE
+        img[close & (img == 0)] = OUTLINE
+    return img                                  # the original's own dots: nothing filled, no outline, gaps stay the sky's
 
 
-def picture(get, kind, codes, cols, gfx):
+def picture(get, kind, codes, cols, gfx, filled=False):
     """-> the picture with its margin, as drawn: 8 dots at the sides (a cell's: 4), 4 above and below"""
     np = _np()
     if gfx is None:
-        return front_look(get, kind, codes, cols)
+        return front_look(get, kind, codes, cols, filled)
     mx = 4 if cols == 1 else 8                                          # not-address: dots
     if kind == 'flame':                         # its neighbours beside it: a flame is one body
         i = FLAMES.index(codes[0])
@@ -250,12 +274,14 @@ def shape(kind):
 class Art:
     """Every picture both ways round, cut into tiles, with the lists the hook reads. cmap: a painted map (recolour)."""
 
-    def __init__(self, get, lists_at, segments, cmap=None):
+    def __init__(self, get, lists_at, segments, cmap=None, filled=False):
         np = _np()
         self.tiles, self.at, self.lists, self.boxes, self.list_of, self.pics = [], {}, bytearray(), {}, {}, []
         used, word = set(), lambda v: (v & 0xFFFF).to_bytes(2, 'little')              # not-address: 16 bits
+        self.planes = []            # what the hook trims by: each tile's dots that count when covered, and its body's
         for kind, n, addr, cols, rows, codes, gfx in poses(get):
-            box = picture(get, kind, codes, cols, gfx)
+            box = picture(get, kind, codes, cols, gfx, filled)
+            roles = box.copy()                  # before any paint
             self.boxes[kind, n] = box
             for (y, b), v in ((k[2:], v) for k, v in (cmap or {}).items() if k[:2] == (kind, n)):
                 part = box[y, 8 * b:8 * b + 8]
@@ -263,15 +289,28 @@ class Art:
                 used.add((kind, n, y, b))
             h, w = shape(kind)
             mx = 4 if cols == 1 else 8          # not-address: dots
+            own = np.array([c != NONE for c in codes]).reshape(rows, cols).repeat(8, 0).repeat(8, 1)
+            own = np.pad(own, ((4, 4), (mx, mx)))
+            counts = counting(roles) & own if gfx is not None else np.zeros_like(own)
             for back in (False, True) if gfx is not None else (False,):
                 img = np.pad(box[:, ::-1] if back else box, ((0, h - box.shape[0]), (0, w - box.shape[1])))
+                around, hide = (np.pad(a[:, ::-1] if back else a, ((16, 16 + h - a.shape[0]), (16, 16 + w - a.shape[1])))
+                                for a in (roles == BODY, counts))
                 first, where = len(self.tiles), []
                 for ty in range(h // 16):
                     for tx in range(w // 16):
                         q = img[16 * ty:16 * ty + 16, 16 * tx:16 * tx + 16]
-                        if q.any():
+                        room = q.any() if gfx is not None else (img > 0)[max(0, 16 * ty - 1):16 * ty + 17, max(0, 16 * tx - 1):16 * tx + 17].any()
+                        if room:                # glider, motorbike: a tile for the outline's room too, though they have none
                             where.append((ty, tx))
                             self.tiles.append((q[:, 0::2] << 4 | q[:, 1::2]).tobytes())
+                            win = (slice(16 * ty + 15, 16 * ty + 33), slice(16 * tx + 15, 16 * tx + 33))     # one dot more all round
+                            ys, xs = hide[win].nonzero()        # -> which of the window's 3 x 4 cells hold counting dots
+                            rows_, cols_ = np.searchsorted((5, 13), ys, side='right'), (xs + (3 if cols == 1 else 7)) // 8
+                            cells = sum(1 << c for c in set((4 * rows_ + cols_).tolist()))
+                            first_, body_ = (np.packbits(a[win], axis=1).tobytes() for a in (hide, around))
+                            self.planes.append((first_ + cells.to_bytes(2, 'little')).ljust(PLANE_BYTES // 2, b'\0')
+                                               + body_.ljust(PLANE_BYTES // 2, b'\0'))
                 self.at['%s:%d%s' % (kind, n, 'RL'[back])] = ('at', [(16 * x, 16 * y, first + i) for i, (y, x) in enumerate(where)])
                 for r in ('flame', 'flame_yellow') if kind == 'flame' else (kind,):
                     self.list_of[r, n, back] = lists_at + len(self.lists)
@@ -326,10 +365,10 @@ class Patch:
     tail_addr = None
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside the game's memory
 
-    def __init__(self, prof=None, cmap=None, poke=None, unhook=()):
+    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), filled=False):
         """poke: {label or (label, offset): bytes} for a broken build; unhook: places left as the game's."""
         from .build import rom48
-        self.prof, self.cmap = prof or load_profile(), cmap
+        self.prof, self.cmap, self.filled = prof or load_profile(), cmap, filled
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         parts = {k: (bytearray.fromhex(h[k]), y[o]) for k, o in (('rom', 'ROM_ORG'), ('code', 'code'), ('setup', 'SETUP_ORG'))}
@@ -369,7 +408,7 @@ class Patch:
 
     def set_art(self, get):
         y = self.syms
-        self.art = art = Art(get, y['lists'], (y['s_figure'], y['s_cell']), self.cmap)
+        self.art = art = Art(get, y['lists'], (y['s_figure'], y['s_cell']), self.cmap, self.filled)
         art.codes = {(k, n): c for k, n, _a, _c, _r, c, _g in poses(get)}
         page = bytearray(self.code) + art.lists
         tables = art.tables()
@@ -382,8 +421,11 @@ class Patch:
         page = page.ljust(y['EXPAND'], b'\0') + self.expand
         tiles = b''.join(art.tiles)
         self.pages = {HOOK_PAGE: bytes(page.ljust(PAGE, b'\0')), HOOK_PAGE + 1: bytes(PAGE)}
-        for i in range((len(tiles) + RAM - 1) // RAM * 2):
-            self.pages[LIB_PAGE + i] = tiles[PAGE * i:PAGE * (i + 1)].ljust(PAGE, b'\0')
+        if len(tiles) > PAGE * (PLANE_PAGE - LIB_PAGE):
+            raise ValueError('too many tiles: %d bytes' % len(tiles))
+        for first, data in ((LIB_PAGE, tiles), (PLANE_PAGE, b''.join(art.planes))):
+            for i in range((len(data) + RAM - 1) // RAM * 2):
+                self.pages[first + i] = data[PAGE * i:PAGE * (i + 1)].ljust(PAGE, b'\0')
 
     def apply(self, snap):
         if snap.is128:
@@ -410,7 +452,7 @@ class Patch:
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
 
 COLOURS = 'docs/profiles/saboteur_ii_colours.json'      # a painted colour map; none yet: the colours above
-TILE_BANKS, TILES = 5, 608                              # not-address: banks of tiles from LIB_PAGE on; tiles in them
+TILE_BANKS, TILES = 5, 609                              # not-address: banks of tiles from LIB_PAGE on; tiles in them
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'roles': dict(banks=tuple(LIB_PAGE // 2 + i for i in range(TILE_BANKS)), count=TILES, body=BODY, inside=INSIDE, outline=OUTLINE),
             'note': 'key = KIND:picture:line,byte of the picture\'s box as drawn (its margin included); eight values 1-15, 0 = the default; '
@@ -498,17 +540,28 @@ def back_flag(v, k):
 
 
 def front_codes(v):
-    """-> (kind entry, dots mask of its cells in the foreground map, look) or None"""
+    """-> (kind entry, dots mask of its cells in the foreground map, look) or None. The motorbike in its eight rooms; the glider
+    wherever its cells stand in its two top rows, each at its own column of the picture: it flies on from the first room."""
     room = int(v[S('local.this_room')]) | int(v[S('local.this_room') + 1]) << 8
     glider, bike = front_kinds()
-    k = glider if room == S('local.room.glider') else bike if 0 <= room - S('local.room.bikes') < 8 else None         # not-address: eight rooms
-    if k is None:
-        return None
+    k = bike if 0 <= room - S('local.room.bikes') < 8 else glider                   # not-address: eight rooms
     m = v[FORE:FORE + CELLS].astype(int)
     row = k[5]
     here = (m >= k[1]) & (m < k[1] + k[2])
     here[:COLS * row] = here[COLS * (row + 5):] = False
+    if k is glider:
+        a = k[6][0]
+        place = {int(v[a + j]): j % k[3] for j in range(k[3] * k[4])}                  # code -> column in the picture
+        def fits(i):
+            c = int(m[COLS * row + i])
+            return here[COLS * row + i] and -10 <= i - COLS * _picture_row(v, a, k[3], c) - place[c] <= 31      # not-address: columns
+        if not any(fits(i) for i in range(2 * COLS)):
+            return None
     return (k, here) if here.any() else None
+
+
+def _picture_row(v, a, cols, code):
+    return next(j // cols for j in range(4 * cols) if int(v[a + j]) == code)      # not-address: rows of the glider
 
 
 def lets_through(v, front=None):
@@ -592,7 +645,7 @@ def shared(stamps):
     return any(len(o) > 1 for o in owners)
 
 
-def wanted(v, stamps):
+def wanted(v, stamps, trimmed=None):
     """The figures of a pass: stamps = [(map, codes, columns, column, row, turned, place of its flame or None)], guards and pumas as the
     game stamped them, in its order: each one whole, turned as its own stamp says, a later one in front. Where each map has one
     owner that is what the original shows; `shared` tells the other passes.
@@ -600,18 +653,26 @@ def wanted(v, stamps):
     np = _np()
     fr = front_codes(v)
     front = fr[1] if fr else None
-    through = lets_through(v, front)
+    through = lets_through(v)                   # the glider's and motorbike's own cells cut the figures too
+    scenery = lets_through(v, front)            # ... but only the scenery trims outline and inside (the rider sits in the bike's cells)
     img, seen = np.zeros((8 * ROWS, 8 * COLS), np.uint8), []
     left = v[MAPS[2]:MAPS[2] + CELLS].copy()
     back = v[BACK:BACK + CELLS]
     unknown = sum(int((v[MAPS[k]:MAPS[k] + CELLS] != m).sum()) for k, m in enumerate(guard_maps(v, stamps)))
 
-    def lay(name, box, col, row, mx, cut):
-        big = np.zeros((8 * ROWS + 2 * OFF, 8 * COLS + 2 * OFF), np.uint8)
+    def lay(name, box, col, row, mx, cut, codes, cols, turned):
+        big, counts = (np.zeros((8 * ROWS + 2 * OFF, 8 * COLS + 2 * OFF), t) for t in (np.uint8, bool))
         y, x = 8 * row - 4 + OFF, 8 * col - mx + OFF
         big[y:y + box.shape[0], x:x + box.shape[1]] = box
-        r = big[OFF:-OFF, OFF:-OFF]
-        r = np.where(cut, r, 0)
+        own = np.array([c != NONE for c in codes]).reshape(-1, cols)        # no body dot lies outside the figure's cells
+        own = np.pad((own[:, ::-1] if turned else own).repeat(8, 0).repeat(8, 1), ((4, 4), (mx, mx)))
+        if name not in ('glider', 'bike'):      # the original's own dots: nothing filled, no outline, nothing to trim
+            counts[y:y + box.shape[0], x:x + box.shape[1]] = counting(box) & own
+        open_ = np.ones(big.shape, bool)
+        open_[OFF:-OFF, OFF:-OFF] = scenery
+        r = np.where(cut, seen_of(big, counts, open_)[OFF:-OFF, OFF:-OFF], 0)
+        if trimmed is not None:                 # for measuring: the dots the rule takes away
+            trimmed.append(int((np.where(cut, big[OFF:-OFF, OFF:-OFF], 0) != r).sum()))
         img[r > 0] = 16 * ROWS_OF.index(name) + r[r > 0]
         seen.append((name, r > 0))
 
@@ -623,7 +684,7 @@ def wanted(v, stamps):
             x, y = col + (cols - 1 - i % cols if turned else i % cols), row + i // cols
             some = some or c != NONE and 0 <= x < COLS and 0 <= y < ROWS and there(COLS * y + x)
         if some:
-            lay(name, _look(v, kind, codes, cols, gfx, turned), col, row, 8, through)
+            lay(name, _look(v, kind, codes, cols, gfx, turned), col, row, 8, through, codes, cols, turned)
     lit = 'flame_yellow' if v[S('local.flash.colour')] & 4 == 0 else 'flame'         # the renderer turns the colour before it draws
     for k in (0, 1):
         for s in stamps:
@@ -631,7 +692,7 @@ def wanted(v, stamps):
                 kind = 'puma' if s[2] == 8 else 'guard'                              # not-address: columns
                 one(s[1:6], kind, kind, GUARD_GFX, lambda at: back[at] < HIDES)
             for at, code, n in flame_cells(back, s[6], s[3], s[5]) if k == 0 else ():
-                lay(flame_row(n, lit), _look(v, 'flame', [code], 1, GUARD_GFX, s[5]), at % COLS, at // COLS, 4, through)
+                lay(flame_row(n, lit), _look(v, 'flame', [code], 1, GUARD_GFX, s[5]), at % COLS, at // COLS, 4, through, [code], 1, s[5])
     signed = lambda b: b - 256 if b > 127 else b            # noqa: E731
     a = int(v[GIRL]) | int(v[GIRL + 1]) << 8
     codes, turned = v[a:a + 42].tolist(), back_flag(v, 2)
@@ -650,7 +711,7 @@ def wanted(v, stamps):
             left[COLS * y + x] = NONE
     for c, at in things:
         k = thing_kind(c)
-        lay(k, _look(v, k, [c], 1, GIRL_GFX, turned), at % COLS, at // COLS, 4, through)
+        lay(k, _look(v, k, [c], 1, GIRL_GFX, turned), at % COLS, at // COLS, 4, through, [c], 1, turned)
     if fr:
         kind, _f, _n, cols, rows, row, at = fr[0]
         there = front.nonzero()[0].tolist()
@@ -659,7 +720,7 @@ def wanted(v, stamps):
             if all(int(v[FORE + i]) in codes for i in there):
                 break
         col = there[0] % COLS - codes.index(int(v[FORE + there[0]])) % cols
-        lay(kind, _look(v, kind, codes, cols, None, False), col, row, 8, through)
+        lay(kind, _look(v, kind, codes, cols, None, False), col, row, 8, lets_through(v, front), codes, cols, False)
     return img, seen, through, unknown + int((left != NONE).sum()), front
 
 
@@ -969,6 +1030,19 @@ class Checker:
             row = ROWS_OF.index(kind)
             if (want[r] >> 4 == row).any() and not (have[r] >> 4 == row).any():
                 self.fail('a figure for a pass without its sprite', (kind,))
+        if front is not None:                   # glider and motorbike: not a dot the original does not show in that colour
+            drawn = (v[MARKS:MARKS + CELLS] != 0) & front                                   # this pass's cells of it
+            drawn = drawn.reshape(ROWS, COLS).repeat(8, 0).repeat(8, 1)
+            attr = om[hwaddr.ATTR:hwaddr.ATTR + CELLS].reshape(ROWS, COLS).repeat(8, 0).repeat(8, 1)
+            ink = np.where(picture_of(om), attr & 7, attr >> 3 & 7)
+            for kind, inks in FRONT_INKS.items():
+                mine = (have > 0) & (have >> 4 == ROWS_OF.index(kind))
+                want_ink = np.full(16, 8, np.uint8)
+                for entry, i in inks.items():
+                    want_ink[entry] = i
+                bad = mine & drawn & (want_ink[have & 15] != ink)
+                if bad.any():
+                    self.fail('the glider or motorbike has a dot of its own', (kind, int(bad.sum())))
         # the figures laid on the bare scenery are the original's own screen
         cells = (v[MARKS:MARKS + CELLS] != 0).reshape(ROWS, COLS).repeat(8, 0).repeat(8, 1)
         base, orig = picture_of(bare), picture_of(om)
@@ -1197,9 +1271,9 @@ def unit_tests(patch, states, enough=None):
                 go(PASS, R, m, 4 * i)
             for kind, _f, _c, cols, rows, row, at in front_kinds():
                 for i, a in enumerate(at):
-                    for col in (12, -3, 26):
+                    for col, on in ((12, 0), (-3, 0), (26, 0), (9, 32)):         # not-address: the last: a room further on
                         m = bytearray(open_)
-                        _word(m, S('local.this_room'), S('local.room.glider') if kind == 'glider' else S('local.room.bikes') + i)
+                        _word(m, S('local.this_room'), S('local.room.glider') + on if kind == 'glider' else S('local.room.bikes') + i)
                         for j, code in enumerate(mem[a:a + cols * rows]):
                             x = col + j % cols
                             if code != NONE and 0 <= x < COLS and not (i and x > 20 and j < cols):
@@ -1226,6 +1300,8 @@ NEGATIVES = (('the heroine is not shown', dict(poke={'neg_player': NOP3})),
              ('thrown things and bats left out', dict(poke={'neg_things': NOP3})),
              ('glider and motorbike left on the screen', dict(poke={'neg_front': b'\xc9'})),
              ('the foreground map not put back', dict(poke={'neg_keep': b'\0\0'})),
+             ('the outline of a hidden part on show', dict(poke={'neg_trim': NOP3})),
+             ('the glider filled and outlined', dict(filled=True)),
              ('sprites stay on when a room is drawn', dict(poke={'neg_hide': NOP3 + b'\0'})),
              ('sprites stay on in the menu', dict(poke={'neg_menu': NOP3 + b'\0'})),
              ('figures in front of the foreground', dict(poke={'neg_fore': NOP3})),

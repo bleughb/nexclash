@@ -9,6 +9,7 @@
 ; The game runs with interrupts on: they stay on, the page at slot 0 hands each one to the ROM (isr). So the hooks keep to the
 ; game's own stack and leave IY and the second register set alone. Entries: free bytes of the 48K ROM (alt ROM image).
         DEVICE ZXSPECTRUMNEXT
+PG_PLANE EQU 38                                 ; not-address: each tile's dots that count when covered, and its body's
 PG_HOOK EQU 26                                  ; not-address: 8K page of the hook, at slot 0
 PG_LIB  EQU 28                                  ; not-address: the pictures' tiles, 64 a page, at slot 1
 ROM_ORG EQU 0x386E                              ; not-address: free bytes (0xFF) of the 48K ROM, alt ROM image
@@ -24,6 +25,9 @@ LINES   EQU 312                                 ; not-address: lines of a 48K fr
 EXPAND  EQU 0x1800                              ; not-address: 4 x 256: two dots' mask of a line of eight, pair by pair
 HLIST   EQU 0x1C00                              ; not-address: 64 x 5 attribute bytes
 BUF     EQU 0x1D40                              ; not-address: a tile that is cut
+w_hid   EQU 0x1E80                              ; not-address: 18 lines x 3 bytes
+w_vis   EQU w_hid + 64
+w_see   EQU 0x1F00                              ; not-address: 18 lines x 4 bytes
 KEEP    EQU 0x1DC0                              ; not-address: five rows of the foreground map while glider or motorbike are out of it
 HIDES   EQU 199                                 ; not-address: scenery codes from here on hide every figure (the game's stamps)
 SOLID   EQU 228                                 ; not-address: foreground codes from here on are solid
@@ -309,25 +313,43 @@ h_before: R_IN
 take_out: xor a
         ld (v_front),a
         ld (v_fronts),a
+.neg_front: jr .look
+.look:  HLIB_SPEED_IN_ABC v_speed               ; the search at the hook's clock: at the game's it cost over 1 %
         ld hl,(SITE_LOCAL_THIS_ROOM)
-        ld ix,front_glider
-        ld de,-SITE_LOCAL_ROOM_GLIDER
-        add hl,de
-        ld a,h
-        or l
-        jr z,.is
-        ld ix,front_bike
-        ld de,SITE_LOCAL_ROOM_GLIDER - SITE_LOCAL_ROOM_BIKES
+        ld de,-SITE_LOCAL_ROOM_BIKES
         add hl,de
         ld a,h
         or a
-        ret nz
+        jr nz,.glider
         ld a,l
         cp 8                                    ; not-address: rooms the motorbike goes through
-        ret nc
+        jr nc,.glider
+        ld ix,front_bike
+        jr .is
+.glider: ld hl,SITE_LOCAL_LAYER_FORE + 5 * COLS ; the glider flies on through the rooms after the first: wherever its cells
+        ld c,0                                  ; stand in its two top rows, each at its own column of the picture
+.find:  ld a,(hl)
+        sub 69                                  ; not-address: its first cell code
+        cp 29                                   ; not-address: its cell codes
+        jr nc,.no
+        push hl
+        ld hl,t_glider_at
+        add hl,a
+        ld a,c
+        sub (hl)                                ; the cell (from row 5) less the code's own place: the picture's column
+        add a,10                                ; not-address: -10 .. 31
+        cp 42                                   ; not-address: that many columns
+        pop hl
+        jr nc,.no
+        ld ix,front_glider
+        jr .is
+.no:    inc hl
+        inc c
+        ld a,c
+        cp 2 * COLS
+        jr c,.find
+        jp .bye
 .is:
-.neg_front: jr .on
-.on:    HLIB_SPEED_IN_ABC v_speed
         ld l,(ix+0)
         ld h,(ix+1)
         ld de,KEEP
@@ -380,7 +402,7 @@ take_out: xor a
 .n:     inc hl
         djnz .c
         ld (v_fix),ix
-        HLIB_SPEED_OUT_A v_speed
+.bye:   HLIB_SPEED_OUT_A v_speed
         ret
 
 neg_front EQU take_out.neg_front
@@ -406,30 +428,30 @@ h_after: push bc
         mul d,e
         ld a,e
         ld (v_rskip),a
-        ld a,(v_room)
-        or a
-        call z,tally                            ; a new room: no figure is in the maps yet
-        call draw
         ld a,(v_front)
         or a
         jr z,.same
-        ld ix,(v_fix)                           ; the foreground map as it was
+        ld ix,(v_fix)                           ; the foreground map as it was: its cells cut the figures
         ld e,(ix+0)
         ld d,(ix+1)
         ld hl,KEEP
         ld bc,5 * COLS
 .neg_keep: ldir
-.same:  ld a,(v_speed)                          ; eighths of a line -> lines, fewer when the game runs at a higher clock
+.same:  ld a,(v_room)
+        or a
+        call z,tally                            ; a new room: no figure is in the maps yet
+        call draw
+        ld a,(v_speed)                          ; eighths of a line -> lines, fewer when the game runs at a higher clock
         add a,3
         ld b,a
         ld hl,(v_time)
 .s:     srl h
         rr l
         djnz .s
-        ld a,(v_recs)                           ; less what the hooks take outside the wait: four lines, and four a stamp
+        ld a,(v_recs)                           ; less what the hooks take outside the wait: eight lines, and four a stamp
         add a,a
         add a,a
-        add a,4
+        add a,8                                 ; (eight: the search for the glider and the trim of covered parts)
         ld e,a
         ld d,0
         or a
@@ -518,7 +540,9 @@ rline:  ld bc,HW_PORT_NEXT_REG_SELECT
         ret
 
 ; ---- the pass's figures, back to front, as sprites into the half that is not on show
-draw:   ld a,(v_half)
+draw:   xor a
+        ld (v_isfront),a
+        ld a,(v_half)
 .neg_half: xor MOST
         ld (v_half),a
         ld (v_pat),a
@@ -1029,6 +1053,7 @@ cell:   add hl,a
 front:  ld a,(v_front)
         or a
         ret z
+        ld (v_isfront),a                        ; its own cells do not cut it, and it has nothing to trim
         ld ix,(v_fix)
         dec a
         add a,a
@@ -1203,6 +1228,7 @@ tile:   dec a
         inc hl
         or a
         jr nz,.s
+.neg_trim: call trim
         ld hl,(v_src)
         ld bc,0x005B                            ; not-address: the patterns' port
         ld a,4
@@ -1214,11 +1240,420 @@ tile:   dec a
         ret
 neg_back EQU tile.neg_back
 neg_fore EQU tile.neg_fore
+neg_trim EQU tile.neg_trim
+
+; ---- a covered part takes its outline and inside with it (the verify's seen_of): a dot of them beside a covered dot of the
+; figure stays only when it touches a body dot that is on show. A tile's planes are 18 lines of 3 bytes, the tile with one dot
+; more on every side: at 0 the dots that count when covered, at 64 the body's.
+trim:   ld a,(v_isfront)
+        or a
+        ret nz
+        ld hl,w_see                             ; what lets through: 18 lines of four cells
+        ld de,w_see + 1
+        ld bc,71                                ; not-address: a count
+        ld (hl),0xFF
+        ldir
+        ld hl,0
+        ld (v_any),hl
+        ld hl,(v_seg)
+        ld de,-s_cell
+        add hl,de
+        ld a,h
+        or l
+        ld de,(v_cell)
+        ld hl,0x0303                            ; not-address: a cell's picture: three cells, from dot 3 of the first
+        ld c,0
+        jr z,.kind
+        ld hl,0x0407                            ; not-address: a figure's: four, from dot 7 of the one on the left
+        dec de
+        ld c,-1
+.kind:  ld (v_o),de
+        ld a,h
+        ld (v_ncol),a
+        ld a,l
+        ld (v_shift),a
+        ld a,(ix+0)
+        and 0x0F
+        add a,a
+        add a,c
+        ld c,a
+        ld a,(v_col)
+        dec a
+        add a,c
+        ld (v_cx),a                             ; the column of the first cell (outside 0..31: off the map)
+        ld a,0x01                               ; a bit a cell of the window: 4 a row
+        ld (v_bit),a
+        ld hl,w_see
+        ld bc,0x0503                            ; not-address: the cell row above: 5 lines from its line 3
+        call .row
+        ld a,0x10                               ; not-address
+        ld (v_bit),a
+        ld hl,w_see + 5 * 4
+        ld bc,0x0800                            ; not-address
+        call .row
+        ld a,0x01
+        ld (v_bit),a
+        ld a,1                                  ; the third row's bits are in the second byte
+        ld (v_high),a
+        ld hl,w_see + 13 * 4
+        ld bc,0x0500                            ; not-address: the row below: lines 0..4
+        call .row
+        xor a
+        ld (v_high),a
+        ld hl,(v_any)
+        ld a,h
+        or l
+        ret z
+        ld a,PG_PLANE
+        call .page
+        ld a,(v_num)
+        and 63
+        ld d,a
+        ld e,0
+        srl d
+        rr e                                    ; x 128
+        ld a,d
+        add a,SLOT1 >> 8
+        ld d,a
+        ld a,e
+        add a,54                                ; not-address: behind the counting dots: the cells that hold any
+        ld e,a
+        ld hl,(v_any)
+        ld a,(de)
+        and l
+        ld l,a
+        inc e
+        ld a,(de)
+        and h
+        or l
+        jr nz,.work
+        ld a,PG_LIB
+        jp .page                                ; nothing that counts is in a cell that covers
+.work:  push ix
+        ld hl,w_see                             ; the 18 dots of each line, three bytes, in place
+        ld ix,w_see
+        ld c,18
+        ld a,(v_shift)
+        ld b,a
+.sl:    REPT 3
+        ld d,(hl)
+        inc hl
+        ld e,(hl)
+        bsla de,b
+        ld (ix+0),d
+        inc ix
+        ENDR
+        inc hl
+        dec c
+        jr nz,.sl
+        ld a,(v_num)
+        and 63
+        ld d,a
+        ld e,0
+        srl d
+        rr e                                    ; x 128
+        ld a,d
+        add a,SLOT1 >> 8
+        ld d,a
+        ld hl,w_see
+        ld ix,w_hid
+        ld b,54                                 ; not-address: 18 lines x 3
+.hv:    ld a,(de)
+        ld c,a
+        ld a,(hl)
+        cpl
+        and c
+        ld (ix+0),a
+        set 6,e
+        ld a,(de)
+        and (hl)
+        ld (ix+64),a
+        res 6,e
+        inc e
+        inc hl
+        inc ix
+        djnz .hv
+        ld a,PG_LIB
+        call .page                              ; the tile's page back
+        xor a
+.y:     ld (v_r),a
+        ld e,a
+        add a,a
+        add a,e
+        add a,w_hid & 255
+        ld l,a
+        ld h,w_hid >> 8
+        call spread
+        jr z,.yn
+        ld (v_k),de                             ; beside what is covered: e = left, d = middle, c = right
+        ld a,c
+        ld (v_k + 2),a
+        ld a,(v_r)
+        ld e,a
+        add a,a
+        add a,e
+        add a,w_vis & 255
+        ld l,a
+        ld h,w_vis >> 8
+        call spread
+        ld hl,v_k                               ; ... and not beside a body dot on show
+        ld a,e
+        cpl
+        and (hl)
+        ld b,a
+        inc hl
+        ld a,d
+        cpl
+        and (hl)
+        ld d,a
+        inc hl
+        ld a,c
+        cpl
+        and (hl)
+        add a,a                                 ; dots 1..16 of the 18 -> b, c
+        ld a,d
+        rla
+        ld c,a
+        ld a,b
+        rla
+        ld b,a
+        or c
+        jr z,.yn
+        ld a,(v_src+1)
+        cp BUF >> 8
+        jr z,.have
+        push bc
+        ld hl,(v_src)
+        ld de,BUF
+        ld (v_src),de
+        ld bc,128
+        ldir
+        pop bc
+.have:  ld a,(v_r)
+        add a,a
+        add a,a
+        add a,a
+        add a,BUF & 255
+        ld e,a
+        ld d,BUF >> 8
+        ld a,b
+        call clear
+        ld a,e
+        add a,4
+        ld e,a
+        ld a,c
+        call clear
+.yn:    ld a,(v_r)
+        inc a
+        cp 16
+        jp c,.y
+        pop ix
+        ret
+
+; A = the first page of the tiles or of their planes: the one that holds this tile's, at slot 1
+.page:  ld c,a
+        ld de,(v_num)
+        ld a,e
+        rlca
+        rlca
+        and 3
+        ld l,a
+        ld a,d
+        add a,a
+        add a,a
+        or l
+        add a,c
+        ld (v_slot1),a
+        nextreg 0x51,a
+        ret
+
+; this cell covers: its bit
+.mark:  push hl
+        ld hl,v_any
+        ld a,(v_high)
+        add hl,a
+        ld a,(v_bit)
+        or (hl)
+        ld (hl),a
+        pop hl
+        ret
+
+; HL = where the row's lines go, B = how many, C = the cell's first line. v_o moves down a cell row behind it
+.row:   ld a,b
+        ld (v_lines2),a
+        ld a,c
+        ld (v_first_line),a
+        ld a,(v_cx)
+        ld c,a
+        ld de,(v_o)
+        ld a,(v_ncol)
+        ld b,a
+.col:   push bc
+        push de
+        push hl
+        ld a,c
+        cp COLS
+        jr nc,.open                             ; off the map: nothing covers
+        ld a,d
+        cp CELLS >> 8
+        jr c,.in
+        jr nz,.open
+        ld a,e
+        cp CELLS & 255
+        jr nc,.open
+.in:    push hl
+        ld hl,SITE_LOCAL_LAYER_BACK
+        add hl,de
+        ld a,(hl)
+        cp HIDES
+        jr nc,.all
+        ld hl,SITE_LOCAL_LAYER_FORE
+        add hl,de
+        ld a,(hl)
+        cp 0xFF
+        jr z,.none
+        cp 69                                   ; not-address: the glider's and motorbike's cells cut, but trim nothing:
+        jr c,.code                              ; the rider sits in them, and the trim of every tile of hers cost 7 %
+        cp 69 + 68                              ; not-address
+        jr c,.none
+.code:  cp SOLID
+        jr nc,.all
+        ld e,a
+        ld d,17                                 ; not-address: bytes a cell of the foreground
+        mul d,e
+        ld hl,SITE_LOCAL_FORE_TILES - 2 * 17    ; not-address: the site is code 2
+        add hl,de
+        ld a,(v_first_line)
+        add a,a
+        add hl,a
+        call .mark
+        pop de                                  ; DE = where the lines go
+        ld a,(v_lines2)
+        ld b,a
+.g:     ld a,(hl)
+        inc hl
+        ld c,a
+        ld a,(hl)
+        inc hl
+        cpl
+        and c
+        ld (de),a
+        ld a,4
+        add de,a
+        djnz .g
+        jr .open
+.none:  pop hl
+        jr .open
+.all:   call .mark
+        pop hl
+        ld a,(v_lines2)
+        ld b,a
+        ld de,4
+.z:     ld (hl),0
+        add hl,de
+        djnz .z
+.open:  ld a,(v_bit)
+        add a,a
+        ld (v_bit),a
+        pop hl
+        inc hl
+        pop de
+        inc de
+        pop bc
+        inc c
+        djnz .col
+        ld hl,(v_o)                             ; next row of cells
+        ld de,COLS
+        add hl,de
+        ld (v_o),hl
+        ret
+
+; HL = three lines of three bytes -> e, d, c = all of them together and one dot to each side. Z: nothing
+spread: ld a,(hl)
+        inc l
+        ld d,(hl)
+        inc l
+        ld c,(hl)
+        inc l
+        REPT 2
+        or (hl)
+        inc l
+        ld e,a
+        ld a,d
+        or (hl)
+        inc l
+        ld d,a
+        ld a,c
+        or (hl)
+        inc l
+        ld c,a
+        ld a,e
+        ENDR
+        ld e,a
+        or d
+        or c
+        ret z
+        ld b,e                                  ; to the right
+        ld h,d
+        ld l,c
+        srl b
+        rr h
+        rr l
+        ld a,b
+        or e
+        ld b,a
+        ld a,h
+        or d
+        ld h,a
+        ld a,l
+        or c
+        ld l,a
+        sla c                                   ; to the left
+        rl d
+        rl e
+        ld a,l
+        or c
+        ld c,a
+        ld a,h
+        or d
+        ld d,a
+        ld a,b
+        or e
+        ld e,a
+        or 1                                    ; NZ
+        ret
+
+; A = the dots that go of eight (bit 7 the left one), DE = their four bytes in the buffer; DE kept
+clear:  or a
+        ret z
+        cpl
+        ld l,a
+        ld h,EXPAND >> 8
+        push de
+        REPT 4
+        ld a,(de)
+        and (hl)
+        ld (de),a
+        inc e
+        inc h
+        ENDR
+        pop de
+        ret
 
 ; A = the foreground's code there, HL = lines, first line x 2, place in the tile, first pair, pairs, 8 - pairs: only what the
 ; foreground lets through stays. HL is kept.
 cut:    push hl
         ld (v_code),a
+        ld a,(v_isfront)
+        or a
+        jr z,.cut
+        ld a,(v_code)
+        sub 69                                  ; not-address: the glider's and the motorbike's codes
+        cp 68                                   ; not-address: how many
+        jr nc,.cut
+        pop hl
+        ret
+.cut:
         ld de,v_count
         ld bc,6
         ldir
@@ -1329,6 +1764,18 @@ v_r2:   db 0
 v_ir:   db 0
 v_isr:  db 0                                    ; fetches of the interrupts in the hook
 v_room: db 0                                    ; not 0: a new room is drawn whole
+v_isfront: db 0                                 ; not 0: the glider's or motorbike's picture is being made
+v_any:  dw 0                                    ; the trim: which cells of the window cover
+v_bit:  db 0
+v_high: db 0
+v_o:    dw 0
+v_ncol: db 0
+v_shift: db 0
+v_cx:   db 0
+v_r:    db 0
+v_k:    ds 3
+v_lines2: db 0
+v_first_line: db 0
 v_front: db 0                                   ; 0 none, 1 glider or motorbike with its rider, 2 motorbike standing
 v_fronts: db 0
 v_fix:  dw 0
