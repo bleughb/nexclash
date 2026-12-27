@@ -829,6 +829,7 @@ def _run_one(rec, action, src, work, human, lines):
 
 def smoke_rzx_census(ez, er, ok):
     import rzx_census                           # probe (tools/probes/README.md): C-simulator PC census
+    ok('probe rzx_census: callers and frame buckets on a made-up recording', not rzx_census.selfcheck(), rzx_census.selfcheck())
     r = rzx_census.census(er, [40092, 43909], stop=300, sample_frames=[0, 1, 2],
                           memory=[(40092, 4)])
     ok('probe rzx_census (300 frames): ISR 40092 x299 from frame 0, 43909 x141017 (= scan --writers)',
