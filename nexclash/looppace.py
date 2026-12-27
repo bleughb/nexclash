@@ -94,8 +94,8 @@ def halts(memory, banked=None):
 class _Heard:
     """The hooks object an engine gives simrun.play_rzx, with the Meter listening beside it."""
 
-    def __init__(self, hooks, meter, waits, missed, hook_times):
-        self._h, self._meter, self._waits, self._missed, self._times = hooks, meter, waits, missed, hook_times
+    def __init__(self, hooks, meter, waits, named, missed, hook_times):
+        self._h, self._meter, self._waits, self._named, self._missed, self._times = hooks, meter, waits, named, missed, hook_times
         self._regs = self._mem = None
         self._t = self._n = 0
 
@@ -111,7 +111,7 @@ class _Heard:
         if hasattr(self._h, 'before'):
             self._h.before(pc)
             self._meter.hooks(*self._times(self._h))
-        if pc in self._waits:
+        if pc in self._waits and (pc in self._named or self._mem[pc] == 0x76):
             self._meter.begin(pc, self._regs[25])
 
     def after(self, pc, t):
@@ -133,11 +133,14 @@ class _Heard:
         self._meter.end(self._t)
 
 
-def measure(module, patch, rzx_path, waits, frame_t, stop=None, hook_times=None):
-    """module.verify() over the recording with a Meter listening -> (Meter, verify's counter, frames that ended in a HALT not listened to)."""
+def measure(module, patch, rzx_path, waits, frame_t, stop=None, hook_times=None, named=()):
+    """module.verify() over the recording with a Meter listening -> (Meter, verify's counter, frames that ended in a HALT not listened to).
+    waits: addresses of HALTs; one counts only while a HALT stands there (another bank may hold other code at the address). named: waits of
+    another kind, always counted."""
     from . import rzx, simrun
     hook_times = hook_times or module.hook_times
-    meter, real, played, missed, waits = Meter(frame_t), rzx.trace, simrun.play_rzx, collections.Counter(), frozenset(waits)
+    meter, real, played, missed = Meter(frame_t), rzx.trace, simrun.play_rzx, collections.Counter()
+    named, waits = frozenset(named), frozenset(waits) | frozenset(named)
 
     def trace(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
         own, checker = frozenset(pcs), getattr(on_pc, '__self__', None)
@@ -146,7 +149,7 @@ def measure(module, patch, rzx_path, waits, frame_t, stop=None, hook_times=None)
             if pc in own:
                 on_pc(pc, sim)
                 meter.hooks(*hook_times(checker))
-            if pc in waits:
+            if pc in waits and (pc in named or sim.memory[pc] == 0x76):
                 meter.begin(pc, sim.registers[25])
 
         def frame_end(sim):
@@ -159,20 +162,20 @@ def measure(module, patch, rzx_path, waits, frame_t, stop=None, hook_times=None)
         return real(path, own | waits, listen, stop=stop, rom=rom, on_frame_end=frame_end)
 
     def play(path, hooks, *a, **k):
-        heard = _Heard(hooks, meter, waits, missed, hook_times)
+        heard = _Heard(hooks, meter, waits, named, missed, hook_times)
         n = played(path, heard, *a, **k)
         if heard._n:
             heard.frame_end()
         return n
-    named = getattr(module, 'play_rzx', None) is played  # imported at the head of the engine
+    own_name = getattr(module, 'play_rzx', None) is played   # imported at the head of the engine
     rzx.trace, simrun.play_rzx = trace, play
-    if named:
+    if own_name:
         module.play_rzx = play
     try:
         got = module.verify(patch, rzx_path, stop=stop)
     finally:
         rzx.trace, simrun.play_rzx = real, played
-        if named:
+        if own_name:
             module.play_rzx = played
     return meter, got[0], missed
 
@@ -252,7 +255,7 @@ def selfcheck():
 
     def fake(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
         for f in range(20):
-            regs, mem = [0] * 28, {7: 0x76, 0x8001: 0x76}
+            regs, mem = [0] * 28, {5: 0, 7: 0x76, 0x8001: 0x76}
             sim = SimpleNamespace(registers=regs, memory=mem)
             for pc, at in ((5, 300), (7, 900), (7, 904)):
                 if pc in pcs:
@@ -264,10 +267,13 @@ def selfcheck():
     rzx.trace = fake
     try:
         for extra, late in ((99, 0), (100, 0), (101, 20)):
-            m, _, missed = measure(engine(extra), None, None, {7}, F)
+            m, _, missed = measure(engine(extra), None, None, {5, 7}, F)
             r = m.table()[0]
             if (r['waits'], r['hooked'], r['late'], dict(missed)) != (20, 20, late, {0x8001: 1}):
                 bad.append('made-up engine, %d T extra: %r, missed %r' % (extra, r, dict(missed)))
+        r = measure(engine(0), None, None, {7}, F, named={5})[0].table()
+        if [x['address'] for x in r] != [5]:
+            bad.append('a wait named by hand: %r' % r)
         if rzx.trace is not fake:
             bad.append('measure() did not put rzx.trace back')
     finally:
@@ -305,7 +311,7 @@ def selfcheck():
                 e.verify = lambda p, r, stop=None, e=e, h=h: (getattr(e, 'play_rzx', None) or simrun.play_rzx)(r, h) and ({}, {})
                 if head:
                     e.play_rzx = fake_play
-                m, _, missed = measure(e, None, None, {7}, F)
+                m, _, missed = measure(e, None, None, {5, 7}, F)
                 r = (m.table() or [dict(waits=0, hooked=0, late=0)])[0]
                 if (r['waits'], r['hooked'], r['late'], dict(missed), h.seen) != (20, 20, late, {0x8001: 1}, 20) \
                         or simrun.play_rzx is not fake_play or head and e.play_rzx is not fake_play:
@@ -353,7 +359,7 @@ def main(argv):
     big = len(ram) == 0x20000
     banks = [ram[i * 0x4000:(i + 1) * 0x4000] for i in range(8)] if big else None
     flat = [0] * 0x4000 + list(banks[5] + banks[2] + banks[snap.out7ffd & 7] if big else ram)
-    meter, counter, missed = measure(module, patch, a.rzx, halts(flat, banks) | set(a.wait), FRAME[big], a.stop, times)
+    meter, counter, missed = measure(module, patch, a.rzx, halts(flat, banks), FRAME[big], a.stop, times, a.wait)
     faults = {k: v for k, v in counter.items() if str(k).endswith('!')}
     lines, code = report(meter, missed)
     print('\n'.join(lines))
