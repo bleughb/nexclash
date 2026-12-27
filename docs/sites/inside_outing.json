@@ -11,7 +11,7 @@
    "note": "CALL 0xB096: the window of an object that changed goes to the screen; A: the object"
   },
   {
-   "name": "local.object.copy2",
+   "name": "local.second_object_copy",
    "addr": "0xBD5E",
    "bytes": "cd96b0e1c1f1",
    "note": "CALL 0xB096: the same for one object"
@@ -29,7 +29,7 @@
    "note": "CALL 0xB16C: an object of the sorted list is painted into the window buffer; A: the object"
   },
   {
-   "name": "local.painter.loose",
+   "name": "local.loose_painter",
    "addr": "0xB6A6",
    "bytes": "cd6cb12318f6",
    "note": "CALL 0xB16C: an object outside the sort (panel, things always in front) is painted; A: the object, HL: the list"
@@ -155,19 +155,19 @@
    "note": "first line, not cut"
   },
   {
-   "name": "local.room.before",
+   "name": "local.before_room",
    "kind": "value",
    "value": "0x6796",
    "note": "number of the room before; 255: the menu"
   },
   {
-   "name": "local.obj.y2",
+   "name": "local.obj.far_y",
    "kind": "value",
    "value": "0x6200",
    "note": "y + size"
   },
   {
-   "name": "local.obj.x2",
+   "name": "local.obj.far_x",
    "kind": "value",
    "value": "0x6180",
    "note": "x + size"
@@ -221,7 +221,7 @@
    "note": "8 bytes a picture 0-127: x, y, width, lines ..."
   },
   {
-   "name": "local.shapes2",
+   "name": "local.second_shapes",
    "kind": "value",
    "value": "0xDBC6",
    "note": "the same for 128-255"

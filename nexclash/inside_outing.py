@@ -38,8 +38,8 @@ FREE = {k: tuple(range(16 * (i + 1) + 4, 16 * (i + 1) + 16)) for i, k in enumera
 BODY = dict(hero=DARK_WHITE, man=0x1C, woman=0x1C, ball=0x1C, mouse=0x1F, bird=0xFF, plant=0x1C, gem=0xE7, flame=0xFC,    # not-address: RRRGGGBB
             thing=0xFC)                         # not-address: RRRGGGBB
 JP, CALL = 0xC3, 0xCD                           # not-address: instructions
-HOOKS = (('object.copy', 'h_box', CALL), ('object.copy2', 'h_box', CALL), ('strip.copy', 'h_strip', CALL),
-         ('painter.call', 'h_paint', CALL), ('painter.loose', 'h_loose', CALL), ('interrupt.entry', 'h_int', JP))
+HOOKS = (('object.copy', 'h_box', CALL), ('second_object_copy', 'h_box', CALL), ('strip.copy', 'h_strip', CALL),
+         ('call_painter', 'h_paint', CALL), ('loose_painter', 'h_loose', CALL), ('interrupt.entry', 'h_int', JP))
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'roles': dict(made='every kind has 16 palette entries of its own', kinds=KINDS, body=1, inside=2, outline=3,
@@ -86,9 +86,9 @@ def word(peek, a):
 def entry(peek, k):
     """The game's picture number k -> (place of its bitmap, place of its descriptor of 8 bytes)."""
     a = word(peek, S('pictures') + 2 * k) + S('pictures') - 2
-    d = (S('shapes') if k < 128 else S('shapes2')) + 8 * (k & 127)          # not-address: a number's lower half
+    d = (S('shapes') if k < 128 else S('second_shapes')) + 8 * (k & 127)          # not-address: a number's lower half
     if k > 127:                                                             # not-address: the game doubles the number in a byte first
-        d = S('shapes2') + (2 * k & 255) * 4                                # not-address: a byte
+        d = S('second_shapes') + (2 * k & 255) * 4                                # not-address: a byte
     return a, d
 
 
@@ -488,8 +488,8 @@ STOPAT = 0x5BFC                                         # not-address: a return 
 FAST28 = 6.4                                            # 28 MHz with memory that waits: what the hooks count with
 STRIDE = 40                                             # not-address: every so many windows the painter's hooks run too
 SHOTS = (hwaddr.SCREEN, hwaddr.SCREEN + hwaddr.SCREEN_SIZE)
-COPIES = tuple(S(n) for n in ('object.copy', 'object.copy2', 'strip.copy'))
-PAINTERS = tuple(S(n) for n in ('painter.call', 'painter.loose'))
+COPIES = tuple(S(n) for n in ('object.copy', 'second_object_copy', 'strip.copy'))
+PAINTERS = tuple(S(n) for n in ('call_painter', 'loose_painter'))
 ROOMS = tuple(S(n) for n in ('strips.right', 'strips.left'))
 LIST = S('free.list')
 W0 = S('window')
@@ -1114,8 +1114,8 @@ class Bench:
                         ('side', (x + w if turned else x) & 255), ('line', y & 255)):       # not-address: bytes
             m.poke(OBJ[name] + i, v)
         # its place in the room, for the sort: a cube of its own, the nearer the larger the depth
-        for a, v in ((S('obj.number'), k), (S('obj.x'), depth), (S('obj.y'), depth), (S('obj.z'), 60), (S('obj.x2'), depth + 5),
-                     (S('obj.y2'), depth + 5)):
+        for a, v in ((S('obj.number'), k), (S('obj.x'), depth), (S('obj.y'), depth), (S('obj.z'), 60), (S('obj.far_x'), depth + 5),
+                     (S('obj.far_y'), depth + 5)):
             m.poke(a + i, v)
 
     def draw(self, x0, x1, y0, y1, own=1):
@@ -1337,7 +1337,7 @@ def room(b, left):
     m.reg('sp', y)
     m.poke(y, 0, 0, STOPAT & 255, STOPAT >> 8)              # not-address: a byte
     m.poke(W0 + 4, 0, 192)                                  # not-address: the lines
-    m.poke(S('room.before'), 1)
+    m.poke(S('before_room'), 1)
     m.reg('a', 232 if left else 0)
     m.reg('pc', S('strips.left' if left else 'strips.right'))
     b.go(m, STOPAT)
