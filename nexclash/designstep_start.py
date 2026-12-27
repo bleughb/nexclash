@@ -1,0 +1,95 @@
+"""Design check step "start": the start keys really lead into play, on the ORIGINAL, before anything is built. The look, the speed test and
+the emulator runs of the build all begin with them (`- Pace start:` in the notes takes the same text).
+
+The design.json field "start": "20-30:SPACE; 200-210:1" (frames counted from the reference snapshot; also "SPACE then 1"), or
+{"keys": the same, "frames": how long play may take to begin after the last key (900)}. "" when the snapshot stands in play.
+The program runs free with these keys and none after them. In the last quarter of the run the main loop ("loop"; without it, any of
+"draws") must pass at least every EVERY frames (half the quarter when that is less), a figure must be drawn, and "in_play" be true where the design has it: a design whose
+game shows a demo that draws the same way needs "in_play" for this to tell the two apart.
+
+Without the field: CANNOT SAY, with the recording's own keys up to its first moment of play, tried the same way.
+"""
+from . import designsim as sim
+from .designfile import num
+
+AFTER, EVERY = 900, 50
+
+
+def schedule(text):
+    """-> [(first frame, last frame, {keys})]"""
+    from .pacerun import start_keys
+    from .simrun import parse_keys
+    rows = [(a, b, set(ks)) for a, b, ks in parse_keys(start_keys(text))]
+    if any(b is None for _, b, _ in rows):
+        raise ValueError('a start key needs its last frame too: %s' % text)
+    return rows
+
+
+def tried(d, text, after=AFTER):
+    """The original from the first recording's snapshot with these keys -> (in play or not, what was seen, end state)"""
+    rows = schedule(text)
+    end = max([b for _, b, _ in rows] or [0]) + 1
+    total = end + after
+    tail = total - max(after // 4, 1)
+    loop = {num(d.conf.data['loop'])} if 'loop' in d.conf.data else set()
+    draws, in_play = set(d.conf.draw_at), getattr(d.conf, 'in_play', None)
+    passes, drawn, play = [tail], [0], []
+    m = sim.openstart(d.recs[0]).copy()
+
+    def hit(f, q):
+        if f < tail:
+            return
+        pc = q.reg('pc')
+        if pc in (loop or draws):
+            passes.append(f)
+            if in_play:
+                play.append(bool(in_play(q)))
+        drawn[0] += pc in draws
+
+    def keys(f):
+        return sorted(k for a, b, ks in rows if a <= f <= b for k in ks)
+    e = sim.play(m, total, loop | draws, hit, keys=keys)
+    gap = max(b - a for a, b in zip(passes, passes[1:] + [total]))
+    lack = ['it ended early: %s' % e] if e else []
+    lack += ['the loop stood still for %d frames' % gap] if gap > min(EVERY, (total - tail) // 2) else []
+    lack += [] if drawn[0] else ['no figure was drawn']
+    lack += ['"in_play" was true at %d of %d passes' % (sum(play), len(play))] if in_play and sum(play) * 2 < len(play) + 1 else []
+    return not lack, '%d passes and %d draws in the last %d of %d frames%s' % (
+        len(passes) - 1, drawn[0], total - tail, total, '; ' + ', '.join(lack) if lack else ''), m
+
+
+def first_play(d):
+    """The frame of the first recording's first moment of play, or None"""
+    in_play, got = getattr(d.conf, 'in_play', None), []
+
+    def hit(n, m):
+        if not in_play or in_play(m):
+            got.append(n)
+            return True
+    sim.walk(d.recs[0], sorted(d.conf.draw_at), hit)
+    return got[0] if got else None
+
+
+def run(d, plant):
+    if not d.recs:
+        return d.say(None, 'start', 'no recording: its snapshot is where the keys begin')
+    q = d.conf.data.get('start')
+    if q is None:
+        n = first_play(d)
+        if n is None:
+            return d.say(None, 'start', 'the design has no "start", and the recording never draws a figure in play')
+        from . import rzx
+        text = rzx.start_keys(d.recs[0], stop=n + 1)[0] if n > 1 else ''
+        ok, seen, _ = tried(d, text)
+        return d.say(None, 'start', 'the design has no "start" (the start keys). The recording is in play at frame %d; its own keys up to there %s: "%s" (%s)' % (
+            n, 'lead into play' if ok else 'do NOT lead into play in a free run', text, seen))
+    text, after = (q, AFTER) if isinstance(q, str) else (q['keys'], int(q.get('frames', AFTER)))
+    if plant:
+        rows = schedule(text)
+        if not rows:
+            return d.say(None, 'start', 'no start key: nothing to plant with')
+        ok, seen, _ = tried(d, '', max(b for _, b, _ in rows) + 1 + after)
+        return d.say(not ok, 'start', 'planted fault %s: the same run without the start keys: %s' % ('MISSED' if ok else 'CAUGHT', seen))
+    ok, seen, m = tried(d, text, after)
+    d.sheet([d.img(m.scr())], 1, 'start.png', ['after the start keys'])
+    return d.say(ok, 'start', '"%s": %s -> start.png' % (text, seen))
