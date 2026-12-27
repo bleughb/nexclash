@@ -1,5 +1,7 @@
 # harrier_attack (48K, 16K Durell Harrier flight shoot-em-up, 1983)
 
+Techniques: `patch.preserve-r`, `patch.restore-speed`
+
 ## Next session
 Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check run on it. Inputs: Harrier Attack! (1983)(Durell)(16K).tap md5 3bc07f1c, harrier_attack.rzx (42,760 frames, five flights by a person). Start with: the emulator pictures and the speed test, then `python tools/runner.py -d FOLDER check`.
 
@@ -50,13 +52,14 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - New feature: Planes pass behind the clouds and show through gaps
 - New feature: The Harrier no longer flickers as the land scrolls
 - New feature: Crash pieces keep their own pictures as they fall
+- Controls: 7 up, 6 down, 5 slower, 8 faster, 0 rocket, 9 bomb, SPACE eject
 - Pace start: 287-296:1; 478-507:7
 - Pace keys: 7
 - Pace pass: 0x6003
 - Tail: 79 bytes at 0xB000 (free RAM, set by the engine). ROM: Sinclair's, untouched.
 
 ## Verify (B2)
-@@VERIFY@@
+- owed
 
 ## Lessons
 - [none: stage 0 only ran the survey, no approach failed] failed: not yet (stage 0)
@@ -65,7 +68,7 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - [kb lesson.inc-flags-after-or-test-loop] failed: a pixel test `OR (HL) / INC H / DJNZ / JR Z` tests INC H's flags, not the OR: an empty figure cell got a sprite (unit case 'empty figure cell'); cost one unit run; fix `OR A` before the jump.
 - [kb lesson.wrap-the-routines-last-call] worked: a wrapping hook placed on a routine's LAST call (JP hook, the hook makes the CALL, then its RET is the routine's) keeps the call depth, so the game's stack bytes stay the original's except one word the hook re-writes (push/pop of the original return address); the verify needs no stack slack.
 - [local: 16K game, the upper 32K is free RAM] worked: hooks, variables and their own stack in RAM above a 16K game (proved untouched with nexclash.py scan --range 0x8000-0xFFFF --writers) keep the alt ROM free for a game that calls ROM routines.
-- [local: every figure on one paper colour] worked: make that colour see-through and put the sprites under the screen: what stands in front hides them dot by dot with no mask, no copy and no cutting; the figures' own pixels must then be left out of the screen, or their ink covers the sprite
+- [kb lesson.sprites-behind-one-paper-colour] worked: make that colour see-through and put the sprites under the screen: what stands in front hides them dot by dot with no mask, no copy and no cutting; the figures' own pixels must then be left out of the screen, or their ink covers the sprite
 - [local: a ring map of printed codes] worked: a game that prints figures as whole cells and scrolls the screen itself needs no tracking of each figure: note code and place at the printer, move the ring's start at the scroll, drop a cell when its attribute has changed
 - [local: a proof by 256-byte chunks] failed: 33 of 46 chunks looked weak for a 16K game; comparing the tape's blocks at their load addresses showed every byte of the program and code equal
 - [local: the variable's value, not a flag] failed: the rocket's state is 2 when fired, the hook tested bit 0 and never showed it; the check of the list against the original's own screen found it (90 cells in 9,700 frames)
@@ -78,10 +81,11 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - scratch: [local: session scratch only, nothing kept] two probe scripts in the session scratch folder (verify window, unit cases + negatives), not kept: auto runs the same
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.preserve-r: used: the game reads R for its chances; R equal at every return
+- patch.restore-speed: used: the caller's speed back last at every hook exit
 
 ## Lesson use
-- [none: no shared lesson read]
+- lesson.ld-a-r-means-preserve-r: used: every hook sets R
 
 ## Stage log
 - 2026-12-20 stage 0 (intake: survey, gate, notes).

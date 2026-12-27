@@ -1,0 +1,118 @@
+{
+ "name": "harrier_attack",
+ "game": "Harrier Attack! (Durell, 1983, 48K)",
+ "doc": "harrier_attack.md",
+ "engine": "harrier_attack",
+ "reference": "harrier_attack",
+ "inputs": {
+  "snapshot": {
+   "name": "harrier_attack.z80",
+   "md5": "68d11ea33bd6d9cafbb22c559cb3dbe5",
+   "path": "harrier_attack/harrier_attack.z80",
+   "note": "the recording's own starting snapshot"
+  },
+  "recordings": [
+   {
+    "name": "harrier_attack.rzx",
+    "md5": "5b83db30032fe67a1aeabdc000cd3c95",
+    "path": "harrier_attack/harrier_attack.rzx",
+    "role": "verify: five flights, each to a landing (42,760 frames, from its own start snapshot)"
+   }
+  ]
+ },
+ "modules": [
+  "harrier_attack"
+ ],
+ "own_modules": [
+  "harrier_attack"
+ ],
+ "data": [
+  "asm/harrier_attack_hooks.asm",
+  "docs/profiles/harrier_attack.json",
+  "docs/sites/harrier_attack.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "harrier_attack.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, all RAM, the screen without the figures' pixels, CPU speed, time); the sprites against a list kept from the original's prints and variables, and that list against the original's own screen; no figure for a pass without its sprite, none left where the original shows none; unit cases at four speeds, every crash piece and edge, and 15 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "harrier_attack.nex",
+   "md5": "6d4c6f4ec61dfa7edc810bbcb4176d7d"
+  },
+  "sprites": {
+   "file": "harrier_attack_sprites.nex",
+   "md5": "0fb9f10f1e49312a0da1638454d6fa21"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Harrier Attack! (48K)",
+  "engine_col": "harrier_attack (harrier_attack.md)",
+  "build": "harrier_attack_sprites.nex (planes, shots, flak, explosions and the pilot as sprites behind clouds and ground)",
+  "software": "Rebuilt 2026-12-28 and replayed over the whole recording in the simulator; the toolkit's own verify and emulator pictures are owed.",
+  "hardware": "Not tested.",
+  "next": "Emulator pictures and the speed test, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:harrier_attack"
+ ],
+ "techniques": [
+  {
+   "application": "harrier_attack.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original's instructions leave it",
+   "phases": []
+  },
+  {
+   "application": "harrier_attack.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back last",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/harrier_attack.md#verify-b2"
+   ],
+   "coverage": "the frame wait 0x6DD4 over the first 4,000 frames",
+   "result": "990 waits, none ends a frame late; 1.0003 of the original's pace"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/harrier_attack.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every caller of the one cell printer, the crash pieces' XOR loop, the scrolls",
+   "result": "the game reads attributes only: they stay the original's; no reader of the play area's pixels but scrolls and XOR"
+  },
+  "decision": "figures as sprites behind the screen's ink, their pixels left out of the screen",
+  "next_experiment": "hardware: fly behind clouds, fire, bomb, crash, eject, land"
+ },
+ "built_from": {
+  "sources": "7227eb65d53f1b00",
+  "outputs": {
+   "sprites": "0fb9f10f1e49312a0da1638454d6fa21"
+  }
+ }
+}

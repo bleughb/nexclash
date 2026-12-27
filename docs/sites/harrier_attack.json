@@ -77,9 +77,9 @@
   {
    "name": "local.scroll.done",
    "addr": "0x6068",
-   "bytes": "cd0e6e",
-   "mask": "ffffff",
-   "note": "the scroll's end: CALL 0x6E0E (the bomb). Patched: CALL to the hook that shows the scrolled figures, then jumps to 0x6E0E"
+   "bytes": "cd0e6e06",
+   "mask": "ffffffff",
+   "note": "the scroll's end: CALL 0x6E0E (the bomb) / LD B. Patched: CALL to the hook that shows the scrolled figures, then jumps to 0x6E0E"
   },
   {
    "name": "local.char.copy",
@@ -182,16 +182,16 @@
   {
    "name": "local.land.pilot",
    "addr": "0x7441",
-   "bytes": "cda870",
-   "mask": "ffffff",
-   "note": "CALL 0x70A8, the pilot's step in the landing loop. Patched: CALL to the hook that calls it and shows the figures"
+   "bytes": "cda8703a",
+   "mask": "ffffffff",
+   "note": "CALL 0x70A8, the pilot's step in the landing loop, and LD A. Patched: CALL to the hook that calls it and shows the figures"
   },
   {
-   "name": "local.land.pilot.2",
+   "name": "local.land.pilot.again",
    "addr": "0x7464",
-   "bytes": "cda870",
-   "mask": "ffffff",
-   "note": "CALL 0x70A8, the second one. Patched the same way"
+   "bytes": "cda870e1",
+   "mask": "ffffffff",
+   "note": "CALL 0x70A8, the second one, and POP HL. Patched the same way"
   },
   {
    "name": "local.land.drawn",
@@ -215,11 +215,11 @@
    "note": "the play loop after the crash step: LD A,(0x5B00) / CP 13. Patched: CALL to the hook that shows the wreck's pieces, then loads A"
   },
   {
-   "name": "local.land.pilot.3",
+   "name": "local.land.pilot.after",
    "addr": "0x762C",
-   "bytes": "cda870",
-   "mask": "ffffff",
-   "note": "CALL 0x70A8 after the landing, till the pilot is down. Patched the same way"
+   "bytes": "cda87021",
+   "mask": "ffffffff",
+   "note": "CALL 0x70A8 after the landing, till the pilot is down, and LD HL. Patched the same way"
   },
   {
    "name": "local.play.exit",

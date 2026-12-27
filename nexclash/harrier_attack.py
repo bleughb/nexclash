@@ -27,13 +27,13 @@ TAIL_ADDR = 0xB000                                      # not-address: the start
 SETUP = 0xD000                                          # not-address: the loader stub's own setup origin
 PRINT, BUMP, SHIFT, TAIL = S('local.print.body'), S('local.scroll.start'), S('local.scroll.done'), S('local.frame.tail')
 CRASH, LAND, HIDE, DOT = S('local.crash.done'), S('local.land.drawn'), S('local.play.exit'), S('local.wreck.dot')
-PILOTS = (S('local.land.pilot'), S('local.land.pilot.2'), S('local.land.pilot.3'))
+PILOTS = (S('local.land.pilot'), S('local.land.pilot.again'), S('local.land.pilot.after'))
 # place: (site, hook, opcode, bytes replaced, name)
 HOOKS = {PRINT: ('local.print.body', 'h_print', 0xC3, 3, 'prints'), BUMP: ('local.scroll.start', 'h_bump', 0xCD, 3, 'scrolls'),
          SHIFT: ('local.scroll.done', 'h_shift', 0xCD, 3, 'scrolled frames'), TAIL: ('local.frame.tail', 'h_tail', 0xCD, 3, 'frames'),
          CRASH: ('local.crash.done', 'h_crash', 0xCD, 3, 'crash steps'), LAND: ('local.land.drawn', 'h_land', 0xC3, 3, 'landing steps'),
          HIDE: ('local.play.exit', 'h_hide', 0xCD, 3, 'play ends')}
-HOOKS.update({a: (n, 'h_pilot', 0xCD, 3, 'landing waits') for a, n in zip(PILOTS, ('local.land.pilot', 'local.land.pilot.2', 'local.land.pilot.3'))})
+HOOKS.update({a: (n, 'h_pilot', 0xCD, 3, 'landing waits') for a, n in zip(PILOTS, ('local.land.pilot', 'local.land.pilot.again', 'local.land.pilot.after'))})
 NAMES = tuple(dict.fromkeys(h[4] for h in HOOKS.values()))
 DOT_STORE = 2                                           # not-address: LD (HL),A in the pieces' XOR loop
 INTERIORS = {a + k: a for a, h in HOOKS.items() for k in range(1, h[3])}
@@ -50,7 +50,7 @@ WRECK_AS_PIECE = {104: 77, 105: 78}                     # not-address: the asm's
 # kind: (attribute in the map or None, groups of codes: side by side, or one over the other)
 KINDS = {'harrier': (40, ((102, 103), (47, 48))), 'enemy': (42, ((88, 89),)), 'piece': (None, ((72,), (73,), (74,), (75,), (76,), (104,), (105,))),
          'wreck': (43, ((77, 78),)), 'pilot': (40, ((79,), (80,), (81,), (82,))), 'missile': (41, ((90,), (91,), (92,))), 'rocket': (None, ((93,),)),
-         'bomb': (41, ((94,), (95,))), 'flak': (43, ((96,), (97,))), 'explosion': (43, ((98, 100),))}       # not-address: codes
+         'bomb': (41, ((94,), (95,))), 'flak': (43, ((96,), (97,))), 'explosion': (43, ((98, 100),))}       # not-address: character codes
 STACKED = ('explosion',)
 PLANE, ROCKET = (102, 103), 93                          # not-address: codes shown from the game's variables
 KIND_OF = {c: k for k, (_a, gs) in KINDS.items() for g in gs for c in g}
@@ -289,7 +289,7 @@ class Over:
 
     def __getitem__(self, a):
         if isinstance(a, slice):
-            return [self[i] for i in range(*a.indices(65536))]          # not-address: 64K
+            return [self[i] for i in range(*a.indices(65536))]          # not-address: 64K of memory
         v = self.ov.get(a)
         return self.get(a) if v is None else v
 
@@ -300,7 +300,7 @@ class Over:
             self.ov[a] = v
 
     def __len__(self):
-        return 65536                                    # not-address: 64K
+        return 65536                                    # not-address: 64K of memory
 
 
 class Next(hooklib.NextModel):
@@ -455,7 +455,7 @@ class Checker:
                 pc not in (PRINT, TAIL) or c[name] % 97 == 1 or pc == PRINT and R[RB] in KIND_OF and c['kept %d' % R[RB]] < 1):
             if pc == PRINT:
                 c['kept %d' % R[RB]] += 1
-            self.states.append((pc, list(R), bytes(get(a) for a in range(65536)), dict(self.own),               # not-address: 64K
+            self.states.append((pc, list(R), bytes(get(a) for a in range(65536)), dict(self.own),               # not-address: 64K of memory
                                 ([list(a) for a in nx.attrs], dict(nx.nr)), fig.copy()))
         if speed is not None:
             nx.nr[7] = speed
@@ -494,7 +494,7 @@ class Checker:
             if RAM <= q < hwaddr.ATTR and (figure or pc == DOT or pc in PILOTS and b[q] == 0):
                 want = 0 if pc != DOT else get(q)       # a figure: its pixels are not on the screen
             if b[q] != want:
-                self.fail('%s: %s' % (name, 'the screen' if q < hwaddr.ATTR + 768 else 'memory'), ('%04X' % q, want, b[q]))       # not-address: 768 cells
+                self.fail('%s: %s' % (name, 'the screen' if q < hwaddr.ATTR + 768 else 'memory'), ('%04X' % q, want, b[q]))       # not-address: the screen's 768 cells
                 break
         self.model(pc, name, R, a, figure)
 
@@ -504,7 +504,10 @@ class Checker:
             fig.printed(R)
             self.tag(R, figure, now)
             return
-        if pc == DOT:
+        if pc == DOT:                                   # drawn or taken off by the same XOR
+            at = (R[RH] & 24) | R[RL] >> 5, R[RL] & 31  # not-address: a screen address's row
+            if not self.tagged.pop(at, None) and now[hwaddr.ATTR + 32 * at[0] + at[1]] not in (CLOUD, CLOUD ^ XORED):
+                self.tagged[at] = True
             return
         if pc == BUMP:
             fig.scroll()
@@ -670,7 +673,7 @@ def unit_tests(patch, states, enough=None):
     base = next((s for s in states if s[0] == TAIL), None)
     if not base:
         return total
-    chars = [[base[2][S('local.chars.base') + 8 * c + i] for i in range(8)] for c in range(128)]                 # not-address: codes
+    chars = [[base[2][S('local.chars.base') + 8 * c + i] for i in range(8)] for c in range(128)]                 # not-address: character codes
 
     class Flight:
         """Steps of a made-up flight: the memory as the original's code leaves it."""
@@ -732,7 +735,7 @@ def unit_tests(patch, states, enough=None):
     f = Flight()                                        # taken back by its attribute; printed over; turned by a piece
     for x in range(12, 22):
         f.print(4, x, 98, 43)                           # not-address: an explosion
-    for x, a in ((12, SKY), (14, 40), (16, 43 ^ XORED), (18, 36)):                      # not-address: attributes
+    for x, a in ((12, SKY), (14, 40), (16, 43 ^ XORED), (18, 36)):                      # not-address: attribute values
         f.m[hwaddr.ATTR + 32 * 4 + x] = a
     f.at(TAIL)
     f.m[hwaddr.ATTR + 32 * 4 + 16] = 43                 # not-address: turned back
@@ -762,7 +765,7 @@ def unit_tests(patch, states, enough=None):
         flights.append(f)
     f = Flight()                                        # more figures than sprites, then none
     for i in range(130):
-        f.print(i % 16, i // 16 + 3, 97, 43)            # not-address: codes
+        f.print(i % 16, i // 16 + 3, 97, 43)            # not-address: character codes
     f.at(TAIL)
     f.at(HIDE)
     f.at(PILOTS[2])

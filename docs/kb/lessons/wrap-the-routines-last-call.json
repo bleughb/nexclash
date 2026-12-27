@@ -1,8 +1,8 @@
 {
  "id": "lesson.wrap-the-routines-last-call",
  "kind": "method",
- "claim": "To run a hook after a routine without an extra call level, patch the routine's last CALL into a JP to the hook: the hook makes that CALL itself, then returns with the routine's own RET; re-write the one word the original's CALL leaves under SP (push and pop its return address) and the stack bytes match the original.",
- "limit": "The last CALL must be followed by the RET and no jump may enter its operand; the hook runs on its own stack for its own work.",
+ "claim": "A hook after a routine needs no extra call level: patch the routine's last CALL into a JP to the hook, which makes that CALL itself and returns with the routine's own RET.",
+ "limit": "Only a last CALL with the RET behind it and no jump into its operand; the hook puts back the word that CALL leaves under SP.",
  "evidence": [
   {
    "game": "games/harrier_attack.md",
