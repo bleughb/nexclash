@@ -51,16 +51,16 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: every pass (draws to the end of the copy) the original against the build from the same state (registers, R, all RAM, time); the bare scenery and each fighter's sprites dot for dot against the game's own draw and screen; no figure for a pass without its sprite; 241 unit cases (every picture, both fighters, both ways round); 12 planted faults"
+  "note": "auto: every pass (draws to the end of the copy) the original against the build from the same state (registers, R, all RAM, time); the bare scenery and each fighter's sprites dot for dot against the game's own draw and screen; no figure for a pass without its sprite; 242 unit cases (every picture, both fighters, both ways round); 13 planted faults"
  },
  "outputs": {
   "plain": {
    "file": "way_of_the_exploding_fist.nex",
-   "md5": "be2bca306f715a2dd6a1df334cdfedbb"
+   "md5": "2dd60cee349b0aee32228542e9334142"
   },
   "sprites": {
    "file": "way_of_the_exploding_fist_sprites.nex",
-   "md5": "cc1acf05f1422ed9edf291ad2ff88a07"
+   "md5": "dd177bdaa077add521ff39e609abf645"
   }
  },
  "repro": [],
@@ -94,10 +94,11 @@
   "decision": "the draw is left out, the fighters are ready-made pictures",
   "next_experiment": "hardware: a bout in each scene"
  },
+ "plain_rom": "sinclair",
  "built_from": {
   "sources": "3244f6348d1a34de",
   "outputs": {
-   "sprites": "cc1acf05f1422ed9edf291ad2ff88a07"
+   "sprites": "dd177bdaa077add521ff39e609abf645"
   }
  }
 }

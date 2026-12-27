@@ -25,6 +25,8 @@ Techniques: none (cards used: see Technique use)
 - Now: the CALLs of the draw 0xC34F (0xC1C8 fighter 1, 0xC1F2 fighter 2) go to a hook that lists his sprites and leaves the draw out; the game's window fill 0xC234 and copier 0xC3E4 then put the bare scenery on the screen. After each copy (0xC0FD, 0xC14E, 0xC19E) the sprites change in one run of 160 bytes. 0x5F22 (LD HL,0x5800 of the scene's clearing) hides them.
 - A picture: parts, steps across (28 = 56 dots), rows; a part = x, y (255: on the ground, row 178), bytes, bytes a row, rows of ONE span each: left edge through table 0xB500, right edge through 0xB600, bytes between them whole. So the game wipes everything between a row's first and last dot. Looking left: table 0xB700; the sprites' own mirror does it. Fighter 2's cloth: tables 0xB800 / 0xB900 by odd and even row leave dots out.
 - Made at build time: 59 pictures for each fighter, 13 tiles at most, 482 in all, 64K a fighter, in banks 14-21; the tables (lists, time, R) in page 25; hooks and state in page 24 at slot 1 (0x2000-0x29FF; the ROM's own bytes above, which the game reads as tables: 0x3100-0x33FF, 0x3900-0x3AFF).
+- The build brings Sinclair's own 48K ROM (alternate ROM, record `plain_rom`: sinclair), in the plain and the sprite .nex: the beeper's noise routine (0xB261, 0xB29D) reads ROM bytes 0x000A-0x03FF, where the Next's own ROM differs at 27 addresses. Hooks and state are in RAM at slot 1 and are never in that range.
+- Toolkit remark `start not followed (35187)`: the stack is at 0x5BE3 (printer buffer) and the build starts one pass back at 0xC101, so the toolkit's comparison at the snapshot's PC does not run; the engine's own boot check goes through NEXLOAD to 0xC101 and compares all of RAM.
 - What is body: ink and what it encloses. The ground shadow is told by its hatch (two of three dots, one to the left a row down) and is no wall for the ground: the space between the legs over it is open. Three pictures needed a place named by hand (1 and 19: the belt's open end, 42: a foot whose edges are the hatch).
 - Pictures 5, 23, 42 and 43: the original cuts the feet off at the picture's right edge (column 55). Both fighters' feet get a black end in column 56, their fill and their outline (list `ENDS`); the turned picture follows. Checked in every unit case of these pictures.
 - What is in front: the game's flag 0xC427 (0: fighter 1 is drawn last); the last one takes the higher sprite numbers. A shadow on the ground lies behind its own fighter.
@@ -68,6 +70,7 @@ Techniques: none (cards used: see Technique use)
 - [kb lesson.left-out-draw-time-and-r-table: time and R of the draw] worked: its time and R depend only on picture, side and shift: 944 runs of the game's routine at build time (half a second) replace a factor measured at run time; 1.003 of the original's time.
 - [local: this game works out its windows before the draw, posed states start there] failed then worked: states posed at the draw itself had windows of other pictures; started where the game works the windows out, with the last places set too, all 241 agree.
 - [local: this engine's kept hook page holds code and state together] failed then worked: the kept hook page carried the good build's code, so eight faults of ten passed; only state and lists are carried now: 12 of 12 caught.
+- [local: this game's noise is the ROM's own bytes] failed then worked: the ROM path check found 27 other bytes under the beeper's noise (0x000A-0x03FF); hooks in RAM and Sinclair's ROM as alternate ROM give the recording's bytes, a unit case with a planted fault guards it.
 
 ## Friction
 - reuse: [local: nexclash/saboteur.py] ready-made pictures, checker and auto skeleton; the first design's tail restore kept.
@@ -89,3 +92,4 @@ Techniques: none (cards used: see Technique use)
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 B1, B2 of the first design (run-time cut); one counted check failed on the look.
 - 2026-12-27 engine rebuilt: ready-made pictures, bare scenery on the screen, time and R from a table; 4,200 frames identical (544 passes), 241 unit cases, 12 of 12 planted faults caught; the whole verify owed.
+- 2026-12-28 ROM path fault cured (Sinclair's ROM brought); 242 unit cases, 13 planted faults.

@@ -352,12 +352,15 @@ class _Page:
     stub_extra, setup_call, hook_page_data = b'', None, b''
     uses_printer_buffer = keep_printer_buffer = True
     tail_addr, sites, code = TAIL_ADDR, (), b''
+    # The beeper's noise routine reads ROM 0x000A-0x03FF, where the Next's own ROM holds other bytes: Sinclair's 48K ROM
+    # as the alternate ROM (an empty range of the page into it) for slot 0; slot 1 stays the RAM page.
+    altrom, ram_slot1_after_alt = (CODE, CODE), True
 
     def restore_tail(self, s):
         """The start-up tail lies where the game's stack is: it jumps to code in the hook page, which puts the game's bytes back
         over it and then loads the registers."""
         from . import z80tonex as zt
-        tail, _, restore, _ = zt.build_tail(s, self.tail_addr, self.slot1, False)
+        tail, _, restore, _ = zt.build_tail(s, self.tail_addr, self.slot1, True, True)
         entry = RESTORE + len(tail)
         code = (b'\xF3\x21' + zt.w16(RESTORE) + b'\x11' + zt.w16(self.tail_addr) + b'\x01' + zt.w16(len(tail)) + b'\xED\xB0'
                 + tail[restore:])
@@ -398,8 +401,8 @@ class PlainPatch(_Page):
 class Patch(_Page):
     name = 'Exploding Fist fighters -> hardware sprites (the draw left out; ready-made pictures)'
 
-    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), look=None):
-        """poke: {label or (label, offset): bytes} for a broken build; unhook: places left as the game's; look(art): spoil the pictures."""
+    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), look=None, own_rom=True):
+        """poke: {label or (label, offset): bytes} for a broken build; unhook: places left as the game's; look(art): spoil the pictures; own_rom False: the Next's own ROM left in."""
         self.prof, self.cmap, self.look = prof or load_profile(), cmap, look
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -412,6 +415,8 @@ class Patch(_Page):
         self.sites = [(a, T.expected(n)[:3], b'\xCD' + y[e].to_bytes(2, 'little')) for a, n, e in HOOKS if a not in unhook]
         self.pages, self.art = {}, None
         self.base_page()
+        if not own_rom:
+            self.altrom = None
 
     def set_art(self, get):
         y = self.syms
@@ -918,6 +923,17 @@ def posed(mem, one, two, depth):
     return bytes(m)
 
 
+NOISE = 0x000A, 0x0401           # not-address: the ROM the noise routine (beeper) reads, from and to
+
+
+def rom_noise_given(patch):
+    """Does the machine give the noise routine Sinclair's bytes, whatever its own ROM holds (here: every byte other)?"""
+    from .nextboot import _roms, rom_view
+    rom = _roms()[0]
+    a, b = NOISE
+    return bytes(rom_view(patch, bytes(v ^ 0x55 for v in rom))[a:b]) == bytes(rom[a:b])
+
+
 def unit_tests(patch, states, enough=None):
     """Every picture of both fighters, both ways round, at every shift, on the ground and high, near both edges, in front and behind; the scene's clearing. -> Counter, failures end in FAIL!; enough: stop after so many failures."""
     c = collections.Counter()
@@ -926,6 +942,12 @@ def unit_tests(patch, states, enough=None):
     if any(v is None for v in pick.values()):
         c['a state is missing FAIL!'] += 1
         return c
+    c['unit cases'] += 1
+    if not rom_noise_given(patch):
+        c['the noise routine reads other ROM bytes FAIL!'] += 1
+        UNIT_EX['the noise routine reads other ROM bytes!'] = [NOISE]
+        if enough:
+            return c
 
     def case(name, kind, change):
         _k, mem, R, stop, page, sprites = pick[kind]
@@ -1003,7 +1025,8 @@ NEGATIVES = (('the fighters not shown', dict(poke={'neg_s': b'\0\0\0'})),
              ('the scene\'s clearing not hooked', dict(unhook=(CLEAR,))),
              ('a picture\'s tiles are another\'s', dict(look=_shift_look)),
              ('cloth dots in the skin', dict(look=_dots_look)),
-             ('a cut foot left open', dict(look=_open_look)))
+             ('a cut foot left open', dict(look=_open_look)),
+             ('Sinclair\'s ROM not brought', dict(own_rom=False)))
 
 
 def applied(patch, z80):
