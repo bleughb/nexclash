@@ -26,6 +26,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | B.C. Bill (1984)(Imagine Software) | not yet | Beta | Dec 2026 |
 | Back to Skool (1985)(Microsphere) | not yet | Beta | Dec 2026 |
 | Barbarian - The Ultimate Warrior (1987)(Palace Software) | not yet | Beta | Dec 2026 |
+| Barbarian II: The Dungeon of Drax (128K) | not yet | Beta | Dec 2026 |
 | Batman (1986)(Ocean)(48-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Batman%20%281986%29%28Ocean%29%5B48-128K%5D/Batman%20%281986%29%28Ocean%29%5B48-128K%5D.nxc) | Bronze | Nov 2026 |
 | Batman - The Caped Crusader - A Fete Worse than Death (1988)(Ocean) | not yet | Beta | Dec 2026 |
 | Batman - The Movie (1989)(Ocean)(128K) | not yet | Beta | Dec 2026 |
@@ -118,6 +119,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Hobgoblin (1991)(Atlantis) | not yet | Beta | Dec 2026 |
 | Hop 'n' Chop v1 (1995)(Redwood Designs)(48K-128K) | not yet | Beta | Dec 2026 |
 | Hudson Hawk (1991)(Ocean)(128K) | not yet | Bronze | Dec 2026 |
+| Hydrofool (128K) | not yet | Beta | Dec 2026 |
 | Hysteria (1987)(Software Projects) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Hysteria%20%281987%29%28Software%20Projects%29/Hysteria%20%281987%29%28Software%20Projects%29.nxc) | Beta | Nov 2026 |
 | Ikari Warriors (1988)(Elite Systems)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
 | Impossaball (1987)(Hewson Consultants)(48K-128K) | not yet | Beta | Dec 2026 |
@@ -176,6 +178,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Olli & Lissa - The Ghost of Shilmoore Castle (1986)(Firebird Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Olli%20%26%20Lissa%20-%20The%20Ghost%20of%20Shilmoore%20Castle%20%281986%29%28Firebird%20Software%29/Olli%20%26%20Lissa%20-%20The%20Ghost%20of%20Shilmoore%20Castle%20%281986%29%28Firebird%20Software%29.nxc) | Silver | Nov 2026 |
 | Olli & Lissa II - Halloween (1987)(Silverbird Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Olli%20%26%20Lissa%20II%20-%20Halloween%20%281987%29%28Silverbird%20Software%29/Olli%20%26%20Lissa%20II%20-%20Halloween%20%281987%29%28Silverbird%20Software%29.nxc) | Silver | Nov 2026 |
 | Olli & Lissa III - The Candlelight Adventure (1989)(Codemasters) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Olli%20%26%20Lissa%20III%20-%20The%20Candlelight%20Adventure%20%281989%29%28Codemasters%29/Olli%20%26%20Lissa%20III%20-%20The%20Candlelight%20Adventure%20%281989%29%28Codemasters%29.nxc) | Silver | Nov 2026 |
+| Operation Wolf (128K) | not yet | Beta | Dec 2026 |
 | Pac-Mania (1988)(Grandslam)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Pac-Mania%20%281988%29%28Grandslam%29%28128K%29/Pac-Mania%20%281988%29%28Grandslam%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Page and the Curse of the Pharaoh (2015-01-23)(T.D.F. micro-visions)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Page%20and%20the%20Curse%20of%20the%20Pharaoh%20%282015-01-23%29%28T.D.F.%20micro-visions%29%2848K-128K%29/Page%20and%20the%20Curse%20of%20the%20Pharaoh%20%282015-01-23%29%28T.D.F.%20micro-visions%29%2848K-128K%29.nxc) | Beta | Nov 2026 |
 | Pang (1990)(Ocean)(128K) | not yet | Beta | Dec 2026 |
@@ -204,6 +207,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Road Runner and Wile E. Coyote (1991)(Hi-Tec Software)(48-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Road%20Runner%20and%20Wile%20E.%20Coyote%20%281991%29%28Hi-Tec%20Software%29%5B48-128K%5D/Road%20Runner%20and%20Wile%20E.%20Coyote%20%281991%29%28Hi-Tec%20Software%29%5B48-128K%5D.nxc) | Bronze | Nov 2026 |
 | Robin of the Wood (1985)(Odin Computer Graphics)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Robin%20of%20the%20Wood%20%281985%29%28Odin%20Computer%20Graphics%29/Robin%20of%20the%20Wood%20%281985%29%28Odin%20Computer%20Graphics%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
 | Robocop (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Robocop%20%281988%29%28Ocean%29%5B128K%5D/Robocop%20%281988%29%28Ocean%29%5B128K%5D.nxc) | Silver | Dec 2026 |
+| RoboCop 2 (128K) | not yet | Beta | Dec 2026 |
 | Rod-Land (128K) | not yet | Beta | Dec 2026 |
 | Ruff and Reddy in the Space Adventure (1990)(Hi-Tec)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Sabre Wulf (1984)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29.nxc) | Beta | Nov 2026 |
