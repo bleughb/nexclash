@@ -133,6 +133,9 @@ def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told):
     lost = [r for r in design.RECS if not os.path.isfile(r)]
     if lost:
         raise designfile.Bad('no such recording: ' + ', '.join(lost))
+    if 'proof' in names and 'paint' in names:            # paint reads what proof measured
+        names.remove('paint')
+        names.insert(names.index('proof') + 1, 'paint')
     d = Run(design, out or os.path.join(design.folder, 'check'), tell)
     if design.missing:
         tell('NOT READY  the design lacks: ' + '; '.join(design.missing))
@@ -310,7 +313,7 @@ def selfcheck():
         for s, what, change, word in (
                 ('names', 'one site name begins another', lambda q: q['sites'].append('copier.b'), 'FAULT'),
                 ('sheet', 'a picture address with nothing there', lambda q: q['figures'][1].update(picture='0xB200'), 'CANNOT SAY'),
-                ('paint', '70 figures of two sprites', lambda q: q.update(most_figures=70), 'FAULT'),
+                ('paint', '70 figures, no replay to measure', lambda q: q.update(most_figures=70), 'CANNOT SAY'),
                 ('free', 'the buffer called free', lambda q: q['free'].append('0xA000-0xA00F'), 'FAULT'),
                 ('free', 'a tail above 0xC000', lambda q: q.update(tail='0xC100-0xC17F'), 'FAULT'),
                 ('rom', 'a ROM read not declared', lambda q: q.update(rom_ok=['0x0038']), 'FAULT'),
@@ -343,6 +346,7 @@ def selfcheck():
         bad += _core_check(rec)
         bad += _slowdown_check(folder, quiet['design'])
         bad += _figures_check(folder, quiet['design'])
+        bad += _holes_check(folder, quiet['design'], rec, at)
     designsteps.HELD, designsteps.STATES, designsteps.RANDOM = full
     return bad
 
@@ -511,6 +515,68 @@ def _figures_check(folder, design):
         got = ask(step, value, plant)
         if got[0] is not ok or word not in got[1]:
             bad.append('designcheck: %s, %s: %s' % (step, what, got))
+    return bad
+
+
+def _holes_check(folder, design, rec, at):
+    """Sprites measured or declared; the frame of the recording's machine; a model that hides a field; stops of a walk; a side declared away."""
+    bad, path = [], os.path.join(folder, 'holes.json')
+
+    def ask(steps, rec=rec, **change):
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(dict(design, **change), f)
+        rows = check(path, [rec], steps, out=os.path.join(folder, 'holes'), tell=lambda s: None)[1]
+        return {s: (ok, text) for s, ok, text in rows}
+
+    def want(what, got, ok, word):
+        if got[0] is not ok or word not in got[1]:
+            bad.append('designcheck: %s: %s' % (what, got))
+    wide = [dict(f, width=16, lines=128) for f in design['figures']]
+    want('paint, measured', ask('paint,proof', most_figures=70)['paint'], True, 'measured in the replay: 4 at most')
+    want('paint, measured with a proof that fails', ask('paint,proof', most_figures=70, draws=[dict(design['draws'][0], x='b * 8 + 1')])['paint'],
+         None, 'not trusted')
+    want('paint, over 128 measured', ask('paint,proof', figures=wide)['paint'], False, 'measured in the replay')
+    want('paint, a grid', ask('paint', most_figures=70, sprites={'grid': [12, 10]})['paint'], True, '120 sprites')
+    want('paint, a grid too large', ask('paint', sprites={'grid': [12, 11]})['paint'], False, '132 sprites')
+    want('paint, Layer 2', ask('paint', most_figures=70, sprites={'layer2': 'drawn there'})['paint'], True, 'drawn there')
+    never = {k: 'the field ends inside it' for k in ('x248', 'over', 'left', 'hidden')}
+    want('edges, sides declared away', ask('edges', edges={'never': never})['edges'], True, 'the field ends inside it')
+    want('edges, declared away but seen', ask('edges', edges={'area': [0, 100], 'never': never})['edges'], False, 'declared not to occur but seen')
+    seen, real, judged = [], sim.openstart, designfile.judge
+    try:
+        designfile.judge = lambda ev, *a: seen.append(a) or judged(ev, *a)
+        for is128 in (False, True):
+            def opened(p, is128=is128):
+                m = real(p)
+                m.is128 = is128
+                return m
+            sim.openstart = opened
+            designfile.Design(design, [rec], folder).beam(designfile.Fault())
+    finally:
+        sim.openstart, designfile.judge = real, judged
+    if seen != [(224, 69888, 64), (228, 70908, 63)]:
+        bad.append('designfile.beam: line, frame and top of a 48K and a 128K machine: %s' % seen)
+    with open(os.path.join(folder, 'hides.py'), 'w', encoding='utf-8') as f:
+        f.write('def window(d):\n    return d\n')
+    try:
+        ask('names', model='hides.py')
+        bad.append('designcheck: a model function "window" was accepted')
+    except designfile.Bad as e:
+        if 'rename the function' not in str(e):
+            bad.append('designcheck: a model function "window": %s' % e)
+    count, loop = [], at[0x8000, 2]
+
+    def hit(n, m):
+        count.append(n)
+        sim.play(m.copy(), 1, [loop], lambda f, q: False)
+    sim.walk(rec, [loop], hit)
+    if len(count) < 5:
+        bad.append('designsim: a play inside a walk ends the walk\'s stops: %d passes' % len(count))
+    # a value left in B goes through EXX: the message names the shadow set
+    ram = bytearray(49152)
+    ram[0x4000:0x400B] = bytes([0xF3, 0x01, 0, 0, 0xD9, 0x00, 0xD9, 0x06, 1, 0x18, 0xF6])   # DI: LD BC,0 / EXX / NOP / EXX / LD B,1 / JR
+    exx = _play(folder, 'exx', ram, 4, ['pc=32768', 'sp=65000'])
+    want('exits, a claim before EXX', ask('exits', exx, hooks=[], unused_behind={'0x8004': 'b', '0x8005': 'a'})['exits'], False, 'shadow name')
     return bad
 
 
