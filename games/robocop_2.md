@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B1 (hooks, engine, builds) done; the uncounted check passes all but the look, whose one complaint (corner dots the original has too) the shared look rule now knows. Inputs: robocop_2.z80 (the start state of the recording, with the code of the released game), robocop_2.rzx (one play of 83,175 frames, all seven stages to the end). The hooks: asm/robocop_2_hooks.asm; the verifier in nexclash/robocop_2.py.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: robocop_2.z80 (the start state of the recording, with the code of the released game), robocop_2.rzx (one play of 83,175 frames, all seven stages to the end). The hooks: asm/robocop_2_hooks.asm; the verifier in nexclash/robocop_2.py.
 
 ## Snapshot and start (0b)
 128K; snapshot taken from the recording: PC 0x9CB5, IM 2 (I=0xA4, vector 0xA4FF -> 0x5B5B -> 0x9CB4), DI, SP 0xBFFC, border 0, 7FFD 0x10, bank 0 at 0xC000. Plain .nex: tail at 0xA410 (filler, see Memory scan; the survey's 0x5FCF is WRONG: bytes the game reads in later stages and menus), printer buffer 0x5B00-0x5BFF is in use so keep_printer_buffer; simulated boot: the engine's own check.
@@ -182,3 +182,4 @@ The whole recording was replayed with the figures taken out of the buffer: all m
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-27 stage B1 (engine, unit cases, broken builds; no counted check yet).
+- 2026-12-27 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
