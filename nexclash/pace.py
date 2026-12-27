@@ -8,13 +8,19 @@ of the same game work (pilot three_weeks pace, 2026-11-04). No probe: an automat
 plays the original once with JNext's profiler, counts the candidates exactly in a second pass, and takes
 the commonest once-per-update count's lowest address (say which; a per-game probe is better).
 
+Counting starts at the first probe hit after the last start key (gate()): passes of a title or a menu are no updates, and no
+play key falls into them. With the profile's `align` addresses (the notes' `Pace state`) it starts at the first pass after
+that at which one of these bytes has changed: the game's own first step, the same moment in both runs.
+
 Measured per run: master cycles per update (pace), per second AY data writes (music tempo), port 0xFE
 writes, interrupts taken, hook time from NR 7 (cycles with the CPU speed non-zero: every engine switches to
 28 MHz on hook entry; hooks at 3.5 MHz read 0), the share of time with interrupts held off (IFF1 sampled on
 20 lines a frame) and the longest gap between two interrupts taken (a held-off music interrupt). Phases: windows of --window updates, sorted by the ORIGINAL's time per update:
 quiet = the fastest third, busy = the slowest third. Penalty = build time / original time - 1 over the same
 updates. With the profile's `state` addresses the runs are checked to be in lockstep at every update;
-the penalty is computed only up to the first difference. With its `reach` addresses (some of `state`: position,
+the penalty is computed only up to the first difference; when that comes early (random numbers stirred by the hooks'
+time) more runs with other seeds follow, up to SEEDS, their equal stretches together, and under LEAST_S seconds of them is
+"not measured" unless they hold the updates asked for. With its `reach` addresses (some of `state`: position,
 score) a run in which none of them changes is "not measured: keys did not reach play". A probe hit under 20,000 T
 after the one before, with an interrupt taken between, is warned of as a JNext duplicate.
 
@@ -27,11 +33,22 @@ import collections
 import json
 import os
 from . import jnext as J
+from . import recorded, steady
 
 MHZ28 = 28e6                      # JNext's CYCLE: the 28 MHz master clock (8 per T at 3.5 MHz)
 DI_LINES = tuple(range(0, 311, 16))
 NO_PASS = 3000                    # frames after the start keys with no pass at all: the run ends, "not measured" (the runner's profile)
+SEEDS = 6                         # pairs of runs at most while the runs part early
+LEAST_S = 10                      # s of the original's time in equal states: fewer after a difference are no measurement
+LONG_HOLD = 50                    # frames: a start key held longer (through menus) counts until its release
 DUP_T = 20000                     # T: a second probe hit closer than this around an interrupt is suspect (Booty's guard)
+
+
+def gate(prof, orig=False):
+    """The frame the update count opens (from the program's start), 0 without start keys: the last start key's press, so that play
+    that starts while it is down is counted from its first pass in both runs; a long hold's release."""
+    keys = prof.get('start_orig', prof.get('start', [])) if orig else prof.get('start', [])
+    return max([f + (d if d > LONG_HOLD else 0) for f, _, d in keys] or [0])
 
 
 def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candidates=None, frames=None, stamps=False):
@@ -66,6 +83,27 @@ def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candida
         conds.append('armed == 1 and mem[%d] == %d' % (probe, opcode))
         s.rule('on execute %d when mem[%d] == %d do\n  set armed = 1\nend\n' %
                (J.num(prof['probe_rearm']), probe, opcode))
+    opens = gate(prof, orig)
+    align = [J.num(x) for x in prof.get('align') or ()]
+    if opens or align:                        # title and menu passes are no updates, and no play key is pressed in them
+        before = ' when ' + ' and '.join(conds + ['go == 0'])
+        s.var('go')
+        s.var('early')                        # the passes left out, in the CNT lines
+        if align:                             # from the first change of one of these bytes on: the game's own first step
+            s.var('open', 0 if opens else 1)
+            s.var('kept')
+            if opens:
+                s.at(opens, '  set open = 1\n')
+            for i in range(len(align)):
+                s.var('a%d' % i)
+            s.rule('on execute %d%s and open == 1 and kept == 1 and (%s) do\n  set go = 1\nend\n' % (
+                probe, before, ' or '.join('mem[%d] != a%d' % (a, i) for i, a in enumerate(align))))
+            s.rule('on execute %d%s and open == 1 and kept == 0 do\n%s  set kept = 1\nend\n' % (
+                probe, before, ''.join('  set a%d = mem[%d]\n' % (i, a) for i, a in enumerate(align))))
+        else:
+            s.at(opens, '  set go = 1\n')
+        s.rule('on execute %d%s do\n  set early = early + 1\nend\n' % (probe, before))
+        conds.append('go == 1')
     guard = ' when ' + ' and '.join(conds) if conds else ''
     s.rule('on execute %d%s do\n  set u = u + 1\n  log "U u=${u} F=${FRAME} C=${CYCLE} %s%s"\nend\n' % (probe, guard, J.CNT, st))
     if prof.get('first'):             # a pass that runs only while a key is held (sir_fred's draw): input keyed to the update count
@@ -77,7 +115,8 @@ def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candida
     s.update_input(J.schedule(prof, updates, seed, orig, unit='update'), probe, guard=guard)
     if rearm:
         s.rule('on execute %d%s do\n  set armed = 0\nend\n' % (probe, guard))
-    s.rule('on frame when FRAME %% 50 == 0 do\n  log "CNT F=${FRAME} C=${CYCLE} U=${u} %s"\n  set mg = 0\nend\n' % J.CNT)
+    s.rule('on frame when FRAME %% 50 == 0 do\n  log "CNT F=${FRAME} C=${CYCLE} U=${u}%s %s"\n  set mg = 0\nend\n' % (
+        ' E=${early}' if opens or align else '', J.CNT))
     s.rule('on execute %d when u == %d do\n  exit 0\nend\n' % (probe, updates + 1))
     s.exit_at(max_frames)
     return s.text()
@@ -185,6 +224,11 @@ def load(d):
     return J.unwrap([r for t, r in rec if t == 'U']), J.unwrap([r for t, r in rec if t == 'CNT'])
 
 
+def early(cnt):
+    """The passes of a run before its count opened (menus, titles)."""
+    return max((r.get('E', 0) for r in cnt), default=0)
+
+
 def windows(uo, ub, w, upto):
     """[(u0, u1, original cycles, build cycles, build T28 cycles)] over update windows of w."""
     out = []
@@ -259,8 +303,10 @@ def reached(us, idx):
     return None
 
 
-def table(prog_b, prog_o, probe, note, uo, ub, co, cb, nstate, window, limit, seed, reach=()):
-    """reach: indices into the profile's state list of the bytes the input must change (its "reach" key)."""
+def table(prog_b, prog_o, probe, note, uo, ub, co, cb, nstate, window, limit, seed, reach=(), more=(), need=600, apart=()):
+    """more: [(update rows of the original, of the build)] of further seeds' runs: their equal stretches count too; need: the updates
+    asked for. reach: indices into the profile's state list of the bytes the input must change (its "reach" key). apart: updates at which
+    the two runs show different screens (recorded.apart()): a window with one of them compares two different scenes and is left out."""
     first, upto = lockstep(uo, ub, nstate)
     lines = ['PACE  %s (%s) vs %s (%s): probe 0x%04X (%s), input keyed to updates, seed %d' % (
         os.path.basename(prog_b), J.md5(prog_b)[:8], os.path.basename(prog_o), J.md5(prog_o)[:8], probe, note, seed)]
@@ -283,11 +329,33 @@ def table(prog_b, prog_o, probe, note, uo, ub, co, cb, nstate, window, limit, se
     else:
         lines.append('reach: not checked (no "reach" addresses in the profile: bytes such as position or score '
                      'that the input must change)')
-    if upto < 2 * window:
+    if early(co) or early(cb):
+        lines.append('count: opened after %d passes of the original and %d of the build (menus, the start keys): not updates' % (early(co), early(cb)))
+    ws, used = [], 0
+    for a, b in ((uo, ub),) + tuple(more):
+        n = lockstep(a, b, nstate)[1]
+        if n >= 2 * window:
+            ws, used = ws + windows(a, b, window, n), used + 1
+    if apart:
+        kept = [w for w in ws if not any(w[0] <= u < w[1] for u in apart)]
+        gone = [w for w in ws if w not in kept]
+        lines.append('left out: %d of %d windows, the two runs show different screens there (updates %d to %d)%s' % (
+            len(gone), len(ws), min(apart), max(apart), '; the build took %+.1f%% time in them (two scenes, no figure of its speed)'
+            % summary(gone)['penalty'] if gone else ''))
+        ws = kept
+        if sum(x[2] for x in ws) < LEAST_S * MHZ28:
+            lines.append('RESULT: not measured: the two runs show the same scene for %.1f s only (%d s are needed)' % (
+                sum(x[2] for x in ws) / MHZ28, LEAST_S))
+            return lines, None
+    if first is not None and ws and sum(x[2] for x in ws) < LEAST_S * MHZ28 and sum(x[1] - x[0] for x in ws) < 0.9 * need:
+        lines.append('RESULT: not measured: the two runs are the same game for %.1f s only, in %d run(s) (%d s are needed): the state bytes first '
+                     'differ at update %d' % (sum(x[2] for x in ws) / MHZ28, 1 + len(more), LEAST_S, first))
+        return lines, None
+    if not ws:
         lines.append('RESULT: not measured: %d updates in lockstep (original %d, build %d; the probe or the start keys?)' % (
             upto, len(uo), len(ub)))
         return lines, None
-    ph = phases(windows(uo, ub, window, upto))
+    ph = phases(ws)
     lines.append('%-24s %8s %9s %9s %8s %9s %9s' % ('phase', 'updates', 'original', 'build', 'penalty', 'hook/upd', 'orig hook'))
     for name, s in ph:
         lines.append('%-24s %8d %8.2fs %8.2fs %+7.2f%% %7.2fms %7.2fms' % (
@@ -302,6 +370,8 @@ def table(prog_b, prog_o, probe, note, uo, ub, co, cb, nstate, window, limit, se
     if nstate:
         lines.append('lockstep: game state equal at every update up to %d%s' % (
             upto - 1, '' if first is None else ' (first difference at update %d: measured up to there)' % first))
+        if more:
+            lines.append('runs: %d seeds, the equal stretches of %d of them, %d updates together' % (1 + len(more), used, ph[0][1]['updates']))
     else:
         lines.append('lockstep: not checked (no state addresses in the profile)')
     pen = ph[0][1]['penalty']
@@ -314,7 +384,21 @@ def table(prog_b, prog_o, probe, note, uo, ub, co, cb, nstate, window, limit, se
         warn.append('interrupts held off longer than the original (%.1f ms against %.1f)' % (rb['gap'], ro['gap']))
     lines.append('RESULT: penalty %+.2f%% over %d updates%s' % (pen, ph[0][1]['updates'],
                                                             ' - WARNING: ' + '; '.join(warn) if warn else ''))
-    return lines, dict(phases=ph, original=ro, build=rb, lockstep_upto=upto, first_difference=first)
+    return lines, dict(phases=ph, original=ro, build=rb, lockstep_upto=upto, first_difference=first, runs=1 + len(more))
+
+
+def more_runs(pair, uo, ub, nstate, window, updates, seed, out):
+    """While the runs' state bytes part before `updates`: further pairs with other keys, up to SEEDS in all, until their equal stretches hold
+    that many updates. pair(seed, folder) -> (original rows, counts, build rows, counts). -> [(original rows, build rows)]"""
+    first, n = lockstep(uo, ub, nstate)
+    got = []
+    while first is not None and n < updates and len(got) < SEEDS - 1:
+        k = seed + 1 + len(got)
+        o, _, b, _ = pair(k, os.path.join(out, 'seed%d' % k))
+        got.append((o, b))
+        m = lockstep(o, b, nstate)[1]
+        n += m if m >= 2 * window else 0
+    return got
 
 
 def main(argv=None):
@@ -346,17 +430,39 @@ def main(argv=None):
             J.result_block(['PACE  RESULT: not measured: %s' % note], os.path.join(a.out, 'RESULT.txt'))
             return 0
     state = [J.num(x) for x in prof.get('state', [])]
+    route, seen = prof.get('route'), []          # the player's keys (nexclash/recorded.py route()) and the screen bytes that show
+    if route:                                    # whether the original still follows the recording
+        prof = dict(prof, update_holds=route['holds'])
+        seen, a.updates = [J.num(x) for x in route['screen']], route['updates']
     reach = [J.num(x) for x in prof.get('reach', [])]
     if any(x not in state for x in reach):
         raise SystemExit('profile "reach" addresses must be in its "state" list (they are read from the logged state): %s'
                          % ', '.join('0x%04X' % x for x in reach if x not in state))
-    jobs =[(prog, script(prog, prof, probe, a.updates, a.seed, o, a.max_frames, state), os.path.join(out, tag),
-             a.max_frames, card, a.jnext_home) for tag, prog, o in (('original', a.original, True), ('build', a.build, False))]
-    J.run_all(jobs)
-    uo, co = load(os.path.join(out, 'original'))
-    ub, cb = load(os.path.join(out, 'build'))
-    lines, res = table(a.build, a.original, probe, note, uo, ub, co, cb, len(state), a.window, a.limit, a.seed,
-                       [state.index(x) for x in reach])
+    def pair(seed, where):
+        J.run_all([(prog, script(prog, prof, probe, a.updates, seed, o, a.max_frames, state + seen), os.path.join(where, tag), a.max_frames, card,
+                    a.jnext_home) for tag, prog, o in (('original', a.original, True), ('build', a.build, False))])
+        return load(os.path.join(where, 'original')) + load(os.path.join(where, 'build'))
+
+    uo, co, ub, cb = pair(a.seed, out)
+    if route:                                    # only the updates on the player's route count; other seeds would repeat the keys
+        followed = recorded.parted(uo, route['want'], len(state))
+        uo, ub = uo[:followed], ub[:followed]
+        co, cb = [c for c in co if c['U'] <= followed], [c for c in cb if c['U'] <= followed]
+    more = [] if route else more_runs(pair, uo, ub, len(state), a.window, a.updates, a.seed, out)
+    short = route and (followed < 2 * a.window or uo[followed - 1]['C'] - uo[0]['C'] < LEAST_S * MHZ28)
+    if short:
+        lines, res = ['RESULT: not measured: the original follows the recording for %d updates only (%d s are needed)'
+                      % (followed, LEAST_S)], None
+    else:
+        lines, res = table(a.build, a.original, probe, note, uo, ub, co, cb, len(state), a.window, a.limit, a.seed,
+                           [state.index(x) for x in reach], more, len(uo) if route else a.updates,
+                           recorded.apart(uo, ub, len(state), len(seen)) if route else ())
+    if route:
+        lines.insert(0, 'keys: the recording\'s, followed for %d of %d updates' % (followed, a.updates))
+    if res is not None and len(uo) > 1:          # the original's busy pass against its usual one (nexclash/steady.py)
+        res['busy'] = round(steady.figures([(y['C'] - x['C']) / 8 for x, y in zip(uo, uo[1:])])[1], 2)
+        if route:
+            res['followed'] = followed
     for tag, prog, _ in (('original', a.original, 0), ('build', a.build, 0)):
         w = J.check_start(os.path.join(out, tag, 'run.log'), prog)
         if w:
@@ -390,6 +496,34 @@ def selfcheck():
     short = [dict(u=i + 1, F=i // 7, C=80000 * i, INT=i // 7) for i in range(70)]     # 10,000 T updates, 7 a frame
     if duplicates(run) or duplicates(short):
         bad.append(('duplicate on a clean run', duplicates(run), duplicates(short)))
+    # random numbers: from update 91 on the build plays another game, half as fast again. Only the equal stretches count, other seeds add theirs,
+    # and too little of them is no measurement
+    slow = 560000 * 2
+    game = lambda k, cost, part: [dict(u=i + 1, F=i, INT=i, T28=0, C=int(sum(slow * (cost if j < part else 1.5) for j in range(i))),    # noqa: E731
+                                       S0=i if i < part else i + k) for i in range(200)]
+    pairs = {k: (game(0, 1, 200), [], game(k, 1.02, 80 + k), []) for k in range(1, 9)}
+    said = lambda more: table(__file__, __file__, 0x8000, 'given', pairs[1][0], pairs[1][2], [], [], 1, 10, 2.0, 1, more=more)    # noqa: E731
+    more = more_runs(lambda k, d: pairs[k], pairs[1][0], pairs[1][2], 1, 10, 600, 1, 'x')
+    lines, res = said(more)
+    if len(more) != SEEDS - 1 or res is None or round(res['phases'][0][1]['penalty'], 1) != 2.0 or res['phases'][0][1]['updates'] < 400:
+        bad.append(('random game over seeds', len(more), lines[-1]))
+    lines, res = said([])                      # 80 updates of 2 frames: 3 s
+    if res is not None or 'the same game for 3.2 s only' not in lines[-1]:
+        bad.append(('too short an equal stretch taken as a measurement', lines[-1]))
+    # apart: another scene for a while (updates 101 to 130, three times the time) is left out; a build slow everywhere is
+    # still caught, and hardly any common scene is no measurement
+    scene = lambda cost, odd: [dict(u=i + 1, F=i, INT=i, T28=0, S0=i, C=int(sum(slow * (odd if 100 <= j < 130 else cost) for j in range(i))))    # noqa: E731
+                               for i in range(600)]
+    split = lambda b, gone: table(__file__, __file__, 0x8000, 'given', scene(1, 1), b, [], [], 1, 10, 2.0, 1, apart=gone)    # noqa: E731
+    for cost, pen in ((1, 0.0), (1.1, 10.0)):
+        lines, res = split(scene(cost, 3), range(101, 131))
+        if res is None or round(res['phases'][0][1]['penalty'], 1) != pen or not any(ln.startswith('left out: ') for ln in lines):
+            bad.append(('two scenes at cost %s' % cost, lines[-1]))
+    lines, res = split(scene(1, 3), range(21, 600))
+    if res is not None or 'show the same scene for' not in lines[-1]:
+        bad.append(('hardly any common scene taken as a measurement', lines[-1]))
+    if more_runs(None, uo, ub, 1, 10, 120, 1, 'x') or gate(dict(start=[[5, 'a', 5], [900, 'b', 5]])) != 900 or gate(dict(start=[[20, '1', 680]])) != 700:
+        bad.append(('seeds without a difference, or the frame the count opens',))
     # reach: the input must change a "reach" state byte (S1) in both runs, or "keys did not reach play"
     import tempfile
     import shutil
@@ -423,12 +557,19 @@ def selfcheck():
         nex = os.path.join(t, 'x.nex')
         open(nex, 'wb').write(b'Next' + bytes(10) + bytes([0x00, 0x5B]) + bytes(496))
         prof = J.load_profile(None)
-        hi, mid, z80, rom = (script(p_, prof, a, 3, 1, o, 100) for p_, a, o in (
+        hi, mid, z80, rom = (script(p_, dict(prof, start=[]), a, 3, 1, o, 100) for p_, a, o in (
             (nex, 0xD476, False), (nex, 0x9000, False), (prog, 0x9000, True), (nex, 0x0100, False)))
         count = 'on execute %d when (gp == 256 or mmu[%d] == gp) do\n  set u = u + 1'
         # the start keys go by frame even when the probe already runs before them (a title loop): no `u == 0` gate on
         # the press or the release (a press at u == 0 with its release gated off held the key for the whole run)
         keyed = script(prog, dict(prof, start=[[20, 'r', 5]], play_from=80), 0x9000, 3, 1, True, 100)
+        # a pass that runs in the menu too is no update until the last start key: the count and the play keys wait for it
+        aligned = script(prog, dict(prof, start=[[20, 'r', 5]], play_from=80, align=['0x8496']), 0x9000, 3, 1, True, 100)
+        if 'on frame 20 do\n  set go = 1\nend' not in keyed or 'on execute 36864 when go == 1 do\n  set u = u + 1' not in keyed \
+                or 'when go == 1 and u == 1 do\n  press' not in keyed or 'on execute 36864 when u == 1 do' in keyed:
+            bad.append(('menu passes counted as updates', keyed[-900:]))
+        if 'on frame 20 do\n  set open = 1\nend' not in aligned or 'mem[33942] != a0) do\n  set go = 1' not in aligned or 'on frame 20 do\n  set go' in aligned:
+            bad.append(('the count does not wait for the first change', aligned[-900:]))
         if 'on frame 20 do\n  press "r"\nend' not in keyed or 'on frame 25 do\n  release "r"\nend' not in keyed \
                 or 'when u == 0' in keyed:
             bad.append(('start keys gated on the update count', keyed[:400]))

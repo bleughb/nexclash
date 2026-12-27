@@ -596,6 +596,16 @@ def colour_rule_selfcheck():
     return [] if ok else ['colour_rule_notes self-check failed: %r %r %r' % (f, w, st)]
 
 
+def engine_one(engine):
+    """The source-only engine contract lines of the upload for one engine (negative controls counted, auto(), on_desync):
+    runner precheck."""
+    fail, _ = negatives_contract([engine], legacy=NEG_LEGACY & {engine})
+    out = [x for t, xs in fail.items() for x in ['%s: %s' % (t, y) for y in xs]]
+    if os.path.exists(os.path.join(ROOT, 'nexclash', engine + '.py')):
+        out += ['%s: %s' % (t, y) for t, xs in auto_contract().items() for y in xs if y in ('nexclash/%s.py' % engine, engine)]
+    return out
+
+
 def lf_size(f):
     """Bytes as committed (LF): an autocrlf checkout on Windows adds one per line and failed 18 budgets.
     Hand-written bytes only: a list `records views` writes grows a line with every game, and no one can condense it."""

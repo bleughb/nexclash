@@ -1,0 +1,901 @@
+"""The steps of the design checker (nexclash/designcheck.py): each `step_NAME(d, plant)` proves one thing about a design over the
+whole of its recordings. d: the Run (designcheck.py); d.conf: the design (designfile.py). plant: the step with a fault put in, which it must see.
+A step of its own file is nexclash/designstep_NAME.py with run(d, plant). What each one proves and needs: docs/DESIGN_CHECK.md.
+"""
+import collections
+import os
+import random
+import zlib
+
+import numpy as np
+from PIL import Image
+
+from . import designsim as sim
+from .designfile import COLOURS, Fault, spans, place, tiles
+
+hx = '0x{:04X}'.format
+HELD = 150                                               # frames of a key test (step keys)
+STATES = 3                                               # states in play it starts from
+RANDOM = (20, 4000)                                      # runs with random keys, frames of each (step find)
+
+
+def cannot(d, step, why):
+    d.say(None, step, why)
+
+
+def planted(d, step, ok, text):
+    d.say(bool(ok), step, 'planted fault %s: %s' % ('CAUGHT' if ok else 'MISSED', text))
+
+
+def short(items, n):
+    return '; '.join(items[:n]) + (' (+%d)' % (len(items) - n) if len(items) > n else '')
+
+
+# --- the list of figures against the recording -------------------------------------------------------------------------------------
+def replayed(d, fault, rec=None, last=None):
+    k = d.conf.check(fault)
+    _, n, e = sim.walk(rec or d.recs[0], d.conf.stops(), k.hit, each=getattr(k, 'frame', None), last=last)
+    return k, n, e
+
+
+def timed(d):
+    return d.conf.timing or 'beam' in vars(d.conf)
+
+
+def step_proof(d, plant):
+    """The list of figures explains every picture; with `timing`, how many lines the design shows a frame early or late (computed)."""
+    if not d.conf.window and 'check' not in vars(d.conf):
+        return cannot(d, 'proof', 'the design has no "proof"')
+    if plant:
+        return step_faults(d, False)
+    most, proven = [], True                              # for the step paint: the sprites each recording's pictures asked for
+    for r in d.recs[:len(d.conf.RECS)]:
+        f = Fault()
+        k, n, e = replayed(d, f, r)
+        total, S = len(sim.recframes(r)), k.S
+        c = d.conf.beam(Fault()) if timed(d) else None
+        ok = S['un'] == 0 and S['p'] > 0 and n >= total - 1 and not e and not (c and c['two'])
+        q, proven = getattr(k, 'sprites', None), proven and ok
+        if q is not None and q.pictures >= S['p'] > 0:
+            most.append((q.most, q.frame, os.path.basename(r)))
+        d.detail('proof', os.path.basename(r), dict(S), dict(c or {}), k.notes[:40], f.n.most_common())
+        d.say(ok, 'proof', '%d of %d frames%s, %d pictures, %d figures, %d unexplained dots; %s' % (
+            n, total, ' ' + e if e else '', S['p'], S['fig'], S['un'],
+            'changes %d: %d lines, %d one frame early, %d one frame late, %d two or more (computed)' % tuple(c[x] for x in ('changes', 'lines', 'early', 'late', 'two'))
+            if c else 'no "timing": early and late lines not computed'))
+    if most and len(most) == len(d.recs[:len(d.conf.RECS)]):
+        d.sprites = max(most) + (proven,)
+
+
+def step_faults(d, plant):
+    """Six faults planted in the list; the proof must see each."""
+    if not d.conf.window and 'check' not in vars(d.conf):
+        return cannot(d, 'faults', 'the design has no "proof"')
+    f, last = Fault(), d.conf.LAST
+    k, _, _ = replayed(d, f, last=last)
+    kinds, out, bad = [a for a, _ in f.n.most_common()], [], []
+    if not kinds:
+        return cannot(d, 'faults', 'no figure was drawn in the first %d frames' % last)
+    if k.S['un']:
+        bad.append('not 0 without a fault')
+    unsure = []
+    for mode in 'abcd':
+        g = Fault(mode, kinds[0], kinds[-1])
+        un = replayed(d, g, last=last)[0].S['un']
+        out.append('%s %d' % (mode, un))
+        if not g.done:
+            unsure.append(mode)
+        elif not un:
+            bad.append(mode)
+    g = Fault('e', kinds[0], kinds[-1])
+    if hasattr(d.conf, 'check_e'):
+        k, g.done = d.conf.check_e(), 1
+        sim.walk(d.recs[0], d.conf.stops(), k.hit, each=getattr(k, 'frame', None), last=last)
+    elif d.conf.window:
+        k = replayed(d, g, last=last)[0]
+    if g.done:
+        out.append('e %d' % k.S['un'])
+        if not k.S['un']:
+            bad.append('e')
+    else:
+        out.append('e not seen by the proof: LOOK at the sheet')
+    if timed(d):
+        a, b = d.conf.beam(Fault()), d.conf.beam(Fault('f'))
+        out.append('f %d -> %d' % (a['two'], b['two']))
+        if not b['two'] > a['two']:
+            bad.append('f')
+    text = ', '.join(out) + ' (commonest %s, rarest %s)' % (kinds[0], kinds[-1])
+    if bad:
+        return d.say(False, 'faults', text + ' NOT NOTICED: ' + ' '.join(bad))
+    if unsure:
+        return cannot(d, 'faults', text + '; the recording gave no picture to plant %s in' % ' '.join(unsure))
+    return d.say(True, 'faults', text)
+
+
+# --- memory --------------------------------------------------------------------------------------------------------------------------
+def step_free(d, plant):
+    """FREE, rom_free and tail are never read, written or run in any recording; zeros at the start are reported."""
+    c_ = d.conf
+    claim = c_.FREE + c_.ROMFREE + ([c_.TAIL] if c_.TAIL and c_.TAIL not in c_.FREE else [])
+    if not claim:
+        return cannot(d, 'free', 'the design names no free, rom_free or tail')
+    runs, cut, frames = [], [], 0
+    for r in d.recs:
+        c, m, n, e = d.cover(r)
+        total = len(sim.recframes(r))
+        frames += n
+        runs.append((os.path.basename(r), c, sim.openstart(r)))
+        if e or n < total - 1:
+            cut.append('%s stopped at %d of %d %s' % (os.path.basename(r), n, total, e or ''))
+
+    def used(c, p, k):
+        return (c.ex[p:p + k] | c.rd[p:p + k] | c.wr[p:p + k]) > 0
+
+    def judged(g):
+        lo, hi, p = spans(g)
+        k = hi - lo + 1
+        q = np.nonzero(np.any([used(c, p, k) for _, c, _ in runs], axis=0))[0]
+        if len(q):
+            return True, g + ' USED %d bytes from %s (in %s)' % (len(q), hx(lo + int(q[0])), ', '.join(n for n, c, _ in runs if used(c, p, k).any()))
+        if lo < 0x4000:
+            return False, g + ' free'
+        nz = max(int((m.mem[p:p + k] != 0).sum()) for _, _, m in runs)
+        return False, g + ' free, ' + ('zeros at the start' if not nz else 'NOT zeros at the start (%d of %d)' % (nz, k))
+    if plant:                                            # a byte first used after frame 15,000, where a short survey stops
+        _, c, m = runs[0]
+        q = sim.Cov()
+        sim.replay(d.recs[0], q, stop=min(15000, len(sim.recframes(d.recs[0])) // 2))
+        late = np.nonzero(((c.rd | c.wr) > 0) & ((q.rd | q.wr) == 0) & (np.arange(sim.SIZE) < 0x20000))[0]
+        p = int(late[0]) if len(late) else int(np.nonzero(c.wr[:0x20000])[0][0])
+        g = ('bank%d:' % (p >> 14) if p >> 14 not in (5, 2) else '') + '%s-%s' % ((hx(sim.cpu(p)),) * 2)
+        bad, t = judged(g)
+        return planted(d, 'free', bad, '%s claimed free (%s) -> %s' % (g, 'first used late' if len(late) else 'used early too', t))
+    bad, out = bool(cut), []
+    for g in claim:
+        b, t = judged(g)
+        bad |= b
+        out.append(t)
+    if c_.TAIL and spans(c_.TAIL)[1] >= 0xC000:
+        bad = True
+        out.append(c_.TAIL + ' CANNOT hold the start-up tail: it must end below 0xC000')
+    return d.say(not bad, 'free', '; '.join(out) + ' | %d frames of %d recording(s): %s' % (frames, len(runs), ', '.join(n for n, _, _ in runs))
+                 + (' | NOT WHOLE: ' + '; '.join(cut) if cut else ''))
+
+
+def step_find(d, plant, least=60):
+    """Unused stretches of 60 bytes and more: over the recordings and 20 runs with random keys."""
+    use = np.zeros(sim.SIZE, bool)
+    for r in d.recs:
+        c, m, _, _ = d.cover(r)
+        use |= (c.ex | c.rd | c.wr) > 0
+        for i, s in enumerate(states(r, RANDOM[0])):
+            q, rnd, h = sim.Cov(), random.Random(i), [[], 0]
+
+            def keys(f, rnd=rnd, h=h):
+                if h[1] <= 0:
+                    h[:] = [rnd.choice(d.conf.KEYS + [[], ['SPACE']]), rnd.randint(4, 40)]
+                h[1] -= 1
+                return h[0]
+            sim.play(s, RANDOM[1], (), None, keys=keys, c=q)
+            use |= (q.ex | q.rd | q.wr) > 0
+    m = sim.openstart(d.recs[0])
+    out, p = [], 0
+    skip = () if m.is128 else (1, 3, 4, 6, 7, 9)
+    while p < sim.SIZE:
+        e = p
+        while e < sim.SIZE and not use[e] and e >> 14 == p >> 14:
+            e += 1
+        if e - p >= least and p >> 14 not in skip:
+            out.append('%s%s-%s %d%s' % ('' if not m.is128 or p >> 14 in (2, 5, 8, 9) else 'bank%d:' % (p >> 14), hx(sim.cpu(p)), hx(sim.cpu(e - 1)), e - p,
+                                         '' if p >= 0x20000 else ' zeros' if not m.mem[p:e].any() else ' NOT zeros'))
+        p = max(e, p + 1)
+    d.detail('find', out)
+    return d.say(True, 'find', '%d places: ' % len(out) + ', '.join(out[:40]))
+
+
+def step_rom(d, plant):
+    """Every ROM read and every entry into the ROM the recordings show is declared in rom_ok."""
+    def ok_at(a):
+        for q in d.conf.ROM_OK:
+            lo, _, hi = q.partition('-') if isinstance(q, str) else (hex(q), '', '')
+            if int(lo, 16) <= a <= int(hi or lo, 16):
+                return True
+        return False
+    if plant:
+        a = next((lo for lo, hi, _ in map(spans, d.conf.FREE) if hi - lo >= 3 and lo >= 0x4000), 0x5B00)
+        m, c = sim.openstart(d.recs[0]), sim.Cov()
+        m.poke(a, 0x3A, 0x05, 0x00, 0xC9)                # LD A,(5) / RET
+        m.call(a, c, t=70000)
+        seen = 5 in {o & 0x3FFF for o in c.rom_reads.get(a, ())}
+        return planted(d, 'rom', seen and not ok_at(a), 'LD A,(0x0005) put at %s and called: the marks %s it' % (hx(a), 'have' if seen else 'LACK'))
+    reads, entries, cut, frames, ran, is128 = collections.defaultdict(set), collections.defaultdict(set), [], 0, 0, False
+    for r in d.recs:
+        c, m, n, e = d.cover(r)
+        total = len(sim.recframes(r))
+        frames, is128, ran = frames + n, m.is128, ran | c.ex[0x20000:]
+        for k, v in c.rom_reads.items():
+            reads[k] |= v
+        for k, v in c.rom_entries.items():
+            entries[k] |= v
+        if e or n < total - 1:
+            cut.append('%s stopped at %d of %d' % (os.path.basename(r), n, total))
+
+    def name(o):
+        return ('ROM%d ' % (o < 0x4000) if is128 else '') + hx(o & 0x3FFF)
+    bad, out = [], []
+
+    def row(what, text, a):
+        out.append(text)
+        d.detail('rom', what, text, '' if ok_at(a) else 'NOT DECLARED')
+        if not ok_at(a):
+            bad.append(text)
+    for pc, v in sorted(reads.items()):
+        row('READ', '%s reads %s..%s (%d bytes)' % (hx(pc), name(min(v)), name(max(v)), len(v)), pc)
+    for o, v in sorted(entries.items()):
+        a, w = o & 0x3FFF, sorted(v)
+        row('RUN', '%s %s from %s' % ('interrupt at' if a in (0x38, 0x66) else 'runs', name(o), ','.join(map(hx, w[:4])) + (' +%d more' % (len(w) - 4) if len(w) > 4 else '')), a)
+    q = np.nonzero(ran)[0]
+    if len(q):
+        d.detail('rom', 'ROM bytes run: %d, %s..%s' % (len(q), name(int(q[0])), name(int(q[-1]))))
+    if cut:
+        bad.append('NOT WHOLE: ' + '; '.join(cut))
+    return d.say(not bad, 'rom', '%d frames: %s' % (frames, 'no ROM read or run' if not out and not bad else ('all declared in rom_ok: ' if not bad else '%d of %d not declared in rom_ok: ' % (
+        len(bad), len(out))) + short(bad or out, 14)))
+
+
+def step_constant(d, plant):
+    """Picture memory, the bytes under the hooks and the tables of `constant` never change their value; grouped by who writes."""
+    c_, watched = d.conf, []
+    for g in c_.PICTURE_MEMORY:
+        lo, hi, p = spans(g)
+        watched.append((p, hi - lo + 1, lo, g))
+    if not watched:
+        watched = [(place(b, a), w * h * n, a, 'picture %04X' % a) for b, a, w, h, n in listed(d)]
+    pictures = bool(watched)
+    for g in ['0x%04X-0x%04X' % (a, a + 2) for a in c_.HOOKS] + c_.CONSTANT:
+        lo, hi, p = spans(g)
+        watched.append((p, hi - lo + 1, lo, 'site/table ' + g))
+    if not watched:
+        return cannot(d, 'constant', 'the design has no picture_memory, figures, hooks or constant')
+    changes, writer = np.zeros(sim.SIZE, np.int64), {}
+    for r in d.recs:
+        c, _, n, e = d.cover(r)
+        nch = np.array(c.nch)
+        changes += nch
+        writer.update((p, c.wpc[p]) for p in np.nonzero(nch)[0].tolist())
+        if e or n < len(sim.recframes(r)) - 1:
+            return cannot(d, 'constant', '%s not replayed to its end' % os.path.basename(r))
+    if plant:
+        p = int(np.argmax(changes[:0x20000]))
+        watched = [(p, 1, sim.cpu(p), 'the most changed byte')]
+    by = {}                                              # by writer: one stray byte of a plotter is not lost among a loader's thousands
+    for p, k, a, name in watched:
+        for i in np.nonzero(changes[p:p + k])[0].tolist():
+            by.setdefault(writer[p + i], {}).setdefault(p + i, (a + i, name))
+    bad = ['written from %s: %d byte(s), e.g. %04X in %s' % (hx(w), len(v), *min(v.values())) for w, v in sorted(by.items(), key=lambda q: len(q[1]))]
+    if plant:
+        return planted(d, 'constant', bad, '; '.join(bad))
+    d.detail('constant', *bad)
+    if not bad and not pictures:
+        return cannot(d, 'constant', 'only the hook sites watched (%d ranges, unchanged): no picture_memory or figures' % len(watched))
+    return d.say(not bad, 'constant', '%d ranges, %d bytes, %d recording(s)' % (len(watched), sum(q[1] for q in watched), len(d.recs))
+                 + (': ' + short(bad, 6) if bad else ': no byte changes its value'))
+
+
+# --- the lists of the design ----------------------------------------------------------------------------------------------------------
+def step_names(d, plant):
+    """No planned site name begins another one (all pairs, the rule of nexclash/sitetable.py)."""
+    from .sitetable import name_clash
+    s = list(d.conf.SITES)
+    if not s:
+        return cannot(d, 'names', 'the design has no sites')
+
+    def clashes(names):
+        out = set()
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                if a.lower() == b.lower() or name_clash([a, b]):
+                    out.add('%s / %s' % (a, b))
+        return sorted(out)
+    c = clashes(s)
+    if plant:
+        more = clashes(s + [s[0] + '.b'])
+        return planted(d, 'names', len(more) > len(c), 'added %s.b -> %s' % (s[0], more[:2]))
+    return d.say(not c, 'names', '%d names, %d clashes' % (len(s), len(c)) + (': ' + '; '.join(c) if c else ''))
+
+
+def listed(d):
+    return list(d.conf.pics()) if hasattr(d.conf, 'pics') else list(d.conf.PICS)
+
+
+def beside(d, L, mem):
+    """{(bank, address): (width, lines, planes, why)}: pictures next to the listed ones, in memory and in tables of pointers"""
+    have, cover, cand = {(b, a) for b, a, *_ in L}, np.zeros(len(mem), bool), {}
+    for b, a, w, h, n in L:
+        cover[place(b, a):place(b, a) + w * h * n] = True
+
+    def take(b, a, w, h, n, why):
+        s = w * h * n
+        if (b, a) in have or a < 0x4000 or a + s > 0x10000 or a in d.conf.NOT_PICTURES:
+            return
+        p = place(b, a)
+        if cover[p:p + s].mean() < .5 and len(set(mem[p:p + s].tolist())) > 2:
+            cand.setdefault((b, a), (w, h, n, why))
+    for b, a, w, h, n in L:
+        take(b, a - w * h * n, w, h, n, 'before %04X' % a)
+        take(b, a + w * h * n, w, h, n, 'after %04X' % a)
+    addr = {a: (b, w, h, n) for b, a, w, h, n in L}
+    for bank in range(8):                                # three listed addresses at an even spacing: the entries beside them
+        m = mem[bank * 0x4000:(bank + 1) * 0x4000].astype(int)
+        if not m.any():
+            continue
+        word = m[:-1] | m[1:] << 8
+        at = np.nonzero(np.isin(word, list(addr)))[0].tolist()
+        S = set(at)
+        for step in range(2, 9):
+            for i in at:
+                if i - step in S:
+                    continue
+                run = [i]
+                while run[-1] + step in S:
+                    run.append(run[-1] + step)
+                if len({word[k] for k in run}) < 3:
+                    continue
+                for k in (run[0] - step, run[-1] + step):
+                    if 0 <= k < len(word) and min(addr) - 512 <= word[k] <= max(addr) + 512:
+                        b, w, h, n = addr[word[run[0]]]
+                        take(b, int(word[k]), w, h, n, 'table at %04X step %d' % (sim.cpu(bank * 0x4000) + k, step))
+    return cand
+
+
+def drawn(d):
+    """{place: {picture: first frame}} of every draw over the recordings, or None"""
+    P, seen = d.conf.PICTURE_PLACES, collections.defaultdict(dict)
+    for r in d.recs:
+        def hit(n, m, r=r):
+            q = P[m.reg('pc')](m)
+            if q:
+                seen[q[0]].setdefault(q[1], '%s frame %d' % (os.path.basename(r), n))
+        if sim.walk(r, list(P), hit)[2]:
+            return None
+    return seen
+
+
+def step_neighbours(d, plant):
+    """No unlisted picture beside the listed ones or in their tables; with `place` in draws, every picture drawn is a listed one."""
+    L, P = listed(d), getattr(d.conf, 'PICTURE_PLACES', None)
+    if not L:
+        return cannot(d, 'neighbours', 'the design has no figures')
+    mem = sim.openstart(d.recs[0]).mem[:0x20000].copy()
+    if plant:
+        have = {(b, a) for b, a, *_ in L}
+        v = next((q for q in sorted(L, key=lambda q: (q[0] or 0, q[1])) if (q[0], q[1] - q[2] * q[3] * q[4]) in have), None)
+        if v is None:
+            return cannot(d, 'neighbours', 'no two listed pictures stand side by side to plant with')
+        found = v[:2] in beside(d, [q for q in L if q != v], mem)
+        return planted(d, 'neighbours', found, 'picture %04X taken off the list -> %s' % (v[1], 'found again' if found else 'not found'))
+    unlisted, note = [], ' (no "place" in draws: pictures the game puts in its tables in play are NOT checked)'
+    if P:
+        seen = drawn(d)
+        if not seen:
+            return cannot(d, 'neighbours', 'the replay of the draws gave no picture')
+        have = {a for _, a, *_ in L}
+        for where, v in sorted(seen.items(), key=str):
+            d.detail('neighbours', 'PLACE', where, [('%04X' % a, f) for a, f in v.items()])
+            unlisted += ['%04X via %04X (%s)%s' % (a, where, f, ', place also held other pictures' if len(v) > 1 else '') for a, f in v.items() if a not in have]
+        note = '; %d places, %d (place, picture) pairs' % (len(seen), sum(map(len, seen.values()))) + (', NOT LISTED: ' + short(unlisted, 5) if unlisted else ', all listed')
+    cand, ims, labels = beside(d, L, mem), [], []
+    for (b, a), (w, h, n, why) in sorted(cand.items(), key=lambda q: (q[0][0] or 0, q[0][1])):
+        labels.append(('' if b is None else 'bank%d:' % b) + '%04X' % a)
+        d.detail('neighbours', labels[-1], w, h, n, why)
+        v, q = mem[place(b, a):place(b, a) + w * h * n], min(w, 8) if h * n == 1 else w
+        bits = np.unpackbits(v[:len(v) // q * q].reshape(-1, q), axis=1) * 255
+        ims.append(Image.fromarray(np.kron(bits, np.ones((3, 3), np.uint8)).astype(np.uint8)).convert('RGB'))
+    d.sheet(ims[:96], 12, 'neighbours.png', labels[:96])
+    return d.say(not cand and not unlisted, 'neighbours', '%d listed pictures; %d unlisted beside them%s' % (
+        len(L), len(cand), ': ' + ' '.join(labels[:12]) + ' -> LOOK at neighbours.png; add them or name them in not_pictures' if cand else ' in memory or pointer tables') + note)
+
+
+# --- the screen's sides, screen changes ----------------------------------------------------------------------------------------------
+SIDES = {'x248': 'x 248-255', 'over': 'over the right edge (wraps)', 'left': 'over the left edge', 'hidden': 'ink = paper in all its cells'}
+
+
+def side(x, w, first, end):
+    return (['x248'] if 248 <= x <= 255 else []) + (['left'] if x < first else ['over'] if x + w > end else [])
+
+
+def hidden(attr, x, y, w, h):
+    c = [(r, k) for r in range(max(y, 0) // 8, (min(y + h, 192) - 1) // 8 + 1) for k in range(x // 8, (x + w - 1) // 8 + 1) if 0 <= k < 32]
+    return bool(c) and all(attr[r * 32 + k] & 7 == attr[r * 32 + k] >> 3 & 7 for r, k in c)
+
+
+def step_edges(d, plant):
+    """Figures at the sides of the screen, and figures the original hides (ink = paper), are in the design's `edges`."""
+    c_, P = d.conf, d.conf.PLOTS
+    if plant:
+        a = np.zeros(768, np.uint8) + 0x47
+        a[[0, 1, 32, 33]] = 0x12
+        ok = side(250, 16, 0, 256) == ['x248', 'over'] and side(-3, 8, 0, 256) == ['left'] and hidden(a, 0, 0, 16, 16) and not hidden(a, 8, 0, 16, 16)
+        return planted(d, 'edges', ok, 'a figure at x 250, one at x -3, one on ink = paper cells, one half on them')
+    if not P:
+        return cannot(d, 'edges', 'the design has no draws')
+    seen, first, pics, total = collections.Counter(), {}, {}, [0]
+    for r in d.recs:
+        cur = []
+
+        def hit(n, m, cur=cur):
+            q = P[m.reg('pc')](m)
+            if q:
+                cur.append(q)
+                total[0] += 1
+
+        def each(n, m, cur=cur, r=r):
+            at = m.scr()[6144:]
+            for x, y, w, h in cur:
+                for k in side(x, w, c_.EDGE_L, c_.EDGE_W) + (['hidden'] if hidden(at, x, y, w, h) else []):
+                    seen[k] += 1
+                    if k not in first:
+                        first[k], pics[k] = '%s frame %d x %d y %d' % (os.path.basename(r), n, x, y), d.img(m.scr())
+            cur.clear()
+        e = sim.walk(r, list(P), hit, each=each)[2]
+        if e:
+            return cannot(d, 'edges', '%s: %s' % (os.path.basename(r), e))
+    d.sheet(list(pics.values()), 4, 'edges.png', [SIDES[k] for k in pics])
+    if not total[0]:
+        return cannot(d, 'edges', 'no draw ran at the addresses of draws')
+    text = '; '.join('%s: %d (first %s)%s' % (SIDES[k], seen[k], first[k], ' handled: ' + c_.EDGES[k] if k in c_.EDGES else ' NOT IN THE DESIGN') for k in SIDES if seen[k])
+    d.detail('edges', total[0], dict(seen), first)
+    wrong = ['%s: "%s"' % (SIDES[k], why) for k, why in c_.EDGES_NEVER.items() if seen[k]]
+    if wrong:
+        return d.say(False, 'edges', '%d draws; declared not to occur but seen: %s. %s -> edges.png' % (total[0], '; '.join(wrong), text))
+    text += ''.join('; %s: declared not to occur, never seen: %s' % (SIDES[k], why) for k, why in c_.EDGES_NEVER.items())
+    text = text.lstrip('; ')
+    never = [SIDES[k] for k in SIDES if not seen[k] and k not in c_.EDGES and k not in c_.EDGES_NEVER]
+    idle = [SIDES[k] for k in c_.EDGES if not seen[k]]
+    if any(k not in c_.EDGES for k in seen):
+        return d.say(False, 'edges', '%d draws; %s -> edges.png' % (total[0], text))
+    if never:
+        return cannot(d, 'edges', '%d draws; never seen in the recording and not in the design: %s. %s' % (total[0], ', '.join(never), text))
+    if idle:
+        return cannot(d, 'edges', 'declared but never seen, so not tested: %s. %s' % (', '.join(idle), text))
+    return d.say(True, 'edges', '%d draws; %s (the handling is declared, not tested here)' % (total[0], text))
+
+
+def step_changes(d, plant):
+    """Pictures of each kind of large screen change (1,500 bytes and more in one run of frames, by the routine that writes them), to be looked at."""
+    kinds = {}
+    for r in d.recs:
+        c, prev, live = sim.Cov(), [None], {}
+
+        def close(g, live=live, r=r):
+            e = live.pop(g)
+            if e['bytes'] < 1500:                        # a figure or a digit
+                return
+            k, im = kinds.setdefault(g, {'n': 0, 'all': collections.Counter(), 'ex': []}), e['im']
+            k['n'] += 1
+            k['all'] += e['pc']
+            if len(k['ex']) < 2:
+                k['ex'].append((os.path.basename(r), e['start'], e['last'] - e['start'] + 1, [im[len(im) // 4], im[len(im) // 2], im[3 * len(im) // 4], im[-1]]))
+
+        def each(n, m, c=c, prev=prev, live=live, close=close):
+            s = m.scr().copy()
+            q = np.nonzero(s != prev[0])[0] if prev[0] is not None else []
+            if len(q) >= 64:
+                bank = 7 if m.out7ffd & 8 else 5
+                w = np.array([c.wpc[bank * 0x4000 + i] for i in q.tolist()])
+                for g in np.unique(w >> 7).tolist():     # each routine has its own run of frames: a slow wipe is not lost in the play
+                    v = w[w >> 7 == g]
+                    if len(v) < 64:
+                        continue
+                    e = live.setdefault(g, {'start': n, 'pc': collections.Counter(), 'im': [], 'last': n, 'bytes': 0})
+                    e['pc'].update(v.tolist())
+                    e['last'] = n
+                    e['bytes'] += len(v)
+                    e['im'][199 if len(e['im']) >= 200 else len(e['im']):] = [s]
+            if prev[0] is not None:
+                for g in [g for g, e in live.items() if n - e['last'] > 4]:
+                    close(g)
+            prev[0] = s
+        _, _, n, e = sim.replay(r, c, each=each)
+        for g in list(live):
+            close(g)
+        if e:
+            return cannot(d, 'changes', '%s: %s' % (os.path.basename(r), e))
+    if not kinds:
+        return cannot(d, 'changes', 'no large screen change in the recordings')
+    kinds = {k['all'].most_common(1)[0][0]: k for k in kinds.values()}
+    order, ims, labels = sorted(kinds, key=lambda k: -kinds[k]['n']), [], []
+    for key in order:
+        for _, start, length, shots in kinds[key]['ex']:
+            for i, s in enumerate(shots):
+                ims.append(d.img(s))
+                labels.append('%04X frame %d+%d %d/4' % (key, start, length, i + 1))
+        d.detail('changes', hx(key), kinds[key]['n'], [hx(p) for p, _ in kinds[key]['all'].most_common(6)], [q[:3] for q in kinds[key]['ex']])
+    d.sheet(ims, 4, 'changes.png', labels)
+    said = {k: v for k in order for a, v in d.conf.CHANGES.items() if a >> 7 == k >> 7}
+    if plant and said:
+        said.pop(next(iter(said)))
+    todo = [k for k in order if k not in said]
+    if plant:
+        return planted(d, 'changes', todo, '%s -> %d kinds not looked at' % ('one declaration taken away' if d.conf.CHANGES else 'nothing declared', len(todo)))
+    text = ', '.join('%s x%d%s' % (hx(k), kinds[k]['n'], ' "%s"' % said[k] if k in said else '') for k in order)
+    if todo:
+        return cannot(d, 'changes', '%d kinds of screen change, %d not yet looked at: LOOK at changes.png and say in "changes" what each does: %s' % (len(kinds), len(todo), text))
+    return d.say(True, 'changes', '%d kinds, each declared by the design (the program does not judge the pictures): %s' % (len(kinds), text))
+
+
+# --- registers and time ---------------------------------------------------------------------------------------------------------------
+SPLIT = {p: list(q) for p, q in sim.PAIRS.items()}
+FLAGS = {'cf': 1, 'nf': 2, 'pf': 4, 'hf': 16, 'zf': 64, 'sf': 128}
+ALL = 'a f b c d e h l ixh ixl iyh iyl ^a ^f ^b ^c ^d ^e ^h ^l'.split()
+
+
+def exits_run(d, r, exits, calls, claim, plain, always):
+    """One replay with the claimed registers changed behind every hook place and the displaced CALLs made to return elsewhere
+    -> (records, first difference from the plain run, [CALL runs, returns through the other address], {place: passes}, error)"""
+    out, diff, count, passes = [], [None], [0, 0], {}
+    keep, tramp = [x for x in ALL if x not in always], {0x3F00 + k: a for k, a in enumerate(calls)}
+    other, targets = {a: t for t, a in tramp.items()}, set(calls.values())
+
+    def record(rec):
+        i = len(out)
+        out.append(rec)
+        if plain is None or diff[0] is not None or i < len(plain) and plain[i] == rec:
+            return False
+        q = plain[i] if i < len(plain) else None
+        diff[0] = 'frame %d at %s: %s' % (rec[0], hx(rec[1]) if rec[1] else 'frame end', 'nothing in the plain run' if q is None else
+                                          ' '.join(n for n, x, y in zip(('frame', 'place', 'memory', 'registers'), q, rec) if x != y))
+        return True
+
+    def hit(n, m):
+        pc = m.reg('pc')
+        if pc in tramp:
+            pc = tramp[pc] + 3
+            m.reg('pc', pc)
+            count[1] += 1
+        if pc in targets:
+            sp = m.reg('sp')
+            back = m.peekw(sp) - 3
+            count[0] += back in calls
+            if claim is not None and back in calls:
+                m.poke(sp, other[back] & 255, other[back] >> 8)
+        if pc in exits or pc - 3 in calls:
+            sp, v = m.reg('sp'), m.view()
+            v[(sp - np.arange(1, 257)) & 0xFFFF] = 0     # the dead stack
+            if record((n, pc, zlib.crc32(v[0x4000:]), tuple(m.reg(x) for x in keep) + (sp,))):
+                return True
+            passes[pc] = passes.get(pc, 0) + 1
+            for x in (claim or {}).get(pc, ()):
+                if x in FLAGS:
+                    m.reg('f', m.reg('f') ^ FLAGS[x])
+                else:
+                    m.reg(x, m.reg(x) ^ 0xD7 if x in ('f', '^f') else (m.reg(x) * 7 + 0x5B + passes[pc]) & 255)
+        return False
+
+    def each(n, m):
+        return n % 2 == 0 and record((n, 0, zlib.crc32(m.scr()), ()))
+    _, _, e = sim.walk(r, set(exits) | targets | set(tramp) | {a + 3 for a in calls}, hit, each=each)
+    if e and diff[0] is None:
+        diff[0] = e
+    if plain is not None and diff[0] is None and len(out) != len(plain):
+        diff[0] = '%d records, plain %d' % (len(out), len(plain))
+    return out, diff[0], count, passes, e
+
+
+def step_exits(d, plant):
+    """The registers and flags claimed unused behind a hook are unused, and a displaced CALL's routine does not use its return address."""
+    c_ = d.conf
+    ex = {a: [y for x in s.lower().split() for y in SPLIT.get(x, [x])] for a, s in c_.EXITS.items()}
+    if not ex and not c_.HOOKS:
+        return cannot(d, 'exits', 'the design has no unused_behind and no hooks')
+    m0, calls = sim.openstart(d.recs[0]), {}
+    for a in c_.HOOKS:
+        if m0.peek(a) == 0xCD or m0.peek(a) & 0xC7 == 0xC4:
+            calls[a] = m0.peekw(a + 1)
+    if plant:
+        ex, calls = {a: ALL[:12] for a in ex or [min(c_.HOOKS) + 3]}, {}
+    always = {'f' if x in FLAGS else x for v in ex.values() for x in v}
+    bad, note, passes = [], [], 0
+    for r in d.recs:
+        name = os.path.basename(r)
+        flat, _, _, seen, e = exits_run(d, r, ex, {}, None, None, always)
+        passes += sum(seen.values())
+        never = [a for a in ex if not seen.get(a)]
+        if never:
+            note.append('%s: places never passed: %s' % (name, ', '.join(map(hx, never))))
+        if e:
+            bad.append('%s plain run: %s' % (name, e))
+            continue
+        df = exits_run(d, r, ex, {}, ex, flat, always)[1] if ex else None
+        if df:
+            named = []
+            for a, v in ex.items():
+                plain = exits_run(d, r, {a: v}, {}, None, None, always)[0]
+                named += ['%s at %s is read' % (x, hx(a)) for x in v if exits_run(d, r, {a: v}, {}, {a: [x]}, plain, always)[1]]
+            why = ', '.join(named) or 'differs only with several changed together'
+            alt = always | {x[1:] if x[0] == '^' else '^' + x for x in always if x.lstrip('^') in list('afbcdehl')}
+            if alt != always and not exits_run(d, r, ex, {}, ex, exits_run(d, r, ex, {}, None, None, alt)[0], alt)[1]:
+                why += ('; nothing differs when the other set\'s names are left out too: after an EXX or EX AF,AF\' a claimed value goes on '
+                        'under the shadow name (^b), so claim that at the later places as well')
+            bad.append('%s: %s (%s)' % (name, why, df))
+        for a, t in calls.items():
+            plain = exits_run(d, r, {}, {a: t}, None, None, always)[0]
+            _, df, count, _, _ = exits_run(d, r, {}, {a: t}, {}, plain, always)
+            if not count[0]:
+                note.append('CALL at %s never ran' % hx(a))
+            elif df:
+                bad.append('the CALL at %s: routine %s uses its return address (%s; %d calls)' % (hx(a), hx(t), df, count[0]))
+            else:
+                note.append('CALL %s -> %s: %d calls, return address not used' % (hx(a), hx(t), count[0]))
+    if plant:
+        return planted(d, 'exits', bad, 'all main registers claimed unused at %s -> %s' % (', '.join(map(hx, ex)), '; '.join(bad)[:400]))
+    d.detail('exits', bad, note)
+    text = '%d places, %d passes, claimed unused: %s; %d displaced CALLs' % (len(ex), passes, ' | '.join('%s %s' % (hx(a), ' '.join(v)) for a, v in ex.items()) or '-', len(calls))
+    if bad:
+        return d.say(False, 'exits', text + ' -> ' + '; '.join(bad))
+    if any('never' in x for x in note):
+        return cannot(d, 'exits', '; '.join(note))
+    if not ex:
+        return cannot(d, 'exits', text + ': no register was looked at; fill in "unused_behind"')
+    return d.say(True, 'exits', text + ': nothing changed' + ('; ' + '; '.join(note) if note else ''))
+
+
+def measured(d, q):
+    """{key: [(wanted, (T, R), where)]} of one drawer: first instruction up to and with its RET, calls with an interrupt inside left out"""
+    got, a = collections.defaultdict(list), q['entry']
+    for r in d.recs:
+        live = [None]
+
+        def hit(n, m, live=live):
+            pc, sp = m.reg('pc'), m.reg('sp')
+            if live[0] and (pc, sp) == live[0][:2]:
+                _, _, f0, t0, key, want, n0 = live[0]
+                sim.stop_at(pc, pc == a)
+                live[0] = None
+                if n == n0:
+                    got[key].append((want, (None if want[0] is None else sim.T(m) - t0, m.fetchno() - f0), 'frame %d' % n))
+            if pc == a and not live[0]:
+                back = m.peekw(sp)
+                sim.stop_at(back)
+                live[0] = (back, sp + 2 & 0xFFFF, m.fetchno(), sim.T(m), q['key'](m), q['want'](m), n)
+        sim.walk(r, [a], hit)
+    for i, setup in enumerate(q.get('force', [])):
+        m = sim.openstart(d.recs[0])
+        setup(m)
+        key, want, t0, f0 = q['key'](m), q['want'](m), sim.T(m), m.fetchno()
+        if m.call(a):
+            got[key].append((want, (None if want[0] is None else sim.T(m) - t0, m.fetchno() - f0), 'forced %d' % i))
+    return got
+
+
+def step_rcount(d, plant):
+    """T-states and opcode fetches (the R register) of each drawer are what the design's formula says."""
+    if not d.conf.DRAWERS:
+        return cannot(d, 'rcount', 'the design has no drawers (no formula to test)')
+    out, bad, never = [], [], []
+    for q in d.conf.DRAWERS:
+        if plant:
+            q = dict(q, want=lambda m, w=q['want']: (w(m)[0], w(m)[1] + 1))
+        got = measured(d, q)
+        for key, v in sorted(got.items()):
+            wrong = [x for x in v if x[0] != x[1]]
+            d.detail('rcount', q['name'], key, len(v), 'wrong', len(wrong), wrong[:4])
+            out.append('%s %s: %d calls' % (q['name'], key, len(v)))
+            if wrong:
+                bad.append('%s %s: %d of %d wrong, e.g. %s want T,R %s got %s' % (q['name'], key, len(wrong), len(v), wrong[0][2], *wrong[0][:2]))
+        never += ['%s %s' % (q['name'], k) for k in q.get('must', []) if k not in got]
+        if not q.get('must'):
+            never.append("%s: no 'must' list of widths and buffer ends" % q['name'])
+    if plant:
+        return planted(d, 'rcount', bad, 'every formula given one R too many -> ' + '; '.join(bad[:3]))
+    if bad:
+        return d.say(False, 'rcount', '; '.join(bad[:5]) + (' | never measured: ' + ', '.join(never) if never else ''))
+    if never:
+        return cannot(d, 'rcount', 'never measured: %s (measured and right: %s)' % (', '.join(never), ', '.join(out) or 'nothing'))
+    return d.say(True, 'rcount', ', '.join(out) + ': all as the formula')
+
+
+# --- keys the recording does not hold -------------------------------------------------------------------------------------------------
+def states(rec, k):
+    total = len(sim.recframes(rec))
+    marks = [int(total * (i + .6) / k) for i in range(k)]
+    got = sim.replay(rec, marks=marks)[1]
+    out = [got[f] for f in marks if f in got]
+    for m in out:
+        m.keys()
+    return out
+
+
+def step_keys(d, plant):
+    """Every key alone and every half row together from states in play, then no key for a while: no unexplained picture; new code is listed."""
+    if not hasattr(d.conf, 'in_play'):
+        return cannot(d, 'keys', 'the design has no "in_play"')
+    ran = np.any([d.cover(r)[0].ex > 0 for r in d.recs], axis=0)
+    start = [m for m in states(d.recs[0], 24) if d.conf.in_play(m)][::4][:STATES]
+    if not start:
+        return cannot(d, 'keys', 'no state in play: "in_play" is never true at 24 moments of the recording')
+    held = [[k] for ks in sim.ROWS.values() for k in ks] + list(sim.ROWS.values()) + [[k] for k in sim.KEMPSTON]
+    new, count = collections.defaultdict(set), collections.Counter()
+
+    def one(m, ks, frames):
+        k, c, m = d.conf.check(Fault()), sim.Cov(), m.copy()
+        sim.play(m, frames, d.conf.stops(), k.hit, keys=lambda f: ks if 5 <= f < 17 else [], each=getattr(k, 'frame', None), c=c)
+        un = sum(x[-1] for x in k.notes if x[0] >= 8 and isinstance(x[-1], int) and x[-1] > 0)       # before frame 8 it may stand inside a copy
+        count.update(un=un if k.S['un'] else 0, p=k.S['p'])
+        if un and k.S['un']:
+            d.detail('keys', 'UNEXPLAINED', ks, k.notes[:5])
+        q = np.nonzero((c.ex > 0) & ~ran)[0].tolist()
+        if q:
+            new[' '.join(ks) or 'nothing'].update(q)
+        return m
+    for m in start:
+        for ks in held:
+            one(m, ks, HELD)
+    ends = [one(m, [], d.conf.TIMER) for m in start]
+    d.sheet([d.img(m.scr()) for m in ends], 3, 'timer.png', ['no key, %d frames' % d.conf.TIMER] * len(ends))
+    d.detail('keys', {k: [hx(sim.cpu(x)) for x in sorted(v)][:12] for k, v in new.items()})
+    return d.say(not count['un'], 'keys', '%d states x %d keys and rows, then %d frames without a key: %d pictures, %d unexplained; code no recording ran: %s' % (
+        len(start), len(held), d.conf.TIMER, count['p'], count['un'],
+        '; '.join('%s %d bytes from %s' % (k, len(v), hx(sim.cpu(min(v)))) for k, v in sorted(new.items(), key=lambda q: -len(q[1]))[:8]) or 'none'))
+
+
+# --- pictures and colours -------------------------------------------------------------------------------------------------------------
+OFFERED = [('dark white', (182, 182, 182)), ('bright white', (255, 255, 255)), ('yellow', (255, 255, 0)), ('orange', (255, 146, 0)),
+           ('bright cyan', (0, 255, 255)), ('bright green', (0, 255, 0)), ('red', (255, 0, 0)), ('bright magenta', (255, 0, 255))]
+NEAR = 20.                                               # CIE Lab distance under which two colours are hard to tell apart
+
+
+def lab(c):
+    c = np.asarray(c, float) / 255
+    c = np.where(c > .04045, ((c + .055) / 1.055) ** 2.4, c / 12.92)
+    x = c @ np.array([[.4124, .2126, .0193], [.3576, .7152, .1192], [.1805, .0722, .9505]]) / np.array([.9505, 1, 1.089])
+    f = np.where(x > .008856, np.cbrt(x), 7.787 * x + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def grown(m, four=False):
+    """m and the dots beside it: all eight, or the four up, down, left and right"""
+    p = np.pad(m, 1)
+    v = p | np.roll(p, 1, 0) | np.roll(p, -1, 0)
+    h = p if four else v
+    return (v | np.roll(h, 1, 1) | np.roll(h, -1, 1))[1:-1, 1:-1]
+
+
+def filled(m):
+    """m and every hole the outside cannot reach"""
+    p = np.pad(m, 1)
+    out = np.zeros_like(p)
+    out[0] = out[-1] = out[:, 0] = out[:, -1] = True
+    while True:
+        q = grown(out, True) & ~p
+        if (q == out).all():
+            return ~out[1:-1, 1:-1]
+        out = q
+
+
+def unseen(P):
+    """Share of the two dots round the player (marker (1, 2, 3)) that each colour on offer is too near to"""
+    H = (P == (1, 2, 3)).all(2)
+    ys, xs = np.nonzero(H)
+    Q = P[max(0, ys.min() - 6):ys.max() + 7, max(0, xs.min() - 6):xs.max() + 7].copy()
+    H = (Q == (1, 2, 3)).all(2)
+    S = filled(H | grown(H, True) & (Q == 0).all(2))
+    Q[Q == 215] = 182                                    # the Next's dark colours
+    c = lab(Q[grown(grown(S)) & ~S])
+    return (np.sqrt(((c[:, None] - lab([v for _, v in OFFERED])[None]) ** 2).sum(2)) < NEAR).mean(0) if len(c) else np.zeros(len(OFFERED))
+
+
+def called(a):
+    return ('bright ' if a & 64 else '') + COLOURS[a & 7]
+
+
+def step_colour(d, plant):
+    """The colours the original shows the player in, the scenery's beside it, and how often each colour on offer is hard to see."""
+    if not d.conf.window and not {'own_colour', 'pictures'} <= set(vars(d.conf)):
+        return cannot(d, 'colour', 'no data "proof", and no own_colour() and pictures() in the model file: NOT measured')
+    own, rest = d.conf.own_colour()
+    total = sum(own.values())
+    if not total:
+        return cannot(d, 'colour', 'the player was never seen')
+    pics = [P for _, P in d.conf.pictures() if (P == (1, 2, 3)).all(2).sum() >= 20]
+    if not pics:
+        return cannot(d, 'colour', 'no picture with 20 dots of the player')
+    r = np.array([unseen(P) for P in pics])
+
+    def words(c):
+        n = collections.Counter()
+        for a, v in c.items():
+            n[called(a)] += v
+        return ', '.join('%s %.0f%%' % (k, 100 * v / sum(c.values())) for k, v in n.most_common(3))
+    same = {called(a) for a, x in own.items() if x > .02 * total} <= {called(a) for a in rest}
+    worst = pics[int(np.argmax(r[:, 0]))].copy()
+    worst[(worst == (1, 2, 3)).all(2)] = OFFERED[0][1]
+    d.sheet([Image.fromarray(worst)], 1, 'colour.png', ['worst case in dark white'], 3)
+    return d.say(True, 'colour', 'the original shows the player in: %s; the scenery beside it: %s -> %s; hard to see in %d pictures: ' % (
+        words(own), words(rest), 'no colour of its own' if same else 'ITS OWN COLOUR: keep it', len(r))
+        + ', '.join('%s %.0f%%' % (c, 100 * q) for (c, _), q in zip(OFFERED, (r >= 1 / 3).mean(0))))
+
+
+def step_kinds(d, plant):
+    """Each kind's own colour (nearly all its lit dots in one the scenery has not) is the one the design gives it."""
+    if not d.conf.window and 'kind_colours' not in vars(d.conf):
+        return cannot(d, 'kinds', 'no data "proof" and no kind_colours() in the model file: NOT measured')
+    per, ground = d.conf.kind_colours()
+    if not per:
+        return cannot(d, 'kinds', 'no figure was seen')
+    common, own, wrong = ground.most_common(1)[0][0] if ground else None, [], []
+    given = {f.kind: f.colour for f in d.conf.figures}
+    for k, c in sorted(per.items()):
+        total = sum(c.values())
+        a, n = c.most_common(1)[0]
+        d.detail('kinds', k, total, [(hex(q), round(100 * v / total)) for q, v in c.most_common(3)])
+        if a != common and n >= .9 * total:
+            own.append('%s: %s (%d %%)' % (k, COLOURS[a & 7], 100 * n // total))
+            if k in given and given[k] & 7 != a & 7:
+                wrong.append('%s is %s in the original, %s in the design' % (k, COLOURS[a & 7], COLOURS[given[k] & 7]))
+    text = '%d kinds; a colour of their own (the design must give them this one): %s' % (len(per), ', '.join(own) or 'none')
+    return d.say(not wrong, 'kinds', text + (' -> ' + '; '.join(wrong) if wrong else ''))
+
+
+def step_sheet(d, plant):
+    """Every picture with its name and colour, to be looked at."""
+    it, ims, labels = d.conf.identities(), [], []
+    if not it:
+        return cannot(d, 'sheet', 'the design has no figures')
+    empty = []
+    for label, ink, body, col, *_ in it:
+        P = np.zeros(ink.shape + (3,), np.uint8) + np.array([70, 70, 110], np.uint8)
+        P[np.asarray(body, bool)] = 0
+        P[np.asarray(ink) == 1] = d.palette[col]
+        ims.append(Image.fromarray(np.kron(P, np.ones((4, 4, 1), np.uint8))))
+        labels.append(label)
+        if not (np.asarray(ink) == 1).any():
+            empty.append(label)
+    d.sheet(ims, 8, 'identity.png', labels, least=150)
+    if empty:
+        return cannot(d, 'sheet', '%d pictures; no lit dot in %s: a wrong address or format, or made in play -> identity.png' % (len(it), short(empty, 6)))
+    return d.say(True, 'sheet', '%d pictures -> identity.png (LOOK at it)' % len(it))
+
+
+def step_paint(d, plant):
+    """Room for the paint margin: 1 dot round every picture must fit the 128 sprites at once; and the palettes the figures take."""
+    it, had, colours, plain, wide, most = d.conf.identities(), set(), set(), 0, 0, 0
+    if not it:
+        return cannot(d, 'paint', 'the design has no figures')
+    for label, ink, body, col, *_ in it:
+        ink = np.asarray(ink) == 1
+        dots = {(int(x), int(y)) for y, x in np.argwhere(np.asarray(body, bool) | ink)}
+        if not dots:
+            continue
+        colours.add(col)
+        q = ink.tobytes() + np.asarray(body, bool).tobytes()
+        if q in had:
+            continue
+        had.add(q)
+        a, b = tiles(np.asarray(body, bool) | ink)
+        plain, wide, most = plain + a, wide + b, max(most, b)
+        d.detail('paint', '%-40s tiles %d, with the margin %d' % (label, a, b))
+    at_once = d.conf.MOST_FIGURES * most
+    text = '%d different pictures: %d patterns of 16 x 16 without a margin, %d with 1 dot all round (128 fit at once; more: upload in play), at most %d a picture' % (
+        len(had), plain, wide, most)
+    pal = '; %d figure palettes of 16, each body + inside + outline, 12 entries free' % len(colours)
+    said = d.conf.SPRITES
+    if said and 'layer2' in said:
+        return d.say(True, 'paint', text + '; no sprites (declared, not proved): ' + said['layer2'])
+    if said:
+        w, h = said['grid']
+        return d.say(w * h <= 128, 'paint', text + '; all figures composed into a grid of %d x %d squares, %d sprites at once (declared, not proved)' % (w, h, w * h) + pal)
+    if not at_once:
+        return cannot(d, 'paint', text + '; no most_figures: sprites at once unknown')
+    if at_once <= 128:
+        return d.say(True, 'paint', text + ', %d sprites at once' % at_once + pal)
+    bound = ', at most %d x %d = %d sprites at once by the bound, over 128' % (d.conf.MOST_FIGURES, most, at_once)
+    got = getattr(d, 'sprites', None)
+    if not got:
+        return cannot(d, 'paint', text + bound + '; not measured: run the step proof with it (--steps proof,paint). A "model" check reports each picture by '
+                      'self.sprites.add, docs/DESIGN_CHECK.md')
+    n, frame, rec, proven = got
+    text += bound + '; measured in the replay: %d at most, at %s frame %d (holds only for what the recording reaches)' % (n, rec, frame)
+    if n <= 128 and not proven:
+        return cannot(d, 'paint', text + '; the step proof is not OK, so the measure is not trusted')
+    return d.say(n <= 128, 'paint', text + pal)

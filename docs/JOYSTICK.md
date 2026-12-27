@@ -4,6 +4,22 @@ A game with fixed keys and no Kempston read ignores a joystick in the Next's def
 joystick 1 press the game's keys. It is off by default: the default build is unchanged, and the build with the option
 is an NXC toggle (same length and layout; only the stub's bank differs).
 
+## A new game gets it by itself (`nexclash/joyauto.py`)
+
+- The survey writes `## Joystick` into survey.md: does the game read port 0x1F (also behind a menu choice), which menu
+  words it has (Sinclair, Cursor, define keys), and the route. `python -m nexclash.joyauto look SNAPSHOT --notes FILE`.
+- At packaging, a game not in `docs/joystick_before.json` (released games) gets the option, off by default, when its
+  fixed keys are known by words (`- Controls: KEY function, ...`, or a controls record made from such a line) and it
+  has no Kempston. No engine line. The NXC text tells it as a new feature. Keys the machine player only measured are
+  not taken (a scrolling game reads reversed). A released game asks with `- Joystick build: shared`.
+- Route: a fixed mode when the keys are its layout, else `keys:`, which waits for a test on a real Next (`KEYS_PROVEN`): until
+  then only a game with its own `- Joystick: keys:...` line gets it. The build differs only in the start-up stub.
+- `- Joystick: none: why` stops it; any `- Joystick:` route line decides it. The patch route needs one more line:
+  `- Joystick sites: [bankN:]ADDR[:fire|all],...; org ADDR; ram ADDR` (no engine change; prove it with `trial`).
+- `runner.py precheck` warns when a new game with fixed keys has no option and no reason. Never a failure.
+- Detection is a lead: compressed text hides a menu's words, and a read through `IN r,(C)` with C set elsewhere is
+  seen only by the port log. No emulator here shows the `keys:` mode (OverSpec 1F port and the fixed modes only).
+
 ## NXC options a build can offer
 
 | Option | Module | Menu line | Default |
@@ -80,6 +96,8 @@ reset. A .nex has no exit, so the user's mode is not restored. After a reset, Ne
 settings (unproved).
 
 ## Tests
+
+`python -m nexclash.joyauto` covers the part above on made-up data.
 
 `python -m nexclash.joystick` (in `selftest.py --tools-ci`) runs on made-up games only:
 

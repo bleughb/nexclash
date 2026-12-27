@@ -156,7 +156,8 @@ figure (start keys needed), or on an exception in the toolkit or the engine with
 B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
 keys (`SPACE then ENTER`, `K:FIRE then 0` for Kempston fire, or `5-9:ENTER; 40-47:ENTER`) the `- Pace pass:` address (0xA432
 or A432) must run often on the original, and later on the build. A missing line or a failed dry run is a FAIL with its reason
-(fix the notes; no attempt, no park); a key the emulator meter cannot press is refused there too (one key table, `SYM` / `CAPS` included); `--start`, `--keys`, `--pass` try other values. `- Pace keys: K:LEFT, K:FIRE` (these when absent) are the held keys of every step, the emulator meter's too: it holds all of them until the first pass, then one at a time. After the verify runs, FOLDER/out gets
+(fix the notes; no attempt, no park); a key the emulator meter cannot press is refused there too (one key table, `SYM` / `CAPS` included); `--start`, `--keys`, `--pass` try other values. `- Pace keys: K:LEFT, K:FIRE` are the held keys of every step, the emulator meter's too: it holds all of them until the first pass, then one at a time.
+With a person's recording and a `Pace pass`, a missing `Pace start` / `Pace keys` comes from it (`nexclash/recorded.py`; the output says so; a press seen only by a read of several half-rows gives no start keys). The notes' lines win. The emulator meter then also plays the recording's keys at the same passes (busiest stretch included, while the original follows the recording) and the lower of the two figures counts; the look takes its moments along that route, else with the held keys, and says which. After the verify runs, FOLDER/out gets
 their build (this checkout's, checked against the record's MD5s; a build made with `--nex` gives `*_sprites.nex`): the pace and
 the look never use an older build. The plain build (or the original snapshot) and the sprite build run with the same keys
 (the pace start and held keys, not the recording) in the toolkit's simulator (its pace window starts at the original's first hooked pass, at most 9,000 frames in); four moments are compared, the sprite build's taken when it has run the pass
@@ -168,7 +169,14 @@ original, keyed to the `Pace pass` probe (none: its detector), over the whole ru
 of it below 0.96 beside a good whole run may only mean that the two runs drifted into different games: B2 stops, not counted, until the
 notes explain it, `- Pace third: quiet 0.8707: drift: <update or frame, what differs there>`, or `slow: <where>`: then it counts as the pace. Two runs
 in different games (over the run or a third of it, over a frame an update more than the hooks take while the simulator gives 0.96 or more, or a beeper only one run plays) are no measurement, whatever the figure:
-B2 stops, no attempt, no park and no pass, until a maintainer decides for that build (`- Pace drift decided:`); no words excuse a whole run that did not drift. The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
+B2 stops, no attempt, no park and no pass, until a maintainer decides for that build (`- Pace drift decided:`); no words excuse a whole run that did not drift.
+A game with random numbers, or a pass that also runs before the figure's first step: `- Pace state: 0x8496, 0x8497` names bytes that follow play (the player's or a
+chaser's place). The meter then counts from their first change, compares only while they are equal in both runs and adds other keys' runs; too little of that is not measured.
+Passes of a title or menu before the last start key are never counted. The simulator's figure alone under 1.15 is no pass in bulk mode (it has been 18 % off): the emulator must
+measure. Another loop with its own HALT that the recording ran and that draws through a hook (a talking scene) is named and needs `- Pace loop: 0xHALT: 0.9871 <how>` or
+`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). Give the passes with figures on show: an average with the empty ones hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
+(all 128K games, contended pages): 1,106 lines on the replay, 1,333 to 1,347 on the machine (Laser Squad): size it with
+`python -m nexclash.pacerun ORIGINAL.z80 --time 0xROUTINE --start KEYS` (T with and without waits, 48K and 128K). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
 Helpers that share one emulator set `$NEXCLASH_JNEXT_LOCK` to one lock file (for example `/srv/bulk/JNEXT.lock`): every JNext
 launch takes it just before the emulator starts and gives it back when the emulator exits, so a verify that never starts the
@@ -209,7 +217,7 @@ where the build keeps its figures there, against another moment of the room or p
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
-a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first.
+a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first. Where item e would fail, it also runs with its R register turned: a control run whose figures stand where the build's do judges the moment; in a game whose figures go by its timing, a moment with the two pictures in different states is "not comparable" for e (never a pass), and a sprite that stands through two moments still fails.
 Each moment is aligned by game progress (the `Pace pass` count, then the nearest screen within a 20th of the frames; without
 passes, the nearest screen either side of the frame) and a `LOOK ALIGN` line says how. A moment whose build picture still shows
 another room is "not comparable" (only the build's own checks there); with no comparable moment the look is not comparable: not a
@@ -349,7 +357,7 @@ that play goes on and the figures show, and counts the same game updates in both
     python tools/playtest.py BUILD.nex --plain PLAIN.nex --start "150:space 220:1"  (starts and plays? OverSpec, $NEXCLASH_OVERSPEC; no JNext or CSpect needed)
     python tools/speedtest.py --report --out DIR                                  (the results so far, slowest first)
 
-The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else the start of a recording, else common
+The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else a recording, else common
 ones. Only updates in which both runs show the same moment count, less the last stretch before they part; where a clock-driven random number
 makes them drift apart, up to six runs with other keys are added together. The address counted must run once per game loop: one that comes in
 bursts (once per figure) is changed for one that does not, or refused. A stretch in which the runs differ by more than the hooks can cost is another event,

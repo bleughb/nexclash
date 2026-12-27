@@ -1721,6 +1721,12 @@ def dispatch_planted_check():
 
 
 
+def shared_name_rules(sources=None, own=None):
+    """hooklib.shared_names() as `--rules` lines: it takes seconds, so not only inside the tool checks of an upload."""
+    from nexclash import hooklib
+    return ['nexclash/' + x for x in hooklib.shared_names(sources, own)]
+
+
 def dependency_rule_check():
     """The dependency rule of records.py: no record depends on the launcher or on a development-only module (a change
     to record / survey / scan / ... code never makes a game due); the build core and the engine table are dependencies
@@ -1771,6 +1777,11 @@ def dependency_rule_check():
     line, ab = sites.audit_open_check()          # the audits' known offenders (docs/audit_open.json): shrink-only
     print(line)
     bad += ab + sites._t_audit_open_rules()
+    bad += shared_name_rules()
+    planted = {'g': 'from . import hooklib\n\n\nclass Model(hooklib.NextModel):\n    rom = 1\n'}
+    got = shared_name_rules(planted, {'rom'})
+    if len(got) != 1 or not got[0].startswith('nexclash/g.py'):
+        bad.append('planted: a model with the shared model\'s own name was not reported: %s' % got)
     return bad
 
 
@@ -1895,9 +1906,9 @@ def tools_check(src, ci=False):
     workflow = side.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
     from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk, simrun as _sr
-    from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, cleanscenery as _cs, cleanedges as _ce, gauntlet_art as _ga
+    from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, cleanscenery as _cs, cleanedges as _ce, designcheck as _dc, gauntlet_art as _ga
     ci_skipped.clear()
-    bad = R.selfcheck() + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    bad = R.selfcheck() + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + _dc.selfcheck() + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     sc = side.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
     pp = side.run([sys.executable, os.path.join(HERE, 'tools', 'prepush.py'), '--selfcheck'])   # the CI workflow parser + skip rules
@@ -2085,6 +2096,12 @@ def tools_check(src, ci=False):
           '50 Hz in one write, a QAOP patch passes joystick to keys with R and flags kept; wrong bit, missing site, R off '
           'and a wrong mode are caught%s' % ('OK' if not jyb else 'FAIL', '' if not jyb else ' (%s)' % jyb[:3]))
     bad = list(bad) + jyb
+    from nexclash import joyauto as _joyauto
+    jab = side.call(_joyauto.selfcheck)
+    print('%-4s tools: joystick for new games on made-up data: Kempston reads and menu words found, the route from the '
+          'keys, the option made from a finished .nex, released games left alone, the pre-check notice; look-alike bytes, '
+          'half a pair of keys and measured-only keys are not taken%s' % ('OK' if not jab else 'FAIL', '' if not jab else ' (%s)' % jab[:3]))
+    bad = list(bad) + jab
     from nexclash import survey as _survey
     hb = side.call(_survey.selfcheck)
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '
@@ -2329,6 +2346,14 @@ def tools_check(src, ci=False):
             hbad = ci_known_open(hbad)
         print('%-4s tools: %s%s' % ('OK' if not hbad else 'FAIL', name, '' if not hbad else ' (%s)' % str(hbad)[:200]))
         cbad += len(hbad)
+    from nexclash import steady                 # the option "No busy-scene slowdown" (asm/lib/hlib_steady.asm)
+    for name, sbad in steady.selfcheck():
+        print('%-4s tools: %s%s' % ('OK' if not sbad else 'FAIL', name, '' if not sbad else ' (%s)' % str(sbad)[:200]))
+        cbad += len(sbad)
+    from nexclash import recorded               # the player's keys from a recording (made-up replay)
+    rbad = recorded.selfcheck()
+    print('%-4s tools: recorded keys%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:200]))
+    cbad += len(rbad)
     from nexclash import glidecheck             # the shared smooth scrolling (asm/lib/glide.asm)
     for name, gbad in glidecheck.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not gbad else 'FAIL', name, '' if not gbad else ' (%s)' % str(gbad)[:200]))

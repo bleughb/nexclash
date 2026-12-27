@@ -833,7 +833,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     rom = sysrom if sysrom is not None else rom48()
     others = system_roms()                     # NextZXOS's ROMs 0-2 when the 64K file is given
     st = {'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 2 * entry_bank, 2 * entry_bank + 1], 'nr': {0x8C: 0, 0x08: 0, **(nr or {})}, 'p7ffd': 0x00, 'p1ffd': 0,
-          'alt': [bytearray(16384), bytearray(16384)], 'bad': [], 'sel': 0, 'ports': {}, 'nrlog': [], 'on_lost': None, 'l2_over': 0}
+          'alt': [bytearray(16384), bytearray(16384)], 'bad': [], 'sel': 0, 'ports': {}, 'nrlog': [], 'on_lost': None, 'l2_over': 0, 'l2_map': 0, 'l2_bank': 0}
 
     def page(n):
         pg = pages.get(n)                  # not setdefault: it built an 8K default on every access (Codex P2)
@@ -865,6 +865,12 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
             return page(m)[a & 0x1FFF]
 
         def __setitem__(s, a, v):
+            if st['l2_over'] and a < (0xC000 if st['l2_map'] >= 0xC0 else 0x4000):     # Layer 2 goes before RAM and ROM alike
+                over = st['l2_map']
+                first = st['nr'].get(0x13, 11) if over & 8 else st['nr'].get(0x12, 8)
+                third = a >> 14 if over >= 0xC0 else over >> 6
+                page(2 * (first + st['l2_bank'] + third) + (a >> 13 & 1))[a & 0x1FFF] = v
+                return
             m = st['mmu'][a >> 13]
             if m == 0xFF:
                 if st['nr'][0x8C] & 0xC0 == 0xC0:
@@ -992,8 +998,11 @@ class NextPorts:
     def write_port(self, regs, port, value, *x):
         st = self.st
         st['ports'][port] = value              # last value written to each port (e.g. 0x123B)
-        if port == 0x123B and not value & 0x10:                 # bit 4: the bank offset, the switches keep their state
-            st['l2_over'] = value & 1          # Layer 2 write-over: a write to 0x0000-0x3FFF goes to Layer 2, not to the ROM
+        if port == 0x123B and value & 0x10:                     # bit 4: the bank offset, the switches keep their state
+            st['l2_bank'] = value & 7
+        elif port == 0x123B:
+            st['l2_map'] = value               # bits 7-6: which 16K (3: all 48K, 0x0000-0xBFFF), bit 3: the shadow picture's
+            st['l2_over'] = value & 1          # Layer 2 write-over: a write there goes to Layer 2, not to the RAM or ROM
         if port == 0x243B:
             st['sel'] = value
         elif port == 0x253B:
@@ -1340,6 +1349,21 @@ def selfcheck():
             finally:
                 NextPorts.write_port = port
                 os.remove(nex3)
+        # Layer 2 write-over lies before RAM in slot 0 too (Enigma Force: its writes landed in the hook page): first 16K, bank offset 1,
+        # second 16K, all 48K, off
+        code4 = bytes.fromhex('ED91501E' '013B12' '3E01ED79' '3EA5320100' '3E11ED79' '3E5A320200' '3E41ED79' '3E3C320320' '3EC1ED79'
+                              '3E77320180' '3E00ED79' '3E99320400')
+        fd, nex4 = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, bytes(hdr) + code4.ljust(16384, b'\0'))
+        os.close(fd)
+        try:
+            pg = boot(nex4, 0xC000 + len(code4), limit=100)['pages']
+            got = [pg.get(n, bytes(8192))[a] for n, a in ((16, 1), (18, 2), (21, 3), (22, 1), (30, 4))]
+            left = [pg.get(n, bytes(8192))[a] for n, a in ((30, 1), (30, 2), (4, 1))]
+            if got != [0xA5, 0x5A, 0x3C, 0x77, 0x99] or any(left):
+                bad.append('boot: Layer 2 write-over: %r in its pages, %r left in RAM' % (got, left))
+        finally:
+            os.remove(nex4)
         r = rom_paths([nex], [nex + '.rzx'])                 # no start-up tail: reported, nothing replayed
         if r[nex][0] != 'boot' or 'BOOT FAILED' not in r[nex][1][0]:
             bad.append('rom_paths: a .nex that does not boot was not reported (%s)' % (r[nex][:2],))

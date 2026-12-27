@@ -25,7 +25,7 @@ the notes' word, else unknown: never a guess from the key's name.
 Lines in games/<game>.md (bullet dash allowed; the last line of each wins):
     - Controls: Q up, A down, O left, P right, SPACE fire (tested in the simulator)
     - Controls start: SPACE then 1 (user 2026-12-22: "space, then 1 for the keyboard")
-No game's dependency (docs/records): changing this module re-verifies nothing.
+nexclash/joyauto reads the known keys with it at packaging, so it is a dependency of the builds.
 """
 import argparse
 import glob
@@ -351,7 +351,8 @@ def selfcheck():
         bad.append('controls: read-only keys %r' % c4['keys'])
     import shutil
     import tempfile
-    from .kb import controls_for                # kb add: a new entry gets them, an entry written before stays as it was
+    import importlib                              # not a plain import: kb is development-only and this module is used by a build
+    controls_for = importlib.import_module('nexclash.kb').controls_for   # kb add: a new entry gets them, an old one stays
     t = tempfile.mkdtemp(prefix='nexclash_controls_')
     try:
         os.makedirs(os.path.join(t, 'discover'))

@@ -138,10 +138,12 @@ def media(paths):
     return raw[0] if len(raw) == 1 else nxc.FileSet(raw, [nxc.kind_of_name(str(p)) for p in paths])
 
 
-def told_in(path, a, z80, say):
-    """nxcout.package's step: the patch file just made tells its game's new features, before its recipe is written."""
+def told_in(path, a, z80, say, more=()):
+    """nxcout.package's step: the patch file just made tells its game's new features, before its recipe is written.
+    more: features the shared code added itself (nexclash/joyauto), left out when a line of the notes says joystick."""
     slug = slug_of(z80, a)
     lines = features(notes_of(slug)) if slug else []
+    lines += [x for x in more if not any('joystick' in y.lower() for y in lines)]
     if not lines:
         return
     f = open(path, 'rb').read()

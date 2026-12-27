@@ -350,7 +350,7 @@ def qualified(p):
     return 'this run\'s checks ' in p.get(QUALIFY, '')
 
 
-NOT_SETS = ('sprites', 'plain', 'diag', 'debug', 'raw')
+NOT_SETS = ('sprites', 'plain', 'diag', 'debug', 'raw', 'joystick')
 
 
 def manifest(out, name, since=None):
@@ -760,11 +760,19 @@ def package(a):
         try:
             if maker is make:                   # a .z80 target: the manual-check skip as a toggle (add_manual_skip)
                 sites = add_manual_skip(z80, out, name, m, lines.append)
-                if sites:
-                    tgl, tskip = toggle_selection(m, sets)
-                    skip += tskip
         except (ValueError, OSError) as e:
             lines.append('NXC       : %s not offered - %s' % (_skip_menu(), e))
+        more = []
+        if maker is make:                       # a new game's fixed keys on a joystick (nexclash/joyauto)
+            from . import joyauto, newfeat
+            try:
+                slug = newfeat.slug_of(z80, a)
+                more = joyauto.add(z80, out, name, m, slug, newfeat.notes_of(slug) if slug else None, lines.append)
+            except (ValueError, OSError) as e:
+                lines.append('Joystick  : no option made - %s' % e)
+        if sites or more:
+            tgl, tskip = toggle_selection(m, sets)
+            skip += [x for x in tskip if x not in skip]
         try:
             from . import nxcr
             from pathlib import Path
@@ -780,7 +788,7 @@ def package(a):
                              for k, (f, _lg, _w, cs) in tgl.items()}, sites, lines.append):
                         raise ValueError(x)
                 from . import newfeat               # the notes' "- New feature:" lines, for every packager
-                newfeat.told_in(produced, a, z80, lines.append)
+                newfeat.told_in(produced, a, z80, lines.append, more)
                 destination = Path(out) / Path(produced).name
                 try:
                     patch_bytes = Path(produced).read_bytes()
