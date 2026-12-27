@@ -1,0 +1,135 @@
+{
+ "name": "enigma_force",
+ "game": "Enigma Force (128K)",
+ "doc": "enigma_force.md",
+ "engine": "enigma_force",
+ "reference": "enigma_force",
+ "inputs": {
+  "snapshot": {
+   "name": "enigma_force.z80",
+   "md5": "cc85a046552dca15dd9b3be4adcba629",
+   "path": "enigma_force/enigma_force.z80",
+   "note": "the recording's own start state, proved to hold the released game"
+  },
+  "recordings": [
+   {
+    "name": "enigma_force.rzx",
+    "md5": "197298213192f148fd817a827555eb6e",
+    "path": "enigma_force/enigma_force.rzx",
+    "role": "verify: one play from the menu to the ending (38261 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "enigma_force"
+ ],
+ "own_modules": [
+  "enigma_force"
+ ],
+ "data": [
+  "asm/enigma_force_hooks.asm",
+  "docs/profiles/enigma_force.json",
+  "docs/sites/enigma_force.json",
+  "docs/profiles/enigma_force_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "enigma_force.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the replay with registers and memory at every hooked place, screen and Layer 2 against a model of the original's own drawing order after every picture; unit cases through the game's own code; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "enigma_force.nex",
+   "md5": "eb6a7e5b6d4c82acdb89da78a41fb0eb"
+  },
+  "sprites": {
+   "file": "enigma_force_sprites.nex",
+   "md5": "5d9b189ade44e6436241dabe956d9fd7"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Enigma Force (128K)",
+  "engine_col": "enigma_force (enigma_force.md)",
+  "build": "enigma_force_sprites.nex (people and shots on Layer 2 over the room without them)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:enigma_force"
+ ],
+ "techniques": [
+  {
+   "application": "enigma_force.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "two Layer 2 pictures change places right behind the game's own copy",
+   "phases": []
+  },
+  {
+   "application": "enigma_force.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "hooks run at 28 MHz and give the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "enigma_force.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time the hooks win is waited out before the game goes on",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/enigma_force.md#pacing-measurement"
+   ],
+   "coverage": "every pass and copy of the replay, build against original",
+   "result": "see Pacing measurement"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/enigma_force.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording with every figure left out; every hooked place compared",
+   "result": "the game never reads its picture back"
+  },
+  "decision": "figures on Layer 2 over the room without them, in the game's own drawing order",
+  "next_experiment": "hardware: the figures show solid, each in his own colour, at the original speed"
+ },
+ "built_from": {
+  "sources": "b881d997faf23a67",
+  "outputs": {
+   "sprites": "5d9b189ade44e6436241dabe956d9fd7"
+  }
+ },
+ "results": [
+  {
+   "application": "enigma_force.figures",
+   "check": "screen and Layer 2 against the model after every picture, registers and memory at every hooked place",
+   "scope": "the recording",
+   "evidence": "games/enigma_force.md#results",
+   "status": "pass",
+   "build": "5d9b189a"
+  }
+ ]
+}
