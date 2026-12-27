@@ -166,5 +166,62 @@
   "date": "2026-12-28",
   "accepted": "jasons_gem",
   "via": "registered"
+ },
+ "speed": {
+  "build": "b23128d8bd3458cf75a1fa4b3662bd74",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check (simulator; emulator 1.0000)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "b23128d8bd3458cf75a1fa4b3662bd74",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: 1 figure(s) only crossed cells whose ink is their colour (first at frame 175 (40, 127)): one read from the cell would look the same",
+    "player-colour": "8 of 8 figures shown have it (dark white, the game's own), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "1 figure(s) only crossed cells whose ink is their colour (first at frame 175 (40, 127)): one read from the cell would look the same"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "b23128d8bd3458cf75a1fa4b3662bd74",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "e49a78179c97c34ac4fef37c55fc6fa0",
+     "seethrough": "b99a4671816a921d8f2114fb9d9fe6f4"
+    },
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
