@@ -115,14 +115,5 @@
   "decision": "figures as sprites over the kept pixels",
   "next_experiment": "hardware: the figures show solid over the mine at the game's speed"
  },
- "results": [
-  {
-   "check": "the sprite layer against the figures the XOR shows and Bob's masked draw at every hook",
-   "scope": "the recording",
-   "evidence": "games/bounty_bob_strikes_back.md#verify-b2",
-   "application": "bounty_bob_strikes_back.figures",
-   "status": "pass",
-   "build": "5601e386"
-  }
- ]
+ "results": []
 }
