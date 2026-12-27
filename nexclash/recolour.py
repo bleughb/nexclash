@@ -537,7 +537,8 @@ def selfcheck():
         bad.append('spliced a bank the .nex lacks')
     except ValueError:
         pass
-    return bad + figpaint.selfcheck()
+    from . import nxcrassets
+    return bad + figpaint.selfcheck() + nxcrassets.selfcheck()
 
 
 def _main(argv=None):

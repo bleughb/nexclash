@@ -28,6 +28,9 @@ REQUIRED, painting (older: paint_legacy.json; `NO_SPRITES = True`: `scenery_map`
 | `COLOURS`, `colour_identity(peek)` (+ `nex_peek` 128K) | map path (`recolour.build_colours_path`); its meaning |
 | `scenery_map(peek)` | attribute + tile map for a Layer 2 paint (`= scenerypaint.ula_map`) |
 
+The recipe's pictures (`nexclash/nxcrassets.py`) come from these two; an engine whose figures use other 16-colour blocks than
+the first also gives `figure_blocks(nex) -> {picture name or kind: block 0-15}`.
+
 OPTIONAL:
 
 | Name | Contract |
