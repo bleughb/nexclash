@@ -1,0 +1,334 @@
+{
+ "name": "hydrofool",
+ "game": "Hydrofool (128K)",
+ "doc": "hydrofool.md",
+ "engine": "hydrofool",
+ "reference": "hydrofool",
+ "inputs": {
+  "snapshot": {
+   "name": "hydrofool.z80",
+   "md5": "e2a775c6c56256c665c4ba1c03fb488a",
+   "path": "hydrofool/hydrofool.z80",
+   "note": "the recording's own start state, proved to hold the released game"
+  },
+  "recordings": [
+   {
+    "name": "hydrofool.rzx",
+    "md5": "e956e2f15d328ca6577c064671783be2",
+    "path": "hydrofool/hydrofool.rzx",
+    "role": "verify: one play from the menu to the ending, 100 percent, 202 rooms (359967 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "hydrofool"
+ ],
+ "own_modules": [
+  "hydrofool"
+ ],
+ "data": [
+  "asm/hydrofool_hooks.asm",
+  "docs/profiles/hydrofool.json",
+  "docs/sites/hydrofool.json",
+  "docs/profiles/hydrofool_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "hydrofool.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 40,
+  "note": "auto: the replay with registers, memory and time at the hooked places, screen and sprite layer against an independent model after every copy of the view; unit cases through the game's own code for every picture, scenes, copies, the dark and interrupts; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "hydrofool.nex",
+   "md5": "b3280595480d7a8ad4f1fc779c921158"
+  },
+  "sprites": {
+   "file": "hydrofool_sprites.nex",
+   "md5": "e8331b8a0a01aeb72864920395cab37e"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Hydrofool (128K)",
+  "engine_col": "hydrofool (hydrofool.md)",
+  "build": "hydrofool_sprites.nex (figures as sprites over the room without them)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:hydrofool"
+ ],
+ "techniques": [
+  {
+   "application": "hydrofool.figures",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "figures go into planes of their own at the game's plot; the sprites are made from them at the game's own copy",
+   "phases": []
+  },
+  {
+   "application": "hydrofool.scenery",
+   "id": "patch.scenery-edge-masks",
+   "revision": 1,
+   "target": "what the game plots after a figure cuts it",
+   "phases": []
+  },
+  {
+   "application": "hydrofool.speed",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the time the 28 MHz hooks win is waited out before each goes back",
+   "phases": []
+  },
+  {
+   "application": "hydrofool.random",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "every hook hands R back as the skipped original code leaves it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/hydrofool.md#pacing-measurement"
+   ],
+   "coverage": "the speed test: same keys, plain conversion against the sprite build",
+   "result": "see Pacing measurement"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/hydrofool.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording with every figure left out; every hooked place compared",
+   "result": "the game never reads its figures back"
+  },
+  "decision": "figures as sprites over the room without them",
+  "next_experiment": "hardware: the figures show solid, one colour a kind, at the original speed"
+ },
+ "results": [
+  {
+   "application": "hydrofool.figures",
+   "check": "screen and sprite layer against the model after every copy, registers and memory at the hooked places",
+   "scope": "the recording",
+   "evidence": "games/hydrofool.md#results",
+   "status": "pass",
+   "build": "e8331b8a"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/hydrofool_hooks.asm": "293630d44c33ed59",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/hydrofool.json": "0833ecf57d4648c4",
+   "docs/profiles/hydrofool_colours.json": "896252bfba97a5b4",
+   "docs/sites/hydrofool.json": "5e86356bd448e015",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/hydrofool.py": "177a8316333eda04",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "1108b6f10b4db6fe",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "a699bb4533d72457",
+   "proof": "4d36278339a910f0",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "365c1c47b1a08916"
+  },
+  "date": "2026-12-27",
+  "accepted": "hydrofool",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every copy of the view, the original's whole screen against the build's with the model's figures on it, dot for dot, and the sprites against the model; cells checked = the colour cells under the sprite figures",
+   "checked": 1256578,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the game colours no cell for a figure: a figure's dots are ink of the room's colour"
+  }
+ },
+ "speed": {
+  "build": "e8331b8a0a01aeb72864920395cab37e",
+  "pace": 1.0037,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "e8331b8a0a01aeb72864920395cab37e",
+   "date": "2026-12-27",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 481, (88, 110): look there)",
+    "sprite-colours-fixed": "look item f: 2 figure(s) only crossed cells whose ink is their colour (first at frame 776 (232, -1)): one read from the cell would look the same",
+    "player-colour": "4 of 15 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 2 of 9 figure(s), never read at any moment (first frame 781 (build frame 792) at (232, 0))",
+    "figure-holes-see-through": "look item h: the gaps of 5 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 781 (build frame 792) at (192, 72))"
+   },
+   "look_open": {
+    "c": "the outline of 2 of 9 figure(s), never read at any moment (first frame 781 (build frame 792) at (232, 0))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 481, (88, 110): look there)",
+    "f": "2 figure(s) only crossed cells whose ink is their colour (first at frame 776 (232, -1)): one read from the cell would look the same",
+    "h": "the gaps of 5 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 781 (build frame 792) at (192, 72))"
+   },
+   "pace": 1.0037,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "e8331b8a0a01aeb72864920395cab37e",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/hydrofool_hooks.asm": "293630d44c33ed59",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/hydrofool.json": "0833ecf57d4648c4",
+   "docs/profiles/hydrofool_colours.json": "896252bfba97a5b4",
+   "docs/sites/hydrofool.json": "5e86356bd448e015",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/hydrofool.py": "177a8316333eda04",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "1108b6f10b4db6fe",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "a699bb4533d72457",
+   "proof": "4d36278339a910f0",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "365c1c47b1a08916"
+  },
+  "date": "2026-12-27",
+  "accepted": "hydrofool",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every copy of the view, the original's whole screen against the build's with the model's figures on it, dot for dot, and the sprites against the model; cells checked = the colour cells under the sprite figures",
+   "checked": 1256578,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the game colours no cell for a figure: a figure's dots are ink of the room's colour"
+  }
+ }
+}
