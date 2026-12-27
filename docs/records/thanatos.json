@@ -29,7 +29,7 @@
  "data": [
   "asm/thanatos_hooks.asm",
   "docs/profiles/thanatos.json",
-  "docs/profiles/thanatos_pictures.json",
+  "nexclash/thanatos_pictures.py",
   "docs/profiles/thanatos_colours.json",
   "docs/sites/thanatos.json"
  ],

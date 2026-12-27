@@ -463,7 +463,7 @@ h_pre:  push af
         pop de
         pop af
         di
-        call SITE_LOCAL_COMMIT_TUNE
+        call SITE_LOCAL_COMMITTUNE
         jp SITE_LOCAL_COMMIT+4
 
 ; ---- the copier's second call ------------------------------------------------------------------------------------------

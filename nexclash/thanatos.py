@@ -1,6 +1,6 @@
 """Thanatos (Durell 1986, 128K file) engine 'thanatos': dragon, riders, creatures, boats, houses, stones and flames as ready-made,
 paintable pictures on two Layer 2 screens over the game's own screen. Facts: games/thanatos.md; hooks: asm/thanatos_hooks.asm;
-places: docs/sites/thanatos.json; the pictures' addresses and colours: docs/profiles/thanatos_pictures.json.
+places: docs/sites/thanatos.json; the pictures' addresses and colours: nexclash/thanatos_pictures.py.
 
 One masked drawer of the game puts scenery and figures into a back buffer. For a picture of the directory (its address and one of
 the colours the game gives it) the hook lays the ready-made picture on the hidden Layer 2 screen instead: solid inside, a line of one
@@ -13,6 +13,7 @@ import json
 import os
 
 from . import enginekit, figoutline, hooklib, hwaddr, scenerypaint, sitetable
+from .thanatos_pictures import TABLE
 
 GAME = 'thanatos'
 T = sitetable.load(GAME)
@@ -42,12 +43,6 @@ LIMIT = S('local.plotter.limit')                # the game's lowest line for a p
 SPSAVE = S('local.copier.sp')                   # the copier keeps SP there while it copies
 
 
-def table():
-    with open(os.path.join(os.path.dirname(COLOURS), GAME + '_pictures.json')) as f:
-        return json.load(f)
-
-
-TABLE = table()
 PICTURES = [(int(a, 16), tuple(c)) for a, c in TABLE['pictures']]
 _STARTS = [(int(a, 16), k) for a, k in TABLE['kinds']]
 

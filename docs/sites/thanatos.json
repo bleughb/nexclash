@@ -61,7 +61,7 @@
    "note": "the frame is ready: DI / CALL tune, twice, then the copier. Patched: JP h_pre"
   },
   {
-   "name": "local.commit.tune",
+   "name": "local.committune",
    "kind": "value",
    "value": "0xCCC7",
    "note": "the tune routine the frame calls"

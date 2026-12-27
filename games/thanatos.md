@@ -20,6 +20,7 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 
 ## Build
 - Route: Layer 2, two screens of 128 lines. Counted over the whole recording: up to 45 figure pictures and 24,000 dots in one pass, about 20 pictures for the dragon alone, up to 40 x 30 dots each; 167 pictures in 293 colour pairs (every dragon picture in both of the dragon's colours, green and cyan) hold over 100,000 dots. 128 sprites / 64 patterns do not hold that, and one line can cross more than 12 of them.
+- Routine 0x7DF4: figure plotter. Evidence: 0x7FD4 LD (HL),A
 - h_fig (0x7DF4): a picture of the directory in one of its colours is copied, clipped and turned, to the hidden screen; landscape runs the game's drawer. h_pre (0x8473): waits the time the skipped drawer would have taken. h_commit (0x8498): after the copy, below the play area, the two screens change places; the other is emptied where it had been drawn on. h_hide (0xD0E4): no figures on a cleared screen.
 - The pictures are read from the game with its own drawer at build time: body = its ink; inside = dots the body encloses, or that stand between two body dots (shading at an open edge); line = up/down/left/right neighbours of the body. Every other dot the game's mask clears is see-through (4,987 dots in 152 pictures: under the horses, between legs and stones). No line where the mask leaves a joint between two parts of the dragon open. All 167 pictures looked at on one sheet: no exception needed.
 - Colours: each figure keeps the game's own colour (dragon green, serpent yellow...), BRIGHT as the drawer paints it; the line is black, because the original shows the rim of the mask as black on the blue ground and the red castles; it does not show on the black sky. Option: no outline (dots left out of the pictures, no other code).
@@ -27,11 +28,17 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - The sea's waves (0x9C3F, 0x9D40) are drawn after the creatures that stand in it: before the game's drawer draws one, the hook takes away the figures' dots it covers (a second kind of picture, in the transparent entry).
 - A figure in colour makes the game's drawer clear the whole colour cells it stands in; the build does not. The check reads from the original's own pass which call cleared a dot, and counts such dots with the wider mask.
 - Moon and sun stay in the game's screen; the dragon passes in front of them.
+- Blitter evaluation: not used: ready pictures go to Layer 2 by CPU (LDIRX), up to 24,000 dots a pass; with the time given back whole passes take 0.9996 to 1.004 of the original's over five parts of the recording (simulator)
+- Default 1: met: every picture the recording draws as a figure is on Layer 2; the check allows no figure for a pass without its picture (pictures never shown: see Not covered)
+- Default 2: met: landscape and castles are drawn by the game's own drawer, moon and sun stay; the sea's waves take the figures' dots away
+- Default 3: met: figures are laid in the order of the game's own drawer calls; the shown Layer 2 screen is compared dot for dot
+- Default 4: met: each figure keeps the game's own colour as its drawer paints it (the dragon green or cyan); none is read from screen cells
+- Default 5: met: h_hide (0xD0E4) takes the figures off a cleared screen (title and menus); planted fault "figures left on a cleared screen" caught (10 of 10)
 - New feature: figures no longer blank the landscape around them
 - Smooth scrolling later: possible in principle (the landscape comes from an object list with dot positions, and both layers are redrawn in every pass), but a pass takes 7 to 9 frames, so it needs in-between pictures or a much faster landscape drawer; no work done.
 
 ## Pace
-- The hooks save most of the drawer's time and h_pre gives it back: measured T a line for every picture (docs/profiles/thanatos_pictures.json), T a dot of shift by width and mask kind. Whole passes take 0.9996 to 1.004 of the original's time over five parts of the recording; one pass can be up to 13 % off, the next ones make up for it where the wait for the beam is the cause.
+- The hooks save most of the drawer's time and h_pre gives it back: measured T a line for every picture (nexclash/thanatos_pictures.py), T a dot of shift by width and mask kind. Whole passes take 0.9996 to 1.004 of the original's time over five parts of the recording; one pass can be up to 13 % off, the next ones make up for it where the wait for the beam is the cause.
 
 ## Not covered
 - Pictures the recording never shows (they would be drawn by the game as before) and colours it never gives a known picture.
@@ -50,7 +57,7 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 
 ## Friction
 - reuse: [none: nothing to reuse]
-- retries: [none: no attempts lost to a toolkit mistake]
+- retries: [local: notes and files not yet written] A0 stopped twice on template text; B1 once on the missing sites table
 - environment: [none: no workaround needed]
 - hand-rolled: [none: no command done by hand]
 - scratch: [local: replay of a part of the recording from a saved state] a scratch script
