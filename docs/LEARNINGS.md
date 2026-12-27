@@ -38,8 +38,8 @@ BRIEFING - with its reason.
   into 0x5800-0x5AFF that rewrites the same row every ~224 T. Leave it unhooked, at 3.5 MHz. (2) On
   the Next a copper list can rewrite ULA palette entries per scanline, or the figure can be a
   sprite / Layer 2. (3) Such a program may MEASURE the beam once at its start (some reads of port 0xFF
-  a line + 1 T apart) and shift its delays by the result. No simulated machine here has a floating bus,
-  so a state saved later keeps a wrong value: `load` starts such a tape at the loader's USR call (or
+  a line + 1 T apart) and shift its delays by the result. The simulated floating bus is not
+  the board's, so a state saved later keeps a wrong value: `load` starts such a tape at the loader's USR call (or
   warns); any other snapshot must be from before the first instruction. (4) An IM 2 handler shorter
   than the interrupt pulse is entered twice (a board: 38 T was, 42 not).
 - ED 7E (undocumented IM 2) sets IM 2 only from core 3.01.08 on (core changelog). A game using it
