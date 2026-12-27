@@ -107,6 +107,7 @@ pixels) placed on the cell grid, never at pixel positions.
 - [local: one record a map for what the game stamps into it] failed: 28 passes of the whole recording had two guards in one map; the recording's parts replayed before had none. The game's own table gives the most a room can hold: count it there before sizing a list. Warning sign: a map or layer that several figures share.
 - [local: R kept when the renderer runs shorter] worked: fetches counted per cell left out, checked with an interrupt at every instruction of a pass; the first count missed a thrown thing in front of a flame against the sky, found by the recording, now a unit case.
 - [local: work before the renderer at the game's clock] failed: the 160 cells of the motorbike's rows were searched at 3.5 MHz: 1.072 of the original's time in its rooms; at 28 MHz 1.012.
+- [local: play pictures need the finished builds and keys timed from the program's start] failed: a plain and a sprite build taken straight from the engine's build() (no automap step, no record's ROM) hung at the menu in JNext at the first interrupts; on the finished builds the same keys, given 300 to 700 frames late, still left the menu standing: it leaves for the high scores after about 480 frames, and K only picks what is already picked. Use the files of the full build command and count Pace start from the program's start (a .nex starts on JNext's frame 500). Warning sign: a menu dead even to P, or no change on the default choice.
 
 ## Friction
 - reuse: [none: nothing reusable seen]
