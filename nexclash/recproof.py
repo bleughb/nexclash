@@ -486,6 +486,7 @@ def _prove(file_path, rzx_path, folder):
 
 
 CODE_MAX = 256              # more differing code bytes than this: another edition or packed code, not a patch
+BLOCK_MAX = 0x4000           # differences within this span are one block (one_block())
 PROBE_FRAMES = 1500         # the probe's frames: under a minute, against half an hour of survey
 STORES_ED = {0x43, 0x53, 0x63, 0x73}                        # LD (nn),BC / DE / HL / SP
 
@@ -612,6 +613,21 @@ def code_diff(snapshot, rzx, clean, executed, written=(), run=True, also=None):
         own |= stored(mem, later, [a for a in left if a not in own]) if later else set()      # a store the file held packed
     rows = [(a, mem[a], ref[a]) for a in diff]
     return [r for r in rows if r[0] not in own], [r for r in rows if r[0] in own]
+
+
+def one_block(rest, executed):
+    """'' or a sentence: the differences nothing writes lie together in one block, too many for a patch, and the rest of the code is
+    the same. A level or scenario the game loads or unpacks later looks so, when the file's state stands at its menu."""
+    if len(rest) <= CODE_MAX:
+        return ''
+    at = sorted(r[0] for r in rest)
+    cut = len(at) // 100                                  # a variable or two elsewhere says nothing
+    lo, hi = at[cut], at[len(at) - 1 - cut]
+    ran = sum(min(h, 0x3FFFF) - max(l, 0x4000) + 1 for l, h in executed if h >= 0x4000)
+    if hi - lo >= BLOCK_MAX or 4 * len(rest) >= ran:
+        return ''
+    return ('%d of the %d differing bytes lie in one block, 0x%04X-0x%04X: if the game loads a level there, give a state '
+            'with that level loaded (the recording\'s own start state shows which)' % (sum(lo <= a <= hi for a in at), len(rest), lo, hi))
 
 
 def other_edition(rest, executed):
@@ -749,6 +765,11 @@ def selfcheck():
         d = prove(tap, r_same)
         if not (d['ok'] and d['total'] == 64):
             bad.append('recproof: a tape of the file was not proved: %s' % d['line'])
+        level = [(0xB600 + k, 1, 2) for k in range(1000)] + [(0x6000, 1, 2)] * 3
+        spread = [(0x6000 + 20 * k, 1, 2) for k in range(1000)]
+        if '0xB607-0xB9DD' not in one_block(level, [[0x6000, 0xDFFF]]) or one_block(spread, [[0x6000, 0xDFFF]]) \
+                or one_block(level[:200], [[0x6000, 0xDFFF]]) or one_block(level, [[0xB600, 0xB9FF]]):
+            bad.append('recproof: one block of differences is told wrongly')
         if need(10) != MIN_SMALL or need(40) != 20 or need(150) != MIN_CHUNKS or need(500) != 215:
             bad.append('recproof: the small-file rule is wrong')
         os.makedirs(os.path.join(t, 'planted'))
