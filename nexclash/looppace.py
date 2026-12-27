@@ -1,0 +1,273 @@
+"""`python -m nexclash.looppace GAME ORIGINAL.z80 RECORDING.rzx [--stop N] [--wait 0xADDR ...] [--times FILE.py]` -
+the pace of every loop of a game that waits at a HALT of its own, worked out over a recording: no emulator, no start keys.
+
+A game often has more waiting loops than its main one (a talking scene, a room fade, a pause). B2 asks for the pace of each that draws
+through a hook (`- Pace loop: 0xHALT: ...`, docs/BULK.md). The engine's own verify() replays the recording and runs every hook beside the
+original's code, so it knows what each hook costs. This command listens to it:
+
+- at each HALT, the spare time the original had left in that frame;
+- the time the build's hooks took more (or less) than the original's code since the HALT before.
+More extra time than spare: the build's wait ends a frame (or more) late. So much saved that the wait before would have done: a frame early.
+Pace = the original's frames / the build's frames, for all passes and for those with hook work alone (an average with the empty
+passes hid a room fade at 0.89 once).
+
+The engine says what its hooks cost by one function (3.5 MHz T, running totals of every hook call so far, the original's code and the build's,
+with all a hook is charged for: interrupt entries, copies, waits):
+
+    def hook_times(checker): return original_t, build_t
+
+`checker` is the object whose method verify() hands to rzx.trace. An engine without it: the same function in a file of its own, `--times`.
+A wait without a HALT (a loop that polls the frame counter): name the first address of the wait with `--wait`.
+
+Limits, said in the report: the clock is the recording's, without memory waits; time saved in the game's own code (a part run at 7 MHz) is only
+seen when hook_times counts it; an address that is a HALT only in code loaded later is not listened to (the report counts such frames).
+It is the estimate for the notes line. The main loop's pace still comes from the speed test (nexclash.pace).
+Exit 0 all loops at 0.96 or more, 1 a loop below, 3 cannot say.
+"""
+import collections
+import importlib
+import math
+import sys
+
+MINIMUM = 0.96
+FRAME = {False: 69888, True: 70908}         # T a frame: 48K, 128K
+OVER = 400                                  # T a frame of a recording may end late (the last instruction, an interrupt switched off)
+
+
+class Meter:
+    """Waits of a replay: begin(address, t) at a HALT, end(t) at the end of each frame, hooks(original, build) with the running totals."""
+
+    def __init__(self, frame_t):
+        self.frame_t, self.frames, self.pending, self.last, self.now = frame_t, 0, None, (0.0, 0.0), (0.0, 0.0)
+        self.waits = collections.defaultdict(list)          # address -> [(frames, spare, extra, hook work of the original)]
+        self.odd = collections.Counter()
+
+    def hooks(self, original, build):
+        if original < self.now[0] or build < self.now[1]:
+            raise ValueError('hook_times went down (%r after %r): it must give running totals' % ((original, build), self.now))
+        self.now = original, build
+
+    def begin(self, address, t):
+        if self.pending is None:
+            self.pending = address, t
+
+    def end(self, t):
+        self.frames += 1
+        if self.pending is None:
+            return
+        (address, at), self.pending = self.pending, None
+        spare = t - at
+        o, b = self.now[0] - self.last[0], self.now[1] - self.last[1]
+        if 0 <= spare <= self.frame_t + OVER:
+            self.waits[address].append((self.frames, spare, b - o, bool(o or b)))
+        else:
+            self.odd[address] += 1
+        self.last, self.frames = self.now, 0
+
+    def late(self, spare, extra):
+        """Frames the build's wait ends after the original's; below 0: before."""
+        if extra > spare:
+            return math.ceil((extra - spare) / self.frame_t)
+        return -int((spare - extra) // self.frame_t)
+
+    def table(self):
+        """[{address, waits, hooked, frames, pace, pace_hooked, late, early, spare, extra}] by address."""
+        out = []
+        for a, rows in sorted(self.waits.items()):
+            late = [self.late(s, x) for _, s, x, _ in rows]
+            pace = lambda which: (lambda f, l: f / max(1, f + l))(sum(rows[i][0] for i in which), sum(late[i] for i in which)) if which else None
+            hooked = [i for i, r in enumerate(rows) if r[3]]
+            out.append(dict(address=a, waits=len(rows), hooked=len(hooked), frames=sum(r[0] for r in rows), pace=pace(range(len(rows))),
+                            pace_hooked=pace(hooked), late=sum(x > 0 for x in late), early=sum(x < 0 for x in late), odd=self.odd[a],
+                            spare=min((rows[i][1] for i in hooked), default=None), extra=max((rows[i][2] for i in hooked), default=None)))
+        return out
+
+
+def halts(memory, banked=None):
+    """Addresses above the screen that hold a HALT opcode, in any bank that can stand at 0xC000. Data bytes are among them: never run, never counted."""
+    got = {a for a in range(0x5B00, 0x10000) if memory[a] == 0x76}
+    for bank in banked or ():
+        got |= {0xC000 + i for i, b in enumerate(bank) if b == 0x76}
+    return got
+
+
+def measure(module, patch, rzx_path, waits, frame_t, stop=None, hook_times=None):
+    """module.verify() over the recording with a Meter listening -> (Meter, verify's counter, frames that ended in a HALT not listened to)."""
+    from . import rzx
+    hook_times = hook_times or module.hook_times
+    meter, real, missed, waits = Meter(frame_t), rzx.trace, collections.Counter(), frozenset(waits)
+
+    def trace(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
+        own, checker = frozenset(pcs), getattr(on_pc, '__self__', None)
+
+        def listen(pc, sim):
+            if pc in own:
+                on_pc(pc, sim)
+                meter.hooks(*hook_times(checker))
+            if pc in waits:
+                meter.begin(pc, sim.registers[25])
+
+        def frame_end(sim):
+            pc = sim.registers[24]
+            if sim.memory[pc] == 0x76 and pc not in waits and pc >= 0x4000:
+                missed[pc] += 1
+            meter.end(sim.registers[25])
+            if on_frame_end:
+                on_frame_end(sim)
+        return real(path, own | waits, listen, stop=stop, rom=rom, on_frame_end=frame_end)
+    rzx.trace = trace
+    try:
+        got = module.verify(patch, rzx_path, stop=stop)
+    finally:
+        rzx.trace = real
+    return meter, got[0], missed
+
+
+def report(meter, missed=(), minimum=MINIMUM):
+    """-> (lines, exit code)"""
+    rows, out, code = meter.table(), [], 0
+    for r in rows:
+        head = '0x%04X: %d waits, %d frames, pace %.4f' % (r['address'], r['waits'], r['frames'], r['pace'])
+        if not r['hooked']:
+            out.append(head + '; no hook works in this loop')
+            continue
+        slow = min(r['pace'], r['pace_hooked']) < minimum
+        code = 1 if slow else code
+        out.append('%s; the %d with hook work alone %.4f (%d end late, %d early; least spare %d T, most extra %d T)%s' % (
+            head, r['hooked'], r['pace_hooked'], r['late'], r['early'], r['spare'], r['extra'], ' BELOW %.2f' % minimum if slow else ''))
+        out.append('  - Pace loop: 0x%04X: %.4f worked out over the recording: %d waits, %d with hook work, %d end a frame late' % (
+            r['address'], min(r['pace'], r['pace_hooked']), r['waits'], r['hooked'], r['late']))
+    for a, n in sorted(meter.odd.items()):
+        out.append('0x%04X: %d waits left out: longer than a frame (interrupts off, or the wait began before the frame)' % (a, n))
+    if missed:
+        out.append('not listened to: HALT at %s ended %d frames (code loaded after the start): name it with --wait' % (
+            ', '.join('0x%04X' % a for a in sorted(missed)), sum(missed.values())))
+    if not rows or not any(r['hooked'] for r in rows):
+        return out + ['CANNOT SAY: no wait with hook work was seen'], 3
+    return out, code
+
+
+def selfcheck():
+    """Known waits through the Meter, and a made-up engine through measure(): -> [faults]"""
+    from types import SimpleNamespace
+    from . import rzx
+    bad, F = [], 1000                       # not-address: T a frame of the made-up machine
+    m = Meter(F)
+
+    def wait(address, spare, original, build, frames=1):
+        for _ in range(frames - 1):
+            m.end(F)
+        m.hooks(m.now[0] + original, m.now[1] + build)
+        m.begin(address, F - spare)
+        m.begin(address, F - 1)             # a HALT repeats until the interrupt: only the first counts
+        m.end(F)
+    wait(1, 100, 50, 150)                   # exactly the spare time: in time
+    wait(1, 100, 50, 151)                   # one T more: a frame late
+    wait(1, 100, 0, 1101)                   # a frame and one T more: two frames late
+    wait(1, 100, 0, 0)                      # nothing hooked
+    wait(2, 600, 500, 100, frames=2)        # 400 saved, 600 spare: the wait before would have done
+    wait(2, 599, 500, 100, frames=2)        # one T short of it
+    t = {r['address']: r for r in m.table()}
+    want = {1: dict(waits=4, hooked=3, frames=4, late=2, early=0, spare=100, extra=1101, pace=4 / 7, pace_hooked=3 / 6),
+            2: dict(waits=2, hooked=2, frames=4, late=0, early=1, pace=4 / 3)}
+    for a, w in want.items():
+        for k, v in w.items():
+            if abs(t[a][k] - v) > 1e-9:
+                bad.append('loop %d %s: %r, not %r' % (a, k, t[a][k], v))
+    if report(m)[1] != 1:
+        bad.append('a slow loop was not called slow')
+    try:
+        m.hooks(0, 0)
+        bad.append('hook times that go down were taken')
+    except ValueError:
+        pass
+    if report(Meter(F))[1] != 3:
+        bad.append('no wait at all was called good')
+
+    class Checker:
+        def __init__(self, extra):
+            self.extra, self.o, self.b = extra, 0, 0
+
+        def on_pc(self, pc, sim):
+            self.o, self.b = self.o + 100, self.b + 100 + self.extra
+
+    def engine(extra):
+        return SimpleNamespace(verify=lambda p, r, stop=None: (rzx.trace(r, {5}, Checker(extra).on_pc, stop=stop), {}),
+                               hook_times=lambda c: (c.o, c.b))
+    real = rzx.trace
+
+    def fake(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
+        for f in range(20):
+            regs, mem = [0] * 28, {7: 0x76, 0x8001: 0x76}
+            sim = SimpleNamespace(registers=regs, memory=mem)
+            for pc, at in ((5, 300), (7, 900), (7, 904)):
+                if pc in pcs:
+                    regs[24], regs[25] = pc, at
+                    on_pc(pc, sim)
+            regs[24], regs[25] = (0x8001 if f == 19 else 7), F
+            on_frame_end(sim)
+        return 20, None
+    rzx.trace = fake
+    try:
+        for extra, late in ((99, 0), (100, 0), (101, 20)):
+            m, _, missed = measure(engine(extra), None, None, {7}, F)
+            r = m.table()[0]
+            if (r['waits'], r['hooked'], r['late'], dict(missed)) != (20, 20, late, {0x8001: 1}):
+                bad.append('made-up engine, %d T extra: %r, missed %r' % (extra, r, dict(missed)))
+        if rzx.trace is not fake:
+            bad.append('measure() did not put rzx.trace back')
+    finally:
+        rzx.trace = real
+    return bad
+
+
+def main(argv):
+    if argv == ['--selfcheck']:
+        bad = selfcheck()
+        print('looppace selfcheck: %s' % ('; '.join(bad) or 'ok'))
+        return 1 if bad else 0
+    import argparse
+    ap = argparse.ArgumentParser(prog='python -m nexclash.looppace', description=__doc__.split('\n\n')[0])
+    ap.add_argument('game')
+    ap.add_argument('z80')
+    ap.add_argument('rzx')
+    ap.add_argument('--stop', type=int)
+    ap.add_argument('--wait', action='append', default=[], type=lambda s: int(s, 0))
+    ap.add_argument('--times', help='a file with hook_times(checker), for an engine without one')
+    a = ap.parse_args(argv)
+    import json
+    import os
+    from . import z80tonex as zt
+    from skoolkit.snapshot import Snapshot
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'records', a.game + '.json')
+    engine = a.game
+    if os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            engine = json.load(f).get('engine') or a.game
+    module = importlib.import_module('nexclash.' + engine)
+    times = getattr(module, 'hook_times', None)
+    if a.times:
+        import runpy
+        times = runpy.run_path(a.times)['hook_times']
+    if times is None:
+        print('CANNOT SAY: nexclash/%s.py has no hook_times(checker): python -m nexclash.looppace --help' % module.__name__.split('.')[-1])
+        return 3
+    patch = module.Patch()
+    patch.apply(zt.Z80Snapshot(a.z80))
+    snap = Snapshot.get(a.z80)
+    ram = snap.ram(-1)
+    big = len(ram) == 0x20000
+    banks = [ram[i * 0x4000:(i + 1) * 0x4000] for i in range(8)] if big else None
+    flat = [0] * 0x4000 + list(banks[5] + banks[2] + banks[snap.out7ffd & 7] if big else ram)
+    meter, counter, missed = measure(module, patch, a.rzx, halts(flat, banks) | set(a.wait), FRAME[big], a.stop, times)
+    faults = {k: v for k, v in counter.items() if str(k).endswith('!')}
+    lines, code = report(meter, missed)
+    print('\n'.join(lines))
+    if faults:
+        print('CANNOT SAY: the replay itself has faults: %r' % faults)
+        return 3
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

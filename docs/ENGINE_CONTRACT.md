@@ -33,13 +33,14 @@ OPTIONAL:
 
 | Name | Contract |
 |---|---|
-| `load_colours()`, `sheets(...)` / `capture(...)` | sheet capture (COLOURS.md) |
-| `playercolour.toggle(nex)` | pre-2026-12-26: game-colour player option |
-| `negative_patch(patch)` / `negative_patches(...)` | broken builds for the negative controls |
-| `boot_check(nex, z80, patch)` | 128K: its own boot check (nextboot.check: 48K only) |
+| `load_colours()`, `sheets(...)` / `capture(...)` | COLOURS.md |
+| `playercolour.toggle(nex)` | old player option |
+| `negative_patch(patch)` / `negative_patches(...)` | broken builds: negative controls |
+| `boot_check(nex, z80, patch)` | 128K: own boot check (nextboot.check: 48K) |
 | `DECISIONS` | build facts for `auto --decisions` |
-| `INTERIORS`, `TAIL_ADDR`, `ROM_ORG`, `ALT_PAGE` | interiors (no jumps into them), tail and hook addresses |
-| `delivery_tests(start, tapes)` | tape route (outputs.json `tape`): start + TAP1 alone loads every level, no prompt; negatives fail |
+| `hook_times(checker)` | hooks' total T (original, build): looppace.py |
+| `INTERIORS`, `TAIL_ADDR`, `ROM_ORG`, `ALT_PAGE` | interiors, tail and hook addresses |
+| `delivery_tests(start, tapes)` | tape route (outputs.json `tape`): TAP1 alone loads every level, no prompt; negatives fail |
 
 `auto` sets only unset publisher/colours_by/fix_label; NEX bytes stay as built.
 
