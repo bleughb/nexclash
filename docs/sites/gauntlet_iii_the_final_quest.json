@@ -47,7 +47,7 @@
    "bytes": "cd3bcccd818e3180"
   },
   {
-   "name": "local.disk.prompt.end",
+   "name": "local.disk.promptend",
    "addr": "0x837D",
    "note": "LD SP,0x8080: behind it",
    "bytes": "318080cdc3912100"
@@ -59,7 +59,7 @@
    "bytes": "110c68cd2c8ad978"
   },
   {
-   "name": "local.plot.tall.rest",
+   "name": "local.plot.tallrest",
    "addr": "0x8AA6",
    "note": "CALL 0x8A2C behind it: clipping",
    "bytes": "cd2c8ad978a7c8d9"
@@ -71,7 +71,7 @@
    "bytes": "112468cd518a1806"
   },
   {
-   "name": "local.plot.mid.rest",
+   "name": "local.plot.midrest",
    "addr": "0x8A9E",
    "note": "CALL 0x8A51 behind it",
    "bytes": "cd518a1806110c68"
@@ -83,7 +83,7 @@
    "bytes": "113c68cd768ad978"
   },
   {
-   "name": "local.plot.small.rest",
+   "name": "local.plot.smallrest",
    "addr": "0x8B25",
    "note": "CALL 0x8A76 behind it",
    "bytes": "cd768ad978a7c8d9"

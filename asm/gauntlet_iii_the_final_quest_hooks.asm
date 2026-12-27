@@ -935,11 +935,11 @@ e_in:   nextreg 0x51,PG_HOOK
 x_orig: nextreg 0x51,0xFF
         jr c,.s
         ld de,SITE_LOCAL_FRONT_MID
-        jp z,SITE_LOCAL_PLOT_MID_REST
+        jp z,SITE_LOCAL_PLOT_MIDREST
         ld de,SITE_LOCAL_FRONT_TALL
-        jp SITE_LOCAL_PLOT_TALL_REST
+        jp SITE_LOCAL_PLOT_TALLREST
 .s:     ld de,SITE_LOCAL_FRONT_SMALL
-        jp SITE_LOCAL_PLOT_SMALL_REST
+        jp SITE_LOCAL_PLOT_SMALLREST
 e_copy: nextreg 0x51,PG_HOOK
         jp h_copy
 x_ret:  nextreg 0x51,0xFF

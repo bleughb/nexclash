@@ -343,7 +343,7 @@ class Patch:
         """-> [(address, original bytes, the build's)] in the game's own block"""
         out = [(S(n), bytes.fromhex(old), bytes((op,)) + self.piece(sym).to_bytes(2, 'little')) for n, old, sym, op in HOOKS]
         a = S('disk.prompt')                                    # "turn disk over": there is no disk
-        return out + [(a, self.lib.tp.game(a, 2), bytes((0x18, S('disk.prompt.end') - a - 2)))]                 # not-address: JR here
+        return out + [(a, self.lib.tp.game(a, 2), bytes((0x18, S('disk.promptend') - a - 2)))]                 # not-address: JR here
 
     def palette(self):
         pal = bytearray(range(256))
