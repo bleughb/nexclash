@@ -32,6 +32,7 @@ def check_cases(cases, exercise, checks, only=None, sample=1):
     New games: also visiblecheck.report(checks, method, checked, figure, original) (colour cells on screen)
     and spritecheck.report(checks, seen) (passes in which a shown figure has no sprite).
     Figure parts (RECOLOUR['roles']): lookcheck.own(checks, seen), against the ORIGINAL's dots; precheck refuses a new engine without.
+    To look at them: seen.add(..., screen=original's 6,912 bytes) and own(..., sheet='figures.png'); draw no sheet of your own.
     """
     if sample < 1:
         raise ValueError('sample must be >= 1')
