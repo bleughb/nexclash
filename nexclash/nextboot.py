@@ -181,15 +181,29 @@ def record_start(nex):
 
 def own_start(nex, pc):
     """Where the boot of a finished build ends: the record's `start_pc` for a build that starts elsewhere than the
-    snapshot's PC on purpose, else pc. The stated PC must be the one the build's start-up tail jumps to (and boot()
-    raises when it never gets there)."""
+    snapshot's PC on purpose, else pc. The build's start-up tail must jump there, or into code of its own below
+    0x4000 that does (handover); boot() raises when it never gets there."""
     to = record_start(nex)
     if to is None:
         return pc
     jumps = start_pc(nex)
-    if jumps != to:
+    if jumps != to and jumps >= 0x4000:
         raise RuntimeError('boot: the record\'s start_pc is 0x%04X, %s jumps to 0x%04X' % (to, os.path.basename(str(nex)), jumps))
     return to
+
+
+def handover(step, R, via, to):
+    """boot() for a stated start whose tail jumps to `via`, the build's own code below 0x4000: run there, then on until
+    the program leaves 0x0000-0x3FFF, which must be at `to`."""
+    for wanted in (lambda: R[24] == via, lambda: R[24] >= 0x4000):
+        for _ in range(START_STEPS):
+            if wanted():
+                break
+            step()
+        else:
+            raise RuntimeError('boot: the hand-over to the record\'s start_pc 0x%04X never came' % to)
+    if R[24] != to:
+        raise RuntimeError('boot: the record\'s start_pc is 0x%04X, the build\'s own start-up code goes to 0x%04X' % (to, R[24]))
 
 
 def tail_of(nex):
@@ -989,6 +1003,8 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
         n += 1
         if n > limit:
             raise RuntimeError('boot did not reach the tail %d (at %d)' % (after, R[24]))
+    if after is not None and record_start(nex) == pc_stop and start_pc(nex) != pc_stop:
+        handover(step, R, start_pc(nex), pc_stop)
     while R[24] != pc_stop or n < min_steps:
         step()
         n += 1
@@ -1451,6 +1467,19 @@ def start_selfcheck():
             for nex, want in (('game.nex', 0x8973), ('game_sprites.nex', 0xC101), ('game_two_sprites.nex', 0x8973)):
                 if own_start(nex, 0x8973) != want:
                     bad.append('own_start(%s) = %04X, want %04X' % (nex, own_start(nex, 0x8973), want))
+            for path, fine in (((0x2A39, 0x2A3C, 0xC101), True), ((0x2A39, 0x9000, 0xC101), False)):
+                R, ran = [0] * 25, iter((0x5B10,) + path)
+                R[24] = 0x5B00
+
+                def step():
+                    R[24] = next(ran)
+                try:
+                    handover(step, R, 0x2A39, 0xC101)
+                    got = True
+                except RuntimeError:
+                    got = False
+                if got != fine:
+                    bad.append('hand-over through %s: %s' % (path, got))
             globals()['start_pc'] = lambda nex: 0x8000
             try:
                 own_start('game_sprites.nex', 0x8973)
