@@ -70,13 +70,14 @@
    "name": "local.clear",
    "addr": "0xD0E4",
    "bytes": "21ff5a11fe5a",
-   "note": "clears the whole screen (title, menus): LD HL,0x5AFF. Patched: JP h_hide"
+   "note": "clears the whole screen (title, menus): LD HL,0x5AFF. Patched: JP h_hide",
+   "bank": 0
   },
   {
    "name": "local.pass.end",
-   "addr": "0x849B",
-   "bytes": "fbc9",
-   "note": "EI / RET: the copied frame stands"
+   "note": "EI / RET: the copied frame stands",
+   "kind": "value",
+   "value": "0x849B"
   },
   {
    "name": "local.buffer",

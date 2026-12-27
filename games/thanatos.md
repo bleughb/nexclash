@@ -1,10 +1,14 @@
 # Thanatos (128K file, Durell 1986)
 
+Techniques: none
+
 ## Next session
 Stage: engine rebuilt 2026-12-28 (Layer 2 pictures); the whole verify, both emulators, the speed test and the look on a real screen are owed. No counted B2 check used.
 
 ## Snapshot and start (0b)
-128K file, bank 0 at 0xC000, 7FFD never written in play. IM 2: the vector's JR reads 0x0000 (0xF3 in the ROM and in every page the hooks map there). Recording: 105,771 frames of a person's play, from its own snapshot.
+128K file, bank 0 at 0xC000, 7FFD never written in play. IM 2: the vector's JR reads 0x0000 (0xF3 in the ROM and in every page the hooks map there). 
+Pace start: 55:ENTER 94:ENTER 146:ENTER 259:2 370:N 574:Z 600:Q 614:A 657:O 675:P 717:SPACE 788:4 (the recording's own menu keys: it defines Q A O P SPACE; first picture about frame 797).
+Recording: 105,771 frames of a person's play, from its own snapshot.
 
 ## How the game draws
 - One pass: landscape and castles, then creatures, then the dragon, all into a back buffer (dots 0x6000-0x6FFF, colour cells 0x7000-0x71FF); then 0x8473 plays the tune and the copier 0x849D PUSHes the buffer to the screen (rows 12-15 first) and clears it. No HALT: a pass takes 4 to 17 frames, mostly 7 to 9.
@@ -42,13 +46,13 @@ Stage: engine rebuilt 2026-12-28 (Layer 2 pictures); the whole verify, both emul
 - retries: [none: no attempts lost to a toolkit mistake]
 - environment: [none: no workaround needed]
 - hand-rolled: [none: no command done by hand]
-- scratch: replay of a part of the recording from a saved state
+- scratch: [local: replay of a part of the recording from a saved state] a scratch script
 
 ## Technique use
 - [none: no card or probe used this stage]
 
 ## Lesson use
-- lesson.back-buffer-displayed-frame (the figures change places after the copy)
+- lesson.back-buffer-displayed-frame: helped
 
 ## Stage log
 - 2026-12-20 stage 0, A1, B1 (figures as sprites cut from the drawer's result at run time; given up).

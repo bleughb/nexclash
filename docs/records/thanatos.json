@@ -99,11 +99,5 @@
   "decision": "the game draws the landscape alone, the figures are ready-made pictures on two Layer 2 screens",
   "next_experiment": "hardware: fly, breathe fire, pass a castle, cross the sea"
  },
- "plain_rom": "sinclair",
- "built_from": {
-  "sources": "b57153991733ed23",
-  "outputs": {
-   "sprites": "ed5f12fd8afb2777406e1def33fd4ec1"
-  }
- }
+ "plain_rom": "sinclair"
 }

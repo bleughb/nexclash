@@ -87,6 +87,7 @@ class _View:
 
     def __init__(self, flat):
         self.memory = bytes(RAM) + bytes(flat)
+        self.banks = {b: bytes(flat[i * RAM:i * RAM + RAM]) for i, b in enumerate((5, 2, 0))}
 
 
 def is_thanatos(snap):
@@ -361,7 +362,7 @@ class Next(hooklib.NextModel):
         m, R = self.sim.memory, self.sim.registers
         hl, de, n = R[6] << 8 | R[7], R[4] << 8 | R[5], R[2] << 8 | R[3]
         l2, seg = self.l2.get(self.nr[0x13]), (self.port >> 6) * 0x4000         # not-address: the hidden screen, a 16K part
-        if not self.port & 8 or n > 256 or de + n > 0x4000 or seg + de + n > WIDE * LINES or self.nr[0x12] == self.nr[0x13]:     # not-address: 16K
+        if not self.port & 8 or n > 256 or de + n > 0x4000 or seg + de + n > WIDE * LINES or self.nr[0x12] == self.nr[0x13]:     # not-address: a machine constant
             self.c['a write outside the hidden screen!'] += 1
             return
         step = -1 if op == 0xBC else 1                                          # not-address: LDDRX
@@ -656,7 +657,7 @@ def figure_case(patch, truth, mem, addr, colour, place, limit=LINES, speed=0):
         else:
             ops[mm[pc]]()
         n += 1
-        if n > 60000:                                           # not-address: instructions
+        if n > 60000:                                           # not-address: a machine constant
             return ['no return']
     bad = [k[:-1] for k in nx.c if k.endswith('!')]
     c = collections.Counter()
