@@ -1,0 +1,100 @@
+{
+ "name": "wheelie",
+ "game": "Wheelie (Microsphere, 1983, 48K)",
+ "doc": "wheelie.md",
+ "engine": "wheelie",
+ "reference": "wheelie",
+ "inputs": {
+  "snapshot": {
+   "name": "wheelie.z80",
+   "md5": "262260f4ed6c3dc32cb74e2c9502e903",
+   "path": "wheelie/wheelie.z80",
+   "note": "the recording's own starting snapshot"
+  },
+  "recordings": [
+   {
+    "name": "wheelie.rzx",
+    "md5": "eb24701277950199ae0b4461389e54c0",
+    "path": "wheelie/wheelie.rzx",
+    "role": "verify: the courses from the first to the last one reached (242,642 frames, from its own start snapshot)"
+   }
+  ]
+ },
+ "modules": [
+  "wheelie"
+ ],
+ "own_modules": [
+  "wheelie"
+ ],
+ "data": [
+  "asm/wheelie_hooks.asm",
+  "docs/profiles/wheelie.json",
+  "docs/sites/wheelie.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "wheelie.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 40,
+  "note": "auto: at every patched place the original against the build from the same state (registers, all RAM with the game's save-under list, the bare landscape, CPU speed, time); the sprite layer dot for dot against pictures read from the walker's own cells; every lit dot of the original's figures under a sprite dot at each pass's end; no old copy left; unit cases for every picture, edges, hits, turns, clears; 12 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "wheelie.nex",
+   "md5": "ce7f5c34d897936b0700ab11c456b58e"
+  },
+  "sprites": {
+   "file": "wheelie_sprites.nex",
+   "md5": "d14c09813be00e72872d4f71219a3e26"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Wheelie (48K)",
+  "engine_col": "wheelie (wheelie.md)",
+  "build": "wheelie_sprites.nex (the figures as sprites over the bare landscape; option: no outlines)",
+  "software": "Rebuilt 2026-12-28; the whole verify of this build is owed.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:wheelie"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/wheelie.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "3,000 frames from the start and windows over the recording",
+   "result": "the play loop waits for the frame counter; the patched places take 0.991 to 0.998 of the original's pace"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/wheelie.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the walker's two callers over the whole recording, the hit test, the save-under list",
+   "result": "the hit test reads the figures' colours and dots: the walker keeps them in a copy; nothing else reads them from the screen"
+  },
+  "decision": "the walker draws on a copy, the figures are ready-made pictures",
+  "next_experiment": "hardware: ride, fall, meet the ghost rider, race back"
+ },
+ "built_from": {
+  "sources": "f3700eef2a42e5bc",
+  "outputs": {
+   "sprites": "d14c09813be00e72872d4f71219a3e26"
+  }
+ }
+}
