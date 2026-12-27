@@ -128,8 +128,9 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 
 ## Results
 - demonstrated (simulator): the recording's first 20,000 frames, 6 rooms: 2,304 boxes compared (registers, memory, screen, sprite layer), 1,012,782 figure dots, at most 15 sprites: IDENTICAL; time of the boxes 0.998 of the original. 180 unit cases with and without outlines pass; 21 broken builds caught.
+- demonstrated (simulator), this build: the whole recording, 166,732 frames, all 41 room events: 23,705 boxes compared, 10,354,302 figure dots, at most 21 sprites, 123,624 screens: IDENTICAL; time of all boxes 0.9997 of the original, one box 0.979 to 1.048.
 - demonstrated (JNext): play reached in all three builds; OverSpec playtest with keys: PLAYS.
-- Pause and dissolve: in the original's whole recording (166,732 frames) the dissolve starts at frames 59, 404, 652, 2161, 166328 and 166579, the pause never. The build's 20,000-frame replay meets no dissolve with figures on the screen; OverSpec, this build, shows the figures dissolving with the room at a game over, as the plain build's room does. The pause is tested by unit cases only.
+- Pause and dissolve: in the original's whole recording (166,732 frames) the dissolve starts at frames 59, 404, 652, 2161, 166328 and 166579, the pause never. The build's whole-recording replay meets one dissolve with figures on the screen, identical; OverSpec, this build, shows the figures dissolving with the room at a game over, as the plain build's room does. The pause is tested by unit cases only.
 - Look item h at frame 1111 (5 pixels) was the neighbouring skeleton's ink, not a fault: viking and skeleton share sprite tiles; see the Figure mask line.
 
 ## Engine (as built)
@@ -152,6 +153,7 @@ The trial of the route (Patch plan) drew no figure over the whole recording: the
 - [local: a proof that times only the boxes] failed: room change and dissolve write the screen by other code; their timing was measured only after a second look. Warning: time every writer that takes a figure away. Cost: 15 minutes.
 - [local: B1 hands back the loop's end registers] worked: no empty picture was needed: for a figure the game's loop is left out altogether; the design's empty pair was dropped, the whole 20,000 frames compare identical.
 - [kb lesson.look-gap-filled-by-a-neighbour: evidence here] worked: each figure's own picture and mask matched to the frame (skeleton exact, 100 %) showed the 5 "filled gap" pixels are the skeleton's ink; the engine stayed as it was.
+- [local: a skipped piece also skips the walk to its first byte] failed: the hooks paid for the pieces the game no longer draws, but not for its walk to each piece's first byte: single boxes were too fast, the total hid it. Warning: look at the fastest box of the whole recording, not only at the total. Cost: one new build and its checks.
 
 ## Friction
 - reuse: [local: the replay core and the layers of the inside_outing design]

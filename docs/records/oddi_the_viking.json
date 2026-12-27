@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "oddi_the_viking_sprites.nex",
-   "md5": "b303795c42c50ad44c429bf3953a7eda"
+   "md5": "0d7dece604719688745e246c7a2139c7"
   }
  },
  "repro": [],
@@ -119,7 +119,7 @@
  "built_from": {
   "sources": "09ad3eddfb203040",
   "outputs": {
-   "sprites": "b303795c42c50ad44c429bf3953a7eda"
+   "sprites": "0d7dece604719688745e246c7a2139c7"
   }
  },
  "results": [
@@ -129,7 +129,7 @@
    "scope": "the recording",
    "evidence": "games/oddi_the_viking.md#results",
    "status": "pass",
-   "build": "b303795c"
+   "build": "0d7dece6"
   }
  ],
  "checked": {
@@ -193,7 +193,7 @@
   "via": "registered"
  },
  "speed": {
-  "build": "b303795c42c50ad44c429bf3953a7eda",
+  "build": "0d7dece604719688745e246c7a2139c7",
   "pace": 1.0,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-27"
@@ -215,7 +215,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "b303795c42c50ad44c429bf3953a7eda",
+   "build": "0d7dece604719688745e246c7a2139c7",
    "date": "2026-12-27",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
@@ -236,7 +236,7 @@
    {
     "version": "1.0",
     "date": null,
-    "build": "b303795c42c50ad44c429bf3953a7eda",
+    "build": "0d7dece604719688745e246c7a2139c7",
     "note": "not recorded",
     "mark": "beta",
     "earned": "2026-12-27",
