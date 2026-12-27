@@ -42,7 +42,11 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 - Paint names: player, spinner, hunter, box, shot: body 1, inside 2, outline 3 of a palette row each, 4-15 free (12).
 - Hide 0x9359: figures go as the new part of the room begins; the next pass (at most two frames) shows them again.
 - New feature: machines and tank keep their colours while the floor flashes
-- Loop 0x930E, 0x93F9, 0x9401, 0x8B2B, 0x8C1C, 0x92B7: one HALT a pass each. Work of a curtain step with ten figures cut anew: 20,000 T at most in the model, a frame has 70,908 T. To be measured.
+- The six one-HALT loops (0x930E and 0x93F9 wait at 0x93BD and 0x93D3, 0x92B7 and 0x9401 at 0x87DC), worked out over frames 1 to 3,300 only: no wait ends a frame late; the curtain that opens has 39,524 T to spare with one tank on show.
+  - Pace loop: 0x93BD: 1.0000 worked out over 3,300 frames: 12 waits, 12 with hook work, 0 end a frame late
+  - Pace loop: 0x93D3: 1.0000 worked out over 3,300 frames: 12 waits, 11 with hook work, 0 end a frame late
+  - Pace loop: 0x8B2B: 1.0000 worked out over 3,300 frames: 12 waits, 1 with hook work, 0 end a frame late
+  - Pace loop: 0x8C1C: 1.0000 worked out over 3,300 frames: 10 waits, 1 with hook work, 0 end a frame late
 
 ## Results
 - B1, simulator, frames 1 to 3,600: 1,344 passes, 1,793 pictures (739,822 figure dots), 334 whole interrupt handlers: registers, memory, R, sprite layer and floor as they must be. 569 unit cases with and without outlines; 15 of 15 planted faults caught. Not seen there: the hunter's four pictures (they come later).
