@@ -3,6 +3,7 @@
     python -m nexclash.loopcheck coverage SNAPSHOT [--executed survey.json ...] [--writers survey.json]
     python -m nexclash.loopcheck hookspan SNAPSHOT BUILD.nex [--executed survey.json ...] [--sites ENGINE]
     python -m nexclash.loopcheck parity [--nxc NXC_CHECKOUT [--write]]      shipped patches against main's builds
+    python -m nexclash.loopcheck same SHIPPED.nxc MADE.nxc                  what differs outside the build: trainers, targets, tables
     python -m nexclash.loopcheck tape                                       every tape-start engine has delivery_tests
     python -m nexclash.loopcheck release PATCH.nxc [--folder F] | --nxc NXC_CHECKOUT
     python -m nexclash.loopcheck merge-guard [--base REF] [--head REF]      the branch holds current main
@@ -21,7 +22,9 @@ Every check works without a recording: the runs are the union of what exists (a 
   parity     each shipped .nxc's base build (INF1 nex_md5) is a build of main (a record's or rework's outputs), or its
              entry in docs/nxc_shipped.json names the open engine PR it came from (`open_pr`) or why (`known`).
              CI reads docs/nxc_shipped.json alone; `--nxc DIR` reads a checkout of jattree/nxc (read-only), `--write`
-             refreshes the file.
+             refreshes the file. The build is not all of a patch: the file also holds a digest of its trainers and of its
+             packaging (targets, sizes of the tape and site tables, options). One that changed while the build did not is a fix
+             made in the patch alone (Gunfright 1.3's trainers): it fails until the entry says where main has it (`in_main`).
   tape       an engine that makes a tape start (TAP1: a `tape_start` function, `outputs['tape']`, a *_tape_start.z80
              name) defines delivery_tests in its game's modules (docs/ENGINE_CONTRACT.md).
   release    the path from the card's top (nxc/FOLDER/FILE) of the patch and of each target is at most PATH_MAX
@@ -594,8 +597,45 @@ def main_builds(records=None):
     return out
 
 
+PARTS = ('trainers', 'packaging')
+
+
+def beside_build(d):
+    """What a patch holds beside its build -> {part: value}, readable without the game: the trainers, and the packaging (the target
+    dumps, the options and their rules, refused dumps, the sizes of the option sets and of the tape and site tables: those are
+    sealed with the game's key)."""
+    from . import nxc
+    bl = nxc.blocks(d)[1]
+    size = {t: sum(len(x) for u, x in bl if u == t) for t in (nxc.TAPE_TAG, b'SIT1')}
+    return {'trainers': [[n, fl, [list(q) for q in k]] for fl, n, k in nxc.trainers(d)],
+            'packaging': {'targets': [[t['kind'], [list(x) for x in t.get('files') or []], (t.get('text') or b'').decode('latin-1')] for t in nxc.targets(d)],
+                          'options': [x.hex() for t, x in bl if t in (b'OPT1', nxc.RULES_TAG, nxc.REJECT_TAG)],
+                          'option sets': [len(x) for t, x in bl if t in (nxc.SET_TAG, nxc.BIG_TAG)],
+                          'tape table': size[nxc.TAPE_TAG], 'site table': size[b'SIT1']}}
+
+
+def digest(v):
+    return hashlib.md5(json.dumps(v, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def same(a, b):
+    """[what differs] between two patches of one game beside their builds; a different build is said first."""
+    from . import nxc
+    x, y = beside_build(a), beside_build(b)
+    out = []
+    n = [nxc.inf1_head(d, 4096).get('nex_md5') for d in (a, b)]
+    if n[0] != n[1]:
+        out.append('build: %s, %s' % tuple(n))
+    p, q = ({t[0]: t[1:] for t in z['trainers']} for z in (x, y))
+    for k in list(p) + [k for k in q if k not in p]:
+        if p.get(k) != q.get(k):
+            out.append('trainer "%s": %s' % (k, 'only in the first' if k not in q else 'only in the second' if k not in p else 'other POKEs'))
+    out += ['%s differ%s' % (k, 's' if k.endswith('table') else '') for k in x['packaging'] if x['packaging'][k] != y['packaging'][k]]
+    return out
+
+
 def shipped_from(nxc_dir):
-    """[{patch, version, nex_md5, patch_md5}] of the patches in a jattree/nxc checkout's manifest (INF1 read, no game data)."""
+    """[{patch, version, nex_md5, patch_md5, trainers, packaging}] of the patches in a jattree/nxc checkout's manifest (INF1 read, no game data)."""
     from . import nxc
     out = []
     for line in open(os.path.join(nxc_dir, 'patches', 'manifest.tsv'), encoding='utf-8').read().splitlines()[1:]:
@@ -606,6 +646,7 @@ def shipped_from(nxc_dir):
         d = open(p, 'rb').read()
         h = nxc.inf1_head(d, 4096)
         out.append({'patch': rel, 'version': h.get('version'), 'nex_md5': h.get('nex_md5'), 'patch_md5': hashlib.md5(d).hexdigest()})
+        out[-1].update({k: digest(v) for k, v in beside_build(d).items()})
     return out
 
 
@@ -623,10 +664,30 @@ def parity(shipped, builds):
                 stale.append(e['patch'])
         elif note:
             opened.append((e['patch'], note))
-        else:
-            fail.append((e['patch'], 'shipped %s base build %s is no build of main (no record or rework output has it)' % (
-                e.get('version'), e.get('nex_md5') or 'without nex_md5')))
+        if e.get('changed') and not e.get('in_main'):
+            fail.append((e['patch'], 'its %s changed in %s, the build did not: put the change into main, then name the place in "in_main" '
+                         '(`python -m nexclash.loopcheck same OLD.nxc NEW.nxc` lists it)' % (' and '.join(e['changed']), e.get('version'))))
+        if rec or note:
+            continue
+        fail.append((e['patch'], 'shipped %s base build %s is no build of main (no record or rework output has it)' % (
+            e.get('version'), e.get('nex_md5') or 'without nex_md5')))
     return matched, opened, fail, stale
+
+
+def packaging_changes(rows, old):
+    """Marks in rows (shipped_from) what changed beside an unchanged build since the old entries {patch: entry}; an old mark and its
+    `in_main` stay while the patch is the same file."""
+    for e in rows:
+        o = old.get(e['patch']) or {}
+        if o.get('patch_md5') == e['patch_md5']:
+            e.update({k: o[k] for k in ('changed', 'in_main') if o.get(k)})
+        elif o.get('nex_md5') == e['nex_md5']:
+            ch = [k for k in PARTS if o.get(k) and o[k] != e[k]]
+            if not o.get('in_main'):                    # an older change still not in main
+                ch = [k for k in PARTS if k in ch or k in (o.get('changed') or [])]
+            if ch:
+                e['changed'] = ch
+    return rows
 
 
 def write_shipped(nxc_dir, path=SHIPPED_FILE):
@@ -634,7 +695,7 @@ def write_shipped(nxc_dir, path=SHIPPED_FILE):
     old = {e['patch']: e for e in (json.load(open(path, encoding='utf-8')).get('patches', []) if os.path.exists(path) else [])}
     builds = main_builds()
     rows = []
-    for e in shipped_from(nxc_dir):
+    for e in packaging_changes(shipped_from(nxc_dir), old):
         o = old.get(e['patch'], {})
         if e.get('nex_md5') not in builds:
             for k in ('open_pr', 'known'):
@@ -915,6 +976,16 @@ def selfcheck():
     want(list(mt) == ['A/A.nxc', 'D/D.nxc'] and [x[0] for x in fl] == ['B/B.nxc'] and [x[0] for x in op] == ['C/C.nxc'] and st == ['D/D.nxc'],
          'parity: %s %s %s %s' % (mt, op, fl, st))
     want(not parity([sh[0]], builds)[2], 'parity: a clean shipped patch failed')
+    was = {'A': dict(patch='A', nex_md5='aa', patch_md5='1', trainers='t1', packaging='p1')}
+    now = lambda **k: packaging_changes([dict(was['A'], patch_md5='2', **k)], was)      # noqa: E731
+    got = parity(now(trainers='t2'), builds)
+    want(len(got[2]) == 1 and 'trainers changed' in got[2][0][1] and 'A' in got[0], 'parity: a trainer changed in the patch alone passed: %s' % (got,))
+    want('packaging' in parity(now(packaging='p2'), builds)[2][0][1], 'parity: a tape or site table changed in the patch alone passed')
+    want(not parity(now(), builds)[2] and not parity(now(trainers='t2', nex_md5='bb'), dict(builds, bb='b'))[2], 'parity: a repack, or a new build of main, failed')
+    e = now(trainers='t2')[0]
+    want(not parity([dict(e, in_main='x')], builds)[2] and packaging_changes([dict(e)], {'A': dict(e, in_main='x')})[0].get('in_main') == 'x',
+         'parity: a change named in main failed, or lost its place')
+    want(packaging_changes([dict(e, patch_md5='3')], {'A': e})[0].get('changed') == ['trainers'], 'parity: an old open change was forgotten')
     # 6 release hygiene (a made-up target block text, the reader stubbed)
     from . import nxc
     keep = nxc.targets
@@ -987,6 +1058,9 @@ def main(argv=None):
     p = sp.add_parser('parity')
     p.add_argument('--nxc', help='a checkout of jattree/nxc (read-only)')
     p.add_argument('--write', action='store_true')
+    q = sp.add_parser('same')
+    q.add_argument('shipped')
+    q.add_argument('made')
     sp.add_parser('tape')
     r = sp.add_parser('release')
     r.add_argument('patch', nargs='?')
@@ -1021,6 +1095,10 @@ def main(argv=None):
         for x in f + o:
             print('  %s: %s' % x)
         return 1 if f or st else 0
+    if a.cmd == 'same':
+        d = same(open(a.shipped, 'rb').read(), open(a.made, 'rb').read())
+        print('\n'.join(d) or 'SAME: build, trainers, targets, options and table sizes')
+        return 1 if d else 0
     if a.cmd == 'tape':
         tp = tape_problems()
         print('\n'.join('tape start without delivery_tests: nexclash/%s.py' % x for x in tp) or 'tape: every tape-start engine has delivery_tests')
