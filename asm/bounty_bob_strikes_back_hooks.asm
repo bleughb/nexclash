@@ -786,12 +786,20 @@ clr_main:
         ld e,(hl)
         inc hl
         ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)               ; BC = the build's own caller: only one of them scrolls the level in
         ld hl,SITE_LOCAL_BUILD_CLEAR_CALL+3
         or a
         sbc hl,de
+        jr nz,cl_0
+        ld hl,SITE_LOCAL_LEVEL_RISE_CALL+3
+        sbc hl,bc
         ld a,24                 ; not-address: character rows
+neg_att:
         jr z,cl_r
-        xor a
+cl_0:   xor a
 cl_r:   ld (V_RISE),a
 neg_clr:
         xor a

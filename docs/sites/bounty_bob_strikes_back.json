@@ -18,6 +18,7 @@
   {"name": "local.build.draw.call", "addr": "0x9200", "bytes": "cd1e8bcd088d", "mask": "ffffffffffff", "note": "the level build's CALL plotter.entry for its odd pieces; patched: CALL e_build (the cannon comes in as a sprite)"},
   {"name": "local.plot.table", "kind": "data", "addr": "0x60E0", "bytes": "bba52319f002", "mask": "ffffffffffff", "note": "the graphics: count, then from + 4 a word each: the record (width in bytes, lines, dots across, shift, the lines)"},
   {"name": "local.build.clear.call", "kind": "data", "addr": "0xA87B", "bytes": "cdf388210058", "mask": "ffffffffffff", "note": "the level build's CALL screen.clear: the level is then drawn in black and rises into view with 24 calls of local.screen.scroll"},
+  {"name": "local.level.rise.call", "kind": "data", "addr": "0xA648", "bytes": "cd40a83e18", "mask": "ffffffffff", "note": "the game's CALL of the level build that 24 scroll calls follow; the attract demo calls the same build from 0xA495 and never scrolls"},
   {"name": "local.over.body", "kind": "data", "addr": "0x8CBA", "bytes": "ed5b91852a9485", "mask": "ffffffffffffff", "note": "the overwrite body the level build plants; not patched"},
   {"name": "local.plot.x", "kind": "value", "value": "0x8585", "note": "the plot's x in dots (0x8587: its y)"},
   {"name": "local.flash.call", "kind": "data", "addr": "0xBFC6", "bytes": "cd1e8bdd", "mask": "ffffffff", "note": "the floor-section XOR flash's CALL plotter.entry: scenery, stays on the ULA (the XOR hook skips its return address)"},

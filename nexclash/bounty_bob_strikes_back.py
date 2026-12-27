@@ -582,7 +582,8 @@ class Checker:
         elif pc in (PUT, DIE):
             self.fig.bob = None
         elif pc == CLR:
-            self.fig.clear(ret == S('local.build.clear.call') + 3)
+            outer = mem[R[RSP] + 2 & 0xFFFF] | mem[R[RSP] + 3 & 0xFFFF] << 8
+            self.fig.clear(ret == S('local.build.clear.call') + 3 and outer == S('local.level.rise.call') + 3)
         elif pc == SCR:
             self.fig.scroll()
         self.compare(name, was, a)
@@ -762,8 +763,11 @@ def unit_tests(patch, states, enough=None):
     Rs[RPC] = SCR
     lv, Rl = bytearray(base), list(Rx)
     _word(lv, Rx[RSP], S('local.build.clear.call') + 3)
+    _word(lv, Rx[RSP] + 2, S('local.level.rise.call') + 3)
     Rl[RPC] = CLR
     cases.append([(CLR, Rl, bytes(lv))] + everything + [(SCR, Rs, base)] * 25)
+    _word(lv, Rx[RSP] + 2, ATTRACT_RET)         # the attract demo's build: no scroll follows, the figures stand at once
+    cases.append([(CLR, Rl, bytes(lv))] + everything)
     m = bytearray(base)                         # the high-score screen's own machine: left as the original's
     sp = Rx[RSP]
     _word(m, sp, HIGH_SCORES + 0x1000)
@@ -782,6 +786,7 @@ def unit_tests(patch, states, enough=None):
 
 
 NOP3 = bytes(3)
+ATTRACT_RET = 0xA498                                    # not-address: after the attract demo's CALL of the level build
 NEGATIVES = (('R not put back', dict(poke={'neg_r': b'\0\0'})),
              ('28 MHz left on', dict(poke={'neg_spd': NOP3})),
              ('a figure still XORed onto the screen', dict(poke={'neg_bare': b'\xae'})),
@@ -795,7 +800,8 @@ NEGATIVES = (('R not put back', dict(poke={'neg_r': b'\0\0'})),
              ('Bob never cut', dict(poke={'cut': b'\xb7\xc9'})),
              ('the cannon of the level build left out', dict(poke={'neg_can': b'\xb7\xc9\0'})),
              ('sprites stay at a screen clear', dict(poke={'neg_clr': b'\xc9'})),
-             ('figures do not rise with a new level', dict(poke={'neg_scr': b'\xd6\0'})))
+             ('figures do not rise with a new level', dict(poke={'neg_scr': b'\xd6\0'})),
+             ('a level with no scroll-in left below the screen', dict(poke={'neg_att': b'\x18'})))
 
 
 def applied(patch, z80):
