@@ -503,6 +503,18 @@ def _tail_rest(r, ta, tail):
     return out
 
 
+def tail_used(nex, rzx):
+    """A build against one more recording, its start-up tail alone (a plain build has no hooks: the tail is all that differs from the original in
+    RAM): -> the fault, or None"""
+    _, ta, tn = tail_of(nex)
+    if ta < 0x4000:                                          # the tail stands in the ROM image, not in game memory
+        return None
+    mem = boot(nex, start_pc(nex), after=_tail_addr(nex))['mem']
+    state, frame, pc, at, _, of = _tail_rest(rzx, ta, bytes(mem[a] for a in range(ta, ta + tn)))
+    return None if state != 'used' else 'the game uses the start-up tail\'s bytes 0x%04X-0x%04X at frame %d of %d%s: they hold the tail, not the snapshot\'s' % (
+        ta, ta + tn - 1, frame, of, ' (0x%04X at PC %d)' % (at, pc) if pc is not None else '')
+
+
 def _roms():
     """SkoolKit's 48K ROM and 128K ROMs 0 and 1 as lists: the ROMs the recordings ran on."""
     from skoolkit import ROM48, ROM128, read_bin_file

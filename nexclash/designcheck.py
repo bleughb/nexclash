@@ -764,7 +764,7 @@ def _repairs_check(folder, design):
             ('repaired', spoil, 'repaired', True, 'put back'), ('repaired_not', spoil + ['LD HL,37120', 'INC (HL)', 'LD A,(HL)', 'LD (40960),A'], 'repaired', False, 'written from'),
             ('repaired_wrong', spoil[:3] + ['INC A', spoil[3]], 'repaired', False, 'not as at the start'), ('repaired_unsaid', spoil, None, False, 'written from'),
             ('loaded', level, 'loaded', True, 'each with a new level'), ('loaded_twice', level[:3] + ['LD (40961),A', 'AND 252', 'LD (37121),A'], 'loaded', False, 'once per level'),
-            ('loaded_unsaid', level, None, False, 'written from')):
+            ('loaded_one_level', ['NOP'], 'loaded', None, 'proven for this level only'), ('loaded_unsaid', level, None, False, 'written from')):
         ram, a, at = bytearray(49152), 0x8000, []
         ram[0x6000:0x6010] = bytes([0x5A, 0] * 8)
         for op in ['EI', 'HALT'] + lines + ['NOP', 'JR 32769']:
