@@ -49,10 +49,10 @@ SK_PAGE = S('local.lift.records') & 0xFF00             # not-address: a mask; th
 NPART, PARTS = 17, 13
 LIFT_X, LIFT_Y = 96, 72         # not-address: the weightlifter's buffer on the screen
 # hook, bytes patched, kind of draw; the site's name
-SITES = {'local.call.swim': ('h_swim', 3), 'local.call.arrow': ('h_arrow', 3), 'local.call.arrow_erase': ('h_arrow_e', 3),
-         'local.call.target': ('h_targ', 3), 'local.call.target_erase': ('h_targ_e', 3), 'local.call.walker': ('h_walk', 3),
+SITES = {'local.call.swim': ('h_swim', 3), 'local.call.arrow': ('h_arrow', 3), 'local.call.erase_arrow': ('h_arrow_e', 3),
+         'local.call.target': ('h_targ', 3), 'local.call.erase_target': ('h_targ_e', 3), 'local.call.walker': ('h_walk', 3),
          'local.call.jump': ('h_jump', 3), 'local.call.vault': ('h_vault', 3), 'local.call.horse': ('h_horse', 3),
-         'local.call.board': ('h_board', 3), 'local.call.horse2': ('h_horse2', 3), 'local.call.judge': ('h_judge', 3),
+         'local.call.board': ('h_board', 3), 'local.call.second_horse': ('h_horse2', 3), 'local.call.judge': ('h_judge', 3),
          'local.call.crawl': ('h_crawl', 3), 'local.skeet.done': ('h_skeet', 4), 'local.attr.shown': ('h_new', 4),
          'local.lift.copy': ('h_lift', 3), 'local.call.landed': ('h_stand', 3), 'local.call.ready': ('h_stand', 3),
          'local.call.setup': ('h_setup', 3), 'local.call.clear_all': ('h_clear', 3), 'local.call.clear_vault': ('h_box', 3),
@@ -564,16 +564,16 @@ class Model:
         if name in ('ready', 'landed'):
             figs[S_VAULT] = [('athlete', E & 0xF8, D, draw(HL, C, B), None)]
             return S_VAULT
-        if name.endswith('_erase'):
-            figs.pop(S_ARROW if name == 'arrow_erase' else S_TARG, None)
+        if name.startswith('erase_'):
+            figs.pop(S_ARROW if name == 'erase_arrow' else S_TARG, None)
             return None
         if name in ('arrow', 'target', 'walker', 'crawl'):
             s, kind = {'arrow': (S_ARROW, 'arrow'), 'target': (S_TARG, 'target'), 'walker': (S_WALK, 'jumper'), 'crawl': (S_CRAWL, 'measurer')}[name]
             w, r = (C, B) if name == 'crawl' else (B, C)
             figs[s] = [(kind, E & 0xF8, D, draw(HL, w, r), None)]
             return s
-        if name in ('horse2', 'judge'):
-            s, kind, w, r = (S_HORSE, 'horse', 6, 32) if name == 'horse2' else (S_JUDGE, 'judge', 4, 40)
+        if name in ('second_horse', 'judge'):
+            s, kind, w, r = (S_HORSE, 'horse', 6, 32) if name == 'second_horse' else (S_JUDGE, 'judge', 4, 40)
             g = _word(get, S('local.%s.copy' % name) + 1)
             x, y = at(HL)
             if x == 0:
@@ -977,7 +977,7 @@ def cases(get):
             for x, up in [(x, 0) for x in (0, 5, 14, 20, 26, 27, 29, 31)] + [(x, 8) for x in (27, 28, 29, 30, 31)]:
                 out.append(('%s %d at %d%s' % (site, i, x, ' leaving' if up else ''), 'local.call.' + site, regs(0, r << 8, scr(x, y - up), a), {}))
     out.append(new)
-    for site, lst, w, r, y in (('horse2', 'HORSE', 6, 32, 132), ('judge', 'JUDGE', 4, 40, 112)):
+    for site, lst, w, r, y in (('second_horse', 'HORSE', 6, 32, 132), ('judge', 'JUDGE', 4, 40, 112)):
         for i, (_k, a, _w, _r) in enumerate(cat[lst]):
             at = S('local.%s.copy' % site) + 1
             for n in range(w, 0, -1):                   # leaving on the left; coming in on the right
@@ -992,12 +992,12 @@ def cases(get):
         d = 192 - r if i < 40 else 48
         out.append(('target %d' % i, 'local.call.target', regs(0, w << 8 | r, d << 8 | 232, a), {}))
         if i % 3 == 0:
-            out.append(('target %d gone' % i, 'local.call.target_erase', regs(0, w << 8 | r, d << 8 | 232, a), {}))
+            out.append(('target %d gone' % i, 'local.call.erase_target', regs(0, w << 8 | r, d << 8 | 232, a), {}))
     for i, (_k, a, w, r) in enumerate(cat['ARROW'] * 4):
         q = regs(0, w << 8 | r, 110 + 10 * i << 8 | 32 + 28 * i, a)
         out.append(('arrow %d' % i, 'local.call.arrow', q, {}))
         if i % 2:
-            out.append(('arrow %d gone' % i, 'local.call.arrow_erase', q, {}))
+            out.append(('arrow %d gone' % i, 'local.call.erase_arrow', q, {}))
     for i, (_k, a, w, r) in enumerate(cat['WALK'] * 4):
         out.append(('jumper %d' % i, 'local.call.walker', regs(0, w << 8 | r, 86 + 4 * i << 8 | 56 + 18 * i, a), {}))
     out.append(new)

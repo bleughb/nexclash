@@ -475,7 +475,7 @@
    "note": "the one place that draws or erases this figure: arrow draw"
   },
   {
-   "name": "local.call.arrow_erase",
+   "name": "local.call.erase_arrow",
    "addr": "0x9CB8",
    "bytes": "cdafb03a0afe",
    "mask": "ffffffffffff",
@@ -489,7 +489,7 @@
    "note": "the one place that draws or erases this figure: target draw (JP)"
   },
   {
-   "name": "local.call.target_erase",
+   "name": "local.call.erase_target",
    "addr": "0x9DDF",
    "bytes": "cdafb0fd340b",
    "mask": "ffffffffffff",
@@ -531,7 +531,7 @@
    "note": "the one place that draws or erases this figure: springboard"
   },
   {
-   "name": "local.call.horse2",
+   "name": "local.call.second_horse",
    "addr": "0xAD00",
    "bytes": "cd52adfdcb05",
    "mask": "ffffffffffff",
@@ -552,7 +552,7 @@
    "note": "the one place that draws or erases this figure: sand measurer (JP)"
   },
   {
-   "name": "local.horse2.copy",
+   "name": "local.second_horse.copy",
    "addr": "0xAD52",
    "bytes": "110000e547081a77",
    "mask": "ff0000ffffffffff",
