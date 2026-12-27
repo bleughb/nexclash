@@ -2587,10 +2587,13 @@ def b1(ctx):
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
             Step(HOOKSPAN_STEP, fn=_hook_spans),
             Step(HOOKDIFF_STEP, fn=_b1_hookdiff),
+            Step(WINDOW_STEP, fn=_b1_window),
+            Step(BEAM_STEP, fn=_b1_beam),
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
             Step('negative controls in the build\'s check status: caught, and counted only over a clean unbroken build (a report here)',
                  fn=_negatives),
-            Step(EARLY_STEP, fn=_early_gate)]
+            Step(EARLY_STEP, fn=_early_gate),
+            Step(EARLY_PACE_STEP, fn=_early_pace)]
 
 
 DMALINT_STEP = ('DMA packet lint over the hook build (python tools/dmalint.py --game <slug>): fails only on proven corruption '
@@ -2748,6 +2751,54 @@ def _b1_hookdiff(ctx):
         return None
     return ('hookdiff FAULT (%s): name each fault and its cause in RESUME.md (runner folder, a line with the word "hookdiff"), '
             'then check again; B2 fixes them' % (lines[1] if len(lines) > 1 else lines[:1])[:200])
+
+
+WINDOW_FRAMES, WINDOW_SECONDS = 3000, 900
+WINDOW_STEP = ('window gate (`python -m nexclash.windowcheck --gate`, the first %d frames of the recording): the sprites do at every window and '
+               'over every figure what the original does; the notes name the code that draws figures and over them (a released build: a warning; a '
+               'build it cannot run: said, not a pass)' % WINDOW_FRAMES)
+BEAM_STEP = ('beam check (`python -m nexclash.beamcheck`, a report): a figure the television never shows, or shows torn, in a few windows of the recording')
+
+
+def _figure_check(ctx, module, *more):
+    """windowcheck / beamcheck on the sprite build in FOLDER/out -> (exit code, its lines), or None: nothing to run it on."""
+    sprites, _ = _out_nexes(ctx['rundir'])
+    rzx = ctx['run'].get('rzx')
+    if ctx.get('preview') or not sprites or not rzx:
+        return None
+    if _released_md5s(ctx['slug']).get(os.path.basename(sprites[0])) == bulkmode._md5(sprites[0]):
+        more += ('--released',)
+    argv = [sys.executable, '-m', 'nexclash.' + module, build_snapshot(ctx), sprites[0], '--rzx', rzx, '--notes',
+            os.path.join(ROOT, 'games', ctx['slug'] + '.md')] + list(more)
+    try:
+        r = _figure_run(argv)
+    except subprocess.TimeoutExpired:
+        return 2, ['%s: not run: longer than %d s' % (module, WINDOW_SECONDS)]
+    got = [x for x in r.stdout.splitlines() if x.strip()] or ['%s: not run: %s' % (module, (r.stderr.splitlines() or ['no output'])[-1][:200])]
+    return r.returncode if r.stdout.strip() else 2, got
+
+
+def _figure_run(argv):
+    return subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=WINDOW_SECONDS)
+
+
+def _b1_window(ctx):
+    got = _figure_check(ctx, 'windowcheck', '--gate', '--stop', str(WINDOW_FRAMES))
+    if got is None:
+        return None
+    code, said = got
+    ctx.setdefault('report', []).extend('  ' + x[:300] for x in said[-10:])
+    if code != 1:
+        return None
+    line = next((x for x in reversed(said) if x.startswith('Window gate: ')), said[-1])[:600]
+    return line if 'do not do at a window' in line else NotCounted(line + ' (a line of the notes: no attempt counted)')
+
+
+def _b1_beam(ctx):
+    got = _figure_check(ctx, 'beamcheck')
+    if got:
+        ctx.setdefault('report', []).extend('  ' + x[:300] for x in got[1][-6:])
+    return None
 
 
 DRY_STEP = ('dry run of the pace inputs (the notes\' `- Pace start:`, `- Pace keys:`, `- Pace pass:`): after the start keys the '
@@ -3532,7 +3583,8 @@ def _b2_out(ctx):
 def _emu_pace_argv(ctx):
     start, keys, at, said = _pace_from(ctx)
     return ['tools/bulkmode.py', 'emupace', ctx['rundir'], build_snapshot(ctx), '--start', start or '', '--keys', keys or '',
-            '--pass', at or '', '--state', _note_line(_notes(ctx) or '', 'Pace state') or ''] + (
+            '--pass', at or '', '--state', _note_line(_notes(ctx) or '', 'Pace state') or '',
+            '--constant', _note_line(_notes(ctx) or '', 'Pace constant') or ''] + (
                 ['--recording', ctx['run']['rzx']] if _person_rzx(ctx) else []) + [x for s in said for x in ('--said', s)]
 
 
@@ -5973,6 +6025,33 @@ def _early_gate(ctx, look=None):
     return 'early look: %s (pictures: %s)' % ('; '.join(bad[:4]), sheet) if bad else None
 
 
+EARLY_PACE_STEP = ('early speed (`python tools/speedtest.py --pair`, minutes): the finished plain and sprite .nex play the same updates; below %.2f the '
+                   'hooks are made faster now, before any long replay (not counted; no emulator or not measured: said)' % bulkmode.PACE_MIN)
+
+
+def _early_pace(ctx, run_=None):
+    """B1, after the early look: speedtest --pair on FOLDER/out, once for a build and its pace lines."""
+    if ctx.get('preview'):
+        return None
+    say = ctx.setdefault('report', []).append
+    nexes = _early_nexes(ctx)
+    if len(nexes) != 2 or bulkmode.emu_missing():
+        say('EARLY SPEED not run: %s' % (bulkmode.emu_missing() or 'a plain and a sprite build are needed'))
+        return None
+    key = [bulkmode._md5(nexes[1][0]), list(_pace_inputs(ctx)), _note_line(_notes(ctx) or '', 'Pace constant') or '']
+    was = ctx['run'].get('early_pace') or {}
+    if was.get('key') == key and was.get('code') == 0:
+        return None
+    argv = [sys.executable, 'tools/speedtest.py', '--pair', nexes[0][0], nexes[1][0], '--notes', os.path.join(ROOT, 'games', ctx['slug'] + '.md'),
+            '--out', os.path.join(ctx['rundir'], 'pace', 'early')]
+    r = (run_ or (lambda v: subprocess.run(v, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace')))(argv)
+    line = next((x for x in r.stdout.splitlines() if x.strip()), (r.stderr.splitlines() or ['no output'])[-1])[:400]
+    ctx['run']['early_pace'] = {'key': key, 'code': r.returncode, 'line': line, 'time': now()}
+    save(ctx['rundir'], ctx['run'])
+    say('EARLY SPEED: ' + line)
+    return NotCounted('early speed: %s: faster hooks before the long replays (no attempt counted)' % line) if r.returncode == 4 else None
+
+
 def cmd_early(a, stages):
     """The early look alone (free): on FOLDER/out's build or --nex FILES (a *_sprites.nex is the sprite build)."""
     run = load(a.dir)
@@ -6199,7 +6278,8 @@ def cmd_precheck(a, stages):
         if miss:
             put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
         else:
-            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '', state=_note_line(_notes(ctx) or '', 'Pace state') or '')
+            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '', state=_note_line(_notes(ctx) or '', 'Pace state') or '',
+                              constant=_note_line(_notes(ctx) or '', 'Pace constant') or '')
         pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'), notes=_notes(ctx) or '')
         third = bulkmode.thirds_open(a.dir, _notes(ctx) or '')
         drift = bulkmode.drift_open(a.dir, md5s.get(os.path.basename(sprites[0])) if sprites else None, _notes(ctx) or '', ctx.get('pace_worst'))
@@ -7671,6 +7751,22 @@ def selfcheck_early():
         globals()['_released_md5s'] = lambda s: md5s
         want(_early_gate(ctx, fake(['never'])) is None, 'gate: the released build was held')
         globals()['_released_md5s'] = lambda s: {}
+        ctx['report'], ran = [], []
+
+        def pair(code):
+            return lambda argv: ran.append(argv) or subprocess.CompletedProcess(argv, code, 'zed 0.9%d\n' % code, '')
+        got = _early_pace(ctx, pair(4))
+        want(isinstance(got, NotCounted) and 'zed 0.94' in got and ran[0][3].endswith('zed.nex') and ran[0][4].endswith('zed_sprites.nex'), 'a slow pair: %r' % got)
+        want(_early_pace(ctx, pair(0)) is None and _early_pace(ctx, pair(4)) is None and len(ran) == 2, 'a pair that passed was measured again')
+        # the window gate: a fault fails, a missing notes line counts no attempt, a warning or a build it cannot run is only said
+        ctx['run']['rzx'] = 'r.rzx'
+        keep['_figure_run'] = globals()['_figure_run']
+        for code, words, kind in ((1, 'Window gate: FAILED: the sprites do not do at a window what the original does', str), (1, 'Window gate: FAILED: the notes name no code', NotCounted),
+                                  (0, 'Window gate: passed', None), (2, 'Window gate: not run: x', None)):
+            globals()['_figure_run'] = lambda argv: subprocess.CompletedProcess(argv, code, words + '\n', '')
+            got = _b1_window(ctx)
+            want(got is None if kind is None else type(got) is kind, 'window gate, %s: %r' % (words, got))
+        want(_b1_beam(ctx) is None, 'the beam report failed a stage')
         bulkmode.emu_missing = lambda: 'planted: no JNext'
         ctx['report'] = []
         want(_early_gate(ctx, fake(['never'])) is None and 'EARLY LOOK not run' in ctx['report'][0], 'gate without an emulator: %r' % ctx['report'])
