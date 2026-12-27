@@ -390,7 +390,7 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
         for f in glob.glob(os.path.join(out, 'build', '*.jns')):
             os.remove(f)
         got = judge(runs, frames)
-        if got['result'] != NOT_MEASURED:
+        if got['result'] != NOT_MEASURED or got.get('burst'):  # an address that runs once per figure does so with other keys too
             break
     return dict(got, probe='0x%04X' % probe, hook_ms=hook_ms(runs), moved=max(r['moved'] for r in runs), same=[[round(s, 2) for _, s in r['same']] for r in runs])
 
