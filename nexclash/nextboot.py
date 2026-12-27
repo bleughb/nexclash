@@ -858,7 +858,7 @@ def raster(st, reg):
     return max(st.get('line', 0), 0) >> 8
 
 
-def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None):
+def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None, ports=None):
     """Run the NEX from its entry point until PC == pc_stop. Returns the machine state dict.
     nexload: start with the printer buffer overwritten as NEXLOAD leaves it (NEXLOAD_PRINTER).
     sysrom: the system ROM3 (default Sinclair's: a check of the stub alone, as the engines' own boot
@@ -866,6 +866,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     ROM to prove an image does not depend on it, BRIEFING C2 #5). nr: NextRegs as the loader leaves them
     (default {}: what each build sets is what the checks see). min_steps: pc_stop counts only after that
     many instructions (a game resuming inside the automap code's own addresses). after: pc_stop counts only once
+    ports: a NextPorts subclass, to hear the ports this one drops (nxcrassets: the sprite patterns).
     PC has been at `after` (the start-up tail, _tail_addr: a game PC inside the stub's own range, Fairlight 0xC085)."""
     banks, sp, pc = load_nex(nex)
     with open(nex, 'rb') as f:
@@ -953,7 +954,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     sim.low_writes = True                                    # slots 0 and 1 can hold RAM: Mem decides what a write does
     z80n.install(sim, nextreg)
 
-    sim.set_tracer(NextPorts(st, nextreg))
+    sim.set_tracer((ports or NextPorts)(st, nextreg))
     ops, mem, n = sim.opcodes, sim.memory, 0
     if retained_file is not None:
         # NEXLOAD supplies an open handle for the launched file here.
