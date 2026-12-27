@@ -5833,7 +5833,7 @@ def _paging_row(ctx, nexes):
     if not _is128(ctx):
         return None
     sys.path.insert(0, ROOT)
-    from nexclash import nextboot, pacerun, simrun, z80tonex
+    from nexclash import pacerun, pagingrun, simrun, z80tonex
     start, keys, _ = _pace_inputs(ctx)
     text = pacerun.start_keys(start or '')
     after = max([(b if b is not None else a) + 1 for a, b, _ in simrun.parse_keys(text)] or [0])
@@ -5842,10 +5842,10 @@ def _paging_row(ctx, nexes):
     released = _released_md5s(ctx['slug'])
     bad, new, unrun = [], False, []
     for p in nexes:
-        traps, stopped = nextboot.paging_run(p, pc, keys=sched, held_from=after)
+        traps, stopped = pagingrun.paging_run(p, pc, keys=sched, held_from=after)
         name = os.path.basename(p)
         if traps:
-            bad.append('%s: %s' % (name, nextboot.paging_line(traps)))
+            bad.append('%s: %s' % (name, pagingrun.paging_line(traps)))
             new = new or released.get(name) != hashlib.md5(open(p, 'rb').read()).hexdigest()
         elif stopped:
             unrun.append('%s (%s)' % (name, stopped))
@@ -7892,11 +7892,11 @@ def selfcheck_precheck():
             globals()['_nexload_used'], globals()['_released_md5s'] = used_keep, rel_keep
         # 128K paging: a write a Next takes otherwise is a FAIL for a new build, a warning for the released one
         row_keep, rel_keep = globals()['_is128'], globals()['_released_md5s']
-        from nexclash import nextboot, z80tonex
-        run_keep, snap_keep = nextboot.paging_run, z80tonex.Z80Snapshot
+        from nexclash import pagingrun, z80tonex
+        run_keep, snap_keep = pagingrun.paging_run, z80tonex.Z80Snapshot
         try:
             globals()['_is128'] = lambda c: True
-            nextboot.paging_run = lambda *a_, **k_: ([('paging port 0x1nFD: planted', 0x13, 0x9000)], None)
+            pagingrun.paging_run = lambda *a_, **k_: ([('paging port 0x1nFD: planted', 0x13, 0x9000)], None)
             z80tonex.Z80Snapshot = lambda p: argparse.Namespace(pc=0x8000)
             code, out = go('precheck')
             want(code == 1 and 'PRECHECK FAIL 128K paging: ' in out and '0x1nFD' in out,
@@ -7907,7 +7907,7 @@ def selfcheck_precheck():
             want('PRECHECK WARN 128K paging: ' in out, 'the released 128K build was turned red: %s' % out[-900:])
         finally:
             globals()['_is128'], globals()['_released_md5s'] = row_keep, rel_keep
-            nextboot.paging_run, z80tonex.Z80Snapshot = run_keep, snap_keep
+            pagingrun.paging_run, z80tonex.Z80Snapshot = run_keep, snap_keep
         # the divergence check runs here too, after the pace: a hook side effect fails the precheck, an unproven one warns; neither
         # writes the notes nor counts (la_corona_encantada: a passing precheck, then a counted attempt)
         from nexclash import divergence

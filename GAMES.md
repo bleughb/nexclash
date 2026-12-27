@@ -130,6 +130,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Into the Eagle's Nest (1987)(Pandora)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Into%20the%20Eagle%27s%20Nest%20%281987%29%28Pandora%29%28128K%29/Into%20the%20Eagle%27s%20Nest%20%281987%29%28Pandora%29%28128K%29%5Ba%5D%5Ba%5D.nxc) | Beta | Nov 2026 |
 | Jack the Nipper (1986)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Jack%20the%20Nipper%20%281986%29%28Gremlin%20Graphics%20Software%29/Jack%20the%20Nipper%20%281986%29%28Gremlin%20Graphics%20Software%29%5Ba%5D.nxc) | Beta | Nov 2026 |
 | Jack the Nipper II - In Coconut Capers (1987)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Jack%20the%20Nipper%20II%20-%20In%20Coconut%20Capers%20%281987%29%28Gremlin%20Graphics%20Software%29/Jack%20the%20Nipper%20II%20-%20In%20Coconut%20Capers%20%281987%29%28Gremlin%20Graphics%20Software%29%5Ba%5D.nxc) | Beta | Nov 2026 |
+| Jason's Gem (48K) | not yet | Beta | Dec 2026 |
 | Jet Pac (1983)(Ultimate Play The Game)(16K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Jet%20Pac%20%281983%29%28Ultimate%20Play%20The%20Game%29%2816K%29/Jet%20Pac%20%281983%29%28Ultimate%20Play%20The%20Game%29%2816K%29%5Ba2%5D%5Ba2%5D.nxc) | Bronze | Oct 2026 |
 | Jet Set Willy (1984)(Software Projects) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Jet%20Set%20Willy%20%281984%29%28Software%20Projects%29/Jet%20Set%20Willy%20%281984%29%28Software%20Projects%29.nxc) | Bronze | Nov 2026 |
 | Jet Set Willy II (1985)(Software Projects) | not yet | Beta | Dec 2026 |
@@ -246,6 +247,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Terramex (1987)(Grandslam Entertainments)(128K) | not yet | Beta | Dec 2026 |
 | That Sinking Feeling (2017-08-02)(Sunteam)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
 | The Rocky Horror Show (128K) | not yet | Beta | Dec 2026 |
+| The Sentinel (48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1985)(Mikro-Gen)(48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1986)(Mikro-Gen)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | Through the Trap Door (1987)(Piranha) | not yet | Bronze | Dec 2026 |
