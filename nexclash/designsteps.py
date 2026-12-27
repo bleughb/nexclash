@@ -283,6 +283,48 @@ def turning(d):
     return count['same'], count['turned'], list(wrong.values())
 
 
+def whole_again(d, at, places):
+    """`repaired`: whenever the game reaches `at`, the bytes it damages and puts back are the start's -> (passes, [what else])"""
+    passes, wrong, places = 0, [], np.array(sorted(places))
+    for r in d.recs:
+        first = sim.openstart(r).mem[places].copy()
+
+        def hit(n, m, r=r, first=first):
+            nonlocal passes
+            passes += 1
+            off = np.nonzero(m.mem[places] != first)[0]
+            if len(off):
+                wrong.append('%d repaired byte(s) not as at the start when %s is reached, e.g. %04X at frame %d of %s' % (
+                    len(off), hx(at), sim.cpu(int(places[off[0]])), n, os.path.basename(r)))
+            return bool(len(off))
+        e = sim.walk(r, [at], hit)[2]
+        if e:
+            wrong.append('%s not replayed to its end: %s' % (os.path.basename(r), e))
+    return passes, wrong
+
+
+def loads(d):
+    """`loaded`: between two draws the bytes of a range change only when the value of its `level` changes too -> (changes seen, [refutations])"""
+    seen, wrong = 0, []
+    for r in d.recs:
+        was = {}
+
+        def hit(n, m, r=r, was=was):
+            nonlocal seen
+            for g, level in d.conf.LOADED:
+                lo, hi, p = spans(g)
+                now = level(m), m.mem[p:p + hi - lo + 1].tobytes()
+                old = was.get(g, now)
+                was[g] = now
+                seen += now[1] != old[1]
+                if now[1] != old[1] and now[0] == old[0]:
+                    wrong.append('%s called loaded once per level, but changed before frame %d of %s with the level still %d' % (g, n, os.path.basename(r), now[0]))
+        e = sim.walk(r, sorted(d.conf.draw_at), hit)[2]
+        if e:
+            wrong.append('%s not replayed to its end: %s' % (os.path.basename(r), e))
+    return seen, wrong
+
+
 def step_constant(d, plant):
     """Picture memory, the bytes under the hooks and the tables of `constant` never change their value; grouped by who writes."""
     c_, watched, turned = d.conf, [], ()
@@ -293,7 +335,7 @@ def step_constant(d, plant):
         turned = {a for f in getattr(c_, 'figures', ()) if f.mirrored for a in f.at}
         watched = [(place(b, a), w * h * n, a, 'picture %04X' % a) for b, a, w, h, n in listed(d) if a not in turned]
     pictures = bool(watched or turned)
-    for g in ['0x%04X-0x%04X' % (a, a + 2) for a in c_.HOOKS] + c_.CONSTANT:
+    for g in [('bank%d:' % a.bank if hasattr(a, 'bank') else '') + '0x%04X-0x%04X' % (a, a + 2) for a in c_.HOOKS] + c_.CONSTANT:
         lo, hi, p = spans(g)
         watched.append((p, hi - lo + 1, lo, 'site/table ' + g))
     if not watched and not turned:
@@ -309,10 +351,13 @@ def step_constant(d, plant):
     if plant:
         p = int(np.argmax(changes[:0x20000]))
         watched = [(p, 1, sim.cpu(p), 'the most changed byte')]
+    loaded = {q for g, _ in c_.LOADED for lo, hi, p in [spans(g)] for q in range(p, p + hi - lo + 1)}
     by = {}                                              # by writer: one stray byte of a plotter is not lost among a loader's thousands
     for p, k, a, name in watched:
         for i in np.nonzero(changes[p:p + k])[0].tolist():
-            by.setdefault(writer[p + i], {}).setdefault(p + i, (a + i, name))
+            if plant or p + i not in loaded:
+                by.setdefault(writer[p + i], {}).setdefault(p + i, (a + i, name))
+    put_back = by.pop(c_.REPAIRED[0], None) if c_.REPAIRED and not plant else None
     bad = ['written from %s: %d byte(s), e.g. %04X in %s' % (hx(w), len(v), *min(v.values())) for w, v in sorted(by.items(), key=lambda q: len(q[1]))]
     if plant:
         return planted(d, 'constant', bad, '; '.join(bad))
@@ -324,6 +369,16 @@ def step_constant(d, plant):
             return cannot(d, 'constant', 'no picture called "mirrored" was drawn turned in the recording')
     else:
         note = ''
+    if c_.REPAIRED:
+        passes, wrong = whole_again(d, c_.REPAIRED[1], put_back) if put_back else (0, [])
+        bad += wrong
+        note += '; %d bytes damaged and put back by %s, as at the start at all %d passes of %s' % (len(put_back or ()), hx(c_.REPAIRED[0]), passes, hx(c_.REPAIRED[1]))
+        if not bad and not passes:
+            return cannot(d, 'constant', 'the repair declared by "repaired" was never seen: %d bytes, %d passes' % (len(put_back or ()), passes))
+    if c_.LOADED:
+        n, wrong = loads(d)
+        bad += wrong
+        note += '; %d loaded ranges, %d changes, each with a new level' % (len(c_.LOADED), n) if not wrong else ''
     d.detail('constant', *bad)
     if not bad and not pictures:
         return cannot(d, 'constant', 'only the hook sites watched (%d ranges, unchanged): no picture_memory or figures' % len(watched))
@@ -579,10 +634,12 @@ FLAGS = {'cf': 1, 'nf': 2, 'pf': 4, 'hf': 16, 'zf': 64, 'sf': 128}
 ALL = 'a f b c d e h l ixh ixl iyh iyl ^a ^f ^b ^c ^d ^e ^h ^l'.split()
 
 
-def exits_run(d, r, exits, calls, claim, plain, always):
+def exits_run(d, r, exits, calls, claim, plain, always, loose=(), box=None):
     """One replay with the claimed registers changed behind every hook place and the displaced CALLs made to return elsewhere
-    -> (records, first difference from the plain run, [CALL runs, returns through the other address], {place: passes}, error)"""
-    out, diff, count, passes = [], [None], [0, 0], {}
+    -> (records, first difference from the plain run, [CALL runs, returns through the other address], {place: passes}, error)
+    loose: addresses not compared; box: {'at': i, 'c': Cov or None} ends the run at record i and keeps the memory there in box['v'], and in
+    box['put'] which addresses a PUSH wrote last."""
+    out, diff, count, passes, banks = [], [None], [0, 0], {}, d.banks
     keep, tramp = [x for x in ALL if x not in always], {0x3F00 + k: a for k, a in enumerate(calls)}
     other, targets = {a: t for t, a in tramp.items()}, set(calls.values())
 
@@ -611,9 +668,15 @@ def exits_run(d, r, exits, calls, claim, plain, always):
         if pc in exits or pc - 3 in calls:
             sp, v = m.reg('sp'), m.view()
             v[(sp - np.arange(1, 257)) & 0xFFFF] = 0     # the dead stack
+            if box is not None and len(out) == box['at']:
+                w = box['c'].wpc if box['c'] else None
+                box['v'], box['put'] = v, w and (lambda a: m.peek(w[m.ph(a)]) in PUSHES or m.peekw(w[m.ph(a)]) in (0xE5DD, 0xE5FD))
+                return True
+            v[list(loose)] = 0
             if record((n, pc, zlib.crc32(v[0x4000:]), tuple(m.reg(x) for x in keep) + (sp,))):
                 return True
             passes[pc] = passes.get(pc, 0) + 1
+            banks[pc][m.slots[3] >> 14] += 1
             for x in (claim or {}).get(pc, ()):
                 if x in FLAGS:
                     m.reg('f', m.reg('f') ^ FLAGS[x])
@@ -623,7 +686,7 @@ def exits_run(d, r, exits, calls, claim, plain, always):
 
     def each(n, m):
         return n % 2 == 0 and record((n, 0, zlib.crc32(m.scr()), ()))
-    _, _, e = sim.walk(r, set(exits) | targets | set(tramp) | {a + 3 for a in calls}, hit, each=each)
+    _, _, e = sim.walk(r, set(exits) | targets | set(tramp) | {a + 3 for a in calls}, hit, each=each, c=box and box['c'])
     if e and diff[0] is None:
         diff[0] = e
     if plain is not None and diff[0] is None and len(out) != len(plain):
@@ -631,16 +694,47 @@ def exits_run(d, r, exits, calls, claim, plain, always):
     return out, diff[0], count, passes, e
 
 
+PUSHES, KEPT = (0xC5, 0xD5, 0xE5, 0xF5, 0xE3), 32         # opcodes that put a register on the stack; bytes of stack left out at most
+
+
+def claimed(d, r, ex, always, claim=None):
+    """The run with the claimed values changed against the plain one -> (first difference or None, {addresses left out}). A changed value
+    that only lies where a PUSH put it is not read yet: that byte is left out (never the screen's) and the rest of the run decides."""
+    loose = set()
+    while True:
+        flat = exits_run(d, r, ex, {}, None, None, always, loose)[0]
+        out, df, *_ = exits_run(d, r, ex, {}, claim or ex, flat, always, loose)
+        i = len(out) - 1
+        if not df or not df.endswith(': memory') or i >= len(flat) or not out[i][1]:
+            return df, loose
+        a, b = {'at': i, 'c': None}, {'at': i, 'c': sim.Cov()}
+        exits_run(d, r, ex, {}, None, None, always, box=a)
+        exits_run(d, r, ex, {}, claim or ex, None, always, box=b)
+        new = {q for q in np.nonzero(a['v'] != b['v'])[0].tolist() if q >= 0x4000} - loose
+        if not new or min(new) < 0x5B00 or len(loose | new) > KEPT or not all(map(b['put'], new)):
+            return df, loose
+        loose |= new
+
+
+def writer(d):
+    """An instruction the recording runs early that writes memory by its registers (LDIR, LD (HL),A, LD (DE),A), or None"""
+    c, m = sim.Cov(), sim.openstart(d.recs[0])
+    sim.walk(d.recs[0], (), None, c, last=300)
+    at = [a for a in range(0x5B00, 0xBFFE) if c.ex[m.ph(a)]]
+    return next((a for op in ((0xED, 0xB0), (0x77,), (0x12,)) for a in at if tuple(m.peek(a + k) for k in range(len(op))) == op), None)
+
+
 def step_exits(d, plant):
     """The registers and flags claimed unused behind a hook are unused, and a displaced CALL's routine does not use its return address."""
-    c_ = d.conf
+    c_, d.banks = d.conf, collections.defaultdict(collections.Counter)
     ex = {a: [y for x in s.lower().split() for y in SPLIT.get(x, [x])] for a, s in c_.EXITS.items()}
     if not ex and not c_.HOOKS:
         return cannot(d, 'exits', 'the design has no unused_behind and no hooks')
     m0, calls = sim.openstart(d.recs[0]), {}
     for a in c_.HOOKS:
-        if m0.peek(a) == 0xCD or m0.peek(a) & 0xC7 == 0xC4:
-            calls[a] = m0.peekw(a + 1)
+        code = [int(m0.mem[place(a.bank, a + k)]) if hasattr(a, 'bank') else m0.peek(a + k) for k in range(3)]
+        if code[0] == 0xCD or code[0] & 0xC7 == 0xC4:
+            calls[a] = code[1] | code[2] << 8
     if plant:
         ex, calls = {a: ALL[:12] for a in ex or [min(c_.HOOKS) + 3]}, {}
     always = {'f' if x in FLAGS else x for v in ex.values() for x in v}
@@ -655,18 +749,22 @@ def step_exits(d, plant):
         if e:
             bad.append('%s plain run: %s' % (name, e))
             continue
-        df = exits_run(d, r, ex, {}, ex, flat, always)[1] if ex else None
+        mixed = ['%s is run in %s: say which is the hook\'s ("bank%d:%s")' % (hx(a), ' and '.join('bank %d' % b for b in sorted(d.banks[a])), min(d.banks[a]), hx(a))
+                 for a in ex if a >= 0xC000 and not hasattr(a, 'bank') and len(d.banks[a]) > 1]
+        if mixed:
+            return cannot(d, 'exits', 'an address alone does not name the code: ' + '; '.join(mixed))
+        df, loose = claimed(d, r, ex, always) if ex else (None, ())
+        alt = always | {x[1:] if x[0] == '^' else '^' + x for x in always if x.lstrip('^') in list('afbcdehl')}
+        if df and alt != always:
+            other, more = claimed(d, r, ex, alt)
+            if not other:                                # after an EXX or EX AF,AF' a claimed value goes on under the shadow name
+                df, loose = None, more
+                note.append('after an EXX or EX AF,AF\' a claimed value goes on in the other set, never read')
+        if loose:
+            note.append('changed values that only lay on a stack, never used: %s' % ', '.join(map(hx, sorted(loose))))
         if df:
-            named = []
-            for a, v in ex.items():
-                plain = exits_run(d, r, {a: v}, {}, None, None, always)[0]
-                named += ['%s at %s is read' % (x, hx(a)) for x in v if exits_run(d, r, {a: v}, {}, {a: [x]}, plain, always)[1]]
-            why = ', '.join(named) or 'differs only with several changed together'
-            alt = always | {x[1:] if x[0] == '^' else '^' + x for x in always if x.lstrip('^') in list('afbcdehl')}
-            if alt != always and not exits_run(d, r, ex, {}, ex, exits_run(d, r, ex, {}, None, None, alt)[0], alt)[1]:
-                why += ('; nothing differs when the other set\'s names are left out too: after an EXX or EX AF,AF\' a claimed value goes on '
-                        'under the shadow name (^b), so claim that at the later places as well')
-            bad.append('%s: %s (%s)' % (name, why, df))
+            named = ['%s at %s is read' % (x, hx(a)) for a, v in ex.items() for x in v if claimed(d, r, {a: v}, always, {a: [x]})[0]]
+            bad.append('%s: %s (%s)' % (name, ', '.join(named) or 'differs only with several changed together', df))
         for a, t in calls.items():
             plain = exits_run(d, r, {}, {a: t}, None, None, always)[0]
             _, df, count, _, _ = exits_run(d, r, {}, {a: t}, {}, plain, always)
@@ -677,12 +775,17 @@ def step_exits(d, plant):
             else:
                 note.append('CALL %s -> %s: %d calls, return address not used' % (hx(a), hx(t), count[0]))
     if plant:
+        a = None if bad else writer(d)                   # no register is read behind the design's places: a claim there is no fault
+        if a is not None:
+            ex, always = {a: ALL[:12]}, set(ALL[:12])
+            df = claimed(d, d.recs[0], ex, always)[0]
+            bad = [df] if df else []
         return planted(d, 'exits', bad, 'all main registers claimed unused at %s -> %s' % (', '.join(map(hx, ex)), '; '.join(bad)[:400]))
     d.detail('exits', bad, note)
     text = '%d places, %d passes, claimed unused: %s; %d displaced CALLs' % (len(ex), passes, ' | '.join('%s %s' % (hx(a), ' '.join(v)) for a, v in ex.items()) or '-', len(calls))
     if bad:
         return d.say(False, 'exits', text + ' -> ' + '; '.join(bad))
-    if any('never' in x for x in note):
+    if any('never passed' in x or 'never ran' in x for x in note):
         return cannot(d, 'exits', '; '.join(note))
     if not ex:
         return cannot(d, 'exits', text + ': no register was looked at; fill in "unused_behind"')
@@ -795,6 +898,7 @@ def step_keys(d, plant):
 # --- pictures and colours -------------------------------------------------------------------------------------------------------------
 OFFERED = [('dark white', (182, 182, 182)), ('bright white', (255, 255, 255)), ('yellow', (255, 255, 0)), ('orange', (255, 146, 0)),
            ('bright cyan', (0, 255, 255)), ('bright green', (0, 255, 0)), ('red', (255, 0, 0)), ('bright magenta', (255, 0, 255))]
+LOST = .25                                               # share of its pictures in which a kind may stand on its own colour
 NEAR = 20.                                               # CIE Lab distance under which two colours are hard to tell apart
 
 
@@ -826,15 +930,20 @@ def filled(m):
         out = q
 
 
-def unseen(P):
-    """Share of the two dots round the player (marker (1, 2, 3)) that each colour on offer is too near to"""
-    H = (P == (1, 2, 3)).all(2)
+def around(P, H, others=None):
+    """The colours of the two dots round the figure whose lit dots are H, without the lit dots of `others`"""
     ys, xs = np.nonzero(H)
-    Q = P[max(0, ys.min() - 6):ys.max() + 7, max(0, xs.min() - 6):xs.max() + 7].copy()
-    H = (Q == (1, 2, 3)).all(2)
+    z = slice(max(0, ys.min() - 6), ys.max() + 7), slice(max(0, xs.min() - 6), xs.max() + 7)
+    Q, H = P[z].copy(), H[z]
     S = filled(H | grown(H, True) & (Q == 0).all(2))
     Q[Q == 215] = 182                                    # the Next's dark colours
-    c = lab(Q[grown(grown(S)) & ~S])
+    ring = grown(grown(S)) & ~S
+    return Q[ring if others is None else ring & ~others[z]]
+
+
+def unseen(P):
+    """Share of the two dots round the player (marker (1, 2, 3)) that each colour on offer is too near to"""
+    c = lab(around(P, (P == (1, 2, 3)).all(2)))
     return (np.sqrt(((c[:, None] - lab([v for _, v in OFFERED])[None]) ** 2).sum(2)) < NEAR).mean(0) if len(c) else np.zeros(len(OFFERED))
 
 
@@ -842,15 +951,97 @@ def called(a):
     return ('bright ' if a & 64 else '') + COLOURS[a & 7]
 
 
+def own_ink(c, common, near):
+    """The ink a kind has of its own: nearly all its lit dots `c`, neither the commonest of the scenery nor that beside it (`near`). Or None"""
+    a, n = c.most_common(1)[0] if c else (None, 0)
+    return a if n and a != common and n >= .9 * sum(c.values()) and near.get(True, 0) <= near.get(False, 0) else None
+
+
+def places(pics):
+    """{kind: [the colours round its figures, one array a picture]} from pictures that say whose dots are whose"""
+    out = collections.defaultdict(list)
+    for q in pics:
+        P, (own, kinds) = q[1], q[2]
+        for kind in dict.fromkeys(kinds):
+            at = [H for H in (own == k + 1 for k, v in enumerate(kinds) if v == kind) if H.sum() >= 8][:4]
+            c = [around(P, H, (own > 0) & ~H) for H in at]
+            if sum(map(len, c)):
+                out[kind].append(np.concatenate(c))
+    return out
+
+
+def lost_on(rings, colours):
+    """For each colour: (share of the pictures in which it is lost, mean share of dots too near to it, minus the mean distance). Lost: most of
+    what is not black round the figure is too near to it, and a quarter of all the dots there; for black: most of the dots."""
+    out = []
+    for col in lab(colours):
+        dark, lost, share, far = col[0] < 1, [], [], []
+        for c in rings:
+            v = np.sqrt(((lab(c) - col) ** 2).sum(1))
+            near = v < NEAR
+            lit = np.ones(len(c), bool) if dark else c.any(1)
+            lost.append(near.mean() >= .25 and near.sum() > lit.sum() / 2)
+            share.append(near.mean())
+            far.append(v.mean())
+        out.append((float(np.mean(lost)), float(np.mean(share)), -float(np.mean(far))))
+    return out
+
+
+def lost_kinds(d, pics, plant):
+    """Every kind's fixed colour against what stands round it -> ([warnings], [with a reason], kinds rated, or None: the pictures do not say whose dots are whose)"""
+    if any(len(q) < 3 for q in pics):
+        return [], [], None
+    given = {f.kind: f.colour for f in d.conf.figures}
+    why = {q.get('kind'): str(q['colour_why']).strip() for q in d.conf.data.get('figures', []) if q.get('colour_why')}
+    warn, said, rated, known = [], [], 0, None
+    for kind, rings in sorted(places(pics).items()):
+        if kind not in given or len(rings) < 4:
+            d.detail('colour', kind, 'seen in %d pictures: not rated' % len(rings))
+            continue
+        rated += 1
+        fixed = d.palette[given[kind]].copy()
+        if plant:                                        # the commonest colour round it that is not black
+            c = collections.Counter(tuple(x) for r in rings for x in r[r.any(1)].tolist()).most_common(1)
+            fixed = np.array(c[0][0] if c else (0, 0, 0))
+        fixed[fixed == 215] = 182
+        r = lost_on(rings, [fixed] + [v for _, v in OFFERED])
+        best = min(range(len(OFFERED)), key=lambda i: r[i + 1])
+        name = ('bright ' if given[kind] & 8 else '') + COLOURS[given[kind] & 7]
+        text = '%s (%s) is lost in %.0f %% of %d pictures; clearest: %s, %.0f %%' % (kind, name, 100 * r[0][0], len(rings), OFFERED[best][0], 100 * r[best + 1][0])
+        d.detail('colour', text)
+        if r[0][0] <= LOST:
+            continue
+        if known is None:
+            known = d.gathered() if d.conf.window or 'kind_colours' in vars(d.conf) else ({}, None, {})
+        per, ground, near = known
+        own = own_ink(per.get(kind), ground.most_common(1)[0][0] if ground else None, near.get(kind, {}))
+        if why.get(kind) and not plant:
+            said.append('%s: %s' % (text, why[kind]))
+        elif own is not None and own & 7 == given[kind] & 7 and not plant:
+            said.append('%s: its own colour in the original' % text)
+        else:
+            warn.append(text)
+    return warn, said, rated
+
+
 def step_colour(d, plant):
-    """The colours the original shows the player in, the scenery's beside it, and how often each colour on offer is hard to see."""
+    """The colours the original shows the player in, the scenery's beside it, how often each colour on offer is hard to see, and every kind
+    whose fixed colour is that of what it stands on."""
     if not d.conf.window and not {'own_colour', 'pictures'} <= set(vars(d.conf)):
         return cannot(d, 'colour', 'no data "proof", and no own_colour() and pictures() in the model file: NOT measured')
-    own, rest = d.conf.own_colour()
+    if 'own_colour' in vars(d.conf):
+        own, rest = d.conf.own_colour()
+    else:
+        per, rest, _ = d.gathered()                      # one pass for this step and kinds
+        own = per.get(d.conf.player, collections.Counter())
     total = sum(own.values())
     if not total:
         return cannot(d, 'colour', 'the player was never seen')
-    pics = [P for _, P in d.conf.pictures() if (P == (1, 2, 3)).all(2).sum() >= 20]
+    every = d.conf.pictures()
+    warn, said, rated = lost_kinds(d, every, plant)
+    if plant:
+        return planted(d, 'colour', warn, 'each kind in the colour round it -> ' + short(warn, 3)) if rated else cannot(d, 'colour', 'no kind rated: nothing to plant with')
+    pics = [q[1] for q in every if (q[1] == (1, 2, 3)).all(2).sum() >= 20]
     if not pics:
         return cannot(d, 'colour', 'no picture with 20 dots of the player')
     r = np.array([unseen(P) for P in pics])
@@ -864,19 +1055,27 @@ def step_colour(d, plant):
     worst = pics[int(np.argmax(r[:, 0]))].copy()
     worst[(worst == (1, 2, 3)).all(2)] = OFFERED[0][1]
     d.sheet([Image.fromarray(worst)], 1, 'colour.png', ['worst case in dark white'], 3)
-    return d.say(True, 'colour', 'the original shows the player in: %s; the scenery beside it: %s -> %s; hard to see in %d pictures: ' % (
+    kinds = '; the other kinds NOT rated: pictures() of the model file does not say whose dots are whose' if rated is None else '; %d kinds rated' % rated
+    kinds += ''.join('; ' + s for s in said) + (' -> WARNING, a colour lost on what it stands on (another colour, or its reason as "colour_why"): ' + '; '.join(warn) if warn else '')
+    return d.say(None if warn else True, 'colour', 'the original shows the player in: %s; the scenery beside it: %s -> %s; hard to see in %d pictures: ' % (
         words(own), words(rest), 'no colour of its own' if same else 'ITS OWN COLOUR: keep it', len(r))
-        + ', '.join('%s %.0f%%' % (c, 100 * q) for (c, _), q in zip(OFFERED, (r >= 1 / 3).mean(0))))
+        + ', '.join('%s %.0f%%' % (c, 100 * q) for (c, _), q in zip(OFFERED, (r >= 1 / 3).mean(0))) + kinds)
 
 
 def step_kinds(d, plant):
     """Each kind's own colour (nearly all its lit dots in one the scenery has not) is the one the design gives it."""
     if not d.conf.window and 'kind_colours' not in vars(d.conf):
         return cannot(d, 'kinds', 'no data "proof" and no kind_colours() in the model file: NOT measured')
-    per, ground = d.conf.kind_colours()
+    per, ground, beside = d.gathered()
     if not per:
         return cannot(d, 'kinds', 'no figure was seen')
-    common, own, wrong = ground.most_common(1)[0][0] if ground else None, [], []
+    if plant:                                            # a kind given the next colour, and nothing beside it
+        k = next((k for k in sorted(per) if per[k] and any(f.kind == k for f in d.conf.figures)), None)
+        if k is None:
+            return cannot(d, 'kinds', 'no kind with a lit dot: nothing to plant with')
+        a = next(q for q in range(1, 8) if q != d.conf.figures[[f.kind for f in d.conf.figures].index(k)].colour & 7)
+        per, ground, beside = {k: collections.Counter({a: 100})}, collections.Counter({a ^ 7: 100}), {}
+    common, own, wrong, shared = ground.most_common(1)[0][0] if ground else None, [], [], []
     given = {f.kind: f.colour for f in d.conf.figures}
     for k, c in sorted(per.items()):
         total = sum(c.values())
@@ -885,11 +1084,19 @@ def step_kinds(d, plant):
             continue
         a, n = c.most_common(1)[0]
         d.detail('kinds', k, total, [(hex(q), round(100 * v / total)) for q, v in c.most_common(3)])
-        if a != common and n >= .9 * total:
+        near = beside.get(k, {})
+        if near.get(True, 0) > near.get(False, 0):       # the scenery beside it has that colour: a room of one ink
+            d.detail('kinds', k, 'the scenery beside it is %s too in %d of %d pictures' % (COLOURS[a & 7], near[True], sum(near.values())))
+            if a != common and n >= .9 * total:
+                shared.append(k)
+        elif own_ink(c, common, near) is not None:
             own.append('%s: %s (%d %%)' % (k, COLOURS[a & 7], 100 * n // total))
             if k in given and given[k] & 7 != a & 7:
                 wrong.append('%s is %s in the original, %s in the design' % (k, COLOURS[a & 7], COLOURS[given[k] & 7]))
     text = '%d kinds; a colour of their own (the design must give them this one): %s' % (len(per), ', '.join(own) or 'none')
+    text += '; in the colour of the scenery beside them: ' + ', '.join(shared) if shared else ''
+    if plant:
+        return planted(d, 'kinds', wrong, '; '.join(wrong))
     return d.say(not wrong, 'kinds', text + (' -> ' + '; '.join(wrong) if wrong else ''))
 
 
@@ -898,6 +1105,12 @@ def step_sheet(d, plant):
     it, ims, labels = d.conf.identities(), [], []
     if not it:
         return cannot(d, 'sheet', 'the design has no figures')
+    if plant:                                            # the first picture that is not black, with nothing in it
+        dark = {n for f in getattr(d.conf, 'figures', ()) if f.black for n in f.names}
+        k = next((k for k, q in enumerate(it) if (np.asarray(q[1]) == 1).any() and q[0].split(' ', 1)[-1] not in dark), None)
+        if k is None:
+            return cannot(d, 'sheet', 'every picture is black: nothing to plant with')
+        it = [q if i != k else (q[0], np.zeros_like(np.asarray(q[1]))) + tuple(q[2:]) for i, q in enumerate(it)]
     empty, black = [], {q for f in getattr(d.conf, 'figures', ()) if f.black for a, n in zip(f.at, f.names) for q in (n, '%X %s' % (a, n))}
     for label, ink, body, col, *_ in it:
         P = np.zeros(ink.shape + (3,), np.uint8) + np.array([70, 70, 110], np.uint8)
@@ -907,6 +1120,8 @@ def step_sheet(d, plant):
         labels.append(label)
         if not (np.asarray(ink) == 1).any() and label not in black:
             empty.append(label)
+    if plant:
+        return planted(d, 'sheet', it[k][0] in empty, 'picture %s emptied' % it[k][0])
     d.sheet(ims, 8, 'identity.png', labels, least=150)
     if empty:
         return cannot(d, 'sheet', '%d pictures; no lit dot in %s: a wrong address or format, or made in play -> identity.png' % (len(it), short(empty, 6)))

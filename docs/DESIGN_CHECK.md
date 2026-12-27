@@ -14,7 +14,7 @@ Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, li
 
 ## How to fill it in
 Go through the required fields in this order; run the check after each group. An address is `"0x9000"` or a number. A range is `"0x9000-0x90FF"`,
-in a bank `"bank4:0xC000-0xC0FF"`. A value that depends on the moment is an expression over registers (`a`, `hl`, `ixl`),
+in a bank `"bank4:0xC000-0xC0FF"`. An address of code in a paged bank: `"bank0:0xF0B8"`. A value that depends on the moment is an expression over registers (`a`, `hl`, `ixl`),
 `peek(address)` (a byte), `peekw(address)` (two): `"b * 8 + (c & 7)"`, `"8 if a > 3 else 0"`, `"c <= 159"`.
 
 | Required | What it says |
@@ -38,8 +38,9 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | Optional | For the step |
 |---|---|
 | `recordings` (more of them, beside the design), `keys` (`["O P", "SPACE"]`), `in_play` (expression, true in play), `timer` (frames without a key) | keys, find |
-| `unused_behind` `{"0x8123": "a f de"}`: registers and flags the hook may destroy, by the address after it | exits |
+| `unused_behind` `{"0x8123": "a f de"}`: registers and flags the hook may destroy, by the address after it (a value that is only pushed, or lies in the other set, counts as unread) | exits |
 | `picture_memory` (watched in place of the pictures), `constant` (ranges that must never change) | constant |
+| `repaired` `{"by": "0x811C", "at": "0x811D"}`: the game damages watched bytes and puts them back; `by` writes them last, and at every pass of `at` all are as at the start. `loaded` `[{"range": , "level": "peek(0x9000)"}]`: loaded once per level; a change between two draws with `level` unchanged is a FAULT | constant |
 | `not_pictures` (addresses looked at and found to be none) | neighbours |
 | `edges` `{"area": [first dot, end], "handled": {"x248": "why it is right"}, "never": {"left": "why it cannot occur"}}`; sides: `x248`, `over`, `left`, `hidden`. A `never` side seen in the recording is a FAULT | edges |
 | `sprites`, only for a design without a sprite set for each figure: `{"grid": [12, 10]}` (all figures composed into these 16 x 16 squares; with proof in the run, what the figures of one picture span must fit) or `{"layer2": "why no sprites"}` | paint |
@@ -74,7 +75,7 @@ The required fields stay required.
 | faults | six faults in the list; the proof sees each | |
 | edges, exits, rcount | figures at the sides; registers behind the hooks; T and R formulas | |
 | changes | pictures of each large screen change, to be looked at | |
-| colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT | |
+| colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT. A kind whose `colour` is lost on what it stands on in over a quarter of its pictures: CANNOT SAY with a clearer one, unless it is the original's own or the entry gives its reason, `colour_why` | |
 | keys | every key and half row from states in play | |
 | list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. A design that takes figures at the draws has no `list`: say so in the notes. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
 | hidden | every place that takes a shown figure off the screen is in `hidden`. A figure drawn again close by moved and is not counted, so a hiding in the very frames of a move goes unseen; an end the recording never reaches is not covered | |
