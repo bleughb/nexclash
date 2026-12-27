@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B1 (the build). The engine is nexclash/operation_wolf.py with asm/operation_wolf_hooks.asm. Next: the counted checks, then a hardware round. Inputs: Operation Wolf (1988)(Ocean)(128K).z80 (file to process; 150/157 proof), operation_wolf.rzx.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: operation_wolf.z80 (the recording's start state), operation_wolf.rzx (a person's, 35,396 frames). Hooks: asm/operation_wolf_hooks.asm; engine and verifier: nexclash/operation_wolf.py.
 
 ## Snapshot and start (0b)
 128K; PC 0x5D5D, IM 2 (I=0x99), DI, SP 0xB3AC, border 0 (recording's snapshot). Start-up tail: at 0x9000 in the view's buffer; every build starts in a small routine at 0xFBF0 (bank 0, empty bytes the game never touches, behind its last picture), which puts the 128 bytes there back, and then goes on at 0x5D5D; printer buffer in use (keep_printer_buffer). Boot checked for every build.
@@ -187,3 +187,4 @@ The whole recording was played with what the figures write taken out of the buff
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-27 stage B1 (engine, unit cases, planted faults, free pre-check; no counted check yet).
+- 2026-12-27 stage B1 and B2 passed at the first counted check; whole recording verified; JNext and OverSpec looked at.
