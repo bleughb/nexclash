@@ -57,11 +57,11 @@
  "outputs": {
   "plain": {
    "file": "hydrofool.nex",
-   "md5": "9dc294981972a7cc0274442a23123d64"
+   "md5": "b3280595480d7a8ad4f1fc779c921158"
   },
   "sprites": {
    "file": "hydrofool_sprites.nex",
-   "md5": "08e20bddc77e9b53fd79a0b9bb3bf187"
+   "md5": "e8331b8a0a01aeb72864920395cab37e"
   }
  },
  "repro": [],
@@ -131,7 +131,7 @@
    "scope": "the recording",
    "evidence": "games/hydrofool.md#results",
    "status": "pass",
-   "build": "08e20bdd"
+   "build": "e8331b8a"
   }
  ]
 }

@@ -89,6 +89,7 @@ Stage: B1 (engine, unit cases, broken builds, free pre-check) done; next: the co
 - Draws 0x834E, 0x8116, 0x8118: background put back, stays, clean room.
 - Draws 0x7D13, 0x7E15, 0x7E34: letters into the buffer, stays; none was ever written over a figure, in the recording or in the forced menu, so no hook.
 - Event first start: the menu (room 2): diver, air, shadow and whirlpool under the texts, figures on show.
+- Event first menu: not met: the start state already holds the diver, drawn into screen and buffer, and the menu plots nothing: until a game is started he shows in the room's magenta, the same dots as the original. From the first pass on, and in every later menu, he is a sprite.
 - Event menu: as in the original the diver stands still; keys 1-5 only print the lines anew.
 - Event room change: 0x97FC: dark, room built, one full copy in the dark, colours on.
 - Event lost life: none: one rust meter.
@@ -115,7 +116,7 @@ Stage: B1 (engine, unit cases, broken builds, free pre-check) done; next: the co
 - demonstrated (simulator): the whole recording, 359,967 frames, 1,112 times into and out of the dark: 38,387 copies compared (screen, sprite layer), 241,517 hooked places run (registers, memory), 767 whole memories, 39,357,180 figure dots, all 11 kinds, at most 9 figures and 28 tiles: no difference. The hooks take 1.022 of the time of the code they replace; the slowest 50 passes in a row, from frame 246829, run at 0.975 of the original.
 - demonstrated (simulator): 673 unit cases (with states taken from the recording) for the build, for the one without outlines and for the see-through ball: the game's own code with every picture, both places of a byte, room pieces over figures, copies, the dark and interrupts: all pass. 26 broken builds, times too fast and too slow among them: all caught by these cases.
 - demonstrated (JNext): boots, menu and play reached, colours and order as designed.
-- not shown: a run on a board; the menu's music switch.
+- not shown: the diver as a sprite in the very first menu (see Event first menu); a run on a board; the menu's music switch.
 
 ## Engine (as built)
 - Every figure of a pass gets a block of its own in the planes' page: body, inside and outline as bit planes, already shifted. The game shifts by half a byte only, so x moves in steps of 4 dots. A piece of the room plotted later clears its mask from the blocks it meets.
