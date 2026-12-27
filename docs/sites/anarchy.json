@@ -23,7 +23,7 @@
    "note": "CALL 0x8DB2: the pass that puts the made cells on the screen, right after an interrupt"
   },
   {
-   "name": "local.settle.call",
+   "name": "local.settlecall",
    "addr": "0x871E",
    "bytes": "cd638dcd",
    "note": "CALL 0x8D63 behind the copy: made cells nobody stands in go back to the room"
@@ -124,7 +124,7 @@
    "note": "a column of the room to the screen"
   },
   {
-   "name": "local.column.full",
+   "name": "local.columnfull",
    "addr": "0x9704",
    "kind": "data",
    "bytes": "fe20d0f55f1658fd",
@@ -173,7 +173,7 @@
    "note": "the interrupt handler in play: figures are made and shown in turn"
   },
   {
-   "name": "local.handler.end",
+   "name": "local.handlerend",
    "addr": "0x859A",
    "kind": "data",
    "bytes": "fbc9f5e5",

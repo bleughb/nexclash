@@ -966,13 +966,13 @@ hide:   ld (ix+ON),0
         ret
 
 ; ---- no figures ----
-h_wipe: call off
+h_wipe: call sprites_off
         jp SITE_LOCAL_BLIT
-h_clear: call off
+h_clear: call sprites_off
         ld hl,HW_ATTR
         jp SITE_LOCAL_PAGE_CLEAR+3
 
-off:    push af
+sprites_off:    push af
         push bc
         push de
         push hl
@@ -1006,7 +1006,7 @@ off:    push af
 ; ---- the colours have changed: before or behind the game's own routine ----
 h_column: call recut
         jp SITE_LOCAL_COLUMN
-h_colour: call SITE_LOCAL_COLUMN_FULL
+h_colour: call SITE_LOCAL_COLUMNFULL
         jp recut
 h_open: call SITE_LOCAL_ROW_OPEN
         jp recut
@@ -1170,7 +1170,7 @@ neg_y   EQU attrs.neg_y
 neg_hide EQU hide.neg_hide
 neg_recut EQU recut.neg_recut
 neg_b   EQU h_begin.neg_b
-neg_off EQU off.neg_off
+neg_off EQU sprites_off.neg_off
 neg_mark EQU times.neg_mark
 neg_settle EQU h_settle.neg_settle
 neg_guard EQU again.neg_guard
