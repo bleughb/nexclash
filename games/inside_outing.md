@@ -33,7 +33,7 @@ Stage: B1 built, the short uncounted checks pass; next: the whole recording (eng
 - Objects: arrays of 0x80 bytes: flags 0x5D80 (bit 7 mirrored, 6 second picture, 5 on show, 4 stands in the room and is sorted, 3 can be taken, 0 moves by itself), marks 0x5E00, picture 0x5E80, x 0x5F80, y 0x6000, z 0x6080, ends 0x6180 and 0x6200, box on screen 0x6280, 0x6300 (0: not on show), 0x6380, 0x6400. The hero is number (0x679C); (0x6798) is one past the last.
 - Pictures: descriptor of 8 bytes at 0xD8E6 + 8 x number (from 128: 0xDBC6): x and y offset, width, height; bitmap at 0x6803 + word (0x6805 + 2 x number): width in bytes, one byte, then rows of pairs ink, mask; mirrored through the table at 0x5B00. Pictures 23, 45, 46 (wall patterns) are written anew for each room at 0xD532.
 - Place (0xB9C2): X = 1.5 x (x - y + (0xDF97)), Y = (0xDF99) - (x + y + z - 48), plus the offsets; the game's X 0 is pixel 8 of the screen. Clip window 0xDF8F-0xDF96.
-- Which objects are figures: by picture number, only with flag bit 4: hero 12, 13, 30-37 (the same pictures under another number than (0x679C): three men in the last room); woman 88-91; mouse 164-167; bird 180-183; flame 168-171; wandering plant 56; billiard ball 151; gem 17; things 16, 43, 50, 51, 57-62, 86, 140, 160, 162, 173-176. Without bit 4 they are icons on the panel and stay. Furniture stays, also what the hero can push.
+- Which objects are figures: by picture number, only with flag bit 4: hero 12, 13, 30-37 (the same pictures under another number than (0x679C): three men in the last room); woman 88-91; mouse 164-167; bird 180-183; flame 168-171; wandering plant 56; billiard ball 151; gem 17; things 16, 43, 50, 51, 57-62, 86, 140, 160, 162, 173-176. Without bit 4 they are icons on the panel and stay.
 - Routine 0xB16C: figure plotter. Evidence: 0xB5A9 LD (HL),A
 - Routine 0xB096: screen copier. Evidence: 0xB12C LD (DE),A
 - Routine 0xB08C: attribute writer. Evidence: 0xB091 LD (HL),A
@@ -126,8 +126,8 @@ Stage: B1 built, the short uncounted checks pass; next: the whole recording (eng
 ## Results
 - demonstrated (simulator), this build: the first 9,000 frames of the recording: 4,335 windows (383 strips of new rooms), 1,511 passes, 988,056 figure dots: every register with R, memory, the bare screen; the bare room with Layer 2 over it is the original's screen dot for dot but for the outline; no pass in which a figure on show has no dots.
 - Counted, not compared with the original's screen: dots of last columns the original leaves out. A window in which the original paints a figure with two pictures at once (50 in these frames, 372 dots, at most 247 in one) is compared with the same window painted by the original's own code from settled figures. A wrong dot of the original counts as known only until a window covers it; any other dot that differs at the end of a pass is a failure.
-- Windows round frames 20885, 100253, 118646, 147243, 176335 and 184100 of the recording, where the whole replay had found faults: none left.
-- Unit cases through the game's own code: all 49 pictures both ways, with a step that must leave nothing behind; cut at every edge; a new room both ways (same picture); recorded windows moved; a panel icon; furniture before and behind; other speeds; an interrupt at 24 places. A figure with two pictures; an outline that leaves a figure behind it; pieces of pictures. Thirteen broken builds, all caught.
+- Every place where whole replays had found faults, frames 20000 to 39000 among them: none left.
+- Unit cases through the game's own code: all 49 pictures both ways, with a step that must leave nothing behind; cut at every edge; a new room both ways (same picture); recorded windows moved; a panel icon; furniture before and behind; other speeds; an interrupt at 24 places. A figure with two pictures; an outline that leaves a figure behind it; pieces of pictures. Fourteen broken builds, all caught.
 - Paint: the outline comes off the finished build as paint and gives the option's build byte for byte; a paint map changes pictures and palette only; 12 of 16 entries of each kind are free.
 - Looked at, original beside build: twelve moments in nine rooms.
 - Seen in an emulator (JNext), sprites beside the plain build: menu, start, first two rooms, the same scenes at the same moments.
@@ -135,6 +135,7 @@ Stage: B1 built, the short uncounted checks pass; next: the whole recording (eng
 - Not proven: the rest of the recording (the man of the last room is in unit cases only); any board; a file saved before the game's set-up code ran.
 - Limit: a mirrored figure cut by the right edge between two bytes is garbled in the original; not met in the first 9,000 frames; the build draws it whole.
 - Limit: an outline dot of a figure that stands right beside a window (not in it) may be taken away until that figure is drawn again.
+- Limit: where furniture hides part of a figure, a single outline dot can stay beside the hidden part (12 of 4,122 passes). Not cured: trimming costs pace (0.9861 to about 0.980).
 
 ## Engine (as built)
 - Layer 2 entry = kind x 16 + 1 body, 2 inside, 3 outline; the other 12 of each kind are free for painting. Defaults are palette bytes (`BODY`), none read from the screen.
@@ -152,16 +153,17 @@ The A1 run emptied the figures' pictures over the whole recording: all memory eq
 - [local: a sort that looks at pairs only within the box] worked: the order of figures and furniture is taken for each box from the game's own list, not once for the room; a program of the sort equals the game at all 93,219 boxes.
 - [kb lesson.empty-the-graphics-replay-the-recording] worked: figure pictures emptied (ink 0, mask 255) and the whole recording replayed: memory equal.
 - [kb lesson.tail-place-needs-no-reader-either] failed: the survey's free place 0x64E3 is used after its 15,000 frames; the scan of the whole recording gives 0x64F1. Warning: check a tail over the whole recording. Cost: none.
-- [local: forced play found what the recording did not] failed: the first table drew 8 of 94,310 forced boxes wrong at the clip edges, though the whole recording had none; the painter's byte steps are now used for every object. Cost: 15 minutes.
-- [local: the same page in two slots] failed: the verifier's model of the pages kept a copy for each slot, so a picture made in slot 0 and read in slot 6 looked old. Cost: 10 minutes; the model now takes what the other slot holds.
+- [local: forced play found what the recording did not] failed: the first table drew 8 of 94,310 forced boxes wrong at the clip edges, though the recording had none; the painter's byte steps now serve every object.
+- [local: the same page in two slots] failed: the verifier's model of the pages kept a copy for each slot, so a picture made in slot 0 and read in slot 6 looked old.
 - [local: the painter's last column] worked: comparing the picture seen, not the lists, showed that the original drops a picture's last column at some places; the build draws it.
 
-- [local: a flag in a page the ROM is filled from] failed: the start-up set "this is the RAM page" before the alternate ROM was filled from that page, so the ROM said the same and the first interrupt took the wrong way; the verifier's model set the flag for itself and never saw it. Now the flag stands where Sinclair's ROM holds 0, and the boot check compares real pages with the model's. Cost: a build that never started.
-- [local: a start inside a replaced instruction] failed: the saved program counter was the third byte of a jump the build had put there. Check the start's place against all patched sites.
-- [local: a dot missing under the outline that was taken away] worked: one dot too few in nine passes led to a real gap: an outline taken away must give back what stands behind it, not nothing.
+- [local: a flag in a page the ROM is filled from] failed: the start-up set "this is the RAM page" before the alternate ROM was filled from that page, so the ROM said the same and the first interrupt took the wrong way; the verifier's model set the flag for itself and never saw it. Now the flag stands where Sinclair's ROM holds 0; the boot check compares real pages.
+- [local: an entry of 0 used as a name] failed: 'no outline before' was 0, the same as an empty dot, so the outline round a window copied a figure's dots outside it. Check what is written, not only what was there.
+- [local: a start inside a replaced instruction] failed: the saved program counter was the third byte of a jump the build had put there.
+- [local: a dot missing under the outline that was taken away] worked: an outline taken away must give back what stands behind it (nine passes).
 
 ## Friction
-- reuse: [none: the runner and survey did the work]
+- reuse: [none: runner and survey]
 - retries: [none: no attempt lost]
 - environment: [none: busy shared PC only]
 - hand-rolled: [none: preview and dis covered the looks]
@@ -171,7 +173,7 @@ The A1 run emptied the figures' pictures over the whole recording: all memory eq
 - [none: survey only, no card applied]
 
 ## Lesson use
-- [none: no shared lesson read beyond the survey list]
+- [none: none read beyond the survey list]
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).

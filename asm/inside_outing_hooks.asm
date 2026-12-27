@@ -406,7 +406,11 @@ f_window: nextreg 0x51,PG_HOOK
         ld l,a
         ld h,high last
         ld a,(hl)
-        ld (v_old),a
+        or a
+        jr nz,.had
+.neg_old:
+        ld a,3                  ; none before: an entry nothing has, or an empty dot would count as its outline's
+.had:   ld (v_old),a
         ld a,l
         add a,low SITE_LOCAL_OBJ_PICTURE
         ld e,a

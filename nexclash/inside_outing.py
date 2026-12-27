@@ -777,6 +777,9 @@ class Pair:
             v = now[out]
             if (strip and ((v != 0) & (v & 15 != 3)).any()) or (not strip and ((was[out] != 0) & (was[out] != HOLE) & (was[out] & 15 != 3)).any()):
                 self.fail('other dots than outlines change outside the window', sorted(set(v.tolist())))
+            new = ((was[out] == 0) | (was[out] == HOLE)) & (v != 0) & (v != HOLE) & (v & 15 != 3)
+            if new.any():                                   # a figure whose own window has not come yet
+                self.fail('a dot of a figure is put outside the window', sorted(set(v[new].tolist())))
             c['outline dots outside a window'] += int((v != 0).sum())
         for i in order:
             k = pre[OBJ['picture'] + i]
@@ -1257,6 +1260,17 @@ def _cases(patch, states, done, few):
                 o.put(1, k, at[0] + dx, at[1] + dy, depth=60)
                 o.draw(min(at[0], at[0] + dx), max(at[0], at[0] + dx) + w, min(at[1], at[1] + dy), max(at[1], at[1] + dy) + h)
             done('outline off a figure behind', b, 'a gap stays' if (b.layer2() != q.layer2()).any() else None)
+    # an outline put on a figure behind by that one's window stays one when the next window begins right under it (thing 58
+    # has its outline along the top, five dots)
+    b = bench()
+    b.clear(3)
+    b.put(2, hero, 97, 60)
+    b.put(1, TOPPED, 101, 76, depth=60)
+    b.draw(101, 109, 76, 90)
+    b.draw(97, 113, 60, 102, own=2)
+    e = b.layer2()
+    b.draw(101, 109, 76, 90)
+    done('outline kept beside a window', b, 'a gap beside the window' if (b.layer2() != e).any() else None)
     # (turned round and cut on the right between two bytes the original's painter reads beside the picture: not met in the recording)
     for k in (hero, kinds['mouse'][0], kinds['flame'][0], kinds['thing'][0]):
         for turned in (False, True):
@@ -1314,6 +1328,13 @@ def _cases(patch, states, done, few):
         b.draw(99, 115, 70, 112)
         e = b.layer2()[78:114, 100:126]                     # not-address: dots of the window
         done('furniture', b, 'furniture on the wrong side' if (e == HOLE).any() == kept else None)
+    # a figure whose own window has not come: the outline round the window beside it puts none of its dots on show
+    b = bench()
+    b.clear(3)
+    b.put(2, hero, 97, 60)
+    b.put(1, kinds['mouse'][0], 101, 80, depth=60)
+    b.draw(101, 113, 80, 96)
+    done('outline beside a figure not drawn yet', b)
     good, steps, n = None, 0, 8 if few else 24              # not-address: places in the hook
     for k in [None] + list(range(n)):
         b = bench(inject=None if k is None else int((2 * k + 1) * steps / (2 * n)))
@@ -1326,6 +1347,7 @@ def _cases(patch, states, done, few):
         done('interrupt in the hooks', b, 'an interrupt spoils the picture' if (e != good).any() else None)
 
 
+TOPPED = 58                                                 # not-address: a picture's number
 FRONT = 38                                                  # not-address: number of a piece of furniture
 
 
@@ -1380,7 +1402,8 @@ def negative_patches():
             ('the copy\'s time is worked out wrong', poke((('wants.neg_time', 1), b'\x98'))),
             ('a picture one line off', shifted), ('a figure with two pictures is not seen', poke(('wider', b'\xC9'))),
             ('an outline taken away leaves a gap', poke((('hdots', 23), b'\xAF'))),
-            ('a piece of a picture is not in the table', lost)]
+            ('a piece of a picture is not in the table', lost),
+            ('an empty dot counts as the old outline', poke((('f_window.neg_old', 1), b'\0')))]
 
 
 # ---- auto ---------------------------------------------------------------------------------------------------------------
