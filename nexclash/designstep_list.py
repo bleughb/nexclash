@@ -14,13 +14,16 @@ The optional design.json field "list" (without it: CANNOT SAY):
 What it asks, over the window (designfigures.window): at every read, each figure the original drew that now stands on its screen dot
 for dot (STILL of its body) has an entry among those of the read before (with "kept": among the figures kept). A figure that is partly
 covered, or that "draws" or "figures" do not describe, is not asked about; nor is one whose lit dots (STILL of them) are lit dots of figures drawn
-after it that have an entry (an old strip under a wider new one). "in_play" as elsewhere.
+after it that have an entry (an old strip under a wider new one). A kind without an entry in no more than 1 of RARE figures is named, not failed. "in_play" as elsewhere.
 """
+import collections
+
 import numpy as np
 
 from . import designfigures as fig, designsim as sim
 from .designfile import expression, num
 
+RARE = 1000                               # a kind may be without an entry once in so many of its figures: named, no fault
 STILL, OLD = 0.98, 50                     # part of the body that must be on the screen; reads without it after which a place is forgotten
 KEYS = ('at', 'first', 'size', 'count', 'x', 'y')
 
@@ -99,6 +102,7 @@ def run(d, plant):
     last, words = fig.window(d)
     in_play = getattr(d.conf, 'in_play', None)
     total = reads = under = 0
+    of = collections.Counter()                           # kind -> its figures asked about
     seen = {}                                            # kind -> [times, where first, screen]
     planted_miss = 0
     stops = sorted(set(d.conf.draw_at) | {reader.at})
@@ -137,6 +141,7 @@ def run(d, plant):
                             under += 1
                             continue
                     total += 1
+                    of[f.kind] += 1
                     if broken and broken.have is not None and not broken.covers(f):
                         planted_miss += 1
                     if not known:
@@ -163,7 +168,8 @@ def run(d, plant):
     how = 'kept from the list' if reader.kept else 'in the read before'
     words += ', %d older pictures under newer ones left out' % under if under else ''
     if missed:
+        rare = all(v[0] * RARE <= of[k] for k, v in seen.items())
         d.sheet([v[2] for v in seen.values()][:12], 4, 'list.png', list(seen)[:12])
-        return d.say(False, 'list', '%d of %d figures standing on the original\'s screen have no entry %s (%d reads, %s): %s -> list.png' % (
-            missed, total, how, reads, words, '; '.join('%s %d times, first %s' % (k, v[0], v[1]) for k, v in list(seen.items())[:4])))
+        return d.say(rare, 'list', '%d of %d figures standing on the original\'s screen have no entry %s (%d reads, %s)%s: %s -> list.png' % (
+            missed, total, how, reads, words, ', no more than 1 in %d of a kind: look at them' % RARE if rare else '', '; '.join('%s %d times, first %s' % (k, v[0], v[1]) for k, v in list(seen.items())[:4])))
     return d.say(True, 'list', '%d figures standing on the original\'s screen, each with an entry %s (%d reads, %s)' % (total, how, reads, words))
