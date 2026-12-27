@@ -167,7 +167,7 @@ recording, of B3). B2's `check` asks for the `- Look moment K:` and `- Pace loop
 
 Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (free: no attempt, mark, flag or notes line;
 `--verify` first runs the 2000- and 20000-frame quick verifies, `--nex FILES` checks other files; `check` reuses a quick verify's pass, its own or `precheck --verify`'s, on the same build, inputs, package versions and `NEXCLASH_*` settings, notes edits aside: `REUSED`, `--rerun` runs it): one line per step for FOLDER/out's build: the
-dry runs, a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
+dry runs, the start-up (sprite patterns read past their page, a see-through hole in the screen's 32 colours), a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
 for 128K), the pace, the divergence check (48K; `check` takes its result) and the look's checklist, and with `--verify` the planted faults counted. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
 MD5s with the same version of the checks, `Pace start` / `Pace keys` / `Pace pass` and the same look settings in the notes (`See-through`, `Figure colours`, `Figure outline`, `Figure mask`, `Player colour`, `Attribute squares`, a default not covered), when a 128K game's JNext is unset, when the look's moments reached no
 figure (start keys needed), or on an exception in the toolkit or the engine with no FAIL verdict before it.
@@ -222,11 +222,12 @@ one in the original's order (where two sprites overlap, the original's pixel say
 the original also shows a figure vote, never scenery, and an XOR-drawn original does not vote, `bulkmode.depth_votes`); e no sprite where the
 original shows no ink (with `- See-through: yes` the pieces of one outline sprite are one figure; a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
 after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
-ink of its game under it and still fails); f sprite colours stand out from the paper behind them, one fixed colour per figure type, chosen from the colours the original shows
+ink of its game under it and still fails), nor a sprite left on the first screen after play ends, when the run gets there (`bulkmode.left_on_menu`; else said as not judged); f sprite colours stand out from the paper behind them, one fixed colour per figure type, chosen from the colours the original shows
 at some moment of its run (dark white is always allowed; any other colour fails; a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames, then the recording's play is searched (`recorded_colours`);
 counted on the sprites and the aligned scenery only, leaving out cells whose attribute blinks in the original within 12 frames,
 `bulkmode.compared_pixels`); g the HUD
-and scenery unchanged (cells away from the figures; other scenery at a moment with no sprite is not judged, with the shares). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
+and scenery unchanged (cells away from the figures; other scenery at a moment with no sprite is looked for in all of the original's run: there, the build is
+only out of step, a `LOOK NOTE`; nowhere, not judged, with the shares), and no cell in a screen colour the build never wrote and the Next shows wrongly (`nexclash/setupcheck.py`). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
 shows the scenery (two figures that touch are judged each by itself; another figure standing in a gap, told by its sprites, fills nothing); a sprite covering it past a 1-pixel surround fails; a closed plain region (a shirt or a ring) is asked, not failed; and
 a `- Figure mask:` line in the notes settles one either way (matched by its size and place in the figure, and said in a `LOOK NOTE`). A gap the
@@ -414,7 +415,8 @@ contrast rule): on when the sprites are single colour and wherever a figure merg
 display toggle that starts off, gives the build without it (`figoutline.toggle(<build without>)`); a game whose default has
 none offers `Figure outlines`, off (`figoutline.toggle_on(<build with>)`). Where the look is a taste call (an outline or the
 original's own see-through effect) both are built: the standing design is the default, the other an NXC option. The engine
-adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes: `- Figure outline: mask|shape|none: <evidence>`.
+adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes: `- Figure outline: mask|shape|none: <evidence>`. One single-colour figure that needs none beside outlined ones:
+`- Figure without outline: <colour> <what it is>: <evidence>`, a line each, the colour as the look names it (`dark yellow`); never the player's nor black.
 Since 2026-12-26 (owner: "outlines are optional in NXC so should be togglable", "the safest is to always allow for it") every
 figure's sprites keep a 1-pixel margin, outline or not, and the option is pattern data only: an engine with `RECOLOUR['roles']` and
 `paint_figures` (`nexclash/figpaint`) needs no toggle code, its build gets the twin and the menu line from the patterns.
