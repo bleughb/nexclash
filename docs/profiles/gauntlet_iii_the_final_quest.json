@@ -32,6 +32,7 @@
    "h_level": "0x3467",
    "h_load": "0x353F",
    "h_map": "0x3276",
+   "h_map.neg_late": "0x32AB",
    "h_turn.neg_flag": "0x3456",
    "level": "0x3473",
    "level.neg_colour": "0x34BE",

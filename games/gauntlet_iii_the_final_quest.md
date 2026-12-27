@@ -32,6 +32,7 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 ## Pacing measurement
 - Model of the Next, 1,001 frames of world 2: a copy 57,944 T for the original's 57,987; a figure 3,484 for 3,541; a pass at any hook at most 763 T early or 687 T late.
 - Text over the view (a level's message, 119 characters once) costs 575 T a character more than the original: about one frame a message.
+- World 1 whole: two stretches can be behind. A map drawn a second time with no copy (figures nobody sees are wiped at the map's hook): at most 4,183 T. Narrow figures mostly out of view, about 320 T each more: up to 1,819 T, made good by the next large figure. The check lets these by (not a copy or a turn) only up to 5,000 T and with a whole frame spare before the next copy, so no picture moves.
 
 ## Dependency investigation
 - Only the plotters and the copy read the buffer 0xF000 (2,500 frames of world 2 with every reader marked).
@@ -41,11 +42,13 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 
 ## Stage log
 - 2026-12-27 B1: hooks, engine, eight worlds from memory; unit cases pass, 13 of 13 planted faults caught.
+- 2026-12-28: the two lateness causes found; bounded rule in the check, with a unit case and a planted longer delay.
 
 ## Lessons
 - [local: the picture data of a level equals the sum of its groups] worked: comparing the two for all forty levels showed that the loader's two steps add up, before any replay did.
 - [local: this game keeps a 3-byte front mask a line for each figure] worked: a mask test without branches (SBC A,A / CPL / AND (HL)) takes the same time for hidden and shown dots, so the wait can be reckoned.
 - [local: ink and mask swapped in the model] failed: the first model read mask before ink; the original's own buffer, compared after every plot, showed it at once.
+- [local: late passes read hook by hook in windows of frames] worked: it named the map drawn twice without a copy, which the totals over 10,568 passes hid.
 
 ## Technique use
 - patch.restore-speed: used

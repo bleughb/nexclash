@@ -649,6 +649,38 @@ EARLY = 5000                                    # and before it: what a pass bef
 LATE = 1500                                     # T a pass may be behind the original at a figure or a copy, at most
 
 
+# A map drawn a second time with no copy between: the figures on the hidden picture are never shown and are wiped at the map's
+# hook, where the original has no time of its own (measured: at most 4,183 T). Narrow figures mostly out of the view take about
+# 320 T each more than the original's, up to 1,819 T until the next large figure. A pass starts at a frame's edge, so neither
+# moves a picture as long as a whole frame is spare before the next copy. Only that is let by; a copy or a turn never is.
+BEHIND = 5000                                   # T such a stretch may be behind, at most (a tenth of a frame is 7,000)
+
+
+class Behind:
+    """Stretches behind by more than LATE, kept until the next copy shows that a whole frame was spare."""
+
+    def __init__(self):
+        self.open, self.paid, self.most = [], 0, 0
+
+    def take(self, pc, frame, gap, why):
+        """-> the fault is kept back until the copy"""
+        if pc in (COPY, TURN, CHAR, LEVEL) or gap > BEHIND:
+            return False
+        self.open.append((frame, pc, gap, why))
+        return True
+
+    def copy(self, frame):
+        """The next copy, in this frame -> the faults of the stretches kept back"""
+        why = []
+        for f, pc, gap, w in self.open:
+            if frame - f >= (3 if pc == MAP else 2):    # the map itself takes more than a frame
+                self.paid, self.most = self.paid + 1, max(self.most, gap)
+            else:
+                why.append(w)
+        self.open = []
+        return why
+
+
 class Pair:
     """The original and the build side by side, and what must be seen."""
 
@@ -794,6 +826,7 @@ class _Hooks:
         self.patch, self.collect, self.progress = patch, collect, progress
         self.c, self.ex, self.states = collections.Counter(), collections.defaultdict(list), []
         self.frame, self.pair, self.last = 0, None, 0
+        self.behind = Behind()
         self.inter = {a + k for a, _o, new in patch.game_sites() for k in range(1, len(new))}
 
     def on_sim(self, sim):
@@ -837,7 +870,11 @@ class _Hooks:
         elif pc in PLOTS:
             self.pair.truth.c['now'] += 1
         for w in self.pair.event(pc, R, mem):
-            self.fail(w.split(' (')[0], (w,))
+            if ': too slow (' not in w or not self.behind.take(pc, self.frame, self.pair.gap, w):
+                self.fail(w.split(' (')[0], (w,))
+        if pc == COPY:
+            for w in self.behind.copy(self.frame):
+                self.fail('behind without a spare frame', (w,))
         if self.pair.missing:
             self.pair.missing = 0
             self.fail('a figure is shown without its picture', ('%04X' % (R[RH] << 8 | R[RL]), 'level %02X' % mem[S('var.level')]))
@@ -854,6 +891,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     from .simrun import play_rzx
     h = _Hooks(patch, collect, progress)
     h.c['frames'] = play_rzx(rzx_path, h, stop=stop)
+    for w in h.behind.copy(h.frame):                            # no copy came: the recording ends there
+        h.fail('behind without a spare frame', (w,))
+    h.c['stretches behind with a frame to spare'], h.c['most behind with a frame to spare'] = h.behind.paid, h.behind.most
     if h.pair:
         h.c.update({k: v for k, v in h.pair.truth.c.items() if k != 'now'})
     return h.c, dict(h.ex), h.states, h.pair
@@ -967,6 +1007,17 @@ def _cases(patch, states, few, done):
     b.begin()                                                   # a map drawn anew without a copy: nobody sees that figure
     b.copy()
     done('figures nobody saw', b)
+    b.begin()
+    for j in range(4):                                          # the most seen in a recording at this place
+        b.plot(spots[0][0], 32, 8 + 24 * j, 40 + 40 * j, False, j)                             # not-address: lines here
+    rule, n = Behind(), len(b.why)
+    b.step(MAP)                                                 # drawn a second time, no copy between
+    b.why[n:] = [w for w in b.why[n:] if ': too slow (' not in w or not rule.take(MAP, 0, b.pair.gap, w)]
+    b.why += rule.copy(3)
+    if rule.take(MAP, 0, BEHIND + 1, 'x') or not rule.take(MAP, 0, BEHIND, 'x') or rule.copy(2) != ['x']:
+        b.why.append('the limit for a stretch behind lets too much by')
+    b.copy()
+    done('a map drawn twice', b)
     # a hero's picture turned round in place: his bytes and the hook
     for i in (0, 5, 11):                                        # not-address: pictures the game turns
         for base in (S('hero.one'), S('hero.two')):
@@ -1098,6 +1149,7 @@ def negative_patches(tape_path):
             ('figures stand before the scenery', y('h_fig.neg_cov', nop(3))),
             ('the speed is not given back', y('settle.neg_speed', nop(3))),
             ('the original\'s time is not waited out', y('settle.neg_wait', b'\x18\x05')),       # not-address: JR behind the loop
+            ('a map drawn twice takes far longer', y('h_map.neg_late', b'\x11\x90\x01')),      # not-address: LD DE,400 rounds
             ('HL\' is not the original\'s', y('h_fig.neg_end', nop(1))),
             ('a level keeps the last one\'s colours', y('level.neg_colour', nop(3))),
             ('two pictures of a level in each other\'s places', Lists(swap)),
@@ -1291,6 +1343,8 @@ def auto(a, z80, name, out, say):
             for k, (o, b, n) in sorted(pair.t.items()):
                 say('            time of a %s: %d T, original %d (%d of them)' % (k, b / n, o / n, n))
             say('            a pass at any of its hooks: %d T early to %d T late' % (-pair.gaps[0], pair.gaps[1]))
+            say('            over %d T behind, a whole frame spare before the next copy: %d stretches, at most %d T' % (
+                LATE, c['stretches behind with a frame to spare'], c['most behind with a frame to spare']))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))

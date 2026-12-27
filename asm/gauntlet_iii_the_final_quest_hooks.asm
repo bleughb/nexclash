@@ -572,7 +572,7 @@ h_map:  push hl
         ld hl,0
         ld (v_fast),hl
         call clear
-        ld de,0
+.neg_late: ld de,0
         ld hl,(v_fast)
         call settle
         pop de
