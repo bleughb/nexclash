@@ -24,7 +24,7 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - It holds five flights, each to a landing; nobody crashes, no rocket meets the pilot. The crash and the pilot's fall are proven by unit cases and the machine recording only.
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0x6114: character printer. Evidence: 0x611F LD (DE),A. Every picture is one whole 8x8 cell: A = code, C = attribute, H = row, L = column; it leaves a cell of attribute 47 (cloud) alone, else writes the attribute and copies the 8 bytes of character 0x6580 + 8*A (0x6109, overwrite).
+- Routine 0x6114: figure plotter. Evidence: 0x611F LD (DE),A. Every picture is one whole 8x8 cell: A = code, C = attribute, H = row, L = column; it leaves a cell of attribute 47 (cloud) alone, else writes the attribute and copies the 8 bytes of character 0x6580 + 8*A (0x6109, overwrite).
 - Routine 0x6007: scroller. Evidence: 0x603E LDIR: the play area one cell left in place, rows 0-7 and 8-15 apart, the Harrier (0x6D09) drawn between them or behind them by bit 3 of his row.
 - Routine 0x6538: scroller. Evidence: 0x654C LDDR: the ship before the start, one cell right; no figure on the screen.
 - Routine 0x6DD0: attribute writer. Evidence: 0x6DF5 LD (DE),A: takes the Harrier and his rocket off by attribute 45 (their ink stays as ink 5 on paper 5).
@@ -38,11 +38,16 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - Painting: the ground, clouds and targets stay the game's 8x8 cells (`scenery_map`).
 - Smooth scrolling (not worked on): the ground is drawn cell by cell from codes in column 31 and moves one whole cell a pass, 3 to 9 frames a pass. A later version could keep the scenery on Layer 2 or the tile map and move it by its scroll register between passes, with the figures of the map moved by the same dots; the game's rules would stay in cells.
 - Blitter evaluation: not used: the hooks set sprite attributes and copy 8 bytes; the big copy is the game's own scroll, whose timing stays. The 8 bytes a cell are copied at 28 MHz, which pays for the hooks.
+- Default 1: met: Harrier, enemy plane, missile, rocket, bomb, flak, explosion, wreck, pilot and crash pieces are sprites; whole recording (simulator): 106,500 sprites compared, 0 figures for a pass without their sprite
+- Default 2: met: ground, clouds, targets and panel stay the game's own cells; the screen without the figures' pixels is equal to the original's at every patched place
+- Default 3: met: the screen's ink lies over the sprites, so scenery hides a figure dot by dot; one picture a cell, as the game's printer draws it
+- Default 4: met: one fixed colour a kind, the original's own ink; no hook writes a colour
+- Default 5: met: h_hide switches every sprite off at the play's end (0x7643) and clears the map; planted fault "the map keeps its figures after play" caught (15 of 15)
 - Design asks: effects, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
 ## Build (B2)
-- Hooks (asm/harrier_attack_hooks.asm, map, tables, code and variables in the free RAM 0x9000-0x9BFF): local.print.body 0x6118 (the rest of the printer), local.scroll.start 0x6022 (map scrolls), local.scroll.done 0x6068 and local.frame.tail 0x6003 (sprites placed), local.crash.done 0x7609, local.land.drawn 0x74FE, three CALLs of the pilot's step (0x7441, 0x7464, 0x762C), local.play.exit 0x7643 (all hidden); 0x73BC LD (HL),A of the pieces' XOR loop is a NOP. R, all registers and the speed as the original leaves them.
+- Hooks (asm/harrier_attack_hooks.asm, map, tables, code and variables in the free RAM 0x9000-0x9BFF): local.print.body 0x6118 (the rest of the printer), local.scrollstart 0x6022 (map scrolls), local.scrolldone 0x6068 and local.frame.tail 0x6003 (sprites placed), local.crash.done 0x7609, local.land.drawn 0x74FE, three CALLs of the pilot's step (0x7441, 0x7464, 0x762C), local.play.exit 0x7643 (all hidden); 0x73BC LD (HL),A of the pieces' XOR loop is a NOP. R, all registers and the speed as the original leaves them.
 - Player colour: game ink 0, bright 0: the Harrier is black (0x6D62 LD C,40: ink 0 on paper 5) and stays black.
 - Colours: one a kind, the original's own ink: enemy plane red, missile, rocket and bomb blue, flak, wreck and explosion magenta, pilot and crash pieces black (canopy filled dark white). Backgrounds counted over the recording: all figure cells (some 53,000) have paper 5; beside them stand sky, white clouds, green ground, black targets and, by explosions and bombs, some yellow and red ones.
 - Outline: none by default: black, red, blue and magenta all read on the one cyan sky, and the figures are 6 to 8 dots high. Room for one is in every picture; the option draws it (white round black figures, black round the others). Flak and explosions are loose dots and get none.
@@ -79,7 +84,7 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 
 ## Friction
 - reuse: [local: shape copied from one 16K engine] the deathchase_1983_micromega_16k Patch / verify / negatives shape; asm/lib/hlib_r.asm, hlib_speed.asm; hooklib.NextModel
-- retries: [none: no attempt lost to a toolkit mistake]
+- retries: [local: notes and evidence] A0 stopped on template text; A1 on a cited `CALL 24852` at 0x6D66 that touches no memory; B1 dry run on start keys that never reached 0x6003 in 600 frames
 - environment: [none: bulk batch_003, local clone of v1.3.0 + origin/main 0f30cdfd, no network]
 - hand-rolled: [none: no command done by hand]
 - scratch: [local: session scratch only, nothing kept] two probe scripts in the session scratch folder (verify window, unit cases + negatives), not kept: auto runs the same

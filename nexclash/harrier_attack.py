@@ -25,15 +25,15 @@ LIB_PAGE, LIB_AT = 26, 7 * PAGE                         # not-address: the patte
 SCRATCH, SCRATCH_END = S('scratch.area'), S('scratch.area') + 0xC00     # not-address: the hook area's size
 TAIL_ADDR = 0xB000                                      # not-address: the start-up tail, in free RAM above the 16K game
 SETUP = 0xD000                                          # not-address: the loader stub's own setup origin
-PRINT, BUMP, SHIFT, TAIL = S('local.print.body'), S('local.scroll.start'), S('local.scroll.done'), S('local.frame.tail')
+PRINT, BUMP, SHIFT, TAIL = S('local.print.body'), S('local.scrollstart'), S('local.scrolldone'), S('local.frame.tail')
 CRASH, LAND, HIDE, DOT = S('local.crash.done'), S('local.land.drawn'), S('local.play.exit'), S('local.wreck.dot')
-PILOTS = (S('local.land.pilot'), S('local.land.pilot.again'), S('local.land.pilot.after'))
+PILOTS = (S('local.land.pilot'), S('local.land.again_pilot'), S('local.land.after_pilot'))
 # place: (site, hook, opcode, bytes replaced, name)
-HOOKS = {PRINT: ('local.print.body', 'h_print', 0xC3, 3, 'prints'), BUMP: ('local.scroll.start', 'h_bump', 0xCD, 3, 'scrolls'),
-         SHIFT: ('local.scroll.done', 'h_shift', 0xCD, 3, 'scrolled frames'), TAIL: ('local.frame.tail', 'h_tail', 0xCD, 3, 'finished passes'),
+HOOKS = {PRINT: ('local.print.body', 'h_print', 0xC3, 3, 'prints'), BUMP: ('local.scrollstart', 'h_bump', 0xCD, 3, 'scrolls'),
+         SHIFT: ('local.scrolldone', 'h_shift', 0xCD, 3, 'scrolled frames'), TAIL: ('local.frame.tail', 'h_tail', 0xCD, 3, 'finished passes'),
          CRASH: ('local.crash.done', 'h_crash', 0xCD, 3, 'crash steps'), LAND: ('local.land.drawn', 'h_land', 0xC3, 3, 'landing steps'),
          HIDE: ('local.play.exit', 'h_hide', 0xCD, 3, 'play ends')}
-HOOKS.update({a: (n, 'h_pilot', 0xCD, 3, 'landing waits') for a, n in zip(PILOTS, ('local.land.pilot', 'local.land.pilot.again', 'local.land.pilot.after'))})
+HOOKS.update({a: (n, 'h_pilot', 0xCD, 3, 'landing waits') for a, n in zip(PILOTS, ('local.land.pilot', 'local.land.again_pilot', 'local.land.after_pilot'))})
 NAMES = tuple(dict.fromkeys(h[4] for h in HOOKS.values()))
 DOT_STORE = 2                                           # not-address: LD (HL),A in the pieces' XOR loop
 INTERIORS = {a + k: a for a, h in HOOKS.items() for k in range(1, h[3])}
@@ -86,7 +86,7 @@ def is_harrier_attack(snap):
 
 def character(get, code):
     """A code's eight lines of the game's character set -> dots."""
-    np, at = _np(), S('local.chars.base') + 8 * WRECK_AS_PIECE.get(code, code)
+    np, at = _np(), S('local.charbase') + 8 * WRECK_AS_PIECE.get(code, code)
     return np.unpackbits(np.array([[get(at + i)] for i in range(8)], np.uint8), axis=1).astype(bool)
 
 
@@ -562,7 +562,7 @@ class Checker:
         c = self.c
         chars = getattr(self, 'chars', None)
         if chars is None:
-            chars = self.chars = {k: bytes(now[S('local.chars.base') + 8 * k + i] for i in range(8)) for k in KIND_OF if k not in WRECK_AS_PIECE}
+            chars = self.chars = {k: bytes(now[S('local.charbase') + 8 * k + i] for i in range(8)) for k in KIND_OF if k not in WRECK_AS_PIECE}
         pixels = lambda y, x: bytes(now[hwaddr.SCREEN + ((y & 24) << 8) + ((y & 7) << 5) + x + (i << 8)] for i in range(8))     # not-address: the screen's lines
         at = {(y, x): code for y, x, code, _k in shown}
         dead = now[S('local.state.dead')]
@@ -675,7 +675,7 @@ def unit_tests(patch, states, enough=None):
     base = next((s for s in states if s[0] == TAIL), None)
     if not base:
         return total
-    chars = [[base[2][S('local.chars.base') + 8 * c + i] for i in range(8)] for c in range(128)]                 # not-address: character codes
+    chars = [[base[2][S('local.charbase') + 8 * c + i] for i in range(8)] for c in range(128)]                 # not-address: character codes
 
     class Flight:
         """Steps of a made-up flight: the memory as the original's code leaves it."""
@@ -780,7 +780,7 @@ def unit_tests(patch, states, enough=None):
         f.at(LAND)
         for x in (9, 10):
             f.print(y, x, 0, SKY)
-    f.at(DOT, B=8, H=0x48, L=5, D=S('local.chars.base') + 600 >> 8, E=0)                # not-address: a cell, a character
+    f.at(DOT, B=8, H=0x48, L=5, D=S('local.charbase') + 600 >> 8, E=0)                # not-address: a cell, a character
     f.at(HIDE)
     f.at(SHIFT)
     flights.append(f)

@@ -68,14 +68,14 @@
    "note": "the in-place one-byte left scroll of the play area (rows 0-15, pixels and attributes, split by the player's third) with the player draw 0x6D09 between: LD HL,0x581F / LD DE,31 / LD B,15. Not patched"
   },
   {
-   "name": "local.scroll.start",
+   "name": "local.scrollstart",
    "addr": "0x6022",
    "bytes": "3a215bcb5f",
    "mask": "ffffffffff",
    "note": "after the bomb is taken off, before the scroll: LD A,(0x5B21) / BIT 3,A. Patched: CALL to the hook that scrolls the figure map, then loads A"
   },
   {
-   "name": "local.scroll.done",
+   "name": "local.scrolldone",
    "addr": "0x6068",
    "bytes": "cd0e6e06",
    "mask": "ffffffff",
@@ -103,7 +103,7 @@
    "note": "the printer from its cloud test on: LD A,(DE) / CP 47 / NOP / NOP / RET Z. Patched: JP to the print hook, which does the rest of the printer (attribute, 8 bytes, the same registers) and leaves a figure's 8 bytes 0: the figure is a sprite"
   },
   {
-   "name": "local.chars.base",
+   "name": "local.charbase",
    "kind": "value",
    "value": "0x6580",
    "note": "the character set: 8 bytes a code"
@@ -143,7 +143,7 @@
    "addr": "0x6E0E",
    "bytes": "3a335bb72035",
    "mask": "ffffffffffff",
-   "note": "the bomb's step, the target of local.scroll.done's CALL. Not patched"
+   "note": "the bomb's step, the target of local.scrolldone's CALL. Not patched"
   },
   {
    "name": "local.open.call",
@@ -187,7 +187,7 @@
    "note": "CALL 0x70A8, the pilot's step in the landing loop, and LD A. Patched: CALL to the hook that calls it and shows the figures"
   },
   {
-   "name": "local.land.pilot.again",
+   "name": "local.land.again_pilot",
    "addr": "0x7464",
    "bytes": "cda870e1",
    "mask": "ffffffff",
@@ -215,7 +215,7 @@
    "note": "the play loop after the crash step: LD A,(0x5B00) / CP 13. Patched: CALL to the hook that shows the wreck's pieces, then loads A"
   },
   {
-   "name": "local.land.pilot.after",
+   "name": "local.land.after_pilot",
    "addr": "0x762C",
    "bytes": "cda87021",
    "mask": "ffffffff",
