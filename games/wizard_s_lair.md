@@ -51,6 +51,10 @@ Stage: B2 to be re-run for the 2026-12-28 build (margin, outline, fixed colours,
 - Risk: graphic 0xE034 reads code bytes (0xE034-0xE0F3) as its image: the sprite takes the bytes the plotter XORed (+2/+3), never a cached copy keyed only by base.
 - Risk: pace: hook time adds to each pass; B1 keeps the hook at 28 MHz inside a pace window (card patch.pace-limiter).
 - Joystick: none: the game reads Kempston itself (IN A,(C) at 0xC75A with BC = 31, when the control choice at 0xC751 is 1), so no joystick patch.
+- Look moment 1: the title page, no figures: the same.
+- Look moment 2: two cyan creatures by the door on the left, the skull, the hero beside the green plant: same places; the red stone of the door keeps its red, the plant its green.
+- Look moment 3: the hero in front of the green stone of the right wall: solid white, the stone green all round him.
+- Look moment 4: four green creatures below the door: same places, solid where two overlap.
 - Pace start: 100-110:0
 - Pace keys: K:RIGHT
 - Pace pass: 0xC73C
