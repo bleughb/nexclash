@@ -65,8 +65,8 @@ OWNERS = {0xF749: 'dinosaur', 0xF852: 'savage', 0xF942: 'bird', 0xFA06: 'ape', 0
           0xF8DF: 'drax'}      # the creature's data at local.var.owner
 # one fixed colour a kind (the computer's 0-15). The hero has none of his own (his fill is the level's ink): dark white. Creatures:
 # colours the game shows, other than the ground they walk on (level 1 magenta, 2 yellow and cyan, 3 cyan and yellow, 4 cyan).
-COLOURS_OF = {'man': 7, 'princess': 7, 'dinosaur': 6, 'savage': 5, 'bird': 13, 'ape': 14, 'lizard': 5, 'vulture': 6, 'beast': 3, 'grub': 9,
-              'mushroom': 11, 'hunchback': 11, 'scorpion': 3, 'swordsman': 11, 'fat_man': 11, 'pit_monster': 3, 'crawler': 9,
+COLOURS_OF = {'man': 7, 'princess': 7, 'dinosaur': 6, 'savage': 5, 'bird': 13, 'ape': 14, 'lizard': 5, 'vulture': 6, 'beast': 3, 'grub': 3,
+              'mushroom': 11, 'hunchback': 11, 'scorpion': 3, 'swordsman': 11, 'fat_man': 11, 'pit_monster': 3, 'crawler': 3,
               'snake': 3, 'dwarf': 11, 'eye': 15, 'demon': 6, 'drax': 11, 'claw_beast': 14, 'puff': 15, 'blood': 10, 'fire': 14,
               'severed': 7}
 ROLES = (1, 2, 3)               # body, inside, outline in every kind's palette row; 4 the shadow's black; 5-15 are free for painting
