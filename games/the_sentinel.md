@@ -67,6 +67,11 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel, second build (2026-12-2
 - R kept at every return to game code (patch.preserve-r): the game reads it (0x8A80, 0xBA98, 0xBC90, 0xBC93). An interrupt taken inside a hook (the waits) adds its own fetches to the hook's copy: isr_w looks at the interrupted address; the copy is read and put back in getr / setr only, whose few open instructions isr_w knows.
 - Disposition: no open calls (survey/open_calls.json empty); every site is in docs/sites/the_sentinel.json.
 
+## New features
+- New feature: Whole pictures while turning and looking
+- New feature: Quick turning (option)
+- New feature: Fast slide (option)
+
 ## Verify (B2)
 - The player's pace (goes for each enemy turn against the original, 1.00 = the same; the enemies' clock 0x83B1 runs with the time a go takes):
   - Over the recording (`looks()`, every view, wait, fill and step): 1.00 (0.996 over 20,000 frames: 184 views, 175 waits, 33 fills, 1,160 steps; the original's times with the ULA's share). The verify fails outside 0.97 to 1.03; the first beta's default (now "Quick turning") is a negative control and fails it.
@@ -103,7 +108,7 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel, second build (2026-12-2
 
 ## Friction
 - reuse: [local: probe_a1/tsplit.py, a T split by innermost known routine with the ISR apart, written for this game's renderer list; a shared form would take the routine list as arguments]
-- retries: [none: no attempt lost to a toolkit mistake]
+- retries: [repair: a very long recording needs a check that ends in hours] the replay of 4.4 million frames held the last check up for days, now played in parts and by sample; the look's start keys that never reached play and a stray branch file were ours
 - environment: [local: `convert --rzx` analyses the whole recording (4,400,283 frames, hours) with no --stop; stopped and replaced by a 30,000-frame write-first scan and `--tail`]
 - hand-rolled: [kb lesson.szx-snapshot-convert-to-z80] the SZX to .z80 step, by hand with SkoolKit
 - scratch: [local: probe_a1/szx2z80.py and tsplit.py kept in the run folder only]
