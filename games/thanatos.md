@@ -3,16 +3,16 @@
 Techniques: none
 
 ## Next session
-Stage: engine rebuilt 2026-12-28 (Layer 2 pictures); the counted whole verify, both emulators, the speed test and the look on a real screen are owed. No counted B2 check used.
+Stage: engine rebuilt 2026-12-28 (Layer 2 pictures; R kept; ground patches cut); the counted whole verify, OverSpec, the speed test and the look on a real screen are owed. No counted B2 check used.
 
 ## Snapshot and start (0b)
 128K file, bank 0 at 0xC000, 7FFD never written in play. IM 2: the vector's JR reads 0x0000 (0xF3 in the ROM and in every page the hooks map there). 
 - Pace start: 90-100:ENTER; 142-152:ENTER; 200-210:ENTER; 259-269:2; 370-380:N; 574-584:Z; 600-610:Q; 614-624:A; 657-667:O; 675-685:P; 717-727:SPACE; 788-798:4
 - Pace pass: 0x849D
-- Look moment 1: fault: bright green dragon with black line, wing raised in both; tail in another pose (R); a solid black bar stands under the belly: the whole shadow, whose top rows the original's dragon blanks; on the blue ground the tail's shading dots are black, blue in the original.
-- Look moment 2: fault: wing raised in ours, not in the original, and tail in another pose (R); a solid black bar stands under the belly: the whole shadow, whose top rows the original's dragon blanks.
-- Look moment 3: fault: wing as the original, tail in another pose (R); a solid black bar stands under the belly: the whole shadow, whose top rows the original's dragon blanks.
-- Look moment 4: fault: wing as the original, tail in another pose (R); a solid black bar stands under the belly: the whole shadow, whose top rows the original's dragon blanks; panel, moon and castle as the original.
+- Look moment 1: bright green dragon with a black line round it, wing half raised in both; the dark patch on the ground runs behind the leg, cut where the dragon's mask lies; in the original colour clash also takes its top rows and right part; another village than in the original stands there: the game lays out its land from R when play begins, which differs with the time of loading.
+- Look moment 2: bright green dragon with a black line round it, wing folded in both, tail alike; the dark patch on the ground runs behind the leg, cut where the dragon's mask lies; in the original colour clash also takes its top rows and right part; the other village as at moment 1.
+- Look moment 3: bright green dragon with a black line round it, wing half raised in both; the dark patch on the ground runs behind the leg, cut where the dragon's mask lies; in the original colour clash also takes its top rows and right part; the other village as at moment 1.
+- Look moment 4: bright green dragon with a black line round it, wing half raised in both, tail tip up in the original, level in ours (chance); the dark patch on the ground runs behind the leg, cut where the dragon's mask lies; in the original colour clash also takes its top rows and right part; panel as the original.
 - The start keys are the recording's own menu keys: they define Q A O P SPACE.
 Recording: 105,771 frames of a person's play, from its own snapshot.
 
@@ -27,7 +27,10 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 ## Build
 - Route: Layer 2, two screens of 128 lines. Counted over the whole recording: up to 45 figure pictures and 24,000 dots in one pass, about 20 pictures for the dragon alone, up to 40 x 30 dots each; 167 pictures in 293 colour pairs (every dragon picture in both of the dragon's colours, green and cyan) hold over 100,000 dots. 128 sprites / 64 patterns do not hold that, and one line can cross more than 12 of them.
 - Routine 0x7DF4: figure plotter. Evidence: 0x7FD4 LD (HL),A
-- h_fig (0x7DF4): a picture of the directory in one of its colours is copied, clipped and turned, to the hidden screen; landscape runs the game's drawer. h_pre (0x8473): waits the time the skipped drawer would have taken. h_commit (0x8498): after the copy, below the play area, the two screens change places; the other is emptied where it had been drawn on. h_hide (0xD0E4): no figures on a cleared screen.
+- h_fig (0x7DF4): a picture of the directory in one of its colours is copied, clipped and turned, to the hidden screen; then the game's drawer runs at 28 MHz into the figures' own copy of the page 0x6000-0x7FFF (Next page 25 in slot 3); landscape runs the game's drawer in the game's buffer. h_pre (0x8473): cuts the ground patches, waits the time the drawer would have taken at 3.5 MHz. h_commit (0x8498): after the copy, below the play area, the two screens change places; the other is emptied where it had been drawn on. h_hide (0xD0E4): no figures on a cleared screen.
+- R (39 places read it): the drawer's M1 count depends on picture, shift, clip and on the colour cells already drawn, so it is run, not calculated: before a pass's first figure the 512 colour cells go to the own page, and every register and R come out as the original's. The hooks' own M1 cycles are taken off by constants (R_* in the asm).
+- Interrupts inside a hook: the vector's JR reads 0x0000; the pages the hooks map there hold 0 and JP h_irq, which runs the game's routine and adds its M1 cycles to the account.
+- Dark patches on the ground (0x8FA2, 0x92C3, 0x9302, 0x925E; scenery that scrolls with the land, first noted as the dragon's shadow): the own page gets the ground lines before the first figure, the figures' masks work on them there, and h_pre takes from the patches' cells the dots the masks have cleared. Scenery drawn after a figure (more patches, waves) makes the cut happen first and the ground be copied again. In the original the rest of the missing dots go with the whole colour cells a figure enters (0x7FC5): colour clash, left out here (the eight stores are NOPs in the own page; with them back the patch has the original's straight cut).
 - The pictures are read from the game with its own drawer at build time: body = its ink; inside = dots the body encloses, or that stand between two body dots (shading at an open edge); line = up/down/left/right neighbours of the body. Every other dot the game's mask clears is see-through (4,987 dots in 152 pictures: under the horses, between legs and stones). No line where the mask leaves a joint between two parts of the dragon open. All 167 pictures looked at on one sheet: no exception needed.
 - Colours: each figure keeps the game's own colour (dragon green, serpent yellow...), BRIGHT as the drawer paints it; the line is black, because the original shows the rim of the mask as black on the blue ground and the red castles; it does not show on the black sky. Option: no outline (dots left out of the pictures, no other code).
 - Painting: 42 kinds with three palette entries each; from entry 127 on the palette is free. Box with one dot of margin round every picture.
@@ -39,7 +42,7 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - Default 2: met: landscape and castles are drawn by the game's own drawer, moon and sun stay; the sea's waves take the figures' dots away
 - Default 3: met: figures are laid in the order of the game's own drawer calls; the shown Layer 2 screen is compared dot for dot
 - Default 4: met: each figure keeps the game's own colour as its drawer paints it (the dragon green or cyan); none is read from screen cells
-- Default 5: met: h_hide (0xD0E4) takes the figures off a cleared screen (title and menus); planted fault "figures left on a cleared screen" caught (10 of 10)
+- Default 5: met: h_hide (0xD0E4) takes the figures off a cleared screen (title and menus); planted fault "figures left on a cleared screen" caught (14 of 14)
 - New feature: figures no longer blank the landscape around them
 - Smooth scrolling later: possible in principle (the landscape comes from an object list with dot positions, and both layers are redrawn in every pass), but a pass takes 7 to 9 frames, so it needs in-between pictures or a much faster landscape drawer; no work done.
 
@@ -48,8 +51,6 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 
 ## Not covered
 - Pictures the recording never shows (they would be drawn by the game as before) and colours it never gives a known picture.
-- R: the game takes chances from R (LD A,R, 39 places) and the hooks do not keep it (card patch.preserve-r: owed). With the same R values given to both runs, 367 passes made the same draw calls; without, dragon, wing and tail differ from the first pass on. Pace is not the cause.
-- Shadow: the game's drawer draws it whole and the dragon's mask then blanks its top rows; the hook skips that mask, so the whole shadow shows (open fault).
 
 ## Lessons
 - [local: a directory of the game's own pictures, read with its own drawer] worked: ink and mask of all 167 pictures came from running the drawer on an empty and on a full buffer; turned and shifted forms follow by two formulas checked on every picture.
@@ -62,6 +63,10 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - [local: the colours of one actor's pictures taken from one recording] failed: one dragon picture came in cyan once in 105,771 frames. worked: every picture of the dragon in both of its colours.
 - [local: the mask measured with colour cells left alone] failed: with a colour the drawer clears whole cells. worked: ask the original's pass which call cleared the dot.
 - [local: two runs compared at the same pass in a game that reads R] failed: poses differed and were taken for dither. worked: give both runs the same R values; then every draw call is equal and what still differs is the build's.
+- [local: R when the skipped routine's way depends on the screen] worked: run the game's own drawer at 28 MHz on a copy of its page: R, registers and interrupts come out right with no formula, at a seventh of its time.
+- [local: a variable of an interrupt routine in the page below 0x4000] failed: with Layer 2's write map on, the write went to the picture (two stray dots, one frame) and R lost the count; the simulator had no such map, the first emulator picture showed it. worked: the variable stands above 0x4000, and the unit cases count writes to the hooks' page while the map is on.
+- [local: scenery cut at the end of the pass] failed: patches and waves drawn after the first figure went with it (68 of 2,400 passes, first at frame 18,870; a check of 2,000 frames was clean). worked: cut before any later scenery, copy the ground again for the next figure.
+- [local: a missing piece of scenery put down to the mask] failed: half of the dots went with whole colour cells, not with the mask. worked: the game's drawer run twice, with and without a colour.
 
 ## Friction
 - reuse: [none: nothing to reuse]
@@ -71,7 +76,7 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - scratch: [local: replay of a part of the recording from a saved state] a scratch script
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.preserve-r: used: R compared after every drawer call, at the end of every pass and in the unit cases with interrupts inside the hooks
 
 ## Lesson use
 - lesson.back-buffer-displayed-frame: helped
@@ -81,3 +86,4 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - 2026-12-28 rebuilt: ready-made pictures on two Layer 2 screens.
 - 2026-12-28 whole recording replayed: a missing dragon colour, waves over creatures and the check's own mask put right; all 11,872 passes clean in pieces.
 - 2026-12-28 look at equal R: tail and wing pose traced to R; uncut shadow found; look item h still fails.
+- 2026-12-28 R kept (own buffer page), ground patches cut by the figures' masks; three planted faults added (14).

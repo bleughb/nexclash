@@ -9,12 +9,18 @@
 ;   h_commit (the copier's second call) after the copy: shows the hidden screen while the beam is below the play area, and
 ;                            empties the other one where the pass before last had drawn.
 ;   h_hide   (the game's screen clear) no figures until the next whole picture.
-; Interrupts stay as the game has them: its IM 2 vector's JR reads 0x0000, which holds 0xF3 in the ROM and in every page
-; mapped there. Layer 2 is written through the write-only map of port 0x123B at 0x0000: reads there stay the picture page's.
+; R, from which the game takes its chances, leaves every hook as the original's code would leave it:
+;   the game's own drawer still runs for every figure, at 28 MHz, into a buffer page of its own (PG_OWN: a copy of the page
+;   0x6000-0x7FFF), so its M1 cycles, registers and the interrupts taken inside it are the game's own; the hooks' own M1 cycles
+;   are taken off R (enter_d, leave: the R_* constants count them).
+;   Interrupts: the IM 2 vector's JR reads 0x0000: 0xF3 in the ROM (the game's own way). Every page the hooks map there holds 0
+;   and a JP h_irq: an interrupt inside a hook runs the game's routine and puts its M1 cycles on the account (v_r).
+; That page also holds what the figures' masks leave of the dark patches on the ground (o_cut). Layer 2 is written through the write-only map of port 0x123B at 0x0000: reads there stay the picture page's.
         DEVICE ZXSPECTRUMNEXT
 
 ORGP    EQU 0x3884              ; not-address: the ROM's free bytes in the copy of the ROM the slot 1 page holds
 PG_HOOK EQU 24                  ; not-address: Next page of slot 1: ROM bytes and this code
+PG_OWN  EQU 25                  ; not-address: the figures' own buffer page, in slot 3 (the drawer) or slot 5 (o_* routines)
 PG_L2   EQU 32                  ; not-address: 32-35 screen A, 36-39 screen B (lines 0-127), 40-41 never shown
 PG_DIR  EQU 42                  ; not-address: the directory, the lists; the pictures follow from 43 on
 L2_SHOW EQU 2                   ; not-address: port 0x123B: Layer 2 shown
@@ -28,42 +34,38 @@ CUT_LO  EQU 0x9C                ; not-address: high bytes of the sea's waves (0x
 CUT_END EQU 0x9E                ; not-address: the first high byte above them
 D_LISTS EQU 0x1C00              ; not-address: rectangles of screen A; B 0x100 further
 PASS_T  EQU 4000                ; not-address: 3.5 MHz T a pass spends in the hooks beside the figures (measured)
+SCEN_T  EQU 240                 ; not-address: 3.5 MHz T of the hook round a scenery picture (measured)
+CUT_T   EQU 7000                ; not-address: 3.5 MHz T of a pass with ground patches under figures (measured)
+R_GAME  EQU -40                 ; M1 cycles: what the way through a hook adds to R, taken off: scenery
+R_OWN   EQU -45                 ; a figure
+R_PRE   EQU -40                 ; before the copier
+R_DONE  EQU -39                 ; after it
+R_IRQ   EQU -4                  ; an interrupt inside a hook
+R_PAD   EQU 108                 ; h_hide: up to a round of 128
+OWN     EQU 0x4000              ; not-address: slot 5 less slot 3
+GROUND  EQU 88                  ; not-address: the first line of the ground
+MAXP    EQU 12                  ; not-address: dark patches a pass
 MAXREC  EQU 64                  ; not-address: rectangles a screen
 
         INCLUDE "lib/hlib_speed.asm"
         ORG ORGP
 h_fig:  push af
-        ld a,(SITE_LOCAL_PLOTTER_DESCRIPTOR)
-        cp 0x80                 ; scenery takes the colours it stands on: the game's own drawer
-        jr z,.scen
-        ld (v_shift),a          ; the colour, for a moment
-        xor a
-        ld (v_cut),a
-        jr .go
-; a wave drawn over figures takes their dots away first; then the game's drawer draws it
-.scen:  ld a,h
-        cp CUT_LO
-        jr c,.plain
-        cp CUT_END
-        jr nc,.plain
-        ld a,(v_back)
-        or a
-        ld a,(v_num)
-        jr z,.num
-        ld a,(v_num+1)
-.num:   or a                    ; no figure on the hidden screen yet: nothing to take away
-        jr z,.plain
-        ld (v_cut),a
-        ld a,0x80
-        ld (v_shift),a
-.go:    push bc
+        push bc
+        HLIB_SPEED_IN_ABC v_speed
         push de
         push hl
-        call fast
-        nextreg 0x50,PG_DIR
-        ld a,(v_shift)
+        call enter_d
+        ei
+        xor a
+        ld (v_cut),a
+        ld a,(SITE_LOCAL_PLOTTER_DESCRIPTOR)
         ld c,a
-        ld a,h
+        cp 0x80                 ; scenery takes the colours it stands on: the game's own drawer
+        call z,o_scen           ; Z: a wave over figures takes their dots away first
+        jr z,.find
+        bit 7,c
+        jr nz,h_none
+.find:  ld a,h
         sub D_FIRST
         jr c,h_none
         cp D_HIGHS
@@ -95,17 +97,19 @@ h_fig:  push af
         ld a,15
         add de,a
         jr .look
-        jr h_none
-.plain: pop af
-        ld ix,SITE_LOCAL_PLOTTER_DESCRIPTOR
-        jp SITE_LOCAL_PLOTTER_BODY
-; the game's own drawer, from inside the hook
-h_none: nextreg 0x50,0xFF
+; the game's own drawer goes on in the game's buffer
+h_none: ld de,0-SCEN_T/2
+        call owe
+        ld a,R_GAME
+        call leave
+        ei
         call slow
         pop hl
         pop de
         pop bc
-        jr h_fig.plain
+        pop af
+        ld ix,SITE_LOCAL_PLOTTER_DESCRIPTOR
+        jp SITE_LOCAL_PLOTTER_BODY
 
 ; the stack holds HL DE BC AF of the call
 found:  ex de,hl
@@ -360,12 +364,61 @@ f_off:
         ld a,(v_cut)
         or a
         jp nz,h_none
-        nextreg 0x50,0xFF
-        call slow
-        ld ix,SITE_LOCAL_PLOTTER_DESCRIPTOR
+        call o_ready
+        ld a,R_OWN
+        call leave
+        ei
+        nextreg 0x53,PG_OWN     ; the game's drawer, at 28 MHz, draws in the figures' own buffer
         pop hl
         pop de
         pop bc
+        pop af
+        ld ix,SITE_LOCAL_PLOTTER_DESCRIPTOR
+        call SITE_LOCAL_PLOTTER_BODY
+        push af
+        nextreg 0x53,11         ; not-address: the game's own page back at slot 3
+        ld a,(v_speed)
+        nextreg 0x07,a
+        pop af
+        ret
+
+; ---- R and interrupts --------------------------------------------------------------------------------------------------
+; Hook mode on, interrupts off (28 MHz: far shorter than the interrupt's pulse): v_r = R, bit 7 apart. AF lost.
+enter_d:
+        nextreg 0x55,PG_OWN
+        di                      ; before the page: h_irq counts only from the reading of R on
+        nextreg 0x50,PG_DIR
+        ld a,r
+        ld (v_r),a
+        and 0x80
+        ld (v_r+1),a
+        ret
+; Hook mode off, R = v_r + A, interrupts off. AF, HL lost.
+leave:  ld hl,v_r
+        di
+        add a,(hl)
+        and 0x7F
+        inc hl
+        or (hl)
+        ld r,a
+        nextreg 0x50,0xFF
+        nextreg 0x55,5          ; not-address: the game's own page
+        ret
+; an interrupt in hook mode: the game's routine; what it adds to R in the original goes on the account. v_r stands in the own
+; page (slot 5): while Layer 2 is written, every write below 0x4000 goes to the picture, this page's bytes included
+h_irq:  push af
+        push hl
+        ld hl,v_r
+        ld a,r
+        sub (hl)
+        neg
+        ld (hl),a
+        call SITE_LOCAL_COMMITTUNE
+        ld a,r
+        add a,(hl)
+        add a,R_IRQ
+        ld (hl),a
+        pop hl
         pop af
         ret
 
@@ -419,15 +472,19 @@ owe:    ld hl,(v_owe)
 .p:     ld (v_owe+2),a
         ret
 
-fast:   HLIB_SPEED_IN_ABC v_speed
-        ret
 slow:   HLIB_SPEED_OUT_A v_speed
         ret
 
 ; ---- the game goes to copy its buffer: first the time the skipped drawer would have taken -------------------------------
 h_pre:  push af
+        push bc
+        HLIB_SPEED_IN_ABC v_speed
         push de
         push hl
+        call enter_d
+        ei
+        call o_cut
+        call slow
         ld a,(v_owe+2)
         or a
         jp m,.go                ; nothing owed: it stays on the account
@@ -439,18 +496,11 @@ h_pre:  push af
         xor a
         ld (v_owe+1),a
         ld (v_owe+2),a
-        srl e
+        ld b,4
+.div:   srl e
         rr h
         rr l
-        srl e
-        rr h
-        rr l
-        srl e
-        rr h
-        rr l
-        srl e
-        rr h
-        rr l                    ; rounds of 32 T
+        djnz .div               ; rounds of 32 T
         ld a,h
         or l
         jr z,.go
@@ -459,8 +509,14 @@ h_pre:  push af
         ld a,h
         or l
         jr nz,.wait
-.go:    pop hl
+.go:    nextreg 0x07,3
+        ld a,R_PRE
+        call leave
+        ei
+        call slow
+        pop hl
         pop de
+        pop bc
         pop af
         di
         call SITE_LOCAL_COMMITTUNE
@@ -471,9 +527,10 @@ h_commit:
         call SITE_COPIER_ENTRY
         push af
         push bc
+        HLIB_SPEED_IN_ABC v_speed
         push de
         push hl
-        call fast
+        call enter_d            ; the copier runs with interrupts off
         ld de,0-PASS_T/2
         call owe
         call line
@@ -517,7 +574,6 @@ h_commit:
         ld a,b
         or a
         jr z,c_empty
-        nextreg 0x50,PG_DIR
 c_rect:  push bc
         ld a,(hl)
         ld (c_px+1),a
@@ -548,8 +604,9 @@ c_w:    ld bc,0
         pop hl
         pop bc
         djnz c_rect
-        nextreg 0x50,0xFF
-c_empty: call slow
+c_empty: ld a,R_DONE
+        call leave
+        call slow
         pop hl
         pop de
         pop bc
@@ -573,9 +630,15 @@ line:   ld bc,HW_PORT_NEXT_REG_SELECT
         ret
 
 ; ---- the game clears the screen ----------------------------------------------------------------------------------------
-h_hide: xor a
+h_hide: push af
+        xor a
         ld (v_shown),a
         call l2off
+        push bc
+        ld b,R_PAD
+        djnz $
+        pop bc
+        pop af
         ld hl,0x5AFF            ; not-address: the instruction the hook stands on
         jp SITE_LOCAL_CLEAR+3
 
@@ -608,6 +671,212 @@ e_rest: dw 0
 regs:   ds 20,0                 ; the start-up tail's register block
 code_end:
         ASSERT code_end <= 0x3D00       ; not-address: the ROM's font begins
+
+; ---- in the figures' own buffer page (bytes the game keeps no part of the drawer in), run at slot 5 ------------------------
+        ORG SITE_LOCAL_OWN_ROOM + OWN
+own:
+; scenery HL. -> Z: a wave over figures already drawn. A dark patch on the ground is noted for o_cut. BC, HL kept
+o_scen: ld a,(v_land)
+        or a
+        jr z,.new
+        push bc                 ; drawn after figures: what they cut goes first, the ground is copied again for the next figure
+        push hl
+        call o_patch
+        pop hl
+        pop bc
+.new:   ld a,h
+        cp CUT_LO
+        jr c,.patch
+        cp CUT_END
+        jr nc,.patch
+        ld a,(v_back)
+        or a
+        ld a,(v_num)
+        jr z,.num
+        ld a,(v_num+1)
+.num:   or a                    ; no figure on the hidden screen yet: nothing to take away
+        jr z,.no
+        ld (v_cut),a
+        xor a
+        ret
+.no:    or 1
+        ret
+.patch: ld de,o_list
+.p:     ld a,(de)
+        inc de
+        cp l
+        ld a,(de)
+        inc de
+        jr nz,.n
+        cp h
+        jr z,.yes
+.n:     or a
+        jr nz,.p
+        jr .no
+; its lines and cells, clipped to the ground and the screen
+.yes:   push bc
+        push hl
+        ld a,(hl)
+        ld (.high+1),a
+        inc hl
+        ld a,(hl)
+        and 0x3F
+        add a,15
+        rrca
+        rrca
+        rrca
+        and 7
+        ld (.wide+1),a
+        ld hl,10                ; the call's BC under this routine's two and the hook's return, HL and DE
+        add hl,sp
+        ld a,(hl)
+        inc hl
+        ld b,(hl)               ; B = the lowest line, A = the cell
+        ld c,a
+.wide:  add a,0                 ; the first cell past it
+        bit 7,c
+        jr z,.in
+        ld c,0
+        dec a
+        jp m,.out
+        inc a
+.in:    cp 33                   ; not-address: cells
+        jr c,.w
+        ld a,32
+.w:     sub c
+        jr c,.out
+        jr z,.out
+        ld e,a                  ; C = first cell, E = cells
+        ld a,b
+        inc a
+.high:  sub 0
+        cp GROUND
+        jr nc,.top
+        ld a,GROUND
+.top:   ld d,a                  ; D = first line
+        ld a,b
+        inc a
+        cp 128
+        jr c,.low
+        ld a,128
+.low:   sub d
+        jr c,.out
+        jr z,.out
+        ld b,a                  ; B = lines
+        ld a,(v_np)
+        cp MAXP
+        jr nc,.out
+        inc a
+        ld (v_np),a
+        dec a
+        add a,a
+        add a,a
+        ld hl,v_pl
+        add hl,a
+        ld (hl),d
+        inc hl
+        ld (hl),b
+        inc hl
+        ld (hl),c
+        inc hl
+        ld (hl),e
+.out:   pop hl
+        pop bc
+        or 1
+        ret
+
+; the drawer's call data in the own page; before a pass's first figure also the colour cells, whose state its way depends on;
+; and the ground when dark patches lie on it, before the first figure after any scenery
+o_ready: ld hl,(SITE_LOCAL_PLOTTER_DESCRIPTOR-1)
+        ld (SITE_LOCAL_PLOTTER_DESCRIPTOR-1+OWN),hl
+        ld a,(SITE_LOCAL_PLOTTER_LIMIT)
+        ld (SITE_LOCAL_PLOTTER_LIMIT+OWN),a
+        ld a,(SITE_LOCAL_PLOTTER_LIMIT+4)
+        ld (SITE_LOCAL_PLOTTER_LIMIT+4+OWN),a
+        ld hl,v_first
+        ld a,(hl)
+        or a
+        jr nz,.land
+        inc (hl)
+        ld hl,SITE_LOCAL_BUFFER + 0x1000
+        ld de,SITE_LOCAL_BUFFER + 0x1000 + OWN
+        ld bc,0x200
+        ldir
+.land:  ld a,(v_land)
+        or a
+        ret nz
+        ld a,(v_np)
+        or a
+        ret z
+        ld (v_land),a
+        ld de,0-CUT_T/2
+        call owe
+        ld hl,SITE_LOCAL_BUFFER + 32*GROUND
+        ld de,SITE_LOCAL_BUFFER + 32*GROUND + OWN
+        ld bc,32*(128-GROUND)
+        ldir
+        ret
+
+; the pass is drawn: a dark patch keeps the dots that the figures' masks have left in the own page
+o_cut:  call o_patch
+        xor a
+        ld (v_np),a
+        ld (v_first),a
+        ret
+o_patch: ld a,(v_land)
+        or a
+        ret z
+        xor a
+        ld (v_land),a
+        ld a,(v_np)
+        ld b,a
+        ld hl,v_pl
+.r:     push bc
+        ld d,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        push hl
+        ld e,32
+        mul d,e
+        add de,a
+        ld a,d
+        add a,high SITE_LOCAL_BUFFER
+        ld d,a
+.l:     push bc
+        push de
+        ld l,e
+        ld a,d
+        add a,high OWN
+        ld h,a
+        ld b,c
+.b:     ld a,(de)
+        and (hl)
+        ld (de),a
+        inc e
+        inc l
+        djnz .b
+        pop de
+        pop bc
+        ld a,32
+        add de,a
+        djnz .l
+        pop hl
+        pop bc
+        djnz .r
+        ret
+o_list: dw SITE_LOCAL_PATCH_A,SITE_LOCAL_PATCH_B,SITE_LOCAL_PATCH_C,SITE_LOCAL_PATCH_D,0
+v_r:    db 0,0                  ; R on the account, its bit 7
+v_first: db 0                   ; the colour cells are copied in this pass
+v_land: db 0                    ; the ground is copied and not yet cut
+v_np:   db 0
+v_pl:   ds 4*MAXP,0             ; first line, lines, first cell, cells
+own_end:
+        ASSERT own_end <= SITE_LOCAL_OWN_LIMIT + OWN
 
 ; ---- start-up, called once by the loader stub ------------------------------------------------------------------------
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory
@@ -658,4 +927,5 @@ setup:  nextreg 0x07,3          ; speed: start-up
 setup_end:
 
         SAVEBIN "thanatos_code.bin",ORGP,code_end-ORGP
+        SAVEBIN "thanatos_own.bin",own,own_end-own
         SAVEBIN "thanatos_setup.bin",0xD000,setup_end-0xD000   ; not-address: the stub's setup origin

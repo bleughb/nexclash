@@ -114,6 +114,60 @@
    "kind": "value",
    "value": "0x7E68",
    "note": "operand of CP n in the drawer: the first line a picture that is not upside down may not reach (128; 124 while the creatures are drawn)"
+  },
+  {
+   "name": "local.own.room",
+   "kind": "value",
+   "value": "0x7610",
+   "note": "from here to local.own.limit the page of slot 3 holds nothing the drawer uses: in the figures' own copy of the page the hooks' second part stands there"
+  },
+  {
+   "name": "local.own.limit",
+   "kind": "value",
+   "value": "0x7AC0",
+   "note": "the end of that place (the drawer's work bytes begin at 0x7AD0)"
+  },
+  {
+   "name": "local.cell.clear",
+   "kind": "value",
+   "value": "0x7FC5",
+   "note": "the drawer blanks the dots of a whole colour cell that takes a new ink (LD (HL),A eight times); in the figures' own copy the eight stores are NOPs"
+  },
+  {
+   "name": "local.patch.a",
+   "kind": "value",
+   "value": "0x8FA2",
+   "note": "picture of a dark patch on the ground"
+  },
+  {
+   "name": "local.patch.b",
+   "kind": "value",
+   "value": "0x92C3",
+   "note": "picture of a dark patch on the ground"
+  },
+  {
+   "name": "local.patch.c",
+   "kind": "value",
+   "value": "0x9302",
+   "note": "picture of a dark patch on the ground"
+  },
+  {
+   "name": "local.patch.d",
+   "kind": "value",
+   "value": "0x925E",
+   "note": "picture of a dark patch on the ground"
+  },
+  {
+   "name": "local.drawer.rotate",
+   "kind": "value",
+   "value": "0x7200",
+   "note": "two pages the drawer reads: a byte turned right by 0 to 7 dots, the part that stays and the part that goes on"
+  },
+  {
+   "name": "local.drawer.widths",
+   "kind": "value",
+   "value": "0x75D5",
+   "note": "the drawer's jump distances by cells a line, four bytes each"
   }
  ]
 }

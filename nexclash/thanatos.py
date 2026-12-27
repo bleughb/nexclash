@@ -6,6 +6,8 @@ One masked drawer of the game puts scenery and figures into a back buffer. For a
 the colours the game gives it) the hook lays the ready-made picture on the hidden Layer 2 screen instead: solid inside, a line of one
 dot round it, clipped to the play area. The game's own scenery (drawn in the colours it stands on, and the red castles, whose filler
 reads the buffer's colour cells) stays in the buffer. Drawing order = the game's. The two screens change places after the buffer's copy.
+For every figure the game's drawer still runs, at 28 MHz, into a buffer page of its own (PG_OWN): R, the registers and the interrupts taken
+in it stay the game's own, and that buffer tells which dots the figures' masks take from the dark patches on the ground.
 """
 import collections
 import hashlib
@@ -22,7 +24,7 @@ PAGE = hwaddr.BANK_SIZE // 2
 RAM = hwaddr.SCREEN
 ALL = 0x10000                                   # not-address: 64K
 ORG = 0x2000                                    # not-address: slot 1, where the hooks' page stands
-PG_HOOK, PG_L2, PG_DIR = 24, 32, 42             # not-address: Next pages
+PG_HOOK, PG_OWN, PG_L2, PG_DIR = 24, 25, 32, 42  # not-address: Next pages
 D_PTR, D_ENTRIES, D_FIRST, D_HIGHS = 0x10, 0x90, 0x91, 0x3F      # not-address: the directory page (asm D_*)
 D_ZERO, D_PAL = 0x1A00, 0x1B00                  # not-address: the directory page
 WIDE, LINES = 256, 128                          # not-address: the play area
@@ -40,6 +42,11 @@ SITES = ((DRAW, 'h_fig', 0xC3), (COMMIT, 'h_pre', 0xC3), (CALL, 'h_commit', 0xCD
 WAITS = 1.16                                    # memory waits at 28 MHz, as a share of the hooks' fast T
 RSP, RPC, RT, IYH, IYL = 12, 24, 25, 10, 11     # not-address: simulator registers
 LIMIT = S('local.plotter.limit')                # the game's lowest line for a picture: higher at sea
+ROOM, CELL_CLEAR = S('local.own.room'), S('local.cell.clear')
+PATCHES = tuple(S('local.patch.' + k) for k in 'abcd')           # dark patches on the ground: the figures' masks cut them
+GROUND = 88                                     # not-address: the first line of the ground
+OWN3 = 0x6000                                   # not-address: slot 3, where the drawer works
+OWN_SPEED = 1.16 / 8                            # the game's drawer at 28 MHz, waits included, against 3.5 MHz
 SPSAVE = S('local.copier.sp')                   # the copier keeps SP there while it copies
 
 
@@ -224,6 +231,7 @@ def signed(v):
     return v - 256 if v & 128 else v
 
 
+ROTATE, WIDTHS = S('local.drawer.rotate'), S('local.drawer.widths')
 CALL_T, LINE_T, DOT_T = 683, 28, 6.1            # 3.5 MHz T of the hooks (measured): a call, a line (drawn and emptied), a dot
 
 
@@ -236,7 +244,7 @@ class Patch:
     altrom = (ORG, ORG)                         # Sinclair's ROM in slot 0; slot 1 is the RAM page
     ram_slot1_after_alt = True
 
-    def __init__(self, outline=True, cmap=None, poke=None, spoil=None):
+    def __init__(self, outline=True, cmap=None, poke=None, spoil=None, own_poke=None):
         """poke {label or (label, offset): bytes}: a broken build; spoil(pages, directory): the same for the pictures."""
         h = load_profile()['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -245,6 +253,10 @@ class Patch:
             at = (y[k] if isinstance(k, str) else y[k[0]] + k[1]) - y['h_fig']
             code[at:at + len(v)] = v
         self.code, self.outline, self.spoil = bytes(code), outline, spoil
+        own = bytearray.fromhex(h['own'])
+        for k, v in (own_poke or {}).items():
+            own[k:k + len(v)] = v
+        self.own_code = bytes(own)
         self.cmap = load_colours() if cmap is None else cmap
         self.stub_extra, self.setup_call = bytes.fromhex(h['setup']), y['setup']
         self.slot1 = (PG_HOOK, y['regs'])
@@ -253,16 +265,31 @@ class Patch:
 
     def make(self, peek):
         rom, n = _rom(), self.syms['h_fig'] - ORG
+        irq = b'\0\xC3' + self.syms['h_irq'].to_bytes(2, 'little')     # an interrupt in hook mode: the vector's JR reads 0 and comes here
+        own = bytearray(peek(a) for a in range(OWN3, OWN3 + PAGE))
+        own[:DESC - 1 - OWN3] = bytes(DESC - 1 - OWN3)
+        for lo, hi in ((ROTATE, ROTATE + 512), (WIDTHS, WIDTHS + 48)):  # not-address: the drawer's tables
+            own[lo - OWN3:hi - OWN3] = bytes(peek(a) for a in range(lo, hi))
+        at = CELL_CLEAR - OWN3
+        cells = bytes(own[at:at + 32])          # not-address: the routine's length
+        if cells.count(b'\x77') != 8 or cells[-1] != 0xC9:              # not-address: LD (HL),A; RET
+            raise ValueError('the drawer\'s blanking of colour cells is not as expected')
+        own[at:at + 32] = cells.replace(b'\x77', b'\0')               # as many M1 cycles, no dot taken away
+        own[ROOM - OWN3:ROOM - OWN3 + len(self.own_code)] = self.own_code
+        self.own = bytes(own)
         page = bytearray(rom[ORG:ORG + PAGE])
         page[n:n + len(self.code)] = self.code
         self.page = bytes(page)
         self.pics = decoded(peek)
-        pages, self.entries = [bytearray(rom[:1])], collections.defaultdict(list)
+        flat = bytes(RAM) + bytes(peek(a) for a in range(RAM, ALL))
+        self.ground = {a: decode(flat, a) for a in PATCHES}
+        pages, self.entries = [bytearray(irq)], collections.defaultdict(list)
         for a, cols in PICTURES + [(a, (SCENERY,)) for a in CUTS]:
             p = self.pics[a]
             row, shift, rest = p.cost
             row = TABLE['lines'].get('%04X' % a, row)
             row, shift = (v * (p.lines - 1) / p.h for v in (row, shift))         # the box here is higher than the game's by its margin
+            row, shift, rest = (v * (1 - OWN_SPEED) for v in (row, shift, rest))
             row -= LINE_T + DOT_T * p.w
             for c in cols:
                 if c == SCENERY:                # a cutter: no time the drawer would have taken, the hook's own comes off the account
@@ -271,7 +298,7 @@ class Patch:
                 else:
                     data = dots(p, '%s_%s' % (kind_of(a), INKS[c]), a, self.outline, self.cmap)
                 if len(pages[-1]) + len(data) > PAGE:
-                    pages.append(bytearray(rom[:1]))
+                    pages.append(bytearray(irq))
                 at = len(pages[-1])
                 pages[-1] += data
                 per = max(0, round(row / 2))
@@ -279,7 +306,7 @@ class Patch:
                     p.w, p.h, p.x0 & 255, p.turn - 9 - (p.x0 + p.w - 1) & 255, p.y0 & 255, -(p.y0 + p.h - 1) & 255))
                     + per.to_bytes(2, 'little') + bytes((round(shift / 2),)) + (round((rest - CALL_T) / 2) & 0xFFFF).to_bytes(2, 'little'))      # not-address: 16 bits
         d = bytearray(PAGE)
-        d[0] = rom[0]                           # the interrupt vector's jump reads it
+        d[:4] = irq                             # not-address: a length
         at = D_ENTRIES
         d[at:at + 2] = none = b'\0\xfe'
         for i in range(D_HIGHS):
@@ -319,7 +346,7 @@ class Patch:
             ram[a:a + 3] = new
         n = hwaddr.BANK_SIZE
         snap.banks[5], snap.banks[2], snap.banks[0] = (bytes(ram[k * n:k * n + n]) for k in (1, 2, 3))
-        self.extra_banks = {PG_HOOK // 2: self.page + bytes(PAGE)}
+        self.extra_banks = {PG_HOOK // 2: self.page + self.own}
         self.extra_banks.update(self.banks())
 
 
@@ -340,6 +367,8 @@ class Next(hooklib.NextModel):
         self.pages.update({PG_DIR + 1 + i: p for i, p in enumerate(patch.art)})
         self.l2 = {16: bytearray(WIDE * LINES), 18: bytearray(WIDE * LINES)}     # not-address: Layer 2 banks
         self.slot, self.port, self.drawn, self.flips = 0xFF, 0, 0, []            # not-address: the ROM
+        self.up = {3: 11, 5: 5}                                                 # not-address: slots 3 and 5 and the pages in them
+        self.ram = {PG_OWN: patch.own}                                          # pages out of sight
         hooklib.NextModel.__init__(self, sim, t_line=228, lines=311, **k)
         self.nr.update({0x12: 16, 0x13: 18})                                     # not-address: registers and banks
 
@@ -353,6 +382,16 @@ class Next(hooklib.NextModel):
                 self.pages[PG_DIR] = m[:PAGE]
             m[:PAGE] = self.pages[v]
             self.slot = v
+        elif reg - hwaddr.NR_MMU0 in self.up:
+            m, k = self.sim.memory, reg - hwaddr.NR_MMU0
+            if v != self.up[k]:
+                if v not in self.ram:
+                    self.c['an unknown page!'] += 1
+                    return
+                at = k * PAGE
+                self.ram[self.up[k]] = bytes(m[at:at + PAGE])
+                m[at:at + PAGE] = self.ram.pop(v)
+                self.up[k] = v
         elif reg == 0x12:                                       # not-address: NextReg number
             self.flips.append(self.line())
         hooklib.NextModel.nextreg(self, reg, v)
@@ -382,14 +421,15 @@ class Next(hooklib.NextModel):
         R[RT] += 21 * n - 5
 
 
-SPARE_STACK = 48                                # not-address: bytes under SP a pass may leave different
+SPARE_STACK = 96                                # not-address: bytes under SP a pass may leave different: the hooks and the interrupts inside them
 QUICK = 3000000                                 # not-address: instructions of a pass
 DRAWER = (DESC - 1, DESC + 32)                  # not-address: the drawer's own work bytes
-BODY_ = (DRAW - 2, S('copier.entry') - 0x190)   # not-address: the drawer's code, which writes its own operands
+BODY_ = (DRAW - 2, 0x8000)                      # not-address: the drawer's operands in slot 3: a figure's stand in the own page
 
 
-def run_pass(mem, regs, patch=None, nx=None, rfeed=None):
-    """From the end of a copy to the end of the next. -> (sim, calls, R at the drawer's returns, T, NextModel, stopped why)."""
+def run_pass(mem, regs, patch=None, nx=None, rfeed=None, skip=()):
+    """From the end of a copy to the end of the next. -> (sim, calls, R at the drawer's returns, T, NextModel, stopped why).
+    skip: figures the drawer leaves out at once (with rfeed: R at its returns): the landscape alone."""
     sim = _sim(mem, regs)
     R, ops, m = sim.registers, sim.opcodes, sim.memory
     calls, rs, back, t0, at, took = [], [], [], R[RT], [], []
@@ -405,9 +445,8 @@ def run_pass(mem, regs, patch=None, nx=None, rfeed=None):
             m[ORG:ORG + PAGE] = patch.page
         else:
             m[ORG:ORG + PAGE] = nx.slot1
-            new.pages[PG_DIR], new.l2, new.port = nx.pages[PG_DIR], nx.l2, nx.port
+            new.pages[PG_DIR], new.l2, new.port, new.ram = nx.pages[PG_DIR], nx.l2, nx.port, nx.ram
             new.nr.update(nx.nr)
-            R[IYH], R[IYL] = nx.iy                          # what the build itself left there: the game sets IY before it reads it
         nx = new
         t0 = nx.now()
     first, n, fast = True, 0, 0
@@ -421,6 +460,9 @@ def run_pass(mem, regs, patch=None, nx=None, rfeed=None):
             back.append((m[sp] | m[sp + 1] << 8, sp + 2))
             calls.append((R[6] << 8 | R[7], R[2], R[3], R[0], m[DESC - 1] & 0xE0, m[DESC], m[LIMIT]))      # not-address: the drawer drops the low bits
             at.append((nx.now() + fast * (WAITS - 1) / 8 if patch else R[RT], owed(nx, m)))
+            if skip and calls[-1][:1] + calls[-1][5:6] in skip:
+                R[RPC], R[RSP] = back[-1]
+                continue
         elif back and pc == back[-1][0] and R[RSP] == back[-1][1]:
             back.pop()
             took.append((nx.now() + fast * (WAITS - 1) / 8 if patch else R[RT]) - at[-1][0] + 2 * (owed(nx, m) - at[-1][1]))
@@ -433,7 +475,14 @@ def run_pass(mem, regs, patch=None, nx=None, rfeed=None):
                 rs.append(0)
         if m[pc] == 0x76:                                       # not-address: HALT: the game waits for a person
             return sim, calls, rs, 0, nx, 'the game waits'
-        if patch and pc < RAM:
+        if patch and nx.nr[7] & 3 == 3 and pc >= RAM:           # not-address: 28 MHz: the game's drawer for a figure, a routine of the hooks
+            t = R[RT]
+            if m[pc] == 0xED and m[pc + 1] == 0xB0:             # not-address: LDIR
+                _ldir(m, R)
+            else:
+                ops[m[pc]]()
+            fast += R[RT] - t
+        elif patch and pc < RAM:
             if R[RT] < 0:
                 raise ValueError('clock')
             if m[pc] == 0xED and nx.port & 1 and m[pc + 1] in (0xB0, 0xB4, 0xBC):       # not-address: block copies
@@ -452,8 +501,17 @@ def run_pass(mem, regs, patch=None, nx=None, rfeed=None):
     t = R[RT] - t0
     if patch:
         t = nx.now() - t0 + fast * (WAITS - 1) / 8
-        nx.slot1, nx.iy = bytes(m[ORG:ORG + PAGE]), (R[IYH], R[IYL])
+        nx.slot1 = bytes(m[ORG:ORG + PAGE])
     return sim, calls, rs, t, nx, None
+
+
+def _ldir(m, R):
+    hl, de, n = R[6] << 8 | R[7], R[4] << 8 | R[5], R[2] << 8 | R[3]
+    m[de:de + n] = m[hl:hl + n]
+    hl, de = hl + n, de + n
+    R[6], R[7], R[4], R[5], R[2], R[3] = hl >> 8, hl & 255, de >> 8, de & 255, 0, 0
+    R[RPC] += 2
+    R[RT] += 21 * n - 5
 
 
 def _sim(mem, regs):
@@ -474,7 +532,7 @@ class Truth:
     """What the hidden screen must hold: painted here from the game's own calls, with no use of the hooks."""
 
     def __init__(self, patch):
-        self.pics, self.has = patch.pics, {(a, c) for a, cols in PICTURES for c in cols}
+        self.ground, self.pics, self.has = patch.ground, patch.pics, {(a, c) for a, cols in PICTURES for c in cols}
         self.data = {}
         self.patch, self.missed = patch, []        # missed: (address, colour, line, cell, dots, flags, limit)
 
@@ -524,6 +582,37 @@ class Truth:
         c['pictures drawn'] += n
         c['most pictures in a pass'] = max(c['most pictures in a pass'], n)
         return out
+
+
+    def holes(self, mem, calls):
+        """The dots of dark ground patches that a figure's mask takes away: {place in the play area}. From the game's calls alone."""
+        area, last, on = set(), {}, False       # last: who touched a dot last: a figure's mask (True), or an ink or scenery
+        gone = set()                            # taken away before scenery drawn after figures: ink over it later is a figure's own
+        for hl, b, cc, a, flags, colour, limit in calls:
+            fig = (hl, colour) in self.has
+            if colour == SCENERY and hl in PATCHES and not flags & 64:                               # not-address: upside down
+                top, wide = b + 1 - mem[hl], (mem[hl + 1] & 63) + 15 >> 3
+                area |= {y * WIDE + x for y in range(max(GROUND, top), min(b + 1, LINES)) for x in range(max(0, signed(cc)) * 8, min(32, signed(cc) + wide) * 8)}
+            if colour == SCENERY and on:
+                gone |= {i for i, v in last.items() if v and i in area}
+            if not area or not fig and not (on and hl in CUTS + PATCHES and colour == SCENERY):
+                on = on or fig
+                continue
+            on, p = True, self.pics[hl] if hl in self.pics else self.ground[hl]
+            x = signed(cc) * 8 + a + (p.turn - 9 - (p.x0 + p.w - 1) if flags & 128 else p.x0)
+            y = signed(b) - (p.y0 + p.h - 1) if flags & 64 else b + p.y0
+            for j in range(max(0, -y), min(p.h, (LINES if flags & 64 else limit) - y)):
+                line = p.h - 1 - j if flags & 64 else j
+                ink, clear = p.rows[line], p.clear[line]
+                if flags & 128:
+                    ink, clear = ink[::-1], clear[::-1]
+                at = (y + j) * WIDE
+                for i in range(max(0, -x), min(p.w, WIDE - x)):
+                    if ink[i] == 1 or clear[i] and not flags & 32:             # not-address: the flag "without its mask"
+                        last[at + x + i] = fig and ink[i] != 1
+                        if not fig:
+                            gone.discard(at + x + i)
+        return gone | {i for i, v in last.items() if v and i in area}, area
 
 
 def screen_bits(mem):
@@ -583,7 +672,7 @@ class Checker:
             c['passes left out: ' + why] += 1
             return
         try:
-            sp, calls2, _r, tp, nx, why = run_pass(mem, regs, self.patch, self.nx, rs)
+            sp, calls2, rs2, tp, nx, why = run_pass(mem, regs, self.patch, self.nx)
         except (ValueError, RuntimeError, IndexError) as e:
             return self.bad('the build raised', frame, str(e)[:100])
         self.nx = nx
@@ -593,7 +682,11 @@ class Checker:
         a, b = so.memory, sp.memory
         if calls != calls2:
             self.bad('other calls of the drawer', frame, len(calls), len(calls2))
-        diff = [i for i in CMP if i not in (15, IYH, IYL) and so.registers[i] != sp.registers[i]]                # not-address: R is supplied, IY carried on
+        if rs != rs2 or so.registers[15] != sp.registers[15]:   # not-address: R
+            k = next((i for i, (x, y) in enumerate(zip(rs, rs2)) if x != y), -1)
+            self.bad('R differs', frame, 'after call %d' % k, hooklib.r_check(so.registers[15], sp.registers[15]))
+        c['R compared'] += len(rs) + 1
+        diff = [i for i in CMP if so.registers[i] != sp.registers[i]]
         if diff:
             self.bad('registers differ', frame, diff)
         own = {x for s, _o, _n2 in self.patch.sites for x in range(s, s + 3)}
@@ -605,7 +698,7 @@ class Checker:
                        and not BODY_[0] <= x < BODY_[1] and not low - SPARE_STACK <= x < low and x >= 0x5A00]       # not-address: below the play area's cells
         if md:
             self.bad('memory differs', frame, len(md), ['%04X' % x for x in md[:6]])
-        if nx.slot != 0xFF or nx.port & 1 or nx.nr[7] & 3:      # not-address: the ROM
+        if nx.slot != 0xFF or nx.port & 1 or nx.nr[7] & 3 or nx.up != {3: 11, 5: 5}:       # not-address: the ROM, the game's pages
             self.bad('a page, the map or the speed left behind', frame, nx.slot, nx.port, nx.nr[7])
         for k, v in nx.c.items():
             if k.endswith('!'):
@@ -629,6 +722,7 @@ class Checker:
         c['T build'] += tp
         self.times.append((frame, to, tp, len(calls), sum(1 for x in calls if (x[0], x[5]) in self.truth.has)))
         s = screen_bits(a)
+        self.landscape(mem, regs, calls, rs, b, frame)
         cells = {}
         ground = {(y, x) for q in calls if q[5] > 2 and q[5] != SCENERY and is_scenery(mem, q[0], q[5])     # moon and sun
                   for y in range((q[1] - mem[q[0]]) // 8, q[1] // 8 + 1) for x in range(signed(q[2]), signed(q[2]) + 4)}
@@ -661,6 +755,25 @@ class Checker:
                 self.note('visible colour cells', frame, 'cell %d,%d ink %d attribute original %02X build %02X' % (y, x, ink, a[0x5800 + 32 * y + x], b[0x5800 + 32 * y + x]),      # not-address: the colour cells
                           self.truth.who(mem, calls, dot))
         self.last = (so.memory, sp.memory, want) if look else None
+
+    def landscape(self, mem, regs, calls, rs, b, frame):
+        """The build's own screen: the game's landscape without figures, less the dots of dark ground patches under a figure's mask."""
+        c = self.c
+        gone, area = self.truth.holes(mem, calls)
+        if not area and c['passes'] % 8:
+            return
+        alone, _k, _r, _t, _n, why = run_pass(mem, regs, rfeed=rs, skip=self.truth.has)
+        if why:
+            return self.bad('the landscape alone does not end', frame, why)
+        want, got = screen_bits(alone.memory), screen_bits(b)
+        for i in gone:
+            if want[i >> 3] >> (7 - (i & 7)) & 1:
+                want[i >> 3] &= ~(1 << (7 - (i & 7)))
+                c['dots of ground patches under a mask'] += 1
+        c['landscapes compared'] += 1
+        if want != got:
+            w = [i for i in range(len(want)) if want[i] != got[i]]
+            self.bad('the landscape differs', frame, len(w), divmod(w[0], 32), '%02X %02X' % (want[w[0]], got[w[0]]))
 
     def result(self):
         return self.c, dict(self.ex)
@@ -705,46 +818,155 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
 UNIT_EX = {}
 CASE_STACK, CASE_BACK = 0x5F00, 0x5EF0          # not-address: a stack and a return place for one call of a case
+PATCH_FIGURE = 0xA884                           # not-address: a picture: the dragon's body
 PLACES = ((40, 10, 0, 0), (40, 10, 3, 128), (60, 255, 7, 0), (60, 254, 2, 128), (60, 30, 5, 0), (60, 31, 1, 128), (3, 12, 4, 0),
           (133, 9, 6, 0), (250, 9, 6, 64), (110, 9, 1, 64), (50, 40, 0, 0), (50, 200, 0, 0), (126, 14, 2, 0), (120, 28, 7, 192),
           (127, 0, 0, 0))      # not-address: line, cell, dots, flags
 
 
-def figure_case(patch, truth, mem, addr, colour, place, limit=LINES, speed=0):
-    """One call of the drawer in the build. -> (what is wrong, [])"""
-    b, cc, a, flags = place
+def walk(mem, regs, stop, patch=None, speed=0, irq=None):
+    """One stretch of the game from regs to `stop`, in the original or the build; irq: the game's interrupt comes after that many
+    steps (the first place after it with interrupts on). -> (sim, NextModel, steps) or None: no end."""
     m = bytearray(mem)
-    m[DESC - 1], m[DESC], m[LIMIT] = flags, colour, limit
-    m[CASE_STACK:CASE_STACK + 2] = CASE_BACK.to_bytes(2, 'little')
-    m[:PAGE], m[ORG:ORG + PAGE] = _rom()[:PAGE], patch.page
-    for s, _o, new in patch.sites:
-        m[s:s + 3] = new
-    regs = [0] * 29                                             # not-address: registers
-    regs[RPC], regs[RSP], regs[27], regs[26] = DRAW, CASE_STACK, 2, 1
-    regs[0], regs[2], regs[3], regs[4], regs[5], regs[6], regs[7] = a, b, cc, 0x12, 0x34, addr >> 8, addr & 255      # not-address: marks
+    m[:PAGE] = _rom()[:PAGE]
+    if patch:
+        m[ORG:ORG + PAGE] = patch.page
+        for s, _o, new in patch.sites:
+            m[s:s + 3] = new
     sim = _sim(m, regs)
-    nx = Next(sim, patch, speed=speed)
-    R, ops, mm, n = sim.registers, sim.opcodes, sim.memory, 0
-    while R[RPC] != CASE_BACK:
+    nx = Next(sim, patch, speed=speed) if patch else None
+    R, ops, mm, n, held = sim.registers, sim.opcodes, sim.memory, 0, False
+    hooks = patch and (patch.syms['h_fig'], patch.syms['code_end'])
+    while R[RPC] != stop:
         pc = R[RPC]
-        if pc < RAM and mm[pc] == 0xED and nx.port & 1 and mm[pc + 1] in (0xB0, 0xB4, 0xBC):        # not-address: block copies
+        if irq is not None and n >= irq and R[26] and not held:                                     # not-address: IFF
+            irq, sp = None, R[RSP] - 2
+            mm[sp], mm[sp + 1], R[RSP], R[26] = pc & 255, pc >> 8, sp, 0                            # not-address: IFF
+            R[15] = R[15] & 128 | R[15] + 1 & 127                                                   # not-address: R: the acknowledge
+            v = R[14] << 8 | 255                                                                    # not-address: I and the idle bus
+            R[RPC] = mm[v] | mm[v + 1] << 8
+            continue
+        held = mm[pc] == 0xFB                                   # not-address: EI
+        low = bytes(mm[hooks[0]:hooks[1]]) if nx and nx.port & 1 else None
+        if pc < RAM and mm[pc] == 0xED and nx and nx.port & 1 and mm[pc + 1] in (0xB0, 0xB4, 0xBC):        # not-address: block copies
             nx.block(mm[pc + 1])
+        elif patch and mm[pc] == 0xED and mm[pc + 1] == 0xB0:   # not-address: LDIR
+            _ldir(mm, R)
         else:
             ops[mm[pc]]()
+        if low is not None and low != mm[hooks[0]:hooks[1]]:    # while Layer 2 is written, writes to the hooks' page land in the picture
+            nx.c['a write to the hooks\' page with Layer 2 mapped!'] += 1
         n += 1
-        if n > 60000:                                           # not-address: a machine constant
-            return ['no return']
+        if n > 400000:                                          # not-address: instructions
+            return None
+    walk.taken = irq is None                                    # an interrupt asked for has come
+    return sim, nx, n
+
+
+def left_behind(nx, speed):
     bad = [k[:-1] for k in nx.c if k.endswith('!')]
+    if nx.nr[7] & 3 != speed or nx.port & 1 or nx.slot != 0xFF or nx.up != {3: 11, 5: 5}:          # not-address: the ROM, the game's pages
+        bad.append('a page, the map or the speed left behind')
+    return bad
+
+
+def same_registers(o, b, lost=()):
+    d = [i for i in CMP if i not in lost and o.registers[i] != b.registers[i]]
+    return (['R differs'] if 15 in d else []) + (['registers at the return'] if set(d) - {15} else [])       # not-address: R
+
+
+def case_regs(n, **k):
+    """Every register another value, R with both states of bit 7; I and IM the game's."""
+    r = [(37 * n + 11 * i + 5) & 255 for i in range(29)]        # not-address: any values
+    r[RSP], r[13], r[14], r[RT], r[26], r[27], r[28] = CASE_STACK, 0, 0xFE, 0, 1, 2, 0             # not-address: simulator registers
+    return r
+
+
+def figure_case(patch, truth, mem, addr, colour, place, limit=LINES, speed=0, irq=None, num=0):
+    """One call of the drawer, original and build. -> what is wrong"""
+    b, cc, a, flags = place
+    m = bytearray(mem)
+    m[DESC - 1], m[DESC], m[LIMIT], m[LIMIT + 4] = flags, colour, limit, limit - 1
+    m[CASE_STACK:CASE_STACK + 2] = CASE_BACK.to_bytes(2, 'little')
+    regs = case_regs(num)
+    regs[RPC], regs[0], regs[2], regs[3], regs[6], regs[7] = DRAW, a, b, cc, addr >> 8, addr & 255
+    w = walk(m, regs, CASE_BACK, patch, speed, irq)
+    o = walk(m, regs, CASE_BACK, irq=None if irq is None or not walk.taken else 0)
+    if not o or not w:
+        return ['no return']
+    sim, nx, figure_case.steps = w
+    bad = left_behind(nx, speed) + same_registers(o[0], sim)
     c = collections.Counter()
     if truth.paint(mem, [(addr, b, cc, a, flags, colour, limit)], c) != nx.l2[nx.nr[0x13]]:
         bad.append('the drawn picture differs')
     if any(nx.l2[nx.nr[0x12]]):
         bad.append('the shown screen was drawn on')
-    if (R[2], R[3], R[4], R[5], R[6], R[7], R[8] << 8 | R[9], R[RSP]) != (b, cc, 0x12, 0x34, addr >> 8, addr & 255, DESC, CASE_STACK + 2):      # not-address: marks
-        bad.append('registers at the return')
-    if nx.nr[7] & 3 != speed or nx.port & 1 or nx.slot != 0xFF:                                    # not-address: the ROM
-        bad.append('a page, the map or the speed left behind')
     return bad
+
+
+def commit_case(patch, mem, owed, irq, num, entry=COMMIT, stop=COMMIT + 4):
+    """The hooks at the copier (to COMMIT + 4: the first alone, with an interrupt inside) against the game's own code: every register."""
+    m, regs = bytearray(mem), case_regs(num)
+    regs[RPC] = entry
+    p = patch.syms['v_owe']
+    q = _Paged(patch, {p + i: v for i, v in enumerate(owed.to_bytes(3, 'little', signed=True))})
+    w = walk(m, regs, stop, q, num & 3, irq)
+    o = walk(m, regs, stop, irq=None if irq is None or not walk.taken else 0)
+    if not o or not w:
+        return ['no return']
+    return left_behind(w[1], num & 3) + same_registers(o[0], w[0])
+
+
+class _Paged:
+    """A patch with bytes of its hook page set."""
+
+    def __init__(self, patch, at):
+        self.__dict__.update(patch.__dict__)
+        page = bytearray(patch.page)
+        for a, v in at.items():
+            page[a - ORG] = v
+        self.page = bytes(page)
+
+
+def patch_case(patch, truth, mem, ground, x, line, again=False):
+    """A dark patch on the ground, then a dragon's body over it: the mask's dots go from the patch, the rest of it stays."""
+    m = bytearray(mem)
+    m[BUF:BUF + 4096] = bytes(4096)                             # not-address: the buffer's length
+    m[0x7000:0x7200] = b'\x41' * 352 + b'\x48' * 160           # not-address: colour cells, sky and ground
+    calls = [(ground, line, x & 255, 3, 0, SCENERY, LINES), (PATCH_FIGURE, line + 4, max(0, x - 1), 2, 0, 4, LINES)]      # not-address: places
+    if again:                                                   # scenery over the figure, and the figure once more a little further
+        calls += [(ground, line + 2, x & 255, 6, 0, SCENERY, LINES), (PATCH_FIGURE, line + 7, max(0, x) + 1, 0, 0, 4, LINES)]       # not-address: places
+    regs, sims, nx = case_regs(line), [], None
+    for p in (None, patch):
+        q, r, cur = p, list(regs), bytes(m)
+        for hl, b, cc, a, flags, colour, limit in calls:
+            f = bytearray(cur)
+            f[DESC - 1], f[DESC], f[LIMIT], f[LIMIT + 4] = flags, colour, limit, limit - 1
+            f[CASE_STACK:CASE_STACK + 2] = CASE_BACK.to_bytes(2, 'little')
+            r[RPC], r[RSP], r[0], r[2], r[3], r[6], r[7] = DRAW, CASE_STACK, a, b, cc, hl >> 8, hl & 255
+            w = walk(f, r, CASE_BACK, q)
+            if p:
+                q = _Paged(q, {})
+                q.page, q.own = bytes(w[0].memory[ORG:ORG + PAGE]), w[1].ram[PG_OWN]
+            r, cur = list(w[0].registers), bytes(w[0].memory)
+        r[RPC], r[RSP] = COMMIT, CASE_STACK
+        w = walk(cur, r, COMMIT + 4, q)
+        sims.append(bytes(w[0].memory[BUF:BUF + 4096]))         # not-address: the buffer's length
+    gone, _area = truth.holes(mem, calls)
+    want = bytearray(m)
+    for hl, b, cc, a, flags, colour, limit in calls:
+        if colour == SCENERY:                                   # the landscape alone
+            want[DESC - 1], want[DESC], want[LIMIT] = flags, colour, limit
+            want[CASE_STACK:CASE_STACK + 2] = CASE_BACK.to_bytes(2, 'little')
+            r = case_regs(line)
+            r[RPC], r[0], r[2], r[3], r[6], r[7] = DRAW, a, b, cc, hl >> 8, hl & 255
+            want = walk(want, r, CASE_BACK)[0].memory
+    want = bytearray(want[BUF:BUF + 4096])                      # not-address: the buffer's length
+    n = sum(want[i >> 3] >> (7 - (i & 7)) & 1 for i in gone)
+    for i in gone:
+        want[i >> 3] &= ~(1 << (7 - (i & 7)))
+    patch_case.seen = n, [divmod(i, 32) for i in range(4096) if want[i] != sims[1][i]]       # not-address: the buffer's length
+    return [] if bytes(want) == sims[1] and n else ['a ground patch under a figure differs']
 
 
 def cut_case(patch, truth, mem, figure, colour, wave, flags):
@@ -776,23 +998,16 @@ def cut_case(patch, truth, mem, figure, colour, wave, flags):
     return bad + [k[:-1] for k in nx.c if k.endswith('!')]
 
 
-def clear_case(patch, mem):
-    """The game clears the screen: the figures go with it, and the skipped instruction is done."""
-    m = bytearray(mem)
-    m[:PAGE], m[ORG:ORG + PAGE] = _rom()[:PAGE], patch.page
-    for s, _o, new in patch.sites:
-        m[s:s + 3] = new
-    m[patch.syms['v_shown']] = 2                                # not-address: Layer 2 shown
-    regs = [7] * 29                                             # not-address: registers, any values
-    regs[RPC], regs[RSP], regs[27], regs[26] = CLEAR, CASE_STACK, 2, 1
-    sim = _sim(m, regs)
-    nx = Next(sim, patch)
-    nx.port, R, n = 2, sim.registers, 0
-    while R[RPC] != CLEAR + 3 and n < 200:
-        sim.opcodes[sim.memory[R[RPC]]]()
-        n += 1
-    want = int.from_bytes(mem[CLEAR + 1:CLEAR + 3], 'little')
-    return [] if n < 200 and not nx.port & 3 and (R[6] << 8 | R[7]) == want and R[RSP] == CASE_STACK else ['figures left on a cleared screen']
+def clear_case(patch, mem, num=0, irq=None):
+    """The game clears the screen: the figures go with it, and the skipped instruction is done, every register as the game's."""
+    regs = case_regs(num)
+    regs[RPC] = CLEAR
+    q = _Paged(patch, {patch.syms['v_shown']: 2})               # not-address: Layer 2 shown
+    w = walk(mem, regs, CLEAR + 3, q, num & 3, irq)
+    o = walk(mem, regs, CLEAR + 3, irq=None if irq is None or not walk.taken else 0)
+    if not o or not w:
+        return ['no return']
+    return (['figures left on a cleared screen'] if w[1].port & 3 else []) + left_behind(w[1], num & 3) + same_registers(o[0], w[0])
 
 
 def unit_tests(patch, states, few=False):
@@ -812,9 +1027,23 @@ def unit_tests(patch, states, few=False):
                 for i, place in enumerate(PLACES):
                     if (n + i) % 4 and not few and col != cols[0]:
                         continue
-                    note(figure_case(patch, truth, mem, a, col, place, 124 if i % 3 == 0 else LINES, (n + i) % 4), '%04X' % a, col, place)      # not-address: a line
+                    lim = 124 if i % 3 == 0 else LINES                                             # not-address: a line
+                    note(figure_case(patch, truth, mem, a, col, place, lim, (n + i) % 4, None, n + i), '%04X' % a, col, place)
+                    if (n + i) % (41 if few else 29) == 0:      # not-address: a share of the cases
+                        steps = figure_case.steps               # the same with the game's interrupt, early, inside and late
+                        for at in sorted({v % steps for v in (*range(60), *range(60, steps, 1 + steps // 12), *range(steps - 40, steps))}):     # not-address: steps
+                            note(figure_case(patch, truth, mem, a, col, place, lim, (n + i) % 4, at, n + i), '%04X' % a, col, place, 'interrupt at', at)
                 n += 1
-        note(clear_case(patch, mem), 'the screen clear')
+        for i, irq in enumerate([None, *range(0, 70, 1 if not few else 9)]):                        # not-address: steps
+            note(clear_case(patch, mem, i, irq), 'the screen clear', irq)
+            for owed in (0, -5, 70, 900) if not few else (70,):                                     # not-address: units of 2 T
+                note(commit_case(patch, mem, owed, irq, i), 'before the copier', owed, irq)      # not-address: units
+        for i in range(2 if few else 8):
+            note(commit_case(patch, mem, 100, None, i, COMMIT, END), 'through the copier', i)
+        for i, g in enumerate(PATCHES):
+            for x in (12, -1, 28, 3 + i):                       # not-address: cells
+                for again in (False, True):
+                    note(patch_case(patch, truth, mem, g, x, 108 + 3 * i, again), 'a ground patch', '%04X' % g, x, again)              # not-address: lines
         for wave in CUTS:
             for fl in (0, 128):                                 # not-address: the flag "turned round"
                 note(cut_case(patch, truth, mem, 0x932C, 5, wave, fl), 'the sea', '%04X' % wave, fl)     # not-address: the city that stands in the sea
@@ -836,6 +1065,13 @@ def _swap(old, new, first=False):
     if code.count(old) < 1 or not first and code.count(old) != 1:
         raise ValueError('planted fault: %s stands %d times in the hooks' % (old.hex(), code.count(old)))
     return {('h_fig', code.index(old)): new}
+
+
+def _own_swap(old, new):
+    code = bytes.fromhex(load_profile()['hooks']['own'])
+    if code.count(old) != 1:
+        raise ValueError('planted fault: %s stands %d times in the own page' % (old.hex(), code.count(old)))
+    return {code.index(old): new}
 
 
 def _hollow(pages, _d):
@@ -864,12 +1100,15 @@ def negatives():
             ('no picture turned round', dict(poke=_swap(b'\x3E\xBC', b'\x3E\xB4'))),
             ('the time not given back', dict(poke=_swap(b'\x19\x22' + y['v_owe'], b'\x00\x22' + y['v_owe']))),
             ('the sea\'s limit left out', dict(poke=_swap(b'\x3A' + LIMIT.to_bytes(2, 'little'), b'\x3E\x80\x00'))),
-            ('the speed not given back', dict(poke=_swap(b'\xED\x92\x07', b'\xED\x92\x0E'))),
+            ('the speed not given back', dict(poke=_swap(b'\xED\x92\x07', b'\xED\x92\x0E', True))),
             ('figures left on a cleared screen', dict(poke=_swap(b'\xAF\x32' + y['v_shown'], b'\x00\x00\x00\x00'))),
             ('figures hollow', dict(spoil=_hollow)),
             ('black beyond the outline', dict(spoil=_wide)),
             ('a picture missing', dict(spoil=_missing)),
-            ('the sea does not cover the figures', dict(poke=_swap(b'\xFE\x9E', b'\xFE\x9C')))]
+            ('R one off after a figure', dict(poke=_swap(b'\x3E\xD3\xCD', b'\x3E\xD4\xCD'))),
+            ('an interrupt in a hook left out of R', dict(poke=_swap(b'\x86\xC6\xFC\x77', b'\x86\xC6\xFC\x00'))),
+            ('ground patches uncut by the figures', dict(own_poke=_own_swap(b'\x1A\xA6\x12', b'\x1A\xB7\x12'))),
+            ('the sea does not cover the figures', dict(own_poke=_own_swap(b'\xFE\x9E', b'\xFE\x9C')))]
 
 
 # ---- builds -------------------------------------------------------------------------------------------------------------------
