@@ -28,7 +28,12 @@ One Copper list holds the sprites and every frame of the glide, so it runs with 
 - First: every moving picture a sprite, and proof that the columns beside the view are neither shown nor read.
 - Check it: the engine's screen model derives from `glidecheck.Copper`, a `glidecheck.View` holds the game's facts, `Reckoner` and
   `follow` compare every frame shown; plant `glidecheck.FAULTS` with `with_fault`. Test left and right: a wrong sign can be right one way.
-- The player's option for the old steps is the byte `gl_on` = 0. Record: both asm files in `shared_data`. Whole pixels only so far.
+- The player's option for the old steps is the byte `gl_on` = 0. Record: both asm files in `shared_data`.
+- Options, assembled only if defined: `GL_HALF` (offsets in half pixels: 4 in 5 frames), `GL_OWN` (figures that walk glide by their own
+  way, `gl_own`; about 30 lines more a list at 28 MHz). Plant `OPTION_FAULTS` too. Steps in 2 to 11 frames. Only across: not up or down.
+- The design notes state, so that `python -m nexclash.glidecheck --fits "LINE"` can say fits, fits with an option, or needs own work:
+  `- Smooth scrolling facts: axis across; step 4; frames 5; bands 1; edge hidden; figures sprites; ways own; walkers 8; sprites 30; room yes`
+  (words: `FACTS` there; `?` = not known).
 
 ## New engine checklist (2026-11-22: the six faults one review round found in six engines)
 1. Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`

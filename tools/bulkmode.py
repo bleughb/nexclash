@@ -862,6 +862,56 @@ def left_behind(before_scr, layer, after_scr=None, see_through=False):
     return out
 
 
+STATE_GAP = 2                # pixels round a sprite in which the original's ink counts as that sprite's figure
+STATE_BLOB = 12              # least pixels of the original's own ink (not on the build's screen) that make a figure without a sprite
+RANDOM_PIXELS = 32           # pixels by which the original's own screen differs from a control run's for "another state"
+RANDOM_RUNS = 2              # ... in this many control runs: the game's figures go by its timing (one may be a frame caught mid-draw)
+
+
+def unmatched_figures(before_scr, after_scr, layer):
+    """Figures of the original that the build has no sprite on: ink of the original that is not on the build's screen, further
+    than STATE_GAP from every sprite pixel, in blobs (cells that touch) of STATE_BLOB pixels or more. -> [(x, y) of each]."""
+    near = {(x + i, y + j) for x, y in layer for i in range(-STATE_GAP, STATE_GAP + 1) for j in range(-STATE_GAP, STATE_GAP + 1)}
+    cells = {}
+    for i in range(6144):
+        only = before_scr[i] & ~after_scr[i]
+        if only:
+            x, y = (i & 31) * 8, (i >> 5 & 0xC0) | (i >> 2 & 0x38) | (i >> 8 & 7)
+            for k in range(8):
+                if only & 0x80 >> k and (x + k, y) not in near:
+                    cells.setdefault((x >> 3, y >> 3), []).append((x + k, y))
+    out = []
+    while cells:
+        todo = [next(iter(cells))]
+        got = cells.pop(todo[0])
+        while todo:
+            cx, cy = todo.pop()
+            for c in [(cx + i, cy + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]:
+                if c in cells:
+                    got = got + cells.pop(c)
+                    todo.append(c)
+        if len(got) >= STATE_BLOB:
+            out.append(min(got))
+    return sorted(out)
+
+
+def same_state(before_scr, after_scr, layer):
+    """The two pictures show the game's figures in the same places: no sprite where the original shows no figure, and no figure
+    of the original without a sprite."""
+    return not left_behind(before_scr, layer, after_scr) and not unmatched_figures(before_scr, after_scr, layer)
+
+
+R_TURNS = (37, 74)           # the control runs item e adds: the original with its R register this much on (a seed the build's
+                             # hooks turn too: they run other instructions)
+
+
+def timing_random(own, others):
+    """The original alone, at one frame: its screen and those of the control runs (the same keys; the interrupt later, or the R
+    register turned). True when RANDOM_RUNS of them show other figures: the game takes its figures' places from its timing."""
+    differ = lambda o: sum(bin(x ^ y).count('1') for x, y in zip(own[:6144], o[:6144]))
+    return sum(differ(o) >= RANDOM_PIXELS for o in others) >= RANDOM_RUNS
+
+
 def beside_ink(scr, on):
     """Share of an outline's pixels with ink of the screen under them or at one of their 8 neighbours."""
     ink = lambda x, y: _on((x, y)) and _bit(scr, x, y)
@@ -1623,6 +1673,7 @@ def figure_mask_setting(notes):
 
 
 FRAME_EDGE = 15              # the most empty pixels a figure's frame may have before its ink (the notes' boxes count from the frame)
+BOX_HIGHER = 4               # rows a line of exactly the region's size may stand higher: a line of scenery touching the head makes the ink box taller
 
 
 def _settled(region, ink, lines):
@@ -1632,7 +1683,9 @@ def _settled(region, ink, lines):
     box = lambda pts: (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
     r, k = box(region), box(ink)
     for name, b, kind in lines:
-        if abs((b[2] - b[0]) - (r[2] - r[0])) > 1 or abs((b[3] - b[1]) - (r[3] - r[1])) > 1 or not -1 <= b[1] - (r[1] - k[1]) <= FRAME_EDGE:
+        exact = b[2] - b[0] == r[2] - r[0] and b[3] - b[1] == r[3] - r[1]
+        if abs((b[2] - b[0]) - (r[2] - r[0])) > 1 or abs((b[3] - b[1]) - (r[3] - r[1])) > 1 or \
+                not (-BOX_HIGHER if exact else -1) <= b[1] - (r[1] - k[1]) <= FRAME_EDGE:
             continue
         if any(-1 <= b[0] - left <= FRAME_EDGE for left in (r[0] - k[0], k[2] - r[2])):
             return name, kind
@@ -1650,6 +1703,7 @@ class Gaps(_Found):
         _Found.__init__(self)
         self.first, self.judged, self.left, self.see, self.blank, self.paper, self.sampled = {}, 0, 0, set(), [], [], []
         self.notes, self.open, self.same, self.away, self.doubt, self.masked, self.belied = {}, [], [], [], [], set(), []
+        self.write = {}            # {figure: (x0, y0, x1, y1)} of its largest filled gap, as a `- Figure mask:` line writes it
 
     def take(self, g):
         """Add what another Gaps found."""
@@ -1905,6 +1959,7 @@ def _part_gaps(shot, part, others, lines):
         bad, papers = [], {}
         hidden = {(x + x0, y + y0) for x, y in gaps.union(*doubt)}
         xor = scenery is not None and sum(_bit(scenery, *p) and not _bit(before, *p) and p not in hidden for p in _ink_side(layer, on, fig)) >= MASKED_MIN
+        most = 0
         for region in _parts(dict.fromkeys(gaps)) + [sorted(r) for r in doubt]:
             here = [(x + x0, y + y0) for x, y in region]
             scen = [(x + x0, y + y0) for x, y in region if (x, y) not in near]
@@ -1919,7 +1974,11 @@ def _part_gaps(shot, part, others, lines):
                 if sum((x, y) not in near for x, y in region) >= FILLED_MIN:
                     out.doubt.append((on, (min(p[0] for p in region), min(p[1] for p in region), max(p[0] for p in region), max(p[1] for p in region))))
             elif scenery is after or len(scen) >= MASKED_MIN or (scenery is None and m.gaps.intersection(region)):     # else a guess
-                bad += [p for p in fill if a is None or b is None or o(a, p) != o(b, p)]
+                got = [p for p in fill if a is None or b is None or o(a, p) != o(b, p)]
+                bad += got
+                if len(got) > most:
+                    most, out.write[min(on)] = len(got), (min(p[0] for p in region), min(p[1] for p in region),
+                                                          max(p[0] for p in region), max(p[1] for p in region))
         own = {c: ps for c, ps in papers.items() if len(ps) >= FILLED_MIN}
         if own and None not in own:
             (out.sampled if len(own) > 1 else out.paper).append((min(on), min(own)))
@@ -2093,6 +2152,11 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     rims, gaps_judged, gaps_left, holes_seen, holes_left, doubts = _Rims(), 0, 0, set(), {}, {}
     own = own_lines(shots)
     log = next((s['figures'] for s in shots if s.get('figures') is not None), None)
+    stood = {}                  # item e: the sprites standing where the original shows none -> at how many moments
+    for s in shots:
+        for p_ in left_behind(s['before_scr'], s['layer'], s.get('after_scr'), see_through):
+            stood[p_] = stood.get(p_, 0) + 1
+    moved_on = []               # ... moments not judged for item e: another state of a timing-random game
     kin = log.kin() if log else {}
     one = lambda lay, pts: (lambda a: kin.get(a, a))(figlog.art({p: lay[p] for p in pts}))      # noqa: E731    a figure, in any pose
     edges, gaps_of, votes = {}, {}, 0          # {figure: [kinds its outline read, the first moment, bare?]}; {figure: [gaps judged?, first]}
@@ -2197,14 +2261,17 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
             items['h'].append('frame %d%s: %d figure(s) with a gap filled in (first at %s: %d sprite pixels over background the '
                               'original shows inside the figure\'s outline, from %s): solid is the figure\'s body, the gaps between '
                               'legs, under arms and inside rings show the scenery (nexclash/figmask.py; part of the body after all: '
-                              '`- Figure mask: NAME frame N X0,Y0-X1,Y1 body: <evidence>`, or the game\'s own mask, `- Game mask:`, docs/BULK.md)'
-                              % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]]))
+                              '`- Figure mask: NAME frame all %d,%d-%d,%d body: <evidence>` for the first, or the game\'s own mask, `- Game mask:`, docs/BULK.md)'
+                              % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]], *fh.write[fh[0]]))
         votes += sum(depth_votes(s['before_scr'], s['layer'], after_scr=s.get('after_scr')))
         d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'), next_scrs=s.get('before_next') or ())
         if d:
             items['d'].append('frame %d%s: %s' % (s['frame'], at, d))
         e = left_behind(s['before_scr'], s['layer'], s.get('after_scr'), see_through)
-        if e:
+        if e and s.get('random') and s.get('after_scr') is not None and all(stood[p_] < 2 for p_ in e) \
+                and unmatched_figures(s['before_scr'], s['after_scr'], s['layer']):
+            moved_on.append('%d%s' % (s['frame'], at))
+        elif e:
             items['e'].append('frame %d%s: %d sprite figure(s) where the original shows no figure and the build\'s own screen none '
                               'under it (first at %s)' % (s['frame'], at, len(e), e[0]))
         if e.resynced:
@@ -2217,6 +2284,11 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         g = scenery_share(s['before_scr'], s['after_scr'], s['layer'])
         if g < SCENERY_MATCH:
             items['g'].append('frame %d%s: %.0f %% of the cells away from the figures agree' % (s['frame'], at, g * 100))
+    if moved_on and not items['e']:
+        items.unsure.setdefault('e', 'not comparable at frame %s: the game takes its figures\' places from its timing and the '
+                                     'two pictures are in different states (the original shows figures the build has no sprite on, '
+                                     'and the other way round): a sprite left behind cannot be told there; compare the pictures'
+                                     % ', '.join(moved_on))
     if used:
         items.kept = '%s kept by the owner, %s' % (', '.join(sorted(used)), words)
     if any(b[0] < SCENERY_MATCH for b in bare):      # no sprite there: a step out of time cannot be told from changed scenery
@@ -2799,7 +2871,92 @@ CONTROLS = (997, 4999, 19997, 39989)   # T: the before side again with the inter
                                        # a quarter-frame shift is re-synced by the game's first HALT and changes nothing)
 
 
-def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=()):
+LOOK_ROUTE = 3000           # passes of the player's route the look follows at most ...
+LET_GO = 25                 # frames without a pass after which a key of the route is let go
+LOOK_FRAMES = 4500          # ... and the frames its moments are spread over (the plain run: pacerun.FRAMES)
+
+
+def look_route(recording, start, at):
+    """The player's route for the look pictures (nexclash/recorded.py) -> (route, None) or (None, why)."""
+    from nexclash import pacerun, recorded
+    if not at:
+        return None, 'no `Pace pass`'
+    try:
+        got = recorded.read(recording, pacerun.addr(at) if isinstance(at, str) else at)
+        own = recorded.inputs(got)['start'] == pacerun.start_keys(start)
+        way = recorded.route(got, None if own else pacerun.start_keys(start), LOOK_ROUTE, LOOK_ROUTE)
+    except Exception as e:                       # noqa: BLE001 - a recording the replay cannot read gives no route
+        return None, 'the recording was not read: %s' % str(e)[:100]
+    return (None, way['why']) if way.get('why') else (way, None)
+
+
+class RouteKeys:
+    """The player's keys at the same pass count on each side (frame by frame): rows() is the schedule of the next frame."""
+
+    def __init__(self, way, start_rows):
+        self.start, self.base, self.before = start_rows or [(0, 0, [])], None, 0
+        self.last = None                         # (passes, the frame they last rose)
+        self.holds = {i: ks for u, ks, d in way['holds'] for i in range(u, u + d)}
+
+    def rows(self, f, passes, opens):
+        if f < opens:
+            self.before = passes                 # passes before the count opens are no updates
+        elif self.base is None:
+            self.base = self.before
+        if self.last is None or self.last[0] != passes:
+            self.last = passes, f
+        i = 0 if self.base is None else max(passes - self.base - 1, 0)
+        keys = self.holds.get(i, []) if f - self.last[1] < LET_GO else []     # no pass while a key is down: let go, as the player did
+        return self.start + ([(f + 1, f + 1, keys)] if f >= opens else [])
+
+
+def route_follows(way, scr, passes, allow=0.25):
+    """Is this screen the recording's after `passes` passes of play (one either side: a frame is not a pass)?"""
+    where = [int(a, 16) - 0x4000 for a in way['screen']]
+    return any(sum(scr[a] != v for a, v in zip(where, way['want'][i])) <= allow * len(where)
+               for i in range(passes - 2, passes + 2) if 0 <= i < len(way['want']))
+
+
+def went_on(counts):
+    """[passes at each moment] -> [did the game go on since the moment before?]. The player's keys go by passes: a game that draws
+    nothing while a key is down never gets the next one (oddi_the_viking), and every moment is the same picture."""
+    return [k == 0 or n > counts[k - 1] for k, n in enumerate(counts)]
+
+
+def paired(shot):
+    """Do the two pictures of this moment show the figures in the same places (same_state())? A game that takes its figures'
+    places from its timing parts from the recording's own scene though the room, the score and the lives still agree."""
+    return shot['after_scr'] is not None and same_state(shot['before_scr'], shot['after_scr'], shot['layer'])
+
+
+def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
+            recording=None):
+    """The look's moments (_capture). With a person's recording they are taken along the player's route; a run that does not
+    follow it takes today's held keys instead. Every shot says which in 'keys'."""
+    why = None
+    if recording:
+        way, why = look_route(recording, start, at)
+        if way:
+            span = way['frames'][1] - way['frames'][0]
+            got = _capture(snapshot, plain, sprites, start, keys, max(frames or 0, min(span, LOOK_FRAMES)), moments, at, controls,
+                           0, mask_lines, way)
+            off = [k + 1 for k, s in enumerate(got) if not s.pop('follows')]
+            apart = [k + 1 for k, s in enumerate(got) if not paired(s)]
+            if not off and 2 * len(apart) < len(got):
+                for s in got:
+                    s['keys'] = 'the player\'s, along the recording'
+                return got
+            why = 'the run does not follow the recording at moment %s' % ', '.join(map(str, off)) if off else \
+                'along it the two pictures show the figures in different places at moment %s' % ', '.join(map(str, apart))
+    got = _capture(snapshot, plain, sprites, start, keys, frames, moments, at, controls, restart, mask_lines)
+    for s in got:
+        s.pop('follows', None)
+        s['keys'] = 'the held keys' + (' (not the recording\'s: %s)' % why if why else '')
+    return got
+
+
+def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
+             way=None):
     """-> shots (judge()). The plain build (or, without one, the original snapshot, 128K too) and the sprite build run with the same
     start keys and held keys (the pace report's inputs, not the recording) in the toolkit's simulator. The before side is
     taken at four frames; with a pass address (at: the `Pace pass`) the sprite build is taken when it has run that address
@@ -2823,7 +2980,11 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     frames = frames or pacerun.FRAMES
     start = pacerun.start_keys(start)
     after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
-    sched = pacerun.schedule(start, pacerun.default_held(None) if keys is None else keys, after)
+    sched = pacerun.schedule(start, [] if way else pacerun.default_held(None) if keys is None else keys, after)
+    opens = None
+    if way:
+        from nexclash import recorded
+        opens = recorded.gate(way['start']) if way['start'] else after
     again = [(a, b if b is not None else a, sorted(k)) for a, b, k in parse_keys(start)]
     marks = [after + frames * (k + 1) // (moments + 1) for k in range(moments)]     # moments in play: after the start keys
     window = max(1, frames // WINDOW)
@@ -2838,20 +2999,26 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     run_colours = set()                          # item f: every colour the original's screen shows in play, over the whole run
     play_from = after                            # (`after` is the sprite build's shots below)
 
-    def side(nex, want, shift=0, ref=None, horizon=None):
+    def side(nex, want, shift=0, ref=None, horizon=None, turn=0):
         if nex:
             sim, st, tap = booted(nex, snap.pc)
             if want is not None:
                 rom_writes[0] = st.get('rom_writes') or {}
         else:
             sim, st, tap = pacerun.original_sim(snapshot, allow128=True)[0], None, SpriteTap(None, None)   # 128K: its paging
-        if tap_ and want is None and not shift and horizon is None:
+        if turn:
+            sim.registers[15] = sim.registers[15] & 0x80 | (sim.registers[15] + turn) & 0x7F
+        if tap_ and want is None and not shift and not turn and horizon is None:
             sim = tap_.attach(sim, st)
         dyes = ColourTap() if want is None and horizon is None else None
         if dyes:
             sim = dyes.attach(sim)
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
         keys_now, seen = list(sched), [0, 0, play_from, None, None]  # this side's schedule (pacerun.run reads it each frame); passes,
+        played = None
+        if way:
+            played = RouteKeys(way, sched)
+            keys_now = list(played.start)
         #                                              when they last rose, the frame the last start keys end, the screens of the last two frames with a pass
 
         last = [None]
@@ -2862,6 +3029,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         own = want is None and horizon is None
 
         def take(f, counts):
+            if played:
+                keys_now[:] = played.rows(f, counts.get(at, 0), opens)
             if dyes:
                 dyes.now = f
             if own and any(abs(f - m) <= BLINK for m in marks):
@@ -2870,7 +3039,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 nxt[f] = bytes(bank128.shown_screen(sim, st))
             if horizon is None and f >= play_from:
                 log.add(f, bank128.shown_screen(sim, st)[6144:6912], sprite_boxes(tap))
-            if want is None and not shift and f >= play_from:  # the before side's own run: its colours at every frame in play
+            if want is None and not shift and not turn and f >= play_from:  # the before side's own run: its colours at every frame in play
                 scr = bank128.shown_screen(sim, st)
                 if scr != last[0]:
                     run_colours.update(shown_colours(scr))
@@ -2929,7 +3098,11 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n, 'the run ended inside the window'))
         shots = [x + (blink_cells(att, x[0]) if own else (), log,
                       [nxt[f] for f in range(x[0] + 1, x[0] + 1 + DEPTH_NEXT) if f in nxt]) for x in shots]
+        if played and not (horizon or shift or turn):   # are this side's moments the recording's screens?
+            followed[own] = [played.base is not None and passed and route_follows(way, x[1], x[4] - played.base - 1)
+                             for x, passed in zip(shots, went_on([x[4] for x in shots]))]
         return shots
+    followed = {}                                # {True: the before side's moments, False: the build's}
     before = side(plain, None)
     after = side(sprites, [s[4] for s in before], ref=before)
     std = _std()
@@ -2949,23 +3122,35 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         look_at = lambda a, bank: ram[a - 0x4000] if not banks else ram[(bank if bank is not None and a >= 0xC000 else paged[(a >> 14) - 1]) * 0x4000 + (a & 0x3FFF)]
         masks = game_masks(mask_lines, look_at, tap_.got)
     alts = [(0, before)]
+    strays = lambda b, a: a[1] is not None and bool(left_behind(b[1], a[2], a[1]))   # item e would fail at this moment
     room = lambda b, a: cells_agree(b[1], a[1], figure_cells(a[2]))
     view = lambda b, a: scenery_share(b[1], a[1], a[2])
-    if controls and any(room(b, a) < ROOM_MATCH or view(b, a) < SCENERY_MATCH for b, a in zip(before, after) if a[1] is not None):
+    if controls and any(room(b, a) < ROOM_MATCH or view(b, a) < SCENERY_MATCH or strays(b, a) for b, a in zip(before, after) if a[1] is not None):
         alts += [(p, side(plain, None, p)) for p in controls]
-    out = []
+    rooms_differ = any(room(b, a) < ROOM_MATCH or view(b, a) < SCENERY_MATCH for b, a in zip(before, after) if a[1] is not None)
+    out, turned = [], None
     for k, b in enumerate(before):
         a = after[k] if k < len(after) else None
         p = 0
-        if a and len(alts) > 1:                  # a run that matches both first, then the rooms, then the scenery
+        if a and len(alts) > 1 and rooms_differ:                  # a run that matches both first, then the rooms, then the scenery
             p, b = max(((q, s[k]) for q, s in alts if k < len(s)),
                        key=lambda qs: (room(qs[1], a) >= ROOM_MATCH and view(qs[1], a) >= SCENERY_MATCH, room(qs[1], a),
                                        view(qs[1], a), -qs[0]))
+        rand = False
+        if a and controls and strays(b, a):      # item e: a control run whose figures stand where the build's do (never one
+            if turned is None:                   # that only hides the stray), else: do the original's figures go by its timing?
+                turned = [(0, side(plain, None, turn=n)) for n in R_TURNS]
+            others = [(q, s[k]) for q, s in alts[1:] + turned if k < len(s)]
+            match = next(((q, s) for q, s in [(0, before[k])] + others if room(s, a) >= ROOM_MATCH
+                          and view(s, a) >= SCENERY_MATCH and same_state(s[1], a[1], a[2])), None)
+            if match:
+                p, b = match
+            rand = timing_random(before[k][1], [s[1] for _, s in others])
         shot = {'frame': b[0], 'before_scr': b[1], 'before_pic': b[3], 'passes': b[4] if at is not None else None,
                 'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
                 'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours),
                 'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0],
-                'before_next': b[8]}
+                'before_next': b[8], 'random': rand, 'follows': not way or all(k < len(followed.get(o, ())) and followed[o][k] for o in (True, False))}
         if mask_lines:
             shot['game_masks'] = masks
         shot['comparable'] = comparable(shot)
@@ -2977,7 +3162,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
 EMU_JSON = os.path.join('pace', 'emulator.json')
 
 
-def emu_profile(start='', keys=None, at=''):
+def emu_profile(start='', keys=None, at='', state=''):
     """The JNext input profile (nexclash/jnext.py) from the pace report's inputs: `Pace start` keys at their frames, `Pace keys`
     as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector). Held keys as the
     simulator's runs: read by pacerun.held_keys, its default when none are given; `first` = all of them held until the pass first
@@ -2995,12 +3180,15 @@ def emu_profile(start='', keys=None, at=''):
     prof['dirs'] = [jn(k) for k in pacerun.default_held(keys)]
     prof['first'] = list(prof['dirs'])
     prof.setdefault('play_from', last + 50)
+    if state:                                    # `Pace state`: the count starts at their first change, and stops where the runs part
+        prof['state'] = prof['align'] = ['0x%04X' % pacerun.addr(x.strip()) for x in state.split(',') if x.strip()]
+        prof['first'] = prof['dirs'][:1]         # one key: left and right together move nobody
     if at:
         prof['probe'] = '0x%04X' % pacerun.addr(at)          # A432 or 0xA432 in the notes
     return prof
 
 
-EMU_VERSION = 4             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift)
+EMU_VERSION = 6             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes; 6: the player's keys)
 THIRD_KEY = 'Pace third'
 
 
@@ -3097,7 +3285,39 @@ def thirds_open(rundir, notes=''):
     return None
 
 
-def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
+def route_profile(prof, recording, start, at, state=''):
+    """The speed test's profile for the player's route (nexclash/recorded.py): the same start, then the recording's keys at the
+    same pass counts. -> (profile, route), or (None, why the recording gives no route)."""
+    from nexclash import pacerun, recorded
+    from nexclash.jnext import jnext_key as jn
+    if not at:
+        return None, 'no `Pace pass`'
+    try:
+        got = recorded.read(recording, pacerun.addr(at), tuple(pacerun.addr(x.strip()) for x in state.split(',') if x.strip()))
+        own = recorded.inputs(got)['start'] == pacerun.start_keys(start)
+        way = recorded.route(got, None if own else pacerun.start_keys(start))
+    except Exception as e:                       # noqa: BLE001 - a recording the replay cannot read gives no route
+        return None, 'the recording was not read: %s' % str(e)[:100]
+    if way.get('why'):
+        return None, way['why']
+    # `first` is pressed before pass 1: only a key the player already held there, never one pressed later in the route
+    return dict(prof, route=way, first=[jn(k) for k in way['first'][:1]]), way
+
+
+def emu_choose(random_, played):
+    """(ratio, result) of the random keys and of the recording's keys -> (the one that counts: 'random' | 'recorded', thirds, why).
+    The lower figure counts, so the player's keys never make a build easier to pass; a run that drifted into two games is no
+    figure: then the random run stands as it did before."""
+    r, p = random_.get('all'), played.get('all') if played else None
+    low = {k: min(v.get(k, 9) for v in (random_, played or {})) for k in ('quiet', 'busy') if k in random_ or k in (played or {})}
+    if p is None or emu_drift(played.get('result')):
+        return 'random', {k: v for k, v in random_.items() if k in ('quiet', 'busy')}
+    if r is not None and emu_drift(random_.get('result')):
+        return 'random', {k: v for k, v in random_.items() if k in ('quiet', 'busy')}
+    return ('recorded' if r is None or p < r else 'random'), low
+
+
+def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='', recording=''):
     """B2, before the look: measure the sprite build against the original in the emulator meter (`python -m nexclash.pace`,
     headless JNext: $NEXCLASH_JNEXT or jnext on PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md), also when the simulator measured:
     its fixed 8 x model of a 28 MHz hook passes builds the emulator shows about 19 % slow (worst_pace gates on the worse of the
@@ -3119,11 +3339,14 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
     if not sprites:
         return put(None, 'no sprite build (*_sprites.nex) in FOLDER/out')
     try:
-        prof = emu_profile(start, keys, at)
+        prof = emu_profile(start, keys, at, state)
     except ValueError as e:
-        return put(None, 'Pace start / Pace keys / Pace pass: %s' % e)
+        return put(None, 'Pace start / Pace keys / Pace pass / Pace state: %s' % e)
     key = {'version': EMU_VERSION, 'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
            'inputs': json.loads(json.dumps(prof))}
+    if recording:
+        from nexclash import recorded
+        key['recording'] = [_md5(str(recording)), recorded.VERSION]     # the route is read from it
     try:                                         # measured before with the same key: kept (a run that gave no ratio never is)
         old = json.load(open(path, encoding='utf-8'))
         if old.get('ratio') is not None and all(old.get(k) == v for k, v in key.items()):
@@ -3137,32 +3360,66 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         from nexclash import pace as meter_mod
         meter = meter_mod.main
     out = os.path.join(rundir, 'pace', 'emulator')
-    os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, 'profile.json'), 'w', encoding='utf-8') as f:
-        json.dump(prof, f, indent=1)
-    for f in EMU_LEFT:                           # an earlier build's files must not answer for this one
-        if os.path.exists(os.path.join(out, f)):
-            os.remove(os.path.join(out, f))
-    try:
-        meter([os.path.join(rundir, 'out', sprites[0]), '--original', str(snapshot), '--profile', os.path.join(out, 'profile.json'),
-               '-o', out])
-    except (SystemExit, OSError) as e:           # the wait for the emulator lock ran out, no emulator or card, it could not start
-        return put(None, '%s: %s' % (EMU_NOT_STARTED, str(e)[:300]))
-    except Exception as e:                       # noqa: BLE001 - a report, never a stop
-        return put(None, 'the emulator meter did not run: %s' % str(e)[:200])
-    res = None
-    if os.path.isfile(os.path.join(out, 'pace.json')):       # else no probe was found: RESULT.txt says so
-        res = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result')
-        if res is None and emu_never_ran(out):
-            return put(None, '%s: %s (FOLDER/pace/emulator)' % (EMU_NOT_STARTED, emu_never_ran(out)))
+
+    def run(prof, out):                          # -> (the meter's result or None, why, stop: it never ran)
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, 'profile.json'), 'w', encoding='utf-8') as f:
+            json.dump(prof, f, indent=1)
+        for f in EMU_LEFT:                       # an earlier build's files must not answer for this one
+            if os.path.exists(os.path.join(out, f)):
+                os.remove(os.path.join(out, f))
+        try:
+            meter([os.path.join(rundir, 'out', sprites[0]), '--original', str(snapshot), '--profile', os.path.join(out, 'profile.json'),
+                   '-o', out])
+        except (SystemExit, OSError) as e:       # the wait for the emulator lock ran out, no emulator or card, it could not start
+            return None, '%s: %s' % (EMU_NOT_STARTED, str(e)[:300]), True
+        except Exception as e:                   # noqa: BLE001 - a report, never a stop
+            return None, 'the emulator meter did not run: %s' % str(e)[:200], True
+        res = None
+        if os.path.isfile(os.path.join(out, 'pace.json')):   # else no probe was found: RESULT.txt says so
+            res = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result')
+            if res is None and emu_never_ran(out):
+                return None, '%s: %s (FOLDER/pace/emulator)' % (EMU_NOT_STARTED, emu_never_ran(out)), True
+        why = None
+        if emu_ratio(res) is None:
+            try:
+                why = [l for l in open(os.path.join(out, 'RESULT.txt'), encoding='utf-8') if 'not measured' in l][-1].strip()
+            except (OSError, IndexError):
+                why = 'no result'
+            why = 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200]
+        return res, why, False
+
+    res, why, stop = run(prof, out)
+    if stop:
+        return put(None, why)
+    used, played, way, pres = 'random keys', None, None, None
+    if recording:
+        pprof, way = route_profile(prof, str(recording), start, at, state)
+        if pprof is None:
+            used = 'random keys (the recording gives no route: %s)' % way
+        else:
+            pres, pwhy, _ = run(pprof, os.path.join(out, 'recorded'))
+            if emu_ratio(pres) is None:
+                used = 'random keys (the recording\'s route gave no figure: %s)' % (pwhy or '').replace('the emulator meter: ', '')
+            else:
+                played = dict(emu_phases(pres), result=pres)
+    best, thirds = emu_choose(dict(emu_phases(res), result=res), played)
+    said = {}
+    if played:
+        said = {'random': emu_ratio(res), 'recorded': emu_ratio(pres), 'followed': pres.get('followed'),
+                'busy_random': (res or {}).get('busy'), 'busy_recorded': pres.get('busy')}
+        used = ('the recording\'s keys, updates 1-%d (the recording\'s frames %d-%d), random keys %s, the recording\'s %.4f: the '
+                'lower counts, the %s' % (pres.get('followed'), way['frames'][0], way['frames'][1],
+                                          'not measured' if said['random'] is None else '%.4f' % said['random'],
+                                          said['recorded'], 'random keys\'' if best == 'random' else 'recording\'s'))
+        if best == 'recorded':
+            res = pres
+    print('Pace (emulator) keys: %s' % used)
     ratio = emu_ratio(res)
     if ratio is None:
-        try:
-            why = [l for l in open(os.path.join(out, 'RESULT.txt'), encoding='utf-8') if 'not measured' in l][-1].strip()
-        except (OSError, IndexError):
-            why = 'no result'
-        return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
-    return put(ratio, None, thirds=emu_thirds(res), drift=emu_drift(res), build=sprites[0], original=os.path.basename(str(snapshot)), **key)
+        return put(None, why or 'no result')
+    return put(ratio, None, thirds=thirds, drift=emu_drift(res), build=sprites[0], original=os.path.basename(str(snapshot)),
+               keys_used=used, figures=said, **key)
 
 
 EMU_UNSET = 'no emulator: set'
@@ -3217,12 +3474,13 @@ def jnext_reach(snapshot, nex, start='', keys=None, at='', out='.', updates=REAC
                        '--max-frames', str(prof.get('play_from', last) + frames)])
     for tag, prog in (('original', snapshot), ('build', nex)):
         try:
-            us = P.load(os.path.join(out, tag))[0]
+            us, cnt = P.load(os.path.join(out, tag))
         except OSError:
-            us = []
+            us, cnt = [], []
+        early = P.early(cnt)
         off = J.start_frame(str(prog))
         got[tag] = {'passes': len(us), 'first': us[0]['F'] - off if us else None,
-                    'before_start': sum(1 for r in us if r['F'] - off < last)}
+                    'before_start': early + sum(1 for r in us if r['F'] - off < last)}
     try:
         got['ratio'] = emu_ratio(json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result'))
     except (OSError, ValueError, AttributeError):
@@ -3274,6 +3532,18 @@ def worst_pace(rundir, *sim, notes=''):
     if s is None or e is not None and e <= s:
         return e, 'emulator', why
     return s, 'simulator' if e is None else 'simulator; emulator %.4f' % e, None
+
+
+SIM_FAR = 1.20               # the simulator against the emulator on one build: 0.759 and 0.641 (The Way of the Exploding Fist)
+
+
+def emu_needed(pace, source):
+    """Why the simulator's figure alone does not carry a build, or None: its fixed model of a 28 MHz hook has been 18 % off, so a figure
+    under PACE_MIN x SIM_FAR may stand for a build below the minimum. Needs the emulator meter."""
+    if source != 'simulator' or pace is None or not PACE_MIN <= pace < PACE_MIN * SIM_FAR:
+        return None
+    return 'pace %.4f is the simulator\'s alone, too near the %.2f minimum for its model (%d %% off on one build): the emulator meter has to measure it%s' % (
+        pace, PACE_MIN, round(100 * (SIM_FAR - 1)), ': ' + emu_missing() if emu_missing() else '')
 
 
 def write_pictures(shots, out):
@@ -4098,6 +4368,14 @@ def selfcheck():
            say(None, line_((7, 8, 16, 15), 'body')), say(fills['fixed'], line_((7, 8, 12, 15), 'body')), say(fills['fixed'], line_((7, 2, 16, 9), 'body')),
            say(fills['fixed'], line_((7, 8, 16, 15), 'hole')), say(None, '- Figure mask: hero body\n')]
     want(got == [[0, 1], [0, 0], [0, 0], [1, 0], [0, 1], [0, 1], [0, 1], [0, 1]], 'gaps settled in the notes, item c not judged and h faults: %r' % got)
+    # the fault says the line to write; a line of that size a few rows higher still settles (scenery touching the head), 6 rows or another size not
+    text_ = ' '.join(judge_items([gapshot(ored, fills['fixed'])], 1.0, a, notes_text='')[0]['h'])
+    w_ = re.search(r'NAME frame all (\d+),(\d+)-(\d+),(\d+) body', text_)
+    b_ = tuple(map(int, w_.groups())) if w_ else (0, 0, 0, 0)
+    up_ = lambda n, wide=0: len(judge_items([gapshot(ored, fills['fixed'])], 1.0, a,
+                                            notes_text=line_((b_[0], b_[1] - n, b_[2] + wide, b_[3] - n), 'body'))[0]['h'])
+    got = [bool(w_), up_(0), up_(3), up_(BOX_HIGHER + 2), up_(3, 1)]
+    want(got == [True, 0, 0, 1, 1], 'the line the h fault says to write, and the same box higher: %r (%r)' % (got, b_))
     # ... also a gap that is a part of its blank area: open to the outside by a slit (a chest at the neck). A line of another size settles nothing
     from nexclash import figmask as fm_
     slit_ = {(x, y) for x in (87, 88) for y in range(80, 88)}
@@ -4548,6 +4826,17 @@ def selfcheck():
     got_ = [left_behind(blank, rim_, scr_, see_) for scr_, see_ in ((bytes(drawn_), True), (blank, True), (_inked(blank, 13, 12, 13, 12), True), (bytes(drawn_), False))]
     want([len(g_) for g_ in got_] == [0, 1, 1, 4] and len(got_[0].resynced) == 1 and left_behind(bytes(drawn_), rim_, blank, True) == [],
          'item e, an outline-only sprite: %r' % [list(g_) for g_ in got_])
+    # item e in a timing-random game: the original's figure elsewhere is "not comparable", never a pass or a fault; a stray with
+    # the states agreeing, one that stands through two moments, or one in a game that is not random still fails
+    elsewhere, one_ = _inked(blank, 2, 2, 3, 3), {(x, y): (0, 205, 205) for x in range(100, 108) for y in range(100, 108)}
+    rshot = dict(sshot, before_scr=elsewhere, after_scr=blank, layer=one_, random=True)
+    got_ = [judge_items(shots_, 1.0, a) for shots_ in ([rshot], [dict(rshot, random=False)], [dict(rshot, before_scr=blank)],
+                                                      [rshot, dict(rshot, frame=rshot['frame'] + 300)])]
+    want([bool(g_[0]['e']) for g_ in got_] == [False, True, True, True] and 'not comparable' in got_[0][0].unsure.get('e', '')
+         and unmatched_figures(elsewhere, blank, one_) == [(16, 16)] and not unmatched_figures(elsewhere, elsewhere, one_),
+         'item e in a timing-random game: %r' % [(bool(g_[0]['e']), g_[0].unsure.get('e')) for g_ in got_])
+    want(timing_random(blank, [elsewhere, blank, elsewhere]) and not timing_random(blank, [elsewhere, blank, blank])
+         and not timing_random(blank, []), 'timing-random game not told')
     want(left_behind(redscr, red) == [] and left_behind(redscr, far) == [(100, 100)] and hidden_figures(redscr, white) == [(10, 11)]
          and hidden_figures(redscr, red) == [] and scenery_share(redscr, redscr, red) == 1.0
          and scenery_share(_inked(redscr, 0, 8, 31, 23), redscr, red) < SCENERY_MATCH,
@@ -5078,6 +5367,10 @@ def selfcheck():
     pr = emu_profile('5-9:2; 40-44:K:FIRE', ['K:LEFT', 'K:RIGHT'], '0x8950')
     want(pr['start'] == [[5, '2', 5], [40, 'K:FIRE', 5]] and pr['dirs'] == ['K:LEFT', 'K:RIGHT'] and pr['probe'] == '0x8950'
          and pr['play_from'] == 94, 'emulator profile wrong: %r' % pr)
+    pr = emu_profile('5-9:2', ['K:LEFT', 'K:RIGHT'], '0x8950', '8496, 0x8497')
+    want(pr['state'] == pr['align'] == ['0x8496', '0x8497'] and pr['first'] == ['K:LEFT'], 'emulator pace, state bytes: %r' % pr)
+    near = [bool(emu_needed(*x_)) for x_ in ((0.97, 'simulator'), (1.10, 'simulator'), (1.17, 'simulator'), (0.90, 'simulator'), (0.97, 'simulator; emulator 0.9800'), (None, 'emulator'))]
+    want(near == [True, True, False, False, False, False], 'a simulator figure near the minimum: %r' % near)
     pr = emu_profile('5-9:SYM+M; 20-21:CAPS', ['SYM'])          # A224: SYM / CAPS alone are JNext matrix keys, not `sym`
     want(pr['start'] == [[5, 'm', 5], [5, '7,1', 5], [20, '0,0', 2]] and pr['dirs'] == ['7,1'], 'SYM / CAPS profile wrong: %r' % pr)
     # no `Pace keys`: the simulator's default held keys, not none (terramex: the dry run passed on them, the meter had no input);
@@ -5106,6 +5399,11 @@ def selfcheck():
     with contextlib.redirect_stdout(io.StringIO()):
         emu_pace(rd, 'zed.z80', 'ENTER', None, '', meter=fake)
     want(calls and calls[0][0].endswith('zed_sprites.nex') and emu_read(rd) == (30 / 31, None), 'emulator pace: %r %r' % (calls, emu_read(rd)))
+    os.remove(os.path.join(rd, EMU_JSON))
+    with contextlib.redirect_stdout(io.StringIO()) as said:              # a recording that gives no route: random keys, said
+        emu_pace(rd, 'zed.z80', 'ENTER', None, '', meter=fake, recording='none.rzx')
+    want('random keys (the recording gives no route' in said.getvalue() and len(calls) == 2, 'a route that falls back: %r' % said.getvalue())
+    calls.pop()
     saved = {k: os.environ.pop(k, None) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
     os.remove(os.path.join(rd, EMU_JSON))         # the build measured above would be kept
     try:
@@ -5141,6 +5439,26 @@ def selfcheck():
     want(sorted(emu_drift(mid)) == ['time'] and 'middle third' in emu_drift(mid)['time'], 'a drift between the thirds: %r' % emu_drift(mid))
     got = [sorted(emu_drift(x)) for x in (ms(54, 7.6), ms(16.7, 8.1), ms(30, 33, 0, 4300), ms(1, 8, 95, 11), None)]
     want(got == [['time'], [], ['ports'], [], []], 'signs of drift: %r' % got)
+    fig = lambda a, q=1.0, res=None: {'all': a, 'quiet': q, 'result': res}
+    got = [emu_choose(x, y)[0] for x, y in ((fig(1.0), fig(0.97)), (fig(0.95), fig(0.99)), (fig(None), fig(0.97)),
+                                            (fig(1.0), fig(0.7, res=ms(54, 7.6))), (fig(1.0, res=ms(54, 7.6)), fig(0.9)), (fig(1.0), None))]
+    want(got == ['recorded', 'random', 'recorded', 'random', 'random', 'random'] and emu_choose(fig(1.0, 0.9), fig(0.97))[1] == {'quiet': 0.9},
+         'the player\'s keys and the random ones: %r' % got)
+    way = {'holds': [[1, ['P'], 2]], 'screen': ['0x4000', '0x4001'], 'want': [[1, 1], [2, 2], [3, 3], [4, 4]]}
+    k_ = RouteKeys(way, [])                      # the same key at the same pass, whatever frame that pass is in
+    got = [k_.rows(f, n, 10)[-1][2] for f, n in ((5, 7), (10, 8), (11, 9), (30, 10), (31, 11))]
+    want(got == [[], [], ['P'], ['P'], []], 'keys by pass count: %r' % got)
+    blank, spot = bytes(6912), bytearray(6912)
+    spot[0:1], spot[256:257] = b'\xff', b'\xff'      # a figure of the original at the top left, 16 pixels of ink
+    there, away = {(x, y): (1, 1, 1) for x in range(8) for y in range(2)}, {(x + 128, y): (1, 1, 1) for x in range(8) for y in range(2)}
+    want(went_on([5, 9, 9, 12]) == [True, True, False, True], 'a game standing still was said to go on')
+    keys = RouteKeys(dict(holds=[[0, ['Q'], 9]]), [])
+    held = [keys.rows(f, 1, 0)[-1][2] for f in range(LET_GO + 1)] + [keys.rows(LET_GO + 1, 3, 0)[-1][2]]
+    want(held[1] == ['Q'] and held[-2] == [] and held[-1] == ['Q'], 'a key of the route: %s' % held[-3:])
+    want(paired({'before_scr': bytes(spot), 'after_scr': blank, 'layer': there}), 'a figure in the same place was called apart')
+    want(not paired({'before_scr': bytes(spot), 'after_scr': blank, 'layer': away}), 'a figure in another place passed as a pair')
+    want(not paired({'before_scr': blank, 'after_scr': None, 'layer': {}}), 'a moment without the build passed as a pair')
+    want(route_follows(way, bytes([3, 3]), 2) and not route_follows(way, bytes([9, 9]), 2), 'a screen off the route was taken')
     json.dump(dict(d_, ratio=0.69, thirds={'busy': 0.78}, drift={'time': '54 ms'}), open(os.path.join(rd, EMU_JSON), 'w'))
     mine = d_.get('build_md5') or ''
     ok_ = '- Pace drift decided: 2026-12-23, build %s: a maintainer: take the simulator\'s figure\n'
@@ -5221,8 +5539,13 @@ def main(argv=None):
     p.add_argument('--start', default='', help='the notes\' `Pace start` keys')
     p.add_argument('--keys', default='', help='the notes\' `Pace keys` (comma separated)')
     p.add_argument('--pass', dest='at', default='', help='the notes\' `Pace pass` address (the meter\'s probe)')
+    p.add_argument('--state', default='', help='the notes\' `Pace state` addresses')
+    p.add_argument('--said', action='append', default=[], help='where each pace input came from (printed)')
+    p.add_argument('--recording', default='', help='a person\'s recording: its keys are played too (nexclash/recorded.py)')
     a = ap.parse_args(argv)
-    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at)
+    for line in a.said:
+        print('Pace inputs: %s' % line)
+    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at, state=a.state, recording=a.recording)
 
 
 if __name__ == '__main__':

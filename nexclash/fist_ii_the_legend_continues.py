@@ -74,7 +74,8 @@ COLOURS = 'docs/profiles/fist_ii_the_legend_continues_colours.json'
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'note': 'Fist II: picture byte -> 8 colour indexes (0 = the default); indexes 4-15 as on the sheet',
             'roles': dict(banks=(21, 22, 23, 24), body=1, inside=2, outline=3,      # not-address: the pattern banks; the drawing's parts
-                          bare={'shadow': 'a shadow on the ground, no figure'})}
+                          bare={'shadow': 'a shadow on the ground, no figure'},
+                          open={'body:%d' % p: 'no outline along the ground shadow under the feet' for p in (2, 3, 10, 12, 31, 33)})}
 PAINT_COLS = (2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14)      # the colours (ink + 8 * bright) of indexes 4-15 (asm paints)
 NEXT8 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)
 

@@ -1,0 +1,105 @@
+# The design as data, and its check (stage A1)
+
+A sprite design is a file, `FOLDER/design/design.json`: facts, no program. Shared code replays the recording and proves or refutes
+them before anything is built.
+
+    python -m nexclash.designcheck FOLDER/design/design.json --rzx RECORDING            the quick steps (minutes)
+    ... --steps stage      what stage A1 runs      ... --steps all        every step      ... --steps proof,exits     only these      ... --plant     each step with a fault put in: it must be CAUGHT
+
+One line a step. OK: proved over the whole recording. FAULT: the design is wrong there. CANNOT SAY: the design lacks what the step
+needs, or the recording never showed it; this is never an OK. NOT READY: a required fact is missing (named). Exit 0, 1, 3, 4.
+Details and pictures: `check/STEP.txt`, `check/*.png` beside the design (`--out DIR`). LOOK at identity.png.
+Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, list and slowdown: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
+`- Design check STEP: <what you found yourself, with the address>`. A run begun before this step, and a route that converts no figure, are not asked.
+
+## How to fill it in
+Go through the required fields in this order; run the check after each group. An address is `"0x9000"` or a number. A range is `"0x9000-0x90FF"`,
+in a bank `"bank4:0xC000-0xC0FF"`. A value that depends on the moment is an expression over registers (`a`, `hl`, `ixl`),
+`peek(address)` (a byte), `peekw(address)` (two): `"b * 8 + (c & 7)"`, `"8 if a > 3 else 0"`, `"c <= 159"`.
+
+| Required | What it says |
+|---|---|
+| `figures` | a list, one entry for the pictures of one kind and format (below) |
+| `draws` | the places that draw a figure: `at` (address of the first instruction), `x`, `y` in screen dots of the top left corner, `picture` (its address); optional `when` (only then a figure), `place` (where the game keeps the pointer to the picture), `dots`, `lines` (size when the picture is not listed) |
+| `player` | the `kind` of the figure the keys move |
+| `most_figures` | the most figures shown at once |
+| `hooks` | every address the build patches |
+| `sites` | the planned site names |
+| `free`, `tail` | memory the build takes; where the start-up tail goes (below 0xC000). `rom_free`: unused ROM bytes |
+| `rom_ok` | instructions that read the ROM and ROM entries the design handles, addresses or ranges; `[]` when there is none |
+| `proof` | `start` (the picture is complete without figures), `shown` (complete with them), addresses or lists; `buffer` (address, or `"screen"`), `bytes` a line, `lines`, `"rows": "up"` when line 0 is the lowest, `left`, `top` (screen dot of its corner), `draw`: `mask`, `or`, `xor` |
+
+A figure entry: `name`, `kind`, `picture` (address, list of them, or `{"first": , "step": , "count": }`), `width` in bytes, `lines`, `planes`, `colour`
+(`"bright cyan"`: the one fixed colour of the kind). `planes` lists what the bytes hold: `ink` (1 = lit), `dark` (1 = black),
+`mask`. Optional: `by`: `block` (plane after plane, the default), `row`, `byte` (planes take turns); `order`: `down`, `up`, `columns`, `cells`;
+`mask`: `scenery` (a 1 keeps the scenery, the default) or `body` (a 1 is figure); `mask_at` (one mask for all); `mirror`; `bank`; `names`.
+
+| Optional | For the step |
+|---|---|
+| `recordings` (more of them, beside the design), `keys` (`["O P", "SPACE"]`), `in_play` (expression, true in play), `timer` (frames without a key) | keys, find |
+| `unused_behind` `{"0x8123": "a f de"}`: registers and flags the hook may destroy, by the address after it | exits |
+| `picture_memory`, `constant` (ranges that must never change) | constant |
+| `not_pictures` (addresses looked at and found to be none) | neighbours |
+| `edges` `{"area": [first dot, end], "handled": {"x248": "why it is right"}}`; sides: `x248`, `over`, `left`, `hidden` | edges |
+| `changes` `{"0x8123": "what this screen change is"}` | changes |
+| `timing` `{"at", "first_t", "line_t", "new_t", "up"}`: the original's copy, T-states to its first line and for each line; `new_t` the design's | proof, faults |
+| `drawers` `[{"name", "entry", "key": [expressions], "t", "r", "must": [[key values]], "force": [{"b": 2}]}]`: T-states and opcode fetches by formula | rcount |
+| `model`: a Python file beside the design | below |
+| `list` (one entry for each thing in the game's own list of figures): `at` (where the design reads it), `first`, `size`, `count`; `x`, `y` (screen dot, top left) and `when` (it gives a sprite), with ix the entry's address; `near` (8); `kept` `{"x", "y", "width", "lines", "when"}` for a design that keeps a figure until the game writes its place again: the dots each entry writes | list |
+| `hidden` `{"0x8414": "what the design does there", "0x9100-0x91FF": "..", "ink": ".."}`: the places (the instruction that writes the screen; `ink`: ink = paper) that take a shown figure off; `{}` says there is none | hidden |
+| `figure_frames`: frames of each recording the two steps above replay (20000; 0: all) | list, hidden |
+| `loop`: the address every pass of the main loop reaches once; `routines` `{"0x9000": "sound: the engine noise"}` (`drawing`, `sound`, `waiting` or `game`) overrules the step's guess for a routine and all it calls; `in_play` | slowdown |
+
+A game that builds its pictures in a way no field covers brings a `model` file: functions there replace those of `Design` in nexclash/designfile.py
+with the same name (`stops`, `check`, `identities`, `kind_colours`, `own_colour`, `pictures`, `beam`, `in_play`, and `shape(m, picture)` -> (kind, ink, body, dots right, dots down) or None, the figure a draw puts up), and `proof` says `{"model": true}`.
+The required fields stay required.
+
+## The steps
+| Step | Proves | Quick |
+|---|---|---|
+| names | no site name begins another one | yes |
+| sheet | every picture decodes to something: identity.png | yes |
+| paint | a 1-dot paint margin fits the 128 sprites | yes |
+| free | free memory is never read, written or run | yes |
+| rom | every ROM read and entry is declared | yes |
+| constant | pictures, hook sites and tables never change | yes |
+| neighbours | no unlisted picture beside the listed ones, in tables or in `place` | yes |
+| proof | scenery + listed figures = the shown picture, dot for dot | |
+| faults | six faults in the list; the proof sees each | |
+| edges, exits, rcount | figures at the sides; registers behind the hooks; T and R formulas | |
+| changes | pictures of each large screen change, to be looked at | |
+| colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT | |
+| keys | every key and half row from states in play | |
+| list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. A design that takes figures at the draws has no `list`: say so in the notes. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
+| hidden | every place that takes a shown figure off the screen is in `hidden`. A figure drawn again close by moved and is not counted, so a hiding in the very frames of a move goes unseen; an end the recording never reaches is not covered | |
+| find | not a check: unused stretches of memory (only when named) | |
+| slowdown | not a proof: does the original slow down in busy scenes, and where the time goes (drawing, sound, game code, waiting, by routine). Information for the design, never a FAULT, and it stops stage A1 only when `loop` is missing; CANNOT SAY without `loop`, under 200 passes in play, or when the recording never gets busy. Read STEP.txt; `?` marks a guess (nexclash/designstep_slowdown.py says how far to trust the times) | |
+
+A recording proves what it shows and no more. The replay has no slow memory: `designsim.M.slow(clock)` gives a machine with the 48K's waits for a timing question.
+A step of its own: `nexclash/designstep_NAME.py` with `run(d, plant)`; `--steps all` finds it. Self-check: `python -m nexclash.designcheck --selfcheck` (a made-up program).
+
+## Two made-up designs
+Masked sprites in a buffer, copied to the screen in one go:
+
+```json
+{"game": "made-up one", "player": "runner", "most_figures": 5,
+ "figures": [{"name": "runner", "kind": "runner", "picture": {"first": "0x9400", "step": 64, "count": 8}, "width": 2, "lines": 16,
+              "planes": ["ink", "mask"], "colour": "white"},
+             {"name": "guard", "kind": "guard", "picture": ["0x9600", "0x9640"], "width": 2, "lines": 16, "planes": ["ink", "mask"], "colour": "bright cyan"}],
+ "draws": [{"at": "0x8200", "x": "b * 8 + (a & 7)", "y": "c", "picture": "hl", "place": "ix + 5"}],
+ "hooks": ["0x8020", "0x802A"], "sites": ["drawer.entry", "copier"], "free": ["0xB000-0xB1FF"], "tail": "0xB000-0xB07F",
+ "rom_ok": ["0x0038"], "unused_behind": {"0x802D": "a f bc de hl"},
+ "proof": {"start": "0x8010", "shown": "0x802D", "buffer": "0xA000", "bytes": 32, "lines": 128, "top": 64}}
+```
+
+XOR figures drawn straight on the screen, ink and size from a record at IX:
+
+```json
+{"game": "made-up two", "player": "ship", "most_figures": 9,
+ "figures": [{"name": "ship", "kind": "ship", "picture": "0x7000", "width": 1, "lines": 8, "planes": ["ink"], "colour": "yellow"},
+             {"name": "rock", "kind": "rock", "picture": {"first": "0x7008", "step": 32, "count": 4}, "width": 2, "lines": 16, "planes": ["ink"],
+              "order": "columns", "colour": "bright white"}],
+ "draws": [{"at": "0x6100", "when": "peek(ix) != 0", "x": "peek(ix + 1)", "y": "peek(ix + 2)", "picture": "peekw(ix + 3)"}],
+ "hooks": ["0x6100"], "sites": ["plot.entry"], "free": ["0xF000-0xF0FF"], "tail": "0xB800-0xB87F", "rom_ok": [],
+ "proof": {"start": "0x6040", "shown": "0x6080", "buffer": "screen", "bytes": 32, "lines": 192, "draw": "xor"}}
+```
