@@ -63,7 +63,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - Player colour: game ink 0, bright 0: every room writes one attribute with ink 0 into all cells of the view (0xBB93; seen 0x28, 0x38, 0x20, 0x30); he is the one all black person: his light dots and the line round him show the wall's own paper, written by the hook at 0xBB93 when a room's colour changes
   CORRECTED 2026-12-26: was "dark white", is black (screens of the recording: a character keeps its own colour). Outline and margin stay switchable.
 - Player figure: frame 7886, 81,26-91,57: record 0, the one the keys move (0x8342, 0x834A), beside the tree in the garden
-- Figure outline: shape: 1 pixel, up / down / left / right, in the room's paper colour, round Adrian; made round the whole figure, head and body together; the room for it is in every picture, guests have it clear (their colour stands out). NXC option `No figure outlines`, off
+- Figure outline: shape: 1 pixel, up / down / left / right, in the room's paper colour, round Adrian and every guest (2026-12-28; before, the guests' was clear); made round the whole figure, head and body together. NXC option `No figure outlines`, off
 - Mask used: the game's mask, holes between arms and body open as in the original
 - Figure colours: by type: the type number names the person
 - Attribute squares: none: no figure or thing ever colours a cell
@@ -130,7 +130,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 
 ## New features
 - New feature: Every party guest in a colour of his own
-- New feature: Outline round Adrian in the wall's colour (option)
+- New feature: Outline round everybody in the wall's colour (option)
 
 ## Results
 - demonstrated (simulator): the first 20,000 frames: 2,545 passes, 11,974 people, 45,218 things, 5,580 doorways, 3,250,841 figure dots: registers, memory, screen and Layer 2 IDENTICAL after every pass; the original's screen is what the model draws. That build waited 130 T more a pass than this one (10 short passes ended up to 111 T late); this one the same way over the first 5,450 frames (413 passes, none late). Whole recording: owed to the counted check.

@@ -188,9 +188,9 @@ class Patch:
         self.extra_banks = {}
 
     def follow(self):
-        """The entries that show the room's paper: the light dots of a black figure and the line round him."""
+        """The entries that show the room's paper: the light dots of a black figure and the line round everybody."""
         dark = KINDS if self.black else KINDS[:1]
-        return bytes(ENTRY[k, p] for k in dark for p in ('inside', 'line') if p == 'inside' or self.outline)
+        return bytes(ENTRY[k, p] for k in KINDS for p in ('inside', 'line') if (k in dark if p == 'inside' else self.outline))
 
     def palette(self, paper):
         pal = bytearray(range(256))
@@ -1039,7 +1039,7 @@ def _cases(patch, states, few, done):
             b.colour(half, 0x28)                            # not-address: an attribute
         pal = b.pair.b.nx.colours
         cyan = paper_colour(5)
-        want = (BLACK if q.black else BODY[7], cyan if q.black else LIGHT, cyan if q.black else TRANS)
+        want = (BLACK if q.black else BODY[7], cyan if q.black else LIGHT, cyan if q.outline else TRANS)
         if tuple(pal[ENTRY[KINDS[7], p]] for p in PARTS) != want or pal[ENTRY['adrian', 'line']] != (cyan if q.outline else TRANS):
             b.why.append('%s: other colours' % name)
         done(name, b)
@@ -1227,7 +1227,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (people on two Layer 2 pictures, in the game\'s own drawing order)' % GAME)
     ok, patch = build(z80, out, name, say)
-    say('Colours   : %s; light dots bright white, Adrian\'s in the colour of the wall, like the line round him' % ', '.join(
+    say('Colours   : %s; light dots bright white, Adrian\'s in the colour of the wall, like the line round everybody' % ', '.join(
         '%s %s' % (k.replace('_', ' '), NAMES[c]) for k, c in zip(KINDS, BODY)))
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
