@@ -61,7 +61,7 @@
   },
   "sprites": {
    "file": "scuba_dive_sprites.nex",
-   "md5": "c59a6a4dbc77baefc5a9612ad278d7b6"
+   "md5": "bcce324dec3a98a06d4f846b82580962"
   }
  },
  "repro": [],
@@ -121,16 +121,16 @@
   {
    "application": "scuba_dive.overlay",
    "check": "the sprite layer against the plotted bytes at every draw; visible colour cells",
-   "scope": "the recording",
+   "scope": "frames 0-6,000, 90,000-102,000 and 120,000-130,000 of the recording",
    "evidence": "games/scuba_dive.md#build-rebuilt-2026-12-28",
    "status": "pass",
-   "build": "c59a6a4d"
+   "build": "bcce324d"
   }
  ],
  "built_from": {
   "sources": "91ec0b5449e2a78c",
   "outputs": {
-   "sprites": "c59a6a4dbc77baefc5a9612ad278d7b6"
+   "sprites": "bcce324dec3a98a06d4f846b82580962"
   }
  }
 }

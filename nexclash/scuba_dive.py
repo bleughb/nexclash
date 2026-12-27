@@ -589,8 +589,19 @@ class Rig:
         for n in sorted(self.figs, key=lambda i: self.places[i][0]):
             _o, pic, x, y, row = self.figs[n]
             left, top, img = art.box[pic[0], pic[1]]
-            paste(out, x + left, y + top, img, row)
+            paste(out, x + left, y + top, edged(img, x + left, y + top), row)
         return out
+
+
+def edged(img, x, y):
+    """A picture at x, y as it must show: a dot of its margin shows only beside (up, down, left or right) a dot of its body
+    that is itself in the play area."""
+    np = _np()
+    h, w = img.shape
+    view = (np.arange(w) + x >= 0) & (np.arange(w) + x < VIEW) & ((np.arange(h) + y >= 0) & (np.arange(h) + y < VIEW))[:, None]
+    body = np.pad((img > 0) & (img != OUTLINE) & view, 1)
+    beside_ = body[:-2, 1:-1] | body[2:, 1:-1] | body[1:-1, :-2] | body[1:-1, 2:]
+    return np.where((img == OUTLINE) & ~beside_, 0, img)
 
 
 def paste(out, x, y, img, row):
@@ -746,6 +757,7 @@ def event(rig, pc, get, R, c, ex, kind, speed=None, art=None):
 
 
 VC_EVERY = 25                   # not-address: frames between visible colour cell checks
+BARE_FRAMES = 2500              # not-address: frames of the broken build that must leave colour cells bare
 
 
 class Checker:
@@ -953,9 +965,13 @@ def unit_tests(patch, states, neg=None, art=None):
     small, diver = next(p for p in art.pics if p[10] <= 2), next(p for p in art.pics if p[0] == 'diver')
     for pic in (big[0], small, diver):
         rig = Rig(patch, use['plot'][2])
-        for x in (-60, -57, -33, -9, -1, 0, 131, 170, 185, 191, 193, 230, 700, -700):
-            for y in (-40, -17, -3, 100, 170, 189, 193, 400):
+        for x in (-60, -57, -33, -9, -1, 0, 131, 170, 185, 191, 192, 193, 230, 700, -700):
+            for y in (-40, -17, -3, 100, 170, 189, 192, 193, 400):
                 count('edge', _put(rig, art, site(pic), pic, x, y, FREE_RECORDS))
+    wide = max(art.pics, key=lambda p: (p[9], p[0] == 'shark'))       # the widest: every place across both edges
+    rig = Rig(patch, use['plot'][2])
+    for x in (*range(-56, 2), *range(140, 196)):
+        count('edge', _put(rig, art, site(wide), wide, x, 100, FREE_RECORDS))
     rig = Rig(patch, use['plot'][2])
     for i, pic in enumerate((small, big[0], small, big[-1], diver, big[3])):
         count('order', _put(rig, art, site(pic), pic, 60 + i, 60 + i, FREE_RECORDS + 32 * i, 1 + i))
@@ -971,7 +987,8 @@ NEGATIVES = (('plot shows nothing', dict(poke={'neg_plot': NOP3})), ('diver show
              ('octopus shows nothing', dict(poke={'neg_octo': NOP3})), ('scene leaves the sprites', dict(poke={'neg_scene': NOP3})),
              ('R not kept', dict(poke={'R': None})), ('the record\'s colour not used', dict(poke={('neg_colour', 1): b'\x07'})),
              ('back figures in front', dict(poke={('neg_depth', 3): b'\x41'})), ('the gaps filled', dict(fault='gaps filled')),
-             ('no outline', dict(fault='no outline')))
+             ('no outline', dict(fault='no outline')),
+             ('margin dots left at the edges', dict(poke={('trim', 0): b'\xc9'})))
 
 
 def applied(patch, z80):
@@ -1020,6 +1037,12 @@ def _verify_rec(patch, z80, r, quick, say, first):
             bad = sorted(k for k in unit_tests(q, states, art=patch.art) if k.endswith('FAIL!'))
             outcome[n] = bool(bad)
             say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0] if bad else 'MISSED'))
+        # the cells the game colours for a figure stay in memory (it reads them back); nothing of that colour may show
+        q = applied(Patch(prof=patch.prof, poke={'neg_plot': NOP3}), z80)
+        n = "a figure's colour left showing on the cells"
+        cells = verify(q, r, stop=BARE_FRAMES, art=patch.art)[0]['visible colour cells holding a figure colour']
+        outcome[n] = cells > 0
+        say('Negative  : %s -> %s' % (n, 'caught (%d cells)' % cells if cells else 'MISSED'))
         runchecks.negatives(runchecks.RUN, outcome)
         missed = [n for n, ok in outcome.items() if not ok]
         if missed:

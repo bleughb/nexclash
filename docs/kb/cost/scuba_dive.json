@@ -54,6 +54,11 @@
   {
    "n": 1,
    "stage": "B2",
+   "stop": "look: look fault, item e"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
    "stop": "notes figure lines"
   }
  ]

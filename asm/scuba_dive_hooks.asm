@@ -42,6 +42,18 @@ NBIG    EQU 9           ; not-address: entries of 8 sprites
 NSMALL  EQU 10          ; not-address: entries of 4 sprites
 OCTO_AT EQU SITE_LOCAL_SCENE_ENTRY-5    ; word: the octopus's screen address, two columns to its left
 BOAT_DECK EQU SITE_LOCAL_BOAT_END-101   ; two bytes of the boat picture that differ with the divers on its deck
+TBUF    EQU 0x1D00      ; one tile (128 bytes), being trimmed
+T_LOX   EQU 0x1D80      ; the box's first and last dot in the play area, across (two bytes) and down (two bytes)
+T_HIX   EQU 0x1D81
+T_LOY   EQU 0x1D82
+T_HIY   EQU 0x1D83
+T_WMAX  EQU 0x1D84      ; the box's last dot across, down
+T_HMAX  EQU 0x1D85
+T_BASE  EQU 0x1D86      ; 2: the picture's tiles (slot 1)
+T_OX    EQU 0x1D88      ; the tile's first dot in the box, across, down (two bytes)
+T_OY    EQU 0x1D89
+T_TILE  EQU 0x1D8A      ; its number
+T_DIRTY EQU 0x1D8B      ; a dot of it was taken off
 E_DIVER EQU ENTS + 8 * (NBIG + NSMALL)
 E_OCTO  EQU E_DIVER + 8
 NENT    EQU NBIG + NSMALL + 2
@@ -50,6 +62,7 @@ RIGHT   EQU 224         ; not-address: MARGIN + 192: past the play area
 V_SPD   EQU 0x1F40      ; the caller's speed
 V_DROP  EQU 0x1F41      ; figures left out: no free entry
 V_MISS  EQU 0x1F42      ; figures left out: a picture the build does not hold
+OUTLINE EQU 3           ; not-address: the margin's palette entry
 V_X     EQU 0x1F44      ; 2: the picture's corner (sprite coordinates)
 V_Y     EQU 0x1F46      ; 2
 V_ROW   EQU 0x1F48      ; palette row x 16
@@ -584,7 +597,9 @@ show:   ld hl,(V_OWN)
         cp 0xFF
         jr z,.own
         ld (V_ROW),a
-.own:   ld a,(iy+4)
+.own:
+        call trim
+        ld a,(iy+4)
         ld (V_SPR),a
         xor a
         ld (V_SEEN),a
@@ -649,6 +664,305 @@ show:   ld hl,(V_OWN)
         sbc a,a
         ld d,a
         add hl,de
+        ret
+
+; trim: a dot of the margin on an edge of the play area shows only beside a body dot that shows (up, down, left or right).
+; V_X, V_Y = the box; V_ACROSS, V_LEFT = tiles across, tiles. A tile with such a dot is sent again without it, and the
+; entry's patterns are marked stale, so the picture is loaded again at the next draw.
+trim:   ld a,(V_ACROSS)
+        ld b,a
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        dec a
+        ld (T_WMAX),a
+        ld c,a
+        ld a,(V_LEFT)
+        ld e,0
+.d:     inc e
+        sub b
+        jr nz,.d
+        ld a,e
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        dec a
+        ld (T_HMAX),a
+        ld hl,(V_X)
+        call span
+        ret c
+        ld (T_LOX),de
+        ld a,(T_HMAX)
+        ld c,a
+        ld hl,(V_Y)
+        call span
+        ret c
+        ld (T_LOY),de
+        ld hl,(T_LOX)           ; L = first, H = last
+        ld a,l
+        or a
+        jr nz,.work
+        ld a,(T_WMAX)
+        cp h
+        jr nz,.work
+        ld hl,(T_LOY)
+        ld a,l
+        or a
+        jr nz,.work
+        ld a,(T_HMAX)
+        cp h
+        ret z                   ; all of the box is in the play area
+.work:  ld hl,(V_PIC)
+        ld a,(hl)
+        nextreg HW_NR_MMU0+1,a  ; slot 1
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (T_BASE),de
+        xor a
+        ld (T_TILE),a
+        ld (T_OX),a
+        ld (T_OY),a
+.tile:  call one_tile
+        ld hl,T_TILE
+        inc (hl)
+        ld a,(V_LEFT)
+        cp (hl)
+        jr z,.end
+        ld a,(T_OX)
+        add a,16
+        ld (T_OX),a
+        ld b,a
+        ld a,(T_WMAX)
+        cp b
+        jr nc,.tile
+        xor a
+        ld (T_OX),a
+        ld a,(T_OY)
+        add a,16
+        ld (T_OY),a
+        jr .tile
+.end:   nextreg HW_NR_MMU0+1,ROMPG
+        ret
+
+; span: HL = a box's first dot (sprite coordinates), C = its last dot -> E, D = the first and last of its dots in the
+; play area; carry: none
+span:   ex de,hl
+        ld hl,MARGIN
+        or a
+        sbc hl,de               ; (signed: a box may start left of or above the sprite plane's first dot)
+        ld b,0
+        jp m,.hi
+        ld a,h
+        or a
+        jr nz,.none
+        ld b,l
+.hi:    ld hl,RIGHT-1
+        or a
+        sbc hl,de
+        jp m,.none
+        ld a,h
+        or a
+        jr nz,.all
+        ld a,l
+        cp c
+        jr c,.set
+.all:   ld a,c
+.set:   cp b
+        ret c
+        ld e,b
+        ld d,a
+        ret
+.none:  scf
+        ret
+
+; one_tile: the edge lines through tile T_TILE; sent again when a dot of it was taken off
+one_tile:
+        xor a
+        ld (T_DIRTY),a
+        ld a,(T_TILE)           ; its bytes into TBUF
+        ld d,a
+        ld e,128
+        mul d,e
+        ld hl,(T_BASE)
+        add hl,de
+        ld de,TBUF
+        ld bc,128
+        ldir
+        ld a,(T_LOX)
+        or a
+        call nz,column
+        ld a,(T_WMAX)
+        ld b,a
+        ld a,(T_HIX)
+        cp b
+        call nz,column
+        ld a,(T_LOY)
+        or a
+        call nz,row
+        ld a,(T_HMAX)
+        ld b,a
+        ld a,(T_HIY)
+        cp b
+        call nz,row
+        ld a,(T_DIRTY)
+        or a
+        ret z
+        ld a,(T_TILE)
+        add a,(iy+4)            ; its sprite and pattern: off while the pattern changes
+        nextreg 0x34,a
+        nextreg 0x38,0
+        rrca
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld hl,TBUF
+        ld bc,0x805B            ; not-address: 128 bytes to the sprite pattern port
+        otir
+        ld (iy+2),0             ; the patterns are no longer the picture's: load it again next time
+        ld (iy+3),0
+        ret
+; column: A = the box column on a left or right edge -> its 16 dots in this tile
+column: ld d,a
+        and 0xF0
+        ld b,a
+        ld a,(T_OX)
+        cp b
+        ret nz
+        ld a,(T_OY)
+        ld e,a
+        ld b,16
+.n:     call dot
+        inc e
+        djnz .n
+        ret
+; row: the same for a box row on the top or bottom edge
+row:    ld e,a
+        and 0xF0
+        ld b,a
+        ld a,(T_OY)
+        cp b
+        ret nz
+        ld a,(T_OX)
+        ld d,a
+        ld b,16
+.n:     call dot
+        inc d
+        djnz .n
+        ret
+; dot: D, E = a box dot on an edge: a margin dot that shows with no body dot beside it that shows is taken off. BC, DE kept.
+dot:    call inview
+        ret c
+        call pixel
+        cp OUTLINE
+        ret nz
+        dec d
+        call body
+        inc d
+        ret c
+        inc d
+        call body
+        dec d
+        ret c
+        dec e
+        call body
+        inc e
+        ret c
+        inc e
+        call body
+        dec e
+        ret c
+        push de
+        call pixel              ; HL = its byte in the picture
+        ld a,l
+        and 0x7F
+        ld l,a
+        ld h,high TBUF
+        ld a,0x0F
+        bit 0,d
+        jr z,.and               ; an even dot is the high half
+        ld a,0xF0
+.and:   and (hl)
+        ld (hl),a
+        ld a,1
+        ld (T_DIRTY),a
+        pop de
+        ret
+; body: D, E = a box dot -> carry: it shows and is of the figure's body (neither see-through nor margin)
+body:   call inview
+        jr c,.no
+        call pixel
+        or a
+        ret z
+        cp OUTLINE
+        jr z,.no
+        scf
+        ret
+.no:    or a
+        ret
+; inview: carry: the box dot D, E is outside the play area or the box
+inview: ld hl,(T_LOX)
+        ld a,d
+        cp l
+        ret c
+        ld a,h
+        cp d
+        ret c
+        ld hl,(T_LOY)
+        ld a,e
+        cp l
+        ret c
+        ld a,h
+        cp e
+        ret
+; pixel: D, E = a box dot -> A = its palette entry, HL = its byte. BC, DE kept.
+pixel:  push bc
+        push de
+        ld a,e
+        swapnib
+        and 0x0F                ; its tile row
+        ld b,a
+        ld a,(V_ACROSS)
+        ld c,a
+        ld a,d
+        swapnib
+        and 0x0F
+        inc b
+        jr .add
+.mul:   add a,c
+.add:   djnz .mul               ; A = the tile
+        ld h,a
+        ld a,e
+        and 0x0F
+        ld l,a                  ; A x 128 + row x 8 + dot / 2
+        ld a,d
+        and 0x0F
+        srl a
+        ld c,a
+        ld a,l
+        add a,a
+        add a,a
+        add a,a
+        or c
+        ld l,a
+        ld c,h
+        ld b,128
+        ld d,b
+        ld e,c
+        mul d,e
+        ld a,l
+        add de,a
+        ld hl,(T_BASE)
+        add hl,de
+        pop de
+        ld a,(hl)
+        bit 0,d
+        jr nz,.low
+        swapnib
+.low:   and 0x0F
+        pop bc
         ret
 
 ; upload: the tiles of the PICS record HL into the entry's patterns
