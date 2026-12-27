@@ -237,14 +237,14 @@ class Patch:
                 expand[256 * k + v] = (0xF0 if two & 2 else 0) | (0x0F if two & 1 else 0)
         self.code, self.expand = code, bytes(expand)
         regs = y['ROM_ORG'] + len(self.rom_code)
-        self.slot1, self.altrom = (ALT_PAGE, regs), (y['ROM_ORG'], regs + 20)
+        self.slot1, self.altrom, self.sinclair_rom = (ALT_PAGE, regs), (y['ROM_ORG'], regs + 20), True
         rom = rom48()
         if regs + 20 > ROOM_END or any(b != 0xFF for b in rom[y['ROM_ORG']:regs + 20]):
             raise ValueError('the hooks\' range is not free (0xFF) in the 48K ROM')
         page = bytearray(rom[PAGE:RAM])
         page[y['ROM_ORG'] - PAGE:regs - PAGE] = self.rom_code
         self.page = bytes(page)
-        self.sites = [(a, T.expected(n)[:3], (b'\x21' if a in unhook and 0 else b'\xcd') + y[e].to_bytes(2, 'little'))
+        self.sites = [(a, T.expected(n)[:3], b'\xcd' + y[e].to_bytes(2, 'little'))
                       for a, n, e in HOOKS if a not in unhook]
         self.sites += [(a, b'\x28', b'\x18') for a in SKIPS if a not in unhook]          # JR Z,e -> JR e
         self.extra_banks, self.pages, self.art = {}, {}, None
@@ -289,7 +289,7 @@ class Patch:
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
 
 COLOURS = 'docs/profiles/saboteur_colours.json'         # a painted colour map; none yet: the colours above
-TILE_BANKS, TILES = 6, 696                              # not-address: banks of tiles from LIB_PAGE on; tiles in them
+TILE_BANKS, TILES = 5, 538                              # not-address: banks of tiles from LIB_PAGE on; tiles in them
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'roles': dict(banks=tuple(LIB_PAGE // 2 + i for i in range(TILE_BANKS)), count=TILES, body=BODY, inside=INSIDE, outline=OUTLINE),
             'note': 'key = KIND:picture:line,byte of the picture\'s box as drawn (its margin included); eight values 1-15, 0 = the default; '
@@ -633,7 +633,10 @@ class Checker:
         # A and F behind the compositor are dead (LD HL,n, then LD A / XOR A at both places): with the last cell of the area drawn A
         # holds its colour, which a figure's ink changed in the original
         last = pc in (CALL1, CALL2) and mem[S('local.map.dirty') + CELLS - 1]
-        diff = [i for i in CMP if ro[i] != rp[i] and not (last and i < 2)]
+        # IX is its mirror's scratch, loaded again before each use: a turned figure wholly on cells that hide it leaves it alone
+        at = S('local.map.bg')
+        hid = pc == CALL2 and any(mem[MAPS[0] + i] != NONE == mem[at + i] for i in range(CELLS))
+        diff = [i for i in CMP if ro[i] != rp[i] and not (last and i < 2) and not (hid and i in (8, 9))]
         if diff:
             self.fail('registers differ', (name, tuple(diff), [ro[i] for i in diff], [rp[i] for i in diff]))
         d = om != pm
@@ -910,7 +913,7 @@ def auto(a, z80, name, out, say):
             for n, p in negative_patches(z80):
                 bad = sorted(k for k in unit_tests(p, states, enough=3) if k.endswith('!'))
                 outcomes[n] = bool(bad)
-                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-7] if bad else 'MISSED'))
+                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-6] if bad else 'MISSED'))
             runchecks.negatives(runchecks.RUN, outcomes)
             say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
             ok = ok and all(outcomes.values())

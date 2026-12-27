@@ -1,10 +1,10 @@
 # saboteur (48K, ninja infiltrates a warehouse, platform action)
 
 ## Next session
-Stage: A0 done, survey and open calls recorded. Inputs: saboteur.z80 (md5 6008d76f9205), saboteur.rzx (md5 8b9a55a53e0245b96705c4bd17451aab, 19589 frames analysed), aim.rzx (machine). A1: design written (cell-map compositor, figures from maps). B1: hooks + engine (nexclash/saboteur.py). Start with: stage B2.
+Stage: B2 rebuilt on 2026-12-27 to the painting contract (no counted check used). Inputs: saboteur.z80 (md5 6008d76f92a0b16d682ad1076fdf8050), saboteur.rzx (md5 8b9a55a53e0245b96705c4bd17451aab, 44,396 frames, a whole mission), aim.rzx (machine). Start with: the whole verify, looppace, precheck --verify, emulator pictures, then the B2 check.
 
 ## Snapshot and start (0b)
-48K, PC 982 (ROM beeper wait, loader snapshot, BASIC running), IM 1, DI, SP 25167, border 1, RAMTOP 25200; BASIC USR target 63975 (0xF9E7). Plain .nex boot: tail at 0x5B00, simulated boot OK.
+48K, PC 982 (ROM beeper wait, loader snapshot, BASIC running), IM 1, DI, SP 25167, border 1, RAMTOP 25200; BASIC USR target 63975 (0xF9E7). The snapshot stands inside the ROM's BEEPER, which NextZXOS's own ROM continues elsewhere: every build brings Sinclair's ROM (record: plain_rom).
 
 ## Suitability and coverage (stage 0)
 - Moving figures: likely (pixels redrawn through 75% of 391 s). Clash NONE (0.2% of frames; survey warning only). GATE: CHECK - 4 CALL sites to the plotter at 44753 (0xAED1) never reached.
@@ -27,12 +27,32 @@ Stage: A0 done, survey and open calls recorded. Inputs: saboteur.z80 (md5 6008d7
 - inferred: the hidden picture is the set of cell maps, not a pixel buffer; the lesson lesson.grid-blocks-no-plot-hooks fits (no plot hooks, figures looked up from the maps).
 - unknown: which layer holds thrown weapons and other effects; whether game logic reads the figure maps for collisions (0xA4A9 reads 0x6590 and 0x6F86 per cell: a reader to classify in B1).
 
-## Build (B1)
-- observed: the three figure layers' "empty cell" JR Z (0xB1A8, 0xB203, 0xB236) become JR: the compositor writes scenery only (memory equal to the original run with the three maps all 0xFF, checked at every hooked call).
-- observed: both CALLs of the compositor (0xB74B, 0xBA41; `refs 0xB148`: no other caller) become CALL e_comp (alt ROM 0x386E): the compositor, then each 2 x 2 cell block of the maps 0x698C, 0x6B8A, 0x6D88 that holds a figure is one 16 x 16 4-bit sprite (graphics 0xE700 / 0xF0F0 / 0xE700, (data, mask) pairs, mirrored through 0x72BA when the layer's flag 0x7239 / 0x71CD / 0x7347 is set), sprite order = layer order; patterns first, then all 128 attributes in one run; two banks of 64 patterns alternate through NextReg 0x7F.
-- colours (provisional, one per figure type): player white 0xFF, 4x3 figure yellow 0xFC, enemy magenta 0xE3; black where the mask clears a pixel.
-- not covered: the player-ink codes 200-243 no longer colour the cell (the sprite has its own colour); foreground layer 0x6F86 is drawn on the ULA under the sprites (figures behind it now show over it); the 64-sprite bank cap (more blocks are left out); R is not kept (no LD A,R in the game).
-- tail: below the snapshot's stack (auto), printer buffer kept (NEXLOAD).
+## Build (rebuilt 2026-12-27)
+- The B1 build of 2026-12-20 was given up: it made sprites from the maps' 2 x 2 blocks at run time (nothing to paint, no room for an outline), showed the player over the foreground, and turned the picture round when the flag is NOT 0, while the game's mirror (0xB2E8) turns it when the flag IS 0. Its checks compared the sprites with a model holding the same mistake.
+- Pictures: 14 of the ninja (13 at 0xD3DE, 42 bytes apart, the standing one 0xD486 in two looks: 0xBC7E changes three of its cells now and then), 15 of the guard (the same through the cell table 0xA787, and dead at 0xA0B5), 5 of the dog (0x71F2, 12 bytes apart; dead at 0x9C9C), 20 thrown cells (codes 200-219). Cut at build time into 538 4-bit tiles, both ways round, in pages of the .nex; 54 pictures; the game's code and tables hold no other address for the three pointers (searched 0x5B00-0xFFFF).
+- Places: ninja 0x9C42 (picture 0x7186), dog 0x71CB (0x9D3C), guard 0x71C3 (0xA70F), three thrown things of 7 bytes at 0xA39F. The ninja's pair is kept at the end of his stamp (0xB922): the room 0x7C9C changes it between stamp and compositor.
+- Room: description pointer 0x7184 (its first word: the room's own code; exits at +4 and +6), room change 0xB66A, drawn by 0x7348 on into the background map 0x6590.
+- Hooks: 0xB74B (room change: sprites off, compositor), 0xBA41 (each pass: compositor, figures), 0xB922, 0xBC13 and 0xBFE6 (menu, last page: sprites off), 0xBEDA (the end's text), and the three figure layers' JR Z -> JR. Entries: 117 bytes in the ROM's free range 0x386E (alt ROM image); the rest in a page of its own at slot 0 with its own stack, tile pages at slot 1. The game's RAM holds nothing else.
+- Interrupts are off at every pass of the recording (8,281) and at every room change; only the menu's clear is reached with them on: one that comes in those 30 instructions is answered with EI / RET.
+- What is in front: the foreground map 0x6F86 cuts every figure cell by cell with its own mask; where the background's code is 0xFF the original leaves the ninja's layer out, and so does the build; on a room's first pass the original leaves dog and guard out (operand 0xB1FA), and so does the build. The end's two lines of text cut the figures as in the original.
+- Tiles go to the half of the pattern memory that is not on show; the 64 sprites change in one run, below the play area when the time allows. At most 26 at once in the recording, 41 possible.
+- Time: a figure's cell takes 2,030 to 3,053 T of the compositor (measured cell by cell); each picture's list holds its sum, and what the hook does not use is waited out on the video line: 1.005 of the original's time over the recording, 1.023 in the slowest pass at the slower core's memory speed.
+- The guard's shot (0xA4BE: a line XORed on the screen) stays on the ULA; it is behind the sprites where it touches one.
+
+## Look
+- Player colour: game ink 0, bright 0: black: 99.5% of 10,710 of the ninja's cells hold ink 0, the rest ink 1 (every ninth pass of the recording); the ink is the walls', and it is black in every room
+- Figure colours: fixed: ninja, guard and dog black (the guard's and the dog's cells: ink 0 in all of 2,920); lines and outline dark white for the ninja, yellow for guard and dog (the paper of most walls, 9,014 of 13,630 cells); thrown things white, cyan or red by their code as in the compositor (0xB1AB-0xB1D2), black lines. On light walls the original makes the white ones blue; one colour stands here
+- Figure outline: mask: 1 pixel; the drawing's own edge (in the original the wall's paper), and above, below, left and right of the body wherever the drawing stops without one. It is needed: a black ninja cannot be made out on blue walls and black ground. NXC option `No figure outlines`, off
+- See-through effect: no: mask and ink; solid. Gaps the drawing leaves open show the scenery
+- Attribute squares: none left: only thrown things coloured cells in the original, here nothing does
+- Paint names: ninja, guard, dog, thrown_white, thrown_cyan, thrown_red, a palette row each: body 1, inside 2, outline 3, entries 4-15 free (12). Pixels: KIND:picture:line,byte; the turned picture follows
+- Visible colour cells: method: each cell a figure stands in, its dots or colour in the screen memory: build 0, original 16,909 of 17,112 (one pass in eight)
+
+## Pace
+- Pace start: 86-100:P; 138-152:S; 209-223:8
+- Pace keys: 8,0
+- Pace pass: B148
+- The main loop has no HALT: it runs as fast as the compositor lets it; the hook's time above is its pace (at least 0.995 worked out).
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0xB148: screen copier. Evidence: 0xB29C LD (DE),A
@@ -45,10 +65,15 @@ Stage: A0 done, survey and open calls recorded. Inputs: saboteur.z80 (md5 6008d7
   4x3-cell figure into map 0x6B8A.
 - Routine 0xAED1: character printer. Evidence: 0xAEE3 LD (DE),A
   Text, timer and HUD; stays on the ULA.
-- Chosen: none: knowledge.py lists 0 eligible cards; the game has no figure plotter, figures are cell codes in layer maps drawn by one compositor (lesson.grid-blocks-no-plot-hooks). Plan: B1 hooks the compositor's layer passes for 0x698C, 0x6B8A, 0x6D88 so figure cells are not drawn into the ULA, and builds each figure's sprites (16x16, 8-pixel grid) from its map block and frame pointer (0x7186 player, 0xA70F enemy, 0x9D3C 4x3 figure) once per update after the compositor.
+- Chosen: none: knowledge.py lists 0 eligible cards; the game has no figure plotter, figures are cell codes in layer maps drawn by one compositor (lesson.grid-blocks-no-plot-hooks). The compositor leaves the figure layers out; the figures are ready-made pictures looked up by the address of each picture.
 - Rejected: patch.xor-overlay-keep-ula (no XOR: masked AND/OR cell composition 0xB1EB/0xB1F2). Rejected: patch.scratch-redirect (no plotter call to redirect; the target is a cell map).
-- Blitter evaluation: not used because the per-update transfers are small (a figure is at most 12 sprites of 16x16; pattern uploads only when an animation frame changes) and the compositor's own cell loop is the game's pace; DDMA (core 3.03.00) has no per-pixel blit to do here; the CPU path is the no-blitter fallback (docs/DDMA.md).
-- Defaults: 1 every figure in the three figure maps a sprite; 2 scenery, HUD, score and text stay on the ULA; 3 depth follows the map order (0x698C under 0x6B8A under 0x6D88); 4 colour from the cell attributes the compositor writes; 5 sprites off on the title, pause and message screens.
+- Blitter evaluation: not used: a pass uploads at most 41 tiles of 128 bytes by OUTINB inside the time given back; nothing larger is moved.
+- Defaults: 1 every figure in the three figure maps a sprite; 2 scenery, HUD, score and text stay on the ULA; 3 depth follows the map order, the foreground in front; 4 one fixed colour a kind; 5 sprites off on the title, menu and last page.
+- Default 1: met: ninja, guard, dog and thrown things; a pass with a figure in the maps and no sprite is counted and fails the verify: 0.
+- Default 2: met: the play area's memory is the bare scenery, all other memory the original's at every hook.
+- Default 3: met: ninja, thrown things, dog, guard, then the foreground's mask, dot for dot against the original's own screen.
+- Default 4: met: see Look.
+- Default 5: met: room change, menu and last page switch the sprites off; at the frames' ends no figure stands where the original no longer shows it.
 - Design asks: effects, see-through
 - Approved: not yet (stage 0)
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
@@ -57,10 +82,14 @@ Stage: A0 done, survey and open calls recorded. Inputs: saboteur.z80 (md5 6008d7
 - [none: nothing failed at this stage] failed: none
 - [card lesson.grid-blocks-no-plot-hooks] worked: the survey called 0xB148 a buffer copier; dis showed a cell compositor over five 510-byte layer maps and `scan --writers` on 0x6590-0x7183 found the figure writers (0xB914, 0xA738, 0x9D4A) in under 20 calls.
 - [none: nothing new worked beyond the runner's standard path] worked: none
-- [tool] failed: B1 first hook wrote each sprite's pattern then its attributes; hooklib.NextModel counts "upload into a shown pattern" per 256-byte slot, so the second 4-bit half of a slot whose first half was just shown was flagged (all 25 unit cases). Fixed: every pattern of the update first, then all attributes in one run (also lesson.back-buffer-copy-and-sprite-commit-timing). Cost 1 run; warning sign: 4-bit patterns share a slot two by two.
+- [local: replaced by the double half of 64 patterns] failed: B1 first hook wrote each sprite's pattern then its attributes; hooklib.NextModel counts "upload into a shown pattern" per 256-byte slot, so the second 4-bit half of a slot whose first half was just shown was flagged (all 25 unit cases). Fixed: every pattern of the update first, then all attributes in one run (also lesson.back-buffer-copy-and-sprite-commit-timing). Cost 1 run; warning sign: 4-bit patterns share a slot two by two.
 - [local: sites table rule for live data maps] failed: map and flag sites as kind data with a 00 mask fail `selftest --rules` (4 compared bytes a site); fixed as kind value, each proven by a code site that loads it (local.compose.maps, local.compose.map3, local.mirror.swap2/3). Cost 1 rules run.
 - [local: sjasmplus scope trap for negative labels] failed: neg_* labels inside routines ended the local-label scope (ENGINE_TEMPLATES 7); renamed the locals after them to global names. Cost 1 assemble.
 - [card lesson.grid-blocks-no-plot-hooks] worked: B1 hooks no plotter; sprites are looked up from the three figure maps after the compositor, verified against the original run with those maps emptied (registers, memory, sprites) at 339 calls of 2,000 frames, 7 of 7 negative controls caught.
+
+- [local: an old check that shared the engine's mistake] failed: B1 turned the pictures the wrong way round and passed 7 of 7 planted faults, because model and hook read the mirror flag alike. The new verify lays the model's figures on the bare scenery and wants the original's own screen; that found the mirror's sense, the hidden layer (background 0xFF), the first pass without dog and guard, and the standing picture's second look within four short runs.
+- [kb lesson.fast-draw-must-pad-to-original-time] worked: leaving the figures out makes the compositor faster by 2,030 to 3,053 T a cell (13 cells for the standing ninja); each picture's list holds the time its cells took and the hook waits for the rest.
+- [local: buffers behind the hook page's end] failed: the copy of the foreground map ran 126 bytes past the page at slot 0 into slot 1, where the ROM swallows writes. The page check of the model found it; an ASSERT holds it now.
 
 ## Friction
 - reuse: [none: no reusable gap seen]
@@ -79,3 +108,4 @@ Stage: A0 done, survey and open calls recorded. Inputs: saboteur.z80 (md5 6008d7
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 stage A1 (design: cell-map compositor, figure maps, no eligible card).
 - 2026-12-20 stage B1 (hooks, engine, both .nex boot; auto --quick 2000 PASSED).
+- 2026-12-27 rebuilt on the current rules: ready-made paintable pictures, foreground cut, outline as data, time given back; 16 planted faults.
