@@ -114,7 +114,7 @@ Stage: B1 built, the short uncounted checks pass; next: the whole recording (eng
 - Design asks: effects, outlines, colour differs, items
 - Joystick: none: the game reads Kempston itself (menu 1)
 - Pace start: 100-130:2; 200-230:0; 400-459:8; 460-609:7
-- Pace keys: K:R, K:L, K:U, K:D
+- Pace keys: K:RIGHT, K:LEFT, K:UP, K:DOWN
 - Pace pass: 0xAA18
 - Standing answers used: defaults of 2026-12-19
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
