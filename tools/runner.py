@@ -5619,6 +5619,10 @@ def _early_static(ctx):
     def site_names(_):
         return _b1_files(ctx) if _exists(ctx, 'docs/sites/%s.json' % slug) else None    # no table: the build step says so
 
+    def spans(c):
+        why = _hook_spans(c)                    # no build yet, or a snapshot it cannot read: B1's own step says so
+        return why if (why or '').startswith('a hook displaces') else None
+
     def start_line(c):
         return None if _bulk(c) is None or _start_given(c) else 'the notes need `- Pace start: <keys>`: the keys that start a game from the title (docs/BULK.md)'
     return [('Blitter line', _b2_notes, 'WARN', NOT_BY_CHECK), ('pace start line', start_line, 'WARN', NOT_BY_CHECK)] * b2_ + [
@@ -5630,7 +5634,7 @@ def _early_static(ctx):
         ('open calls', _open_disposed, 'WARN', NOT_BY_CHECK),
         ('IM 2 vector', lambda c: _im2_vector(c, reports=False), 'FAIL', NOT_BY_CHECK),
         ('colour rule', colour_rule, 'FAIL', 'the upload check refuses it'),
-        ('hook spans', _hook_spans, 'FAIL', NOT_BY_CHECK), ('own bytes lines', own_bytes, 'FAIL', NOT_BY_CHECK), ('look moment lines', moments, 'WARN', NOT_BY_CHECK),
+        ('hook spans', spans, 'FAIL', NOT_BY_CHECK), ('own bytes lines', own_bytes, 'FAIL', NOT_BY_CHECK), ('look moment lines', moments, 'WARN', NOT_BY_CHECK),
         ('paintable engine', paint, 'FAIL', 'the upload check refuses it'),
         ('visible colour', visible, 'WARN', 'B3\'s stamp refuses it'),
         ('notes figure lines', notes_figure_lines, 'FAIL', NOT_BY_CHECK),
