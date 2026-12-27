@@ -37,6 +37,8 @@ Moving figures: likely (pixel memory redrawn through 99% of 300 s, 4+ frames a s
 - Design asks: effects, see-through, outlines, unconvertible
 - Blitter evaluation: not used because figures become hardware sprites over an unchanged ULA, so no figure bytes are copied; the only bulk copies are the scene drawer 0x9C56 (per-cell tile lookups, 4608 bytes a call, 45 calls in 15000 frames) and the clear 0xDA39, both kept as the original because faster scene draws would change game speed (an NXC option at most). No DMA job, so no core 3.03.00 DDMA gating; the no-blitter build is this design (docs/DDMA.md).
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-27, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 61, (67, 48): look there); h not judged: the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 321 (build frame 310) at (67, 59)); 4 moments, pace 1.01 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-27, B2 passed on the agent-judged look (4 moments, pace 1.01 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (rebuilt 2026-12-28)
 - The first B2 build (2026-12-22) was given up: it made each figure's shape at run time (nothing to paint, no room for an outline), its fill closed the gaps between the legs, its colour came from the screen's cells, and the figure drawn last came to the front, so two that touch changed places.
