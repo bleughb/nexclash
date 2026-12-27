@@ -58,7 +58,7 @@ V_TGT     EQU ST + 0x1C0                        ; 2 bytes: the pace window's tar
 HLIB_V_PACE EQU ST + 0x1D0                      ; 26 bytes: the shared pace library's state, zero at start
 HLIB_PACE_NL EQU 311                            ; not-address: lines a frame, 128K timing
 KIDX      EQU ST + 0x200                        ; low byte of a record's offset -> its number, 0xFF none
-BIDX      EQU ST + 0x300                        ; ball image's offset -> V_BI
+BIDX      EQU ST + 0x300                        ; not-address: ball image's offset -> V_BI
 ROWK      EQU ST + 0x380                        ; NROWS keys of the palette rows: team, strip x 4, socks x 32; 0xFF free
 ULA8      EQU ST + 0x390                        ; ink -> its bright colour
 CONTR     EQU ULA8 + 8                          ; strip ink -> the colour of inside and outline

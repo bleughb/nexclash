@@ -29,7 +29,8 @@
  "data": [
   "asm/international_match_day_hooks.asm",
   "docs/profiles/international_match_day.json",
-  "docs/sites/international_match_day.json"
+  "docs/sites/international_match_day.json",
+  "docs/profiles/international_match_day_colours.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
@@ -52,24 +53,24 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "auto: the replay with registers (R included) and RAM at every hook run; the sprite layer against the figure, ball and shadow model at every commit; sprites off over the full-screen scenes"
+  "note": "auto: the replay with registers (R included) and RAM at every hook run; each picture's body against the dots the game draws; the sprite layer, pixels and colours, against the figures at every commit; no figure without its sprite; sprites off over the full-screen scenes"
  },
  "outputs": {
   "plain": {
    "file": "international_match_day.nex",
-   "md5": "a20abec05faeb93841e9d848db2bd222"
+   "md5": "f40af60ddd2b903049cf2ba8e7b9903c"
   },
   "sprites": {
    "file": "international_match_day_sprites.nex",
-   "md5": "542e2e2a7a3c1af1fc50d2741d7713c9"
+   "md5": "bf1f8ae77965d13384dadbfe45150ec5"
   }
  },
  "repro": [],
  "status": {
   "title": "International Match Day (128K)",
   "engine_col": "international_match_day (international_match_day.md)",
-  "build": "international_match_day_sprites.nex (players, keepers, ball and shadow as solid sprites over the unchanged pitch)",
-  "software": "Verified against the recording",
+  "build": "international_match_day_sprites.nex (players, keepers, ball and shadow as solid, outlined sprites over the unchanged pitch)",
+  "software": "Checked on parts of the recording; the whole check is to run",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },
@@ -104,8 +105,8 @@
    "evidence": [
     "games/international_match_day.md"
    ],
-   "coverage": "the recording's matches, every frame",
-   "result": "simulator 444 / 446 match passes; emulator meter 36.73 / 37.29 updates a second (0.985)"
+   "coverage": "frames 3168-4100 of the recording, every hook call",
+   "result": "worked out from the hooks' time: 0.997 of the original (28 MHz counted as 6.5 times), 0.999 (as 8 times); no emulator run of this build yet"
   },
   "dependencies": {
    "evidence": [
@@ -121,10 +122,10 @@
   {
    "application": "international_match_day.pace",
    "check": "the sprite layer against the figure model at every commit, registers and RAM at every hook run",
-   "scope": "the recording",
+   "scope": "frames 3169-5300, 6500-6900, 8350-9300 of the recording",
    "evidence": "games/international_match_day.md",
    "status": "pass",
-   "build": "542e2e2a"
+   "build": "bf1f8ae7"
   }
  ]
 }

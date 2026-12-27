@@ -167,16 +167,16 @@
    "note": "last byte of the ball's image at shift 0; 14 bytes a shift: 5 rows of 2 bytes, then the two smaller shadows (2 bytes each); the large shadow is the ball's own bottom row"
   },
   {
-   "name": "picture.table",
+   "name": "local.picture.table",
    "kind": "value",
    "value": "0xC460",
    "note": "bank 0: 116 pictures of 28 rows x 2 bytes, by IX+3: 0-71 players, 72-115 the keepers' dives, an even number and the next one the two halves of one picture 32 pixels wide (records 0 / 8 and the 17th)"
   },
   {
-   "name": "arms.table",
+   "name": "local.arms.table",
    "kind": "value",
    "value": "0xDDC0",
-   "note": "bank 0: 18 pictures of 18 rows x 2 bytes, by IX+16: head and raised arms (throw-in, keeper with the ball), over the last 14 rows of the picture IX+3 when bit 0 of IX+0 is set (32 rows)"
+   "note": "bank 0: 18 pictures of 18 rows x 2 bytes, by IX+16: head and raised arms (the cheer after a goal), over the last 14 rows of the picture IX+3 when bit 0 of IX+0 is set (32 rows)"
   },
   {
    "name": "local.ball.gfx",

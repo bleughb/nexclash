@@ -31,7 +31,7 @@ BALL_LO, BALL_HI = S('local.ball.loop'), S('local.ball.end')
 RECS, ROWS = S('figure.table'), S('local.draw.rows')
 B_SCR, S_SCR = S('local.ball.screen'), S('local.shadow.screen')
 B_GFX, S_GFX = S('local.ball.gfx'), S('local.shadow.gfx')
-PICS, ARMS, BALL_IMG, SCROLL = S('picture.table'), S('arms.table'), S('local.ball.image'), S('local.scroll')
+PICS, ARMS, BALL_IMG, SCROLL = S('local.picture.table'), S('local.arms.table'), S('local.ball.image'), S('local.scroll')
 TAIL = S('start.tail')
 TAIL_N = 60                             # not-address: the tail's free bytes (write-first in the recording and a free run)
 NOPS_WANT = {'xor': (0x12, 32), 'cell': (0x77, 6), 'ball': (0x12, 4)}   # not-address: opcode and store count per range
@@ -61,6 +61,7 @@ T_LINE = 228                            # not-address: T a video line, 128K timi
 DRAW_T = {(1, 0): 2844, (1, 1): 3133, (2, 0): 5143, (2, 1): 5786, (3, 0): 6595, (3, 1): 7144, (4, 0): 5741,
           (4, 1): 6682, (5, 0): 7349, (5, 1): 9068, (6, 0): 6900, (6, 1): 7969}
 BALL_T = (1968, 2056)                   # shadow not shown, shown
+WINDOW_T = 650                          # not-address: T a pace window's entry, exit and last poll take outside it (measured)
 REC = 27                                # not-address: bytes a figure record
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
@@ -227,8 +228,8 @@ def targets():
     out = []
     for d in range(9):
         for c in (0, 1):
-            out.append(lines16(DRAW_T.get((d, c), DRAW_T[(6, c)]), T_LINE))
-    out += [lines16(t, T_LINE) for t in BALL_T]
+            out.append(lines16(DRAW_T.get((d, c), DRAW_T[(6, c)]) - WINDOW_T, T_LINE))
+    out += [lines16(t - WINDOW_T, T_LINE) for t in BALL_T]
     return out
 
 
@@ -508,7 +509,7 @@ def team_of(mem, k):
 
 def place(mem, ix):
     """(x of the picture's left column, y of its bottom row) on the screen, from the record."""
-    x = (mem[ix + 5] | mem[ix + 6] << 8) - 8 - (mem[SCROLL] | mem[SCROLL + 1] << 8) & 0xFFFE
+    x = (mem[ix + 5] | mem[ix + 6] << 8) - 8 - (mem[SCROLL] | mem[SCROLL + 1] << 8) & 0xFFFE       # not-address: 16 bits, even
     return x - 0x10000 if x & 0x8000 else x, mem[ix + 7] + 40        # not-address: the view's first row
 
 
@@ -633,10 +634,10 @@ def bare_figures(model, ns):
 def split_dives(model):
     """1 when a diving keeper's two halves do not lie side by side (the outline is drawn for the two together)."""
     b = model.get(16)
-    if not b or b[2][0] < NLEGS:
+    if not b or not b[1] or b[2][0] < NLEGS:       # an empty half may stand anywhere
         return 0
     p, x = b[2]
-    mates = [v for k, v in model.items() if k < 16 and v[2][0] == p ^ 1]
+    mates = [v for k, v in model.items() if k < 16 and v[1] and v[2][0] == p ^ 1]
     return int(not any(v[0] == b[0] and v[2][1] - x == (16 if v[2][0] & 1 else -16) for v in mates)) if mates else 0
 
 
