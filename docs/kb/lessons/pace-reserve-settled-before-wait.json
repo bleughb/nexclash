@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "games/complete_bastard.md",
-   "text": "Hooks that wait out each plot at once end late when the last ones need more than the original's share. With 100 rounds of 26 T kept back and settled before the HALT, 139 passes took 0.985 to 0.999 of the original's time from wait to wait, none longer.",
+   "text": "Hooks that wait out each plot at once end late when the last ones need more than the original's share. With 100 rounds of 26 T kept back and settled before the HALT, 413 passes took 0.980 to 1.000 of the original's time from wait to wait, none longer.",
    "quote": "keep a reserve of some rounds while the view is made and settle it before the wait",
    "shown_on": "simulator"
   }

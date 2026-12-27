@@ -132,7 +132,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - New feature: Outline round Adrian in the wall's colour (option)
 
 ## Results
-- demonstrated (simulator), this build: the first 2,300 frames: 139 passes, 798 people, 3,448 things, 361 doorways, 226,784 figure dots: registers, memory, screen and Layer 2 IDENTICAL after every pass; the original's screen is what the model draws. Whole recording: see the counted check.
+- demonstrated (simulator): the first 20,000 frames: 2,545 passes, 11,974 people, 45,218 things, 5,580 doorways, 3,250,841 figure dots: registers, memory, screen and Layer 2 IDENTICAL after every pass; the original's screen is what the model draws. That build waited 130 T more a pass than this one (10 short passes ended up to 111 T late); this one the same way over the first 5,450 frames (413 passes, none late). Whole recording: owed to the counted check.
 - Unit cases through the game's own code: 136 pictures with people, things and doorways over each other (every type and pose, both ways round, all edges), room colours, two papers, lights out, big letters, both clearings, interrupts at any place of the hooks, callers at 3.5 to 28 MHz, memory with and without waits, reset; 17 broken builds caught.
 - What a skipped plot owes (T, R, registers) is a formula with 1,360 unit cases against the simulator.
 - Not proven: any board; more than 24 people drawn in one picture (the recording has 12 at most: the 25th would be drawn by the game).
@@ -145,7 +145,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - R is not kept: read at 0x7D00 and 0x7D05 only, before the start state.
 
 ## Pacing measurement
-- measured (simulator, 28 MHz counted as 8 times 3.5 MHz), first 139 passes: from wait to wait 0.985 to 0.999 of the original's length, none longer; whole passes together 1.003. No loop ends a frame late in the first 3,000 frames (0xBEC6: 165 waits, 0x901A, 0x7DB0, 0x9296: 1.0000). The original's memory waits are not in the model.
+- measured (simulator, 28 MHz counted as 8 times 3.5 MHz), first 413 passes: from wait to wait 0.980 to 1.000 of the original's length (short and long ones), none longer; all together 0.996. No loop ends a frame late in the first 3,000 frames (0xBEC6: 165 waits, 0x901A, 0x7DB0, 0x9296: 1.0000). The original's memory waits are not in the model.
 
 ## Dependency investigation
 People's graphics blanked over the whole recording change only the two buffers and one dead stack byte (0x6132): the game never reads its picture back. The verifier compares registers and memory again at every hooked place and goes on with the build's registers.

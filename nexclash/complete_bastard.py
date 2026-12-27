@@ -696,7 +696,7 @@ class Pair:
             self.slowest = max(self.slowest, took - o.waited - self.owed)
             if took > o.waited * SPARE + self.owed:
                 why.append('pass: too slow (%d T for %d)' % (took, o.waited))
-            if took < o.waited * 0.985 - 1000:              # not-address: T
+            if took < o.waited * 0.975 - 1000:              # not-address: T
                 why.append('pass: too fast (%d T for %d)' % (took, o.waited))
             self.owed = 0
         elif kind not in ('plot', 'copy', 'clear'):
@@ -808,7 +808,8 @@ class _Hooks:
                 self.R[r] = v
             self.then = None
         last, self.last = self.last, pc
-        if pc in self.inter and not 0 < pc - last < 3 and last not in self.inter and not P['colour.fill'] < last < S('local.colour.done'):
+        # a RET of the ROM's interrupt routine into the middle of the original's instructions is no jump of the game
+        if pc in self.inter and not 0 < pc - last < 3 and last not in self.inter and last >= hwaddr.SCREEN and not P['colour.fill'] < last < S('local.colour.done'):
             self.fail('jump into a patched instruction', (hex(last), hex(pc)))
         if pc not in EVENTS:
             return

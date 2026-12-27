@@ -1,0 +1,21 @@
+{
+ "game": "complete_bastard",
+ "stages": [],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "verify: selftest --verify --quick N"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "the Patch plan needs `- Blitter evaluation"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "site names: site names LOCAL_BUFFER and LOCAL_BUFFER_CLEAR"
+  }
+ ]
+}
