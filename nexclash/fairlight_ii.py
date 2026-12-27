@@ -30,13 +30,19 @@ KINDS = ('player', 'guard', 'skeleton', 'troll', 'monk', 'blob', 'item', 'patch'
 PARTS = ('body', 'ink', 'outline')              # the light inside its mask, the black lines, the line of one dot added round it
 ENTRY = {(k, p): 16 * (i + 1) + 1 + j for i, k in enumerate(KINDS) for j, p in enumerate(PARTS)}     # not-address: 16 entries a kind
 FREE = {k: tuple(range(16 * (i + 1) + 4, 16 * (i + 1) + 16)) for i, k in enumerate(KINDS)}            # not-address: free for painting
-COLOUR = dict(body=DARK_WHITE, ink=BLACK, outline=DARK_WHITE)       # every kind: the original has no colour for any of them
+# one fixed colour a kind for the light inside (never read from the screen): the moving kinds from the colours the game's own frame shows, so
+# that they are found on the grey and the cyan rooms; things, table, slab, furniture and the patch as the original draws them
+BODY = dict(player=0xFC, guard=0xE0, skeleton=0xFF, troll=0x1C, monk=0xE7, blob=0x03, item=DARK_WHITE, patch=DARK_WHITE,      # not-address: RRRGGGBB
+            slab=DARK_WHITE, table=DARK_WHITE, furniture=DARK_WHITE)
+MOVING = KINDS[:6]                              # the kinds with a colour and a bright white outline
+OUTLINE = {k: 0xFF if k in MOVING else DARK_WHITE for k in KINDS}                                 # not-address: RRRGGGBB
 E_SIZE, E_MAX = 20, 80                          # not-address: the table of pictures: bytes, rows
 JP = 0xC3                                       # not-address: an instruction
 HOOKS = (('window.own', 'h_own'), ('window.behind', 'h_behind'), ('window.front', 'h_front'), ('window.rows', 'h_rows'),
          ('room.rowend', 'h_room'), ('interrupt.entry', 'h_int'))
 VIEW = (24, 176, 16, 240)                       # not-address: lines and dots of the view
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
+MONO = 'Black and white figures'                # an NXC option, off: palette bytes only
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'roles': dict(made='every kind has 16 palette entries of its own', kinds=KINDS, body=1, inside=2, outline=3,
                           entries={k: tuple(ENTRY[k, p] for p in PARTS) for k in KINDS}),
@@ -146,12 +152,13 @@ class Patch:
     hook_page_data = b''
     tail_addr, max_tail = TAIL, TAIL_ROOM
 
-    def __init__(self, prof=None, outline=True, cmap=None, poke=None):
-        """outline False: no line round the figures; poke: {label or (label, offset): bytes} for a broken build."""
+    def __init__(self, prof=None, outline=True, cmap=None, poke=None, mono=False):
+        """outline False: no line round the figures; mono: every figure black on dark white, outline too; poke: {label or (label, offset): bytes} for a broken build."""
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         self.outline = outline
+        self.mono = mono
         self.cmap = load_colours() if cmap is None else cmap
         code = bytearray.fromhex(h['code'])
         for k, v in (poke or {}).items():
@@ -168,7 +175,8 @@ class Patch:
     def palette(self, extra=None):
         pal = bytearray([TRANS] * 256)
         for (k, p), i in ENTRY.items():
-            pal[i] = TRANS if p == 'outline' and not self.outline else COLOUR[p]
+            colour = BLACK if p == 'ink' else DARK_WHITE if self.mono else BODY[k] if p == 'body' else OUTLINE[k]
+            pal[i] = TRANS if p == 'outline' and not self.outline else colour
         for have in (extra or {}).values():
             for c, i in have.items():
                 pal[i] = BLACK if c > 255 else c - 2 if c == TRANS else c             # not-address: a colour
@@ -268,7 +276,8 @@ def build(z80, out, name, say=print):
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     ok, first, files = True, None, {}
     for suffix, what, p in (('', 'Plain     ', PlainPatch()), ('_sprites', 'Sprites   ', Patch()),
-                            ('_sprites_nooutline', 'No outline', Patch(outline=False))):
+                            ('_sprites_nooutline', 'No outline', Patch(outline=False)),
+                            ('_sprites_bw', 'Black/white', Patch(mono=True))):
         f = os.path.join(str(out), name + suffix + '.nex')
         zt.convert(str(z80), f, None, True, quiet=True, patch=p)
         bad = boot_check(f, z80, p)
@@ -277,6 +286,8 @@ def build(z80, out, name, say=print):
         first = first or (p if isinstance(p, Patch) else None)
         say('%s: %s  %s  boot %s' % (what, os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
     toggles = dict(figoutline.toggle(files['_sprites_nooutline']))
+    toggles[MONO] = {'logic': False, 'what': 'every figure black lines on dark white, its outline too, as the original draws them',
+                     'default': files['_sprites_bw'], 'loading': None, 'colours': {}}
     toggles['Original look'] = {'logic': False, 'what': 'the original\'s own drawing on the screen, without the line round the figures',
                                 'default': files[''], 'loading': None, 'colours': {}}
     with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
@@ -335,9 +346,9 @@ def nex_peek(nex):
     return _peek(rc.banks(nex))
 
 
-# the colours a "figures" section names, 1-15: 1 = the figure's own light, 2 = its black, 3 = its outline's own, then black, white, dark white,
+# the colours a "figures" section names, 1-15: 1 = the kind's own light, 2 = its black, 3 = its outline's own, then black, white, dark white,
 # red, orange, yellow, green, dark green, cyan, blue, magenta, dark magenta
-PAINTS = (DARK_WHITE, BLACK, DARK_WHITE, BLACK, 0xFF, DARK_WHITE, 0xE0, 0xF0, 0xFC, 0x1C, 0x14, 0x1F, 0x03, 0xE7, 0xA2)         # not-address: RRRGGGBB
+PAINTS = (None, BLACK, None, BLACK, 0xFF, DARK_WHITE, 0xE0, 0xF0, 0xFC, 0x1C, 0x14, 0x1F, 0x03, 0xE7, 0xA2)         # not-address: RRRGGGBB
 
 
 def _hook_bank(nex):
@@ -359,7 +370,9 @@ def dress_figures(nex, rules):
         rule = figpaint.rule_for(rules, k)
         for name, part in (('body', 'body'), ('inside', 'ink'), ('outline', 'outline')):
             if name in rule:
-                bank[at + ENTRY[k, part]] = PAINTS[rule[name] - 1] if rule[name] else TRANS if part == 'outline' else BLACK
+                own = {1: BODY[k], 3: OUTLINE[k]}.get(rule[name])                                # not-address: a paint's number
+                new = own if own is not None else PAINTS[rule[name] - 1] if rule[name] else None
+                bank[at + ENTRY[k, part]] = new if new is not None else TRANS if part == 'outline' else BLACK
     return rc.splice(nex, {PG_HOOK // 2: bytes(bank)})[0]
 
 
@@ -367,7 +380,8 @@ def recolour(nex, cmap):
     """Built sprite .nex bytes + colour map -> (new .nex bytes, info). Only pictures, their places and the palette change."""
     from .recolour import splice
     bank, at = _hook_bank(nex)
-    p = Patch(outline=bank[at + ENTRY['player', 'outline']] != TRANS, cmap=cmap).make(nex_peek(nex))
+    p = Patch(outline=bank[at + ENTRY['player', 'outline']] != TRANS, mono=bank[at + ENTRY['player', 'body']] == DARK_WHITE,
+              cmap=cmap).make(nex_peek(nex))
     banks = p.artbanks()
     banks[PG_HOOK // 2] = p.page + bytes(bank[PAGE:])
     out, changed = splice(nex, banks)
@@ -1072,7 +1086,8 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (figures on Layer 2, the screen keeps the bare room)' % GAME)
     ok, _p = build(z80, out, name, say)
-    say('Colours   : every figure black lines on dark white, as the original draws them; outline dark white')
+    say('Colours   : black lines; the light inside one fixed colour a kind, things and furniture dark white; outline bright white round '
+        'the moving kinds, dark white round the rest; option "%s"' % MONO)
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         patch = Patch(cmap={})

@@ -58,16 +58,22 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Default 1: met: figures are solid, on Layer 2 in place of hardware sprites, for the reason above.
 - Default 2: met: rooms, fixed furniture, frame and panel stay on the ULA.
 - Default 3: met: the game's own cuts for each window.
-- Default 4: met: every figure and thing keeps the original's look: black lines on a dark white body, in every room, also in the cyan ones, where the original's body is the room's paper. No kind has a colour of its own in the original.
+- Default 4: not met, on purpose: the black lines stay, the light inside of each moving kind has one fixed colour, because black on dark white figures are hard to find in the dithered rooms (compared original beside build). Things, furniture, table and slab as the original. NXC option `Black and white figures` gives the original's look (palette bytes only).
 - Default 5: met: see Hide and Event.
-- Player colour: game ink 0, bright 0: black lines; body dark white (the paper of most rooms)
+- Player colour: game ink 0, bright 0: black lines, as the original; the light inside bright yellow: the easiest to find on the grey and the cyan walls of dark white, bright white and bright yellow (dark white melts into the walls, bright white is weaker on the grey floor)
 - Player figure: frame 151, 62,124-85,154: the player in the cyan first room
-- Figure outline: mask: 1 pixel, dark white, above, below, left and right of the figure's mask, not over things in front; it keeps the black drawing apart from the black floor patterns. NXC option `No figure outlines`
+- Figure outline: mask: 1 pixel, above, below, left and right of the figure's mask, not over things in front; bright white round the six moving kinds (dark white and the kind's own colour separate the black lines from the dithered walls less), dark white round things and furniture. NXC option `No figure outlines`; it and `Black and white figures` turn each other off (both change the outline entries)
 - See-through effect: no: masks; 0x701A draws room lines, not figures
 - Attribute squares: none: figures never write colours
-- Figure colours: fixed: the game sets none
+- Figure colours: by type: player bright yellow: clearest of the three tried on grey and cyan walls
+- Figure colours: by type: guard red: a colour of the game's frame, clear on grey and cyan, unlike the player beside him
+- Figure colours: by type: skeleton bright white: bones are white and its black ribs read best so (judged on its picture over captured walls)
+- Figure colours: by type: troll green: a frame colour, clear on both walls, the black body stays readable (judged on its picture over captured walls)
+- Figure colours: by type: monk magenta: a frame colour; the lines of the habit show on it, not on blue
+- Figure colours: by type: blob blue: a frame colour nobody else wears; the blob is mostly black, the colour is its rim
+- Figure colours: by type: item, patch, slab, table, furniture dark white: as the original, part of the room's look
 - Paint names from the start: RECOLOUR (player, guard, skeleton, troll, monk, blob, item, patch, slab, table, furniture), COLOURS, colour_identity, scenery_map (the screen's cells)
-- Items: things to carry are records like the figures and get their colour; in the panel they stay as they are
+- Items: things to carry are records like the figures; they keep the original's dark white and black; in the panel they stay as they are
 - Controls: the recording uses O, S, Q, B, J, X, Z and the number keys. Read from the code and the recording, no person confirmed them.
 - Hide 0x6A2F: the original keeps its figures +0 frames (recording): they stand still while the next room is drawn out of sight, then go with the copy, 116,000 T from top to bottom; hook 4 follows it.
 - Beam 0x6A2F: any line, as in the original.
@@ -125,7 +131,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 
 ## Engine (as built)
 - Pictures: 65 of the game's pictures stand ready coloured with a margin of one dot; a byte of the game's own picture tells at each window which way round the set stands (0x7C1C-0x7CC3 turns whole sets in place), so no orientation is kept. A picture outside the table is not drawn and fails the check.
-- Colours: Layer 2 entry = kind x 16 + 1 body, 2 lines, 3 outline; the other 12 of each kind are free for painting.
+- Colours: Layer 2 entry = kind x 16 + 1 body, 2 lines, 3 outline; the other 12 of each kind are free for painting; the default colours are palette bytes (`BODY`, `OUTLINE` in the engine), none read from the screen.
 - Rests: a step longer than the window's margin, or a thing that comes in front, leaves old dots in the original. The build keeps each record's last place and takes its own dots away.
 - Time: the loop's T states come from its own values (bytes, shift, cuts, things behind, lines, thirds of the screen); the fast part's time is estimated by things, lines and bytes; the rest is waited out in rounds of 32 T, what is over or missing goes to the next window. A room's wipe (up to 33,000 T) is made good in the next windows.
 - R: set so that it is exactly the original's behind every hook. An interrupt inside the fast part adds its fetches only on the original: that moment differs, as it does with any other moment of play.
