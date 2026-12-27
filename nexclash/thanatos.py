@@ -511,6 +511,7 @@ class Checker:
         self.patch, self.nx, self.truth = patch, None, Truth(patch)
         self.c, self.ex = collections.Counter(), collections.defaultdict(list)
         self.bodies = frozenset(ENTRY[k, 'body'] for k in KINDS)
+        self.ink_of = {ENTRY[k, 'body']: q for (_n, q), k in zip(_kinds(), KINDS)}
         self.lines_ = frozenset(ENTRY[k, 'line'] for k in KINDS)
         self.last, self.times = None, []
 
@@ -569,22 +570,23 @@ class Checker:
         c['T build'] += tp
         self.times.append((frame, to, tp, len(calls), sum(1 for x in calls if (x[0], x[5]) in self.truth.has)))
         s = screen_bits(a)
-        s2 = screen_bits(b)
-        cells = set()
+        cells = {}
+        ground = {(y, x) for q in calls if q[5] > 2 and q[5] != SCENERY and is_scenery(mem, q[0], q[5])     # moon and sun
+                  for y in range((q[1] - mem[q[0]]) // 8, q[1] // 8 + 1) for x in range(signed(q[2]), signed(q[2]) + 4)}
         for i, v in enumerate(want):
             if v:
                 c['dots compared'] += 1
                 if v in self.bodies:
                     c['body dots'] += 1
                     c['body dots the original does not show'] += not s[i >> 3] >> (7 - (i & 7)) & 1
-                    cells.add((i >> 11, i >> 3 & 31))
+                    cells[i >> 11, i >> 3 & 31] = self.ink_of[v]
                 elif v in self.lines_:
                     c['line dots on the original\'s ink'] += s[i >> 3] >> (7 - (i & 7)) & 1
-        for y, x in cells:
+        for (y, x), ink in cells.items():
             c['visible cells checked'] += 1
-            g = lambda t: [t[(8 * y + k) * 32 + x] for k in range(8)]
-            c['visible cells with a figure, original'] += any(g(s))
-            c['visible cells with a figure'] += any(g(s2))
+            holds = [m[0x5800 + 32 * y + x] & 0x47 == 0x40 | ink for m in (a, b)]                # not-address: the colour cells, BRIGHT and ink
+            c['visible cells with a figure, original'] += holds[0]
+            c['visible cells with a figure'] += holds[1] and (y, x) not in ground
         self.last = (so.memory, sp.memory, want) if look else None
 
     def result(self):
@@ -857,7 +859,7 @@ def recolour(nex, cmap):
 
 # ---- auto ---------------------------------------------------------------------------------------------------------------------
 PACE = (0.985, 1.02)                            # the build's time against the original's, over the whole replay
-VIS_METHOD = 'the drawer\'s own ink, dot by dot'
+VIS_METHOD = 'the screen\'s colour cells under every figure dot: BRIGHT and the figure\'s own ink'
 
 
 def auto(a, z80, name, out, say):
@@ -896,7 +898,7 @@ def auto(a, z80, name, out, say):
             ok = ok and all(outcomes.values())
             vis = [c[k] for k in ('visible cells checked', 'visible cells with a figure', 'visible cells with a figure, original')]
             ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis).get('status') != 'fail' and ok
-            say('Visible   : cells a figure stands in %d; with ink in the build\'s screen memory %d (landscape); original %d' % tuple(vis))
+            say('Visible   : cells a figure stands in %d; with the figure\'s colour in the build\'s cells %d; original %d' % tuple(vis))
         ok = ok and not fails
     if not a.rzx:
         say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
