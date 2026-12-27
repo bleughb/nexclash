@@ -56,11 +56,11 @@
  "outputs": {
   "plain": {
    "file": "fairlight_ii.nex",
-   "md5": "efb783188673218bd72ee4dd5b834327"
+   "md5": "5231ba62e513f41f4aefae43a479f447"
   },
   "sprites": {
    "file": "fairlight_ii_sprites.nex",
-   "md5": "f69d434300498806314a8a316d6c19ea"
+   "md5": "28d8c9c9e2cb42af0c1b02a6d41c08b3"
   }
  },
  "repro": [],

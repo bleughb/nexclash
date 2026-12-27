@@ -157,6 +157,24 @@ h_front:
         and 3
         ENDM
 
+; ---------------------------------------------------------------- the 128K's paging
+; The game pages with OUT (0xFD),A at A = 0x1n: port 0x1nFD. A 128K takes that as 0x7FFD; a Next (and a +3) takes address lines
+; 15-12 = 0001 as port 0x1FFD, so the bank never changes there and the first interrupt runs off into a bank that is not the
+; music's. Every such write goes to 0x7FFD itself instead, in both builds.
+        MACRO PGOUT             ; A -> 0x7FFD; A and the flags kept. 5 fetches (the original's OUT: 1)
+        push bc
+        ld bc,0x7FFD            ; not-address: the 128K's paging port
+        out (c),a
+        pop bc
+        ENDM
+; R back with A, F and HL kept: k = the hook's fetches in all (13 of this macro, this macro's own included) less the original's
+        MACRO FIXR_KEEP k
+        push af
+        push hl
+        FIXR k
+        pop hl
+        pop af
+        ENDM
 ; ---------------------------------------------------------------- an interrupt
 h_int:  push af
         push hl
@@ -166,10 +184,11 @@ h_int:  push af
         sub high f_lo
         cp high f_hi - high f_lo
         jr c,.fast
-        FIXR 12
+        FIXR 16
         pop hl
         ld a,0x13
-        jp SITE_LOCAL_INTERRUPT_REST
+        PGOUT
+        jp SITE_LOCAL_INTERRUPT_REST + 2
 .fast:  nextreg 0x51,PG_HOOK
         ld a,(v_spd)
         nextreg 0x07,a
@@ -183,7 +202,35 @@ h_int:  push af
         ret
 .run:   push af
         ld a,0x13
-        jp SITE_LOCAL_INTERRUPT_REST
+        PGOUT
+        jp SITE_LOCAL_INTERRUPT_REST + 2
+; The other writes. Each: the original's load or store, the write, R, and on behind the site. The counts: JP there, the load,
+; 5 for PGOUT, 13 for FIXR_KEEP, JP back, less the original's fetches.
+h_pg_isr:                       ; the handler's second write: the game's own bank again
+        ld a,(SITE_LOCAL_PAGING_KEPT)
+        PGOUT
+        FIXR_KEEP 19            ; 1 + 1 + 5 + 13 + 1 - 2
+        jp SITE_LOCAL_PAGING_ISR + 5
+h_pg_music:
+        ld a,0x13
+        PGOUT
+        FIXR_KEEP 19
+        jp SITE_LOCAL_PAGING_MUSIC + 4
+h_pg_play:
+        ld (SITE_LOCAL_PAGING_KEPT),a
+        PGOUT
+        FIXR_KEEP 19
+        jp SITE_LOCAL_PAGING_PLAY + 5
+h_pg_bank:
+        ld (SITE_LOCAL_PAGING_KEPT),a
+        PGOUT
+        FIXR_KEEP 19
+        jp SITE_LOCAL_PAGING_BANK + 5
+h_pg_load:
+        PGOUT
+        ld ix,0x4000            ; not-address: the screen, as the original
+        FIXR_KEEP 19            ; JP, 5 for PGOUT, 2 for LD IX, 13, JP, less 3
+        jp SITE_LOCAL_PAGING_LOAD + 6
 
 ; ---------------------------------------------------------------- the window's lines
 h_rows: pop hl

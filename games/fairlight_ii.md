@@ -3,24 +3,24 @@
 Techniques: `patch.clean-scenery`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 built, the short uncounted checks pass; next: the whole recording (engine's verify), pre-check, counted check. Inputs: fairlight_ii.z80 sha256 da6ec0b933cf, one person's recording of 46,487 frames, 70 rooms. Hooks: asm/fairlight_ii_hooks.asm; engine and verifier: nexclash/fairlight_ii.py. Only the main part (indoors) is supported; the first part (outdoors) is a separate load with other pictures.
+Stage: B1 built, starts in JNext; next: the whole recording (engine's verify), pre-check, counted check. Inputs: fairlight_ii.z80 sha256 da6ec0b933cf, one person's recording of 46,487 frames, 70 rooms. Hooks: asm/fairlight_ii_hooks.asm; engine and verifier: nexclash/fairlight_ii.py. Only the main part (indoors) is supported; the first part (outdoors) is a separate load with other pictures.
 
 ## Snapshot and start (0b)
 - Snapshot code: 13 bytes differ from the file to process and none is a patch, keep: all are operands of instructions the game rewrites (JR distances and AND masks in the two shifted plot routines around 0x6997-0x69F6 and 0x8D8A-0x8F84).
-128K; PC 48897 (0xBF01); IM 2, DI, I = 0xBE; up to 26 bytes below the interrupted SP; border 0. Plain: fairlight_ii.nex: tail at 0x60B7 (below the stack, checked safe); 0x5B00-0x5BFF kept (200 bytes the game reads there, first 0x5B00); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
+128K; PC 48897 (0xBF01); IM 2, DI, I = 0xBE; up to 26 bytes below the interrupted SP; border 0. Plain: fairlight_ii.nex: tail at 0x7AE9 (dead bytes); 0x5B00-0x5BFF kept (200 bytes the game reads there, first 0x5B00); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
 - Recording proof: 133/157 chunks of Fairlight II (1986)(Edge, The)(128K)[aka Fairlight - A Trail of Darkness].z80 in the recording's start RAM (85%; needs 64): proved, the recording holds the file to process
 - The snapshot waits on a title picture; 7FFD = 0x10 (ROM 1, bank 0), IM 2 with vector at 0xBEFF to 0xBF01 (table not uniform: the bus byte matters).
 - Start keys (tested in the simulator from this snapshot): `SPACE` (frames 100-110); the first room is up by frame 450 and a guard reaches the player (LIFE FORCE falls). O, P, Q, A and S each change the figure (turn, step or crouch); the full key layout is not mapped. The recording uses O, S, Q, B, J, X, Z and number keys.
 
 ## Suitability and coverage (stage 0)
 Moving figures: yes (the player and guards, spiders and other objects in isometric rooms drawn in one ink on one paper). GATE: CHECK (one CALL at 0x7455 not reached; first 15000 of 46487 frames). Clash NONE: the gain is figures in their own fixed colour as sprites and a smoother view.
-- Open call 29781 -> 29930 (0x7455 -> 0x74EA): none. the survey reads screen copier from a code signature (read the code), 2232 pixel / 0 attribute bytes; machine search: 266294 frames explored from 5 start(s) (the snapshot; fairlight_ii.rzx frame 13108; fairlight_ii.rzx frame 14308; fairlight_ii.rzx frame 14583; fairlight_ii.rzx frame 14999); nearest code run: 17 bytes away at 29798 (0x7466); prompts answered: 2. Disposition: fallback: the original look is drawn there: it rolls the row of carried things upwards in the panel (read at A1), no figure is on it and nothing of it is patched
+- Open call 29781 -> 29930 (0x7455 -> 0x74EA): none. A screen copier found by its signature (read), 2232 pixel / 0 attribute bytes; 266,294 frames explored from the snapshot and four recording places; nearest code run 17 bytes away at 29798 (0x7466). Disposition: fallback: the original look is drawn there: it rolls the row of carried things in the panel (read at A1), no figure is on it and nothing of it is patched
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
-- observed: figure and object draw 0x7CF4 (record at IX, scratch block at 0x7BD4), called from 0x70D2 region (CALL at 0x8A56, JP at 0x82EA); it writes 84% of pixel bytes to the screen. 0x701A / 0x7034 draws single bytes (OR or XOR, self-chosen) for scenery and text. 0x6CB1 is a byte-code interpreter for game scripts (dispatch table 0x6C31). 0x719D / 0x71A0 runs the object scripts (145 times in 600 frames, about one in 4). IM 2 handler 0xBF01 pages bank 3 and calls 0xC01D, then restores the byte kept at 0xBFFF. Banks 0, 1, 3 paged at 0xC000; screen bank 5 only. No HALT runs in play: the game is not frame paced. LD A,R used as a random number at 0x7E9D. 28 bytes of code are self-modified (plot routines around 0x6997 and 0x8D8A).
-- settled at A1: 0x7CF4 moves an object, 0x8A98 draws it; furniture that cannot move is part of the clean room kept at 0xA100-0xB8FF.
-- settled at A1: figures are the records with weight (+16 AND 0x1F not 0); masks, depth, main loop 0x8A4E and memory: Patch plan. 0x7455 is one of two ways to roll the list of carried things.
+- observed: figure and object draw 0x7CF4 (record at IX, scratch at 0x7BD4; CALL at 0x8A56, JP at 0x82EA) writes 84% of pixel bytes. 0x701A / 0x7034 draws single bytes (scenery, text). 0x6CB1 runs game scripts (table 0x6C31); 0x719D object scripts (145 times in 600 frames). IM 2 handler 0xBF01 pages bank 3, calls 0xC01D, restores the byte at 0xBFFF. Banks 0, 1, 3 at 0xC000; screen bank 5 only. No HALT in play: not frame paced. LD A,R as random number at 0x7E9D. 28 self-modified bytes (plot routines, 0x6997 and 0x8D8A).
+- settled at A1: 0x7CF4 moves an object, 0x8A98 draws it; fixed furniture is part of the clean room at 0xA100-0xB8FF; figures are the records with weight (+16 AND 0x1F not 0).
+- 0x7455 is one of two ways to roll the list of carried things.
 
 ## Patch plan (STANDARD 4-5)
 - First questions: clash: none in colours (each room has one ink on one paper), but figures have the room's two colours and get lost in the floor patterns. BASIC: no. Edition: 128K. In play: yes. Relative: fairlight (same maker, a colour picture of every figure on Layer 2 over the untouched room).
@@ -46,7 +46,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Sprite memory: not used.
 - Pace: its own run time. Loop time, counted: 290 T a byte (340 with things behind) and 300 T a row, middle 44,051 T, least 4,437 T. Paper count of hook 1: 139 bytes in the middle = 1,112 dots, about 3,000 T with ring, 1,500 T for each thing behind; the rest is waited out by rows, bytes, shift and way (exact counts from the listing). Expected 1.00.
 - Interrupts: IM 2, I 0xBE, vector at 0xBEFF -> 0xBF01, music in bank 3, bank put back from 0xBFFF. The loop runs with interrupts on: hook 1 keeps them on, stays in slots 0 and 1 (hook page and one Layer 2 page) and leaves slots 2 to 7 alone; the interrupt runs no ROM. The vector table is not uniform: the finished fairlight has the same trait, see its facts.
-- Paging: 0x7FFD by the interrupt (bank 3) and 0x11 in play; 0x6594 calls the ROM routine 0x22B0 for screen addresses, so the ROM is back in slots 0 and 1 when a hook ends.
+- Paging: the game pages with OUT (0xFD),A at A = 0x1n. A Next takes port 0x1nFD as 0x1FFD (a 128K as 0x7FFD), so bank 3 never came in and the first interrupt after SPACE ran off: black screen, plain build too. All six writes (0xBF04-0xBF9B) go to 0x7FFD in both builds; 0x11 in play; 0x6594 calls the ROM routine 0x22B0 for screen addresses, so the ROM is back in slots 0 and 1 when a hook ends.
 - R: read at 0x7E9D and 0x7F0F (random turns of monsters): the hook puts R to what the loop would have left, by the same counts as the time.
 - Stack: 0x6115-0x6137 in play, one thread; 0x8E0E uses SP to clear pages. Hooks may use the game's stack for a few words, or their own.
 - Hook memory: bank 3 0xC9E4-0xFFFF is zeros and untouched but only paged in the interrupt; the hooks live in their own pages. Banks 4, 6 and 7 are never paged. No variables in 0x2000-0x3FFF of a ROM copy.
@@ -77,7 +77,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Figure colours: by type: blob blue: a frame colour nobody else wears; the blob is mostly black, the colour is its rim
 - Figure colours: by type: item, patch, slab, table, furniture dark white: as the original, part of the room's look
 - Paint names from the start: RECOLOUR (player, guard, skeleton, troll, monk, blob, item, patch, slab, table, furniture), COLOURS, colour_identity, scenery_map (the screen's cells)
-- Items: things to carry are records like the figures; they keep the original's dark white and black; in the panel they stay as they are
+- Items: things to carry are records like the figures and keep the original's colours; in the panel they stay.
 - Controls: the recording uses O, S, Q, B, J, X, Z and the number keys. Read from the code and the recording, no person confirmed them.
 - Hide 0x6A2F: the original keeps its figures +0 frames (recording): they stand still while the next room is drawn out of sight, then go with the copy, 116,000 T from top to bottom; hook 4 follows it.
 - Beam 0x6A2F: any line, as in the original.
@@ -100,9 +100,9 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Draws 0x8E13-0x8E17: clears those pages, stays.
 - Draws 0x8F0F: window edges into 0xB900, erases (part of the replaced loop).
 - Draws 0x74FE: fills the roll's edge row, stays.
-- Draws 0xBF01-0xBF06: interrupt saving registers, no picture, stays.
+- Draws 0xBF01-0xBF06: the interrupt, no picture, stays.
 - Draws 0xC01E-0xC024, 0xC140-0xC1CD, 0xC233, 0xC332, 0xC350-0xC36A, 0xC381, 0xC398: music player's own memory, stays.
-- Rewritten in the drawing code: 0x8D8A, 0x8D9C, 0x8DAD, 0x8DC1: untouched, that part runs on; 0x8F1A, 0x8F37, 0x8F49, 0x8F67, 0x8F84: replaced loop; 0x6997, 0x69A9, 0x69B1, 0x69BB, 0x69C6, 0x69CF, 0x69D7, 0x69DA, 0x69E4, 0x69E6, 0x69EF, 0x69F6, 0x6A07, 0x6A0F, 0x6A14: character printer, untouched.
+- Rewritten in the drawing code: 0x8D8A-0x8DC1 untouched; 0x8F1A-0x8F84 the replaced loop; 0x6997-0x6A14 the character printer, untouched.
 - Event first start: title picture, frame and panel, then the first room by 0x6A2F; Layer 2 is clear from the start.
 - Event menu: none; SPACE leaves the title.
 - Event room change: 0x6A2F: hook 4 wipes with the copy. The colours of a cyan room come after its dots (0x6B1F), as in the original.
@@ -128,12 +128,13 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - New feature: No more loose dots left behind by moving figures
 
 ## Results
-- demonstrated (simulator), this build: the first 5,500 frames of the recording: 2,360 windows, 1,411 passes, 214 rows of room copies, 795,883 dots of figures, 39,381 dots of things behind and 155,841 dots under things in front: registers, R, memory, time and every dot of Layer 2 as the original's masks and its new screen ask; no figure without its picture at the end of any pass.
+- demonstrated (simulator), B1 build: the first 5,500 frames: 2,360 windows, 1,411 passes, 214 room-copy rows, 795,883 figure dots, 39,381 of things behind, 155,841 under things in front: registers, R, memory, time and every Layer 2 dot as the original asks; no figure without its picture at the end of a pass.
 - Unit cases through the game's own code: all 56 ways through the replaced loop (width, shift, cuts, things behind) that the two parts' recordings ran, at four heights each: R exact, time worked out to 3 T; all 65 pictures, 36 of them turned round too; hidden figure, long steps, a thing that comes in front, full lists, room rows, ink = paper, speeds, an interrupt at 24 places. 11 broken builds caught.
 - Looked at, original beside build: ten moments of the first 5,400 frames (cyan room, door frames in front, stairs, monk, table, slab, white patch).
 - Not proven: the rest of the recording (41,000 frames); any emulator or board; the first part of the game; a fade to ink = paper in play (never seen, unit case only); a figure of the same kind as the one in front of it keeps old dots there.
 
 ## Engine (as built)
+- Plain build: the alternate ROM page with the paging hooks only; registers, flags and R kept. The start check and the verify fail on a write to port 0x1FFD (planted build caught).
 - Pictures: 65 of the game's pictures stand ready coloured with a margin of one dot; a byte of the game's own picture tells at each window which way round the set stands (0x7C1C-0x7CC3 turns whole sets in place), so no orientation is kept. A picture outside the table is not drawn and fails the check.
 - Colours: Layer 2 entry = kind x 16 + 1 body, 2 lines, 3 outline; the other 12 of each kind are free for painting; the default colours are palette bytes (`BODY`, `OUTLINE` in the engine), none read from the screen.
 - Rests: a step longer than the window's margin, or a thing that comes in front, leaves old dots in the original. The build keeps each record's last place and takes its own dots away.
@@ -149,6 +150,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 The A1 run emptied lines 24-175 after every round over the whole recording: all memory equal. The game reads its clean room (0xA100), never the screen.
 
 ## Lessons
+- [local: a 128K game paging through port xxFD, as in another game's case] failed: the start check looked only at the first instruction, so a build that never started passed; watch the ports for a few frames. Cost: one build
 - [local: same check behaviour as on another game of this batch] worked: listing the differing bytes against the survey self-modifying list before the code check showed all 13 are rewritten operands, so the recording was kept without a second survey.
 - [local: particular to a game whose logic is a script interpreter] failed: the obvious main loop address is a script interpreter run many times a frame; counting how often each CALL target runs was needed to pick a pace pass.
 - [local: this game's own window pages, the card has the rule] worked: when a game keeps the clean room in a buffer and builds masks for each window, only its last loop has to go; the room on the ULA is then clean by itself and the masks tell every dot's owner.
@@ -180,3 +182,4 @@ The A1 run emptied lines 24-175 after every round over the whole recording: all 
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-27 stage B1 (hooks, engine, unit cases, 11 broken builds caught, first 5,500 frames compared; no counted check yet).
+- 2026-12-28 start cured (paging writes to 0x7FFD in both builds); both start and reach play in JNext.

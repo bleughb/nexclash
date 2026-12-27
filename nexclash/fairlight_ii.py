@@ -40,6 +40,10 @@ E_SIZE, E_MAX = 20, 80                          # not-address: the table of pict
 JP = 0xC3                                       # not-address: an instruction
 HOOKS = (('window.own', 'h_own'), ('window.behind', 'h_behind'), ('window.front', 'h_front'), ('window.rows', 'h_rows'),
          ('room.rowend', 'h_room'), ('interrupt.entry', 'h_int'))
+# The paging writes, in both builds: OUT (0xFD),A at A = 0x1n is port 0x1FFD on a Next, so the value goes to 0x7FFD itself
+PAGING = (('paging.isr', 'h_pg_isr'), ('paging.music', 'h_pg_music'), ('paging.play', 'h_pg_play'), ('paging.bank', 'h_pg_bank'),
+          ('paging.load', 'h_pg_load'))
+ONLY_PAGING = (('interrupt.entry', 'h_int'),) + PAGING
 VIEW = (24, 176, 16, 240)                       # not-address: lines and dots of the view
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
 MONO = 'Black and white figures'                # an NXC option, off: palette bytes only
@@ -152,14 +156,14 @@ class Patch:
     hook_page_data = b''
     tail_addr, max_tail = TAIL, TAIL_ROOM
 
-    def __init__(self, prof=None, outline=True, cmap=None, poke=None, mono=False):
-        """outline False: no line round the figures; mono: every figure black on dark white, outline too; poke: {label or (label, offset): bytes} for a broken build."""
+    def __init__(self, prof=None, outline=True, cmap=None, poke=None, mono=False, paging_only=False):
+        """paging_only: the plain conversion, the original with its paging writes sent to 0x7FFD; outline False: no line round the figures; mono: every figure black on dark white, outline too; poke: {label or (label, offset): bytes} for a broken build."""
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
-        self.outline = outline
+        self.outline, self.paging_only = outline, paging_only
         self.mono = mono
-        self.cmap = load_colours() if cmap is None else cmap
+        self.cmap = load_colours() if cmap is None and not paging_only else cmap or {}
         code = bytearray.fromhex(h['code'])
         for k, v in (poke or {}).items():
             at = (y[k] if isinstance(k, str) else y[k[0]] + k[1]) - ORG
@@ -169,7 +173,12 @@ class Patch:
         self.setup_call = y['setup']
         self.slot1 = (PG_HOOK, y['regs'])
         self.altrom = (y['h_own'], (y['regs'] + 20 + 255) & ~255)        # not-address: the register block's length
-        self.sites = [(S(n), T.expected('local.' + n)[:3], bytes((JP,)) + y[s].to_bytes(2, 'little')) for n, s in HOOKS]
+        self.sites = [(S(n), T.expected('local.' + n)[:3], bytes((JP,)) + y[s].to_bytes(2, 'little'))
+                      for n, s in (ONLY_PAGING if paging_only else HOOKS + PAGING)]
+        if paging_only:                 # no Layer 2: nothing to set up, no pictures
+            self.name = 'plain conversion (the paging writes sent to port 0x7FFD)'
+            self.stub_extra, self.setup_call = b'', None
+            self.page = self.code.ljust(PAGE, b'\0')
         self.extra_banks = {}
 
     def palette(self, extra=None):
@@ -244,13 +253,15 @@ class Patch:
         for a, old, _new in self.sites:
             if bytes(ram[a:a + 3]) != old:
                 raise ValueError('unexpected code at %04X' % a)
-        self.make(bytes(ram).__getitem__)
+        if not self.paging_only:
+            self.make(bytes(ram).__getitem__)
         for a, _old, new in self.sites:
             ram[a:a + 3] = new
         snap.banks[5], snap.banks[2] = (bytes(ram[k * n:k * n + n]) for k in (1, 2))
         self.top = top
         self.extra_banks = {PG_HOOK // 2: self.page + bytes(PAGE)}
-        self.extra_banks.update(self.artbanks())
+        if not self.paging_only:
+            self.extra_banks.update(self.artbanks())
 
     def artbanks(self):
         a, n = b''.join(self.art), hwaddr.BANK_SIZE
@@ -258,24 +269,11 @@ class Patch:
         return {PG_ART // 2 + k // n: a[k:k + n] for k in range(0, len(a), n)}
 
 
-class PlainPatch:
-    """The conversion alone; the start-up tail stands in the same dead bytes."""
-    name, stub_extra, setup_call, hook_page_data, sites = 'plain conversion', b'', None, b'', []
-    uses_printer_buffer, keep_printer_buffer, tail_addr, max_tail = False, True, TAIL, TAIL_ROOM
-
-    def __init__(self):
-        self.extra_banks = {}
-
-    def apply(self, snap):
-        if not is_fairlight_ii(snap):
-            raise ValueError('Not the supported Fairlight II (main part) snapshot')
-
-
 def build(z80, out, name, say=print):
     from . import z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     ok, first, files = True, None, {}
-    for suffix, what, p in (('', 'Plain     ', PlainPatch()), ('_sprites', 'Sprites   ', Patch()),
+    for suffix, what, p in (('', 'Plain     ', Patch(paging_only=True)), ('_sprites', 'Sprites   ', Patch()),
                             ('_sprites_nooutline', 'No outline', Patch(outline=False)),
                             ('_sprites_bw', 'Black/white', Patch(mono=True))):
         f = os.path.join(str(out), name + suffix + '.nex')
@@ -283,7 +281,7 @@ def build(z80, out, name, say=print):
         bad = boot_check(f, z80, p)
         ok = ok and not bad
         files[suffix] = os.path.basename(f)
-        first = first or (p if isinstance(p, Patch) else None)
+        first = first or (None if p.paging_only else p)
         say('%s: %s  %s  boot %s' % (what, os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
     toggles = dict(figoutline.toggle(files['_sprites_nooutline']))
     toggles[MONO] = {'logic': False, 'what': 'every figure black lines on dark white, its outline too, as the original draws them',
@@ -322,7 +320,42 @@ def boot_check(nex, z80, patch):
         diffs = [a for a in range(hwaddr.SCREEN, len(ram)) if mem[a] != ram[a] and not TAIL <= a < TAIL + TAIL_ROOM]
         if diffs:
             bad.append((nexload, 'RAM at the game start differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
-    return bad
+    return bad + run_check(nex, s.pc)
+
+
+def run_check(nex, pc):
+    """The first interrupts from the start: no paging write of the game may go to a port the Next takes as 0x1FFD (address
+    lines 15-12 = 0001). Such a write leaves the music's bank unpaged and the game never starts. The boot model pages on the
+    exact ports only, so the ports are watched here."""
+    from . import nextboot, pacerun
+    seen = []
+    try:
+        sim, _st = pacerun.converted_sim(nex, pc, sysrom=nextboot.system_rom3()[0])
+        inner = sim.tracer
+        write = inner.write_port
+
+        def watch(regs, port, value, *x):
+            if port & 0xF002 == 0x1000:                     # not-address: port 0x1FFD on a Next
+                seen.append((port, value))
+            return write(regs, port, value, *x)
+        inner.write_port = watch
+        pacerun.run(sim, 4, st=_st)
+    except (ValueError, RuntimeError) as e:
+        return [(False, 'the game does not run from its start', str(e)[:120])]
+    bad = [(p, v) for p, v in seen if p & 0xFF == 0xFD and p >> 8 == v]        # the game's own OUT (0xFD),A, not the stub's
+    return [(False, 'a paging write goes to the port the Next takes as 0x1FFD', hex(bad[0][0]), len(bad))] if bad else []
+
+
+def planted_start(z80, out):
+    """A build whose paging writes are left as the game's own (the build that never started on a Next): run_check must say so."""
+    from . import z80tonex as zt
+    p, f = Patch(paging_only=True), os.path.join(str(out), 'planted_paging.nex')
+    p.sites = []
+    zt.convert(str(z80), f, None, True, quiet=True, patch=p)
+    try:
+        return any('0x1FFD' in str(b) for b in run_check(f, zt.Z80Snapshot(str(z80)).pc))
+    finally:
+        os.remove(f)
 
 
 # ---- painting -----------------------------------------------------------------------------------------------------------
@@ -453,6 +486,8 @@ class Next(hooklib.NextModel):
             self.shows = bool(value & 2)
             if value & ~2:
                 self.c['Layer 2 is mapped!'] += 1
+        elif port & 0xF002 == 0x1000:                       # not-address: port 0x1FFD on a Next, whatever a 128K makes of it
+            self.c['a paging write the Next takes as port 0x1FFD!'] += 1
         elif not port & 0x8002:                             # not-address: the 128K's paging port
             self.put(0, 0xFF)                               # not-address: what the write does on the Next
             self.put(1, 0xFF)                               # not-address: a small number
@@ -517,7 +552,7 @@ class Machine:
         for _n in range(400000):                            # not-address: an instruction budget
             if R[RPC] == back and R[RSP] == sp:
                 break
-            if R[RPC] == P['interrupt.rest'] and fast and self.nx.nr[7] & 3 != self.caller:
+            if R[RPC] == P['interrupt.rest'] + 2 and fast and self.nx.nr[7] & 3 != self.caller:
                 self.bad.append('interrupt: the music plays at speed %d' % (self.nx.nr[7] & 3))
             ops[m[R[RPC]]]()
         else:
@@ -1101,6 +1136,7 @@ def auto(a, z80, name, out, say):
         u = unit_tests(ready(patch), states)
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         caught = {nm: any(k.endswith('FAIL!') for k in unit_tests(ready(q), states, few=True)) for nm, q in negative_patches()}
+        caught['the paging writes are not sent to 0x7FFD'] = planted_start(z80, out)
         runchecks.negatives(runchecks.RUN, caught)
         missed = [nm for nm, hit in caught.items() if not hit]
         if missed:
