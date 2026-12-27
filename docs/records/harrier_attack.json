@@ -4,6 +4,7 @@
  "doc": "harrier_attack.md",
  "engine": "harrier_attack",
  "reference": "harrier_attack",
+ "plain_rom": "sinclair",
  "inputs": {
   "snapshot": {
    "name": "harrier_attack.z80",
@@ -60,7 +61,7 @@
   },
   "sprites": {
    "file": "harrier_attack_sprites.nex",
-   "md5": "0fb9f10f1e49312a0da1638454d6fa21"
+   "md5": "a825a35bc2cd3933327f3a65938332e1"
   }
  },
  "repro": [],
@@ -112,7 +113,7 @@
  "built_from": {
   "sources": "7227eb65d53f1b00",
   "outputs": {
-   "sprites": "0fb9f10f1e49312a0da1638454d6fa21"
+   "sprites": "a825a35bc2cd3933327f3a65938332e1"
   }
  }
 }

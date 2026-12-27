@@ -47,7 +47,9 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
 ## Build (B2)
-- Hooks (asm/harrier_attack_hooks.asm, map, tables, code and variables in the free RAM 0x9000-0x9BFF): local.print.body 0x6118 (the rest of the printer), local.scrollstart 0x6022 (map scrolls), local.scrolldone 0x6068 and local.frame.tail 0x6003 (sprites placed), local.crash.done 0x7609, local.land.drawn 0x74FE, three CALLs of the pilot's step (0x7441, 0x7464, 0x762C), local.play.exit 0x7643 (all hidden); 0x73BC LD (HL),A of the pieces' XOR loop is a NOP. R, all registers and the speed as the original leaves them.
+- Hooks (asm/harrier_attack_hooks.asm, map, tables, code and variables in the free RAM 0x9000-0x9EFF): local.print.body 0x6118 (the rest of the printer), local.scrollstart 0x6022 (map scrolls), local.scrolldone 0x6068 and local.frame.tail 0x6003 (sprites placed), local.crash.done 0x7609, local.land.drawn 0x74FE, three CALLs of the pilot's step (0x7441, 0x7464, 0x762C), local.play.exit 0x7643 (all hidden); 0x73BC LD (HL),A of the pieces' XOR loop is a NOP. R, all registers and the speed as the original leaves them.
+- Sinclair's 48K ROM as the alternate ROM in both builds: the clouds' routine at 0x6D06 reads ROM bytes as chance, and the Next's ROM holds others.
+- An interrupt inside a hook is taken through IM 2 (irq at 0x9C9C, table 0x9D00): the ROM's routine runs as in IM 1 and its fetches are added to the hook's R; the hook's own LD R,A would drop them. Left: an interrupt between LD A,R and its store, or between the working out of R and LD R,A (a few instructions) still loses them.
 - Player colour: game ink 0, bright 0: the Harrier is black (0x6D62 LD C,40: ink 0 on paper 5) and stays black.
 - Colours: one a kind, the original's own ink: enemy plane red, missile, rocket and bomb blue, flak, wreck and explosion magenta, pilot and crash pieces black (canopy filled dark white). Backgrounds counted over the recording: all figure cells (some 53,000) have paper 5; beside them stand sky, white clouds, green ground, black targets and, by explosions and bombs, some yellow and red ones.
 - Outline: none by default: black, red, blue and magenta all read on the one cyan sky, and the figures are 6 to 8 dots high. Room for one is in every picture; the option draws it (white round black figures, black round the others). Flak and explosions are loose dots and get none.
@@ -67,7 +69,7 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - 2026-12-28, simulator, the whole recording (42,760 frames, 7,690 passes): registers with R, memory, the screen without the figures' pixels and the speed equal at every patched place (184,999 prints, 7,690 scrolls, 51 landing steps, 5 play ends); 106,500 sprites compared, at most 25 at once; 0 figures for a pass without their sprite, 0 old copies.
 - Against the original's own screen: 53,398 figure cells, all with their sprite but 4: a rocket that has hit stays in the original for one more pass (frames 5645, 14101, 23167, 35092); in the build it goes at once.
 - The recording holds no crash and no pilot: the original was played on by itself from a flight state, once diving into the sea, once with the pilot thrown out (468 and 275 frames, 118 piece loops, 19 pilot cells): no difference. The pilot over a landing: unit cases only.
-- Unit cases 235 at four speeds and at every edge; 15 planted faults, 15 caught.
+- Unit cases 235 at four speeds and at every edge; 17 planted faults (two new: an interrupt's fetches lost in a hook, the ROM not brought).
 - Pace: 0.9985 as the hooks' T over the whole recording; at the game's frame wait 0x6DD4, 4,000 frames: 990 waits, 0 end a frame late, 1.0003.
 
 ## Lessons
@@ -76,6 +78,7 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - [kb lesson.ld-a-r-means-preserve-r] failed: R_TAIL first set from the M1 count by hand (123) was 3 off (verify register 15 in every frame call); cost one quick probe; warning sign: the hook's own JP and CALL before HLIB_R_IN were not in the count. Worked: hooklib.r_check's difference applied (120).
 - [kb lesson.inc-flags-after-or-test-loop] failed: a pixel test `OR (HL) / INC H / DJNZ / JR Z` tests INC H's flags, not the OR: an empty figure cell got a sprite (unit case 'empty figure cell'); cost one unit run; fix `OR A` before the jump.
 - [kb lesson.wrap-the-routines-last-call] worked: a wrapping hook placed on a routine's LAST call (JP hook, the hook makes the CALL, then its RET is the routine's) keeps the call depth, so the game's stack bytes stay the original's except one word the hook re-writes (push/pop of the original return address); the verify needs no stack slack.
+- [local: own-ROM bytes and an interrupt in a hook, both found only by the pace check's run of the built .nex] worked: unit cases that read the ROM through the build's own view and take the game's interrupt at places inside each hook; the simulator's verify (original's ROM, interrupts off) saw neither.
 - [local: 16K game, the upper 32K is free RAM] worked: hooks, variables and their own stack in RAM above a 16K game (proved untouched with nexclash.py scan --range 0x8000-0xFFFF --writers) keep the alt ROM free for a game that calls ROM routines.
 - [kb lesson.sprites-behind-one-paper-colour] worked: make that colour see-through and put the sprites under the screen: what stands in front hides them dot by dot with no mask, no copy and no cutting; the figures' own pixels must then be left out of the screen, or their ink covers the sprite
 - [local: a ring map of printed codes] worked: a game that prints figures as whole cells and scrolls the screen itself needs no tracking of each figure: note code and place at the printer, move the ring's start at the scroll, drop a cell when its attribute has changed
@@ -100,3 +103,4 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 B1 (Claude Opus 5.5): sites, hooks, engine, both builds boot; quick verify identical, 26 unit cases, negatives caught.
 - 2026-12-28 B2: engine rebuilt on main: ready-made paintable pictures behind the screen's ink, fixed colours, crash pieces and pilot; no counted check run.
+- 2026-12-28 pre-check fault cured: Sinclair's ROM brought; R kept across an interrupt inside a hook.

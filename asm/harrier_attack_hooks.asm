@@ -13,7 +13,8 @@
 ; GRID: 16 rows of 32 codes, a ring in each row (off = the first column). A figure leaves the map when its cell's attribute is
 ; no longer the figure's. The Harrier, his rocket and the crash pieces come from the game's variables.
 ; The pictures are all in sprite memory from the start. The hooks keep every register, the speed and R (the game draws its
-; chances from R: card patch.preserve-r).
+; chances from R: card patch.preserve-r). An interrupt inside a hook goes through IM 2 (irq), which counts its fetches: the
+; hook's last LD R,A would lose them. The switch stands before R is read and behind R's setting (irq leaves R as IM 1 would).
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
@@ -31,16 +32,19 @@ LIBAT   EQU 7*0x2000            ; not-address: slot 7's first byte
 ROW_PIECE EQU 0x20              ; not-address: palette rows of the figures without a map code
 ROW_ROCKET EQU 0x60             ; not-address: the same
 ROW_PLANE EQU 0x00              ; not-address: the same
+GAME_I  EQU 0x3F                ; not-address: I as the game runs (IM 1: the ROM's own routine)
+IRQ_PAGE EQU 0x9D               ; not-address: I inside the hooks: 257 bytes of IRQ_BYTE there
+IRQ_BYTE EQU 0x9C               ; not-address: so the vector is irq at 0x9C9C
 ; R as the original leaves it: M1 counts (hooklib.r_check)
-R_PRINT EQU 76                  ; not-address: a count
-R_CLOUD EQU 127                   ; not-address: a count
-R_BUMP  EQU 123                  ; not-address: a count
-R_SHIFT EQU 123                  ; not-address: a count
-R_TAIL  EQU 123                  ; not-address: a count
-R_CRASH EQU 123                  ; not-address: a count
-R_LAND  EQU 124                  ; not-address: a count
-R_PILOT EQU 122                  ; not-address: a count
-R_HIDE  EQU 123                  ; not-address: a count
+R_PRINT EQU 62                  ; not-address: a count
+R_CLOUD EQU 113                   ; not-address: a count
+R_BUMP  EQU 109                  ; not-address: a count
+R_SHIFT EQU 109                  ; not-address: a count
+R_TAIL  EQU 109                  ; not-address: a count
+R_CRASH EQU 109                  ; not-address: a count
+R_LAND  EQU 110                  ; not-address: a count
+R_PILOT EQU 108                  ; not-address: a count
+R_HIDE  EQU 109                  ; not-address: a count
 
         ORG SITE_SCRATCH_AREA
 GRID:   DS 512
@@ -53,8 +57,25 @@ ROWF:   DS 16                   ; a row of the map holds something: only such ro
 HLIB_V_R EQU vr
         INCLUDE "lib/hlib_r.asm"
 
+; an interrupt inside a hook is taken through irq (the counts of R: 7 fetches each way)
+        MACRO IM_IN
+        ld (im_a),a
+        ld a,IRQ_PAGE
+        ld i,a
+        im 2
+        ld a,(im_a)
+        ENDM
+        MACRO IM_OUT            ; no stack: h_land's lies above the game's by then
+        ld (im_a),a
+        ld a,GAME_I
+        ld i,a
+        im 1
+        ld a,(im_a)
+        ENDM
+
 ; ---- the printer: B = code, C = attribute, H = row, L = column, DE = attribute address; the stack: its caller ----------
 h_print:
+        IM_IN
         HLIB_R_IN
         HLIB_SPEED_IN speed
         push hl
@@ -155,6 +176,7 @@ h_print:
 .neg_r: call hlib_r_set
         pop af
         HLIB_R_OUT
+        IM_OUT
         ret
 .cloud: HLIB_SPEED_OUT speed
         push af
@@ -162,7 +184,8 @@ h_print:
         jr .r
 
 ; ---- the scroll begins ------------------------------------------------------------------------------------------------
-h_bump: HLIB_R_IN
+h_bump: IM_IN
+        HLIB_R_IN
         push af
         push bc
         push de
@@ -191,10 +214,12 @@ h_bump: HLIB_R_IN
         pop af
         ld a,(SITE_LOCAL_STATE_STAGE)
         HLIB_R_OUT
+        IM_OUT
         ret
 
 ; ---- the places where the sprites are set -------------------------------------------------------------------------------
-h_shift: HLIB_R_IN
+h_shift: IM_IN
+        HLIB_R_IN
         push af
         ld a,0xFF               ; not-address: all bits: yes
         ld (live),a
@@ -203,17 +228,21 @@ h_shift: HLIB_R_IN
         call place
         pop af
         HLIB_R_OUT
+        IM_OUT
         jp SITE_LOCAL_BOMB_STEP
 
-h_tail: HLIB_R_IN
+h_tail: IM_IN
+        HLIB_R_IN
         push af
         ld a,R_TAIL
         call place
         pop af
         HLIB_R_OUT
+        IM_OUT
         jp SITE_KEYS_READ
 
-h_crash: HLIB_R_IN
+h_crash: IM_IN
+        HLIB_R_IN
         push af
         ld a,(SITE_LOCAL_STATE_DEAD)
         or a
@@ -225,9 +254,11 @@ h_crash: HLIB_R_IN
 .out:   pop af
         ld a,(SITE_LOCAL_STATE_PLACE)
         HLIB_R_OUT
+        IM_OUT
         ret
 
-h_land: HLIB_R_IN
+h_land: IM_IN
+        HLIB_R_IN
         push af
         xor a
         ld (plane),a            ; the landing Harrier is in the map
@@ -237,18 +268,22 @@ h_land: HLIB_R_IN
         pop hl
         ld a,(SITE_LOCAL_STATE_LANDING)
         HLIB_R_OUT
+        IM_OUT
         jp SITE_LOCAL_LAND_DRAWN+4
 
 h_pilot: call SITE_LOCAL_PILOT_STEP
+        IM_IN
         HLIB_R_IN
         push af
         ld a,R_PILOT
         call place
         pop af
         HLIB_R_OUT
+        IM_OUT
         ret
 
-h_hide: HLIB_R_IN
+h_hide: IM_IN
+        HLIB_R_IN
         push af
         push bc
         push hl
@@ -270,6 +305,7 @@ h_hide: HLIB_R_IN
         call place
         pop af
         HLIB_R_OUT
+        IM_OUT
         jp SITE_LOCAL_PLAY_END
 
 ; place: every figure's sprite set, the others hidden. A = R's delta. AF lost.
@@ -513,6 +549,9 @@ spr:    ld a,c
         ret
 
 vr:     DS 3
+irq_r:  DB 0
+irq_a:  DB 0
+im_a:   DB 0
 speed:  DB 0
 off:    DB 0
 val:    DB 0
@@ -522,6 +561,53 @@ plane:  DB 0
 nspr:   DB 0
 nprev:  DB 0
 was:    DB 0
+
+; ---- the interrupt inside a hook: the ROM's routine as in IM 1; the fetches of the original's interrupt (1 + routine) are
+; added to the hook's R (entry and, if already worked out, the one to set); R goes on as IM 1 would have left it.
+        ORG IRQ_BYTE*0x101
+irq:    push af
+        ld a,r
+        ld (irq_r),a
+        pop af
+        rst 0x38                ; the ROM's routine (it ends EI / RET)
+        push af
+        push bc
+        ld a,r
+        ld (irq_a),a
+        ld b,a
+        ld a,(irq_r)
+        ld c,a
+        ld a,b
+        sub c
+        sub 6                   ; not-address: a count: what irq itself fetched between the two readings, less the acknowledge
+        ld c,a
+        ld a,(vr)
+        ld b,a
+        add a,c
+        xor b
+        and 0x7F
+        xor b                   ; bit 7 as it was
+.neg_vr: ld (vr),a
+        ld a,(vr+1)
+        ld b,a
+        add a,c
+        xor b
+        and 0x7F
+        xor b
+        ld (vr+1),a
+        ld a,(irq_a)
+        ld b,a
+        sub 13                  ; not-address: a count: irq's own fetches, those still to come too
+        xor b
+        and 0x7F
+        xor b
+        ld r,a
+        pop bc
+        pop af
+        ret
+
+        ORG IRQ_PAGE*0x100
+        DS 257,IRQ_BYTE
 hook_end:
 
 ; ---- start-up, called once by the stub ------------------------------------------------------------------------------

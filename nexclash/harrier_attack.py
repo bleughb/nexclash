@@ -22,7 +22,9 @@ T = sitetable.load(GAME)
 S = T.site
 RAM, PAGE = hwaddr.BANK_SIZE, 0x2000                    # not-address: a Next memory page
 LIB_PAGE, LIB_AT = 26, 7 * PAGE                         # not-address: the patterns' Next page; slot 7
-SCRATCH, SCRATCH_END = S('scratch.area'), S('scratch.area') + 0xC00     # not-address: the hook area's size
+SCRATCH, SCRATCH_END = S('scratch.area'), S('scratch.area') + 0xF00     # not-address: the hook area's size
+ROM_PAGE, ROM_REGS = 24, 0x386E     # not-address: the Next page and the empty ROM place of the start-up's register block (tailplace.PlainAltrom)
+IM_POINTS = 24                      # not-address: places in each hook where a unit case takes the interrupt
 TAIL_ADDR = 0xB000                                      # not-address: the start-up tail, in free RAM above the 16K game
 SETUP = 0xD000                                          # not-address: the loader stub's own setup origin
 PRINT, BUMP, SHIFT, TAIL = S('local.print.body'), S('local.scrollstart'), S('local.scrolldone'), S('local.frame.tail')
@@ -166,8 +168,10 @@ class Patch:
     setup_call = SETUP
     tail_addr = TAIL_ADDR
 
-    def __init__(self, prof=None, cmap=None, poke=None, unhook=()):
-        """poke: {label: bytes} for a broken build; unhook: places left as the game's."""
+    altrom = None
+
+    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), own_rom=True):
+        """poke: {label: bytes} for a broken build; unhook: places left as the game's; own_rom False: the Next's own ROM left in."""
         self.prof, self.cmap = prof or load_profile(), cmap
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -180,6 +184,12 @@ class Patch:
         at = self.syms['colours'] - SETUP
         self.setup[at:at + 32 * len(KINDS)] = palette()
         self.stub_extra, self.unhook, self.extra_banks, self.art, self.sites = bytes(self.setup), unhook, {}, None, []
+        self.roms = {}
+        if own_rom:                     # the clouds come from ROM bytes: Sinclair's 48K ROM as the alternate ROM
+            from . import z80tonex as zt
+            self.page = zt.rom48()[0x2000:0x4000]      # not-address: the upper 8K of the ROM file
+            self.slot1, self.altrom, self.sinclair_rom = (ROM_PAGE, ROM_REGS), (ROM_REGS, ROM_REGS + 20), True
+            self.roms = {ROM_PAGE // 2: self.page + bytes(8192)}
 
     def set_art(self, get):
         self.art = Art(get, self.cmap)
@@ -204,7 +214,7 @@ class Patch:
             ram[a - RAM:a - RAM + len(new)] = new
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:RAM]), bytes(ram[RAM:2 * RAM]), bytes(ram[2 * RAM:])
         self.info = tailplace.place(self, snap, keep_printer_buffer=True)
-        self.extra_banks = {LIB_PAGE // 2: self.lib}
+        self.extra_banks = {**self.roms, LIB_PAGE // 2: self.lib}
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
@@ -418,7 +428,9 @@ class Checker:
         if pc in HOOKS or pc == DOT:
             self.step(pc, list(sim.registers), sim.memory.__getitem__)
 
-    def run(self, mem, R, stops, nx=None, fig=None):
+    irq, ran, at = None, 0, 0
+
+    def run(self, mem, R, stops, nx=None, fig=None, irq=None):
         sim = _rw()(mem, {}, config={'int_active': 0})
         r, ops = sim.registers, sim.opcodes
         r[:] = R
@@ -427,9 +439,17 @@ class Checker:
             from . import z80n
             z80n.install(sim, nx.nextreg)
             sim.set_tracer(nx)
-        low = R[RSP]
-        for _ in range(LIMIT):
+        low, prev = R[RSP], 0
+        for n in range(LIMIT):
+            if irq is not None:
+                r[26], was = 1, r[RPC]
+                if n >= irq and sim.accept_interrupt(r, mem, prev):
+                    irq, self.at = None, was
+                    low = min(low, r[RSP])
+                    continue
+            prev = r[RPC]
             if (r[RPC], r[RSP]) in stops:
+                self.ran = n
                 self.depth = R[RSP] - low
                 return r
             if fig and r[RPC] == PRINT:
@@ -460,11 +480,11 @@ class Checker:
         if speed is not None:
             nx.nr[7] = speed
         a = Over(get)
-        r0 = self.run(a, R, stops, fig=fig if pc in PILOTS else None)
+        r0 = self.run(a, R, stops, fig=fig if pc in PILOTS else None, irq=None if self.irq is None else 0)
         b = Over(lambda q: get(q) if self.psite.get(q) is None else self.psite[q], self.own)
         clock = nx.nr.get(7, 0) & 3
         try:
-            r1 = self.run(b, R, stops, nx)
+            r1 = self.run(b, R, stops, nx, irq=self.irq)
         except Exception as e:                          # a broken hook running away (a negative control)
             r1 = None
             self.fail('%s: crashed' % name, (str(e)[:80],))
@@ -476,7 +496,7 @@ class Checker:
         c['T build'] += took
         c['T added by ' + name] += took - (r0[RT] - R[RT])
         c['T most added by ' + name] = max(c['T most added by ' + name], int(took - (r0[RT] - R[RT])))
-        if self.depth > DEAD:
+        if self.depth > DEAD + (0 if self.irq is None else DEAD):
             self.fail('%s: stack' % name, (self.depth,))
         diff = [(i, r0[i], r1[i]) for i in CMP if r0[i] != r1[i] and not (pc == DOT and i == RA)]       # A is loaded anew behind every piece
         if diff:
@@ -488,7 +508,7 @@ class Checker:
         self.own = {q: v for q, v in b.ov.items() if SCRATCH <= q < SCRATCH_END}
         figure = pc == PRINT and (R[RB] in PLANE + (ROCKET,) or ATTR_OF.get(R[RB]) == R[RC])
         for q in set(a.ov) | set(b.ov):
-            if SCRATCH <= q < SCRATCH_END or r0[RSP] - DEAD - 8 <= q < R[RSP]:
+            if SCRATCH <= q < SCRATCH_END or r0[RSP] - (DEAD if self.irq is None else 2 * DEAD) - 8 <= q < R[RSP]:
                 continue
             want = a[q]
             if RAM <= q < hwaddr.ATTR and (figure or pc == DOT or pc in PILOTS and b[q] == 0):
@@ -645,6 +665,39 @@ def _sky(mem):
     return m
 
 
+def rom_given(patch):
+    """Does the build give Sinclair's ROM, whatever the machine's own holds (here: every byte other)? But the register block's place."""
+    from .nextboot import _roms, rom_view
+    rom = _roms()[0]
+    seen = bytes(rom_view(patch, bytes(v ^ 0x55 for v in rom)))
+    return seen[:ROM_REGS] == bytes(rom[:ROM_REGS]) and seen[ROM_REGS + 20:16384] == bytes(rom[ROM_REGS + 20:16384])      # not-address: the 16K ROM
+
+
+def interrupted(patch, state):
+    """One kept state with the game's interrupt inside the hook, at IM_POINTS places: -> [Checker]. Left out: a place between LD A,R
+    and its store, and between the hook's working out of R and its LD R,A (a few instructions: the fetches are lost there)."""
+    pc, R, mem, own, (attrs, nr), fig = state
+    R = list(R)
+    R[26], R[27] = 1, 1
+    out, total = [], None
+    for k in range(IM_POINTS + 1):
+        chk = Checker(patch)
+        chk.own, chk.fig = dict(own), fig.copy()
+        chk.nx.attrs[:] = [list(a) for a in attrs]
+        chk.nx.nr.update(nr)
+        chk.irq = None if not k else (k - 1) * total // IM_POINTS
+        chk.step(pc, list(R), mem.__getitem__)
+        if not k:
+            total = chk.ran
+            continue
+        y, at = patch.syms, chk.at - SCRATCH
+        if y['hlib_r_set'] <= chk.at < y['hlib_r_add'] + 24 or 0 <= at < len(patch.code) and patch.code[at:at + 2] == b'\xed\x4f' \
+                or 2 <= at < len(patch.code) and patch.code[at - 2:at] == b'\xed\x5f':   # not-address: LD R,A; behind LD A,R
+            continue
+        out.append(chk)
+    return out
+
+
 def unit_tests(patch, states, enough=None):
     """Every kept state again at four speeds, and made-up flights: every figure at the edges, over clouds, scrolled through a whole turn
     of the map and out at the left; cells the game takes back; the hit enemy; every code and place of the crash pieces; the rocket's
@@ -672,6 +725,21 @@ def unit_tests(patch, states, enough=None):
             if full():
                 return total
             run([(pc, R, mem)], (own, nx, fig), speed)
+    total['unit cases'] += 1
+    if not rom_given(patch):
+        total['the machine\'s own ROM is read!'] += 1
+        UNIT_EX['the machine\'s own ROM is read!'] = [()]
+    seen = set()
+    for s in states:                                    # the interrupt inside each hook
+        if s[0] in seen or full():
+            continue
+        seen.add(s[0])
+        for chk in interrupted(patch, s):
+            total['unit cases'] += 1
+            for k, v in chk.c.items():
+                if k.endswith('!'):
+                    total[k] += v
+                    UNIT_EX.setdefault(k, chk.ex[k[:-1]][:1])
     base = next((s for s in states if s[0] == TAIL), None)
     if not base:
         return total
@@ -805,7 +873,9 @@ NEGATIVES = (('R not put back', dict(poke={'h_print.neg_r': bytes(3)})),
              ('sprites never switched on', dict(poke={'spr.neg_show': b'\xaf'})),
              ('the Harrier flies on among his pieces', dict(poke={'scan.neg_hit': bytes(2)})),
              ('the rocket shows before it is fired', dict(poke={'scan.neg_early': bytes(2)})),
-             ('the map keeps its figures after play', dict(poke={'h_hide.neg_clr': b'\0'})))
+             ('the map keeps its figures after play', dict(poke={'h_hide.neg_clr': b'\0'})),
+             ('the fetches of an interrupt in a hook lost', dict(poke={'irq.neg_vr': bytes(3)})),
+             ('Sinclair\'s ROM not brought', dict(own_rom=False)))
 
 
 def applied(patch, z80):
