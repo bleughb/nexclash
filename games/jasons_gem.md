@@ -1,7 +1,7 @@
 # jasons_gem (48K, Mastertronic platform adventure, 1985)
 
 ## Next session
-Stage: B2 rebuilt on 2026-12-27 to the painting contract (one counted check failed so far, one left; not rerun). Inputs: Jason's Gem (1985)(Mastertronic).tap md5 064e4308, jasons_gem.rzx (14623 frames). Start with: the full verify, the B2 check, then B3 with the pictures.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: Jason's Gem (1985)(Mastertronic).tap md5 064e4308, jasons_gem.rzx (14623 frames); start file in specnext reference/jasons_gem.
 
 Techniques: none (A1: no eligible card; the game's own overlay engine)
 
@@ -120,3 +120,4 @@ Techniques: none (A1: no eligible card; the game's own overlay engine)
 - 2026-12-21 stage B1 (sites, hooks, engine, both .nex boot, first differential check over the recording).
 - 2026-12-22 stage B2 redesign (hook state into the hook page at slot 0, interrupts deferred to the stub exit with R counted; fixed colours per the owner's rule of 2026-12-22).
 - 2026-12-27 rebuilt to the painting contract: five figures by the game's records, static 4-bit patterns, six clears and the wipe hooked, the plot at 28 MHz with the time given back; options for the outline and the original's XOR look.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
