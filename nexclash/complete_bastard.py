@@ -609,7 +609,7 @@ EVENTS = {P['halves.first']: ('pass', P['pass.done']), P['wipe.lower']: ('wipe',
           P['colour.fill']: ('colour', None)}
 SPARE = 1.0005                                          # a pass against the original's: the bound of its time (memory waits of the
                                                         # original's plots, some 200 T each, are not in the model)
-HIDES = 900                                             # T the hooks that hide or show a half may take: the next pass makes them good
+HIDES = 1300                                            # T the hooks that hide or show a half may take (all guests black: 34 colours to set)
 
 
 class Pair:
