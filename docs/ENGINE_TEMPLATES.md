@@ -36,7 +36,10 @@ One Copper list holds the sprites and every frame of the glide, so it runs with 
   (words: `FACTS` there; `?` = not known).
 
 ## New engine checklist (2026-11-22: the six faults one review round found in six engines)
-1. Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
+1. New-engine source rules (doccheck, `hooklib.new_engine_problems`): IFF by `HLIB_IFF_DI`, never one `LD A,I`; no
+   fixed speed; `HLIB_R_IN` needs `DEFINE HLIB_R_ISR <the game's ISR>` (jump to `hlib_r_isr` for interrupts inside a hook)
+   or `; R: interrupts off: <why>`; sprites need NextReg 0x4B written. A hold of seconds: `hlib_long.asm` (hlib_pace
+   holds 13 frames). Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
    (asm/lib/hlib_speed.asm); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
    --tools) refuses one; the verifier enters unit cases at all four speeds, a negative control leaves 28 MHz.
    The game's own test model answers the latch's ports with `hooklib.SpeedPorts` (a stray 0x243B / 0x253B fails a sound build).
