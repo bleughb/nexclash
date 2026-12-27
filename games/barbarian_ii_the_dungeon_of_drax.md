@@ -123,6 +123,9 @@ GATE: CHECK - 1 CALL site never reached (attribute writer 0x6368).
 - B1, simulator, whole recording: 7,560 copies and 98 blackenings, each with interrupts falling into it: registers, memory, screen, sprite layer (13,353,838 dots) and time as they must be; 1,107 unit cases with and without outlines; 16 planted faults caught. Cells a figure stands in: 417,750, in the original 339,732 of them show figure dots in the cell's colour, in the build none. Two emulators: starts, plays, hero and ape as in the original's own pictures.
 
 ## Pacing measurement
+- Pace loop: 0x9F0E: 1.0072 worked out over the recording: 3 waits, 3 with hook work, 0 end a frame late
+- Pace loop: 0xB023: 1.0036 worked out over the recording: 61 waits, 61 with hook work, 0 end a frame late
+- Pace loop: 0xFAA3: 1.0041 worked out over the recording: 164 waits, 1 with hook work, 0 end a frame late
 - demonstrated (simulator): the hook takes 659 to 664 lines at every copy of the recording; the original's copy 662.7 lines (151,099 T) at the least with memory waits. No emulator pace run yet.
 
 ## Dependency investigation
