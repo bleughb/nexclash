@@ -1390,6 +1390,77 @@ def _t_iff_audit_rules():
     return bad
 
 
+# ------------------------------------------------------------------------------- new engines
+
+_NEW_SPEED_RE = re.compile(r'^(?:[A-Za-z_.][\w.]*:)?\s*nextreg\s+(\w+|\$\w+)\s*,\s*([^\s;]+)', re.I)
+_SPRITES_RE = re.compile(r'0x303B|\$303B|HW_PORT_SPRITE|\b(?:ld\s+bc\s*,\s*0x005B|out\s+\(0x5[7B]\)|nextreg\s+(?:0x3[4-9]|\$3[4-9])\b)|'
+                         r'\bhlib_(?:pc_upload|commit_frame|dma_sprite)\b', re.I)
+_TRANSP_RE = re.compile(r'\bnextreg\s+(?:0x4B|\$4B|75|4Bh)\s*,|\b(?:nr|nextreg)\w*\s*[(,]\s*0x4B\s*,|\(\s*0x4B\s*,|\\xED\\x91\\x4B|'
+                        r'0xED\s*,\s*0x91\s*,\s*0x4B|\bED ?91 ?4B', re.I)
+_R_OFF_RE = re.compile(r';.*\bR: interrupts off:\s*\S')
+
+
+def _code(text):
+    """The lines without their comments."""
+    return '\n'.join(x.split(';', 1)[0] for x in text.split('\n'))
+
+
+def new_engine_problems(sources, root=ROOT):
+    """The rules a NEW engine's sources meet, beyond the two audits (older ones keep theirs: docs/audit_open.json).
+    sources: {repository path: text} of its own assembly (.asm / .inc, libraries left out) and its module (.py).
+    -> ['path line: fault']"""
+    asm = {p: t for p, t in sources.items() if p.endswith(('.asm', '.inc'))}
+    out = []
+    for p in sorted(asm):                           # LD A,I / a fixed speed, in .inc files and by register name too
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, 'asm'))
+            with open(os.path.join(d, 'asm', 't.asm'), 'w', encoding='utf-8') as f:
+                f.write(asm[p])
+            out += ['%s line %d: one LD A,%s read for the interrupt state (hlib_iff.asm HLIB_IFF_DI / _EI)' % (p, n, r)
+                    for _, n, r, v in iff_audit(d) if v in ('once', 'pair')]
+        names = {'7', '0x7', '0x07', '$7', '$07', '07h', 'hw_nr_turbo'}
+        names |= {m.lower() for m in re.findall(r'^(\w+):?\s+EQU\s+(?:0x0?7|\$0?7|7)\b', _code(asm[p]), re.M | re.I)}
+        for n, line in enumerate(asm[p].split('\n'), 1):
+            m = _NEW_SPEED_RE.match(line)
+            if (m and m.group(1).lower() in names and m.group(2).lower() not in ('a', '3', '0x03', '$03', '03h')
+                    and '; speed: start-up' not in line and not _SPEED_INSIDE_RE.search(line)):
+                out.append('%s line %d: a fixed CPU speed written (the caller\'s back: hlib_speed.asm)' % (p, n))
+    whole = '\n'.join(asm.values())
+    code = _code(whole)
+    if (re.search(r'^\s*(?:[\w.]+:)?\s*HLIB_R_IN\b', code, re.M) and not re.search(r'\bDEFINE\s+HLIB_R_ISR\b', code)
+            and not _R_OFF_RE.search(whole)):
+        out.append('%s: HLIB_R_IN without DEFINE HLIB_R_ISR (an interrupt inside a hook loses its counts) and without the '
+                   'reason "; R: interrupts off: ..." (hlib_r.asm)' % ', '.join(sorted(asm)))
+    py = '\n'.join(t for p, t in sources.items() if p.endswith('.py'))
+    if _SPRITES_RE.search(code) and not _TRANSP_RE.search(code) and not _TRANSP_RE.search(py):
+        out.append('%s: shows sprites and never writes NextReg 0x4B, the see-through index (a program before may have '
+                   'left another)' % ', '.join(sorted(asm)))
+    return out
+
+
+_NEW_CASES = (          # (what, {path: text}, faults): each rule with its cure
+    ('LD A,I', {'asm/x_hooks.asm': ' ld a,i\n push af\n'}, 1),
+    ('LD A,I in an include', {'asm/x.inc': ' ld a,i\n push af\n'}, 1),
+    ('the safe read', {'asm/x_hooks.asm': ' HLIB_IFF_DI\n HLIB_IFF_EI\n'}, 0),
+    ('a fixed speed', {'asm/x_hooks.asm': ' nextreg 0x07,0\n'}, 1),
+    ('by the register\'s name', {'asm/x_hooks.asm': ' nextreg HW_NR_TURBO,1\n'}, 1),
+    ('by an own name, in an include', {'asm/x.inc': 'TURBO EQU 0x07\n nextreg TURBO,0\n'}, 1),
+    ('the caller\'s speed back', {'asm/x_hooks.asm': ' nextreg HW_NR_TURBO,3\n nextreg 0x07,a\n'}, 0),
+    ('R kept, interrupts not said', {'asm/x_hooks.asm': ' HLIB_R_IN\n'}, 1),
+    ('R kept through interrupts', {'asm/x_hooks.asm': ' DEFINE HLIB_R_ISR 0x38\n HLIB_R_IN\n'}, 0),
+    ('R with interrupts off, said', {'asm/x_hooks.asm': '; R: interrupts off: the game runs DI\n HLIB_R_IN\n'}, 0),
+    ('sprites, the index left', {'asm/x_hooks.asm': ' ld bc,0x303B\n'}, 1),
+    ('the index written', {'asm/x_hooks.asm': ' ld bc,0x303B\n nextreg 0x4B,0\n'}, 0),
+    ('the index written at the start', {'asm/x_hooks.asm': ' ld bc,0x303B\n', 'nexclash/x.py': 'nr(0x4B, 0xE3)\n'}, 0),
+    ('no sprites', {'asm/x_hooks.asm': ' ret\n'}, 0))
+
+
+def new_engine_selfcheck():
+    """-> failures"""
+    return ['new-engine rule "%s": %s, %d expected!' % (what, got, want) for what, src, want in _NEW_CASES
+            for got in [new_engine_problems(src)] if len(got) != want]
+
+
 def _t_iff_fixed(code, syms):
     """The opt-in fixed-R read: both branches take six M1s, including a false
     PO caused by an interrupt at the first read. The original variant stays unchanged."""
@@ -1820,6 +1891,7 @@ def selfcheck():
                 _t_r_broken(ic_, sy_) + ([] if any(k.endswith('!') for k in _t_r_isr(*assemble(R_HARNESS, ('NO_ISR',)), wrapped=False, quick=True))
                                          else ['the pair alone passes'])))
     out += long_selfcheck()
+    out.append(('hooklib new-engine rules: %d planted cases' % len(_NEW_CASES), new_engine_selfcheck()))
     mc, rows = _t_matrix(code, syms)
     out.append(('hooklib every-site matrix: %d hooks x 4 incoming clocks, exit = incoming, results equal' % (
         mc['cases'] // 4), [k for k in mc if k.endswith('!')]))

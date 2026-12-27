@@ -684,6 +684,44 @@ def own_contract_selfcheck():
     return [] if ok else ['own_contract self-check failed: %r %r' % (f, old)]
 
 
+def asm_contract(engines=None, records=None, is_new=None, source=None):
+    """A new engine's assembly meets hooklib.new_engine_problems (the safe interrupt-state read, no fixed speed, R through
+    interrupts, the sprite see-through index). New: as own_contract (none of its records marked, verified or on main);
+    an older one is a warning. -> (fail lines, the names of older engines with a finding)"""
+    sys.path.insert(0, ROOT)
+    from nexclash import hooklib, records as R
+    records = R.all_records() if records is None else records
+    is_new = is_new or newness()[0]
+
+    def read(mod, recs):
+        paths = {p for r in recs for k in ('data', 'shared_data') for p in r.get(k, []) if p.endswith(('.asm', '.inc'))}
+        paths |= {'asm/%s_hooks.asm' % mod}
+        for p in list(paths):
+            paths |= R.asm_includes(p)
+        paths = [p for p in paths if not p.startswith('asm/lib/')] + ['nexclash/%s.py' % mod]
+        return {p: open(os.path.join(ROOT, p), encoding='utf-8', errors='replace').read()
+                for p in paths if os.path.exists(os.path.join(ROOT, p))}
+    fail, old = [], []
+    for mod in sorted({m for m, _ in _engines()}) if engines is None else engines:
+        recs = [r for r in records if r.get('engine') == mod]
+        got = hooklib.new_engine_problems((source or read)(mod, recs))
+        if not got:
+            continue
+        done = all(r.get('mark') or r.get('verified') or (is_new and not is_new('docs/records/%s.json' % r['name']))
+                   for r in recs) if recs else bool(is_new) and not is_new('nexclash/%s.py' % mod)
+        old.append(mod) if done else fail.extend('%s: %s' % (mod, x) for x in got)
+    return fail, old
+
+
+def asm_contract_selfcheck():
+    """-> failures: a new engine with a fault fails; a marked one and one on main do not"""
+    recs = [dict(name=n, engine=n) for n in ('new', 'main')] + [dict(name='marked', engine='marked', mark='beta')]
+    f, old = asm_contract(['new', 'main', 'marked'], recs, is_new=lambda rel: 'main' not in rel,
+                          source=lambda m, r: {'asm/%s_hooks.asm' % m: ' nextreg 0x07,0\n'})
+    ok = len(f) == 1 and f[0].startswith('new: ') and old == ['main', 'marked']
+    return [] if ok else ['asm_contract self-check failed: %r %r' % (f, old)]
+
+
 def engine_one(engine):
     """The source-only engine contract lines of the upload for one engine (negative controls counted, auto(), on_desync):
     runner precheck."""
@@ -692,6 +730,7 @@ def engine_one(engine):
     if os.path.exists(os.path.join(ROOT, 'nexclash', engine + '.py')):
         out += ['%s: %s' % (t, y) for t, xs in auto_contract().items() for y in xs if y in ('nexclash/%s.py' % engine, engine)]
         out += own_contract([engine])[0]
+        out += asm_contract([engine])[0]
     return out
 
 
@@ -795,6 +834,11 @@ def main():
     if old:
         warn['engine contract: figures not yet compared with the original'].append('%d engines from before (python -m nexclash.lookcheck '
                                                                                   'lists them)' % len(old))
+    af, old = asm_contract()
+    if af + asm_contract_selfcheck():
+        fail['engine contract: new assembly (nexclash/hooklib.py new_engine_problems)'].extend(af + asm_contract_selfcheck())
+    if old:
+        warn['engine contract: older assembly the new-engine rules would not pass'].append('%d engines from before' % len(old))
     from nexclash import jnext as _jnext       # play profiles kept here name the bytes the input must change
     for f in sorted(glob.glob('docs/profiles/*.json')):
         try:
