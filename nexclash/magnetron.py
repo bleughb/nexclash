@@ -24,6 +24,7 @@ T = sitetable.load(GAME)
 S = lambda n: T.site('local.' + n)
 PAGE = hwaddr.BANK_SIZE // 2
 ORG = 0x2000                                    # not-address: slot 1, where the alternate ROM is seen
+CODE = 0x3000                                   # not-address: the hooks in it, behind the ROM bytes the game reads
 ALT_PAGE, DATA_PAGE = 24, 25                    # not-address: Next pages: the alternate ROM image, the hooks' data
 TRANS, BLACK = 0xE3, 0x00                       # not-address: Layer 2 colours RRRGGGBB
 TAIL, TAIL_ROOM = S('tail.place'), 128          # not-address: a length
@@ -178,13 +179,13 @@ class Patch:
         self.cmap = load_colours() if cmap is None else cmap
         code = bytearray.fromhex(h['code'])
         for k, v in (poke or {}).items():
-            at = (y[k] if isinstance(k, str) else y[k[0]] + k[1]) - ORG
+            at = (y[k] if isinstance(k, str) else y[k[0]] + k[1]) - CODE
             code[at:at + len(v)] = v
         self.code = bytes(code)
-        self.regblock = ORG + len(code)
-        self.slot1, self.altrom = (ALT_PAGE, self.regblock), (ORG, self.regblock + 20)
+        self.regblock = CODE + len(code)
+        self.slot1, self.altrom = (ALT_PAGE, self.regblock), (CODE, self.regblock + 20)
         page = bytearray(rom48()[PAGE:hwaddr.BANK_SIZE])
-        page[:len(code)] = code
+        page[CODE - ORG:CODE - ORG + len(code)] = code
         self.page = bytes(page)
         self.stub_extra, self.setup_call = bytes.fromhex(h['setup']), y['setup']
         self.sites = [(S(name), T.expected('local.' + name)[:3], bytes((op,)) + y[sym].to_bytes(2, 'little')) for name, sym, op in HOOKS]
@@ -331,7 +332,7 @@ def _built(nex):
     """A built sprite .nex -> (its banks, the unpatched game's bytes)."""
     from . import recolour as rc
     have, p = rc.banks(nex), Patch(cmap={})
-    if not {5, 2, 0, ALT_PAGE // 2, p.syms['PG_ART'] // 2} <= set(have) or bytes(have[ALT_PAGE // 2][:len(p.code)]) != p.code:
+    if not {5, 2, 0, ALT_PAGE // 2, p.syms['PG_ART'] // 2} <= set(have) or bytes(have[ALT_PAGE // 2][CODE - ORG:CODE - ORG + len(p.code)]) != p.code:
         raise ValueError('not this version\'s Magnetron sprite build')
     built, fix = rc.nex_peek(nex), {}
     for a, old, new in p.sites:

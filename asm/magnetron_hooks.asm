@@ -13,7 +13,7 @@
 ; pictures, slots 5 to 7 the Layer 2 picture. The plotter has interrupts off too, so the game loses no more of them than it did.
 ; Time: v_debt = T of the original not yet spent, in units of 8 T.
         DEVICE ZXSPECTRUMNEXT
-ORGP    EQU 0x2000              ; not-address: the MMU slot 1 window
+ORGP    EQU 0x3000              ; not-address: in the MMU slot 1 window, behind the ROM bytes that the game's clearing of its room runs over
 PG_DATA EQU 25                  ; not-address: Next page of the data (24: the alternate ROM image)
 PG_L2   EQU 32                  ; not-address: 32-35 picture A, 36-39 picture B (128 lines each)
 PG_ART  EQU 42                  ; not-address: the pictures
