@@ -216,7 +216,7 @@ neg_stamp:
         ld (hl),a
         push de
         ld a,h
-        sub (STAMP-SL-0x1800)>>8
+        sub (STAMP-SL-HW_SCREEN_SIZE)>>8
         ld d,a                  ; colour in the copy
         sub SHIFT
         ld h,a
@@ -507,7 +507,7 @@ h_out:  call off
         jp SITE_LOCAL_ERASE_ENTRY
 ; ---- screen.clear
 h_clr:  call off
-        ld hl,0x4000
+        ld hl,HW_SCREEN
         jp SITE_SCREEN_CLEAR+3
 off:    ENTER
         xor a

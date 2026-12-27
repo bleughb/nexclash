@@ -72,7 +72,22 @@
  "checks": [
   "asm2profile:wheelie"
  ],
- "techniques": [],
+ "techniques": [
+  {
+   "application": "wheelie.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back last",
+   "phases": []
+  },
+  {
+   "application": "wheelie.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail stands in the printer buffer, put back from the alt ROM before the game starts",
+   "phases": []
+  }
+ ],
  "feasibility": {
   "pacing": {
    "evidence": [
@@ -92,7 +107,7 @@
   "next_experiment": "hardware: ride, fall, meet the ghost rider, race back"
  },
  "built_from": {
-  "sources": "f3700eef2a42e5bc",
+  "sources": "ca0d3703682d59ea",
   "outputs": {
    "sprites": "d14c09813be00e72872d4f71219a3e26"
   }

@@ -54,6 +54,7 @@ Moving figures: likely (pixels redrawn through 97% of 302 s). GATE: CHECK, 3 CAL
 ## Verify (B2)
 - Method: at every patched place the original and the build from the same recorded state to the same point: registers (R left out: never read), all RAM with the list, the landscape against the original's screen with its list taken back, CPU speed, slot 4, stack; the sprite layer dot for dot against pictures read from the walker's own cells; at each pass's end every lit dot of the original's figures has a sprite dot.
 - Unit cases: 336 (kept states at four speeds; every picture at full and half cell; edges; a crowd; hits; turns; clears; 260 passes on end): pass; planted faults 12 of 12 caught.
+- 2026-12-28: 3,000 frames from the start and 18 windows of 250 to 330 frames round every rare event of the recording (ghost rider met, race won, creatures hit, out of petrol, restarts) and a free run of 1,500 frames with falls: no failure, no figure for a pass without its picture, no old copy left; most figures 6, most sprites 10; pace 0.992 to 1.000 with the slower core's memory waits.
 - Whole recording: owed.
 
 ## Lessons
