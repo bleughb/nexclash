@@ -268,7 +268,7 @@ neg_spd:
 e_pass: ENTER
         call pass_w
         LEAVE D_PASS
-        jp SITE_LOCAL_PASS_TARGET
+        jp SITE_LOCAL_FIRST_ROUTINE
 
 ; ---- local.bob.body: LD IY,(back) -> JP e_bob / NOP; its own store leaves the scenery (local.bob.composite) ---------------
 e_bob:  ENTER
