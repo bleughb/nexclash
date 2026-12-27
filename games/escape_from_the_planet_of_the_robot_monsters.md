@@ -58,12 +58,13 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 
 ## Results
 - demonstrated (simulator), recording's first 3,000 frames: 922 passes, 2,828 figures, 3,613 room things, 620,789 figure dots: registers, memory, screen and Layer 2 as the original's own masks and order give; 0 passes with a figure without its picture
-- Unit cases through the game's own code (every picture, both ways round, black, edges, clipped above and below, second player, last level's pictures, shaking, interrupts, 7 and 14 MHz callers) pass; 12 broken builds caught.
-- Not proven: the rest of the recording, any emulator, any board.
+- Unit cases through the game's own code (every picture, both ways round, black, edges, clipped above and below, second player, last level's pictures, shaking, interrupts, 7 and 14 MHz callers) pass; 13 broken builds caught.
+- The copy's registers are given back behind the flip: a pass with no tile to clean (music bank switch or copy leaves BC, the cleaning ends with it in the second set) came out wrong at 4 known frames; both stretches replayed identical, a unit case and a planted fault cover it.
+- Not proven: the whole recording with this build, any emulator, any board.
 
 ## Engine (as built)
 - h_fig (0x9BAF): a figure is left out of the buffer and copied, ready coloured, to the hidden Layer 2 picture; a room thing is drawn by the game's own code at 28 MHz, and cut out of the figures drawn before it.
-- h_show (the CALL at 0xF0B5): waits, lets the game copy, shows the hidden picture, clears the figures of the other one with the game's paging back between two figures, so interrupts are never held up for longer than one.
+- h_show (the CALL at 0xF0B5): waits, lets the game copy, shows the hidden picture, clears the figures of the other one with the game's paging back between two figures, so interrupts are never held up for longer than one. BC, DE and HL leave h_show as the game's copy left them.
 - The last level's three pictures (0x5DDA) come from its block in bank 6: the start state holds the first level's data there.
 - A record without a known picture is drawn by the game as before and counted; the verify fails when the count is not 0.
 
@@ -80,6 +81,7 @@ Behind the cleaning of the buffer (0xF0BB) all memory but the hidden columns of 
 - [local: this game's records lie in slots 5 to 7, which its hooks change] failed: a hook read the record's flags after it had changed the slot the record stands in; mines came out black or turned round. Warning: read all of a record before the first page change
 - [local: this game copies a level's block from bank 6 over the first one] worked: compare every picture with the start state's bytes, not only for changes during the recording: three pictures of the last level are not there at the start and come from bank 6
 - [local: made-up records fit only this game's list and tile marks] worked: made-up records in the game's own list drive its own drawer through every picture, edge and flag; its tiles must be marked used, or the buffer is not cleaned
+- [local: a register the copy leaves reaches the second set] failed: the hook used BC for the Layer 2 port behind the copy; on a pass with no tile to clean the game ends with that BC in B'C'. Warning: a hook behind a CALL gives back every register the called code left, and unit cases need a pass that draws nothing
 
 ## Friction
 - reuse: [none: a new game with no engine]
@@ -99,6 +101,8 @@ Behind the cleaning of the buffer (0xF0BB) all memory but the hidden columns of 
 - 2026-12-27 the big robot bright cyan in place of bright red, after a look at his red room.
 - 2026-12-27 the first player's lit dots bright white in place of dark white, after a look at the grey floors.
 - 2026-12-27 stage B1 (engine, unit cases, 12 broken builds caught, short replay; no counted check yet).
+
+- 2026-12-28 registers after the copy given back (B'C' differed on passes with nothing to clean).
 
 ## Lesson use
 - [none: FILL IN, or per lesson read: lesson.<id>: used | helped | no help: why]

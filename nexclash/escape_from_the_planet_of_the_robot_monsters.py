@@ -1013,6 +1013,11 @@ def _cases(patch, states, few, done):
     b.go([])
     b.go([])
     done('many, none', b)
+    at = S('clean.entry') + 10                              # not-address: LD HL,n: the marks of the view's 49 tiles
+    marks = b.mem[at] + 256 * b.mem[at + 1]
+    used = [(marks + i, 0x27) for i in range(49)]           # not-address: 49 tiles marked used: none is drawn anew
+    b.go([], poke=used)
+    done('nothing to clean', b)
     for s in (2, 4, 6, 0):
         b.go(shift=s)
         b.go([rec(who, 100, 80), rec(desk, 96, 83)], shift=s)
@@ -1079,6 +1084,7 @@ def negative_patches():
         ('a thing in front does not cut', {('room.neg_cut', 1): b'\0'}),
         ('room things are left out', {'own.neg_own': nop(3)}),
         ('the speed stays at 28 MHz', {'h_fig.neg_speed': nop(3)}),
+        ('the copy\'s registers are not given back', {('h_show.neg_keep', 2): b'\xe1'}),
         ('Layer 2 stays on under texts', {'h_other.neg_other': nop(3)}),
         ('Layer 2 stays on when the view goes black', {'h_black': nop(3)}))]
     return out + [('a figure is shown without a picture', Hole(cmap={})), ('robots in the player\'s colour', Tint(cmap={})),

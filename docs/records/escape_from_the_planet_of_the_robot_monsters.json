@@ -58,7 +58,7 @@
   },
   "sprites": {
    "file": "escape_from_the_planet_of_the_robot_monsters_sprites.nex",
-   "md5": "d8be4774d351ec2c199e196042190434"
+   "md5": "caffac9a6c9175a6b247c526a1060289"
   }
  },
  "repro": [],
@@ -117,7 +117,7 @@
  "built_from": {
   "sources": "8a988b0134cfa8f8",
   "outputs": {
-   "sprites": "d8be4774d351ec2c199e196042190434"
+   "sprites": "caffac9a6c9175a6b247c526a1060289"
   }
  },
  "results": [
@@ -127,7 +127,67 @@
    "scope": "the recording",
    "evidence": "games/escape_from_the_planet_of_the_robot_monsters.md#results",
    "status": "pass",
-   "build": "d8be4774"
+   "build": "caffac9a"
   }
- ]
+ ],
+ "checked": {
+  "deps": {
+   "asm/escape_from_the_planet_of_the_robot_monsters_hooks.asm": "4757809a9b682961",
+   "docs/profiles/escape_from_the_planet_of_the_robot_monsters.json": "aabfe9935d1afb51",
+   "docs/profiles/escape_from_the_planet_of_the_robot_monsters_colours.json": "3af4b5568230abbc",
+   "docs/sites/escape_from_the_planet_of_the_robot_monsters.json": "39586a63d1e63a64",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/escape_from_the_planet_of_the_robot_monsters.py": "11d0e9a0b09671ac",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "d447a080f966b0c0",
+   "proof": "8430cb54524f6ca6",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "db48576cec16287a"
+  },
+  "date": "2026-12-28",
+  "accepted": "escape_from_the_planet_of_the_robot_monsters",
+  "via": "registered"
+ }
 }

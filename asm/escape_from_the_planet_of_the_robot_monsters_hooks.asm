@@ -647,6 +647,9 @@ h_show: di
 .copy:  di
         call copy
         di
+        push bc                 ; as the copy leaves them: a pass with no tile to clean ends with this BC in the second set
+        push de
+        push hl
         ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,7
         out (c),a
@@ -732,6 +735,9 @@ h_show: di
 .none:  nextreg 0x50,0xFF
         pop af
         nextreg 0x07,a
+.neg_keep: pop hl
+        pop de
+        pop bc
         ei
         ret
 copy:   call SITE_LOCAL_COPY_MUSIC
