@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.scenery-edge-masks`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B1 (engine, unit cases, broken builds, free pre-check) done; next: the counted check, then a test on a board. Inputs: hydrofool.z80, hydrofool.rzx (MD5 e2a775c6, e956e2f1). Hooks: asm/hydrofool_hooks.asm; verifier in nexclash/hydrofool.py.
+Stage: B1: engine, unit cases, broken builds done; the free pre-check stops at look item f only (see Results). Next: settle that, the counted check, then a test on a board. Inputs: hydrofool.z80, hydrofool.rzx (MD5 e2a775c6, e956e2f1). Hooks: asm/hydrofool_hooks.asm; verifier in nexclash/hydrofool.py.
 
 ## Snapshot and start (0b)
 - 128K, PC 0xFC50 (RAM), 7FFD 0x10 (ROM 1, bank 0 at 0xC000, screen 5), IM 1 in the snapshot with DI; IM 2 (I=0xE2, handler entry 0x5D5D) during play, SP 0x5D3E, border 0.
@@ -116,6 +116,7 @@ Stage: B1 (engine, unit cases, broken builds, free pre-check) done; next: the co
 - demonstrated (simulator): the whole recording, 359,967 frames, 1,112 times into and out of the dark: 38,387 copies compared (screen, sprite layer), 241,517 hooked places run (registers, memory), 767 whole memories, 39,357,180 figure dots, all 11 kinds, at most 9 figures and 28 tiles: no difference. The hooks take 1.022 of the time of the code they replace; the slowest 50 passes in a row, from frame 246829, run at 0.975 of the original.
 - demonstrated (simulator): 673 unit cases (with states taken from the recording) for the build, for the one without outlines and for the see-through ball: the game's own code with every picture, both places of a byte, room pieces over figures, copies, the dark and interrupts: all pass. 26 broken builds, times too fast and too slow among them: all caught by these cases.
 - demonstrated (JNext): boots, menu and play reached, colours and order as designed.
+- Look item f of the free pre-check fails: bright green (whale, seahorse) is not on the original's screen in its short run; it is later in the recording, in the green rooms (frame 4532). Open.
 - not shown: the diver as a sprite in the very first menu (see Event first menu); a run on a board; the menu's music switch.
 
 ## Engine (as built)
@@ -127,7 +128,7 @@ Stage: B1 (engine, unit cases, broken builds, free pre-check) done; next: the co
 - Paint: body, inside and outline of the 11 kinds are palette entries of the finished file; the builds without outlines and with the see-through ball equal the painted default build byte for byte.
 
 ## Pacing measurement
-- JNext, same keys, plain conversion against the sprite build, 760 updates from 6 runs: -0.32 percent (quiet third +0.06, busy third -0.33); 50.00 interrupts a second both; longest gap 20.3 ms both. Same hooks, but the start state was the released file's; the slowest 20 updates in a row +4.8 percent, single picks of a noisy measure.
+- JNext, this build, same keys, plain conversion against the sprite build, 720 updates from 3 runs: -0.17 percent (quiet third -0.27, busy third +0.62, slowest 20 updates in a row +5.7); 50.00 interrupts a second both; longest gap 20.3 ms both. Free pre-check: 1.0059, 600 updates; its busy third ran 3.7 percent faster than the original's, with random keys and no check that both played the same.
 - Simulator, whole recording: the slowest 50 passes in a row run at 0.975 of the original; the hooks take 1.022 of the time of the code they replace.
 
 ## Dependency investigation
@@ -163,4 +164,4 @@ The design's trial: the whole recording with 137,553 figures left out: every rec
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
-- 2026-12-27 stage B1 (engine, unit cases, broken builds, free pre-check; no counted check yet).
+- 2026-12-27 stage B1 (engine, unit cases, broken builds; free pre-check open at look item f; no counted check yet).
