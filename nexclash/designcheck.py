@@ -658,6 +658,16 @@ def _holes_check(folder, design, rec, at):
         ram[0x4000:0x400F] = bytes([0xF3, 0x21, 0, 0x90, 0x3E, 1, 0x00, 0xF5, 0x00, 0xF1, last, 0xAF, 0x18, 0xF6, 0])
         run = _play(folder, name, ram, 4, ['pc=32768', 'sp=65000'])
         want('exits, a claimed value %s' % name, ask('exits', run, hooks=[], unused_behind={'0x8006': 'a', '0x8008': 'l' if ok else 'a'})['exits'], ok, word)
+    from . import designstep_start, rzx
+    ram[0x4000:0x4009] = bytes([0xFB, 0x3E, 0xDF, 0xDB, 0xFE, 0x76, 0x18, 0xF9, 0])          # EI: LD A,DF / IN A,(FE) / HALT / JR
+    for hw in ('48K', 'Pentagon'):                       # the recording's own keys, where SkoolKit names no machine too
+        keyed = _play(folder, 'keyed', ram, 12, ['pc=32768', 'sp=65000'], lambda n: {'P'} if 4 <= n < 8 else ()) if hw == '48K' else _pentagon(folder)
+        try:
+            had = designstep_start.own_keys(keyed, 12)
+        except Exception as e:                           # noqa: BLE001 - the fault this looks for
+            had = str(e)
+        if ':P' not in had or hw == '48K' and had != rzx.start_keys(keyed, 12)[0]:
+            bad.append('designcheck: start, the keys of a %s recording: %s' % (hw, had))
     got = check(path, [run], 'exits', True, os.path.join(folder, 'holes'), lambda s: None)[1][-1]          # pushed_read: a is read, a real fault
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(dict(design, hooks=[], unused_behind={'0x800D': 'f'}), f)
@@ -666,6 +676,15 @@ def _holes_check(folder, design, rec, at):
     if not got[1] or not more[1] or '0x8006' not in more[2]:
         bad.append('designcheck: exits, its planted fault: %s, %s' % (got, more))
     return bad + _banks_check(folder, design)
+
+
+def _pentagon(folder):
+    """A program that reads the row of P, recorded on a Pentagon (hardware 9 of its .z80) -> the recording"""
+    from . import formats, rzx
+    code = bytes([0x3E, 0xDF, 0xDB, 0xFE, 0x18, 0xFA])   # LD A,DF / IN A,(FE) / JR
+    out = os.path.join(folder, 'pentagon.rzx')
+    rzx.write_rzx(out, [(formats.made_z80(code, hw=9), [(30, bytes([0xFE if 4 <= n < 8 else 0xFF] * 10)) for n in range(12)])])
+    return out
 
 
 def _banks_check(folder, design):

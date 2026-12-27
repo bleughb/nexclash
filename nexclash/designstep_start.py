@@ -70,6 +70,25 @@ def first_play(d):
     return got[0] if got else None
 
 
+def own_keys(path, stop):
+    """The keys the recording pressed in its first `stop` frames, as rzx.start_keys gives them, on this checker's own machine (a Pentagon too)"""
+    from . import rzx
+    per, old = {}, sim.M.read_port
+
+    def read_port(m, registers, port):
+        v = old(m, registers, port)
+        ks = rzx.keys_of_read(port, v)
+        if ks:
+            per.setdefault(m.frame, set()).update(ks)
+        return v
+    sim.M.read_port = read_port
+    try:
+        sim.walk(path, (), None, last=stop)
+    finally:
+        sim.M.read_port = old
+    return rzx.key_schedule(sorted(per.items()))
+
+
 def run(d, plant):
     if not d.recs:
         return d.say(None, 'start', 'no recording: its snapshot is where the keys begin')
@@ -78,8 +97,7 @@ def run(d, plant):
         n = first_play(d)
         if n is None:
             return d.say(None, 'start', 'the design has no "start", and the recording never draws a figure in play')
-        from . import rzx
-        text = rzx.start_keys(d.recs[0], stop=n + 1)[0] if n > 1 else ''
+        text = own_keys(d.recs[0], n + 1) if n > 1 else ''
         ok, seen, _ = tried(d, text, AFTER + max(0, n - max([b for _, b, _ in schedule(text)] or [0])))         # play may begin long after the last key
         return d.say(None, 'start', 'the design has no "start" (the start keys). The recording is in play at frame %d; its own keys up to there %s: "%s" (%s)' % (
             n, 'lead into play' if ok else 'do NOT lead into play in a free run', text, seen))
