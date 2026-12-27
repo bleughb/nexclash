@@ -61,7 +61,7 @@ OWN_ROOM EQU 92                ; a room thing ...
 OWN_BOX  EQU 6                  ; ... for each figure before it ...
 OWN_CUT  EQU 26                 ; ... and a cut:
 OWN_CUTL EQU 29                 ; a line of it 16 dots wide, in 2 T (32: twice)
-OWN_SHOW EQU 187
+OWN_SHOW EQU 225                ; with 150 T more than measured: a pass is never the longer one for it
 
         ORG ORGP
 ; ---------------------------------------------------------------- the drawer has a record in IX
@@ -72,7 +72,7 @@ h_fig:  bit 1,(ix+12)
         bit 1,(ix+12)           ; outside the view: the game's own way out
         jp SITE_LOCAL_DRAW_TURN
 .in:    di
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,7
         out (c),a
         inc b
@@ -647,7 +647,7 @@ h_show: di
 .copy:  di
         call copy
         di
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,7
         out (c),a
         inc b

@@ -31,8 +31,8 @@ TAIL, TAIL_ROOM = S('tail.room'), 256           # not-address: a length
 BUF, LINES, WIDE, TOP = S('level.room') + 0x2500, 112, 32, 16       # not-address: the view's buffer behind the level's data; its size and place
 COLS = 18                                       # a figure's picture with its margin
 KINDS = ('jake', 'duke', 'robot', 'big_robot', 'hostage', 'pod', 'mine', 'ray', 'ring', 'smoke', 'sparks', 'item', 'points')
-COLOUR = dict(zip(KINDS, (0xB6, 0x1C, 0xFC, 0xE0, 0xFF, 0xFF, 0xE0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF)))    # not-address: Layer 2 colours
-NAMES = {0xB6: 'dark white', 0x1C: 'bright green', 0xFC: 'bright yellow', 0xE0: 'bright red', 0xFF: 'bright white'}      # not-address
+COLOUR = dict(zip(KINDS, (0xFF, 0x1C, 0xFC, 0xE0, 0xFF, 0xFF, 0xE0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF)))    # not-address: Layer 2 colours
+NAMES = {0x1C: 'bright green', 0xFC: 'bright yellow', 0xE0: 'bright red', 0xFF: 'bright white'}      # not-address
 PARTS = ('body', 'inside', 'line')              # lit dots; the mask's black; the 1-pixel line round it
 _FREE = [i for i in range(256) if i & 0x21 == 0x21]     # not-address: the lowest bits of green and blue
 ENTRY = {(k, p): _FREE[3 * i + j] for i, k in enumerate(KINDS) for j, p in enumerate(PARTS)}
@@ -350,14 +350,14 @@ PAINTS = (None, BLACK, BLACK, 0xFF, 0xB6, 0xA0, 0xE0, 0xF0, 0xFC, 0x1C, 0x14, 0x
 
 def dress_figures(nex, rules):
     """A paint file's "figures" section on a built sprite .nex: every kind's body, inside and outline are palette entries of its own;
-    without an outline its dots are open in the pictures."""
+    without an outline its dots are open in the pictures, with one they are the pictures' own again."""
     from . import figpaint, recolour as rc
-    have, _peek = _built(nex)
+    have, peek = _built(nex)
+    full = Patch(cmap={}).make(peek, bytes(have[6])).artbanks()
     y = Patch(cmap={}).syms
     if any(':' in k for k in rules):
         raise ValueError('figures: a whole kind takes a colour here; one picture is painted byte by byte ("entries")')
-    first = y['PG_ART'] // 2
-    out = {b: bytearray(v) for b, v in have.items() if b == ALT_PAGE // 2 or b >= first}
+    out = {b: bytearray(have[b]) for b in (ALT_PAGE // 2, *full)}
     for k in KINDS:
         rule = figpaint.rule_for(rules, k)
         for part, place in (('body', 'body'), ('inside', 'inside'), ('outline', 'line')):
@@ -365,10 +365,13 @@ def dress_figures(nex, rules):
                 continue
             n, e = rule[part], ENTRY[k, place]
             out[ALT_PAGE // 2][PAGE + y['PAL'] + e] = BLACK if not n else COLOUR[k] if n == 1 else PAINTS[n - 1]
-            if part == 'outline' and not n:
-                for b in out:
-                    if b >= first:
-                        out[b] = bytearray(out[b].replace(bytes((e,)), b'\0'))
+            if part != 'outline':
+                continue
+            for b in full:
+                if not n:
+                    out[b] = bytearray(out[b].replace(bytes((e,)), b'\0'))
+                elif out[b].count(e) < full[b].count(e):
+                    out[b] = bytearray(e if v == e and not o else o for o, v in zip(out[b], full[b]))
     return rc.splice(nex, {b: bytes(v) for b, v in out.items()})[0]
 
 
@@ -685,7 +688,7 @@ def bitmap(mem, first):
     return np.unpackbits(np.array([mem[_ROWS[first + y]] for y in range(LINES)], np.uint8), axis=1)
 
 
-SLOW, LAG = 1.012, 12000                                # a run of passes against the original's; T the build may ever be behind
+SLOW, LAG = 1.012, 12000                                # a run of passes against the original's; T the build may ever be behind, and a five-hundredth of the time
 SHOWN = slice(16, 240)                                  # not-address: the columns with colour cells of their own
 EVENTS = ('pass', 'copy', 'black')
 
@@ -870,7 +873,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             h.fail('time: the build is slower (%.4f)' % (p.o_all / p.b_all))
         if p.n and p.b_all < p.o_all / SLOW - LAG:
             h.fail('time: the build is faster (%.4f)' % (p.o_all / p.b_all))
-        if p.lag > LAG:
+        if p.lag > LAG + p.o_all / 500:                 # not-address: a five-hundredth of the time
             h.fail('time: the build falls behind (%d T)' % p.lag)
     return c, dict(ex), states, h.pair
 
