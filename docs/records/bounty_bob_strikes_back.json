@@ -1,0 +1,142 @@
+{
+ "name": "bounty_bob_strikes_back",
+ "game": "Bounty Bob Strikes Back! (U.S. Gold, 1985, 48K)",
+ "doc": "bounty_bob_strikes_back.md",
+ "engine": "bounty_bob_strikes_back",
+ "reference": "bounty_bob_strikes_back",
+ "inputs": {
+  "snapshot": {
+   "name": "bounty_bob_strikes_back.z80",
+   "md5": "3c080f4c435acb4cf2486eb5de3fc288",
+   "path": "bounty_bob_strikes_back/bounty_bob_strikes_back.z80",
+   "note": "the recording's own starting snapshot (bulk batch_005; md5 743bae88)"
+  },
+  "recordings": [
+   {
+    "name": "bounty_bob_strikes_back.rzx",
+    "md5": "62973158e668b7a84f4565910130af74",
+    "path": "bounty_bob_strikes_back/bounty_bob_strikes_back.rzx",
+    "role": "verify: a play through the mine levels (149018 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "bounty_bob_strikes_back"
+ ],
+ "own_modules": [
+  "bounty_bob_strikes_back"
+ ],
+ "data": [
+  "asm/bounty_bob_strikes_back_hooks.asm",
+  "docs/profiles/bounty_bob_strikes_back.json",
+  "docs/sites/bounty_bob_strikes_back.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "bounty_bob_strikes_back.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the replay with registers (R included), RAM, ports, speed and slot 6 at every hook (the XOR body compared at its caller's return, its pace window included); the sprite layer against the figures the XOR toggles and Bob's masked draw (a model independent of the hooks) after every hook; the list order (latest draw in front); visible colour cells; unit tests at four speeds and negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "bounty_bob_strikes_back.nex",
+   "md5": "f09e49318044cd4f9ebf6297a4f32190"
+  },
+  "sprites": {
+   "file": "bounty_bob_strikes_back_sprites.nex",
+   "md5": "5601e386d04deca608aed9dbd554f910"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Bounty Bob Strikes Back! (48K)",
+  "engine_col": "bounty_bob_strikes_back (bounty_bob_strikes_back.md)",
+  "build": "bounty_bob_strikes_back_sprites.nex (Bob, the mutants, lifts, machinery and prizes as solid sprites over the game's own pixels)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "Stage B3 (whole-recording verify) and a hardware round."
+ },
+ "checks": [
+  "asm2profile:bounty_bob_strikes_back"
+ ],
+ "techniques": [
+  {
+   "application": "bounty_bob_strikes_back.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the shared plotter's XOR body: each figure a sprite over the unchanged ULA, the XOR kept",
+   "phases": []
+  },
+  {
+   "application": "bounty_bob_strikes_back.patterns",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "each graphic's unshifted image built once into patterns, keyed by graphic (Bob: and his mask); sprites at byte column x 8 + shift",
+   "phases": []
+  },
+  {
+   "application": "bounty_bob_strikes_back.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the XOR body at 28 MHz in one window a plot, waited to the original body's T; the other hooks in debt windows",
+   "phases": []
+  },
+  {
+   "application": "bounty_bob_strikes_back.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original's instructions leave it, at the body's start and at its caller's return",
+   "phases": []
+  },
+  {
+   "application": "bounty_bob_strikes_back.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back last",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/bounty_bob_strikes_back.md#verify-b2"
+   ],
+   "coverage": "the pace report: same keys, original against converted",
+   "result": "see games/bounty_bob_strikes_back.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/bounty_bob_strikes_back.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every caller of the shared plotter's XOR and masked bodies, the screen clear and the level scroll",
+   "result": "the game's pixels stay on the ULA byte for byte; the game never sees the sprites"
+  },
+  "decision": "figures as sprites over the kept pixels",
+  "next_experiment": "hardware: the figures show solid over the mine at the game's speed"
+ },
+ "results": [
+  {
+   "check": "the sprite layer against the figures the XOR shows and Bob's masked draw at every hook",
+   "scope": "the recording",
+   "evidence": "games/bounty_bob_strikes_back.md#verify-b2",
+   "application": "bounty_bob_strikes_back.figures",
+   "status": "pass",
+   "build": "5601e386"
+  }
+ ]
+}
