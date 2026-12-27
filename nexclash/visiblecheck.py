@@ -73,6 +73,19 @@ class Settled:
         return self.checked, self.figure
 
 
+def held_cells(before, after, original, writer=(), own_copy=()):
+    """Cells a hook's span left in a figure colour, where the span also runs the game's own code. before / after: the
+    build's attribute bytes at the span's ends; original: the original's at the same end; writer: {cell: PC of its last
+    write in the span}; own_copy: ((first, last PC), ...) of the game's own colour copy, declared. A cell the span changed
+    is held, unless that copy wrote it last and it is what the original leaves there. -> cell indexes."""
+    writer = dict(writer)
+
+    def copied(i):
+        pc = writer.get(i)
+        return pc is not None and after[i] == original[i] and any(a <= pc <= b for a, b in own_copy)
+    return [i for i in range(len(after)) if after[i] != before[i] and not copied(i)]
+
+
 def applies(rec):
     """True for a record the gate covers: order >= CUTOFF or none yet; an edition of an older game is exempt."""
     n = rec.get('name', '')
@@ -156,4 +169,13 @@ def selfcheck():
                                ('run ends mid-draw', ((0x8000, ()), (0x9010, {5})), 1)):
         if settled(frames) != want:
             bad.append('visiblecheck %s: %d cells, want %d' % (name, settled(frames), want))
+    # the game's own colour copy in a hook's span is no figure colour; a hook's write, or another routine's, still is
+    before, orig = [7] * 8, [7, 2, 2, 7, 7, 7, 7, 7]
+    for name, after, writer, want in (('own copy', [7, 2, 2, 7, 7, 7, 7, 7], {1: 0xA000, 2: 0xA004}, []),
+                                      ('a hook writes a figure colour', [7, 2, 2, 5, 7, 7, 7, 7], {1: 0xA000, 2: 0xA004, 3: 0x3900}, [3]),
+                                      ('a hook writes the original\'s', [7, 2, 2, 7, 7, 7, 7, 7], {1: 0x3900, 2: 0xA004}, [1]),
+                                      ('the copy writes another colour', [7, 5, 2, 7, 7, 7, 7, 7], {1: 0xA000, 2: 0xA004}, [1])):
+        got = held_cells(before, after, orig, writer, ((0xA000, 0xA01F),))
+        if got != want:
+            bad.append('visiblecheck %s: %s, want %s' % (name, got, want))
     return bad
