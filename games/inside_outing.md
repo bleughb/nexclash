@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 built; next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one recording of 217,855 frames, all 27 rooms.
+Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one recording of 217,855 frames, all 27 rooms.
 
 ## Snapshot and start (0b)
 48K program in a file saved on a 128K (the sites table therefore says 128K; a 48K file of the same bytes is built only when this engine is called by name); PC 57517 (0xE0AD); IM 2, DI, I = 0xA8; up to 12 bytes below the interrupted SP; border 0. Plain: Inside Outing (1988)(Edge, The).nex: tail at 0x64E3 (128 bytes nothing touched in the survey's 15,000 frames; NOT free over the whole recording, see Memory scan); 0x5B00-0x5BFF kept (243 bytes the game reads there, first 0x5B01); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -45,12 +45,12 @@ Stage: B1 built; next: whole recording, pre-check, counted check. Inputs: inside
 - 0xB042 (a strip of a new room, or of the menu): the same for 8 x 192 dots; an outline dot that belongs in the strip beside goes there. The menu's letters cover no figure there.
 - 0xB874: the object's number is noted (0x6700-0x677F, free bytes). 0xB6A6 (objects outside the sort: panel): noted too, and a panel icon with a figure's picture gets the true picture for that one call. 0xA901: an interrupt inside the fast part gets the caller's speed and the game's page in slot 6.
 - Order: the list 0xB606 makes for this very box, not one made once for the room: the game's sort (0xB6B5) can answer differently for another set of objects. model.py holds it as a program; it equals the game's at all 93,219 boxes.
-- The original's own faults, not copied: a figure that has just turned and is drawn by another object's box before its own is painted up to 8 pixels off (618 paints in the recording); a picture's last column is left out when it alone falls on a byte of its own, so it flickers as the figure walks. The build draws both whole.
+- The original's own faults, not copied: a figure that has just turned and is drawn by another object's box before its own is painted up to 8 pixels off (618 paints in the recording); a picture's last column is left out when it alone falls on a byte of its own, so it flickers as the figure walks (0xB17D-0xB1A9). The build draws both whole.
 - Two pictures at once: the game changes a figure's number (0x5E80) and side (flag bit 7) first and places it (0x6580, flag bit 1, box: 0xB9C2) when its own window is drawn. A window of another object between the two takes the columns from the new number (0xB178) and the dots from the old picture (0xB27C): the original shows stray dots; the emptied pictures give stray dots in the bare room too, because the painter then reads past them. The build sees it (`placed`, `wider`) and paints that window once more with the game's painter, without its figures (`again`).
 - Pieces: 41 numbers have a figure's bitmap and a smaller descriptor (63: 1 byte, 5 lines, a small part on furniture); each has a row of its own in the table.
 - The file is saved inside the interrupt's first instructions (0xA903), which the build replaces: it starts at 0xA901 with what had run taken back.
 - replay proof: 93219 pictures (every copy to the screen: 86235 boxes, 6984 strips of new rooms), 138096 figures, 0 unexplained; changes 82452, early 0, late 0 by more than one frame (9371 with lines one frame late); scenes forced: 80 runs of random real play from 40 places, energy gone, game over, menu, second game, pause and go on, restart, all four controls (516,023 frames, 94,310 copies, 0 differ); not reached: none but a test switch; not understood: none
-- Proof of the menu, pause, restart, end of the energy: figures and texts equal at every copy and, between copies, at every frame.
+- Proof of menu, pause, restart, end of the energy: figures and texts equal at every copy and every frame between.
 - Beam 0xBC85: the copy takes 678 to 58,749 T, 10,317 in the middle, at any place of the beam. The original changes line by line, the build at the end of the same copy: 8,401 of 78,417 changes have lines one frame late, none more, none early.
 - Beam 0xB042: strips: 970 of 4,035 changes have lines one frame late, none more, none early; no figure ever stands without its own strip of the room.
 - Interrupts: IM 2, 0xA901: counts 0x67C7 and 0x67FA, sound 0xD67B with long loops of OUT; saves AF, BC, HL; touches no slot and no R. It must run at 3.5 MHz (the sound is timed by its loops): a hook at 28 MHz lets it in with the speed set back.
@@ -84,8 +84,8 @@ Stage: B1 built; next: whole recording, pre-check, counted check. Inputs: inside
 - Hide 0xBC85: the original keeps its figures +0 frames (recording): the copy itself takes a figure away (taken, melted, shut in the cage) and the sprite goes at its end.
 - Hide 0xB042: the original keeps its figures +0 frames (recording): the old room's figures go strip by strip with their room.
 - Rooms: all 27 of the table visited in the recording, 25 of them again in forced play.
-- Clean scenery: possible: with the figures' pictures emptied the ULA holds the room without them all the time
-- Smooth redesign: rooms do not scroll. Figures move once in four frames; a glide is possible where nothing stands in front, as a later option.
+- Clean scenery: possible: the ULA holds the room without figures all the time
+- Smooth redesign: rooms do not scroll. Figures move once in four frames; a glide is a possible later option.
 - Blitter evaluation: CPU: rows of 10 to 34 dots, a block transfer a row costs its set-up
 - Draws 0xB0DD, 0xB12C, 0xB137, 0xB141: buffer to screen, stays, clean room.
 - Draws 0xB2F2-0xB354, 0xB37A, 0xB3B7-0xB3FD, 0xB469-0xB50C, 0xB55A-0xB5A9: objects into the buffer: figures: empty there, on Layer 2; furniture, digits, icons: stays.
@@ -106,11 +106,11 @@ Stage: B1 built; next: whole recording, pre-check, counted check. Inputs: inside
 - Event level end: none.
 - Event ending: room 30 (0xAAA5): the bed room with three more men, 10,000 points; play goes on, nothing else is shown.
 - Not understood: none. Not reached: the shortcut CAPS SHIFT and SPACE with (0x67FB) set (0xAA78 RST 0, a test switch no code sets in play).
-- Biggest risk: the time of the hook in boxes with many figures and much furniture in front.
+- Biggest risk: the hook's time in boxes with many figures and much furniture.
 - Design check list: none: the figures are taken from the object arrays and the order the painter is called in, not from a list read by one place.
-- Look moment 1: green room, the woman and the hero apart in two colours, a gem on the floor, bottle and lamp yellow.
-- Look moment 2: blue-green room with ten things on tables, one behind another, each whole or cut as in the original.
-- Look moment 3: a room change half way: left the new room with its figures, right the old one with its own.
+- Look moment 1: green room, woman and hero in two colours, a gem on the floor, bottle and lamp yellow.
+- Look moment 2: blue-green room, ten things on tables, whole or cut as in the original.
+- Look moment 3: a room change half way: left the new, right the old.
 - Design asks: effects, outlines, colour differs, items
 - Joystick: none: the game reads Kempston itself (menu 1)
 - Pace start: 100-130:2; 200-230:0; 400-459:8; 460-609:7
@@ -126,28 +126,29 @@ Stage: B1 built; next: whole recording, pre-check, counted check. Inputs: inside
 ## Results
 - demonstrated (simulator): the first 9,000 frames and frames 98,200-100,400: registers with R, memory, the bare screen, the picture dot for dot but for the outline; every figure on show has its dots.
 - Counted, not compared with the original's screen: dots of last columns the original leaves out. A window in which the original paints a figure with two pictures at once (50 in these frames, 372 dots, at most 247 in one) is compared with the same window painted by the original's own code from settled figures. A wrong dot of the original counts as known only until a window covers it; any other dot that differs at the end of a pass is a failure.
-- Every place where whole replays had found faults, frames 20000 to 39000 among them: none left.
-- Unit cases through the game's own code (all 49 pictures both ways, edges, new rooms, outlines, interrupts, speeds): 16 pass, 15 of 15 broken builds caught.
+- Every place where whole replays had found faults: none left; frames 98,200 to the end (217,855) replayed without a difference.
+- Unit cases through the game's own code (all 49 pictures both ways, edges, new rooms, outlines, interrupts, speeds): 18 kinds pass, 21 of 21 broken builds caught.
 - Paint: the outline comes off the finished build as paint and gives the option's build byte for byte; a paint map changes pictures and palette only; 12 of 16 entries of each kind are free.
 - Looked at, original beside build: twelve moments in nine rooms.
-- Seen in an emulator (JNext), sprites beside the plain build: menu, start, first two rooms, the same scenes at the same moments.
+- Seen in an emulator (JNext), beside the plain build: menu, start, first two rooms (before the ring repair).
 - Start-up check compares the alternate ROM and every start-up page with the verifier's model.
-- Not proven: the rest of the recording (the man of the last room is in unit cases only); any board; a file saved before the game's set-up code ran.
+- Not proven: the whole recording in one run; any board; a file saved before the game's set-up code ran.
 - Limit: a mirrored figure cut by the right edge between two bytes is garbled in the original; not met in the first 9,000 frames; the build draws it whole.
 - Limit: an outline dot of a figure that stands right beside a window (not in it) may be taken away until that figure is drawn again.
-- Limit: where furniture hides part of a figure, a single outline dot can stay beside the hidden part (12 of 4,122 passes). Not cured: trimming costs pace (0.9861 to about 0.980).
+- Limit: where furniture hides part of a figure, a single outline dot can stay beside the hidden part (12 of 4,122 passes). Not cured: trimming costs pace (about 0.006).
 
 ## Engine (as built)
 - Layer 2 entry = kind x 16 + 1 body, 2 inside, 3 outline (0: the outline put where nothing was, same colour); the other 12 of each kind are free for painting. Defaults are palette bytes (`BODY`), none read from the screen.
+- Ring: the line of dots round a window lies on objects that end where the window begins; the game's list for the window lacks them. Does a figure end there (the hook keeps a list of those drawn in the room), or does one come out from under the outline, the game's sort runs once more for the window with its ring (no painting, its bytes put back); a figure placed since then ends in the ring where its own window ended (12, 32, 34, 36 have dots beyond their box).
 - Paging: the code stands in the alternate ROM from 0x2300 and again, with variables, in a RAM page that is in slot 1 in the fast part only; there slot 0 holds Layer 2 or the second picture, slot 6 the pictures. The ROM is back before game code runs: the game stores to ROM addresses (0xCA06, 0xE0CA) and reads the letters.
 - R: the painter's hook leaves 6 fetches more for each object; the copy's hook, which always follows, takes them off before anything reads R (0xD234).
 
 ## Pacing measurement
-- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for memory waits), first 9,000 frames: a window takes 8,376 T in the original, 11,382 T in the build; the most one window was longer: 22,548 T. A turn waits for four interrupts: a usual turn has 111,000 T to spare for its 8,000 T more; turns longer than that run at 0.978 of the speed, all 1,499 turns together, with the game's own catching up through 0x67FA, at 0.986 (0.995 when 28 MHz counts 8 times). Below 1.00: revisit; an option that runs the game's depth sort (0xB6B5) at 28 MHz would cover it, not built. The speed test on an emulator is still to run.
+- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for memory waits), first 9,000 frames: a window takes 8,376 T in the original, 11,382 T in the build; the most one window was longer: 22,548 T. A turn waits for four interrupts: a usual turn has 111,000 T to spare for its 8,000 T more; turns longer than that run at 0.974 of the speed, all 1,499 turns together, with the game's own catching up through 0x67FA, at 0.984 (0.986 before the ring's second sort). Below 1.00: revisit; the game's depth sort (0xB6B5) at 28 MHz as an option would cover it, not built. An emulator's speed test is still to run.
 - What a window overran is taken from the waits of the next ones, up to 20,000 T.
 
 ## Dependency investigation
-The A1 run emptied the figures' pictures over the whole recording: all memory equal. The copier reads the screen at a box's edge bytes only and finds the bare room.
+As under "Reads its own picture": none.
 
 ## Lessons
 - [local: a sort that looks at pairs only within the box] worked: the order of figures and furniture is taken for each box from the game's own list, not once for the room; a program of the sort equals the game at all 93,219 boxes.
@@ -156,12 +157,11 @@ The A1 run emptied the figures' pictures over the whole recording: all memory eq
 - [local: forced play found what the recording did not] failed: the first table drew 8 of 94,310 forced boxes wrong at the clip edges, though the recording had none; the painter's byte steps now serve every object.
 - [local: the same page in two slots] failed: the verifier's model of the pages kept a copy for each slot, so a picture made in slot 0 and read in slot 6 looked old.
 - [local: the painter's last column] worked: comparing the picture seen, not the lists, showed that the original drops a picture's last column at some places; the build draws it.
-
-- [local: a flag in a page the ROM is filled from] failed: the start-up set "this is the RAM page" before the alternate ROM was filled from that page, so the ROM said the same and the first interrupt took the wrong way; the verifier's model set the flag for itself and never saw it. Now the flag stands where Sinclair's ROM holds 0; the boot check compares real pages.
+- [local: a flag in a page the ROM is filled from] failed: the start-up set "this is the RAM page" before the alternate ROM was filled from that page, so the ROM said the same and the first interrupt took the wrong way; the verifier's model set the flag for itself and never saw it. Now the flag stands where Sinclair's ROM holds 0.
 - [local: an entry of 0 used as a name] failed: 'no outline before' was 0, the same as an empty dot, so the outline round a window copied a figure's dots outside it. Check what is written, not only what was there.
-- [local: a start inside a replaced instruction] failed: the saved program counter was the third byte of a jump the build had put there.
-- [local: what an outline covered cannot be worked out later] worked: an outline put where nothing was has its own entry (0 of the kind); taking it away brought back a figure's column that no window had painted.
-- [local: a dot missing under the outline that was taken away] worked: an outline taken away must give back what stands behind it (nine passes).
+- [local: a start inside a replaced instruction] failed: the saved PC was the third byte of the build's own jump.
+- [local: what an outline covered cannot be worked out later] worked: an outline taken away must give back what stands behind it; one put where nothing was has its own entry (0 of the kind): taking it away brought back a figure's column that no window had painted.
+- [local: the ring round a window needs the list of a larger window] worked: a gem's outline, gone on from a thing whose box only touched the window, left three dots of it bare for 332 passes. The verifier holds every dot an outline leaves against the original's own screen.
 
 ## Friction
 - reuse: [none: runner and survey]
@@ -180,4 +180,5 @@ The A1 run emptied the figures' pictures over the whole recording: all memory eq
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-27 stage B1 (hooks, engine, unit cases, ten broken builds; the first 9,000 frames).
-- 2026-12-28 repair: one dot at a pass end (frame 98,836) after an outline was taken away; official sprites 16613398, plain a3ddf84b, no outline ac387921.
+- 2026-12-28 repair: one dot at a pass end (frame 98,836) after an outline was taken away.
+- 2026-12-28 repair: the outline that goes on from an object right beside the window (frame 126,920). Builds: the record.

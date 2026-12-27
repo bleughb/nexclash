@@ -30,6 +30,8 @@ WX      EQU SITE_LOCAL_WINDOW   ; x0, x1, rounded x0, rounded x1, y0, y1
 HOLE    EQU 255                 ; the entry of furniture before a figure: transparent
 SOLID   EQU 254                 ; an entry no picture has: "leave nothing out" for LDIX
 MAXL    EQU 28                  ; layers of a window
+NEARS   EQU 18                  ; an object looked at for the ring
+WIDE    EQU 7000                ; the game's own sort once more, at the least
 AGAIN   EQU 1000                ; a window painted once more, at the least
 MAXW    EQU 66                  ; dots of a line
 ; a picture's row in the table
@@ -112,8 +114,8 @@ which:  db 1                    ; not 0 in the RAM page, 0 in the alternate ROM 
         ds 0x2200 - $,0         ; not-address: the page's own stack below
 stack:
 last:   ds 128,0                ; the outline's entry each object had last
-        ASSERT $ <= CODE
-        ds CODE - $,0
+known:  ds 128,0                ; the object is in the list of the figures drawn since the room began, 2: in a window of its own
+        ASSERT $ == CODE
 
 ; ================================================================ at the caller's speed, in the alternate ROM
 ; A less K in its low 7 bits, as R counts
@@ -472,7 +474,8 @@ f_window: nextreg 0x51,PG_HOOK
         ld a,(v_ring)
         or a
         call nz,ring
-.end:   jp finish
+.end:   call front
+        jp finish
 
 ; ---- a strip of a new room
 strip:  ld hl,w_x0              ; a dot more on both sides
@@ -497,6 +500,12 @@ strip:  ld hl,w_x0              ; a dot more on both sides
         jr nz,.m
         xor a
         ld (v_ext),a
+        ld (v_figs),a           ; and its figures are gone
+        ld hl,known
+        ld de,known + 1
+        ld bc,127
+        ld (hl),a
+        ldir
 .m:
         call layers
         xor a                   ; a new room: every object has just been placed
@@ -765,6 +774,10 @@ thing:  ld (v_i),a
         jr .go
 .figure: bit 4,c
         ret z                   ; a panel's own picture: on the screen
+        ld h,high known
+        ld a,(hl)
+        or a
+        call z,meet
         ; ---- is it still as the game placed it? (flags: 1 mirrored then, 7 now; 6: the number's next picture)
         ld a,c
         and 0xC2
@@ -801,7 +814,10 @@ thing:  ld (v_i),a
         bit 0,(iy + P_CLASS)
         jr z,.wide
         ld bc,(u_x0)
-.wide:  call cut
+.wide:  ld a,(v_box)
+        or a
+        call nz,boxed
+        call cut
         ret nc
         ld (t_skip),a
         ld a,e
@@ -894,6 +910,19 @@ thing:  ld (v_i),a
         ret
 .lost:  ld hl,v_lost
         inc (hl)
+        ret
+; a figure drawn for the first time in this room: into the list. L: its place in the arrays. A, D, E, H lost
+meet:   inc (hl)
+        push hl
+        ld hl,v_figs
+        ld e,(hl)
+        inc (hl)
+        ld d,0
+        ld hl,figs
+        add hl,de
+        ld a,(v_i)
+        ld (hl),a
+        pop hl
         ret
 ; the box of the figures and this one. A, C, D, E, H, L lost
 union:  push bc
@@ -1332,10 +1361,24 @@ spot:   ld a,b
 .set:   ld (de),a
         jr .next
 .own:   ld a,(hl)               ; or what it stood on: a figure behind must not keep a gap
-        ld (de),a
+        cp c
+        jr z,.put
+        inc a
+        cp 2
+        call nc,ask             ; a figure comes out from under it
+        ld a,(hl)
+.put:   ld (de),a
 .next:
         ENDM
-ring:   ld a,(w_x1)
+ring:   ld (v_rsp),sp
+        ld a,1
+        ld (v_ask),a
+        ld a,(v_figs)
+        ld ixl,a
+        ld iy,figs
+        call near
+        call c,wide
+.go:    ld a,(w_x1)
         ld hl,w_x0
         sub (hl)
         ld ixl,a                ; dots of a line
@@ -1393,6 +1436,254 @@ ring:   ld a,(w_x1)
         call hdots
         pop ix
         ret
+; The game's list for the window holds what touches the window, not what only ends where the window begins; the ring round it lies on
+; those. A thing right beside a gem, of which the gem's outline had covered a line, stayed without it when the outline went on.
+; IXL objects of the list IY: is there one on show that ends where the window begins? -> carry
+near:   ld a,ixl
+        or a
+        ret z
+        ld e,a
+        ld d,NEARS
+        mul d,e
+        call pay
+        ld bc,(WX)              ; C: x0, B: x1
+        ld de,(WX + 4)          ; E: y0, D: y1
+        ASSERT low SITE_LOCAL_OBJ_BOTTOM == 0 && SITE_LOCAL_OBJ_RIGHT == SITE_LOCAL_OBJ_BOTTOM - 0x100
+        ASSERT SITE_LOCAL_OBJ_TOP == SITE_LOCAL_OBJ_RIGHT + 0x80 && SITE_LOCAL_OBJ_LEFT == SITE_LOCAL_OBJ_TOP - 0x100
+        ASSERT low SITE_LOCAL_OBJ_FLAGS == 0x80 && low SITE_LOCAL_OBJ_PICTURE == 0x80
+.n:     ld l,(iy + 0)
+        inc iy
+        ld h,high SITE_LOCAL_OBJ_BOTTOM
+        ld a,(hl)
+        cp e
+        jr z,.look
+        dec h
+        ld a,(hl)               ; right
+        cp c
+        jr z,.look
+        set 7,l
+        ld a,(hl)               ; top
+        cp d
+        jr z,.look
+        dec h
+        ld a,(hl)               ; left
+        cp b
+        jr z,.look
+.next:  dec ixl
+        jr nz,.n
+        or a
+        ret
+.look:  res 7,l                 ; beside it all along?
+        ld h,high SITE_LOCAL_OBJ_BOTTOM
+        ld a,(hl)
+        cp e
+        jr c,.next
+        dec h
+        ld a,(hl)
+        or a
+        jr z,.next              ; not on show
+        cp c
+        jr c,.next
+        set 7,l
+        ld a,d
+        cp (hl)
+        jr c,.next
+        dec h
+        ld a,b
+        cp (hl)
+        jr c,.next
+        scf
+        ret
+
+; a figure comes out from under an outline: furniture beside the window may stand before it, and the figure's picture may reach out
+; of its box, where no window has painted it. All once more, from the start
+ask:    ld a,(v_ask)
+        or a
+        ret z
+        ld sp,(v_rsp)
+        call wide
+        jp ring.go
+
+; the window's own figure comes first in the list, the one drawn last
+front:  ld a,(v_obj)
+        ld e,a
+        or 0x80
+        ld l,a
+        ld h,high known
+        ld a,(hl)
+        or a
+        ret z
+        ld (hl),2
+        ld bc,(WX)
+        ld h,high spans
+        ld (hl),c
+        ld l,e
+        ld (hl),b
+        ld a,e
+        ld hl,figs
+        ld bc,128
+        cpir
+        dec hl
+        ld a,127
+        sub c                   ; its place
+        ret z
+        ld c,a
+        ld a,e
+        ld d,h
+        ld e,l
+        dec hl
+        lddr
+        ld (de),a
+        ret
+
+; for the ring only: another figure's picture, if it is wider than its box, ends where its own last window ended. BC: the window's columns, L: the place in the arrays
+boxed:  bit 0,(iy + P_CLASS)
+        ret nz
+        ld a,(v_i)
+        ld h,a
+        ld a,(v_obj)
+        cp h
+        ret z
+        ld h,high SITE_LOCAL_OBJ_LEFT
+        ld a,(hl)
+        res 7,l
+        ld h,high SITE_LOCAL_OBJ_RIGHT
+        neg
+        add a,(hl)
+        add a,2
+        cp d
+        ret z                   ; as wide as the picture
+        ld a,(v_i)              ; is its place younger than the last window of this one? Else that window has painted all of it
+        or 0x80
+        ld l,a
+        ld h,high known
+        ld a,(hl)
+        cp 2
+        ret nz
+        push de
+        ld de,(v_obj)
+        ld a,(v_i)
+        ld d,a
+        ld hl,figs
+.s:     ld a,(hl)
+        inc hl
+        cp e
+        jr z,.older
+        cp d
+        jr nz,.s
+.older: cp d
+        pop de
+        ret nz
+        ld a,(v_i)              ; the columns of its own last window
+        ld l,a
+        ld h,high spans
+        ld a,(t_mir)
+        or a
+        ld a,(hl)
+        jr nz,.turned
+        add a,8
+        cp b
+        ret nc
+        ld b,a
+        jr .empty
+.turned: set 7,l
+        ld a,(hl)
+        add a,8
+        cp c
+        ret c
+        ld c,a
+.empty: ld a,c
+        cp b
+        ret c
+        pop af                  ; nothing of it is in the window
+        ret
+
+; the second picture anew for the window and the dot round it, in the order the game's own sort gives for that; the game's bytes
+; are put back
+note:   ld hl,L_N               ; in the painter's place
+        ld e,(hl)
+        inc (hl)
+        ld d,h
+        ld (de),a
+        ret
+loosely: push hl                ; ... for one outside the sort: the game's loop needs HL
+        call note
+        pop hl
+        ret
+wide:   ld hl,(v_fix)           ; and v_all: they belong to the window itself
+        push hl
+        xor a
+        ld (v_ask),a
+        ld a,GAME6
+        ld (v_sl6),a
+        nextreg 0x56,a
+        ld de,store
+        ld hl,L_ITEMS
+        ld bc,128
+        ldir
+        ld hl,SITE_LOCAL_SORT_LISTS
+        ld bc,128
+        ldir
+        ld hl,SITE_LOCAL_SORT_SCRATCH
+        ld bc,18
+        ldir
+        ld hl,SITE_LOCAL_SORT_COUNTS
+        ld bc,64
+        ldir
+        ld a,(SITE_LOCAL_SORT_FLAG)
+        ld (de),a
+        ld hl,(w_x0)
+        ld a,h
+        sub 8
+        ld h,a
+        ld a,l
+        sub 8
+        jr nc,.x
+        xor a
+.x:     ld l,a
+        ld (WX),hl
+        ld hl,(w_y0)
+        ld (WX + 4),hl
+        ld hl,note
+        ld (SITE_LOCAL_CALL_PAINTER + 1),hl
+        ld hl,loosely
+        ld (SITE_LOCAL_LOOSE_PAINTER + 1),hl
+        call SITE_LOCAL_COMPOSE
+        ld hl,h_paint
+        ld (SITE_LOCAL_CALL_PAINTER + 1),hl
+        ld hl,h_loose
+        ld (SITE_LOCAL_LOOSE_PAINTER + 1),hl
+        ld hl,store + 128
+        ld de,SITE_LOCAL_SORT_LISTS
+        ld bc,128
+        ldir
+        ld de,SITE_LOCAL_SORT_SCRATCH
+        ld bc,18
+        ldir
+        ld de,SITE_LOCAL_SORT_COUNTS
+        ld bc,64
+        ldir
+        ld a,(hl)
+        ld (SITE_LOCAL_SORT_FLAG),a
+        xor a
+        ld (v_nl),a
+        ld ix,rec
+        inc a
+        ld (v_box),a
+        call layers
+        xor a
+        ld (v_box),a
+        ld b,PG_SH
+        call base
+        call others
+        ld hl,store
+        ld de,L_ITEMS
+        ld bc,128
+        ldir
+        pop hl
+        ld (v_fix),hl
+        ld de,WIDE
+        jp pay
 hdots:
 .h:     RINGDOT
         inc l
@@ -1625,6 +1916,14 @@ regs:   ds 20,0                 ; the start-up tail's register block
         ALIGN 256
 pics:   ds 256 * 8,0
 pal:    ds 256,0xE3             ; not-address: Layer 2 colours by entry
+v_rsp:  dw 0
+v_ask:  db 0                    ; 1: the ring has not been put together by itself
+v_box:  db 0                    ; 1: other figures end where their own last windows ended
+v_figs: db 0                    ; figures drawn since the room began
+figs:   ds 128,0                ; the figures drawn since the room began
+store:  ds 128 + 128 + 18 + 64 + 1,0    ; the game's bytes while its sort runs once more
+        ALIGN 256
+spans:  ds 256,0                ; by object: the end and (from 128 on) the beginning of the last window of its own
 code_end:
         ASSERT code_end <= HW_SCREEN
 

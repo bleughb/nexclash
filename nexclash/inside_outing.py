@@ -646,6 +646,8 @@ class Pair:
         np = _np()
         self.art = {q: np.array(p, np.uint8) for q, p in patch.pictures.items()}
         self.turn = {q: p[:, ::-1] for q, p in self.art.items()}
+        self.when = collections.Counter()                   # an object's last window in this room
+        self.span = {}                                      # ... and its columns
         self.inject = None                                  # an interrupt behind so many instructions of every window
         self.right = True                                   # the way the strips of a new room go
         self.odd = np.zeros((192, 256), bool)               # where the original's screen holds a dot of a fault of its own (window())
@@ -672,8 +674,9 @@ class Pair:
         top -= 256 * (top > mem[OBJ['top'] + i])            # not-address: a byte
         return p, side + 8 - m, top - m, kind
 
-    def expect(self, mem, order, x0, x1, y0, y1):
-        """The window x0 .. x1 - 1, y0 .. y1 - 1 of Layer 2, put together anew. -> (entries, [kinds])"""
+    def expect(self, mem, order, x0, x1, y0, y1, but=None):
+        """The window x0 .. x1 - 1, y0 .. y1 - 1 of Layer 2, put together anew. but (for the ring): a figure placed
+        after this one's last window ends where its own window ended: no window has painted more of it. -> (entries, [kinds])"""
         np = _np()
         out, kinds = np.zeros((y1 - y0, x1 - x0), np.uint8), []
         for i in order:
@@ -682,6 +685,12 @@ class Pair:
                 continue
             p, x, y, kind = q
             a, b, t, e = max(x, x0), min(x + p.shape[1], x1), max(y, y0), min(y + p.shape[0], y1)
+            left, right = mem[OBJ['left'] + i], mem[OBJ['right'] + i]
+            if but is not None and i != but and kind != 'furniture' and right - left != p.shape[1] - 2 and self.when[i] > self.when[but]:
+                if mem[OBJ['flags'] + i] & 2:
+                    a = max(a, self.span[i][0])
+                else:
+                    b = min(b, self.span[i][1])
             if a >= b or t >= e:
                 continue
             kinds.append(kind)
@@ -689,12 +698,14 @@ class Pair:
             z[d > 0] = d[d > 0]
         return out, kinds
 
-    def window(self, pre, regs, post, after, order, site, orig_t, truth, loose=0, full=None, inject=None, whole=None):
+    def window(self, pre, regs, post, after, order, site, orig_t, truth, loose=0, full=None, inject=None, whole=None, beside=None):
         """One window. pre: 64K before the copy as the emptied pictures leave it (its screen: the bare one); regs there; post: the
         original's registers behind the copy; after: the 64K behind the copy of the emptied run; order: the objects painted;
         orig_t: the original's time of the copy; truth: the original's screen behind it. full: (64K, registers, time) at the start
         of the window: the painter's hooks run too. whole: the original's screen with the window painted from settled figures (Watch.odd):
-        there the original's own shows an object with two pictures at once, and the build is held against this one."""
+        there the original's own shows an object with two pictures at once, and the build is held against this one. beside: (order,
+        a figure among them?): what the original's own code paints, and in what order, for the window and the dot round it, when an
+        object stands right beside the window (Watch.wide): it is not in order, yet the ring round the window lies on it."""
         np, B, c = _np(), self.b, self.c
         was = B.picture(True)
         put = (was != 0) & (was & 15 == 0)                  # outline dots the ring put where nothing was
@@ -788,6 +799,8 @@ class Pair:
             if new.any():                                   # a figure whose own window has not come yet
                 self.fail('a dot of a figure is put outside the window', sorted(set(v[new].tolist())))
             c['outline dots outside a window'] += int((v != 0).sum())
+        if strip:
+            self.when.clear()
         for i in order:
             k = pre[OBJ['picture'] + i]
             if not self.patch.page[self.patch.syms['pics'] - ORG + 8 * k]:                  # not-address: a row's length
@@ -795,19 +808,54 @@ class Pair:
         own = self.layer(pre, regs[0], pre[S('hero.number')]) if not strip else None
         if own and own[3] in self.patch.ring:
             line, t = ENTRY[own[3], 'outline'], max(0, y0 - 1)
-            ring, _k = self.expect(pre, order, x0 - 1, x1 + 1, t, min(192, y1 + 1))
+            area = x0 - 1, x1 + 1, t, min(192, y1 + 1)
+            ring, _k = self.expect(pre, beside[0] if beside else order, *area)
             z2 = (slice(t, min(192, y1 + 1)), slice(x0 - 1, x1 + 1))
             free = (was[z2] == 0) | (was[z2] == HOLE) | (was[z2] == line)
             free[y0 - t:y1 - t, 1:-1] = False
-            bad = free & ((ring == line) != (now[z2] == line))
+            boxed = self.expect(pre, beside[0] if beside else order, *area, but=regs[0])[0]
+            bad = free & ((ring == line) != (now[z2] == line)) & ((boxed == line) != (now[z2] == line))
+            if beside and not beside[1]:                    # furniture beside it: an outline may stand on it (a known limit)
+                bad &= (self.expect(pre, order, *area)[0] == line) != (now[z2] == line)
             stood = was[z2] == line                         # an outline taken away leaves what stands behind it, no gap in a figure
             stood[y0 - t:y1 - t, 1:-1] = False
+            ring = np.where((ring == line) & (now[z2] == line), ring, boxed)
             back = np.where((ring == HOLE) | put[z2] & (ring != line), 0, ring)      # put over nothing: nothing comes back
-            bad |= stood & (back != np.where(now[z2] == HOLE, 0, now[z2]))
+            wrong = stood & (back != np.where(now[z2] == HOLE, 0, now[z2]))
+            if beside and not beside[1]:
+                wrong &= now[z2] != line
+            bad |= wrong
+            # whatever the order says: where an outline went, the original's own screen is to be seen
+            r = now[z2]
+            gone = stood & (r != line) & self.seen[z2] & ~self.odd[z2]
+            gone &= (r == 0) | (r == HOLE) | (r & 15 != 3)  # another figure's outline covers the picture as everywhere
+            gone &= np.where((r == 0) | (r == HOLE), lit(self.bare)[z2], r & 15 == 1) != lit(truth)[z2]
+            last = np.zeros_like(gone)                      # columns the original's painter never paints (notes: faults), the build does
+            for i in beside[0] if beside else order:
+                q = self.layer(pre, i, pre[S('hero.number')])
+                if q and q[3] != 'furniture':
+                    a, b, y = q[1] + 1, q[1] + q[0].shape[1] - 1, q[2] - t                  # the picture's columns
+                    if pre[OBJ['flags'] + i] & 2:
+                        b = b - q[0].shape[1] + 3 & ~7      # not-address: dots of a byte
+                    else:
+                        a = b - 1 + 7 & ~7                  # not-address: dots of a byte
+                    last[max(0, y):max(0, y + q[0].shape[0]), max(0, a - x0 + 1):max(0, b - x0 + 1)] = True
+            last &= gone & (r != 0) & (r != HOLE)
+            self.odd[z2] |= last                            # ... as in a window; it stays wrong there until one covers it
+            self.age[z2] = np.where(last, 0, self.age[z2])
+            c['dots of a picture\'s last column the original leaves out'] += int(last.sum())
+            gone &= ~last
+            gone[:, :max(0, 9 - x0)] = gone[:, max(0, 249 - x0):] = False                   # not-address: outside the game's view
+            c['windows with an object right beside them'] += bool(beside)
+            if gone.any():
+                self.fail('an outline that went leaves another picture than the original\'s', '%d dots, first %s' % (
+                    gone.sum(), (np.argwhere(gone)[0] + (t, x0 - 1))[::-1].tolist()))
             c['outline dots taken away over a figure'] += int((stood & (ring != line) & (ring != 0) & (ring != HOLE)).sum())
             c['outline dots round a window compared'] += int((free & (ring == line)).sum())
             if bad.any():
                 self.fail('the outline round the window', '%d dots (%s)' % (bad.sum(), own[3]))
+        if not strip:
+            self.when[regs[0]], self.span[regs[0]] = c['windows'], (x0, x1)
         # what is seen: the bare room with Layer 2 over it is the original's screen, but for the outline
         o, bare = lit(truth), lit(self.bare)
         right = o if whole is None else lit(whole)
@@ -974,6 +1022,38 @@ class Watch:
             q.poke(a + 2, *(b'\0\xFF' * (n // 2)))
         return bytes(q.view())
 
+    def wide(h, q, own):
+        """Does something stand right beside the window of object own? -> None or (what the original's own code paints for the window
+        and the dot round it, in its order, a figure among those beside it?)"""
+        v = q.view()
+        x0, x1, _a, _b, y0, y1 = [int(v[W0 + i]) for i in range(6)]                         # not-address: the window's bytes
+        near = []
+        for i in range(1, int(v[S('objects')])):
+            a, b, t, e = (int(v[OBJ[k] + i]) for k in ('left', 'right', 'top', 'bottom'))
+            if b and (v[OBJ['flags'] + i] & 16 or not h.pair.kind_at(v, i)) and a <= x1 and b >= x0 and t <= y1 and e >= y0 and (a == x1 or b == x0 or t == y1 or e == y0):
+                near.append(i)                              # not-address: a flag
+        if not near:
+            return None
+        z, order = q.copy(), []
+        z.keys_idle()
+        z.poke(W0, max(0, x0 - 1), x1 + 1, 0, 0, max(0, y0 - 1), min(192, y1 + 1))          # not-address: the screen's lines
+        z.reg('sp', h.sp - 2)
+        z.poke(h.sp - 2, STOPAT & 255, STOPAT >> 8)         # not-address: a byte
+        z.reg('a', own)
+        z.reg('pc', S('compose'))
+
+        def hit(p, pc):
+            if pc in PAINTERS:
+                order.append(p.reg('a'))
+            return pc == STOPAT
+        try:
+            for _k in range(80):                            # not-address: a budget
+                z.run(20000, {STOPAT, *PAINTERS}, hit)      # not-address: fetches a slice
+        except h.sim._Stop:
+            return order, any(h.pair.kind_at(v, i) for i in near)
+        h.c['the order for the window and its ring does not end!'] += 1
+        return None
+
     def settled(h, z, new, pc):
         """The window painted and copied from the state z with those pokes -> the 64K, the pokes taken back."""
         q = z.copy()
@@ -1035,6 +1115,7 @@ class Watch:
         q.R[RR] = m.R[RR]                               # an interrupt between counts fetches too
         pre, regs = bytes(q.view()), [int(v) for v in q.R][:RT]
         t1 = h.sim.T(q)
+        h.beside = h.wide(q, regs[0]) if pc != S('strip.copy') else None
         try:
             for _k in range(40):                        # not-address: a budget
                 q.run(20000, {pc + 3}, lambda z, p: True)                               # not-address: fetches a slice
@@ -1063,7 +1144,7 @@ class Watch:
         if h.again:                                     # the build paints such a window once more
             new, after = h.again
             whole = h.settled(h.first[0], new, pc)[slice(*SHOTS)]
-        h.pair.window(pre, regs, post, after, h.order, pc, t, v[slice(*SHOTS)], h.loose, full, whole=whole)
+        h.pair.window(pre, regs, post, after, h.order, pc, t, v[slice(*SHOTS)], h.loose, full, whole=whole, beside=h.beside)
         if len(h.states) < h.collect and (pc == COPIES[0]) == bool(len(h.states) % 4) and h.pair.c['windows'] % 23 == 7:       # not-address: a stride
             h.states.append((h.first[0], pc, h.pair.bare))
         h.first = None
@@ -1355,6 +1436,52 @@ def _cases(patch, states, done, few):
     after = b.layer2()[75, 108:118]                         # not-address: the line above the window
     done('outline taken back over nothing', b, 'no outline was put there' if not (put & 15 == 3).any() else
          'a dot of the figure under it is there' if ((after != 0) & (after != HOLE)).any() else None)
+    # an outline goes on from a thing whose box only ends where the window begins: the game's list for the window has no such thing
+    size = lambda k: (st[0].peek(entry(st[0].peek, k)[1] + 2), st[0].peek(entry(st[0].peek, k)[1] + 3))             # not-address: width, lines
+    seen = 0
+    for third in (None, FRONT, hero):                       # alone; furniture in front of part of it; furniture beside a man in the window
+        for k in (kinds['gem'][0], kinds['mouse'][0], kinds['bird'][0]):
+            for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                w, h = size(k)
+                still = SOLID if third == hero else BESIDE
+                a, e = size(still)
+                b = bench()
+                b.clear(4)
+                sx, sy = 100, 80                            # not-address: a place
+                b.put(2, still, sx, sy, depth=100)
+                x = sx + (a if dx > 0 else -w if dx < 0 else (a - w) // 2)
+                y = sy + (e if dy > 0 else -h if dy < 0 else (e - h) // 2)
+                if third == FRONT:                          # it ends where the thing ends
+                    c, f = size(FRONT)
+                    b.put(3, FRONT, sx + (a - c if dx > 0 else 0 if dx < 0 else a // 2), sy + (e - f if dy > 0 else 0 if dy < 0 else e // 2), depth=80)
+                elif third:
+                    b.put(3, hero, x + (w - 16) // 2, y + (h - 42) // 2, depth=140)                                 # not-address: his middle
+                # its window reaches into the thing first, then not any more
+                b.put(1, k, x, y, depth=60)
+                b.draw(x - (dx > 0), x + w + (dx < 0), y - (dy > 0), y + h + (dy < 0))
+                b.put(1, k, x + dx, y + dy, depth=60)
+                b.draw(x - (dx < 0), x + w + (dx > 0), y - (dy < 0), y + h + (dy > 0))
+                seen += b.w.pair.c['windows with an object right beside them']
+                done('outline goes on from a figure right beside the window', b)
+    if not seen:
+        done('outline goes on from a figure right beside the window', b, 'nothing stood beside a window')
+    # an outline goes on from a dot of the man's picture that lies beyond his box: it stays away if no window has painted it
+    # since he stands there; if the gem's own last window has, it is there
+    w, h = size(kinds['gem'][0])
+    for turned, after, wide in ((False, True, 0), (True, True, 0), (False, False, 0), (True, False, 0), (False, True, 3), (True, True, 3)):
+        b = bench()
+        b.clear(3)
+        b.m.poke(S('hero.number'), 2)
+        x, y = 96 + (-1 if turned else 14) - w // 2, 70 + 13 + 1                            # not-address: where that dot stands
+        b.put(1, kinds['gem'][0], x, y, depth=100 if after else 40)
+        b.draw(x, x + w, y - 1, y + h)
+        b.put(2, hero, 96, 70, turned, depth=60)            # not-address: a place
+        b.draw(96 - wide, 110 + wide, 70, 112, 2)           # wide: he came from there, his own window paints that dot
+        if not after:
+            b.draw(x, x + w, y - 1, y + h)
+        b.put(1, kinds['gem'][0], x, y + 1, depth=100 if after else 40)
+        b.draw(x, x + w, y, y + h + 1)
+        done('outline goes on from a dot beyond a box', b)
     good, steps, n = None, 0, 8 if few else 24              # not-address: places in the hook
     for k in [None] + list(range(n)):
         b = bench(inject=None if k is None else int((2 * k + 1) * steps / (2 * n)))
@@ -1367,6 +1494,8 @@ def _cases(patch, states, done, few):
         done('interrupt in the hooks', b, 'an interrupt spoils the picture' if (e != good).any() else None)
 
 
+SOLID = 134                                                 # not-address: number of a piece of furniture without a gap
+BESIDE = 59                                                 # not-address: number of a thing with a black edge all round
 TOPPED = 58                                                 # not-address: a picture's number
 FRONT = 38                                                  # not-address: number of a piece of furniture
 
@@ -1421,8 +1550,14 @@ def negative_patches():
             ('R is one off', poke((('f_window.neg_r', 1), b'\5'))),
             ('the copy\'s time is worked out wrong', poke((('wants.neg_time', 1), b'\x98'))),
             ('a picture one line off', shifted), ('a figure with two pictures is not seen', poke(('wider', b'\xC9'))),
-            ('an outline taken away leaves a gap', poke((('hdots', 56), b'\xAF'))),
+            ('an outline taken away leaves a gap', poke((('hdots', 66), b'\xAF'))),
             ('an outline put over nothing brings a figure with it', poke((('hdots', 52), b'\0'))),
+            ('a figure beside the window is not looked for', poke(('near', b'\xB7\xC9'))),
+            ('the window with its ring is not sorted anew', poke(('wide', b'\xC9'))),
+            ('a figure that comes out of the outline is not looked at anew', poke(('ask', b'\xC9'))),
+            ('a picture reaches out of its box into the ring', poke(('boxed', b'\xC9'))),
+            ('a picture never reaches out of its box into the ring', poke((('boxed.older', 2), b'\0'))),
+            ('what a figure\'s own window painted beyond its box is forgotten', poke((('boxed.older', 8), bytes((S('obj.right') >> 8,))))),
             ('a piece of a picture is not in the table', lost),
             ('an empty dot counts as the old outline', poke((('f_window.neg_old', 1), b'\0')))]
 

@@ -245,6 +245,30 @@
    "note": "free bytes 0x6700-0x677F: the hooks note the order of the painted objects here"
   },
   {
+   "name": "local.sort.lists",
+   "kind": "value",
+   "value": "0x6600",
+   "note": "0x6600-0x667F: the lists of the depth sort 0xB6B5, made anew for every window"
+  },
+  {
+   "name": "local.sort.scratch",
+   "kind": "value",
+   "value": "0x6780",
+   "note": "0x6780-0x6791: scratch bytes of the sort, the window behind them"
+  },
+  {
+   "name": "local.sort.flag",
+   "kind": "value",
+   "value": "0x67C0",
+   "note": "one byte 0xB606 clears"
+  },
+  {
+   "name": "local.sort.counts",
+   "kind": "value",
+   "value": "0xDF70",
+   "note": "0xDF70-0xDFAF: the list of the objects outside the sort (it ends at 0xDF8A), the number of the sorted ones, how many more fit"
+  },
+  {
    "name": "start.tail",
    "kind": "value",
    "value": "0x64F1",
