@@ -44,7 +44,8 @@ Techniques: none (A1: no eligible card; the game's own overlay engine)
 - Default 5: met: the clears a shown figure can reach are hooked: 0xC342 (rooms), 0xC8C0 (bonus and title text), 0x8B15 (craft hit), and the first clear after the play on each way out of 0x97D3: 0x8CA0, 0x8F2A, 0x9480; the man is hidden at 0xCE58 where the game wipes his rows. At the frames' ends of the whole recording no shown figure's ink was missing from the original's screen for three looks in a row (5,723 looks).
 - Effects: anything drawn by other code than the two plotters (shots, the landscape) stays on the ULA as the original (standing answer).
 - Pace start: 102-111:4; 166-173:6
-- Pace keys: 7,0
+- Pace keys: 7
+- Pace keys why: with 7 and 0 by turns the two machines lose a craft at different moments (its place comes from the menu time), one run then has the pause of a lost craft more: 0.884 over 460 updates, every window before it level; with 7 alone both play the same: 1.0000 over 520 updates.
 - Pace pass: C39B
 - Hook cost: the hook's own work is about 1,300 T (3.5 MHz) a draw. The rooms' main loop 0xBCBD has no HALT (it runs free), so that alone slowed the rooms to 0.948. The stubs now run the game's own plot at 28 MHz and wait at the caller's speed for what is left of the original's time (PAD_* in the asm): man 15.0k T, lander 31.6k, craft 61.9k, creature 4.5k, as the original between the two cores' memory speeds.
 - Pace loop: 0x7481: 1.0000 worked out over the recording: 60 waits, 1 with hook work, 0 end a frame late
