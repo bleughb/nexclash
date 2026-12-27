@@ -30,12 +30,14 @@ KINDS = ('player', 'guard', 'skeleton', 'troll', 'monk', 'blob', 'item', 'patch'
 PARTS = ('body', 'ink', 'outline')              # the light inside its mask, the black lines, the line of one dot added round it
 ENTRY = {(k, p): 16 * (i + 1) + 1 + j for i, k in enumerate(KINDS) for j, p in enumerate(PARTS)}     # not-address: 16 entries a kind
 FREE = {k: tuple(range(16 * (i + 1) + 4, 16 * (i + 1) + 16)) for i, k in enumerate(KINDS)}            # not-address: free for painting
-# one fixed colour a kind for the light inside (never read from the screen): the moving kinds from the colours the game's own frame shows, so
-# that they are found on the grey and the cyan rooms; things, table, slab, furniture and the patch as the original draws them
-BODY = dict(player=0xFC, guard=0xE0, skeleton=0xFF, troll=0x1C, monk=0xE7, blob=0x03, item=DARK_WHITE, patch=DARK_WHITE,      # not-address: RRRGGGBB
+# one fixed colour a kind for the light inside (never read from the screen): the player bright white, as the original's white man, the others
+# in clothes colours that stay calm on the grey and the cyan rooms; things, table, slab, furniture and the patch as the original draws them
+BODY = dict(player=0xFF, guard=0xE0, skeleton=0xFF, troll=0x10, monk=0xA2, blob=0x03, item=DARK_WHITE, patch=DARK_WHITE,      # not-address: RRRGGGBB
             slab=DARK_WHITE, table=DARK_WHITE, furniture=DARK_WHITE)
-MOVING = KINDS[:6]                              # the kinds with a colour and a bright white outline
-OUTLINE = {k: 0xFF if k in MOVING else DARK_WHITE for k in KINDS}                                 # not-address: RRRGGGBB
+# the line round every figure has the room's paper, as the ULA shows it (PAPER, by paper + 8 x bright): the hooks write the outline entries
+# from the room's colour number when it changes; OUTLINE is what they hold before the first window
+OUTLINE = {k: DARK_WHITE for k in KINDS}                                                          # not-address: RRRGGGBB
+PAPER = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # not-address: RRRGGGBB
 E_SIZE, E_MAX = 20, 80                          # not-address: the table of pictures: bytes, rows
 JP = 0xC3                                       # not-address: an instruction
 HOOKS = (('window.own', 'h_own'), ('window.behind', 'h_behind'), ('window.front', 'h_front'), ('window.rows', 'h_rows'),
@@ -93,15 +95,19 @@ def dots(data, w, h):
 
 
 def pattern(ink, mask, w, h, kind, paint=None):
-    """Palette entries with a margin of one dot on every side: 0 nothing, body, ink; the outline: dots right above, below, left and
-    right of a dot of the figure. paint: {(line, byte): [entries]}."""
+    """Palette entries with a margin of one dot on every side: 0 nothing, body, ink, outline. The game's masks have a light rim of
+    their own round most lines: those dots of the mask (light, with a dot outside the mask right above, below, left or right) are the
+    outline, and only where the figure's edge has no such rim is a dot added beyond it, so the line is 1 dot wide everywhere. paint: {(line, byte): [entries]}."""
     ink, mask = dots(ink, w, h), dots(mask, w, h)
     W = 8 * w + 2
     out = [[0] * W for _ in range(h + 2)]
+    outside = lambda y, x: not (0 <= y < h and 0 <= x < 8 * w) or mask[y][x]
     for y in range(h):
         for x in range(8 * w):
             if not mask[y][x]:
-                out[y + 1][x + 1] = ((paint or {}).get((y, x // 8)) or [0] * 8)[x % 8] or ENTRY[kind, PARTS[ink[y][x]]]
+                rim = not ink[y][x] and any(outside(b, a) for b, a in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)))
+                out[y + 1][x + 1] = (((paint or {}).get((y, x // 8)) or [0] * 8)[x % 8]
+                                     or ENTRY[kind, 'outline' if rim else PARTS[ink[y][x]]])
     for y in range(h + 2):
         for x in range(W):
             if not out[y][x] and any(0 <= b < h + 2 and 0 <= a < W and out[b][a] and out[b][a] != ENTRY[kind, 'outline']
@@ -241,6 +247,8 @@ class Patch:
         put('hash', table)
         put('entries', b''.join(r for _a, r in rows))
         put('pal', self.palette(extra))
+        put('paper', bytes(PAPER))
+        put('follow', bytes((int(self.outline),)) * len(KINDS))
         self.page = bytes(page)
         self.art = [bytes(p).ljust(PAGE, b'\0') for p in art]
         return self
@@ -284,7 +292,7 @@ def build(z80, out, name, say=print):
         first = first or (None if p.paging_only else p)
         say('%s: %s  %s  boot %s' % (what, os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
     toggles = dict(figoutline.toggle(files['_sprites_nooutline']))
-    toggles[MONO] = {'logic': False, 'what': 'every figure black lines on dark white, its outline too, as the original draws them',
+    toggles[MONO] = {'logic': False, 'what': 'every figure black lines on dark white, the line round it in the room\'s colour',
                      'default': files['_sprites_bw'], 'loading': None, 'colours': {}}
     toggles['Original look'] = {'logic': False, 'what': 'the original\'s own drawing on the screen, without the line round the figures',
                                 'default': files[''], 'loading': None, 'colours': {}}
@@ -397,6 +405,7 @@ def dress_figures(nex, rules):
     """A paint file's "figures" section on a built sprite .nex: every kind's light, ink and outline are palette entries of its own."""
     from . import figpaint, recolour as rc
     bank, at = _hook_bank(nex)
+    follow = Patch(cmap={}).syms['follow'] - ORG
     if any(':' in k for k in rules):
         raise ValueError('figures: a whole kind takes a colour here; one picture is painted byte by byte ("entries")')
     for k in KINDS:
@@ -406,6 +415,8 @@ def dress_figures(nex, rules):
                 own = {1: BODY[k], 3: OUTLINE[k]}.get(rule[name])                                # not-address: a paint's number
                 new = own if own is not None else PAINTS[rule[name] - 1] if rule[name] else None
                 bank[at + ENTRY[k, part]] = new if new is not None else TRANS if part == 'outline' else BLACK
+                if part == 'outline':                       # its own colour (3) is the room's: the hooks go on writing it
+                    bank[follow + KINDS.index(k)] = int(rule[name] == 3)                          # not-address: a paint's number
     return rc.splice(nex, {PG_HOOK // 2: bytes(bank)})[0]
 
 
@@ -436,7 +447,7 @@ STOPAT = 0x5BFC                                         # not-address: a return 
 ALL = 0x10000                                           # not-address: 64K
 FAST28 = 6.4                                            # 28 MHz with memory that waits: what the hooks count with
 P = {k: S(k) for k in ('window.own', 'window.start', 'window.rows', 'room.rowend', 'room.row', 'room.start', 'interrupt.entry', 'interrupt.rest',
-                       'pass.start', 'pass.end', 'records', 'limits', 'var.number', 'var.flags', 'var.wide', 'buffer.room', 'free.list')}
+                       'pass.start', 'pass.end', 'records', 'limits', 'var.number', 'var.flags', 'var.wide', 'buffer.room', 'free.list', 'var.colour', 'var.copy')}
 REC = 20                                                # not-address: bytes of a record
 
 
@@ -460,6 +471,7 @@ class Next(hooklib.NextModel):
     def __init__(self, sim, pages, music=None, **k):
         self.pages, self.slot, self.shows, self.music = pages, [0xFF, 0xFF], True, music         # not-address: the ROM
         hooklib.NextModel.__init__(self, sim, fast=FAST28, **k)
+        self.l2_colours, self.l2_at = bytearray(256), 0
         sim.memory.nx = self
 
     def put(self, s, v):
@@ -479,6 +491,10 @@ class Next(hooklib.NextModel):
     def nextreg(self, reg, v):
         if reg in (hwaddr.NR_MMU0, hwaddr.NR_MMU0 + 1):
             self.put(reg - hwaddr.NR_MMU0, v)
+        elif reg == 0x40:                                   # not-address: the palette's place
+            self.l2_at = v
+        elif reg == 0x41:                                   # not-address: a colour, the place moves on
+            self.l2_colours[self.l2_at], self.l2_at = v, self.l2_at + 1 & 255
         hooklib.NextModel.nextreg(self, reg, v)
 
     def write_port(self, regs, port, value, *x):
@@ -522,6 +538,7 @@ class Machine:
             m[ORG:ORG + PAGE] = alt
             self.nx = Next(self.sim, pages, speed=speed, music=[list(music)] if music else None)
             self.y = patch.syms
+            self.nx.l2_colours[:] = patch.page[patch.syms['pal'] - ORG:][:256]
             self.own = None
 
     def load(self, mem, regs):
@@ -605,6 +622,7 @@ class Pair:
         self.c, self.why = collections.Counter(), []
         self.times, self.worst = [0, 0.0], [0, 0]
         self.kind = {a: q[0] for a, q in patch.pictures.items()}
+        self.roomed = False                     # a room's view has been copied: the outline has its paper from then on
 
     def fail(self, what, info=''):
         self.why.append((what, info))
@@ -686,6 +704,12 @@ class Pair:
         x0, x1 = max(own['x'], left), min(own['x'] + own['w'], right + 1)
         z = (slice(y0, y1 + 1), slice(x0, x1))
         rows, cols = np.arange(y0, y1 + 1) - first, (np.arange(x0, x1) >> 3) - (own['x'] >> 3)
+        cell = mem[hwaddr.ATTR + 12 * 32 + 16]
+        if self.roomed and (cell ^ cell >> 3) & 7:          # not-address: ink and paper differ: the figures show
+            shade = PAPER[cell >> 3 & 15] if self.patch.outline else TRANS
+            got = {B.nx.l2_colours[ENTRY[k, 'outline']] for k in KINDS}
+            if got != {shade}:
+                self.fail('the outline has not the room\'s paper', 'cell %02X, want %02X, entries %s' % (cell, shade, sorted(got)))
         at = rows[:, None] * (w + 1) + cols[None, :] & 255
         bit = 7 - (np.arange(x0, x1) & 7)
         mask = [(np.array(m[page(k):page(k) + 256], np.uint8)[at] >> bit & 1).astype(bool) for k in range(4)]
@@ -715,10 +739,18 @@ class Pair:
             line |= e == v
         if own['moves']:                                    # the line round a thing in front lies over the figure
             over = grown(front) & (part == 3) & np.isin(e, [v for v, rs in near.items() if any(r is not own for r in rs)])
-            want('the figure\'s own dots', mine & ~over & (e != np.where(s, base + 2, base + 1)))
+            rim = ~s & ~mask[1] & grown(mask[1])
+            edge = np.zeros_like(front)
+            edge[[0, -1]] = edge[:, [0, -1]] = True
+            want('the figure\'s own dots', mine & ~over & (e != np.where(s, base + 2, np.where(rim, base + 3, base + 1)))
+                 & ~(edge & ~s & (e == base + 3)))
         if own['moves'] and not own['hidden']:
             ring = grown(~mask[1]) & mask[1] & ~front
-            want('the outline', ring & ((part != 3) | (e == 0)))
+            tip = ~s & grown(mask[1])                       # where the game's own light rim is the line
+            tip[[0, -1]], tip[:, [0, -1]] = ~s[[0, -1]], ~s[:, [0, -1]]
+            want('the outline', ring & grown(~mask[1] & ~front & ~tip) & ((part != 3) | (e == 0)))
+            if not any(r['kind'] == own['kind'] for r in lists['front'] + lists['behind']):      # its line would look the same
+                want('a second line round the figure', ring & ~edge & ~grown(~mask[1] & (s | front | ~grown(mask[1]))) & (e == base + 3))
             line |= ring & (part == 3)
             c['outline dots'] += n(ring)
         kinds = {16 * (KINDS.index(r['kind']) + 1) for r in lists['behind'] if r['kind'] and r['moves']}
@@ -773,6 +805,7 @@ class Pair:
             x = 8 * (de & 31)
             z[8 * row:8 * row + 8, x:x + 8 * mem[S('room.wide')]] = True
         self.c['rows of the room'] += 1
+        self.roomed = self.roomed or mem[S('room.wide')] == 28 and mem[P['var.copy']] & 1        # not-address: the view's cells
         self.c['... with dots on them'] += bool((was[z] != 0).any())
         if (now[z] != 0).any() or (now[~z] != was[~z]).any():
             self.fail('Layer 2 behind a row of the room', '%d, %d dots' % ((now[z] != 0).sum(), (now[~z] != was[~z]).sum()))
@@ -919,6 +952,15 @@ class Bench:
         m[S('page.front'):S('page.front') + 1024] = A.mem[S('page.front'):S('page.front') + 1024]               # not-address: four pages
         return out
 
+    def row(self, row, more=False):
+        """A row of the view's cells copied from the clean room, as the game's copier leaves it."""
+        R, n = list(self.regs), row + 1
+        de = hwaddr.SCREEN + (n >> 3 << 11 | (n & 7) << 5) + 2                              # not-address: the screen's rows
+        R[4], R[5], R[6], R[7], R[RPC] = de >> 8, de & 255, (de >> 8) + (P['buffer.room'] - hwaddr.SCREEN >> 8), de & 255, P['room.rowend']         # not-address: a small number
+        sp = R[RSP] = self.regs[RSP] - 2
+        self.mem[sp], self.mem[sp + 1], self.mem[S('room.wide')] = 0, 1 + more, 28              # not-address: rows left, cells
+        self.pair.room(R, self.mem)
+
 
 def unit_tests(patch, states, few=False):
     """-> Counter: cases by name, '... FAIL!' and '  why' lines. few: stop at the first failure (a negative control)."""
@@ -1030,14 +1072,8 @@ def _cases(patch, states, done, few):
     b = Bench(patch, st)
     b.put(0, ('player', 0), 99, 100)
     b.draw(0, 1)
-    R = list(b.regs)
     for row in range(8, 18):                                # not-address: rows of cells
-        n = row + 1
-        de = hwaddr.SCREEN + (n >> 3 << 11 | (n & 7) << 5) + 2                              # not-address: the screen's rows
-        R[4], R[5], R[6], R[7], R[RPC] = de >> 8, de & 255, (de >> 8) + (P['buffer.room'] - hwaddr.SCREEN >> 8), de & 255, P['room.rowend']         # not-address: a small number
-        sp = R[RSP] = b.regs[RSP] - 2
-        b.mem[sp], b.mem[sp + 1], b.mem[S('room.wide')] = 0, 1 + (row < 17), 28                              # not-address: rows left, cells
-        b.pair.room(R, b.mem)
+        b.row(row, row < 17)                                # not-address: a row of cells
         done('row of the room', b)
     if (b.pair.b.picture() != 0).any():
         b.pair.fail('dots stay over a new room')
@@ -1052,6 +1088,16 @@ def _cases(patch, states, done, few):
         if b.pair.b.nx.shows != shown:
             b.pair.fail('figures and a room without lines', '%02X' % cell)
         done('ink and paper alike', b)
+    b.mem[hwaddr.ATTR:hwaddr.ATTR + hwaddr.ATTR_SIZE] = keep
+    # a new room's colour: the line round the figures takes its paper when the view is copied
+    b = Bench(patch, st)
+    for cell in (0x28, 0x38, 0x78):                                                                     # not-address: colours
+        b.mem[hwaddr.ATTR:hwaddr.ATTR + hwaddr.ATTR_SIZE] = [cell] * hwaddr.ATTR_SIZE
+        b.mem[P['var.colour']], b.mem[P['var.copy']] = cell, 1
+        b.row(8)                                            # not-address: a row of cells
+        b.put(0, ('player', 0), 99, 100)
+        b.draw(0, 1)
+        done('outline in the room\'s paper', b)
     b.mem[hwaddr.ATTR:hwaddr.ATTR + hwaddr.ATTR_SIZE] = keep
     # the caller's speed; an interrupt anywhere in the hooks
     for speed in (1, 2, 3):
@@ -1101,6 +1147,7 @@ def negative_patches():
            ('old dots stay in front of a thing', poke(eight__neg_under=b'\x18')),
            ('a new room keeps the old figures', Patch(cmap={}, poke={('f_room.neg_wipe', 7): b'\xAF'})),
            ('figures stay in a room without lines', poke(shades__neg_ink=b'\0\0')),
+           ('the outline keeps its first colour', poke(rim__neg_rim=b'\x18')),
            ('pages are not put back behind an interrupt', poke(h_int__neg_int=b'\0\0\0\0')),
            ('a picture one line off', shifted)]
     # the loop's fetches: R off by one; its time: a byte's 58 T for things behind left out
@@ -1121,8 +1168,8 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (figures on Layer 2, the screen keeps the bare room)' % GAME)
     ok, _p = build(z80, out, name, say)
-    say('Colours   : black lines; the light inside one fixed colour a kind, things and furniture dark white; outline bright white round '
-        'the moving kinds, dark white round the rest; option "%s"' % MONO)
+    say('Colours   : black lines; the light inside one fixed colour a kind, things and furniture dark white; the line round every figure in '
+        'the room\'s paper; option "%s"' % MONO)
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         patch = Patch(cmap={})

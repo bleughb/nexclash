@@ -37,6 +37,8 @@ R_Y     EQU 1
 R_PIC   EQU 4
 R_TYPE  EQU 12
 R_STATE EQU 16
+VIEW_CELLS EQU 28               ; cells the room's view is wide
+KINDS   EQU 11                  ; kinds of figures, 16 palette entries each
 FIRST   EQU 7                   ; the number the game gives record 0
 ; the hooks' own time in units of 4 T at 3.5 MHz
 SLOW_ROWS EQU 170               ; h_rows' parts at the caller's speed, with h_own and an interrupt's look where it is
@@ -83,6 +85,7 @@ v_old:  ds 5,0
 v_rp:   dw 0
 v_want: ds 3,0
 v_rrow: db 0
+v_paper: db 0xFF                ; not-address: the room colour the outline entries have now (none yet)
         ASSERT $ <= CODE
         ds CODE - $,0
 
@@ -290,7 +293,13 @@ f_room: nextreg 0x51,PG_HOOK
         ld a,h
         ld (v_r),a
         call shades
-        ld a,d                  ; DE: the next row of cells on the screen
+        ld a,(SITE_LOCAL_ROOM_WIDE)
+        cp VIEW_CELLS           ; the room's view copied from the clean room's buffer: its colour is the room's
+        jr nz,.kept
+        ld a,(SITE_LOCAL_VAR_COPY)
+        rrca
+        call c,rim
+.kept:  ld a,d                  ; DE: the next row of cells on the screen
         sub high HW_SCREEN
         cp 0x19                 ; not-address: a third more than the screen has: behind its last row
         jr nc,.none
@@ -389,7 +398,7 @@ f_room: nextreg 0x51,PG_HOOK
         jp o_room
 
 ; figures are gone while the room's ink is its paper: Layer 2 off. A, F, BC lost
-shades: ld a,(HW_ATTR + 12 * 32 + 16)
+shades:         ld a,(HW_ATTR + 12 * 32 + 16)
         ld b,a
         rrca
         rrca
@@ -401,6 +410,42 @@ shades: ld a,(HW_ATTR + 12 * 32 + 16)
         ld a,2
 .o:     ld bc,HW_PORT_LAYER2
         out (c),a
+        ret
+
+; the line round the figures has the room's own paper: from the number the game fills the room's colour cells with, on a change
+; only (at a room's copy; the buffer holds masks at other times), for the kinds whose byte in follow is 1 (a paint file clears it). A, F, BC lost
+rim:    push hl
+        ld a,(SITE_LOCAL_VAR_COLOUR)
+        rrca
+        rrca
+        rrca
+        and 15                  ; not-address: paper and bright
+        ld hl,v_paper
+        cp (hl)
+.neg_rim: jr z,.same
+        ld (hl),a
+        push de
+        ld hl,paper
+        add hl,a
+        ld d,(hl)
+        nextreg 0x43,0x10
+        ld hl,follow
+        ld e,16 + 3             ; not-address: the first kind's outline entry
+        ld b,KINDS
+.k:     ld a,(hl)
+        inc hl
+        or a
+        jr z,.next
+        ld a,e
+        nextreg 0x40,a
+        ld a,d
+        nextreg 0x41,a
+.next:  ld a,e
+        add a,16
+        ld e,a
+        djnz .k
+        pop de
+.same:  pop hl
         ret
 
 f_rows: nextreg 0x51,PG_HOOK
@@ -1490,6 +1535,8 @@ E_SIZE  EQU 20
 hash:   ds 256,0
 entries: ds 80 * E_SIZE,0
 pal:    ds 256,0xE3             ; not-address: Layer 2 colours by entry
+paper:  ds 16,0                 ; the Layer 2 colour of each paper, without and with bright
+follow: ds KINDS,0              ; a kind: 1 = its outline takes the room's paper
 regs:   ds 20,0                 ; the start-up tail's register block
 code_end:
         ASSERT code_end <= HW_SCREEN

@@ -215,6 +215,18 @@
    "note": "the window's lines"
   },
   {
+   "name": "local.var.colour",
+   "kind": "value",
+   "value": "0xB962",
+   "note": "the clean room's buffer: the colour of the view's first cell, the room's colour, when the room is copied"
+  },
+  {
+   "name": "local.var.copy",
+   "kind": "value",
+   "value": "0xC07D",
+   "note": "how the copy at 0x6A2F runs; bit 0: from the buffer as it is"
+  },
+  {
    "name": "local.var.wide",
    "kind": "value",
    "value": "0x7BE3",

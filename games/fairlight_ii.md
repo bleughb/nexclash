@@ -3,14 +3,14 @@
 Techniques: `patch.clean-scenery`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 built, starts in JNext; next: the whole recording (engine's verify), pre-check, counted check. Inputs: fairlight_ii.z80 sha256 da6ec0b933cf, one person's recording of 46,487 frames, 70 rooms. Hooks: asm/fairlight_ii_hooks.asm; engine and verifier: nexclash/fairlight_ii.py. Only the main part (indoors) is supported; the first part (outdoors) is a separate load with other pictures.
+Stage: B1 built, starts in JNext; next: the whole recording (engine's verify), pre-check, counted check. Inputs: fairlight_ii.z80 sha256 da6ec0b933cf, one person's recording of 46,487 frames, 70 rooms. Hooks: asm/fairlight_ii_hooks.asm; engine and verifier: nexclash/fairlight_ii.py. Main part (indoors) only; part 1 (outdoors) is a separate load.
 
 ## Snapshot and start (0b)
 - Snapshot code: 13 bytes differ from the file to process and none is a patch, keep: all are operands of instructions the game rewrites (JR distances and AND masks in the two shifted plot routines around 0x6997-0x69F6 and 0x8D8A-0x8F84).
-128K; PC 48897 (0xBF01); IM 2, DI, I = 0xBE; up to 26 bytes below the interrupted SP; border 0. Plain: fairlight_ii.nex: tail at 0x7AE9 (dead bytes); 0x5B00-0x5BFF kept (200 bytes the game reads there, first 0x5B00); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
+128K; PC 48897 (0xBF01); IM 2, DI, I = 0xBE; up to 26 bytes below the interrupted SP; border 0. Plain: fairlight_ii.nex: tail at 0x7AE9 (dead bytes); 0x5B00-0x5BFF kept (the game reads it); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
 - Recording proof: 133/157 chunks of Fairlight II (1986)(Edge, The)(128K)[aka Fairlight - A Trail of Darkness].z80 in the recording's start RAM (85%; needs 64): proved, the recording holds the file to process
 - The snapshot waits on a title picture; 7FFD = 0x10 (ROM 1, bank 0), IM 2 with vector at 0xBEFF to 0xBF01 (table not uniform: the bus byte matters).
-- Start keys (tested in the simulator from this snapshot): `SPACE` (frames 100-110); the first room is up by frame 450 and a guard reaches the player (LIFE FORCE falls). O, P, Q, A and S each change the figure (turn, step or crouch); the full key layout is not mapped. The recording uses O, S, Q, B, J, X, Z and number keys.
+- Start keys (tested in the simulator from this snapshot): `SPACE` (frames 100-110); the first room is up by frame 450 and a guard reaches the player (LIFE FORCE falls). O, P, Q, A, S change the figure; layout not mapped. The recording uses O, S, Q, B, J, X, Z and number keys.
 
 ## Suitability and coverage (stage 0)
 Moving figures: yes (the player and guards, spiders and other objects in isometric rooms drawn in one ink on one paper). GATE: CHECK (one CALL at 0x7455 not reached; first 15000 of 46487 frames). Clash NONE: the gain is figures in their own fixed colour as sprites and a smoother view.
@@ -42,7 +42,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Design, hooks as built: 0x8AAA (a window begins: its record), 0x8C16 and 0x8B5F (a thing behind, a thing in front: noted), 0x8F01 (the cuts to the view are made: the loop over the lines is replaced), 0x6AC8 (a row of cells of the room copied: Layer 2 wiped there), 0xBF01 (an interrupt inside a hook). The A1 place 0x8E1E was given up: the game's own cutting code in front of 0x8F01 then runs as it is, with its own time and R.
 - Design, a line: things behind, then the figure, then the outline of things in front go into a line buffer from ready coloured pictures; the buffer goes to Layer 2 only where page 0xB900 (what stands in front) lets it. What cannot move (type 1, or no weight) only makes holes: the room on the screen has it already.
 - Which display lines: the original's loop writes a window from top to bottom in 4,400-89,000 T while the beam runs; Layer 2 is written in one go at half that time.
-- replay proof: 13605 pictures, 19747 figures, 0 unexplained (every one of 6,381,921 figure dots by object); changes: 70 rooms, early 0, late 0 by more than one frame (figure lines one frame early 24,195, late 29,185 of 343,908 looked-at, planned times, nothing built); scenes forced: 56 runs of real play from 14 places (27,489 pictures, 36,894 figures, 0 differ), many deaths each followed by a new game, the question `0 to end game`; not reached: the ending (the recording stops in play), rooms the recording does not visit; not understood: none
+- replay proof: 13605 pictures, 19747 figures, 0 unexplained (every one of 6,381,921 figure dots by object); changes: 70 rooms, early 0, late 0 by more than one frame (planned times, nothing built); scenes forced: 56 runs of real play from 14 places (27,489 pictures, 36,894 figures, 0 differ), many deaths each followed by a new game, the question `0 to end game`; not reached: the ending, unvisited rooms
 - Sprite memory: not used.
 - Pace: its own run time. Loop time, counted: 290 T a byte (340 with things behind) and 300 T a row, middle 44,051 T, least 4,437 T. Paper count of hook 1: 139 bytes in the middle = 1,112 dots, about 3,000 T with ring, 1,500 T for each thing behind; the rest is waited out by rows, bytes, shift and way (exact counts from the listing). Expected 1.00.
 - Interrupts: IM 2, I 0xBE, vector at 0xBEFF -> 0xBF01, music in bank 3, bank put back from 0xBFFF. The loop runs with interrupts on: hook 1 keeps them on, stays in slots 0 and 1 (hook page and one Layer 2 page) and leaves slots 2 to 7 alone; the interrupt runs no ROM. The vector table is not uniform: the finished fairlight has the same trait, see its facts.
@@ -62,22 +62,22 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Default 1: met: figures are solid, on Layer 2 in place of hardware sprites, for the reason above.
 - Default 2: met: rooms, fixed furniture, frame and panel stay on the ULA.
 - Default 3: met: the game's own cuts for each window.
-- Default 4: not covered: on purpose: the black lines stay, the light inside of each moving kind has one fixed colour, because black on dark white figures are hard to find in the dithered rooms (compared original beside build). Things, furniture, table and slab as the original. NXC option `Black and white figures` gives the original's look (palette bytes only).
+- Default 4: not covered: on purpose: the black lines stay and the light inside of each moving kind has one fixed colour, because dark white figures are hard to find in the dithered rooms. The player stays white. NXC option `Black and white figures`.
 - Default 5: met: see Hide and Event.
-- Player colour: game ink 0, bright 0: black lines, as the original; the light inside bright yellow: the easiest to find on the grey and the cyan walls of dark white, bright white and bright yellow (dark white melts into the walls, bright white is weaker on the grey floor)
+- Player colour: game ink 0, bright 0: black lines, hair and boots, as the original; the light inside bright white: the original draws a white man (the room's paper)
 - Player figure: frame 151, 62,124-85,154: the player in the cyan first room
-- Figure outline: mask: 1 pixel, above, below, left and right of the figure's mask, not over things in front; bright white round the six moving kinds (dark white and the kind's own colour separate the black lines from the dithered walls less), dark white round things and furniture. NXC option `No figure outlines`; it and `Black and white figures` turn each other off (both change the outline entries)
+- Figure outline: mask: 1 pixel, 4 neighbours, the room's main colour (dark white or dark cyan): the owner's words 2026-12-28. "outlines should be the same colour as the main screen". Every kind. The game's masks have their own light rim round most lines: those dots are the outline entry too (else white showed inside ours); a dot is added only where there is no rim. NXC option `No figure outlines`; it and `Black and white figures` turn each other off
 - See-through effect: no: masks; 0x701A draws room lines, not figures
 - Attribute squares: none: figures never write colours
-- Figure colours: by type: player bright yellow: clearest of the three tried on grey and cyan walls
+- Figure colours: by type: player bright white: the original's white man
 - Figure colours: by type: guard red: a colour of the game's frame, clear on grey and cyan, unlike the player beside him
 - Figure colours: by type: skeleton bright white: bones are white and its black ribs read best so (judged on its picture over captured walls)
-- Figure colours: by type: troll green: a frame colour, clear on both walls, the black body stays readable (judged on its picture over captured walls)
-- Figure colours: by type: monk magenta: a frame colour; the lines of the habit show on it, not on blue
+- Figure colours: by type: troll dark green: calmer than bright green
+- Figure colours: by type: monk dark magenta: calm habit colour; its black lines show on it
 - Figure colours: by type: blob blue: a frame colour nobody else wears; the blob is mostly black, the colour is its rim
 - Figure colours: by type: item, patch, slab, table, furniture dark white: as the original, part of the room's look
 - Paint names from the start: RECOLOUR (player, guard, skeleton, troll, monk, blob, item, patch, slab, table, furniture), COLOURS, colour_identity, scenery_map (the screen's cells)
-- Items: things to carry are records like the figures and keep the original's colours; in the panel they stay.
+- Items: things to carry are records like the figures and keep the original's colours, with the outline; in the panel they stay. The first room's star on the raised floor is one (a record of the picture at 0xEDE0).
 - Controls: the recording uses O, S, Q, B, J, X, Z and the number keys. Read from the code and the recording, no person confirmed them.
 - Hide 0x6A2F: the original keeps its figures +0 frames (recording): they stand still while the next room is drawn out of sight, then go with the copy, 116,000 T from top to bottom; hook 4 follows it.
 - Beam 0x6A2F: any line, as in the original.
@@ -124,19 +124,22 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## New features
-- New feature: Thin light outline round people and things (option)
+- New feature: Thin outline in room colour round figures (option)
 - New feature: No more loose dots left behind by moving figures
 
 ## Results
 - demonstrated (simulator), B1 build: the first 5,500 frames: 2,360 windows, 1,411 passes, 214 room-copy rows, 795,883 figure dots, 39,381 of things behind, 155,841 under things in front: registers, R, memory, time and every Layer 2 dot as the original asks; no figure without its picture at the end of a pass.
-- Unit cases through the game's own code: all 56 ways through the replaced loop (width, shift, cuts, things behind) that the two parts' recordings ran, at four heights each: R exact, time worked out to 3 T; all 65 pictures, 36 of them turned round too; hidden figure, long steps, a thing that comes in front, full lists, room rows, ink = paper, speeds, an interrupt at 24 places. 11 broken builds caught.
-- Looked at, original beside build: ten moments of the first 5,400 frames (cyan room, door frames in front, stairs, monk, table, slab, white patch).
+- Unit cases through the game's own code: all 56 ways through the replaced loop at four heights (R exact, time to 3 T), all 65 pictures (36 turned), hidden figure, long steps, comes in front, full lists, room rows, ink = paper, room colour, speeds, interrupts. 12 broken builds caught.
+- Look moment 1: stairs room, grey: player bright white shirt, black hair and boots; guard black with red details; blue disc; star as original; gaps round figures dark white.
+- Look moment 2: long grey room: player as above, two blue discs, nothing left behind.
+- Look moment 3: same room, player and discs stepped on; door frames in front of him whole.
+- Look moment 4: same room; same colours, clean floor pattern round every figure. Cyan room: gaps cyan.
 - Not proven: the rest of the recording (41,000 frames); any emulator or board; the first part of the game; a fade to ink = paper in play (never seen, unit case only); a figure of the same kind as the one in front of it keeps old dots there.
 
 ## Engine (as built)
 - Plain build: the alternate ROM page with the paging hooks only; registers, flags and R kept. The start check and the verify fail on a write to port 0x1FFD (planted build caught).
 - Pictures: 65 of the game's pictures stand ready coloured with a margin of one dot; a byte of the game's own picture tells at each window which way round the set stands (0x7C1C-0x7CC3 turns whole sets in place), so no orientation is kept. A picture outside the table is not drawn and fails the check.
-- Colours: Layer 2 entry = kind x 16 + 1 body, 2 lines, 3 outline; the other 12 of each kind are free for painting; the default colours are palette bytes (`BODY`, `OUTLINE` in the engine), none read from the screen.
+- Colours: Layer 2 entry = kind x 16 + 1 body, 2 lines, 3 outline; the other 12 of each kind are free for painting. Body colours are palette bytes (`BODY`). Outline entries take the room's paper (`PAPER`) from 0xB962 (the clean room buffer's first view cell) when the view is copied (f_room), only on a change, only for kinds whose `follow` byte is 1 (a paint file's own outline colour clears it).
 - Rests: a step longer than the window's margin, or a thing that comes in front, leaves old dots in the original. The build keeps each record's last place and takes its own dots away.
 - Time: the loop's T states come from its own values (bytes, shift, cuts, things behind, lines, thirds of the screen); the fast part's time is estimated by things, lines and bytes; the rest is waited out in rounds of 32 T, what is over or missing goes to the next window. A room's wipe (up to 33,000 T) is made good in the next windows.
 - R: set so that it is exactly the original's behind every hook. An interrupt inside the fast part adds its fetches only on the original: that moment differs, as it does with any other moment of play.
@@ -147,7 +150,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for memory waits), first 5,500 frames: all windows and room rows together run at 1.002 of the original's speed. The speed test on an emulator is still to run.
 
 ## Dependency investigation
-The A1 run emptied lines 24-175 after every round over the whole recording: all memory equal. The game reads its clean room (0xA100), never the screen.
+A1: lines 24-175 emptied every round, whole recording: memory equal. The game reads its clean room (0xA100), never the screen.
 
 ## Lessons
 - [local: a 128K game paging through port xxFD, as in another game's case] failed: the start check looked only at the first instruction, so a build that never started passed; watch the ports for a few frames. Cost: one build
@@ -158,9 +161,11 @@ The A1 run emptied lines 24-175 after every round over the whole recording: all 
 - [local: how this game stores its masks, 0 is the figure] failed: the masks were read the wrong way round at first; the picture sheet with mask colour showed it at once.
 
 - [local: a hook place, the idea is general] worked: hooking behind the game's own clipping code instead of in front of it kept that code's time and R as they are and left one closed formula for the loop. Cost: none
-- [local: this game's pages of masks] worked: pictures ready coloured plus the one mask page of things in front were enough; the pages of things behind serve the check as an independent truth
+- [local: the two mask pages this game makes per window] worked: ready coloured pictures and the front mask page were enough
 - [local: seen only by a count at the end of each pass] failed: old dots of a figure stayed where a thing had come in front of it since; every single window was right. Warning: also ask at the end of a pass whether a figure stands where its dots are. Cost: one build
 - [local: the number of pictures of this game] failed: one factor for a table of 256 places without two pictures on one place does not exist for 65 pictures; stepping on to the next place does. Cost: minutes
+
+- [local: the colours of this game's figures] failed: bright yellow for a man the original draws white looked garish; an outline in the room's paper follows the game's own buffer colour, not the screen. Cost: one repair round
 
 ## Friction
 - reuse: [none: a new game with no engine]
@@ -182,4 +187,5 @@ The A1 run emptied lines 24-175 after every round over the whole recording: all 
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-27 stage B1 (hooks, engine, unit cases, 11 broken builds caught, first 5,500 frames compared; no counted check yet).
+- 2026-12-28 look repair: player bright white, troll and monk darker, outline in the room's paper (owner).
 - 2026-12-28 start cured (paging writes to 0x7FFD in both builds); both start and reach play in JNext.
