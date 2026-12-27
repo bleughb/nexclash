@@ -1,0 +1,97 @@
+{
+ "name": "jasons_gem",
+ "game": "Jason's Gem (48K)",
+ "doc": "jasons_gem.md",
+ "engine": "jasons_gem",
+ "reference": "jasons_gem",
+ "inputs": {
+  "snapshot": {
+   "name": "jasons_gem.z80",
+   "md5": "ee5dbe762779c1ee0e9923d7bddc8620",
+   "path": "jasons_gem/jasons_gem.z80",
+   "note": "the user's snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "jasons_gem.rzx",
+    "md5": "42f60605e87a7a9d90d32d544526a82e",
+    "path": "jasons_gem/jasons_gem.rzx",
+    "role": "verify: the whole play (14,623 frames, from its own start snapshot)"
+   }
+  ]
+ },
+ "modules": [
+  "jasons_gem"
+ ],
+ "own_modules": [
+  "jasons_gem"
+ ],
+ "data": [
+  "asm/jasons_gem_hooks.asm",
+  "docs/profiles/jasons_gem.json",
+  "docs/sites/jasons_gem.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "jasons_gem.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 10,
+  "note": "auto: at every hook site the original against the patched code (every register, R included; all RAM: the hook state is in the hook page at slot 0; CPU speed); the sprite layer against the plotter model (pixels, solid inside, depth); visible colour cells; unit tests at each CPU speed and an interrupt at five points of each hook kind against the original taking it at the return; 11 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "jasons_gem.nex",
+   "md5": "8dbde904a5f6a1052ca2d503b2a6e269"
+  },
+  "sprites": {
+   "file": "jasons_gem_sprites.nex",
+   "md5": "1302e33d01ad10b7be41cbf5d1eaa451"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Jason's Gem (48K)",
+  "engine_col": "jasons_gem (jasons_gem.md)",
+  "build": "jasons_gem_sprites.nex (the figures as sprites in front of the unchanged screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:jasons_gem"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/jasons_gem.md#pacing-measurement"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "measured at B2 (pace report)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/jasons_gem.md#dependency-investigation"
+   ],
+   "coverage": "every plotter caller",
+   "result": "the plotters and every screen byte stay the original's (overlay)"
+  },
+  "decision": "sprites over the unchanged screen",
+  "next_experiment": "hardware: the figures show, exit 0"
+ }
+}
