@@ -1075,6 +1075,7 @@ def _unit_cases(patch, states, fail, c):
         case.plot(SCENERY, 82, 0, 64, 50, n)
         case.copy(interrupt=n * 9)
         case.look()
+    ends = 0                                    # the steps of one plot: known after the first
     for i in range(150):                        # and at every step of the way in, and of the way out
         begin('an interrupt at the edge, %d' % i)
         for q in (case.o, case.b):
