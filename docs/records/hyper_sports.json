@@ -164,7 +164,7 @@
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/longrec.py": "0cc7972bebaaacbc",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextboot.py": "a5dbec6b4339d4e4",
    "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
    "nexclash/recolour.py": "982b91f047ba1217",
    "nexclash/recorder.py": "f88c159d655911f7",
@@ -192,13 +192,7 @@
   },
   "date": "2026-12-28",
   "accepted": "hyper_sports",
-  "via": "registered",
-  "visible_colour": {
-   "method": "after every draw, the colour cells under the figure's own ink: lit on the ULA in the original, and lit with no opaque sprite pixel over them in the build",
-   "checked": 1219384,
-   "figure": 0,
-   "original": 1218320
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "b003b7cecd38f69b0b6e46fda8576425",
