@@ -312,12 +312,15 @@ class Patch:
     tail_addr, max_tail = TAIL, TAIL_ROOM
     altrom = None
 
-    def __init__(self, tape_path=None, outline=True, cmap=None, poke=None, prof=None):
-        """outline False: no line round anybody; cmap: a paint file's entries; poke: {label or (label, offset): bytes} for a broken build"""
+    def __init__(self, tape_path=None, outline=True, cmap=None, poke=None, prof=None, stray=False):
+        """outline False: no line round anybody; cmap: a paint file's entries; poke: {label or (label, offset): bytes} for a broken build;
+        stray: a walker that lost its type is shown as the original does, with another picture"""
         self.lib, self.outline, self.cmap = library(tape_path or reference_tape()), outline, cmap or {}
         h = (prof or load_profile())['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
-        code = bytearray.fromhex(h['code'])
+        code, self.stray = bytearray.fromhex(h['code']), stray
+        if stray:
+            poke = dict({'h_fig.neg_walk': bytes(3)}, **(poke or {}))
         for k, v in (poke or {}).items():
             at = (y[k] if isinstance(k, str) else y[k[0]] + k[1]) - ORG
             code[at:at + len(v)] = v
@@ -382,7 +385,7 @@ class Patch:
             self.place[key] = bytes((page, used // 32))         # not-address: as above
             used += n
         main = bytearray(tp.main)
-        for a, old, new in self.game_sites() + [(S('pieces'), b'', self.pieces)]:
+        for a, old, new in self.game_sites() + [(S('pieces.store'), b'', self.pieces)]:
             main[a - tp.to['6']:a - tp.to['6'] + len(new)] = new
         self.game_block = bytes(main)
         table = b''
@@ -507,8 +510,8 @@ class Machine:
         self.sim.low_writes = patch is not None
         self.mem, self.R, self.nx, self.total = self.sim.memory, self.sim.registers, None, 0
         if patch is not None:
-            pages = {PG_L2 + i: [0] * PAGE for i in range(10)}
-            pages.update({k: list(v) for k, v in patch.pages.items() if k not in pages})
+            pages = {PG_L2 + i: [0] * PAGE for i in range(PG_FREE - PG_L2)}
+            pages.update({k: list(v) for k, v in patch.pages.items()})
             pages.update({'rom0': None, 'rom1': None})
             pages.update({i: [0] * PAGE for i in range(16)})
             pages[PG_HOOK][patch.syms['v_mem'] - ORG] = int(not waits)
@@ -568,7 +571,7 @@ class Truth:
         self.patch, self.lib = patch, patch.lib
         self.full = self.bare = None
         self.next, self.shown = (np.zeros((LINES + 80, 320), np.uint8) for _ in range(2))      # not-address: room round the view
-        self.fresh = True
+        self.fresh, self.figures = True, 0                      # figures plotted since the last copy or map
         self.c = collections.Counter()
 
     def buffer(self, m):
@@ -604,6 +607,14 @@ class Truth:
                         return HEROES[n]
         return None
 
+    def strayed(self, ix, m):
+        """A walker whose type is not one of its own (its direction was left over from other work): -> its first picture and lines, or None"""
+        t, first = m[ix], m[ix + 13]                            # not-address: fields of an object
+        if m[ix + 6] != WALK >> 8 or m[ix + 5] < WALK & 255 or first < 53 or t <= first + 7:    # not-address: as above; a level's types; a walker's
+            return None
+        a = S('types') + 5 * first                              # not-address: bytes a type
+        return m[a + 1] | m[a + 2] << 8, SIZE[m[a] & 3][1]
+
     def plot(self, R, m, h):
         """A figure, from the state at its plotter's entry -> its kind, or None"""
         np = _np()
@@ -627,6 +638,15 @@ class Truth:
         at = (rr + r0 + y) * 256 + x + cc                       # not-address: dots of a line
         bits[at[at < bits.size]] = ink[r0:r1][rr, cc][at < bits.size]
         self.full = np.packbits(bits.reshape(LINES, 256), axis=1)
+        own = None if self.patch.stray else self.strayed(ix, m)
+        if own and r1 > r0:                                     # the build shows the walker's own first picture
+            a, lines = own
+            self.c['walkers that lost their type'] += 1
+            kind, wide = self.kind(a, m), 2 if lines == 16 else 3                               # not-address: lines, bytes
+            form = shape(m[a:a + 2 * wide * lines], wide)
+            if lines != h:                                      # the scenery's mask is not made for it
+                front = np.zeros((lines, 8 * wide), bool)
+            h, w = lines, wide
         if kind is None or r1 <= r0 or x >= RIGHT:              # unknown, or nothing of it in the view
             return kind
         e = np.array((0,) + self.lib.entries(kind), np.uint8)[form]
@@ -640,45 +660,14 @@ class Truth:
         return self.shown[40:40 + LINES, 8 + LEFT:8 + RIGHT]    # not-address: as above
 
 
+WALK = S('walk')
 PLOTS = {S('plot.tall'): 32, S('plot.mid'): 24, S('plot.small'): 16}                            # not-address: lines here
 MAP, COPY, CHAR, TURN, LEVEL = (S(n) for n in ('map.draw', 'copy.view', 'char.print', 'turn.picture', 'level.load'))
 EVENTS = frozenset(PLOTS) | {MAP, COPY, CHAR, TURN, LEVEL}
 REST = {MAP: S('map.rest'), CHAR: S('char.rest'), TURN: S('turn.rest'), LEVEL: S('level.rest')}
 NAMES = {MAP: 'map', COPY: 'copy', CHAR: 'letter', TURN: 'turn', LEVEL: 'level'}
-EARLY = 5000                                    # and before it: what a pass before was late is won back
-LATE = 1500                                     # T a pass may be behind the original at a figure or a copy, at most
-
-
-# A map drawn a second time with no copy between: the figures on the hidden picture are never shown and are wiped at the map's
-# hook, where the original has no time of its own (measured: at most 4,183 T). Narrow figures mostly out of the view take about
-# 320 T each more than the original's, up to 1,819 T until the next large figure. A pass starts at a frame's edge, so neither
-# moves a picture as long as a whole frame is spare before the next copy. Only that is let by; a copy or a turn never is.
-BEHIND = 5000                                   # T such a stretch may be behind, at most (a tenth of a frame is 7,000)
-
-
-class Behind:
-    """Stretches behind by more than LATE, kept until the next copy shows that a whole frame was spare."""
-
-    def __init__(self):
-        self.open, self.paid, self.most = [], 0, 0
-
-    def take(self, pc, frame, gap, why):
-        """-> the fault is kept back until the copy"""
-        if pc in (COPY, TURN, CHAR, LEVEL) or gap > BEHIND:
-            return False
-        self.open.append((frame, pc, gap, why))
-        return True
-
-    def copy(self, frame):
-        """The next copy, in this frame -> the faults of the stretches kept back"""
-        why = []
-        for f, pc, gap, w in self.open:
-            if frame - f >= (3 if pc == MAP else 2):    # the map itself takes more than a frame
-                self.paid, self.most = self.paid + 1, max(self.most, gap)
-            else:
-                why.append(w)
-        self.open = []
-        return why
+EARLY = 2500                                    # and before it: what a pass before was late is won back
+LATE = 1500                                     # T a pass may be behind at any hook: figures of a few lines in a row, 1,464 at most in the eight whole recordings
 
 
 class Pair:
@@ -702,6 +691,7 @@ class Pair:
         b.run(S('level.rest'), 0x8040, 200000)                  # not-address: as above; an instruction budget
         b.total = 0
         tab = b.nx.pages[PG_HOOK]
+        tab[y['v_new'] - ORG] = 1                               # figures before the first map belong to a new picture, as in Truth
         for base in (S('hero.one'), S('hero.two')):
             for i in range(12):                                 # not-address: pictures the game turns
                 a = base + 192 * i                              # not-address: a picture's bytes
@@ -721,28 +711,31 @@ class Pair:
         if tr.bare is not None:
             b.mem[BUF:BUF + 32 * LINES] = tr.bare.reshape(-1).tolist()
         sp = R[RSP]
-        if pc in PLOTS or pc == COPY:
+        twice = pc == MAP and tr.figures > 0                    # no copy since those figures: the build may run the map itself
+        if pc in PLOTS or pc == COPY or twice:
             stop, sp = mem[sp] | mem[sp + 1] << 8, sp + 2
         else:
             stop = REST[pc]
             sp -= 6 * (pc == CHAR)                              # not-address: three registers pushed
         for q in (o, b):
             q.R[RPC] = pc
-        if pc in PLOTS and tr.plot(R, mem, PLOTS[pc]) is None:
-            self.missing += 1
+        if pc in PLOTS:
+            tr.figures += 1
+            if tr.plot(R, mem, PLOTS[pc]) is None:
+                self.missing += 1
         to, tb = o.run(stop, sp), b.run(stop, sp)
         if to is None or tb is None:
             return ['%s: does not come to its end: %s (at %04X)' % (kind, 'the original' if to is None else 'the build', b.R[RPC])]
         if pc == MAP:
             tr.next[:] = 0
-            tr.fresh = tr.new = True
+            tr.fresh, tr.new, tr.figures = True, True, 0
         elif pc == COPY and getattr(tr, 'new', True):
             tr.shown[:] = tr.next
-            tr.new = False
+            tr.new, tr.figures = False, 0
         elif pc == CHAR:
             y, x = 40 + 8 * R[RB], 8 + 8 * R[RC]                # not-address: the margins of the picture kept here
             tr.shown[y:y + 8, x:x + 8] = 0
-        why += self.compare(pc, kind, sp)
+        why += self.compare(pc, kind, sp, twice)
         s = self.t[kind]
         s[0], s[1], s[2] = s[0] + to, s[1] + tb, s[2] + 1
         if pc not in (CHAR, LEVEL):                             # text over the view and a level's lists: once a level, no part of a pass
@@ -756,12 +749,12 @@ class Pair:
             why.append('%s: too fast (%d T early)' % (kind, -self.gap))
         return why
 
-    def compare(self, pc, kind, sp):
+    def compare(self, pc, kind, sp, twice=False):
         np = _np()
         o, b, tr = self.o, self.b, self.truth
         regs = KEPT + (22, 23) if pc in PLOTS else KEPT[:8] if pc == COPY else CMP              # the map's rest sets the flags itself
         why = ['%s: a register (%d: %02X, original %02X)' % (kind, r, b.R[r], o.R[r]) for r in regs
-               if b.R[r] != o.R[r] and not (pc in (MAP, LEVEL) and r == RF) and not (pc in (TURN, CHAR) and r in (RA, RF))]
+               if b.R[r] != o.R[r] and not (pc in (MAP, LEVEL) and r == RF and not twice) and not (pc in (TURN, CHAR) and r in (RA, RF))]
         x, y = (np.array(q.mem[hwaddr.SCREEN:ALL], np.uint8) for q in (o, b))
         d = x != y
         base = hwaddr.SCREEN
@@ -772,6 +765,10 @@ class Pair:
         if pc in PLOTS:                                         # operands and the stack's place, written before every use
             for a in (0x82FF, 0x8ABF, 0x8AEF, 0x8B3E, 0x8B68):  # not-address: words of the two plotters
                 d[a - base:a - base + 2] = False
+        if twice:
+            d[0x82FF - base:0x8301 - base] = False              # not-address: where the map keeps the stack's place
+            if (tr.buffer(o.mem)[:, 2:30] != tr.buffer(b.mem)[:, 2:30]).any():                  # not-address: the view's columns
+                why.append('%s: another map in the buffer' % kind)
         if pc == COPY:
             d[0x8F62 - base:0x8F64 - base] = False              # not-address: the copy's own LD SP
         rows = view_rows() - base
@@ -826,7 +823,6 @@ class _Hooks:
         self.patch, self.collect, self.progress = patch, collect, progress
         self.c, self.ex, self.states = collections.Counter(), collections.defaultdict(list), []
         self.frame, self.pair, self.last = 0, None, 0
-        self.behind = Behind()
         self.inter = {a + k for a, _o, new in patch.game_sites() for k in range(1, len(new))}
 
     def on_sim(self, sim):
@@ -870,11 +866,7 @@ class _Hooks:
         elif pc in PLOTS:
             self.pair.truth.c['now'] += 1
         for w in self.pair.event(pc, R, mem):
-            if ': too slow (' not in w or not self.behind.take(pc, self.frame, self.pair.gap, w):
-                self.fail(w.split(' (')[0], (w,))
-        if pc == COPY:
-            for w in self.behind.copy(self.frame):
-                self.fail('behind without a spare frame', (w,))
+            self.fail(w.split(' (')[0], (w,))
         if self.pair.missing:
             self.pair.missing = 0
             self.fail('a figure is shown without its picture', ('%04X' % (R[RH] << 8 | R[RL]), 'level %02X' % mem[S('var.level')]))
@@ -891,9 +883,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     from .simrun import play_rzx
     h = _Hooks(patch, collect, progress)
     h.c['frames'] = play_rzx(rzx_path, h, stop=stop)
-    for w in h.behind.copy(h.frame):                            # no copy came: the recording ends there
-        h.fail('behind without a spare frame', (w,))
-    h.c['stretches behind with a frame to spare'], h.c['most behind with a frame to spare'] = h.behind.paid, h.behind.most
     if h.pair:
         h.c.update({k: v for k, v in h.pair.truth.c.items() if k != 'now'})
     return h.c, dict(h.ex), h.states, h.pair
@@ -908,6 +897,7 @@ class Bench:
         self.mem = [0] * hwaddr.SCREEN + list(ram)
         self.patch, self.pair, self.why = patch, Pair(patch, self.mem, speed, waits), []
         self.sp = 0x8040                                        # not-address: the game's stack
+        self.mem[:hwaddr.SCREEN] = self.pair.o.mem[:hwaddr.SCREEN]                              # the ROM: some strayed types' pictures lie there
 
     def step(self, pc, **regs):
         R, m = list(self.regs), self.mem
@@ -926,12 +916,15 @@ class Bench:
         self.step(MAP)
         self.mem[BUF:BUF + 32 * LINES] = [(i * 37 + i // 32) & 255 for i in range(32 * LINES)]      # not-address: any scenery
 
-    def plot(self, a, h, y, x, covered=False, seed=0):
+    def plot(self, a, h, y, x, covered=False, seed=0, stray=None):
         rnd = __import__('random').Random(seed)
         self.mem[0x7A09] = self.mem[0x7A09] & 0xFE | covered    # not-address: an object's flags
         if covered:                                             # any scenery in front, some lines without
             for i in range(0x680C, 0x686C):                     # not-address: the front masks
                 self.mem[i] = 0 if (i - 0x680C) // 3 % 5 == seed % 5 else rnd.choice((0, 0xFF, 0x0F, 0xC0, 0x81))               # not-address: as above, bits
+        self.mem[0x7A05:0x7A07] = [WALK & 255, WALK >> 8] if stray else [0, 0]                  # not-address: the object's routine
+        if stray:
+            self.mem[0x7A00], self.mem[0x7A0D] = stray          # not-address: its type, its first type
         self.step({32: S('plot.tall'), 24: S('plot.mid'), 16: S('plot.small')}[h], bc=(y & 255) << 8 | x, hl=a, ix=0x7A00)      # not-address: lines; an object
 
     def copy(self):
@@ -1010,14 +1003,31 @@ def _cases(patch, states, few, done):
     b.begin()
     for j in range(4):                                          # the most seen in a recording at this place
         b.plot(spots[0][0], 32, 8 + 24 * j, 40 + 40 * j, False, j)                             # not-address: lines here
-    rule, n = Behind(), len(b.why)
     b.step(MAP)                                                 # drawn a second time, no copy between
-    b.why[n:] = [w for w in b.why[n:] if ': too slow (' not in w or not rule.take(MAP, 0, b.pair.gap, w)]
-    b.why += rule.copy(3)
-    if rule.take(MAP, 0, BEHIND + 1, 'x') or not rule.take(MAP, 0, BEHIND, 'x') or rule.copy(2) != ['x']:
-        b.why.append('the limit for a stretch behind lets too much by')
     b.copy()
     done('a map drawn twice', b)
+    for fine in range(16):                                      # not-address: lines of a tile
+        b.mem[S('var.fine.y')] = b.mem[S('var.fine.y')] & 0xF0 | fine                          # not-address: the tile's line in the low half
+        b.begin()
+        for j in range(32 if fine & 1 else 1):                  # not-address: all the objects there can be
+            b.plot(spots[0][0], 32, 8 + 3 * j % 90, 8 * j % 200, False, j)                     # not-address: lines here
+        before = b.pair.gap
+        b.step(MAP)
+        if abs(b.pair.gap - before) > 600:                      # not-address: T, a hook's own reckoning
+            b.why.append('a map drawn twice: %d T beside the original' % (b.pair.gap - before))
+        b.copy()
+        done('a map drawn twice, at every line of a tile', b)
+    b.begin()
+    b.plot(spots[0][0], spots[0][1], 40, 64)
+    b.copy()
+    for k in range(120):                                        # not-address: a message's letters: what they take is owed
+        b.step(CHAR, bc=0x0304, af=0x3000)                      # not-address: a place, a character
+    b.begin()
+    b.pair.gap = 0
+    b.copy()
+    if b.pair.gap < -LATE:
+        b.why.append('copy: too fast behind a message (%d T early)' % -b.pair.gap)
+    done('a map and no figures behind a message', b)
     # a hero's picture turned round in place: his bytes and the hook
     for i in (0, 5, 11):                                        # not-address: pictures the game turns
         for base in (S('hero.one'), S('hero.two')):
@@ -1032,6 +1042,23 @@ def _cases(patch, states, few, done):
                 b.plot(a, 32, 40, 64, bool(i & 1), i)
                 b.copy()
                 done('a hero turned round', b)
+    # a walker with a type 13, 33 or 73 too far on, whatever stands there: every size for every size, clipped, covered
+    lv, base = b.mem[S('var.level')], S('types')
+    groups = [q for q in patch.lib.tp.levels[5 * (lv >> 4) + (lv & 15)]['groups'] if q[2]]  # not-address: levels of a world
+    for n, (first, _many, _size, _two, _step, _at) in enumerate(groups):
+        for i, (past, size, a) in enumerate(((13, 1, 0xA1C0), (13, 2, 0x9B08), (13, 0, 0), (33, 0, 0), (7, 1, 0x9200), (73, 0, 0x8080))):        # not-address: types on, sizes, pictures
+            t = first + past
+            if t > 127:                                         # not-address: from here on an object is gone
+                continue
+            keep = b.mem[base + 5 * t:base + 5 * t + 5]         # not-address: bytes a type
+            b.mem[base + 5 * t:base + 5 * t + 5] = [size, a & 255, a >> 8, a & 255, a >> 8]     # not-address: as above
+            b.begin()
+            for j, (y, x) in enumerate(((40, 64), (0, 120), (-10, 0), (-20, 80), (110, 200), (125, 40), (60, 240), (56, 96))):                   # not-address: places here
+                if y > -SIZE[size][1] and (past != 7 or a in patch.lib.levels[5 * (lv >> 4) + (lv & 15)]):                                   # not-address: levels of a world; its own types
+                    b.plot(a, SIZE[size][1], y, x, bool(j + i & 1), j, stray=(t, first))
+            b.copy()
+            done('walkers that lost their type', b)
+            b.mem[base + 5 * t:base + 5 * t + 5] = keep         # not-address: as above
     # every level's list and colours, every hero
     y, lib, was = patch.syms, patch.lib, list(b.mem)
     for n, at in enumerate(lib.levels[:3] if few else lib.levels):
@@ -1039,6 +1066,9 @@ def _cases(patch, states, few, done):
         for base, h in ((S('hero.one'), hero), (S('hero.two'), (hero + 3) % 8)):                # not-address: heroes here
             if base + HERO_LEN <= 0xC000:                       # not-address: the first hero's bytes, all below the banks
                 b.mem[base:base + HERO_LEN] = list(lib.tp.heroes[h * HERO_LEN:(h + 1) * HERO_LEN])
+        flags = b.pair.b.nx.pages[PG_HOOK]                      # fresh from the tape: nobody is turned round
+        for i in range(12):                                     # not-address: pictures the game turns
+            flags[y['tab'] - ORG + 2 * ((S('hero.one') + 192 * i) // 16 - 0x700)] &= 127        # not-address: a picture's bytes; the table's first place; a bit
         b.mem[S('var.level')] = n // 5 << 4 | n % 5             # not-address: levels of a world
         b.step(LEVEL, iff=n & 1)
         tab = b.pair.b.nx.pages[PG_HOOK][y['tab'] - ORG:]
@@ -1050,6 +1080,15 @@ def _cases(patch, states, few, done):
             q = tab[2 * ((S('hero.one') + o) // 16 - 0x700):][:2]                               # not-address: as above
             if [q[0] & 127, q[1]] != list(patch.place[lib.heroes[hero][i]]):                    # not-address: seven bits
                 b.why.append('level %d: hero %d, picture %d' % (n, hero, i))
+        if n < 8:                                               # not-address: every hero's every picture on the screen
+            b.begin()
+            for i, (o, h) in enumerate(HERO_PIC):
+                b.plot(S('hero.one') + o, h, 34 * (i // 6) % 96, 32 * (i % 6), False, i)       # not-address: lines, columns
+                if i % 6 == 5 or i == 27:                       # not-address: a row of them, the last one
+                    b.copy()
+                    b.begin()
+            if b.pair.missing:
+                b.why.append('hero %d without a picture' % hero)
         for k in {k for k, _b in at.values()}:
             if tuple(b.pair.b.nx.colours[e] for e in lib.entries(k)) != patch.three(lib.colour[k]):
                 b.why.append('level %d: the colours of %s' % (n, k))
@@ -1059,6 +1098,8 @@ def _cases(patch, states, few, done):
     for q in delivery_tests(patch, few):
         b.why.append(q)
     done('all 39 blocks of the tape from memory', b)
+    b.why += start_test(patch)
+    done('the interrupt table of the game\'s start', b)
     if few:
         return
     for speed in (1, 2, 3):
@@ -1075,6 +1116,23 @@ def _cases(patch, states, few, done):
             b.plot(a, h, 10 * j, 24 * j, bool(j & 1), j)
         b.copy()
         done('views with memory that waits', b)
+
+
+def start_test(patch):
+    """The game's start changes its interrupt table with dead code: run on the build's block, the table is whole and the pieces are in place"""
+    m, tp, bad = Machine(None), patch.lib.tp, []
+    a = tp.to['6']
+    m.mem[a:a + len(patch.game_block)] = patch.game_block
+    m.R[RSP], m.R[RPC] = 0x6000, S('start.table')               # not-address: any free stack
+    m.mem[0x6000:0x6002] = [0x04, 0x40]                         # not-address: that stack; a way back
+    if m.run(0x4004, 0x6002) is None:                           # not-address: that way back
+        return ['the game\'s start does not come back']
+    if m.R[14] != 0x81 or set(m.mem[0x8100:0x8201]) != {0x80}:  # not-address: register I; the table and what it holds
+        bad.append('the game\'s start does not set its interrupt table')
+    at = S('pieces')
+    if bytes(m.mem[at:at + len(patch.pieces)]) != patch.pieces:
+        bad.append('the game\'s start does not bring the pieces to their place')
+    return bad
 
 
 def delivery_tests(patch, few=False):
@@ -1141,23 +1199,33 @@ def negative_patches(tape_path):
         q = bytearray(p.pages[k])
         q[o + 9] ^= 0x10                                        # not-address: a bit
         p.pages[k] = bytes(q)
+    def table(p):                                               # a byte where the interrupt table lies before the start
+        q = bytearray(p.game_block)
+        q[0x7F00 - p.lib.tp.to['6']] = 0x3E                     # not-address: that table; an instruction
+        p.game_block = bytes(q)
     return [('the pictures never change places', y('h_copy.neg_flip', jr)),
             ('the hidden picture is not cleared', y('clear.neg_clear', b'\x06\x01')),            # not-address: LD B,1 over INC B and the next byte
             ('figures stay under letters', y('h_char.neg_char', jr)),
             ('a turned hero is not turned', y('h_turn.neg_flag', nop(2))),
             ('nobody is drawn turned round', y('h_fig.neg_turn', nop(3))),
-            ('figures stand before the scenery', y('h_fig.neg_cov', nop(3))),
+            ('figures stand before the scenery', y('h_fig.neg_cov', b'\xC3')),
+            ('a walker that lost its type has another\'s picture', y('h_fig.neg_walk', nop(3))),
             ('the speed is not given back', y('settle.neg_speed', nop(3))),
+            ('the speed is not given back behind a late hook', y('settle.neg_late_speed', nop(3))),
             ('the original\'s time is not waited out', y('settle.neg_wait', b'\x18\x05')),       # not-address: JR behind the loop
-            ('a map drawn twice takes far longer', y('h_map.neg_late', b'\x11\x90\x01')),      # not-address: LD DE,400 rounds
+            ('a map drawn twice is not waited out', y('h_map.neg_late', nop(3))),
+            ('a message\'s time is taken from the copy', y('h_copy.neg_owed', nop(2))),
             ('HL\' is not the original\'s', y('h_fig.neg_end', nop(1))),
             ('a level keeps the last one\'s colours', y('level.neg_colour', nop(3))),
             ('two pictures of a level in each other\'s places', Lists(swap)),
             ('heroes without pictures', Lists(gone)),
+            ('a piece of ours in the interrupt table', Lists(table)),
             ('a damaged block of the tape', Lists(block))]
 
 
 # ---- building ---------------------------------------------------------------------------------------------------------------
+STRAY_MENU = 'Original monster flicker'          # the menu line: at most 25 characters
+STRAY_WHAT = 'a monster out of view may come back with another picture for a moment, as in the original; the default build shows its own'
 TAPE_SETS = [['3d75480d421c7d30ae3dc26ce89aae12']]                 # the tapes this build takes: files of a set by their MD5
 
 
@@ -1168,7 +1236,7 @@ def build(z80, tape_path, out, name, say=print):
     prof = load_profile()
     if Patch(tape_path).facts() != (prof['level_kinds'], prof['small_places']):
         raise ValueError('the profile\'s lists for painting are not this build\'s')
-    for suffix, what, kw in (('', 'Sprites   ', {}), ('_nooutline', 'No outline', dict(outline=False))):
+    for suffix, what, kw in (('', 'Sprites   ', {}), ('_nooutline', 'No outline', dict(outline=False)), ('_stray', 'Original flicker', dict(stray=True))):
         p = Patch(tape_path, **kw)
         f = os.path.join(str(out), name + '_sprites%s.nex' % suffix)
         zt.convert(str(z80), f, None, True, quiet=True, patch=p)
@@ -1178,7 +1246,9 @@ def build(z80, tape_path, out, name, say=print):
         first = first or p
         say('%s: %s  %s  boot %s' % (what, os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
     with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
-        json.dump({'default': files[''], 'plain': None, 'toggles': dict(figoutline.toggle(files['_nooutline']))}, f, indent=1)
+        toggles = dict(figoutline.toggle(files['_nooutline']))
+        toggles[STRAY_MENU] = {'logic': False, 'what': STRAY_WHAT, 'default': files['_stray'], 'loading': None, 'colours': {}}
+        json.dump({'default': files[''], 'plain': None, 'toggles': toggles}, f, indent=1)
     return ok, first
 
 
@@ -1201,6 +1271,11 @@ def boot_check(nex, z80, patch):
         except (ValueError, RuntimeError) as e:
             bad.append((nexload, 'boot never reached the game start', str(e)[:120]))
             continue
+        for n in range(PG_HOOK, PG_LAST + 1):                   # after the start-up: Layer 2 is empty, the pictures and lists whole
+            want, page = patch.pages.get(n, bytes(PAGE)), bytes(st['pages'].get(n, bytes(PAGE)))
+            first = patch.syms['h_fig'] - ORG if n == PG_HOOK else 0            # before it: variables of the start-up
+            if page[first:] != want[first:]:
+                bad.append((nexload, 'Next page %d is not the build\'s after the start-up' % n))
         R, mem = st['R'], st['mem']
         w = lambda h, l: R[h] * 256 + R[l]                      # not-address: a pair
         got = {'BC': w(2, 3), 'DE': w(4, 5), 'HL': w(6, 7), 'AF': w(0, 1), 'IX': w(8, 9), 'IY': w(10, 11), "BC'": w(18, 19),
@@ -1343,8 +1418,6 @@ def auto(a, z80, name, out, say):
             for k, (o, b, n) in sorted(pair.t.items()):
                 say('            time of a %s: %d T, original %d (%d of them)' % (k, b / n, o / n, n))
             say('            a pass at any of its hooks: %d T early to %d T late' % (-pair.gaps[0], pair.gaps[1]))
-            say('            over %d T behind, a whole frame spare before the next copy: %d stretches, at most %d T' % (
-                LATE, c['stretches behind with a frame to spare'], c['most behind with a frame to spare']))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))

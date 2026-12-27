@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state of the introduction's recording), the U.S. Gold tape, eight machine recordings (one a world). Hooks: asm/gauntlet_iii_the_final_quest_hooks.asm; engine and verifier: nexclash/gauntlet_iii_the_final_quest.py. Next: the counted check, both emulators from the title through a world change, a test on a board.
+Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state of the introduction's recording), the U.S. Gold tape, eight machine recordings (one a world). Hooks: asm/gauntlet_iii_the_final_quest_hooks.asm; engine and verifier: nexclash/gauntlet_iii_the_final_quest.py. Next: the counted check, the second emulator, a world change, a test on a board.
 
 ## Structure (read in code, proved by the replay)
 - A pass is one run of the interrupt routine (IM 2, 0x8080), interrupts off, 4 frames as a rule: heroes turned round (0x8720), the view buffer 0xF000 copied to screen lines 0-127 (0x8EE9), the map drawn into the buffer anew (0x8B90), the figures over it (0x88F2), then movement. Music is called four times between them.
@@ -35,30 +35,40 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - Figure outline: shape: 1 pixel, up / down / left / right, black. NXC option `No figure outlines`, off.
 - Figure colours: by type: heroes dark white; shots, arrows and bursts bright white; magic bright magenta; treasure orange; drinks bright red and lilac; every monster one colour chosen once from its worlds' colours, never read from the screen.
 - Paint names: RECOLOUR (heroes, hero_shot, arrow, magic, treasure, drink, drink_2, burst: body, inside, line are palette entries of their own). Monsters and things of the levels are named by the profile's `level_kinds`; single dots by page and place.
-- Figures at column 240 and beyond show nothing: the game's own plotter runs there.
+- Figures at column 240 and beyond show nothing: only their time, flag and registers are kept (the original draws in columns of the buffer nobody sees).
+- Small pieces: 0x7F00-0x7FFF at run time. They lie at 0x8100 in the tape's block 6: the game's start (0x8245) changes 0x7F00-0x8000, its interrupt table of 0x80, with 0x8100-0x8200, once, and only if 0x7F00 still holds 0x80.
+- Strayed walkers: monsters with their routine at 0xC79B-0xC7ED (bank 3) take their type from 0xCFA7 + 3 x D + E + 4; 0xC7A3 leaves D and E alone when the figure is still marked as covered (it stood just out of view), so E is the map's height in tiles: 30 changes nothing, 20 gives type + 13, 12 type + 33. In 24 of the 40 levels that is another monster's picture or a type of a level before. The build shows the walker's own first picture. NXC option `Original monster flicker`, off.
 - Next pages: hooks 24, lists 25, Layer 2 26-34, pictures and packed blocks 35-95: a Next with 1 MB is full.
 - New feature: All eight worlds load at once, no tape
 - New feature: No tearing of the view while it scrolls
+- New feature: Monsters keep their own picture when they come back
 
 ## Pacing measurement
-- Model of the Next, 1,001 frames of world 2: a copy 57,944 T for the original's 57,987; a figure 3,484 for 3,541; a pass at any hook at most 763 T early or 687 T late.
+- Model of the Next, world 1, 4,001 frames: a copy 58,158 T for the original's 57,987; a figure 5,586 for 5,636; a pass at any hook at most 541 T early or 638 T late.
+- Pace start: 300-306:2; 450-456:4; 600-606:3; 750-756:0; 1000-1006:SPACE; 1200-1206:ENTER
+- Pace pass: 0x88F2
 - Text over the view (a level's message, 119 characters once) costs 575 T a character more than the original: about one frame a message.
-- World 1 whole: two stretches can be behind. A map drawn a second time with no copy (figures nobody sees are wiped at the map's hook): at most 4,183 T. Narrow figures mostly out of view, about 320 T each more: up to 1,819 T, made good by the next large figure. The check lets these by (not a copy or a turn) only up to 5,000 T and with a whole frame spare before the next copy, so no picture moves.
+- A map drawn a second time with no copy between (up to 32 unseen figures to wipe, 17,600 T): the game's own map runs at 28 MHz then, and its 92,811 T (91,536 at a tile's first line) are waited out with the wiping inside. What a message's letters owe is not taken from the next copy any more (it was 6,470 T early).
+- All eight recordings whole (in stretches of 9,300 frames): 0 faults; a pass at any hook at most 1,311 T early, 1,464 T late (several figures of a few lines at the edge of the view in a row; the next large one makes it good). Limit 1,500 T, everywhere, no exception. The model's pace is 1.00.
 
 ## Dependency investigation
 - Only the plotters and the copy read the buffer 0xF000 (2,500 frames of world 2 with every reader marked).
 
 ## Not proven
-- The whole recordings (the first 1,401 frames of each world are clean), a real emulator or board, a world change in play, two players.
+- A board, a second emulator, a world change in play, two players.
 
 ## Stage log
 - 2026-12-27 B1: hooks, engine, eight worlds from memory; unit cases pass, 13 of 13 planted faults caught.
 - 2026-12-28: the two lateness causes found; bounded rule in the check, with a unit case and a planted longer delay.
+- 2026-12-28: the bounded rule is gone: the second map and narrow figures are in time. Strayed walkers. First run in an emulator from the title: the game stood still (our pieces lay in the interrupt table's bytes) and the Warrior's first nine pictures were wiped by our start-up; both cured, each with a check.
 
 ## Lessons
 - [local: the picture data of a level equals the sum of its groups] worked: comparing the two for all forty levels showed that the loader's two steps add up, before any replay did.
 - [local: this game keeps a 3-byte front mask a line for each figure] worked: a mask test without branches (SBC A,A / CPL / AND (HL)) takes the same time for hidden and shown dots, so the wait can be reckoned.
 - [local: ink and mask swapped in the model] failed: the first model read mask before ink; the original's own buffer, compared after every plot, showed it at once.
+- [local: the build had only been checked from states in play] failed: two faults of the way from the title (an interrupt table under our pieces, a page of pictures wiped) passed every replay; the first emulator run showed both, so that run belongs before the long replays.
+- [local: a picture address no table held] worked: the write of the object's type, caught by address, led to a table read behind its end; computing that index for all forty levels showed every place of its kind.
+- [local: work nobody sees, with no time of its own in the original] worked: the next piece of the game's own work runs fast and pays for it; no rule in the check has to excuse it.
 - [local: late passes read hook by hook in windows of frames] worked: it named the map drawn twice without a copy, which the totals over 10,568 passes hid.
 
 ## Technique use

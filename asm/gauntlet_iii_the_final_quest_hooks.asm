@@ -6,7 +6,7 @@
 ; the pictures change places with the next copy.
 ;   h_fig    the three plotters: a ready coloured picture, clipped as the original does; with the object's "covered" flag its dots
 ;            stay behind the scenery's own mask
-;   h_map    the map is drawn anew: a new picture begins
+;   h_map    the map is drawn anew: a new picture begins; drawn twice without a copy, at 28 MHz, so that wiping the unseen figures costs nothing
 ;   h_copy   the pictures change places, the game's copy runs at 28 MHz, the hidden picture is cleared
 ;   h_char   a character printed over the view takes the figures' dots out of its cell
 ;   h_turn   the game has turned a hero's picture round in place
@@ -21,9 +21,10 @@
 ORGP    EQU 0x2000              ; not-address: the MMU slot 1 window
 PG_HOOK EQU 24                  ; not-address: Next page of this code
 PG_LV   EQU 25                  ; not-address: the levels' and heroes' lists
-PG_L2   EQU 26                  ; not-address: 26-29 picture A, 30-33 picture B, 34-35 the dots that run over its last line
+PG_L2   EQU 26                  ; not-address: 26-29 picture A, 30-33 picture B, 34 spare; the pictures begin at 35
 ALLIN   EQU 0xA000              ; not-address: the MMU slot 5 window
 CLEAR   EQU 0xE3                ; not-address: the transparent colour
+WALK    EQU SITE_LOCAL_WALK      ; the first state of the walkers; they end in the same 256 bytes
 SHIFT   EQU 8                   ; the picture lies 8 columns to the right, so that a line's left margin stays in its line
 VIEW    EQU 128                 ; lines of the view
 MAXBOX  EQU 32                  ; objects of the game
@@ -32,22 +33,26 @@ TABLO   EQU 0x700               ; not-address: a picture's address / 16, the fir
 MAXDEBT EQU 0x100               ; rounds that later hooks make good for at most
 ; the original's time in rounds of 26 T, without the hooks' parts at the caller's speed; a plot's lines in 1/16 rounds
 OWE_COPY   EQU 2227
-OWE_PLOT   EQU 0x10000 - 3
+OWE_MAP    EQU 3565
+OWE_MAP0   EQU 3516
+OWE_PLOT   EQU 0x10000 - 1
 OWE_TALL   EQU 84
 OWE_TALLC  EQU 145
 OWE_SMALL  EQU 62
 OWE_SMALLC EQU 107
 ; the hooks' own time at 28 MHz where memory waits: rounds; lines in 1/32, tested lines in 1/16 rounds
-FAST_FIG   EQU 8
+FAST_FIG   EQU 9
 FAST_LINE  EQU 87
 FAST_LINES EQU 62
 FAST_MASK  EQU 26               ; a line whose scenery mask is looked at takes this more
-FAST_TEST  EQU 145
-FAST_TESTS EQU 107
+FAST_COVS  EQU 21               ; a small figure behind the scenery, whatever its lines
+FAST_TEST  EQU 117
+FAST_TESTS EQU 67
 FAST_COPY  EQU 352
 FAST_BOX   EQU 3
-FAST_CLR   EQU 65
-FAST_CLRS  EQU 48
+FAST_CLR   EQU 60
+FAST_CLRS  EQU 44
+FAST_MAP   EQU 565
 SLOW_MAP   EQU 8
 SLOW_TURN  EQU 13
 
@@ -64,7 +69,9 @@ v_new:  db 0                    ; 1: the map has been drawn since the last copy
 v_page: db PG_L2 + 4            ; the first page of the hidden picture
 v_bc:   dw 0
 v_hl:   dw 0
-v_h:    db 0                    ; lines of the figure
+v_h:    db 0                    ; lines of the picture drawn
+v_h0:   db 0                    ; lines of the figure as the game asked for it: its time and registers
+v_look: dw 0                    ; the picture drawn: the game's own, or a walker's that lost its type
 v_w:    db 0                    ; dots of a line, margin included
 v_r0:   db 0                    ; the first line shown, margin included
 v_n:    db 0                    ; how many
@@ -113,24 +120,28 @@ settle: ld a,(v_mem)
         sbc hl,de
         ld de,(v_debt)
         add hl,de
-        ld a,(v_spd)
-.neg_speed: nextreg 0x07,a
         bit 7,h
         jr nz,.late
+        ld de,0
+        ld (v_debt),de
         ld a,h
         or l
         jr z,.out
+        ld a,(v_spd)
+.neg_speed: nextreg 0x07,a
 .neg_wait:
 .w:     dec hl
         ld a,h
         or l
         jr nz,.w                ; 26 T a round
-        jr .out
-.late:  ld a,h
+        ret
+.late:  ld a,h                  ; all of it at 28 MHz: nothing is to spare
         cp high (0x10000 - MAXDEBT)
-        jr nc,.out
+        jr nc,.keep
         ld hl,0x10000 - MAXDEBT
-.out:   ld (v_debt),hl
+.keep:  ld (v_debt),hl
+.out:   ld a,(v_spd)
+.neg_late_speed: nextreg 0x07,a
         ret
 
 ; ---- slots 5 to 7 = the picture whose first page is A, from the 32 lines line D is in; D = its place there. A lost
@@ -174,14 +185,22 @@ book:   mul d,e
         ret
 
 h_fig:  ld (v_h),a
-        ld (v_hl),hl
+        add a,b
+        jp z,.nothing
         ld (v_bc),bc
         HLIB_SPEED_IN_ABC v_spd
-        ld a,(v_hl + 1)
+        ld (v_hl),hl
+        ld (v_look),hl
+        ld a,(v_h)
+        ld (v_h0),a
+        ld a,(ix+6)
+        cp high WALK
+.neg_walk: jp z,.walker
+.looked: ld a,(v_look + 1)
         sub high (16 * TABLO)
         cp high (16 * 0x570)    ; not-address: the table's length in pictures' addresses / 16
         jp nc,.none             ; no place of a picture
-        ld de,(v_hl)
+        ld de,(v_look)
         ld b,4
         bsrl de,b
         ld hl,tab - 2 * TABLO
@@ -205,8 +224,14 @@ h_fig:  ld (v_h),a
         jp z,.none
         jr c,.pos
         neg                     ; it starts above the view
+        ld e,a
+        ld a,(v_h0)
+        dec a
+        cp e
+        jp c,.none              ; nothing of it is seen
+        ld a,e
         cp h
-        jp nc,.none             ; nothing of it is seen
+        jp nc,.right
         inc a
         ld b,a
         ld d,0
@@ -241,7 +266,7 @@ h_fig:  ld (v_h),a
         ld a,(v_bc)
         and 0xF8
         cp 0xF0
-        jp nc,.none             ; right of the view
+        jp nc,.right
         add a,SHIFT - 1
         ld c,a                  ; C = its first column in the picture
 ; remembered for the clearing
@@ -286,8 +311,8 @@ h_fig:  ld (v_h),a
         cpl
         and 1
         ld (v_plain),a
-        ld ixl,b
-.neg_cov: jp z,.covered
+        jp z,.behind
+.front: ld ixl,b
         xor a
         ld (v_cov),a
         ld a,(v_h)
@@ -322,12 +347,66 @@ h_fig:  ld (v_h),a
         dec ixl
         jp nz,.lc
         jp .drawn
-; nothing is known of it, or nothing to be seen: the game's own plotter
+; right of the view: the original draws in columns of the buffer nobody sees. Only its flag, registers and time are kept
+.right: ld hl,4                 ; rounds of its own
+        ld (v_fast),hl
+        ld a,(ix+9)
+        res 0,(ix+9)
+        cpl
+        and 1
+        ld (v_plain),a
+        jp .timed
+; the scenery's mask is made for the lines the game asked for: a walker of another size stands before the scenery
+.behind: res 0,(ix+9)
+        ld a,(v_h)
+        ld c,a
+        ld a,(v_h0)
+        cp c
+.neg_cov: jp nz,.front
+        ld ixl,b
+        jp .covered
+; The game's walkers (their routine at WALK) take their type from a table by a direction that is sometimes left over: a type 13 or 33
+; too far on, another monster's or nobody's picture. Then the first picture of their own is shown. A walker's own types go up to + 7
+.walker: ld a,(ix+5)
+        cp low WALK
+        jp c,.looked
+        ld a,(ix+13)
+        cp 53                   ; the first type of a level
+        jp c,.looked
+        ld e,a
+        add a,7
+        cp (ix+0)
+        jp nc,.looked
+        ld d,5
+        mul d,e
+        ld hl,SITE_LOCAL_TYPES
+        add hl,de
+        ld a,(hl)
+        and 3
+        ld b,16
+        jr z,.size
+        ld b,32
+        dec a
+        jr z,.size
+        ld b,24
+.size:  inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (v_look),de
+        ld a,b
+        ld (v_h),a
+        jp .looked
+; its last line is just above the view, as often: the game's own plotter goes back at once
+.nothing: ld a,(v_h)
+        cp 24
+        jp x_orig
+; nothing is known of it, or no line to be seen: the game's own plotter
 .none:  ld a,(v_spd)
         nextreg 0x07,a
         ld bc,(v_bc)
         ld hl,(v_hl)
-        ld a,(v_h)
+        ld a,(v_h0)
         cp 24
         jp x_orig
 .drawn: pop ix
@@ -357,7 +436,7 @@ h_fig:  ld (v_h),a
 .t2:    call book
 .timed:
 ; the last line's end, as the original leaves it in HL', and its time
-        ld a,(v_h)
+        ld a,(v_h0)
         ld h,a
         ld a,(v_bc + 1)
         ld l,a
@@ -381,9 +460,26 @@ h_fig:  ld (v_h),a
         ld hl,SITE_LOCAL_BUFFER
         add hl,de
         add hl,a
-        push hl
+; right of the view its address never leaves the first line's 256 bytes: the game counts the columns in L alone
+        ld a,(v_bc)
+        cp 0xF0
+        jr c,.in
+        cp 0xF8
+        jr nc,.wrap
+        ld a,(v_h0)
+        cp 16
+        jr z,.in
+.wrap:  ld a,c
+        sub b
+        rrca
+        rrca
+        rrca
+        and 31
+        add a,high SITE_LOCAL_BUFFER
+        ld h,a
+.in:    push hl
         ld hl,v_owes
-        ld a,(v_h)
+        ld a,(v_h0)
         cp 16
         jr z,.b3
         inc hl
@@ -466,7 +562,7 @@ h_fig:  ld (v_h),a
         ldix
         EDUP
         jr .cs2
-.cs1:   call test_plus
+.cs1:   call test_small
 .cs2:   add de,256 - 18
         call down
         dec ixl
@@ -480,6 +576,12 @@ h_fig:  ld (v_h),a
         ld e,FAST_MASK
         push de
         call book
+        ld a,(v_h)
+        cp 16
+        jr nz,.notsmall
+        add hl,FAST_COVS
+        ld (v_fast),hl
+.notsmall:
         pop de
         pop ix
         res 0,(ix+9)
@@ -510,75 +612,98 @@ down:   exx
         inc l
 .k:     exx
         ret
-; one dot: carry: the scenery is in front
-        MACRO DOT step
-        sbc a,a                 ; the same time whether it is hidden or not
-        cpl
-        and (hl)
-        jr z,$ + 3
-        ld (de),a
-        step hl
+; one dot, about the same time whether it is hidden (39 T) or not (36 T); A = 0, C keeps the copy's counting away from B
+        MACRO DOT test,cond,copy
+        test
+        jr cond,$ + 6
+        inc hl
         inc de
+        jr $ + 4
+        copy
         ENDM
-        MACRO TESTED step
+        MACRO DOTB test,cond,copy
+        test
+        jr cond,$ + 6
+        dec hl
+        inc de
+        jr $ + 4
+        copy
+        ENDM
+        MACRO TESTED dot,copy,bytes
         exx
         inc e
         ld a,(hl)
         exx
-        add a,a
-        DOT step                ; the left margin
+        ld b,a
+        ld c,255                ; not-address: a counter that may fall by 9
+        xor a
+        dot <bit 7,b>,z,copy    ; the left margin
+        DUP bytes
         exx
-        ld a,b
-        exx
-        ld c,a
-.by:    exx
         ld a,(hl)
         inc l
         exx
         ld b,a
+        ld c,255                ; not-address: as above
+        xor a
         DUP 8
-        rlc b
-        DOT step
+        dot <rlc b>,nc,copy
         EDUP
-        dec c
-        jp nz,.by
-        ld a,b
-        rrca
-        DOT step                ; the right one
+        EDUP
+        dot <bit 0,b>,z,copy    ; the right one
         exx
-        ld a,l
-        sub b
-        ld l,a
+        DUP bytes
+        dec l
+        EDUP
         exx
         ret
         ENDM
-test_plus: TESTED inc
-test_minus: TESTED dec
+test_plus: TESTED DOT,ldix,3
+test_small: TESTED DOT,ldix,2
+test_minus: TESTED DOTB,lddx,3
 
 ; ---------------------------------------------------------------- the map is drawn into the buffer anew
 h_map:  push hl
         ld a,1
         ld (v_new),a
-        ld hl,(v_debt)
-        add hl,0x10000 - SLOW_MAP
-        ld (v_debt),hl
         ld hl,(boxes)
         ld a,(hl)
         or a
-        jr z,.out
-        push bc                 ; figures nobody will see
+        jr nz,.again
+        ld hl,(v_debt)
+        add hl,0x10000 - SLOW_MAP
+        ld (v_debt),hl
+        pop hl
+        jp x_map
+; drawn a second time with no copy between: figures nobody will see are wiped, for which the original has no time. So the game's own
+; map runs at 28 MHz too: 3 parts in 4 of its time are free, far more than 32 figures take
+.again: push bc
         push de
         HLIB_SPEED_IN_ABC v_spd
-        ld hl,0
+        ld hl,FAST_MAP
         ld (v_fast),hl
         call clear
-.neg_late: ld de,0
-        ld hl,(v_fast)
-        call settle
         pop de
         pop bc
-.out:   pop hl
-        jp x_map
+        pop hl
+        ld a,(SITE_LOCAL_VAR_FINE_Y)
+        call SITE_LOCAL_MAP_REST
+        push af
+        push bc
+        push de
+        push hl
+        ld de,OWE_MAP
+        ld a,(SITE_LOCAL_VAR_FINE_Y)
+        and 15
+        jr nz,.whole
+        ld de,OWE_MAP0          ; no first tile cut in each column
+.whole: ld hl,(v_fast)
+.neg_late: call settle
+        pop hl
+        pop de
+        pop bc
+        pop af
+        jp x_ret
 
 ; the hidden picture is emptied where its figures stood. All but the index and second registers lost
 clear:  ld hl,(boxes)
@@ -646,10 +771,13 @@ h_copy: HLIB_SPEED_IN v_spd
         ld hl,(v_debt)          ; a pass starts at a frame's edge: what the last one owed is gone with it, but for the heroes' turning
         bit 7,h
         jr z,.owes
+        ld a,h
+        inc a
+.neg_owed: jr nz,.gone          ; 256 rounds and more: text over the view, then the map's own
         ld a,l
         cp 0x100 - 2 * SLOW_TURN
         jr nc,.owes
-        ld hl,0x10000 - 2 * SLOW_TURN
+.gone:        ld hl,0x10000 - 2 * SLOW_TURN
         ld (v_debt),hl
 .owes:  ld hl,FAST_COPY
         ld (v_fast),hl
@@ -921,7 +1049,8 @@ blocks: ds 460,0                ; per block: where to, pieces, each piece's page
 code_end:
         ASSERT code_end <= HW_SCREEN
 
-; ---- the pieces in the game's memory, behind its table of types; they come with the game's block (the build puts them there) ----
+; ---- the pieces in the game's memory. They lie in dead loader code of the game's block (the build puts them at pieces.store); the
+; game's start changes that place with its interrupt table, and so brings them to where they run ----
         ORG 0xD800              ; not-address: assembled here, run at SITE_LOCAL_PIECES
         DISP SITE_LOCAL_PIECES
 x_base:
@@ -995,6 +1124,7 @@ e_load: ld a,(SITE_LOCAL_LOAD_NAME)
         nextreg 0x51,0xFF
         ret
 x_end:
+        ASSERT x_end <= SITE_LOCAL_PIECES + 0x100       ; the bytes the game's start moves
         ENT
 ; the same in the front end's own loader
 f_load: ld a,(SITE_LOCAL_FRONT_LOAD_NAME)
@@ -1009,7 +1139,7 @@ f_end:
 SETUP_WINDOW EQU 0xA000         ; not-address: the MMU slot 5 window
 setup:  nextreg 0x07,3          ; speed: start-up
         ld a,PG_L2
-        ld b,10
+        ld b,9                  ; not the pictures' first page behind them
 .p:     nextreg 0x55,a
         push af
         push bc

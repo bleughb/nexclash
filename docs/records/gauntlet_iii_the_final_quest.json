@@ -117,15 +117,15 @@
  },
  "outputs": {
   "sprites": {
-   "file": "gauntlet_iii_the_final_quest_sprites.nex",
-   "md5": "e095acfc06cba91eebd601c80f22730f"
+   "file": "gauntlet_iii_start_sprites.nex",
+   "md5": "1748860ee2951bfb6c0474037c7ddd39"
   }
  },
  "repro": [],
  "status": {
   "title": "Gauntlet III: The Final Quest (128K)",
   "engine_col": "gauntlet_iii_the_final_quest (gauntlet_iii_the_final_quest.md)",
-  "build": "gauntlet_iii_the_final_quest_sprites.nex (figures on Layer 2, all worlds from memory)",
+  "build": "gauntlet_iii_start_sprites.nex (figures on Layer 2, all worlds from memory)",
   "software": "Built; the counted check is still to run",
   "hardware": "Not tested.",
   "next": "The counted check, then both emulators."

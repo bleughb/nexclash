@@ -19,7 +19,7 @@
   {
    "name": "local.front.load.body",
    "addr": "0x9339",
-   "bytes": "dd217093111100af37cd5605f32171",
+   "bytes": "dd217093111100af37cd5605f3217193116693060a1abe20e7231310f8dd2a7d93ed5b7b933eff37cd5605f3c9",
    "note": "that routine; the build puts its own piece here"
   },
   {
@@ -30,9 +30,9 @@
   },
   {
    "name": "local.world.load.call",
-   "addr": "0x8096",
-   "note": "CALL 0x809D: the game's own loader: headers until the name is right, then the block (at 0x8086: A = part number)",
-   "bytes": "cd9d80afd3fec9dd"
+   "note": "CALL 0x809D: the game's own loader: headers until the name is right, then the block (at 0x8086: A = part number) (there after the tape: cd9d80afd3fec9dd)",
+   "kind": "value",
+   "value": "0x8096"
   },
   {
    "name": "local.load.name",
@@ -42,57 +42,57 @@
   },
   {
    "name": "local.disk.prompt",
-   "addr": "0x8377",
-   "note": "CALL 0xCC3B; CALL 0x8E81: \"turn disk over then press any key\"",
-   "bytes": "cd3bcccd818e3180"
+   "note": "CALL 0xCC3B; CALL 0x8E81: \"turn disk over then press any key\" (there after the tape: cd3bcccd818e3180)",
+   "kind": "value",
+   "value": "0x8377"
   },
   {
    "name": "local.disk.promptend",
-   "addr": "0x837D",
-   "note": "LD SP,0x8080: behind it",
-   "bytes": "318080cdc3912100"
+   "note": "LD SP,0x8080: behind it (there after the tape: 318080cdc3912100)",
+   "kind": "value",
+   "value": "0x837D"
   },
   {
    "name": "local.plot.tall",
-   "addr": "0x8AA3",
-   "note": "LD DE,0x680C: 24 x 32, HL = picture, B, C = line, column, IX = object",
-   "bytes": "110c68cd2c8ad978"
+   "note": "LD DE,0x680C: 24 x 32, HL = picture, B, C = line, column, IX = object (there after the tape: 110c68cd2c8ad978)",
+   "kind": "value",
+   "value": "0x8AA3"
   },
   {
    "name": "local.plot.tallrest",
-   "addr": "0x8AA6",
-   "note": "CALL 0x8A2C behind it: clipping",
-   "bytes": "cd2c8ad978a7c8d9"
+   "note": "CALL 0x8A2C behind it: clipping (there after the tape: cd2c8ad978a7c8d9)",
+   "kind": "value",
+   "value": "0x8AA6"
   },
   {
    "name": "local.plot.mid",
-   "addr": "0x8A9B",
-   "note": "LD DE,0x6824: 24 x 24",
-   "bytes": "112468cd518a1806"
+   "note": "LD DE,0x6824: 24 x 24 (there after the tape: 112468cd518a1806)",
+   "kind": "value",
+   "value": "0x8A9B"
   },
   {
    "name": "local.plot.midrest",
-   "addr": "0x8A9E",
-   "note": "CALL 0x8A51 behind it",
-   "bytes": "cd518a1806110c68"
+   "note": "CALL 0x8A51 behind it (there after the tape: cd518a1806110c68)",
+   "kind": "value",
+   "value": "0x8A9E"
   },
   {
    "name": "local.plot.small",
-   "addr": "0x8B22",
-   "note": "LD DE,0x683C: 16 x 16",
-   "bytes": "113c68cd768ad978"
+   "note": "LD DE,0x683C: 16 x 16 (there after the tape: 113c68cd768ad978)",
+   "kind": "value",
+   "value": "0x8B22"
   },
   {
    "name": "local.plot.smallrest",
-   "addr": "0x8B25",
-   "note": "CALL 0x8A76 behind it",
-   "bytes": "cd768ad978a7c8d9"
+   "note": "CALL 0x8A76 behind it (there after the tape: cd768ad978a7c8d9)",
+   "kind": "value",
+   "value": "0x8B25"
   },
   {
    "name": "local.plot.return",
-   "addr": "0x8919",
-   "note": "POP HL behind a figure",
-   "bytes": "e12c20d8c9ddcb09"
+   "note": "POP HL behind a figure (there after the tape: e12c20d8c9ddcb09)",
+   "kind": "value",
+   "value": "0x8919"
   },
   {
    "name": "local.front.tall",
@@ -114,75 +114,75 @@
   },
   {
    "name": "local.map.draw",
-   "addr": "0x8B90",
-   "note": "LD A,(0x8CA8): the map into the buffer",
-   "bytes": "3aa88ced44e60f6f"
+   "note": "LD A,(0x8CA8): the map into the buffer (there after the tape: 3aa88ced44e60f6f)",
+   "kind": "value",
+   "value": "0x8B90"
   },
   {
    "name": "local.map.rest",
-   "addr": "0x8B93",
-   "note": "NEG behind it",
-   "bytes": "ed44e60f6f878785"
+   "note": "NEG behind it (there after the tape: ed44e60f6f878785)",
+   "kind": "value",
+   "value": "0x8B93"
   },
   {
    "name": "local.copy.view",
-   "addr": "0x8EE9",
-   "note": "LD IY,0xF002: the buffer to the screen, lines 0-127",
-   "bytes": "fd2102f03e3fcdf4"
+   "note": "LD IY,0xF002: the buffer to the screen, lines 0-127 (there after the tape: fd2102f03e3fcdf4)",
+   "kind": "value",
+   "value": "0x8EE9"
   },
   {
    "name": "local.copy.both",
-   "addr": "0x8EED",
-   "note": "LD A,0x3F behind it: both halves",
-   "bytes": "3e3fcdf48e3e4767"
+   "note": "LD A,0x3F behind it: both halves (there after the tape: 3e3fcdf48e3e4767)",
+   "kind": "value",
+   "value": "0x8EED"
   },
   {
    "name": "local.char.print",
-   "addr": "0x8E9F",
-   "note": "PUSH BC; PUSH DE; PUSH HL: a character at row B, column C",
-   "bytes": "c5d5e507070757e6"
+   "note": "PUSH BC; PUSH DE; PUSH HL: a character at row B, column C (there after the tape: c5d5e507070757e6)",
+   "kind": "value",
+   "value": "0x8E9F"
   },
   {
    "name": "local.char.rest",
-   "addr": "0x8EA2",
-   "note": "RLCA behind it",
-   "bytes": "07070757e6f85faa"
+   "note": "RLCA behind it (there after the tape: 07070757e6f85faa)",
+   "kind": "value",
+   "value": "0x8EA2"
   },
   {
    "name": "local.turn.picture",
-   "addr": "0x8720",
-   "note": "LD A,H; OR L; JR Z: a hero's picture is turned round in place",
-   "bytes": "7cb52838165edd2e"
+   "note": "LD A,H; OR L; JR Z: a hero's picture is turned round in place (there after the tape: 7cb52838165edd2e)",
+   "kind": "value",
+   "value": "0x8720"
   },
   {
    "name": "local.turn.rest",
-   "addr": "0x8724",
-   "note": "LD D,0x5E behind it",
-   "bytes": "165edd2e205e1a32"
+   "note": "LD D,0x5E behind it (there after the tape: 165edd2e205e1a32)",
+   "kind": "value",
+   "value": "0x8724"
   },
   {
    "name": "local.turn.none",
-   "addr": "0x875C",
-   "note": "HL = 0: the time only",
-   "bytes": "2100001100000136"
+   "note": "HL = 0: the time only (there after the tape: 2100001100000136)",
+   "kind": "value",
+   "value": "0x875C"
   },
   {
    "name": "local.level.load",
-   "addr": "0x906E",
-   "note": "LD A,(0x8301): a level's pictures and lists",
-   "bytes": "3a0183e60f3c872a"
+   "note": "LD A,(0x8301): a level's pictures and lists (there after the tape: 3a0183e60f3c872a)",
+   "kind": "value",
+   "value": "0x906E"
   },
   {
    "name": "local.interrupt.end",
-   "addr": "0x82F7",
-   "note": "RET: the end of the interrupt routine, which is a whole pass of the game",
-   "bytes": "c9cd587018e80000"
+   "note": "RET: the end of the interrupt routine, which is a whole pass of the game (there after the tape: c9cd587018e80000)",
+   "kind": "value",
+   "value": "0x82F7"
   },
   {
    "name": "local.level.rest",
-   "addr": "0x9071",
-   "note": "AND 15 behind it",
-   "bytes": "e60f3c872a0c83cd"
+   "note": "AND 15 behind it (there after the tape: e60f3c872a0c83cd)",
+   "kind": "value",
+   "value": "0x9071"
   },
   {
    "name": "local.buffer",
@@ -222,9 +222,21 @@
   },
   {
    "name": "local.pieces",
-   "note": "unused bytes behind the table of types: the build's small pieces",
+   "note": "the build's small pieces, where they run: the game's start (0x8245) changes 0x7F00-0x8000, all 0x80, with 0x8100-0x8200, dead loader code; the first is its interrupt table from then on",
    "kind": "value",
-   "value": "0x7EB8"
+   "value": "0x7F00"
+  },
+  {
+   "name": "local.pieces.store",
+   "note": "where they lie in the tape's block until that start",
+   "kind": "value",
+   "value": "0x8100"
+  },
+  {
+   "name": "local.start.table",
+   "note": "PUSH AF; LD A,(0x7F00); CP 0x80: the interrupt table goes to its place, once",
+   "kind": "value",
+   "value": "0x8245"
   },
   {
    "name": "local.world.table",
@@ -237,6 +249,12 @@
    "note": "5 bytes a type: size and flags, two pictures",
    "kind": "value",
    "value": "0x7D00"
+  },
+  {
+   "name": "local.walk",
+   "note": "bank 3: the first state of the monsters that walk after a hero (up to 0xC7ED); 0xC7A3 leaves the direction out when the figure is still marked as covered, and 0xCF83 then reads behind its table",
+   "kind": "value",
+   "value": "0xC79B"
   }
  ]
 }
