@@ -18,7 +18,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck, z80n
 
 GAME = 'inside_outing'
 T = sitetable.load(GAME)
@@ -61,7 +61,7 @@ def is_inside_outing(snap):
         mem = bytes(hwaddr.BANK_SIZE) + b''.join(bytes(snap.banks[b]) for b in (5, 2, top(snap)))
     else:                                       # a 48K program: the recording's snapshot was made on a 128K, which changes nothing
         mem = snap.memory
-    return T.accepts(SimpleNamespace(machine='48K', memory=mem))
+    return T.accepts(SimpleNamespace(machine='128K', memory=mem))            # the table says 128K, as the recording's file does: only so is it found
 
 
 def top(snap):
@@ -83,12 +83,36 @@ def word(peek, a):
     return peek(a) | peek(a + 1) << 8
 
 
-def shape(peek, k):
-    """The game's picture k -> (place, bytes a line, lines), or None: the table holds no picture there."""
+def entry(peek, k):
+    """The game's picture number k -> (place of its bitmap, place of its descriptor of 8 bytes)."""
     a = word(peek, S('pictures') + 2 * k) + S('pictures') - 2
     d = (S('shapes') if k < 128 else S('shapes2')) + 8 * (k & 127)          # not-address: a number's lower half
     if k > 127:                                                             # not-address: the game doubles the number in a byte first
         d = S('shapes2') + (2 * k & 255) * 4                                # not-address: a byte
+    return a, d
+
+
+def pieces(peek, prof):
+    """Numbers whose bitmap is a figure's and whose descriptor is smaller: the game's painter clips the box by the descriptor,
+    so it draws the figure picture's first columns and lines. -> [(kind, number in its kind, place, bytes, lines, game number)]"""
+    rows = listed(prof)
+    have = {k for q in rows for k in q[5]}
+    places = {q[2]: q for q in rows if q[0] != 'man'}
+    out = []
+    for k in range(256):                                                    # not-address: a byte's values
+        a, d = entry(peek, k)
+        if k in have or a not in places:
+            continue
+        kind, n, _a, width, lines, _numbers = places[a]
+        w, h = (peek(d + 2) + 7) // 8, peek(d + 3)                          # not-address: dots a byte
+        if 0 < w <= width and 0 < h <= lines:
+            out.append((kind, n, a, w, h, k))
+    return out
+
+
+def shape(peek, k):
+    """The game's picture k -> (place, bytes a line, lines), or None: the table holds no picture there."""
+    a, d = entry(peek, k)
     if not hwaddr.SCREEN < a < ALL - 2:
         return None
     w, h = peek(a), peek(d + 3)
@@ -96,9 +120,9 @@ def shape(peek, k):
     return (a, w, h) if ok else None
 
 
-def dots(peek, a, w, h):
-    """-> (lit, clear): lines of 0 / 1 from the pairs of ink and mask bytes"""
-    b = [[[peek(a + 2 + 2 * (y * w + x) + q) for x in range(w)] for y in range(h)] for q in (0, 1)]
+def dots(peek, a, w, h, stride=None):
+    """-> (lit, clear): lines of 0 / 1 from the pairs of ink and mask bytes; stride: the bitmap's bytes a line, if more than w"""
+    b = [[[peek(a + 2 + 2 * (y * (stride or w) + x) + q) for x in range(w)] for y in range(h)] for q in (0, 1)]
     return [[[r[x // 8] >> 7 - x % 8 & 1 for x in range(8 * w)] for r in part] for part in b]
 
 
@@ -172,7 +196,7 @@ class Patch:
         self.stub_extra = bytes.fromhex(h['setup'])
         self.setup_call = y['setup']
         self.slot1 = (PG_HOOK, y['regs'])
-        self.altrom = (y['which'], (y['regs'] + 20 + 255) & ~255)        # not-address: the register block's length
+        self.altrom = (y['h_paint'], (y['regs'] + 20 + 255) & ~255)        # not-address: the register block's length
         self.sites = [(S(n), T.expected('local.' + n)[:3], bytes((op,)) + y[s].to_bytes(2, 'little')) for n, s, op in HOOKS]
         self.extra_banks = {}
 
@@ -204,8 +228,11 @@ class Patch:
         rows, self.pictures, self.blank = {}, {}, []
         ring = {}
         made = []
-        for kind, n, a, w, h, numbers in listed(self.prof):
-            lit, clear = dots(peek, a, w, h)
+        whole = listed(self.prof)
+        stride = {q[2]: q[3] for q in whole}
+        full = {q[5] for q in whole}
+        for kind, n, a, w, h, numbers in whole + [(*q[:5], (q[5],)) for q in pieces(peek, self.prof)]:
+            lit, clear = dots(peek, a, w, h, stride[a])
             paint = {}
             for (yy, b) in ((yy, b) for yy in range(h) for b in range(w)):
                 v = self.cmap.get('%s:%d:%d:%d' % (kind, n, yy, b))
@@ -220,7 +247,7 @@ class Patch:
                 self.pictures[kind, k] = p
                 if kind != 'man':
                     rows[k] = bytes((16 * (KINDS.index(kind) + 1), 8 * w + 2, h + 2, 1, pg, at & 255, at >> 8, int(ring[kind])))
-            if kind != 'man':
+            if kind != 'man' and numbers in full:
                 if (a + 2) >> 13 != (a + 1 + 2 * w * h) >> 13:              # not-address: 8K pages
                     raise ValueError('a figure picture lies over a page\'s end: %04X' % a)
                 self.blank.append((a + 2, w * h))
@@ -267,10 +294,26 @@ class Patch:
         self.empty(ram)
         for a, _old, new in self.sites:
             ram[a:a + 3] = new
+        self.start(snap, ram)
         snap.banks[5], snap.banks[2], snap.banks[top(snap)] = (bytes(ram[k * n:k * n + n]) for k in (1, 2, 3))
         self.extra_banks = {PG_HOOK // 2: self.page + bytes(PAGE)}
         for at, pages in ((PG_ART, self.art), (PG_TRUE, self.true)):
             self.extra_banks.update(banked(at, pages))
+
+
+    def start(self, snap, ram):
+        """A file saved between the interrupt's first three instructions (the known one is) would go on inside our JP: it starts at
+        the interrupt's entry instead, what had run taken back."""
+        k = snap.pc - S('interrupt.entry')
+        if k == 2:                                          # not-address: DI and PUSH AF have run
+            if snap.iff1 or word(ram.__getitem__, snap.sp) != snap.a << 8 | snap.f:
+                raise ValueError('the interrupt\'s start is not as expected')
+            snap.sp += 2                                    # not-address: a word
+        if k in (1, 2):
+            snap.pc -= k
+            snap.r = snap.r & 128 | snap.r - k & 127        # not-address: R counts in 7 bits
+        elif any(a < snap.pc < a + 3 for a, _old, _new in self.sites):                      # not-address: an instruction's length
+            raise ValueError('the file starts inside a patched instruction: %04X' % snap.pc)
 
 
 def banked(at, pages):
@@ -340,7 +383,34 @@ def boot_check(nex, z80, patch):
         diffs = [a for a in range(hwaddr.SCREEN, len(ram)) if mem[a] != ram[a] and not TAIL <= a < TAIL + TAIL_ROOM]
         if diffs:
             bad.append((nexload, 'RAM at the game start differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
+        bad += [(nexload, 'the game starts inside a patched instruction', s.pc) for a, _o, _n in patch.sites if a < s.pc < a + 3]   # not-address
+        if isinstance(patch, Patch):
+            bad += [(nexload, *x) for x in pages_differ(st, patch, zt.Z80Snapshot(str(z80)))]
     return bad
+
+
+def pages_differ(st, patch, snap):
+    """What the start-up leaves in the alternate ROM and in every page of the build against what verify()'s model of the Next starts
+    from: a flag the start-up sets before the ROM is filled, a page it wipes, a page the file lacks show here."""
+    from . import nextboot
+    q = Patch(outline=patch.outline, cmap=patch.cmap)
+    q.apply(snap)
+    model, regs = Machine(q).nx.pages, q.syms['regs'] - ORG
+    alt = [int(v) for v in st['alt'][1]]
+    want = {'alternate ROM': ([int(v) for v in nextboot.alt_image(q)][ORG:ORG + PAGE], alt[ORG:ORG + PAGE]),
+            'alternate ROM, the model\'s': (list(model['rom', 1]), alt[ORG:ORG + PAGE])}
+    for page, data in model.items():
+        if isinstance(page, int) and page >= PG_HOOK and not PG_SH <= page < PG_ART:
+            want['page %d' % page] = list(data), [int(v) for v in st['pages'].get(page, ())]
+    out = []
+    for name, (a, b) in want.items():
+        d = [i for i in range(PAGE) if i >= len(b) or a[i] != b[i]]
+        d = [i for i in d if not regs <= i < regs + 20]     # not-address: the register block, written by the stub
+        out += [(name + ' is not the model\'s', len(d), ['%04X' % i for i in d[:6]])] if d else []
+    which = q.syms['which'] - ORG
+    if alt[ORG + which] or not st['pages'][PG_HOOK][which]:
+        out.append(('the hooks cannot tell the ROM from their page', alt[ORG + which]))
+    return out
 
 
 # ---- painting -----------------------------------------------------------------------------------------------------------
@@ -488,7 +558,6 @@ class Machine:
         lo, hi = patch.altrom
         alt = list(rom[ORG:lo]) + list(patch.page[lo - ORG:hi - ORG]) + list(rom[hi:ORG + PAGE])
         ram = list(patch.page)
-        ram[self.y['which'] - ORG] = 1                      # the start-up does this
         pages = {PG_L2 + i: [0] * PAGE for i in range(6)}
         pages.update({PG_SH + i: [0x55] * PAGE for i in range(6)})
         pages.update({PG_ART + i: list(p) for i, p in enumerate(patch.art)})
@@ -574,6 +643,9 @@ class Pair:
         self.turn = {q: p[:, ::-1] for q, p in self.art.items()}
         self.inject = None                                  # an interrupt behind so many instructions of every window
         self.right = True                                   # the way the strips of a new room go
+        self.odd = np.zeros((192, 256), bool)               # where the original's screen holds a dot of a fault of its own (window())
+        self.age = np.zeros((192, 256), int)                # for so many passes
+        self.seen = np.zeros((192, 256), bool)              # what a window has shown so far (a recording may begin inside one)
 
     def fail(self, what, info=''):
         self.why.append((what, info))
@@ -612,11 +684,12 @@ class Pair:
             z[d > 0] = d[d > 0]
         return out, kinds
 
-    def window(self, pre, regs, post, after, order, site, orig_t, truth, loose=0, full=None, inject=None):
+    def window(self, pre, regs, post, after, order, site, orig_t, truth, loose=0, full=None, inject=None, whole=None):
         """One window. pre: 64K before the copy as the emptied pictures leave it (its screen: the bare one); regs there; post: the
         original's registers behind the copy; after: the 64K behind the copy of the emptied run; order: the objects painted;
         orig_t: the original's time of the copy; truth: the original's screen behind it. full: (64K, registers, time) at the start
-        of the window: the painter's hooks run too."""
+        of the window: the painter's hooks run too. whole: the original's screen with the window painted from settled figures (Watch.odd):
+        there the original's own shows an object with two pictures at once, and the build is held against this one."""
         np, B, c = _np(), self.b, self.c
         was = B.picture()
         strip = site == S('strip.copy')
@@ -633,7 +706,10 @@ class Pair:
         x0, x1 = x0 + 8, x1 + 8
         owed = B.var('v_debt', 2)
         inject = self.inject if inject is None else inject
-        tb = B.run(site + 3, post[RSP], inject=inject)
+        try:
+            tb = B.run(site + 3, post[RSP], inject=inject)
+        except z80n.Z80NError:                              # a broken build ran into data
+            tb = None
         if tb is None:
             return self.fail('a window does not end')
         if not full:
@@ -699,7 +775,7 @@ class Pair:
             if xs.min() < x0 - 1 or xs.max() > x1 or ys.min() < y0 - 1 or ys.max() > y1:
                 self.fail('dots outside the window change', '%d' % out.sum())
             v = now[out]
-            if ((v != 0) & (v & 15 != 3)).any() or (not strip and ((was[out] != 0) & (was[out] != HOLE) & (was[out] & 15 != 3)).any()):
+            if (strip and ((v != 0) & (v & 15 != 3)).any()) or (not strip and ((was[out] != 0) & (was[out] != HOLE) & (was[out] & 15 != 3)).any()):
                 self.fail('other dots than outlines change outside the window', sorted(set(v.tolist())))
             c['outline dots outside a window'] += int((v != 0).sum())
         for i in order:
@@ -714,14 +790,20 @@ class Pair:
             free = (was[z2] == 0) | (was[z2] == HOLE) | (was[z2] == line)
             free[y0 - t:y1 - t, 1:-1] = False
             bad = free & ((ring == line) != (now[z2] == line))
+            stood = was[z2] == line                         # an outline taken away leaves what stands behind it, no gap in a figure
+            stood[y0 - t:y1 - t, 1:-1] = False
+            bad |= stood & (np.where(ring == HOLE, 0, ring) != np.where(now[z2] == HOLE, 0, now[z2]))
+            c['outline dots taken away over a figure'] += int((stood & (ring != line) & (ring != 0) & (ring != HOLE)).sum())
             c['outline dots round a window compared'] += int((free & (ring == line)).sum())
             if bad.any():
                 self.fail('the outline round the window', '%d dots (%s)' % (bad.sum(), own[3]))
         # what is seen: the bare room with Layer 2 over it is the original's screen, but for the outline
         o, bare = lit(truth), lit(self.bare)
+        right = o if whole is None else lit(whole)
         part = g & 15
         see = np.where((g == 0) | (g == HOLE), bare[z], part == 1)
-        off = (see != o[z]) & ~((part == 3) & (g != 0))
+        ring = (part == 3) & (g != 0)
+        off = (see != right[z]) & ~ring
         edge = np.zeros_like(off)                           # the original's painter leaves a picture's last column out when it falls
         for q in (self.layer(pre, i, pre[S('hero.number')]) for i in order):                # on a byte of its own; the build draws it
             if q:
@@ -732,16 +814,20 @@ class Pair:
         edge &= off & (g != 0)
         c['dots of a picture\'s last column the original leaves out'] += int(edge.sum())
         off &= ~edge
-        turned = any((mem_flags ^ mem_flags >> 6) & 2 and self.kind_at(pre, i) for i in order for mem_flags in (pre[OBJ['flags'] + i],))
         if off.any():
-            if turned:                                      # a figure that has just turned is drawn by another window with its old side:
-                c['windows with a figure half turned in the original'] += 1                 # the original shifts it by up to 8 dots
-                c['... their dots'] += int(off.sum())
-            else:
-                yy, xx = np.argwhere(off)[0]
-                self.fail('the picture is not the original\'s', '%d dots, first %d,%d entry %02X; order %s' % (
-                    off.sum(), x0 + xx, y0 + yy, g[yy, xx], list(order)))
-        c['outline dots that cover the room'] += int(((part == 3) & (g != 0) & (o[z])).sum())
+            yy, xx = np.argwhere(off)[0]
+            self.fail('the picture is not the original\'s', '%d dots, first %d,%d entry %02X; order %s' % (
+                off.sum(), x0 + xx, y0 + yy, g[yy, xx], list(order)))
+        # dots the original's screen has wrong stay there until a window covers them: whole() knows them by this map
+        self.seen[z] = True
+        self.odd[z] = (see != o[z]) & ~ring
+        self.age[z] = 0
+        if whole is not None:
+            wrong = right[z] != o[z]
+            c['windows with a figure the original paints with two pictures'] += 1
+            c['... their dots'] += int(wrong.sum())
+            c['... most in a window'] = max(c['... most in a window'], int(wrong.sum()))
+        c['outline dots that cover the room'] += int((ring & right[z]).sum())
         body = (part == 1) & (g != 0) & (g != HOLE)
         if body.any():
             q = np.pad(body, ((y0 % 8, -y1 % 8), (x0 % 8, -x1 % 8)))
@@ -759,6 +845,10 @@ class Pair:
         see = np.where((e == 0) | (e == HOLE), bare, part == 1)
         off = (see != o) & ~((part == 3) & (e != 0) & (e != HOLE))
         off[:, :8] = off[:, 248:] = False                   # outside the game's view
+        off &= self.seen
+        self.age += self.odd
+        c['most passes a wrong dot of the original stays'] = max(c['most passes a wrong dot of the original stays'], int((self.age * off).max()))
+        off = off & ~self.odd
         miss = off & ((e == 0) | (e == HOLE))
         c['passes'] += 1
         n = shown = 0
@@ -777,8 +867,8 @@ class Pair:
         c['figures on show'] += shown
         if n:
             self.fail('a figure on show has no dots', n)
-        c['passes with dots that differ'] += bool(off.any())
-        c['dots that differ at the end of a pass'] += int(off.sum())
+        if off.any():
+            self.fail('the picture at the end of a pass', '%d dots, first %s' % (off.sum(), np.argwhere(off)[0][::-1].tolist()))
         return off
 
 
@@ -809,6 +899,82 @@ class Watch:
         at = q.ph(hwaddr.SCREEN)
         q.block[at:at + hwaddr.SCREEN_SIZE] = h.pair.bare
         return q
+
+    def paint(h, q, ends, sp):
+        """The game's own code from the start of a window to one of these places, at this stack pointer. -> the objects painted"""
+        calls, seen = [], []
+
+        def at(z, p):                                   # an icon of the panel gets its true picture for the call, as the build does
+            if p in PAINTERS:
+                i = z.reg('a')
+                seen.append(i)
+                if p == PAINTERS[1] and h.pair.kind_at(z.view(), i):
+                    a = entry(z.peek, z.peek(OBJ['picture'] + i))[0]                       # the whole bitmap, by its own two bytes
+                    w, hh = z.peek(a), z.peek(a + 1)
+                    true = [h.first[0].peek(a + 2 + k) for k in range(2 * w * hh)]
+                    z.poke(a + 2, *true)
+                    calls.append((a, w * hh))
+            elif p == PAINTERS[1] + 3 and calls:
+                a, k = calls.pop()
+                z.poke(a + 2, *(b'\0\xFF' * k))
+            return p in ends and z.reg('sp') == sp
+        try:
+            for _k in range(400):                       # not-address: a budget
+                q.run(20000, {*ends, *PAINTERS, PAINTERS[1] + 3}, at)                       # not-address: fetches a slice
+            h.c['the painter does not end!'] += 1
+        except h.sim._Stop:
+            pass
+        return seen
+
+    def odd(h):
+        """The game changes a figure's number and side (new) and places it when its own window is drawn (old picture, box and side
+        until then). A window between the two is painted with the columns of the new and the dots of the old: columns that are not the
+        picture's, a figure out of its place. -> the pokes that settle every such figure of this window as it was placed last"""
+        z, new = h.first[0], []
+        wide = lambda k: z.peek(entry(z.peek, k & 255)[1] + 2) - 1 & 0xF8                   # not-address: whole bytes, as the painter
+        for i in dict.fromkeys(h.order):
+            f, n, k = (z.peek(at + i) for at in (OBJ['flags'], S('obj.number'), OBJ['picture']))
+            if not f & 16 or not h.pair.kind_at(z.view(), i):                               # not-address: flags
+                continue
+            if (f >> 7 ^ f >> 1) & 1 or wide(n + (f >> 6 & 1)) != wide(k):                    # not-address: flags
+                new += [(OBJ['flags'] + i, f & 0x3F | (f & 2) << 6), (S('obj.number') + i, k)]                              # not-address: flags
+        return new
+
+    def once_more(h, q, pc):
+        """What the build does then, behind the copy of the emptied window: the painter for all but the figures, the copy. -> the 64K"""
+        q.poke(S('buffer'), *([0] * 400))               # not-address: its length
+        v = q.view()
+        loose = [i for i in h.order if h.pair.kind_at(v, i) and not v[OBJ['flags'] + i] & 16]                              # not-address: flags
+        steps = [(S('painter'), i) for i in h.order if i in loose or not h.pair.kind_at(v, i)] + [(S('copy'), 0)]
+        for at, i in steps:
+            k = q.peek(OBJ['picture'] + i)
+            a = entry(q.peek, k)[0]
+            n = 2 * q.peek(a) * q.peek(a + 1) if at == S('painter') and i in loose else 0
+            q.poke(a + 2, *(h.first[0].peek(a + 2 + j) for j in range(n)))                  # an icon's true picture
+            q.reg('a', i)
+            q.reg('sp', h.sp - 2)
+            q.poke(h.sp - 2, pc + 3 & 255, pc + 3 >> 8)                                     # not-address: a return address
+            q.reg('pc', at)
+            try:
+                for _k in range(40):                    # not-address: a budget
+                    q.run(20000, {pc + 3}, lambda z, p: z.reg('sp') == h.sp)                # not-address: fetches a slice
+            except h.sim._Stop:
+                pass
+            q.poke(a + 2, *(b'\0\xFF' * (n // 2)))
+        return bytes(q.view())
+
+    def settled(h, z, new, pc):
+        """The window painted and copied from the state z with those pokes -> the 64K, the pokes taken back."""
+        q = z.copy()
+        q.keys_idle()
+        old = [(a, q.peek(a)) for a, _v in new]
+        for a, v in new:
+            q.poke(a, v)
+        if h.paint(q, {pc + 3}, h.sp) != h.order:
+            h.c['settled figures are painted in another order!'] += 1
+        for a, v in old:
+            q.poke(a, v)
+        return bytes(q.view())
 
     def hit(h, n, m):
         h.frame, pc = n, m.reg('pc')
@@ -847,28 +1013,10 @@ class Watch:
                 h.sink(n, m, h.pair, off)
 
     def at_copy(h, n, m, pc):
-        q, calls = h.q, []
-        sp = m.reg('sp')
-
-        def stop_(z, p):                                # an icon of the panel gets its true picture for the call, as the build does
-            if p == PAINTERS[1]:
-                i = z.reg('a')
-                if h.pair.kind_at(z.view(), i):
-                    a, w, hh = shape(z.peek, z.peek(OBJ['picture'] + i))
-                    true = [h.first[0].peek(a + 2 + k) for k in range(2 * w * hh)]
-                    z.poke(a + 2, *true)
-                    calls.append((a, w * hh))
-            elif p == PAINTERS[1] + 3 and calls:
-                a, k = calls.pop()
-                z.poke(a + 2, *(b'\0\xFF' * k))
-            return p == pc and z.reg('sp') == sp
+        q, h.sp = h.q, m.reg('sp')
+        again = h.odd() if pc != S('strip.copy') else []
         t0, f0 = h.sim.T(q), q.fetchno()
-        try:
-            for _k in range(400):                       # not-address: a budget
-                q.run(20000, {pc, *PAINTERS, PAINTERS[1] + 3}, stop_)                       # not-address: fetches a slice
-            h.c['the painter does not end!'] += 1
-        except h.sim._Stop:
-            pass
+        h.paint(q, {pc}, h.sp)
         h.c['painted without figures'] += 1
         if n == h.first[1] and (h.sim.T(q) - t0, q.fetchno() - f0) != (h.sim.T(m) - h.first[2], m.fetchno() - h.first[3]):
             h.c['the painter takes another time with the emptied pictures!'] += 1
@@ -881,6 +1029,7 @@ class Watch:
                 q.run(20000, {pc + 3}, lambda z, p: True)                               # not-address: fetches a slice
         except h.sim._Stop:
             pass
+        h.again = (again, h.once_more(q.copy(), pc)) if again else None
         h.busy = (pre, regs, bytes(q.view()), h.sim.T(q) - t1, pc, n, [int(v) for v in q.R][:RT])
 
     def behind(h, n, m):
@@ -899,7 +1048,11 @@ class Watch:
             h.patch.empty(w)
             full = (bytes(w), [int(x) for x in s.R][:RT], h.sim.T(m) - t_)
         h.pair.right = v[(m.reg('sp') + 8) & 0xFFFF] == S('strip.back') & 255           # not-address: four words down
-        h.pair.window(pre, regs, post, after, h.order, pc, t, v[slice(*SHOTS)], h.loose, full)
+        whole = None
+        if h.again:                                     # the build paints such a window once more
+            new, after = h.again
+            whole = h.settled(h.first[0], new, pc)[slice(*SHOTS)]
+        h.pair.window(pre, regs, post, after, h.order, pc, t, v[slice(*SHOTS)], h.loose, full, whole=whole)
         if len(h.states) < h.collect and (pc == COPIES[0]) == bool(len(h.states) % 4) and h.pair.c['windows'] % 23 == 7:       # not-address: a stride
             h.states.append((h.first[0], pc, h.pair.bare))
         h.first = None
@@ -954,8 +1107,8 @@ class Bench:
     def put(self, i, k, x, y, turned=False, depth=100, sorted_=True):
         """Object i shows picture k with its left end at x, its first line at y (they may lie outside the view), cut as the game cuts."""
         m = self.m
-        _a, _w, h = shape(m.peek, k)
-        w = m.peek((S('shapes') + 8 * k if k < 128 else S('shapes2') + (2 * k & 255) * 4) + 2)               # not-address: a row's bytes
+        d = entry(m.peek, k)[1]
+        w, h = m.peek(d + 2), m.peek(d + 3)                                 # not-address: dots a line, lines
         m.poke(OBJ['flags'] + i, 0x20 | 0x10 * sorted_ | 0x82 * turned)                     # not-address: flags
         for name, v in (('picture', k), ('left', max(0, x)), ('right', min(240, x + w)), ('top', max(0, y)), ('bottom', min(192, y + h)),
                         ('side', (x + w if turned else x) & 255), ('line', y & 255)):       # not-address: bytes
@@ -1059,6 +1212,51 @@ def _cases(patch, states, done, few):
             q.put(1, ks[0], x + 3, 68, turned)
             q.draw(x, x + 8 * w + 3, 68, 70 + h)
             done('picture turned round' if turned else 'picture', b, 'dots stay behind a step' if (b.layer2() != q.layer2()).any() else None)
+    # a number the game draws as a piece of a figure picture (its box smaller than the bitmap): its dots, turned too
+    for kind, _n, _a, w, h, k in pieces(st[0].peek, patch.prof):
+        if k not in (24, 63, 121):                      # not-address: picture numbers, one of each shape
+            continue
+        for turned in (False, True):
+            for x in (96, 99):                              # not-address: two places in a byte
+                b = bench()
+                b.put(1, k, x, 70, turned)
+                b.draw(x & ~7, (x + 8 * w + 7) & ~7, 70, 70 + h)                # not-address: whole bytes
+                done('piece of a picture', b)
+    # number or side changed, not yet placed: the original paints dots beside the picture, the build the figure as it was placed last
+    for k, turned, flags, number in ((36, False, 0x30, 30), (37, False, 0x70, 30), (36, True, 0xB2, 30), (36, False, 0xB0, 36),            # not-address: pictures, flags
+                                     (37, True, 0x32, 30), (30, False, 0x30, 32)):         # not-address: pictures, flags
+        b = bench()
+        b.clear(4)
+        b.put(1, k, 100, 70, turned)
+        b.put(2, kinds['gem'][0], 112, 90, depth=140)
+        b.put(3, FRONT, 95, 100, depth=60)
+        b.m.poke(OBJ['flags'] + 1, flags)
+        b.m.poke(S('obj.number') + 1, number)
+        b.draw(88, 136, 64, 120, own=2)
+        q = bench()
+        q.clear(4)
+        q.put(1, k, 100, 70, turned)
+        q.put(2, kinds['gem'][0], 112, 90, depth=140)
+        q.put(3, FRONT, 95, 100, depth=60)
+        q.draw(88, 136, 64, 120, own=2)
+        done('two pictures at once', b, 'not the figure as it was placed' if (b.layer2() != q.layer2()).any() or b.w.pair.bare != q.w.pair.bare else
+             'its fields are not given back' if (b.m.peek(OBJ['flags'] + 1), b.m.peek(S('obj.number') + 1)) != (flags, number) else None)
+    # an outline that stood on a figure behind goes: the figure is whole again
+    for dx, dy in ((0, 5), (0, -5), (9, 0), (-9, 0)):       # not-address: steps
+        for k in (kinds['mouse'][0], kinds['flame'][0]):
+            b, q = bench(), bench()
+            w, h = 8 * shape(b.m.peek, k)[1], shape(b.m.peek, k)[2]
+            for o in (b, q):
+                o.clear(3)
+                o.put(2, hero, 97, 60)
+                o.draw(97, 113, 60, 102, own=2)
+            at = 101, 76
+            b.put(1, k, *at, depth=60)
+            b.draw(at[0], at[0] + w, at[1], at[1] + h)
+            for o in (b, q):
+                o.put(1, k, at[0] + dx, at[1] + dy, depth=60)
+                o.draw(min(at[0], at[0] + dx), max(at[0], at[0] + dx) + w, min(at[1], at[1] + dy), max(at[1], at[1] + dy) + h)
+            done('outline off a figure behind', b, 'a gap stays' if (b.layer2() != q.layer2()).any() else None)
     # (turned round and cut on the right between two bytes the original's painter reads beside the picture: not met in the recording)
     for k in (hero, kinds['mouse'][0], kinds['flame'][0], kinds['thing'][0]):
         for turned in (False, True):
@@ -1160,6 +1358,17 @@ def negative_patches():
         shifted.page = bytes(p)
         return shifted
     shifted.make = one_line
+    lost = Patch(cmap={})
+    whole_make = lost.make
+
+    def no_pieces(peek):
+        whole_make(peek)
+        p = bytearray(lost.page)
+        for q in pieces(peek, lost.prof):
+            p[lost.syms['pics'] - ORG + 8 * q[5]] = 0       # not-address: a row's length
+        lost.page = bytes(p)
+        return lost
+    lost.make = no_pieces
     return [('objects are not noted', poke((('h_paint.neg_note', -1), b'\0'))),
             ('the panel gets no true picture', poke(('o_true', b'\xC9'))),
             ('furniture in front is left out', poke(('thing.neg_front', b'\xC9'))),
@@ -1169,7 +1378,9 @@ def negative_patches():
             ('the music finds another page in slot 6', poke(('h_int.neg_int', b'\0\0\0\0'))),
             ('R is one off', poke((('f_window.neg_r', 1), b'\5'))),
             ('the copy\'s time is worked out wrong', poke((('wants.neg_time', 1), b'\x98'))),
-            ('a picture one line off', shifted)]
+            ('a picture one line off', shifted), ('a figure with two pictures is not seen', poke(('wider', b'\xC9'))),
+            ('an outline taken away leaves a gap', poke((('hdots', 23), b'\xAF'))),
+            ('a piece of a picture is not in the table', lost)]
 
 
 # ---- auto ---------------------------------------------------------------------------------------------------------------

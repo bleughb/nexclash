@@ -30,6 +30,7 @@ WX      EQU SITE_LOCAL_WINDOW   ; x0, x1, rounded x0, rounded x1, y0, y1
 HOLE    EQU 255                 ; the entry of furniture before a figure: transparent
 SOLID   EQU 254                 ; an entry no picture has: "leave nothing out" for LDIX
 MAXL    EQU 28                  ; layers of a window
+AGAIN   EQU 1000                ; a window painted once more, at the least
 MAXW    EQU 66                  ; dots of a line
 ; a picture's row in the table
 P_CLASS EQU 0                   ; 0 not known, 1 furniture, 16 x kind of a figure
@@ -55,7 +56,7 @@ SLOW_ITEM EQU 49                ; an object noted
 SLOW_LOOSE EQU 165              ; ... more for one outside the sort
 FAST_BASE EQU 480
 FAST_ITEM EQU 45                ; an object looked at
-FAST_LAYER EQU 190              ; ... and drawn
+FAST_LAYER EQU 199              ; ... and drawn
 SLOW_ICON EQU 700
 
         ORG ORGP
@@ -80,6 +81,10 @@ v_old:  db 0
 v_left: db 0                    ; 1: the strips go right, the strip before stands on the left
 v_ext:  db 0                    ; 1: the strip before left its outline in this one's first column
 v_lost: db 0                    ; layers there was no room for (counted by the replay)
+v_fix:  db 0                    ; 1: a figure the game painted with two pictures at once (again)
+v_all:  db 0                    ; the objects noted
+v_in:   db 0                    ; 1: the game's painter runs inside the fast part (again)
+v_sp2:  dw 0
 w_x0:   db 0                    ; the window put together: screen dots and lines
 w_x1:   db 0
 w_y0:   db 0
@@ -102,6 +107,8 @@ v_n:    db 0
 v_dir:  db 0
 rec:    ds R_SIZE * (MAXL + 1),0
 copyrec: ds R_SIZE,0
+        ds 0x2164 - $,0         ; a place where Sinclair's ROM, which the alternate ROM is filled with below CODE, holds 0
+which:  db 1                    ; not 0 in the RAM page, 0 in the alternate ROM (no code may write it: the ROM is filled from this page)
         ds 0x2200 - $,0         ; not-address: the page's own stack below
 stack:
 last:   ds 128,0                ; the outline's entry each object had last
@@ -109,7 +116,6 @@ last:   ds 128,0                ; the outline's entry each object had last
         ds CODE - $,0
 
 ; ================================================================ at the caller's speed, in the alternate ROM
-which:  db 0                    ; 1 in the RAM page, 0 in the alternate ROM
 ; A less K in its low 7 bits, as R counts
         MACRO LESS k, reg
         ld reg,a
@@ -264,7 +270,13 @@ h_int:  push af
 ; ================================================================ the fast part: slot 1 holds the RAM page
 ; an icon: B: 1 the true picture, 0 the empty one; the object is the one noted last
 f_swap: nextreg 0x51,PG_HOOK
+        ld c,a
+        ld a,(v_in)
+        or a
+        ld a,c
+        jr nz,.in
         ld (v_spd),a
+.in:
         ld a,3
         ld (v_now),a
         nextreg 0x07,a
@@ -320,10 +332,16 @@ f_swap: nextreg 0x51,PG_HOOK
         ld (hl),0xFF
         inc hl
         djnz .p
+        ld a,(v_in)
+        or a
+        ret nz
         ld hl,(v_debt)
         add hl,SLOW_ICON
         ld (v_debt),hl
-.end:   ld a,(v_spd)
+.end:   ld a,(v_in)
+        or a
+        ret nz
+        ld a,(v_spd)
         ld (v_now),a
         jp o_swap
 
@@ -477,6 +495,8 @@ strip:  ld hl,w_x0              ; a dot more on both sides
         ld (v_ext),a
 .m:
         call layers
+        xor a                   ; a new room: every object has just been placed
+        ld (v_fix),a
         ld a,(v_ext)
         ld b,a
         ld a,(v_nl)
@@ -506,6 +526,9 @@ finish: ld a,GAME6
         ld (v_sl6),a
         nextreg 0x56,a
         nextreg 0x50,0xFF
+        ld a,(v_fix)
+        or a
+        call nz,again
         ld hl,(v_cost)
         ld de,(v_debt)
         add hl,de
@@ -689,7 +712,7 @@ layers: ld a,(L_N)
         or a
         ret z
         ld b,a
-        ld (v_n),a
+        ld (v_all),a
         xor a
         ld (L_N),a
         ld hl,L_ITEMS
@@ -701,7 +724,7 @@ layers: ld a,(L_N)
         pop bc
         pop hl
         djnz .t
-        ld a,(v_n)
+        ld a,(v_all)
         ld d,a
         ld e,SLOW_ITEM + FAST_ITEM
         mul d,e
@@ -738,6 +761,17 @@ thing:  ld (v_i),a
         jr .go
 .figure: bit 4,c
         ret z                   ; a panel's own picture: on the screen
+        ; ---- is it still as the game placed it? (flags: 1 mirrored then, 7 now; 6: the number's next picture)
+        ld a,c
+        and 0xC2
+        jr z,.same
+        cp 0x82
+        jr nz,.look
+.same:  ld h,high SITE_LOCAL_OBJ_PICTURE
+        ld a,(hl)
+        ld h,high SITE_LOCAL_OBJ_NUMBER
+        cp (hl)
+.look:  call nz,placed
 .go:    ; ---- columns
         ld h,high SITE_LOCAL_OBJ_SIDE
         ld c,(hl)
@@ -1253,7 +1287,7 @@ spot:   ld a,b
         ld e,c
         ret
 
-; the outline of the window's own object outside its window: put there where nothing is, taken away where it is no more
+; the outline of the window's own object outside its window: put there where nothing is; where it is no more, what stands behind
         MACRO RINGDOT
         ld a,(de)
         or (hl)
@@ -1271,11 +1305,8 @@ spot:   ld a,b
         jr nz,.next
         ld (de),a
         jr .next
-.own:   ld a,(hl)
-        cp c
-        jr z,.set
-        xor a
-.set:   ld (de),a
+.own:   ld a,(hl)               ; or what it stood on: a figure behind must not keep a gap
+        ld (de),a
 .next:
         ENDM
 ring:   ld a,(w_x1)
@@ -1441,6 +1472,118 @@ reach:  ld a,(v_left)
         call down
         jr .w
 
+; C: flags, L: the object's place in the arrays: turned round since? Another number: does the painter take another width from it?
+; The game's descriptor: dots a line at + 2
+placed: ld a,c
+        rlca
+        rlca
+        and 3
+        ld b,a
+        ld a,(t_mir)
+        xor b
+        cp 2
+        jr nc,placed.odd        ; turned round since
+        ld h,high SITE_LOCAL_OBJ_NUMBER
+        add a,(hl)
+        ld h,high SITE_LOCAL_OBJ_PICTURE
+        cp (hl)
+        ret z
+wider:  push hl
+        ld a,(v_i)
+        call SITE_LOCAL_SHAPE_OF
+        inc hl
+        inc hl
+        ld a,(hl)
+        pop hl
+        dec a
+        and 0xF8
+        add a,8 + 2             ; whole bytes and the margin, as in the table
+        cp (iy + P_W)
+        ret z
+placed.odd:
+        ld a,1
+        ld (v_fix),a
+        ret
+
+; The game changes a figure's number or side first and places it (picture, box) when its own window is drawn. A window drawn between
+; the two is painted with the columns of the new and the picture of the old: the painter reads beside the emptied picture, and the
+; room gets stray dots. Then the window is painted and copied once more by the game's own painter without its figures, in the order
+; noted. Still in the fast part, on the game's own stack.
+again:  ld (v_sp2),sp
+        ld sp,(v_sp)
+        exx                     ; the painter's own, left as the first time left them
+        push bc
+        push de
+        push hl
+        exx
+        ex af,af'
+        push af
+        ex af,af'
+        xor a
+        ld (v_fix),a
+        ld (L_N),a
+        inc a
+        ld (v_in),a
+        ld hl,(WX + 4)          ; the buffer: bytes a line x lines, one more does no harm
+        ld a,h
+        sub l
+        ld d,a
+        ld hl,(WX + 2)
+        ld a,h
+        sub l
+        rrca
+        rrca
+        rrca
+        ld e,a
+        mul d,e
+        ld b,d
+        ld c,e
+        ld hl,SITE_LOCAL_BUFFER
+        ld (hl),0
+        ld de,SITE_LOCAL_BUFFER + 1
+        ldir
+.o:     ld hl,L_N
+        ld a,(v_all)
+        cp (hl)
+        jr z,.done
+        ld l,(hl)
+        ld a,(hl)
+        ld c,a
+        add a,low SITE_LOCAL_OBJ_PICTURE
+        ld l,a
+        ld h,high SITE_LOCAL_OBJ_PICTURE
+        ld e,(hl)
+        ld d,high classes
+        ld a,(de)
+        or a
+        jr z,.paint
+        ld h,high SITE_LOCAL_OBJ_FLAGS
+        bit 4,(hl)
+        jr nz,.next             ; a figure: Layer 2 has it
+        ld a,c
+        call h_loose            ; an icon with its true picture; it is noted again at its place
+        jr .o
+.paint: ld a,c
+        call SITE_LOCAL_PAINTER
+.next:  ld hl,L_N
+        inc (hl)
+        jr .o
+.done:  call SITE_LOCAL_COPY
+        xor a
+        ld (L_N),a
+        ld (v_in),a
+        ex af,af'
+        pop af
+        ex af,af'
+        exx
+        pop hl
+        pop de
+        pop bc
+        exx
+        ld sp,(v_sp2)
+        ld de,AGAIN
+        jp pay
+
 ; DE T more
 pay:    push hl
         ld hl,(v_cost)
@@ -1480,8 +1623,6 @@ setup:  nextreg 0x07,3          ; speed: start-up
         nextreg 0x43,0x10       ; Layer 2 palette 1 for writes
         nextreg 0x40,0
         nextreg 0x55,PG_HOOK
-        ld a,1
-        ld (SETUP_WINDOW + which - ORGP),a
         ld hl,SETUP_WINDOW + pal - ORGP
         ld b,0
 .c:     ld a,(hl)

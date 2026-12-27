@@ -54,11 +54,11 @@
  "outputs": {
   "plain": {
    "file": "inside_outing.nex",
-   "md5": "2f62c499be1a7d5774e374ea0284af49"
+   "md5": "a3ddf84be8d12e6ae7419ef0cc4d6b0d"
   },
   "sprites": {
    "file": "inside_outing_sprites.nex",
-   "md5": "1892dfbeb78b0fe57234c8dad405a8b5"
+   "md5": "7ff1d930631fcee40216b108f68913bf"
   }
  },
  "repro": [],

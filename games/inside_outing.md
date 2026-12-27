@@ -6,7 +6,7 @@ Techniques: `patch.scratch-redirect`, `patch.pace-limiter`, `patch.preserve-r`, 
 Stage: B1 built, the short uncounted checks pass; next: the whole recording (engine's verify), pre-check, counted check. Inputs: inside_outing.z80 (the recording's own start), one person's recording of 217,855 frames, all 27 rooms. Hooks: asm/inside_outing_hooks.asm; engine and verifier: nexclash/inside_outing.py.
 
 ## Snapshot and start (0b)
-48K; PC 57517 (0xE0AD); IM 2, DI, I = 0xA8; up to 12 bytes below the interrupted SP; border 0. Plain: Inside Outing (1988)(Edge, The).nex: tail at 0x64E3 (128 bytes nothing touched in the survey's 15,000 frames; NOT free over the whole recording, see Memory scan); 0x5B00-0x5BFF kept (243 bytes the game reads there, first 0x5B01); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
+48K program in a file saved on a 128K (the sites table therefore says 128K; a 48K file of the same bytes is built only when this engine is called by name); PC 57517 (0xE0AD); IM 2, DI, I = 0xA8; up to 12 bytes below the interrupted SP; border 0. Plain: Inside Outing (1988)(Edge, The).nex: tail at 0x64E3 (128 bytes nothing touched in the survey's 15,000 frames; NOT free over the whole recording, see Memory scan); 0x5B00-0x5BFF kept (243 bytes the game reads there, first 0x5B01); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 - The build's tail: 0x64F1-0x657F, dead over the whole recording. The recording's start was saved on a 128K that ran the 48K program: the engine takes 48K and 128K snapshots of the same bytes.
 - Recording proof: 145/159 chunks of Inside Outing (1988)(Edge, The).z80 in the recording's start RAM (91%; needs 64): proved, the recording holds the file to process
 - Start keys (tried by the assistant in the simulator): 1 (Kempston), then fire; the man then walks with the Kempston directions.
@@ -46,6 +46,9 @@ Stage: B1 built, the short uncounted checks pass; next: the whole recording (eng
 - 0xB874: the object's number is noted (0x6700-0x677F, free bytes). 0xB6A6 (objects outside the sort: panel): noted too, and a panel icon with a figure's picture gets the true picture for that one call. 0xA901: an interrupt inside the fast part gets the caller's speed and the game's page in slot 6.
 - Order: the list 0xB606 makes for this very box, not one made once for the room: the game's sort (0xB6B5) can answer differently for another set of objects. model.py holds it as a program; it equals the game's at all 93,219 boxes.
 - The original's own faults, not copied: a figure that has just turned and is drawn by another object's box before its own is painted up to 8 pixels off (618 paints in the recording); a picture's last column is left out when it alone falls on a byte of its own, so it flickers as the figure walks. The build draws both whole.
+- Two pictures at once: the game changes a figure's number (0x5E80) and side (flag bit 7) first and places it (0x6580, flag bit 1, box: 0xB9C2) when its own window is drawn. A window of another object between the two takes the columns from the new number (0xB178) and the dots from the old picture (0xB27C): the original shows stray dots; the emptied pictures give stray dots in the bare room too, because the painter then reads past them. The build sees it (`placed`, `wider`) and paints that window once more with the game's painter, without its figures (`again`).
+- Pieces: 41 numbers have a figure's bitmap and a smaller descriptor (63: 1 byte, 5 lines, a small part on furniture); each has a row of its own in the table.
+- The file is saved inside the interrupt's first instructions (0xA903), which the build replaces: it starts at 0xA901 with what had run taken back.
 - replay proof: 93219 pictures (every copy to the screen: 86235 boxes, 6984 strips of new rooms), 138096 figures, 0 unexplained; changes 82452, early 0, late 0 by more than one frame (9371 with lines one frame late); scenes forced: 80 runs of random real play from 40 places, energy gone, game over, menu, second game, pause and go on, restart, all four controls (516,023 frames, 94,310 copies, 0 differ); not reached: none but a test switch; not understood: none
 - Proof of the menu, pause, restart, end of the energy: figures and texts equal at every copy and, between copies, at every frame.
 - Beam 0xBC85: the copy takes 678 to 58,749 T, 10,317 in the middle, at any place of the beam. The original changes line by line, the build at the end of the same copy: 8,401 of 78,417 changes have lines one frame late, none more, none early.
@@ -122,11 +125,14 @@ Stage: B1 built, the short uncounted checks pass; next: the whole recording (eng
 
 ## Results
 - demonstrated (simulator), this build: the first 9,000 frames of the recording: 4,335 windows (383 strips of new rooms), 1,511 passes, 988,056 figure dots: every register with R, memory, the bare screen; the bare room with Layer 2 over it is the original's screen dot for dot but for the outline; no pass in which a figure on show has no dots.
-- Taken out of that comparison and counted: 227 dots of last columns the original leaves out, 4 windows with a half-turned figure (both under faults, above).
-- Unit cases through the game's own code: all 49 pictures both ways, with a step that must leave nothing behind; cut at every edge; a new room both ways (same picture); recorded windows moved; a panel icon; furniture before and behind; other speeds; an interrupt at 24 places. Ten broken builds, all caught.
+- Counted, not compared with the original's screen: dots of last columns the original leaves out. A window in which the original paints a figure with two pictures at once (50 in these frames, 372 dots, at most 247 in one) is compared with the same window painted by the original's own code from settled figures. A wrong dot of the original counts as known only until a window covers it; any other dot that differs at the end of a pass is a failure.
+- Windows round frames 20885, 100253, 118646, 147243, 176335 and 184100 of the recording, where the whole replay had found faults: none left.
+- Unit cases through the game's own code: all 49 pictures both ways, with a step that must leave nothing behind; cut at every edge; a new room both ways (same picture); recorded windows moved; a panel icon; furniture before and behind; other speeds; an interrupt at 24 places. A figure with two pictures; an outline that leaves a figure behind it; pieces of pictures. Thirteen broken builds, all caught.
 - Paint: the outline comes off the finished build as paint and gives the option's build byte for byte; a paint map changes pictures and palette only; 12 of 16 entries of each kind are free.
 - Looked at, original beside build: twelve moments in nine rooms.
-- Not proven: the rest of the recording (the man of the last room is in unit cases only); any emulator or board; a file saved before the game's set-up code ran.
+- Seen in an emulator (JNext), sprites beside the plain build: menu, start, first two rooms, the same scenes at the same moments.
+- Start-up check: the alternate ROM and every page the start-up leaves are compared with the pages the verifier's model starts from; a start inside a replaced instruction is refused.
+- Not proven: the rest of the recording (the man of the last room is in unit cases only); any board; a file saved before the game's set-up code ran.
 - Limit: a mirrored figure cut by the right edge between two bytes is garbled in the original; not met in the first 9,000 frames; the build draws it whole.
 - Limit: an outline dot of a figure that stands right beside a window (not in it) may be taken away until that figure is drawn again.
 
@@ -136,7 +142,7 @@ Stage: B1 built, the short uncounted checks pass; next: the whole recording (eng
 - R: the painter's hook leaves 6 fetches more for each object; the copy's hook, which always follows, takes them off before anything reads R (0xD234).
 
 ## Pacing measurement
-- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for memory waits), first 9,000 frames: a window takes 8,376 T in the original, 11,275 T in the build; the most one window was longer: 20,131 T. A turn waits for four interrupts: a usual turn has 111,000 T to spare for its 8,000 T more; turns longer than that run at 0.979 of the speed, all 1,499 turns together, with the game's own catching up through 0x67FA, at 0.987 (0.995 when 28 MHz counts 8 times). Below 1.00: revisit; an option that runs the game's depth sort (0xB6B5) at 28 MHz would cover it, not built. The speed test on an emulator is still to run.
+- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for memory waits), first 9,000 frames: a window takes 8,376 T in the original, 11,382 T in the build; the most one window was longer: 22,548 T. A turn waits for four interrupts: a usual turn has 111,000 T to spare for its 8,000 T more; turns longer than that run at 0.978 of the speed, all 1,499 turns together, with the game's own catching up through 0x67FA, at 0.986 (0.995 when 28 MHz counts 8 times). Below 1.00: revisit; an option that runs the game's depth sort (0xB6B5) at 28 MHz would cover it, not built. The speed test on an emulator is still to run.
 - What a window overran is taken from the waits of the next ones, up to 20,000 T.
 
 ## Dependency investigation
@@ -149,6 +155,10 @@ The A1 run emptied the figures' pictures over the whole recording: all memory eq
 - [local: forced play found what the recording did not] failed: the first table drew 8 of 94,310 forced boxes wrong at the clip edges, though the whole recording had none; the painter's byte steps are now used for every object. Cost: 15 minutes.
 - [local: the same page in two slots] failed: the verifier's model of the pages kept a copy for each slot, so a picture made in slot 0 and read in slot 6 looked old. Cost: 10 minutes; the model now takes what the other slot holds.
 - [local: the painter's last column] worked: comparing the picture seen, not the lists, showed that the original drops a picture's last column at some places; the build draws it.
+
+- [local: a flag in a page the ROM is filled from] failed: the start-up set "this is the RAM page" before the alternate ROM was filled from that page, so the ROM said the same and the first interrupt took the wrong way; the verifier's model set the flag for itself and never saw it. Now the flag stands where Sinclair's ROM holds 0, and the boot check compares real pages with the model's. Cost: a build that never started.
+- [local: a start inside a replaced instruction] failed: the saved program counter was the third byte of a jump the build had put there. Check the start's place against all patched sites.
+- [local: a dot missing under the outline that was taken away] worked: one dot too few in nine passes led to a real gap: an outline taken away must give back what stands behind it, not nothing.
 
 ## Friction
 - reuse: [none: the runner and survey did the work]

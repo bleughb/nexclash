@@ -1,6 +1,6 @@
 {
  "game": "Inside Outing (The Edge 1988, 48K)",
- "machine": "48K",
+ "machine": "128K",
  "edition_of": null,
  "register": true,
  "sites": [
@@ -45,6 +45,12 @@
    "addr": "0xB16C",
    "bytes": "f5c5d5e5dde5",
    "note": "paints object A into the window buffer; keeps every register"
+  },
+  {
+   "name": "local.shape.of",
+   "addr": "0xB87E",
+   "bytes": "c5f54f060021",
+   "note": "object A -> HL: the descriptor of its number (flag bit 6: the next); keeps the other registers"
   },
   {
    "name": "local.compose",
