@@ -3034,8 +3034,8 @@ def rom_paths_check(src, ez, er, work, ok):
     end of a recording or before it (Chuckie Egg, cut), a 128K recording made with the 48K ROM as ROM 1 and one
     made of segments with their own snapshots (Knight Tyme), set-ups that hold the loading picture on the raster line (Spellbound, Three Weeks), and the negatives:
     Knight Tyme's real alt image 0 difference (the Bridge star map) and one alt ROM byte changed under Spellbound."""
-    from nexclash import nextboot as nb, simrun, z80tonex as zt
-    bad = nb.selfcheck()
+    from nexclash import nextboot as nb, pagingrun, simrun, z80tonex as zt
+    bad = nb.selfcheck() + pagingrun.selfcheck()
     ok('rom paths: nextboot.selfcheck - raster line ends a 250-frame hold (frozen line: never), NR 0x1E/0x1F, '
        'a .nex that does not boot is reported, a NEXLOAD handle call before the start-up tail is served', not bad, bad)
     for x in keypad_check()+runtime_entry_check():

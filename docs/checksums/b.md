@@ -29,6 +29,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Back to Skool (back_to_skool): `back_to_skool.nex` d157d4fd5cb5a212ee44a3086ad73618, `back_to_skool_sprites.nex` 928ab6bbe93426cc8f39dab8c4c3ef38; verified never
 - Barbarian: The Ultimate Warrior (barbarian_the_ultimate_warrior): `barbarian_the_ultimate_warrior.nex` e69a04003e65ea7aca5be9baee6a7eb2, `barbarian_the_ultimate_warrior_sprites.nex` bec789df7542c322307f9f374da434d5; verified 2026-12-13
 - B.C. Bill (48K) (b_c_bill): `b_c_bill.nex` caa254b7d7bdfc0606536efb6b51ff2f, `b_c_bill_sprites.nex` 6f8f96282a6e9a566127f344ccc9e1e1; verified 2026-12-21
+- Barbarian II: The Dungeon of Drax (128K) (barbarian_ii_the_dungeon_of_drax): `barbarian_ii_the_dungeon_of_drax.nex` 9517583aacb8e59245df65ce94ddb696, `barbarian_ii_the_dungeon_of_drax_sprites.nex` c0a8af990aa43e483e792e6654468e20; verified 2026-12-28
 - Batman: The Caped Crusader, A Fete Worse than Death (128K) (batman_the_caped_crusader): `batman_the_caped_crusader.nex` a402a72e1df3828714a1e33c48c2ed65, `batman_the_caped_crusader_sprites.nex` ee4106a7bb194d9372526f2ee1a9cd2b; verified never
 - Batman: The Movie (128K) (batman_the_movie): `batman_the_movie.nex` 553ebfd19d575ba5b79e63dbe0640c14, `batman_the_movie_sprites.nex` 3b03caded104a70176c8b12113798cc1; verified 2026-12-26
 - Bobby Bearing (48K) (bobby_bearing): `bobby_bearing.nex` 28c1bce1b0acec50e7b23d25be10a50e, `bobby_bearing_sprites.nex` 5e17fdc526fbb32f44f8762f11468198; verified 2026-12-27
