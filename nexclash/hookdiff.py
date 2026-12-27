@@ -522,7 +522,8 @@ def build_side(nex, snap):
             return ports.write_port(self, regs, port, value, *x)
     nextboot._rw_simulator, nextboot.NextPorts = capture, SpritePorts
     try:
-        st = nextboot.boot(nex, snap.pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex))
+        st = nextboot.boot(nex, nextboot.own_start(nex, snap.pc), sysrom=nextboot.system_rom3()[0], nexload=True,
+                           after=nextboot._tail_addr(nex))
     finally:
         nextboot._rw_simulator, nextboot.NextPorts = base, ports
     sim = made[-1]

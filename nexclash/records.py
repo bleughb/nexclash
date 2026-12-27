@@ -57,6 +57,9 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   outputs         {plain|sprites: {file, md5}} the rebuild must reproduce
   repro           extra builds (old strategies) with their own outputs
   status          STATUS.md columns: title, engine_col, build, software, hardware, next
+  start_pc        "0xC101": the builds other than the plain one start there on purpose, not at the snapshot's PC (a
+                  start state inside a draw). Every boot of a finished build ends there, and the start-up tail must
+                  jump to it (nextboot.own_start); the original stays at the snapshot
   checks          quick per-game checks run with every rebuild (e.g. "asm2profile:<profile>")
   rework          opt-in reworks: [{name, version, args, env (e.g. NEXCLASH_REWORK), inputs (its own: missing ones
                   skip the rework, never the base), rebuild / verify (as the record's), outputs, proof (PRF1 line), note}]
