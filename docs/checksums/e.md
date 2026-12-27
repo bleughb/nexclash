@@ -10,5 +10,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - El Misterio del Nilo (Zigurat, 48K) (el_misterio_del_nilo): `el_misterio_del_nilo.nex` af6e56ebe75d4c97fab8b7f9b061c796, `el_misterio_del_nilo_sprites.nex` 7656908bf0a693a0aae5f0ec8c2a440b; verified 2026-12-25
 - Eugene - Lord of the Bathroom (eugene_lord_of_the_bathroom): `eugene_lord_of_the_bathroom.nex` e978d57d4c6a2de7cafe84987bd56177, `eugene_lord_of_the_bathroom_sprites.nex` 41d9cef25d5ee150d0fee2957fdb488a; verified 2026-12-13
 - Elevator Action (48K-128K) (elevator_action): `elevator_action.nex` 340701b7ad9514417fb05b8ebf106e84, `elevator_action_sprites.nex` 6d024a76e8a556907c39da67d012623c, `elevator_action_nooutline.nex` 74d14713828fee8cae4fdeee0b754c1e; verified never
-- Enigma Force (128K) (enigma_force): `enigma_force.nex` 7c45c77b00dc668f5495866b59313a98, `enigma_force_sprites.nex` 56f8bdc62ee8d52db197340445912d36; verified never
+- Enigma Force (128K) (enigma_force): `enigma_force.nex` 7c45c77b00dc668f5495866b59313a98, `enigma_force_sprites.nex` 56f8bdc62ee8d52db197340445912d36; verified 2026-12-27
 <!-- end generated -->
