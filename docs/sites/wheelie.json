@@ -1,0 +1,32 @@
+{
+ "game": "Wheelie (Microsphere, 1983, 48K)",
+ "machine": "48K",
+ "register": true,
+ "edition_of": null,
+ "sites": [
+  {"name": "plotter.entry", "addr": "0x692C", "bytes": "4779d92a1c784f3a1b78", "mask": "ffffffffffffffffffff", "note": "the figure cell-list walker (callers 0x6B40 rider and bike, 0x76D7 creatures, ghost rider and flag): LD B,A / LD A,C / EXX / LD HL,(list end) / LD C,A / LD A,(list count). A picture, C colour, D row, E column. Its two operands (+4, +8, never patched) are the addresses of the save-under list's end and count, which the hooks read through them. Patched: JP h_walk (3 bytes): the walker runs on, on a copy of the cells in a page of the build"},
+  {"name": "local.walk.address.full", "addr": "0x696F", "bytes": "c640e648677a", "mask": "ffffffffffff", "note": "ADD A,0x40 / AND 0x48: the walker's screen address, high byte; patched: 0x80, 0x88 (the copy, mapped at slot 4 while the walker runs)"},
+  {"name": "local.walk.address.half", "addr": "0x6DD0", "bytes": "c640e648677a", "mask": "ffffffffffff", "note": "the same in the half-cell path (picture bit 5: four lines higher); patched the same way"},
+  {"name": "local.walk.address.next", "addr": "0x6DF3", "bytes": "c640e648677a", "mask": "ffffffffffff", "note": "the same for the next cell down of the half-cell path; patched the same way"},
+  {"name": "local.walk.colour.cell", "addr": "0x6910", "bytes": "7cd6489fc659677e", "mask": "ffffffffffffffff", "note": "LD A,H / SUB 0x48 / SBC A,A / ADD A,0x59 / LD H,A / LD A,(HL): the colour cell under a figure cell, saved, then painted; old colour 7 starts the collision test 0x73F2. Patched: 0x88, 0x99 (the copy)"},
+  {"name": "local.erase.entry", "addr": "0x68AD", "bytes": "3a1b78a7c82a1c78", "mask": "ffffffffffffffff", "note": "the figure erase: LD A,(list count) / AND A / RET Z / LD HL,(list end): puts each cell of the list back. Patched: JP h_erase (the screen never held the cells: the list is emptied, nothing written)"},
+  {"name": "local.draw.bike", "addr": "0x6B2D", "bytes": "3a22781e0dcb7f", "mask": "ffffffffffffff", "note": "draws rider and bike: LD A,(speed and side) / LD E,13 / BIT 7,A ... CALL the walker with C = 7. Not patched"},
+  {"name": "local.draw.all", "addr": "0x7311", "bytes": "cd2d6bcd6e71", "mask": "ffffffffffff", "note": "draws a pass's figures: CALL 0x6B2D (bike) / CALL 0x716E (creatures), then ghost rider and flag. Not patched"},
+  {"name": "local.draw.others", "addr": "0x7314", "bytes": "cd6e712a1778", "mask": "ffffffffffff", "note": "the same without the bike (the bike blinks after a hit). Not patched"},
+  {"name": "local.ghost.far", "addr": "0xEC0F", "bytes": "2140fa110800", "mask": "ffffffffffff", "note": "the race begins: LD HL,0xFA40 / LD DE,8 ...: every creature off. Not patched"},
+  {"name": "local.pass.scroll", "addr": "0x6C4F", "bytes": "cd1173cd486b", "mask": "ffffffffffff", "note": "a scrolled pass draws: CALL 0x7311; patched: CALL h_all (the draw, then the sprites change together)"},
+  {"name": "local.pass.still", "addr": "0x6C98", "bytes": "cd1173cd506d", "mask": "ffffffffffff", "note": "a pass in between draws: CALL 0x7311; patched the same way"},
+  {"name": "local.hit.bike", "addr": "0x7766", "bytes": "cd2d6b0e28", "mask": "ffffffffff", "note": "after a hit, the bike shown: CALL 0x6B2D; patched: CALL h_bike"},
+  {"name": "local.hit.others", "addr": "0x7781", "bytes": "cd14730e14", "mask": "ffffffffff", "note": "after a hit, the bike hidden: CALL 0x7314; patched: CALL h_others"},
+  {"name": "local.fall.draw", "addr": "0x6E51", "bytes": "cd2d6bcd506d", "mask": "ffffffffffff", "note": "a step of a fall: CALL 0x6B2D; patched: CALL h_bike"},
+  {"name": "local.fall.last", "addr": "0x6E5E", "bytes": "cd2d6bf1e6", "mask": "ffffffffff", "note": "the last picture of a fall: CALL 0x6B2D; patched: CALL h_bike"},
+  {"name": "local.fuel.draw", "addr": "0x766D", "bytes": "cd2d6b3ea9", "mask": "ffffffffff", "note": "out of petrol: CALL 0x6B2D; patched: CALL h_bike"},
+  {"name": "local.ghost.met", "addr": "0x76FB", "bytes": "cd0fec002a44", "mask": "ffffffffffff", "note": "the ghost rider is met in the middle of a pass's draws: CALL 0xEC0F; patched: CALL h_met (then the sprites drawn so far change)"},
+  {"name": "local.turn.right", "addr": "0x6ACF", "bytes": "cdad68060a", "mask": "ffffffffff", "note": "the bike turns: CALL 0x68AD, then ten scroll steps with no figure; patched: CALL h_out (every sprite off, then the erase)"},
+  {"name": "local.turn.left", "addr": "0x6B16", "bytes": "cdad68060a", "mask": "ffffffffff", "note": "the other turn; patched the same way"},
+  {"name": "local.restart", "addr": "0x6ED4", "bytes": "cdad683a38", "mask": "ffffffffff", "note": "after a fall the course is drawn anew: CALL 0x68AD; patched: CALL h_out"},
+  {"name": "local.won", "addr": "0x77B5", "bytes": "cdad680000", "mask": "ffffffffff", "note": "the course is won: CALL 0x68AD, then the tune; patched: CALL h_out"},
+  {"name": "screen.clear", "addr": "0x749C", "bytes": "2100407501001b54", "mask": "ffffffffffffffff", "note": "clears pixels and colours: LD HL,0x4000 / LD (HL),L / LD BC,0x1B00 ...; patched: JP h_clr (every sprite off)"},
+  {"name": "local.picture.table", "addr": "0xBE00", "bytes": "77d9ccd994c5dec520c662c6a4c6f1c6", "mask": "ffffffffffffffffffffffffffffffff", "note": "two bytes a picture: the address of its cell list (dx, dy, then cells of eight bytes going down, 0xFF ends a column, 0x80 the picture). Read at build time and by the hook"}
+ ]
+}
