@@ -43,7 +43,7 @@
    "note": "its mask and ink bytes: 6 rows, the row of all the others, the last row"
   },
   {
-   "name": "local.plot.plain",
+   "name": "local.plot.plain.entry",
    "addr": "0xBF6A",
    "bytes": "7e23fe01ca32",
    "note": "LD A,(HL); INC HL; CP 1: the plotter; HL = picture, BC = place, IXl = rows"
@@ -61,7 +61,7 @@
    "note": "DI; LD (0xBFC8),SP: three bytes a row"
   },
   {
-   "name": "local.plot.mirror",
+   "name": "local.plot.mirror.entry",
    "addr": "0xBFCC",
    "bytes": "7e23fe01ca58",
    "note": "the same for a picture turned round"
@@ -130,7 +130,7 @@
    "note": "RET"
   },
   {
-   "name": "local.buffer.clear",
+   "name": "local.floor.fill",
    "addr": "0xC07F",
    "bank": 0,
    "bytes": "f3ed73a2c131",
@@ -155,7 +155,7 @@
    "note": "LD H,0x48: behind the last line"
   },
   {
-   "name": "local.wipe.upper",
+   "name": "local.wipe.upper.call",
    "addr": "0x7F2D",
    "bytes": "cd2d93c32a93",
    "note": "CALL 0x932D for the upper half, before the end texts and the menu"

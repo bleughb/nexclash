@@ -49,8 +49,8 @@ HEADS, HEAD = S('local.figures.heads'), 49
 HEAD_OF = (0, 0, 1, 2, 1, 2, 3, 3)              # which of a guest's four heads goes with each of his poses (the game's own table)
 JP = 0xC3                                       # not-address: an instruction
 CALL = 0xCD                                     # not-address: an instruction
-HOOKS = (('local.plot.plain', 'h_fig', JP), ('local.plot.mirror', 'h_mir', JP), ('local.door.near', 'h_door', JP),
-         ('local.wait.begin', 'h_settle', JP), ('local.copy.call', 'h_copy', JP), ('local.wipe.lower', 'h_wipe', JP), ('local.wipe.upper', 'h_wipe2', CALL),
+HOOKS = (('local.plot.plain.entry', 'h_fig', JP), ('local.plot.mirror.entry', 'h_mir', JP), ('local.door.near', 'h_door', JP),
+         ('local.wait.begin', 'h_settle', JP), ('local.copy.call', 'h_copy', JP), ('local.wipe.lower', 'h_wipe', JP), ('local.wipe.upper.call', 'h_wipe2', CALL),
          ('local.letters.begin', 'h_let', JP), ('local.colour.fill', 'h_col', JP), ('local.game.reset', 'h_reset', JP))
 PAPERS = tuple(S('local.' + n) for n in ('paper.upper', 'paper.lower'))         # a colour cell of each half
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
@@ -60,8 +60,8 @@ RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': Fals
             'note': 'Key kind:picture:line:byte (kind as in "figures"; picture 0-7, his pose; line 0-31; byte 0-2 from the left): '
                     '[its mask and ink bytes, its 8 colours RRRGGGBB; 0 = the figure\'s own colour, 256 = black]'}
 scenery_map = scenerypaint.ula_map              # the rooms' colours are the screen's cells
-P = {n: S('local.' + n) for n in ('halves.first', 'pass.done', 'half.begin', 'plot.plain', 'plot.mirror', 'door.draw', 'copy.done',
-                                  'wipe.lower', 'wipe.done', 'wipe.upper', 'wipe.upper.done', 'letters.begin', 'colour.fill',
+P = {n: S('local.' + n) for n in ('halves.first', 'pass.done', 'half.begin', 'plot.plain.entry', 'plot.mirror.entry', 'door.draw', 'copy.done',
+                                  'wipe.lower', 'wipe.done', 'wipe.upper.call', 'wipe.upper.done', 'letters.begin', 'colour.fill',
                                   'var.kind', 'var.head', 'plot.plain.stack', 'door.table', 'letters.back')}
 
 
@@ -300,7 +300,7 @@ def _plot(mem, mirrored, typ, rows, pic, bc, variant):
     m[P['var.kind']] = typ
     m[P['var.head']:P['var.head'] + 2] = variant.to_bytes(2, 'little')
     m[pic - 1] = 0                                        # a header byte other than 1: three columns
-    start, sp, out = P['plot.mirror' if mirrored else 'plot.plain'], 0x6137, 0x5B00       # not-address: the game's stack, a way out
+    start, sp, out = P['plot.mirror.entry' if mirrored else 'plot.plain.entry'], 0x6137, 0x5B00       # not-address: the game's stack, a way out
     m[sp:sp + 2] = out.to_bytes(2, 'little')
     sim = Simulator(m, {'SP': sp, 'PC': start, 'BC': bc, 'HL': pic - 1, 'IXl': rows}, state={'iff': 1})
     reg = sim.registers
@@ -571,7 +571,7 @@ class Truth:
             self.lay(row, x, (self.np.unpackbits(q[:, :, 0], axis=1) == 0) | (ink == 1), ink, None)
             self.c['doorways'] += 1
             return
-        kind, mirrored, at = m[P['var.kind']], pc == P['plot.mirror'], w(RH, RL)
+        kind, mirrored, at = m[P['var.kind']], pc == P['plot.mirror.entry'], w(RH, RL)
         wide = 2 if m[at] == 1 else 3
         if kind >= len(KINDS):
             self.lay(row, x, *self.pairs(m, [at + 1 + 2 * wide * i for i in range(R[RIXL])], wide, mirrored), None)
@@ -602,10 +602,10 @@ class Truth:
         return a
 
 
-WATCH = frozenset(P[n] for n in ('half.begin', 'plot.plain', 'plot.mirror', 'door.draw'))
+WATCH = frozenset(P[n] for n in ('half.begin', 'plot.plain.entry', 'plot.mirror.entry', 'door.draw'))
 # where: (kind, last instruction; None: its return)
 EVENTS = {P['halves.first']: ('pass', P['pass.done']), P['wipe.lower']: ('wipe', P['wipe.done']),
-          P['wipe.upper']: ('wipe upper', P['wipe.upper.done']), P['letters.begin']: ('letters', None),
+          P['wipe.upper.call']: ('wipe upper', P['wipe.upper.done']), P['letters.begin']: ('letters', None),
           P['colour.fill']: ('colour', None)}
 SPARE = 1.0005                                          # a pass against the original's: the bound of its time (memory waits of the
                                                         # original's plots, some 200 T each, are not in the model)
@@ -871,7 +871,7 @@ class Bench:
         self.why += self.pair.step(kind, pc, None if kind == 'copy' else stop, inject, set_, poke)
 
     def begin(self):
-        self.step('clear', S('local.buffer.clear'), None)
+        self.step('clear', S('local.floor.fill'), None)
         o = self.pair.o
         o.R[RH], o.R[RL] = BUF >> 8, BUF & 255
         self.pair.truth.see(P['half.begin'], o.R, o.mem)
@@ -882,7 +882,7 @@ class Bench:
     def plot(self, row, col, picture, kind, rows=32, head=0, mirrored=False, inject=None):
         """The plotter as the game calls it; picture: the address of its count byte."""
         at = BUF + ROW * row + col
-        self.step('plot', P['plot.mirror' if mirrored else 'plot.plain'], inject=inject,
+        self.step('plot', P['plot.mirror.entry' if mirrored else 'plot.plain.entry'], inject=inject,
                   set_=[(RB, at >> 8), (RC, at & 255), (RH, picture >> 8), (RL, picture & 255), (RIXL, rows)],
                   poke=[(P['var.kind'], kind), (P['var.head'], head & 255), (P['var.head'] + 1, head >> 8)])
 
@@ -979,7 +979,7 @@ def _cases(patch, states, few, done):
     done('big letters gone', b)
     b.step('wipe', P['wipe.lower'], None)
     done('lower half cleared', b)
-    b.step('wipe upper', P['wipe.upper'], P['wipe.upper.done'], [(RH, hwaddr.SCREEN >> 8), (RL, 36)])        # not-address: column 4
+    b.step('wipe upper', P['wipe.upper.call'], P['wipe.upper.done'], [(RH, hwaddr.SCREEN >> 8), (RL, 36)])        # not-address: column 4
     done('upper half cleared', b)
     b.begin()
     b.person(20, 5, 0, 1)
