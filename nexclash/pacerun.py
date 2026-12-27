@@ -12,7 +12,9 @@ master cycles a T), so a hook that switches to 28 MHz costs an eighth. NR 0x1E /
 Memory waits: measure() runs both sides on sk.contended_simulator (the 48K's in the original, the Next's own rule in the build: 3.5 MHz, pages 10
 and 11, NextReg 8 bit 6 = 0); other callers of run() get them by passing such a simulator. `--time ADDR` gives what one routine of
 the original (48K or 128K) takes with and without waits: the figure a pad or a pace window is sized with.
-Not modelled: the Next's 28 MHz wait states, DMA transfer time (a build that
+Read waits: at 28 MHz core 3.02 (and the emulator meter) waits one clock on every memory read, core 3.03 on none: measure() runs the build
+with them, and once more without where that can matter (reads_matter()): the slower figure is the ratio, the other stands beside it (mem_reads(); page 14, which never waits, is not told apart).
+Not modelled: DMA transfer time (a build that
 starts the DMA is reported unmeasured), 128K snapshots (refused: the emulator meter measures them; the dry run
 runs a 128K original for its pass counts only, original_sim allow128).
 
@@ -48,6 +50,55 @@ DMA_PORTS = (0x6B, 0x0B)     # zxnDMA / MB02 DMA port low bytes
 
 class Refused(ValueError):
     pass
+
+
+def _read_tables():
+    """Memory reads (opcode fetches, operands, data) of each instruction without a prefix, and of each ED one (both ED fetches in)."""
+    main = [1] * 256
+    for op in (0x01, 0x11, 0x21, 0x31, 0x22, 0x2A, 0x32, 0x3A, 0xC3, 0xCD):
+        main[op] += 2
+    for op in range(0xC2, 0x100, 8):                             # JP cc / CALL cc read their address, taken or not
+        main[op] += 2
+        main[op + 2] += 2
+    for op in list(range(0x06, 0x40, 8)) + list(range(0xC6, 0x100, 8)) + [0x10, 0x18, 0x20, 0x28, 0x30, 0x38, 0xD3, 0xDB]:
+        main[op] += 1
+    for op in [o for o in range(0x46, 0xC0, 8) if o & 0xF8 != 0x70] + [0x34, 0x35, 0x0A, 0x1A, 0x3A]:
+        main[op] += 1
+    for op in (0x2A, 0xC1, 0xD1, 0xE1, 0xF1, 0xC9, 0xE3):
+        main[op] += 2
+    ed = [2] * 256
+    for op in range(0x43, 0x80, 8):                              # LD (nn),rr / LD rr,(nn)
+        ed[op] += 4 if op & 8 else 2
+    for op in range(0x45, 0x80, 8):                              # RETN, RETI
+        ed[op] += 2
+    for op in (0x67, 0x6F, 0xA0, 0xA8, 0xA1, 0xA9, 0xA3, 0xAB, 0xA4, 0xAC, 0xA5, 0x90, 0x27, 0x92,      # RRD .. OUTD, Z80N's
+               0xB0, 0xB8, 0xB1, 0xB9, 0xB3, 0xBB, 0xB4, 0xBC, 0xB7):
+        ed[op] += 1
+    for op in (0x34, 0x35, 0x36, 0x8A, 0x91):
+        ed[op] += 2
+    return main, ed
+
+
+READS, READS_ED = _read_tables()
+IX_OPS = {0x09, 0x19, 0x29, 0x39, 0x21, 0x22, 0x23, 0x2A, 0x2B, 0x24, 0x25, 0x26, 0x2C, 0x2D, 0x2E, 0x34, 0x35, 0x36, 0xE1, 0xE3, 0xE5, 0xE9, 0xF9} | {
+    o for o in range(0x40, 0xC0) if o != 0x76 and (o & 7 in (4, 5, 6) or o < 0x80 and o >> 3 & 7 in (4, 5, 6))}
+
+
+def mem_reads(mem, pc):
+    """How many times the instruction at pc reads memory: a RET cc as if not taken, a repeating block instruction for one round."""
+    op = mem[pc]
+    if op == 0xCB:
+        return 3 if mem[(pc + 1) & 0xFFFF] & 7 == 6 else 2
+    if op == 0xED:
+        return READS_ED[mem[(pc + 1) & 0xFFFF]]
+    if op in (0xDD, 0xFD):
+        op = mem[(pc + 1) & 0xFFFF]
+        if op == 0xCB:
+            return 5
+        if op not in IX_OPS:                                     # a prefix without effect: the simulator runs the rest by itself
+            return 1
+        return 1 + READS[op] + (op in (0x34, 0x35, 0x36) or 0x70 <= op < 0x78 or 0x40 <= op < 0xC0 and op & 7 == 6)
+    return READS[op]
 
 
 def addr(text):
@@ -309,7 +360,7 @@ def game_page(st):
     return own
 
 
-def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0, on_frame=None):
+def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0, on_frame=None, read_waits=False):
     """Free-run sim for warm + `frames` interrupts; passes and time are counted after the first `warm` frames. keys: a
     schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted while their slot maps
     the game's own page (game_page: never a hook page's code at the same address). st: the Next model's state
@@ -317,7 +368,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     mapped to RAM, or the build's bytes in the alt ROM); above it, code in any page that is not the game's own there (game_page) is hook
     code (Sir Fred's page at slot 6 ran as game code, its hook time counted nowhere). on_frame(frame, counts) at each frame's end (before its interrupt);
     True stops the run; it may append rows to a schedule list, read from the next frame on (the bulk look presses the start
-    keys again). -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames).
+    keys again). read_waits: at 28 MHz one clock more for each memory read (core 3.02). -> dict(counts, busy, idle, hooks {entry:
+    [calls, cycles, cycles by speed]}, dma, frames, reads28: the memory reads made at 28 MHz).
     LD A,I / LD A,R read P/V = 0 (the IFF2 quirk) exactly when this loop takes an interrupt right after them, on this
     loop's clock: skoolkit's own test uses its T counter, which the Next model's speeds and the phase do not follow."""
     R, mem, ops = sim.registers, sim.memory, sim.opcodes
@@ -337,7 +389,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     own = game_page(st)
     if hook_code is None:
         hook_code = default_hook_code()
-    busy = idle = 0
+    busy = idle = reads28 = 0
     inside, was_hook, was_ret = None, False, False                 # [entry, sp at entry]; the last instruction was hook code
     cut = []                                                       # interrupts taken inside a hook: (return address, SP, the pages, where)
     frame, next_int, total = 0, frame_c, warm + frames
@@ -361,7 +413,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 _, _, before, at = cut.pop()
                 note_pages(st, at, before, mmu)
             if frame == warm and warm:
-                counts.clear(); hooks.clear(); busy = idle = 0
+                counts.clear(); hooks.clear(); busy = idle = reads28 = 0
                 warm = 0
             if pc in watch and own(pc):
                 counts[pc] += 1
@@ -378,6 +430,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 R[24] = (pc + 1) % 65536
             else:
                 t0 = R[25]
+                n = mem_reads(mem, pc) if mmu is not None and nr.get(7, 0) & 3 == 3 else 0     # before it runs: it may change the pages
                 if ula is not None:
                     ula.waits, ula.clock = 0, 0 if nr.get(7, 0) & 3 or nr.get(8, 0) & 0x40 else cyc[0] // 8 % FRAME_T
                 ops[mem[pc]]()
@@ -385,6 +438,14 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 dc = (R[25] - t0) * MULT[sp]
                 if ula is not None:
                     dc += ula.waits * 8
+                if n and sp == 3:
+                    if op & 0xC7 == 0xC0 and R[25] - t0 > 5:                     # a RET cc that was taken
+                        n += 2
+                    elif op == 0xED and R[25] - t0 > 21:                         # a block move run as one step (fast_ldir)
+                        n *= (R[25] - t0 + 5) // 21
+                    reads28 += n
+                    if read_waits:
+                        dc += n
                 cyc[0] += dc
                 busy += dc
                 if in_hook:                                     # setdefault: a hook may span the warm-up's end,
@@ -407,7 +468,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                     sim.accept_interrupt(R, mem, pc)            # (fast_ldir runs a block move as one step)
     finally:
         eds[0x57], eds[0x5F] = kept[0x57], kept[0x5F]
-    return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': ports.dma, 'frames': frames}
+    return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': ports.dma, 'frames': frames, 'reads28': reads28}
 
 
 def first_use(sim, addrs, frames, keys=(), phase=0):
@@ -510,6 +571,16 @@ def first_pass(z80, cands, sched, phase, cap=None, contended=False):
     return got[0] if got else None
 
 
+def reads_matter(o, c, cands):
+    """Is the build's run without the read waits worth its time? Only when they can make a deficit or hide a build that is too fast: without
+    them it can gain no more than their share of its busy time."""
+    if not c['reads28'] or not o['counts']:
+        return False
+    p = pick_pass(cands, o['counts'], o['frames']) if len(cands) > 1 else cands[0]
+    ratio = c['counts'].get(p, 0) / max(1, o['counts'].get(p, 0))
+    return ratio < DEFICIT or ratio * c['busy'] / max(1, c['busy'] - c['reads28']) > FAST
+
+
 def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms=None, start=''):
     """-> report dict. keysets: key lists; None = the default held keys (KEYS). start: start_keys() text, pressed the
     same frames in both runs; held keys begin when it ends."""
@@ -538,8 +609,12 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
         res.setdefault('lead', []).append(lead)
         if res['runs'] or not waits:
             sim0, st0 = converted_sim(nex, snap.pc, contended=waits)
-        c = run(sim0, frames, cands, sched, st=st0, phase=phase, warm=lead or 0)
-        res['runs'].append({'keys': keys, 'orig': o, 'conv': c, 'waits': waits})
+        c = run(sim0, frames, cands, sched, st=st0, phase=phase, warm=lead or 0, read_waits=True)
+        fast = c
+        if reads_matter(o, c, cands):                      # once more as core 3.03 runs it: no read waits at 28 MHz
+            sim0, st0 = converted_sim(nex, snap.pc, contended=waits)
+            fast = run(sim0, frames, cands, sched, st=st0, phase=phase, warm=lead or 0)
+        res['runs'].append({'keys': keys, 'orig': o, 'conv': c, 'conv303': fast, 'waits': waits})
     o0 = res['runs'][0]['orig']['counts']
     p = at if at is not None else pick_pass(cands, o0, frames)
     res['pass'] = p
@@ -838,7 +913,7 @@ def lines(res):
         return out, None
     lead = [x for x in res.get('lead') or () if x]
     out.append('Pace: passes of 0x%04X (%s) in %d frames%s%s; the toolkit\'s simulator (%s memory waits, NR 7 speed switches '
-               'counted): compare the ratios, not the counts' % (
+               'and the read waits of 28 MHz counted): compare the ratios, not the counts' % (
                    p, res['pass_name'], fr, ' from the original\'s first hooked pass (frame %s)' % '/'.join(map(str, lead))
                    if lead else '', ', start keys %s' % res['start'] if res.get('start') else '',
                    'with' if all(r.get('waits') for r in res['runs']) else 'WITHOUT the'))
@@ -850,12 +925,15 @@ def lines(res):
                        'NOT a measurement' % (', '.join(r['keys']) or 'no keys', r['conv']['dma']))
             continue
         ratio = c / o if o else None
+        fast = r.get('conv303') or r['conv']
+        c3 = fast['counts'].get(p, 0)
         if ratio is not None:
             worst = ratio if worst is None else min(worst, ratio)
-            best = ratio if best is None else max(best, ratio)
+            best = max(best or 0, ratio, c3 / o)
         bo, bc = r['orig']['busy'] / 8 / max(o, 1), r['conv']['busy'] / 8 / max(c, 1)
-        out.append('  %-22s original %4d, converted %4d: %s; busy T a pass (3.5 MHz T) original %d, converted %d' % (
-            (', '.join(r['keys']) or 'no keys') + ':', o, c, '%.2f' % ratio if ratio is not None else 'no passes', bo, bc))
+        out.append('  %-22s original %4d, converted %4d: %s; busy T a pass (3.5 MHz T) original %d, converted %d%s' % (
+            (', '.join(r['keys']) or 'no keys') + ':', o, c, '%.4f' % ratio if ratio is not None else 'no passes', bo, bc,
+            '; without the read waits (core 3.03) converted %d: %.4f' % (c3, c3 / o) if o and fast is not r['conv'] else ''))
     if worst is None:
         out.append('Pace: not measured (no passes in the original, or the DMA ran)')
         return out, None
@@ -1263,6 +1341,7 @@ def selfcheck():
     if got != [INT_LINE, 311, 0, 247]:                    # hooks compare the line with 248 (cyclone, scooby_doo, rainbow)
         bad.append('pacerun: video line base: %r (the interrupt at line %d, the first pixel row 0)' % (got, INT_LINE))
     bad += _hook_page_check()
+    bad += _read_waits_check()
     bad += _rom_writes_check() + _pages_check() + _loops_check() + _waits_check()
     return bad
 
@@ -1295,6 +1374,42 @@ def hook_page_sim(hook, page=HOOK_PAGE):
         R[24] = (R[24] + 4) % 65536
     sim.after_ED[0x91] = nn
     return sim, st
+
+
+def _read_waits_check():
+    """The read waits of 28 MHz: known instructions, against what a board and the emulator were measured at (docs/kb/hardware/emulator/
+    board-vs-emulators.md: a NOP 5 for 4 clocks, a write's instruction one more, LDIR 24 for 21 a byte); then a loop that spends a set time in a
+    hook: only at 28 MHz, only when asked, and the report keeps the slower figure and names the other."""
+    from skoolkit.simulator import Simulator
+    bad = []
+    for code, want in (((0,), 1), ((0x77,), 1), ((0x7E,), 2), ((0x36, 1), 2), ((0xED, 0xB0), 3), ((0xCD, 0, 0x90), 3), ((0x2A, 0, 0x90), 5), ((0xC9,), 3),
+                       ((0xC0,), 1), ((0xE1,), 3), ((0xE5,), 1), ((0xCB, 0x46), 3), ((0xCB, 0x40), 2), ((0xDD, 0x7E, 1), 4), ((0xDD, 0x70, 1), 3),
+                       ((0xDD, 0x36, 1, 2), 4), ((0xDD, 0xCB, 1, 0x46), 5), ((0xDD, 0x44), 2), ((0xDD, 0), 1), ((0xED, 0x4B, 0, 0x90), 6),
+                       ((0xED, 0x91, 7, 3), 4), ((0xED, 0xA3), 3), ((0x3A, 0, 0x90), 4), ((0x32, 0, 0x90), 3), ((0x10, 0xFE), 2)):
+        got = mem_reads(list(code) + [0] * 4, 0)
+        if got != want:
+            bad.append('pacerun: %s reads memory %d times, not %d' % (' '.join('%02X' % x for x in code), got, want))
+
+    def go(speed, waits, code=(0x21, 0, 0x98, 0x11, 0, 0xA0, 0x01, 0, 8, 0xED, 0xB0, 0xC9), frames=30):
+        mem = [0] * 65536                                      # DI / loop: CALL 0x2000 / JR loop; the hook copies 2,048 bytes
+        mem[0x8000:0x8005], mem[0x2000:0x2000 + len(code)] = [0xCD, 0, 0x20, 0x18, 0xFB], code
+        st = {'nr': {7: speed}, 'mmu': [0xFF, 20, 10, 11, 4, 5, 0, 1]}
+        return run(Simulator(mem, {'PC': 0x8000, 'SP': 0xFF00}, {'iff': 0}), frames, (0x8000,), st=st, read_waits=waits)
+    n = {(s, w): go(s, w) for s in (0, 3) for w in (False, True)}
+    c = {k: v['counts'][0x8000] for k, v in n.items()}
+    if c[0, True] != c[0, False] or n[0, True]['reads28'] or abs(c[3, True] / c[3, False] - 21 / 24) > 0.002:
+        bad.append('pacerun: read waits: passes %r (at 3.5 MHz the same, at 28 MHz 21 / 24)' % c)
+    ret = go(3, True, (0xC0, 0xC8), 1)                         # RET NZ, taken: CALL 17 + RET 11 + JR 12 T and 3 + 3 + 2 reads
+    if abs(ret['busy'] / max(1, ret['reads28']) - 48 / 8) > 0.01:
+        bad.append('pacerun: a RET cc that is taken: %d clocks, %d reads' % (ret['busy'], ret['reads28']))
+    slow, fast = n[3, True], n[3, False]
+    res = {'frames': 30, 'pass': 0x8000, 'pass_name': 'loop', 'syms': {}, 'runs': [{'keys': [], 'orig': fast, 'conv': slow, 'conv303': fast}]}
+    text, worst = lines(res)
+    if worst >= DEFICIT or 'core 3.03) converted %d: 1.0000' % c[3, False] not in text[1] or 'DEFICIT' not in text[2]:
+        bad.append('pacerun: the two figures of a build at 28 MHz: %s' % text[:3])
+    if [reads_matter(fast, x, [0x8000]) for x in (slow, fast, n[0, True])] != [True, True, False] or reads_matter(fast, dict(fast, reads28=fast['busy'] // 100), [0x8000]):
+        bad.append('pacerun: when the run without read waits is made')
+    return bad
 
 
 def _waits_check():

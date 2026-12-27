@@ -184,9 +184,10 @@ in different games (over the run or a third of it, over a frame an update more t
 B2 stops, no attempt, no park and no pass, until a maintainer decides for that build (`- Pace drift decided:`); no words excuse a whole run that did not drift.
 A game with random numbers, or a pass that also runs before the figure's first step: `- Pace state: 0x8496, 0x8497` names bytes that follow play (the player's or a
 chaser's place). The meter then counts from their first change, compares only while they are equal in both runs and adds other keys' runs; too little of that is not measured.
-Passes of a title or menu before the last start key are never counted. The simulator's figure alone under 1.15 is no pass in bulk mode (it has been 18 % off): the emulator must
-measure. Another loop with its own HALT that the recording ran and that draws through a hook (a talking scene) is named and needs `- Pace loop: 0xHALT: 0.9871 <how>` or
-`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). `python -m nexclash.looppace GAME ORIGINAL.z80 RECORDING.rzx` works them all out from the recording and prints the lines, for an engine with `hook_times(checker)` (its --help). Give the passes with figures on show: an average with the empty ones hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
+Then (random numbers from R or a clock) `- Pace constant: 0xAFFB: LD A,R: <what it feeds>` has copies of both files measured with that read made constant; what the real files must still show: `nexclash/pace.py`.
+Passes of a title or menu before the last start key are never counted. The simulator's figure alone under 1.15 is no pass in bulk mode: the emulator must
+measure. PACE.txt gives the figure with the read waits of 28 MHz (core 3.02, the emulator; it counts) and without (core 3.03). Another loop with its own HALT that the recording ran and that draws through a hook (a talking scene) is named and needs `- Pace loop: 0xHALT: 0.9871 <how>` or
+`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). `python -m nexclash.looppace GAME ORIGINAL.z80 RECORDING.rzx` works them all out from the recording and prints the lines, for an engine with `hook_times(checker)` (its --help). Give the passes with figures on show: an average hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
 (all 128K games, contended pages): 1,106 lines on the replay, 1,333 to 1,347 on the machine (Laser Squad): size it with
 `python -m nexclash.pacerun ORIGINAL.z80 --time 0xROUTINE --start KEYS` (T with and without waits, 48K and 128K). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
@@ -365,6 +366,7 @@ the record's MD5s, else rebuilt), starts both in headless JNext (contended memor
 that play goes on and the figures show, and counts the same game updates in both, with the same keys, over at least 1,000 frames of play.
 
     python tools/speedtest.py GAME [GAME ...] -j 2 --reference DIR --out DIR      (--all: every game; run again: goes on where it stopped)
+    python tools/speedtest.py --pair PLAIN.nex SPRITES.nex --notes games/GAME.md --out DIR   (no record yet: minutes, before the long replays; exit 4: below 0.96)
     python tools/speedtest.py GAME --write                                        (puts the result into the record's `speed` field)
     python tools/playtest.py BUILD.nex --plain PLAIN.nex --start "150:space 220:1"  (starts and plays? OverSpec, $NEXCLASH_OVERSPEC; no JNext or CSpect needed)
     python tools/speedtest.py --report --out DIR                                  (the results so far, slowest first)
@@ -374,7 +376,7 @@ ones. Only updates in which both runs show the same moment count, less the last 
 makes them drift apart, up to six runs with other keys are added together. The address counted must run once per game loop: one that comes in
 bursts (once per figure) is changed for one that does not, or refused. A stretch in which the runs differ by more than the hooks can cost is another event,
 not speed: it is left out and counted (`apart`). It never guesses: `NOT REACHED` (no play, or no figures) and `NOT MEASURED` (too little of the same play)
-carry no figure, and `--write` leaves the record alone; the way out is a `- Pace start:` line in the notes. Look at `OUT/GAME/try0/look1.png`:
+carry no figure, and `--write` leaves the record alone; the way out is a `- Pace start:` line in the notes, or `- Pace constant:`. Look at `OUT/GAME/try0/look1.png`:
 plain and default build side by side. It measures one way of playing: a scrolling game whose player stands still reads too fast (one read
 0.998 with 1 screen shown and 0.93 while it scrolled), so read "N % of the picture moved" and give such a game its keys in the notes.
 After `--write`: `python -m nexclash.records views`.

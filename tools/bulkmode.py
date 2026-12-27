@@ -3264,7 +3264,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
 EMU_JSON = os.path.join('pace', 'emulator.json')
 
 
-def emu_profile(start='', keys=None, at='', state=''):
+def emu_profile(start='', keys=None, at='', state='', constant=''):
     """The JNext input profile (nexclash/jnext.py) from the pace report's inputs: `Pace start` keys at their frames, `Pace keys`
     as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector). Held keys as the
     simulator's runs: read by pacerun.held_keys, its default when none are given; `first` = all of them held until the pass first
@@ -3285,6 +3285,8 @@ def emu_profile(start='', keys=None, at='', state=''):
     if state:                                    # `Pace state`: the count starts at their first change, and stops where the runs part
         prof['state'] = prof['align'] = ['0x%04X' % pacerun.addr(x.strip()) for x in state.split(',') if x.strip()]
         prof['first'] = prof['dirs'][:1]         # one key: left and right together move nobody
+    if constant:                                 # `Pace constant`: a read of R or of a clock, for games that part (nexclash/pace.py)
+        prof['constant'] = constant
     if at:
         prof['probe'] = '0x%04X' % pacerun.addr(at)          # A432 or 0xA432 in the notes
     return prof
@@ -3419,7 +3421,7 @@ def emu_choose(random_, played):
     return ('recorded' if r is None or p < r else 'random'), low
 
 
-def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='', recording=''):
+def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='', recording='', constant=''):
     """B2, before the look: measure the sprite build against the original in the emulator meter (`python -m nexclash.pace`,
     headless JNext: $NEXCLASH_JNEXT or jnext on PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md), also when the simulator measured:
     its fixed 8 x model of a 28 MHz hook passes builds the emulator shows about 19 % slow (worst_pace gates on the worse of the
@@ -3441,7 +3443,7 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='',
     if not sprites:
         return put(None, 'no sprite build (*_sprites.nex) in FOLDER/out')
     try:
-        prof = emu_profile(start, keys, at, state)
+        prof = emu_profile(start, keys, at, state, constant)
     except ValueError as e:
         return put(None, 'Pace start / Pace keys / Pace pass / Pace state: %s' % e)
     key = {'version': EMU_VERSION, 'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
@@ -3516,6 +3518,8 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='',
                                           said['recorded'], 'random keys\'' if best == 'random' else 'recording\'s'))
         if best == 'recorded':
             res = pres
+    if (res or {}).get('copies'):
+        used += '; from copies of both files, %s' % res['copies']['words']
     print('Pace (emulator) keys: %s' % used)
     ratio = emu_ratio(res)
     if ratio is None:
@@ -5694,12 +5698,13 @@ def main(argv=None):
     p.add_argument('--keys', default='', help='the notes\' `Pace keys` (comma separated)')
     p.add_argument('--pass', dest='at', default='', help='the notes\' `Pace pass` address (the meter\'s probe)')
     p.add_argument('--state', default='', help='the notes\' `Pace state` addresses')
+    p.add_argument('--constant', default='', help='the notes\' `Pace constant` line')
     p.add_argument('--said', action='append', default=[], help='where each pace input came from (printed)')
     p.add_argument('--recording', default='', help='a person\'s recording: its keys are played too (nexclash/recorded.py)')
     a = ap.parse_args(argv)
     for line in a.said:
         print('Pace inputs: %s' % line)
-    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at, state=a.state, recording=a.recording)
+    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at, state=a.state, recording=a.recording, constant=a.constant)
 
 
 if __name__ == '__main__':
