@@ -227,7 +227,7 @@
    "value": "0x7F00"
   },
   {
-   "name": "local.pieces.store",
+   "name": "local.store_of_pieces",
    "note": "where they lie in the tape's block until that start",
    "kind": "value",
    "value": "0x8100"

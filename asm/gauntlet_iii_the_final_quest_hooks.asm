@@ -1049,7 +1049,7 @@ blocks: ds 460,0                ; per block: where to, pieces, each piece's page
 code_end:
         ASSERT code_end <= HW_SCREEN
 
-; ---- the pieces in the game's memory. They lie in dead loader code of the game's block (the build puts them at pieces.store); the
+; ---- the pieces in the game's memory. They lie in dead loader code of the game's block (the build puts them at store_of_pieces); the
 ; game's start changes that place with its interrupt table, and so brings them to where they run ----
         ORG 0xD800              ; not-address: assembled here, run at SITE_LOCAL_PIECES
         DISP SITE_LOCAL_PIECES

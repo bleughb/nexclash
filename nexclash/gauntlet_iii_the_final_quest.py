@@ -385,7 +385,7 @@ class Patch:
             self.place[key] = bytes((page, used // 32))         # not-address: as above
             used += n
         main = bytearray(tp.main)
-        for a, old, new in self.game_sites() + [(S('pieces.store'), b'', self.pieces)]:
+        for a, old, new in self.game_sites() + [(S('store_of_pieces'), b'', self.pieces)]:
             main[a - tp.to['6']:a - tp.to['6'] + len(new)] = new
         self.game_block = bytes(main)
         table = b''
