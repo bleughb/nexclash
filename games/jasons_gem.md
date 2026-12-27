@@ -47,7 +47,25 @@ Techniques: none (A1: no eligible card; the game's own overlay engine)
 - Pace keys: 7,0
 - Pace pass: C39B
 - Hook cost: the hook's own work is about 1,300 T (3.5 MHz) a draw. The rooms' main loop 0xBCBD has no HALT (it runs free), so that alone slowed the rooms to 0.948. The stubs now run the game's own plot at 28 MHz and wait at the caller's speed for what is left of the original's time (PAD_* in the asm): man 15.0k T, lander 31.6k, craft 61.9k, creature 4.5k, as the original between the two cores' memory speeds.
-- Pace loop: 0xC214: 0.992 worked out over the first 5,600 frames at the slower core's memory speed (497 frames of the free-running room loop, 275k T more); 0xC479 0.998 (649 waits), 0xC798, 0xC810, 0xC834, 0xC8EA, 0xCADE, 0xCC2F 1.000
+- Pace loop: 0x7481: 1.0000 worked out over the recording: 60 waits, 1 with hook work, 0 end a frame late
+- Pace loop: 0xC214: 0.9924 worked out over the recording: 10 waits, 10 with hook work, 10 end a frame late
+- Pace loop: 0xC215: 1.0000 worked out over the recording: 10 waits, 10 with hook work, 0 end a frame late
+- Pace loop: 0xC24A: 1.0000 worked out over the recording: 9 waits, 9 with hook work, 0 end a frame late
+- Pace loop: 0xC479: 0.9982 worked out over the recording: 649 waits, 649 with hook work, 2 end a frame late
+- Pace loop: 0xC798: 1.0000 worked out over the recording: 75 waits, 75 with hook work, 0 end a frame late
+- Pace loop: 0xC810: 1.0000 worked out over the recording: 8 waits, 1 with hook work, 0 end a frame late
+- Pace loop: 0xC834: 1.0000 worked out over the recording: 16 waits, 16 with hook work, 0 end a frame late
+- Pace loop: 0xC8EA: 1.0000 worked out over the recording: 150 waits, 5 with hook work, 0 end a frame late
+- Pace loop: 0xCADE: 1.0000 worked out over the recording: 103 waits, 103 with hook work, 0 end a frame late
+- Pace loop: 0xCC2F: 1.0000 worked out over the recording: 40 waits, 1 with hook work, 0 end a frame late
+- Pace loop: 0xCC93: 1.0000 worked out over the recording: 94 waits, 94 with hook work, 0 end a frame late
+- Pace loop: 0xCE3F: 0.9915 worked out over the recording: 18 waits, 18 with hook work, 1 end a frame late
+- Pace loop: 0xCE75: 1.0000 worked out over the recording: 40 waits, 40 with hook work, 0 end a frame late
+- Pace loop: 0xCE8D: 1.0000 worked out over the recording: 105 waits, 105 with hook work, 0 end a frame late
+- Look moment 1: the lander low at the right edge, the ship below left, planet and moon: same places, white on blue as in the original.
+- Look moment 2: the lander high, one lost craft red in the panel: the same picture as the original, no dot beside the figures.
+- Look moment 3: the lander at the bottom right corner in front of the frame: whole, the frame unbroken.
+- Look moment 4: the lander right of the middle, two lost crafts red: the same, nothing left where it flew before.
 - Visible colour cells (verify counters): method: at every figure plot, each colour cell holding a figure pixel, the build's attribute byte after the hook against the byte before the plot and the original's; 132,387 cells checked over the 14,623 frames, 0 holding a figure colour, the original 0 (both plotters write no attribute: a figure shows in its cell's ink).
 - Blitter evaluation: nothing to move: the patterns are uploaded once at the start by the setup (16K, OTIR), a hook writes 100 attribute bytes. The screen clears stay the game's own code.
 - Design asks: effects, colour differs
