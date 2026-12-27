@@ -1,0 +1,164 @@
+{
+ "game": "barbarian_ii_the_dungeon_of_drax",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.view.copy",
+   "addr": "0x9E47",
+   "bytes": "cd2daa3a",
+   "note": "CALL 0xAA2D in the main loop: the view table to the screen, the figures in it"
+  },
+  {
+   "name": "local.view.black",
+   "addr": "0x6368",
+   "bytes": "21a05811",
+   "note": "LD HL,0x58A0: the view is blackened (LDIR of its colours); 8 callers"
+  },
+  {
+   "name": "local.isr.vector",
+   "addr": "0xBDBD",
+   "kind": "data",
+   "bytes": "c3aaa0",
+   "note": "JP 0xA0AA: where the interrupt vector leads; its operand is the hook's while it runs"
+  },
+  {
+   "name": "local.isr",
+   "addr": "0xA0AA",
+   "kind": "data",
+   "bytes": "d5c5f5e5dde5fde5",
+   "note": "the interrupt handler: music in bank 6 by port 0x7FFD, the frame count 0xA0A9"
+  },
+  {
+   "name": "local.copier",
+   "addr": "0xAA2D",
+   "kind": "data",
+   "bytes": "cd88aafd212059dd",
+   "note": "the view's copier, rows 5-8 and then 9-19"
+  },
+  {
+   "name": "local.clean",
+   "addr": "0xA9E7",
+   "kind": "data",
+   "bytes": "fd2161ac0615c5fd",
+   "note": "takes the figures out of the view table again"
+  },
+  {
+   "name": "local.compose",
+   "addr": "0xA62C",
+   "kind": "data",
+   "bytes": "21005b11ec5b22cb",
+   "note": "puts the figures' strips into spare cells"
+  },
+  {
+   "name": "local.spare.bytes",
+   "addr": "0xB4FB",
+   "kind": "data",
+   "bytes": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "note": "zeros nothing reads or writes over the whole recording: the start-up tail and the hooks' stubs"
+  },
+  {
+   "name": "local.black.rest",
+   "kind": "value",
+   "value": "0x636B",
+   "note": "behind LD HL"
+  },
+  {
+   "name": "local.isr.operand",
+   "kind": "value",
+   "value": "0xBDBE",
+   "note": "the operand of the vector's JP"
+  },
+  {
+   "name": "local.var.records",
+   "kind": "value",
+   "value": "0xAAD1",
+   "note": "21 records of 20 bytes: hero 0-9, creature 10-19, effect 20"
+  },
+  {
+   "name": "local.var.world",
+   "kind": "value",
+   "value": "0xAC76",
+   "note": "column of the world at the view's left edge"
+  },
+  {
+   "name": "local.var.hero",
+   "kind": "value",
+   "value": "0xB136",
+   "note": "number of the hero's picture"
+  },
+  {
+   "name": "local.var.foe",
+   "kind": "value",
+   "value": "0x9979",
+   "note": "number of the creature's picture"
+  },
+  {
+   "name": "local.var.owner",
+   "kind": "value",
+   "value": "0x9C0F",
+   "note": "the creature of the room: address of its data"
+  },
+  {
+   "name": "local.var.level",
+   "kind": "value",
+   "value": "0xC000",
+   "note": "level 1-4, first byte of the level's bank (0, 1, 3, 4)"
+  },
+  {
+   "name": "local.table.effects",
+   "kind": "value",
+   "value": "0xC31E",
+   "note": "18 addresses of effect pictures, in the level's bank"
+  },
+  {
+   "name": "local.table.heropics",
+   "kind": "value",
+   "value": "0x6376",
+   "note": "79 hero pictures, 5 strip pairs each; 0x2167 bytes from here are swapped with bank 7 for the princess"
+  },
+  {
+   "name": "local.table.herostrips",
+   "kind": "value",
+   "value": "0x6501",
+   "note": "4 bytes a strip pair: address, two widths with offsets"
+  },
+  {
+   "name": "local.hero.which",
+   "kind": "value",
+   "value": "0x63C3",
+   "note": "a byte of that table: 57 the man, 53 the princess"
+  },
+  {
+   "name": "local.herolevel.strips",
+   "kind": "value",
+   "value": "0x6769",
+   "note": "13 strip pairs loaded with each level"
+  },
+  {
+   "name": "local.herolevel.dots",
+   "kind": "value",
+   "value": "0xB16B",
+   "note": "their dots, 0x2C8 bytes"
+  },
+  {
+   "name": "local.levels",
+   "kind": "value",
+   "value": "0xD600",
+   "note": "bank 6: 8 bytes a level: strip pairs, , , dots"
+  },
+  {
+   "name": "local.foepics",
+   "kind": "value",
+   "value": "0xC30C",
+   "note": "word: the creatures' pictures of the level"
+  },
+  {
+   "name": "local.table.foestrips",
+   "kind": "value",
+   "value": "0xCC56",
+   "note": "4 bytes a strip pair, in the level's bank"
+  }
+ ]
+}
