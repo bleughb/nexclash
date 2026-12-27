@@ -50,7 +50,7 @@
    "harrier_attack.rzx"
   ],
   "auto_record": false,
-  "minutes": 15,
+  "minutes": 30,
   "note": "auto: at every patched place the original against the build from the same state (registers with R, all RAM, the screen without the figures' pixels, CPU speed, time); the sprites against a list kept from the original's prints and variables, and that list against the original's own screen; no figure for a pass without its sprite, none left where the original shows none; unit cases at four speeds, every crash piece and edge, and 15 planted faults"
  },
  "outputs": {
@@ -68,7 +68,7 @@
   "title": "Harrier Attack! (48K)",
   "engine_col": "harrier_attack (harrier_attack.md)",
   "build": "harrier_attack_sprites.nex (planes, shots, flak, explosions and the pilot as sprites behind clouds and ground)",
-  "software": "Rebuilt 2026-12-28 and replayed over the whole recording in the simulator; the toolkit's own verify and emulator pictures are owed.",
+  "software": "Rebuilt 2026-12-28 and replayed over the whole recording in the simulator; the toolkit's own verify run and emulator pictures are owed.",
   "hardware": "Not tested.",
   "next": "Emulator pictures and the speed test, then a hardware round."
  },

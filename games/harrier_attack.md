@@ -59,7 +59,11 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - Tail: 79 bytes at 0xB000 (free RAM, set by the engine). ROM: Sinclair's, untouched.
 
 ## Verify (B2)
-- owed
+- 2026-12-28, simulator, the whole recording (42,760 frames, 7,690 passes): registers with R, memory, the screen without the figures' pixels and the speed equal at every patched place (184,999 prints, 7,690 scrolls, 51 landing steps, 5 play ends); 106,500 sprites compared, at most 25 at once; 0 figures for a pass without their sprite, 0 old copies.
+- Against the original's own screen: 53,398 figure cells, all with their sprite but 4: a rocket that has hit stays in the original for one more pass (frames 5645, 14101, 23167, 35092); in the build it goes at once.
+- The recording holds no crash and no pilot: the original was played on by itself from a flight state, once diving into the sea, once with the pilot thrown out (468 and 275 frames, 118 piece loops, 19 pilot cells): no difference. The pilot over a landing: unit cases only.
+- Unit cases 235 at four speeds and at every edge; 15 planted faults, 15 caught.
+- Pace: 0.9985 as the hooks' T over the whole recording; at the game's frame wait 0x6DD4, 4,000 frames: 990 waits, 0 end a frame late, 1.0003.
 
 ## Lessons
 - [none: stage 0 only ran the survey, no approach failed] failed: not yet (stage 0)

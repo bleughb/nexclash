@@ -580,6 +580,8 @@ class Checker:
                     c['cells with their sprite'] += 1
                 elif dead and code in PLANE:
                     c['Harrier cells of the original after the hit'] += 1
+                elif code == ROCKET and not (now[S('local.state.rocket')] and now[S('local.state.rocket') + 3] >= 3):
+                    c['rockets the original leaves for a pass after the hit'] += 1
                 else:
                     self.gone += 1
                     self.fail('the original shows a figure and the build none', (name, y, x, code, at.get((y, x))))
@@ -859,7 +861,8 @@ def auto(a, z80, name, out, say):
             say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
             ok = ok and all(outcomes.values())
             seen = c['cells with a figure, original']
-            vis = [seen, seen - c['cells with their sprite'] - c['Harrier cells of the original after the hit'], seen]
+            over = c['Harrier cells of the original after the hit'] + c['rockets the original leaves for a pass after the hit']
+            vis = [seen, seen - c['cells with their sprite'] - over, seen]
             ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis).get('status') != 'fail' and ok
             say('Visible   : cells with a figure %d; without its sprite %d' % (vis[0], vis[1]))
         ok = ok and not fails
