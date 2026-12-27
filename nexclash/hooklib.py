@@ -399,6 +399,64 @@ def call(sim, addr, regs=None, limit=5000000):
     return n
 
 
+R_HARNESS = os.path.join(LIB, 'hlib_r_selftest.asm')
+R_BROKEN = (                    # (what, a byte sequence of hlib_r_isr, its replacement): each must fail
+    ('the count one off', b'\xd6\x09', b'\xd6\x08'), ('an LD R,A not sent back', b'\xfe\x4f', b'\xfe\x4e'),
+    ('an LD A,R\'s store not sent back', b'\xfe\x5f', b'\xfe\x5e'), ('hlib_r_set not sent back', 'hlib_r_set.l', 0),
+    ('hlib_r_add not sent back', 'hlib_r_add.l', 0), ('the count not put into HLIB_V_R', b'\x21\x00\x90\xcd', b'\x21\x00\x90\x21'))
+
+
+def _t_r_isr(code, syms, wrapped=True, quick=False):
+    """The hook of R_HARNESS with an interrupt at every instruction, routines of several lengths, R with bit 7 on and off: R and every
+    register as with the same routine's count added to the run without it."""
+    from .sk import rw_simulator
+    c, hook, over = collections.Counter(), syms['hook'], 0x1000
+
+    def run(at, r0, body, af):
+        m = [0] * 65536
+        m[0x8000:0x8000 + len(code)] = code
+        m[0x7000:0x7000 + body + 5] = [0xF5] + [0] * body + [0xF1, 0xFB, 0xC9, 0]        # PUSH AF, NOPs, POP AF, EI, RET
+        m[0xFF00], m[0xFF01] = over & 255, over >> 8
+        sim = rw_simulator()(m, {'SP': 0xFF00, 'PC': hook, 'R': r0, 'A': af >> 8, 'F': af & 255, 'B': 1, 'C': 2, 'D': 3, 'E': 4, 'H': 5, 'L': 6})
+        rg, mem, n = sim.registers, sim.memory, 0
+        rg[IFF] = 1
+        while rg[PC] != over:
+            if n == at:                                 # the interrupt is accepted before this instruction
+                sp = rg[SP] = rg[SP] - 2
+                mem[sp], mem[sp + 1] = rg[PC] & 255, rg[PC] >> 8
+                rg[PC], rg[IFF], rg[R] = syms['hlib_r_isr'] if wrapped else 0x7000, 0, rg[R] & 0x80 | rg[R] + 1 & 0x7F
+                while rg[SP] != sp + 2:
+                    sim.opcodes[mem[rg[PC]]]()
+            sim.opcodes[mem[rg[PC]]]()
+            n += 1
+        return rg[R], [rg[i] for i in CMP if i != PC], n
+    for r0 in (0x20, 0xF3) if quick else (0, 0x20, 0x7F, 0x80, 0xF3):
+        for body in (3, 125) if quick else (0, 3, 40, 125, 300):
+            r1, regs, n = run(-1, r0, body, 0x55D7)
+            for k in range(n):
+                r2, got, _n = run(k, r0, body, 0x55D7)
+                c['cases'] += 1
+                if (r2 - r1 - body - 5) & 0x7F or (r2 ^ r1) & 0x80:
+                    c['R without the interrupt\'s fetches!'] += 1
+                if got != regs:
+                    c['a register changed!'] += 1
+    return c
+
+
+def _t_r_broken(code, syms):
+    """-> the broken forms of hlib_r_isr that _t_r_isr passes (none may)."""
+    missed = []
+    for what, old, new in R_BROKEN:
+        b = bytearray(code)
+        if isinstance(old, str):
+            old, new = b'\x01' + syms[old].to_bytes(2, 'little'), b'\x01\0\0'
+        at = bytes(b).index(old, syms['hlib_r_isr'] - 0x8000)
+        b[at:at + len(new)] = new
+        if not any(k.endswith('!') for k in _t_r_isr(bytes(b), syms, quick=True)):
+            missed.append(what)
+    return missed
+
+
 def _t_rom():
     """A hook at 0x2800 that keeps a variable beside itself, in ROM and in RAM, and one that keeps it at 0x9000."""
     from .sk import rw_simulator
@@ -1647,6 +1705,13 @@ def selfcheck():
     rc = _t_r(code, syms)
     out.append(('hooklib R kept: %d random hooks against the original, R and every register' % rc['cases'],
                 [k for k in rc if k.endswith('!')]))
+    ic_, sy_ = assemble(R_HARNESS)
+    ri = _t_r_isr(ic_, sy_)
+    out.append(('hooklib R kept with interrupts on (hlib_r_isr): %d cases, an interrupt at every instruction of a hook' % ri['cases'],
+                [k for k in ri if k.endswith('!')]))
+    out.append(('hooklib R with interrupts on: %d broken forms caught, and the pair without hlib_r_isr' % len(R_BROKEN),
+                _t_r_broken(ic_, sy_) + ([] if any(k.endswith('!') for k in _t_r_isr(*assemble(R_HARNESS, ('NO_ISR',)), wrapped=False, quick=True))
+                                         else ['the pair alone passes'])))
     mc, rows = _t_matrix(code, syms)
     out.append(('hooklib every-site matrix: %d hooks x 4 incoming clocks, exit = incoming, results equal' % (
         mc['cases'] // 4), [k for k in mc if k.endswith('!')]))
