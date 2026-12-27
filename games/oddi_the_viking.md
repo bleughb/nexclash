@@ -66,7 +66,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Default 3: met: the game's own order and masks in each box.
 - Default 4: met: one fixed colour a kind: viking dark white, both skeletons bright yellow, smoke bright white. Provisional. Weak spot: yellow skeletons in the yellow rooms are told apart by their black edge only; no colour is free of all six room inks.
 - Default 5: met: kept as the original: frame 1111 viking and skeleton stand in the room in both pictures; no label turns sprites off, figures go when the game clears them (menus, pause, dissolve: see Results).
-- Player colour: dark white
+- Player colour: dark white: the original gives him none: measured at the 41 room starts of the recording, a room has one bright ink on black for walls, floor and figures alike (red 7, magenta 7, green 6, cyan 7, yellow 7, white 7 of 41), so his colour changes with the room
 - Figure mask: viking frame 1111 7,3-34,34 body: the box is the look's whole region between viking and skeleton (it needs that size); claimed are only its 5 sprite pixels (122,125) (123,125) (126,128) (130,126) (129,127): each is ink of the skeleton's own picture, yellow in the build, shown in ink colour by the original; none is in the viking's mask. Not a gap of the viking being filled.
 - Player figure: frame 9778, 65,96-87,131: the viking, cell (0x7DEB)
 - Figure plotters: 0x93EB-0x9402, 0x9485-0x94F2: the loop for the moving figure and the one for the pieces
