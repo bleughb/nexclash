@@ -16,6 +16,7 @@ import collections
 import hashlib
 import json
 import os
+import random
 
 from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
 
@@ -231,6 +232,11 @@ class Patch:
             line, rest = ((194, 120), (216, 150), (216, 150), (216, 150), (188, 133))[c]            # not-address: T
             cost += bytes((71, 0) if s == 7 else (line - 11 * s, rest))                 # not-address: T
         put('COST', bytes(cost))
+        m1 = bytearray()                                                                # the plotter's M1 cycles, for R
+        for x in range(39):                                                             # not-address: the same places
+            s, c = x & 7, x >> 3
+            m1 += bytes((9, 94) if s == 7 else ((25, 29, 29, 29, 24)[c] - s, (106, 109, 109, 109, 107)[c]))   # not-address: M1 cycles
+        put('COSTM', bytes(m1))
         put('PAL', self.palette())
         put('v_back', bytes((y['PG_L2'] + 4,)))
         put('v_at', y['LIST'].to_bytes(2, 'little'))
@@ -391,7 +397,7 @@ def recolour(nex, cmap):
 
 
 # ---- the machines -------------------------------------------------------------------------------------------------------
-RA, RF, RB, RC, RD, RE, RH, RL, RIX, RSP, RPC, RT, RIFF = 0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 24, 25, 26      # not-address: SkoolKit's register numbers
+RA, RF, RB, RC, RD, RE, RH, RL, RIX, RSP, RR, RPC, RT, RIFF = 0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 15, 24, 25, 26      # not-address: SkoolKit's register numbers
 MAIN = tuple(range(8)) + (8, 9) + tuple(range(16, 24))  # AF, BC, DE, HL, IX and the second set: what the plotter changes, too
 KEPT = (10, 11, RSP, 14, RIFF)                          # IY, SP, I, the interrupts
 CMP = MAIN + KEPT                                       # not compared: T, R, MEMPTR; behind a window MAIN: verify's replay goes on with the build's
@@ -676,7 +682,7 @@ class Pair:
             out.append('%s: the speed is not the caller\'s' % kind)
         if b.nx.slot != LIVE:
             out.append('%s: the paging is not the game\'s' % kind)
-        wrong = [r for r in (KEPT if kind in ('window', 'shell', 'flash', 'calm') else CMP) if o.R[r] != b.R[r]]
+        wrong = [r for r in (KEPT if kind in ('window', 'shell', 'flash', 'calm') else CMP) + (RR,) if o.R[r] != b.R[r]]   # R: the game's random numbers
         if kind == 'room':
             wrong = [r for r in wrong if r != RIFF]
         if wrong:
@@ -847,19 +853,19 @@ class Bench:
         patch.make(self.mem.__getitem__)
         self.why, self.pair, self.owed = [], Pair(patch, speed), 0
 
-    def event(self, kind, a=None, inject=None, poke=()):
+    def event(self, kind, a=None, inject=None, poke=(), iff=1):
         """One hooked place by itself, from the state's memory."""
         mem, regs = list(self.mem), list(self.regs)
         for at, v in poke:
             mem[at] = v & 255
         pc = next(p for p, e in EVENTS.items() if e[0] == kind)
-        regs[RPC], regs[RIFF] = pc, 1                       # interrupts are on there, but for a pass's first window, which has a piece to switch them on
+        regs[RPC], regs[RIFF] = pc, iff                     # interrupts are on there, but for a pass's first window, which has a piece to switch them on
         if a is not None:
             regs[RA] = a
         self.pair.load(mem, regs)
         self.why += self.pair.step(kind, EVENTS[pc][1], regs[RSP], inject=inject)
 
-    def window(self, records=None, cell=10, line=40, lines=40, burst=0, inject=None):
+    def window(self, records=None, cell=10, line=40, lines=40, burst=0, inject=None, extra=()):
         """records: (entry of the picture table or (first, second, third, fourth) of the player, x and line on the screen, class or None), back to
         front; None: the state's own window."""
         poke = []
@@ -877,6 +883,7 @@ class Bench:
                         poke += [(w[1] + 256 * w[2], e & 255), (w[1] + 256 * w[2] + 1, e >> 8)]
                 at += 8
             poke.append((at, 0xFF))                         # not-address: the list's end
+        poke += list(extra)
         o0, b0 = self.pair.o_all, self.pair.b_all
         self.event('window', inject=inject, poke=poke)
         if inject is None:
@@ -973,6 +980,29 @@ def _cases(patch, states, few, done):
     if few or b.pair.truth.c['pieces of the body left behind'] == 0:
         b.why.append('left body: not met') if not few else None
     done('left body', b)
+
+    def r_only():                                           # made-up pictures: only the registers, R among them, are judged
+        b.why = [w for w in b.why if 'come to its end' in w or ': registers' in w and '15' in w.split('registers')[1]]
+    at, pic, rng = S('pictures') + 2 * droid, S('tail.place'), random.Random(28)
+    for i in range(12 if few else 200):                     # every path of the plotter: the columns' count, place, height, cut, end
+        data = [rng.randrange(1, 6)]
+        for _k in range(data[0]):
+            h = 0 if rng.randrange(6) == 0 else rng.randrange(1, 14)
+            data += [rng.randrange(-24, 40) & 255, rng.randrange(-30, 46) & 255, h | rng.choice((0, 0x80))]
+            data += [rng.randrange(256) for _j in range(h)]
+        b.window([(droid, 80 + rng.randrange(-20, 40), 60 + rng.randrange(-30, 46), None)], lines=rng.randrange(24, 41),
+                 extra=[(at, pic & 255), (at + 1, pic >> 8)] + list(zip(range(pic, pic + len(data)), data)))
+        r_only()
+        done('R: the plotter\'s paths', b)
+    b.window([(droid, 80 + i % 24, 60, None) for i in range(42)])               # not-address: more pieces than the list takes: the game's own plotter runs
+    r_only()
+    done('R: a piece the game draws itself', b)
+    for iff in (0, 1):
+        b.window([(droid, 96, 78, None)])
+        b.event('page', iff=iff)
+        b.event('page', iff=iff)
+        r_only()
+        done('R: interrupts on and off', b)
     if few:
         return
     for speed in (1, 2):
@@ -1030,7 +1060,17 @@ def negative_patches():
         ('Layer 2 stays on under a page', {'off.neg_off': nop(2)}),
         ('no flash when the player is hit', {'h_flash.neg_flash': b'\xaf'}),
         ('the flash does not end', {'calm.neg_calm': nop(4)}),
-        ('the left body in the player\'s colour', {'h_shell.neg_shell': nop(3)}))]
+        ('the left body in the player\'s colour', {'h_shell.neg_shell': nop(3)}),
+        ('R: not the plotter\'s after a piece', {('piece.neg_rpiece', 1): b'\0'}),
+        ('R: a piece the game draws itself', {('piece.neg_rmiss', 2): b'\0'}),
+        ('R: a column cut at the bottom', {('owe.neg_rlow', 1): b'\0'}),
+        ('R: the column that ends a picture', {('owe.neg_rend', 1): b'\0'}),
+        ('R: before the game\'s copy', {('h_show.neg_rcopy', 2): b'\0'}),
+        ('R: behind the game\'s copy', {('h_show.neg_rshow', 2): b'\0'}),
+        ('R: a page or a room', {('off.neg_roff', 2): b'\0'}),
+        ('R: the body left behind', {('h_shell.neg_rshell', 2): b'\0'}),
+        ('R: the flash', {('h_flash.neg_rflash', 2): b'\0'}),
+        ('R: the flash ends', {('h_calm.neg_rcalm', 2): b'\0'}))]
     return out + [('a figure is shown without a picture', Hole(cmap={})), ('droids in the player\'s colour', Tint(cmap={})),
                   ('a picture one line off', Later(cmap={}))]
 

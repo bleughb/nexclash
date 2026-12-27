@@ -58,9 +58,13 @@ v_which EQU 0x12E
 v_mark  EQU 0x12F
 v_fill  EQU 0x130
 v_cuts  EQU 0x131
+v_mx    EQU 0x132               ; M1 cycles of the column now worked out
+v_m     EQU 0x133               ; M1 cycles the plotter takes for the picture, mod 256
+v_r     EQU 0x134               ; R as read at the hook's entry
 v_may   EQU 0x12C               ; 0: the figures do not flash (a painter's choice)
 LIST    EQU 0x140               ; per piece: number, flags, x, line in the window
 COST    EQU 0x200               ; per place in the window: T of a line, T of the rest above 696
+COSTM   EQU 0x260               ; per place in the window: M1 cycles of a line, and of the rest of a column
 PAL     EQU 0x300               ; not-address: a place in the data page
 RECS    EQU 0x400               ; per picture: page (0xFF none, 0 empty), place (2), lines, first line, flags alone, number in the left body's colour, 0
 F_FIRST EQU 7                   ; flags: the first piece of a player, a further piece of him, a plate
@@ -69,6 +73,7 @@ F_PLATE EQU 5
 F_CUTS  EQU 6                   ; in a picture's flags: it cuts
 ; the hooks' own time in units of 8 T
 OWN_PIECE EQU 55                ; a piece looked up and its time worked out
+OWN_COL EQU 44                  ; T at 3.5 MHz of the M1 count of a column, taken off the original's time
 OWN_SHOW EQU 167                ; a window: cleared, shown
 OWN_SYNC EQU 13                 ; a line taken over from the shown picture
 OWN_DRAW EQU 25                 ; a piece drawn ...
@@ -77,6 +82,25 @@ OWN_CUT EQU 18                  ; ... and one of a part that cuts
 OWN_WIPE EQU 3520
 OWN_OFF EQU 60
 OWN_FLASH EQU 260
+
+; R: the game takes its random numbers from it (card patch.preserve-r), so each hook returns with the R the replaced code leaves.
+; R is read once, behind the hook's DI; R at the end = what was read + these (bit 7 kept). The verify compares R at every return.
+R_PIECE EQU -23                 ; plus the plotter's own M1 cycles (v_m)
+R_MISS  EQU -22                 ; the plotter runs itself
+R_SHOW  EQU -5                  ; before the game's copy, and behind it
+R_OFF   EQU -24                 ; h_page and h_room
+R_SHELL EQU -6
+R_FLASH EQU -8
+R_CALM  EQU -5
+; A = R as read -> C = R to set: A + k in bits 6:0, bit 7 as read
+        MACRO RSET k
+        ld c,a
+        add a,k
+        xor c
+        and 0x7F
+        xor c
+        ld c,a
+        ENDM
 
         ORG ORGP
 ; ---------------------------------------------------------------- the game's piece plotter is called: HL = where the picture's address stands
@@ -87,25 +111,44 @@ h_part: ld a,1 << F_PART
 h_plate: ld a,1 << F_PLATE
         jr piece
 h_main: xor a
+        nop                     ; as many M1 cycles as the other three
 piece:  di
         ex af,af'
         call fast
         push af
+        ld a,r
+        ld (v_r),a
         ex af,af'
         call .do
         jr c,.miss
+        ld a,(v_m)
+        ld c,a
+        ld a,(v_r)
+        ld b,a
+        add a,c
+        add a,R_PIECE
+        xor b
+.neg_rpiece: and 0x7F
+        xor b
+        ld c,a
         nextreg 0x50,0xFF
         pop af
 .neg_speed: nextreg 0x07,a
+        ld a,c
+        ld r,a
         ei
         ret
 ; no picture: the game draws it as it always did
 .miss:  ld hl,v_miss
         inc (hl)
+        ld a,(v_r)
+.neg_rmiss: RSET R_MISS
         ld hl,(v_place)
         nextreg 0x50,0xFF
         pop af
         nextreg 0x07,a
+        ld a,c
+        ld r,a
         jp SITE_LOCAL_PLOT_ENTRY
 .do:    ld (v_mode),a
         ld (v_place),hl
@@ -253,7 +296,9 @@ shell:  push hl
 
 ; ---------------------------------------------------------------- time
 ; what the plotter takes for the picture at (v_place) -> v_debt
-owe:    ld hl,55
+owe:    ld a,9                  ; the plotter's header, its EI and RET
+        ld (v_m),a
+        ld hl,55
         ld (v_sum),hl
         ld hl,(v_place)
         ld a,(hl)
@@ -282,21 +327,27 @@ owe:    ld hl,55
         and 63
         add hl,a
         push hl                 ; the next column
+        ld a,29                 ; M1 of a column outside the window
+        ld (v_mx),a
         ld hl,210
         inc d
         dec d
-        jr nz,.add
+        jp nz,.add
         ld a,e
         cp 39
-        jr nc,.add
+        jp nc,.add
+        xor a
+        ld (v_mx),a
         ld a,b
         and 63
-        jr z,.end
+        jp z,.end
         ld d,a                  ; D = its lines
         ld hl,696
         bit 7,b
         jr z,.lit
         ld l,low (696 + 8)
+        ld a,1                  ; one M1 more for a picture that clears dots
+        ld (v_mx),a
 .lit:   ld a,(SITE_LOCAL_PIECE_LINES)
         ld b,a
         ld a,(SITE_LOCAL_PIECE_Y)
@@ -315,6 +366,9 @@ owe:    ld hl,55
         dec hl
         dec hl
         dec hl
+        ld a,(v_mx)             ; cut at the bottom: two M1 less
+.neg_rlow: add a,-2
+        ld (v_mx),a
         jr .rows
 .top:   add a,d
         jr nc,.none
@@ -327,7 +381,28 @@ owe:    ld hl,55
         ld c,71
 .t2:    ld a,c
         add hl,a
+        sub 60                  ; begins above the window: 14 M1 more, 12 when cut at the bottom too
+        ld c,a
+        ld a,(v_mx)
+        add a,c
+        ld (v_mx),a
 .rows:  ld a,e
+        add a,a
+        ld bc,COSTM
+        add bc,a
+        ld a,(bc)
+        push de
+        ld e,a
+        mul d,e
+        ld a,(v_mx)
+        add a,e
+        ld e,a
+        inc bc
+        ld a,(bc)
+        add a,e
+        ld (v_mx),a
+        pop de
+        ld a,e
         add a,a
         ld bc,COST
         add bc,a
@@ -340,17 +415,36 @@ owe:    ld hl,55
         add hl,a
         jr .add
 .none:  add hl,0x10000 - (696 - 436)    ; not-address: less than a drawn one
+        ld a,(v_mx)
+        add a,62
+        ld (v_mx),a
         jr .add
 .just:  add hl,0x10000 - (696 - 446)    ; not-address: less than a drawn one
-.add:   ld bc,(v_sum)
+        ld a,(v_mx)
+        add a,63
+        ld (v_mx),a
+.add:   ld a,(v_m)
+        ld c,a
+        ld a,(v_mx)
+        add a,c
+        ld (v_m),a
+        ld bc,(v_sum)
         add hl,bc
+        add hl,0x10000 - OWN_COL        ; not-address: this column's own time
         ld (v_sum),hl
         pop hl
         pop bc
         dec b
         jp nz,.col
         jr .sum
-.end:   ld hl,340               ; a column without lines ends the picture
+.end:   ld a,(v_m)
+.neg_rend: add a,48
+        bit 7,b                 ; a column that clears is told apart before the end is seen: one M1 more
+        jr z,.ends
+        inc a
+.ends:
+        ld (v_m),a
+        ld hl,340               ; a column without lines ends the picture
         ld bc,(v_sum)
         add hl,bc
         ld (v_sum),hl
@@ -373,6 +467,8 @@ spend:  ld hl,(v_debt)
 
 ; ---------------------------------------------------------------- the window is ready: the game copies it
 h_show: di
+        ld a,r
+        push af
         call fast
         push af
         push ix
@@ -398,9 +494,15 @@ h_show: di
         nop
         ld a,0
         jp c,.w
-.copy:  ei
+.copy:  pop af
+.neg_rcopy: RSET R_SHOW
+        ld a,c
+        ld r,a
+        ei
 .neg_copy: call SITE_LOCAL_COPY_ENTRY
         di
+        ld a,r
+        push af
         call fast
         push af
         ld a,(v_back)
@@ -416,14 +518,15 @@ h_show: di
         ld bc,HW_PORT_LAYER2
         ld a,2
         out (c),a
-        jr leave
-; the game's own paging and speed; interrupts on
-leave:  nextreg 0x50,0xFF
+        nextreg 0x50,0xFF
         pop af
         nextreg 0x07,a
+        pop af
+.neg_rshow: RSET R_SHOW
+        ld a,c
+        ld r,a
         ei
         ret
-
 compose: ld a,(SITE_LOCAL_WINDOW_CELL)
         add a,a
         add a,a
@@ -800,10 +903,16 @@ off:    push af
         push de
         push hl
         ld a,i                  ; interrupts on or off: read twice, as one that comes in the first read makes it say off
-        jp pe,.sure
+        jp pe,.on
         ld a,i
+        jp .sure
+.on:    nop                     ; three M1 cycles on either way
+        nop
+        nop
 .sure:  push af
         di
+        ld a,r
+        push af
         call fast
         push af
         xor a
@@ -827,17 +936,26 @@ off:    push af
         pop af
         nextreg 0x07,a
         pop af
-        jp po,.no
-        ei
-.no:    pop hl
+.neg_roff: RSET R_OFF
+        pop af
+        ld a,c
+        ld r,a
+        pop hl
         pop de
         pop bc
+        jp po,.no
         pop af
+        ei
+        ret
+.no:    pop af
+        nop
         ret
 
 ; ---------------------------------------------------------------- the body the player left behind is listed next
 h_shell: ld (SITE_LOCAL_RECORDFLAGS),a
         di
+        ld a,r
+        push af
         call fast
         push af
         ld hl,SITE_LOCAL_RECORD
@@ -848,12 +966,22 @@ h_shell: ld (SITE_LOCAL_RECORDFLAGS),a
         ld (de),a
         ld a,(SITE_LOCAL_WALK_PASSES)
 .neg_shell: ld (v_pass),a
-        jp leave
+        nextreg 0x50,0xFF
+        pop af
+        nextreg 0x07,a
+        pop af
+.neg_rshell: RSET R_SHELL
+        ld a,c
+        ld r,a
+        ei
+        ret
 
 ; ---------------------------------------------------------------- hit: every cell of the view in the ink of A, the figures too
 h_flash: push af
         ld e,a
         di
+        ld a,r
+        push af
         call fast
         push af
         ld a,(v_may)
@@ -891,16 +1019,26 @@ h_flash: push af
 .not:   nextreg 0x50,0xFF
         pop af
         nextreg 0x07,a
+        pop af
+.neg_rflash: RSET R_FLASH
+        ld a,c
+        ld r,a
         ei
         pop af
         jp SITE_LOCAL_VIEW_FILL
 h_calm: di
+        ld a,r
+        push af
         call fast
         push af
         call calm
         nextreg 0x50,0xFF
         pop af
         nextreg 0x07,a
+        pop af
+.neg_rcalm: RSET R_CALM
+        ld a,c
+        ld r,a
         ei
         jp SITE_LOCAL_ROOM_COLOURS
 calm:   xor a

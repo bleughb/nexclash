@@ -58,7 +58,7 @@
   },
   "sprites": {
    "file": "magnetron_sprites.nex",
-   "md5": "6d0d4a54c66e8432e081db6ffd0ce9a1"
+   "md5": "81346798fb957bba4c55049d1e5b87f1"
   }
  },
  "repro": [],
@@ -94,6 +94,13 @@
    "revision": 5,
    "target": "the time the hooks win is waited out before the copy",
    "phases": []
+  },
+  {
+   "application": "magnetron.preserve-r",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "every hook sets R before it returns; the plot hooks add the plotter's own M1 cycles, counted per column",
+   "phases": []
   }
  ],
  "feasibility": {
@@ -117,17 +124,17 @@
  "built_from": {
   "sources": "c96d2572c7459881",
   "outputs": {
-   "sprites": "6d0d4a54c66e8432e081db6ffd0ce9a1"
+   "sprites": "81346798fb957bba4c55049d1e5b87f1"
   }
  },
  "results": [
   {
    "application": "magnetron.figures",
    "check": "screen and Layer 2 against the model behind every window, registers and memory too",
-   "scope": "the recording's first 9,000 frames",
+   "scope": "the recording's first 4,000 frames, R compared at every hook's return",
    "evidence": "games/magnetron.md#results",
    "status": "pass",
-   "build": "6d0d4a54"
+   "build": "81346798"
   }
  ]
 }

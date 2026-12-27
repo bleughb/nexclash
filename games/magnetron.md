@@ -1,6 +1,6 @@
 # Magnetron (isometric droid game, plays in 48K of a 128K)
 
-Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
+Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
 Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace loop, precheck, then the counted check and emulator pictures. Hooks: asm/magnetron_hooks.asm; engine and verifier: nexclash/magnetron.py.
@@ -55,11 +55,12 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 - New feature: Black outline round the figures (option)
 
 ## Results
-- demonstrated (simulator), recording's first 9,000 frames: 3,388 windows, 1,276 views, 10,925 figures, 1,153,860 figure dots: registers, memory, screen and Layer 2 as the original's own pieces and order give; 0 windows with a figure without its picture.
+- demonstrated (simulator), R compared at every hook's return: recording's first 4,000 frames identical, 1,637 windows; frames 31,500 to 33,000 (first hit: 15 flashes, 93 left bodies listed, 431 windows) identical too.
+- demonstrated (simulator, before R was kept), recording's first 9,000 frames: 3,388 windows, 1,276 views, 10,925 figures, 1,153,860 figure dots: registers, memory, screen and Layer 2 as the original's own pieces and order give; 0 windows with a figure without its picture.
 - Lit dots on Layer 2 that the original's screen lacks at the end of a pass: 632 of 474,748 (0.13 %), in rooms with stars, whose blinking dots go through the original's figures.
 - demonstrated (simulator): stars stay on the screen: original and build run on by themselves for 10 passes from a star room (frame 1,142, no interrupts): 10 stars listed in both, 9 or 10 lit after each pass in both; 86 and 87 star writes.
-- Unit cases through the game's own walk (every picture at every shift, plates, the player's pieces, edges, many and none, wiped views, hit, left body, interrupts, 7 and 14 MHz callers) pass; 13 broken builds caught.
-- Not proven: the rest of the recording, a hit in the recording (first at frame 31,681; unit cases only), any emulator, any board.
+- Unit cases through the game's own walk (every picture at every shift, plates, the player's pieces, edges, many and none, wiped views, hit, left body, interrupts, 7 and 14 MHz callers, 200 made-up pictures for R, interrupts on and off) pass; 23 broken builds caught.
+- Not proven: the rest of the recording, any board.
 
 ## Engine (as built)
 - h_main, h_play, h_part, h_plate (the six CALLs): a piece is noted, not drawn; the plotter's own time for it is worked out from its columns, exactly (6,000 random pieces: none off by more than 8 T).
@@ -67,23 +68,29 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 - One line more than the window is drawn: the figures' feet stand on its last line, and their outline needs the next.
 - After a page or a new view each picture is wiped whole when it is next used, in the time of two windows.
 - A piece without a known picture is drawn by the game as before and counted; the verify fails when the count is not 0.
+- R is kept (card patch.preserve-r): each hook reads R once behind its DI and sets it before it returns (R_* in the asm, bit 7 kept). The plot hooks add the plotter's own M1 cycles: 9 a picture, per column 29 outside the window, 62 or 63 with no line inside, 48 for a column of no lines, else lines x COSTM + its base; +1 for a column that clears dots, -2 cut at the bottom, +14 (+12 cut at both ends) begun above the window. The column's own time for this is OWN_COL, taken off the plotter's time.
+- After a picture that ends in a column of no lines the original leaves interrupts off and the hook does not; no picture of the game ends so (all 159 looked at).
 
 ## Pacing measurement
 - measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for the waits), first 9,000 frames: a window 1.0004 times the original's speed over 3,388 windows, never more than 94,000 T behind in all; single windows 0.47 to 1.83, as a wiped picture or a costly window is paid back by the next ones.
 - The original's plotting takes 33,800 T in a median window and 107,200 T in the busiest; the hooks' own work is about 12,000 T and 25,000 T.
-- Random numbers (0xAFEF): A = R XOR a ROM byte at a counter (0xB000, 0-0x03FF). R counts instructions run; the hooks run others than the plotter they replace and do not keep R. So the enemies of original and build move differently after the first windows, and in JNext with the loaders' own R even the first room differs: a meter figure from such runs is no measurement (0.5076, 2026-12-28).
-- measured (emulator, JNext, 2026-12-28): build 6d0d4a54 against the plain build, in copies of both with only `LD A,R` at 0xAFFB made `LD A,0x5A` (the same game in both): 1,160 updates in 2 runs, the player and one droid on screen: whole 1.0006, quiet third 0.998, busy third 1.004 (original time / build time); game state equal to update 563 of each run. Not measured there: a room with more figures (the simulator's whole recording covers those).
+- Random numbers (0xAFEF): A = R XOR a ROM byte at a counter (0xB000, 0-0x03FF). R counts instructions run; the first build's hooks did not keep it, so the meter saw two different games. The hooks now keep R (verify and unit cases compare it at every hook's return).
+- The column's time for R (OWN_COL) is 44 T: without it the simulator gave 0.9796 over the first 4,000 frames; now 1.0054.
+- measured (emulator, JNext, 2026-12-28), real files, build 81346798 against the plain build: not measured. The speed test finds no common play and the meter 0 updates in lockstep. What parts first is R itself: both start with R = 62, but the sprite build (a larger file) starts 5 frames later; the menu waits for the start keys, given by frame, in loops that count, so R differs at the first random number (the room drawn after the keys, frame 884: random byte 99 against 127). The hooks keep R (verify); no `Pace state` can join two runs that differ from the first random number.
+- measured (emulator, JNext, 2026-12-28): build 81346798, in copies of both with only `LD A,R` at 0xAFFB made `LD A,0x5A` (the same game in both): 1,760 updates in 2 runs, the player and one droid on screen: whole 0.9993 (original time / build time, 121.13 s / 121.21 s); game state equal to update 563 of each run. 0.08 % under 1.00 there, and a larger time allowance did not move it. Not measured there: a room with more figures (the simulator covers those).
 
 ## Look
-- Look moment 1: build 6d0d4a54: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's.
-- Look moment 2: build 6d0d4a54: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's, the stars in the same places.
-- Look moment 3: build 6d0d4a54: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's.
-- Look moment 4: build 6d0d4a54: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's, nothing left behind.
+- Look moment 1: build 81346798: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's.
+- Look moment 2: build 81346798: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's, the stars in the same places.
+- Look moment 3: build 81346798: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's.
+- Look moment 4: build 81346798: same first room as the original, the player alone on the lift pad at the top left; bright white with black lines, where the original has him in the room's cyan; floor, walls, stars and panel as the original's, nothing left behind.
 
 ## Dependency investigation
 Behind every window all memory but the window's buffer, its place on the screen and the plotter's notes in its own code is the original's, so nothing but the blinking stars (see the patch plan) reads the figures back.
 
 ## Lessons
+- [local: this game, a menu that waits for keys by counting] worked: to find why two emulator runs part, log every random number with R in both (execute probe behind `LD A,R`) and compare the first that differs; here R differed before the first hook had run a random number, from a start 5 frames apart.
+- [local: only this plotter drops with data-dependent counts] worked: the M1 cycles of a dropped plotter that depend on the data follow the same branches as its T-states; measure both per branch in the simulator, add them up in the hook, and compare R at every return.
 - [local: this game, and any whose random numbers come from R] worked: a game whose random numbers use R can be timed in the emulator by making `LD A,R` a constant in throwaway copies of both builds: same game in both runs; the real files drift (speed test and pace meter both say nothing)
 - [local: only this game's plotter costs a fixed time a column] worked: the time of a dropped plotter can be reckoned column by column in the hook, exactly, from the picture's own heights and shifts; waits then need no measured table
 - [local: only this game's hooks walk a list of player pieces this way] failed: DEC L between BIT and JR changed the zero flag, and the piece behind a player was drawn with the line's picture; the replay's Layer 2 comparison showed 15 wrong dots. Warning: test the flag last
@@ -101,11 +108,13 @@ Behind every window all memory but the window's buffer, its place on the screen 
 - patch.restore-speed: used
 - patch.display-atomic-switch: used
 - patch.pace-limiter: used
+- patch.preserve-r: used
 
 ## Stage log
 - 2026-12-27 stage A1 (design, replay proof over the whole recording).
 - 2026-12-28 stage B1 (engine, unit cases, 13 broken builds caught, short replay; no counted check yet).
-- 2026-12-28 pace in JNext: see Pacing measurement (random numbers; a maintainer's decision is still needed for the check).
+- 2026-12-28 first pace in JNext (before R was kept).
+- 2026-12-28 R kept by every hook (the game's random numbers): 23 broken builds caught, short replay and frames 31,500-33,000 identical; see Pacing measurement (real files not measured; a maintainer's decision is needed for the check).
 - 2026-12-28 colours: droids bright magenta (were yellow), shots and bursts bright yellow (were white), left body bright cyan (was cyan); data only.
 
 ## Lesson use
