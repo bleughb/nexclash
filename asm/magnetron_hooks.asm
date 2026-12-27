@@ -836,7 +836,7 @@ off:    push af
         ret
 
 ; ---------------------------------------------------------------- the body the player left behind is listed next
-h_shell: ld (SITE_LOCAL_RECORD_FLAGS),a
+h_shell: ld (SITE_LOCAL_RECORDFLAGS),a
         di
         call fast
         push af

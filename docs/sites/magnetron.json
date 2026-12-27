@@ -270,7 +270,7 @@
    "note": "the record being made, 8 bytes"
   },
   {
-   "name": "local.record.flags",
+   "name": "local.recordflags",
    "kind": "value",
    "value": "0x9F6F",
    "note": "its flags; bit 7: the player"

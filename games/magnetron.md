@@ -23,11 +23,12 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 - Routine 0xB4D2: screen copier. Evidence: 0xB4FA LD (HL),E; the whole view: figures off first.
 - Routine 0xADC1: attribute writer. Evidence: 0xADCB LDIR; the flash when the player is hit (0xA3EA) and other pages.
 - Decision Layer 2, not sprites: up to 10 figures of up to four pieces cover each other in one depth order.
-- Default 1: every figure in its own colour, on Layer 2, in the game's order
+- Blitter evaluation: not used: ready coloured pictures go to Layer 2 by CPU (LDIRX); with that a window takes 1.0051 of the original's time over the whole recording (65,790 windows, single ones 0.38 to 2.21, made up by the next; simulator)
+- Default 1: met: every figure in its own colour, on Layer 2, in the game's order; whole recording (simulator, 200,080 frames): 214,322 figures in 65,790 windows, 0 windows with a figure without its picture
 - Default 2: met: nothing of the room is ever drawn over a figure; the room is one flat picture and the depth list holds figures only
 - Default 3: met: the original's order (each window compared)
 - Default 4: met: one fixed colour a kind; none is read from screen cells
-- Default 5: figures change at the moment the game's own copy of the window ends; a page of text (0xB129) and a new view (0xB4D2) take them off
+- Default 5: met: figures change when the game's own copy of the window ends; a page of text (0xB129) and a new view (0xB4D2) take them off; unit cases "view wiped" for both, planted fault "Layer 2 stays on under a page" (13 of 13 caught)
 - Player colour: bright white 0xFF for the player's lit dots, his cleared dots black: the original shows him in the room's ink; dark white is lost on the dithered white floors
 - Figure colours: droids bright magenta 0xE7, shots and bursts bright yellow 0xFC, the body he leaves behind bright cyan 0x1F (told from him by its own record, 0xBC8B), class plates white 0xB6. In 87 room states of the first 42,000 frames the lit dots are green 37 %, cyan 30 %, white 14 %, yellow 14 %, red 4 % (4 states), none bright, none magenta. Compared enlarged on real floors: yellow droids were lost on yellow, bright red ones are weaker on black and near the red rooms; white shots were lost on white; the cyan body was lost on a cyan wall
 - Figure outline: mask: 1 pixel, up / down / left / right, black; the player's wide cleared surround is trimmed; the line goes round the whole of a figure of several pieces, never between them
@@ -82,7 +83,7 @@ Behind every window all memory but the window's buffer, its place on the screen 
 
 ## Friction
 - reuse: [none: a new game with no engine]
-- retries: [none: no attempt was lost to the toolkit]
+- retries: [local: the Patch plan's form] A1 stopped once for the missing `- Clean scenery:` line
 - environment: [none: no workaround was needed]
 - hand-rolled: [local: the time fit and a side-by-side picture sheet; not kept]
 - scratch: [none: scratch scripts were dropped]
