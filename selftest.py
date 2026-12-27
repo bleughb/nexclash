@@ -1634,6 +1634,18 @@ def mkrecord_check(mkrecord):
             if rt.get('rom_paths_known') != [{'lo': 1}] or rt.get('zz_unknown') != {'kept': 1} or rt.get('order') != 7 \
                     or [t['id'] for t in rt['techniques']] != ['t.x', 't.pace'] or rt['outputs']['plain']['md5'] != 'a' * 32:
                 bad.append('mkrecord: a rerun dropped a field or entry the record held and the SPEC does not set: %s' % sorted(rt))
+            held['inputs'] = dict(held['inputs'], tapes=[{'set': 'old', 'files': []}])       # a tape the SPEC does not name stays
+            json.dump(held, open(rp, 'w'), indent=1)
+            with contextlib.redirect_stdout(io.StringIO()):
+                mkrecord.main([os.path.join(d, 'spec.json'), os.path.join(d, 'ref')], run=fake(ok))
+            kept = json.load(open(rp))['inputs'].get('tapes')
+            tape = os.path.join(d, 'side.tap')
+            open(tape, 'wb').write(b'tape')
+            made = mkrecord.stage_tapes(dict(spec, tapes=[{'set': 'new', 'files': [[tape, 'g.tap']]}]), os.path.join(d, 'ref'))
+            if kept != [{'set': 'old', 'files': []}] or made != [{'set': 'new', 'files': [
+                    {'name': 'g.tap', 'md5': hashlib.md5(b'tape').hexdigest(), 'path': 'g/g.tap'}]}]:
+                bad.append('mkrecord: tapes: %s kept, %s made' % (kept, made))
+            json.dump(held, open(rp, 'w'), indent=1)
             first = open(rp, 'rb').read()
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
