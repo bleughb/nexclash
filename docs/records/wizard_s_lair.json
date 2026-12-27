@@ -1,0 +1,116 @@
+{
+ "name": "wizard_s_lair",
+ "game": "Wizard's Lair (48K)",
+ "doc": "wizard_s_lair.md",
+ "engine": "wizard_s_lair",
+ "reference": "wizard_s_lair",
+ "inputs": {
+  "snapshot": {
+   "name": "wizard_s_lair.z80",
+   "md5": "167bc2f24face6b24b04435158b7e018",
+   "path": "wizard_s_lair/wizard_s_lair.z80",
+   "note": "the recording's own starting snapshot (bulk batch_005)"
+  },
+  "recordings": [
+   {
+    "name": "wizard_s_lair.rzx",
+    "md5": "f904c528d2732fb97bedcb29241b7650",
+    "path": "wizard_s_lair/wizard_s_lair.rzx",
+    "role": "verify: a machine play of the maze (70764 frames)",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "a scripted machine play of the maze, not a person"
+    }
+   }
+  ]
+ },
+ "modules": [
+  "wizard_s_lair"
+ ],
+ "own_modules": [
+  "wizard_s_lair"
+ ],
+ "data": [
+  "asm/wizard_s_lair_hooks.asm",
+  "docs/profiles/wizard_s_lair.json",
+  "docs/sites/wizard_s_lair.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "wizard_s_lair.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the replay with registers (R included) and every byte of 0x4000-0xFFFF at every hooked plotter call, slot reset and clear; the sprite layer against the slot-record model at every hook exit; visible colour cells; unit tests (all four clocks, fresh state, images rewritten in place, hides with figures shown) and 8 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "wizard_s_lair.nex",
+   "md5": "9e5cde2995d95a97b9a70b5f29ab9362"
+  },
+  "sprites": {
+   "file": "wizard_s_lair_sprites.nex",
+   "md5": "984cd98646c73645e62d078a112d1afb"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Wizard's Lair (48K)",
+  "engine_col": "wizard_s_lair (wizard_s_lair.md)",
+  "build": "wizard_s_lair_sprites.nex (the wizard, monsters and axe as solid outlined sprites over the unchanged screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:wizard_s_lair"
+ ],
+ "techniques": [
+  {
+   "application": "wizard_s_lair.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "six XOR figure slots shown as sprites after the plotter, the screen untouched",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/wizard_s_lair.md#b2-2026-12-22"
+   ],
+   "coverage": "the whole recording by hook time; simulator divergence and JNext with key 0 then Kempston right, pass 0xC73C",
+   "result": "see games/wizard_s_lair.md B2"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/wizard_s_lair.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every caller of the slot plotter, the slot reset and both clears",
+   "result": "the game reads the colour cells around a figure; the ULA stays byte for byte"
+  },
+  "decision": "sprites over the unchanged screen (XOR overlay), hooks after the plotter at 28 MHz",
+  "next_experiment": "hardware: the figures show solid, pace near 1.00"
+ },
+ "results": [
+  {
+   "application": "wizard_s_lair.figures",
+   "check": "registers and memory at every hooked plotter call; the sprite layer against the slot records at every hook exit",
+   "scope": "the first 8000 frames of the recording (machine-played); the whole recording is owed with the stamp",
+   "evidence": "games/wizard_s_lair.md#2026-12-27-build-margin-outline-parts-as-data",
+   "status": "pass",
+   "build": "984cd986"
+  }
+ ]
+}
