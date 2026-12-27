@@ -6522,6 +6522,46 @@
     }
    ]
   },
+  "ee5dbe762779c1ee0e9923d7bddc8620": {
+   "game": "Jason's Gem (48K)",
+   "doc": "jasons_gem.md",
+   "nex": {
+    "plain": "ca7b36aa5c32e498f340b6fc77034aa6",
+    "sprites": "b23128d8bd3458cf75a1fa4b3662bd74",
+    "nooutline": "e49a78179c97c34ac4fef37c55fc6fa0",
+    "seethrough": "b99a4671816a921d8f2114fb9d9fe6f4"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "jasons_gem",
+     "game": "Jason's Gem (48K)",
+     "doc": "jasons_gem.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ca7b36aa5c32e498f340b6fc77034aa6",
+      "sprites": "b23128d8bd3458cf75a1fa4b3662bd74",
+      "nooutline": "e49a78179c97c34ac4fef37c55fc6fa0",
+      "seethrough": "b99a4671816a921d8f2114fb9d9fe6f4"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "a4963e747af1145fe0f2710da592abc6": {
    "game": "Jet Set Willy",
    "doc": "jet_set_willy.md",
@@ -11792,6 +11832,42 @@
      "mark": "bronze",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "8a87ff9640a4af9a666d53ab354f6747": {
+   "game": "The Sentinel (48K)",
+   "doc": "the_sentinel.md",
+   "nex": {
+    "plain": "f8aad438c88a943ad87bdcc47c4b0e32",
+    "sprites": "cf71ddea86c7e47e57f5a482cf88a697"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9881 of the original's speed",
+    "pace": 0.9881,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "the_sentinel",
+     "game": "The Sentinel (48K)",
+     "doc": "the_sentinel.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f8aad438c88a943ad87bdcc47c4b0e32",
+      "sprites": "cf71ddea86c7e47e57f5a482cf88a697"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9881 of the original's speed",
+      "pace": 0.9881,
+      "date": "2026-12-28"
      }
     }
    ]
