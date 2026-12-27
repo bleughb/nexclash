@@ -94,7 +94,7 @@
   "decision": "the draw is left out, the fighters are ready-made pictures",
   "next_experiment": "hardware: a bout in each scene"
  },
- "plain_rom": "sinclair",
+ "plain_rom": "sinclair", "start_pc": "0xC101",
  "built_from": {
   "sources": "3244f6348d1a34de",
   "outputs": {
