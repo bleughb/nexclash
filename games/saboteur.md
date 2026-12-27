@@ -3,6 +3,8 @@
 ## Next session
 Stage: B2 rebuilt on 2026-12-27 to the painting contract (no counted check used). Inputs: saboteur.z80 (md5 6008d76f92a0b16d682ad1076fdf8050), saboteur.rzx (md5 8b9a55a53e0245b96705c4bd17451aab, 44,396 frames, a whole mission), aim.rzx (machine). Start with: the whole verify, looppace, precheck --verify, emulator pictures, then the B2 check.
 
+Techniques: none (A1: no eligible card; the compositor leaves the figure layers out)
+
 ## Snapshot and start (0b)
 48K, PC 982 (ROM beeper wait, loader snapshot, BASIC running), IM 1, DI, SP 25167, border 1, RAMTOP 25200; BASIC USR target 63975 (0xF9E7). The snapshot stands inside the ROM's BEEPER, which NextZXOS's own ROM continues elsewhere: every build brings Sinclair's ROM (record: plain_rom).
 
@@ -83,7 +85,7 @@ Stage: B2 rebuilt on 2026-12-27 to the painting contract (no counted check used)
 - [card lesson.grid-blocks-no-plot-hooks] worked: the survey called 0xB148 a buffer copier; dis showed a cell compositor over five 510-byte layer maps and `scan --writers` on 0x6590-0x7183 found the figure writers (0xB914, 0xA738, 0x9D4A) in under 20 calls.
 - [none: nothing new worked beyond the runner's standard path] worked: none
 - [local: replaced by the double half of 64 patterns] failed: B1 first hook wrote each sprite's pattern then its attributes; hooklib.NextModel counts "upload into a shown pattern" per 256-byte slot, so the second 4-bit half of a slot whose first half was just shown was flagged (all 25 unit cases). Fixed: every pattern of the update first, then all attributes in one run (also lesson.back-buffer-copy-and-sprite-commit-timing). Cost 1 run; warning sign: 4-bit patterns share a slot two by two.
-- [local: sites table rule for live data maps] failed: map and flag sites as kind data with a 00 mask fail `selftest --rules` (4 compared bytes a site); fixed as kind value, each proven by a code site that loads it (local.compose.maps, local.compose.map3, local.mirror.swap2/3). Cost 1 rules run.
+- [local: sites table rule for live data maps] failed: map and flag sites as kind data with a 00 mask fail the rules check (4 compared bytes a site); fixed as kind value, each proven by a code site that loads it (local.compose.maps, local.compose.map3, local.mirror.swap2/3). Cost 1 rules run.
 - [local: sjasmplus scope trap for negative labels] failed: neg_* labels inside routines ended the local-label scope (ENGINE_TEMPLATES 7); renamed the locals after them to global names. Cost 1 assemble.
 - [card lesson.grid-blocks-no-plot-hooks] worked: B1 hooks no plotter; sprites are looked up from the three figure maps after the compositor, verified against the original run with those maps emptied (registers, memory, sprites) at 339 calls of 2,000 frames, 7 of 7 negative controls caught.
 
