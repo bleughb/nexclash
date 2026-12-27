@@ -112,6 +112,8 @@ Stage: B1: engine, unit cases, broken builds done; the free pre-check stops at l
 - Pace pass: 0x835E
 - Standing answers used: defaults of 2026-12-19
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-27, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 2 of 9 figure(s), never read at any moment (first frame 781 (build frame 792) at (232, 0)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 481, (88, 110): look there); f not judged: 2 figure(s) only crossed cells whose ink is their colour (first at frame 776 (232, -1)): one read from the cell would look the same; h not judged: the gaps of 5 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 781 (build frame 792) at (192, 72)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-27, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## New features
 - New feature: Every creature and thing in a colour of its own
