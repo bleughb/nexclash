@@ -499,7 +499,7 @@ def back_flag(v, k):
 
 def front_codes(v):
     """-> (kind entry, dots mask of its cells in the foreground map, look) or None"""
-    room = int(v[S('local.room')]) | int(v[S('local.room') + 1]) << 8
+    room = int(v[S('local.this_room')]) | int(v[S('local.this_room') + 1]) << 8
     glider, bike = front_kinds()
     k = glider if room == S('local.room.glider') else bike if 0 <= room - S('local.room.bikes') < 8 else None         # not-address: eight rooms
     if k is None:
@@ -1199,7 +1199,7 @@ def unit_tests(patch, states, enough=None):
                 for i, a in enumerate(at):
                     for col in (12, -3, 26):
                         m = bytearray(open_)
-                        _word(m, S('local.room'), S('local.room.glider') if kind == 'glider' else S('local.room.bikes') + i)
+                        _word(m, S('local.this_room'), S('local.room.glider') if kind == 'glider' else S('local.room.bikes') + i)
                         for j, code in enumerate(mem[a:a + cols * rows]):
                             x = col + j % cols
                             if code != NONE and 0 <= x < COLS and not (i and x > 20 and j < cols):

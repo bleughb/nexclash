@@ -110,7 +110,7 @@ pixels) placed on the cell grid, never at pixel positions.
 
 ## Friction
 - reuse: [none: nothing reusable seen]
-- retries: [none: no attempts lost]
+- retries: [local: start keys that stopped at the briefing] the first start keys did not reach play, one more key found by a replay; no attempt lost
 - environment: [none: survey and aim run slow when many games share the machine; the first check hit its 540 s limit twice (exit 124, no attempt counted)]
 - hand-rolled: [none: notes filled by hand as the stage says]
 - scratch: [none: no scratch scripts kept]

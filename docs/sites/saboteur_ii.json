@@ -40,7 +40,7 @@
   {"name": "local.player.place", "kind": "value", "value": "0x96D5", "note": "her first cell in the map"},
   {"name": "local.player.column", "kind": "value", "value": "0x96D3", "note": "her column, then her row (both may be off the map: signed)"},
   {"name": "local.things", "kind": "value", "value": "0x919F", "note": "six things of 7 bytes: code (0 none), row, column, place (2), ways it goes; from the third on bats"},
-  {"name": "local.room", "kind": "value", "value": "0x772E", "note": "pointer to the room's own description"},
+  {"name": "local.this_room", "kind": "value", "value": "0x772E", "note": "pointer to the room's own description"},
   {"name": "local.room.glider", "kind": "value", "value": "0xCDC2", "note": "the first room's: the glider crosses it"},
   {"name": "local.room.bikes", "kind": "value", "value": "0xD111", "note": "the last eight rooms', a byte apart: the motorbike's"},
   {"name": "local.pics.rolls", "addr": "0xA807", "kind": "data", "bytes": "ffffffffffffffceffffffffffcfd0d1ffffffd6d7d8d9ffffffffffffffffffffffffffffffffffffff", "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "note": "her pictures, 6 x 7 cell codes each, several of them one over the other: this one crawls"},

@@ -309,7 +309,7 @@ h_before: R_IN
 take_out: xor a
         ld (v_front),a
         ld (v_fronts),a
-        ld hl,(SITE_LOCAL_ROOM)
+        ld hl,(SITE_LOCAL_THIS_ROOM)
         ld ix,front_glider
         ld de,-SITE_LOCAL_ROOM_GLIDER
         add hl,de
