@@ -29,6 +29,7 @@ STATE = 6 * PAGE                                        # not-address: slot 6, w
 SCREEN_END = hwaddr.ATTR + 0x300                        # not-address: end of the screen memory
 XOR, BOB, PUT, DIE = S('local.xor.body'), S('local.bob.body'), S('local.bob.putback'), S('local.bob.dying')
 CLR, SCR, BLD, PLOT = S('screen.clear'), S('local.screen.scroll'), S('local.build.draw.call'), S('plotter.entry')
+PASS, PASS_TO = S('local.pass'), S('local.pass.target')
 AT, GR, DATA, BACK = S('local.plot.at'), S('local.plot.graphic'), S('local.plot.data'), S('local.plot.back')
 WID, ROWS, TABLE, DISPATCH = S('local.plot.width'), S('local.plot.rows'), S('local.plot.table'), S('local.plot.dispatch')
 TAIL = S('local.tail.free')
@@ -37,7 +38,9 @@ HIGH_SCORES = 0xC000                                    # not-address: callers u
 HOOKS = {XOR: ('local.xor.body', 'e_xor', 4, 'XOR draws'), BOB: ('local.bob.body', 'e_bob', 4, 'Bob draws'),
          PUT: ('local.bob.putback', 'e_put', 3, 'put-backs'), DIE: ('local.bob.dying', 'e_die', 4, 'teleport dots'),
          CLR: ('screen.clear', 'e_clr', 3, 'screen clears'), SCR: ('local.screen.scroll', 'e_scr', 5, 'scrolls'),
-         BLD: ('local.build.draw.call', 'e_build', 3, 'build draws')}
+         BLD: ('local.build.draw.call', 'e_build', 3, 'build draws'),
+         PASS: ('local.pass', 'e_pass', 3, 'passes')}
+NLIVE = 40                                              # not-address: the asm's places
 SWAPS = (('local.bob.composite', 1, 0xBE), ('local.bob.composite', 5, 0xBE), ('local.attr.store', 0, 0xBE))     # not-address: CP opcodes
 INTERIORS = {a + k: a for a, h in HOOKS.items() for k in range(1, h[2])}
 CMP = hooklib.CMP_R                                     # R included: the game draws its chances from it
@@ -168,8 +171,8 @@ class Art:
         left = set(cmap or {}) - used
         if left:
             raise ValueError('no such place in a picture: %s' % (sorted(left)[:3],))
-        if len(self.tiles) > 124:                       # not-address: four stay for the cut Bob (the asm's CROP)
-            raise ValueError('%d patterns, 124 places' % len(self.tiles))
+        if len(self.tiles) > 120:                       # not-address: eight stay for the cut Bob (the asm's CROP, CROP2)
+            raise ValueError('%d patterns, 120 places' % len(self.tiles))
 
 
 def palette():
@@ -212,7 +215,7 @@ class Patch:
         self.sites = []
         for a, (site, sym, n, _name) in HOOKS.items():
             if a not in unhook:
-                new = (b'\xcd' if a == BLD else b'\xc3') + y[sym].to_bytes(2, 'little')
+                new = (b'\xcd' if a in (BLD, PASS) else b'\xc3') + y[sym].to_bytes(2, 'little')
                 self.sites.append((a, T.expected(site)[:n], new.ljust(n, b'\0')))
         self.sites += [(S(n) + k, T.expected(n)[k:k + 1], bytes((v,))) for n, k, v in SWAPS if (n, k) not in unhook]
         self.extra_banks, self.pages, self.art = {}, {}, None
@@ -324,10 +327,13 @@ class Figures:
 
     def __init__(self):
         self.on, self.bob, self.rise = collections.OrderedDict(), None, 0
+        self.ix = {}                    # key -> the game's IX at the draw: the figure's record
+        self.gone, self.bobgone = [], None      # wiped and still allowed on show: [ix, row, key, picture, pass marks], [(key, picture), marks]
 
     def copy(self):
         f = Figures()
-        f.on, f.bob, f.rise = collections.OrderedDict(self.on), self.bob, self.rise
+        f.on, f.bob, f.rise, f.ix = collections.OrderedDict(self.on), self.bob, self.rise, dict(self.ix)
+        f.gone, f.bobgone = [list(q) for q in self.gone], self.bobgone and list(self.bobgone)
         return f
 
     def picture(self, v, g, kind):
@@ -349,26 +355,54 @@ class Figures:
         x, y = place(at, shift)
         return (g, at, shift, first, h), (x - 1, y - 1 - first, self.looks[key], ROWS_OF.index(ROW_KIND.get(kind, kind)))
 
-    def plot(self, v, kind, g):
-        """An XOR draw: in, or out when it stands there already."""
+    def plot(self, v, kind, g, ix=0):
+        """An XOR draw: a wipe when it stands there already (the picture may stay until drawn again, two pass marks at most), else
+        a draw: it takes over from a wiped figure of the same record and colour row."""
         key, pic = self.picture(v, g, kind)
         if kind == 'bob':
-            was, self.bob = self.bob, None
-            if not was or was[0] != key:
-                self.bob = (key, pic)
+            if self.bob and self.bob[0] == key:
+                self.wipe_bob()
+            else:
+                self.bob, self.bobgone = (key, pic), None
             return
+        single = kind in ('cage', 'cannon')
         if key in self.on:
-            del self.on[key]
-        else:
-            for k in [k for k in self.on if kind in ('cage', 'cannon') and k[0] == g]:
+            self.gone.append([self.ix.pop(key, ix), pic[3], key, self.on.pop(key), 0])
+            return
+        if single:
+            for k in [k for k in self.on if k[0] == g]:
                 del self.on[k]
-            self.on[key] = pic
+            self.gone = [q for q in self.gone if q[2][0] != g]
+        else:
+            listed = [q for q in self.gone if q[2][0] not in (CAGE, CANNON)]
+            old = next((q for q in listed if q[:2] == [ix, pic[3]]), None)
+            if old is None and listed and len(listed) + sum(k[0] not in (CAGE, CANNON) for k in self.on) >= NLIVE:
+                old = listed[0]
+            if old is not None:
+                self.gone = [q for q in self.gone if q is not old]
+        self.on[key], self.ix[key] = pic, ix
+
+    def wipe_bob(self):
+        if self.bob:
+            self.bobgone, self.bob = [self.bob, 0], None
+
+    def drop_bob(self):
+        self.bob = self.bobgone = None
+
+    def mark(self):
+        """A pass begins: what was wiped a whole pass ago and not drawn again is gone."""
+        for q in self.gone:
+            q[4] += 1
+        self.gone = [q for q in self.gone if q[4] < 2]
+        if self.bobgone:
+            self.bobgone = [self.bobgone[0], self.bobgone[1] + 1] if self.bobgone[1] < 1 else None
 
     def scroll(self):
         self.rise = max(self.rise - 1, 0)
 
     def _all(self):
-        return list(self.on.items()) + ([self.bob] if self.bob else [])
+        front = self.bob or (self.bobgone and self.bobgone[0])
+        return [(q[2], q[3]) for q in self.gone] + list(self.on.items()) + ([front] if front else [])
 
     def clear(self, level):
         """A level is built in black below the screen's edge and rises into view, a character row a scroll."""
@@ -387,8 +421,9 @@ class Figures:
             box, up = img[ys, xs], p > 0
             two[ys, xs] |= up & (box > 0)
             box[up] = 16 * row + p[up]
-        if self.bob:
-            x, y, p, _r = self.bob[1]
+        front = self.bob or (self.bobgone and self.bobgone[0])
+        if front:
+            x, y, p, _r = front[1]
             two[y + 32 + 8 * self.rise:, x + 32:][:p.shape[0], :p.shape[1]][(p > 0)[:max(0, 256 - y - 8 * self.rise)]] = False  # he is in front of all
         return img, two
 
@@ -513,6 +548,8 @@ class Checker:
         stop = pc + n
         g, kind = self.figure(pc, mem)
         ret = mem[sp] | mem[sp + 1] << 8
+        if pc == PASS:                          # the replaced CALL, to its routine
+            stop, sp = PASS_TO, sp - 2
         if pc in (XOR, BOB):                    # with the draw body, to the caller's return
             stop, sp = ret, sp + 2
             if pc == XOR and ret >= HIGH_SCORES:
@@ -574,13 +611,17 @@ class Checker:
         if (want != b[scr]).any():
             self.fail('%s: the screen' % name, (int((want != b[scr]).sum()),))
         if pc == XOR and kind:
-            self.fig.plot(mem, kind, g)
+            self.fig.plot(mem, kind, g, R[8] << 8 | R[9])                  # not-address: IX
+        elif pc == PASS:
+            self.fig.mark()
         elif pc == BLD and g == CANNON:
             self.fig.plot(bytes(a[:]), 'cannon', g)
         elif pc == BOB:
-            self.fig.bob = self.fig.picture(mem, g, 'bob')
-        elif pc in (PUT, DIE):
-            self.fig.bob = None
+            self.fig.bob, self.fig.bobgone = self.fig.picture(mem, g, 'bob'), None
+        elif pc == PUT:
+            self.fig.wipe_bob()
+        elif pc == DIE:
+            self.fig.drop_bob()
         elif pc == CLR:
             outer = mem[R[RSP] + 2 & 0xFFFF] | mem[R[RSP] + 3 & 0xFFFF] << 8
             self.fig.clear(ret == S('local.build.clear.call') + 3 and outer == S('local.level.rise.call') + 3)
@@ -778,6 +819,37 @@ def unit_tests(patch, states, enough=None):
         _word(m, DISPATCH + 1, S('local.over.body'))
         m[S('local.plot.x')] = 9 * 8 + shift
         cases.append([(BLD, R, bytes(m)), x(CANNON, 9, 80, shift)])
+    Rp = list(Rx)
+    Rp[RPC] = PASS
+    P = (PASS, Rp, base)                        # a pass mark
+
+    def rec(step, ix):                          # the same draw from another figure's record
+        pc, R, mem = step
+        R = list(R)
+        R[8], R[9] = ix >> 8, ix & 255          # not-address: IXh, IXl
+        return pc, R, mem
+    R1, R2, R3 = 0xF916, 0xF920, 0xFB00          # not-address: made-up figure records (IX)
+    one, other = rec(x(30, 4, 60, 2), R1), rec(x(33, 12, 90, 4), R2)
+    moved = rec(x(30, 5, 60, 0), R1)
+    lift, lift2 = x(116, 9, 100, 2), x(116, 9, 104, 2)
+    cage, cage2 = x(CAGE, 9, 60, 2), x(CAGE, 9, 62, 2)
+    cannon = x(CANNON, 15, 60, 2)
+    man = (BOB,) + _plotted(bob[2], bob[1], 3, 20, 60, 1, BOB)[::-1]
+    Ru = list(Rx)
+    Ru[RPC] = PUT
+    put = (PUT, Ru, base)
+    cases += [[one, other, one, P, P, P],                   # killed: wiped and never drawn again
+              [one, one, P, moved, P, P, P],                # wiped late, drawn early in the next pass
+              [one, other, one, moved, other, rec(x(33, 13, 90, 0), R2), P, P],
+              [one, one, one, one, one, P, P],              # wiped and drawn twice in a pass
+              [one, other, one, rec(x(30, 20, 120, 0), R3), P, P],         # another figure's draw between
+              [lift, lift, P, lift2, lift2, P, P],
+              [cage, cage, P, cage2, cage2, P, P, P], [cage, cage, cage, P, P],
+              [cannon, cannon, P, P, P], [cannon, cannon, cannon, P, P],
+              [man, put, P, P, P], [man, put, P, man, P, P],
+              [x(0, 9, 70, 3), x(0, 9, 70, 3), P, x(0, 9, 70, 3, first=4), P, P, P]]
+    fill = [x(28 + i % 6, 2 + 5 * (i % 5), 16 + 16 * (i // 5), i % 8) for i in range(40)]
+    cases.append(fill + [fill[3], x(30, 27, 100, 1), P, P])     # a full list: the wiped figure's place is taken
     for steps in cases:
         if full():
             break
@@ -791,7 +863,7 @@ NEGATIVES = (('R not put back', dict(poke={'neg_r': b'\0\0'})),
              ('28 MHz left on', dict(poke={'neg_spd': NOP3})),
              ('a figure still XORed onto the screen', dict(poke={'neg_bare': b'\xae'})),
              ('Bob still drawn on the screen', dict(unhook=(('local.bob.composite', 5),))),
-             ('a figure never found again in the list', dict(poke={'neg_find': b'\0\0'})),
+             ('a figure never found again in the list', dict(poke={'neg_find': NOP3})),
              ('digits and prizes taken for figures', dict(poke={'neg_none': b'\0\0'})),
              ('eight lines too high', dict(poke={'neg_y': b'\0\0\0'})),
              ('sprites never switched on', dict(poke={'neg_show': b'\xe6\x3f'})),
@@ -801,7 +873,9 @@ NEGATIVES = (('R not put back', dict(poke={'neg_r': b'\0\0'})),
              ('the cannon of the level build left out', dict(poke={'neg_can': b'\xb7\xc9\0'})),
              ('sprites stay at a screen clear', dict(poke={'neg_clr': b'\xc9'})),
              ('figures do not rise with a new level', dict(poke={'neg_scr': b'\xd6\0'})),
-             ('a level with no scroll-in left below the screen', dict(poke={'neg_att': b'\x18'})))
+             ('a level with no scroll-in left below the screen', dict(poke={'neg_att': b'\x18'})),
+             ('a killed figure that stays on the screen', dict(poke={'neg_stay': b'\xfe\xff'})),
+             ('figures hidden at the wipe, as before', dict(poke={'neg_old': b'\0\0'})))
 
 
 def applied(patch, z80):

@@ -18,7 +18,9 @@ CAGESPR EQU 100                 ; not-address: the hoist cage's sprites
 CANSPR  EQU 104                 ; not-address: the cannon's sprites
 BOBSPR  EQU 124                 ; not-address: Bob's sprites, in front of all
 CROP    EQU 124                 ; not-address: the four patterns of a cut Bob
+CROP2   EQU 120                 ; not-address: and four more: written while the first four are on show, and the other way
 CANNON  EQU 115                 ; not-address: the cannon's graphic number
+CAGE    EQU 63                  ; not-address: the cage's
 ST      EQU 6*0x2000            ; not-address: slot 6's first byte
 LIBAT   EQU 7*0x2000            ; not-address: slot 7's first byte
 V_PG    EQU ST+0                ; not-address: the game's page of slot 6
@@ -40,7 +42,14 @@ V_HI    EQU ST+19               ; not-address: cut Bob: the line after his last
 V_BOB   EQU ST+20               ; not-address: the XORed Bob: on, address 2, graphic, shift, first line, lines
 V_CAGE  EQU ST+27               ; not-address: the cage: on, address 2, shift
 V_CAN   EQU ST+31               ; not-address: the cannon: the same
-V_LAST  EQU ST+35               ; not-address: end of the bytes a screen clear empties (from V_BOB)
+V_BPEND EQU ST+35               ; not-address: Bob wiped and still on show: the pass marks seen since, plus 1
+V_LAST  EQU ST+36               ; not-address: end of the bytes a screen clear empties (from V_BOB)
+V_CROP  EQU ST+36               ; not-address: the cut Bob's patterns in use
+KP      EQU ST+0x40             ; not-address: 40: a listed figure wiped and still on show: the pass marks seen since, plus 1
+KIXL    EQU ST+0x68             ; not-address: 40: the game's IX at its draw (the figure's record): low
+KIXH    EQU ST+0x90             ; not-address: 40: high
+KROW    EQU ST+0xB8             ; not-address: 40: its palette row
+IXG     EQU STK-6               ; not-address: the game's IX on the hooks' stack (ENTER's third push)
 KL      EQU ST+0x100            ; not-address: the list: address low; + 0x40 high (0: free), + 0x80 graphic, + 0xC0 shift
 SHH     EQU ST+0x200            ; not-address: 128: the fifth byte of each sprite on show (0: off)
 SHY     EQU ST+0x280            ; not-address: 128: its y, low byte
@@ -56,6 +65,7 @@ PCODE   EQU ST+0xC00            ; not-address: the page's code
 
 ; R: the entry reads R at a fixed count of fetches from the site, the exit sets it: the original's at the resume point.
 D_ALL   EQU (0-46-9)&0x7F       ; not-address: R delta of every hook
+D_PASS  EQU (0-46-8)&0x7F       ; not-address: the pass hook: no JP back, the CALL's routine is jumped to
 D_XOR   EQU (0-46-10)&0x7F      ; not-address: the same where one more jump chooses the body
 D_BACK  EQU (0-34-9)&0x7F       ; not-address: R delta of xr_back
 D_BLD   EQU 0x7F-4              ; not-address: R delta of e_build
@@ -103,8 +113,8 @@ D_BLD   EQU 0x7F-4              ; not-address: R delta of e_build
         ld (V_RB),a
         ENDM
 ; LEAVE: every register back, the game's SP and page, R as rset left it, the caller's speed last.
-        MACRO LEAVE
-        ld a,D_ALL
+        MACRO LEAVE delta
+        ld a,delta
         call rset
         exx
         pop bc
@@ -253,34 +263,41 @@ neg_spd:
         pop af
         ret
 
+; ---- local.pass: CALL the main loop's first routine -> CALL e_pass: once a pass, what was wiped a whole pass ago and not drawn
+; again leaves the screen (a figure wiped and drawn again keeps its sprite until the draw moves it: no flicker).
+e_pass: ENTER
+        call pass_w
+        LEAVE D_PASS
+        jp SITE_LOCAL_PASS_TARGET
+
 ; ---- local.bob.body: LD IY,(back) -> JP e_bob / NOP; its own store leaves the scenery (local.bob.composite) ---------------
 e_bob:  ENTER
         call bob_w
-        LEAVE
+        LEAVE D_ALL
         ld iy,(SITE_LOCAL_PLOT_BACK)
         jp SITE_LOCAL_BOB_BODY+4
 
 ; ---- local.bob.putback: LD HL,(save) -> JP e_put; local.bob.dying: LD IX,(mask) -> JP e_die / NOP -------------------------
 e_put:  ENTER
         call hide_w
-        LEAVE
+        LEAVE D_ALL
         ld hl,(SITE_LOCAL_PLOT_SAVE)
         jp SITE_LOCAL_BOB_PUTBACK+3
 e_die:  ENTER
-        call hide_w
-        LEAVE
+        call drop_w
+        LEAVE D_ALL
         ld ix,(SITE_LOCAL_PLOT_MASK)
         jp SITE_LOCAL_BOB_DYING+4
 
 ; ---- screen.clear: LD HL,screen -> JP e_clr; local.screen.scroll: LD A,8 / LD (lines),A -> JP e_scr / NOP / NOP -----------
 e_clr:  ENTER
         call clr_w
-        LEAVE
+        LEAVE D_ALL
         ld hl,HW_SCREEN
         jp SITE_SCREEN_CLEAR+3
 e_scr:  ENTER
         call scr_w
-        LEAVE
+        LEAVE D_ALL
         ld a,8
         ld (SITE_LOCAL_SCROLL_LINES),a
         jp SITE_LOCAL_SCREEN_SCROLL+5
@@ -307,7 +324,7 @@ e_build:
         ld (SITE_LOCAL_PLOT_DISPATCH+1),hl
         ENTER
         call can_w
-        LEAVE
+        LEAVE D_ALL
         ret
 rom_end:
 
@@ -416,10 +433,11 @@ xor_go: ld a,(ix+0)
         jr z,single
         jp x_bob
 
-; single: one figure of its kind (HL its state, C its first sprite): the same place again: off, else on there
+; single: one figure of its kind (HL its state, C its first sprite): the same place again: wiped, it stays on show; else
+; on there. State: 0 off, 1 on, 2 up: wiped, and the pass marks seen since.
 single: ld a,(hl)
-        or a
-        jr z,sg_on
+        dec a
+        jr nz,sg_on
         push hl
         inc hl
         ld de,(SITE_LOCAL_PLOT_AT)
@@ -435,9 +453,9 @@ single: ld a,(hl)
         cp (hl)
         jr nz,sg_mv
         pop hl
-        ld (hl),0
-        ld a,c
-        jp hidef
+        ld (hl),2
+        or a
+        ret
 sg_mv:  pop hl
 sg_on:  ld (hl),1
         inc hl
@@ -451,7 +469,8 @@ sg_on:  ld (hl),1
         ld a,c
         jp show
 
-; x_list: mutants and lifts. Carry: no place left.
+; x_list: mutants and lifts. A draw at the place of a listed figure wipes it (it stays on show); any other draw takes over the
+; sprites of a wiped figure with the same record (IX) and palette row, else a free place. Carry: no place left.
 x_list: ld hl,KL
         ld bc,NLIVE
 xl_s:   ld a,(SITE_LOCAL_PLOT_AT)
@@ -463,45 +482,134 @@ xl_s:   ld a,(SITE_LOCAL_PLOT_AT)
         ld a,l
         pop hl
 neg_find:
-        jr z,xl_off
+        jp z,xl_off
         ld a,b
         or c
         jr nz,xl_s
-xl_add: xor a
+xl_add: ld de,(IXG)
+        ld c,(ix+2)
+        ld hl,KP
+        ld b,NLIVE
+xa_s:   ld a,(hl)
+        or a
+        jr z,xa_n
+        push hl
+        ld a,l
+        add a,KIXL-KP
+        ld l,a
+        ld a,(hl)
+        cp e
+        jr nz,xa_no
+        ld a,l
+        add a,NLIVE
+        ld l,a
+        ld a,(hl)
+        cp d
+        jr nz,xa_no
+        ld a,l
+        add a,NLIVE
+        ld l,a
+        ld a,(hl)
+        cp c
+        jr nz,xa_no
+        pop hl
+        ld a,l
+        sub low KP
+        jr xa_use
+xa_no:  pop hl
+xa_n:   inc l
+        djnz xa_s
+        xor a                   ; none: a free place
         ld hl,KL+0x40
         ld bc,NLIVE
         cpir
-        scf
-        jr nz,xl_full
+        jr nz,xa_old
         dec l
+        ld a,l
+        and 0x3F
+        jr xa_use
+xa_old: ld hl,KP                ; none free: any wiped figure's
+        ld b,NLIVE
+xa_o:   ld a,(hl)
+        or a
+        jr nz,xa_ev
+        inc l
+        djnz xa_o
+        ld hl,V_OVF
+        inc (hl)
+        scf
+        ret
+xa_ev:  ld a,l
+        sub low KP
+xa_use: ld c,a                  ; C = the place
+        ld l,a
+        ld h,high KL
         ld de,(SITE_LOCAL_PLOT_AT)
+        ld (hl),e
+        set 6,l
         ld (hl),d
         res 6,l
-        ld (hl),e
         set 7,l
         ld a,(SITE_LOCAL_PLOT_GRAPHIC)
         ld (hl),a
         set 6,l
         ld a,(V_S)
         ld (hl),a
-        ld a,l
-        and 0x3F
-        add a,a
-        jp show
-xl_full:
-        ld hl,V_OVF
-        inc (hl)
-        scf
-        ret
-xl_off: and 0x3F                ; A = the entry's low byte
+        ld h,high KP
+        ld a,c
+        add a,low KP
         ld l,a
-        ld h,high KL
-        set 6,l
         ld (hl),0
+        add a,KIXL-KP
+        ld l,a
+        ld de,(IXG)
+        ld (hl),e
+        add a,NLIVE
+        ld l,a
+        ld (hl),d
+        add a,NLIVE
+        ld l,a
+        ld a,(ix+2)
+        ld (hl),a
+        ld a,c
         add a,a
-        jp hidef
-; xl_cmp: Z: entry HL holds the plot's high byte, graphic and shift
-xl_cmp: set 6,l
+        push af
+        call show
+        pop af                  ; a picture of one sprite in the place of one of two: the second off
+        inc a
+        ld c,a
+        ld a,(ix+4)
+        dec a
+        jr nz,xa_e
+        ld a,(ix+5)
+        dec a
+        jr nz,xa_e
+        ld a,c
+        ld b,1
+        jp hide
+xa_e:   or a
+        ret
+xl_off: and 0x3F                ; A = the entry's low byte: wiped, on show until drawn again or a pass has gone
+        ld e,a
+        add a,low KP
+        ld l,a
+        ld h,high KP
+        ld (hl),1
+neg_old:
+        jr xw_e
+        ld a,e
+        jp xl_drop
+xw_e:   or a
+        ret
+; xl_cmp: Z: entry HL (L = its place) is on screen (not wiped) and holds the plot's high byte, graphic and shift
+xl_cmp: ld a,l
+        add a,low KP
+        ld e,a
+        ld d,high KP
+        ld a,(de)
+        or a
+        ret nz
+        set 6,l
         ld a,(SITE_LOCAL_PLOT_AT+1)
         cp (hl)
         ret nz
@@ -514,6 +622,76 @@ xl_cmp: set 6,l
         ld a,(V_S)
         cp (hl)
         ret
+; xl_drop: place A free, its two sprites off. Carry clear.
+xl_drop:
+        ld c,a
+        ld l,a
+        ld h,high KL
+        set 6,l
+        ld (hl),0
+        add a,low KP
+        ld l,a
+        ld h,high KP
+        ld (hl),0
+        ld a,c
+        add a,a
+        ld b,2
+        jp hide
+
+; pass_main: once a pass. A listed figure or Bob goes at the second mark after its wipe, so one wiped late in a pass and drawn
+; early in the next keeps its sprite; the cage and the cannon the same.
+pass_main:
+        ld hl,KP
+        ld b,NLIVE
+pm_l:   ld a,(hl)
+        or a
+        jr z,pm_n
+        inc a
+        ld (hl),a
+neg_stay:
+        cp 3
+        jr c,pm_n
+        push hl
+        push bc
+        ld a,l
+        sub low KP
+        call xl_drop
+        pop bc
+        pop hl
+pm_n:   inc l
+        djnz pm_l
+        ld hl,V_CAGE
+        ld de,PICT+8*CAGE
+        ld c,CAGESPR
+        call pm_one
+        ld hl,V_CAN
+        ld de,PICT+8*CANNON
+        ld c,CANSPR
+        call pm_one
+        ld hl,V_BPEND
+        ld a,(hl)
+        or a
+        ret z
+        inc a
+        ld (hl),a
+        cp 3
+        ret c
+        ld (hl),0
+        ld a,BOBSPR
+        ld b,4
+        jp hide
+pm_one: ld a,(hl)
+        cp 2
+        ret c
+        inc a
+        ld (hl),a
+        cp 4
+        ret c
+        ld (hl),0
+        push de
+        pop ix
+        ld a,c
+        jp hidef
 
 ; x_bob: Bob XORed whole or cut (he sinks into a pipe, rises from the cannon). His lines from the data pointer.
 x_bob:  ld l,(ix+6)
@@ -557,12 +735,40 @@ x_bob:  ld l,(ix+6)
         ld a,(hl)
         cp c
         jr nz,xb_on
-bobhide:
+bobhide:                        ; wiped: he stays on show until drawn again, or a pass has gone
 neg_bob:
         xor a
         ld (V_BOB),a
+        ld a,(V_BPEND)
+        or a
+        ret nz
+        inc a
+        ld (V_BPEND),a
+        ret
+bobdrop:                        ; off at once (he turns into the teleport's or the death's dots)
+        xor a
+        ld (V_BOB),a
+        ld (V_BPEND),a
         ld a,BOBSPR
         ld b,4
+        jp hide
+; bobshow: Bob's picture IX on, the sprites of a wider one before it off
+bobshow:
+        ld a,BOBSPR
+        call show
+        xor a
+        ld (V_BPEND),a
+        ld b,(ix+5)
+bs_n:   add a,(ix+4)
+        djnz bs_n
+        cp 4
+        ret nc                  ; (carry clear: A is 4 or more)
+        ld c,a
+        ld a,4
+        sub c
+        ld b,a
+        ld a,c
+        add a,BOBSPR
         jp hide
 xb_on:  ld hl,V_BOB
         ld (hl),1
@@ -588,8 +794,7 @@ xb_on:  ld hl,V_BOB
         jr nz,cut
         ld a,c
         cp 24                   ; not-address: all his lines
-        ld a,BOBSPR
-        jp z,show
+        jp z,bobshow
 ; cut: his four patterns again with the lines outside [B, B + C) empty
 cut:    ld a,b
         inc a                   ; the margin's line
@@ -611,8 +816,14 @@ cut:    ld a,b
         ld a,h
         or high LIBAT
         ld h,a
+        ld a,(V_CROP)           ; the four patterns not on show
+        cp CROP
+        ld a,CROP
+        jr nz,ct_p
+        ld a,CROP2
+ct_p:   ld (V_CROP),a
+        rrca                    ; the port takes the 8-bit pattern's number: half
         ld bc,HW_PORT_SPRITE_SLOT
-        ld a,CROP/2
         out (c),a
         ld c,0x5B               ; not-address: the pattern port
         ld e,0                  ; E = the line, D = tiles done
@@ -652,9 +863,9 @@ ct_d:   ld a,d
         pop bc
         ld a,(ix+1)
         push af
-        ld (ix+1),CROP
-        ld a,BOBSPR
-        call show
+        ld a,(V_CROP)
+        ld (ix+1),a
+        call bobshow
         pop af
         ld (ix+1),a
         or a
@@ -753,8 +964,7 @@ bob_main:
         call place
         xor a
         ld (V_BOB),a
-        ld a,BOBSPR
-        jp show
+        jp bobshow
 
 can_main:
         call pict
@@ -772,6 +982,11 @@ forget: ld hl,KL+0x40           ; no figure listed any more
 fg_l:   ld (hl),a
         inc l
         djnz fg_l
+        ld hl,KP
+        ld b,NLIVE
+fg_p:   ld (hl),a
+        inc l
+        djnz fg_p
         ld hl,V_BOB
         ld b,V_LAST-V_BOB
 fg_v:   ld (hl),a
@@ -921,6 +1136,12 @@ dw_e:   ld a,UNMEAS
         jp sel7
 hide_w: call hlib_debt_open
         call bobhide
+        jr dw_e
+drop_w: call hlib_debt_open
+        call bobdrop
+        jr dw_e
+pass_w: call hlib_debt_open
+        call pass_main
         jr dw_e
 clr_w:  call hlib_debt_open
         call clr_main
