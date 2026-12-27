@@ -585,6 +585,45 @@ def _replay_route(rec, d, lines, rz):
     return paths, None, 0
 
 
+def extra_tails(rec, d, out, lines, used=None):
+    """The recordings a stamp does not replay (verify.human_rzx, --human alone does): each build's start-up tail against the whole of them, a
+    matter of seconds. A plain build has no verifier: its tail is what can be wrong in it (Magicland Dizzy's lay on code the player's
+    recording runs at frame 509, and every check agreed). -> failures"""
+    import glob
+    from nexclash import nextboot
+    bad = 0
+    for r in rec['verify'].get('human_rzx', []):
+        path = os.path.join(d, r)
+        if not os.path.isfile(path):
+            lines.append('NOTE %s: %s not held: no build\'s start-up tail was looked at in it' % (rec['name'], r))
+            continue
+        for nex in sorted(glob.glob(os.path.join(out, '*.nex'))):
+            try:
+                why = (used or nextboot.tail_used)(nex, path)
+            except (ValueError, RuntimeError, KeyError) as e:
+                lines.append('NOTE %s: %s not looked at in %s: %s' % (rec['name'], os.path.basename(nex), r, str(e)[:120]))
+                continue
+            if why:
+                bad += 1
+                lines.append('FAIL %s %s in %s: %s' % (rec['name'], os.path.basename(nex), r, why))
+    return bad
+
+
+def extra_tails_check():
+    """extra_tails() on made-up files: a tail the extra recording uses fails, a free one and one not held do not. -> failures"""
+    import tempfile
+    bad = []
+    with tempfile.TemporaryDirectory() as t:
+        for n in ('a.nex', 'b.rzx'):
+            open(os.path.join(t, n), 'wb').close()
+        for held, why, want, word in (('b.rzx', 'the tail is used', 1, 'FAIL'), ('b.rzx', None, 0, ''), ('c.rzx', 'the tail is used', 0, 'not held')):
+            lines = []
+            got = extra_tails({'name': 'g', 'verify': {'human_rzx': [held]}}, t, t, lines, lambda nex, rzx, why=why: why)
+            if got != want or word not in ' '.join(lines):
+                bad.append('extra recordings, the tail: %s %s' % (got, lines))
+    return bad
+
+
 def reverify(rec, d, lines, human=False, replay=None):
     """The record's verify recipe: full analysis + differential verification (+ repro builds verified
     from the same recording). Also checks the build decisions it derives equal the stored ones. replay: these
@@ -627,6 +666,8 @@ def reverify(rec, d, lines, human=False, replay=None):
     bad += _verify_report(_report(out, name), rec['name'], lines, rec)
     bad += _checks_status(out, name, rec['name'], lines, bool(rz), rec)
     bad += _visible_gate(rec, out, name, lines)
+    if not human:
+        bad += extra_tails(rec, d, out, lines)
     if expect is not None and not QUICK:        # the finish proof's run: as strong as when it was made
         from nexclash import finproof, runchecks
         fpb = finproof.compare(expect, runchecks.read(out, name), _report(out, name))
@@ -1010,8 +1051,8 @@ def visible_gate_check():
     """The visible-colour-cells gate at the stamp boundary (no game data): missing report, zero cells, figure cells,
     an original with none and no reason -> no verified stamp; a valid report -> stamp; below the cut-off, unaffected.
     -> failures"""
-    from nexclash import lookcheck, runchecks, spritecheck, visiblecheck
-    bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + lookcheck.selfcheck()
+    from nexclash import lookcheck, runchecks, setupcheck, spritecheck, visiblecheck
+    bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + setupcheck.selfcheck() + lookcheck.selfcheck() + extra_tails_check()
     with tempfile.TemporaryDirectory() as d:
         for label, args, want in (('missing', None, True), ('zero cells', ('m', 0, 0, 4), True),
                                   ('figure cells', ('m', 768, 2, 4), True), ('original 0, no reason', ('m', 768, 0, 0), True),
