@@ -1,0 +1,133 @@
+{
+ "name": "operation_wolf",
+ "game": "Operation Wolf (128K)",
+ "doc": "operation_wolf.md",
+ "engine": "operation_wolf",
+ "reference": "operation_wolf",
+ "inputs": {
+  "snapshot": {
+   "name": "operation_wolf.z80",
+   "md5": "1656c0c38cd836021ca35b96806e6097",
+   "path": "operation_wolf/operation_wolf.z80",
+   "note": "the recording's own start state, proved to hold the released game"
+  },
+  "recordings": [
+   {
+    "name": "operation_wolf.rzx",
+    "md5": "11dcdef677ebdaeb6b4744b228388044",
+    "path": "operation_wolf/operation_wolf.rzx",
+    "role": "verify: one play from the menu to the ending (35396 frames, six scenes)"
+   }
+  ]
+ },
+ "modules": [
+  "operation_wolf"
+ ],
+ "own_modules": [
+  "operation_wolf"
+ ],
+ "data": [
+  "asm/operation_wolf_hooks.asm",
+  "docs/profiles/operation_wolf.json",
+  "docs/sites/operation_wolf.json",
+  "docs/profiles/operation_wolf_colours.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "operation_wolf.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: the replay with registers and memory at every hooked place, screen and Layer 2 against a model of the original's own drawing order after every picture; unit cases through the game's own code; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "operation_wolf.nex",
+   "md5": "680ca40bd823ef78bb07c6e233295b2e"
+  },
+  "sprites": {
+   "file": "operation_wolf_sprites.nex",
+   "md5": "ac145e3f23c4eb9d45a44a49f688dd3a"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Operation Wolf (128K)",
+  "engine_col": "operation_wolf (operation_wolf.md)",
+  "build": "operation_wolf_sprites.nex (figures and gun sight on Layer 2 over the landscape without them)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:operation_wolf"
+ ],
+ "techniques": [
+  {
+   "application": "operation_wolf.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "two Layer 2 pictures change places right behind the game's own copy",
+   "phases": []
+  },
+  {
+   "application": "operation_wolf.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "hooks run at 28 MHz and give the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "operation_wolf.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time the hooks win is waited out before the game goes on",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/operation_wolf.md#pacing-measurement"
+   ],
+   "coverage": "every pass and copy of the replay, build against original",
+   "result": "see Pacing measurement"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/operation_wolf.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording with every figure left out; every hooked place compared",
+   "result": "the game never reads its picture back"
+  },
+  "decision": "figures on Layer 2 over the landscape without them, in the game's own drawing order",
+  "next_experiment": "hardware: the figures show solid, each kind in its own colour, at the original speed"
+ },
+ "built_from": {
+  "sources": "725362bee1eace0d",
+  "outputs": {
+   "sprites": "ac145e3f23c4eb9d45a44a49f688dd3a"
+  }
+ },
+ "results": [
+  {
+   "application": "operation_wolf.figures",
+   "check": "screen and Layer 2 against the model after every picture, registers and memory at every hooked place",
+   "scope": "the recording",
+   "evidence": "games/operation_wolf.md#results",
+   "status": "pass",
+   "build": "ac145e3f"
+  }
+ ]
+}
