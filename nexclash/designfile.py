@@ -95,6 +95,7 @@ class Figure:
         self.name, self.kind, self.colour = q['name'], q['kind'], colour(q['colour'])
         self.w, self.h, self.planes, self.by = int(q['width']), int(q['lines']), list(q['planes']), q.get('by', 'block')
         self.order, self.mirror, self.bank = q.get('order', 'down'), bool(q.get('mirror')), q.get('bank')
+        self.mirrored = bool(q.get('mirrored'))           # the game turns the picture left to right in its own memory
         self.mask, self.mask_at = q.get('mask', 'scenery'), num(q['mask_at']) if 'mask_at' in q else None
         if set(self.planes) - {'ink', 'mask', 'dark'} or not {'ink', 'dark'} & set(self.planes) or self.by not in ('block', 'row', 'byte') \
                 or self.order not in ('down', 'up', 'columns', 'cells') or self.mask not in ('scenery', 'body'):

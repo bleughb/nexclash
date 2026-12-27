@@ -32,13 +32,14 @@ in a bank `"bank4:0xC000-0xC0FF"`. A value that depends on the moment is an expr
 A figure entry: `name`, `kind`, `picture` (address, list of them, or `{"first": , "step": , "count": }`), `width` in bytes, `lines`, `planes`, `colour`
 (`"bright cyan"`: the one fixed colour of the kind). `planes` lists what the bytes hold: `ink` (1 = lit), `dark` (1 = black),
 `mask`. Optional: `by`: `block` (plane after plane, the default), `row`, `byte` (planes take turns); `order`: `down`, `up`, `columns`, `cells`;
-`mask`: `scenery` (a 1 keeps the scenery, the default) or `body` (a 1 is figure); `mask_at` (one mask for all); `mirror`; `bank`; `names`.
+`mask`: `scenery` (a 1 keeps the scenery, the default) or `body` (a 1 is figure); `mask_at` (one mask for all); `mirror`; `mirrored`: true when the
+game turns the picture left to right in its own memory (`constant` then wants every draw to be as loaded or the exact mirror); `bank`; `names`.
 
 | Optional | For the step |
 |---|---|
 | `recordings` (more of them, beside the design), `keys` (`["O P", "SPACE"]`), `in_play` (expression, true in play), `timer` (frames without a key) | keys, find |
 | `unused_behind` `{"0x8123": "a f de"}`: registers and flags the hook may destroy, by the address after it | exits |
-| `picture_memory`, `constant` (ranges that must never change) | constant |
+| `picture_memory` (watched in place of the pictures), `constant` (ranges that must never change) | constant |
 | `not_pictures` (addresses looked at and found to be none) | neighbours |
 | `edges` `{"area": [first dot, end], "handled": {"x248": "why it is right"}, "never": {"left": "why it cannot occur"}}`; sides: `x248`, `over`, `left`, `hidden`. A `never` side seen in the recording is a FAULT | edges |
 | `sprites`, only for a design without a sprite set for each figure: `{"grid": [12, 10]}` (all figures composed into these 16 x 16 squares) or `{"layer2": "why no sprites"}`; taken as declared | paint |
