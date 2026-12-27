@@ -18,7 +18,8 @@ An engine declares, and needs no other code for it:
       or, sprites that lie on no grid: ('at', [(x, y, pattern number), ...]), dots from the figure's corner
 Patterns a hook makes while the game runs (no figure in the .nex to read): RECOLOUR['roles'] = dict(made='why', body=1, inside=2,
 outline=3), and dress_figures(nex, rules) -> .nex bytes instead of paint_figures: the engine's own way to the same rules, as data
-(its palettes, its outline flags); its figures' names come from RECOLOUR['roles']['kinds'].
+(its palettes, its outline flags); its figures' names come from RECOLOUR['roles']['kinds']. Such an engine that draws on Layer 2 adds
+entries = {kind: (its palette entries)}, all of each kind: the look then tells two kinds that touch apart (tools/bulkmode.py).
 Patterns shared by pictures must be shared WITH their outline drawn (or their margin): two pictures that need different pixels
 in one pattern are refused by name.
 option() makes the NXC option from it (nexclash/figoutline), called for every such engine behind its auto (buildcore).
@@ -45,6 +46,10 @@ def problems(r):
         return ["RECOLOUR['roles'] needs banks (or made), body, inside, outline"]
     if 'made' in r and (r.get('banks') or len(str(r['made']).split()) < 3 or not r.get('kinds')):
         return ['figure patterns made at run time need a reason of three words or more, the kinds, and no banks']
+    if 'entries' in r:
+        had = [e for es in r['entries'].values() for e in es]
+        if not r.get('kinds') or set(r['entries']) != set(r['kinds']) or len(set(had)) != len(had) or not all(type(e) is int and 0 <= e < 256 for e in had):
+            return ['entries: every kind of `kinds` needs palette entries 0-255 that no other kind has']
     v = [r[p] for p in PARTS]
     for k, n in (r.get('insides') or {}).items():
         if type(n) is not int or not 1 <= n <= 15 or n in (r['body'], r['outline']):
@@ -368,6 +373,9 @@ def selfcheck():
     want(problems(m) == [] and check(nex(px), types.SimpleNamespace(RECOLOUR={'roles': m}, dress_figures=own))[0] == [], 'patterns made at run time refused')
     want(check(nex(px), types.SimpleNamespace(RECOLOUR={'roles': m}, dress_figures=lambda n, u: own(n, u, ('body', 'outline'))))[0] != [], 'a part that cannot be painted passed')
     want(problems(dict(m, made='yes')) != [] and problems(dict(m, banks=(1,))) != [], 'patterns made at run time with no reason passed')
+    two = dict(m, kinds=('a', 'b'))
+    want(problems(dict(two, entries={'a': (1, 2), 'b': (3,)})) == [] and all(problems(dict(two, entries=e)) for e in ({'a': (1,)}, {'a': (1,), 'b': (1,)}, {'a': (1,), 'b': (256,)})),
+         'entries that miss a kind, name one twice or are none')
     # through recolour: the section beside the entries, taken off again by a map without it
     mod.recolour = lambda n, cmap: (ring, {'keys': sorted(cmap)})
     out, info = rc.repaint(mod, plain, {'k': [1, 0, [0] * 8], SECTION: {'*': {'outline': 0}}})

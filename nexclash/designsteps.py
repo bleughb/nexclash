@@ -243,19 +243,46 @@ def step_rom(d, plant):
         len(bad), len(out))) + short(bad or out, 14)))
 
 
+def turning(d):
+    """The pictures called "mirrored" at every draw of theirs: the dots of the start of the recording or their exact left-right mirror
+    -> (uses as loaded, uses turned, [what else])"""
+    c_, count, wrong = d.conf, collections.Counter(), {}
+    for r in d.recs:
+        m0, first = sim.openstart(r), {}
+
+        def hit(n, m, r=r, m0=m0, first=first):
+            for q in c_.draw_at.get(m.reg('pc'), ()):
+                a = q.picture(m) if q.when(m) else None
+                f = c_.by_picture.get(a)
+                if f is None or not f.mirrored:
+                    continue
+                if a not in first:
+                    first[a] = np.stack(f.decode(f.view(m0), a)).astype(np.uint8)
+                now = np.stack(f.decode(f.view(m), a)).astype(np.uint8)
+                how = 'same' if np.array_equal(now, first[a]) else 'turned' if np.array_equal(now, first[a][:, :, ::-1]) else 'other'
+                count[how] += 1
+                if how == 'other':
+                    wrong.setdefault(a, 'picture %04X drawn at frame %d of %s is neither as loaded nor its mirror' % (a, n, os.path.basename(r)))
+        e = sim.walk(r, sorted(c_.draw_at), hit)[2]
+        if e:
+            wrong[r] = '%s not replayed to its end: %s' % (os.path.basename(r), e)
+    return count['same'], count['turned'], list(wrong.values())
+
+
 def step_constant(d, plant):
     """Picture memory, the bytes under the hooks and the tables of `constant` never change their value; grouped by who writes."""
-    c_, watched = d.conf, []
+    c_, watched, turned = d.conf, [], ()
     for g in c_.PICTURE_MEMORY:
         lo, hi, p = spans(g)
         watched.append((p, hi - lo + 1, lo, g))
     if not watched:
-        watched = [(place(b, a), w * h * n, a, 'picture %04X' % a) for b, a, w, h, n in listed(d)]
-    pictures = bool(watched)
+        turned = {a for f in getattr(c_, 'figures', ()) if f.mirrored for a in f.at}
+        watched = [(place(b, a), w * h * n, a, 'picture %04X' % a) for b, a, w, h, n in listed(d) if a not in turned]
+    pictures = bool(watched or turned)
     for g in ['0x%04X-0x%04X' % (a, a + 2) for a in c_.HOOKS] + c_.CONSTANT:
         lo, hi, p = spans(g)
         watched.append((p, hi - lo + 1, lo, 'site/table ' + g))
-    if not watched:
+    if not watched and not turned:
         return cannot(d, 'constant', 'the design has no picture_memory, figures, hooks or constant')
     changes, writer = np.zeros(sim.SIZE, np.int64), {}
     for r in d.recs:
@@ -275,11 +302,19 @@ def step_constant(d, plant):
     bad = ['written from %s: %d byte(s), e.g. %04X in %s' % (hx(w), len(v), *min(v.values())) for w, v in sorted(by.items(), key=lambda q: len(q[1]))]
     if plant:
         return planted(d, 'constant', bad, '; '.join(bad))
+    if turned:
+        uses, turns, wrong = turning(d)
+        bad += wrong
+        note = '; %d pictures the game turns in place: %d uses as loaded, %d turned' % (len(turned), uses, turns)
+        if not wrong and not turns:
+            return cannot(d, 'constant', 'no picture called "mirrored" was drawn turned in the recording')
+    else:
+        note = ''
     d.detail('constant', *bad)
     if not bad and not pictures:
         return cannot(d, 'constant', 'only the hook sites watched (%d ranges, unchanged): no picture_memory or figures' % len(watched))
     return d.say(not bad, 'constant', '%d ranges, %d bytes, %d recording(s)' % (len(watched), sum(q[1] for q in watched), len(d.recs))
-                 + (': ' + short(bad, 6) if bad else ': no byte changes its value'))
+                 + (': ' + short(bad, 6) if bad else ': no byte changes its value') + note)
 
 
 # --- the lists of the design ----------------------------------------------------------------------------------------------------------
