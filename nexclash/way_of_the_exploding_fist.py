@@ -791,6 +791,8 @@ class Checker:
 
     def clear(self, mem, R):
         """A new scene: the hook in place of LD HL,0x5800."""
+        if self.collect and self.sprites and not any(s[0] == 'scene' for s in self.states):
+            self.states.append(('scene', bytes(mem), R, R[24] + 3, bytes(self.page), self.sprites))
         self.truth, self.shown = None, {}
         o, sim, nx, _t0, _t1 = self.run_pass(mem, R, R[24] + 3)
         self.same(o, sim, R, 'scene')
@@ -798,8 +800,6 @@ class Checker:
         if nx.visible():
             self.fail('sprites left when the scene is cleared', (len(nx.visible()),))
         self.page, self.sprites = bytearray(sim.memory[PAGE:RAM]), (bytearray(nx.pattern), [list(a) for a in nx.attrs])
-        if self.collect and not any(s[0] == 'scene' for s in self.states):
-            self.states.append(('scene', bytes(mem), R, R[24] + 3, bytes(self.page), self.sprites))
 
 
 SHOWN = frozenset(row_at(y) - RAM + i for y in range(TOP, 192) for i in range(32))        # the screen's rows checked dot for dot

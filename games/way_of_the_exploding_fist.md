@@ -1,0 +1,90 @@
+# way_of_the_exploding_fist (48K, Melbourne House martial arts fighting game, 1985)
+
+## Next session
+Stage: engine rebuilt on 2026-12-27 to the painting contract (one counted B2 check was used by the first design). Inputs: Way of the Exploding Fist, The (1985)(Melbourne House).tzx md5 2ada8e0d, way_of_the_exploding_fist.rzx (61,349 frames, a person's play). Start with: the whole verify, looppace, precheck --verify, emulator pictures, then the counted check.
+
+Techniques: none (cards used: see Technique use)
+
+## Snapshot and start (0b)
+48K, PC 0x8973 (RAM), IM 1, DI, SP 0x5BE3 (printer buffer), border 5; BASIC REM line with USR targets 0x5AFF and 0x8800. Plain-.nex boot: simulated boot OK (tail 0x5B00, converter default); SP in the printer buffer so the 0x5B00 strategy is unavailable.
+- The start state stands inside fighter 1's draw (0x8973): the sprite build goes back to the start of that pass (0xC101, which works everything out again) and takes the two fighters off the start picture (rows 72-135 from the clean scenery at 0x8000, the floor below empty).
+
+## Suitability and coverage (stage 0)
+- Moving figures: likely (pixel memory redrawn through 94% of the analysed seconds). GATE: OK, every CALL site to the top plot routines in code that ran was reached.
+- Machine-played calls: 0 (the recording is a person's play; GATE OK, no open call)
+- Decision: suitable
+
+## Observations (basis; scope: this recording)
+- observed: 0xC3E4 writes 97% of the pixel bytes, 100% of them by block copy (back buffer to screen); no interrupt was accepted in 15001 frames (game runs with interrupts off, no frame sync, so hook time changes game speed); clash NONE (0.1% of frames, worst 184 cells).
+- observed (pixel and colour writes, 3,300 frames): apart from the copier only the scene set-up (0x5F22-0x6029: two clears, the scenery, its colours) and the text printers (0x924B, 0x92DA: rows 0-41) write the screen. The judge sits in the scenery: he is never drawn again, so he is no moving figure and stays the scenery's, his colours his own cells'.
+- observed: the game's picture table (0xC440) holds 59 pictures, all of a fighter (53-56: standing, no headband); the recording shows 57 of them for fighter 1 and 54 for fighter 2. No bull and no other moving thing is among them, and no other code draws one.
+- unknown: whether a code path outside the recording draws something else: the draw's two callers and the copier's three are the only ones in the code.
+
+## Build (rebuilt 2026-12-27)
+- The first design (sprites cut at run time from two more runs of the game's draw at 28 MHz) was given up: nothing in the .nex to paint, the space between the legs filled with the figure's paper, the fighters still on the screen memory under their sprites, a pace that hung on a factor measured at run time.
+- Now: the CALLs of the draw 0xC34F (0xC1C8 fighter 1, 0xC1F2 fighter 2) go to a hook that lists his sprites and leaves the draw out; the game's window fill 0xC234 and copier 0xC3E4 then put the bare scenery on the screen. After each copy (0xC0FD, 0xC14E, 0xC19E) the sprites change in one run of 160 bytes. 0x5F22 (LD HL,0x5800 of the scene's clearing) hides them.
+- A picture: parts, steps across (28 = 56 dots), rows; a part = x, y (255: on the ground, row 178), bytes, bytes a row, rows of ONE span each: left edge through table 0xB500, right edge through 0xB600, bytes between them whole. So the game wipes everything between a row's first and last dot. Looking left: table 0xB700; the sprites' own mirror does it. Fighter 2's cloth: tables 0xB800 / 0xB900 by odd and even row leave dots out.
+- Made at build time: 59 pictures for each fighter, 13 tiles at most, 482 in all, 64K a fighter, in banks 14-21; the tables (lists, time, R) in page 25; hooks and state in page 24 at slot 1 (0x2000-0x29FF; the ROM's own bytes above, which the game reads as tables: 0x3100-0x33FF, 0x3900-0x3AFF).
+- What is body: ink and what it encloses. The ground shadow is told by its hatch (two of three dots, one to the left a row down) and is no wall for the ground: the space between the legs over it is open. Three pictures needed a place named by hand (1 and 19: the belt's open end, 42: a foot whose edges are the hatch).
+- What is in front: the game's flag 0xC427 (0: fighter 1 is drawn last); the last one takes the higher sprite numbers. A shadow on the ground lies behind its own fighter.
+- Tiles go to the half of his patterns that is not on show, only when his picture changes. At most 21 sprites in 1,000 frames, 26 possible.
+- R: the game reads it (0x9CA8, 0xA3FF, 0x97D2). The table holds the draw's own count for each picture, fighter, side and shift; the rows' part (one instruction for each set bit in the draw's multiplication 0xC319) is added. Checked at every pass.
+- Only the draw used, so not kept: the window 0xF730, the plotter's 0x8AE9-0x8B1E, 0xC407-0xC408, 0xC40B-0xC40E, 0xC412-0xC419, the bytes under the stack, the other register set (each other user loads it first: 0x5FCB, 0x9D69, 0x9D7F).
+
+## Look
+- Player colour: game ink 0, bright 0: black: his cloth and lines are the ink of the ground he stands on, black in all three scenes; skin and belt had the ground's yellow for want of a colour of their own: bright white
+- Figure colours: fixed: fighter 1 black, fighter 2 black with red dots where the original's cloth pattern leaves dots out, so the pattern that tells them apart stays and is a colour; skin and belts bright white, shadows black
+- Figure outline: shape: 1 pixel, dark white, above, below, left and right of the body: he is mainly black, jumps in front of dark bushes, and the two often overlap. NXC option `No figure outlines`, off
+- See-through effect: no: every row is wiped between its first and last dot; solid here inside the drawing, open gaps show the scenery
+- Attribute squares: none: the fighters never coloured a cell, and the cells' colours no longer reach them
+- Paint names: player, opponent, a palette row each: body 1, inside 2, outline 3, shadow 4, cloth dots 5 (fighter 2), entries 6-15 free (10). Pixels: KIND:picture[g]:x,y; the turned picture follows
+- Visible colour cells: method: each cell a fighter stands in (from the game's own draw): 1,000 frames: 12,167 checked, build 0, original 12,167
+- New feature: Fighters in fixed colours, no colour clash
+
+## Pace
+- Pace start: 5-9:O
+- Pace keys: O,P,M
+- Pace pass: 0xC007
+- No frame sync, no interrupts: the game's speed is its code's time. The draw takes 50 to 959 lines (mean 423) by picture, side and shift: measured from the game's routine at build time (profile `draw`: `measure()`), waited out on the video line, less what the copy's hook used. 1,000 frames: 1.003 of the original's time, the worst pass 1.010.
+
+## Patch plan (STANDARD 4-5)
+- Routine 0xC3E4: screen copier. Evidence: 0xC3F0 LDIR
+- Routine 0xC234: back buffer writer. Evidence: 0xC264 LDIR
+- Routine 0x8803: figure plotter. Evidence: 0x88D4 LD (DE),A
+- Chosen: patch.preserve-r (the game reads R). patch.pace-limiter (no frame sync: the draw's time is waited out).
+- Rejected: patch.xor-overlay-keep-ula (no XOR in the fighter path). Rejected: patch.scratch-redirect (the window buffer is re-filled from the clean copy every frame, so redirecting it gains nothing; the hooks read it instead). Rejected: patch.attribute-shadow (no attribute writes in play).
+- Blitter evaluation: not used: a new picture is at most 13 tiles (1,664 bytes) by OTIR at 28 MHz, about 20 lines of the 423 the draw left free.
+- Defaults: 1 both fighters sprites; 2 scenery, judge, HUD, score and text stay on the ULA; 3 depth: the game's own flag; 4 one fixed colour set a fighter; 5 sprites off when a scene is cleared.
+- Default 1: met: both fighters in every pass; a pass without its sprite is counted and fails the verify: 0.
+- Default 2: met: the screen memory holds the game's own bare scenery, dot for dot (its pass with the draws taken out), all other memory the original's.
+- Default 3: met: checked against 0xC427 and the original's own screen at every pass.
+- Default 4: met: see Look.
+- Default 5: met: 0x5F22, before the clear.
+- Design asks: colour differs
+- Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
+
+## Lessons
+- [local: a row of one span] worked: the game wipes from a row's first dot to its last, so its mask is no figure mask: ink plus what it encloses, with the shadow's hatch found by its beat and left out of the walls, gave 56 of 59 pictures right.
+- [local: a draw left out in a game without frame sync] worked: its time and R depend only on picture, side and shift: 944 runs of the game's routine at build time (half a second) replace a factor measured at run time; 1.003 of the original's time.
+- [local: unit cases from the pass's preparation] failed then worked: states posed at the draw itself had windows of other pictures; started where the game works the windows out, with the last places set too, all 241 agree.
+- [local: broken builds in unit cases] failed then worked: the kept hook page carried the good build's code, so eight faults of ten passed; only state and lists are carried now: 10 of 10 caught.
+
+## Friction
+- reuse: [local: nexclash/saboteur.py] ready-made pictures, checker and auto skeleton; the first design's tail restore kept.
+- retries: [none: no counted check used for this build]
+- environment: [none: light runs only]
+- hand-rolled: [none: hooklib, figpaint, figoutline used]
+- scratch: [none: nothing kept outside the engine]
+
+## Technique use
+- patch.preserve-r: used (R from the table, checked at every pass)
+- patch.pace-limiter: used (hlib_pace lean: a window for each draw, the copy's hook as debt)
+
+## Lesson use
+- lesson.a-page-over-the-rom-hides-its-font: used: the ROM's tables stay in the hook page.
+- lesson.look-holes-inside-original-figure: used: open gaps are the ground, not holes.
+
+## Stage log
+- 2026-12-20 stage 0 (intake: survey, gate, notes).
+- 2026-12-22 B1, B2 of the first design (run-time cut); one counted check failed on the look.
+- 2026-12-27 engine rebuilt: ready-made pictures, bare scenery on the screen, time and R from a table; 1,000 frames identical, 241 unit cases, 10 of 10 planted faults caught; the whole verify owed.

@@ -311,7 +311,7 @@ tiles:  ld a,(V_K)
         add a,a                         ; 16 patterns of 128 bytes: 8 slots of 256 a half
         add a,a
         add a,a
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld hl,(V_DIR)
         inc hl
@@ -373,7 +373,7 @@ show:   ld a,(SITE_LOCAL_DEPTH_FLAG)
 neg_d:  jr z,.o
         ex de,hl
 .o:     xor a
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld bc,NMAX * 5 << 8 | 0x57      ; not-address: bytes, attribute port
         otir
@@ -444,4 +444,4 @@ colours: ds 32
 setup_end:
 
         SAVEBIN "wotef_page.bin",0x2000,lists_end-0x2000
-        SAVEBIN "wotef_setup.bin",0xD000,setup_end-0xD000
+        SAVEBIN "wotef_setup.bin",0xD000,setup_end-0xD000   ; not-address: the setup origin
