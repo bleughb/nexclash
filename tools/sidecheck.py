@@ -237,7 +237,7 @@ CALLS_NEXT = (('sidecheck', 'sdsave_check'), ('nexclash.hooklib', 'selfcheck'), 
 CALLS_LATER = (('nexclash.jnext', 'selfcheck'), ('nexclash.tapeclass', 'selfcheck'), ('nexclash.tape2snap', 'selfcheck'),
                ('nexclash.formats', 'selfcheck'), ('nexclash.search', 'selfcheck'), ('nexclash.nxbreader', 'selfcheck'),
                ('nexclash.dma_check', 'selfcheck'), ('nexclash.hookdiff', 'selfcheck'),
-               ('nexclash.looppace', 'selfcheck'))
+               ('nexclash.looppace', 'selfcheck'), ('nexclash.longrec', 'selfcheck'))
 
 
 def toolkit(src=''):

@@ -71,5 +71,5 @@ Left for maintainers:
 - `python tools/knowledge.py recurring`: terms the [local] lessons of 3+ games share; sweep the real ones into
   docs/kb/lessons/ (`[kb lesson.<id>]`). Also `gate`, `promote`, `duplicates`, `stale` (its docstring).
 - `python tools/knowledge.py repairs`: what the runs ask to be repaired; done: docs/kb/repairs.json.
-- `knowledge.py coverage` / `eval` / `export`: data recorded, precedents vs cards used.
+- `knowledge.py coverage` / `eval` / `export`: data recorded.
 Then `python tools/doccheck.py` must pass.
