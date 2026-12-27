@@ -58,7 +58,7 @@
   },
   "sprites": {
    "file": "magnetron_sprites.nex",
-   "md5": "685e8e78bdfa22ec5a889d143cc5c78b"
+   "md5": "730198ad404fde909f72cc51b7447993"
   }
  },
  "repro": [],
@@ -117,7 +117,7 @@
  "built_from": {
   "sources": "c96d2572c7459881",
   "outputs": {
-   "sprites": "685e8e78bdfa22ec5a889d143cc5c78b"
+   "sprites": "730198ad404fde909f72cc51b7447993"
   }
  },
  "results": [
@@ -127,7 +127,7 @@
    "scope": "the recording's first 9,000 frames",
    "evidence": "games/magnetron.md#results",
    "status": "pass",
-   "build": "685e8e78"
+   "build": "730198ad"
   }
  ]
 }

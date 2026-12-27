@@ -75,9 +75,9 @@ Behind every window all memory but the window's buffer, its place on the screen 
 
 ## Lessons
 - [local: only this game's plotter costs a fixed time a column] worked: the time of a dropped plotter can be reckoned column by column in the hook, exactly, from the picture's own heights and shifts; waits then need no measured table
-- [local: this game's list walk] failed: DEC L between BIT and JR changed the zero flag, and the piece behind a player was drawn with the line's picture; the replay's Layer 2 comparison showed 15 wrong dots. Warning: test the flag last
-- [local: this game clears its room with an LDIR that runs on over the ROM] failed: hooks at 0x2000 of the alternate ROM were read by that LDIR; the ROM path check named it. Warning: place the hooks behind the highest ROM byte the game reads
-- [local: this game's corner pictures] failed: the design took two copies at 0xA9F5 and 0xAA23 for places in the view; the line set before them is 144, below it, and two hooks were dropped
+- [local: only this game's hooks walk a list of player pieces this way] failed: DEC L between BIT and JR changed the zero flag, and the piece behind a player was drawn with the line's picture; the replay's Layer 2 comparison showed 15 wrong dots. Warning: test the flag last
+- [local: only this game clears its room with an LDIR that runs on over the ROM] failed: hooks at 0x2000 of the alternate ROM were read by that LDIR; the ROM path check named it. Warning: place the hooks behind the highest ROM byte the game reads
+- [local: only this game copies corner pictures with its window copy] failed: the design took two copies at 0xA9F5 and 0xAA23 for places in the view; the line set before them is 144, below it, and two hooks were dropped
 
 ## Friction
 - reuse: [none: a new game with no engine]
@@ -96,4 +96,4 @@ Behind every window all memory but the window's buffer, its place on the screen 
 - 2026-12-28 stage B1 (engine, unit cases, 13 broken builds caught, short replay; no counted check yet).
 
 ## Lesson use
-- lesson.layer2-room-things-cut-figures: no help: no part of this game's room is drawn over a figure
+- [none: no shared lesson decided anything here; the design came with its own proofs]

@@ -61,7 +61,7 @@ v_cuts  EQU 0x131
 v_may   EQU 0x12C               ; 0: the figures do not flash (a painter's choice)
 LIST    EQU 0x140               ; per piece: number, flags, x, line in the window
 COST    EQU 0x200               ; per place in the window: T of a line, T of the rest above 696
-PAL     EQU 0x300
+PAL     EQU 0x300               ; not-address: a place in the data page
 RECS    EQU 0x400               ; per picture: page (0xFF none, 0 empty), place (2), lines, first line, flags alone, number in the left body's colour, 0
 F_FIRST EQU 7                   ; flags: the first piece of a player, a further piece of him, a plate
 F_PART  EQU 6
@@ -799,8 +799,10 @@ off:    push af
         push bc
         push de
         push hl
+        ld a,i                  ; interrupts on or off: read twice, as one that comes in the first read makes it say off
+        jp pe,.sure
         ld a,i
-        push af                 ; interrupts on or off
+.sure:  push af
         di
         call fast
         push af

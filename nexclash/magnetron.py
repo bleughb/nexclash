@@ -642,7 +642,7 @@ def bitmap(mem, first, lines, cell, cells=4):
     return np.unpackbits(np.array([mem[_ROWS[first + y] + cell:_ROWS[first + y] + cell + cells] for y in range(lines)], np.uint8), axis=1)
 
 
-SLOW, LAG = 1.012, 60000                                # a run of windows against the original's; T the build may ever be behind (two pictures wiped)
+SLOW, LAG = 1.012, 60000                                # not-address: a run of windows against the original's; T the build may ever be behind (two pictures wiped)
 EVENTS = {S('window.begin'): ('window', S('window.shown')), S('page.wipe'): ('page', S('page.goes')), S('room.show'): ('room', S('room.goes')),
           S('shell.mark'): ('shell', S('shell.goes')), S('hit.flash'): ('flash', S('hit.flashed')), S('hit.calm'): ('calm', S('hit.calmed'))}
 
