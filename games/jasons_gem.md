@@ -1,7 +1,7 @@
 # jasons_gem (48K, Mastertronic platform adventure, 1985)
 
 ## Next session
-Stage: B2 stopped (attempt 1 of 2 spent): the divergence check flags hook state in game RAM (see Open). Inputs: Jason's Gem (1985)(Mastertronic).tap md5 064e4308, jasons_gem.rzx (14623 frames). Start with: the B2 check, then B3 when the owner's look is in.
+Stage: B2 redesigned (attempt 1 of 2 spent, check not rerun); not releasable until the engine is paintable (see Open). Inputs: Jason's Gem (1985)(Mastertronic).tap md5 064e4308, jasons_gem.rzx (14623 frames). Start with: the B2 check, then B3 when the owner's look is in.
 
 Techniques: none (A1: no eligible card; the game's own overlay engine)
 
@@ -73,6 +73,8 @@ Techniques: none (A1: no eligible card; the game's own overlay engine)
 - [kb lesson.hook-page-at-slot0-r-transparent-interrupt] failed: running the ROM's IM 1 handler at once from inside the hook (RST 0x38 with the ROM switched back) kept every interrupt but lost its M1s from R (the exit sets R absolutely): the free divergence run parked as unknown at the one interrupt that came inside a hook (R 0x10 against 0x17). Fixed by the pending flag and the run at the exit (s_pend).
 
 ## Open
+- Painting contract not met (tools/doccheck.py FAILs): no RECOLOUR, recolour, COLOURS, colour_identity, scenery_map, no 1-pixel margin, no outline option. Needs an engine redesign: 18 x 18 and 34 x 18 boxes take 2 / 4 / 6 sprites for the 8 / 16 / 32 wide figures, so 4-bit patterns made at run time (RECOLOUR['roles'] made + dress_figures). Full slot tables (12 x 8, 6 x 16, 2 x 32, 2 XOR) would need 68 sprites, over 64 double-buffered 4-bit pattern pairs; the recording shows at most 5 sprites at once in 6,056 frames, so size the tables by the calling sites really used.
+- The XOR pair stay see-through by default; the newer rule wants solid by default with "Original see-through" as an option.
 - Hardware: the hook page at slot 0 and the deferred IM 1 handler need a board check (sprites, no lost frame ticks).
 
 ## Friction
