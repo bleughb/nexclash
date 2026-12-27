@@ -52,7 +52,7 @@
   ],
   "auto_record": false,
   "minutes": 6,
-  "note": "auto: the replay with registers (R included) and every byte of 0x4000-0xFFFF at every hooked plotter call, slot reset and clear; the sprite layer against the slot-record model at every hook exit; visible colour cells; unit tests (all four clocks, fresh state, images rewritten in place, hides with figures shown) and 8 negative controls"
+  "note": "auto: the replay with registers (R included) and every byte of 0x4000-0xFFFF at every hooked plotter call, slot reset and clear; the sprite layer against the slot-record model at every hook exit; visible colour cells; unit tests (all four clocks, fresh state, images rewritten in place, hides with figures shown) the paint routine beside the original's (no colour cell written) and the recording played without the paint (no read-back), and 11 negative controls"
  },
  "outputs": {
   "plain": {
@@ -61,7 +61,7 @@
   },
   "sprites": {
    "file": "wizard_s_lair_sprites.nex",
-   "md5": "5f45ba05e7942888865e2196264e7033"
+   "md5": "6026f723e36f8d0ddcba677a5fdf5d38"
   }
  },
  "repro": [],

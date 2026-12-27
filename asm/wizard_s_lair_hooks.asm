@@ -4,9 +4,10 @@
 ; plotter.entry XORs each of six 32-byte slot records (figure.table) off and on again, with SP on its row table, so
 ; no hook sits inside it: its four CALL sites call h_plot, which runs the plotter unchanged and then sets every
 ; slot's two 16 x 16 sprites from what the record says is drawn (+0/+1 row-table pointer, +2/+3 image, +4 byte
-; column). A slot whose drawn image lies in the blank graphic's or the burst's four pre-shifts shows no sprite (the
-; burst is an effect: its XOR stays on the ULA). local.slots.blank hides slots 1-5, local.slots.reset,
-; local.play.clear and screen.clear hide all six. The ULA keeps every byte (the game reads its colour cells).
+; column). A slot whose drawn image lies in the blank graphic's four pre-shifts shows no sprite (the burst a monster
+; or the wizard breaks into is a figure like the others). local.slots.blank hides slots 1-5, local.slots.reset,
+; local.play.clear and screen.clear hide all six. local.paint.routine's nine cell writes are patched to reads, so no
+; cell takes a figure's colour: the colour is the sprite's alone, and the cells stay as the scenery has them.
 ; Patterns (optimise.pattern-cache): four 4-bit 16 x 16 patterns per image (a 32 x 32 box, the 24 x 16 drawing at
 ; 1,1: the 1-pixel margin for an outline), keyed by the image's address AND its 48 bytes (a hit compares the record's
 ; bytes with the entry's copy: an image rewritten in place is rebuilt). Body = the ink pixels, inside = the clear
@@ -420,12 +421,6 @@ sh_l:   ld a,(V_I)
         call lt192
         pop hl
         jp c,sh_hide            ; an empty slot
-        ld de,SITE_LOCAL_BURST_GFX
-        or a
-        sbc hl,de
-        call lt192
-neg_burst:
-        jp c,sh_hide            ; the burst: an effect on the ULA
         ld l,(ix+0)
         ld h,(ix+1)             ; the drawn row-table entry
         ld a,(ix+4)

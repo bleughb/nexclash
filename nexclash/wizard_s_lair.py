@@ -27,6 +27,11 @@ RESETS = tuple(S(n) for n in ('local.reset.call.a', 'local.reset.call.b', 'local
 BLANK_SITE, RESET_SITE, CLEAR_SITE, CLS_SITE = S('local.slots.blank'), RESETS[0], S('local.play.clear'), S('screen.clear')
 REC = S('figure.table')
 BLANK_GFX, BURST_GFX = S('local.blank.gfx'), S('local.burst.gfx')
+PAINT = S('local.paint.routine')            # writes each slot's ink into the colour cells under it
+_PAINT_CODE = T.expected('local.paint.routine')
+PAINT_END = PAINT + len(_PAINT_CODE)        # the ink cycling after it (scenery) runs unchanged
+PAINT_WRITES = tuple(PAINT + i for i, b in enumerate(_PAINT_CODE) if b == 0x77)    # its LD (HL),A, nine of them
+ATTR_END = hwaddr.ATTR + 768                # not-address: the colour cells
 TAIL = S('local.tail.free')
 NSLOT = 6                       # not-address: figure slots
 RECSZ = 32                      # not-address: bytes a slot record
@@ -97,7 +102,8 @@ def load_profile():
 def pictures():
     """(kind, image address) of every picture the library holds, in the library's order."""
     out = []
-    for kind, bases in ((0, WIZARD_BASES + DISGUISE_BASES), (1, MONSTER_BASES), (2, AXE_BASES)):
+    for kind, bases in ((0, WIZARD_BASES + DISGUISE_BASES + (BURST_GFX,)), (1, MONSTER_BASES + (BURST_GFX,)),
+                        (2, AXE_BASES)):
         out += [(kind, a) for a in sorted({b + 48 * s for b in bases for s in range(4)})]
     return out
 
@@ -205,6 +211,9 @@ class Patch:
             old = T.expected(SITE_NAMES[a])[:n]
             op = b'\xcd' if a in CALLED else b'\xc3'
             self.sites.append((a, old, (op + self.syms[sym].to_bytes(2, 'little')).ljust(n, b'\0')))
+        # no attribute squares: each cell write of the paint routine reads instead (LD A,(HL): same T, R and flags,
+        # and A is loaded again before it is used), so the cells stay as the scenery has them
+        self.sites += [(a, b'\x77', b'\x7e') for a in PAINT_WRITES]
         self.extra_banks = {}
         self.lib = []                   # the library's pages, made by apply() from the snapshot
 
@@ -272,6 +281,7 @@ class NextState:
         self.spi = self.spb = 0
         self.ports = []
         self.libw = False
+        self.painted = 0                # colour cells the original's paint changed (the build's none)
         self.page = bytearray(patch.state0)
         self.npat = self.natt = 0
         self.t0, self.lastline = 0, -1
@@ -282,6 +292,7 @@ class NextState:
         n.nr, n.attr, n.pat, n.page = dict(self.nr), [list(a) for a in self.attr], bytearray(self.pat), bytearray(self.page)
         n.pal, n.pidx = bytearray(self.pal), self.pidx
         n.patp, n.spi, n.spb, n.sel = self.patp, self.spi, self.spb, self.sel
+        n.painted = self.painted
         return n
 
     def read_nr(self):
@@ -377,7 +388,7 @@ def outline(solid):
 
 
 def _hidden(img):
-    return 0 <= img - BLANK_GFX < SHIFTS or 0 <= img - BURST_GFX < SHIFTS
+    return 0 <= img - BLANK_GFX < SHIFTS
 
 
 class Model:
@@ -404,8 +415,8 @@ class Model:
         for i in range(NSLOT):
             r = REC + RECSZ * i
             img = w16(r + 2)
+            self.bursts += 0 <= img - BURST_GFX < SHIFTS
             if _hidden(img):
-                self.bursts += 0 <= img - BURST_GFX < SHIFTS
                 self.slots[i] = None
                 continue
             e = w16(r)
@@ -558,6 +569,76 @@ def _lit(get, x, y):
     return bool(get(a) & (0x80 >> (x & 7)))
 
 
+def paint_check(get, R, psite):
+    """The paint routine from this state, the original's beside the build's: the build's leaves every colour cell as it
+    is (the scenery's own, so the cells under every figure are the bare scenery's), and everything else (registers, R,
+    time, memory) is the original's. -> (failures, cells the original recolours)."""
+    from .simpool import machine
+    Sim = _rw()
+    stop = (PAINT_END, R[RSP])
+    start = list(R)
+    start[RPC] = PAINT
+    o, p = _Ov(get), _Ov(lambda a: psite[a] if a in psite else get(a))
+    so, sp = machine(Sim, o, list(start), 'o'), machine(Sim, p, list(start), 'p')
+    if not (_run(so, stop) and _run(sp, stop)):
+        return ['the paint routine did not end'], 0
+    fl = ['paint: register %d differs' % i for i in CMP if so.registers[i] != sp.registers[i]][:1]
+    if so.registers[RT] != sp.registers[RT]:
+        fl.append('paint: time differs')
+    cells = sum(1 for a, v in p.ov.items() if hwaddr.ATTR <= a < ATTR_END and v != get(a))
+    if cells:
+        fl.append('paint: %d colour cells under the figures differ from the bare scenery\'s' % cells)
+    top = R[RSP]
+    for a in set(o.ov) | set(p.ov):
+        if not (hwaddr.ATTR <= a < ATTR_END or top - DEAD <= a < top) and o.ov.get(a, get(a)) != p.ov.get(a, get(a)):
+            fl.append('paint: memory %04X differs outside the colour cells' % a)
+            break
+    return fl, sum(1 for a, v in o.ov.items() if hwaddr.ATTR <= a < ATTR_END and v != get(a))
+
+
+def readback(patch, rzx_path, stop=None):
+    """Whether the game reads back the colour its paint left out: the recording played twice, the original and the
+    original with the build's paint bytes; every frame's memory outside the colour cells must be equal (the routine's
+    own bytes and the dead stack apart). -> (frames compared, first differing frame or None,
+    frames whose colour cells differ: the figures' paint, which shows the second replay ran without it)."""
+    import hashlib
+    from .simrun import play_rzx
+
+    class H:
+        frame_only = True
+
+        def __init__(h, bytes_):
+            h.bytes, h.out, h.cells, h.sim = bytes_, [], [], None
+
+        def on_sim(h, sim):
+            h.sim = sim
+            m = sim.memory
+            for a, v in h.bytes:
+                (m.m if hasattr(m, 'm') else m)[a] = v
+
+        def on_frame(h, n):
+            m = h.sim.memory
+            m = m.m if hasattr(m, 'm') else m
+            sp = h.sim.registers[RSP]
+            b = bytearray(m[hwaddr.SCREEN:65536])
+            for a in list(PAINT_WRITES) + list(range(sp - 64, sp)):
+                if hwaddr.SCREEN <= a < 65536:
+                    b[a - hwaddr.SCREEN] = 0
+            b[hwaddr.ATTR - hwaddr.SCREEN:ATTR_END - hwaddr.SCREEN] = bytes(ATTR_END - hwaddr.ATTR)
+            h.out.append(hashlib.md5(b).digest())
+            h.cells.append(hashlib.md5(bytes(m[hwaddr.ATTR:ATTR_END])).digest())
+
+    a = H(())
+    play_rzx(rzx_path, a, stop=stop)
+    b = H(tuple((s, new[0]) for s, _old, new in patch.sites if s in PAINT_WRITES))
+    play_rzx(rzx_path, b, stop=stop)
+    first = next((i + 1 for i, (x, y) in enumerate(zip(a.out, b.out)) if x != y), None)
+    if first is None and len(a.out) != len(b.out):
+        first = min(len(a.out), len(b.out)) + 1
+    changed = sum(x != y for x, y in zip(a.cells, b.cells))     # none: the paint bytes never reached the second replay
+    return min(len(a.out), len(b.out)), first, changed
+
+
 def event(patch, pc, get, R, ns, model, alt, psite):
     """Both machines from the same state to the same resume point (the site's displaced instructions done); the model
     moved; the sprite layer compared. -> (failures, kind, added T at 28 MHz, (cells, uncovered, lit))."""
@@ -568,6 +649,10 @@ def event(patch, pc, get, R, ns, model, alt, psite):
     stop = (pc + n, R[RSP])
     fl = []
     ports = []
+    painted = 0
+    if kind == 'plot':
+        fl, painted = paint_check(get, R, psite)
+    ns.painted += painted
     o = _Ov(get)
     so = machine(Sim, o, list(R), 'o')
     so.set_tracer(_Ports(ports=ports))
@@ -733,7 +818,9 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                                        h.model.copy()))
                         break
             np0, na0 = h.ns.npat, h.ns.natt
+            painted = h.ns.painted
             fl, kind, t, vc = event(patch, pc, h.get, R, h.ns, h.model, alt, psite)
+            c['colour cells the original paints and the build does not'] += h.ns.painted - painted
             h.orig += h.ns.orig
             h.build += h.ns.orig + t / 8
             c['pattern bytes uploaded'] += h.ns.npat - np0
@@ -771,7 +858,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
     c['different pictures drawn'] = len(seen)
     c['different pictures drawn that the library does not hold'] = len(seen - held)
     c['figure draws over a cell that is not bright'] = getattr(getattr(hk, 'model', None), 'dim', 0)
-    c['burst draws (no sprite)'] = getattr(getattr(hk, 'model', None), 'bursts', 0)
+    c['burst draws (sprites)'] = getattr(getattr(hk, 'model', None), 'bursts', 0)
     c['slots deferred a pass (build cap)'] = getattr(getattr(hk, 'model', None), 'deferred', 0)
     patch.pace = dict(frames=c['frames'], per=hk.pace, worst=hk.worst)
     if not c['sprite pixels compared']:
@@ -861,7 +948,6 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('speed left at 28 MHz', 'neg_spd', b'\0\0\0'),
     ('slots 1-5 not hidden at the blank reset', 'neg_blank', b'\0\0\0'),
     ('the play-area clear leaves the sprites', 'neg_clr', b'\0\0\0'),
-    ('the burst shown as a figure', 'neg_burst', b'\0\0\0'),
     ('a cache hit not compared (image rewritten in place)', 'neg_cmp', b'\xaf\0\0'),
     ('the holes left see-through', 'neg_hole', b'\xaf'),
     ('the outline not drawn', 'neg_out', b'\0\0\0'),
@@ -890,6 +976,10 @@ def negative_patches(patch):
         lib[pg][512 * at + 8 * 8 + 3] ^= 0x10
     q.lib = [bytes(p) for p in lib]
     out.append(('a wrong library entry', q))
+    q = Patch(patch.prof)               # one of the nine cell writes left in: a figure's colour in the cells
+    q.sites = [s for s in q.sites if s[0] != PAINT_WRITES[0]]
+    q.lib = patch.lib
+    out.append(('a figure\'s colour still written into the cells', q))
     return out
 
 
@@ -955,7 +1045,7 @@ def recolour(nex, cmap):
 def colour_identity(peek):
     """What a paint file's keys mean: the three kinds, in the game whose unhooked named bytes these are."""
     import hashlib
-    hooked = set(HK)
+    hooked = set(HK) | {PAINT}
     d = hashlib.md5()
     for k in sorted(T.sites):
         if S(k) not in hooked:
@@ -992,6 +1082,14 @@ def auto(a, z80, name, out, say):
         c, ex, states = verify(patch, r, stop=quick, collect=3)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         u = unit_tests(patch, states)
+        n, differs, changed = readback(patch, r, stop=quick)
+        if not changed:
+            fails['readback: no colour cell changed, the second replay did not run without the paint!'] = 1
+        if differs:
+            fails['the game reads back the colour left out (first at frame %d)!' % differs] = 1
+        say('Readback  : %d frames played with the paint left out: memory outside the colour cells %s; the colour cells '
+            'differ in %d frames (the original\'s figure paint)' % (
+                n, 'equal every frame' if not differs else 'DIFFERS from frame %d' % differs, changed))
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         if not u:
             fails['no unit case captured'] = 1
@@ -1014,9 +1112,9 @@ def auto(a, z80, name, out, say):
         for ln in pace_lines(patch):
             say('Pace      : ' + ln)
         say('Uploads   : %d pattern bytes, %d sprite attribute bytes; cache: %d entries built, emptied %d times, '
-            '%d evicted; %d burst draws shown as the original; %d figure draws over a not-bright cell, %d slot passes deferred' % (c['pattern bytes uploaded'], c['sprite attribute bytes'],
+            '%d evicted; %d burst draws as sprites; %d figure draws over a not-bright cell, %d slot passes deferred' % (c['pattern bytes uploaded'], c['sprite attribute bytes'],
                                                        c['cache entries built'], c['cache emptied'], c['cache entries evicted'],
-                                                       c['burst draws (no sprite)'],
+                                                       c['burst draws (sprites)'],
                                                        c['figure draws over a cell that is not bright'], c['slots deferred a pass (build cap)']))
         method = ('at every hook exit, the colour cells under each shown figure\'s ink pixels: lit on the ULA in the '
                   'original, and lit with no opaque sprite pixel over them in the build')
