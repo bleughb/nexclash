@@ -30,7 +30,7 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 - Default 5: figures change with the copy; another user of the copy (texts, pictures) and the black view take them off
 - Player colour: bright white 0xFF for the first player's lit dots, his body black as in his picture: dark white was tried first and has the very colour of the grey floors, where he was hard to find; the original shows him in the cells' ink (white 34 %, red 26 %, magenta 19 %), so no colour of its own
 - Second player: bright green 0x1C; not in the recording, proved by unit cases (his pictures, and the five of a fall that both players share)
-- Figure colours: robots bright yellow; big robot bright cyan (the red of his room is no colour of his own, and in red he was lost on its floor); mines and grenades bright red; people to rescue, pod people, shots, shock rings, smoke, sparks, things to pick up and points bright white
+- Figure colours: robots bright yellow; big robot bright cyan (the red of his room is no colour of his own, and in red he was lost on its floor); mines and grenades bright green (in red they were lost on the red floors; the second player, also green, is told apart by his shape); people to rescue, pod people, shots, shock rings, smoke, sparks, things to pick up and points bright white
 - Figure outline: mask: 1 pixel, up / down / left / right, black; the mask's own wide edge is trimmed
 - Black for a pass: a figure hit by a shot is all black for one pass, as in the original
 - Edge: cell columns 0, 1, 30, 31 are black on black in play (checked at every pass): Layer 2's window is x 16-239; a figure at x 0 is not drawn
@@ -95,6 +95,7 @@ Behind the cleaning of the buffer (0xF0BB) all memory but the hidden columns of 
 
 ## Stage log
 - 2026-12-27 stage A1 (design, replay proof over the whole recording).
+- 2026-12-28 mines and grenades bright green in place of bright red.
 - 2026-12-27 the big robot bright cyan in place of bright red, after a look at his red room.
 - 2026-12-27 the first player's lit dots bright white in place of dark white, after a look at the grey floors.
 - 2026-12-27 stage B1 (engine, unit cases, 12 broken builds caught, short replay; no counted check yet).

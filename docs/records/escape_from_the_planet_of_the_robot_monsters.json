@@ -58,7 +58,7 @@
   },
   "sprites": {
    "file": "escape_from_the_planet_of_the_robot_monsters_sprites.nex",
-   "md5": "fa80e62c592668aa5d5a484d8109c518"
+   "md5": "d8be4774d351ec2c199e196042190434"
   }
  },
  "repro": [],
@@ -115,9 +115,9 @@
   "next_experiment": "hardware: the figures show solid, each in his own colour, at the original speed"
  },
  "built_from": {
-  "sources": "c96d2572c7459881",
+  "sources": "8a988b0134cfa8f8",
   "outputs": {
-   "sprites": "fa80e62c592668aa5d5a484d8109c518"
+   "sprites": "d8be4774d351ec2c199e196042190434"
   }
  },
  "results": [
@@ -127,7 +127,7 @@
    "scope": "the recording",
    "evidence": "games/escape_from_the_planet_of_the_robot_monsters.md#results",
    "status": "pass",
-   "build": "fa80e62c"
+   "build": "d8be4774"
   }
  ]
 }
