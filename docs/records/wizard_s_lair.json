@@ -57,11 +57,11 @@
  "outputs": {
   "plain": {
    "file": "wizard_s_lair.nex",
-   "md5": "9e5cde2995d95a97b9a70b5f29ab9362"
+   "md5": "2fa83f1d1efaa96968bbca393b7fbc64"
   },
   "sprites": {
    "file": "wizard_s_lair_sprites.nex",
-   "md5": "984cd98646c73645e62d078a112d1afb"
+   "md5": "5f45ba05e7942888865e2196264e7033"
   }
  },
  "repro": [],
