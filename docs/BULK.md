@@ -299,7 +299,7 @@ under each figure at run time, so figures flickered colour as they moved:
 - Outlines: on by default when the sprites are single colour, and wherever a figure merges into objects or other sprites;
   1 pixel, only the up / down / left / right neighbours of the figure (no diagonals), one fixed colour: the play area's main background colour in its exact shade (black on black, dark white on
   dark white: a clean gap, never a brighter ring); what the game's own picture already has round it IS its outline and stays as drawn: a dark line stays dark (never trimmed for ours), a ring of lit dots outside it takes the floor's colour, never the body's; no second ring; ours only where a lit body dot would touch the scenery; rooms of one colour each: that room's, from the game's room data; a mainly
-  black figure the dark scenery swallows keeps a visible one, dark white. Where the original
+  black figure the dark scenery swallows keeps a visible one, dark white; light figures on a bright field (white and yellow on bright green) take black. Where the original
   has its own see-through effect both looks are built: the standing design the default, the effect (outline only) an NXC option.
 
 Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the screen (`bulkmode.default4_problem`); the bulk
