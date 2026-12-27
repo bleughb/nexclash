@@ -74,6 +74,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1733,6 +1734,30 @@ def shared_name_rules(sources=None, own=None):
     """hooklib.shared_names() as `--rules` lines: it takes seconds, so not only inside the tool checks of an upload."""
     from nexclash import hooklib
     return ['nexclash/' + x for x in hooklib.shared_names(sources, own)]
+
+
+def lint_check(folder=None, module='ruff'):
+    """The lint command of .github/workflows/checks.yml, as it stands there, on this checkout -> (failures, the line to print). It first has
+    to find an undefined name planted in a file of its own. ruff not installed: skipped, and said."""
+    import importlib.util
+    import shlex
+    folder = folder or HERE
+    with open(os.path.join(HERE, '.github', 'workflows', 'checks.yml'), encoding='utf-8') as f:
+        m = re.search(r'run: >\n((?: +(?:ruff check|--).*\n)+)', f.read())
+    if not m:
+        return ['lint: checks.yml has no "ruff check" command to run'], ''
+    if importlib.util.find_spec(module) is None:
+        return [], 'lint: SKIPPED, ruff is not installed (the online checks run it: an undefined name fails there)'
+
+    def run(at):
+        r = subprocess.run([sys.executable, '-m', module] + shlex.split(m.group(1))[1:] + ['--output-format', 'concise', '--no-cache'], cwd=at, capture_output=True, text=True)
+        return [] if r.returncode == 0 else [x for x in (r.stdout + r.stderr).splitlines() if re.search(r':\d+:\d+:|rror', x)] or ['ruff ended with %d' % r.returncode]
+    with tempfile.TemporaryDirectory() as t:
+        with open(os.path.join(t, 'planted.py'), 'w', encoding='utf-8') as f:
+            f.write('def f():\n    return nowhere\n')
+        if not any('F821' in x for x in run(t)):
+            return ['lint: an undefined name planted in a file was not found'], ''
+    return ['lint: ' + x for x in run(folder)], 'lint: OK'
 
 
 def dependency_rule_check():
@@ -3602,6 +3627,9 @@ def main():
         gc.disable()                            # as in tools/rulecheck.py
         bad = dependency_rule_check()
         print(chr(10).join(bad) or 'dependency rule: OK')
+        lint, said = lint_check()
+        print(chr(10).join(lint) or said)
+        bad += lint
         return 1 if bad else 0
     if '--tools-ci' in flags:                   # no game data, whatever folder is given
         pl = tools_ci_planted()
