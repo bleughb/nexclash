@@ -52,9 +52,11 @@ Stage: engine rebuilt on a build-time picture library (2026-12-27): tested on pa
 - Place: left column = (IX+5/6 - 8 - scroll 0xE60B) without bit 0, bottom row = IX+7 + 40: 20,267 of 20,267 draws in 9,300 frames.
 - Margin: 1 pixel round every figure, outlined or not; at most 4 sprites and 4 patterns a figure (no change from before), 18 sprites at once seen, 31 pattern sets, 4 patterns for ball and shadows. A dive's outline is drawn for the two halves together; legs under raised arms are open at the top on purpose.
 - Palette rows: 0-11 the figures, 14 shadow, 15 ball; entries 1 shirt, 2 inside, 3 outline, 4 socks (hook); 5-15 are free for painting (11 of 15). Painting: RECOLOUR roles + paint_figures, names team_1:12, team_2:dive_74, team_1:arms_3, team_1:legs_12, ball, shadow:0; proved with a throwaway file: one team blue with a brown outline, one dive yellow, the other team without an outline; the hook code stays the same.
-- Checked: frames 3169-5300, 6500-6900 and 8350-9300 of the recording at every hook call: registers with R, memory, the body of each picture against the dots the game itself draws, every sprite pixel and its colour: no difference; figures without their sprite at a pass: 0; halves of a dive apart: 0. Unit: 340 cases, 304 of them every picture of both teams and every pair of raised arms, one at a time. Seven planted faults caught (a missing player, filled leg gaps and an old picture kept are new).
+- Checked: frames 3169-5300, 6500-6900 and 8350-9300 of the recording at every hook call: registers with R, memory, the body of each picture against the dots the game itself draws, every sprite pixel and its colour: no difference; figures without their sprite at a pass: 0; halves of a dive apart: 0. Unit: 340 cases, 304 of them every picture of both teams and every pair of raised arms, one at a time. Eight planted faults caught (a missing player, filled leg gaps, an old picture kept and a tinted line are new).
+- Pitch lines keep the pitch's own ink (0x93A3): the original colours whole squares in a player's ink (104,371 yellow squares on green at the passes of 9,300 frames), the build none. Checked on the build's own screen: the recording played with only the 42 stores blanked (a NOP is one fetch like the store, so it stays in step): 2,143,808 squares of the view in 3,526 passes, 0 tinted; crowd, clock and score squares as the original's.
+- The game never reads a figure's dot or colour back: in that run all RAM above the screen (dead stack aside) was the original's at each of the 352 passes compared, so no original value has to be handed back.
 - New feature: Solid players with a black outline (option)
-- New feature: No colour clash: each player keeps his team's colours
+- New feature: No colour clash: players and pitch lines keep their colours
 
 ## Build (B1, 2026-12-21)
 - Sites: docs/sites/international_match_day.json (22 named; every patched byte checked). The 42 stores (32 XOR loop, 6 cell paint, 4 ball) are found by instruction inside three named ranges, never typed in; counts asserted.
@@ -84,6 +86,7 @@ Stage: engine rebuilt on a build-time picture library (2026-12-27): tested on pa
 - [deferred Open: reconsider when the survey 128K slice fix lands] process: a 128K survey or scan needs the slice workaround (PYTHONPATH preload); logged as a toolkit fault by H5
 - [local: pictures by number from the game's record, as in match_day_2's atlas] worked: the picture table by number replaced a run-time pattern build: a draw fell from 7,100 T to 1,500-2,700 T, and margin, outline, see-through gaps and paintable parts came with it.
 - [local: a pace window's own entry, exit and last poll lie outside the time it measures] worked: with ample time left in every window the pace was still 0.95, because each window ran 600 T over its target; taking that constant off the targets gave 0.997. Look at the time over the target first when a hook has time to spare.
+- [local: a recording played with only the screen stores blanked] worked: NOPs for one-byte stores keep the fetch count, so the recording stays in step; one light run gives the build's real screen and proves that the game reads nothing back. A picture rebuilt by colouring the original's screen by hand had shown tinted lines that the build does not have.
 
 ## Open
 - Pace of this build on an emulator: not measured.

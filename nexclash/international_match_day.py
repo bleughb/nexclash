@@ -27,12 +27,16 @@ COMMIT, EXIT = S('local.match.commit'), S('local.match.exit')
 SCENE = S('local.scene.start')
 XOR_LO, XOR_HI = S('local.xor.loops'), S('local.xor.end')
 CELL_LO, CELL_HI = S('local.cell.paint'), S('local.cell.end')
+CELL_STORE = CELL_LO + 8                # the first of its six stores
 BALL_LO, BALL_HI = S('local.ball.loop'), S('local.ball.end')
 RECS, ROWS = S('figure.table'), S('local.draw.rows')
 B_SCR, S_SCR = S('local.ball.screen'), S('local.shadow.screen')
 B_GFX, S_GFX = S('local.ball.gfx'), S('local.shadow.gfx')
 PICS, ARMS, BALL_IMG, SCROLL = S('local.picture.table'), S('local.arms.table'), S('local.ball.image'), S('local.scroll')
 TAIL = S('start.tail')
+PITCH_INK = S('local.pitch.ink')         # the pitch's own ink, set from the team menu's choice
+VIEW_ROWS = range(4, 23)                # not-address: colour rows of the playing view between the crowd and the score line
+STACK_TOP = S('local.stack')            # the match loop's stack: what lies below it is dead at the commit
 TAIL_N = 60                             # not-address: the tail's free bytes (write-first in the recording and a free run)
 NOPS_WANT = {'xor': (0x12, 32), 'cell': (0x77, 6), 'ball': (0x12, 4)}   # not-address: opcode and store count per range
 ROM_ORG = 0x2300                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
@@ -257,8 +261,8 @@ def state_page(lib, lost=()):
 class Patch:
     name = 'International Match Day: players, keeper, ball and shadow -> hardware sprites (alt ROM hooks, MMU3 hook RAM, XOR stores NOPed)'
 
-    def __init__(self, hooks=True, rom_code=None, keep_stores=False, lost=(), spoil=None):
-        self.hooks, self.lost, self.spoil, self.lib = hooks, lost, spoil, None
+    def __init__(self, hooks=True, rom_code=None, keep_stores=False, lost=(), spoil=None, keep=()):
+        self.hooks, self.lost, self.spoil, self.keep, self.lib = hooks, lost, spoil, keep, None
         self.prof = load_profile() if hooks else None
         self.rom_code = (rom_code or bytes.fromhex(self.prof['hooks']['rom'])) if hooks else b''
         self.syms = {k: int(v, 16) for k, v in self.prof['hooks']['syms'].items()} if hooks else {}
@@ -291,7 +295,7 @@ class Patch:
         want = [(DRAW, c(s['e_pl'])), (BALL, c(s['e_ball'])), (COMMIT, c(s['e_commit'])), (EXIT, c(s['e_exit'])),
             (SCENE, c(s['e_scene']))]
         if not self.keep_stores:
-            want += [(a, b'\x00') for a in sorted(nop_sites(peek))]
+            want += [(a, b'\x00') for a in sorted(nop_sites(peek)) if a not in self.keep]
         return [(a, bytes(ram[a - hwaddr.SCREEN:a - hwaddr.SCREEN + len(n)]), n) for a, n in want]
 
     def apply(self, snap):
@@ -300,6 +304,7 @@ class Patch:
         if bad:
             raise ValueError('not the International Match Day dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
         if self.hooks:
+            self.stores = nop_sites(lambda a: ram[a - hwaddr.SCREEN])
             self.sites = self.hook_sites(ram)
             for a, old, new in self.sites:
                 ram[a - hwaddr.SCREEN:a - hwaddr.SCREEN + len(new)] = new
@@ -660,7 +665,7 @@ class Checker:
         self.states, self.model, self.hits = [], {}, collections.Counter()
         self.frame, self.fr, self.pace = 0, collections.Counter(), collections.defaultdict(list)
         self.o = self.b = 0                     # running totals of the hook sites' T, original and build
-        self.passes = [0, 0]                    # the match loop's passes: extra T, late ones
+        self.marks = []                         # settled() at every MARK_EVERY-th pass
         self.drawn = set()                      # figures drawn since the last commit
 
     def fail(self, k, info=()):
@@ -705,6 +710,8 @@ class Checker:
         elif kind == 'c':
             self.drawn.clear()
             c['passes'] += 1
+            if not c['passes'] % MARK_EVERY:
+                self.marks.append(settled(self.patch, mem))
             bare = bare_figures(model, ns)
             c['figures shown'] += len(model)
             if bare:
@@ -737,6 +744,67 @@ class Checker:
         self.fr.clear()
 
 
+MARK_EVERY = 10                         # not-address: passes
+
+
+def stores_of(patch):
+    """The one-byte stores the build blanks: {address: original byte}."""
+    return {a: old[0] for a, old, new in patch.sites if new == b'\0'}
+
+
+def settled(patch, mem):
+    """At a commit -> (digest of what must be the same with and without the figures' screen stores: all RAM above the screen but
+    the stores themselves and the dead stack, and paper and brightness of every square; the squares outside the playing view;
+    the figures' inks)."""
+    m = bytearray(mem)
+    for a in patch.stores:
+        m[a] = 0
+    m[STACK_TOP - MAX_CLEARANCE:STACK_TOP] = bytes(MAX_CLEARANCE)
+    outside = m[hwaddr.ATTR:hwaddr.ATTR + 32 * VIEW_ROWS[0]] + m[hwaddr.ATTR + 32 * VIEW_ROWS[-1] + 32:SCREEN_END]      # not-address: 32 squares a row
+    inks = {m[RECS + REC * k + n] & 7 for k in range(NFIG) for n in (14, 15)}
+    return hashlib.md5(m[SCREEN_END:] + bytes(v & 0xF8 for v in m[hwaddr.ATTR:SCREEN_END])).digest(), bytes(outside), inks
+
+
+def squares(patch, rzx_path, marks, stop=None):
+    """The build's own screen: the recording played with only the build's blanked stores (a NOP is one fetch like the store it
+    replaces, so the recording stays in step). At every pass each square of the playing view must hold the pitch's own ink, and
+    everything else must be as in the original run (marks), crowd, clock and score included: the game never reads a figure's dot or colour back. -> Counter"""
+    from . import rzx as RZ
+    c, st = collections.Counter(), {'frame': 0}
+    blank = stores_of(patch)
+
+    def on_pc(pc, sim):
+        c['passes on the build\'s screen'] += 1
+        mem = flat64(sim.memory)
+        ink = mem[PITCH_INK]
+        for row in VIEW_ROWS:
+            cells = mem[hwaddr.ATTR + 32 * row:hwaddr.ATTR + 32 * row + 32]        # not-address: 32 squares a row
+            c['pitch squares checked'] += 32
+            c['pitch squares tinted!'] += sum(1 for v in cells if v & 7 != ink)
+        n = c['passes on the build\'s screen']
+        if not n % MARK_EVERY and n // MARK_EVERY <= len(marks):
+            c['states compared'] += 1
+            was, now = marks[n // MARK_EVERY - 1], settled(patch, mem)
+            if now[0] != was[0]:
+                c['the game reads a blanked dot or colour back!'] += 1
+            # outside the view only a square a figure had coloured in the original may differ
+            c['crowd or score squares changed!'] += sum(1 for v, w in zip(was[1], now[1]) if v != w and v & 7 not in was[2])
+
+    def frame_end(sim):
+        if not st['frame']:
+            for a, old in blank.items():
+                if sim.memory[a] != old:
+                    raise ValueError('no store at %04X' % a)
+                sim.memory[a] = 0
+        st['frame'] += 1
+    _, err = RZ.trace(rzx_path, {COMMIT}, on_pc, stop=stop, on_frame_end=frame_end)
+    if err:
+        c['replay on the build\'s screen stopped: %s!' % err] += 1
+    if c['passes on the build\'s screen'] // MARK_EVERY < len(marks):
+        c['passes lost on the build\'s screen!'] += 1
+    return +c
+
+
 def hook_times(checker):
     """Running totals of the hooks' T for looppace: (original, build)."""
     return checker.o, checker.b
@@ -759,6 +827,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, enough=0):
     for a, b in INTERIORS.items():
         if hits[a] > hits[b] + 1:
             c['jump into a patched instruction (%X)!' % a] += 1
+    if not enough and k.marks:
+        c.update(squares(patch, rzx_path, k.marks, stop=stop))
     c['frames'] = fc
     c['hooks never run'] = sum(1 for a in KINDS if not hits[a])
     c['pattern sets short'] = ns.page[V_BAD]
@@ -848,8 +918,9 @@ def _rom_with(patch, old, new, every=False):
 
 
 NEG_FRAMES = 4000                       # not-address: frames a negative control replays (the match starts near 3170)
+TINT = 'a pitch line in a player\'s colour'
 NEGATIVES = ('sprites never shown', 'figures left on the screen', 'R not handed back', 'socks colour ignored',
-             'a player without his sprite', 'gaps between the legs filled', 'the old picture kept')
+             'a player without his sprite', 'gaps between the legs filled', 'the old picture kept', TINT)
 
 
 def _fill_gaps(lib, tiles):
@@ -873,6 +944,8 @@ def negative_patches(patch):
             p = Patch(keep_stores=True)
         elif n == 'socks colour ignored':
             p = Patch(rom_code=_rom_with(patch, b'\x3A\x08\x60', b'\x3A\x07\x60'))  # row: LD A,(V_SOCK) -> (V_STRIP)
+        elif n == TINT:                         # one of the six colour stores left in: found on the build's own screen (squares)
+            p = Patch(keep=(CELL_STORE,))
         elif n == 'a player without his sprite':
             p = Patch(lost=(5,))
         elif n == 'gaps between the legs filled':
@@ -1010,7 +1083,9 @@ def auto(a, z80, name, out, say):
             {k[-1]: v for k, v in cc.items() if k.startswith('hook T/call')},
             {k[-1]: v for k, v in cc.items() if k.startswith('extra T/call')},
             cc['extra T a frame mean'], cc['extra T a frame worst'], 70908))
-        vis = (cc['visible colour cells checked'], cc['visible colour cells a converted hook wrote (figure colour)'],
+        say('            pitch squares on the build\'s own screen: %d checked in %d passes, %d tinted; %d states as the original\'s' % (
+            cc['pitch squares checked'], cc['passes on the build\'s screen'], cc['pitch squares tinted!'], cc['states compared']))
+        vis = (cc['visible colour cells checked'], cc['visible colour cells a converted hook wrote (figure colour)'] + cc['pitch squares tinted!'],
                cc['visible colour cells the original draw wrote'])
         vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, vis[0], vis[1], vis[2])
         ok = ok and vc.get('status') != 'fail'
@@ -1021,9 +1096,10 @@ def auto(a, z80, name, out, say):
         say('Unit      : %d cases (collected states x 4 speeds; %d pictures) -> %s' % (u['cases'], u['pictures'], 'PASS' if not uf else 'FAIL %s' % uf))
         for n, p in negs:
             _applied(p, z80)
-            nc, _ = verify(p, r, stop=min(quick or NEG_FRAMES, NEG_FRAMES), enough=5)
+            upto = min(quick or NEG_FRAMES, NEG_FRAMES)
+            nc = squares(p, r, (), stop=upto) if n == TINT else verify(p, r, stop=upto, enough=5)[0]
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
-            got = bool(k) if nc['events p'] or nc['events c'] else None
+            got = bool(k) if nc['events p'] or nc['events c'] or nc['pitch squares checked'] else None
             outcomes[n] = True if outcomes.get(n) or got else got if outcomes.get(n) is None else outcomes[n]
             say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED' if outcomes[n] is not None else 'never reached'))
     if a.rzx:

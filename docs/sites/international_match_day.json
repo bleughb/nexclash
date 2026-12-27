@@ -143,6 +143,18 @@
    "note": "rows of the image the draw shows (bits 6:0); bit 7 = clear the buffer after the draw"
   },
   {
+   "name": "local.pitch.ink",
+   "kind": "value",
+   "value": "0x93A3",
+   "note": "the pitch's own ink (0x81DC stores (0x80FA) AND 7 before a match): the colour every line square keeps in the build"
+  },
+  {
+   "name": "local.stack",
+   "kind": "value",
+   "value": "0x89F7",
+   "note": "SP at the match loop's commit (0x8140 LD SP,0x89F7): bytes below it are dead there"
+  },
+  {
    "name": "local.scroll",
    "kind": "value",
    "value": "0xE60B",

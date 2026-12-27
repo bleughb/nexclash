@@ -53,7 +53,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "auto: the replay with registers (R included) and RAM at every hook run; each picture's body against the dots the game draws; the sprite layer, pixels and colours, against the figures at every commit; no figure without its sprite; sprites off over the full-screen scenes"
+  "note": "auto: the replay with registers (R included) and RAM at every hook run; each picture's body against the dots the game draws; the sprite layer, pixels and colours, against the figures at every commit; no figure without its sprite; sprites off over the full-screen scenes; every pitch square on the build's own screen in the pitch's ink"
  },
  "outputs": {
   "plain": {
