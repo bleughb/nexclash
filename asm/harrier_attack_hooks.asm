@@ -114,7 +114,7 @@ h_print:
         add hl,hl
         add hl,hl
         add hl,hl
-        ld de,SITE_LOCAL_CHARS_BASE
+        ld de,SITE_LOCAL_CHARBASE
         add hl,de
         ex de,hl                ; DE = the character
         pop hl
