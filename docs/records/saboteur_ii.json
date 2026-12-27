@@ -1,0 +1,103 @@
+{
+ "name": "saboteur_ii",
+ "game": "Saboteur II (48K)",
+ "doc": "saboteur_ii.md",
+ "engine": "saboteur_ii",
+ "reference": "saboteur_ii",
+ "inputs": {
+  "snapshot": {
+   "name": "saboteur_ii.z80",
+   "md5": "3df891060b330a52be8e79970e31206d",
+   "path": "saboteur_ii/saboteur_ii.z80",
+   "note": "the user's snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "saboteur_ii.rzx",
+    "md5": "2622bf0cb450a81911b5805f04b1f822",
+    "path": "saboteur_ii/saboteur_ii.rzx",
+    "role": "verify: a whole mission to the escape (95,723 frames, from its own start snapshot)"
+   }
+  ]
+ },
+ "modules": [
+  "saboteur_ii"
+ ],
+ "own_modules": [
+  "saboteur_ii"
+ ],
+ "data": [
+  "asm/saboteur_ii_hooks.asm",
+  "docs/profiles/saboteur_ii.json",
+  "docs/sites/saboteur_ii.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "saboteur_ii.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: at every patched place the original against the build from the same state (registers, all RAM, bare scenery, CPU speed, time); the sprite layer dot for dot against what the game's stamps put into its maps, and these against the original's own screen; no figure for a pass without its sprite, none left where the original's screen no longer shows it; unit cases for every picture both ways round and over the edges, with interrupts inside the hook; 20 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "saboteur_ii.nex",
+   "md5": "17328885b014a92c03b1f9d06b99fbb8"
+  },
+  "sprites": {
+   "file": "saboteur_ii_sprites.nex",
+   "md5": "759253da54520d21ffe3aefb9c5ddf2f"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Saboteur II (48K)",
+  "engine_col": "saboteur_ii (saboteur_ii.md)",
+  "build": "saboteur_ii_sprites.nex (the figures as sprites over the bare scenery; option: no outlines)",
+  "software": "Rebuilt 2026-12-27; the whole verify of this build is owed.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:saboteur_ii"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/saboteur_ii.md#pace"
+   ],
+   "coverage": "6,900 frames in seven parts of the recording",
+   "result": "the main loop has no HALT; the patched places take 1.001 to 1.012 of the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/saboteur_ii.md#build-rebuilt-2026-12-27"
+   ],
+   "coverage": "the renderer's two callers, the three figure layers, the foreground's figures, the screen clears",
+   "result": "nothing reads the figures back from the screen; glider and motorbike are put back into the foreground map each pass; interrupts stay on"
+  },
+  "decision": "the renderer draws the scenery alone, the figures are ready-made pictures",
+  "next_experiment": "hardware: walk, fight, change rooms, ride the motorbike"
+ },
+ "plain_rom": "sinclair",
+ "built_from": {
+  "sources": "cc369bd60b809fc8",
+  "outputs": {
+   "sprites": "759253da54520d21ffe3aefb9c5ddf2f"
+  }
+ }
+}
