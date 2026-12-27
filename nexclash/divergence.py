@@ -735,6 +735,10 @@ class Machine:
                             exact = lent and not ran or inside is not None and inside[5] == n
                             if lent and not ran:     # in the game's own routine the hook runs: the original has this very place
                                 trace.ints.append(Point((nxt, trace.count(nxt)), lost))
+                            elif inside is None and not ran and self.away(nxt):
+                                # the game's own instruction (no site: a CALL or JP it filled in itself) went into a hook that has
+                                # run nothing yet: the original takes it after that instruction, not at an address it never reaches
+                                trace.ints.append(['T', (pc, trace.count(pc) - 1), 1, None, None, None])
                             elif inside is None:
                                 trace.ints.append((nxt, trace.count(nxt)))
                             elif inside[5] == n:        # nothing of the hook has run: the original takes it after the same jump
@@ -1522,7 +1526,7 @@ def machines(z80, nex, start='', keys=None, ula=False):
 #   'use': and keeps the value (0x9307); 'test': and compares it; 'back': the loop copies a screen byte into the box (0x9328), 'backtest': and compares it; 'ldir': the same with the graphic moved in by LDIR; 'move': the LDIR goes to game data (0x9340), not the screen.
 #   peek: work reads the cell buffer (0x9323) and drops the value; the build's hook does not.
 #   slow: work then waits slow * 3,300 T and keeps the frame flag as it finds it (0x9308): where an interrupt lands in it matters.
-def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False):
+def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False, vector=False):
     from .build import rom48
     mem = list(rom48()[:0x4000]) + [0] * 0xC000
     loop = [0xCD, 0x00, 0x81, 0x79, 0x3C, 0x4F, 0x32, 0x00, 0x93, 0xAF, 0x32, 0x01, 0x93]
@@ -1550,6 +1554,9 @@ def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=Fals
             loop += [0x3A, 0x23, 0x93] + ([0xFE, 0x47, 0x28, 0x00] if compose == 'test' else [0x32, 0x07, 0x93] if compose != 'read' else [])
         if compose in ('back', 'backtest'):                    # a cell of the screen back into the box: LD A,(0x4000) : LD (0x9328),A [: CP 0x47 : JR Z,$+2]
             loop += [0x3A, 0x00, 0x40, 0x32, 0x28, 0x93] + [0xFE, 0x47, 0x28, 0x00] * (compose == 'backtest')
+    if vector:                  # the first call through JP (HL): CALL 0x8180 : LD HL,0x8100 : JP (HL)
+        loop[0:3] = [0xCD, 0x80, 0x81]
+        mem[0x8180:0x8184] = [0x21, 0x00, 0x81, 0xE9]
     wait = 0x8000 + len(loop)
     loop += [0xCD, 0x00, 0x82, 0x3A, 0x01, 0x93, 0xB7, 0x28, 0xF7, 0xC3, 0x00, 0x80]
     mem[0x8000:0x8000 + len(loop)] = loop
@@ -1605,7 +1612,7 @@ def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=F
     return h
 
 
-def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False, ula=False, **hk):
+def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False, ula=False, vector=False, **hk):
     """(original Machine, build Machine, spare original) for a synthetic game and hook. isr: the interrupt routine is hooked too
     (JP 0x3980), its hook ends with a RET; 'bad': and loses B. two: a second routine with a hook that waits over a frame and hands R on with the
     interrupts' fetches in it; 'bad': one too many. ula: with the ULA's waits."""
@@ -1618,15 +1625,20 @@ def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=
     mk = lambda mem, cls: cls(tap_memory(mem), dict(regs))
 
     def orig():
-        sim = mk(_game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, again, noise, peek), Simulator)
+        sim = mk(_game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, again, noise, peek, vector), Simulator)
         sim.registers[26], sim.registers[27] = 1, 2
         return Machine(sim, None, 0, [(0, None, [])])
     def build(rfix, rfix2=0):
-        mem = _game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, again, noise, peek)
+        mem = _game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, again, noise, peek, vector)
         if compose:
             mem[0x9330:0x9338] = [0] * 8                          # the figure's graphic blanked
-        mem[0x8001:0x8003] = [0x00, 0x39]
+        if vector:                  # the build fills the LD HL before a JP (HL), not a CALL's operand: the jump is no site
+            mem[0x8181:0x8183] = [0x00, 0x39]
+        else:
+            mem[0x8001:0x8003] = [0x00, 0x39]
         h = _hook(hk.get('delay', 40), rfix, hk.get('clobber'), hk.get('stray'), hk.get('paint'), hk.get('long', 0), hk.get('borrow'), hk.get('mark'), hk.get('pre', 0), hk.get('left'))
+        if vector:
+            h[0:0] = [0x21, 0x00, 0x81]                              # LD HL,0x8100: HL as the original's at the return
         mem[0x3900:0x3900 + len(h)] = h
         if rom_diff:
             mem[0x0005] ^= 0xFF
@@ -1644,7 +1656,7 @@ def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=
         s = mk(mem, cls)
         s.registers[24], s.registers[12] = 0x8000, 0xFF00
         return _r_delta(s, 0x8003)
-    rfix = (delta(_game(rng_page, rom_read, attr_read, compose, slow=slow, peek=peek), Simulator) - delta(build(0), rw)) & 0x7F   # measured, as a verifier does
+    rfix = (delta(_game(rng_page, rom_read, attr_read, compose, slow=slow, peek=peek, vector=vector), Simulator) - delta(build(0), rw)) & 0x7F   # measured, as a verifier does
     rfix2 = 0
     if two:
         s = [mk(_game(two=True), Simulator), mk(build(0), rw)]
@@ -1983,6 +1995,9 @@ def selfcheck():
     for name, at, cyc, kw, want in (('an interrupt at a hook\'s entry', 0x8000, FRAME_C - 8, {}, 'PASS'),
                                     ('the same, R miscounted by 1', 0x8000, FRAME_C - 8, {'roff': 1}, 'FAULT'),
                                     ('the same, a register lost', 0x8000, FRAME_C - 8, {'clobber': True}, 'FAULT'),
+                                    ('an interrupt just after the game\'s own JP into a hook', 0x8000, FRAME_C - 8 * 30, {'vector': True}, 'PASS'),
+                                    ('the same, R miscounted by 1', 0x8000, FRAME_C - 8 * 30, {'vector': True, 'roff': 1}, 'FAULT'),
+                                    ('the same, a register lost', 0x8000, FRAME_C - 8 * 30, {'vector': True, 'clobber': True}, 'FAULT'),
                                     ('an interrupt on the pass address', 0x8200, 5 * 64, {}, 'PASS'),
                                     ('the same, a register lost', 0x8200, 5 * 64, {'clobber': True}, 'FAULT')):
         om, cm, rm = _pair(**kw)
