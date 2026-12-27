@@ -25,6 +25,9 @@ LATEST  EQU 300                                 ; not-address: last line at whic
 LINES   EQU 312                                 ; not-address: lines of a 48K frame
 OWEMOST EQU 3 * LINES                           ; not-address: lines of work that may stand open at most
 KFAST   EQU 108                                 ; not-address: sixteenths: the compositor's time at the game's clock over its time at 28 MHz
+KQUICK  EQU 132                                 ; not-address: the same where the core reads at 28 MHz without a wait (3.03)
+PROBES  EQU 2000                                ; not-address: turns of the start-up's timing loop
+QUICK   EQU 103                                 ; not-address: lines: under them the core has no read wait (about 91 without, 115 with)
 MANY    EQU 170                                 ; not-address: marked cells from which it runs at the game's clock (at 28 MHz over a frame: lines lost)
 EXPAND  EQU 0x1800                              ; not-address: 4 x 256: two dots' mask of a line of eight, pair by pair
 HLIST   EQU 0x1C00                              ; not-address: 64 x 5 attribute bytes
@@ -123,10 +126,14 @@ h_open: push af
         push de
         push hl
         HLIB_SPEED_IN_ABC v_speed
+        ld a,(v_kfast)
+        or a
+        call z,probe                            ; the first pass of all
         ld hl,SITE_LOCAL_MAP_DIRTY
+        ld a,(v_kfast)
+        ld c,a
         ld a,-MANY                              ; a cell's mark is 0 or 1: carry at the MANYth
         ld b,CELLS / 2
-        ld c,KFAST
 .c:     add a,(hl)
         jr c,.many
         inc hl
@@ -157,6 +164,31 @@ h_open: push af
         pop de
         pop bc
         pop af
+        ret
+
+; does the core wait on reads at 28 MHz (3.02) or not (3.03)? A fixed loop, timed by the video line, says so
+probe:  call rline
+        ld (v_last),hl
+        ld de,PROBES
+        ld hl,probe
+.p:     REPT 8
+        ld a,(hl)
+        ENDR
+        dec de
+        ld a,d
+        or e
+        jr nz,.p
+        ld hl,0
+        ld (v_gone),hl
+        call tick
+        ld hl,(v_gone)
+        ld de,QUICK
+        or a
+        sbc hl,de
+        ld a,KFAST
+        jr nc,.kept
+        ld a,KQUICK
+.kept:  ld (v_kfast),a
         ret
 
 h_comp: push af
@@ -1343,6 +1375,7 @@ v_gone: dw 0
 v_time: dw 0
 v_comp: dw 0                                    ; lines the compositor took
 v_k16:  db 0                                    ; what one of them is at the game's clock, sixteenths
+v_kfast: db 0                                   ; ... at 28 MHz on this machine: set at the first pass
 v_debt: dw 0                                    ; lines of work not yet taken from a wait
 v_lines: dw 0
 v_fg:   dw 0

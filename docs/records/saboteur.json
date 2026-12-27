@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "saboteur_sprites.nex",
-   "md5": "77f19a15cf72f96b2953808b870c0c70"
+   "md5": "046408a85fab6fee416ac3954009067a"
   }
  },
  "repro": [],
@@ -97,7 +97,7 @@
  "built_from": {
   "sources": "81a8b66dc58c234b",
   "outputs": {
-   "sprites": "77f19a15cf72f96b2953808b870c0c70"
+   "sprites": "046408a85fab6fee416ac3954009067a"
   }
  }
 }
