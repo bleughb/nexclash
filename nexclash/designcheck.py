@@ -235,13 +235,13 @@ PROGRAM = {0x8000: ['EI', 'LD A,(23672)', 'HALT', 'LD HL,36864', 'LD DE,40960', 
                     'LD DE,31', 'ADD HL,DE', 'DJNZ 33297', 'RET']}
 
 
-def _play(folder, name, ram, frames, registers, held=None):
+def _play(folder, name, ram, frames, registers, held=None, state=()):
     """A program played for some frames, held(frame) = the keys down in it -> the path of its recording"""
     from skoolkit.snapshot import write_snapshot
     from . import rzx
     from .machine import Machine
     z80 = os.path.join(folder, name + '.z80')
-    write_snapshot(z80, list(ram), registers, ['im=1', 'iff=1', 'border=0'])
+    write_snapshot(z80, list(ram) if len(ram) == 49152 else [list(ram[k:k + 0x4000]) for k in range(0, 0x20000, 0x4000)], registers, ['im=1', 'iff=1', 'border=0', *state])
     m, rows = Machine(z80), []
     for n in range(frames):
         rows.append(m.frame(frozenset(held(n) if held else ())))
@@ -608,11 +608,47 @@ def _holes_check(folder, design, rec, at):
     sim.walk(rec, [loop], hit)
     if len(count) < 5:
         bad.append('designsim: a play inside a walk ends the walk\'s stops: %d passes' % len(count))
-    # a value left in B goes through EXX: the message names the shadow set
+    # a value left in B goes through EXX and is never read: no fault; the same value on the stack; read after all; code of two banks
     ram = bytearray(49152)
     ram[0x4000:0x400B] = bytes([0xF3, 0x01, 0, 0, 0xD9, 0x00, 0xD9, 0x06, 1, 0x18, 0xF6])   # DI: LD BC,0 / EXX / NOP / EXX / LD B,1 / JR
     exx = _play(folder, 'exx', ram, 4, ['pc=32768', 'sp=65000'])
-    want('exits, a claim before EXX', ask('exits', exx, hooks=[], unused_behind={'0x8004': 'b', '0x8005': 'a'})['exits'], False, 'shadow name')
+    want('exits, a claim before EXX', ask('exits', exx, hooks=[], unused_behind={'0x8004': 'b', '0x8005': 'a'})['exits'], True, 'never read')
+    for name, last, ok, word in (('pushed', 0x00, True, 'only lay on a stack'), ('pushed_read', 0x77, False, 'a at 0x8006 is read')):
+        ram = bytearray(49152)                           # DI: LD HL,9000 / LD A,1 / NOP / PUSH AF / NOP / POP AF / NOP or LD (HL),A / XOR A / JR
+        ram[0x4000:0x400F] = bytes([0xF3, 0x21, 0, 0x90, 0x3E, 1, 0x00, 0xF5, 0x00, 0xF1, last, 0xAF, 0x18, 0xF6, 0])
+        run = _play(folder, name, ram, 4, ['pc=32768', 'sp=65000'])
+        want('exits, a claimed value %s' % name, ask('exits', run, hooks=[], unused_behind={'0x8006': 'a', '0x8008': 'l' if ok else 'a'})['exits'], ok, word)
+    got = check(path, [run], 'exits', True, os.path.join(folder, 'holes'), lambda s: None)[1][-1]          # pushed_read: a is read, a real fault
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(dict(design, hooks=[], unused_behind={'0x800D': 'f'}), f)
+    ram[0x4000:0x4010] = bytes([0xF3, 0x21, 0, 0x90, 0x3E, 1, 0x77, 0x01, 0, 0, 0x11, 0, 0, 0x00, 0x18, 0xF1])   # nothing is read behind the place
+    more = check(path, [_play(folder, 'unread', ram, 4, ['pc=32768', 'sp=65000'])], 'exits', True, os.path.join(folder, 'holes'), lambda s: None)[1][-1]
+    if not got[1] or not more[1] or '0x8006' not in more[2]:
+        bad.append('designcheck: exits, its planted fault: %s, %s' % (got, more))
+    return bad + _banks_check(folder, design)
+
+
+def _banks_check(folder, design):
+    """One address, code of two banks: 0xC000 in bank 0 (its B is not read) and in bank 1 (its B goes to memory)."""
+    bad, path, ram = [], os.path.join(folder, 'banks.json'), bytearray(0x20000)
+    code = [0xF3]                                        # DI / loop: LD BC,7FFD / LD A,bank+16 / OUT (C),A / LD B,3 / CALL C000, for 0 and 1 / JR loop
+    for bank in (0, 1):
+        code += [0x01, 0xFD, 0x7F, 0x3E, 16 + bank, 0xED, 0x79, 0x06, 3, 0xCD, 0x00, 0xC0]
+    ram[0x8000:0x8000 + len(code) + 2] = bytes(code + [0x18, 256 - 26])
+    ram[0:4], ram[0x4000:0x4005] = bytes([0, 0, 0, 0xC9]), bytes([0, 0x78, 0x32, 0, 0x90])
+    ram[0x4005] = 0xC9
+    rec = _play(folder, 'banks', ram, 4, ['pc=32768', 'sp=49000'], state=['7ffd=16'])
+    for place, claim, ok, word in (('0xC000', 'b', None, 'bank 0 and bank 1'), ('bank0:0xC000', 'b', True, 'nothing changed'), ('bank1:0xC000', 'b', False, 'b at 0xC000 is read')):
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(dict(design, hooks=[place], unused_behind={place: claim}), f)
+        got = check(path, [rec], 'exits', out=os.path.join(folder, 'banks'), tell=lambda s: None)[1][-1]
+        if got[1] is not ok or word not in got[2]:
+            bad.append('designcheck: exits, code of two banks, %s: %s' % (place, got[1:]))
+    try:
+        designfile.num('bank1:0x9000')
+        bad.append('designfile: a bank below 0xC000 was accepted')
+    except designfile.Bad:
+        pass
     return bad
 
 

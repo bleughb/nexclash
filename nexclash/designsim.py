@@ -548,8 +548,14 @@ def stop_at(pc, on=True):
     (_LIVE[-1].add if on else _LIVE[-1].discard)(pc)
 
 
+def in_bank(stops, hit):
+    """hit(), asked at a stop that names its bank (designfile.Place) only while that bank is paged in at 0xC000"""
+    banks = {int(a): a.bank * 0x4000 for a in stops if hasattr(a, 'bank')}
+    return hit if not banks else lambda n, m: m.slots[3] == banks.get(m.reg('pc'), m.slots[3]) and hit(n, m)
+
+
 def walk(path, stops, hit, c=None, each=None, last=None):
-    live = set(stops)
+    live, hit = set(stops), in_bank(stops, hit)
     _LIVE.append(live)
     m, n = None, 0
     try:
@@ -597,7 +603,7 @@ def replay(path, c=None, marks=(), stop=None, each=None):
 def play(m, frames, stops, hit, keys=None, c=None, each=None, ft=None):
     """Free running from m, ft T a frame (None: its machine's); -> None, or why it ended early."""
     ft = ft or m.times[1]
-    live = set(stops)
+    live, hit = set(stops), in_bank(stops, hit)
     _LIVE.append(live)
     m.keys_idle()
 

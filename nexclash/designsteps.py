@@ -293,7 +293,7 @@ def step_constant(d, plant):
         turned = {a for f in getattr(c_, 'figures', ()) if f.mirrored for a in f.at}
         watched = [(place(b, a), w * h * n, a, 'picture %04X' % a) for b, a, w, h, n in listed(d) if a not in turned]
     pictures = bool(watched or turned)
-    for g in ['0x%04X-0x%04X' % (a, a + 2) for a in c_.HOOKS] + c_.CONSTANT:
+    for g in [('bank%d:' % a.bank if hasattr(a, 'bank') else '') + '0x%04X-0x%04X' % (a, a + 2) for a in c_.HOOKS] + c_.CONSTANT:
         lo, hi, p = spans(g)
         watched.append((p, hi - lo + 1, lo, 'site/table ' + g))
     if not watched and not turned:
@@ -579,10 +579,12 @@ FLAGS = {'cf': 1, 'nf': 2, 'pf': 4, 'hf': 16, 'zf': 64, 'sf': 128}
 ALL = 'a f b c d e h l ixh ixl iyh iyl ^a ^f ^b ^c ^d ^e ^h ^l'.split()
 
 
-def exits_run(d, r, exits, calls, claim, plain, always):
+def exits_run(d, r, exits, calls, claim, plain, always, loose=(), box=None):
     """One replay with the claimed registers changed behind every hook place and the displaced CALLs made to return elsewhere
-    -> (records, first difference from the plain run, [CALL runs, returns through the other address], {place: passes}, error)"""
-    out, diff, count, passes = [], [None], [0, 0], {}
+    -> (records, first difference from the plain run, [CALL runs, returns through the other address], {place: passes}, error)
+    loose: addresses not compared; box: {'at': i, 'c': Cov or None} ends the run at record i and keeps the memory there in box['v'], and in
+    box['put'] which addresses a PUSH wrote last."""
+    out, diff, count, passes, banks = [], [None], [0, 0], {}, d.banks
     keep, tramp = [x for x in ALL if x not in always], {0x3F00 + k: a for k, a in enumerate(calls)}
     other, targets = {a: t for t, a in tramp.items()}, set(calls.values())
 
@@ -611,9 +613,15 @@ def exits_run(d, r, exits, calls, claim, plain, always):
         if pc in exits or pc - 3 in calls:
             sp, v = m.reg('sp'), m.view()
             v[(sp - np.arange(1, 257)) & 0xFFFF] = 0     # the dead stack
+            if box is not None and len(out) == box['at']:
+                w = box['c'].wpc if box['c'] else None
+                box['v'], box['put'] = v, w and (lambda a: m.peek(w[m.ph(a)]) in PUSHES or m.peekw(w[m.ph(a)]) in (0xE5DD, 0xE5FD))
+                return True
+            v[list(loose)] = 0
             if record((n, pc, zlib.crc32(v[0x4000:]), tuple(m.reg(x) for x in keep) + (sp,))):
                 return True
             passes[pc] = passes.get(pc, 0) + 1
+            banks[pc][m.slots[3] >> 14] += 1
             for x in (claim or {}).get(pc, ()):
                 if x in FLAGS:
                     m.reg('f', m.reg('f') ^ FLAGS[x])
@@ -623,7 +631,7 @@ def exits_run(d, r, exits, calls, claim, plain, always):
 
     def each(n, m):
         return n % 2 == 0 and record((n, 0, zlib.crc32(m.scr()), ()))
-    _, _, e = sim.walk(r, set(exits) | targets | set(tramp) | {a + 3 for a in calls}, hit, each=each)
+    _, _, e = sim.walk(r, set(exits) | targets | set(tramp) | {a + 3 for a in calls}, hit, each=each, c=box and box['c'])
     if e and diff[0] is None:
         diff[0] = e
     if plain is not None and diff[0] is None and len(out) != len(plain):
@@ -631,16 +639,47 @@ def exits_run(d, r, exits, calls, claim, plain, always):
     return out, diff[0], count, passes, e
 
 
+PUSHES, KEPT = (0xC5, 0xD5, 0xE5, 0xF5, 0xE3), 32         # opcodes that put a register on the stack; bytes of stack left out at most
+
+
+def claimed(d, r, ex, always, claim=None):
+    """The run with the claimed values changed against the plain one -> (first difference or None, {addresses left out}). A changed value
+    that only lies where a PUSH put it is not read yet: that byte is left out (never the screen's) and the rest of the run decides."""
+    loose = set()
+    while True:
+        flat = exits_run(d, r, ex, {}, None, None, always, loose)[0]
+        out, df, *_ = exits_run(d, r, ex, {}, claim or ex, flat, always, loose)
+        i = len(out) - 1
+        if not df or not df.endswith(': memory') or i >= len(flat) or not out[i][1]:
+            return df, loose
+        a, b = {'at': i, 'c': None}, {'at': i, 'c': sim.Cov()}
+        exits_run(d, r, ex, {}, None, None, always, box=a)
+        exits_run(d, r, ex, {}, claim or ex, None, always, box=b)
+        new = {q for q in np.nonzero(a['v'] != b['v'])[0].tolist() if q >= 0x4000} - loose
+        if not new or min(new) < 0x5B00 or len(loose | new) > KEPT or not all(map(b['put'], new)):
+            return df, loose
+        loose |= new
+
+
+def writer(d):
+    """An instruction the recording runs early that writes memory by its registers (LDIR, LD (HL),A, LD (DE),A), or None"""
+    c, m = sim.Cov(), sim.openstart(d.recs[0])
+    sim.walk(d.recs[0], (), None, c, last=300)
+    at = [a for a in range(0x5B00, 0xBFFE) if c.ex[m.ph(a)]]
+    return next((a for op in ((0xED, 0xB0), (0x77,), (0x12,)) for a in at if tuple(m.peek(a + k) for k in range(len(op))) == op), None)
+
+
 def step_exits(d, plant):
     """The registers and flags claimed unused behind a hook are unused, and a displaced CALL's routine does not use its return address."""
-    c_ = d.conf
+    c_, d.banks = d.conf, collections.defaultdict(collections.Counter)
     ex = {a: [y for x in s.lower().split() for y in SPLIT.get(x, [x])] for a, s in c_.EXITS.items()}
     if not ex and not c_.HOOKS:
         return cannot(d, 'exits', 'the design has no unused_behind and no hooks')
     m0, calls = sim.openstart(d.recs[0]), {}
     for a in c_.HOOKS:
-        if m0.peek(a) == 0xCD or m0.peek(a) & 0xC7 == 0xC4:
-            calls[a] = m0.peekw(a + 1)
+        code = [int(m0.mem[place(a.bank, a + k)]) if hasattr(a, 'bank') else m0.peek(a + k) for k in range(3)]
+        if code[0] == 0xCD or code[0] & 0xC7 == 0xC4:
+            calls[a] = code[1] | code[2] << 8
     if plant:
         ex, calls = {a: ALL[:12] for a in ex or [min(c_.HOOKS) + 3]}, {}
     always = {'f' if x in FLAGS else x for v in ex.values() for x in v}
@@ -655,18 +694,22 @@ def step_exits(d, plant):
         if e:
             bad.append('%s plain run: %s' % (name, e))
             continue
-        df = exits_run(d, r, ex, {}, ex, flat, always)[1] if ex else None
+        mixed = ['%s is run in %s: say which is the hook\'s ("bank%d:%s")' % (hx(a), ' and '.join('bank %d' % b for b in sorted(d.banks[a])), min(d.banks[a]), hx(a))
+                 for a in ex if a >= 0xC000 and not hasattr(a, 'bank') and len(d.banks[a]) > 1]
+        if mixed:
+            return cannot(d, 'exits', 'an address alone does not name the code: ' + '; '.join(mixed))
+        df, loose = claimed(d, r, ex, always) if ex else (None, ())
+        alt = always | {x[1:] if x[0] == '^' else '^' + x for x in always if x.lstrip('^') in list('afbcdehl')}
+        if df and alt != always:
+            other, more = claimed(d, r, ex, alt)
+            if not other:                                # after an EXX or EX AF,AF' a claimed value goes on under the shadow name
+                df, loose = None, more
+                note.append('after an EXX or EX AF,AF\' a claimed value goes on in the other set, never read')
+        if loose:
+            note.append('changed values that only lay on a stack, never used: %s' % ', '.join(map(hx, sorted(loose))))
         if df:
-            named = []
-            for a, v in ex.items():
-                plain = exits_run(d, r, {a: v}, {}, None, None, always)[0]
-                named += ['%s at %s is read' % (x, hx(a)) for x in v if exits_run(d, r, {a: v}, {}, {a: [x]}, plain, always)[1]]
-            why = ', '.join(named) or 'differs only with several changed together'
-            alt = always | {x[1:] if x[0] == '^' else '^' + x for x in always if x.lstrip('^') in list('afbcdehl')}
-            if alt != always and not exits_run(d, r, ex, {}, ex, exits_run(d, r, ex, {}, None, None, alt)[0], alt)[1]:
-                why += ('; nothing differs when the other set\'s names are left out too: after an EXX or EX AF,AF\' a claimed value goes on '
-                        'under the shadow name (^b), so claim that at the later places as well')
-            bad.append('%s: %s (%s)' % (name, why, df))
+            named = ['%s at %s is read' % (x, hx(a)) for a, v in ex.items() for x in v if claimed(d, r, {a: v}, always, {a: [x]})[0]]
+            bad.append('%s: %s (%s)' % (name, ', '.join(named) or 'differs only with several changed together', df))
         for a, t in calls.items():
             plain = exits_run(d, r, {}, {a: t}, None, None, always)[0]
             _, df, count, _, _ = exits_run(d, r, {}, {a: t}, {}, plain, always)
@@ -677,12 +720,17 @@ def step_exits(d, plant):
             else:
                 note.append('CALL %s -> %s: %d calls, return address not used' % (hx(a), hx(t), count[0]))
     if plant:
+        a = None if bad else writer(d)                   # no register is read behind the design's places: a claim there is no fault
+        if a is not None:
+            ex, always = {a: ALL[:12]}, set(ALL[:12])
+            df = claimed(d, d.recs[0], ex, always)[0]
+            bad = [df] if df else []
         return planted(d, 'exits', bad, 'all main registers claimed unused at %s -> %s' % (', '.join(map(hx, ex)), '; '.join(bad)[:400]))
     d.detail('exits', bad, note)
     text = '%d places, %d passes, claimed unused: %s; %d displaced CALLs' % (len(ex), passes, ' | '.join('%s %s' % (hx(a), ' '.join(v)) for a, v in ex.items()) or '-', len(calls))
     if bad:
         return d.say(False, 'exits', text + ' -> ' + '; '.join(bad))
-    if any('never' in x for x in note):
+    if any('never passed' in x or 'never ran' in x for x in note):
         return cannot(d, 'exits', '; '.join(note))
     if not ex:
         return cannot(d, 'exits', text + ': no register was looked at; fill in "unused_behind"')

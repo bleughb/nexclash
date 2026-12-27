@@ -11,6 +11,7 @@ import copy
 import importlib.util
 import json
 import os
+import re
 import types
 
 import numpy as np
@@ -34,8 +35,29 @@ class Bad(ValueError):
     """The design file says something that cannot be read."""
 
 
+class Place(int):
+    """An address at 0xC000 or above with the bank its code stands in, "bank4:0xF0B5": a replay stops there only while that bank is paged in."""
+
+    def __new__(cls, a, bank):
+        q = super().__new__(cls, a)
+        q.bank = bank
+        return q
+
+    def __add__(self, n):
+        return Place(int(self) + n, self.bank)
+
+    def __sub__(self, n):
+        return Place(int(self) - n, self.bank)
+
+    def __reduce__(self):
+        return Place, (int(self), self.bank)
+
+
 def num(v):
-    return int(v, 0) if isinstance(v, str) else int(v)
+    m = re.fullmatch(r'bank([0-7]):(\w+)', v.strip()) if isinstance(v, str) else None
+    if m and int(m.group(2), 0) < 0xC000:
+        raise Bad('"%s": a bank is said only for an address at 0xC000 or above' % v)
+    return Place(int(m.group(2), 0), int(m.group(1))) if m else int(v, 0) if isinstance(v, str) else int(v)
 
 
 REGS = set(sim.NAMES) | set(sim.PAIRS)
