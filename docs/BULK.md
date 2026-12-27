@@ -99,6 +99,13 @@ reader whose value then changes anything else fails too. At most 64 bytes a buil
 the screen or the system variables. The line stands in DIVERGENCE.txt, in the stage report and in what `marks.py release` says
 the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists who reads and writes a range: read that code, then write the line.
 
+A hook that runs a whole loop of the game itself (a melt, a wipe) leaves the loop's closing jump pointing into the hook's own bytes. The hook
+span test excuses a short loop by itself; a longer one needs its range, first byte = the hook, last = the closing jump's end:
+
+    - Replaced loop: 0xA02D-0xA0A5: the hook runs all 8,192 pieces and leaves by the routine's own RET
+
+The test then checks that nothing outside the range branches into it.
+
 A build that leaves its figures out of the buffer the game composes its picture in differs all over that buffer. It has a line of its own, of any size,
 one a buffer:
 
