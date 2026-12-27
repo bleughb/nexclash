@@ -70,6 +70,11 @@ Moving figures: likely (pixel memory redrawn through 99% of 300 s, 4+ frames a s
 - Pace start: 10-20:1
 - Pace keys: X
 - Pace pass: 0xE211
+- Joystick: none: the title offers skill 1 to 4, K (choose the four keys), L and S; the game reads the keyboard only, and the player may put any keys, so a joystick set to keys works
+- Look moment 1: boat, sky, reef and panel the same; the squid under the boat's stern is whole and green where the original shows it in the hull's magenta; the man on board yellow, once.
+- Look moment 2: the squid clear of the boat, whole in both; no dots left at the hull.
+- Look moment 3: a white fish in the open water, same place, whole.
+- Look moment 4: the fish passes over the reef's top, nothing left behind; shell, gauges and numbers the same.
 - The main loop has no HALT and the interrupts are mostly off: the hooks' time is the pace: worked out 0.9989 over the 12,000 busiest frames (simulator, 28 MHz as 6.5 x 3.5).
 
 ## Lessons
