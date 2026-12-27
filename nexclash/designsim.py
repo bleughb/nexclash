@@ -432,6 +432,7 @@ class Cov:
         R, block, cache, pend, code = m.R, m.block, self.cache, self.pend, self.code
         ex, rd, wr, wpc, rpc, settle = self._ex, self._rd, self._wr, self.wpc, self.rpc, self.settle
         watch, passed = self.watch, self.passed
+        banks = {int(a): a.bank * 0x4000 for a in watch if hasattr(a, 'bank')}
 
         def f(pc):
             if pend:
@@ -453,7 +454,7 @@ class Cov:
                     self.outside = None
             else:
                 self.outside = pc
-                if pc in watch:
+                if pc in watch and banks.get(pc, slots[3]) == slots[3]:
                     passed.add(pc)
             if got:
                 r, w = got

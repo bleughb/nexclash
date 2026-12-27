@@ -360,6 +360,7 @@ def selfcheck():
         bad += _core_check(rec)
         bad += _slowdown_check(folder, quiet['design'])
         bad += _figures_check(folder, quiet['design'])
+        bad += _strips_check(folder, quiet['design'])
         bad += _holes_check(folder, quiet['design'], rec, at)
         bad += _turned_check(folder, quiet['design'])
         bad += _waits_check(folder, quiet['design'])
@@ -533,6 +534,40 @@ def _figures_check(folder, design):
         got = ask(step, value, plant)
         if got[0] is not ok or word not in got[1]:
             bad.append('designcheck: %s, %s: %s' % (step, what, got))
+    return bad
+
+
+def _strips_check(folder, design):
+    """Step list when a figure's strip changes its width in pass 10 and the old dots stay on the screen: under the new, wider strip they
+    are no figure without an entry; beside a new, narrower one they are."""
+    from skoolkit.z80 import Assembler
+    bad, path = [], os.path.join(folder, 'strips.json')
+    for name, first, then, ok in (('wider', (33024, 40), (33072, 32), True), ('narrower', (33072, 32), (33024, 40), False)):
+        ram = bytearray(49152)
+        for a, lines in ((0x8100, ['LD HL,18437', 'LD DE,36864', 'LD B,8', 'LD A,(DE)', 'LD (HL),A', 'INC DE', 'INC H', 'DJNZ 33032', 'RET']),
+                         (0x8130, ['LD HL,18436', 'LD DE,36896', 'LD B,8', 'LD A,(DE)', 'LD (HL),A', 'INC HL', 'INC DE', 'LD A,(DE)', 'LD (HL),A', 'DEC HL', 'INC DE',
+                                   'INC H', 'DJNZ 33080', 'RET']),
+                         (0x8000, ['EI', 'CALL %d' % first[0], 'HALT', 'LD HL,37376', 'INC (HL)', 'LD A,(HL)', 'CP 9', 'JR NZ,32787', 'LD A,%d' % then[1],
+                                   'LD (37120),A', 'LD A,(HL)', 'CP 10', 'JR NZ,32795', 'CALL %d' % then[0], 'NOP', 'JR 32772'])):
+            for op in lines:
+                b = Assembler().assemble(op, a)
+                ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+                a += len(b)
+        strip = (0xFF, 0x81, 0xBD, 0xA5, 0xA1, 0xBD, 0x81, 0xFF)
+        ram[0x5000:0x5008], ram[0x5020:0x5030] = bytes(strip), bytes(v for s in strip for v in (s, s))
+        ram[0x1800:0x1B00], ram[0x5100] = bytes([0x38]) * 768, first[1]
+        at = next(a for a in range(0x8010, 0x8020) if ram[a - 0x4000] == 0 and ram[a - 0x3FFF] == 0x18)
+        q = dict(design, player='thin', figures=[{'name': n, 'kind': n, 'picture': p, 'width': w, 'lines': 8, 'planes': ['ink'], 'colour': 'black'}
+                                                 for n, p, w in (('thin', 0x9000, 1), ('wide', 0x9020, 2))],
+                 draws=[{'at': 0x8100, 'x': 40, 'y': 64, 'picture': 0x9000}, {'at': 0x8130, 'x': 32, 'y': 64, 'picture': 0x9020}],
+                 list={'at': at, 'first': 0x9100, 'size': 1, 'count': 1, 'x': 'peek(ix)', 'y': 64, 'near': 4})
+        q.pop('in_play')
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(q, f)
+        d = Run(designfile.read(path, [_play(folder, name, ram, 30, ['pc=32768', 'sp=65000'])]), os.path.join(folder, 'strips'), lambda s: None)
+        d.step('list', False)
+        if d.results[-1][1] is not ok or ('left out' in d.results[-1][2]) is not ok:
+            bad.append('designcheck: list, a strip made %s: %s' % (name, d.results[-1][1:]))
     return bad
 
 

@@ -13,8 +13,11 @@ The optional design.json field "list" (without it: CANNOT SAY):
 
 What it asks, over the window (designfigures.window): at every read, each figure the original drew that now stands on its screen dot
 for dot (STILL of its body) has an entry among those of the read before (with "kept": among the figures kept). A figure that is partly
-covered, or that "draws" or "figures" do not describe, is not asked about. "in_play" as elsewhere.
+covered, or that "draws" or "figures" do not describe, is not asked about; nor is one whose every lit dot is a lit dot of figures drawn
+after it that have an entry (an old strip under a wider new one). "in_play" as elsewhere.
 """
+import numpy as np
+
 from . import designfigures as fig, designsim as sim
 from .designfile import expression, num
 
@@ -95,26 +98,26 @@ def run(d, plant):
     reader = Reader(q)
     last, words = fig.window(d)
     in_play = getattr(d.conf, 'in_play', None)
-    total = reads = 0
+    total = reads = under = 0
     seen = {}                                            # kind -> [times, where first, screen]
     planted_miss = 0
     stops = sorted(set(d.conf.draw_at) | {reader.at})
     for r in d.recs:
         real, broken = Entries(reader, False), Entries(reader, True) if plant else None
-        live, new = {}, {}                               # (x, y, picture) -> [Figure, read it was last seen at]
+        live, new = {}, {}                               # (x, y, picture) -> [Figure, read it was last seen at, read it was drawn before]
 
         def hit(n, m):
-            nonlocal total, reads, planted_miss
+            nonlocal total, reads, planted_miss, under
             if m.reg('pc') in d.conf.draw_at:
                 new.update(fig.drawn(d, m))
             if m.reg('pc') != reader.at:
                 return
             for k, f in new.items():
-                live[k] = [f, reads]
+                live[k] = [f, reads, reads]
             new.clear()
             rows = reader.read(m)
             if real.have is not None and live and (not in_play or in_play(m)):
-                scr = fig.Screen(m)
+                scr, stand = fig.Screen(m), []
                 for k, v in list(live.items()):
                     f = v[0]
                     part, dots = scr.match(f)
@@ -123,10 +126,20 @@ def run(d, plant):
                             del live[k]
                         continue
                     v[1] = reads
+                    stand.append((f, v[2], real.covers(f)))
+                for f, born, known in stand:
+                    if not known:
+                        lit = np.zeros((192, 256), bool)
+                        for g, later, has in stand:
+                            if has and later > born:
+                                lit[g.at] |= g.lit
+                        if lit[f.at][f.lit].all():
+                            under += 1
+                            continue
                     total += 1
                     if broken and broken.have is not None and not broken.covers(f):
                         planted_miss += 1
-                    if not real.covers(f):
+                    if not known:
                         e = seen.setdefault(f.kind, [0, 'recording %d frame %d at x %d y %d, %d entries' % (
                             d.recs.index(r) + 1, n, f.x, f.y, len(real.have)), fig.picture(d, m, f)])
                         e[0] += 1
@@ -148,6 +161,7 @@ def run(d, plant):
     for k, v in seen.items():
         d.detail('list', k, v[0], v[1])
     how = 'kept from the list' if reader.kept else 'in the read before'
+    words += ', %d older pictures under newer ones left out' % under if under else ''
     if missed:
         d.sheet([v[2] for v in seen.values()][:12], 4, 'list.png', list(seen)[:12])
         return d.say(False, 'list', '%d of %d figures standing on the original\'s screen have no entry %s (%d reads, %s): %s -> list.png' % (
