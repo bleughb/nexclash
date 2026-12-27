@@ -108,4 +108,4 @@ Behind the cleaning of the buffer (0xF0BB) all memory but the hidden columns of 
 - 2026-12-28 registers after the copy given back (B'C' differed on passes with nothing to clean).
 
 ## Lesson use
-- [none: FILL IN, or per lesson read: lesson.<id>: used | helped | no help: why]
+- lesson.layer2-room-things-cut-figures: used: the room's things stay in the ULA picture and cut the figures on Layer 2

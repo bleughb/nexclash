@@ -16,6 +16,11 @@
    "n": 1,
    "stage": "B1",
    "stop": "site names: site names LOCAL_PIC_DUKE and LOCAL_PIC_DUKE_LADDER"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "verify: selftest --verify --quick N"
   }
  ]
 }
