@@ -362,7 +362,7 @@ class Model:
         self.layers.append(dict(x=x, y=y, kind=kind, part=part, own=own, ink=np.pad(ink, 1), on=x & 7 == 0))
         place = VIEW + 32 * y + x // 8
         bad = [('the plotter\'s place is not the picture\'s', '%04X %04X' % (w(6), place))] if place != w(6) or rows != b - a else []
-        if any(x + 8 * wide > 256 for _ in (1,)):
+        if x // 8 + wide > 32:              # a picture on a half byte is one byte wider already
             bad.append(('a figure over the right edge', x, wide))
         return kind, bad
 

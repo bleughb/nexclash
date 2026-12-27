@@ -1,5 +1,7 @@
 # Hydrofool (128K, isometric underwater adventure, single load)
 
+Techniques: `patch.scratch-redirect`, `patch.scenery-edge-masks`, `patch.pace-limiter`, `patch.preserve-r`
+
 ## Next session
 Stage: B1 (engine, unit cases, broken builds, free pre-check) done; next: the counted check, then a test on a board. Inputs: hydrofool.z80, hydrofool.rzx (MD5 e2a775c6, e956e2f1). Hooks: asm/hydrofool_hooks.asm; verifier in nexclash/hydrofool.py.
 
@@ -110,14 +112,14 @@ Stage: B1 (engine, unit cases, broken builds, free pre-check) done; next: the co
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
-- demonstrated (simulator): @WHOLE@
-- demonstrated (simulator): 597 unit cases for the build, for the one without outlines and for the see-through ball: the game's own code with every picture, both places of a byte, room pieces over figures, copies, the dark and interrupts: all pass. @NEG@
+- demonstrated (simulator): the whole recording, 359,967 frames, 1,112 times into and out of the dark: 38,387 copies compared (screen, sprite layer), 241,517 hooked places run (registers, memory), 767 whole memories, 39,357,180 figure dots, all 11 kinds, at most 9 figures and 28 tiles: no difference. The hooks take 1.022 of the time of the code they replace; the slowest 50 passes in a row, from frame 246829, run at 0.975 of the original.
+- demonstrated (simulator): 673 unit cases (with states taken from the recording) for the build, for the one without outlines and for the see-through ball: the game's own code with every picture, both places of a byte, room pieces over figures, copies, the dark and interrupts: all pass. 26 broken builds, times too fast and too slow among them: all caught by these cases.
 - demonstrated (JNext): boots, menu and play reached, colours and order as designed.
 - not shown: a run on a board; the menu's music switch.
 
 ## Engine (as built)
 - Every figure of a pass gets a block of its own in the planes' page: body, inside and outline as bit planes, already shifted. The game shifts by half a byte only, so x moves in steps of 4 dots. A piece of the room plotted later clears its mask from the blocks it meets.
-- At the copy the blocks become 4-bit sprite tiles, two sets of 64 pattern places used in turn; the switch comes when half the rows are copied. At most 8 figures and 25 tiles in the first 20,000 frames.
+- At the copy the blocks become 4-bit sprite tiles, two sets of 64 pattern places used in turn; the switch comes when half the rows are copied. Room for 10 figures and 64 tiles; at most 9 and 28 in the recording.
 - Two RAM pages: tables, code and own stack in one (over the ROM's upper half), the figures' planes in the other (over its lower half, inside a hook only). The planes' page carries a jump at 0x0038 for the interrupt before the game sets its own vector.
 - Interrupts stay on in the hooks: with them off at the edges some were lost (49.25 a second in place of 50).
 - Time account: each hook takes the time of the code it replaces, from tables by width, rows and shift with the memory waits, less its own; what is left is waited out exactly.
@@ -125,7 +127,7 @@ Stage: B1 (engine, unit cases, broken builds, free pre-check) done; next: the co
 
 ## Pacing measurement
 - JNext, same keys, plain conversion against the sprite build, 760 updates from 6 runs: -0.32 percent (quiet third +0.06, busy third -0.33); 50.00 interrupts a second both; longest gap 20.3 ms both. Same hooks, but the start state was the released file's; the slowest 20 updates in a row +4.8 percent, single picks of a noisy measure.
-- Simulator, first 20,000 frames: the slowest 50 passes in a row run at 0.991 of the original; the hooks take 1.015 of the time of the code they replace.
+- Simulator, whole recording: the slowest 50 passes in a row run at 0.975 of the original; the hooks take 1.022 of the time of the code they replace.
 
 ## Dependency investigation
 The design's trial: the whole recording with 137,553 figures left out: every record replays, so the game never reads its figures back.
@@ -134,7 +136,7 @@ The design's trial: the whole recording with 137,553 figures left out: every rec
 - [local: count a recording's records before calling it short] worked: 2,586 records without an instruction explain the whole difference between the file and the replay; no play is missing.
 - [local: sprites change half way through a long copy] worked: at the copy's end 396 changes came more than one frame late, half way none, early or late.
 - [local: choose a kind's colour from the rooms it is seen in] worked: slugs were green in the first pictures and vanished in green rooms; red meets the fewest of their rooms.
-- [local: a shape is not a thing] failed: six takeable shapes also came as fixed scenery; the pictures showed signs on cubes. Warning: look at the place before calling a picture an item. Cost: 5 minutes.
+- [local: a shape on a cube of a plug room is a sign, not a thing to take] failed: six takeable shapes also came as fixed scenery; the pictures showed signs on cubes. Warning: look at the place before calling a picture an item. Cost: 5 minutes.
 
 - [local: a write to port 7FFD inside an interrupt puts the ROM back] worked: the hooks' pages in slots 0 and 1 were gone after the game's own interrupt routine; the vector now leads through a small routine in low RAM of the stub that sets them again.
 - [local: interrupts off round the page switches] failed: a hook called hundreds of times a second lost one interrupt in 70. Warning: count interrupts a second in the speed test, not only its total. Cost: one rewrite of the hooks' edges.
