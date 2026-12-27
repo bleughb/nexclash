@@ -264,7 +264,7 @@ class Patch:
 
 class PlainPatch:
     """The conversion alone. No 128 bytes of this game's memory below 0xC000 are proved dead, so the ones under the start-up tail wait
-    in the view's buffer, which the game writes before it reads it; the first instruction leads to the code that puts them back."""
+    in the view's buffer, which the game writes before it reads it; the build starts in the code that puts them back."""
     name, stub_extra, setup_call, hook_page_data, sites = 'plain conversion', b'', None, b'', []
     uses_printer_buffer, tail_addr = False, TAIL
 
@@ -279,12 +279,10 @@ class PlainPatch:
         keep = at + 64                                      # not-address: room for the code and its stack
         code = (b'\xED\x73' + w(keep - 2) + b'\x31' + w(keep - 2) + b'\xF5\xC5\xD5\xE5'                # LD (n),SP; LD SP; PUSH AF BC DE HL
                 + b'\x21' + w(keep) + b'\x11' + w(TAIL) + b'\x01' + w(TAIL_ROOM) + b'\xED\xB0'            # LD HL; LD DE; LD BC; LDIR
-                + b'\x21' + bytes(ram[pc:pc + 2]) + b'\x22' + w(pc)                                      # LD HL; LD (pc),HL
-                + b'\x3E' + bytes(ram[pc + 2:pc + 3]) + b'\x32' + w(pc + 2)                              # LD A; LD (pc+2),A
                 + b'\xE1\xD1\xC1\xF1\xED\x7B' + w(keep - 2) + b'\xC3' + w(pc))                           # POP HL DE BC AF; LD SP,(n); JP pc
         ram[at:at + len(code)] = code
         ram[keep:keep + TAIL_ROOM] = ram[TAIL:TAIL + TAIL_ROOM]
-        ram[pc:pc + 3] = b'\xC3' + w(at)
+        snap.pc = at
         snap.banks[0] = bytes(ram[3 * n:])                  # not-address: slot 3
 
 
@@ -318,8 +316,8 @@ def build(z80, out, name, say=print):
 
 def boot_check(nex, z80, patch):
     """Boot the .nex through its stub and tail, with and without NEXLOAD: paging as in the snapshot, every register and every RAM
-    byte 0x4000-0xFFFF the snapshot's own (patched places included). The plain build (patch None) runs on until the game's own first
-    instruction: its tail's bytes are then back, and only the buffer it borrowed differs. A sprite build keeps them in its hook page."""
+    byte 0x4000-0xFFFF the snapshot's own (patched places included). The plain build (patch None) starts in its own code and runs on until the
+    game's own first instruction: its tail's bytes are then back, and only the buffer it borrowed differs. A sprite build keeps them in its hook page."""
     import copy
     from . import nextboot, z80tonex as zt
     bad = []
@@ -328,7 +326,7 @@ def boot_check(nex, z80, patch):
         if patch is not None:
             copy.deepcopy(patch).apply(s)
         try:
-            st = nextboot.boot(nex, s.pc, nexload=nexload, sysrom=nextboot.system_rom3()[0])
+            st = nextboot.boot(nex, s.pc if patch else SCRATCH, nexload=nexload, sysrom=nextboot.system_rom3()[0])
         except (ValueError, RuntimeError) as e:
             bad.append((nexload, 'boot never reached the game start', str(e)[:120]))
             continue

@@ -176,3 +176,4 @@ The figures were taken out of the view buffer after every pass over the whole re
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-27 stage B1 (engine, unit cases, 16 broken builds caught, free pre-check; then the heroes' own inks and the 1-pixel outline; no counted check yet).
+- 2026-12-27 the plain build starts in the code that puts its tail's bytes back (it had a jump at the game's own start address, inside a loop of the sound player); sprite builds unchanged.
