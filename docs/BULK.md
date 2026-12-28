@@ -93,11 +93,11 @@ is no exception:
 
     - Build's own bytes: 0xDFB3-0xDFBA: written by 0xE05B-0xE441; read by 0xE05B-0xE441: the cell composer, figure graphics blanked
 
-The bytes stay out of the comparison and are watched instead, at every instruction of the original and the build: a read or a write
+Not compared, they are watched at every instruction of both: a read or write
 by code the line does not name is a counted fault with its address, and so is code run from them or the stack in them. A named
-reader whose value then changes anything else fails too. At most 64 bytes a build in all, a named routine at most 2,048 bytes, never
-the screen or the system variables. The line stands in DIVERGENCE.txt, in the stage report and in what `marks.py release` says
-the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists who reads and writes a range: read that code, then write the line.
+reader whose value then changes anything else fails too. At most 64 bytes a build, a named routine 2,048, never
+the screen or system variables. A profile's hook binary at `scratch.area` needs none, watched against the original and game code. The line is in DIVERGENCE.txt, the stage report and what `marks.py release` says
+the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists a range's readers and writers: read that code, write the line.
 
 A hook that runs a whole loop of the game itself (a melt, a wipe) leaves the loop's closing jump pointing into the hook's own bytes. The hook
 span test excuses a short loop by itself; a longer one needs its range, first byte = the hook, last = the closing jump's end:
