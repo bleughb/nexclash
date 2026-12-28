@@ -51,6 +51,7 @@
   "minutes": 25,
   "note": "auto: the replay with registers, R, memory and time at every window; the bare room with Layer 2 over it against the original's screen, dot for dot; unit cases through the game's own code; planted faults"
  },
+ "start_pc": "0xA901",
  "outputs": {
   "plain": {
    "file": "inside_outing.nex",

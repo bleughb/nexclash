@@ -156,7 +156,6 @@ As under "Reads its own picture": none.
 - [kb lesson.tail-place-needs-no-reader-either] failed: the survey's free place 0x64E3 is used after its 15,000 frames; the scan of the whole recording gives 0x64F1. Warning: check a tail over the whole recording. Cost: none.
 - [local: forced play found what the recording did not] failed: the first table drew 8 of 94,310 forced boxes wrong at the clip edges, though the recording had none; the painter's byte steps now serve every object.
 - [local: the same page in two slots] failed: the verifier's model of the pages kept a copy for each slot, so a picture made in slot 0 and read in slot 6 looked old.
-- [local: the painter's last column] worked: comparing the picture seen, not the lists, showed that the original drops a picture's last column at some places; the build draws it.
 - [local: a flag in a page the ROM is filled from] failed: the start-up set "this is the RAM page" before the alternate ROM was filled from that page, so the ROM said the same and the first interrupt took the wrong way; the verifier's model set the flag for itself and never saw it. Now the flag stands where Sinclair's ROM holds 0.
 - [local: an entry of 0 used as a name] failed: 'no outline before' was 0, the same as an empty dot, so the outline round a window copied a figure's dots outside it. Check what is written, not only what was there.
 - [local: a start inside a replaced instruction] failed: the saved PC was in the build's own jump.
@@ -165,7 +164,7 @@ As under "Reads its own picture": none.
 
 ## Friction
 - reuse: [none: runner and survey]
-- retries: [none: no attempt lost]
+- retries: [local: own-bytes lines written late, one stop]
 - environment: [none: busy shared PC only]
 - hand-rolled: [none: preview and dis covered the looks]
 - scratch: [none: notes filler only, dropped]
