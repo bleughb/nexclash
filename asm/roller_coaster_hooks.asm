@@ -29,6 +29,8 @@ MOSTSPR EQU 128                                 ; not-address: sprites
         INCLUDE "lib/hlib_speed.asm"
 
 ; what the original's R gets from a site to where the game goes on, less the hook's fetches (nexclash/hooklib.py r_delta)
+D_GDONE EQU 0x75                                ; not-address: R
+PLOT_SPEED EQU 1                                ; not-address: 7 MHz
 D_FIG   EQU 0x74                                ; not-address: R
 D_PAINT EQU 0x75                                ; not-address: R
 D_PDONE EQU 0x75                                ; not-address: R
@@ -58,6 +60,7 @@ x_ret:    nextreg 0x50,0xFF
           ret
 s_pdone:  STUB h_pdone
 s_fdone:  STUB h_fdone
+s_gdone:  STUB h_gdone
 rom2_end:
         ASSERT rom2_end <= 0x3BFF               ; not-address: the free bytes' end
 
@@ -106,6 +109,9 @@ exit:   nextreg 0x51,0xFF
 ; ---- the figure call: the record holds the new picture and the old one --------------------------------------
 h_fig:  HOOK
         call fig
+        ld a,(state)
+        cp 2
+        call z,faster
         ld a,D_FIG
         nextreg 0x51,0xFF
         call hlib_r_set
@@ -114,6 +120,50 @@ h_fig:  HOOK
         HLIB_R_OUT
         ld a,(V_WIDTH)                          ; the displaced instruction
         jp x_ret
+
+; the figure routine runs at PLOT_SPEED until it returns (its XOR work: no port, no sound): the time pays the hooks
+faster: ld hl,v_third                           ; two calls of three: the measured share that pays the hooks (pace 1.00)
+        ld a,(hl)
+        inc a
+        cp 3
+        jr c,faster_count
+        xor a
+faster_count:
+        ld (hl),a
+        or a
+        ret z
+        ld hl,(v_sp)
+        inc hl
+        inc hl
+        ld e,(hl)                               ; DE = who called the figure routine
+        inc hl
+        ld d,(hl)
+        ld a,e
+        cp s_gdone & 255
+        jr nz,faster_swap
+        ld a,d
+        cp s_gdone >> 8
+        ret z
+faster_swap:
+        ld (v_caller),de
+        ld (hl),s_gdone >> 8
+        dec hl
+        ld (hl),s_gdone & 255
+        ld a,(v_speed)
+        ld (v_fspeed),a
+        or a
+        ret nz                                  ; the player chose a faster one
+        ld a,PLOT_SPEED
+        ld (v_speed),a
+        ret
+
+h_gdone: HOOK
+        ld a,(v_fspeed)
+        ld (v_speed),a
+        ld hl,(v_caller)
+        ld (v_back),hl
+        ld a,D_GDONE
+        jp go_a
 
 fig:    ld a,(state)
         or a
@@ -1074,6 +1124,7 @@ h_cart_no:    ld hl,SITE_LOCAL_PLOT
 ; the game's routine at HL, as the patched CALL called it: it returns to the site
 go:     ld (v_back),hl
         ld a,D_CALL
+go_a:
         nextreg 0x51,0xFF
         call hlib_r_set
         ld hl,(v_sp)
@@ -1187,6 +1238,9 @@ h_splash: HOOK
 
 v_back:  dw 0
 v_dirty: db 0
+v_caller: dw 0
+v_fspeed: db 0
+v_third: db 0
 v_stood: db 0
 state:   db 0                                   ; 0 nothing, 1 a room is being drawn, 2 it stands: the second screen is shown
 v_fp:    db 0

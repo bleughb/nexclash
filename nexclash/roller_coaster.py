@@ -542,7 +542,8 @@ class Checker:
         c['T build'] += round(nx.now() - t0)
         c['T of ' + name] += round(nx.now() - t0)
         c['T most ' + name] = max(c['T most ' + name], round(nx.now() - t0))
-        if nx.nr[7] & 3 != was:
+        fast = pc == FIG and m[R[12]] | m[R[12] + 1] << 8 == self.patch.syms['s_gdone']
+        if nx.nr[7] & 3 != (self.patch.syms['PLOT_SPEED'] if fast else was):
             self.fail('speed not given back', (name, nx.nr[7]))
         if nx.slots != {0: 0xFF, 1: 0xFF}:
             self.fail('ROM not back', (name,))
@@ -554,6 +555,8 @@ class Checker:
             c['R off %s %d' % (name, (d[0][2] - d[0][1]) % 128)] += 1
         if d:
             self.fail('registers differ', (name, d))
+        if pc == FIG and not err:
+            self.returned(mem, R, mo, name)
         for a, _old, new in self.patch.sites:           # the build's own bytes, the original's again
             m[a:a + len(new)] = mem[a:a + len(new)]
         a, b = bytearray(mo[BANK:]), bytearray(m[BANK:])
@@ -571,6 +574,34 @@ class Checker:
             if v and k.endswith('!'):
                 self.fail(k.rstrip('!'), (name, v))
                 nx.c[k] = 0
+
+    def returned(self, mem, R, mo, name):
+        """The figure routine's return goes through the build (its speed given back): the RET the original makes, then the same state"""
+        m, r, sim = self.sim.memory, self.sim.registers, self.sim
+        sp, stub = R[12], self.patch.syms['s_gdone']
+        if m[sp] | m[sp + 1] << 8 != stub:
+            return
+        caller = mem[sp] | mem[sp + 1] << 8
+        keep, have = list(r), bytearray(m[BANK:])
+        r[12], r[24], r[25], r[15] = sp + 2, stub, 0, r[15] & 0x80 | r[15] + 1 & 0x7F       # the RET
+        want = list(r)
+        want[15] = r[15]
+        nx = self.nx
+        nx.t_last, n = 0, 0
+        while r[24] != caller and n < 2000:               # not-address: instruction budget
+            self.sim.opcodes[m[r[24]]]()
+            n += 1
+        self.c['figure routines returned'] += 1
+        d = [(i, want[i], r[i]) for i in CMP if i not in (24,) and want[i] != r[i]]
+        if r[24] != caller or d:
+            if d and d[0][0] == 15:
+                self.c['R off return %d' % ((d[0][2] - d[0][1]) % 128)] += 1
+            self.fail('registers differ', ('return', d))
+        if nx.slots != {0: 0xFF, 1: 0xFF} or nx.nr[7] & 3:
+            self.fail('speed or ROM not given back at the return', (name, nx.nr[7]))
+        r[:] = keep
+        m[BANK:] = have
+        m[sp:sp + 2] = mem[sp:sp + 2]
 
     def model(self, pc, R, mem, state):
         """The second screen's colours from the game's own paints"""
@@ -860,7 +891,7 @@ def unit_tests(patch, states=(), enough=None):
         s.figure(last, pig, colour=0x46)
         s.loop()
         for row, col in ((3, 4), (10, 30), (17, 0)):
-            s.step(BAG, a=row, c=col, de=ride[0])
+            s.step(BAG, a=row, c=col, de=walker[0] + 4)
             s.loop()
         for _q in range(4):
             for line in range(8):
