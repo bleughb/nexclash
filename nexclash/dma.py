@@ -1,5 +1,5 @@
 """Two models of the zxnDMA: DMA (strict, functional, for the engines' own verifiers) and SimDMA (the toolkit's simulator:
-pacerun, the look's sprite tap, divergence; register groups WR0-WR6, transfer time, both ports; nexclash/dmacheck.py).
+pacerun, the look's sprite tap, divergence; register groups WR0-WR6, transfer time, both ports; nexclash/dma_simcheck.py).
 
 SimDMA does the whole block at ENABLE and holds the CPU for bytes x (source cycle + destination cycle) T at the CPU speed in
 force: 3 + 3 cycles after $C3 (the guide's reset timing), else the lengths the timing bytes give; at 28 MHz a memory read
