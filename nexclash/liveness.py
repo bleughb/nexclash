@@ -374,6 +374,8 @@ class Code:
         if a >> 14 == cpu(k) >> 14:
             return (k >> 16) * 0x4000 + (a & 0x3FFF)
         p = self.key(a, k)
+        if p is None and a < 0x4000 and self.data[0x20000 + a] == self.data[0x24000 + a]:
+            return 0x20000 + a                           # JR at 0xFFFF: its way is the first byte of any ROM
         return None if p is None else (p >> 16) * 0x4000 + (a & 0x3FFF)
 
     def ins(self, k):
@@ -526,7 +528,7 @@ class Code:
         elif kind in ('jp', 'jr'):
             if i.cond:
                 go(nxt)
-            t = cpu(nxt or k) + i.arg & 0xFFFF if kind == 'jr' else i.arg
+            t = cpu(k) + i.n + i.arg & 0xFFFF if kind == 'jr' else i.arg
             pages = self.pages(t, k)
             if len(pages) != 1:
                 out.append(('unk', 'it goes to 0x%04X, bank not known' % t))
@@ -770,7 +772,7 @@ class Code:
                     if i.kind not in ('jp', 'jr', 'ret', 'ind') or i.cond:
                         before[nxt].add(k)
                     if i.kind in ('jp', 'jr'):
-                        t = i.arg if i.kind == 'jp' else cpu(nxt or k) + i.arg & 0xFFFF
+                        t = i.arg if i.kind == 'jp' else cpu(k) + i.n + i.arg & 0xFFFF
                         targets |= {p << 16 | t for p in self.pages(t, k)}
                         for p in self.pages(t, k):
                             into[p << 16 | t].add(k)
@@ -850,8 +852,7 @@ class Code:
             q = self.key(a + x & 0xFFFF, k)
             t = self.key(cpu(q) + self.data[self.at(q)] & 0xFFFF, k) if q is not None and cpu(q) >= 0x5B00 else None
             good = t is not None and q not in self.code and q not in inside and (t in self.code or t not in inside) and not self.later[self.at(t)]
-            if good and (self.seen.other[self.at(q)] or self.at(q) in self.stores):
-                return []                                # a table that is written
+            good = good and not self.seen.other[self.at(q)] and self.at(q) not in self.stores         # a variable beside the table
             rows.append(cpu(t) if good else None)
         out, group = set(), set()
         for t in rows + [None]:
