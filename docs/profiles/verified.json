@@ -5421,42 +5421,6 @@
     }
    ]
   },
-  "1d106a1ec2aab9be2aad82157e98d8eb": {
-   "game": "Gauntlet III: The Final Quest (128K)",
-   "doc": "gauntlet_iii_the_final_quest.md",
-   "nex": {
-    "plain": "f404220b37464ab15e26741f361b14fa",
-    "sprites": "7f3eddc2d3a8ab277ff1e7c0ffa574d5"
-   },
-   "proof": "differential",
-   "grade": "human-played",
-   "mark": "beta",
-   "speed": {
-    "text": "full speed",
-    "pace": 1.0185,
-    "date": "2026-12-29"
-   },
-   "variants": [
-    {
-     "record": "gauntlet_iii_the_final_quest",
-     "game": "Gauntlet III: The Final Quest (128K)",
-     "doc": "gauntlet_iii_the_final_quest.md",
-     "args": [],
-     "proof": "differential",
-     "nex": {
-      "plain": "f404220b37464ab15e26741f361b14fa",
-      "sprites": "7f3eddc2d3a8ab277ff1e7c0ffa574d5"
-     },
-     "grade": "human-played",
-     "mark": "beta",
-     "speed": {
-      "text": "full speed",
-      "pace": 1.0185,
-      "date": "2026-12-29"
-     }
-    }
-   ]
-  },
   "596acf039452f18c2b052671886279bf": {
    "game": "Gauntlet",
    "doc": "gauntlet.md",
