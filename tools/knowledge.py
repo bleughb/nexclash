@@ -8,6 +8,10 @@
   python tools/knowledge.py repairs [-n N]       what the games' runs say the toolkit should repair: the open [repair: ...]
                                                  tags of their notes, and the stops that N+ games met (3), written by the
                                                  stage tool itself (tools/stoplog.py); docs/kb/repairs.json holds the done ones
+  python tools/knowledge.py review [--games a,b | --since REF | --notes FILE ...] [--seed N] [-o SHEET]
+                                                 before a release: the [local] / [none] trouble lines of those games that
+                                                 name toolkit code, repeat across games, or were sampled, as one sheet
+                                                 (docs/BATCH_REVIEW.md); --apply SHEET writes its verdicts into the notes
   python tools/knowledge.py eligible GAME        cards eligible / excluded / deferred (STANDARD 5)
   python tools/knowledge.py precedent GAME [-n N]  games whose predicate values agree most
   python tools/knowledge.py risks GAME           hardware-risk items that apply (docs/risks.json)
@@ -84,7 +88,9 @@ import collections
 import glob
 import hashlib
 import json
+import math
 import os
+import random
 import re
 import subprocess
 import sys
@@ -197,6 +203,387 @@ def repairs_done():
         return json.loads(_read('docs/kb/repairs.json'))
     except OSError:
         return {}
+
+
+# ---- batch review of [local] tags (docs/BATCH_REVIEW.md): the game's agent records facts, one reviewer per batch judges them
+FACTS_TAG = re.compile(r'\[(?:local|repair):\s*at [^;\]]+;\s*cost [^;\]]+;[^\]]{4,}\]')     # [local: at STEP; cost N runs; why]
+FACTS_AT = re.compile(r'^\s*:?\s*at [^;]+;\s*cost [^;]+;\s*')
+TROUBLE_KEYS = ('retries', 'environment', 'hand-rolled')      # "## Friction" lines that report trouble
+SHOWN_DOCS = ('PLAYBOOK', 'BRIEFING', 'CHECKS', 'MAINTAIN', 'BULK', 'ENGINE_CONTRACT', 'DESIGN_CHECK', 'stages/*')
+# a fault of a tool, not a tool doing its work: looked for in the same clause as the name
+FAULT = re.compile(r"\b(crash\w*|traceback|\w+Error\b|refus\w+|reject\w+|drop(?:s|ped)\b|stop(?:s|ped)\b|park(?:s|ed)\b|could not|cannot|can't|"
+                   r"no (?:command|way|flag|option|bucket)|by hand|miss(?:es|ed)\b|pass(?:es|ed)\b|false\b|wrong\w*|misread\w*|"
+                   r"read \S+ as|call(?:s|ed) .{1,30} an? |gives? no|did not|does not|never|too (?:weak|slow|long|big)|workaround|"
+                   r"tim(?:es|ed) out|over ?ran|exceeds?|lacks?|not (?:credit|judg|see|reach|accept|count|resolv)\w*|blind|snag|"
+                   r"reported ghosts|toolkit (?:fault|snag)|slow\b|limit\b|exit \d+|labels? named|only\b)", re.I)
+CAUGHT = re.compile(r'\b(caught|found (?:it|by|the)|showed|saw)\b', re.I)            # the tool did its work
+SELF = re.compile(r"\btoolkit\b|\bshared (?:command|code|tool)\b|\blook(?:'s)? item\b|\bthe look's\b", re.I)   # it says so itself
+NOTHING = re.compile(r'^\[none:\s*(?:no|nothing|none|not)\b[^\]]*\]\s*(?:(?:failed|worked)\s*:\s*)?(?:-|nothing[^.;]{0,30})?\.?\s*$', re.I)
+
+
+def tool_names(root=None):
+    """-> (names, words): the toolkit's own names, read from the repository: tools and probes, the shared modules of
+    nexclash/ (imported by 5+ modules, or named as code in the shared docs), asm/lib, the docs and stages, runner and
+    launcher commands, and the play checks' headings in docs/CHECKS.md. A game's own engine is none of these."""
+    root = root or ROOT
+
+    def read(p):
+        with open(p, encoding='utf-8', errors='replace') as f:
+            return f.read()
+
+    def stems(*pats):
+        return {os.path.basename(p).rsplit('.', 1)[0] for x in pats for p in glob.glob(os.path.join(root, *x.split('/')))}
+    names = stems('tools/*.py', 'tools/probes/*.py', 'asm/lib/*', 'docs/*.md', 'docs/stages/*.md')
+    mods = {m: read(os.path.join(root, 'nexclash', m + '.py')) for m in stems('nexclash/*.py')}
+    users = collections.defaultdict(set)
+    for m, t in mods.items():
+        for a, b in re.findall(r'^\s*from (?:\.|nexclash)\s+import ([\w, ()]+)|^\s*(?:from|import) (?:\.|nexclash\.)(\w+)', t, re.M):
+            for n in re.split(r'[,()\s]+', a or b):
+                if n in mods and n != m:
+                    users[n].add(m)
+    docs = ' '.join(read(p) for d in SHOWN_DOCS for p in glob.glob(os.path.join(root, 'docs', *(d + '.md').split('/'))))
+    named = {a or b for a, b in re.findall(r'\bnexclash[./](\w+)|`(\w+)(?:\.py|\.\w+\(\))`', docs)}
+    names |= {m for m in mods if len(users[m]) >= 5 or m in named}
+    for p, pat in (('tools/runner.py', r"add_parser\('([\w-]+)'"), ('docs/CHECKS.md', r'^## ([a-z]+)\b')):
+        if os.path.isfile(os.path.join(root, p)):
+            names |= set(re.findall(pat, read(os.path.join(root, p)), re.M))
+    if os.path.isfile(os.path.join(root, 'nexclash.py')):
+        m = re.search(r'^DEV\s*=\s*[\(\{\[]([^)\]}]*)', read(os.path.join(root, 'nexclash.py')), re.M)
+        names |= set(re.findall(r"'(\w+)'", m.group(1))) if m else set()
+    names -= {'__init__', 'README'}
+    # ordinary words (a command or module called "build", "back", "name"): they count only when written as code
+    words = {'analyse', 'back', 'build', 'check', 'common', 'engines', 'formats', 'identify', 'init', 'machine', 'marks', 'mode',
+             'name', 'next', 'player', 'refs', 'report', 'search', 'session', 'sprites', 'status', 'stop', 'watch', 'dis',
+             'records', 'record', 'load', 'preview', 'cost', 'scan', 'inspect', 'knowledge', 'recorder', 'runner', 'controls', 'dma', 'sk'}
+    return names, words & names
+
+
+def named_tools(text, vocab):
+    """-> [(tool name, position)] the toolkit names a line holds (vocab: tool_names())."""
+    names, words = vocab
+    out = []
+    for n in names:
+        e = re.escape(n)
+        if n in words:
+            pat = r'(?:`|\bnexclash[./]|\btools/|\brunner\.py |\bnexclash\.py )%s(?![\w-])|(?<![\w-])%s(?=\.py\b)' % (e, e)
+        else:
+            pat = r'(?<![\w-])%s(?![\w-])' % e
+        m = re.search(pat, text, 0 if n.isupper() or len(n) <= 3 or re.match(r'[AB]\d$', n) else re.I)
+        if m:
+            out.append((n, m.start()))
+    return sorted(out, key=lambda x: x[1])
+
+
+def fault_tool(text, vocab, trouble=False):
+    """The tool a line says failed it: a toolkit name (or "toolkit", "shared command") and a fault word in one clause; a
+    stage name alone is no tool. trouble: the line reports trouble by itself (Friction), so the name is enough. None."""
+    for clause in re.split(r'[;]|(?<=\.)\s|\bwarning sign\b', text):
+        m = SELF.search(clause)
+        got = [n for n, _ in named_tools(clause, vocab) if not re.match(r'[AB]\d$', n)] + ([m.group(0).lower()] if m else [])
+        if got and (trouble or FAULT.search(clause) and not CAUGHT.search(clause)):
+            return got[0]
+    return None
+
+
+# something got through that should not have: always on the sheet, whatever its tag
+FOOLED = re.compile(r'\bpass(?:es|ed)\b|\bcould not see (?:it|them|this|that)\b|\bplanted faults?\b', re.I)
+
+
+def fooled_lines(notes):
+    """notes: [(game, text)] -> the trouble lines of any tag that say a check let something through (FOOLED)."""
+    out = []
+    for game, text in notes:
+        for sec in ('Friction', 'Lessons'):
+            for item in _bullets(text, sec):
+                key = item.split(':', 1)[0] if sec == 'Friction' else ''
+                body = item[len(key) + 1:].strip() if key else item
+                if (key and key not in TROUBLE_KEYS) or NOTHING.match(body) or not FOOLED.search(body):
+                    continue
+                if not key and not re.search(r'\bfail(?:ed)?\s*(?:\([^)]*\))?\s*:', body, re.I):
+                    continue
+                tags = TAG.findall(body)
+                out.append(dict(id='%s#%s' % (game, _hid(item)), game=game, tag=tags[0][0] if tags else '-', sec=sec, key=key, text=body))
+    return out
+
+
+def review_lines(notes):
+    """notes: [(game, text)] -> [dict(id, game, tag, sec, key, text)] the trouble lines tagged local or none."""
+    out = []
+    for game, text in notes:
+        for sec in ('Friction', 'Lessons'):
+            for item in _bullets(text, sec):
+                key = item.split(':', 1)[0] if sec == 'Friction' else ''
+                body = item[len(key) + 1:].strip() if key else item
+                tags = TAG.findall(body)
+                if not tags or tags[0][0] not in ('local', 'none') or NOTHING.match(body):
+                    continue
+                if key and key not in TROUBLE_KEYS or not key and re.match(r'(?:\[[^\]]*\]\s*)+worked\b', body, re.I):
+                    continue
+                if tags[0][0] == 'none' and len(body) < 90:
+                    continue
+                out.append(dict(id='%s#%s' % (game, _hid(item)), game=game, tag=tags[0][0], sec=sec, key=key, text=body))
+    return out
+
+
+def _words(text):
+    text = re.sub(r'\[[^\]:]*:?', ' ', text.lower())
+    return {re.sub(r'(?:ing|ed|es|s)$', '', w) for w in re.findall(r'[a-z][a-z-]{3,}', text) if w not in STOP} - {
+        'fail', 'work', 'game', 'local', 'warn', 'sign', 'cost', 'fix', 'one', 'run', 'first', 'frame', 'figure', 'hook', 'sprite',
+        'build', 'only', 'none', 'process', 'screen', 'byte', 'evidence'}
+
+
+def groups(lines, floor=0.3):
+    """The same trouble in 2+ games: lines whose rarer words overlap (weighted cosine >= floor, 4+ words shared) with the
+    group's first line -> [[line, ...]], most games first."""
+    words = [_words(x['text']) for x in lines]
+    df = collections.Counter(w for s in words for w in s)
+    wt = {w: math.log(1 + len(lines) / n) for w, n in df.items()}
+    size = [math.sqrt(sum(wt[w] ** 2 for w in s)) or 1.0 for s in words]
+
+    def sim(i, j):
+        both = words[i] & words[j]
+        return sum(wt[w] ** 2 for w in both) / (size[i] * size[j]) if len(both) >= 4 else 0.0
+    near = {i: [j for j in range(len(lines)) if lines[j]['game'] != lines[i]['game'] and sim(i, j) >= floor]
+            for i in range(len(lines))}
+    out, used = [], set()
+    for i in sorted(near, key=lambda i: (-len(near[i]), i)):
+        g = [i] + [j for j in near[i] if j not in used]
+        if i not in used and len({lines[j]['game'] for j in g}) > 1:
+            used.update(g)
+            out.append([lines[j] for j in g])
+    return sorted(out, key=lambda g: (-len({x['game'] for x in g}), g[0]['id']))
+
+
+def review_pick(notes, vocab, seed=1):
+    """-> ([(why, line)], counts): the lines a reviewer reads: named (a toolkit tool and a fault), grouped (2+ games),
+    and a random sample of the rest (10 %, at least 5)."""
+    lines = review_lines(notes)
+    why = {}
+    for n, g in enumerate(groups(lines), 1):
+        for x in g:
+            why[x['id']] = 'G%d' % n
+    grouped = len(why)
+    named = 0
+    for x in lines:
+        t = fault_tool(x['text'], vocab, x['key'] in TROUBLE_KEYS)
+        if not t and x['key'] in TROUBLE_KEYS[1:] and x['tag'] == 'local':
+            t = x['key']                                   # a workaround or a command done by hand is the toolkit's gap
+        if t:
+            named += 1
+            why[x['id']] = (why[x['id']] + ' ' if x['id'] in why else '') + t
+    rest = [x for x in lines if x['id'] not in why]
+    fooled = {x['id']: x for x in fooled_lines(notes)}
+    mine = {x['id'] for x in lines}
+    for k, x in fooled.items():
+        why[k] = (why[k] + ' ' if k in why else '') + 'passed-wrong'
+        if k not in mine:
+            lines.append(x)
+    rest = [x for x in rest if x['id'] not in why]
+    take = min(len(rest), max(5, round(len(rest) / 10)))
+    for x in random.Random(seed).sample(rest, take):
+        why[x['id']] = 'sample'
+    rank = lambda x: (0, int(why[x['id']].split()[0][1:])) if re.match(r'G\d', why[x['id']]) else (1 + (why[x['id']] == 'sample'), 0)
+    got = sorted((x for x in lines if x['id'] in why), key=lambda x: (rank(x), x['game'], x['id']))
+    return [(why[x['id']], x) for x in got], dict(lines=len(lines), named=named, grouped=grouped, sampled=take, fooled=len(fooled))
+
+
+def _line_of(text, key, body):
+    """The line of the notes where a bullet starts (1-based), 0 when not found."""
+    want = ((key + ': ' if key else '') + body)[:40]
+    lines = text.replace('\r\n', '\n').split('\n')
+    for i, line in enumerate(lines):
+        if line.startswith('- ') and ' '.join([line[2:].strip()] + [x.strip() for x in lines[i + 1:i + 4]]).startswith(want):
+            return i + 1
+    return 0
+
+
+def review_sheet(picked, paths, seed, width=420, texts=None):
+    """The sheet as text: comment lines (where the notes are), then id, game, tag, why, text, empty verdict."""
+    head = ['# verdict: local | repair: <what to fix, 4+ words> | done in <tool or file> | duplicate of <id>  (docs/BATCH_REVIEW.md)',
+            '# sample seed %d' % seed] + ['# notes\t%s\t%s' % kv for kv in sorted(paths.items())]
+    rows_ = ['id\tgame\ttag\twhy\ttext\tverdict']
+    for why, x in picked:
+        t = ' '.join(((x['key'] + ': ' if x['key'] else '') + x['text']).split())
+        if len(t) > width:                                  # a cut text says where the whole of it stands
+            n = _line_of((texts or {}).get(x['game'], ''), x['key'], x['text'])
+            more = '... [whole: %s notes%s]' % (x['game'], ' line %d' % n if n else '')
+            t = t[:width - len(more)] + more
+        rows_.append('\t'.join((x['id'], x['game'], x['tag'], why, t, '')))
+    return '\n'.join(head + rows_) + '\n'
+
+
+def sheet_rows(text):
+    """-> ({game: notes path}, [(id, game, verdict)])"""
+    paths, got = {}, []
+    for line in text.lstrip('\ufeff').splitlines():
+        c = line.split('\t')
+        if c[0] == '# notes' and len(c) == 3:
+            paths[c[1]] = c[2]
+        elif len(c) >= 6 and '#' in c[0] and not line.startswith('#'):
+            got.append((c[0], c[1], c[5].strip().strip('"').strip()))
+    return paths, got
+
+
+def verdicts(rows_):
+    """-> ({id: (kind, text)}, [problems]); "duplicate of ID" takes that line's verdict."""
+    out, dup, bad = {}, {}, []
+    for k, _, v in rows_:
+        if not v:
+            continue
+        m = re.match(r'(local\b|repair\s*:|done in\b|duplicate of\b|being fixed\b)\s*:?\s*(.*)$', v, re.I)
+        kind = m.group(1).lower().rstrip(' :') if m else ''
+        arg = ' '.join(m.group(2).replace('[', '(').replace(']', ')').split()) if m else ''
+        if not m or (kind == 'repair' and len(arg.split()) < 4) or (kind in ('done in', 'duplicate of') and not arg):
+            bad.append('%s: verdict not understood: %s' % (k, v))
+        elif kind == 'duplicate of':
+            dup[k] = arg.split()[0]
+        else:
+            out[k] = (kind, arg)
+    for k, to in dup.items():
+        seen = {k}
+        while to in dup and to not in seen:
+            seen.add(to)
+            to = dup[to]
+        if to in out:
+            out[k] = out[to]
+        else:
+            bad.append('%s: duplicate of %s, which has no verdict' % (k, to))
+    return out, bad
+
+
+def retag(text, got, tool_ok):
+    """One game's notes with the verdicts {id: (kind, text)} applied -> (new text, ids changed, ids not written).
+    repair: the tag becomes [repair: ...] (its step and cost kept), the old reason follows the line; done in X:
+    [tool X] when X resolves. Everything else stays byte for byte."""
+    nl = '\r\n' if '\r\n' in text else '\n'
+    lines = text.replace('\r\n', '\n').split('\n')
+    spans, sec, cur = [], None, None
+    for i, line in enumerate(lines):
+        if line.startswith('## '):
+            sec, cur = line[3:].strip(), None
+        elif sec in ('Friction', 'Lessons') and line.startswith('- '):
+            cur = [i, i + 1]
+            spans.append(cur)
+        elif cur and line.startswith('  ') and line.strip():
+            cur[1] = i + 1
+        else:
+            cur = None
+    done, left = [], []
+    game_ids = {k.rsplit('#', 1)[1]: (k, v) for k, v in got.items()}
+    for a, b in reversed(spans):
+        item = ' '.join([lines[a][2:].strip()] + [x.strip() for x in lines[a + 1:b]])
+        hit = game_ids.get(_hid(item))
+        if not hit:
+            continue
+        k, (kind, arg) = hit
+        if kind in ('local', 'being fixed'):                   # being fixed: the line stays until the cure is in
+            done.append(k)
+            continue
+        block = '\n'.join(lines[a:b])
+        m = re.search(r'\[(local|none)\b:?\s*([^\]]*)\]', block)
+        more = ''
+        if kind == 'done in' and not tool_ok(arg) and arg.split()[1:]:          # words after the tool's path: kept beside the tag
+            first = arg.split()[0].rstrip(':,;')
+            arg, more = first, ' ' + ' '.join(arg.split()[1:])
+        if not m or (kind == 'done in' and not tool_ok(arg)):
+            left.append(k)
+            continue
+        old = ' '.join(m.group(2).split())
+        facts = FACTS_AT.match(old)
+        if kind == 'repair':
+            tag = '[repair: %s%s]' % (facts.group(0) if facts else '', arg)
+        else:
+            tag = '[tool %s]%s' % (arg, more)
+        was = old[facts.end():] if facts else old
+        lines[a:b] = (block[:m.start()] + tag + block[m.end():] + ' (was %s: %s)' % (m.group(1), was)).split('\n')
+        done.append(k)
+    return nl.join(lines), done, left
+
+
+def review(rest):
+    """`knowledge.py review` (module docstring)."""
+    opt = lambda f: rest[rest.index(f) + 1] if f in rest and rest.index(f) + 1 < len(rest) else None
+    if '--apply' in rest:
+        with open(opt('--apply'), encoding='utf-8-sig') as f:
+            paths, rows_ = sheet_rows(f.read())
+        got, bad = verdicts(rows_)
+        paths = {g: os.path.abspath(p) for g, p in paths.items()}     # before learncheck's context, which changes folder
+        import learncheck
+        ctx = learncheck._ctx()
+        written, left = 0, []
+        for game in sorted({k.split('#')[0] for k in got}):
+            mine = {k: v for k, v in got.items() if k.split('#')[0] == game}
+            p = paths.get(game) or os.path.join(ROOT, 'games', game + '.md')
+            if not os.path.isfile(p):
+                left += list(mine)
+                continue
+            with open(p, encoding='utf-8', newline='') as f:
+                text = f.read()
+            new, done, no = retag(text, mine, lambda a: learncheck._tool_ok(a, ctx))
+            left += no + [k for k in mine if k not in done and k not in no]
+            if new != text and '--dry-run' not in rest:
+                try:
+                    with open(p, 'w', encoding='utf-8', newline='') as f:
+                        f.write(new)
+                except OSError:
+                    left += [k for k in done if mine[k][0] not in ('local', 'being fixed')]
+                    continue
+            written += sum(mine[k][0] not in ('local', 'being fixed') for k in done)
+        for b in bad:
+            print('BAD  ' + b)
+        for k in sorted(left):
+            print('LEFT %s  %s %s  (change by hand: notes not reached, line changed, or "done in" names no tool)' % ((k,) + got[k]))
+        print('review --apply: %d verdicts, %d tags %s, %d left, %d not understood, %d rows without a verdict' % (
+            len(got), written, 'would change' if '--dry-run' in rest else 'changed', len(left), len(bad),
+            sum(not v for _, _, v in rows_)))
+        return 1 if bad else 0
+    paths = {}
+    if '--notes' in rest:
+        for p in rest[rest.index('--notes') + 1:]:
+            if p.startswith('-'):
+                break
+            paths[os.path.basename(p)[:-3]] = os.path.abspath(p)
+    for g in (opt('--games') or '').split(','):
+        if g.strip():
+            paths[g.strip()] = os.path.join(ROOT, 'games', g.strip() + '.md')
+    if not paths or '--since' in rest:
+        ref = opt('--since') or 'origin/main'
+        out = []
+        for a in (('diff', '--name-only', ref, '--', 'games/'), ('ls-files', '--others', '--exclude-standard', '--', 'games/')):
+            r = subprocess.run(('git', '-C', ROOT) + a, capture_output=True, text=True)
+            if r.returncode:
+                sys.exit('review --since %s: %s' % (ref, r.stderr.strip()[:200]))
+            out += r.stdout.split()
+        paths.update({os.path.basename(p)[:-3]: os.path.join(ROOT, p) for p in out
+                      if p.endswith('.md') and os.path.isfile(os.path.join(ROOT, p))})
+    missing = sorted(p for p in paths.values() if not os.path.isfile(p))
+    if missing or not paths:
+        sys.exit('review: no notes %s' % (', '.join(missing) or 'in this selection'))
+    seed = int(opt('--seed') or 1)
+    notes = []
+    for g, p in sorted(paths.items()):
+        with open(p, encoding='utf-8') as f:
+            notes.append((g, f.read()))
+    picked, n = review_pick(notes, tool_names(), seed)
+    sheet = review_sheet(picked, paths, seed, texts=dict(notes))
+    out = opt('-o') or 'review_sheet.tsv'
+    with open(out, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(sheet)
+    print('%s: %d games, %d trouble lines tagged local/none; on the sheet %d (names toolkit code %d, repeats across games %d, '
+          'sampled %d, seed %d, something passed that should not %d); %d characters' % (out, len(paths), n['lines'], len(picked), n['named'], n['grouped'],
+                                                   n['sampled'], seed, n['fooled'], len(sheet)))
+    return 0
+
+
+def repair_groups(asked):
+    """[(id, game, request)] -> [(request, [games], [ids])], the same request once, most games first."""
+    by = {}
+    for k, game, what in asked:
+        what = FACTS_AT.sub('', what)
+        g = by.setdefault(' '.join(what.lower().split()).rstrip('.'), (what, set(), []))
+        g[1].add(game)
+        g[2].append(k)
+    return sorted(((w, sorted(g), ids) for w, g, ids in by.values()), key=lambda x: (-len(x[1]), x[2][0]))
 
 
 def repairs(notes, costs, done=(), floor=3):
@@ -1124,6 +1511,71 @@ def selfcheck():
     surv = [(x, dict(r, _survey=r.pop('predicates'))) for x, r in recs]    # the same values, measured by the survey
     if evaluate(surv, cs, 1) != (3, 2, 3):
         bad.append('selfcheck evaluate (survey values): %s' % (evaluate(surv, cs, 1),))
+    return bad + review_selfcheck()
+
+
+def review_selfcheck():
+    """review: planted lines are flagged and grouped, a sample is taken, verdicts apply and group; released notes stay."""
+    bad = []
+    vocab = tool_names()
+    for want in ('learncheck', 'codescan', 'hookdiff', 'precheck', 'rzx_census', 'B2'):
+        if want not in vocab[0]:
+            bad.append('review: the repository names no %s' % want)
+    if named_tools('we build the back buffer', vocab) or not named_tools('`build` failed', vocab):
+        bad.append('review: an ordinary word counts as a tool only when written as code')
+    note = ('## Friction\n- retries: [local: at A0; cost 1 stop; codescan dropped the recording]\n'
+            '- hand-rolled: [none: nothing was done by hand]\n## Lessons\n'
+            '- [local: the lamp is three pixels wide in this game] failed: nothing to do with tools, the box was cut\n'
+            '- [local: side-by-side picture sheet made by script] failed: a side-by-side picture sheet from simulator states\n'
+            '  kept outside\n- [local: codescan role] worked: codescan showed the copier at once\n'
+            '- [kb lesson.x] failed: codescan was wrong\n')
+    other = ('## Lessons\n- [local: picture sheet scripted again] failed: a side-by-side picture sheet from simulator states\n'
+             + ''.join('- [local: detail number %d of this game, nothing shared] failed: value %s\n' % (i, c * 5)
+                       for i, c in enumerate('qwertyu')))
+    notes = [('g1', note), ('g2', other)]
+    picked, n = review_pick(notes, vocab, 3)
+    why = {x['text'][:60]: w for w, x in picked}
+    has = lambda part: [w for t, w in why.items() if part in t]
+    if has('at A0') != ['codescan'] or len([w for _, x in picked for w in [x] if 'side-by-side' in x['text']]) != 2 \
+            or n['grouped'] != 2 or n['sampled'] != 5 or [x for _, x in picked if 'showed the copier' in x['text']] \
+            or review_pick(notes, vocab, 3)[0] != picked:
+        bad.append('review: picked %s %s' % (n, sorted(why.items())))
+    ids = {x['text'][:12]: x['id'] for _, x in picked}
+    a, b = ids['[local: at A'], [x['id'] for _, x in picked if x['game'] == 'g2' and 'side-by' in x['text']][0]
+    sheet = review_sheet(picked, {'g1': 'a', 'g2': 'b'}, 3)
+    paths, rows_ = sheet_rows(sheet)
+    rows_ = [(k, g, 'repair: keep the person recording' if k == a else 'duplicate of %s' % a if k == b else '') for k, g, _ in rows_]
+    got, probs = verdicts(rows_)
+    if probs or paths != {'g1': 'a', 'g2': 'b'} or got.get(b) != got.get(a):
+        bad.append('review: verdicts %s %s' % (got, probs))
+    if not verdicts([('g#1', 'g', 'repair: too short'), ('g#2', 'g', 'duplicate of g#9')])[1]:
+        bad.append('review: a bad verdict is taken')
+    new = []
+    for game, text in notes:
+        t, done, left = retag(text.replace('\n', '\r\n'), {k: v for k, v in got.items() if k.startswith(game + '#')}, lambda x: False)
+        if len(done) != 1 or left or '\r\n' not in t or '\n' in t.replace('\r\n', ''):
+            bad.append('review: retag %s %s %s' % (game, done, left))
+        new.append((game, t.replace('\r\n', '\n')))
+    if '- retries: [repair: at A0; cost 1 stop; keep the person recording] (was local: codescan dropped' not in new[0][1]:
+        bad.append('review: the facts are lost: %s' % new[0][1])
+    grouped = repair_groups(repairs(new, [])[0])
+    if [(w, g) for w, g, _ in grouped] != [('keep the person recording', ['g1', 'g2'])]:
+        bad.append('review: repairs not grouped: %s' % grouped)
+    fool = ('## Friction\n- retries: [kb lesson.x] the verify passed a wrong build\n## Lessons\n'
+            '- [tool tools/runner.py] failed: ' + 'a long story ' * 40 + 'and the look could not see it\n'
+            '- [local: one game] worked: the planted faults caught it\n- [local: the box was wrong] failed: the box was cut\n')
+    got_ = [(w, x) for w, x in review_pick([('g3', fool)], vocab, 3)[0] if 'passed-wrong' in w]
+    cut = review_sheet(got_, {'g3': 'c'}, 3, texts={'g3': fool})
+    if sorted(x['tag'] for _, x in got_) != ['kb', 'tool'] or '... [whole: g3 notes line 4]' not in cut \
+            or max(len(r.split('\t')[4]) for r in cut.splitlines() if r.startswith('g3#')) > 420:
+        bad.append('review: a line where something passed that should not have, or its cut: %s %s' % ([x['tag'] for _, x in got_], cut[-300:]))
+    words, probs = verdicts([('g#1', 'g', 'done in tools/runner.py capture timing'), ('g#2', 'g', 'being fixed: in the look')])
+    fixed = retag(note, {a: words['g#1']}, lambda x: x == 'tools/runner.py')
+    if probs or words['g#2'] != ('being fixed', 'in the look') or fixed[1] != [a] or '[tool tools/runner.py] capture timing (was local:' not in fixed[0] \
+            or retag(note, {a: words['g#2']}, bool)[:2] != (note, [a]):
+        bad.append('review: "done in" with words behind the path, or "being fixed": %s %s %s' % (words, probs, fixed[1:]))
+    if retag(note, {}, bool)[0] != note or retag(note, {a: ('local', '')}, bool)[0] != note:
+        bad.append('review: notes without a repair verdict are changed')
     return bad
 
 
@@ -1145,6 +1597,9 @@ def _vals(argv, cs):
 
 def main(argv):
     cmd, rest = (argv[0] if argv else ''), argv[1:]
+    if cmd == 'review':
+        sys.stdout.reconfigure(encoding='utf-8')
+        return review(rest)
     cs, preds = cards(), predicates()
     if cmd == 'export':
         text = export()
@@ -1201,9 +1656,10 @@ def main(argv):
         asked, often = repairs([(os.path.basename(r)[:-3], _read(r)) for r in _rels('games/*.md')],
                                [json.loads(_read(r)) for r in _rels('docs/kb/cost/*.json')], repairs_done(),
                                int(rest[rest.index('-n') + 1]) if '-n' in rest else 3)
-        print('asked for in the notes, still open: %d' % len(asked))
-        for k, _, what in asked:
-            print('  %-40s %s' % (k, what))
+        grouped = repair_groups(asked)
+        print('asked for in the notes, still open: %d lines, %d requests' % (len(asked), len(grouped)))
+        for what, games, ids in grouped:
+            print('  %3d game%s  %s\n             %s' % (len(games), ' ' if len(games) == 1 else 's', what, ' '.join(ids)))
         print('stops that held up several games: %d' % len(often))
         for s, games, n in often:
             print('  %3d games %4d times  %s' % (games, n, s))

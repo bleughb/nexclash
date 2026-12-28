@@ -332,6 +332,16 @@ def audit_open_problems(found, openl, base):
     return bad
 
 
+def own_open_problems(openl, base, source):
+    """docs/audit_open.json "own": engines under way before lookcheck.own() was asked for, shrink-only. source(engine) -> its text, or None
+    (not merged yet). -> failures"""
+    from nexclash import lookcheck
+    bad = ['docs/audit_open.json own: %s was added since the merge base (shrink-only)!' % e
+           for e in openl.get('own', []) if base and 'own' in base and e not in base['own']]
+    return bad + ['docs/audit_open.json own: %s needs its place no more: take it out!' % e
+                  for e in openl.get('own', []) if source(e) is not None and not lookcheck.unasked(source(e))]
+
+
 def audit_open_check(root=ROOT):
     """-> (one line, failures) for selftest --rules: both audits against docs/audit_open.json and its merge base."""
     from nexclash import hooklib
@@ -339,6 +349,11 @@ def audit_open_check(root=ROOT):
     status, what = base_file(root, 'docs/audit_open.json')
     base = json.loads(what) if status == 'ok' else None
     bad = audit_open_problems(audit_found(root), openl, base)
+
+    def source(e):
+        p = os.path.join(root, 'nexclash', e + '.py')
+        return open(p, encoding='utf-8', errors='replace').read() if os.path.exists(p) else None
+    bad += own_open_problems(openl, base, source)
     if status == 'unreadable':
         bad.append('docs/audit_open.json could not be compared with the merge base (%s): the shrink-only list needs '
                    'the full history of origin/main' % what)
@@ -361,6 +376,12 @@ def _t_audit_open_rules():
              ('a file added to the list', {'iff': {'a.asm': 2, 'c.asm': 1}, 'speed': {'b.asm': 3}},
               {'iff': {'a.asm': 2, 'c.asm': 1}, 'speed': {'b.asm': 3}}, ok, 1))
     bad = []
+    parts = "RECOLOUR = {'roles': {}}"
+    for name, now, was, text, want in (('still open', ['a'], ['a', 'b'], parts, 0), ('not merged yet', ['a'], ['a'], None, 0), ('new list', ['a'], None, parts, 0),
+                                       ('added', ['a', 'b'], ['a'], parts, 1), ('cured, left in', ['a'], ['a'], parts + '; lookcheck.own(c, s)', 1)):
+        got = own_open_problems({'own': now}, {} if was is None else {'own': was}, lambda e, t=text: t)
+        if len(got) != want:
+            bad.append('own_open_problems, %s: %r' % (name, got))
     for name, fd, op, bs, want in cases:
         got = audit_open_problems(fd, op, bs)
         if len(got) != want:

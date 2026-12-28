@@ -312,6 +312,40 @@ def build(source,destination,enhanced=False,colour_source=None,palette_source=No
         Path(destination).write_bytes(bytes(head)+screen+data[512:])
     return patch
 
+# the Next's 8-bit value of each of the Spectrum's 8 colours, then of the 8 bright ones (bright magenta E7: E3 is see-through)
+ZX = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # not-address: colours
+
+
+def ula_faults(log):
+    """The start-up's NEXTREG writes -> the entries of the screen's 32 (inks, bright inks, papers, bright papers) that
+    are not written with the Spectrum's own colour: [('screen palette', entry, value or None)]"""
+    ula, control, index = {}, 0, 0
+    for reg, value in log:
+        if reg == 0x43:                                 # not-address: NextRegs
+            control = value
+        elif reg == 0x40:                               # not-address: the same
+            index = value
+        elif reg in (0x41, 0x44):                       # not-address: the same
+            if reg == 0x41 and not control & 0x70:      # not-address: the screen's first palette
+                ula[index] = value
+            index = (index + 1) & 255
+    return [('screen palette', e, ula.get(e)) for e in range(32) if ula.get(e) != ZX[e & 15]]
+
+
+def ula_control(nex):
+    """Planted fault: the built file's palette loop stops before entry 24; ula_faults must see it"""
+    from . import nextboot
+    loop = bytes.fromhex('06207e23ed924110f9')                    # LD B,32 / LD A,(HL) / INC HL / NEXTREG $41,A / DJNZ
+    data = Path(nex).read_bytes()
+    if data.count(loop) != 1:
+        return False
+    with tempfile.TemporaryDirectory() as temp:
+        broken = Path(temp) / 'broken.nex'
+        broken.write_bytes(data.replace(loop, b'\x06\x18' + loop[2:]))
+        state = nextboot.boot(str(broken), ENTRY, sysrom=nextboot.system_rom3()[0])
+    return [f[1] for f in ula_faults(state['nrlog'])][:1] == [24]
+
+
 def boot_check(nex, source, patch):
     from . import nextboot
     from .machine import Machine
@@ -338,6 +372,7 @@ def boot_check(nex, source, patch):
         bad += [('RAM', nexload, hex(a), expected[a], state['mem'][a])
                 for a in range(0x4000, 65536) if expected[a] != state['mem'][a]]
         bad += [('ROM', nexload, v) for v in state['bad']]
+        bad += ula_faults(state['nrlog'])
         if state['mmu'] != [255,255,10,11,4,5,0,1]:
             bad.append(('MMU', nexload, state['mmu']))
         if state['nr'].get(0x8C) != 0x80:
@@ -711,6 +746,8 @@ def auto(a,z80,name,out,say):
                      remove_figures=True,background=True,painting=painting if enhanced else None)
         patch=build(z80,path,**options);bad=boot_check(path,z80,patch);ok &= not bad
         say('%-10s: %s %s boot %s'%(label,path.name,hashlib.md5(path.read_bytes()).hexdigest(),'OK'if not bad else bad))
+        caught=ula_control(path);ok &= caught
+        say('%-10s: screen palette entry 24 left out: %s'%(label,'caught'if caught else'NOT CAUGHT'))
         if enabled:
             loaded=out/(name+suffix+'_loading.nex');build(z80,loaded,loading=loading,**options)
             bad=boot_check(loaded,z80,patch);ok &= not bad

@@ -436,6 +436,7 @@ class Cov:
         R, block, cache, pend, code = m.R, m.block, self.cache, self.pend, self.code
         ex, rd, wr, wpc, rpc, settle = self._ex, self._rd, self._wr, self.wpc, self.rpc, self.settle
         watch, passed = self.watch, self.passed
+        banks = {int(a): a.bank * 0x4000 for a in watch if hasattr(a, 'bank')}
 
         def f(pc):
             if pend:
@@ -457,7 +458,7 @@ class Cov:
                     self.outside = None
             else:
                 self.outside = pc
-                if pc in watch:
+                if pc in watch and banks.get(pc, slots[3]) == slots[3]:
                     passed.add(pc)
             if got:
                 r, w = got
@@ -552,8 +553,14 @@ def stop_at(pc, on=True):
     (_LIVE[-1].add if on else _LIVE[-1].discard)(pc)
 
 
+def in_bank(stops, hit):
+    """hit(), asked at a stop that names its bank (designfile.Place) only while that bank is paged in at 0xC000"""
+    banks = {int(a): a.bank * 0x4000 for a in stops if hasattr(a, 'bank')}
+    return hit if not banks else lambda n, m: m.slots[3] == banks.get(m.reg('pc'), m.slots[3]) and hit(n, m)
+
+
 def walk(path, stops, hit, c=None, each=None, last=None):
-    live = set(stops)
+    live, hit = set(stops), in_bank(stops, hit)
     _LIVE.append(live)
     m, n = None, 0
     try:
@@ -601,7 +608,7 @@ def replay(path, c=None, marks=(), stop=None, each=None):
 def play(m, frames, stops, hit, keys=None, c=None, each=None, ft=None):
     """Free running from m, ft T a frame (None: its machine's); -> None, or why it ended early."""
     ft = ft or m.times[1]
-    live = set(stops)
+    live, hit = set(stops), in_bank(stops, hit)
     _LIVE.append(live)
     m.keys_idle()
 
