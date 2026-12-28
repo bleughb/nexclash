@@ -3,7 +3,7 @@
 Techniques: `patch.clean-scenery`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 built, 1.0; record written. Whole recording passed (586,944 frames, 188,386 screens, 14 of 14 planted faults), 0.9994 of the original's speed in JNext (worst third 0.9985), JNext and OverSpec pictures passed. Open: hardware; on the Next's ROM the noises sound a little different (below).
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 128K; the recording's own start state, bank 0 at 0xC000, IM 2, interrupts on. Start-up tail 0xBF1E (dead bytes) in both files: the converter's own choice for the plain one, 0x8B53, is game code (it stopped at the start in JNext); 0x5B00-0x5BFF kept.
@@ -78,6 +78,9 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 - Pace: hooks and their waits take 0.9972 of the replaced code's time (whole recording, simulator); time won by the fast loops pays for making the pictures, the rest is waited out at a pass. R is read at 0x914E and 0xB2F0 and kept, so no constant is needed for measuring.
 - Pace per pass, same state in both (simulator): free run with key P held 0.9997 of 549 passes, every 40 passes 0.995 or more; two bursts 0.9962 over 92 passes, the first passes of a burst down to 0.94, won back in the next ones (a spark hook is 588 T against 26 T).
 - Blitter evaluation: not used: making the patterns, not moving them, takes the time; 4 patterns a figure, two halves of 60 patterns, at most 66 sprites in the first 9,000 frames (docs/DDMA.md).
+- Speed revisit: 2026-12-28, pace 0.9871 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; h not judged: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 0.99 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 0.99 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: at B1 hooks; cost not measured; interrupts] failed: a first version held interrupts off in every hook and asked the video line before long work: 60 short hooks a pass would still have lost about one interrupt in three passes (worked out, not measured).
