@@ -5,6 +5,11 @@
   {
    "n": 2,
    "stage": "B1",
+   "stop": "Window gate: FAILED"
+  },
+  {
+   "n": 2,
+   "stage": "B1",
    "stop": "divergence: divergence"
   },
   {
@@ -31,11 +36,6 @@
    "n": 1,
    "stage": "A1",
    "stop": "not on branch add-GAME"
-  },
-  {
-   "n": 1,
-   "stage": "B1",
-   "stop": "Window gate: FAILED"
   },
   {
    "n": 1,
