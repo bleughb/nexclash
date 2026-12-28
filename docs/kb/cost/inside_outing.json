@@ -1,0 +1,26 @@
+{
+ "game": "inside_outing",
+ "stages": [],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look fault, item h"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own bytes lines"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, GAME.nex"
+  }
+ ]
+}
