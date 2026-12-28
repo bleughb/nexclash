@@ -19,7 +19,7 @@ import json
 import os
 import random
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck
 
 GAME = 'complete_bastard'
 T = sitetable.load(GAME)
@@ -501,6 +501,8 @@ class Truth:
         self.room = np.zeros((128, 264), np.uint8)          # not-address: the same without people
         self.next = np.zeros((128, 264), np.uint8)          # not-address: the people as palette entries
         self.shown = np.zeros((192, 256), np.uint8)
+        self.owner, self.who = np.zeros((128, 264), np.uint16), []       # not-address: which person drew each dot of next
+        self.shown_owner = np.zeros((192, 256), np.uint16)
         self.ink, self.wiped, self.paper, self.seen = [0, 0], [0, 0], None, {}
         self.c = collections.Counter()
         self.forms = set()
@@ -532,6 +534,7 @@ class Truth:
                 a[y, q] = self.np.where(solid[i], ink[i], a[y, q])
             if who is None:
                 self.next[y, q][solid[i]] = 0
+                self.owner[y, q][solid[i]] = 0
 
     def person(self, row, x, solid, ink, kind):
         """The three parts: ink, light dots, and the line round both, which stays in the person's own half."""
@@ -544,11 +547,13 @@ class Truth:
         for part, where in (('body', i), ('inside', s & ~i), ('line', line)):
             a[where] = ENTRY[KINDS[kind], part]
         half = row // HALF
+        self.who.append((KINDS[kind], row, x))
         for n in range(len(a)):
             r = row - 1 + n
             if r // HALF == half:
                 to = self.next[r + TOP + 8 * half, x - 1:x - 1 + a.shape[1]]
                 to[a[n] > 0] = a[n][a[n] > 0]
+                self.owner[r + TOP + 8 * half, x - 1:x - 1 + a.shape[1]][a[n] > 0] = len(self.who)
 
     def see(self, pc, R, m):
         """One step of the original, as it runs."""
@@ -561,6 +566,7 @@ class Truth:
                     self.full[r + TOP + 8 * (r >= HALF), 16:224] = bits[r]           # not-address: columns
                 self.room[:] = self.full
                 self.next[:] = 0
+                self.owner[:], self.who = 0, []
             return
         row, col = divmod(w(RB, RC) - BUF, ROW)
         x = 8 * col + 16                                    # not-address: columns
@@ -591,7 +597,16 @@ class Truth:
         a[TOP:BOTTOM, LEFT:RIGHT] = self.next[TOP:BOTTOM, LEFT:RIGHT]
         a[64:72] = 0                                        # not-address: the lines between the halves
         self.shown = a
+        self.shown_owner[:] = 0
+        self.shown_owner[TOP:BOTTOM, LEFT:RIGHT] = self.owner[TOP:BOTTOM, LEFT:RIGHT]
         self.wiped = [0, 0]
+
+    def figures(self, view):
+        """The people the original shows (those with a dot in the picture) and those whose every such dot Layer 2 holds."""
+        want = self.now()
+        on = {int(i): self.who[i - 1] + (int(i),) for i in self.np.unique(self.shown_owner[want > 0]) if i}
+        dots = {i: (self.shown_owner == i) & (want > 0) for i in on}
+        return list(on.values()), [on[i] for i in on if (view[dots[i]] == want[dots[i]]).all()]
 
     def now(self):
         a = self.shown.copy()
@@ -779,6 +794,7 @@ class _Hooks:
         self.patch, self.collect, self.progress = patch, collect, progress
         self.c, self.ex, self.states = collections.Counter(), collections.defaultdict(list), []
         self.frame, self.pair, self.last, self.then = 0, None, 0, None
+        self.seen = spritecheck.Passes()
         self.inter = {a + k for a, _o, _n in patch.sites for k in (1, 2)}
 
     def on_sim(self, sim):
@@ -826,6 +842,7 @@ class _Hooks:
         if kind == 'pass':
             c['most people in a picture'] = max(c['most people in a picture'], self.pair.truth.c['people'] - people)
             self.then = (stop, self.R[RSP], [self.pair.b.R[r] for r in MAIN])
+            self.seen.add(self.frame, *self.pair.truth.figures(self.pair.b.view()))
             k = self.pair.truth.now() > 0
             c['figure dots compared'] += int(k.sum())
             c['visible colour cells checked'] += int(k.reshape(24, 8, 32, 8).any(axis=(1, 3)).sum())
@@ -837,10 +854,11 @@ def hook_times(checker):
     return (p.o.total, p.b.total) if p else (0, 0)
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, seen=None):
     """-> (Counter, examples, states of passes for the unit cases, the Pair)"""
     from .simrun import play_rzx
     h = _Hooks(patch, collect, progress)
+    h.seen = h.seen if seen is None else seen
     h.c['frames'] = play_rzx(rzx_path, h, stop=stop)
     if h.pair:
         h.c.update(h.pair.truth.c)
@@ -1228,10 +1246,11 @@ def auto(a, z80, name, out, say):
     ok, patch = build(z80, out, name, say)
     say('Colours   : %s; light dots bright white, Adrian\'s in the colour of the wall, like the line round everybody' % ', '.join(
         '%s %s' % (k.replace('_', ' '), NAMES[c]) for k, c in zip(KINDS, BODY)))
+    seen = spritecheck.Passes()
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         patch = Patch(cmap={})                              # the people's own colours: what the original's pictures give
-        c, ex, states, pair = verify(patch, r, stop=quick, collect=8)
+        c, ex, states, pair = verify(patch, r, stop=quick, collect=8, seen=seen)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         if len(states) < 8:                                 # not-address: a short run: its unit cases need passes of the game
             states = verify(Patch(cmap={}), r, stop=STATE_FRAMES, collect=8)[2]
@@ -1271,5 +1290,8 @@ def auto(a, z80, name, out, say):
                 say('            %s: %d' % (k, c[k]))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
+    if a.rzx:
+        say('Sprites   : %s' % spritecheck.report(runchecks.RUN, seen))
+        ok = ok and runchecks.RUN[-1]['status'] != 'fail'
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
