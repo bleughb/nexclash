@@ -53,7 +53,7 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - New feature: The dragon no longer flickers as it moves
 - No option for the original scroll look: left out.
 - Joystick: none
-- Pace start: 100-130:G (from the recording's start state)
+- Pace start: 100-130:G
 - Pace keys: 1, 0, A
 - Pace pass: 0x6D5B
 - Pace: the hooked places take 1.00 to 1.04 of the original's uncontended time in the simulator; the scroll is set to the original's contended time. Not measured in an emulator.
