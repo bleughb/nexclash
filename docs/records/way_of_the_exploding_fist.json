@@ -1,0 +1,304 @@
+{
+ "name": "way_of_the_exploding_fist",
+ "game": "Way of the Exploding Fist, The (48K)",
+ "doc": "way_of_the_exploding_fist.md",
+ "engine": "way_of_the_exploding_fist",
+ "reference": "way_of_the_exploding_fist",
+ "inputs": {
+  "snapshot": {
+   "name": "way_of_the_exploding_fist.z80",
+   "md5": "ecaa49470ca407489d7678197a1de4e7",
+   "path": "way_of_the_exploding_fist/way_of_the_exploding_fist.z80",
+   "note": "the user's snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "way_of_the_exploding_fist.rzx",
+    "md5": "90834ed272fc631c373e351bb5631875",
+    "path": "way_of_the_exploding_fist/way_of_the_exploding_fist.rzx",
+    "role": "verify: a person's play (61,349 frames), one pass in six after the first 200"
+   }
+  ]
+ },
+ "modules": [
+  "way_of_the_exploding_fist"
+ ],
+ "own_modules": [
+  "way_of_the_exploding_fist"
+ ],
+ "data": [
+  "asm/way_of_the_exploding_fist_hooks.asm",
+  "docs/profiles/way_of_the_exploding_fist.json",
+  "docs/sites/way_of_the_exploding_fist.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "way_of_the_exploding_fist.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: every pass (draws to the end of the copy) the original against the build from the same state (registers, R, all RAM, time); the bare scenery and each fighter's sprites dot for dot against the game's own draw and screen; no figure for a pass without its sprite; 242 unit cases (every picture, both fighters, both ways round); 13 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "way_of_the_exploding_fist.nex",
+   "md5": "2dd60cee349b0aee32228542e9334142"
+  },
+  "sprites": {
+   "file": "way_of_the_exploding_fist_sprites.nex",
+   "md5": "1377084eb331cb4a5139c4518546b198"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "The Way of the Exploding Fist (48K)",
+  "engine_col": "way_of_the_exploding_fist (way_of_the_exploding_fist.md)",
+  "build": "way_of_the_exploding_fist_sprites.nex (both fighters as sprites over the bare scenery; option: no outlines)",
+  "software": "Rebuilt 2026-12-27; the whole verify of this build is owed.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:way_of_the_exploding_fist"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/way_of_the_exploding_fist.md#pace"
+   ],
+   "coverage": "1,000 frames, every pass",
+   "result": "no frame sync; the passes take 1.003 of the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/way_of_the_exploding_fist.md#build-rebuilt-2026-12-27"
+   ],
+   "coverage": "the draw's two callers, the copier's three, the scene's clearing",
+   "result": "only the draw and the copier read the window and the draw's variables; the game reads R"
+  },
+  "decision": "the draw is left out, the fighters are ready-made pictures",
+  "next_experiment": "hardware: a bout in each scene"
+ },
+ "plain_rom": "sinclair",
+ "start_pc": "0xC101",
+ "built_from": {
+  "sources": "3244f6348d1a34de",
+  "outputs": {
+   "sprites": "1377084eb331cb4a5139c4518546b198"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/way_of_the_exploding_fist_hooks.asm": "747d5515542ca40f",
+   "docs/profiles/way_of_the_exploding_fist.json": "08251610003a48c2",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/way_of_the_exploding_fist.json": "db41f7d741bb3c24",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "c27a5737c9de8eca",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/way_of_the_exploding_fist.py": "52c1f4326b3d414e",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "51205b47a413aabf",
+   "proof": "a7aaa9759a3061b2",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "8d27f41e1fae1890"
+  },
+  "date": "2026-12-28",
+  "accepted": "way_of_the_exploding_fist",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "1377084eb331cb4a5139c4518546b198",
+  "pace": 0.9761,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "1377084eb331cb4a5139c4518546b198",
+   "date": "2026-12-28",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 711 (build frame 700): 2 open pixel(s) at (68, 182))",
+    "player-colour": "30 of 30 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 4 of 15 figure(s), never read at any moment (first frame 411 at (51, 183): the edge's colour is 2 pixels deep: a 2-pixel outline, or one pixel round a line of the graphic)",
+    "figure-holes-see-through": "look item h: the gaps of 5 of 14 figure(s), never told from the scenery in the sprite's place and pose (first frame 711 (build frame 700) at (169, 140)); 1 figure(s) with a closed plain region, body or hole? Look (frame 411: the figure at (59, 148), 9,4-19,10 in it: `- Figure mask: NAME frame all 9,4-19,10 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "c": "the outline of 4 of 15 figure(s), never read at any moment (first frame 411 at (51, 183): the edge's colour is 2 pixels deep: a 2-pixel outline, or one pixel ro",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 111, (88, 148): look there)",
+    "e": "not comparable at frame 1011 (build frame 995): the game takes its figures' places from its timing and the two pictures are in different states (the original sh",
+    "h": "the gaps of 5 of 14 figure(s), never told from the scenery in the sprite's place and pose (first frame 711 (build frame 700) at (169, 140)); 1 figure(s) with a "
+   },
+   "pace": 0.9761,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "1377084eb331cb4a5139c4518546b198",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/way_of_the_exploding_fist_hooks.asm": "747d5515542ca40f",
+   "docs/profiles/way_of_the_exploding_fist.json": "08251610003a48c2",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/way_of_the_exploding_fist.json": "db41f7d741bb3c24",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "c27a5737c9de8eca",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/way_of_the_exploding_fist.py": "52c1f4326b3d414e",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "51205b47a413aabf",
+   "proof": "a7aaa9759a3061b2",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "8d27f41e1fae1890"
+  },
+  "date": "2026-12-28",
+  "accepted": "way_of_the_exploding_fist",
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour cells a fighter stands in (from the game's own draw): cells whose screen memory holds anything but the bare scenery",
+   "checked": 150218,
+   "figure": 0,
+   "original": 150218
+  }
+ }
+}
