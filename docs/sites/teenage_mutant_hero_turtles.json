@@ -5,7 +5,7 @@
  "register": true,
  "sites": [
   {
-   "name": "local.plot.plain.draw",
+   "name": "local.sprite.plain",
    "addr": "0xBB57",
    "bytes": "ed738dbb26002929",
    "mask": "ffffffffffffffff",
@@ -19,7 +19,7 @@
    "note": "figure 24 x 32 plain: L picture, C column, B line. Patched: JP to the hook"
   },
   {
-   "name": "local.plot.mirrored.draw",
+   "name": "local.sprite.mirrored",
    "addr": "0xBD74",
    "bytes": "ed738dbb26002929",
    "mask": "ffffffffffffffff",

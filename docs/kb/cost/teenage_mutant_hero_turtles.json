@@ -31,6 +31,11 @@
    "n": 1,
    "stage": "B1",
    "stop": "divergence: divergence"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "site names: site names LOCAL_PLOT_MIRRORED and LOCAL_PLOT_MIRRORED_DRA"
   }
  ]
 }

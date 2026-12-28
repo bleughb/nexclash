@@ -365,7 +365,7 @@ class Patch:
         page = bytearray(rom[PAGE:RAM])
         page[y['ROM_ORG'] - PAGE:regs - PAGE] = self.rom_code
         self.page = bytes(page)
-        sites = [(PLAIN, 'local.plot.plain.draw', 4, 0xC3), (MIRROR, 'local.plot.mirrored.draw', 4, 0xC3), (STREET, 'local.plot.small', 3, 0xC3),
+        sites = [(PLAIN, 'local.sprite.plain', 4, 0xC3), (MIRROR, 'local.sprite.mirrored', 4, 0xC3), (STREET, 'local.plot.small', 3, 0xC3),
                  (COPY, 'local.copy.entry', 4, 0xC3), (PASS, 'local.pass.entry', 4, 0xC3), (CLEAR, 'local.clear.window', 3, 0xC3),
                  (MSG, 'local.message.call', 3, 0xCD), (END, 'local.end.call', 3, 0xCD)]
         self.sites = [(S(n), T.expected(n)[:size], (bytes([op]) + y[ENTRIES[a]].to_bytes(2, 'little')).ljust(size, b'\0'))
