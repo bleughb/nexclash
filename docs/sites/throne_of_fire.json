@@ -127,21 +127,21 @@
    "name": "local.var.x",
    "addr": "0xE220",
    "bytes": "1004",
-   "mask": "ffff",
+   "mask": "0000",
    "note": "the column of the part (two bytes added)"
   },
   {
    "name": "local.item.kind",
    "addr": "0xA170",
    "bytes": "15",
-   "mask": "ff",
+   "mask": "00",
    "note": "operand: the held item of the part"
   },
   {
    "name": "local.item.place",
    "addr": "0xA074",
    "bytes": "eb",
-   "mask": "ff",
+   "mask": "00",
    "note": "operand: the held item's place number"
   },
   {

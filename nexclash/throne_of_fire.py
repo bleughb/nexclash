@@ -56,6 +56,7 @@ HEAD_PIC, ITEM_PIC, FRONT_PIC = 64, 80, 112      # not-address: picture numbers 
 HEADS, ITEMS, FRONTS = 0xD600, 0xDA5B, 0xC008    # not-address: the game's picture data
 TILES_ITEM = 0xE800             # not-address: the item tiles (in the buffer's lines that are never shown)
 NFRONT = 14
+PRINCES = ((2, 7, 0x20), (13, 3, 0x40), (25, 2, 0x60))  # column, picture, man: the arguments at 0x602D-0x6045
 ROWS = tuple((y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 for y in range(192))
 COLOURS = 'docs/profiles/throne_of_fire_colours.json'
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
@@ -328,6 +329,10 @@ class Patch:
         st[CACHE:CACHE + 256] = b'\xff' * 256
         st[POFF1:POFF1 + 256] = bytes(get(0x9E2F + i) if i < 118 else 0 for i in range(256))     # not-address: head places
         st[POFF2:POFF2 + 256] = bytes(get(0xDABF + i) for i in range(256))                        # not-address: item places
+        # the start snapshot is past 0x602A: the three princes are composed already, so their list is filled here
+        st[LISTS + 256:LISTS + 258] = bytes([len(PRINCES), 0])
+        for i, (col, num, man) in enumerate(PRINCES):
+            st[LISTS + 258 + 7 * i:LISTS + 265 + 7 * i] = bytes([7, col, num, man, 0, 0, 0])
         self.state0 = bytes(st)
         self.pictures = self.art.banks()
 
@@ -971,16 +976,14 @@ def unit_cases(patch, state, cases, clocks=(0,)):
             M.view = 0 if x < 16 else 1
             fl, _name, _i = event(M, S('composer.entry'), get, R)
             after = _original(S('composer.entry'), mem, R)
-            st = M.ns.page
-            st[LISTS + 128 * M.view] = st[LISTS + 128 * M.view]
             Rc = list(R0)
-            Rc[RSP] = R0[RSP]
+            Rc[RPC] = S('copy.entry')
             fl2, _name, info = event(M, S('copy.entry'), after.__getitem__, Rc)
             c['cases'] += 1
             c['figure dots'] += info.get('figure dots', 0)
             for f in fl + fl2:
                 c['%s FAIL!' % f.split(':')[0]] += 1
-                c.first = getattr(c, 'first', None) or (d, x, num, man, k, q, f)
+                c.bad = getattr(c, "bad", []) + [(d, x, num, man, k, q, f[:110])]
     return c
 
 
@@ -1012,9 +1015,9 @@ def the_cases():
     for k in range(25):
         for mir in (0, 128):
             out.append((8, 24, 13 | mir, 0x81, k, 3))
-    for q in range(128):
+    for q in range(125):                        # 125-127 lie past the game's table: its composer writes outside the buffer
         out.append((7, 8, 14 | (q & 1) * 128, 0xA1, 1, q))
-    for n in (8, 59, 70, 127):
+    for n in (59, 70, 127):                     # 8 is no picture number either: the game never sets it
         out.append((7, 6, n, 0x01, 0, 0))
     return out
 
