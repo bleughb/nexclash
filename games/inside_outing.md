@@ -61,7 +61,7 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 - Memory scan: free over the whole recording: zeros 0x64F1-0x6580 (144 bytes), 0x66F1-0x677F (143), 0xA91A-0xA9A8 (143); the survey's 0x64E3 is not: 14 bytes from there are used later. The start-up tail goes to 0x64F1 or 0xA91A.
 - Start: PC 0xE0AD in the game's own set-up code, not in the ROM; the texts read Sinclair's letters from 0x3C00 (0xD61B), so the ROM comes with the build.
 - Reads its own picture: no: the whole recording with all figure pictures emptied: memory equal at 223 moments but the pictures, the buffer and dead stack bytes (0x5D3A-0x5D55). The copier reads the screen at the box's edge bytes (0xB124, 0xB139) and gets the clean room.
-- Bytes the build changes: the CALLs at 0xBC85, 0xBD5E, 0xB042, 0xB874, 0xB6A6, three bytes at 0xA901, the emptied bitmaps, 0x6700-0x677F. The game rewrites operands at 0xB10D, 0xB117, 0xB126, 0xB12A, 0xB13B, 0xB13F and in the painter 0xB2F9, 0xB2FD: none in a hooked instruction.
+- Changed bytes: the CALLs at 0xBC85, 0xBD5E, 0xB042, 0xB874, 0xB6A6, three bytes at 0xA901, the emptied bitmaps, 0x6700-0x677F. The game rewrites operands at 0xB10D, 0xB117, 0xB126, 0xB12A, 0xB13B, 0xB13F and in the painter 0xB2F9, 0xB2FD: none in a hooked instruction.
 - Default 1: met: hero, creatures and things are solid, on Layer 2 in place of hardware sprites for the reason above, cut by what stands in front.
 - Default 2: met: rooms, furniture, digits, energy, icons, texts stay on the ULA.
 - Default 3: met: the game's own order for each box and its own masks.
