@@ -8,6 +8,11 @@
    "stop": "notes form: games/GAME.md"
   },
   {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
    "n": 1,
    "stage": "A0",
    "stop": "the recording was dropped"
@@ -16,11 +21,6 @@
    "n": 1,
    "stage": "B1",
    "stop": "look: look fault, item a"
-  },
-  {
-   "n": 1,
-   "stage": "B1",
-   "stop": "look: look fault, item c"
   },
   {
    "n": 1,
