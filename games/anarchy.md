@@ -44,6 +44,7 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 - Look moment 2: clock 1:40; a second enemy left of the wall, same place and turn in both; the clock and the digits stay in front of the enemy behind them.
 - Look moment 3: clock 1:34; the enemy beside the striped blocks touches them without changing their colours; the tank unmoved.
 - Look moment 4: clock 1:28; three enemies at the original's places; floor pattern whole under every figure, nothing left behind where they were.
+- Joystick: none: the game reads Kempston itself (0x8B59 and 0x8BEE IN A,(0x1F), when bit 0 of 0x80ED is set by its own menu)
 - Player colour: dark white: the tank has no colour of its own (it takes the floor's yellow on red, white on black, by the cell)
 - Figure colours: by type: a palette row by the picture's kind, but record 0 is always the player's: with two ways held at once (+9 is 3 or 12) the game reads past his list and draws him with a hunter's picture (0xBFD0), which made him flash magenta before 2026-12-28. The hunter is a tank of nearly his shape, in his own colour
 - Figure outline: mask: 1 pixel, black, above, below, left and right of the ink, on the outside. NXC option `No figure outlines`, off
