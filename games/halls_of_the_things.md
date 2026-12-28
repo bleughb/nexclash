@@ -12,15 +12,15 @@ Stage: engine built (sprites by cell at the one plotter), 2026-12-28. Start with
 ## Suitability and coverage (stage 0)
 Moving figures: yes (preview: a two-cell walker with a yellow head and purple body, small creatures, red creatures, cell trails). Colour is per cell; survey clash NONE (0.0% of frames): the gain is figure colour and the smooth-view route (cell steps).
 GATE: CHECK - CALL sites never reached (see the lines below).
-- Open call 24656 -> 24814 (0x6050 -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: not yet (stage B1)
-- Open call 24669 -> 24814 (0x605D -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: not yet (stage B1)
-- Open call 24791 -> 24814 (0x60D7 -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: not yet (stage B1)
-- Open call 24797 -> 24814 (0x60DD -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: not yet (stage B1)
-- Open call 26106 -> 24814 (0x65FA -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: not yet (stage B1)
-- Open call 26358 -> 24814 (0x66F6 -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: not yet (stage B1)
-- Open call 29979 -> 30772 (0x751B -> 0x7834): none. the survey reads character printer from a code signature (read the code), 855184 pixel / 106898 attribute bytes; machine search: 334675 frames explored from 5 start(s); nearest code run: 7 bytes away at 29972 (0x7514); prompts answered: 12. Disposition: not yet (stage B1)
-- Open call 35760 -> 35941 (0x8BB0 -> 0x8C65): none. the survey reads rectangle filler from a code signature (read the code), 67584 pixel / 8448 attribute bytes; no machine search reached it. Disposition: not yet (stage B1)
-- Open call 35792 -> 35941 (0x8BD0 -> 0x8C65): none. the survey reads rectangle filler from a code signature (read the code), 67584 pixel / 8448 attribute bytes; machine search: 334675 frames explored from 5 start(s); nearest code run: 2 bytes away at 35790 (0x8BCE); prompts answered: 12. Disposition: not yet (stage B1)
+- Open call 24656 -> 24814 (0x6050 -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: entry: 0x60EE is the text module: it writes its letters through 0x7003, a JP to the plotter 0x7834, where the hook stands
+- Open call 24669 -> 24814 (0x605D -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: entry: 0x60EE is the text module: it writes its letters through 0x7003, a JP to the plotter 0x7834, where the hook stands
+- Open call 24791 -> 24814 (0x60D7 -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: entry: 0x60EE is the text module: it writes its letters through 0x7003, a JP to the plotter 0x7834, where the hook stands
+- Open call 24797 -> 24814 (0x60DD -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: entry: 0x60EE is the text module: it writes its letters through 0x7003, a JP to the plotter 0x7834, where the hook stands
+- Open call 26106 -> 24814 (0x65FA -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: entry: 0x60EE is the text module: it writes its letters through 0x7003, a JP to the plotter 0x7834, where the hook stands
+- Open call 26358 -> 24814 (0x66F6 -> 0x60EE): none. role unknown (read the code), 6144 pixel / 768 attribute bytes; no machine search reached it. Disposition: entry: 0x60EE is the text module: it writes its letters through 0x7003, a JP to the plotter 0x7834, where the hook stands
+- Open call 29979 -> 30772 (0x751B -> 0x7834): none. the survey reads character printer from a code signature (read the code), 855184 pixel / 106898 attribute bytes; machine search: 334675 frames explored from 5 start(s); nearest code run: 7 bytes away at 29972 (0x7514); prompts answered: 12. Disposition: entry: the hook stands at the plotter's first byte, so every caller is taken
+- Open call 35760 -> 35941 (0x8BB0 -> 0x8C65): none. the survey reads rectangle filler from a code signature (read the code), 67584 pixel / 8448 attribute bytes; no machine search reached it. Disposition: entry: hooked at the first byte of the rectangle filler 0x8C65, so every caller is taken
+- Open call 35792 -> 35941 (0x8BD0 -> 0x8C65): none. the survey reads rectangle filler from a code signature (read the code), 67584 pixel / 8448 attribute bytes; machine search: 334675 frames explored from 5 start(s); nearest code run: 2 bytes away at 35790 (0x8BCE); prompts answered: 12. Disposition: entry: hooked at the first byte of the rectangle filler 0x8C65, so every caller is taken
 - Machine-played calls: 2 (recording: aim.rzx, played_by machine; listed in survey/open_calls.json; a person's recording upgrades them)
 - Decision: suitable
 
@@ -36,9 +36,6 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 - Routine 0x7834: figure plotter. Evidence: 0x785E LD (DE),A
 - Routine 0x8C65: other. Evidence: 0x8C70 LDIR
 - Routine 0x61AE: other. Evidence: 0x61AE LD HL,0x4000 (the text module's clear; 0x5CAE is the image copied there)
-- Open call 0x751B -> 0x7834. Disposition: entry: the hook stands at the plotter's entry, so every caller is taken.
-- Open call 0x8BB0 -> 0x8C65, 0x8BD0 -> 0x8C65. Disposition: entry: hooked at the routine.
-- Open call 0x6050 and the other calls of 0x60EE: the text module writes its text through 0x7003 (a JP to the plotter). Disposition: entry.
 - Draws: 0x7834 (A = code, H = row 0-23, L = column 0-31) puts up every cell, straight on the screen, no buffer, no frame wait, interrupts off: 8 bytes of the code's picture (0x6800 + 8 x code) replace the cell; the colour is the code's byte at 0x6800 + code, or 7 when 0x8F32 is not 0 (the game's white mode). A scroll (0x7BE9) replots all 768 cells.
 - Design: 0x7834 jumps to the same routine in free memory (0xEE00, its rows unrolled). A figure code leaves its cell's eight bytes empty, writes the colour as the game does, and shows a ready-made 16 x 16 picture. Sprites belong to cells: a map of 768 bytes holds each cell's sprite number; a plot of something else over it frees it. The three screen clears are CALLs that hide every sprite first.
 - Chosen: none: own design (no card: one plotter, one cell a figure). Rejected: a copy of the screen (every T counts: the game has no frame wait).
