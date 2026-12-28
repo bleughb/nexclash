@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "auto: every hook against the original from the same state; the sprite layer against the original's drawing each pass; all pictures in unit cases; 13 planted faults"
+  "note": "auto: every hook against the original from the same state; the sprite layer against the original's drawing each pass; all pictures in unit cases; 14 planted faults"
  },
  "outputs": {
   "plain": {
@@ -59,11 +59,11 @@
   },
   "sprites": {
    "file": "teenage_mutant_hero_turtles_sprites.nex",
-   "md5": "9b703581b9d89a276dd16ed8061f191b"
+   "md5": "00b3a393dd461a07ec21f33a33d6f0f6"
   },
   "nooutline": {
    "file": "teenage_mutant_hero_turtles_nooutline.nex",
-   "md5": "91086e91c55bd449d6ac6ef7ea9bec87"
+   "md5": "d6ea88fb357389649082cd8fdc98e09e"
   }
  },
  "repro": [],
@@ -106,10 +106,10 @@
   "next_experiment": "the whole verify and emulator runs"
  },
  "built_from": {
-  "sources": "4789071668241588",
+  "sources": "03c3c127eb7c22a9",
   "outputs": {
-   "sprites": "9b703581b9d89a276dd16ed8061f191b",
-   "nooutline": "91086e91c55bd449d6ac6ef7ea9bec87"
+   "sprites": "00b3a393dd461a07ec21f33a33d6f0f6",
+   "nooutline": "d6ea88fb357389649082cd8fdc98e09e"
   }
  },
  "results": [
@@ -119,7 +119,7 @@
    "scope": "the start",
    "evidence": "games/teenage_mutant_hero_turtles.md#results",
    "status": "pass",
-   "build": "9b703581"
+   "build": "00b3a393"
   }
  ]
 }

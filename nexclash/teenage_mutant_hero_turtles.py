@@ -173,8 +173,6 @@ def shape(n, dots, cells, turn, paper=True):
     if n in BOXES:
         small[:] = False                # inside its frame the floor shows, as in the original
     look = fill(solid | small)
-    if n in BOXES:
-        look[look == OUTLINE] = 0
     pm = np.pad(paper_mask, ((1, 1), (8, 8)))
     return look, pm, small
 
