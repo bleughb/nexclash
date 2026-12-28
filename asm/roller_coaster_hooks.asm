@@ -23,14 +23,23 @@ P2      EQU SITE_LOCAL_VAR_PROTECT + 1
 V_PLAYER EQU SITE_LOCAL_VAR_PLAYER_COLOUR
 V_CART  EQU SITE_LOCAL_VAR_CART_COLOUR
 ENTRY   EQU 12                                  ; not-address: bytes of a list entry
-MARKS   EQU 256                                 ; not-address: cells a paint can hold at once (26 seen)
+MARKS   EQU 192                                 ; not-address: cells a paint can hold at once (26 seen)
+NCELL   EQU 576                                 ; not-address: cells a paint is held in: the play area's 18 rows
 NENT    EQU 32                                  ; not-address: entries
 MOSTSPR EQU 128                                 ; not-address: sprites
+; scenery in front (the upper bytes of the second screen's page, behind its 6912): a class a cell of the play area, 0 the figure shows,
+; 1 the cell hides it whole, 2 the cell's own dots hide it; then the key of the cut copy in each place of the pattern memory
+FMAP    EQU SLOT1 + 0x1B00                      ; not-address: 18 rows of 32
+CKEY    EQU FMAP + 576                          ; not-address: 128 keys of 4: the piece and then what the cut depends on
+HTAB    EQU CKEY + 512                          ; not-address: 128 places found by a key's sum
+DENSE   EQU 16                                  ; not-address: dots of 64 from which a protected cell is stuff and not lines
         INCLUDE "lib/hlib_speed.asm"
 
 ; what the original's R gets from a site to where the game goes on, less the hook's fetches (nexclash/hooklib.py r_delta)
 D_GDONE EQU 0x75                                ; not-address: R
 PLOT_SPEED EQU 1                                ; not-address: 7 MHz
+CUT_SPEED EQU 2                                 ; not-address: 14 MHz: the figure routine's speed where many sprites are cut
+CUTS    EQU 4                                   ; not-address: sprites cut or left out in the last draw from which it is
 D_FIG   EQU 0x74                                ; not-address: R
 D_PAINT EQU 0x75                                ; not-address: R
 D_PDONE EQU 0x75                                ; not-address: R
@@ -117,7 +126,23 @@ h_fig:  HOOK
         jp x_ret
 
 ; the figure routine runs at PLOT_SPEED until it returns (its XOR work: no port, no sound): the time pays the hooks
-faster: ld hl,v_third                           ; two calls of three: the measured share that pays the hooks (pace 1.00)
+faster: ld a,(v_ncut)                           ; the cuts cost time: every call then
+        cp CUTS
+        jr c,faster_share
+        ld hl,v_other                           ; four calls of seven at CUT_SPEED, three at PLOT_SPEED (JNext pace 1.00, a little over)
+        ld a,(hl)
+        inc a
+        cp 7
+        jr c,faster_seven
+        xor a
+faster_seven: ld (hl),a
+        ld c,CUT_SPEED
+        cp 4
+        jr c,faster_at
+        ld c,PLOT_SPEED
+        jr faster_at
+faster_share: ld c,PLOT_SPEED
+        ld hl,v_third                           ; two calls of three: the measured share that pays the hooks (pace 1.00)
         ld a,(hl)
         inc a
         cp 3
@@ -127,7 +152,7 @@ faster_count:
         ld (hl),a
         or a
         ret z
-        ld hl,(v_sp)
+faster_at:    ld hl,(v_sp)
         inc hl
         inc hl
         ld e,(hl)                               ; DE = who called the figure routine
@@ -148,7 +173,7 @@ faster_swap:
         ld (v_fspeed),a
         or a
         ret nz                                  ; the player chose a faster one
-        ld a,PLOT_SPEED
+        ld a,c
         ld (v_speed),a
         ret
 
@@ -307,6 +332,7 @@ room_stands:
         ld de,SLOT1
         ld bc,HW_SCREEN_SIZE
         ldir
+        call survey
         ld a,2
         ld (state),a
         nextreg 0x69,0x40                       ; not-address: the second screen
@@ -418,7 +444,10 @@ look_x:     add ix,de
         jr look_n
 
 ; HL = a key: its picture XORed into the second screen
-xorkey: ld e,(hl)
+xorkey: push hl
+        call forget                             ; the scenery changes: no cut copy holds
+        pop hl
+        ld e,(hl)
         inc hl
         ld d,(hl)
         inc hl
@@ -538,6 +567,7 @@ draw:   xor a
         xor a
         ld (v_n),a
         ld (v_depth),a
+        ld (v_ncut),a
 draw_d:     ld iy,list
         ld a,NENT
 draw_e:     ld (v_left),a
@@ -677,9 +707,8 @@ neg_y EQU $
         ld d,(hl)
         inc hl
         push hl
-        call pattern                            ; DE = the piece -> A = its place
-        ld (v_slot),a
-        call put
+        ld (v_piece),de
+        call putc
         ld a,(v_wrap)
         or a
         jr z,figure_nr
@@ -693,7 +722,7 @@ neg_y EQU $
         ld a,(v_sy)
         add a,8
         ld (v_sy),a
-        call put
+        call putc
 figure_nr:    nextreg 0x51,PG_LOOK
         pop hl
         ld a,(v_pieces)
@@ -745,24 +774,43 @@ pattern:
         pop af
         ret
 pattern_load:  push de
+        call newplace                           ; -> C = L = the place
+        pop de
+        ld a,c
+        add a,a
+        ld l,a
+        ld h,id_of >> 8
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ld hl,slot_of
+        add hl,de
+        ld (hl),c
+        call source                             ; -> HL = its 128 bytes
+        jr upload
+; -> C = a place no sprite on show and none of this draw uses (the piece or the cut copy in it forgotten)
+newplace:
         ld a,(v_stamp)
         ld b,a
         dec a
         ld c,a
+        ld d,0                                  ; places looked at
         ld a,(v_hand)
-pattern_s:     inc a
+newplace_s:  inc a
         and 127
         ld l,a
         ld h,used >> 8
         ld a,(hl)
         cp b
-        jr z,pattern_busy
+        jr z,newplace_busy
         cp c
-        jr z,pattern_busy
-        jr pattern_free
-pattern_busy:  ld a,l
-        jr pattern_s
-pattern_free:  ld a,l
+        jr nz,newplace_free
+newplace_busy: inc d
+        jp p,newplace_on
+        ld c,b                                  ; a full round: only this draw's places are held
+newplace_on:   ld a,l
+        jr newplace_s
+newplace_free: ld a,l
         ld (v_hand),a
         ld (hl),b
         ld c,a
@@ -770,24 +818,32 @@ pattern_free:  ld a,l
         ld l,a
         ld h,id_of >> 8
         ld e,(hl)
+        ld (hl),0xFF
         inc hl
         ld d,(hl)
+        ld (hl),0xFF
         ld a,d
-        cp 0xFF                                 ; not-address: the place was empty
-        jr z,pattern_new
-        push hl
+        cp 0xFF                                 ; not-address: the place was empty or held a cut copy
+        jr z,newplace_new
         ld hl,slot_of
         add hl,de
         ld (hl),0xFF
-        pop hl
-pattern_new:   pop de
-        ld (hl),d
-        dec hl
-        ld (hl),e
-        ld hl,slot_of
+newplace_new:  nextreg 0x51,PG_B7
+        call keyat
+        inc hl
+        ld (hl),0xFF                            ; no key
+        ld l,c
+        ret
+; C = a place -> HL = its key
+keyat:  ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,CKEY
         add hl,de
-        ld (hl),c
-        ld a,e
+        ret
+; DE = a piece -> its page at slot 1, HL = its 128 bytes
+source: ld a,e
         rlca
         rlca
         and 3
@@ -806,17 +862,585 @@ pattern_new:   pop de
         rr l
         ld de,SLOT1
         add hl,de
-        ld a,c
+        ret
+; HL = 128 bytes, C = the place -> the pattern memory, A = the place
+upload: ld a,c
         rrca                                    ; place / 2, the odd one's half in bit 7
-        ld d,a
         push bc
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld bc,0x8000 + 0x5B                     ; not-address: 128 bytes to the pattern port
-pattern_o:     outinb
-        djnz pattern_o
+upload_o:     outinb
+        djnz upload_o
         pop bc
         ld a,c
+        ret
+
+; ---- scenery in front ------------------------------------------------------------------------------------------
+; The game keeps two colours a room (P1, P2) from its painter: those cells are scenery, and a figure's dots XORed into them are seen
+; only as part of it. Such a cell hides the figure whole where its drawing is stuff (water, bricks, rock), by its own dots where it
+; is lines, and not at all where it is empty. A sprite over such a cell is a copy of its piece with those dots taken out.
+; DE = a piece, v_sx, v_sy: the sprite put
+putc:   ld a,(v_anyfront)
+        or a
+neg_front EQU $
+        jr z,putc_whole
+        call near
+        ld de,(v_piece)
+        or a
+        jr z,putc_whole
+        ld hl,v_ncut
+        inc (hl)
+        dec a
+        ret nz                                  ; wholly behind the scenery: no sprite
+        call cutpat
+        jr putc_slot
+putc_whole:    ld de,(v_piece)
+        call pattern                            ; DE = the piece -> A = its place
+putc_slot:     ld (v_slot),a
+        jp put
+; the cells under the sprite: A = 0 none is in front, 1 it is cut, 2 nothing of it is left. v_rows: three rows of three cells,
+; bit 2 the left one; v_two: a cell that hides by its own dots is among them
+near:   nextreg 0x51,PG_B7
+        ld hl,(v_sx)                            ; x + 32
+        ld a,l
+        and 7
+        ld (v_ox),a
+        srl h
+        rr l
+        srl l
+        srl l
+        ld a,l
+        sub 4
+        ld (v_cx),a
+        ld a,(v_sy)                             ; y + 32
+        ld c,a
+        and 7
+        ld (v_oy),a
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 31
+        sub 4
+        ld c,a                                  ; C = row
+        xor a
+        ld (v_two),a
+        ld ix,v_rows
+        ld b,3
+near_r:       ld d,0
+        ld a,c
+        cp 18                                   ; not-address: the play area's rows
+        jr nc,near_put
+        rrca
+        rrca
+        rrca
+        ld e,a                                  ; E: the row turned, its low bits on top
+        and 7
+        add a,FMAP >> 8
+        ld h,a
+        ld a,e
+        and 0xE0
+        ld l,a                                  ; HL = the row's classes
+        ld a,(v_cx)
+        ld e,a
+        call near_cell
+        call near_cell
+        call near_cell
+near_put:     ld (ix+0),d
+        inc ix
+        inc c
+        djnz near_r
+        ld a,(v_ox)                             ; cells the sprite does not reach do not count
+        or a
+        ld e,7                                  ; E = a row wholly reached
+        jr nz,near_oy
+        ld e,6
+near_oy:      ld hl,v_rows
+        ld a,(hl)
+        and e
+        ld (hl),a
+        ld b,a                                  ; B = row 0
+        inc hl
+        ld a,(hl)
+        and e
+        ld (hl),a
+        ld c,a                                  ; C = row 1
+        inc hl
+        ld a,(v_oy)
+        or a
+        jr z,near_no3
+        ld a,(hl)
+        and e
+near_no3:     ld (hl),a
+        ld d,a                                  ; D = row 2
+        or b
+        or c
+        ret z
+        ld a,(v_two)
+        or a
+        jr nz,near_cut
+        ld a,b
+        cp e
+        jr nz,near_cut
+        ld a,c
+        cp e
+        jr nz,near_cut
+        ld a,(v_oy)
+        or a
+        ld a,2
+        ret z
+        ld a,d
+        cp e
+        ld a,2
+        ret z
+near_cut:     ld a,1
+        ret
+; HL = the row's classes, E = a column: its bit into D
+near_cell:
+        sla d
+        ld a,e
+        inc e
+        cp 32
+        ret nc
+        push hl
+        add a,l
+        ld l,a
+        ld a,(hl)
+        pop hl
+        or a
+        ret z
+        set 0,d
+        dec a
+        ret z
+        ld (v_two),a
+        ret
+; DE = a piece over a front cell -> A = the place of its cut copy. The key: where only whole cells hide, the dots in the cell and
+; which cells (the same copy serves wherever that repeats); where a cell's own dots hide, the place on the screen
+cutpat: ld a,(v_two)
+        or a
+        jr z,cut_rel
+        ld a,(v_sx + 1)
+        and 1
+        rrca
+        rrca
+        rrca                                    ; bit 5
+        or 0x80
+        or d
+        ld d,a
+        ld (v_key),de
+        ld a,(v_sx)
+        ld (v_key + 2),a
+        ld a,(v_sy)
+        ld (v_key + 3),a
+        jr cut_look
+cut_rel:      ld a,(v_rows)                     ; three rows alike: the line in the cell does not matter
+        ld hl,v_rows + 1
+        cp (hl)
+        jr nz,cut_rel_oy
+        inc hl
+        ld a,(v_oy)
+        or a
+        jr z,cut_rel_oy
+        ld a,(v_rows)
+        cp (hl)
+        jr nz,cut_rel_oy
+        ld (hl),0
+        xor a
+        ld (v_oy),a
+cut_rel_oy:   ld a,(v_rows + 1)
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld a,(v_rows)
+        or l
+        ld l,a                                  ; rows 0 and 1
+        ld a,(v_rows + 2)
+        rrca
+        rrca
+        ld h,a
+        and 0xC0
+        or l
+        ld (v_key + 3),a
+        ld a,h
+        and 1                                   ; row 2's left cell: the ninth bit
+        rlca
+        rlca
+        or d
+        ld d,a
+        ld (v_key),de
+        ld a,(v_oy)
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld a,(v_ox)
+        or l
+        ld (v_key + 2),a
+cut_look:     ld hl,v_key                       ; HL = where the key may be found: a place by its sum, or the one beside it
+        ld a,(hl)
+        rlca
+        inc hl
+        xor (hl)
+        rlca
+        rlca
+        inc hl
+        xor (hl)
+        rlca
+        inc hl
+        xor (hl)
+        and 63
+        add a,HTAB & 255
+        ld l,a
+        ld h,HTAB >> 8
+        ld (v_hash),hl
+        call cut_try
+        ret z
+        ld hl,(v_hash)
+        ld a,l
+        add a,64
+        ld l,a
+        call cut_try
+        ret z
+        jr cut_make
+; HL = an entry of HTAB -> Z and A = the place, its copy this key's; else NZ
+cut_try:      ld a,(hl)
+        and 127
+        ld c,a
+        call keyat
+        ld de,v_key
+        ld a,(de)
+        cp (hl)
+        ret nz
+        inc hl
+        inc de
+        ld a,(de)
+        cp (hl)
+        ret nz
+        inc hl
+        inc de
+neg_cache EQU $
+        ld a,(de)
+        cp (hl)
+        ret nz
+        inc hl
+        inc de
+        ld a,(de)
+        cp (hl)
+        ret nz
+        ld l,c
+        ld h,used >> 8
+        ld a,(v_stamp)
+        ld (hl),a
+        ld a,c
+        cp a                                    ; Z
+        ret
+cut_make:     call newplace
+        ld hl,(v_hash)                          ; the new copy stands first, the one that stood there beside it
+        ld b,(hl)
+        ld (hl),c
+        ld a,l
+        add a,64
+        ld l,a
+        ld (hl),b
+        call keyat
+        ex de,hl
+        ld hl,v_key
+        push bc
+        ld bc,4
+        ldir
+        pop bc
+        push bc
+        ld de,(v_piece)
+        call source
+        ld de,buf
+        ld bc,128
+        ldir
+        nextreg 0x51,PG_B7
+        ld hl,buf
+        ld a,(v_two)
+        or a
+        jr nz,cut_dots
+        ld ix,v_rows                            ; each row's 16 dots, once
+        push iy                                 ; the list's entry
+        ld iy,v_m3
+        call rowmask
+        call rowmask
+        call rowmask
+        pop iy
+        ld hl,buf
+        ld a,(v_oy)
+        ld c,a                                  ; C = the line in the cells, from the top row's first
+        ld b,16
+cut_rows:     ld a,c
+        rrca
+        rrca
+        and 6
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,v_m3
+        add hl,de
+        ld d,(hl)
+        inc hl
+        ld e,(hl)
+        pop hl
+        call cut16
+        inc c
+        djnz cut_rows
+        jr cut_up
+cut_dots:     ld a,(v_sy)
+        sub 32                                  ; above the screen wraps past the play area: not cut
+        ld c,a                                  ; C = the screen's line
+        ld b,16
+cut_line:     ld de,0
+        ld a,c
+        cp 144                                  ; not-address: the play area's lines
+        jr nc,cut_put
+        push bc
+        push hl
+        call frontline                          ; -> DE = the dots hidden, the left one first
+        pop hl
+        pop bc
+cut_put:      call cut16
+        inc c
+        djnz cut_line
+cut_up:       pop bc
+        ld hl,buf
+        jp upload
+; IX = a row's three cells, IY = where its 16 dots go: both move on
+rowmask:      ld a,(ix+0)
+        inc ix
+        rrca
+        rrca
+        rrca                                    ; the left cell's bit in the carry
+        ld e,a
+        sbc a,a
+        ld h,a                                  ; H = its 8 dots
+        ld a,e
+        rlca
+        ld e,a
+        rlca                                    ; the middle one's
+        sbc a,a
+        ld l,a
+        rlc e                                   ; the right one's in the carry
+        rlc e
+        sbc a,a
+        ld c,a
+        ex de,hl                                ; D = left, E = middle
+        ld h,e
+        ld a,(v_ox)
+        ld b,a
+        bsla de,b
+        ld (iy+0),d
+        ld d,h
+        ld e,c
+        bsla de,b
+        ld (iy+1),d
+        inc iy
+        inc iy
+        ret
+; DE = 16 dots hidden: 8 bytes at HL
+cut16:        ld a,d
+        or e
+        jr z,cut16_skip
+        push bc
+        call cut8
+        ld d,e
+        call cut8
+        pop bc
+        ret
+cut16_skip:   ld de,8
+        add hl,de
+        ret
+; D = 8 dots hidden: 4 bytes at HL, two dots each
+cut8:   ld b,4
+cut8_b:       ld a,(hl)
+        rl d
+        jr nc,cut8_r
+        and 0x0F
+cut8_r:       rl d
+        jr nc,cut8_s
+        and 0xF0
+cut8_s:       ld (hl),a
+        inc hl
+        djnz cut8_b
+        ret
+; C = a line of the play area -> DE = which of the 16 dots from the sprite's left edge are hidden
+frontline:
+        ld a,c
+        and 0xC0
+        rrca
+        rrca
+        rrca
+        ld b,a
+        ld a,c
+        and 7
+        or b
+        or SLOT1 >> 8
+        ld h,a
+        ld a,c
+        and 0x38
+        add a,a
+        add a,a
+        ld l,a                                  ; HL = the line in the second screen, its column 0
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 31
+        ld b,a                                  ; row
+        rrca
+        rrca
+        rrca
+        and 0x07
+        add a,FMAP >> 8
+        ld d,a
+        ld a,b
+        rrca
+        rrca
+        rrca
+        and 0xE0
+        ld e,a                                  ; DE = the row's classes
+        ld a,(v_cx)
+        ld c,a
+        call frontcol
+        ld (v_m),a
+        inc c
+        call frontcol
+        ld (v_m + 1),a
+        inc c
+        call frontcol
+        ld (v_m + 2),a
+        ld a,(v_sx)
+        and 7
+        ld b,a
+        ld a,(v_m)
+        ld d,a
+        ld a,(v_m + 1)
+        ld e,a
+        bsla de,b
+        ld h,d
+        ld a,(v_m + 1)
+        ld d,a
+        ld a,(v_m + 2)
+        ld e,a
+        bsla de,b
+        ld e,d
+        ld d,h
+        ret
+; C = a column, HL = the line at column 0, DE = the row's classes at column 0 -> A = the dots hidden in that cell
+frontcol:
+        ld a,c
+        cp 32
+        jr nc,frontcol_0
+        push hl
+        push de
+        ld a,e
+        or c
+        ld e,a
+        ld a,l
+        or c
+        ld l,a
+        ld a,(de)
+        or a
+        jr z,frontcol_end
+        dec a
+        jr nz,frontcol_dots
+        ld a,0xFF
+        jr frontcol_end
+frontcol_dots:    ld a,(hl)
+frontcol_end:     pop de
+        pop hl
+        ret
+frontcol_0:       xor a
+        ret
+; the classes of the room that stands: every cell of the play area (slot 1 = the second screen, just copied)
+survey: xor a
+        ld (v_anyfront),a
+        ld c,0                                  ; row
+survey_r:     ld e,0                                  ; column
+survey_c:     call classify
+        inc e
+        ld a,e
+        cp 32
+        jr c,survey_c
+        inc c
+        ld a,c
+        cp 18                                   ; not-address: the play area's rows
+        jr c,survey_r
+forget: nextreg 0x51,PG_B7                      ; no cut copy holds
+        ld hl,CKEY + 1
+        ld de,4
+        ld b,128
+forget_n:     ld (hl),0xFF
+        add hl,de
+        djnz forget_n
+        ret
+; C = row, E = column: the cell's class by its colour and its dots on the second screen
+classify:
+        ld h,0
+        ld l,c
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,l
+        or e
+        ld l,a                                  ; HL = the cell's number
+        push hl
+        ld a,h
+        or HW_ATTR >> 8                         ; the game's colours: a protected cell's are never painted
+        ld h,a
+        ld a,(hl)
+        ld hl,P1
+        cp (hl)
+        jr z,classify_front
+        inc hl
+        cp (hl)
+neg_colour EQU $
+        jr z,classify_front
+        xor a
+        jr classify_put
+classify_front:
+        ld a,c
+        and 0x18
+        or SLOT1 >> 8
+        ld h,a
+        ld a,c
+        and 7
+        rrca
+        rrca
+        rrca
+        or e
+        ld l,a                                  ; HL = the cell's top line
+        ld d,0                                  ; its dots
+        ld b,8
+classify_l:   ld a,(hl)
+classify_b:   add a,a
+        jr nc,classify_z
+        inc d
+classify_z:   or a
+        jr nz,classify_b
+        inc h
+        djnz classify_l
+        ld a,d
+        or a
+        jr z,classify_put
+        ld (v_anyfront),a
+        cp DENSE
+neg_dense EQU $ - 1
+        ld a,1
+        jr nc,classify_put
+        inc a
+classify_put:  pop hl
+        push de
+        ld de,FMAP
+        add hl,de
+        pop de
+        ld (hl),a
         ret
 
 ; ---- the painter: whose colour lies in a cell ------------------------------------------------------------------
@@ -979,7 +1603,12 @@ marks_cell:  ld a,h
         sub 0x58                                ; not-address: outside the colours
         cp 3
         jr nc,marks_skip
-        ld a,(P1)
+        cp 2                                    ; below the play area: the panel's colours are the game's
+        jr c,marks_in_play
+        ld a,l
+        cp NCELL & 255
+        jr nc,marks_skip
+marks_in_play: ld a,(P1)
         cp (hl)
         jr z,marks_skip
         ld a,(P2)
@@ -1171,6 +1800,13 @@ h_bag:  HOOK
         ld hl,(HSTACK - 6)
 neg_bag EQU $
         call xorpic
+        ld a,(HSTACK - 1)                       ; row
+        ld c,a
+        ld a,(HSTACK - 4)                       ; column
+        ld e,a
+        nextreg 0x51,PG_B7
+        call classify                           ; the bag is gone: its cell hides nothing now
+        call forget
 h_bag_no:    ld hl,SITE_LOCAL_BAG_ROUTINE
         jp go
 
@@ -1257,14 +1893,16 @@ neg_clear EQU $
         ld hl,SITE_LOCAL_BLACK_ROUTINE
         jp go
 
-gone:   ld hl,list
+gone:   xor a
+        ld (v_anyfront),a
+        ld hl,list
         ld de,list + 1
         ld bc,NENT * ENTRY - 1
         ld (hl),0
         ldir
         ld hl,flags
         ld de,flags + 1
-        ld bc,HW_ATTR_SIZE - 1
+        ld bc,NCELL - 1
         ld (hl),0
         ldir
         ld hl,marklist
@@ -1348,19 +1986,32 @@ v_stamp: db 2
 v_hand:  db 127
 v_quarter: db 0
 v_mend:  dw marklist
+v_anyfront: db 0
+v_piece: dw 0
+v_cx:    db 0
+v_ox:    db 0
+v_oy:    db 0
+v_two:   db 0
+v_rows:  ds 3
+v_hash:  dw 0
+v_m3:    ds 6
+v_ncut:  db 0
+v_other: db 0
+v_key:   ds 4
+v_m:     ds 3
 k_new:   ds 7
 k_old:   ds 7
+buf:     ds 200                          ; here: it fills part of the way to the next 256
         ALIGN 256
 used:    ds 256                                 ; per place: the draw that used it last
 id_of:   ds 256, 0xFF                           ; per place: its piece
 slot_of: ds 640, 0xFF                           ; per piece: its place
 list:    ds NENT * ENTRY
-buf:     ds 200
         ds 64
 HSTACK:
-flags:   ds HW_ATTR_SIZE
-mine:    ds HW_ATTR_SIZE
-under:   ds HW_ATTR_SIZE
+flags:   ds NCELL
+mine:    ds NCELL
+under:   ds NCELL
 marklist: ds 2 * MARKS
 code_end:
         ASSERT code_end <= 0x2000               ; not-address: one page

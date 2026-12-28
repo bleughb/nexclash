@@ -362,6 +362,7 @@ def build(z80, out, name, say=print):
 FAST = 6.75                     # 28 MHz over 3.5 with the memory's waits
 STACK_MAX = 64                  # not-address: bytes below the game's SP nothing lives in
 LINES = 144                     # not-address: the play area's lines
+DENSE = 16                      # not-address: dots of 64 from which a protected cell is stuff (water, bricks), not lines
 ROWS = [(y >> 6) * 2048 + (y & 7) * 256 + (y >> 3 & 7) * 32 for y in range(192)]        # not-address: how the screen's lines lie
 
 
@@ -434,6 +435,32 @@ class Next(hooklib.NextModel):
         return np.stack((b >> 4, b & 15), 2).reshape(16, 16)
 
 
+def cell_class(mem, scr, cell):
+    """A cell of the play area as scenery: 1 hides a figure whole, 2 by its own dots, 0 not at all. In front is what the game keeps
+    from its painter (its two protected colours of the room) and has something drawn in it: a figure XORed into it is seen there only
+    as part of that drawing"""
+    at = S('local.var.protect')
+    if mem[hwaddr.ATTR + cell] not in (mem[at], mem[at + 1]):
+        return 0
+    base = (cell >> 8 & 3) << 11 | (cell & 255)
+    dots = sum(bin(scr[base + 256 * k]).count('1') for k in range(8))
+    return 0 if not dots else 1 if dots >= DENSE else 2
+
+
+def front_dots(np, classes, scr):
+    """192 x 256, true where scenery is in front of the figures; scr: the room without them"""
+    out = np.zeros((192, 256), bool)
+    dots = np.unpackbits(np.frombuffer(bytes(scr[:6144]), np.uint8)[[_byte(y) + c for y in range(192) for c in range(32)]]).reshape(192, 256)
+    for cell, kind in classes.items():
+        y, x = 8 * (cell >> 5), 8 * (cell & 31)
+        out[y:y + 8, x:x + 8] = True if kind == 1 else dots[y:y + 8, x:x + 8] != 0
+    return out
+
+
+def _byte(y):
+    return (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2          # not-address: a line of the screen
+
+
 def lay(area, pic, x, y):
     """pic's dots that are not 0 into area (192 x 256) at x, y, cut at its edges"""
     h, w = pic.shape
@@ -464,6 +491,7 @@ class Checker:
         self.ride = None            # the cart the game last painted: (its bottom right cell, rows)
         self.stands = False         # the game has drawn a figure since it cleared the room: the room is drawn
         self.depth, self.inject = 0, None
+        self.front, self.taken = {}, []             # the model of the scenery in front: {cell: class}, cells a bag has left
         self.start()
 
     def start(self):
@@ -549,7 +577,7 @@ class Checker:
         c['T of ' + name] += round(nx.now() - t0)
         c['T most ' + name] = max(c['T most ' + name], round(nx.now() - t0))
         fast = pc == FIG and m[R[12]] | m[R[12] + 1] << 8 == self.patch.syms['s_gdone']
-        if nx.nr[7] & 3 != (self.patch.syms['PLOT_SPEED'] if fast else was):
+        if nx.nr[7] & 3 not in ((self.patch.syms['PLOT_SPEED'], self.patch.syms['CUT_SPEED']) if fast else (was,)):
             self.fail('speed not given back', (name, nx.nr[7]))
         if nx.slots != {0: 0xFF, 1: 0xFF}:
             self.fail('ROM not back', (name,))
@@ -620,8 +648,14 @@ class Checker:
     def model(self, pc, R, mem, state):
         """The second screen's colours from the game's own paints"""
         a, hl, e = R[0], R[6] << 8 | R[7], R[5]
+        if pc == FIG and state == 1:                # the room stands: what is in front of its figures, by the original's screen
+            scr = mem[hwaddr.SCREEN:hwaddr.SCREEN + 6144]
+            found = {cell: cell_class(mem, scr, cell) for cell in range(576)}          # not-address: the play area's cells
+            self.front, self.taken = {k: v for k, v in found.items() if v}, []
+        elif pc == BAG:
+            self.taken.append(32 * a + R[3])
         if pc in (BLACK, OVER):
-            self.mine = {}
+            self.mine, self.front, self.taken = {}, {}, []
         elif pc == FIG:
             new = tuple(mem[REC + 2:REC + 5]) + tuple(mem[REC + 5:REC + 7])
             old = tuple(mem[REC + 9:REC + 12]) + tuple(mem[REC + 12:REC + 14])
@@ -671,6 +705,13 @@ class Checker:
         c['pictures compared'] += 1
         get = get_of(mem)
         scr = self.scr = bytearray(nx.b7[:6912])        # not-address: the screen's bytes
+        for cell in self.taken:                         # a bag gone: its cell as it is now
+            kind = cell_class(mem, scr, cell)
+            self.front.pop(cell, None)
+            if kind:
+                self.front[cell] = kind
+        self.taken = []
+        front = front_dots(np, self.front, scr)
         entries = self.listed(nx.hook)
         want = np.zeros((192, 256), np.uint16)
         names, bodies, covers = [], [], []
@@ -697,6 +738,8 @@ class Checker:
             covers.append(over != 0)
             names.append(figure_name(fig))
             bodies.append((block, body))
+        c['figure dots behind scenery'] += int(((want != 0) & front).sum())
+        want[front] = 0                                 # the original shows these dots only as part of the scenery
         have = np.zeros((192, 256), np.uint16)
         shown = nx.sprites()
         for x, y, place, first in shown:
@@ -712,15 +755,20 @@ class Checker:
         c['sprite dots compared'] += int((want != 0).sum())
         if len(shown) >= 128:                           # not-address: the sprites
             self.fail('no sprite left', (len(entries),))
-        if (want != have).any():
-            y, x = [int(v[0]) for v in np.nonzero(want != have)]
-            self.fail('the figures are not the list\'s', (int((want != have).sum()), 'x %d y %d' % (x, y), hex(want[y, x]), hex(have[y, x])))
-        self.seen.add(self.frame, names, [n for n, (_b, body) in zip(names, bodies) if (have[body == 1] != 0).all()])
+        for label, off in (('a figure in front of the scenery', front & (have != 0)), ('a figure cut where nothing hides it', ~front & (want != 0) & (have == 0)),
+                           ('the figures are not the list\'s', want != have)):
+            if off.any():
+                y, x = [int(v[0]) for v in np.nonzero(off)]
+                self.fail(label, (int(off.sum()), 'x %d y %d' % (x, y), hex(want[y, x]), hex(have[y, x])))
+                break
+        self.seen.add(self.frame, names, [n for n, (_b, body) in zip(names, bodies) if (have[(body == 1) & ~front] != 0).all()])
         if c['pictures compared'] % 8 == 1:
             for k, (n, (_block, body)) in enumerate(zip(names, bodies)):
-                drawn = body == 1
-                for front in covers[k + 1:]:
-                    drawn &= ~front
+                drawn = (body == 1) & ~front          # not behind the scenery
+                for later in covers[k + 1:]:
+                    drawn &= ~later
+                if not drawn.any():                     # wholly behind scenery, or under another figure
+                    continue
                 self.own.add(self.frame, n.split(':')[0], zip(*(v.tolist() for v in np.nonzero(drawn & (have >> 8 == BODY)))),
                              zip(*(v.tolist() for v in np.nonzero(drawn))))
         real = bytes(mem[hwaddr.SCREEN:hwaddr.SCREEN + 6912])          # not-address: the screen
@@ -877,6 +925,66 @@ def cell_colour(col, row):
     return hwaddr.ATTR + 32 * row + col
 
 
+def depth_cases(chk, figures, key):
+    """Figures through scenery of the protected colours: a wall of stuff, lines, an empty cell and a plain one beside it, at every
+    shift, row by row, at the play area's edges; the same x at another line; a bag in front of one, then taken"""
+    bag = (15, 12)
+
+    def room():
+        s = Scene(chk)
+        s.step(BLACK)
+        keep = s.mem[S('local.var.protect')]
+
+        def stuff(col, row, byte, colour=None):
+            s.mem[cell_colour(col, row)] = keep if colour is None else colour
+            for k in range(8):
+                s.mem[cell_addr(8 * col, 8 * row) + 256 * k] = byte(k)
+        for row in range(0, 18):                            # not-address: made-up scenery
+            stuff(10, row, lambda k: 0x55)                  # not-address: a waterfall's share of dots
+            stuff(11, row, lambda k: 0xAA)                  # not-address
+            stuff(14, row, lambda k: 0x01)                  # not-address: a line
+            stuff(17, row, lambda k: 0)                     # not-address: protected and empty
+            stuff(0, row, lambda k: 0x55)                   # not-address
+            stuff(31, row, lambda k: 0x0F)                  # not-address
+            stuff(20, row, lambda k: 0x55, 0x45)            # not-address: dots, but no protected colour
+        stuff(bag[0], bag[1], lambda k: 0x5A)               # not-address: a bag
+        return s
+    kinds = ('moving line', 'turning post', 'player', 'whale', 'rider cart', 'big wheel')
+    picks = [next((f for f in figures if f[5].startswith(k)), None) for k in kinds]
+    picks += [next(f for f in figures if f[1] == 2 and f[2] == 16)]
+    for n, fig in enumerate(f for f in picks if f):
+        w, h = fig[1], fig[2]
+        wide = 8 * w
+        y = (13 * n) % (LINES - h)
+        stops = [x for x in range(60, 150, 5 if n else 1)] + [0, 1, 7, 256 - wide - 1, 256 - wide, 112 - wide // 2]     # not-address
+        s = room()
+        last = key(fig, 40, y)
+        s.xor(last)
+        ys = [(y + i % 9) % (LINES - h + 1) for i in range(len(stops))]
+        moves = [(max(0, min(x, 256 - wide)), ys[i]) for i, x in enumerate(stops)]
+        moves += [(80, y), (80, min(y + 3, LINES - h)), (80, y)]     # the same x, another line, and back
+        for x, at_y in moves:
+            at = key(fig, x, at_y)
+            if at == last:
+                continue
+            s.figure(at, last, colour=0x46)                 # not-address: a colour byte
+            s.loop()
+            last = at
+        s.figure(last, colour=0x45)                         # not-address: painted where it stands: the sprites as they are
+        s.loop()
+    ball = [f for f in figures if f[1] == 2 and f[2] == 16][0]
+    s = room()
+    at = key(ball, 8 * bag[0] - 4, 8 * bag[1] - 6)
+    s.xor(at)
+    s.figure(at, colour=0x46)                               # not-address
+    s.loop()
+    s.step(BAG, a=bag[1], c=bag[0], de=cell_addr(8 * bag[0], 8 * bag[1]) - 256)
+    s.figure(key(ball, 8 * bag[0] - 3, 8 * bag[1] - 6), at, colour=0x46)       # not-address
+    s.loop()
+    s.step(BLACK)
+    s.loop()
+
+
 def unit_tests(patch, states=(), enough=None):
     """Every picture at every shift, at the edges and the rows' seams, moved and taken off; hidden colours; carts, bags, splashes, the
     flash, game over, a new room. enough: stop at so many failures (a broken build)."""
@@ -910,6 +1018,9 @@ def unit_tests(patch, states=(), enough=None):
             s.step(BLACK)
             if full():
                 break
+        depth_cases(chk, figures, key)
+        s = Scene(chk)
+        s.step(BLACK)
         ride = [f for f in figures if f[5] == 'rider cart'][0]
         ball = [f for f in figures if f[1] == 2 and f[2] == 16][0]
         walker = [f for f in figures if f[5] == 'player'][0]
@@ -1013,6 +1124,11 @@ def _negatives():
             ('nothing follows at a pass', dict(poke={'neg_loop': nop3})),
             ('the panel is not copied', dict(poke={'neg_panel': b'\0\0'})),
             ('sprites a line too high', dict(poke={'neg_y': b'\xc6\x17'})),
+            ('a figure is left in front of the waterfall', dict(poke={'neg_front': b'\x18'})),
+            ('a figure is cut by scenery the game paints over', dict(poke={'neg_colour': b'\x18'})),
+            ('a figure is cut whole by lines it shows through', dict(poke={'neg_dense': b'\x01'})),
+            ('the pier\'s planks hide only by their own dots', dict(poke={'neg_dense': b'\xff'})),
+            ('a cut copy of another place is used', dict(poke={'neg_cache': b'\x18\x06'})),
             ('IX is lost in a hook', dict(poke={('exit', 9): b'\xc1\x00'})),
             ('the rectangle painter is not hooked', dict(unhook=(RECT,))),
             ('figure calls have no sprite', dict(unhook=(FIG,))))
