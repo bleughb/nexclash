@@ -72,18 +72,18 @@ INTERIORS (1-byte first instruction: count the next bytes against its count, SEQ
 Fail if a hook writes the alternate ROM (lost)
 A hook round a routine meets the original at its CALLER return; skip nested sites (`span`).
 New games: `visiblecheck.report(checks, method, checked, figure, original)` (`Settled`, `held_cells`); none, no stamp.
-Several recordings: judge `runchecks.RUN[mine:]` each.
-Shortcut: patched path N calls, then trampoline + original.
+Several recordings: judge each `runchecks.RUN[mine:]`.
+Shortcut: patched N calls, then trampoline + original.
 
 ## Look checks (new engines)
 | Call | Fails on |
 |---|---|
-| `figoutline.Hidden` / `report` | outline or inside dots alone beside a covered part (patch.covered-outline); a limit: count + reason, printed |
-| `lookcheck.Own` / `own` | body dots unlike the ORIGINAL's screen or picture data (`lit`); a new game says `source='screen'` or `'data'`, the build's picture maker proves no look |
+| `figoutline.Hidden` / `report` | outline or inside dots alone beside a covered part (patch.covered-outline); limit: count + reason, printed |
+| `lookcheck.Own` / `own` | body dots unlike the ORIGINAL's screen or picture (`lit`); new: say `source=` |
 | `lookcheck.Ways` / `ways` | a kind a sprite in some passes only, undeclared |
-| `spritecheck.Passes` / `report` | a shown figure without a sprite |
+| `spritecheck.Passes` / `report` | a shown figure with no sprite |
 
-A "none" value is never the empty dot; outside a window check what was WRITTEN (`lookcheck.written_outside`).
+A "none" is never the empty dot; outside a window check what was WRITTEN (`lookcheck.written_outside`).
 
 ## Record (docs/records/<record>.json)
 nexclash/records.py.

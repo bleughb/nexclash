@@ -505,12 +505,15 @@ def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(
     outline colour (owner, 2026-12-22); the fault never asks for a colour read from the screen. only: the (x, y) pixels of
     the after picture whose colours count (compared_pixels()); None: all. kept: colours the
     owner kept ('#RRGGBB', colours_kept_setting()), no fault; those met go into the set `used`. chosen: the
-    player's colour picked for this game (playercolour.wanted()), as good as dark white."""
+    player's colour picked for this game (playercolour.wanted()), as good as dark white. The not-bright shade of a hue the
+    original shows bright is the game's own colour too (owner: where we choose, a calm darker colour of the game's palette,
+    Chronos' green enemies on bright zones); never the other way round, nor a hue it shows in neither."""
     std = std or _std()
     have = {colour_class(tuple(c), std) for c in colours(before_pic)} | {colour_class(tuple(c), std) for c in run or ()}
     have.add(colour_class(DARK_WHITE, std))
     if chosen:
         have.add(colour_class(chosen, std))
+    have |= {colour_class(tuple(std[i]), std) for i in range(1, 8) if colour_class(tuple(std[i + 8]), std) in have}    # the calm shade
     bad = []
     got = colours(after_pic) if only is None else {bytes(after_pic[(y * 256 + x) * 3:(y * 256 + x) * 3 + 3]) for x, y in only}
     for c in sorted(got):
@@ -4867,6 +4870,9 @@ def selfcheck():
     want(dk is None and 'never read it' in (palette_problem(pic, looksbs.draw_layer(looksbs.ula_picture(blank), red)) or ''),
          'item f: dark white (the player) refused %r, or the fault asks for a sampled colour' % dk)
     want(palette_problem(before, looksbs.draw_layer(looksbs.ula_picture(blank), {(1, 1): (120, 60, 200)})) is not None, 'a non-Spectrum colour passed')
+    std_, on_ = _std(), lambda c_: looksbs.draw_layer(looksbs.ula_picture(blank), {(1, 1): tuple(c_)})
+    got = [palette_problem(before, on_(std_[c_]), run=[tuple(std_[r_])]) is None for c_, r_ in ((4, 12), (12, 4), (4, 10))]
+    want(got == [True, False, False], 'item f: the calm shade of a bright hue passes; a bright shade of a calm one, and a hue never shown, fail: %r' % got)
     want(outline_pixels(block) == 0 and outline_pixels(rim) >= 40, 'outline count wrong: %d %d' % (outline_pixels(block), outline_pixels(rim)))
     other = bytes(6144) + bytes([0x07]) * 768
     want(room_problem([(1, blank, blank), (2, other, other)]) is None, 'the same rooms judged different')
