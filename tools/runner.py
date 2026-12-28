@@ -1677,7 +1677,8 @@ def _b1_files(ctx):
             table = json.load(f)
             clash = site_name_clash([x.get('name', '') for x in table.get('sites', [])])
             if clash:
-                return 'site names %s and %s: one is the start of the other, which breaks the assembler defines; rename one' % clash
+                return ('site names %s and %s: one is the start of the other, which breaks the assembler defines; rename one: '
+                        '`python -m nexclash.sites unclash %s`' % (clash + (s,)))
             banks = _bank_problems(ctx, table)
             if banks:
                 return banks
@@ -2869,6 +2870,9 @@ def _figure_run(argv):
 
 
 def _b1_window(ctx):
+    half = None if ctx.get('preview') else _half_read(ctx)[0]
+    if half:
+        return NotCounted(half + ' (a line of the notes: no attempt counted)')
     got = _figure_check(ctx, 'windowcheck', '--gate', '--stop', str(WINDOW_FRAMES))
     if got is None:
         return None
@@ -5945,6 +5949,30 @@ def _window_lines(ctx):
     return None
 
 
+def _site_names(ctx):
+    """One site name the start of another, said as soon as there is a table (final or .planned)."""
+    if os.path.exists(os.path.join(ROOT, 'docs', 'records', ctx['slug'] + '.json')):
+        return None                                     # a finished game keeps its names
+    for tail in ('.json', '.json.planned'):
+        try:
+            with open(os.path.join(ROOT, 'docs', 'sites', ctx['slug'] + tail), encoding='utf-8') as f:
+                clash = site_name_clash([x.get('name', '') for x in json.load(f).get('sites', [])])
+        except (OSError, ValueError, AttributeError):
+            continue
+        return clash and 'site names %s and %s: one is the start of the other: `python -m nexclash.sites unclash %s`' % (
+            clash + (ctx['slug'],))
+    return None
+
+
+def _half_read(ctx):
+    """Notes lines of which only the first entry is read (nexclash/windowcheck.py half_read) -> (a new game's, a finished one's)."""
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import windowcheck as w
+    said = '; '.join(w.half_read(_notes(ctx) or '')[:3]) or None
+    done = os.path.exists(os.path.join(ROOT, 'docs', 'records', ctx['slug'] + '.json'))
+    return (None, said) if done else (said, None)
+
+
 def _buffer_hint(notes):
     """A named buffer beside named plotters: a plotter that writes only the buffer needs `Figure plotters: none` with why."""
     plot = re.search(r'(?m)^- Figure plotters: (?!none)', notes)
@@ -5981,6 +6009,12 @@ def cmd_notes(a, stages):
             left.append(s.show)
     if stage == 'B1':
         todo.append(('_window_lines', _window_lines))
+    if stage in ('A1', 'B1'):
+        todo.append(('_site_names', _site_names))
+    new, old = _half_read(ctx)
+    if old:
+        print('NOTES HINT half read (a finished game: advisory): %s' % old)
+    todo.append(('_half_read', lambda c: new))
     bad = 0
     for name, fn in todo:
         try:

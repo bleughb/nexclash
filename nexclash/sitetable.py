@@ -16,6 +16,7 @@ or "0x.." string; field: "offset"; value: "value"), "bank" (128K), "bytes" (hex 
 "mask" (hex, same length: ff = compare, 00 = may vary, e.g. an absolute operand), "note"}]}.
 A table is data and a dependency of its game (records `data`); the vocabulary is shared data.
 """
+import glob
 import json
 import os
 import re
@@ -250,11 +251,65 @@ def load(game, directory=DIR):
 def name_clash(names):
     """The first pair where one site name is the start of another: the assembler's defines would substitute the short one inside
     the long one."""
-    keys = sorted(re.sub(r'[^A-Za-z0-9]', '_', n).upper() for n in names)
-    for a, b in zip(keys, keys[1:]):
-        if b.startswith(a + '_'):
-            return a, b
+    keys = sorted(_upper(n) for n in names)
+    for a in keys:                                      # every pair: `X`, `X0`, `X_B` puts a name between the two
+        for b in keys:
+            if b.startswith(a + '_'):
+                return a, b
     return None
+
+
+def _upper(name):
+    return re.sub(r'[^A-Za-z0-9]', '_', name).upper()
+
+
+def unclash_hint(game):
+    return 'python -m nexclash.sites unclash %s' % game
+
+
+def unclash(root, game):
+    """Rename every site name that is the start of another (`X` -> `X.main`, or `X.on` beside an `X.off`) in the sites table
+    (or its .planned form), the hook sources, the profile and the game's engine modules -> [(old, new)]. A game with a record
+    keeps its names (ValueError)."""
+    if os.path.exists(os.path.join(root, 'docs', 'records', game + '.json')):
+        raise ValueError('%s has its record: a finished game keeps its names' % game)
+    table = os.path.join(root, 'docs', 'sites', game + '.json')
+    if not os.path.exists(table):
+        table += '.planned'
+    with open(table, encoding='utf-8') as f:
+        names = [x['name'] for x in json.load(f).get('sites', [])]
+    done = []
+    for i, n in enumerate(list(names)):
+        longer = [m for m in names if m != n and _upper(m).startswith(_upper(n) + '_')]
+        if not longer:
+            continue
+        for tail in ('.on' if any(_upper(m).endswith('_OFF') for m in longer) else '.main', '.first', '.own'):
+            new = n + tail
+            u = _upper(new)
+            if not any(_upper(m) == u or _upper(m).startswith(u + '_') or u.startswith(_upper(m) + '_') for m in names if m != n):
+                break
+        else:
+            raise ValueError('%s: no free name beside %s: rename it by hand' % (game, n))
+        names[i] = new
+        done.append((n, new))
+    tables = glob.glob(os.path.join(root, 'docs', 'sites', '*.json*'))
+    others = [s for s in (os.path.basename(p).split('.')[0] for p in tables) if s.startswith(game + '_')]   # another game's files
+    paths = [table, os.path.join(root, 'docs', 'profiles', game + '.json'), os.path.join(root, 'nexclash', game + '.py'),
+             os.path.join(root, 'asm', game + '_hooks.asm')]
+    paths += glob.glob(os.path.join(root, 'nexclash', game + '_*.py')) + glob.glob(os.path.join(root, 'asm', game + '_*.asm'))
+    for path in sorted(set(paths)):
+        stem = os.path.basename(path).split('.')[0]
+        if not os.path.isfile(path) or any(stem == s or stem.startswith(s + '_') for s in others):
+            continue
+        with open(path, encoding='utf-8', newline='') as f:
+            was = text = f.read()
+        for n, new in done:
+            text = re.sub(r'SITE_%s(?![A-Za-z0-9_])' % _upper(n), 'SITE_' + _upper(new), text)
+            text = re.sub(r'(["\'])%s\1' % re.escape(n), lambda m: m[1] + new + m[1], text)
+        if text != was:
+            with open(path, 'w', encoding='utf-8', newline='') as f:
+                f.write(text)
+    return done
 
 
 def load_any(game, directory=DIR):
