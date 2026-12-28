@@ -66,13 +66,17 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 - Look moment 2: the same: scenery, hexagon frame and panel as in the original; the bomb count blinks.
 - Look moment 3: the bomb still white on the pipe; in the original it has just burst: the two runs are a few frames apart.
 - Look moment 4: the burst in the build shows as white lines in front of the pipe; the machine whole, no hole and no square.
+- Burst: lit dots white, cleared dots black, at the original's places. A black cleared dot lies on lit scenery and is seen, though the cell's paper is black. Where a later spark renews the same byte, the original loses an earlier dot and the build still shows it until that spark ends its step (153 dots over two bursts).
 - Pace start: 200-210:SPACE; 600-610:SPACE; 2600-2610:SPACE
 - Pace keys: P
 - Pace pass: 0xA8CB
+- Pace state: 0xA171, 0xA172
+- Pace state is the machine's place (first record at 0xA170, bytes 1 and 2). The insects take other ways from run to run, so without it the meter compares two different scenes (0.9542 with build 6d73d6fe); with it, 600 updates in lockstep, 1.0297.
 - Pace loop: none: the play loop waits for nothing, so what the code costs is the speed; the HALT at 0x9130 (loop 0x9118) is no wait with hook work
 - Pace loop: 0x84CC: not measured: looppace sees no wait with hook work in 60,000 frames; the hook behind the HALT stands in for one of the site's six delays and takes that delay's time
 - Pace loop: 0x847D: not measured: the same; the dissolve runs once when a view is made anew, and its hook's time stands in the account of the next line
 - Pace: hooks and their waits take 0.9972 of the replaced code's time (whole recording, simulator); time won by the fast loops pays for making the pictures, the rest is waited out at a pass. R is read at 0x914E and 0xB2F0 and kept, so no constant is needed for measuring.
+- Pace per pass, same state in both (simulator): free run with the Pace keys 0.9997 of 549 passes, every 40 passes 0.995 or more; two bursts 0.9962 over 92 passes, the first passes of a burst down to 0.94, won back in the next ones (a spark hook is 588 T against 26 T).
 - Blitter evaluation: not used: making the patterns, not moving them, takes the time; 4 patterns a figure, two halves of 60 patterns, at most 66 sprites in the first 9,000 frames (docs/DDMA.md).
 
 ## Lessons
@@ -85,6 +89,7 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 - [local: interrupt tests; one spacing] failed: unit cases with an interrupt every 37 instructions passed with a race in the paging; other spacings hit it.
 - [local: where this game's start-up code leaves free bytes] worked: the start-up tail's bytes can hold run-time code if the first hook, not the loader, puts it there.
 - [local: this plotter switches its columns by patched stores] worked: a plotter that switches its columns by patching LD (HL),A to NOP needs no hook to stop drawing: make its table say NOP; time and R stay.
+- [local: meter below the minimum, moving creatures differ between runs] worked: time every hook against the replaced code from one state per pass before changing any code; the hooks were not the cost.
 
 ## Friction
 - reuse: [none: nothing shared was missing]
@@ -103,3 +108,4 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 - 2026-12-28 B1: built from the checked design; first 9,000 frames identical, unit cases (made-up crowds, sparks, interrupts inside the hooks) and 11 planted faults.
 - 2026-12-28 B1, whole run: figures shown by the cells the game copies, scenery hiding only in the columns it stores, the interrupt race; unit cases with interrupts at four spacings, 82 made-up rectangles, 14 planted faults. Hooks' model to frame 111,000: 36,014 screens identical, time 0.999 of the original's.
 - 2026-12-28 whole recording with these builds passed (586,944 frames, 188,386 screens, 14 of 14 planted faults), 0.9994 of the original's speed in JNext (worst third 0.9985); looppace: cannot say (no wait with hook work).
+- 2026-12-29 pace and burst looked at again: no code change; Pace state named.
