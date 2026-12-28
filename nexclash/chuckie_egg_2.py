@@ -83,6 +83,7 @@ def bits(get, place, w, rows):
     return np.unpackbits(out, axis=1).astype(bool)
 
 
+SHORTEST = 2500                 # frames of a short verify: the recording's first figure is drawn at frame 2004
 SMALL = 24                      # dots of an enclosed place that is still the figure's own inside; larger ones are openings
 
 
@@ -998,6 +999,7 @@ def auto(a, z80, name, out, say):
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex'}, f, indent=1)
     quick = getattr(a, 'quick', None)
+    quick = quick and max(quick, SHORTEST)
     for i, r in enumerate(list(a.rzx or [])):
         c, ex, states = verify(patch, r, stop=quick, collect=2)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
