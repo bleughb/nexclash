@@ -38,8 +38,8 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Routine 0x95E1: figure plotter. Evidence: 0x95F6 LD (HL),A
 - Routine 0xE16B: screen copier. Evidence: 0xE17D LDI
 - Routine 0xDC4E: other. Evidence: 0xDC62 LD (HL),A
-- Draws: the drawers AND the buffer with a mask table and OR the picture in, then write the colour cells; all replaced by sprites.
-- Design: hardware sprites of ready-made pictures over the scenery; patterns cached by picture, least recently used, never one of the current list or on show, sent by DMA; the list goes out in one run at the copy.
+- Draws: the drawers AND the buffer with a mask table and OR the picture in, then write the colour cells; the buffer is restored before the copy, so only the sprites show.
+- Design: hardware sprites of ready-made pictures over the scenery; patterns cached by picture, least recently used, never one of the current list or on show, sent by DMA; the list goes out in one run at the copy. The original's drawers still run, at 28 MHz, and their bytes leave the view before it is copied.
 - Chosen: none: own design (no card: one drawer pair, ready-made pictures). Rejected: a copy of the screen.
 - Blitter evaluation: DMA used for pattern uploads (128 bytes a pattern, about 1,100 T at 28 MHz against 2,720 by OTIR); nothing else moves enough to need it.
 - Default 1: met: every figure the game draws is a sprite (all 64 pictures and the street turtle)
@@ -66,15 +66,16 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Effects: none beyond the figures above.
 - New feature: Figures keep their own colours, no colour clash
 - New feature: Figures are solid, with an outline
-- Memory: none of the game's: entries at 0x386E-0x3CFF of the 48K ROM (alt ROM image), code and tables in page 26, patterns in pages 28-33. Slots 0 and 1 are ROM outside the hooks.
+- Memory: none of the game's: entries at 0x386E-0x3CFF of the 48K ROM (alt ROM image), code and tables in page 26, patterns in pages 28-32, the kept view bytes in page 33. Slots 0 and 1 are ROM outside the hooks and while the original's drawer runs, slot 0 the hooks' page.
 - Routine lines: none
 - Joystick: none: the game reads Kempston itself (0xDDAE, 0xDDCD, 0xDDEC, 0xDE0B, 0xE13C IN A,(0x1F), when 0xED5D is set by its menu)
 - Pace start: 92:3; 174:ENTER; 218:O; 222-225:O; 261-264:P; 268-271:P; 277:M; 290:M; 306:M; 313:A; 317:A; 321:A; 341:M
 - Pace keys: O, P, A, M
 - Pace pass: 0x923C
 - Pace: each hook waits the time the drawing took (by column and mirror) less its own; simulator over 6,000 frames: 0.996 of the original, worst third 0.995 (1.00 = the original).
-- Registers: at every return every register, R and IFF included, is compared with the original's (hooklib.CMP_R). One exception, the big drawers 0xBB4F and 0xBD6C: A and the flags but carry. After the call at 0xCD4B/0xCD51, A is overwritten by 0xCCFE LD A,(IX+0) or 0xCD70 XOR A (after the last object the routine returns to 0x9361's caller and 0xDD4F LD A,($5F51) is the first use), the flags by 0xCD6A BIT 5 and carry by 0xCD7B ADD IX,DE; after 0x954A by 0x9556 LD A,(IX+0) and 0x9559 CP 6; after 0x95A4 by 0x95A7 LD A,$FE and 0x95AB BIT 0,A, which keeps carry (it is compared).
-- R: each way out sets R from its value at the hook's start (card patch.preserve-r, asm/lib/hlib_r.asm). The big drawers' count goes by way, column and the drawn colour bytes (0 empty, 4 with a paper, 7 without), from a table measured on the original at build time; the street turtle's is fixed; the others add the difference of the patched place. The big drawers are patched at 0xBB57 and 0xBD74, behind their early returns, which run as the original's. Interrupts are off throughout (the verifier fails a hook step with them on).
+- Registers: at every return every register, flag, R and IFF included, is compared with the original's (hooklib.CMP_R), with no exception; the divergence check has none either.
+- R: each way out sets R from its value at the hook's start (card patch.preserve-r, asm/lib/hlib_r.asm). The three drawers run the original's own code from behind the patched place (0xBB5B, 0xBD78, 0x95E5) on the game's stack, so what it runs is counted by two readings of R, whatever the column and the colour bytes; the other ways out add the difference of the patched place. The big drawers are patched at 0xBB57 and 0xBD74, behind their early returns. Interrupts are off throughout (the verifier fails a hook step with them on).
+- View buffer: before a drawer runs, the 3 bytes it can write on each line are kept in page 33 (108 bytes of them a big figure; lines off the window are left as written); the copy's hook puts them back, the latest first. Nothing else writes the view from the first figure to the copy (checked over 20,000 frames of the original, and by the verifier at every figure and copy).
 - Kept over a drawing: IX and IY as the original leaves them; the object loop (from 0xCCFE) walks its table with IX over the calls of the drawers.
 - Pace in the emulator (speed test, headless JNext, the same keys): 0.995, worst third 0.996, both builds showing the same play.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
@@ -89,7 +90,7 @@ Builds boot in the simulator; 6,000 frames of the recording and the unit cases s
 The figures are written into the view buffer and its colour cells alone; the next pass builds both again.
 
 ## Lessons
-- [local: at the divergence run; cost 1 run; comparing all but R, and only SP, IX, IY for the drawers, taken as enough] failed: the engine's compare left out what the game could read; compare hooklib.CMP_R and name each exception with its overwriting address.
+- [local: at the divergence run; cost 2 runs; leaving a drawer's registers or flags out because they are dead] failed: the divergence check compares them all; run the original's drawer and take its bytes out of the view before the copy.
 - [local: at engine build; cost not measured; a cache by picture with a protected list: a shown pattern is never written] worked: 271 patterns through 128 places.
 - [local: at engine review; cost 1 run; flood-filling the gaps of the ink alone] failed: a cell with a paper is part of the figure; compare the sprite with every dot the original shows over the scenery.
 - [local: at engine verify; cost 2 runs; checking colours against the screen's colour cells] failed: the game colours by character row, so that only holds for a figure on an aligned line.
@@ -113,4 +114,4 @@ The figures are written into the view buffer and its colour cells alone; the nex
 ## Stage log
 - 2026-12-28 engine built from the checked design (sprites, ready-made pictures, paintable, outline option).
 - 2026-12-28 repair: the drawing hooks keep the game's IX; a planted fault and the register check cover it.
-- 2026-12-29 repair: every hook leaves R and the registers as the original; seven planted "R off by one" faults.
+- 2026-12-29 repair: every hook leaves R and the registers as the original; seven planted "R off by one" faults; the drawers run the original's code and the view is restored before the copy (the divergence check found F differing).

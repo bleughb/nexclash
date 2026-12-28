@@ -2,8 +2,9 @@
 Facts and design: games/teenage_mutant_hero_turtles.md; hooks: asm/teenage_mutant_hero_turtles_hooks.asm; the game's places:
 docs/sites/teenage_mutant_hero_turtles.json (no game address stands in this module).
 
-The game builds each pass's view in a buffer and copies it to the screen. The build's figure routines do not draw: they note sprites
-(patterns cached by picture in the pattern memory) and wait the time the drawing took; the copy's hook puts the list on show. The
+The game builds each pass's view in a buffer and copies it to the screen. The build's figure hooks note sprites (patterns cached by picture in the pattern
+memory), keep the bytes the original's drawer is about to write, run that drawer (so registers and memory are the original's)
+and wait out its time; the copy's hook puts those bytes back, so the figures are not on the screen, and puts the list on show. The
 pictures are made at build time from the game's own bytes and its own colour blocks (turtle and level variants as palette entries).
 
 Verify: the original and the patched code from one recorded state at every patched place: memory outside the figure drawing's own
@@ -24,6 +25,8 @@ S = T.site
 RAM = hwaddr.BANK_SIZE
 PAGE = 0x2000                   # not-address: a Next memory page
 ALT_PAGE, HOOK_PAGE, PAT_PAGE = 24, 26, 28      # not-address: the asm's PG_HOOK, PG_PAT
+LOG_PAGE = 33                   # not-address: PG_LOG
+BUFS = 0xEE00                   # not-address: the view's colours and pixels, to the top of memory
 PAT_BANKS = 3                   # not-address: banks of patterns
 ROM_END = 0x3D00                # not-address: end of the 48K ROM's free bytes
 SLOT1 = 0x2000                  # not-address: where a page of slot 1 stands
@@ -39,9 +42,6 @@ DRAWN, COPIED, SHOWN_CALL = S('local.draw.done'), S('local.copy.done'), S('local
 V_LEVEL, V_TURTLE = S('local.var.level'), S('local.var.turtle')
 TABLE, STREET_PICS, TURTLE_TABLE = S('local.table.pictures'), S('local.pics.small'), S('local.turtle.colours')
 BUF, COLS = S('local.buffer.pixels'), S('local.buffer.colours')
-ROWS = S('local.table.rows')
-EXIT_E = 15                     # not-address: M1s of a figure's hook from the patched place through HLIB_R_IN
-EXIT_N = 4                      # not-address: M1s after its LD R,A up to the return
 NAMES = {PLAIN: 'plain figures', MIRROR: 'mirrored figures', STREET: 'street turtles', COPY: 'copies to the screen', PASS: 'passes',
          CLEAR: 'window clears', MSG: 'messages', END: 'end texts'}
 ENTRIES = {PLAIN: 't_plain', MIRROR: 't_mirror', STREET: 't_small', COPY: 't_show', PASS: 't_new', CLEAR: 't_clear', MSG: 't_msg', END: 't_end'}
@@ -374,7 +374,6 @@ class Patch:
         self.blank = self.page, self.altrom             # restore_tail adds to them
 
     def set_art(self, ram):
-        rtab = exits(ram)
         y = self.syms
         get = lambda a: ram[a - RAM]                    # noqa: E731
         self.art = art = Art(get, self.cmap, self.outline, self.paper)
@@ -388,7 +387,6 @@ class Patch:
             lev += bytes([rgb(*GROUND.get(n, GROUND_ELSE)), BLACK]) + bytes(walk_colours(n))
         page[y['levtab']:y['levtab'] + len(lev)] = lev
         page[y['pictab']:y['pictab'] + len(art.pictab)] = art.pictab
-        page[y['rtab']:y['rtab'] + len(rtab)] = rtab
         for k, v in self.poke.items():
             at = y[k] if isinstance(k, str) else y[k[0]] + k[1]
             page[at:at + len(v)] = v
@@ -427,33 +425,6 @@ class Patch:
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(PAGE)}
         for p in range(HOOK_PAGE, PAT_PAGE + 2 * PAT_BANKS, 2):
             self.extra_banks[p // 2] = self.pages[p] + self.pages.get(p + 1, bytes(PAGE))
-
-
-def exits(ram):
-    """The hooks' rtab, from the original drawers run on the game's own memory, for both ways and every column: R's delta
-    with no colour bytes, D at the end, the block's columns drawn."""
-    base = bytearray(RAM) + bytearray(ram)
-    blk = base[TABLE] | base[TABLE + 1] << 8
-    line, sp, back = 40, hwaddr.PRINTER_BUFFER + 200, hwaddr.PRINTER_BUFFER     # not-address: a line, a stack
-    out = bytearray()
-    for pc in (PLAIN, MIRROR):
-        for col in range(28):
-            def run(cells, col=col, pc=pc):
-                m = bytearray(base)
-                m[blk:blk + 12] = cells
-                m[sp:sp + 2] = back.to_bytes(2, 'little')
-                R = [0] * 29
-                R[3], R[2], R[12], R[24] = col, line, sp, pc
-                return quick_run(m, R, pc, back)[1]
-            r0 = run(bytes(12))
-            mask = 0
-            for c in range(3):
-                d = [(run(bytes(3 * row + c) + b'\x38' + bytes(11 - 3 * row - c))[15] - r0[15]) % 128 for row in range(4)]
-                if d != [4] * 4 and d != [0] * 4:
-                    raise ValueError('the drawer\'s colour ways are not the ones known: %s' % d)
-                mask |= (d[0] == 4) << c
-            out += bytes([(r0[15] - EXIT_E - EXIT_N) % 128, r0[4], mask])
-    return bytes(out)
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
@@ -540,17 +511,13 @@ CMP = hooklib.CMP_R             # every register, R included: at every return
 IFF = hooklib.IFF1
 STACK_MAX = 48                  # not-address: bytes below the game's SP nothing lives in
 FRAME_T = 69888                 # not-address: a 48K frame
-# what only the figure drawing writes and nothing reads: the view buffer, its colour cells, the drawers' own operands, the two green cells
-SCRATCH = ((COLS, 0x1200), (hwaddr.PRINTER_BUFFER + 32, 32), (DRAWN + 1, 2), (PLAIN + 0x6D, 8), (MIRROR + 0x7A, 8))       # not-address: the view's and colours' buffers to the top of memory, the clipped
-# lines' dump in the printer buffer, operand places
-
-
 class Next(hooklib.NextModel):
     """hooklib's Next with slots 0 and 1, the sprites' palette and the pattern port through the DMA."""
 
     def __init__(self, sim, patch, rom, **k):
         self.lib, self.rom = patch.pages, rom
         self.hook = bytearray(patch.pages[HOOK_PAGE])
+        self.log = bytearray(PAGE)
         self.slots, self.colour, self.at, self.loads = {0: 0xFF, 1: 0xFF}, [0] * 256, 0, 0
         hooklib.NextModel.__init__(self, sim, **k)
 
@@ -561,9 +528,11 @@ class Next(hooklib.NextModel):
         now = bytes(mem[at:at + PAGE])
         if old == HOOK_PAGE:
             self.hook[:] = now
+        elif old == LOG_PAGE:
+            self.log[:] = now
         elif now != (self.rom[at:at + PAGE] if old == 0xFF else self.lib[old]):
             self.c['a page of the pictures or the ROM was written!'] += 1
-        mem[at:at + PAGE] = self.rom[at:at + PAGE] if v == 0xFF else self.hook if v == HOOK_PAGE else self.lib[v]
+        mem[at:at + PAGE] = self.rom[at:at + PAGE] if v == 0xFF else self.hook if v == HOOK_PAGE else self.log if v == LOG_PAGE else self.lib[v]
         self.slots[s] = v
 
     def nextreg(self, reg, v):
@@ -731,12 +700,8 @@ class Checker:
         c['stack, most bytes'] = max(c['stack, most bytes'], self.depth)
         if self.depth > STACK_MAX:
             self.fail('too much stack', (name, self.depth))
-        # every register at every return. The big drawers alone leave out A and F but its carry: dead after all three calls
-        # (games/teenage_mutant_hero_turtles.md, Registers)
-        big = pc in (PLAIN, MIRROR) and R[3] < 28 and R[2] < BOTTOM             # not-address: else the original's early return
-        d = [(i, ro[i], r[i]) for i in CMP if ro[i] != r[i] and not (big and i < 2)]
-        if big and (ro[1] ^ r[1]) & 1:
-            d.append(('carry', ro[1], r[1]))
+        # every register at every return, no exceptions
+        d = [(i, ro[i], r[i]) for i in CMP if ro[i] != r[i]]
         if d:
             self.fail('registers differ', (name, d))
         if pc in (PLAIN, MIRROR, STREET):
@@ -747,16 +712,14 @@ class Checker:
         for a, _old, new in self.patch.sites:
             m[a:a + len(new)] = mem[a:a + len(new)]
         a, b = bytearray(mo[RAM:]), bytearray(m[RAM:])
-        if pc in (PLAIN, MIRROR, STREET):
-            for at, n in SCRATCH:
-                a[at - RAM:at - RAM + n] = b[at - RAM:at - RAM + n]
-            if pc == STREET:                    # its two cells turned green on the original: left as the floor's
-                for at in (COLS + 0xED, COLS + 0x10D):          # not-address: the street turtle's cells
-                    a[at - RAM] = b[at - RAM]
+        if pc == COPY and self.list:        # the copy's hook takes the figures out of the view again: the view before the first of them
+            if bytes(b[BUFS - RAM:]) != self.buf0:
+                self.fail('the view is not put back before the copy', (sum(x != y for x, y in zip(b[BUFS - RAM:], self.buf0)),))
+            if bytes(mem[BUFS:]) != self.buf1:
+                self.fail('the view was written between the last figure and the copy')
+            a[BUFS - RAM:] = b[BUFS - RAM:]
         lo, hi = sp - STACK_MAX - RAM, sp - RAM
         a[lo:hi] = b[lo:hi]
-        if pc in (PLAIN, MIRROR):               # the drawer leaves its stack at the game's own top
-            a[0x5C50 - RAM:0x5C60 - RAM] = b[0x5C50 - RAM:0x5C60 - RAM]        # not-address: the stack's end
         if a != b:
             where = [i for i in range(len(a)) if a[i] != b[i]]
             self.fail('memory differs', (name, len(where), ['%04X' % (i + RAM) for i in where[:8]]))
@@ -792,6 +755,11 @@ class Checker:
         if n in (WALKERS if mem[V_LEVEL] == WALK_LEVEL else ()):
             cells = cells.copy()
         colours = bytes(mo[COLS:COLS + 480])
+        if not self.list:
+            self.buf0 = bytes(mem[BUFS:])
+        elif bytes(mem[BUFS:]) != self.buf1:
+            self.fail('the view was written between two figures')
+        self.buf1 = bytes(mo[BUFS:0x10000])                     # not-address: 64K
         self.list.append((n, x, y, mirrored, dots, cells, colours, bytes(mo[BUF:BUF + 32 * 120]), mem[V_TURTLE] & 3, mem[V_LEVEL]))
         self.before.append((bytes(mem[BUF:BUF + 32 * 120]), bytes(mem[COLS:COLS + 480])))
         w = self.waited
@@ -1123,8 +1091,8 @@ def plants():
             'no colours of the level': ({('neg_colour', 0): b'\0\0\0\0'}, ()), 'old sprites left': ({'neg_off': b'\xc9'}, ()),
             'clear keeps sprites': ({'neg_clear': b'\0\0\0'}, ()), 'message covered': ({('neg_msg', 0): b'\0\0\0\0'}, ()),
             'end text covered': ({'neg_end': b'\0\0\0'}, ()), 'paper dropped': ({}, ()),
-            'the game\'s IX lost': ({'neg_ix': b'\xe1\0'}, ()),
-            'R off by one, figures': ({'neg_rfig': b'\x3c'}, ()), 'R off by one, street turtle': ({'rd_small': bytes([56])}, ()),
+            'the game\'s IX lost': ({'neg_ix': b'\xe1\0'}, ()), 'figures left in the view': ({'neg_restore': b'\0\0\0'}, ()),
+            'R off by one, figures': ({'rd_big': bytes([99])}, ()), 'R off by one, street turtle': ({'rd_small': bytes([99])}, ()),
             'R off by one, copy': ({'rd_copy': bytes([116])}, ()), 'R off by one, pass': ({'rd_pass': bytes([116])}, ()),
             'R off by one, window clear': ({'rd_clear': bytes([116])}, ()), 'R off by one, message': ({'rd_msg': bytes([117])}, ()),
             'R off by one, end text': ({'rd_end': bytes([117])}, ())}

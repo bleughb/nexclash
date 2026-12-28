@@ -209,16 +209,34 @@
    "note": "a word a line: the colour cells' row addresses the big drawers pop"
   },
   {
-   "name": "local.table.mirror",
-   "kind": "value",
-   "value": "0x7300",
-   "note": "the bytes reversed, for the mirrored drawer"
-  },
-  {
-   "name": "local.table.small",
+   "name": "local.table.lines",
    "kind": "value",
    "value": "0xD700",
-   "note": "a word a line: the small drawer's buffer rows"
+   "note": "a word a line: the pixel rows the drawers write"
+  },
+  {
+   "name": "local.table.dump",
+   "kind": "value",
+   "value": "0x5B20",
+   "note": "where the drawers write for lines off the window"
+  },
+  {
+   "name": "local.draw.save",
+   "kind": "value",
+   "value": "0xBB8D",
+   "note": "the operand the big drawers keep SP in"
+  },
+  {
+   "name": "local.small.place",
+   "kind": "value",
+   "value": "0x500D",
+   "note": "the street turtle's column and line, the original's DE"
+  },
+  {
+   "name": "local.small.rest",
+   "kind": "value",
+   "value": "0x95E5",
+   "note": "the street turtle behind the patched place"
   }
  ]
 }

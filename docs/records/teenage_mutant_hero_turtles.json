@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "auto: every hook against the original from the same state; the sprite layer against the original's drawing each pass; all pictures in unit cases; 22 planted faults"
+  "note": "auto: every hook against the original from the same state; the sprite layer against the original's drawing each pass; all pictures in unit cases; 23 planted faults"
  },
  "outputs": {
   "plain": {
@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "teenage_mutant_hero_turtles_sprites.nex",
-   "md5": "21d83f6e08e07bdc49de531e932b1d82"
+   "md5": "de8d818816a90a2464aafa9c0234a103"
   },
   "nooutline": {
    "file": "teenage_mutant_hero_turtles_nooutline.nex",
-   "md5": "dbec7b2af6c63efce513c7e425b8d3b9"
+   "md5": "1a380355850bba81d614c27e51079234"
   }
  },
  "repro": [],
@@ -109,8 +109,8 @@
  "built_from": {
   "sources": "854747fbfa78ed8c",
   "outputs": {
-   "sprites": "21d83f6e08e07bdc49de531e932b1d82",
-   "nooutline": "dbec7b2af6c63efce513c7e425b8d3b9"
+   "sprites": "de8d818816a90a2464aafa9c0234a103",
+   "nooutline": "1a380355850bba81d614c27e51079234"
   }
  },
  "results": [
