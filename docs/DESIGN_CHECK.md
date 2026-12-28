@@ -62,6 +62,18 @@ with the same name (`stops`, `check`, `identities`, `kind_colours`, `own_colour`
 A model's `check` object reports to paint what each picture asks for: its `self.sprites = Sprites()` (of designfile), given for each picture by `add` the frame and a dot mask of each figure.
 The required fields stay required.
 
+## Ask of every design
+No step proves these. Answer each in the notes before building (yes with the address, or no):
+
+| Ask | Why it matters |
+|---|---|
+| Is a picture borrowed: does the game draw one kind with another kind's picture, or one record get another's? | colour and sprite go by kind, not by picture |
+| Is a figure hidden by paper colour (ink = paper in its cells), or are parts of it drawn in the paper? | a sprite shows what the original hides, or loses what it shows |
+| Are ROM bytes used as pictures or noise? | the Next's ROM differs: the build must carry the bytes |
+| Is there a second painter of the screen or of a second screen (bank 7, a cart, a colour copy)? | unhooked, it paints over or leaves paint behind |
+| Does scenery hide figures (drawn again over them, or figures behind it)? | a sprite lies in front of everything |
+| Is the view copied twice with nothing drawn between (a level opening)? | the second copy must show the same sprites |
+
 ## The steps
 | Step | Proves | Quick |
 |---|---|---|
