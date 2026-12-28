@@ -16,6 +16,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - Decision: suitable
 
 ## Patch plan (STANDARD 4-5)
+- Routine 0xBA12: figure plotter. Evidence: 0xBA22 LDIR
 - Routine 0xB7FF: screen copier. Evidence: 0xB839 LDIR
 - Routine 0xB845: screen copier. Evidence: 0xB85E LDIR
 - Routine 0xB627: attribute writer. Evidence: 0xB67A LD (HL),3
@@ -59,10 +60,10 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - New feature: Creatures no longer colour the scenery round them
 - New feature: Figures are solid sprites, each in one colour
 - Joystick: none
-- Pace start: 30-45:SPACE
-- Pace keys: P, O, Q
+- Pace start: 30-45:SPACE, 125-135:SPACE, 258-278:Q
+- Pace keys: Q
 - Pace pass: 0xD874
-- Pace: 0xD874 is behind the knight's draw, once a step (3 to 4 frames). JNext, walking and jumping through four lives: 109 steps in both builds over frames 556-1,412, never more than one frame apart (0.998 of the original).
+- Pace: 0xD874 is behind the knight's draw, once a step (3 to 4 frames). JNext, walking, jumping and striking: 109 steps in both builds over frames 556-1,412, never more than one frame apart (0.998 of the original).
 - Registers: every hook leaves all registers and R as the original does (compared at every patched place over the whole recording); IY = 0x5C3A behind 0xB7F9.
 - Interrupts: the draw runs with interrupts off; elsewhere an interrupt inside a hook runs the ROM's routine from the hooks' page and R gets its fetches (hlib_r_isr).
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
