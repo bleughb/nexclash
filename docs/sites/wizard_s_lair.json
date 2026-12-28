@@ -1,0 +1,25 @@
+{
+ "game": "Wizard's Lair (Bubble Bus, 1985, 48K)",
+ "machine": "48K",
+ "register": true,
+ "edition_of": null,
+ "sites": [
+  {"name": "plotter.entry", "addr": "0xDF70", "bytes": "3e00f50f0f0f", "mask": "ffffffffffff", "note": "the six-slot XOR figure plotter: erase each slot's old image, draw its new one (SP on the row table inside it); not patched, the hooks call it"},
+  {"name": "local.plot.call.main", "addr": "0xC73C", "bytes": "cd70dfcd39bc", "mask": "ffffffffffff", "note": "the main loop's CALL plotter.entry after its frame HALT; patched: CALL h_plot (the plotter, then every slot's sprites from its record)"},
+  {"name": "local.plot.call.flash", "addr": "0xBAB7", "bytes": "cd70dfcd39bc", "mask": "ffffffffffff", "note": "the wizard's death flash CALL plotter.entry; patched: CALL h_plot"},
+  {"name": "local.plot.call.burst", "addr": "0xBB3D", "bytes": "cd70dfcd39bc", "mask": "ffffffffffff", "note": "the death burst's CALL plotter.entry; patched: CALL h_plot"},
+  {"name": "local.plot.call.last", "addr": "0xBB50", "bytes": "cd70df063276", "mask": "ffffffffffff", "note": "the last erase after the death (CALL plotter.entry); patched: CALL h_plot"},
+  {"name": "local.slots.blank", "addr": "0xBB69", "bytes": "21255b060536", "mask": "ffffffffffff", "note": "sets slots 1-5 to the blank graphic (death, LD HL,slot 1 +5); patched: JP h_blank (sprites of slots 1-5 hidden)"},
+  {"name": "local.slots.reset", "addr": "0xBD58", "bytes": "0e06265b793d", "mask": "ffffffffffff", "note": "resets all six slot records at room entry (LD C,6 / LD H,0x5B; its loop JR NZ comes back to the LD H, so no hook here); not patched, its 3 callers are"},
+  {"name": "local.reset.call.a", "addr": "0xB0F0", "bytes": "cd58bdcde6c3", "mask": "ffffffffffff", "note": "CALL local.slots.reset (room entry); patched: CALL h_reset (every figure sprite hidden, then the routine)"},
+  {"name": "local.reset.call.b", "addr": "0xB1D2", "bytes": "cd58bdcde6c3", "mask": "ffffffffffff", "note": "CALL local.slots.reset; patched: CALL h_reset"},
+  {"name": "local.reset.call.c", "addr": "0xB1F1", "bytes": "cd58bdcde6c3", "mask": "ffffffffffff", "note": "CALL local.slots.reset; patched: CALL h_reset"},
+  {"name": "local.play.clear", "addr": "0xBD1C", "bytes": "210058110003", "mask": "ffffffffffff", "note": "the play-area clear (attributes, then pixels): LD HL,attributes; patched: JP h_clear (every figure sprite hidden)"},
+  {"name": "screen.clear", "addr": "0x65CF", "bytes": "210040af5f16", "mask": "ffffffffffff", "note": "the full screen clear (menus): LD HL,screen; patched: JP h_cls (every figure sprite hidden)"},
+  {"name": "local.paint.routine", "addr": "0xBC39", "bytes": "3e06f53d0f0f0f6f265b5e2c562ceb4e2346eb2c2c16005ed52c5e2c562c2c2c7e0869780f0f0fe603f65867c1097bfe00285fe6075f147ae607570e1e08477ee6f8b0772c7ee6f8b0772c7bfe00ca8fbc7ee6f8b07778060009477ee6f8b0772c7ee6f8b0772c7bfe00caabbc7ee6f8b0777afe00281b78060009477ee6f8b0772c7ee6f8b0772c7bfe0028057ee6f8b077f13dc23bbc", "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "note": "paints each slot's ink (+9) into the colour cells under it, ending before the ink cycling; patched: its nine cell writes LD (HL),A become LD A,(HL) (same T and R), so no cell takes a figure's colour"},
+  {"name": "local.blank.gfx", "kind": "data", "addr": "0xDF3E", "bytes": "0000000000000000", "mask": "ffffffffffffffff", "note": "the blank graphic an empty slot draws (48 zero bytes): no sprite while a slot's drawn image lies in its four pre-shifts"},
+  {"name": "local.burst.gfx", "kind": "value", "value": "0xA6C4", "note": "the burst graphic a monster or the wizard breaks into: a figure like the others (four pre-shifts, a sprite)"},
+  {"name": "figure.table", "kind": "value", "value": "0x5B00", "note": "six 32-byte slot records: +0/+1 drawn row-table pointer, +2/+3 drawn image, +4 drawn byte column, +5 x, +6 y, +7/+8 graphic base, +9 ink"},
+  {"name": "local.tail.free", "kind": "value", "value": "0x6020", "note": "inside 0x600F-0x62A8 (666 bytes) no instruction reads or writes over the whole recording (70764 frames): the start-up tail's place, below 0xC000"}
+ ]
+}

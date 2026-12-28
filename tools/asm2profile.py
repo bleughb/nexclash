@@ -49,8 +49,16 @@ def hook_profiles():
     return out
 
 
-def assemble(src, exe, defines=()):
-    """-> ({key: bytes}, {symbol: value}). Key = SAVEBIN file name minus '<prefix>_' and '.bin'."""
+def block_name(filename, name=None, have=()):
+    """SAVEBIN file name -> its block's key: minus '<name>_' (the profile's name, which may hold '_') and '.bin', else
+    minus '<prefix>_'. A block `have` (the profile) already holds under the second keeps it."""
+    base = os.path.splitext(os.path.basename(filename))[0]
+    key = base.split('_', 1)[1] if '_' in base else base
+    return base[len(name) + 1:] if name and base.startswith(name + '_') and key not in have else key
+
+
+def assemble(src, exe, defines=(), name=None, have=()):
+    """-> ({key: bytes}, {symbol: value}). Keys: block_name()."""
     text = open(src).read()
     names = SAVEBIN.findall(text)
     if not names:
@@ -80,8 +88,7 @@ def assemble(src, exe, defines=()):
             sys.stderr.write('asm2profile: WARNING %s wrote %s, not collected: only SAVEBIN lines in the '
                              'top file become blocks\n' % (os.path.basename(src), ', '.join(stray)))
         for n in names:
-            base = os.path.splitext(os.path.basename(n))[0]
-            key = base.split('_', 1)[1] if '_' in base else base
+            key = block_name(n, name, have)
             if key in blocks:
                 raise RuntimeError('%s: two SAVEBIN outputs map to key %r' % (src, key))
             blocks[key] = open(os.path.join(tmp, n), 'rb').read()
@@ -113,7 +120,7 @@ def update_blocks(name, h, exe, check, add_syms):
     src = os.path.join(ROOT, h['source'])
     # "sites": "<game>" in the hooks section: the game's sites table (docs/sites) is passed as SITE_* / HW_* names (EQU)
     defs = list(h.get('defines', ())) + (sitetable.load(h['sites']).defines() if h.get('sites') else [])
-    blocks, syms = assemble(src, exe, defs)
+    blocks, syms = assemble(src, exe, defs, name.split('/')[0], h)
     problems = []
     for key, data in blocks.items():
         old = h.get(key)
@@ -160,6 +167,10 @@ def update_blocks(name, h, exe, check, add_syms):
 def selfcheck():
     """A151: names where one is a prefix of a longer one, and a MACRO that builds labels from its argument
     (name_0), both assembled with the pinned sjasmplus. Synthetic source; skipped (exit 0) with no sjasmplus."""
+    named = [block_name('two_words_rom.bin', n, h) for n, h in (('two_words', ()), ('two_words', ('words_rom',)), (None, ()), ('other', ()))]
+    if named != ['rom', 'words_rom', 'words_rom', 'words_rom']:
+        print('asm2profile selfcheck: FAIL block keys %r' % named)
+        return 1
     try:
         exe = sjasm.find()
     except sjasm.Missing:
@@ -169,15 +180,15 @@ def selfcheck():
                 '\tMACRO two name,val\nname_0:\tdw val\nname_1:\tdw name_0\n\tENDM\n'
                 'start:\tdw HW_SCREEN\n\tdw HW_SCREEN_SIZE\n\tdw SITE_A\n\tdw SITE_A_B\n'
                 '\ttwo tbl,HW_SCREEN+1\n\tIFDEF FLAG\n\tdb 1\n\tENDIF\n'
-                '\tSAVEBIN "t_code.bin",start,$-start\n')
+                '\tSAVEBIN "t_code.bin",start,$-start\n\tSAVEBIN "two_words_rom.bin",start,2\n')
     with tempfile.TemporaryDirectory() as tmp:
         src = os.path.join(tmp, 't.asm')
         with open(src, 'w') as f:
             f.write(src_text)
         blocks, syms = assemble(src, exe, ['FLAG', 'HW_SCREEN=0x4000', 'HW_SCREEN_SIZE=0x1B00',
-                                           'SITE_A=0x1234', 'SITE_A_B=0x5678'])
+                                           'SITE_A=0x1234', 'SITE_A_B=0x5678'], 'two_words')
     want = bytes.fromhex('0040001B34127856') + bytes.fromhex('0140') + bytes.fromhex('0880') + b'\x01'
-    ok = blocks.get('code') == want and syms.get('tbl_0') == 0x8008 and syms.get('HW_SCREEN_SIZE') == 0x1B00
+    ok = sorted(blocks) == ['code', 'rom'] and blocks.get('code') == want and syms.get('tbl_0') == 0x8008 and syms.get('HW_SCREEN_SIZE') == 0x1B00
     print('asm2profile selfcheck: %s (%s)' % ('OK' if ok else 'FAIL', (blocks.get('code') or b'').hex()))
     return 0 if ok else 1
 

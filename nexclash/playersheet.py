@@ -31,6 +31,8 @@ LINES = .25                  # of a black-drawn figure: more paper than this shu
 OTHERS = 4                   # colours offered beside dark white and the game's own
 LIGHTER = 45                 # least brightness difference (0-255) from what is right round the player
 APART = 110                  # least RGB distance from the scene's colours for a colour that stands out
+PATTERN = .25                # of the box's neighbour pairs differ in the scenery behind it: a patterned (dithered) field
+SPECKS = .25                 # single pixels and single-pixel holes to each pixel found: on such a field half the figure matches by chance
 PLAY = 2600                  # frames of play when the keys stand in for a recording
 EARLY = 15000                # the frames to point at come from the recording's first five minutes
 CROP, ZOOM, COLS = (112, 80), 4, 3
@@ -189,6 +191,20 @@ def _shut_in(mine, box):
     return sealed
 
 
+def _mixed(scenery, mine, box):
+    """The figure found is mixed with a patterned field: the scenery changes from pixel to pixel and what differs from it is
+    full of single pixels and holes. A dithered figure on a plain ground, or a plain one on bricks, is not."""
+    x0, y0, x1, y1 = box
+    busy = sum(scenery((x, y)) != scenery((x + 1, y)) for x in range(x0, x1) for y in range(y0, y1 + 1))
+    if busy < PATTERN * (x1 - x0) * (y1 - y0 + 1):
+        return False
+    near = lambda x, y: ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))                       # noqa: E731
+    specks = sum(1 for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)
+                 if ((x, y) in mine and not any(q in mine for q in near(x, y)))
+                 or ((x, y) not in mine and all(q in mine for q in near(x, y))))
+    return specks >= SPECKS * len(mine)
+
+
 def figure(scr, others, box):
     """The player's pixels at this moment: what differs, inside the box, from the scenery (the same place at other moments of the
     room; with none, one plain background round the box; or the same scenery scrolled elsewhere: scrolled()). -> (body pixels, its light pixels, None) or (None, None, why not): a part
@@ -198,7 +214,7 @@ def figure(scr, others, box):
     rim = [(x, y) for x in range(max(0, x0 - 2), min(256, x1 + 3)) for y in range(max(0, y0 - 2), min(192, y1 + 3))
            if not (x0 <= x <= x1 and y0 <= y <= y1)]
     room = [o for o in _room(scr, others) if sum(_bit(o, *p) == _bit(scr, *p) for p in rim) >= .9 * len(rim)]
-    tries, loose, merged = [], None, False
+    tries, loose, merged, mixed = [], None, False, False
     if len({_bit(scr, *p) for p in rim}) == 1:
         plain = _bit(scr, *rim[0])
         tries.append(lambda p: plain)
@@ -225,6 +241,9 @@ def figure(scr, others, box):
             if sum(_bit(scr, *p) == ink for p in near & set(pts) - mine) > MERGED * len(mine):
                 merged = True
                 continue
+        if _mixed(scenery, mine, box):
+            mixed = True
+            continue
         w, h = x1 - x0 + 1, y1 - y0 + 1
         body = {(x + x0, y + y0) for x, y in figmask.body_masks([(w, h, {(x - x0, y - y0) for x, y in mine})])[0].body}
         shown = lambda p: _rgb(_pair(scr, *p)[1 - _bit(scr, *p)])                             # noqa: E731
@@ -243,6 +262,9 @@ def figure(scr, others, box):
         if len(light) < .15 * len(body):                         # a dark silhouette: its body takes the colour
             light = body - light
         return body, light, None
+    if mixed:
+        return None, None, ('the player mixes with the patterned field behind him there (the picture would be specks): give a frame where a plainer '
+                            'part is behind him')
     if merged:
         return None, None, ('the scenery behind the player there has his own ink against his edge: give a frame where a plainer part of the '
                             'view is behind him')
@@ -607,6 +629,14 @@ def selfcheck():
     want([outline_colour(figoutline.NOTE_KEY + ' ' + v) for v in ('mask: trimmed to 1 pixel, up, down, left and right only, one fixed colour, dark white',
          'shape: 1 pixel, 4 neighbours, dark white for every figure', 'shape: black, 1 pixel, the soldier on a white wall', 'shape: no mask', 'none: black figures')]
          == [(205, 205, 205), (205, 205, 205), (0, 0, 0), (0, 0, 0), None], 'the outline\'s colour in the notes read wrong')
+    # a masked figure over a dithered field: half of it matches by chance, so it is refused; the same on plain paper is taken
+    check = {(x, y) for x in range(256) for y in range(192) if (x + y) % 2}
+    block = {(x + 80, y + 60) for x in range(24) for y in range(12)}
+    shut = {(x, y) for x, y in block if x in (80, 103) or y in (60, 71) or (x // 2 + y // 2) % 3 == 0}
+    mixed = drawing(check - block | shut, 0x38, (0, 0))
+    got = figure(mixed, [drawing(check, 0x38, (0, 0))] * 4, (80, 60, 103, 71))
+    want(got[0] is None and 'patterned field' in got[2], 'a figure mixed with a dithered field passed: %r' % (got[2],))
+    want(figure(drawing({p for p in check if p in block}, 0x38, (0, 0)), [], (80, 60, 103, 71))[2] is None, 'a dithered figure on plain paper was refused')
     # a player who stays in the middle while the world scrolls under him
     import random
     rnd = random.Random(2)

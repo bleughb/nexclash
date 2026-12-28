@@ -1,0 +1,303 @@
+{
+ "name": "jasons_gem",
+ "game": "Jason's Gem (48K)",
+ "doc": "jasons_gem.md",
+ "engine": "jasons_gem",
+ "reference": "jasons_gem",
+ "inputs": {
+  "snapshot": {
+   "name": "jasons_gem.z80",
+   "md5": "ee5dbe762779c1ee0e9923d7bddc8620",
+   "path": "jasons_gem/jasons_gem.z80",
+   "note": "the user's snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "jasons_gem.rzx",
+    "md5": "42f60605e87a7a9d90d32d544526a82e",
+    "path": "jasons_gem/jasons_gem.rzx",
+    "role": "verify: the whole play (14,623 frames, from its own start snapshot)"
+   }
+  ]
+ },
+ "modules": [
+  "jasons_gem"
+ ],
+ "own_modules": [
+  "jasons_gem"
+ ],
+ "data": [
+  "asm/jasons_gem_hooks.asm",
+  "docs/profiles/jasons_gem.json",
+  "docs/sites/jasons_gem.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "jasons_gem.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: at every hook site the original against the build from the same state up to the plot's return (every register, R included; all RAM; CPU speed); the sprite layer against the plotter model (pixels, parts, depth); at the frames' ends no figure where the original's screen no longer shows it; visible colour cells; unit tests at each CPU speed, every picture, every clear, an interrupt at five or six points of each hook kind; 15 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "jasons_gem.nex",
+   "md5": "ca7b36aa5c32e498f340b6fc77034aa6"
+  },
+  "sprites": {
+   "file": "jasons_gem_sprites.nex",
+   "md5": "b23128d8bd3458cf75a1fa4b3662bd74"
+  },
+  "nooutline": {
+   "file": "jasons_gem_nooutline.nex",
+   "md5": "e49a78179c97c34ac4fef37c55fc6fa0"
+  },
+  "seethrough": {
+   "file": "jasons_gem_seethrough.nex",
+   "md5": "b99a4671816a921d8f2114fb9d9fe6f4"
+  }
+ },
+ "repro": [],
+ "plain_rom": "sinclair",
+ "status": {
+  "title": "Jason's Gem (48K)",
+  "engine_col": "jasons_gem (jasons_gem.md)",
+  "build": "jasons_gem_sprites.nex (the figures as sprites in front of the unchanged screen; options: no outlines, original see-through)",
+  "software": "Rebuilt 2026-12-27; the whole verify of this build is owed.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:jasons_gem"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/jasons_gem.md#pacing-measurement"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "measured at B2 (pace report)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/jasons_gem.md#dependency-investigation"
+   ],
+   "coverage": "every plotter caller",
+   "result": "the plotters and every screen byte stay the original's (overlay)"
+  },
+  "decision": "sprites over the unchanged screen",
+  "next_experiment": "hardware: the figures show, exit 0"
+ },
+ "checked": {
+  "deps": {
+   "asm/jasons_gem_hooks.asm": "833d3ba129baac37",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/jasons_gem.json": "f2799965dce424b5",
+   "docs/sites/jasons_gem.json": "aed3f26198be9cf9",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/jasons_gem.py": "e6bb21b6404dbbd2",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "87e4e2d3a95e0feb",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "1108b6f10b4db6fe",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "217e1654e43b84f8",
+   "proof": "16d63be35cdb9737",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "3c4dc0417c25773b"
+  },
+  "date": "2026-12-28",
+  "accepted": "jasons_gem",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "b23128d8bd3458cf75a1fa4b3662bd74",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check (simulator; emulator 1.0000)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "b23128d8bd3458cf75a1fa4b3662bd74",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: 1 figure(s) only crossed cells whose ink is their colour (first at frame 175 (40, 127)): one read from the cell would look the same",
+    "player-colour": "8 of 8 figures shown have it (dark white, the game's own), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "1 figure(s) only crossed cells whose ink is their colour (first at frame 175 (40, 127)): one read from the cell would look the same"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "b23128d8bd3458cf75a1fa4b3662bd74",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "e49a78179c97c34ac4fef37c55fc6fa0",
+     "seethrough": "b99a4671816a921d8f2114fb9d9fe6f4"
+    },
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/jasons_gem_hooks.asm": "833d3ba129baac37",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/jasons_gem.json": "f2799965dce424b5",
+   "docs/sites/jasons_gem.json": "aed3f26198be9cf9",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/jasons_gem.py": "e6bb21b6404dbbd2",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "1108b6f10b4db6fe",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "217e1654e43b84f8",
+   "proof": "16d63be35cdb9737",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "3c4dc0417c25773b"
+  },
+  "date": "2026-12-28",
+  "accepted": "jasons_gem",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every figure plot, each colour cell holding a figure pixel: the build's attribute byte after the hook against the byte before the plot; the sprite layer over every figure pixel; the original's attribute writes over every plot",
+   "checked": 132387,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the figures have no colour of their own in the original: both plotters write pixel bytes only, so a figure shows in the ink of the cell it is in"
+  }
+ }
+}

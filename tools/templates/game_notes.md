@@ -1,6 +1,6 @@
 # <game> (<48K|128K>, <what the game is, 5-10 words>)
 <!-- Copy to games/<game>.md at stage 0, replace every <...>, keep the section names and line forms.
-`python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Lessons: tag first, then failed: / worked: / process: (docs/LEARNING_CAPTURE.md); retries logged with design-change or wrong-hook-site need a "## Design changes" section. Delete this comment. -->
+`python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Lessons: tag first, then failed: / worked: / process: (docs/LEARNING_CAPTURE.md); retries logged with design-change or wrong-hook-site need a "## Design changes" section. A trouble line (retries, environment, hand-rolled, failed:) tagged local / repair gives facts: [local: at <tool or step>; cost <attempts, runs or minutes>; what went wrong] (LEARNING_CAPTURE 2b). Delete this comment. -->
 
 ## Next session
 Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recording frames>. Start with: <next step>.
