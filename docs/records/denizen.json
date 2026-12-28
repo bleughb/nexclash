@@ -100,6 +100,7 @@
   "next_experiment": "hardware: walk rooms, shoot, lose a life"
  },
  "plain_rom": "128",
+ "start_pc": "0xF488",
  "built_from": {
   "sources": "d419188b377351b6",
   "outputs": {

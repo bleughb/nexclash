@@ -52,7 +52,7 @@ Stage: B1, built and checked in the simulator; emulator pictures taken. Owed: th
 - New feature: Aliens magenta, explosions and gun flame red
 - New feature: Aliens and robot lose their colours in dark rooms
 - Pace start: 20-30:S; 100-110:S; 200-210:3; 300-310:0
-- Pace keys: 5 6 7 8 0
+- Pace keys: 8, 0
 - Pace pass: 0xF4DB
 - Pace loop: 0xF4DB
 - Pace: simulator, the whole recording, 540 main-loop passes: original over build 0.9991 (thirds 0.9991, 0.9993, 0.9990). A pass is about 8 frames and waits at HALTs.
