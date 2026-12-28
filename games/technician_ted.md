@@ -1,7 +1,7 @@
 # technician_ted (48K, Hewson platform game, 1984)
 
 ## Next session
-Stage: engine rebuilt 2026-12-28 (ready-made pictures over the bare scenery). Start with: the whole verify, then the emulator runs and the record.
+Stage: B2 next (engine rebuilt 2026-12-28: ready-made pictures over the bare scenery; whole recording, free checks passed). Start with: the counted check.
 
 ## Snapshot and start (0b)
 48K, PC 0xC062 (RAM), IM 1, DI, SP 0x5BFB (printer buffer), border 1; BASIC line RANDOMIZE USR 24114. Plain-.nex boot: simulated boot OK (tail 0x5B00, converter default); SP in the printer buffer so the 0x5B00 strategy is unavailable.
@@ -32,6 +32,16 @@ Stage: engine rebuilt 2026-12-28 (ready-made pictures over the bare scenery). St
   Ted's 32; most sprites 19 in the unit cases. Lists of a room's pictures: `rooms` in the profile (place, turn, width, rows), found by
   running the game's 0xAE77 and 0xB82E for each room until every record repeats.
 - Depth: draw order, later in front: the objects, then Ted.
+- Default 1: met: Ted and every object of the 49 rooms are sprites from ready-made pictures; whole recording: 64,474 passes, 226,671 objects, none without its sprite
+- Default 2: met: the screen gets the clean rows and colours (copy operands 0xB00A, 0xB424), so rooms, belts, clock, bar and texts are the game's own; whole recording equal to the original without figures
+- Default 3: met: draw order kept: the objects in the game's order, then Ted in front
+- Default 4: met: Ted dark white, each object the ink of its own colour byte (record +9), never read from the screen
+- Default 5: met: a figure is shown as long as the game draws it; what the game hides (ink = paper) has no sprite
+- Blitter evaluation: not used: a hook lists sprites and copies the belts' few cells, 4,500 T an update (3 % of it); pattern loading once a room at most 36,000 T; pace 1.0001 in the simulator, 1.0006 in an emulator
+- Look moment 1: Ted jumps under the hooks, wheel at the left, gun top right, gates and MUDL sign: all at the original's places; bar and clock 08:31 the same.
+- Look moment 2: Ted walks, one step apart; wheel, gun, scenery, clock the same.
+- Look moment 3: Ted in the air, 4 dots apart; the wheel's spokes and the BANG gun as the original.
+- Look moment 4: Ted falls, 4 dots apart; the rest the same.
 - Outline (option): 1 pixel up, down, left, right, in the room's own ground colour (black or blue; red in one room), black where the ground is light.
 - Roles: body 1, inside 2, outline 3; entries 4-15 of each figure's sixteen are free for painting (12).
 - Player colour: game ink 7, bright 0: the ground of 48 of the 49 rooms has white ink, not bright; Ted has no colour of his own and takes the cell's
@@ -62,14 +72,14 @@ Stage: engine rebuilt 2026-12-28 (ready-made pictures over the bare scenery). St
 ## Stage log
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 first engine (sprites converted at run time over the original's figures); 2026-12-22 its speed.
-- 2026-12-28 engine rebuilt: bare scenery on the screen, ready-made pictures, paintable.
+- 2026-12-28 engine rebuilt: bare scenery on the screen, ready-made pictures, paintable; hidden objects of the closing scene repaired; whole recording (130,755 frames) identical, free checks passed.
 
 ## Friction
-- reuse: [local: FILL IN]
-- retries: [local: FILL IN]
-- environment: [local: FILL IN]
-- hand-rolled: [none: FILL IN]
-- scratch: [none: FILL IN]
+- reuse: [local: hook pages at slot 0/1 with their own interrupt entry] the scheme of the earlier engines was taken over; only the page's 0x0038 had to be its first byte
+- retries: [kb lesson.game-hides-a-figure-in-its-papers-colour] the first whole run failed only in the closing scene (frame 128,245): hidden objects were shown; one repair, one more whole run
+- environment: [none: nothing of the machine or the tools' set-up stood in the way]
+- hand-rolled: [none: the room list comes from the game's own code run in the simulator, kept in the profile]
+- scratch: [none: no script is needed again]
 
 ## Lesson use
-- [none: FILL IN, or per lesson read: lesson.<id>: used | helped | no help: why]
+- lesson.game-hides-a-figure-in-its-papers-colour: corrected: written from this game: an object with ink = paper has no sprite
