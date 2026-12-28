@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the three .nex). Next: the whole replay, the pace of the six loops, the uncounted checks with emulators, then B2. Inputs: the recording's own start state and one person's recording of 118,555 frames.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: the recording's own start state and one person's recording of 118,555 frames.
 
 ## Snapshot and start (0b)
 128K state in 48K mode: PC 0xE787, SP 0xFFF8, IM 2 (I 0xFE, vector 0xFDFD), interrupts off, 7FFD 0x30 (locked: ROM 1, bank 0). The game never reads or runs 0x0000-0x3FFF. Free all through the recording: 0x60E0-0x63FF (the start-up tail stands there), bank0:0xE0F8-0xE39F.
@@ -63,6 +63,8 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
   - Pace loop: 0x93BD: 0.9963 worked out over the recording: 216 waits, 216 with hook work, 1 end a frame late
   - Pace loop: 0x93D3: 1.0000 worked out over the recording: 204 waits, 33 with hook work, 0 end a frame late
   - Pace loop: 0xA6E7: 0.9950 worked out over the recording: 17 waits, 17 with hook work: one HALT before the saved colours are copied back at a room's end; its wait counts 6,000 frames of play, no slow stretch
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 4 figure(s), never read at any moment (first frame 1113 at (192, 31): the edge's colour also goes on inside at 52 % of the places); d not judged: which figure is in front: no overlap at any moment tells it; g not judged: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1113, cell (24, 3)): the figure's own square, or scenery? Look; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - B1, simulator, frames 1 to 3,600: 1,344 passes, 1,793 pictures (739,822 figure dots), 334 whole interrupt handlers: registers, memory, R, sprite layer and floor as they must be. 569 unit cases with and without outlines; 15 of 15 planted faults caught. Not seen there: the hunter's four pictures (they come later).
