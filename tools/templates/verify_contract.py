@@ -19,6 +19,12 @@ def register_differences(original, patched):
             for index in CMP if original[index] != patched[index]}
 
 
+def failed_checks(checks, mine):
+    """The failed checks of ONE recording, mine = len(checks) before it. runchecks.RUN keeps every recording's entries, so a
+    judgement over all of it hands one recording's fail to the next: `mine = len(checks)` in the loop, then this."""
+    return {q['check'] for q in checks[mine:] if q.get('status') == 'fail'}
+
+
 def check_cases(cases, exercise, checks, only=None, sample=1):
     """Example independent-case gate; adapt to the engine, do not filter live replay steps.
 
