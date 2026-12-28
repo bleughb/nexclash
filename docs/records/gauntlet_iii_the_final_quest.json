@@ -225,7 +225,7 @@
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "0d5408de60fb677a",
    "nexclash/figpaint.py": "6a61baf7af991b33",
-   "nexclash/floatbus.py": "524be2490905cccb",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/gauntlet_iii_the_final_quest.py": "b77bff7659376750",
    "nexclash/hooklib.py": "80258ac0129a851d",
@@ -267,14 +267,7 @@
   },
   "date": "2026-12-29",
   "accepted": "gauntlet_iii_the_final_quest",
-  "via": "registered",
-  "visible_colour": {
-   "method": "the original's order and masks",
-   "checked": 10614814,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "every dot of every shown picture is compared with its figure's own colour"
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "7f3eddc2d3a8ab277ff1e7c0ffa574d5",
