@@ -3002,6 +3002,42 @@
     }
    ]
   },
+  "1cf5800b48999fc80711bfaafd8b7763": {
+   "game": "How to be a Complete Bastard (128K)",
+   "doc": "complete_bastard.md",
+   "nex": {
+    "plain": "c824d9c26b7f23e3951ff40091c4bb00",
+    "sprites": "cc364fbcff52835df38cec006a77fd76"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0041,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "complete_bastard",
+     "game": "How to be a Complete Bastard (128K)",
+     "doc": "complete_bastard.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c824d9c26b7f23e3951ff40091c4bb00",
+      "sprites": "cc364fbcff52835df38cec006a77fd76"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0041,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "1acff194a20e83c8fae4432dacf57743": {
    "game": "Contact Sam Cruise (48K)",
    "doc": "contact_sam_cruise.md",

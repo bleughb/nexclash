@@ -120,6 +120,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Highway Encounter (1985)(Vortex) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Highway%20Encounter%20%281985%29%28Vortex%29/Highway%20Encounter%20%281985%29%28Vortex%29.nxc) | Bronze | Nov 2026 |
 | Hobgoblin (1991)(Atlantis) | not yet | Beta | Dec 2026 |
 | Hop 'n' Chop v1 (1995)(Redwood Designs)(48K-128K) | not yet | Beta | Dec 2026 |
+| How to be a Complete Bastard (128K) | not yet | Beta | Dec 2026 |
 | Hudson Hawk (1991)(Ocean)(128K) | not yet | Bronze | Dec 2026 |
 | Hydrofool (1987)(Faster Than Light) | not yet | Beta | Dec 2026 |
 | Hyper Sports (1985)(Imagine) | not yet | Beta | Dec 2026 |
