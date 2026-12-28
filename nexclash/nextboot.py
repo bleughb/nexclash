@@ -882,7 +882,8 @@ def raster(st, reg):
     return max(st.get('line', 0), 0) >> 8
 
 
-def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None, ports=None):
+def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None, ports=None,
+         dma=False):
     """Run the NEX from its entry point until PC == pc_stop. Returns the machine state dict.
     nexload: start with the printer buffer overwritten as NEXLOAD leaves it (NEXLOAD_PRINTER).
     sysrom: the system ROM3 (default Sinclair's: a check of the stub alone, as the engines' own boot
@@ -975,6 +976,9 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     # Every Next instruction, each with its real effect; any other ED code stops the boot with its address. (Only NEXTREG was
     # known here: OUTINB and the rest ran as nothing, and the look then judged a build whose patterns were never sent.)
     from . import z80n
+    if dma:                                                  # the zxnDMA runs (nexclash/dma.py): the simulator's runs ask for it,
+        from .dma import SimDMA                              # an engine verifier with its own model of it does not
+        st['zxndma'] = SimDMA(sim, st)
     sim.low_writes = True                                    # slots 0 and 1 can hold RAM: Mem decides what a write does
     z80n.install(sim, nextreg)
 
@@ -1106,6 +1110,8 @@ class NextPorts:
 
     def read_port(self, regs, port):
         st = self.st
+        if port & 0xFF in (0x6B, 0x0B) and st.get('zxndma') is not None:
+            return st['zxndma'].read(port)
         if port == 0x243B:
             return st['sel']
         if port != 0x253B:
@@ -1119,6 +1125,8 @@ class NextPorts:
     def write_port(self, regs, port, value, *x):
         st = self.st
         st['ports'][port] = value              # last value written to each port (e.g. 0x123B)
+        if port & 0xFF in (0x6B, 0x0B) and st.get('zxndma') is not None:
+            st['zxndma'].write(port, value)
         if port == 0x123B and value & 0x10:                     # bit 4: the bank offset, the switches keep their state
             st['l2_bank'] = value & 7
         elif port == 0x123B:
@@ -1264,7 +1272,7 @@ def automap_check(nex):
 START_STEPS = 300000         # instructions a set-up hook may take to hand over to the game
 
 
-def booted_sim(nex, pc, tail=True, sysrom=None, contended=False):
+def booted_sim(nex, pc, tail=True, sysrom=None, contended=False, dma=False):
     """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed. sysrom: the machine's 48K ROM.
     contended: in a simulator that notes the ULA's waits (sk.contended_simulator). -> (simulator, state)"""
     from . import sk, z80n
@@ -1282,7 +1290,7 @@ def booted_sim(nex, pc, tail=True, sysrom=None, contended=False):
     _rw_simulator = capture
     try:
         pc = own_start(nex, pc) if tail else pc
-        st = boot(nex, pc, sysrom=sysrom or system_rom3()[0], nexload=True, after=_tail_addr(nex) if tail else None)
+        st = boot(nex, pc, sysrom=sysrom or system_rom3()[0], nexload=True, after=_tail_addr(nex) if tail else None, dma=dma)
     finally:
         _rw_simulator = base
     sim = made[-1]

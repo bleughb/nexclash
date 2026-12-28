@@ -14,6 +14,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Alien Highway (1986)(Vortex) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Alien%20Highway%20%281986%29%28Vortex%29%5Baka%20Encounter%202%5D/Alien%20Highway%20%281986%29%28Vortex%29%5Baka%20Encounter%202%5D.nxc) | Bronze | Nov 2026 |
 | Alter Ego (2011)(RetroSouls)(RU) | not yet | Beta | Dec 2026 |
 | Altered Beast (1988)(Activision)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Altered%20Beast%20%281988%29%28Activision%29%5B128K%5D/Altered%20Beast%20%281988%29%28Activision%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
+| Anarchy (128K machine) | not yet | Beta | Dec 2026 |
 | Ant Attack (48K) | not yet | Beta | Dec 2026 |
 | Antiquity Jones (2012)(Paul Jenkinson) | not yet | Beta | Dec 2026 |
 | Arc of Yesod, The (1985)(Thor Computer Software)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Arc%20of%20Yesod%2C%20The%20%281985%29%28Thor%20Computer%20Software%29%5B128K%5D/Arc%20of%20Yesod%2C%20The%20%281985%29%28Thor%20Computer%20Software%29%5B128K%5D.nxc) | Beta | Nov 2026 |
@@ -32,6 +33,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Batman - The Caped Crusader - A Fete Worse than Death (1988)(Ocean) | not yet | Beta | Dec 2026 |
 | Batman - The Movie (1989)(Ocean)(128K) | not yet | Beta | Dec 2026 |
 | Battlecar Marauder (1988)(Hewson Consultants)(128K) | not yet | Beta | Dec 2026 |
+| Batty (128K) | not yet | Beta | Dec 2026 |
 | Beyond the Ice Palace (1988)(Elite Systems)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Beyond%20the%20Ice%20Palace%20%281988%29%28Elite%20Systems%29%28128K%29/Beyond%20the%20Ice%20Palace%20%281988%29%28Elite%20Systems%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | Bobby Bearing (1986)(Edge, The) | not yet | Beta | Dec 2026 |
 | Bomb Jack (1986)(Elite Systems) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Bomb%20Jack%20%281986%29%28Elite%20Systems%29/Bomb%20Jack%20%281986%29%28Elite%20Systems%29.nxc) | Bronze | Nov 2026 |
@@ -58,6 +60,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Contact Sam Cruise (1986)(Microsphere) | not yet | Beta | Dec 2026 |
 | Cookie (1983)(Ultimate Play The Game)(16K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cookie%20%281983%29%28Ultimate%20Play%20The%20Game%29%5B16K%5D/Cookie%20%281983%29%28Ultimate%20Play%20The%20Game%29%5B16K%5D.nxc) | Silver | Nov 2026 |
 | Corona Encantada, La (2009)(Karoshi Corporation - RELEVO Videogames)(48K-128K)(ES) | not yet | Beta | Dec 2026 |
+| Curse of Sherwood, The (48K) | not yet | Beta | Dec 2026 |
 | Cybernoid - The Fighting Machine (1988)(Hewson Consultants)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cybernoid%20-%20The%20Fighting%20Machine%20%281988%29%28Hewson%20Consultants%29%28128K%29/Cybernoid%20-%20The%20Fighting%20Machine%20%281988%29%28Hewson%20Consultants%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | Cybernoid II - The Revenge (1988)(Hewson Consultants)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cybernoid%20II%20-%20The%20Revenge%20%281988%29%28Hewson%20Consultants%29%28128K%29/Cybernoid%20II%20-%20The%20Revenge%20%281988%29%28Hewson%20Consultants%29%28128K%29.nxc) | Silver | Dec 2026 |
 | Cyberun (1985)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cyberun%20%281985%29%28Ultimate%20Play%20The%20Game%29/Cyberun%20%281985%29%28Ultimate%20Play%20The%20Game%29%5Ba%5D.nxc) | Bronze | Nov 2026 |
@@ -114,7 +117,9 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Gyroscope (1985)(Melbourne House) | not yet | Beta | Dec 2026 |
 | H.A.T.E. (1989)(Gremlin Graphics) | not yet | Beta | Dec 2026 |
 | H.E.R.O. (1984)(Activision) | not yet | Beta | Dec 2026 |
+| Halls of the Things (48K) | not yet | Beta | Dec 2026 |
 | Hard Drivin' (1989)(Domark)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Hard%20Drivin%27%20%281989%29%28Domark%29%28128K%29/Hard%20Drivin%27%20%281989%29%28Domark%29%28128K%29.nxc) | Silver | Nov 2026 |
+| Harrier Attack! (48K) | not yet | Beta | Dec 2026 |
 | Head over Heels (1987)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Head%20over%20Heels%20%281987%29%28Ocean%29%28128K%29/Head%20over%20Heels%20%281987%29%28Ocean%29%28128K%29%5Baka%20Foot%20and%20Mouth%5D.nxc) | Bronze | Nov 2026 |
 | Heartbroken (1989)(Atlantis Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Heartbroken%20%281989%29%28Atlantis%20Software%29/Heartbroken%20%281989%29%28Atlantis%20Software%29.nxc) | Bronze | Nov 2026 |
 | Heartland (1986)(Odin Computer Graphics) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Heartland%20%281986%29%28Odin%20Computer%20Graphics%29/Heartland%20%281986%29%28Odin%20Computer%20Graphics%29.nxc) | Bronze | Nov 2026 |

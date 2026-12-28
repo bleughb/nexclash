@@ -1,0 +1,30 @@
+{
+ "id": "lesson.sprites-behind-one-paper-colour",
+ "kind": "method",
+ "claim": "All figures on one paper colour: make that ink and paper see-through, put the sprites under the screen and the colour in the fallback register: the screen's own ink hides the figures dot by dot, no masks or cutting.",
+ "limit": "The figures' own pixels must stay out of the screen (print 0 bytes, keep the attributes), and no scenery in front may use that colour.",
+ "evidence": [
+  {
+   "game": "games/harrier_attack.md",
+   "text": "B2 2026-12-28: cyan sky see-through (ink 5, paper 5), order screen / sprites / fallback; planes pass behind clouds and show in their gaps; attributes, the game's collision map, unchanged.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "layer order",
+  "fallback colour",
+  "see-through paper",
+  "in front",
+  "foreground",
+  "clouds"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}
