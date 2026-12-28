@@ -50,6 +50,7 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - Pace keys: O, P
 - Pace pass: 0x84D3
 - Pace: JNext, passes counted over frames 1,200-6,000 in the start room, same start keys, no play keys: 1.003 of the original (each 400 frames 1.000-1.007). Without the speed-ups 0.824. Other rooms not measured.
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Observations (basis; scope: this recording)
 - observed: at most 12 figures and about 70 sprites (designer's census); a wrap over the right edge (column 31 to column 0, by address) never happens.
