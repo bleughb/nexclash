@@ -170,11 +170,11 @@
   },
   "enhanced": {
    "file": "silkworm_enhanced.nex",
-   "md5": "98bb762e2023873e09ef911851135113"
+   "md5": "d57aaf5bd42f7ea4cea747a07a9e9a4c"
   },
   "enhanced_loading": {
    "file": "silkworm_enhanced_loading.nex",
-   "md5": "366ebf7b0116b32c887f666dd81370a8"
+   "md5": "5c9056e7ee6b6d4f17799c1b97d0f750"
   }
  },
  "repro": [],
@@ -347,6 +347,12 @@
     "evidence": {
      "reason": "no whole-recording replay on record"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "d57aaf5bd42f7ea4cea747a07a9e9a4c",
+    "note": "sprite see-through index (NextReg 0x4B = 0xE3) written at start"
    }
   ]
  }
