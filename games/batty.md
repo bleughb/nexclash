@@ -1,5 +1,7 @@
 # Batty (128K, bat and ball brick breaker over a patterned background)
 
+Techniques: none (no card applied as a recipe: the draws are left out, the game's own rectangle copy brings the ready-made sprites)
+
 ## Next session
 Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording and the ROM paths verified; pictures looked at on JNext and OverSpec.
 
