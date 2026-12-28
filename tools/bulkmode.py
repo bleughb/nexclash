@@ -1321,6 +1321,19 @@ def _cut_own(part, clip, own):
     return best
 
 
+def _drawn_edges(shot, part, s):
+    """The outline colours of a figure that the original draws itself: at OWN_LINE or more of that colour's line pixels its picture has the figure's own
+    ink (not the scenery's: the build's screen has none there) in that colour: a shadow at the feet, not an outline the build added."""
+    pic = shot.get('before_pic') if shot and comparable(shot) else None
+    if pic is None:
+        return frozenset()
+    std, b, a = _std(), shot['before_scr'], shot['after_scr']
+    at = lambda p: colour_class(tuple(pic[(p[1] * 256 + p[0]) * 3:(p[1] * 256 + p[0]) * 3 + 3]), std)        # noqa: E731
+    line = {c: [p for p in s.line if part[p] == c and _on(p)] for c in s.colours}
+    return frozenset(c for c, ps in line.items() if len(ps) >= 4 and
+                     sum(_bit(b, *p) and not _bit(a, *p) and at(p) == colour_class(tuple(c), std) for p in ps) >= OWN_LINE * len(ps))
+
+
 def outline_problems(layer, shot=None, own=None):
     """The owner's outline rule (2026-12-22): 1 pixel, only the up / down / left / right neighbours of the figure, one fixed
     colour. -> [(kind, first pixel, count)] kind 'diagonal' (outline pixels that touch the figure only corner to corner), 'thick'
@@ -1361,6 +1374,8 @@ def outline_problems(layer, shot=None, own=None):
             s = figsplit.Split('own', part, 'the line round it is the game\'s own')
         elif s.kind == 'outline' and s.diagonal and not s.thick and _as_the_original(shot, part, s):
             s = figsplit.Split('own', part, 'the original shows the whole line here, corner dots and all')
+        if len(s.colours) > 1:                                     # what the original draws there itself is no second outline; one colour stays
+            s.colours = s.colours - _drawn_edges(shot, part, s) or s.colours
         each = [{part[p] for p in s.line if n in who.get(p, ())} for n in {n for p in part for n in who.get(p, ())}]
         if len(s.colours) > 1 and (each and not any(len(c) > 1 for c in each) or _own_rims(part, s)):       # one colour a sprite: two figures side by side?
             s.kind, s.why, s.colours = 'unsure', 'the outline has another colour in each sprite: one figure, or two side by side', frozenset()
@@ -4673,6 +4688,20 @@ def selfcheck():
     R_, W_, Y_ = (205, 0, 0), (205, 205, 205), (205, 205, 0)
     got = [pair(R_, W_, R_, W_), pair(Y_, Y_, R_, W_)]
     want(got == [[], ['colours']], 'two touching figures against one outline in two colours: %r' % got)
+    # a black shadow the original draws at the figure's feet, past its yellow outline (the exploding fist): no second outline; the same
+    # black edge where the original draws none, or shows it in the scenery too: the build's own second colour
+    man_ = {(x, y): (205, 205, 205) for x in range(100, 116) for y in range(100, 124)}
+    man_.update({q_: (205, 205, 0) for q_ in figoutline.outline(man_)})
+    shade_ = {(x, y): (0, 0, 0) for x in range(98, 118) for y in (125,)}
+    sky_ = bytes(6144) + bytes([0x30]) * 768
+    drawn_s = bytearray(sky_)
+    for x_, y_ in [q_ for q_ in man_ if (q_[0] + q_[1]) % 3 == 0 and man_[q_] == (205, 205, 205)] + list(shade_):
+        drawn_s[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] |= 0x80 >> (x_ & 7)
+    drawn_s = bytes(drawn_s)
+    shot_s = lambda b_, a_: {'frame': 300, 'before_scr': b_, 'after_scr': a_, 'before_pic': looksbs.ula_picture(b_), 'after_pic': looksbs.ula_picture(a_),  # noqa: E731
+                             'layer': Layer({**man_, **shade_}), 'comparable': True}
+    got = [[k_ for k_, _, _ in outline_problems(x_['layer'], x_)] for x_ in (shot_s(drawn_s, sky_), shot_s(sky_, sky_), shot_s(drawn_s, drawn_s))]
+    want(got == [[], ['colours'], ['colours']], 'a shadow the original draws at the edge of an outlined figure: %r' % got)
     # the notes settle a gap: body, so its fill is right and leaving it open is "not judged"; a line for another place or size settles nothing
     line_ = lambda box_, kind_: '- Figure mask: hero frame all %d,%d-%d,%d %s: the game fills it\n' % (box_ + (kind_,))
     def say(f_, text):
