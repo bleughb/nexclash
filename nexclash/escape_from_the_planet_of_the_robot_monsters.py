@@ -18,7 +18,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck
 
 GAME = 'escape_from_the_planet_of_the_robot_monsters'
 T = sitetable.load(GAME)
@@ -647,6 +647,7 @@ class Truth:
     def __init__(self):
         self.c, self.cache, self.found = collections.Counter(), {}, {}
         self.items, self.unknown = [], []
+        self.who = None                                     # the figure (1..) on each dot of the last paint
 
     def begin(self, mem):
         self.items, self.unknown = [], []
@@ -730,7 +731,8 @@ class Truth:
         whole = lambda v, t: np.pad(v, ((pad, pad), (pad, pad))).astype(t)
         clean = np.unpackbits(np.array(buf, np.uint8).reshape(LINES, WIDE), axis=1)
         room, both, own = whole(clean, np.uint8), whole(clean, np.uint8), whole(np.zeros_like(clean), np.uint8)
-        for kind, x, y, ink, body, entry, top, shade in self.items:
+        who = whole(np.zeros_like(clean), np.int32)
+        for i, (kind, x, y, ink, body, entry, top, shade) in enumerate(self.items):
             at = slice(y + pad, y + pad + ink.shape[0]), slice(x + pad, x + pad + ink.shape[1])
             both[at][shade] = ink[shade]
             if kind and not x:
@@ -738,10 +740,13 @@ class Truth:
             if kind:
                 e = slice(top + pad, top + pad + entry.shape[0]), slice(x - 1 + pad, x - 1 + pad + COLS)
                 own[e][entry > 0] = entry[entry > 0]
+                who[e][entry > 0] = i + 1
             else:
                 room[at][shade] = ink[shade]
                 own[at][body] = 0
+                who[at][body] = 0
         cut = slice(pad, pad + LINES), slice(pad, pad + 256)
+        self.who = who[cut]
         return room[cut], own[cut], both[cut]
 
 
@@ -767,6 +772,7 @@ class Pair:
     def __init__(self, patch, mem, banks, speed=0):
         self.o, self.b, self.truth = Machine(None, mem, banks, speed), Machine(patch, mem, banks, speed), Truth()
         self.o_all, self.b_all, self.lag, self.worst, self.n, self.view = 0.0, 0.0, 0.0, [9.0, 0.0], 0, None
+        self.seen, self.frame = spritecheck.Passes(), 0
         at = S('copy.rest') + 2
         self.saved = mem[at] + 256 * mem[at + 1]            # where the copy keeps SP: the build calls it from one place deeper
 
@@ -846,6 +852,7 @@ class Pair:
         n = int((self.view != want).sum())
         if n:
             out.append('figures: Layer 2 is not the figures (%d dots)' % n)
+        self.figures_seen(want, low)
         if not b.nx.shows:
             out.append('figures: Layer 2 is off')
         if b.data('v_miss')[0] != miss or t.unknown:
@@ -857,6 +864,15 @@ class Pair:
                 break
         self.want = want
         return out
+
+    def figures_seen(self, want, low):
+        """The original's figures with a dot on show (one without a known picture too), and those whose own dots Layer 2 holds."""
+        t = self.truth
+        cut = slice(TOP + low, TOP + low + LINES), SHOWN
+        who, have, mine = t.who[:, SHOWN], self.view[cut], want[cut]
+        on = [i for i in range(len(t.items)) if (who == i + 1).any()]
+        full = [i for i in on if (have[who == i + 1] == mine[who == i + 1]).all()]
+        self.seen.add(self.frame, on + ['%04X' % a for a in t.unknown], full)
 
 
 def hook_times(checker):
@@ -870,7 +886,7 @@ def flat(mem):
     return [b for k in m[:4] for b in k] if m else mem
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, seen=None):
     """-> (Counter, examples, states of passes for the unit cases, the Pair)"""
     from .simrun import play_rzx
     c, ex, states = collections.Counter(), collections.defaultdict(list), []
@@ -919,11 +935,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 patch.make(mem.__getitem__, bytes(banks[6]))
                 h.pair = Pair(patch, mem, {i: v for i, v in enumerate(banks) if v})
                 h.pair.b.nx.shows = False
+                h.pair.seen = h.pair.seen if seen is None else seen
             kind = 'pass' if pc == begin else 'copy' if pc == copy else 'black'
             c['%s events' % kind] += 1
             if kind == 'pass' and collect and len(states) < collect and c['pass events'] % 97 == 1:       # not-address: a stride
                 states.append((list(h.R), bytes(mem), [bytes(v) if v else None for v in banks]))
             h.pair.load(mem, h.R, banks[4])
+            h.pair.frame = h.frame
             goal = (P['pass.cleaned'], sp) if kind == 'pass' else (back, sp + 2) if kind == 'copy' else (black + 3, sp)
             for w in h.pair.step(kind, *goal):
                 h.fail(w)
@@ -1257,11 +1275,12 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (figures on two Layer 2 pictures, in the game\'s own drawing order)' % GAME)
     ok, patch = build(z80, out, name, say)
+    seen = spritecheck.Passes()
     say('Colours   : %s; the game\'s dark line black; its lit ring in the level\'s ink; things of the room in the room\'s colours' % ', '.join('%s %s' % (k.replace('_', ' '), NAMES[k]) for k in KINDS))
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         patch = Patch(cmap={})                              # the figures' own colours: what the original's pictures give
-        c, ex, states, pair = verify(patch, r, stop=quick, collect=8)
+        c, ex, states, pair = verify(patch, r, stop=quick, collect=8, seen=seen)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         if len(states) < 8:                                 # not-address: a short run: its unit cases need passes of the game
             states = verify(Patch(cmap={}), r, stop=STATE_FRAMES, collect=8)[2]
@@ -1297,5 +1316,8 @@ def auto(a, z80, name, out, say):
                 pair.o_all / pair.b_all, pair.n, 1 / pair.worst[1], 1 / pair.worst[0]))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
+    if a.rzx:
+        say('Sprites   : %s' % spritecheck.report(runchecks.RUN, seen))
+        ok = ok and runchecks.RUN[-1]['status'] != 'fail'
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
