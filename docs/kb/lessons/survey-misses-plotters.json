@@ -37,6 +37,12 @@
    "text": "The survey named the scroller 0x5ECF as the figure plotter; the real ones (0x7FAA, 0x85E4) write only the back buffer. Reading the main loop from the copier's caller found both.",
    "quote": "the survey named the scroller 0x5ECF as the figure plotter",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/wizard_s_lair.md",
+   "text": "the survey's codescan role called 0xDF70",
+   "quote": "the survey's codescan role called 0xDF70",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

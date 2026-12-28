@@ -7,6 +7,11 @@
    "game": "games/quazatron.md",
    "text": "Without restoring, every interrupt landing in a 28 MHz hook left the rest of it at 3.5 MHz; the fast build was 21% slower in JNext until fixed.",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/the_sentinel.md",
+   "text": "An interrupt wrapper whose own entry and exit ran at the caller's 3.5 MHz cost x 1.40 of the original routine a call; the wrapper's own work at 28 MHz, the game's speed only around the routine, brought it to x 1.17.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

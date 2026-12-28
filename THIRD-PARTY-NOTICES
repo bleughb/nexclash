@@ -25,3 +25,23 @@ assets/speech/own_espeak_b0.spb - the own speech bank (SPB1: 64 allophone record
     Jonathan Duddington and (C) 2015-2017 Reece H. Dunn and the eSpeak NG contributors. No eSpeak NG code or data
     is bundled: the bank holds sounds eSpeak NG made, from the US English voice with a monotone variant.
     How it was made and from what: assets/speech/PROVENANCE.json. No SP0256-AL2 or Currah uSpeech ROM was used.
+
+nexclash/floatbus.py - the floating-bus timing, rewritten in Python from src/machines/spectrum/contention.ts of
+    https://github.com/damieng-zx/zx84 at commit 3aa1b0b. MIT, Copyright (c) 2025-2026 Damien Guard:
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.

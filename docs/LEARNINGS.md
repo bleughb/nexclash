@@ -38,8 +38,8 @@ BRIEFING - with its reason.
   into 0x5800-0x5AFF that rewrites the same row every ~224 T. Leave it unhooked, at 3.5 MHz. (2) On
   the Next a copper list can rewrite ULA palette entries per scanline, or the figure can be a
   sprite / Layer 2. (3) Such a program may MEASURE the beam once at its start (some reads of port 0xFF
-  a line + 1 T apart) and shift its delays by the result. No simulated machine here has a floating bus,
-  so a state saved later keeps a wrong value: `load` starts such a tape at the loader's USR call (or
+  a line + 1 T apart) and shift its delays by the result. The simulated floating bus is not
+  the board's, so a state saved later keeps a wrong value: `load` starts such a tape at the loader's USR call (or
   warns); any other snapshot must be from before the first instruction. (4) An IM 2 handler shorter
   than the interrupt pulse is entered twice (a board: 38 T was, 42 not).
 - ED 7E (undocumented IM 2) sets IM 2 only from core 3.01.08 on (core changelog). A game using it
@@ -59,10 +59,10 @@ BRIEFING - with its reason.
   (e.g. a start-up tail) disappears from under the PC -> a tail (48K and 128K) must end below 0xC000.
 - 48K timing (NextReg $03) does NOT stop 7FFD/1FFD decoding (VHDL 3.01.09; the old belief was wrong and
   harmless). The lock that protects 48K games is 7FFD bit 5, written by the tail itself.
-- On a 128K (toastrack) an OUT to 0x1FFD is a 7FFD write (A15 = 0, A1 = 0): Target Renegade's entry code
-  does OUT (0x1FFD),4 and so pages bank 4 + ROM 0 on a 128K. Whether the Next (128K timing) sees it as
-  7FFD, 1FFD or both is not known: build from the state AFTER such a write (the tail then writes 7FFD
-  and 1FFD itself) - games/target_renegade.md.
+- A 128K pages on any OUT with A15 = 0, A1 = 0. A Next (128K timing) needs A1-0 = 01, takes 0x1nFD as
+  0x1FFD (bit 0 = 1 swaps all 64K), 0xDnFD as 0xDFFD (VHDL; JNext). A game's OUT (0xFD),A with
+  A = 0x1n crashes even the plain .nex: hook it to 0x7FFD (Fairlight II; precheck `128K paging`,
+  nextboot.paging_trap). games/target_renegade.md: OUT (0x1FFD),4.
 - A game may run with ROM 0 selected in play (Target Renegade: 7FFD = 0). The alt ROM image the hooks
   live in is the one the game selects: fill image 0 too (`patch.altrom0`: the 128K ROM 0 + the hook
   bytes; a copy of ROM 0 on the Next is NextZXOS's: Target Renegade's sound data, Knight Tyme's star

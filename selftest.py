@@ -2219,6 +2219,12 @@ def tools_check(src, ci=False):
           'refuses 128K; an engine\'s own machine class is taken%s' % (
               'OK' if not m128 else 'FAIL', '' if not m128 else ' (%s)' % str(m128)[:200]))
     cbad += len(m128)
+    from nexclash import beamlog, floatbus, reboot
+    fbb = floatbus.selfcheck() + reboot.selfcheck() + beamlog.selfcheck()
+    print('%-4s tools: the floating bus (fetch order on both machines, the ports, a wait for the beam ends with it and never without), the '
+          'reboot trap (a RET to 0; not straight code, not an interrupt) and the beam log (ahead / behind, ports, interrupts)%s' % (
+              'OK' if not fbb else 'FAIL', '' if not fbb else ' (%s)' % str(fbb)[:200]))
+    cbad += len(fbb)
     from nexclash import longrec
     lrbad = side.call(longrec.selfcheck)
     print('%-4s tools: very long recordings on a made-up one - its parts are the recording, the scan over them answers as over the whole, a damaged '
@@ -3028,8 +3034,8 @@ def rom_paths_check(src, ez, er, work, ok):
     end of a recording or before it (Chuckie Egg, cut), a 128K recording made with the 48K ROM as ROM 1 and one
     made of segments with their own snapshots (Knight Tyme), set-ups that hold the loading picture on the raster line (Spellbound, Three Weeks), and the negatives:
     Knight Tyme's real alt image 0 difference (the Bridge star map) and one alt ROM byte changed under Spellbound."""
-    from nexclash import nextboot as nb, simrun, z80tonex as zt
-    bad = nb.selfcheck()
+    from nexclash import nextboot as nb, pagingrun, simrun, z80tonex as zt
+    bad = nb.selfcheck() + pagingrun.selfcheck()
     ok('rom paths: nextboot.selfcheck - raster line ends a 250-frame hold (frozen line: never), NR 0x1E/0x1F, '
        'a .nex that does not boot is reported, a NEXLOAD handle call before the start-up tail is served', not bad, bad)
     for x in keypad_check()+runtime_entry_check():
