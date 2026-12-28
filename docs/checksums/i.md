@@ -12,5 +12,6 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Inferno (inferno_nxc_1_2): `english/Inferno_full_game.nex` c7ed3328f2caf49291329f82671f34a9, `czech/Inferno_full_game.nex` 9aec889372bf8133e430f21e608882f5; verified never
 - International Karate (48K karate fighting) (international_karate): `international_karate.nex` e66fe3f837023b53a440e596e065b17f, `international_karate_sprites.nex` fd3ae4b119434556bddee9489fe75745; verified 2026-12-13
 - Impossaball (Hewson Consultants, 1987, 48K) (impossaball): `impossaball.nex` dde8176295d1e7b48f084b90d6959cff, `impossaball_sprites.nex` 911ff247e636ada4764ac9b31b7f14ec; verified never
+- Inside Outing (48K) (inside_outing): `inside_outing.nex` a3ddf84be8d12e6ae7419ef0cc4d6b0d, `inside_outing_sprites.nex` 75adb3130b269abcdd540144d1f10211; verified 2026-12-29
 - International Match Day (128K) (international_match_day): `international_match_day.nex` a20abec05faeb93841e9d848db2bd222, `international_match_day_sprites.nex` c89e9fca422f800b77d51430768dfae9; verified 2026-12-28
 <!-- end generated -->

@@ -222,11 +222,19 @@ def screen_line(k):
         'never set' if not k['shown'].get(7) else 'set in %d frames' % k['shown'][7], ', '.join(map(str, k['pages'])) or 'none')
 
 
+def next_shadow(st):
+    """True when the Next model (st) shows bank 7. Port 0x7FFD bit 3 and NextReg 0x69 bit 6 are one switch: st['shadow'] is
+    the last write to either (nextboot.boot); without it (a state set up by hand) either bit set."""
+    if 'shadow' in st:
+        return st['shadow']
+    return bool(st.get('p7ffd', 0) & 8 or st.get('nr', {}).get(0x69, 0) & 0x40)
+
+
 def shown_screen(sim, st=None):
-    """The 6912 screen bytes on show: the Next model (st: p7ffd bit 3 picks bank 7, its screen in 8K page 14),
+    """The 6912 screen bytes on show: the Next model (st: next_shadow() picks bank 7, its screen in 8K page 14),
     a SkoolKit 128K memory (o7ffd bit 3 picks banks[7]) or bank 5 at 0x4000."""
     if st is not None:
-        if st.get('p7ffd', 0) & 8:                 # page 14 mapped at 0x4000 for the read, then the game's mapping back
+        if next_shadow(st):                        # page 14 mapped at 0x4000 for the read, then the game's mapping back
             keep = st['mmu'][2]
             st['mmu'][2] = 14
             try:

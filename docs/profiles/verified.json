@@ -487,6 +487,44 @@
     }
    ]
   },
+  "5629dd8c16544c36000e3d3e515d1551": {
+   "game": "Amaurote (128K)",
+   "doc": "amaurote.md",
+   "nex": {
+    "plain": "36a23796d8e81655064b36b3bf9dcb82",
+    "sprites": "6d73d6feb40de4b53f295e063da81931",
+    "nooutline": "274fb26726a2106bc58b028df8546866"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.987 of the original's speed",
+    "pace": 0.987,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "amaurote",
+     "game": "Amaurote (128K)",
+     "doc": "amaurote.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "36a23796d8e81655064b36b3bf9dcb82",
+      "sprites": "6d73d6feb40de4b53f295e063da81931",
+      "nooutline": "274fb26726a2106bc58b028df8546866"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.987 of the original's speed",
+      "pace": 0.987,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "96c77509e05030f71b126475feed5d65": {
    "game": "Anarchy (128K machine)",
    "doc": "anarchy.md",
@@ -1122,6 +1160,44 @@
      "mark": "silver",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "3996f67625a37b22acd69db1216c8f18": {
+   "game": "The Legend of Avalon (48K)",
+   "doc": "avalon.md",
+   "nex": {
+    "plain": "93ef514a35ea97a967a9c99fcabcd53e",
+    "sprites": "059866b26da39b0d8866d2bbb479791a",
+    "nooutline": "eb31a76414276860b7fae3fce88f4acf"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0034,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "avalon",
+     "game": "The Legend of Avalon (48K)",
+     "doc": "avalon.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "93ef514a35ea97a967a9c99fcabcd53e",
+      "sprites": "059866b26da39b0d8866d2bbb479791a",
+      "nooutline": "eb31a76414276860b7fae3fce88f4acf"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0034,
+      "date": "2026-12-29"
      }
     }
    ]
@@ -2396,6 +2472,44 @@
     }
    ]
   },
+  "16d5509c51d1a8de0169d51cb56bcacd": {
+   "game": "Bugaboo the Flea (48K)",
+   "doc": "bugaboo_the_flea.md",
+   "nex": {
+    "plain": "7952881560899b4e4779fee564c95954",
+    "sprites": "88c519c6ebdedcdb171912a432dfdecf",
+    "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0183,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "bugaboo_the_flea",
+     "game": "Bugaboo the Flea (48K)",
+     "doc": "bugaboo_the_flea.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7952881560899b4e4779fee564c95954",
+      "sprites": "88c519c6ebdedcdb171912a432dfdecf",
+      "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0183,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "567b14cb6be3b9cd0c30bdacbb2be0c0": {
    "game": "Cabal",
    "doc": "cabal.md",
@@ -2690,6 +2804,44 @@
       "pace": 0.9906,
       "worst": 0.9905,
       "date": "2026-12-25"
+     }
+    }
+   ]
+  },
+  "8c24e85b8138f4ca27849ec5ad4ae5e0": {
+   "game": "Chuckie Egg 2 (48K)",
+   "doc": "chuckie_egg_2.md",
+   "nex": {
+    "plain": "69a60bda4bb610ba5af67e9547e5f1c8",
+    "sprites": "823ab45fd19b745d833ab6b1efdc4263",
+    "nooutline": "1ec31d069ee9f3b46544aafadca584e3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "chuckie_egg_2",
+     "game": "Chuckie Egg 2 (48K)",
+     "doc": "chuckie_egg_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "69a60bda4bb610ba5af67e9547e5f1c8",
+      "sprites": "823ab45fd19b745d833ab6b1efdc4263",
+      "nooutline": "1ec31d069ee9f3b46544aafadca584e3"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "date": "2026-12-29"
      }
     }
    ]
@@ -3620,6 +3772,44 @@
      "mark": "silver",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "4850c04d88e90aab2b4ce9228f26402d": {
+   "game": "Denizen (128K)",
+   "doc": "denizen.md",
+   "nex": {
+    "plain": "2411469ff37ba0f5cfa8a4f1f6ae18fd",
+    "sprites": "133da30199c786790a1d5425d8481b15",
+    "nooutline": "760e8f761126d4fc611efe2e143f0273"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "denizen",
+     "game": "Denizen (128K)",
+     "doc": "denizen.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2411469ff37ba0f5cfa8a4f1f6ae18fd",
+      "sprites": "133da30199c786790a1d5425d8481b15",
+      "nooutline": "760e8f761126d4fc611efe2e143f0273"
+     },
+     "grade": "machine-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-29"
      }
     }
    ]
@@ -6700,6 +6890,42 @@
      "mark": "bronze",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "b2984242ad19a4b4c8665e825ceef603": {
+   "game": "Inside Outing (48K)",
+   "doc": "inside_outing.md",
+   "nex": {
+    "plain": "a3ddf84be8d12e6ae7419ef0cc4d6b0d",
+    "sprites": "75adb3130b269abcdd540144d1f10211"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9992 of the original's speed",
+    "pace": 0.9992,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "inside_outing",
+     "game": "Inside Outing (48K)",
+     "doc": "inside_outing.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a3ddf84be8d12e6ae7419ef0cc4d6b0d",
+      "sprites": "75adb3130b269abcdd540144d1f10211"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9992 of the original's speed",
+      "pace": 0.9992,
+      "date": "2026-12-29"
      }
     }
    ]
