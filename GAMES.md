@@ -14,6 +14,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Alien Highway (1986)(Vortex) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Alien%20Highway%20%281986%29%28Vortex%29%5Baka%20Encounter%202%5D/Alien%20Highway%20%281986%29%28Vortex%29%5Baka%20Encounter%202%5D.nxc) | Bronze | Nov 2026 |
 | Alter Ego (2011)(RetroSouls)(RU) | not yet | Beta | Dec 2026 |
 | Altered Beast (1988)(Activision)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Altered%20Beast%20%281988%29%28Activision%29%5B128K%5D/Altered%20Beast%20%281988%29%28Activision%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
+| Ant Attack (48K) | not yet | Beta | Dec 2026 |
 | Antiquity Jones (2012)(Paul Jenkinson) | not yet | Beta | Dec 2026 |
 | Arc of Yesod, The (1985)(Thor Computer Software)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Arc%20of%20Yesod%2C%20The%20%281985%29%28Thor%20Computer%20Software%29%5B128K%5D/Arc%20of%20Yesod%2C%20The%20%281985%29%28Thor%20Computer%20Software%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Arkanoid (1987)(Imagine) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Arkanoid%20%281987%29%28Imagine%29/Arkanoid%20%281987%29%28Imagine%29.nxc) | Bronze | Nov 2026 |
@@ -253,6 +254,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Target - Renegade (1988)(Imagine)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Target%20-%20Renegade%20%281988%29%28Imagine%29%28128K%29/Target%20-%20Renegade%20%281988%29%28Imagine%29%28128K%29.nxc) | Beta | Oct 2026 |
 | Terra Cresta (1986)(Imagine)(128K) | not yet | Bronze | Dec 2026 |
 | Terramex (1987)(Grandslam Entertainments)(128K) | not yet | Beta | Dec 2026 |
+| Thanatos (128K) | not yet | Beta | Dec 2026 |
 | That Sinking Feeling (2017-08-02)(Sunteam)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
 | Three Weeks in Paradise (1985)(Mikro-Gen)(48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1986)(Mikro-Gen)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29.nxc) | Bronze | Nov 2026 |
@@ -274,6 +276,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Video Pool (1985)(Oxford Computer Publishing) | not yet | Beta | Dec 2026 |
 | Wanted! Monty Mole (1984)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Wanted%21%20Monty%20Mole%20%281984%29%28Gremlin%20Graphics%20Software%29/Wanted%21%20Monty%20Mole%20%281984%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
 | Way of the Tiger (1986)(Kixx) | not yet | Beta | Dec 2026 |
+| Wheelie (48K) | not yet | Beta | Dec 2026 |
 | Where Time Stood Still (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Where%20Time%20Stood%20Still%20%281988%29%28Ocean%29/Where%20Time%20Stood%20Still.nxc) | Silver | Dec 2026 |
 | Who Dares Wins II (1986)(Alligata Software) | not yet | Beta | Dec 2026 |
 | Winter Sports (1985)(Electric Dreams Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Winter%20Sports%20%281985%29%28Electric%20Dreams%20Software%29/Winter%20Sports%20%281985%29%28Electric%20Dreams%20Software%29.nxc) | Beta | Nov 2026 |

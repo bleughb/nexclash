@@ -487,6 +487,42 @@
     }
    ]
   },
+  "051e51044a5c7eb854e560159644d6d2": {
+   "game": "Ant Attack (48K)",
+   "doc": "ant_attack.md",
+   "nex": {
+    "plain": "33f4b48ede314dff0176301f8249e153",
+    "sprites": "67c60c7d1f7811ef643daf820b644d06"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.978 of the original's speed",
+    "pace": 0.978,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "ant_attack",
+     "game": "Ant Attack (48K)",
+     "doc": "ant_attack.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "33f4b48ede314dff0176301f8249e153",
+      "sprites": "67c60c7d1f7811ef643daf820b644d06"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.978 of the original's speed",
+      "pace": 0.978,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "1876f55c485e38990c6091d3c1a4a347": {
    "game": "Antiquity Jones",
    "doc": "antiquity_jones.md",
@@ -11928,6 +11964,44 @@
     }
    ]
   },
+  "eb99db9686147fc12483870789cf762f": {
+   "game": "Thanatos (128K)",
+   "doc": "thanatos.md",
+   "nex": {
+    "plain": "153e0390436d71c41d1ac8b96fb68222",
+    "sprites": "4530c5733f701523f6201bf75ec55f64",
+    "nooutline": "19eeffc9136cc6166d91059b6ac3ff3d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0216,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "thanatos",
+     "game": "Thanatos (128K)",
+     "doc": "thanatos.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "153e0390436d71c41d1ac8b96fb68222",
+      "sprites": "4530c5733f701523f6201bf75ec55f64",
+      "nooutline": "19eeffc9136cc6166d91059b6ac3ff3d"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0216,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "ff400566fee18b14e2b52647ae64eaae": {
    "game": "That Sinking Feeling",
    "doc": "that_sinking_feeling.md",
@@ -13170,6 +13244,42 @@
      "deferred": {
       "reason": "first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified",
       "date": "2026-12-19"
+     }
+    }
+   ]
+  },
+  "262260f4ed6c3dc32cb74e2c9502e903": {
+   "game": "Wheelie (Microsphere, 1983, 48K)",
+   "doc": "wheelie.md",
+   "nex": {
+    "plain": "ce7f5c34d897936b0700ab11c456b58e",
+    "sprites": "d14c09813be00e72872d4f71219a3e26"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "wheelie",
+     "game": "Wheelie (Microsphere, 1983, 48K)",
+     "doc": "wheelie.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ce7f5c34d897936b0700ab11c456b58e",
+      "sprites": "d14c09813be00e72872d4f71219a3e26"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "date": "2026-12-28"
      }
     }
    ]
