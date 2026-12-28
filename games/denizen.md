@@ -59,6 +59,7 @@ Stage: B1, built and checked in the simulator; emulator pictures taken. Owed: th
 - Interrupts: off inside every hook (the plotters run with them off in the original); the show runs just after the HALT's interrupt.
 - Joystick: none added: the game's own menu offers Kempston
 - Hook time less the original's, a hook (3.5 MHz T, simulator): figure draw -194, flame +618, show +1430, colour paint -146, clear and wipe +984, key read +1. The robot's draw gives the show's time back.
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Registers
 Every register, R and the flags are compared at each patched place, except A and F after the two plotters and the colour paint; each is written again before anything reads it:
