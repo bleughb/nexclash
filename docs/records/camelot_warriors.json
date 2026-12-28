@@ -1,0 +1,108 @@
+{
+ "name": "camelot_warriors",
+ "game": "Camelot Warriors (48K)",
+ "doc": "camelot_warriors.md",
+ "engine": "camelot_warriors",
+ "reference": "camelot_warriors",
+ "inputs": {
+  "snapshot": {
+   "name": "camelot_warriors.z80",
+   "md5": "6d6ddfaeef1a7b86a0edf319728a1ad9",
+   "path": "camelot_warriors/camelot_warriors.z80",
+   "note": "the recording's start snapshot (the title page)"
+  },
+  "recordings": [
+   {
+    "name": "camelot_warriors.rzx",
+    "md5": "0e01d8e7f45d4e2688334eb2599de1d2",
+    "path": "camelot_warriors/camelot_warriors.rzx",
+    "role": "verify: a person's play to the ending, 45,421 frames"
+   }
+  ]
+ },
+ "modules": [
+  "camelot_warriors"
+ ],
+ "own_modules": [
+  "camelot_warriors"
+ ],
+ "data": [
+  "asm/camelot_warriors_hooks.asm",
+  "docs/profiles/camelot_warriors.json",
+  "docs/sites/camelot_warriors.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "camelot_warriors.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "at every patched place the original against the build from the same state (registers with R, all RAM, CPU speed); the screen without the game's paint round figures, the collision read unchanged; the sprite layer dot for dot against the game's picture bytes and the original's screen; unit cases for all 269 pictures through the game's own draw; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "camelot_warriors.nex",
+   "md5": "491fb35e120fc948ef911ef29a953af5"
+  },
+  "sprites": {
+   "file": "camelot_warriors_sprites.nex",
+   "md5": "4263ac45b6c97ace1f9164c46be388c4"
+  },
+  "nooutline": {
+   "file": "camelot_warriors_nooutline.nex",
+   "md5": "eaad929427388d61cbdb3ea6b61926ab"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Camelot Warriors (48K)",
+  "engine_col": "camelot_warriors (camelot_warriors.md)",
+  "build": "camelot_warriors_sprites.nex (knight, frog, creatures and set pieces as ready-made sprites; option: no outlines)",
+  "software": "Built 2026-12-29.",
+  "hardware": "Not tested.",
+  "next": "A test on a board."
+ },
+ "checks": [
+  "asm2profile:camelot_warriors"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/camelot_warriors.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the whole recording",
+   "result": "a draw costs the hooks little beside the game's own shifting of the picture"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/camelot_warriors.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the draw, the paint, the collision read, the restores, rooms, panel and title",
+   "result": "the game reads the painted cells for its collisions: the paint goes to a copy and the read takes it"
+  },
+  "decision": "hardware sprites over the game's own drawing",
+  "next_experiment": "hardware: walk, jump, fight, change rooms, lose a life, turn into a frog"
+ },
+ "built_from": {
+  "sources": "4cd69fb0f4b6620e",
+  "outputs": {
+   "sprites": "4263ac45b6c97ace1f9164c46be388c4",
+   "nooutline": "eaad929427388d61cbdb3ea6b61926ab"
+  }
+ }
+}
