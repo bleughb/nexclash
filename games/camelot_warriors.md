@@ -26,11 +26,12 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
   colour byte 0xC4B8 (cells below 0x40 only). Callers: knight 0xD871, his removal 0xD998, creature 0xE193 (index 0xC42C, 0-2), its removal 0xE3D2.
 - Room table: the room's colour cells stand clean at 0x75C0 (0x89DC copies them to the screen); position of a figure: 0xC400 (y), 0xC401 (x).
 - Figure plotters: none: a figure is composed in the buffer 0xBE82 and copied to the screen
-- Design: hardware sprites over the game's own drawing. Entry hook (0xB572) keeps what is drawn; at the end of the draw (0xB7F9, behind the
-  copy) the figure's pictures go by DMA into the hidden one of two pattern groups of its slot and the sprites are set. The paint (0xB6FD) runs
+- Design: hardware sprites over the game's own drawing. Entry hook (0xB572) keeps what is drawn. At the draw's copy to the screen (0xB7F6)
+  the figure's pictures go by DMA into the pair of pattern groups not on show, the copy waits until the beam is off a moving figure, and the
+  sprites switch right behind it (no new dot shows before its sprite). The copy runs with the ROM at 0x0000, as in the original. The paint (0xB6FD) runs
   on a copy of the cells (operand 0xB639), so the screen keeps the room's colours; the collision read (0xD97F, 0xBD4C, operand 0xBD89) takes that
   copy with the paint in it: the same answers as the original, in every room, and no coloured square is ever on screen.
-  The game's own paint, collision read and its copy to the screen (0xB7F6 -> 0xB7FF) run at 28 MHz, pace 1.00; the copy is narrowed to the cells the read reaches (0xC402 rows, 0xC404 columns).
+  The game's own paint, collision read and its copy to the screen (0xB7F6 -> 0xB7FF) run at 28 MHz; a still figure waits half a millisecond; the copy is narrowed to the cells the read reaches (0xC402 rows, 0xC404 columns).
   The knight's restore (0xD861) clears the copy under him; the room load (0xC9F5, 0xD268, 0xE6E5), the panel (0xCC83, 0xCC9B) and the title
   page (0xC686) take every sprite off. Title page: no sprite, the game's own figures and paint.
 - Slots: knight 0, creatures 2, 0, 1 -> 1, 2, 3 (the game's drawing order, later in front); 16 sprites and 2 x 16 patterns a slot (128 patterns).
@@ -64,7 +65,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - Interrupts: the draw runs with interrupts off; elsewhere an interrupt inside a hook runs the ROM's routine from the hooks' page and R gets its fetches (hlib_r_isr).
 
 ## Results
-Stamp run not yet made. The checker over the first 20,000 frames (and once over all 45,421 without fault): every pass of the patched places compared dot for dot and registers with R exactly; 26 of 26 planted faults caught; all 269 pictures at the corners and cut lines. Speed 1.00 of the original over the start room (121 game updates, JNext); the game's own paint, collision read and copy to the screen run at 28 MHz to pay for the hooks. The speed test cannot gather its 1000 frames: the knight dies within seconds with fixed keys.
+Stamp run not yet made. The checker over the first 20,000 frames: every pass of the patched places compared dot for dot and registers with R exactly; all planted faults caught; all 269 pictures at the corners and cut lines. Speed, draws in 700 frames of JNext against the plain build, from states cut from the recording, no keys: start 0.98, three creatures 1.00, large creature 1.02, dragon 1.00, candle 1.02, water 0.99, frog 1.00 (43 draws), stairs 1.00 (30 draws). The speed test cannot gather its 1000 frames: the knight dies within seconds with fixed keys.
 
 ## Hardware checklist
 - Boot the sprite build, SPACE on the title page: the title's creatures look as in the original, play starts.
@@ -76,6 +77,8 @@ Stamp run not yet made. The checker over the first 20,000 frames (and once over 
 ## Lessons
 - [local: ready-made pictures with two pattern groups a slot] worked: ready-made pictures for both of the game's picture tables whole (269) with a slot of two pattern groups per figure and a DMA upload on a picture change; applies where few figures are drawn one at a time.
 - [local: at the speed test; cost 4 runs; hooks cost 1.2 ms an update] worked: running the figure paint, collision read and screen copy of the game at 28 MHz from their call sites brought pace from 0.88 to 1.00.
+- [local: at the JNext look; cost 3 runs; one-frame fringe of new dots] worked: the game copied a figure to the screen before its sprite moved; uploading before the copy, waiting for the beam and switching after it removed it.
+- [local: at the unit cases; cost 5 runs; crash with the copy hook] failed: running a game routine with the hook page at 0x0000 lets a write meant for the ROM destroy the hooks; map the ROM back around it.
 - [local: the paint and the collision read share a copy of the cells] worked: a game that reads the cells its figure paint writes can have both redirected (two operands): the decisions stay exact and no painted cell is ever on screen; simpler than keeping the paint in some rooms.
 - [local: at the unit cases; cost 2 runs; the game's buffer holds 7 bytes a line and 48 lines] failed: a made-up draw of a picture larger than that hangs the game's own compose; such pictures are tried by the hooks alone.
 

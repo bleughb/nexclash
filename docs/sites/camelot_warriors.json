@@ -99,8 +99,8 @@
    "name": "local.paint",
    "addr": "0xB627",
    "bytes": "fd7e01b7c8fd",
-   "mask": "ffffffffffff",
-   "note": "the paint: LD A,(IY+1); the game writes RET here when it is off; not patched"
+   "mask": "00ffffffffff",
+   "note": "the paint: LD A,(IY+1); the game writes RET here when it is off; not patched (first byte: the game switches its paint off with a RET)"
   },
   {
    "name": "local.paint.base",
@@ -311,6 +311,12 @@
    "kind": "value",
    "value": "0xC404",
    "note": "its columns; live data, nothing compared"
+  },
+  {
+   "name": "local.copy.box",
+   "kind": "value",
+   "value": "0xB57B",
+   "note": "the box the draw's copy reads (IY); live data, nothing compared"
   }
  ]
 }

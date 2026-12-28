@@ -15,6 +15,8 @@ from . import hooklib, hwaddr, lookcheck, runchecks, spritecheck, visiblecheck
 RAM, PAGE, PAT = cw.RAM, cw.PAGE, cw.PAT
 S = cw.S
 ATTR, CELLS, SCR = hwaddr.ATTR, 768, hwaddr.SCREEN          # not-address: colour cells
+COPY_AT = cw.S('local.copy')
+BOX = cw.S('local.copy.box')
 DRAW, PAINT, SHOWN, KNIGHT, COLL, PANELS, ROOMS, TITLE = cw.DRAW, cw.PAINT, cw.SHOWN, cw.KNIGHT, cw.COLL, cw.PANELS, cw.ROOMS, cw.TITLE
 TARGET = {a: t for a, _e, t, _n in cw.HOOKS}
 NAMES = cw.NAMES
@@ -58,17 +60,21 @@ class Next(hooklib.NextModel):
     def __init__(self, sim, patch, rom, **k):
         self.lib, self.rom = patch.pages, rom
         self.hook = bytearray(patch.pages[cw.HOOK_PAGE])
-        self.slots, self.colour, self.at = {0: 0xFF, 1: 0xFF}, [0] * 256, 0
+        self.slots, self.colour, self.at, self.copied = {0: 0xFF, 1: 0xFF}, [0] * 256, 0, set()
         hooklib.NextModel.__init__(self, sim, **k)
 
     def slot_to(self, s, v):
         old, at, mem = self.slots[s], s * PAGE, self.sim.memory
         if old == v:
             return
+        lost = old == 0xFF and s in self.copied         # the game's copy wrote there: the machine's ROM drops it
+        if old == 0xFF:
+            self.copied.discard(s)
         if old == cw.HOOK_PAGE:
             self.hook[:] = bytes(mem[at:at + PAGE])
         elif bytes(mem[at:at + PAGE]) != (self.rom[at:at + PAGE] if old == 0xFF else self.lib[old]):
-            self.c['a page of the pictures or the ROM was written!'] += 1
+            # the game's own copy writes where the original does; below 0x4000 the machine drops it (the ROM stays)
+            self.c['copies below 0x4000' if lost else 'a page of the pictures or the ROM was written!'] += 1
         mem[at:at + PAGE] = self.rom[at:at + PAGE] if v == 0xFF else self.hook if v == cw.HOOK_PAGE else self.lib[v]
         self.slots[s] = v
 
@@ -185,6 +191,7 @@ class Checker:
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
         self.title, self.paint, self.pend, self.shown = True, {}, None, {}
         self.inject, self.hit, self.depth, self.nodots = None, False, 0, False
+        self.watch = None
         self.made_up = False
         ram = patch.ram
         get = lambda a: ram[a - RAM]
@@ -243,6 +250,13 @@ class Checker:
             if p == stop and nx.slots[0] == 0xFF:
                 self.depth = R[12] - low
                 return None
+            if p == COPY_AT:
+                nx.copied = {0, 1}
+            if p == COPY_AT and self.watch:     # the game's copy of a moving figure: the beam must be off it
+                top, bottom = self.watch
+                self.watch = None
+                if (nx.line() - top) % nx.lines <= bottom - top:
+                    self.fail('the copy starts with the beam on a moving figure', (nx.line(), top, bottom))
             if n == self.inject:                # an interrupt inside the hook
                 r[12] = r[12] - 2 & 0xFFFF      # not-address: 16 bits
                 m[r[12]], m[r[12] + 1] = p & 255, p >> 8
@@ -365,6 +379,12 @@ class Checker:
         nx.R[25] = R[25]
         t0 = nx.real
         n = nx.count()
+        self.watch = None
+        if pc == SHOWN and not self.title and self.pend and self.pend[1] is not None:     # a figure that moves: the lines its new dots come on
+            slot, f = self.pend
+            old = self.shown.get(slot)
+            if old is None or (old[0].x, old[0].y, old[0].pic, old[0].lines) != (f.x, f.y, f.pic, f.lines):
+                self.watch = (f.y - 4, f.y + f.h)
         err = self.patched(pc, R, bytes(build), stop)
         if not self.hit:
             mo, ro = quick_run(mem, R, pc, stop)
@@ -466,9 +486,10 @@ class Checker:
             self.fail('sprites changed where they should not', (name, n, nx.count()))
         c['most sprites'] = max(c['most sprites'], nx.count())
         for k, v in list(nx.c.items()):
-            if v and k != 'pattern bytes':
+            if v and k not in ('pattern bytes', 'copies below 0x4000'):
                 self.fail(k.rstrip('!'), (name, v))
         c['pattern bytes'] += nx.c['pattern bytes']
+        c['copies below 0x4000'] += nx.c['copies below 0x4000']
         nx.c.clear()
 
     def result(self):
@@ -566,11 +587,13 @@ class Scene:
         if not blank and (h > MOST_LINES or w > 6 or lines > h):
             # the game's buffer (7 bytes a line, up to the line table) cannot compose it: the hooks alone, no dots to compare
             chk.nodots = True
-            self.hook(SHOWN, R, ram_ret)
+            r = list(R)
+            r[10], r[11] = BOX >> 8, BOX & 255          # IY on the box the draw's copy reads: no lines, it copies nothing
+            ram_ret[BOX + 1] = 0
+            self.hook(SHOWN, r, ram_ret)
             chk.nodots = False
             return
         stops = [(BODY_AT, None)] + ([(PAINT, TARGET[PAINT])] if lines >= 3 else []) + [(SHOWN, TARGET[SHOWN])]
-        # (the screen-copy hook keeps only registers and speed: it is compared over the recording, not here)
         m2, r2 = quick_run(ram_ret, R, DRAW, BODY_AT)
         at = BODY_AT
         for pc, end in stops[1:]:
@@ -699,6 +722,8 @@ def negatives(y):
     n3 = b'\0\0\0'
     return (('nothing is kept of a draw', dict(poke={'neg_draw': n3})),
             ('the figure does not go on show', dict(poke={'neg_show': n3})),
+            ('the copy does not wait for the beam', dict(poke={'neg_beam': n3})),
+            ('new patterns into the pair on show', dict(poke={'neg_group': b'\0\0'})),
             ('the paint goes to the screen', dict(poke={'neg_paint': b'\x21\x00\x58'})),
             ('the collision read lacks the paint', dict(poke={'neg_coll': b'\0'})),
             ('the knight\'s restore leaves the copy', dict(poke={'neg_knight': n3})),
@@ -733,8 +758,8 @@ def negative_patches(z80):
         poke = dict(k.get('poke', {}))
         if poke.get(cw.ISR_AT) == 'isr':
             poke = {cw.ISR_AT: b'\xc3' + y['isr'].to_bytes(2, 'little')}
-        if 'ix' in poke:                     # the POP IX behind the show hook's POP IY: POP HL instead
-            at = code.index(b'\xfd\xe1\xdd\xe1', y['neg_show'] - 12) + 2
+        if 'ix' in poke:                     # the POP IX of the hook before the copy (it looks for solid cells with IX): POP HL instead
+            at = code.index(b'\xfd\xe1\xdd\xe1', y['neg_beam']) + 2
             poke = {at: b'\xe1\x00'}
         if 'r' in poke:
             at = code.index(b'\x3e', y['neg_draw'] + 3)

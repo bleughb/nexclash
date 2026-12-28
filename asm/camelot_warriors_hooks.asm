@@ -7,6 +7,8 @@
 ; Entries: free bytes of the 48K ROM (alt ROM image). The rest: a page of RAM at slot 0 with its own stack and its own copy of
 ; the interrupt's part of the ROM (put there by the build).
         DEVICE ZXSPECTRUMNEXT
+STILL   EQU 450                                 ; not-address: turns of the wait after a still figure
+LINES   EQU 312                                 ; not-address: video lines a frame
 PG_HOOK EQU 26                                  ; not-address: 8K page of the hooks, at slot 0
 PG_REC  EQU 27                                  ; not-address: the pictures' table and records, at slot 1
 PG_PAT  EQU 32                                  ; not-address: the first page of patterns, 64 a page, at slot 1
@@ -33,7 +35,7 @@ HOLDX   EQU 96                                  ; not-address: left of this x th
 D_DRAW  EQU 0x70                                ; not-address: R
 D_PIN   EQU 0x00                                ; not-address: R
 D_POUT  EQU 0x69                                ; not-address: R
-D_SHOW  EQU 0x6E                                ; not-address: R
+D_SHOW  EQU 0x60                                ; not-address: R
 D_CIN   EQU 0x00                                ; not-address: R
 D_COUT  EQU 0x69                                ; not-address: R
 D_KN    EQU 0x70                                ; not-address: R
@@ -62,22 +64,21 @@ t_paint: ENTER
         call h_pout
         LEAVE
         ret
+; the draw's copy of the composed box to the screen: the figure's new patterns are made ready before it (in the pair not
+; on show), the copy waits until the beam is off the figure, and the sprites switch right behind it. The game's copy
+; runs with the ROM at 0x0000 as in the original: a write below 0x4000 is lost there, never into the hooks
 t_show: ENTER
+        call h_prep
+        LEAVE
+        call SITE_LOCAL_COPY
+        ENTER
         call h_show
         LEAVE
-        ld iy,0x5C3A                            ; not-address: the ROM's IY, the instruction replaced
         ret
 t_coll: ENTER
         call h_cin
         call SITE_LOCAL_COLLIDE
         call h_cout
-        LEAVE
-        ret
-; the draw's copy to the screen at 28 MHz
-t_copy: ENTER
-        call h_fin
-        call SITE_LOCAL_COPY
-        call h_fout
         LEAVE
         ret
 t_knight: ENTER
@@ -155,12 +156,6 @@ isr:    push af
 
 ; the game's own paint, collision read and screen copy run at 28 MHz (they pay for the hooks' time): the speed the
 ; game had is kept, left at 28 on the way out of the first hook and given back by the second
-h_fin:  HOOK
-        call fast
-        UNHOOK D_PIN
-h_fout: HOOK
-        call slow
-        UNHOOK D_POUT
 fast:   ld a,(v_speed)
         ld (v_orig),a
         ld a,3
@@ -716,7 +711,12 @@ panel_cells: ld a,(SITE_LOCAL_VAR_PANEL_ROW)
         djnz .p
         pop hl
         ret
-sprites_off: ld b,128                                ; not-address: sprites
+sprites_off: ld hl,v_last
+        ld b,32
+.l:     ld (hl),0
+        inc hl
+        djnz .l
+        ld b,128                                ; not-address: sprites
         xor a
 .s:     nextreg 0x34,a
         nextreg 0x38,0
@@ -735,18 +735,53 @@ sprites_off: ld b,128                                ; not-address: sprites
         ret
 
 ; ---- the draw's end: the figure goes on show --------------------------------------------------------------
+h_prep: HOOK
+        call prep
+!neg_beam: call beam_off
+        call fast
+        UNHOOK D_PIN
 h_show: HOOK
-!neg_show: call show
+        call slow
+!neg_show: call commit
+        call still_time
         UNHOOK D_SHOW
-show:   ld a,(v_slot)
+; a figure that did not move cost the hooks next to nothing, the game's copy at 28 MHz less than at its own clock:
+; about half a millisecond back, so that a room of still pictures does not run ahead of the original
+still_time: ld a,(v_act)
+        cp 2
+        ret nz
+        ld a,(v_move)
+        or a
+        ret nz
+        ld bc,STILL
+.d:     dec bc
+        ld a,b
+        or c
+        jr nz,.d
+        ret
+commit: ld a,(v_act)
+        dec a
+        jp z,sh_hide
+        dec a
+        jp z,attrs
+        ret
+prep:   xor a
+        ld (v_act),a
+        ld (v_move),a
+        ld a,(v_slot)
         cp NOSLOT
         ret z
+        ld a,1
+        ld (v_act),a                            ; hide, unless the figure is one to show
         ld a,(v_known)
         or a
-        jp z,sh_hide
+        jp z,forget_last
         ld a,(v_title)
         or a
-        jp nz,sh_hide
+        jp nz,forget_last
+        ld a,2
+        ld (v_act),a
+        call moved                              ; v_move: not the figure, place and lines it showed last
         call solid                              ; v_cut: cut by lines or by solid cells
         ld a,(v_slot)
         ld e,a
@@ -770,7 +805,7 @@ show:   ld a,(v_slot)
         jr z,.same
 .up:    ld hl,(v_gp)
         ld a,(hl)
-        xor 1
+!neg_group: xor 1
         ld (hl),a
         call upload
         ld hl,(v_pats)
@@ -783,7 +818,7 @@ show:   ld a,(v_slot)
         ld (hl),e
         inc hl
         ld (hl),d
-.same:  jp attrs
+.same:  ret
 sh_hide: ld a,(v_slot)
         ld e,a
         ld d,0
@@ -804,6 +839,110 @@ sh_hide: ld a,(v_slot)
         nextreg 0x38,0
         inc a
         djnz .h
+        ret
+
+; this slot's figure against the one it showed last: place, lines, picture -> v_move
+moved:  ld a,(v_slot)
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,v_last
+        add hl,de                               ; eight bytes a slot: x, y, lines, patterns
+        ld de,v_x
+        ld a,(de)
+        call .one
+        ld a,(v_y)
+        call .one
+        ld a,(v_lines)
+        call .one
+        ld a,(v_pats)
+        call .one
+        ld a,(v_pats+1)
+.one:   cp (hl)
+        jr z,.n
+        ld (hl),a
+        push af
+        ld a,1
+        ld (v_move),a
+        pop af
+.n:     inc hl
+        ret
+forget_last: ld a,(v_slot)
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,v_last+2
+        add hl,de
+        ld (hl),0                               ; no figure shows no lines
+        ret
+
+; wait while the beam is from 16 lines above a moving figure to 8 below it: its new dots and its sprites go on show
+; together, unseen. A line counter that stands still ends the wait by the count.
+beam_off: ld a,(v_act)
+        cp 2
+        ret nz
+        ld a,(v_move)
+        or a
+        ret z
+        ld a,(v_rec+1)
+        add a,24                                ; not-address: the 16 above and 8 below
+        ld l,a
+        ld h,0
+        ld (v_span),hl
+        ld a,(v_y)
+        ld e,a
+        ld d,0                                  ; DE = the figure's top line
+        ld hl,16                                ; not-address: lines above
+        and a
+        sbc hl,de                               ; how far the wait starts above line 0, or -(its first line)
+        jr nc,.k
+        ld de,LINES
+        add hl,de
+.k:     ld (v_top),hl                           ; added to a line: its place in the wait's lines
+        ld ix,0
+.w:     inc ix
+        ld a,ixh
+        cp 8                                    ; not-address: turns, far over a frame's lines
+        ret nc
+        call vline                              ; HL = the line
+        ld de,(v_top)
+        add hl,de
+        ld de,LINES
+        and a
+        sbc hl,de
+        jr nc,.m
+        add hl,de
+.m:     ld de,(v_span)
+        and a
+        sbc hl,de
+        jr c,.w
+        jr z,.w
+        ret
+; HL = the video line now, the high bit read twice
+vline:  ld bc,0x243B                          ; not-address: the NextReg select port
+.r:     ld a,0x1E                               ; not-address: the line's high bit
+        out (c),a
+        inc b
+        in h,(c)
+        dec b
+        ld a,0x1F                               ; not-address: the line's low byte
+        out (c),a
+        inc b
+        in l,(c)
+        dec b
+        ld a,0x1E                               ; not-address: the high bit again
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        cp h
+        jr nz,.r
+        and 1
+        ld h,a
         ret
 
 ; the box's cells that hide a figure: ink and paper alike in what the original shows there
@@ -1090,6 +1229,15 @@ cut_up: ld hl,(v_pats)
         ld hl,v_sol
         add hl,de
         ex de,hl                                ; DE = the row of marks
+        ld h,d
+        ld l,e
+        xor a
+        ld b,SOLW
+.any:   or (hl)
+        inc hl
+        djnz .any
+        or a
+        jr z,.kept                              ; no solid cell in this row: the line as it is
         ld a,(v_px)
         ld c,a                                  ; C = the pixel's x from the box's first cell
         ld b,8                                  ; not-address: bytes a line
@@ -1107,6 +1255,9 @@ cut_up: ld hl,(v_pats)
 .m:     inc c
         inc ix
         djnz .b
+        jr .n
+.kept:  ld bc,8                                 ; not-address: bytes a line
+        add ix,bc
         jr .n
 .zero:  ld b,8
 .z:     ld (ix+0),0
@@ -1239,6 +1390,11 @@ attrs:  ld a,(v_slot)
 v_sp:   dw 0
 v_r:    ds 4
 v_speed: db 0
+v_act:  db 0
+v_move: db 0
+v_top:  dw 0
+v_span: dw 0
+v_last: ds 32
 v_orig: db 0
 v_title: db 1                                   ; the start file stands on the title page
 v_slot: db NOSLOT
