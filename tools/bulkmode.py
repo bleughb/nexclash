@@ -4086,8 +4086,8 @@ def emu_needed(pace, source, kind=False):
     if source != 'simulator' or pace is None or pace < PACE_MIN or pace >= PACE_MIN * SIM_FAR and not kind:
         return None
     if kind:
-        return ('pace %.4f is the simulator\'s alone, and it reads this build too kindly (no HALT in its pass, hooks at 28 MHz give the '
-                'time back): the emulator meter has to measure it%s' % (pace, ': ' + emu_missing() if emu_missing() else ''))
+        return ('pace %.4f is the simulator\'s alone, and it can read this build too kindly (no HALT in its pass, hooks that wait at 28 MHz, which give '
+                'time back by waiting): the emulator meter has to measure it%s' % (pace, ': ' + emu_missing() if emu_missing() else ''))
     return 'pace %.4f is the simulator\'s alone, too near the %.2f minimum for its model (%d %% off on one build): the emulator meter has to measure it%s' % (
         pace, PACE_MIN, round(100 * (SIM_FAR - 1)), ': ' + emu_missing() if emu_missing() else '')
 

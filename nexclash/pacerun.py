@@ -56,6 +56,9 @@ OPPOSED = (('K:LEFT', 'K:RIGHT'), ('K:UP', 'K:DOWN'), ('O', 'P'), ('Q', 'A'), ('
 LIVES = re.compile(r'\b(GAME OVER|LIVES|LIFE|VIDAS?|VIES|LEBEN|VITE)\b', re.I)
 
 
+POLLS = 8                    # raster-line reads by a hook at 28 MHz a pass, more than these: the build waits there (hlib_pace)
+
+
 class Refused(ValueError):
     pass
 
@@ -248,7 +251,7 @@ class Ports:
 
     def __init__(self, inner, keys, clock, st=None, mem=None, on_key=None):
         self.inner, self.st, self.clock, self.mem, self.on_key = inner, st, clock, mem, on_key
-        self.dma = 0
+        self.dma = self.polls = 0
         self.hold(keys)
 
     def hold(self, keys):
@@ -264,6 +267,8 @@ class Ports:
                     v &= ~bits & 0xFF
             return v
         if self.st is not None and port == 0x253B and self.st.get('sel') in (0x1E, 0x1F):
+            if regs is not None and regs[24] < 0x4000 and self.st.get('nr', {}).get(7, 0) & 3 == 3:      # hook code asking for the line at 28 MHz
+                self.polls += 1
             line = (self.clock() // LINE_T + INT_LINE) % 312      # the clock counts from the interrupt
             return (line >> 8) & 1 if self.st['sel'] == 0x1E else line & 0xFF
         if port & 0xFF == 0x1F:
@@ -540,6 +545,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 note_pages(st, at, before, mmu)
             if frame == warm and warm:
                 counts.clear(); hooks.clear(); busy = idle = reads28 = 0
+                ports.polls = 0
                 if times is not None:
                     times.clear()
                 warm = 0
@@ -607,7 +613,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     why = dma.not_modelled(st, ports.dma)
     d = st.get('zxndma') if st is not None else None
     return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': (ports.dma or 1) if why else 0, 'dma_why': why,
-            'dma_run': (d.jobs, d.bytes, d.t) if d is not None and d.jobs else None, 'frames': frames, 'reads28': reads28, 'trap': trap}
+            'dma_run': (d.jobs, d.bytes, d.t) if d is not None and d.jobs else None, 'frames': frames, 'reads28': reads28, 'trap': trap,
+            'polls': ports.polls}
 
 
 def first_use(sim, addrs, frames, keys=(), phase=0):
@@ -773,10 +780,16 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     if share > BURST:
         loops = len(to[p]) * (1 - share)
         res['burst'] = share, steadier(original_sim(z80, contended=waits)[0], frames, sched, phase, lead, loops, set(cands))
-    # no HALT in the original's pass and hooks at 28 MHz: time saved is given back by waits, and this model reads that too kindly
+    # no HALT in the original's pass and a build that waits at 28 MHz to give the time back: this model reads that too kindly
     o, c = res['runs'][0]['orig'], res['runs'][0]['conv']
-    res['free28'] = o['idle'] * 50 < o['busy'] + o['idle'] and any(by[3] for _, _, by in c['hooks'].values())
+    res['free28'] = free_waits(o, c, p)
     return res
+
+
+def free_waits(orig, conv, p):
+    """A free-running game (no HALT time in the original) whose build polls the raster line from a hook at 28 MHz, more than
+    POLLS times a pass: time given back by waiting. Counted delay loops are not seen."""
+    return orig['idle'] * 50 < orig['busy'] + orig['idle'] and conv.get('polls', 0) > POLLS * max(1, conv['counts'].get(p, 0))
 
 
 def own_loops(mem, sites, ran, at=None):
@@ -1163,8 +1176,8 @@ def lines(res):
     if res.get('burst'):
         out.append('  ' + burst_words(p, *res['burst']))
     if res.get('free28'):
-        out.append('  the pass has no HALT and hooks run at 28 MHz: time they give back is read too kindly here (seen: 1.00 in this '
-                   'model, 0.91 on the emulator): the emulator meter\'s figure judges this build')
+        out.append('  the pass has no HALT and the build waits at 28 MHz: this model can read such a build too kindly (seen: 1.00 in this '
+                   'model, 0.91 on the emulator): the emulator meter\'s figure judges it')
     worst = best = None
     for r in res['runs']:
         for who, side in (('the original', r['orig']), ('the build', r['conv'])):
@@ -1661,6 +1674,14 @@ def _meter_check():
                             'runs': [{'keys': [], 'orig': side, 'conv': side, 'slowest': (0.5, 101, 111, 0)}]})[0])
     if not all(w in said for w in ('115 frames later', 'comes in bursts', '0x8000', 'too kindly', 'slowest stretch: passes 101-111')):
         bad.append('pacerun: the report does not say what the run found: %s' % said)
+    free = {'idle': 0, 'busy': 800}
+    got = [free_waits(free, {'polls': 900, 'counts': {1: 100}}, 1), free_waits(free, {'polls': 100, 'counts': {1: 100}}, 1),
+           free_waits({'idle': 400, 'busy': 800}, {'polls': 900, 'counts': {1: 100}}, 1)]
+    mem = [0] * 65536
+    mem[0x2000:0x2008] = [0x01, 0x3B, 0x25, 0xED, 0x78, 0x18, 0xFC, 0]           # a hook polling the line
+    polled = run(Simulator(mem, {'PC': 0x2000, 'SP': 0xFF00}, {'iff': 0}), 2, st={'nr': {7: 3}, 'mmu': [20, 21, 10, 11, 4, 5, 0, 1], 'sel': 0x1F})['polls']
+    if got != [True, False, False] or polled < 100:
+        bad.append('pacerun: a free-running build that waits at 28 MHz: %r, %d polls' % (got, polled))
     if 'life was lost' not in life_note((300, 'LIVES 2')) or not LIVES.search('VIDAS: 2') or LIVES.search('ALIVE'):
         bad.append('pacerun: the lives page words')
     return bad
