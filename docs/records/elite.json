@@ -88,11 +88,11 @@
  "outputs": {
   "plain": {
    "file": "elite.nex",
-   "md5": "e611573d6c45159be56936fc09dfd84d"
+   "md5": "6579c36e3c6e0f670c1eb053902b6f0f"
   },
   "sprites": {
    "file": "elite_sprites.nex",
-   "md5": "93c35409631f7682e8e505dcd0284139"
+   "md5": "22b5168c47e10ad6eff1fb12cc35ae0b"
   }
  },
  "repro": [],
@@ -310,6 +310,12 @@
     "evidence": {
      "reason": "no whole-recording replay on record"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "22b5168c47e10ad6eff1fb12cc35ae0b",
+    "note": "sprite see-through index (NextReg 0x4B = 0xE3) written at start"
    }
   ]
  }
