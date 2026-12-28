@@ -619,6 +619,14 @@ setup:
         nextreg 0x54,27
         call load_page
         nextreg 0x54,4
+        nextreg 0x43,0          ; the screen's first palette, all 32 entries: a Next leaves paper of bright black (entry 24)
+        nextreg 0x40,0          ; in a see-through colour of its own, so the fallback colour (magenta) showed there
+        ld hl,ula
+        ld b,32
+.ula:   ld a,(hl)
+        inc hl
+        nextreg 0x41,a
+        djnz .ula
         nextreg 0x43,0x20
         nextreg 0x40,0
         ld hl,palette
@@ -646,6 +654,9 @@ load_page:
         dec d
         jr nz,.page
         ret
+ula:    DUP 2                   ; inks and bright inks, then papers and bright papers: the Next's own values
+        DB 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF   ; not-address: colours
+        EDUP
 palette:
         SAVEBIN "setup.bin",setup,$-setup
 
