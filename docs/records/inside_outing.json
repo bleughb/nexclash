@@ -187,14 +187,7 @@
   },
   "date": "2026-12-28",
   "accepted": "inside_outing",
-  "via": "registered",
-  "visible_colour": {
-   "method": "the bare room with Layer 2 over it against the original's screen, dot for dot",
-   "checked": 739981,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "every dot of every figure drawn is compared with its kind's own entry"
-  }
+  "via": "registered"
  },
  "verified": {
   "deps": {
