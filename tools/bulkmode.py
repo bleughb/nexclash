@@ -2622,7 +2622,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     if pace is None and (pace_why or '').startswith(DRIFTED):         # a maintainer has decided it before the look (drift_open)
         lines.append('LOOK NOTE: pace %s' % pace_why)
     elif pace is None:
-        items['a'].append('pace not measured: neither the simulator (48K, no DMA) nor the emulator meter gave a ratio (%s), so it '
+        items['a'].append('pace not measured: neither the simulator (48K, DMA only as nexclash/dma.py runs it) nor the emulator meter gave a ratio (%s), so it '
                           'cannot be held to %.2f' % (pace_why or 'FOLDER/pace', want))
     bad = [t for k, _ in LOOK_ITEMS for t in items[k]]
     nc = not_comparable(shots)
@@ -2773,7 +2773,7 @@ class SpriteTap:
         self.pal9, self.half = [((i << 1) | (1 if i & 3 else 0)) for i in range(256)], None
         self.trans, self.pal_n, self._images = 0xE3, 0, {}      # pal_n: counts the palette's changes (image())
         self.clip, self.clipi = [0, 255, 0, 191], 0
-        self.sent, self.dma, self.unsent = set(), False, []    # pattern halves (128 bytes) written; a DMA port written; shown()
+        self.sent, self.dma_writes, self.unsent = set(), 0, []  # pattern halves (128 bytes) written; DMA port writes; shown()
         self.cop, self.cop_at, self.cop_mode = bytearray(2048), 0, 0
 
     def read_port(self, regs, port):
@@ -2863,9 +2863,15 @@ class SpriteTap:
             self.sent.add((self.ptr & 0x3FFF) >> 7)
             self.ptr += 1
         elif port & 0xFF in (0x6B, 0x0B):
-            self.dma = True                                 # a transfer the simulator does not run: patterns may come that way
+            self.dma_writes += 1        # the transfer itself runs below, in the Next model, and comes back here as port writes
         if self.inner is not None:
             return self.inner.write_port(regs, port, value, *x)
+
+    @property
+    def dma(self):
+        """The build used the DMA in a way the simulator does not run (nexclash/dma.py): patterns may come that way."""
+        from nexclash import dma
+        return dma.not_modelled(self.st, self.dma_writes) is not None
 
     @staticmethod
     def scale(a):
@@ -3033,7 +3039,7 @@ class Layer2Tap:
 
 class SpriteLayer(Layer):
     """A moment's sprite pixels (a copy of the tap's Layer, with all it knows: .under, .who, .box, .clip), with the sprites on show whose pattern was never sent (SpriteTap.unsent), and whether the build
-    starts a DMA the simulator does not run (it may send them)."""
+    uses the DMA in a way the simulator does not run (it may send them)."""
     unsent, dma = (), False
 
 
@@ -3048,7 +3054,7 @@ def unsent_patterns(shots):
             what = 'frame %d%s: %d sprite(s) on show whose pattern was never sent (first: sprite %d at (%d, %d))' % (
                 (s['frame'], _at(s), len(got)) + got[0])
             if lay.dma:
-                unsure = unsure or what + '; the build starts a DMA, which the simulator does not run'
+                unsure = unsure or what + '; the build uses the DMA in a way the simulator does not run'
             else:
                 c.append(what)
     return c, unsure
@@ -3509,7 +3515,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
     return out
 
 
-# --- pace in the emulator: whenever it is configured; the only figure for 128K snapshots and a build that starts the DMA --
+# --- pace in the emulator: whenever it is configured; the only figure for 128K snapshots and a build whose DMA is not modelled --
 EMU_JSON = os.path.join('pace', 'emulator.json')
 
 

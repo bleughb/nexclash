@@ -9,6 +9,18 @@ The owner reports transfer rates exceeding 8 MB/s on the new code; transfer size
 timing mode, board/core revision and inclusion of setup have not yet been supplied. It is an
 observation, not a guaranteed rate or a per-hook cost. Do not substitute it into a benchmark.
 
+## The toolkit's simulator and the zxnDMA
+
+The pace run, the look's sprite tap and the divergence check run ordinary zxnDMA transfers (`nexclash/dma.py` SimDMA,
+checked by `python -m nexclash.dma_simcheck`): the whole block at ENABLE, memory through the MMU (Layer 2 write-over
+too), ports through the same taps as an OUT, the CPU held for bytes x (read cycle + write cycle) T at the CPU speed:
+3 + 3 after `$C3`, else the timing bytes; at 28 MHz a memory read takes 3 at least (2 + 2 gives 5 a byte, TECHNIQUES 1.0;
+nxsuite D02 below). 128 bytes of a sprite pattern at reset timing: 768 T, about 1,100 T with the 17-byte program's OTIR.
+Not modelled, and then the run counts as unmeasured: the extended (DDMA) commands, auto-restart, a prescaler's time,
+reads of the DMA port, WR3, DMA interrupts. Not modelled at all: an interrupt lost under a transfer (it is taken after
+it; lesson dma-copy-loses-interrupt), contention, bus arbitration, other emulators' own timing (lesson
+jnext-dma-cycle-length).
+
 ## New-game decision (stage 1 and again before delivery)
 
 1. Measure the existing and proposed hook at the actual call frequency, including worst frame,
