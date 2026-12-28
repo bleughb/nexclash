@@ -1,7 +1,7 @@
 # saboteur_ii (48K, ninja infiltrates base, scrolling rooms, fights guards)
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: saboteur_ii.z80 (md5 3df891060b330a52be8e79970e31206d), saboteur_ii.rzx (md5 2622bf0cb450a81911b5805f04b1f822, 95,723 frames, a whole mission to the escape), aim.rzx (machine).
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: saboteur_ii.z80, saboteur_ii.rzx (95,723 frames).
 
 Techniques: none (A1: no eligible card; the renderer leaves the figure layers out)
 
@@ -141,3 +141,4 @@ pixels) placed on the cell grid, never at pixel positions.
 - 2026-12-27 rebuilt on the current rules: ready-made paintable pictures, glider and motorbike as sprites, outline as data, interrupts kept, time given back; 20 planted faults.
 - 2026-12-28 two guards in one map drawn whole, time counted from the maps, R and the left-out loops' operands as in the original; whole recording clean; 24 planted faults; start keys corrected (a key after the briefing).
 - 2026-12-28 glider as the original in every room (yellow, no fill, no outline, gaps see-through); outline and inside of covered parts off; 26 planted faults. Sprites 18e99bf23b1206b18d4d02b3f6bcc34e, plain 17328885b014a92c03b1f9d06b99fbb8; emulator pace 1.0056.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
