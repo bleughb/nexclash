@@ -70,6 +70,8 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 - Pace keys: P
 - Pace pass: 0xA8CB
 - Pace loop: none: the play loop waits for nothing, so what the code costs is the speed; the HALT at 0x9130 (loop 0x9118) is no wait with hook work
+- Pace loop: 0x84CC: not measured: looppace sees no wait with hook work in 60,000 frames; the hook behind the HALT stands in for one of the site's six delays and takes that delay's time
+- Pace loop: 0x847D: not measured: the same; the dissolve runs once when a view is made anew, and its hook's time stands in the account of the next line
 - Pace: hooks and their waits take 0.9972 of the replaced code's time (whole recording, simulator); time won by the fast loops pays for making the pictures, the rest is waited out at a pass. R is read at 0x914E and 0xB2F0 and kept, so no constant is needed for measuring.
 - Blitter evaluation: not used: making the patterns, not moving them, takes the time; 4 patterns a figure, two halves of 60 patterns, at most 66 sprites in the first 9,000 frames (docs/DDMA.md).
 
