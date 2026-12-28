@@ -28,7 +28,7 @@
   "tail": "tail at 0x6751 (128 bytes no instruction read or wrote over the recording)",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/chuckie_egg_2.json)",
  "routines": [
   {
    "routine": 32867,
