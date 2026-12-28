@@ -25,6 +25,11 @@
   {
    "n": 1,
    "stage": "B2",
+   "stop": "reach, JNext: not run"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
    "stop": "reach, simulator, original"
   },
   {
