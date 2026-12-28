@@ -49,15 +49,15 @@
   {
    "name": "local.message.call",
    "addr": "0xCEEA",
-   "bytes": "cdceac",
-   "mask": "ffffff",
+   "bytes": "cdceaccd0ee4",
+   "mask": "ffffffffffff",
    "note": "CALL of the print of a one-line message. Patched: CALL to the hook"
   },
   {
    "name": "local.end.call",
    "addr": "0xCF10",
-   "bytes": "cd08b4",
-   "mask": "ffffff",
+   "bytes": "cd08b4cd36b6",
+   "mask": "ffffffffffff",
    "note": "CALL of the print of the full-window text. Patched: CALL to the hook"
   },
   {

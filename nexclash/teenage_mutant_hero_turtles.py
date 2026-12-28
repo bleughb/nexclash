@@ -69,7 +69,8 @@ def load_profile():
 
 
 def is_teenage_mutant_hero_turtles(snap):
-    return T.accepts(snap)
+    from .detectors import is_teenage_mutant_hero_turtles as found
+    return found(snap)
 
 
 def rgb(c, bright):
@@ -267,6 +268,31 @@ def turtle_colours(get):
     return [paper_of(get(TURTLE_TABLE + 2 * i)) for i in range(4)]
 
 
+def put_tail(p, snap):
+    """No span of the game's memory is proven free (the stack and the bytes under it are used), so the start-up tail stands in
+    the printer buffer for the start alone: the bytes it covers are kept in the alt ROM and put back before the game's first
+    instruction (card patch.tail-restore)."""
+    p.tail_addr = tailplace.FALLBACK
+    enginekit.restore_tail(p, snap)
+    backup = p.slot1[1] + 20
+    p.tail_place = {'mode': 'restore', 'tail': p.tail_addr, 'length': p.tail_restore_bytes, 'restore': (backup, p.altrom[1]),
+                    'why': 'no game memory proven free: temporary in the printer buffer, put back from the alt ROM'}
+    return p.tail_place
+
+
+class Plain(tailplace.PlainAltrom):
+    """The plain build: Sinclair's ROM as its alt ROM, the same tail"""
+
+    def __init__(self):
+        tailplace.PlainAltrom.__init__(self, keep_printer_buffer=True)
+
+    def apply(self, snap):
+        self.page = bytes(__import__('nexclash.build', fromlist=['rom48']).rom48()[PAGE:RAM])
+        self.altrom = (self.ORG, self.ORG + 20)
+        put_tail(self, snap)
+        self.extra_banks = {self.PAGE // 2: self.page + bytes(PAGE)}
+
+
 class Patch:
     name = 'Teenage Mutant Hero Turtles figures -> hardware sprites (ready-made pictures over the scenery)'
     uses_printer_buffer = False
@@ -299,6 +325,7 @@ class Patch:
         self.sites = [(a, T.expected(n)[:size], (bytes([op]) + y[ENTRIES[a]].to_bytes(2, 'little')).ljust(size, b'\0'))
                       for a, n, size, op in sites if a not in unhook]
         self.extra_banks, self.art = {}, None
+        self.blank = self.page, self.altrom             # restore_tail adds to them
 
     def set_art(self, ram):
         y = self.syms
@@ -341,13 +368,14 @@ class Patch:
             raise ValueError('not the Teenage Mutant Hero Turtles dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
         self.set_art(ram)
         self.ram = bytes(ram)
+        self.page, self.altrom = self.blank
         for a, old, new in self.sites:
             if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
                 raise ValueError('unexpected code at %04X' % a)
             ram[a - RAM:a - RAM + len(new)] = new
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:RAM]), bytes(ram[RAM:2 * RAM]), bytes(ram[2 * RAM:])
         self.extra_banks = {}
-        self.info = tailplace.place(self, snap, keep_printer_buffer=True)
+        self.info = put_tail(self, snap)
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(PAGE)}
         for p in range(HOOK_PAGE, PAT_PAGE + 2 * PAT_BANKS, 2):
             self.extra_banks[p // 2] = self.pages[p] + self.pages.get(p + 1, bytes(PAGE))
@@ -388,7 +416,8 @@ def _build_of(nex, cmap=None, outline=True):
     from .recolour import banks
     have = banks(nex)
     ram, p = bytearray(have[5] + have[2] + have[0]), Patch(cmap=cmap, outline=outline)
-    if have.get(ALT_PAGE // 2, b'')[:PAGE] != p.page or HOOK_PAGE // 2 not in have:
+    mine = p.slot1[1] - PAGE                          # the stubs; behind them the start-up's own bytes
+    if have.get(ALT_PAGE // 2, b'')[:mine] != p.page[:mine] or HOOK_PAGE // 2 not in have:
         raise ValueError('not a Teenage Mutant Hero Turtles sprite build of this version')
     for a, old, new in p.sites:
         ram[a - RAM:a - RAM + len(new[:len(old)])] = old
@@ -414,7 +443,7 @@ def build(z80, out, name, say=print):
     import copy
     from . import z80tonex as zt
     good, cmap, patch, kept = True, colour_map(), None, None
-    for label, tail, patch in (('Plain', '', tailplace.PlainAltrom(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(cmap=cmap)),
+    for label, tail, patch in (('Plain', '', Plain()), ('Sprites', '_sprites', Patch(cmap=cmap)),
                                ('No outlines', '_nooutline', Patch(cmap=cmap, outline=False))):
         patch.sinclair_rom = True
         path = os.path.join(out, name + tail + '.nex')
@@ -432,6 +461,7 @@ def build(z80, out, name, say=print):
 # ---- the verifier ------------------------------------------------------------------------------------------------------------
 
 FAST = 6.75                     # 28 MHz over 3.5 with the memory's waits
+CMP = hooklib.CMP
 STACK_MAX = 48                  # not-address: bytes below the game's SP nothing lives in
 FRAME_T = 69888                 # not-address: a 48K frame
 # what only the figure drawing writes and nothing reads: the view buffer, its colour cells, the drawers' own operands, the two green cells
@@ -440,7 +470,7 @@ SCRATCH = ((COLS, 0x1200), (hwaddr.PRINTER_BUFFER + 32, 32), (DRAWN + 1, 2), (PL
 
 
 class Next(hooklib.NextModel):
-    """hooklib's Next with slots 0 and 1, the sprites' palette and the pattern port by DMA."""
+    """hooklib's Next with slots 0 and 1, the sprites' palette and the pattern port through the DMA."""
 
     def __init__(self, sim, patch, rom, **k):
         self.lib, self.rom = patch.pages, rom
@@ -622,11 +652,7 @@ class Checker:
         c['stack, most bytes'] = max(c['stack, most bytes'], self.depth)
         if self.depth > STACK_MAX:
             self.fail('too much stack', (name, self.depth))
-        same = [12]                             # SP
-        if pc not in (PLAIN, MIRROR, STREET):
-            same += [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]     # the hooks that are only added keep every register
-            if pc in (CLEAR,):
-                same = [12, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        same = [12] if pc in (PLAIN, MIRROR, STREET) else CMP       # a drawer's registers are dead: SP; the added hooks keep every one
         d = [(i, ro[i], r[i]) for i in same if ro[i] != r[i]]
         if d:
             self.fail('registers differ', (name, d))
@@ -932,6 +958,15 @@ def unit_tests(patch, states=(), enough=None):
     return c
 
 
+def overflow(patch):
+    """Two passes of fourteen pictures each, more patterns than there are places, one after the other -> the counter"""
+    chk = Checker(patch)
+    big = sorted(range(BIG), key=lambda n: -len(patch.art.at[name_of(n)][1]))[:28]      # those of the most sprites
+    for i in range(4):
+        scene(chk, patch.ram, 1, 0, [(PLAIN, big[(i % 2) * 14 + j], j * 2, (j * 17) % 140) for j in range(14)])
+    return chk.result()[0]
+
+
 def plants():
     """{name: (poke, unhook)} of broken builds, one for every hook"""
     return {'no plain figures': ({}, (PLAIN,)), 'no mirrored figures': ({}, (MIRROR,)), 'street turtle left': ({}, (STREET,)),
@@ -948,5 +983,65 @@ def negative(snap_ram, name, enough=1, run=None):
     p = Patch(poke=poke, unhook=unhook)
     p.set_art(snap_ram[:])
     p.ram = bytes(snap_ram)
+    if name == 'a shown pattern taken':         # more pictures in two passes than the memory holds: the right build leaves sprites out
+        return overflow(p)['upload into a shown pattern!']              # for want of a place, and never writes into one on show
     c = unit_tests(p, enough=enough) if run is None else run(p)
     return sum(v for k, v in c.items() if k.endswith('!'))
+
+
+# ---- auto ------------------------------------------------------------------------------------------------------------------
+
+VIS_METHOD = 'every sprite against the pattern of the picture the game drew, and every sprite dot against the original drawing, each pass'
+
+
+def auto(a, z80, name, out, say):
+    import copy
+    from . import z80tonex as zt
+    say('Game      : %s' % name)
+    say('Engine    : %s (every figure as ready-made sprites over the scenery)' % GAME)
+    ok, patch = build(z80, out, name, say)
+    say('Pictures  : %d in %d patterns' % (PICS, len(patch.art.patterns)))
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex'}, f, indent=1)
+    for i, r in enumerate(list(a.rzx or [])):
+        c, ex = verify(patch, r, stop=getattr(a, 'quick', None))
+        chk = verify.last
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['figures'] or not c['copies to the screen']:
+            fails['nothing checked'] = 1
+        text = spritecheck.report(runchecks.RUN, chk.seen, declared='')
+        if chk.seen.without or not chk.seen.figures:
+            fails['figures without a sprite'] = chk.seen.without
+        looks = lookcheck.own(runchecks.RUN, chk.own)
+        if chk.own.wrong or not chk.own.figures:
+            fails['a figure is not drawn as the original draws it'] = 1
+        u = unit_tests(patch)
+        fails.update({k: v for k, v in u.items() if k.endswith('!')})
+        say('Unit      : %d figures, all pictures, four turtles, levels seen and unseen, edges -> %s' % (
+            u['figures'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
+        say('Verify    : %s  %d frames; %d plain, %d mirrored, %d street turtles, %d passes; most sprites %d; %s -> %s' % (
+            os.path.basename(str(r)), c['frames'], c['plain figures'], c['mirrored figures'], c['street turtles'],
+            c['copies to the screen'], c['most sprites'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('            pace (1000 = the original): all %d, worst third %d per mille; drawer T original %d, build %d' % (
+            c['pace per mille, all'], c['pace per mille, worst third'], c['T original'], c['T build']))
+        say('            ' + looks)
+        for k, v in list(ex.items()) + list(UNIT_EX.items()):
+            say('            %s: %s' % (k, str(v)[:220]))
+        if not i:
+            snap = zt.load_snapshot(z80)
+            ram = bytes(snap.banks[5] + snap.banks[2] + snap.banks[0])
+            outcomes = {}
+            for n in plants():
+                outcomes[n] = bool(negative(bytearray(ram), n, enough=3))
+                say('Negative  : %s -> %s' % (n, 'caught' if outcomes[n] else 'MISSED'))
+            runchecks.negatives(runchecks.RUN, outcomes)
+            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
+            ok = ok and all(outcomes.values())
+            checked = c['sprite dots compared'] // 64
+            vis = (checked, 0, checked)
+            ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis).get('status') != 'fail' and ok
+        ok = ok and not fails
+    if not a.rzx:
+        say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

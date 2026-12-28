@@ -1,0 +1,100 @@
+# Teenage Mutant Hero Turtles (48K, side view and top-down action, figures over a view buffer)
+
+Techniques: patch.tail-restore
+
+## Next session
+Stage: B1 engine built and checked in the simulator, 2026-12-28. Start with: the whole verify (record), looppace, precheck --verify, JNext original beside build, speed test, OverSpec, then the pictures.
+
+## Snapshot and start (0b)
+48K; the recording's start snapshot (title screen), interrupts off for good, stack 0x5C5A/0x5C5C. The recording has 73,514 frames. No range of the game's memory is proven free: the start-up tail stands in the printer buffer and its bytes are put back from the alt ROM before the game starts.
+- Recording proof: the recording's start snapshot holds the game's file (a survey run compared 142 of 158 blocks)
+
+## Suitability and coverage (stage 0)
+Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE00 colours, 26 x 15 cells at dot 40,24): background 0x9769, tiles 0x999B, then the player and the objects, then the copy 0xE16B. Colours clash; every figure's colours are its own 4 x 3 cell block.
+
+- Open call 37458 -> 47795 (0x9252 -> 0xBAB3): colours only, no figure. Disposition: entry: `0x9252 CALL 0xBAB3`
+- Open call 37466 -> 47795 (0x925A -> 0xBAB3): colours only, no figure. Disposition: entry: `0x925A CALL 0xBAB3`
+- Open call 37631 -> 57707 (0x92FF -> 0xE16B): the copy, hooked at its entry. Disposition: entry: `0x92FF CALL 0xE16B`
+- Open call 44164 -> 58382 (0xAC84 -> 0xE40E): a delay, no drawing. Disposition: entry: `0xAC84 CALL 0xE40E`
+- Open call 47930 -> 58382 (0xBB3A -> 0xE40E): a delay, no drawing. Disposition: entry: `0xBB3A CALL 0xE40E`
+- Open call 47940 -> 56398 (0xBB44 -> 0xDC4E): the window clear, hooked at its entry. Disposition: entry: `0xBB44 CALL 0xDC4E`
+- Open call 53014 -> 58382 (0xCF16 -> 0xE40E): a delay, no drawing. Disposition: entry: `0xCF16 CALL 0xE40E`
+- Open call 60324 -> 56398 (0xEBA4 -> 0xDC4E): the window clear, hooked at its entry. Disposition: entry: `0xEBA4 CALL 0xDC4E`
+- Design asks: outlines, colour differs
+- Clean scenery: possible: the figures never enter the buffer (0xE16B copies it as built)
+
+## Observations (basis; scope: this recording)
+- observed: big figures 24 x 32: 0xBB4F plain, 0xBD6C mirrored (L picture 0-63, C column 0-27, B line under 144); 64 pictures, a table of colour block and picture at 0x6078. Small street turtle 8 x 16: 0x95E1 (pose 3-10), at dot 144,80, its two cells turned green.
+- observed: 0x910C writes the chosen turtle's colours (ED5C) into cell 1 of its pictures' blocks; 0xBFBC writes cells 4 and 7 of pictures 55 and 56 by level.
+- observed: dots on attribute-0 cells (pictures 11, 14, 15, 17, 28, 29, 50, 59) take the floor's ink; counted over the recording they stand mostly on yellow ink (59: on bright blue).
+- observed: the floor's paper under the figures: blue on the side-view levels, white on 07, 08, 0B, 0C, bright blue on 0D, 0E, 19, black on 1E and 23.
+- observed: 0xCEEA prints a one-line message over the middle of the window; 0xCF10 prints the end's text over all of it; 0xDC4E clears the window.
+- observed: the game reads ROM bytes only as delay (LDIR of memory onto itself, the beeper) and the font at 0x3D08-0x3ED7; no ROM byte is run. No LD A,R runs in play (the only one, 0x61DB, is in a routine nothing calls).
+- unknown: levels 20 and above 23, the ending, game over (no recording); pictures 12, 18, 36, 57 are never drawn.
+
+## Patch plan (STANDARD 4-5)
+- Routine 0xBB4F: figure drawer. Evidence: 0xBBA2 LD (HL),A
+- Routine 0xBD6C: figure drawer. Evidence: 0xBDC2 LD (HL),A
+- Routine 0x95E1: figure drawer. Evidence: 0x95F6 LD (HL),A
+- Routine 0xE16B: copy. Evidence: 0xE17D LDI
+- Routine 0xDC4E: other. Evidence: 0xDC62 LD (HL),A
+- Draws: the drawers AND the buffer with a mask table and OR the picture in, then write the colour cells; all replaced by sprites.
+- Design: hardware sprites of ready-made pictures over the scenery; patterns cached by picture, least recently used, never one of the current list or on show, sent by DMA; the list goes out in one run at the copy.
+- Chosen: none: own design (no card: one drawer pair, ready-made pictures). Rejected: a copy of the screen.
+- Blitter evaluation: DMA used for pattern uploads (128 bytes a pattern, about 1,100 T at 28 MHz against 2,720 by OTIR); nothing else moves enough to need it.
+- Default 1: met: every figure the game draws is a sprite (all 64 pictures and the street turtle)
+- Default 2: met: walls, floors, text and panels stay on the screen
+- Default 3: met: later figures in front, the game's draw order (player first)
+- Default 4: met: the figure's own colour block per picture, fixed at build time; none read from the screen
+- Default 5: met: sprites off at a window clear and at the end text; the next list replaces the last
+- Player colour: game ink 4, bright 1: the turtle's blocks (0x8E00, cells 0x44) and the chosen turtle's mask band (0x910C).
+- Figure outline: shape: 1 dot up, down, left, right, black, in the patterns; NXC option `No figure outlines` (patterns only). It separates the figures from the blue walls.
+- Figure colours: each picture's own cells (ink, and paper where the cell has one); inside (gaps a drawing closes) the level's floor paper; the 8 dotted pictures' attribute-0 dots one fixed colour (11 green; 14 15 17 white; 28 29 59 yellow; 50 magenta).
+- Figure plotters: 0xBB4F, 0xBD6C, 0x95E1
+- Drawn over figures: the one-line message (lines 72-87: figures there go off until the next copy) and the end text (all off)
+- See-through effect: no: 0xBBA2 writes the figure into the buffer over the scenery, masked by the table 0xB300; nothing shows through it
+- Player figure: frame 1501, 136,72-159,103: picture 5 at column 14, line 72, as the drawer 0xBB4F/0xBD6C is called
+- List emptied at 0x9769 (the level opening copies twice); the list goes on show at 0xE16B
+- Hide: 0xDC4E, 0xCEEA, 0xCF10, and a figure not drawn in a pass
+- Hidden records: none: no figure is hidden by a colour byte; the hurt flicker is a pass without the draw call
+- Sprites: at most 84 at once (14 figures); at most 73 in the unit cases; 128 patterns
+- Effects: none beyond the figures above.
+- New feature: Figures keep their own colours, no colour clash
+- New feature: Figures are solid, with an outline
+- Memory: none of the game's: entries at 0x386E-0x3CFF of the 48K ROM (alt ROM image), code and tables in page 26, patterns in pages 28-33. Slots 0 and 1 are ROM outside the hooks.
+- Routine lines: none
+- Joystick: none: not looked at.
+- Pace start: 92:3; 174:ENTER; 218:O; 222-225:O; 261-264:P; 268-271:P; 277:M; 290:M; 306:M; 313:A; 317:A; 321:A; 341:M
+- Pace keys: O, P, A, M
+- Pace pass: 0x923C
+- Pace: each hook waits the time the drawing took (by column and mirror) less its own; simulator over 6,000 frames: 0.996 of the original, worst third 0.995 (1.00 = the original).
+
+## results
+Builds boot in the simulator; 6,000 frames of the recording and the unit cases show no difference.
+
+## pacing measurement
+0.996 of the original over 6,000 frames, worst third 0.995 (simulator).
+
+## dependency investigation
+The figures are written into the view buffer and its colour cells alone; the next pass builds both again.
+
+## Lessons
+- [local: at engine build; cost not measured; a cache by picture with a protected list: a shown pattern is never written] worked: 325 patterns through 128 places.
+- [local: at engine verify; cost 2 runs; checking colours against the screen's colour cells] failed: the game colours by character row, so that only holds for a figure on an aligned line.
+- [local: at engine unit cases; cost 3 runs; paging patterns at slot 1 under the entry stubs] failed: the stubs stand in slot 1, so the ROM must be back there before the hook returns.
+
+## Friction
+- reuse: [none: the earlier sprite engines gave the shapes used]
+- retries: [none: the lessons above name what had to be done again]
+- environment: [none: no harness or git workaround needed]
+- hand-rolled: [local: at pace and colour design; cost 1 run; a replay listing every draw call with its colour cells]
+- scratch: [none: kept outside the checkout]
+
+## Technique use
+- patch.tail-restore: used: the tail stands in the printer buffer and is put back
+
+## Lesson use
+- lesson.outline-is-paint-not-code: used: margin, three roles, option is pattern bytes
+
+## Stage log
+- 2026-12-28 engine built from the checked design (sprites, ready-made pictures, paintable, outline option).
