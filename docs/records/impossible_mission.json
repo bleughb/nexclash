@@ -208,7 +208,7 @@
    "nexclash/codescan.py": "bc08e40ae8817cec",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
