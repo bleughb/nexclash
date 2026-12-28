@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: the recording's own start state and one person's recording of 118,555 frames.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: anarchy.z80 and its recording.
 
 ## Snapshot and start (0b)
 128K state in 48K mode: PC 0xE787, SP 0xFFF8, IM 2 (I 0xFE, vector 0xFDFD), interrupts off, 7FFD 0x30 (locked: ROM 1, bank 0). The game never reads or runs 0x0000-0x3FFF. Free all through the recording: 0x60E0-0x63FF (the start-up tail stands there), bank0:0xE0F8-0xE39F.
@@ -108,3 +108,4 @@ Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inp
 - 2026-12-27 stage A1 (design checked over the whole recording).
 - 2026-12-27 stage B1 (engine, hooks, verifier, unit cases, planted faults).
 - 2026-12-28 B1 repairs after the whole replay: cut again when a freed cell is a block; verifier keeps the build's state between compared stretches and judges stale cells. The same day: a figure holds a burst's made cell; time counted for a cut lowered.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
