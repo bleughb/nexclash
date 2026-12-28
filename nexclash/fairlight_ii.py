@@ -133,8 +133,10 @@ def rim_dots(ink, mask):
 
 def pattern(ink, mask, w, h, kind, paint=None):
     """Palette entries with a margin of one dot on every side: 0 nothing, body, ink, outline. The game's masks have a light rim of
-    their own outside most of the black line (rim_dots()): those dots are the outline, and only where the figure's edge has no such
-    rim is a dot added beyond it. paint: {(line, byte): [entries]}."""
+    their own outside most of the black line (rim_dots()): those dots are the outline where a black or body dot is right beside them
+    (up, down, left, right); farther out or corner to corner they are entry 255, which shows the room and hides what is behind (an
+    outline is 1 dot by sides, the owner's rule). Only
+    where the figure's edge has no such rim is a dot added beyond it. paint: {(line, byte): [entries]}."""
     ink, mask = dots(ink, w, h), dots(mask, w, h)
     W = 8 * w + 2
     out = [[0] * W for _ in range(h + 2)]
@@ -144,9 +146,15 @@ def pattern(ink, mask, w, h, kind, paint=None):
             if not mask[y][x]:
                 out[y + 1][x + 1] = (((paint or {}).get((y, x // 8)) or [0] * 8)[x % 8]
                                      or ENTRY[kind, 'outline' if (y, x) in rim else PARTS[ink[y][x]]])
+    line = ENTRY[kind, 'outline']
+    solid = lambda y, x: 0 <= y < h + 2 and 0 <= x < W and out[y][x] not in (0, line, 255)
     for y in range(h + 2):
         for x in range(W):
-            if not out[y][x] and any(0 <= b < h + 2 and 0 <= a < W and out[b][a] and out[b][a] != ENTRY[kind, 'outline']
+            if out[y][x] == line and not any(solid(*q) for q in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1))):
+                out[y][x] = 255                       # not-address: a palette entry, transparent
+    for y in range(h + 2):
+        for x in range(W):
+            if not out[y][x] and any(0 <= b < h + 2 and 0 <= a < W and out[b][a] not in (0, ENTRY[kind, 'outline'], 255)
                                      for b, a in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1))):
                 out[y][x] = ENTRY[kind, 'outline']
     return out
@@ -158,7 +166,7 @@ def turned(rows):
 
 def holes(rows, kind):
     """What cannot move only covers what is behind it: entry 255 shows the room."""
-    return [[255 if v and v != ENTRY[kind, 'outline'] else 0 for v in r] for r in rows]        # not-address: a palette entry
+    return [[255 if v and v not in (ENTRY[kind, 'outline'], 255) else 0 for v in r] for r in rows]     # not-address: a palette entry
 
 
 def box(rows):
@@ -802,17 +810,20 @@ class Pair:
             line |= e == v
         # the figure's own rim, from the bytes of its picture as they lie in memory now
         yy, xx = np.ix_(np.arange(y0, y1 + 1) - (191 - own['y']), np.arange(x0, x1) - own['x'])
-        rimmed = np.zeros_like(front)
+        rimmed, far = np.zeros_like(front), np.zeros_like(front)
         if own['kind']:
             size = w * own['h']
             fig, rim_of = rim_model([m[own['pic'] + i] for i in range(2 * size)], w, own['h'])
             inside = (yy >= 0) & (yy < own['h']) & (xx >= 0) & (xx < 8 * w)
             at_ = (np.clip(yy, 0, own['h'] - 1), np.clip(xx, 0, 8 * w - 1))
             rimmed = inside & rim_of[at_]
+            far = rimmed & (inside & ~grown(fig & ~rim_of)[at_])     # no black or body dot beside it: see-through
             want('the picture\'s mask is not the game\'s', ((inside & fig[at_]) != ~mask[1]) & (not own['hidden']))
         if own['moves']:                                    # the line round a thing in front lies over the figure
             over = grown(front) & (part == 3) & np.isin(e, [v for v, rs in near.items() if any(r is not own for r in rs)])
-            want('the figure\'s own dots', mine & ~over & (e != np.where(s, base + 2, np.where(rimmed, base + 3, base + 1))))
+            want('the figure\'s own dots', mine & ~over & ~far & (e != np.where(s, base + 2, np.where(rimmed, base + 3, base + 1))))
+            if not any(r['kind'] == own['kind'] for r in lists['front'] + lists['behind']):
+                want('a rim dot away from the figure is coloured', mine & ~over & far & (e & 0xF0 == base))
         if own['moves'] and not own['hidden']:
             ring = grown(~mask[1]) & mask[1] & ~front
             want('the outline', ring & grown(~mask[1] & ~front & ~rimmed) & ((part != 3) | (e == 0)))
@@ -1134,8 +1145,9 @@ def _cases(patch, states, done, few):
         q = Bench(patch, st)
         q.put(0, ('player', 3), 99 + dx, 100 + dy)
         q.draw(0, 1)
-        if (e != q.pair.b.picture()).any():
-            b.pair.fail('dots stay behind after a long step', (dx, dy, int((e != q.pair.b.picture()).sum())))
+        seen = lambda p: np.where(p == 255, 0, p)           # not-address: both entries show nothing
+        if (seen(e) != seen(q.pair.b.picture())).any():
+            b.pair.fail('dots stay behind after a long step', (dx, dy, int((seen(e) != seen(q.pair.b.picture())).sum())))
         done('long step', b)
     # a row of the room takes the dots away, and only there
     b = Bench(patch, st)

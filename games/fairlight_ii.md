@@ -66,7 +66,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Default 5: met: see Hide and Event.
 - Player colour: game ink 0, bright 0: black lines, hair and boots, as the original; the light inside bright white: the original draws a white man (the room's paper)
 - Player figure: frame 151, 62,124-85,154: the player in the cyan first room
-- Figure outline: mask: 1 pixel, 4 neighbours, the room's main colour (dark white or dark cyan): the owner's words 2026-12-28. "outlines should be the same colour as the main screen". Every kind. The masks' own light rim outside the black line is outline too (`rim_dots`, from the picture's bytes: outside beside it; or corner to corner by such a dot; or 1-2 dots joined to rim, no black between). The rest is body. A dot is added only where there is no rim. NXC option `No figure outlines`; it and `Black and white figures` turn each other off
+- Figure outline: mask: 1 pixel, 4 neighbours, the room's main colour (dark white or dark cyan): the owner's words 2026-12-28. "outlines should be the same colour as the main screen". Every kind. The masks' own light rim outside the black line is outline where black or body is beside it, else see-through (check refuses corner dots; room shows there) (`rim_dots`, from the picture's bytes: outside beside it; or corner to corner by such a dot; or 1-2 dots joined to rim, no black between). The rest is body. NXC option `No figure outlines`; it and `Black and white figures` turn each other off
 - See-through effect: no: masks; 0x701A draws room lines, not figures
 - Attribute squares: none: figures never write colours
 - Figure colours: by type: player bright white: the original's white man
@@ -134,7 +134,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Look moment 2: long grey room: player as above, two blue discs, nothing left behind.
 - Look moment 3: same room, player and discs stepped on; door frames in front of him whole.
 - Look moment 4: same room; same colours, clean floor pattern round every figure. Cyan room: gaps cyan.
-- Not proven: the rest of the recording (41,000 frames); any emulator or board; the first part of the game; a fade to ink = paper in play (never seen, unit case only); a figure of the same kind as the one in front of it keeps old dots there.
+- Not proven: the rest of the recording (41,000 frames); any emulator or board; the first part of the game; a fade to ink = paper (unit case only); a figure of the same kind as the one in front of it keeps old dots there.
 
 ## Engine (as built)
 - Plain build: the alternate ROM page with the paging hooks only; registers, flags and R kept. The start check and the verify fail on a write to port 0x1FFD (planted build caught).
@@ -147,7 +147,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - The lists of things stand in bank 1 at 0xE22C (64 bytes the game never touches). Start-up tail: 0x7AE9-0x7B6F, dead bytes; 0x5B00-0x5BFF is kept.
 
 ## Pacing measurement
-- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for memory waits), first 5,500 frames: all windows and room rows together run at 1.002 of the original's speed. The speed test on an emulator is still to run.
+- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for memory waits), first 5,500 frames: all windows and room rows together run at 1.002 of the original's speed. Emulator speed test still to run.
 
 ## Dependency investigation
 A1: lines 24-175 emptied every round, whole recording: memory equal. The game reads its clean room (0xA100), never the screen.
@@ -160,7 +160,7 @@ A1: lines 24-175 emptied every round, whole recording: memory equal. The game re
 - [local: this game's windows of three dots of margin] failed: copying the windows one for one left coloured rests where a figure moved further than the margin. Cost: one build
 - [local: how this game stores its masks, 0 is the figure] failed: the masks were read the wrong way round at first; the picture sheet with mask colour showed it at once.
 
-- [local: a hook place, the idea is general] worked: hooking behind the game's own clipping code kept its time and R and left one closed formula for the loop. Cost: none
+- [local: a hook place, the idea is general] worked: hooking after the game's own clipping code kept its time and R and left one closed formula for the loop. Cost: none
 - [local: the two mask pages this game makes per window] worked: ready coloured pictures and the front mask page were enough
 - [local: seen only by a count at the end of each pass] failed: old dots stayed where a thing had come in front since, though every window was right: also check at the end of a pass that a figure stands where its dots are. Cost: one build
 - [local: how this game draws its masks' rim] failed: side-touching dots only left corner dots in the body's colour; a flood ate the white coat through line gaps. Two steps plus lone specks, judged on a sheet of every picture, worked. Cost: one repair round
