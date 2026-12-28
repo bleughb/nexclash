@@ -50,7 +50,20 @@
   "minutes": 20,
   "note": "auto: the hooks on their own machine at every plot and clear (registers with R); at every frame end the build's screen plus the sprites' body dots against the original's screen; a sample of the calls compared byte for byte over all RAM; unit cases for every picture at every edge, plain and white; 14 planted faults"
  },
- "outputs": {},
+ "outputs": {
+  "plain": {
+   "file": "halls_of_the_things.nex",
+   "md5": "253b72a1e64aec86698c70c9066958c9"
+  },
+  "sprites": {
+   "file": "halls_of_the_things_sprites.nex",
+   "md5": "1c176b11aa5474ade7baeec787bb2dea"
+  },
+  "nooutline": {
+   "file": "halls_of_the_things_nooutline.nex",
+   "md5": "cd384aa5b9b8d48207b98f21f2ce2336"
+  }
+ },
  "repro": [],
  "status": {
   "title": "Halls of the Things (48K)",
@@ -64,5 +77,30 @@
   "asm2profile:halls_of_the_things"
  ],
  "techniques": [],
- "plain_rom": "sinclair"
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/halls_of_the_things.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "instruction list and the first 3,000 frames of the recording",
+   "result": "the game has no frame wait, so the hook's time is the game's: a few percent more on plots of figures, 5 T less on a plain cell"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/halls_of_the_things.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the one plotter and the three screen clears",
+   "result": "every cell goes through the plotter; a cell under a figure is empty; the game reads R, which the hooks keep"
+  },
+  "decision": "the plotter leaves a figure's cell empty and shows a ready-made picture",
+  "next_experiment": "hardware: walk, shoot, scroll, change floors, die"
+ },
+ "plain_rom": "sinclair",
+ "built_from": {
+  "sources": "0d83c42d9c2a0f6d",
+  "outputs": {
+   "sprites": "1c176b11aa5474ade7baeec787bb2dea",
+   "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+  }
+ }
 }
