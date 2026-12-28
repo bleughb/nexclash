@@ -2,7 +2,7 @@
 
 Start: tools/templates/verify_contract.py.
 Exceptions: PLAYBOOK 6; supplied R needs natural play.
-## Files (one game = one engine)
+## Files
 nexclash/<engine>.py, asm/<engine>_hooks.asm, docs/profiles/<record>.json (hook hex + symbols, from
 `tools/asm2profile.py <engine>`), docs/sites/<engine>.json (new engines: `"register": true`, no row or detector), games/<game>.md,
 docs/records/<record>.json. No table possible: engines.py row + detectors.py, maintainer-merged.
@@ -12,7 +12,7 @@ REQUIRED (doccheck):
 |---|---|
 | `is_<engine>(snap)` | True only for this game: machine + the profile's `signature` bytes, or its sites table (SITES.md) |
 | `load_profile()` | profile json |
-| `auto(a, z80, name, out, say)` | plain + sprite build with boot checks, autosaves stripped, verify each `a.rzx` (`a.quick` = frames), unit tests + negative control, `say()` lines `Plain`, `Sprites`, `Verify`, `Unit`, `Result : PASSED / FAILED`; True = PASS |
+| `auto(a, z80, name, out, say)` | plain + sprite build, boot checks, autosaves stripped, verify each `a.rzx` (`a.quick` = frames), unit tests + negative control, `say()` lines `Plain`, `Sprites`, `Verify`, `Unit`, `Result : PASSED / FAILED`; True = PASS |
 | `verify(patch, rzx_path, stop=None, collect=0, progress=None)` | `(Counter, examples[, states])`; failure keys end in `!`; `collect=N`: N states a site kind for unit tests. Free-run (no RZX): `(patch, z80, rzx=None, frames, keys, ...)` |
 | `unit_tests(patch, states, neg...)` | cases the RZX misses, negative control -> Counter |
 | `CMP` | `hooklib.CMP_R` (all but T, MEMPTR); exceptions above |
@@ -45,7 +45,7 @@ OPTIONAL:
 Outputs: `NAME_sprites[_loading].nex`, sets `NAME_SET[_loading].nex`, `NAME.nex` plain; others, toggles: `NAME_outputs.json`. Tape sets: snapshot = start state, `a.tape` ->
 nexclash/tapeset.py `load`, blocks by content; record `inputs.tapes`.
 
-## The patch object (read by z80tonex.convert, nextboot.check)
+## The patch object (z80tonex.convert, nextboot.check)
 `name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call` (stub setup), `hook_page_data`,
 `extra_banks` {bank: bytes}, `uses_printer_buffer`, `tail_addr` (below 0xC000; else patch.tail-restore); alt-ROM hooks:
 `altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
@@ -66,10 +66,11 @@ ENGINE_TEMPLATES.
 At each site run original and patched code from a copy to return (`simpool.machine`),
 compare memory, sprite pixels; keep 5 failures per key. At EVERY hook exit compare `hooklib.CMP_R`; a register left out: the notes
 name the address that overwrites it (tools/deadcheck.py). Count site writes and jumps into
-INTERIORS (1-byte first instruction: count the next bytes against its count, SEQUELS). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
+INTERIORS (1-byte first instruction: count the next bytes against its count, SEQUELS). Z80N: verifiers use `z80n.install(sim, nextreg)`.
 Fail if a hook writes the alternate ROM (lost)
 A hook round a routine meets the original at its CALLER return; skip nested sites (`span`).
 New games: `visiblecheck.report(checks, method, checked, figure, original)` (`Settled`, `held_cells`); none, no stamp.
+Several recordings: judge `runchecks.RUN[mine:]` each.
 Shortcut: patched path N calls, then trampoline + original.
 
 ## Look checks (new engines)

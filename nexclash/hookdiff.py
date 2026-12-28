@@ -48,6 +48,8 @@ import os
 import sys
 import time
 
+from . import bank128
+
 GAME, ATTR, SCREEN_END = 0x4000, 0x5800, 0x5B00
 FRAME_T = 69888
 INT_T = 32
@@ -258,7 +260,7 @@ class Side:
             return bytes(self.mem.banks[b][0:6912])
         if self.build and not self.flat:
             st = self.st
-            pg = 14 if (st.get('p7ffd', 0) & 8 or st['nr'].get(0x69, 0) & 0x40) else 10
+            pg = 14 if bank128.next_shadow(st) else 10
             return bytes(st['pages'].get(pg, bytes(8192))[0:6912])
         return bytes(list.__getitem__(self.mem, slice(GAME, SCREEN_END)))
 
@@ -929,6 +931,7 @@ class Run:
             b.R[28] = 0
             if o7 is not None and not b.flat:
                 b.st['p7ffd'] = o7
+                b.st['shadow'] = bool(o7 & 8)      # the original's 7FFD bit 3 decides the shown screen
                 bk = o7 & 7
                 b.st['mmu'][6:8] = [2 * bk, 2 * bk + 1]
         sp = R[12]
