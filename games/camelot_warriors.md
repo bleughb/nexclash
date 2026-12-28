@@ -62,7 +62,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - New feature: Figures are solid sprites, each in one colour
 - Joystick: none
 - Look moment 1: the knight in mid-jump over the cave ledge: same place and pose as in the original, solid, dark white; the ledge and the red ground keep their colours.
-- Look moment 2: the knight lands on the ledge as in the original; the creature is the game's random one, so here another kind stands beside him, in one colour of its own.
+- Look moment 2: the knight lands on the ledge as in the original; the two emulator runs have drifted apart by then, so another kind of creature stands beside him, in one colour of its own.
 - Look moment 3: the next room: the knight falling at the left edge, the wasp, the biting plant with its green stalk and the bubble in the water stand where the original has them, in its colours.
 - Look moment 4: the page with the lives left: no sprite stays on it.
 - Pace start: 30-45:SPACE, 125-135:SPACE, 258-278:Q
