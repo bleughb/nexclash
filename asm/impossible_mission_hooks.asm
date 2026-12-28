@@ -70,7 +70,7 @@ POLLS   EQU 3000                                ; not-address: a wait ends by it
 ; a draw at 28 MHz still takes what the game's XOR takes at 3.5 MHz: the entry waits, after it, for this many lines from the
 ; draw's start (the beam wait lies inside them)
 PACE_AGENT EQU 118                              ; not-address: lines of the agent's XOR at 3.5 MHz, with the screen's waits
-PACE_DROID EQU 48                               ; not-address: the same for a robot
+PACE_DROID EQU 40                               ; not-address: a robot's XOR (46) less the hook's own lines, measured over a run
 PACE_PAST EQU 156                               ; not-address: this far behind the target line: it is past
 
 ; =============================== entries, in the alt ROM image (slot 1) ===============================

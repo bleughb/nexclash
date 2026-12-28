@@ -27,7 +27,7 @@ Stage: B1 (builds made), B2 open: the whole recording has not been verified; no 
 - Figure plotters: 0x9326-0x9358: the agent, 0x8E19-0x8E3B: the robots, 0xAEE4-0xAEF6: the electricity, 0x7C31-0x7C55: the pointer hand
 - Drawn over figures: 0x9F46-0x9FD9: the Searching box is copied over the screen; a figure under it stays on top as a sprite
 - Pictures: 35 of the agent (each also as the body alone for the lift shaft), 7 robot, 4 electricity, the hand with 24 and with 22 lines; 608 patterns. The agent's pose is copied to one of two sets of six patterns when it changes; the others are loaded once.
-- Beam and pace (agent 0x9326, robots 0x8E00, hand 0x7C31): the XOR leaves old dots on the screen until it has run, so a sprite moved at once stood beside its old figure. The hook waits until the raster (NextReg 0x1E / 0x1F) is outside the lines of both places, moves the sprites, and the entry runs the game's XOR at 28 MHz (hand: from 0x7C22 to 0x7C56); then it waits for the lines the XOR took at 3.5 MHz (agent 118, robots 48, from the draw's start; interrupts held off as in the original, on in the lift), so a pass is no faster. Waits lie between lines -56 and 224, never across the interrupt at 248. Electricity (0xAEE4, one toggle) and robots put on or taken off (0x8E0C / 0x8E19) show or hide, never move.
+- Beam and pace (agent 0x9326, robots 0x8E00, hand 0x7C31): the XOR leaves old dots on the screen until it has run, so a sprite moved at once stood beside its old figure. The hook waits until the raster (NextReg 0x1E / 0x1F) is outside the lines of both places, moves the sprites, and the entry runs the game's XOR at 28 MHz (hand: from 0x7C22 to 0x7C56); then it waits for the lines the XOR took at 3.5 MHz (agent 118, robots 40: the hook's own lines taken off, from the draw's start; interrupts held off as in the original, on in the lift), so a pass is no faster. Waits lie between lines -56 and 224, never across the interrupt at 248. Electricity (0xAEE4, one toggle) and robots put on or taken off (0x8E0C / 0x8E19) show or hide, never move.
 - Depth: electricity, robots, the agent, the hand in front.
 - Default 1: met: every XOR figure is a sprite from ready-made pictures
 - Default 2: met: rooms, furniture, text and panel stay the game's own screen
@@ -48,8 +48,8 @@ Stage: B1 (builds made), B2 open: the whole recording has not been verified; no 
 - Joystick: the game's own menu offers Kempston and Interface 2.
 - Pace start: 50-60:0, 400-800:Z
 - Pace keys: Z, CAPS
-- Pace pass: 0x92D0
-- Pace: simulator, 1,500 frames, build against original: rooms 556 of 555 passes of 0x9C84 with Z held, 66,701 of 69,183 with no key (0.96); lift 64 of 64 passes of 0x9B95
+- Pace pass: 0xB02A
+- Pace: JNext, frame of each step of a held run right (374 steps over 590 frames, two rooms and the lift): 1.002 of the original (first rooms 0.998, robots' room 1.005), never more than 2 frames apart; with 48 lines for a robot it was 0.983, in the robots' room 0.954
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Observations (basis; scope: this recording)

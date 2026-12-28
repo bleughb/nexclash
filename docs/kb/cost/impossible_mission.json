@@ -5,6 +5,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "reach, simulator, original"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "site names: site names LOCAL_VAR_HAND_BUF and LOCAL_VAR_HAND_BUF_OLD"
   }
  ]
