@@ -54,14 +54,12 @@ page_on:
 ; the plotters: reached behind the original's own early return (column, line), then the sprite instead of the drawing
 t_plain:  ENTER
           HLIB_R_IN
-          xor a
-          call h_big
+          call h_plain
           LEAVE
           ret
 t_mirror: ENTER
           HLIB_R_IN
-          ld a,8                                ; attribute 2's mirror bit
-          call h_big
+          call h_mirror
           LEAVE
           ret
 ; the street turtle: the routine whole, its two cells' colour writes with it
@@ -124,13 +122,26 @@ rom_end:
         HLIB_SPEED_OUT v_speed
         ENDM
 
-; ---- a big figure. A = mirror bit; entry: L = picture, C = column, B = line ----------------------------------------
+; ---- a big figure; entry: L = picture, C = column, B = line ---------------------------------------------------------
 ; The sprites are noted, what the original's drawer is about to write in the view buffer is kept, and the original's drawer itself
-; runs (the rest of it, at 28 MHz): every register, every flag, the alternate set and all its memory are then the original's own,
-; with nothing to work out. The copy's hook puts the kept bytes back before the view goes to the screen.
+; runs from behind the patched place (at 28 MHz), entered with every register, flag and R as the original would have there: what it
+; leaves, registers and memory, is then the original's own. The copy's hook puts the kept bytes back before the view goes out.
+h_plain: call entry_af
+        xor a
+        jr h_big
+h_mirror: call entry_af
+        ld a,8                                  ; attribute 2's mirror bit
+        jr h_big
+; the caller's HL and AF
+entry_af: ld (v_hl),hl
+        push af
+        pop hl
+        ld (v_eaf),hl
+        ld hl,(v_hl)
+        ret
 h_big:  ld (v_mir),a
         ld (v_bc),bc
-        ld (v_hl),hl
+        ld (v_de),de
         ld a,l
         and 63                                  ; not-address: pictures
         ld (v_pic),a
@@ -152,13 +163,15 @@ h_big:  ld (v_mir),a
         ld (v_y),a
         call drawn
         call keep_big
-        ld a,(rd_big)
-        ld (v_k),a
+        ld hl,(v_sp)
+        ld (SITE_LOCAL_DRAW_SAVE),hl            ; the replaced instruction: LD (nn),SP
+        ld a,(rd_in)
+        ld (v_rin),a
         ld a,(v_mir)
         or a
-        ld hl,go_plain
+        ld hl,SITE_LOCAL_SPRITE_PLAIN + 4
         jr z,.g
-        ld hl,go_mirror
+        ld hl,SITE_LOCAL_SPRITE_MIRRORED + 4
 .g:     call original
         ; the drawing's time, less the hook's: by column, mirrored or not
         ld a,(v_col)
@@ -176,9 +189,12 @@ h_big:  ld (v_mir),a
         jr finish
 
 ; ---- the street turtle. L = pose 3..10, at dot 144, 80 ------------------------------------------------------------
-h_small: ld (v_bc),bc
-        ld (v_hl),hl
+h_small: call entry_af
+        ld (v_bc),bc
         ld a,l
+        ld (v_eaf + 1),a                        ; the replaced instructions: LD A,L and LD DE,nn
+        ld de,SITE_LOCAL_SMALL_PLACE
+        ld (v_de),de
         add a,SMALL - 3
         ld (v_pic),a
         xor a
@@ -190,9 +206,9 @@ h_small: ld (v_bc),bc
         ld (v_y),a
         call drawn
         call keep_small
-        ld a,(rd_small)
-        ld (v_k),a
-        ld hl,go_small
+        ld a,(rd_in_small)
+        ld (v_rin),a
+        ld hl,SITE_LOCAL_SMALL_REST
         call original
         ld hl,padsmall
 
@@ -215,8 +231,9 @@ finish: HLIB_SPEED_OUT v_speed
         ld hl,(v_ohl)
         ret
 
-; ---- the original's drawer behind the patched place, on the game's own stack. HL = how it is entered --------------------
-; It returns here instead of to the game (the return address is put back after). R: what it ran, plus the kind's constant.
+; ---- the original's drawer behind the patched place, on the game's own stack. HL = where ----------------------------
+; It returns here instead of to the game (the return address is put back after). In: every register, flag and R as the
+; original's at that place. Out: what it left, kept for the wait's end; R from what stands after its own RET.
 original: ld (.go + 1),hl
         ld (v_hsp),sp
         ld sp,(v_sp)
@@ -224,12 +241,18 @@ original: ld (.go + 1),hl
         ld (v_ret),hl
         ld hl,.back
         push hl
+        ld a,(v_rin)
+        call hlib_r_set
         ld bc,(v_bc)
+        ld de,(v_de)
         ld hl,(v_hl)
-        ld a,r
-        ld (v_r1),a
+        ld sp,v_eaf
+        pop af
+        ld sp,(v_sp)
+        HLIB_R_OUT
 .go:    jp 0                                    ; not-address: set above
-.back:  ld (v_ohl),hl
+.back:  HLIB_R_IN
+        ld (v_ohl),hl
         ld hl,(v_ret)
         push hl                                 ; the game's stack as it was
         ld sp,(v_hsp)
@@ -238,20 +261,8 @@ original: ld (.go + 1),hl
         ld (v_oaf),hl
         ld (v_obc),bc
         ld (v_ode),de
-        ld a,r
-        ld hl,v_r1
-        sub (hl)
-        ld hl,v_k
-        add a,(hl)
+        ld a,(rd_out)
         jp hlib_r_set
-; the replaced instructions, then the original from behind the patched place
-go_plain: ld (SITE_LOCAL_DRAW_SAVE),sp
-        jp SITE_LOCAL_SPRITE_PLAIN + 4
-go_mirror: ld (SITE_LOCAL_DRAW_SAVE),sp
-        jp SITE_LOCAL_SPRITE_MIRRORED + 4
-go_small: ld a,l
-        ld de,SITE_LOCAL_SMALL_PLACE
-        jp SITE_LOCAL_SMALL_REST
 
 ; ---- the view buffer as it was: kept before a drawer, put back before the copy --------------------------------------
 ; Records of 5 bytes in their own page: the address, the 3 bytes from it. Lines off the window draw into the printer buffer:
@@ -816,12 +827,14 @@ v_ode:  dw 0
 v_ohl:  dw 0
 v_hsp:  dw 0
 v_ret:  dw 0
-v_r1:   db 0
-v_k:    db 0
+v_de:   dw 0
+v_eaf:  dw 0
+v_rin:  db 0
 v_log:  dw SLOT1
 ; R's delta of each way out: O - E - N (mod 128); a drawer's: what the original's run counts, plus this
-rd_big: db -30 & 127                                    ; not-address: M1s
-rd_small: db -30 & 127                                  ; not-address: M1s
+rd_in: db (8 - 15 - 2) & 127                    ; not-address: M1s, the checks and LD (nn),SP, less the way here and the jump
+rd_in_small: db (2 - 9 - 2) & 127               ; not-address: M1s, LD A,L and LD DE
+rd_out: db (-3 - 4) & 127                       ; not-address: M1s, after its RET
 rd_copy: db (2 - 9 - 6) & 127                   ; not-address: M1s
 rd_pass: db (2 - 9 - 6) & 127                   ; not-address: M1s
 rd_clear: db (2 - 9 - 6) & 127                  ; not-address: M1s

@@ -42,6 +42,8 @@ DRAWN, COPIED, SHOWN_CALL = S('local.draw.done'), S('local.copy.done'), S('local
 V_LEVEL, V_TURTLE = S('local.var.level'), S('local.var.turtle')
 TABLE, STREET_PICS, TURTLE_TABLE = S('local.table.pictures'), S('local.pics.small'), S('local.turtle.colours')
 BUF, COLS = S('local.buffer.pixels'), S('local.buffer.colours')
+# the big drawers behind their early return and LD (nn),SP; the small one behind LD A,L and LD DE,nn
+REST = {PLAIN: S('local.sprite.plain') + 4, MIRROR: S('local.sprite.mirrored') + 4, STREET: S('local.small.rest')}
 NAMES = {PLAIN: 'plain figures', MIRROR: 'mirrored figures', STREET: 'street turtles', COPY: 'copies to the screen', PASS: 'passes',
          CLEAR: 'window clears', MSG: 'messages', END: 'end texts'}
 ENTRIES = {PLAIN: 't_plain', MIRROR: 't_mirror', STREET: 't_small', COPY: 't_show', PASS: 't_new', CLEAR: 't_clear', MSG: 't_msg', END: 't_end'}
@@ -641,6 +643,7 @@ class Checker:
         r[:] = R
         nx.t_last = R[25]
         r[24], n, self.waited, low = pc, 0, 0, R[12]
+        rest, self.mid = REST.get(pc), None
         while n < 200000:                       # not-address: instruction budget
             p = r[24]
             if p in stops:
@@ -652,6 +655,8 @@ class Checker:
                     r[25] += 26 * (bc - 1)
                     self.waited += 26 * bc
                     r[3], r[2] = 1, 0
+            if p == rest and self.mid is None and nx.slots[0] == HOOK_PAGE:     # the hook hands over to the original's drawer
+                self.mid = list(r)
             ops[m[p]]()
             n += 1
             if r[IFF]:                      # the game runs DI: were they on, a routine's fetches would be lost from R
@@ -697,6 +702,11 @@ class Checker:
             self.fail('speed not given back', (name, nx.nr[7]))
         if nx.slots != {0: 0xFF, 1: 0xFF}:
             self.fail('ROM not back', (name,))
+        if self.mid is not None:            # there too: every register, flag and R as the original's (the stack's top is the hook's)
+            _m, at = quick_run(mem, R, pc, REST[pc])
+            d = [(i, at[i], self.mid[i]) for i in CMP if at[i] != self.mid[i]]
+            if d:
+                self.fail('registers differ where the drawer goes on', (name, d))
         c['stack, most bytes'] = max(c['stack, most bytes'], self.depth)
         if self.depth > STACK_MAX:
             self.fail('too much stack', (name, self.depth))
@@ -1092,7 +1102,8 @@ def plants():
             'clear keeps sprites': ({'neg_clear': b'\0\0\0'}, ()), 'message covered': ({('neg_msg', 0): b'\0\0\0\0'}, ()),
             'end text covered': ({'neg_end': b'\0\0\0'}, ()), 'paper dropped': ({}, ()),
             'the game\'s IX lost': ({'neg_ix': b'\xe1\0'}, ()), 'figures left in the view': ({'neg_restore': b'\0\0\0'}, ()),
-            'R off by one, figures': ({'rd_big': bytes([99])}, ()), 'R off by one, street turtle': ({'rd_small': bytes([99])}, ()),
+            'R off by one, figures': ({'rd_out': bytes([122])}, ()), 'R off by one, into the drawers': ({'rd_in': bytes([120])}, ()),
+            'R off by one, into the street turtle': ({'rd_in_small': bytes([120])}, ()),
             'R off by one, copy': ({'rd_copy': bytes([116])}, ()), 'R off by one, pass': ({'rd_pass': bytes([116])}, ()),
             'R off by one, window clear': ({'rd_clear': bytes([116])}, ()), 'R off by one, message': ({'rd_msg': bytes([117])}, ()),
             'R off by one, end text': ({'rd_end': bytes([117])}, ())}
