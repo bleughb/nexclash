@@ -30,6 +30,11 @@
    "n": 1,
    "stage": "A1",
    "stop": "Routine N: role \"play-area renderer"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item e"
   }
  ]
 }
