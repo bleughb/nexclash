@@ -17,7 +17,7 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - Decision: suitable
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0xAB18: figure plotter. Evidence: 0xB6F1 LD (HL),A
+- Routine 0xAB18: figure plotter. Evidence: 0xB6C5 LD (HL),A
 - Routine 0xB522: attribute writer. Evidence: 0xB536 LD (HL),E
 - Routine 0xA110: rectangle filler. Evidence: 0xA143 LD (HL),A
 - Routine 0x9640: pixel plotter. Evidence: 0x9653 LD (HL),A
