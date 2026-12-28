@@ -34,7 +34,7 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - See-through effect: no: masks blank the figure's body.
 - Player colour: dark white: he has no colour of his own (one attribute for scenery and figures); with a black line, readable on cyan, yellow, red and blue papers (sheet of eight worlds looked at).
 - Figure outline: shape: 1 pixel, up / down / left / right, black. NXC option `No figure outlines`, off.
-- Figure colours: by type: heroes dark white; shots, arrows and bursts bright white; magic bright magenta; treasure orange; drinks bright red and lilac; every monster one colour chosen once from its worlds' colours, never read from the screen.
+- Figure colours: by type: heroes dark white; shots, arrows and bursts bright white; magic bright magenta; treasure dark yellow; drinks bright red and dark cyan; every monster one calm colour of the Spectrum's own (a bright one where no calm one stands apart), chosen once, never read from the screen.
 - Paint names: RECOLOUR (heroes, hero_shot, arrow, magic, treasure, drink, drink_2, burst: body, inside, line are palette entries of their own). Monsters and things of the levels are named by the profile's `level_kinds`; single dots by page and place.
 - Figures at column 240 and beyond show nothing: only their time, flag and registers are kept (the original draws in columns of the buffer nobody sees).
 - Small pieces: 0x7F00-0x7FFF at run time. They lie at 0x8100 in the tape's block 6: the game's start (0x8245) changes 0x7F00-0x8000, its interrupt table of 0x80, with 0x8100-0x8200, once, and only if 0x7F00 still holds 0x80.

@@ -48,8 +48,10 @@ _FREE = [i for i in range(256) if i & 0x21 == 0x21]     # not-address: the lowes
 _KINDS = HEROES + ('hero_shot',) + tuple(FIXED)
 ENTRY = {(k, p): _FREE[3 * i + j] for i, k in enumerate(_KINDS + tuple(range(NSLOT))) for j, p in enumerate(PARTS)}
 BLACK_AT = _FREE[63]                            # not-address: a black for painting
-COLOUR = dict({k: DARK_WHITE for k in HEROES}, hero_shot=WHITE, arrow=WHITE, magic=0xE7, treasure=0xF0, drink=0xE0, drink_2=0x97, burst=WHITE)      # not-address: RRRGGGBB here
-POOL = (0xFC, 0xE7, 0x1F, 0xF0, 0x1C, 0xE0, 0xFF, 0x97)         # not-address: yellow, magenta, cyan, orange, green, red, white, lilac
+COLOUR = dict({k: DARK_WHITE for k in HEROES}, hero_shot=WHITE, arrow=WHITE, magic=0xE7, treasure=0xB4, drink=0xE0, drink_2=0x16, burst=WHITE)      # not-address: RRRGGGBB here
+CALM = (0xB4, 0x16, 0xA0, 0xA2, 0x14)              # not-address: a monster's colour: dark yellow, cyan, red, magenta, green
+BRIGHT = (0xFF, 0xE0, 0x1F, 0xE7, 0xFC, 0x1C)      # not-address: white and the bright ones, where no calm one stands apart
+APART = 11000                                      # not-address: a calm colour this far (squared) from floor, line, hero and neighbours will do
 SPECTRUM = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6)     # not-address: the eight colours
 JP = 0xC3                                       # not-address: an instruction
 # place in the game's own block, the bytes there, the piece that is called: an instruction and the label
@@ -197,7 +199,8 @@ class Library:
             back = {SPECTRUM[c & 7] | (SPECTRUM[c & 7] << 1 & 0x49 if c & 64 else 0) for c in seen} | {SPECTRUM[c >> 3 & 7] for c in seen}      # not-address: bits of an attribute
             taken = {self.colour[o] for o in together[k] if o in self.colour}
             score = lambda c: min([_far(c, b) for b in back | {BLACK}] + [_far(c, DARK_WHITE) * 2] + [_far(c, o) for o in taken])
-            self.colour[k] = max(POOL, key=lambda c: (score(c), -POOL.index(c)))
+            calm = max(CALM, key=lambda c: (score(c), -CALM.index(c)))
+            self.colour[k] = calm if score(calm) >= APART else max(CALM + BRIGHT, key=score)
 
     def add(self, kind, raw, wide):
         k = (kind, bytes(raw))
