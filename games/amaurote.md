@@ -50,8 +50,8 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 - Design asks: effects, outlines, items, colour none
 - Masks: the pictures' own mask planes
 - Figure colours: one fixed colour a kind (machine, bombs, sparks bright white; insects dark red; supplies dark magenta), by the thing's record; body, inside and outline are palette entries of their own, the rest is free for painting.
-- Figure plotters: 0x88CF-0x8A52, 0xB412-0xB504: the masked draw of a thing into the view buffer and the spark's dot writer
-- Drawn over figures: 0x82D1-0x82FD, 0x8665-0x86D6: scenery in front and the frame of hexagons; the build takes those dots out of the sprites
+- Figure plotters: none: 0x88CF draws them into the view buffer 0x6C00, which 0x98F8, 0x9966 and 0x84C3 copy to the screen (sparks alone, 0xB4EB, are dots of their own)
+- Over the figures: in the buffer, 0x82D1 (scenery in front) and 0x8665 (the frame of hexagons); the build takes those dots out of the sprites
 - Default 1: met: every thing in the view and every spark is a sprite, its pattern made each pass from the game's own picture
 - Default 2: met: city, frame, panel and texts stay on the ULA; buffer and screen hold the bare scenery
 - Default 3: met: the game's own order, later figures in front; scenery in front hides its part
