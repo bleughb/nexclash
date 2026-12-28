@@ -1,0 +1,77 @@
+# roller_coaster (Elite Systems 1986, 128K, flip-screen platform game, XOR figures)
+
+Techniques: none (no card applied as a recipe: the game's screen stays its own; a second screen without the figures is shown under ready-made sprites).
+
+## Next session
+Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been verified. Inputs: roller_coaster.z80, roller_coaster.rzx (a person's play).
+
+## Snapshot and start (0b)
+- Snapshot code: keep the recording: its 7 differing bytes are run-time state, not a patch (operands of LD B,n the game writes: 0xB300, 0xB406, 0xB6B4, 0xB6D2, 0xB6D6, 0xB721, 0xB73D).
+- 128K, ROM 1 and bank 0; IM 1 with DI (every patched place runs with interrupts off), SP 0x60D0. Plain .nex: the 128K's own ROMs as its alternate ROM; 0x5B00-0x5BFF is read by the game and kept.
+- Recording proof: 141 of 160 chunks of the file to process (Roller Coaster (1986)(Elite Systems).z80) are in the recording's start RAM.
+- Recorded machine: the game reads ROM bytes as pictures (moving lines, 0x07D0-0x0BCF and 0x3A98-0x3B0F). ROM 1 of the 128K differs from the 48K ROM at 0x3A98-0x3B0F: on a 48K those lines are solid bars. This build shows and plays the 128K's.
+
+## Suitability and coverage (stage 0)
+- Moving figures: yes (the player, ride cars, carts, lines). GATE: OK, every CALL site to the top plot routines in code that ran was reached (first 15,000 frames).
+- Decision: suitable
+
+## Patch plan (STANDARD 4-5)
+- Routine 0xAB18: figure plotter. Evidence: 0xB6F1 LD (HL),A
+- Routine 0xB522: attribute writer. Evidence: 0xB536 LD (HL),E
+- Routine 0xA110: rectangle filler. Evidence: 0xA143 LD (HL),A
+- Routine 0x9640: pixel plotter. Evidence: 0x9653 LD (HL),A
+- Render model: the figure routine 0xAB18 XORs one object's old picture off and its new one on, straight on the screen (record 0xAFC8: +0 colour, +2 address, +4 shift, +5 picture, +9/+11/+12 the old ones); the game reads dots and colours back from the screen.
+- Chosen: none: no card shows figures over a second screen for a game that reads its own screen. Rejected: render.clean-back-buffer (the game has no back buffer to take the clean rows from).
+- Design: bank 5 stays the game's, byte for byte. Bank 7 is shown (NextReg 0x69): copied when a room stands (first figure call after the clear 0xA110), a ride that stood as drawn is XORed out of it at its first move, a taken bag too; at every pass its colours follow the screen except where a figure's own paint lies (the colour under it is kept), and a quarter of the panel's lines is copied. Sprites go on show once a pass (a ride's first move at once). The death splash and game over show the game's own screen.
+- Figure plotters: 0xA1CF-0xA20F: the XOR plotter of up to 3 shifted bytes, 0xB0CC-0xB10D: of long lines, 0xB6B0-0xB6F9: unshifted big pictures, 0xB6FB-0xB75E: shifted big pictures
+- Drawn over figures: 0x891C-0x8950: takes the player's lowest lines off and on again to look at the dots, the sprite stays
+- Pictures: 182 ready-made (body, inside, outline as palette entries of their own; 431 patterns), loaded into the pattern memory as needed.
+- Depth: rides and lines, then the player, the cart in front.
+- Default 1: met: every object the figure routine and the cart plotter draw is a sprite from ready-made pictures
+- Default 2: met: rooms, text, bags and panel stay on the ULA (the second screen)
+- Default 3: met: XOR has no order; chosen: cart before player before the rest
+- Default 4: met: each object the ink of its own colour byte, never read from the screen; player yellow
+- Default 5: met: a figure shows while the game's picture of it stands; ink = paper has no sprite
+- Design asks: see-through, outlines, colour differs
+- See-through effect: yes: the game XORs figures over scenery (0xA1E3 XOR (HL)); here a figure is solid in front, its open gaps see-through
+- Clean scenery: not: the rooms are drawn by code with the rides already in them
+- Player figure: frame 1163, 24,112-31,127: record picture 0x7D00-0x7D70, seen in the look sheet
+- Figure outline: shape: 1 pixel up, down, left, right, black (the play area's background); option "No figure outlines"
+- Player colour: game ink 6, bright 1: the game paints his cells with 0x5B0D (0x46, at times 0x06); shown bright yellow
+- Figure colours: the record's ink byte (+0; 0x63: the player's 0x5B0D, the ride's 0x5B25, the pig its last). The pig's cyan (picture 0xE16C and its three others) is fixed. The turning posts (0xD900-0xD930) keep bright white: the original shows it over black in the log flume room (recording frame 5001). Where the original protects a cell from the paint (0x5B12, 0x5B13) it shows a figure in the cell's colour (the pig over the sky: white); the sprite keeps its own.
+- Roles: body 1, inside 2, outline 3; entries 4-15 of each sixteen are free for painting.
+- Speed: the attribute painter runs at 28 MHz and the figure routine at 7 MHz in two calls of three (no port and no sound in either); that pays the hooks.
+- Blitter evaluation: not used because a hook copies 768 colour bytes and 384 panel bytes a pass, under 3 % of a pass
+- New feature: Solid figures over the scenery, no colour clash
+- New feature: Figure outlines (option: none)
+- Joystick: none: the game reads its joystick port itself (0xE617 IN D,(C), port 31)
+- Pace start: 300-310:ENTER, 400-410:ENTER, 500-510:ENTER
+- Pace keys: O, P
+- Pace pass: 0x84D3
+- Pace: JNext, passes counted over frames 1,200-6,000 in the start room, same start keys, no play keys: 1.003 of the original (each 400 frames 1.000-1.007). Without the speed-ups 0.824. Other rooms not measured.
+
+## Observations (basis; scope: this recording)
+- observed: at most 12 figures and about 70 sprites (designer's census); a wrap over the right edge (column 31 to column 0, by address) never happens.
+- observed: the right-edge wrap is placed 8 lines lower; the game's address rule differs in character rows 7 and 15 (lines 56-63, 120-127). Never seen in play.
+- not seen: game over (0x8F1E never runs in the recording).
+
+## Lessons
+- [local: restored attribute clash by following the game's own paints] worked: a second screen whose colours follow the screen except under figure paint.
+- [local: all hooks at 3.5 MHz with a full sprite list per figure call] failed: pace 0.82; showing the sprites once a pass and running the game's plotter faster gave 1.00.
+
+## Friction
+- reuse: [local: the hook page and verifier scheme of technician_ted] taken over; the second screen is new.
+- retries: [local: sjasmplus ends a local label scope at a marker label] one assembly round lost.
+- environment: [none: nothing of the machine or the tools' set-up stood in the way]
+- hand-rolled: [local: speedtest.py could not pair the two runs] passes were counted by a JNext script.
+- scratch: [local: JNext pass counter] would help games whose runs drift apart.
+
+## Technique use
+- [none: no card applied]
+
+## Lesson use
+- [none: no shared lesson read]
+
+## Stage log
+- 2026-12-23 stage 0 (intake: survey, gate, notes).
+- 2026-12-28 A1 and B1: design checked, hooks built, plain and sprite builds start in OverSpec and JNext.

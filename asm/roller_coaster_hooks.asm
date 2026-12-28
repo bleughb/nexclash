@@ -255,11 +255,11 @@ fig_draw: ld a,1
         jp draw
 
 ; HL = a picture: carry if it is the death splash, which stays XOR work on the second screen
-is_fx:  ld de,SITE_LOCAL_PICS_SPLASH
+is_fx:  ld de,SITE_LOCAL_PICS_DEATH_FIRST
         or a
         sbc hl,de
         jr c,is_fx_no
-        ld de,SITE_LOCAL_PICS_SPLASH_END - SITE_LOCAL_PICS_SPLASH
+        ld de,SITE_LOCAL_PICS_DEATH_END - SITE_LOCAL_PICS_DEATH_FIRST
         sbc hl,de
         ret
 is_fx_no:    or a
@@ -832,7 +832,7 @@ h_paint: HOOK
         ld a,(v_fp)
         call marks_in
 h_paint_no:    ld hl,s_pdone
-        ld de,SITE_LOCAL_PAINT
+        ld de,SITE_LOCAL_PAINT_ROUTINE
         call push2
         ld a,D_PAINT
         nextreg 0x51,0xFF
@@ -877,7 +877,7 @@ h_direct: HOOK
         cp 2
         ld a,0
         call z,marks_in
-        ld hl,SITE_LOCAL_PAINT
+        ld hl,SITE_LOCAL_PAINT_ROUTINE
         jp go
 
 ; HL = screen address, E = colour, A = shift
@@ -1085,7 +1085,7 @@ h_bag:  HOOK
         ld hl,(HSTACK - 6)
 neg_bag EQU $
         call xorpic
-h_bag_no:    ld hl,SITE_LOCAL_BAG
+h_bag_no:    ld hl,SITE_LOCAL_BAG_ROUTINE
         jp go
 
 ; ---- the player puts a cart up, or gets into one -----------------------------------------------------------------
@@ -1118,7 +1118,7 @@ h_cart_put:   ld a,(V_CART)
 h_cart_draw:
 neg_cart EQU $
         call draw
-h_cart_no:    ld hl,SITE_LOCAL_PLOT
+h_cart_no:    ld hl,SITE_LOCAL_PLOT_ROUTINE
         jp go
 
 ; the game's routine at HL, as the patched CALL called it: it returns to the site
@@ -1142,7 +1142,7 @@ go_a:
 ; ---- the colour flash: the second screen's colours behind it -------------------------------------------------------
 h_flash: HOOK
         ld hl,s_fdone
-        ld de,SITE_LOCAL_FLASH
+        ld de,SITE_LOCAL_FLASH_SWAP
         call push2
         ld a,D_CALL
         call hlib_r_set
@@ -1174,7 +1174,7 @@ neg_clear EQU $
         call gone
         ld a,1
         ld (state),a
-        ld hl,SITE_LOCAL_BLACK
+        ld hl,SITE_LOCAL_BLACK_ROUTINE
         jp go
 
 gone:   ld hl,list
@@ -1226,14 +1226,14 @@ neg_panel EQU $
         pop bc
         djnz h_loop_q
         nextreg 0x69,0x40                       ; not-address: the second screen
-h_loop_no:    ld hl,SITE_LOCAL_LOOP
+h_loop_no:    ld hl,SITE_LOCAL_LOOP_READ
         jp go
 
 ; ---- the death splash: shown on the game's own screen ----------------------------------------------------------------
 h_splash: HOOK
         call flush
         nextreg 0x69,0                          ; not-address: the game's own screen
-        ld hl,SITE_LOCAL_SPLASH
+        ld hl,SITE_LOCAL_SPLASH_ROUTINE
         jp go
 
 v_back:  dw 0

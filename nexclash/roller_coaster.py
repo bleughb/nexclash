@@ -28,7 +28,7 @@ FREE = (0x02, 0x03, 0xA0, 0xE0, 0xA2, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xFC, 0xFF) 
 REC, V_W, V_H = 0xAFC8, S('local.var.width'), S('local.var.lines')                  # not-address: the figure call's record
 FIG, PAINT, CPAINT, BAG, CART = (S('local.' + n) for n in ('fig.entry', 'fig.paint', 'cart.paint', 'bag.take', 'cart.plot'))
 FLASH_A, FLASH_B, OVER, BLACK, LOOP, SPLASH = (S('local.' + n) for n in ('flash.a', 'flash.b', 'over.fill', 'room.black', 'loop.pass', 'splash.plot'))
-SPLASH_PICS = (S('local.pics.splash'), S('local.pics.splash.end'))
+SPLASH_PICS = (S('local.pics.death.first'), S('local.pics.death.end'))
 ROM_BYTES = 0x4000              # not-address: pictures below this are the 128K's ROM 1
 HOOKS = ((FIG, 'fig.entry', 's_fig', 'figure calls'), (PAINT, 'fig.paint', 's_paint', 'figure paints'),
          (CPAINT, 'cart.paint', 's_direct', 'cart paints'), (BAG, 'bag.take', 's_bag', 'bags'), (CART, 'cart.plot', 's_cart', 'cart plots'),
@@ -60,6 +60,8 @@ def _ram48(snap):
 def _view(snap):
     class View:
         machine = '128K'
+        banks = snap.banks
+        port7ffd = snap.port7ffd
         memory = bytes(BANK) + bytes(_ram48(snap))
     return View
 
@@ -133,7 +135,7 @@ class Art:
             at, w, h, depth, force, kind = fig
             name = figure_name(fig)
             dots = np.pad(bits(get, at, w, h), 1)
-            pic = look(dots, filled=not kind.startswith('moving line'), solid=at == 0xE16C)
+            pic = look(dots, filled=not kind.startswith('moving line'), solid=at == S('local.pics.pig.solid'))
             for (n, y, x), v in (cmap or {}).items():
                 if n == name:
                     for i in range(8):
@@ -193,7 +195,7 @@ class Patch:
         self.sites = []
         for a, site, entry, _n in HOOKS:
             if a not in unhook:
-                old = T.expected('local.' + site)
+                old = T.expected('local.' + site)[:4 if a == OVER else 3]        # the patched instruction alone
                 self.sites.append((a, old, b'\xcd' + y[entry].to_bytes(2, 'little') + bytes(len(old) - 3)))
         self.pages, self.art = {}, None
 
@@ -456,7 +458,7 @@ class Checker:
         self.states, self.kept, self.collect, self.frame = [], collections.Counter(), collect, 0
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
         self.figs = {(f[0], f[1], f[2]): f for f in patch.prof['figures']}
-        self.clean, self.under, self.mine, self.fp = 0, bytearray(768), {}, 0     # the model of the second screen's colours
+        self.clean, self.under, self.mine, self.fp = 0, bytearray(hwaddr.ATTR_SIZE), {}, 0     # the model of the second screen's colours
         self.depth, self.inject = 0, None
         self.start()
 
@@ -620,7 +622,7 @@ class Checker:
             for y in range(rows):
                 for x in range(w):
                     cell = at + 32 * y + x
-                    if cell >= 0x5B00 or mem[cell] in (mem[S('local.var.protect')], mem[S('local.var.protect') + 1]):       # not-address
+                    if cell >= hwaddr.PRINTER_BUFFER or mem[cell] in (mem[S('local.var.protect')], mem[S('local.var.protect') + 1]):       # not-address
                         continue
                     i = cell - 0x5800                               # not-address: the colours
                     if not figure:
@@ -697,14 +699,14 @@ class Checker:
         off = [i for i in range(6144) if scr[i] != real[i] and _line(i) < LINES]     # not-address: the dots
         if off:
             self.fail('dots of the original in neither the second screen nor the list', (len(off), ['%04X' % (hwaddr.SCREEN + i) for i in off[:4]]))
-        colours = [(i, self.under[i] if i in self.mine and self.mine[i] == real[6144 + i] else real[6144 + i]) for i in range(768)]     # not-address
+        colours = [(i, self.under[i] if i in self.mine and self.mine[i] == real[hwaddr.SCREEN_SIZE + i] else real[hwaddr.SCREEN_SIZE + i]) for i in range(hwaddr.ATTR_SIZE)]     # not-address
         off = [(i, v, scr[6144 + i]) for i, v in colours if scr[6144 + i] != v]        # not-address: the colours
         for i in [i for i in self.mine if self.mine[i] != real[6144 + i]]:               # not-address: the colours
             del self.mine[i]
         if off:
             self.fail('colours of the second screen are wrong', (len(off), off[:3]))
         c['visible cells checked'] += 576                                          # not-address: the play area's cells
-        c['visible cells with a figure'] += sum(1 for i in self.mine if scr[6144 + i] == self.mine[i] != self.under[i])      # not-address
+        c['visible cells with a figure'] += sum(1 for i in self.mine if scr[hwaddr.SCREEN_SIZE + i] == self.mine[i] != self.under[i])      # not-address
         c['visible cells with a figure, original'] += len(self.mine)
         quarter = self.sym('v_quarter')
         for s in (2 * quarter, 2 * quarter + 1):
@@ -774,9 +776,9 @@ class Scene:
     def __init__(self, chk, inject=None):
         self.chk = chk
         self.mem = bytearray(chk.rom) + bytearray(chk.patch.ram)
-        self.mem[hwaddr.SCREEN:hwaddr.SCREEN + 6144] = bytes((i * 7 + (i >> 5)) & 0x11 for i in range(6144))       # not-address: scenery
-        self.mem[0x5800:0x5B00] = bytes(0x45 if i < 576 else 0x07 for i in range(768))                             # not-address: colours
-        self.mem[S('local.var.protect'):S('local.var.protect') + 2] = bytes((0x78, 0x79))
+        self.mem[hwaddr.SCREEN:hwaddr.SCREEN + 6144] = bytes((i * 7 + (i >> 5)) & 0x11 for i in range(6144))          # not-address: made-up test bytes
+        self.mem[hwaddr.ATTR:hwaddr.PRINTER_BUFFER] = bytes(0x45 if i < 576 else 0x07 for i in range(768))          # not-address: made-up test bytes
+        self.mem[S('local.var.protect'):S('local.var.protect') + 2] = bytes((0x78, 0x79))          # not-address: made-up colour bytes
 
     def regs(self, a=0, c=0, de=0, hl=0):
         R = [0x55] * 13 + [0] + [0x55] * 12 + [1, 1, 0]                     # not-address: registers that would show a change
@@ -852,7 +854,7 @@ def unit_tests(patch, states=(), enough=None):
             c2 = key(fig, max(0, x - 1), y)
             s.figure(c2, b, colour=1 + n % 7 | 0x40)
             s.loop()
-            s.figure(c2, colour=0x63, back=0xA42E)                             # not-address: the player's colour
+            s.figure(c2, colour=0x63, back=S('local.back.player'))                             # not-address: the player's colour
             s.loop()
             s.step(BLACK)                               # the next case in a new room
             s = Scene(chk)
@@ -863,7 +865,7 @@ def unit_tests(patch, states=(), enough=None):
         ball = [f for f in figures if f[1] == 2 and f[2] == 16][0]
         walker = [f for f in figures if f[5] == 'player'][0]
         a = key(walker, 100, 56)
-        s.figure(a, key(walker, 90, 56), colour=0x63, back=0xA42E)             # not-address
+        s.figure(a, key(walker, 90, 56), colour=0x63, back=S('local.back.player'))             # not-address
         last = key(ball, 0, 0)
         for y, x in ((0, 0), (0, 241), (56, 244), (128, 240), (30, 8)):
             b = key(ball, x, y)
@@ -876,7 +878,7 @@ def unit_tests(patch, states=(), enough=None):
             s.loop()
             last = b
         pig = key(ball, 60, 80)
-        s.figure(pig, last, colour=0x63, back=0xA9C6)                          # not-address
+        s.figure(pig, last, colour=0x63, back=S('local.back.pig.a'))                          # not-address
         s.loop()
         fx = (cell_addr(120, 64), 3, SPLASH_PICS[0], 2, 16)
         s.figure(fx, pig, colour=0x47)
@@ -897,12 +899,12 @@ def unit_tests(patch, states=(), enough=None):
             for line in range(8):
                 s.mem[0x5040 + 256 * line:0x5100 + 256 * line] = bytes((i + _q + line) & 255 for i in range(192))     # not-address: the panel
             s.loop()
-        s.step(FLASH_A, de=0x4500, hl=0x0005)                                  # not-address: a colour swap
-        flashed = bytearray(s.mem[0x5800:0x5B00])
-        s.mem[0x5800:0x5B00] = bytes(0x45 if v == 0 else v for v in flashed)    # not-address
-        s.step(FLASH_B, de=0x4500)                                              # not-address
+        s.step(FLASH_A, de=0x4500, hl=0x0005)                                  # not-address: made-up colour pair
+        flashed = bytearray(s.mem[hwaddr.ATTR:hwaddr.PRINTER_BUFFER])
+        s.mem[hwaddr.ATTR:hwaddr.PRINTER_BUFFER] = bytes(0x45 if v == 0 else v for v in flashed)    # not-address: the swapped colours
+        s.step(FLASH_B, de=0x4500)          # not-address: made-up colour pair
         s.loop()
-        s.step(SPLASH, a=0, de=walker[0], hl=0x4000)                           # not-address
+        s.step(SPLASH, a=0, de=walker[0], hl=hwaddr.SCREEN)                           # not-address
         if chk.nx.nr.get(0x69, 0):
             chk.fail('the death splash is not shown on the game\'s own screen')
         s.loop()
