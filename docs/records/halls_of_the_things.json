@@ -16,7 +16,7 @@
     "name": "halls_of_the_things.rzx",
     "md5": "59f68d826d27c9c6cc339836533589bf",
     "path": "halls_of_the_things/halls_of_the_things.rzx",
-    "role": "verify: a person's play, 198,128 frames"
+    "role": "verify: a person's play, 198,131 frames"
    }
   ]
  },
@@ -69,9 +69,9 @@
   "title": "Halls of the Things (48K)",
   "engine_col": "halls_of_the_things (halls_of_the_things.md)",
   "build": "halls_of_the_things_sprites.nex (the figures as ready-made sprites; option: no outlines)",
-  "software": "Built 2026-12-28; the whole verify is owed.",
+  "software": "Verified against the recording in the simulator.",
   "hardware": "Not tested.",
-  "next": "The whole verify, the pace and emulator runs, then a hardware round."
+  "next": "A hardware round."
  },
  "checks": [
   "asm2profile:halls_of_the_things"
