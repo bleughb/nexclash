@@ -65,24 +65,32 @@ Each .BIN holds the bus at every T of two frames. The screen, per timing and por
   ULA picture off; `40FF` through that port.
 
 The T formula was checked in SkoolKit: 209,664 samples, all at the T they claim. Control (`FBNEG` = 1): no picture byte.
-Board and emulators, 2026-12-28 (all start the .nex in +3 timing; the board at 50 Hz):
+Boards and emulators, 2026-12-28 / 29 (all start the .nex in +3 timing; the boards' rows at 50 Hz):
 
 | | 48K | 128K | +3 timing |
 |---|---|---|---|
 | floatbus.py, the original machines (its Next: 14339) | 14336 | 14360 | not modelled |
-| **KS3, core 3.03.03** | **14339; every byte as the model** | **14365; every byte as the model** | port $FF none; $0FFD from 14366: the bytes with bit 0 set, idle $7F |
+| **KS3, core 3.03.03; N-Go, core 3.03.00** | **14339; every byte as the model** | **14365; every byte as the model** | port $FF none; $0FFD from 14366: the bytes with bit 0 set, idle $7F |
 | JNext 1.3.0 | 14340; the last colour byte of every line missing | 14365; the same | port $FF none; $0FFD: the bytes with bit 0 set, idle $7F |
 | OverSpec (real NextZXOS) | 14340; every byte as the model | 14366; every byte as the model | none, $0FFD neither |
 | CSpect | not the ULA's bytes: another value every 8 T, not on the screen | the same | $FF as in 48K, $0FFD none |
 
-On the board Terra Cresta's and Arkanoid's waits ended in 32 frames of 32, in both timings; the bus is there at 7, 14 and
-28 MHz too, and with NextReg 8 bit 2 set it is not. Not measured: 60 Hz, another board or core.
+On the boards Terra Cresta's and Arkanoid's waits ended in 32 frames of 32, in both timings; the bus is there at 7, 14 and
+28 MHz too, and with NextReg 8 bit 2 set it is not.
+
+**60 Hz, 2026-12-29 (the KS3; a second N-Go, core 3.03.00):** the same bytes and the same waits, every one of 143,104 T, in a frame of 264
+lines (59136 T, 128K 60192): first byte 8963 T (128K 9121), first wait 3 T before it; the two games' waits 32 of 32. A build sets 50 Hz, and
+the model has 50 Hz alone. The program printed `F60032` for the 48K there (it looked for the next frame too late; its files were right):
+corrected since. Not measured: another core.
 
 So CSpect ends a game's wait by chance and is no evidence for one.
 
+The hold on a substitute for such a wait (2026-12-13, until a hardware test) is lifted (owner 2026-12-29): a build keeps the game's own wait,
+and may have a substitute where that wait is shown to fail on a board. None has.
+
 Version 2 adds the ULA's waits (FLOATB5 / 6.BIN, 48K / 128K): a memory access, port access or code in contended memory is placed at each T
 round the picture's first line and last two; the bus read straight after tells how long it waited. ` W` on the screen = measured,
-` NO LOCK` = not. **KS3, core 3.03.03, 50 Hz, 2026-12-28:** the waits are the published pattern (6,5,4,3,2,1,0,0 T in each 8 of 128 T a
+` NO LOCK` = not. **KS3 (core 3.03.03) and N-Go (3.03.00), 50 Hz:** the waits are the published pattern (6,5,4,3,2,1,0,0 T in each 8 of 128 T a
 line) at all 1,010 of 1,012 accesses read, in both timings, but the first is at 14336 T (128K 14362), 3 T before the first picture byte;
 floatbus.NEXT_WAITS and pacerun.py have it so. Waiting banks: 5 in 48K timing, 1, 5 and 7 of 0, 1, 4, 5, 7 in 128K; none with NextReg 8
 bit 6 set. OverSpec: the same, all 1 T later. JNext 1.3.0: 3 T before the byte too, up to 112 accesses not read. The original

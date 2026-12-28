@@ -5,7 +5,7 @@ Techniques: `patch.ink-rectangle-sprites`, `patch.pixel-ownership`, `patch.prese
 ## Next session
 Stage: 3 build done (hooks, engine, verify, record); full verify in progress or stamped, see the record. Next: owner play of the build (JNext or a Next), the floating-bus wait.
 Inputs: snapshot + human RZX (150,708 frames, no autosaves); sites table docs/sites/majikazo.json.
-Open: the floating-bus frame wait on hardware (the bus itself works on a KS3: tools/hwtests floatbus, 2026-12-28; this loop not run), later rounds / game over / high-score entry (see "Not covered").
+Open: the floating-bus frame wait on hardware (the bus itself works on a KS3 and two N-Gos: tools/hwtests floatbus, 2026-12-29; this loop not run), later rounds / game over / high-score entry (see "Not covered").
 
 ## Snapshot and start
 48K, PC 0xFDFD in RAM (IM 2 vector target, game running, not a loader), DI, I = 0xFE, SP 0xFFFE. Plain game.nex boots in simulation.
@@ -55,7 +55,7 @@ Every in-pass figure becomes one 16x16 hardware sprite at pixel (x+32, y+32); pl
 
 ## Not covered by the recording / not verified
 Wrapper callers A9E7 and B618 and the other plotter variants never ran (unit cases only prove the fall-back); rounds, enemies and objects beyond those the recording reaches; game over, high-score entry and pause were not looked at in detail; the opaque outline round the player is not done (the sprite is the figure's own bits);
-hardware: the floating-bus wait (IN A,(0xFF)) is not run on a Next, and the whole game depends on it (the bus itself works on a KS3: tools/hwtests floatbus, 2026-12-28).
+hardware: the floating-bus wait (IN A,(0xFF)) is not run on a Next, and the whole game depends on it (the bus itself works on a KS3 and two N-Gos: tools/hwtests floatbus, 2026-12-29).
 
 ## Lessons
 - [kb lesson.probes-routine-skip-and-pacing: Majikazo] worked: replaying with each whole draw CALL skipped (0x86A8, 0x86AB, 0x86A5, 0x86B1) and comparing game RAM outside the screen answered "does the game read what its figures draw" in minutes (2,952 updates; only the routines' own saved-SP operands differ), where listing reader PCs alone needed interpretation. Applies when the draw routines are called from one loop; not when a figure routine's registers or flags are consumed.
@@ -64,7 +64,7 @@ hardware: the floating-bus wait (IN A,(0xFF)) is not run on a Next, and the whol
 - [local: first full run failed on partial-figure plots below the play area] failed: the first full replay failed on the partial player path (0xAA60 / 0xAA6D), which skipped the x and y bounds the other hooks apply: 224 events had y over 176. The fix was the bounds check in the partial hook; the second full run passed. Logged cause: verifier-mistake. Only the full recording reached it. Warning sign: a second hook entry for the same figure family needs the first entry's refusal rules too.
 - [card patch.preserve-r §Did not work when] failed: R is read as data by the game's RNG (0x8F1E, LD A,R) and the skipped plots change R, so exact R preservation was not applied: a documented exception (the verify replays the original game, so the recording is unaffected, but a play on a Next differs from the original random sequence).
 - [local: skip probe also showed the draw routines' registers are unused] process: the same skip probe showed callers ignore the registers the draw routines return, so the hooks may drop them; A' F' (plotter scratch) is not compared in the partial and flush events, a stated gap.
-- [tool tools/hwtests/floatbus.asm] worked: port 0xFF gives the ULA's bytes on a KS3 in 48K timing, as this game's wait needs; the loop itself was not among those run
+- [tool tools/hwtests/floatbus.asm] worked: port 0xFF gives the ULA's bytes on a KS3 and two N-Gos in 48K timing, as this game's wait needs; the loop itself was not among those run
 
 ## Design changes
 - The commit hook moved from the three NOPs at 0x86B4 to the CALL at 0x86B7 (queue reset 0xB0F3; the hook tail-jumps to it) because the game rewrites 0x86B4 itself for a one-shot redraw. The stage 2 hook list had planned 0x86B4; the game's own write there was the sign it was wrong.
