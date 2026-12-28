@@ -1,0 +1,108 @@
+{
+ "name": "batty",
+ "game": "Batty (128K)",
+ "doc": "batty.md",
+ "engine": "batty",
+ "reference": "batty",
+ "inputs": {
+  "snapshot": {
+   "name": "batty.z80",
+   "md5": "661b6d04be40174e258f680a56033ce7",
+   "path": "batty/batty.z80",
+   "note": "the file to process (55 of 85 chunks in the recording's start memory; the rest is play state)"
+  },
+  "recordings": [
+   {
+    "name": "batty.rzx",
+    "md5": "00b81ce657fdb3a4f5120aadd7d4fd20",
+    "path": "batty/batty.rzx",
+    "role": "verify: a person's play, 61,807 frames"
+   }
+  ]
+ },
+ "modules": [
+  "batty"
+ ],
+ "own_modules": [
+  "batty"
+ ],
+ "data": [
+  "asm/batty_hooks.asm",
+  "docs/profiles/batty.json",
+  "docs/sites/batty.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "batty.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R; a left-out draw's dead registers apart); the figure's sprites laid on the buffer equal to the original's draw; each record's sprites at its rectangle copy; lights; no sprite after a clear; unit cases for every picture at every edge; 12 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "batty.nex",
+   "md5": "68b80cd7fff24b10d3446d1e64771301"
+  },
+  "sprites": {
+   "file": "batty_sprites.nex",
+   "md5": "90391334838799414beb9c3f1c516abb"
+  },
+  "nooutline": {
+   "file": "batty_nooutline.nex",
+   "md5": "5895385698beb183e1d856d3c8f4487b"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Batty (128K)",
+  "engine_col": "batty (batty.md)",
+  "build": "batty_sprites.nex (the figures as ready-made sprites over the bare scenery; option: no outlines)",
+  "software": "Built 2026-12-28; the whole verify of this build is owed.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, the emulator runs, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:batty"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/batty.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the first 5,000 frames of the recording",
+   "result": "the left-out draws' time is given back: passes within 0.1 % of the original's"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/batty.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the plotter, the rectangle copy, the lights, the clears",
+   "result": "nothing reads the figures back from the screen"
+  },
+  "decision": "the draw into the buffer is left out, the figures are ready-made pictures",
+  "next_experiment": "hardware: play a round, lose a ball, two players"
+ },
+ "built_from": {
+  "sources": "7e9fb63e6f2a2fb4",
+  "outputs": {
+   "sprites": "90391334838799414beb9c3f1c516abb",
+   "nooutline": "5895385698beb183e1d856d3c8f4487b"
+  }
+ }
+}
