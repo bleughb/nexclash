@@ -21,11 +21,13 @@ Stage: B1 (builds made), B2 open: the whole recording has not been verified; no 
 - Routine 0x7C31: figure plotter. Evidence: 0x7C37 LD (DE),A
 - Routine 0x6984: rectangle filler. Evidence: 0x698F LDIR
 - Render model: figures are composed from ready pictures into buffers (the agent 0xBB80/0xBC40, robots 0x8100 + 0x100 a record) and XORed straight onto the screen, off at the old place and on at the new one in one loop. Screen wipe 0x6984, curtain 0x683D, reveal 0x685F.
-- Chosen: hardware sprites over the game's own screen, its XOR left as it is. Every dot an XOR changes is one of the figure's ink dots and lies under the sprite's body; the sprite's inside covers the furniture. No store of the game is changed.
+- Chosen: none: ready-made hardware sprites over the game's own screen, its XOR left as it is. Rejected: render.clean-back-buffer (no buffer: the game XORs straight on the screen)
+  Every dot an XOR changes is one of the figure's ink dots and lies under the sprite's body; the sprite's inside covers the furniture. No store of the game is changed.
 - Design: design/design.json and design/model.py of this run (0 unexplained dots in 136,198 frames). Changed from it: the XOR stores are not removed (above), and no range of game memory is used: hooks and pictures lie in Next pages, the entries in free bytes of the ROM image. The design's four free ranges are not used.
 - Figure plotters: 0x9326-0x9358: the agent, 0x8E19-0x8E3B: the robots, 0xAEE4-0xAEF6: the electricity, 0x7C31-0x7C55: the pointer hand
 - Drawn over figures: 0x9F46-0x9FD9: the Searching box is copied over the screen; a figure under it stays on top as a sprite
 - Pictures: 35 of the agent (each also as the body alone for the lift shaft), 7 robot, 4 electricity, the hand with 24 and with 22 lines; 608 patterns. The agent's pose is copied to one of two sets of six patterns when it changes; the others are loaded once.
+- Beam and pace (agent 0x9326, robots 0x8E00, hand 0x7C31): the XOR leaves old dots on the screen until it has run, so a sprite moved at once stood beside its old figure. The hook waits until the raster (NextReg 0x1E / 0x1F) is outside the lines of both places, moves the sprites, and the entry runs the game's XOR at 28 MHz (hand: from 0x7C22 to 0x7C56); then it waits for the lines the XOR took at 3.5 MHz (agent 118, robots 48, from the draw's start; interrupts held off as in the original, on in the lift), so a pass is no faster. Waits lie between lines -56 and 224, never across the interrupt at 248. Electricity (0xAEE4, one toggle) and robots put on or taken off (0x8E0C / 0x8E19) show or hide, never move.
 - Depth: electricity, robots, the agent, the hand in front.
 - Default 1: met: every XOR figure is a sprite from ready-made pictures
 - Default 2: met: rooms, furniture, text and panel stay the game's own screen
@@ -36,7 +38,7 @@ Stage: B1 (builds made), B2 open: the whole recording has not been verified; no 
 - See-through effect: no: the XOR draws (0x8E1E XOR (HL)) are how the game draws over its scenery, no designed effect; here a figure is solid, its open gaps show the room
 - Clean scenery: not: the rooms are drawn by code and the game's screen is kept
 - Player figure: not told: the frame and box are to be read from the game's record with a picture (open)
-- Figure outline: shape: 1 pixel up, down, left, right, the room's paper (byte at 0xBF22); none on the lift shaft screen; the hand black; option "No figure outlines"
+- Figure outline: shape: 1 pixel up, down, left, right, the room's paper (byte at 0xBF22); none on the lift shaft screen (on from the program's start, at 0x9B82 for every new game and at 0x9D65 on leaving a room; off at a room paint 0x6973); the hand black; option "No figure outlines"
 - Player colour: game ink 0, bright 1: rooms paint bright cyan 0x68 or green 0x60 paper with black ink; black with a paper-coloured outline
 - Figure colours: black figures (the game's ink), inside and outline the room's paper; the hand bright white with a black outline (read on any cell colour).
 - Roles: body 1, inside 2, outline 3; entries 4-15 of each sixteen are free for painting. Room paint writes entries 2 and 3 of the first three blocks only (switch: v_follow in the hook page).
@@ -47,17 +49,23 @@ Stage: B1 (builds made), B2 open: the whole recording has not been verified; no 
 - Pace start: 50-60:0, 400-800:Z
 - Pace keys: Z, CAPS
 - Pace pass: 0x9C84
-- Pace: not measured
+- Pace: simulator, 1,500 frames, build against original: rooms 556 of 555 passes of 0x9C84 with Z held, 66,701 of 69,183 with no key (0.96); lift 64 of 64 passes of 0x9B95
 
 ## Observations (basis; scope: this recording)
 - observed: 3,000 frames of the recording and later windows: build and original alike at every patched place, sprites equal to the figures the XORs have on the screen.
 - observed: the agent is always shown on the ULA as well; at the right edge of the lift screen the game wraps his right columns to the left 8 lines lower, and that wrapped part stays without sprite (the original's look).
+- observed: measured, simulator (3.5 MHz T from the sprite move to the last XOR write, unwaited original): agent 25,000 (112 lines), robot 10,300 (46), hand 12,700 (57), electricity 2,300 (10). At 28 MHz at most 20, 9 and 11 lines. The beam passed a moving figure's lines in 305 of 803 agent moves, 255 of 1,102 robot moves and 148 of 279 hand moves at 3.5 MHz; in none of the checked moves now.
+- observed: the verifier takes lift or room from the game's stack (the main flow's return addresses), not from the build; 0x9333 is EI in the lift loop only, 0x9D65 draws the agent before it.
+- observed: JNext, 19 consecutive running frames: one figure in each; no outline on the first lift screen. The build's agent stands up to 10 pixels (under 3 frames of walking) behind the plain one after 645 frames of play; the gap did not grow over those 19 frames.
 - observed: during the death dissolve the agent's sprite is off and the game's own dots show.
 - not seen: game over, the time-up end picture (0xB100 is not reached in the recording).
 
 ## Lessons
 - [local: at the build; cost 0 runs; XOR figures without patching the stores] worked: sprites over the XOR's own dots keep the game's memory byte-exact.
 - [local: at the unit cases; cost 1 run; the picture maker changed its source array] failed: electricity pictures held extra dots; the mask was copied before holes were added.
+
+- [local: JNext pictures; cost 1 run; XOR figures that stay under a sprite] worked: beam-free move, then a fast redraw with the pace held; a checker that never looks at the beam or at the game's own screen state misses both faults.
+- [local: at the pace count; cost 1 run; a wait that takes a routine's time] failed: the wait with interrupts on ran the frame handler the original's DI had lost, rooms 0.90; held off again it is 1.00.
 
 ## Friction
 - reuse: [local: the entry and verifier scheme of roller_coaster and technician_ted] taken over.
@@ -74,4 +82,5 @@ Stage: B1 (builds made), B2 open: the whole recording has not been verified; no 
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
+- 2026-12-29 repair: no doubled figures, no outline on the lift screen from the start; checks for both.
 - 2026-12-29 A1 and B1: design checked and repaired, hooks built, plain, sprite and no-outline builds, unit cases and 12 broken builds.

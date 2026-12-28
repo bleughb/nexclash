@@ -166,6 +166,20 @@
    "note": "LD A,(hand shift): the pointer picture is put into a buffer"
   },
   {
+   "name": "local.lift.new",
+   "addr": "0x9B82",
+   "bytes": "c3af99000000",
+   "mask": "ffffffffffff",
+   "note": "JP paint.marker: a new game's first lift screen is painted (every game starts here)"
+  },
+  {
+   "name": "local.hand.end",
+   "addr": "0x7C56",
+   "bytes": "2a78bb227abb",
+   "mask": "ffffffffffff",
+   "note": "LD HL,(hand place) after the pointer XOR"
+  },
+  {
    "name": "local.agent.plot",
    "addr": "0x9326",
    "bytes": "2a80bfd90e30",
@@ -206,6 +220,84 @@
    "bytes": "218059116059",
    "mask": "ffffffffffff",
    "note": "the curtain routine (patched at its first instruction)"
+  },
+  {
+   "name": "local.paint_marker",
+   "kind": "value",
+   "value": "0x99AF",
+   "note": "the routine the new-game JP goes on to"
+  },
+  {
+   "name": "local.var.lift_plot",
+   "kind": "value",
+   "value": "0x9333",
+   "note": "the operand the game rewrites in the agent XOR: EI on the lift screen, DI in rooms"
+  },
+  {
+   "name": "local.var.place_old",
+   "kind": "value",
+   "value": "0xBF02",
+   "note": "the agent old place"
+  },
+  {
+   "name": "local.var.buf_old",
+   "kind": "value",
+   "value": "0xBF82",
+   "note": "the agent buffer of the picture on the screen"
+  },
+  {
+   "name": "local.var.hand_old",
+   "kind": "value",
+   "value": "0xBB7A",
+   "note": "the pointer old place"
+  },
+  {
+   "name": "local.var.hand_buf_old",
+   "kind": "value",
+   "value": "0x7C1D",
+   "note": "the pointer buffer of the picture on the screen"
+  },
+  {
+   "name": "local.flow.lift_in",
+   "kind": "value",
+   "value": "0xB5F1",
+   "note": "after the CALL that paints the lift screen on leaving a room"
+  },
+  {
+   "name": "local.flow.lift_loop",
+   "kind": "value",
+   "value": "0xB5B9",
+   "note": "after the CALL of the lift screen loop"
+  },
+  {
+   "name": "local.flow.lift_out",
+   "kind": "value",
+   "value": "0xB5DB",
+   "note": "after the agent is taken off the lift screen"
+  },
+  {
+   "name": "local.flow.room_in",
+   "kind": "value",
+   "value": "0xB5E5",
+   "note": "after the CALL that paints a room"
+  },
+  {
+   "name": "local.flow.room_loop",
+   "kind": "value",
+   "value": "0xB5E8",
+   "note": "after the CALL of the room loop"
+  },
+  {
+   "name": "local.flow.room_after",
+   "kind": "value",
+   "value": "0xB5EB",
+   "note": "after the room loop, robots stopped"
+  },
+  {
+   "name": "local.flow.room_out",
+   "kind": "value",
+   "value": "0xB5EE",
+   "note": "after the agent is taken off the room"
   },
   {
    "name": "local.var.buf_new",

@@ -44,15 +44,21 @@ HOOKS = (('call.droid_draw', 't_droid', 'robot draws', 3), ('call.droid_off', 't
          ('screen.clear', 't_clear', 'screen wipes', 3), ('curtain.draw', 't_curtain', 'curtains', 3), ('reveal.end', 't_reveal', 'reveals', 3),
          ('game.over', 't_over', 'game-over wipes', 3), ('game.end', 't_end', 'end pictures', 3), ('room.paper', 't_paper', 'room paints', 3),
          ('lift.curtain', 't_lift', 'lift screens', 3), ('zap.place', 't_zap', 'electricity draws', 3), ('death.step', 't_die', 'death steps', 3),
-         ('death.end', 't_dead', 'deaths', 3), ('hand.draw', 't_hand', 'hand draws', 3), ('hand.compose', 't_hcomp', 'hand buffers', 3))
+         ('death.end', 't_dead', 'deaths', 3), ('hand.draw', 't_hand', 'hand draws', 3), ('hand.compose', 't_hcomp', 'hand buffers', 3), ('hand.end', 't_hend', 'hand ends', 3),
+         ('lift.new', 't_newlift', 'new games', 3))
 SITE = {n: S(n) for n, *_ in HOOKS}
 NAMES = {SITE[n]: what for n, _e, what, _l in HOOKS}
-JUMPS = {'call.droid_draw': 'droid.draw', 'call.droid_off': 'droid.off', 'call.droid_on': 'droid.on', 'agent.jump': 'agent.plot',
-         'death.step': 'agent.hide', 'lift.curtain': 'curtain_run'}          # where the original goes: the comparison stops there
+JUMPS = {'call.droid_off': 'droid.off', 'call.droid_on': 'droid.on', 'death.step': 'agent.hide', 'lift.curtain': 'curtain_run',
+         'lift.new': 'paint_marker'}          # where the original goes: the comparison stops there
+# the other draws run the game's XOR inside the patched code: agent.jump to its return, robots to the CALL's end, the hand
+# past the site after its XOR loop (hand.end)
 PCS = tuple(SITE.values())
 CMP = hooklib.CMP_R             # all but T, MEMPTR; R too
 INTERIORS = ()                  # no patched instruction is entered in its middle (check_sites; the replay watches the known ones)
 LOOPS = (0x8E1B, 0xAEE6, 0xAFCF, 0x7C33)    # not-address: the loops' tops beside the drawing routines: no patch may cover one
+LINE_T, FRAME_T, INT_LINE = 224, 69888, 248   # not-address: the raster: T a line and a frame at 3.5 MHz, the interrupt's line
+# (first sprite slot, slots, picture lines of its box) of each figure
+GROUPS = tuple((3 * i, 3, 10) for i in range(3)) + tuple((9 + 4 * i, 4, 26) for i in range(3)) + ((21, 6, 34), (27, 4, 26))
 
 
 def _np():
@@ -229,7 +235,7 @@ class Patch:
                 continue
             a = (moved or {}).get(name, SITE[name])
             old = T.expected('local.' + name)[:size] if a == SITE[name] else bytes(size)
-            op = b'\xc3' if name in ('reveal.end', 'agent.jump') else b'\xcd'
+            op = b'\xc3' if name in ('reveal.end', 'agent.jump', 'lift.new') else b'\xcd'
             self.sites.append((a, old, op + y[entry].to_bytes(2, 'little') + bytes(size - 3)))
         self.stub_extra, self.extra_banks, self.pages, self.art = self.setup, {}, {}, None
 
@@ -420,6 +426,7 @@ class Next(hooklib.NextModel):
         self.lib = dict(patch.pages)
         self.hook = bytearray(patch.pages[HOOK_PAGE])
         self.slots, self.colour, self.at = {0: 0xFF, 1: 0xFF}, [0] * 256, 0
+        self.moved = {}                 # figure's first slot -> the time a sprite of it on show was first changed
         hooklib.NextModel.__init__(self, sim, **k)
 
     def slot_to(self, s, v):
@@ -435,7 +442,14 @@ class Next(hooklib.NextModel):
         self.slots[s] = v
 
     def nextreg(self, reg, v):
+        was = list(self.attrs[self.aidx]) if 0x35 <= reg <= 0x39 else None         # not-address: NextReg numbers
         hooklib.NextModel.nextreg(self, reg, v)
+        if was is not None and was[3] & 0x80:
+            a = self.attrs[self.aidx]
+            if a[:3] != was[:3] or a[3] & 0x3F != was[3] & 0x3F or a[4] != was[4]:
+                for first, n, _h in GROUPS:
+                    if first <= self.aidx < first + n:
+                        self.moved.setdefault(first, self.now())
         if reg in (0x50, 0x51):                 # not-address: slots 0 and 1
             self.slot_to(reg - 0x50, v)         # not-address: NextReg number
         elif reg == 0x40:                       # not-address: NextReg number
@@ -475,6 +489,18 @@ def kind_of(slot):
     return 'zap' if slot < 9 else 'robot%d' % ((slot - 9) // 4) if slot < 21 else 'agent' if slot < 27 else 'hand'
 
 
+def screen_of(mem, sp, was):
+    """Is the screen shown the lift shaft's? From the game's stack: the first return address of its main flow (CALL the lift's
+    way in, loop and way out, or the room's); none there: as before."""
+    lift = {S('flow.lift_in'), S('flow.lift_loop'), S('flow.lift_out')}
+    room = {S('flow.room_in'), S('flow.room_loop'), S('flow.room_after'), S('flow.room_out')}
+    for i in range(16):
+        a = mem[sp + 2 * i & 0xFFFF] | mem[sp + 2 * i + 1 & 0xFFFF] << 8
+        if a in lift or a in room:
+            return a in lift
+    return was
+
+
 def quick_run(mem, R, start, stop):
     """Plain Z80 code on SkoolKit's compiled simulator -> (memory, registers)"""
     from skoolkit import CSimulator
@@ -512,8 +538,9 @@ class Checker:
         self.states, self.kept, self.collect, self.frame = [], collections.Counter(), collect, 0
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
         self.windows, self.shots, self.shot = windows, sorted(shots), {}
-        self.shown, self.curtain, self.lift, self.dying, self.paper = {}, False, False, False, None
-        self.drawn_lift = False      # the lift state the agent's pictures on show were put there with
+        self.shown, self.curtain, self.dying, self.paper = {}, False, False, None
+        self.drawn_lift = False      # the screen the agent's pictures on show were put there on (the game's own state)
+        self.last_dots = None        # the time of the game's last XOR write in the patched code just run
         self.depth = 0
         self.cache = {}
         self.np = np
@@ -540,12 +567,28 @@ class Checker:
         r[:] = R
         nx.t_last = R[25]
         r[24], low, n = pc, R[12], 0
-        while n < 200000:                       # not-address: instruction budget
+        self.last_dots = None
+        while n < 400000:                       # not-address: instruction budget
             p = r[24]
             if p == stop:
                 self.depth = R[12] - low
                 return None
-            ops[m[p]]()
+            if p == self.patch.syms['pad_poll'] and nx.slots[1] in (0xFF, ALT_PAGE):
+                past = (nx.line() - (r[4] << 8 | r[5])) % (FRAME_T // LINE_T)
+                if past >= 156:                 # not-address: PACE_PAST; the wait's polls are skipped, not its time
+                    nx.real += (FRAME_T // LINE_T - past - 1) * LINE_T
+            if m[p] == 0x12 and nx.slots[0] == 0xFF and nx.slots[1] in (0xFF, ALT_PAGE):     # not-address: LD (DE),A of the game
+                at = r[4] << 8 | r[5]
+                if at < BANK:                   # into the ROM: lost, as on the machine
+                    keep = m[at]
+                    ops[0x12]()                 # not-address: the opcode
+                    m[at] = keep
+                else:
+                    ops[0x12]()                 # not-address: the opcode
+                    if hwaddr.SCREEN <= at < hwaddr.ATTR:
+                        self.last_dots = nx.now()
+            else:
+                ops[m[p]]()
             n += 1
             if nx.slots[0] == 0xFF:
                 low = min(low, r[12])
@@ -558,7 +601,7 @@ class Checker:
         w = lambda a: mem[a] | mem[a + 1] << 8
         sh = self.shown
         if pc == SITE['agent.jump']:
-            self.drawn_lift = self.lift
+            self.drawn_lift = screen_of(mem, R[12], self.drawn_lift)
             sh.pop('agent', None)
             if 0x38 <= de >> 8 < 0x58 and not self.dying:
                 b = w(S('var.buf_new'))
@@ -590,10 +633,8 @@ class Checker:
             self.curtain = True
         elif pc == SITE['reveal.end']:
             self.curtain = False
-        elif pc == SITE['lift.curtain']:
-            self.lift = True
         elif pc == SITE['room.paper']:
-            self.lift, self.paper = False, R[0]
+            self.paper = R[0]
         elif pc == SITE['droid.wipe']:
             for k in ('robot0', 'robot1', 'robot2'):
                 sh.pop(k, None)
@@ -673,6 +714,30 @@ class Checker:
         self.shot[self.shots.pop(0)] = (bytes(mem[hwaddr.SCREEN:hwaddr.SCREEN + 6912]), [(x, y, self.nx.dots(p).copy(), f) for _s, x, y, p, f in self.nx.sprites()],
                                         list(self.nx.colour), self.frame)
 
+    def beam(self, before):
+        """A figure on show that was moved: the beam may not pass a line of its old or new place before the game's last XOR
+        write (there the old dots would stand beside the moved sprite)."""
+        nx, c = self.nx, self.c
+        for first, _n, h in GROUPS:
+            t = nx.moved.get(first)
+            old, new = before[first], nx.attrs[first]
+            if t is None or not (old[3] & 0x80 and new[3] & 0x80):
+                continue
+            tops = []
+            for a in (old, new):
+                y = a[1] + 256 * (a[4] & 1)
+                tops.append((y - 512 if y >= 384 else y) - 32)          # not-address: sprite y, 9 bits
+            c['shown figures moved'] += 1
+            if self.last_dots is None:
+                self.fail('a figure on show is moved before its dots are drawn', (first,))
+                continue
+            a, b = int(t // LINE_T), int(self.last_dots // LINE_T)
+            c['lines from move to last dot, most, slot %d' % first] = max(c['lines from move to last dot, most, slot %d' % first], b - a)
+            lo, hi = max(0, min(tops)), min(192, max(tops) + h)
+            if any((y - a) % (FRAME_T // LINE_T) <= b - a for y in range(lo, hi)):
+                self.fail('the beam passes a figure between its move and its dots',
+                          (first, 'lines %d-%d' % (lo, hi - 1), 'beam %d-%d' % (a % 312, b % 312)))
+
     def step(self, pc, R, mem):
         nx, c = self.nx, self.c
         name = NAMES[pc]
@@ -687,12 +752,21 @@ class Checker:
             stop = S(JUMPS[site])
         elif site == 'reveal.end':
             stop = mem[R[12] + 2] | mem[R[12] + 3] << 8
+        elif site == 'agent.jump':
+            stop = mem[R[12]] | mem[R[12] + 1] << 8
+        elif site == 'hand.draw':
+            stop = S('hand.end') + 3
         else:
             stop = pc + size
         was = nx.nr[7] & 3
-        nx.real, nx.t_last = nx.now(), R[25]
+        # the raster where the original is at this place: its T since the frame's interrupt
+        nx.real, nx.t_last = float((INT_LINE * LINE_T + R[25]) % FRAME_T), R[25]
         t0 = nx.real
+        before = [list(a) for a in nx.attrs[:32]]
+        nx.moved = {}
         err = self.patched(pc, R, mem, stop)
+        if not err:
+            self.beam(before)
         if not self.inside():                   # outside the windows: the hooks and the model go on, nothing is compared
             self.model(pc, R, mem)
             return self.fail(err, (name,)) if err else None
@@ -777,13 +851,15 @@ class Scene:
         self.chk = chk
         self.mem = bytearray(chk.rom) + bytearray(chk.patch.ram)
         self.mem[hwaddr.SCREEN:hwaddr.SCREEN + 6144] = bytes((i * 7 + (i >> 5)) & 0x11 for i in range(6144))          # not-address: made-up test bytes
+        self.last = {}          # figure -> (place, buffer) the game's XOR put on the screen last
+        self.flow = S('flow.room_loop')
 
-    def regs(self, a=0, de=0, hl=0, ix=0x8920, iy=0x5C3A):     # not-address: registers that would show a change
+    def regs(self, a=0, de=0, hl=0, ix=0x8920, iy=0x5C3A, t=0):     # not-address: registers that would show a change
         R = [0x55] * 13 + [0] + [0x55] * 12 + [1, 1, 0]
         R += [0] * (29 - len(R))
         R[0], R[4], R[5], R[6], R[7] = a, de >> 8, de & 255, hl >> 8, hl & 255
         R[8], R[9], R[10], R[11] = ix >> 8, ix & 255, iy >> 8, iy & 255
-        R[12], R[25], R[26] = 0x6300, 0, 0              # not-address: the case's own stack
+        R[12], R[25], R[26] = 0x6300, t, 0              # not-address: the case's own stack
         return R
 
     def poke2(self, a, v):
@@ -793,6 +869,8 @@ class Scene:
         R = self.regs(**k)
         if site == 'reveal.end':
             self.poke2(R[12] + 2, 0x6000)               # not-address: where the reveal returns to
+        elif site == 'agent.jump':
+            self.poke2(R[12], self.flow)                # where the draw returns to: the lift's loop or the room's
         self.chk.step(SITE[site], R, bytes(self.mem))
 
     def run(self, start, **k):
@@ -815,11 +893,21 @@ class Scene:
         self.step(site)
         self.run(start)
 
-    def agent(self, addr):
+    def agent(self, addr, t=0):
+        buf = self.mem[S('var.buf_new')] | self.mem[S('var.buf_new') + 1] << 8
+        place, old = self.last.get('agent', (0x2000, buf))
+        self.poke2(S('var.place_old'), place)
+        self.poke2(S('var.buf_old'), old)
         self.poke2(S('var.place_new'), addr)
-        self.step('agent.jump', de=addr)
+        self.step('agent.jump', de=addr, t=t)
+        self.last['agent'] = (addr, buf)
 
-    def droid(self, i, addr, pic=None, shift=0, call='call.droid_draw'):
+    def screen(self, lift):
+        """the lift screen or a room: where the game's main flow stands, and its rewritten XOR (EI on the lift screen, DI)"""
+        self.flow = S('flow.lift_loop' if lift else 'flow.room_loop')
+        self.mem[S('var.lift_plot')] = 0xFB if lift else 0xF3         # not-address: EI / DI
+
+    def droid(self, i, addr, pic=None, shift=0, call='call.droid_draw', t=0):
         rec = S('droids') + 24 * i
         buf = S('buf.droids') + 0x100 * i + 0x48 * (self.mem[rec + 0x14] == 0)          # not-address: the other buffer
         self.mem[rec + 0x0B] = shift
@@ -828,14 +916,19 @@ class Scene:
             self.step('droid.compose', de=buf, ix=rec, iy=pic)
             self.run(S('droid.compose'), de=buf, ix=rec, iy=pic)
         self.poke2(rec, addr)
-        self.step(call, ix=rec)
+        now = self.mem[rec + 0x14] | self.mem[rec + 0x15] << 8
+        place, old = self.last.get(('droid', i), (0x2000, buf))
+        self.poke2(rec + 2, place)
+        self.poke2(rec + 0x16, old)
+        self.step(call, ix=rec, t=t)
+        self.last[('droid', i)] = (addr, now or buf)
 
     def zap(self, i, addr, phase):
         rec = S('droids') + 24 * i
         self.mem[rec + 0x12] = phase
         self.step('zap.place', de=addr, ix=rec)
 
-    def hand(self, addr, shift, second=False, lines=24):
+    def hand(self, addr, shift, second=False, lines=24, t=0):
         buf = HAND_BUFS[second]
         self.poke2(S('var.hand_buf'), buf)
         self.mem[S('var.hand_shift')] = shift
@@ -843,8 +936,12 @@ class Scene:
         self.step('hand.compose')
         self.run(0x7C93)                                        # not-address: the pointer's compose routine
         self.poke2(S('var.hand_buf'), buf)
+        place, old = self.last.get('hand', (0x2000, buf))
+        self.poke2(S('var.hand_old'), place)
+        self.poke2(S('var.hand_buf_old'), old)
         self.poke2(S('var.hand_new'), addr)
-        self.step('hand.draw')
+        self.step('hand.draw', t=t)
+        self.last['hand'] = (addr, buf)
 
 
 def cell_addr(x, y):
@@ -862,6 +959,10 @@ def unit_tests(patch, states=(), enough=None):
         return enough and sum(v for k, v in chk.c.items() if k.endswith('!')) >= enough
     try:
         s = Scene(chk)
+        s.screen(True)                                  # the start state: the first screen a game shows is the lift's
+        s.pose(AGENT_AT[34], 0)
+        s.agent(cell_addr(104, 64))
+        s.screen(False)
         s.step('room.paper', a=0x68)                    # not-address: a colour byte
         places = [(0, 0), (248, 0), (0, 150), (240, 176), (120, -20), (64, 61), (8, 127), (200, -40)]
         for n, src in enumerate(AGENT_AT):
@@ -886,6 +987,7 @@ def unit_tests(patch, states=(), enough=None):
                 break
         s.pose(AGENT_AT[3], 4)
         s.step('lift.curtain')                          # the lift shaft: the body alone
+        s.screen(True)
         s.step('screen.clear')
         s.step('reveal.end')
         s.agent(cell_addr(104, 64))
@@ -893,6 +995,7 @@ def unit_tests(patch, states=(), enough=None):
         s.agent(cell_addr(112, 64))                     # drawn under the curtain: not shown
         s.step('reveal.end')
         s.agent(cell_addr(112, 64))
+        s.screen(False)
         s.step('room.paper', a=0x60)                    # not-address: a colour byte
         s.agent(cell_addr(120, 64))
         for n, pic in enumerate(DROID_AT):
@@ -932,6 +1035,28 @@ def unit_tests(patch, states=(), enough=None):
         s.step('game.over')
         s.agent(cell_addr(88, 64))
         s.step('game.end')                              # the end picture: nothing left
+        s.step('screen.clear')                          # a new game after the game over: the lift again, no outline
+        s.last.clear()
+        s.step('lift.new')
+        s.screen(True)
+        s.pose(AGENT_AT[34], 0)
+        s.agent(cell_addr(104, 64))
+        s.step('screen.clear')
+        s.last.clear()
+        s.screen(False)
+        s.step('room.paper', a=0x68)                    # not-address: a colour byte
+        # a figure on show that moves, the beam at every place of the frame when the draw starts
+        s.pose(AGENT_AT[2], 0)
+        for n, line in enumerate(range(0, 312, 6)):     # not-address: raster lines
+            t = (line - INT_LINE) % 312 * LINE_T
+            y = (8, 80, 144)[n % 3]
+            s.agent(cell_addr(96, y + 2 * (n // 3 % 2)), t=t)
+            s.droid(0, cell_addr(32, y + 4 * (n // 3 % 2)), DROID_AT[0], 0, t=t)
+            s.hand(cell_addr(160, y + 4 * (n // 3 % 2)), 2, n & 1, t=t)
+            if full():
+                break
+        s.step('screen.clear')
+        s.last.clear()
         s.pose(AGENT_AT[5], 0)
         s.agent(cell_addr(88, 64))
         s.step('death.step')
@@ -951,6 +1076,7 @@ def unit_tests(patch, states=(), enough=None):
     u = collections.Counter({k[:-1] + ' FAIL!': v for k, v in chk.c.items() if k.endswith('!')})
     u['unit cases'] = sum(chk.c[k] for k in set(NAMES.values()))
     u['most sprites'] = chk.c['most sprites']
+    u['shown figures moved'] = chk.c['shown figures moved']
     return u
 
 
@@ -965,6 +1091,9 @@ def _negatives():
             ('the wiped robot buffers keep their pictures (repair 5)', dict(poke={'neg_wipe': nop3})),
             ('the electricity stays switched after a wipe (repair 5)', dict(poke={('gone', 1): bytes(9)})),
             ('the lift screen keeps the outline (repair 5)', dict(poke={'neg_lift': b'\xe6\x00'})),
+            ('the first screen of the program is taken for a room', dict(poke={'v_lift': b'\0'})),
+            ('a new game keeps the last room\'s outline', dict(unhook=('lift.new',))),
+            ('a figure is moved while the beam is on it', dict(poke={'neg_beam': nop3})),
             ('a dissolving figure keeps its sprite', dict(poke={'neg_die': nop3})),
             ('moves in the buffer are not followed', dict(poke={'neg_move': b'\x7e\x00'})),
             ('a figure above the screen is put below', dict(poke={'neg_msb': b'\xdd\x36\x04\x80'})),

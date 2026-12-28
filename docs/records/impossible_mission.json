@@ -61,11 +61,11 @@
   },
   "sprites": {
    "file": "impossible_mission_sprites.nex",
-   "md5": "030f43f5ea0faf756b80e0500faaa20d"
+   "md5": "18cd2185ffb3e7bd935a3d93f78e9368"
   },
   "nooutline": {
    "file": "impossible_mission_nooutline.nex",
-   "md5": "3a2be5b58c5d4285b357b9297788ea3d"
+   "md5": "034694681d1f3fa5649373dd211f15fa"
   }
  },
  "repro": [],
@@ -102,8 +102,8 @@
  "built_from": {
   "sources": "c1a15f1afd026fde",
   "outputs": {
-   "sprites": "030f43f5ea0faf756b80e0500faaa20d",
-   "nooutline": "3a2be5b58c5d4285b357b9297788ea3d"
+   "sprites": "18cd2185ffb3e7bd935a3d93f78e9368",
+   "nooutline": "034694681d1f3fa5649373dd211f15fa"
   }
  }
 }

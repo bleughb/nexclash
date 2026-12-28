@@ -31,10 +31,10 @@ PLAYERS EQU 35                                  ; not-address: the agent's pictu
         INCLUDE "lib/hlib_iff.asm"
 
 ; what the original's R gets from a site to where the game goes on, less the hook's fetches (measured by the verifier)
-D_DROID EQU 0x5D                                ; not-address: R
+D_DROID EQU 0x49                                ; not-address: R
 D_DOFF  EQU 0x5D                                ; not-address: R
 D_DON   EQU 0x5D                                ; not-address: R
-D_AGENT EQU 0x5D                                ; not-address: R
+D_AGENT EQU 0x4B                                ; not-address: R
 D_POSE  EQU 0x5C                                ; not-address: R
 D_UP1   EQU 0x5B                                ; not-address: R
 D_UP8   EQU 0x5C                                ; not-address: R
@@ -54,6 +54,24 @@ D_DIE   EQU 0x5D                                ; not-address: R
 D_DEAD  EQU 0x5C                                ; not-address: R
 D_HAND  EQU 0x5C                                ; not-address: R
 D_HCOMP EQU 0x5C                                ; not-address: R
+D_HEND  EQU 0x5C                                ; not-address: R
+; the beam: a sprite is moved and its XOR drawn while the raster is outside the lines of the old and the new place
+LINE_INT EQU 248                                ; not-address: the raster line of the frame interrupt (0 = the first picture line)
+LINES   EQU 312                                 ; not-address: raster lines a frame
+LEAD_AGENT EQU 30                               ; not-address: lines the move and the agent's XOR may take at 28 MHz, with margin
+LEAD_DROID EQU 14                               ; not-address: the same for a robot
+LEAD_HAND EQU 20                                ; not-address: and for the hand
+BOX_AGENT EQU 34                                ; not-address: picture lines of the boxes
+BOX_SMALL EQU 26                                ; not-address: a robot's and the hand's
+TAIL    EQU 2                                   ; not-address: lines of margin below
+BEAM_TOP EQU -56                                ; not-address: never wait from above this line, nor beyond BEAM_BOT: the
+BEAM_BOT EQU 224                                ; not-address: frame interrupt (held off here) is at -64
+POLLS   EQU 3000                                ; not-address: a wait ends by itself (no line counter)
+; a draw at 28 MHz still takes what the game's XOR takes at 3.5 MHz: the entry waits, after it, for this many lines from the
+; draw's start (the beam wait lies inside them)
+PACE_AGENT EQU 118                              ; not-address: lines of the agent's XOR at 3.5 MHz, with the screen's waits
+PACE_DROID EQU 48                               ; not-address: the same for a robot
+PACE_PAST EQU 156                               ; not-address: this far behind the target line: it is past
 
 ; =============================== entries, in the alt ROM image (slot 1) ===============================
 ; ein: the interrupts are held off before slot 0 is paged (the game's handler reads the ROM); eout gives them back, when they were
@@ -84,11 +102,123 @@ eout_di: pop af
         nextreg 0x50,0xFF
         ret
 
+; a draw that moves a shown figure: the entry runs the game's own XOR itself, at the hook's speed, and then gives the speed
+; back. The hook leaves the caller's speed in the high byte of the saved flags word on the game's stack; ROM back, interrupts
+; still held off (the XOR routines do their own DI / EI), the routine, the wait for the XOR's own time, the speed, and the
+; interrupts as the original leaves them.
+        MACRO DRAWOUT routine, agent
+        ld sp,(v_sp)                            ; (below it: game AF) game HL, speed and the entry's flags, the pace's line
+        dec sp
+        dec sp
+        nextreg 0x50,0xFF
+        pop af                                  ; the game's AF and HL
+        pop hl
+        call routine
+        push af
+        push bc
+        push de
+        push hl
+        ld a,r                                  ; the wait's instructions are not the original's: R is put back
+        push af
+        ld hl,12                                ; not-address: over five words and the speed word, to the pace's line
+        add hl,sp
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        IF agent
+        ld a,(SITE_LOCAL_VAR_LIFT_PLOT)         ; EI: the lift screen, the XOR ran with interrupts on; else held off, as it
+        cp 0xFB                                 ; not-address: EI   ; was for all of it in the original
+        jr z,.lift
+        di
+.lift:
+        ENDIF
+        call padwait
+        IF agent
+        ei                                      ; the game's XOR ends so
+        ENDIF
+        pop af
+        ld r,a
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ex (sp),hl                              ; HL = speed and flags
+        push af
+        ld a,h
+        nextreg 0x07,a
+        push hl
+        pop af                                  ; P/V: the interrupts were on
+        IF agent
+        pop af
+        pop hl
+        inc sp
+        inc sp
+        ret
+        ELSE
+        jp po,.off
+        pop af
+        pop hl
+        inc sp
+        inc sp
+        ei
+        ret
+.off:   pop af
+        pop hl
+        inc sp
+        inc sp
+        nop                                     ; as many instructions as the other way
+        ret
+        ENDIF
+        ENDM
+; HL = the raster line (NextReg 0x1E / 0x1F, the high bit read again until it holds). BC, A lost.
+rline:  ld bc,HW_PORT_NEXT_REG_SELECT
+rl1:    ld a,0x1E
+        out (c),a
+        inc b
+        in h,(c)
+        dec b
+        ld a,0x1F
+        out (c),a
+        inc b
+        in l,(c)
+        dec b
+        ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        xor h
+        and 1
+        jr nz,rl1
+        ld a,h
+        and 1
+        ld h,a
+        ret
+; wait until the raster has reached line DE. AF, BC, HL lost.
+padwait: ld hl,POLLS
+        push hl
+pad_poll: call rline
+        or a
+        sbc hl,de
+        jr nc,pd1
+        ld bc,LINES
+        add hl,bc
+pd1:    ld bc,PACE_PAST
+        or a
+        sbc hl,bc
+        jr c,pd_x
+        pop hl
+        dec hl
+        push hl
+        ld a,h
+        or l
+neg_pace: jr nz,pad_poll
+pd_x:   pop hl
+        ret
 t_droid:
         call ein
         call h_droid
-        call eout
-        jp SITE_LOCAL_DROID_DRAW
+        DRAWOUT SITE_LOCAL_DROID_DRAW, 0
 t_doff:
         call ein
         call h_doff
@@ -102,8 +232,7 @@ t_don:
 t_agent:
         call ein
         call h_agent
-        call eout
-        jp SITE_LOCAL_AGENT_PLOT
+        DRAWOUT SITE_LOCAL_AGENT_PLOT, 1
 t_pose:
         call ein
         call h_pose
@@ -188,6 +317,17 @@ t_lift:
         call h_lift
         call eout
         jp SITE_LOCAL_CURTAIN_RUN
+t_newlift:
+        call ein
+        call h_lift
+        call eout
+        jp SITE_LOCAL_PAINT_MARKER
+t_hend:
+        call ein
+        call h_hend
+        call eout
+        ld hl,(SITE_LOCAL_VAR_HAND_NEW)
+        ret
 t_zap:
         call ein
         call h_zap
@@ -244,7 +384,162 @@ code:   INCLUDE "lib/hlib_r.asm"
         HLIB_R_OUT
         ret
         ENDM
+; as UNHOOK, but the speed stays at 28 MHz: the caller's goes into the saved flags word, for the entry to give back
+        MACRO UNHOOKD delta
+        ld a,delta
+        call hlib_r_set
+        call relay
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        HLIB_R_OUT
+        ret
+        ENDM
+; the game's stack words for DRAWOUT, from two bytes below the saved ones: game AF, game HL, the speed (high) with the
+; entry's flags (low), the line the draw may end at
+relay:  ld hl,(v_sp)
+        ld c,(hl)                               ; the flags of HLIB_IFF_DI
+        inc hl
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (v_gaf),de
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (v_ghl),de
+        ld a,(v_speed)
+        ld b,a
+        ld (v_hsp),sp
+        ld hl,(v_sp)
+        ld de,6
+        add hl,de
+        ld sp,hl
+        ld hl,(v_pad)
+        push hl
+        push bc
+        ld hl,(v_ghl)
+        push hl
+        ld hl,(v_gaf)
+        push hl
+        ld sp,(v_hsp)
+        ret
+; A = lines: (v_pad) = the raster line that many after this one. AF, BC, DE, HL lost.
+pacemark: ld e,a
+        ld d,0
+        call rline
+        add hl,de
+        ld de,-LINES
+        add hl,de
+        jr c,pm1
+        ld de,LINES
+        add hl,de
+pm1:    ld (v_pad),hl
+        ret
 
+; ---- the beam ----------------------------------------------------------------------------------------------------------
+; A = the figure's first slot, H = the lines of its box, L = the lines the move and the XOR take; (v_y) = the new place.
+; When a sprite of it is on show: wait until the raster is outside both places. Keeps AF, BC, DE; IX lost.
+guard:  push af
+        push bc
+        push de
+        ld (v_box),hl
+        ld c,a
+        ld a,(v_cur)
+        or a
+        jr nz,gd_x                              ; under the curtain nothing is shown
+        ld a,c
+        call slotptr
+        bit 7,(ix+3)
+        jr z,gd_x
+        ld l,(ix+1)
+        ld a,(ix+4)
+        and 1
+        ld h,a                                  ; HL = the old sprite's y, 9 bits
+        ld de,-384                              ; not-address: from 384 on it is above the screen
+        push hl
+        add hl,de
+        pop hl
+        jr nc,gd1
+        ld de,-512                              ; not-address: 9 bits
+        add hl,de
+gd1:    ld de,-32                               ; not-address: the sprites' origin
+        add hl,de
+        ex de,hl                                ; DE = the old top
+        ld hl,(v_y)
+        ld bc,-32                               ; not-address: as above
+        add hl,bc                               ; HL = the new top
+        push hl
+        or a
+        sbc hl,de
+        bit 7,h
+        pop hl
+        jr nz,gd2
+        ex de,hl
+gd2:    ld a,(v_lead)                           ; HL = the higher place, DE = the lower one
+        ld c,a
+        ld b,0
+        or a
+        sbc hl,bc                               ; HL = the first line of the window
+        ld bc,-BEAM_TOP
+        push hl
+        add hl,bc
+        bit 7,h
+        pop hl
+        jr z,gd3
+        ld hl,BEAM_TOP
+gd3:    ld (v_top),hl
+        ld a,(v_height)
+        add a,TAIL
+        ld l,a
+        ld h,0
+        add hl,de                               ; HL = the line after the window
+        ld de,-BEAM_BOT
+        push hl
+        add hl,de
+        bit 7,h
+        pop hl
+        jr nz,gd4
+        ld hl,BEAM_BOT
+gd4:    ld de,(v_top)
+        or a
+        sbc hl,de
+        jp m,gd_x
+        ld (v_len),hl
+neg_beam: call beam
+gd_x:   pop de
+        pop bc
+        pop af
+        ret
+; wait while (v_top) <= raster < (v_top) + (v_len)
+beam:   ld hl,POLLS
+        ld (v_polls),hl
+be1:    call rline
+        ld de,LINE_INT
+        or a
+        sbc hl,de
+        add hl,de
+        jr c,be2
+        ld de,-LINES                            ; from the interrupt's line on: before the picture, negative
+        add hl,de
+be2:    ld de,(v_top)
+        or a
+        sbc hl,de
+        ret m
+        ld de,(v_len)
+        or a
+        sbc hl,de
+        ret p
+        ld hl,(v_polls)
+        dec hl
+        ld (v_polls),hl
+        ld a,h
+        or l
+        jr nz,be1
+        ret
 ; ---- DE = a screen address, A = the shift -> CF set: not on the screen; else (v_x) (v_y) = the sprite's place --------
 ; x = the byte's dot + shift - 1 (margin) + 32; y = the line - 1 + 32 + (v_dy, signed)
 place:  ld c,a
@@ -487,6 +782,8 @@ mo1:    ld (hl),a
 
 ; the draw: DE = the new place, the new buffer's pose; old place's XOR needs nothing from us
 h_agent: HOOK
+        ld a,PACE_AGENT
+        call pacemark
         ld a,(v_die)
         or a
 neg_die: jp nz,ag_off
@@ -540,12 +837,14 @@ ag3:    ld a,(v_half)
         ld e,0x00
         ld bc,0x0203                            ; not-address: 2 columns, 3 rows
         ld a,S_AGENT
+        ld hl,BOX_AGENT * 256 + LEAD_AGENT
+        call guard
         call block
-        UNHOOK D_AGENT
+        UNHOOKD D_AGENT
 ag_off: ld a,S_AGENT
         ld b,6
         call off
-        UNHOOK D_AGENT
+        UNHOOKD D_AGENT
 
 ; picture C of set B into the six places from (v_half), cut below (v_limit) lines
 upload: ld a,c
@@ -642,12 +941,14 @@ re1:    sub 24
         inc c
         jr re1
 h_droid: HOOK
+        ld a,PACE_DROID
+        call pacemark
         ld e,(ix+0)
         ld d,(ix+1)
         ld l,(ix+0x14)
         ld h,(ix+0x15)
         call droid
-        UNHOOK D_DROID
+        UNHOOKD D_DROID
 h_don:  HOOK
         ld e,(ix+0)
         ld d,(ix+1)
@@ -713,6 +1014,8 @@ dr1:    ld a,b
         add a,a
         add a,S_DROID
         ld bc,0x0202                            ; not-address: 2 x 2
+        ld hl,BOX_SMALL * 256 + LEAD_DROID
+        call guard
         jp block
 dr_no:  pop de
         jr droff
@@ -983,12 +1286,27 @@ h_hand: HOOK
 ha1:    ld e,0x30                               ; not-address: the fourth colour block
         ld bc,0x0202                            ; not-address: 2 x 2
         ld a,S_HAND
+        ld hl,BOX_SMALL * 256 + LEAD_HAND
+        call guard
         call block
-        UNHOOK D_HAND
+        jr ha_end
 ha_off: ld a,S_HAND
         ld b,4
         call off
-        UNHOOK D_HAND
+ha_end: ld a,(v_speed)                          ; the pointer's XOR, the game's own code after this hook, runs at 28 MHz too
+        ld (v_hspeed),a
+        ld a,D_HAND
+        call hlib_r_set
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        HLIB_R_OUT
+        ret
+h_hend: HOOK                                    ; after the pointer's XOR: the speed it had
+        ld a,(v_hspeed)
+        ld (v_speed),a
+        UNHOOK D_HEND
 
 ; ---- data ---------------------------------------------------------------------------------------------------------
 v_sp:   dw 0
@@ -1010,7 +1328,18 @@ v_half: db P_AGENT
 v_key:  dw 0xFFFF
 v_keyl: db 0
 v_cur:  db 0
-v_lift: db 0
+v_lift: db 1                                        ; the lift shaft screen: a game begins on it
+v_hspeed: db 0                                      ; the speed the pointer's XOR gives back
+v_box:  dw 0                                        ; guard: the lines the draw takes, then the box's height
+v_lead  EQU v_box
+v_height EQU v_box + 1
+v_top:  dw 0                                        ; the beam's window: first line, lines
+v_len:  dw 0
+v_polls: dw 0
+v_pad:  dw 0
+v_gaf:  dw 0
+v_ghl:  dw 0
+v_hsp:  dw 0
 v_die:  db 0
 v_follow: db 1                                  ; 0: the paper does not colour the figures (the paint file)
 v_inks: ds 16                                   ; put in by the build
