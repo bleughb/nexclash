@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.tail-restore`
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: wheelie.z80 (md5 262260f4ed6c), wheelie.rzx (md5 eb24701277950199ae0b4461389e54c0, 242,642 frames).
+Stage: B2 passed, beta 1.0. Next: a test on a board. 
 
 ## Snapshot and start (0b)
 48K, PC 0x003A (ROM IM 1 handler), IM 1, DI, SP 0xFFF7, border 0; loader snapshot with a BASIC program running (USR targets 23635, 33799, 65025); plain wheelie.nex boots in simulation OK, no proven-safe tail location (converter default used).
@@ -101,3 +101,4 @@ Moving figures: likely (pixels redrawn through 97% of 302 s). GATE: CHECK, 3 CAL
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 B1: first engine (a sprite a cell, cells put back after each figure); auto passed over 2,000 frames.
 - 2026-12-28 B2: engine rebuilt on main: walker on a copy, bare landscape, ready-made paintable pictures, sprites changed once a pass; no counted check run.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
