@@ -2813,16 +2813,14 @@
    "doc": "chuckie_egg_2.md",
    "nex": {
     "plain": "69a60bda4bb610ba5af67e9547e5f1c8",
-    "sprites": "823ab45fd19b745d833ab6b1efdc4263",
-    "nooutline": "1ec31d069ee9f3b46544aafadca584e3"
+    "sprites": "27cdd8e0d720db2fcdd116e3ed56a6d2",
+    "nooutline": "3692f0e2605ddd9c095fa4bd68859bca"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9999 of the original's speed",
-    "pace": 0.9999,
-    "date": "2026-12-29"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -2833,15 +2831,13 @@
      "proof": "differential",
      "nex": {
       "plain": "69a60bda4bb610ba5af67e9547e5f1c8",
-      "sprites": "823ab45fd19b745d833ab6b1efdc4263",
-      "nooutline": "1ec31d069ee9f3b46544aafadca584e3"
+      "sprites": "27cdd8e0d720db2fcdd116e3ed56a6d2",
+      "nooutline": "3692f0e2605ddd9c095fa4bd68859bca"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9999 of the original's speed",
-      "pace": 0.9999,
-      "date": "2026-12-29"
+      "text": "speed not measured"
      }
     }
    ]
@@ -3781,16 +3777,14 @@
    "doc": "denizen.md",
    "nex": {
     "plain": "2411469ff37ba0f5cfa8a4f1f6ae18fd",
-    "sprites": "133da30199c786790a1d5425d8481b15",
-    "nooutline": "760e8f761126d4fc611efe2e143f0273"
+    "sprites": "321c64277c35300e80fb285c9d100d17",
+    "nooutline": "fcb2141ab0b39b7cc42f056843d58796"
    },
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0,
-    "date": "2026-12-29"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -3801,15 +3795,13 @@
      "proof": "differential",
      "nex": {
       "plain": "2411469ff37ba0f5cfa8a4f1f6ae18fd",
-      "sprites": "133da30199c786790a1d5425d8481b15",
-      "nooutline": "760e8f761126d4fc611efe2e143f0273"
+      "sprites": "321c64277c35300e80fb285c9d100d17",
+      "nooutline": "fcb2141ab0b39b7cc42f056843d58796"
      },
      "grade": "machine-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0,
-      "date": "2026-12-29"
+      "text": "speed not measured"
      }
     }
    ]
@@ -6127,15 +6119,13 @@
    "doc": "harrier_attack.md",
    "nex": {
     "plain": "6d4c6f4ec61dfa7edc810bbcb4176d7d",
-    "sprites": "def006ef8e50f073d32b26fef2211fc4"
+    "sprites": "0d14d30d07b57813b190c4e393e05b83"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9819 of the original's speed",
-    "pace": 0.9819,
-    "date": "2026-12-29"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -6146,14 +6136,12 @@
      "proof": "differential",
      "nex": {
       "plain": "6d4c6f4ec61dfa7edc810bbcb4176d7d",
-      "sprites": "def006ef8e50f073d32b26fef2211fc4"
+      "sprites": "0d14d30d07b57813b190c4e393e05b83"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9819 of the original's speed",
-      "pace": 0.9819,
-      "date": "2026-12-29"
+      "text": "speed not measured"
      }
     }
    ]

@@ -63,7 +63,7 @@
   },
   "sprites": {
    "file": "harrier_attack_sprites.nex",
-   "md5": "62440e07ac77d15b44ba028fa9eaa2a8"
+   "md5": "0d14d30d07b57813b190c4e393e05b83"
   }
  },
  "repro": [],
@@ -314,5 +314,11 @@
     }
    }
   ]
+ },
+ "carried": {
+  "build": "0d14d30d07b57813b190c4e393e05b83",
+  "pictures": 0,
+  "copies": 0,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }

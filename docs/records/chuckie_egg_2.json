@@ -64,11 +64,11 @@
   },
   "sprites": {
    "file": "chuckie_egg_2_sprites.nex",
-   "md5": "41d35c2f8658bd68f8ab90f8b71c4de6"
+   "md5": "27cdd8e0d720db2fcdd116e3ed56a6d2"
   },
   "nooutline": {
    "file": "chuckie_egg_2_nooutline.nex",
-   "md5": "ca1293c20b77590cc2491d8c7cdaadcb"
+   "md5": "3692f0e2605ddd9c095fa4bd68859bca"
   }
  },
  "repro": [],
@@ -306,5 +306,11 @@
     }
    }
   ]
+ },
+ "carried": {
+  "build": "27cdd8e0d720db2fcdd116e3ed56a6d2",
+  "pictures": 0,
+  "copies": 101,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }

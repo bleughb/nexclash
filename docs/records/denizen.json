@@ -63,11 +63,11 @@
   },
   "sprites": {
    "file": "denizen_sprites.nex",
-   "md5": "d2dba3adacf00bc9f34e2633a984a13c"
+   "md5": "321c64277c35300e80fb285c9d100d17"
   },
   "nooutline": {
    "file": "denizen_nooutline.nex",
-   "md5": "3b138e833f137107d889300c48d4b1a8"
+   "md5": "fcb2141ab0b39b7cc42f056843d58796"
   }
  },
  "repro": [],
@@ -316,5 +316,11 @@
     }
    }
   ]
+ },
+ "carried": {
+  "build": "321c64277c35300e80fb285c9d100d17",
+  "pictures": 0,
+  "copies": 262,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }
