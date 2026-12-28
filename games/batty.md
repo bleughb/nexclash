@@ -57,6 +57,10 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 - Interrupts: off in every hook
 - Joystick: none: the game reads Kempston itself (0xA1EC IN A,(0x1F), when 0xB7EF is 1: its own menu)
 - Pace start: 45-50:3; 61-70:0
+- Look moment 1: double play, round 1: both bats and the ball at the same places, dark white with their own black lines; the ball's black shadow and the dithered shadows under the bats as in the original; bricks, magnets, scores the same.
+- Look moment 2: ball low at the right, its shadow beside it; two bricks gone in both; one spare bat left in both.
+- Look moment 3: the ball on the left bat before the shot: the same place, no hole and no square round either.
+- Look moment 4: between two lives: no bat, no ball in both, the magnet and the bricks the same; nothing left behind.
 - Pace keys: D, F, SPACE
 - Pace pass: 0xBB54
 - Pace: 15 % of the passes skip the HALT; simulator, first 5,000 frames: a main-loop pass takes, original over build, 1.0009 (worst third 1.0004), passes without HALT 1.004.
