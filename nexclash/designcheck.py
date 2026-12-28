@@ -51,7 +51,7 @@ class Run:
 
     def __init__(self, design, out, tell=told):
         self.conf, self.game, self.OUT, self.tell = design, design.GAME, os.path.join(out, ''), tell
-        self.recs, self.results, self._cover = list(design.RECS), [], {}
+        self.recs, self.results, self._cover, self._kinds = list(design.RECS), [], {}, None
         os.makedirs(out, exist_ok=True)
 
     def say(self, ok, step, text):
@@ -71,6 +71,13 @@ class Run:
             m, _, n, e = sim.replay(rec, c)
             self._cover[rec] = c, m, n, e
         return self._cover[rec]
+
+    def gathered(self):
+        """The colours of the kinds (made once): (per kind, the scenery's, {kind: beside it})"""
+        if self._kinds is None:
+            per, ground = self.conf.kind_colours()
+            self._kinds = per, ground, getattr(self.conf, 'beside', {})
+        return self._kinds
 
     def quiet(self, c):
         return c
@@ -235,13 +242,13 @@ PROGRAM = {0x8000: ['EI', 'LD A,(23672)', 'HALT', 'LD HL,36864', 'LD DE,40960', 
                     'LD DE,31', 'ADD HL,DE', 'DJNZ 33297', 'RET']}
 
 
-def _play(folder, name, ram, frames, registers, held=None):
+def _play(folder, name, ram, frames, registers, held=None, state=()):
     """A program played for some frames, held(frame) = the keys down in it -> the path of its recording"""
     from skoolkit.snapshot import write_snapshot
     from . import rzx
     from .machine import Machine
     z80 = os.path.join(folder, name + '.z80')
-    write_snapshot(z80, list(ram), registers, ['im=1', 'iff=1', 'border=0'])
+    write_snapshot(z80, list(ram) if len(ram) == 49152 else [list(ram[k:k + 0x4000]) for k in range(0, 0x20000, 0x4000)], registers, ['im=1', 'iff=1', 'border=0', *state])
     m, rows = Machine(z80), []
     for n in range(frames):
         rows.append(m.frame(frozenset(held(n) if held else ())))
@@ -251,7 +258,7 @@ def _play(folder, name, ram, frames, registers, held=None):
     return out
 
 
-def made_up(folder, frames=40):
+def made_up(folder, frames=40, name='made_up', colours=None):
     """The program, played for some frames into a recording -> (its path, {instruction number of a block: address})"""
     from skoolkit.z80 import Assembler
     ram, at = bytearray(49152), {}
@@ -269,8 +276,8 @@ def made_up(folder, frames=40):
     for k, shape in enumerate(([0x0F, 0xF0], [0x3F, 0xFC], [0x7E, 0x3C])):     # the third stands behind the two the program draws
         put(0x9400 + 64 * k, shape * 16)
         put(0x9420 + 64 * k, [~v & 255 & ~(v << 1) for v in shape] * 16)
-    put(0x5800, ([0x38] * 12 + [0x47] * 2 + [0x38] * 18) * 2 + [0x38] * 704)
-    return _play(folder, 'made_up', ram, frames, ['pc=32768', 'sp=65000']), at
+    put(0x5800, (colours or [0x38] * 12 + [0x47] * 2 + [0x38] * 18) * 2 + [0x38] * 704)
+    return _play(folder, name, ram, frames, ['pc=32768', 'sp=65000']), at
 
 
 def design_of(at):
@@ -313,7 +320,7 @@ def selfcheck():
         quiet.update(folder=folder, rec=rec, design=design_of(at))
         for s in ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours', 'proof', 'faults', 'exits', 'rcount', 'changes', 'keys', 'find'):
             want('%s, right design' % s, ask(s), 'OK')
-        for s in ('names', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes'):
+        for s in ('names', 'sheet', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes', 'kinds', 'colour'):
             got = ask(s, plant=True)
             if got[0] != 'OK' or 'CAUGHT' not in got[1][-1][2]:
                 bad.append('designcheck: %s: planted fault not caught: %s' % (s, got[1]))
@@ -360,8 +367,10 @@ def selfcheck():
         bad += _core_check(rec)
         bad += _slowdown_check(folder, quiet['design'])
         bad += _figures_check(folder, quiet['design'])
+        bad += _strips_check(folder, quiet['design'])
         bad += _holes_check(folder, quiet['design'], rec, at)
         bad += _turned_check(folder, quiet['design'])
+        bad += _repairs_check(folder, quiet['design'])
         bad += _waits_check(folder, quiet['design'])
         bad += _frame_end_check(folder)
     designsteps.HELD, designsteps.STATES, designsteps.RANDOM = full
@@ -536,6 +545,40 @@ def _figures_check(folder, design):
     return bad
 
 
+def _strips_check(folder, design):
+    """Step list when a figure's strip changes its width in pass 10 and the old dots stay on the screen: under the new, wider strip they
+    are no figure without an entry; beside a new, narrower one they are."""
+    from skoolkit.z80 import Assembler
+    bad, path = [], os.path.join(folder, 'strips.json')
+    for name, first, then, ok in (('wider', (33024, 40), (33072, 32), True), ('narrower', (33072, 32), (33024, 40), False)):
+        ram = bytearray(49152)
+        for a, lines in ((0x8100, ['LD HL,18437', 'LD DE,36864', 'LD B,8', 'LD A,(DE)', 'LD (HL),A', 'INC DE', 'INC H', 'DJNZ 33032', 'RET']),
+                         (0x8130, ['LD HL,18436', 'LD DE,36896', 'LD B,8', 'LD A,(DE)', 'LD (HL),A', 'INC HL', 'INC DE', 'LD A,(DE)', 'LD (HL),A', 'DEC HL', 'INC DE',
+                                   'INC H', 'DJNZ 33080', 'RET']),
+                         (0x8000, ['EI', 'CALL %d' % first[0], 'HALT', 'LD HL,37376', 'INC (HL)', 'LD A,(HL)', 'CP 9', 'JR NZ,32787', 'LD A,%d' % then[1],
+                                   'LD (37120),A', 'LD A,(HL)', 'CP 10', 'JR NZ,32795', 'CALL %d' % then[0], 'NOP', 'JR 32772'])):
+            for op in lines:
+                b = Assembler().assemble(op, a)
+                ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+                a += len(b)
+        strip = (0xFF, 0x81, 0xBD, 0xA5, 0xA1, 0xBD, 0x81, 0xFF)
+        ram[0x5000:0x5008], ram[0x5020:0x5030] = bytes(strip), bytes(v for s in strip for v in (s, s))
+        ram[0x1800:0x1B00], ram[0x5100] = bytes([0x38]) * 768, first[1]
+        at = next(a for a in range(0x8010, 0x8020) if ram[a - 0x4000] == 0 and ram[a - 0x3FFF] == 0x18)
+        q = dict(design, player='thin', figures=[{'name': n, 'kind': n, 'picture': p, 'width': w, 'lines': 8, 'planes': ['ink'], 'colour': 'black'}
+                                                 for n, p, w in (('thin', 0x9000, 1), ('wide', 0x9020, 2))],
+                 draws=[{'at': 0x8100, 'x': 40, 'y': 64, 'picture': 0x9000}, {'at': 0x8130, 'x': 32, 'y': 64, 'picture': 0x9020}],
+                 list={'at': at, 'first': 0x9100, 'size': 1, 'count': 1, 'x': 'peek(ix)', 'y': 64, 'near': 4})
+        q.pop('in_play')
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(q, f)
+        d = Run(designfile.read(path, [_play(folder, name, ram, 30, ['pc=32768', 'sp=65000'])]), os.path.join(folder, 'strips'), lambda s: None)
+        d.step('list', False)
+        if d.results[-1][1] is not ok or ('left out' in d.results[-1][2]) is not ok:
+            bad.append('designcheck: list, a strip made %s: %s' % (name, d.results[-1][1:]))
+    return bad
+
+
 def _holes_check(folder, design, rec, at):
     """Sprites measured or declared; the frame of the recording's machine; a model that hides a field; stops of a walk; a side declared away."""
     bad, path = [], os.path.join(folder, 'holes.json')
@@ -562,6 +605,17 @@ def _holes_check(folder, design, rec, at):
     one = designfile.Design(design, [rec], folder).figures[0]
     if (same[0] != same[1]).any() or any((np.asarray(a) != np.asarray(b)[:, ::-1]).any() for a, b in zip(one.decode(m.view(), 0x4000), one.turned().decode(m.view(), 0x4000))):
         bad.append('designfile: a buffer laid out like the screen, or a picture turned left to right')
+    room = made_up(folder, 40, 'room', [0x3D] * 7 + [0x3C] * 11 + [0x3D] * 14)[0]     # the guard stands in a room of green ink, most scenery is cyan
+    alone = made_up(folder, 40, 'alone', [0x3D] * 12 + [0x3C] * 2 + [0x3D] * 18)[0]
+    want('kinds, a guard in its room\'s ink', ask('kinds', room)['kinds'], True, 'beside them: guard')
+    want('kinds, a guard in an ink of its own', ask('kinds', alone)['kinds'], False, 'guard is green')
+    white = dict(design['figures'][1], colour='white')        # on white paper
+    with open(os.path.join(folder, 'owns.py'), 'w', encoding='utf-8') as f:
+        f.write('from collections import Counter\n\n\ndef kind_colours():\n    return {"runner": Counter({0: 100}), "guard": Counter({7: 100})}, Counter({4: 100})\n')
+    for what, guard, more, ok, word in (('in the colour of its paper', white, {}, None, 'WARNING, a colour lost on what it stands on'),
+                                        ('with a reason', dict(white, colour_why='it blinks'), {}, True, 'it blinks'),
+                                        ('in its own colour', white, {'model': 'owns.py'}, True, 'its own colour in the original')):
+        want('colour, a guard ' + what, ask('colour', room, figures=[design['figures'][0], guard], **more)['colour'], ok, word)
     dark = [dict(design['figures'][0], name='dark', picture='0xB200')]
     for black, ok in ((False, None), (True, True)):
         want('sheet, a black picture', ask('sheet', figures=design['figures'] + [dict(dark[0], black=black)])['sheet'], ok, 'pictures')
@@ -608,11 +662,66 @@ def _holes_check(folder, design, rec, at):
     sim.walk(rec, [loop], hit)
     if len(count) < 5:
         bad.append('designsim: a play inside a walk ends the walk\'s stops: %d passes' % len(count))
-    # a value left in B goes through EXX: the message names the shadow set
+    # a value left in B goes through EXX and is never read: no fault; the same value on the stack; read after all; code of two banks
     ram = bytearray(49152)
     ram[0x4000:0x400B] = bytes([0xF3, 0x01, 0, 0, 0xD9, 0x00, 0xD9, 0x06, 1, 0x18, 0xF6])   # DI: LD BC,0 / EXX / NOP / EXX / LD B,1 / JR
     exx = _play(folder, 'exx', ram, 4, ['pc=32768', 'sp=65000'])
-    want('exits, a claim before EXX', ask('exits', exx, hooks=[], unused_behind={'0x8004': 'b', '0x8005': 'a'})['exits'], False, 'shadow name')
+    want('exits, a claim before EXX', ask('exits', exx, hooks=[], unused_behind={'0x8004': 'b', '0x8005': 'a'})['exits'], True, 'never read')
+    for name, last, ok, word in (('pushed', 0x00, True, 'only lay on a stack'), ('pushed_read', 0x77, False, 'a at 0x8006 is read')):
+        ram = bytearray(49152)                           # DI: LD HL,9000 / LD A,1 / NOP / PUSH AF / NOP / POP AF / NOP or LD (HL),A / XOR A / JR
+        ram[0x4000:0x400F] = bytes([0xF3, 0x21, 0, 0x90, 0x3E, 1, 0x00, 0xF5, 0x00, 0xF1, last, 0xAF, 0x18, 0xF6, 0])
+        run = _play(folder, name, ram, 4, ['pc=32768', 'sp=65000'])
+        want('exits, a claimed value %s' % name, ask('exits', run, hooks=[], unused_behind={'0x8006': 'a', '0x8008': 'l' if ok else 'a'})['exits'], ok, word)
+    from . import designstep_start, rzx
+    ram[0x4000:0x4009] = bytes([0xFB, 0x3E, 0xDF, 0xDB, 0xFE, 0x76, 0x18, 0xF9, 0])          # EI: LD A,DF / IN A,(FE) / HALT / JR
+    for hw in ('48K', 'Pentagon'):                       # the recording's own keys, where SkoolKit names no machine too
+        keyed = _play(folder, 'keyed', ram, 12, ['pc=32768', 'sp=65000'], lambda n: {'P'} if 4 <= n < 8 else ()) if hw == '48K' else _pentagon(folder)
+        try:
+            had = designstep_start.own_keys(keyed, 12)
+        except Exception as e:                           # noqa: BLE001 - the fault this looks for
+            had = str(e)
+        if ':P' not in had or hw == '48K' and had != rzx.start_keys(keyed, 12)[0]:
+            bad.append('designcheck: start, the keys of a %s recording: %s' % (hw, had))
+    got = check(path, [run], 'exits', True, os.path.join(folder, 'holes'), lambda s: None)[1][-1]          # pushed_read: a is read, a real fault
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(dict(design, hooks=[], unused_behind={'0x800D': 'f'}), f)
+    ram[0x4000:0x4010] = bytes([0xF3, 0x21, 0, 0x90, 0x3E, 1, 0x77, 0x01, 0, 0, 0x11, 0, 0, 0x00, 0x18, 0xF1])   # nothing is read behind the place
+    more = check(path, [_play(folder, 'unread', ram, 4, ['pc=32768', 'sp=65000'])], 'exits', True, os.path.join(folder, 'holes'), lambda s: None)[1][-1]
+    if not got[1] or not more[1] or '0x8006' not in more[2]:
+        bad.append('designcheck: exits, its planted fault: %s, %s' % (got, more))
+    return bad + _banks_check(folder, design)
+
+
+def _pentagon(folder):
+    """A program that reads the row of P, recorded on a Pentagon (hardware 9 of its .z80) -> the recording"""
+    from . import formats, rzx
+    code = bytes([0x3E, 0xDF, 0xDB, 0xFE, 0x18, 0xFA])   # LD A,DF / IN A,(FE) / JR
+    out = os.path.join(folder, 'pentagon.rzx')
+    rzx.write_rzx(out, [(formats.made_z80(code, hw=9), [(30, bytes([0xFE if 4 <= n < 8 else 0xFF] * 10)) for n in range(12)])])
+    return out
+
+
+def _banks_check(folder, design):
+    """One address, code of two banks: 0xC000 in bank 0 (its B is not read) and in bank 1 (its B goes to memory)."""
+    bad, path, ram = [], os.path.join(folder, 'banks.json'), bytearray(0x20000)
+    code = [0xF3]                                        # DI / loop: LD BC,7FFD / LD A,bank+16 / OUT (C),A / LD B,3 / CALL C000, for 0 and 1 / JR loop
+    for bank in (0, 1):
+        code += [0x01, 0xFD, 0x7F, 0x3E, 16 + bank, 0xED, 0x79, 0x06, 3, 0xCD, 0x00, 0xC0]
+    ram[0x8000:0x8000 + len(code) + 2] = bytes(code + [0x18, 256 - 26])
+    ram[0:4], ram[0x4000:0x4005] = bytes([0, 0, 0, 0xC9]), bytes([0, 0x78, 0x32, 0, 0x90])
+    ram[0x4005] = 0xC9
+    rec = _play(folder, 'banks', ram, 4, ['pc=32768', 'sp=49000'], state=['7ffd=16'])
+    for place, claim, ok, word in (('0xC000', 'b', None, 'bank 0 and bank 1'), ('bank0:0xC000', 'b', True, 'nothing changed'), ('bank1:0xC000', 'b', False, 'b at 0xC000 is read')):
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(dict(design, hooks=[place], unused_behind={place: claim}), f)
+        got = check(path, [rec], 'exits', out=os.path.join(folder, 'banks'), tell=lambda s: None)[1][-1]
+        if got[1] is not ok or word not in got[2]:
+            bad.append('designcheck: exits, code of two banks, %s: %s' % (place, got[1:]))
+    try:
+        designfile.num('bank1:0x9000')
+        bad.append('designfile: a bank below 0xC000 was accepted')
+    except designfile.Bad:
+        pass
     return bad
 
 
@@ -643,6 +752,35 @@ def _turned_check(folder, design):
         got = ask(name, extra, mirrored)
         if got[0] is not ok or word not in got[1]:
             bad.append('designcheck: constant, %s: %s' % (name, got))
+    return bad
+
+
+def _repairs_check(folder, design):
+    """Step constant: a table damaged and put back every pass (`repaired`), and one loaded for each level (`loaded`): both kept to and both broken."""
+    from skoolkit.z80 import Assembler
+    bad, path = [], os.path.join(folder, 'repairs.json')
+    spoil, level = ['LD HL,40960', 'LD A,(HL)', 'LD (HL),0', 'LD (HL),A'], ['LD HL,37120', 'INC (HL)', 'LD A,(HL)', 'AND 252', 'LD (37121),A', 'LD (40961),A']
+    for name, lines, field, ok, word in (
+            ('repaired', spoil, 'repaired', True, 'put back'), ('repaired_not', spoil + ['LD HL,37120', 'INC (HL)', 'LD A,(HL)', 'LD (40960),A'], 'repaired', False, 'written from'),
+            ('repaired_wrong', spoil[:3] + ['INC A', spoil[3]], 'repaired', False, 'not as at the start'), ('repaired_unsaid', spoil, None, False, 'written from'),
+            ('loaded', level, 'loaded', True, 'each with a new level'), ('loaded_twice', level[:3] + ['LD (40961),A', 'AND 252', 'LD (37121),A'], 'loaded', False, 'once per level'),
+            ('loaded_one_level', ['NOP'], 'loaded', None, 'proven for this level only'), ('loaded_unsaid', level, None, False, 'written from')):
+        ram, a, at = bytearray(49152), 0x8000, []
+        ram[0x6000:0x6010] = bytes([0x5A, 0] * 8)
+        for op in ['EI', 'HALT'] + lines + ['NOP', 'JR 32769']:
+            b = Assembler().assemble(op, a)
+            ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+            at.append(a)
+            a += len(b)
+        q = dict(design, hooks=[], constant=['0xA000-0xA00F'], draws=[{'at': at[-2], 'x': 80, 'y': 80, 'picture': 0x9400}])
+        if field:
+            q[field] = {'by': at[2 + len(spoil) - 1 + (name == 'repaired_wrong')], 'at': at[-2]} if field == 'repaired' else [{'range': '0xA001-0xA001', 'level': 'peek(0x9101)'}]
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(q, f)
+        d = Run(designfile.read(path, [_play(folder, name, ram, 12, ['pc=32768', 'sp=65000'])]), os.path.join(folder, 'repairs'), lambda s: None)
+        d.step('constant', False)
+        if d.results[-1][1] is not ok or word not in d.results[-1][2]:
+            bad.append('designcheck: constant, %s: %s' % (name, d.results[-1][1:]))
     return bad
 
 
