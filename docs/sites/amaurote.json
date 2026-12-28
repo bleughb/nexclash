@@ -35,6 +35,12 @@
    "note": "EXX / LD B,A / EXX: the background under a figure is put back; A lines, IY where it was kept"
   },
   {
+   "name": "local.thing.find",
+   "addr": "0xA921",
+   "bytes": "5f16002137a11922",
+   "note": "a thing's record from its place in the order: the operand at +16 is the table of the fifteen records' addresses; a record holds the columns, lines and flag its screen rectangle is made from (0x98CA, 0x99B0)"
+  },
+  {
    "name": "local.pass.copy",
    "addr": "0xA8CB",
    "bytes": "cdcb83060f",

@@ -25,7 +25,6 @@ SIZE = {'plot.entry': 3, 'plot.call': 3, 'erase.figure': 3, 'pass.copy': 3, 'ful
         'view.clear': 3, 'store.reset': 2, 'store.drawn': 1, 'store.turned': 1, 'isr.first': 3, 'isr.end': 3}
 PAGE, RAM = hwaddr.BANK_SIZE // 2, hwaddr.BANK_SIZE
 PG_HOOK, PG_FRAME, PG_PIC = 24, 25, 26          # not-address: Next pages
-BODIES = 3 * RAM // 4                           # the solid shapes behind the patterns of bank PG_PIC // 2
 KINDS = ('player', 'insect', 'bomb', 'supply')
 SPARK = 5                                       # palette rows: a kind's number + 1; sparks 5 (lit) and 6 (dark)
 BODY, INSIDE, OUTLINE = 1, 2, 3                 # entries of a row
@@ -44,7 +43,7 @@ FAST = 6.5                                      # 28 MHz over 3.5 with the memor
 UNIT = 32                                       # T at 3.5 MHz: the hooks' unit of time
 FRONT_T = 216                                   # T of a line of scenery drawn over the buffer
 ROW_T = (364, 455)                              # T of a figure's line in the plotter: as drawn, turned round
-COSTS = (45, 118, 49, 70, 18, 77, 97, 28, 46)   # c_fig, c_hid, c_blk, c_pass, c_spk, c_un, c_mir, c_front, c_line (asm); fitted to the simulator
+COSTS = (45, 60, 49, 70, 18, 77, 97, 28, 46)   # c_fig, c_hid, c_blk, c_pass, c_spk, c_un, c_mir, c_front, c_line (asm); fitted to the simulator
 COLOURS = 'docs/profiles/amaurote_colours.json'
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'roles': dict(banks=(PG_PIC // 2,), count=4 * NPICS, body=BODY, inside=INSIDE, outline=OUTLINE),
@@ -117,11 +116,12 @@ def dots(get, a, h):
 
 
 def picture(get, a, h):
-    """-> {(x, y): entry}: the ink the body, black enclosed by it the inside, one dot up, down, left and right the outline"""
+    """-> {(x, y): entry}: the ink the body, black enclosed by it the inside, the rest of what the mask clears the outline"""
     ink, cover = dots(get, a, h)
     body, line = figoutline.trim(ink, cover)
     px = {p: BODY if p in ink else INSIDE for p in body}
     px.update((p, OUTLINE) for p in line & cover)
+    px.update((p, OUTLINE) for p in cover - body - line)         # the mask's corner dots: black in the original over whatever stands there
     return px
 
 
@@ -231,7 +231,7 @@ class Patch:
         for t, p in where.items():
             index[3 * t] = p
         self.put(self.syms['PIDX'], bytes(index))
-        tiles, shapes = b'', b''
+        tiles = b''
         self.px = {}
         for kind, n, a, h in self.pics:
             px = picture(get, a, h)
@@ -241,13 +241,10 @@ class Patch:
                     px[x, y] = new[x % 8]
             self.px['%s:%d' % (kind, n)] = px
             tiles += packed(px)
-            solid = {p for p, v in px.items() if v != OUTLINE}
-            shapes += bytes(sum(128 >> b for b in range(8) if (8 * c + b, y) in solid) for y in range(32) for c in range(4))
-        bank = tiles + shapes
         self.com, self.setup, page = (bytes(self.parts[k][0]) for k in ('com', 'setup', 'page'))
         self.stub_extra = self.setup
         self.pages = {PG_HOOK: page.ljust(PAGE, b'\0'), PG_FRAME: hides(get).ljust(PAGE, b'\0'),
-                      PG_PIC: bank[:PAGE], PG_PIC + 1: bank[PAGE:].ljust(PAGE, b'\0')}
+                      PG_PIC: tiles[:PAGE], PG_PIC + 1: tiles[PAGE:].ljust(PAGE, b'\0')}
 
     def apply(self, snap):
         if not is_amaurote(snap):
@@ -329,7 +326,6 @@ P.update(frame_done=S('frame.done'), loop=S('loop'), plot=S('plot'), front=S('fr
          spark_erase=S('spark.erase'), spark_dots=S('spark.lit'), sparks_end=S('sparks.end'), rows=S('plot.rows'))
 SPARK_OWNER = 30                                # not-address: above every figure's number
 LINE = 4                                        # an outline dot in the model's ink: 1 ink, 0 inside
-CORNER = 2                                      # a dot the game's mask clears beyond the outline: the sprite leaves it clear
 
 
 def _dissolve(c0, H=H, W=W):
@@ -355,7 +351,7 @@ class Model:
         np = _np()
         self.say = say                              # say(what, dots): a dot the model does not explain
         z = lambda: np.zeros((H, 8 * W), np.uint8)
-        self.clean, self.ink, self.own = z(), z(), z()          # the buffer: scenery, figures' dots (0, 1, CORNER), whose
+        self.clean, self.ink, self.own = z(), z(), z()          # the buffer: scenery, figures' dots (0, 1, LINE), whose
         self.s_clean, self.s_ink, self.s_own = z(), z(), z()    # the view on the screen
         self.kind, self.saved, self.place = {}, {}, {}
         self.kinds = {0: None}
@@ -370,7 +366,7 @@ class Model:
             i, c = np.zeros((h, 32), np.uint8), np.zeros((h, 32), bool)
             for x, y in cover:
                 c[y, x] = True
-                i[y, x] = 1 if (x, y) in ink else CORNER if (x, y) not in px else LINE if px[x, y] == OUTLINE else 0
+                i[y, x] = 1 if (x, y) in ink else LINE if px[x, y] == OUTLINE else 0
             self.pics[a] = kind, i, c
         f = hides(get)
         frame = np.frombuffer(f, np.uint8).reshape(192, 40)[32:32 + H, 4:4 + W]
@@ -837,12 +833,7 @@ class Checker:
         owner = np.where(who > 0, (who - 1) // 4 + 1, 0)
         self.c['screens compared'] += 1
         body = fig & (ink < 2)
-        near = np.zeros(body.shape, bool)
-        for ax, by in ((0, 1), (0, -1), (1, 1), (1, -1)):
-            n = np.roll(np.where(body, want, 0), by, ax)
-            near |= n == want
-        free = fig & ((ink == CORNER) | (ink == LINE) & ~near & (owner == 0))
-        lost = fig & ~free & (owner != want)
+        lost = fig & (owner != want)
         sparks = want == SPARK_OWNER
         added = ~fig & ~sparks & (owner > 0)
         self.c['dots of the title\'s text the machine stands on'] += int((added & md.over).sum())
@@ -851,7 +842,7 @@ class Checker:
         rows = np.zeros(32, np.uint8)
         for n, k in md.kinds.items():
             rows[n] = 0 if k is None else KINDS.index(k) + 1
-        same = fig & ~free & (owner == want)
+        same = fig & (owner == want)
         wrong = same & ((ent != entry) | (row != rows[np.where(want < 32, want, 0)]))
         self.c['figure dots compared'] += int(same.sum())
         for k, z in (('a figure dot without its sprite', lost), ('a sprite dot where the original shows none', added), ('a figure dot in another colour', wrong)):
@@ -1095,14 +1086,43 @@ def crowd(ck, state, seed, n=15):
                 big = np.zeros_like(over)
                 big[64 + by:64 + by + len(z), 64 + 8 * bx:96 + 8 * bx] = z      # not-address: 32 dots
                 hid |= big[64 + line:96 + line, 64 + 8 * x:96 + 8 * x]          # not-address: 32 dots
-        solid = np.pad((px > 0) & (px != OUTLINE) & ~hid, 1)
-        touch = solid[1:-1, 1:-1] | solid[:-2, 1:-1] | solid[2:, 1:-1] | solid[1:-1, :-2] | solid[1:-1, 2:]
-        show = np.where(touch & ~hid, px, 0)
+        show = np.where(hid, 0, px)
         full = np.zeros(over.shape, np.uint8)
         full[64 + line:96 + line, 64 + 8 * x:96 + 8 * x] = show                 # not-address: 32 dots
         if (nx.sprites(range(4 * k, 4 * k + 4))[2] != full[64:64 + H, 64:64 + 8 * W]).any():
             wrong.append((k, i, x, line, turned))
     return wrong
+
+
+def rect_cases(ck, state):
+    """A figure in a made-up thing's record, the rectangle the game would copy here, there, empty or aside -> the cases shown wrongly"""
+    y, nx = ck.y, ck.nx
+    _w, pc, regs, mem, since = next(e for e in state[1] if e[0] == 'place' and e[1] == P['pass.copy'])
+    page, bad = nx.pages[PG_HOOK], []
+    put = lambda name, data: page.__setitem__(slice(y[name] - PAGE, y[name] - PAGE + len(data)), data)
+    word = lambda a: mem[a] | mem[a + 1] << 8
+    table = word(S('thing.find') + 16)
+    things = [word(table + 2 * k) for k in range(15)]
+    at, key = things[3], 0xFF00                  # not-address: a pointer no thing holds
+    # column, line, lines of the figure; the thing's column and line, the old ones, moved, height; shown
+    for n, (x, line, h, tx, ty, ox, oy, moved, high, shown) in enumerate((
+            (8, 40, 32, 12, 5, 0, 0, 0, 24, True), (8, 40, 32, 12, 12, 0, 0, 0, 24, False), (8, 40, 32, 20, 5, 0, 0, 0, 24, False),
+            (8, 1, 9, 12, 16, 12, 17, 1, 24, False), (16, 40, 32, 24, 16, 12, 5, 1, 24, False), (8, 40, 32, 13, 6, 12, 5, 1, 24, True),
+            (8, 1, 4, 4, 0, 4, 0, 1, 24, False), (15, 40, 32, 16, 5, 0, 0, 0, 24, True), (16, 40, 32, 16, 5, 0, 0, 0, 24, False),
+            (-1, -20, 24, 4, 0, 0, 0, 0, 24, True))):
+        m = bytearray(mem)
+        for t in things:
+            m[t + 4], m[t + 5] = 0, 0
+        m[at + 4], m[at + 5] = key & 255, key >> 8
+        for k, v in ((0x0C, tx), (0x0D, ty), (0x11, ox), (0x13, oy), (0x12, moved), (0x1A, high)):
+            m[at + k] = v
+        put('figs', bytes((0, 1, x & 255, line & 255, h, 0, key & 255, key >> 8)))
+        put('fronts', b'')
+        put('v_n', bytes((1, 0, 1)))
+        ck.place(pc, regs, bytes(m), since)
+        if bool((nx.sprites(range(4))[0] > 0).any()) != shown:
+            bad.append(n)
+    return bad
 
 
 def spark_cases(ck, state):
@@ -1136,7 +1156,8 @@ CROWDS = 24
 def unit_tests(patch, states, few=False):
     """The kept passes again, bare and with the game's interrupt falling into the hooks; made-up crowds -> Counter ('...FAIL!')"""
     c = collections.Counter()
-    for what, inject in (('kept passes', 0), ('kept passes with interrupts inside the hooks', 37)):
+    mid = 'kept passes with interrupts inside the hooks'
+    for what, inject in (('kept passes', 0), (mid, 37), (mid, 29)):      # two spacings: they fall on different instructions
         ck = Checker(patch)
         ck.play_tape(states[0], inject, few)
         got, ex = ck.result()
@@ -1164,6 +1185,10 @@ def unit_tests(patch, states, few=False):
         if wrong:
             c['made-up crowds FAIL!'] += len(wrong)
             c['  %s' % (wrong[:3],)] += 1
+    wrong = rect_cases(ck, states[0])
+    if wrong:
+        c['figures and their rectangles FAIL!'] += len(wrong)
+        c['  %s' % (wrong,)] += 1
     wrong = spark_cases(ck, states[0])
     c['made-up sparks'] += 8                    # not-address: sparks
     if wrong:
@@ -1187,6 +1212,8 @@ def negative_patches():
         ('R is one short behind a figure taken out', Patch(poke={('h_erase.neg_r', 1): bytes((-16 & 255,))})),
         ('insects in the player\'s colour', Patch(poke={('PALS', 1): b'\1' * 12})),
         ('a figure with something in front loses all its dots', Patch(poke={'shape.neg_cover': b'\xaf'})),
+        ('a figure shows before the game has copied it', Patch(poke={'one.neg_part': bytes(3)})),
+        ('a dot beside a covered one is left off', Patch(poke={'shape.neg_beside': b'\x4f\x0f\xa1'})),       # LD C,A: RRCA: AND C
         ('a dead spark stays', Patch(poke={'s_end.neg_spark': bytes(4)})),
         ('the plotter still draws', Patch(unhook=('store.reset',)))]
 
@@ -1291,5 +1318,5 @@ def auto(a, z80, name, out, say):
 
 
 STATE_FRAMES = 9000                             # not-address: a short run takes its places from here
-LONE_WHY = ('one or two dots of a rear figure\'s black outline beside the black outline of the figure in front of it: the original shows '
-            'the same dots black')
+LONE_WHY = ('black outline dots beside a part that scenery covers: the original\'s masks clear every one of them '
+            '(the screen is compared dot by dot), and the black sprite dot gives the same')

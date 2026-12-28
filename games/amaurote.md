@@ -31,12 +31,14 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 - Interrupts: they stay on in every hook; the handler gets the ROM in slots 0 and 1 and the game's speed first, our pages come back at its end (its music writes port 0x7FFD, which takes them out). Its two calls stand in 0xBF1E-0xBF5F, put there by the first hook, because the start-up code runs in the same bytes.
 - Stack: at 0x89CB and 0x82D1 SP reads data: no stack, no CALL there; everywhere else the hooks use their own stack and at most 8 bytes under the game's.
 - Sprites: four patterns for each figure, made anew every pass, two halves of 60 in turn: 15 figures, as many as the game's list holds. Eight patterns for sparks. Most at once in the frames compared: 66.
-- What stands in front: the pieces drawn after a figure, the frame of hexagons and the view's edge are taken out dot by dot; an outline dot shows only beside a body dot on show.
+- What stands in front: the pieces drawn after a figure, the frame of hexagons and the view's edge are taken out dot by dot; every other dot of the outline shows, black as the original clears it.
+- When a figure shows: a thing that has just appeared can get a screen rectangle made from where its record's last thing stood (0x98CA, 0x99B0): empty or elsewhere, and the screen shows the figure only a pass later. A pass's hook does the game's sums and leaves such a figure's sprites off (13 passes of the recording).
+- Interrupts: the handler's way in always pages the ROM back: a test of v_s1 left our page in when the interrupt fell between the note and the NEXTREG.
 - See-through effect: no: masks; the parachute's hole and the gaps between legs stay open.
 - Player colour: chosen ink 7, bright 1: the machine is drawn white-bodied and has no colour of its own (it takes the district's ink). Scenery beside it over the whole recording: white 26 %, yellow 22 %, bright cyan 19 %, the rest green and others. Dark white is hard to see in 24 % of the pictures looked at, bright white in 3 %.
 - Other colours: insects dark red and supplies dark magenta (no district has them), bombs and sparks bright white; a spark that clears dots is black.
 - Player figure: not told: pictures by frame are still to be made for the sheet
-- Figure outline: mask: 1 pixel, 4 neighbours, black: the ring the game's own pictures have and the paper of every district; dots of the masks beyond it (at most 9 a picture) are left clear.
+- Figure outline: mask: 1 pixel, 4 neighbours, black: the ring the game's own pictures have and the paper of every district; the masks' dots beyond it (at most 9 a picture) go with it, as the original clears them.
 - Clean scenery: possible: it is what buffer and screen hold in this build.
 - New feature: every kind of figure has its own fixed colour
 - Pace: hooks and their waits take 1.003 of the replaced code's time in the first 9,000 frames (simulator); time won by the fast loops pays for making the pictures, the rest is waited out.
@@ -44,6 +46,9 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 
 ## Lessons
 - [local: at B1 hooks; cost not measured; interrupts] failed: a first version held interrupts off in every hook and asked the video line before long work: 60 short hooks a pass would still have lost about one interrupt in three passes (worked out, not measured).
+- [local: outline; cut figures] failed: leaving off outline dots with no body dot beside them on show: the game's mask clears them, and an earlier figure showed through.
+- [local: screen rectangles] failed: showing every figure of the buffer at a pass: the game does not copy a new thing's figure at once.
+- [local: interrupt tests; one spacing] failed: unit cases with an interrupt every 37 instructions passed with a race in the paging; other spacings hit it.
 - [local: free bytes] worked: the start-up tail's bytes can hold run-time code if the first hook, not the loader, puts it there.
 - [local: plotter] worked: a plotter that switches its columns by patching LD (HL),A to NOP needs no hook to stop drawing: make its table say NOP; time and R stay.
 

@@ -21,8 +21,7 @@
         DEVICE ZXSPECTRUMNEXT
 PG_HOOK EQU 24                  ; not-address: Next page of this code
 PG_FRAME EQU 25                 ; not-address: what the view's frame of hexagons and its edges hide
-PG_PIC  EQU 26                  ; not-address: 26, 27: patterns, then the solid shapes
-BODIES  EQU 0x1000              ; not-address: the shapes' place in page 27
+PG_PIC  EQU 26                  ; not-address: 26, 27: patterns
 FCOLS   EQU 40                  ; bytes a line in PG_FRAME, 4 of them left of the view; 32 lines above it
 PORT_PATTERN EQU 0x005B         ; not-address: the pattern port, B = 0
 NFIG    EQU 15                  ; the game's own number of things
@@ -90,9 +89,8 @@ com_end:
         ORG 0x2000              ; not-address: the MMU slot 1 window
 page:
 ; page-aligned work and tables first
-VB:     ds 256,0                ; the figure's dots on show, ROWB bytes a line, one clear line above
 FB:     ds 256,0                ; what hides it, the same places
-KB:     ds 256,0                ; its dots and outline on show
+KB:     ds 256,0                ; the dots of the figure's box that nothing hides
 EXPAND: ds 1024,0               ; 4 x 256: which nibbles of a pair of dots stay (the engine fills it)
 REV:    ds 256,0                ; a byte's dots the other way round (the engine fills it)
 PIDX:   ds 88,0                 ; place in the game's two tables of pictures -> picture (the engine fills it)
@@ -117,6 +115,8 @@ v_dirty: db 0                   ; 1: the buffer's figures are not those of the s
 v_ready: db 0                   ; 1: pictures made, sprites not set yet
 v_on:   db 0                    ; figures the sprites show
 v_new:  db 0
+v_part: db 0                    ; 1: the pictures are for a pass's rectangles, not for the whole view
+v_miss: db 0                    ; 1: a figure was left off for lack of a rectangle
 v_half: db 0                    ; 0 / 64: the patterns not on show
 v_spks: db 0                    ; 1: sparks may be on show
 v_lost: db 0                    ; figures or pieces the lists had no room for
@@ -134,7 +134,7 @@ v_h:    db 0
 v_mir:  db 0
 v_any:  db 0
 v_tile: db 0
-        ds 64,0
+        ds 192,0                ; the hooks' own stack, with room for the game's handler on top of the deepest of them
 stack:
 
         MACRO COST adr          ; v_bal -= the cost at adr. A, DE, HL lost
@@ -154,12 +154,9 @@ isr_in: ld a,(v_fast)
         jr z,.own
         ld a,(v_spd)
         nextreg 0x07,a
-.own:   ld a,(v_s1)
-        inc a
-        jr z,.rom
-        nextreg 0x50,0xFF
+.own:   nextreg 0x50,0xFF       ; always: the interrupt can fall between a page's note in v_s0, v_s1 and its NEXTREG
         nextreg 0x51,0xFF
-.rom:   jp SITE_LOCAL_ISR_REPAIR
+        jp SITE_LOCAL_ISR_REPAIR
 isr_out: call SITE_LOCAL_ISR_LAST
         ld a,(v_fast)
         cp 4
@@ -558,7 +555,12 @@ h_erase: ld hl,(v_sp)
 ; ---------------------------------------------------------------- copies
 h_copy: ld a,(v_dirty)
         and a
-        call nz,make
+        jr z,.made
+        ld (v_part),a           ; 1: this pass copies only the things' rectangles
+        call make
+        xor a
+        ld (v_part),a
+.made:
         call flip
         COST c_pass
         call settle
@@ -696,6 +698,7 @@ make:   push ix
         ld ix,atts
         xor a
         ld (v_k),a
+        ld (v_miss),a
 .next:  ld a,(v_k)
         ld hl,v_n
         cp (hl)
@@ -709,7 +712,7 @@ make:   push ix
         inc (hl)
         jr .next
 .all:   ld (v_new),a
-        xor a
+        ld a,(v_miss)
         ld (v_dirty),a
         inc a
         ld (v_ready),a
@@ -735,12 +738,15 @@ one:    ld (ix+3),0
         ld a,(iy+0)
         cp 0xFF
         jr nz,.is
-        xor a                   ; taken out again: four sprites with nothing on show, written whole
+.gone:  xor a                   ; taken out again: four sprites with nothing on show, written whole
         ld (ix+3),0x40
         ld (ix+8),0x40
         ld (ix+13),0x40
         ld (ix+18),0x40
         ret
+.miss:  ld a,1
+        ld (v_miss),a           ; the next look at the buffer makes the pictures anew
+        jr .gone
 .is:    ld (v_pic),a
         push iy                 ; the entry's first six bytes: palette, column, line, lines, mirrored
         pop hl
@@ -748,6 +754,10 @@ one:    ld (ix+3),0
         ld de,v_pal
         ld bc,5
         ldir
+        ld a,(v_part)
+        and a
+.neg_part: call nz,copied       ; carry: the original's screen gets no dot of it this pass
+        jr c,.miss
 .neg_hidden: call hidden
         call attrs
         ld a,(v_any)
@@ -883,6 +893,125 @@ attrs:  ld a,(v_k)
         ld (ix+3),0x40
         ld (ix+8),0x40
 .done:  pop ix
+        ret
+
+; does the rectangle the game is about to copy for this figure's thing meet the figure? IY its entry -> carry: no. The sums are the game's
+; own (0x98CA, 0x99B0, 0x99EF): a thing that has just appeared can have a rectangle made from where the last thing in its record stood,
+; empty or elsewhere, and the screen then shows the figure only from the next pass
+copied: push ix
+        ld e,(iy+6)
+        ld d,(iy+7)
+        ld hl,(SITE_LOCAL_THING_FIND + 0x10)
+        ld b,15
+.f:     ld c,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld ixh,a
+        ld ixl,c
+        ld a,(ix+4)
+        cp e
+        jr nz,.n
+        ld a,(ix+5)
+        cp d
+        jr z,.found
+.n:     djnz .f
+        jp .yes                 ; no thing's figure: shown
+.found: ld c,4                  ; C: columns, E: the left one + 4
+        ld e,(ix+0x0C)
+        ld h,(ix+0x0D)          ; H: its line / 8
+        ld l,0                  ; L: lines / 8 more for the way it came
+        ld a,(ix+0x12)
+        and a
+        jr z,.size
+        ld a,e
+        cp (ix+0x11)
+        jr z,.row
+        inc c                   ; it moved sideways too: a column more, from the further left
+        jr c,.row
+        ld e,(ix+0x11)
+.row:   ld a,h
+        sub (ix+0x13)
+        jr z,.size
+        jp m,.up
+        ld h,(ix+0x13)
+        jr .way
+.up:    neg
+.way:   add a,a
+        add a,a
+        add a,a
+        ld l,a
+.size:  ld a,(ix+0x1A)
+        add a,l
+        srl a
+        add a,4
+        and 0x1F
+        or 1
+        srl a
+        srl a
+        ld b,a                  ; B: lines / 8
+        ld a,e
+        cp 0x80
+        jr nc,.left
+        cp 4
+        jr nc,.right
+.left:  ld e,4
+        jr .low
+.right: cp 0x1C
+        jr c,.low
+        ld e,0x1C
+.low:   ld a,h
+        add a,b
+        sub 16
+        jr c,.top
+        neg
+        add a,b
+        ld b,a
+.top:   bit 7,h
+        jr z,.count
+        ld h,0
+.count: ld a,b
+        dec a
+        jp m,.no                ; no line: nothing is copied
+        ld a,(v_x)              ; columns: -3 to the rectangle's width - 1 from its left one
+        add a,4
+        sub e
+        add a,3
+        ld e,a
+        ld a,c
+        add a,3
+        ld c,a
+        ld a,e
+        cp c
+        jr nc,.no
+        ld a,h                  ; lines, both + 64: no sign
+        add a,a
+        add a,a
+        add a,a
+        add a,64
+        ld c,a                  ; C: the rectangle's first
+        ld a,b
+        add a,a
+        add a,a
+        add a,a
+        add a,c
+        ld b,a                  ; B: behind its last
+        ld a,(v_y)
+        add a,64
+        cp b
+        jr nc,.no
+        ld e,a
+        ld a,(v_h)
+        add a,e
+        ld e,a
+        ld a,c
+        cp e
+        jr nc,.no
+.yes:   pop ix
+        and a
+        ret
+.no:    pop ix
+        scf
         ret
 
 ; FB = what hides the figure: the frame and the view's edges, then every piece drawn over it; v_any: anything
@@ -1071,86 +1200,24 @@ piece:  ld a,(v_k)
 .none:  pop hl
         ret
 
-; VB = the figure's solid dots on show, KB = those and the outline that touches them, both as the picture is drawn
+; KB = the dots of the figure's box that nothing hides, as the picture is drawn: the pattern itself says which are its dots. The original's
+; mask clears every one of them, so a dot of the outline shows also where the dot beside it is hidden
 shape:  ld a,(v_mir)
         and a
 .neg_turn: call nz,turn
-        ld a,PG_PIC + 1
-        SLOT0
-        ld a,(v_pic)            ; 128 bytes a picture, 4 a line
-        ld d,a
-        ld e,128                ; not-address: bytes of a shape
-        mul d,e
-        ld hl,BODIES
-        add hl,de
-        ld de,VB + ROWB + 1
-        ld a,(v_h)
-        ld b,a
-.v:     push bc
-        ld b,4
-.b:     ld c,(hl)
-        inc hl
-        ld d,high FB
-        ld a,(de)
-        cpl
-        and c
-        ld d,high VB
-        ld (de),a
-        inc e
-        djnz .b
-        inc e
-        inc e
-        pop bc
-        djnz .v
-        ld b,ROWB               ; a clear line below
-        xor a
-.z:     ld (de),a
-        inc e
-        djnz .z
-        ld hl,VB + ROWB + 1
+        ld hl,FB + ROWB + 1
         ld a,(v_h)
         ld b,a
 .r:     push bc
+        ld d,high KB
+        ld e,l
         ld b,4
-.k:     ld c,(hl)               ; the dot itself
-        dec l
-        ld a,(hl)               ; the one on its left
-        rrca
-        ld a,c
-        rra
-        or c
-        ld d,a
-        inc l
-        inc l
-        ld a,(hl)               ; on its right
-        rlca
-        ld a,c
-        rla
-        or d
-        ld d,a
-        ld a,l
-        sub ROWB + 1
-        ld l,a
-        ld a,d
-        or (hl)                 ; above
-        ld d,a
-        ld a,l
-        add a,2 * ROWB
-        ld l,a
-        ld a,d
-        or (hl)                 ; below
-        ld d,a
-        ld a,l
-        sub ROWB
-        ld l,a
-        ld h,high FB
-        ld a,(hl)
+.k:     ld a,(hl)
 .neg_cover: cpl
-        and d
-        ld h,high KB
-        ld (hl),a
-        ld h,high VB
+.neg_beside: ds 3,0             ; NOPs: the unit cases put a fault here
+        ld (de),a
         inc l
+        inc e
         djnz .k
         inc l
         inc l
