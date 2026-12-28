@@ -852,8 +852,24 @@ def _cell_ink(scr, cx, cy):
 OWN_INK = 0.5                # share of a sprite figure's ink pixels over the build's own ULA ink: its game drew that figure there
 
 
+def with_small_pieces(parts):
+    """The parts (4-connected) with every piece under 9 pixels joined to the part at a corner of it or one dot away: a rope or a
+    line one dot wide falls apart at every step (saboteur_ii's harness), and such a piece alone is no figure. Larger parts are never joined to each other."""
+    small = [set(p) for p in parts if len(p) < 9]
+    out = [set(p) for p in parts if len(p) >= 9]
+    ring = lambda p: {(x + i, y + j) for x, y in p for i in range(-2, 3) for j in range(-2, 3)}      # noqa: E731
+    chains = []
+    for p in small:                                      # small pieces that touch each other: one chain
+        near = [c for c in chains if not ring(p).isdisjoint(c)]
+        chains = [c for c in chains if c not in near] + [p.union(*near)]
+    for c in chains:
+        home = next((q for q in out if not ring(c).isdisjoint(q)), None)
+        out.append(c) if home is None else home.update(c)
+    return out
+
+
 def left_behind(before_scr, layer, after_scr=None, see_through=False):
-    """Figures (4-connected sprite pixels) over cells where the original shows no ink at all: a sprite left after its figure
+    """Figures (4-connected sprite pixels, with_small_pieces()) over cells where the original shows no ink at all: a sprite left after its figure
     went. A figure over its own game's ink on the build's screen (after_scr: OWN_INK or more of its pixels inked, where the
     original's cells hold none) is no left-over: the build's game drew that figure there, so the two moments are out of step
     (the game flow shifted: random numbers stirred by other timing) and it is judged against the build's own screen. A stale
@@ -869,7 +885,7 @@ def left_behind(before_scr, layer, after_scr=None, see_through=False):
     out.resynced = []
     who = getattr(layer, 'who', None) if see_through else None
     whole = [[p for p, ns in who.items() if fig.intersection(ns)] for fig in figures(layer) if fig] if who else []
-    for part in whole or _parts(layer):
+    for part in whole or with_small_pieces(_parts(layer)):
         on = [p for p in part if _on(p)]
         cells = {(x >> 3, y >> 3) for x, y in on}
         if cells and not any(_cell_ink(before_scr, cx, cy) for cx, cy in cells):
@@ -5073,6 +5089,13 @@ def selfcheck():
     # are out of step and it is judged against the build's own screen; a stale sprite (no ink of the build's game under it)
     # is still caught
     shifted = _inked(blank, 12, 12, 13, 13)                   # the build's own screen: its game's figure under the sprite
+    # a rope one dot wide, in steps, from a figure the original shows: its pieces are no figures; far from any figure they are one left-over
+    rope_ = {(120 + i, 100 - 2 * i - j): (0, 0, 0) for i in range(12) for j in (0, 1)}
+    body_ = {(x, y): (0, 0, 0) for x in range(112, 124) for y in range(101, 113)}
+    seen_at = _inked(blank, 14, 12, 15, 14)
+    hung, loose = left_behind(seen_at, Layer({**rope_, **body_}), blank), left_behind(seen_at, Layer({(x + 60, y): c for (x, y), c in rope_.items()}), blank)
+    want(hung == [] and len(loose) == 1 and len(left_behind(blank, Layer({**rope_, **body_}), blank)) == 1,
+         'a rope on a figure: %r, a rope alone: %r' % (hung, loose))
     stale, moved = left_behind(blank, far, blank), left_behind(blank, far, shifted)
     sshot = {'frame': 600, 'before_scr': blank, 'before_pic': pic, 'after_scr': blank,
              'after_pic': looksbs.draw_layer(pic, far), 'layer': far}
