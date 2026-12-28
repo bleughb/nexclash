@@ -821,11 +821,14 @@ pattern_o:     outinb
 
 ; ---- the painter: whose colour lies in a cell ------------------------------------------------------------------
 h_paint: HOOK
+        ld hl,(v_sp)
+        ld a,(hl)                               ; the site
+        cp (SITE_LOCAL_RECT_PAINT + 3) & 255
+        jp z,h_rect
         ld a,(state)
         cp 2
         jr nz,h_paint_no
-        ld hl,(v_sp)
-        ld a,(hl)                               ; the site: a cart left or in a room paints as standing
+        ld a,(hl)                               ; a cart left or in a room paints as standing
         cp (SITE_LOCAL_CART_PAINT + 3) & 255
         ld a,0
         jr z,h_paint_standing
@@ -841,6 +844,55 @@ h_paint_no:    ld hl,s_pdone
         REGS                                    ; the painter at 28 MHz (no port, no sound in it): the time pays the hooks
         HLIB_R_OUT
         jp x_ret
+; the rectangle painter (the game's other one): D cells wide and C rows, from its bottom right cell HL leftwards and upwards,
+; colour E. The game paints a ride's cart and its moving lines with it over the scenery and puts the colours back itself
+h_rect: ld a,(state)
+        cp 2
+        jr nz,h_rect_no
+        ld hl,(v_sp)                            ; only for the cart's move: the game keeps the colours under it and puts them
+        inc hl                                  ; back at its next step. Its other callers draw the room
+        inc hl
+        ld a,(hl)
+        cp SITE_LOCAL_BACK_RECT & 255
+        jr nz,h_rect_no
+        ld a,1                                  ; a figure's paint
+neg_rect EQU $ - 1
+        ld (v_figure),a
+        ld hl,(HSTACK - 8)                      ; HL = the bottom right cell
+        ld de,(HSTACK - 6)                      ; E = the colour, D = width
+        ld a,e
+        ld (v_colour),a
+        ld a,(HSTACK - 4)                       ; C = rows
+        ld c,a
+        ld a,d
+        or a
+        jr z,h_rect_no
+        ld a,c
+        or a
+        jr z,h_rect_no
+        ld b,a                                  ; to the top left cell
+        ld a,d
+        dec a
+        ld e,a
+        ld a,l
+        sub e
+        ld l,a
+        ld a,h
+        sbc a,0
+        ld h,a
+        dec b
+        jr z,h_rect_top
+h_rect_up:  ld a,l
+        sub 32
+        ld l,a
+        jr nc,h_rect_u1
+        dec h
+h_rect_u1:  djnz h_rect_up
+h_rect_top: call marks_row
+h_rect_no:  ld a,(P1)                               ; the displaced instruction
+        ld (HSTACK - 1),a
+        ld a,D_PAINT                            ; R: one instruction of the game's, as the painter's CALL is
+        jp exit
 ; A = a figure's paint: the painter's registers are those saved
 marks_in: ld (v_figure),a
         ld hl,(HSTACK - 8)
@@ -924,7 +976,8 @@ marks_h:     ld a,h
 marks_row:   push hl
         ld b,d
 marks_cell:  ld a,h
-        cp 0x5B                                 ; not-address: past the colours
+        sub 0x58                                ; not-address: outside the colours
+        cp 3
         jr nc,marks_skip
         ld a,(P1)
         cp (hl)
@@ -1007,13 +1060,10 @@ mark_stand: ld a,(hl)
         ld (hl),2
         ret
 
-; the second screen's colours: the game's, but under a figure's paint what was there before it
+; the second screen's colours: the game's, but under a figure's paint what was there before it. The colours held go into the
+; game's own for the length of the copy (the second screen is the one shown: it never holds a figure's paint, not for a moment),
+; and the game's are put back before the hook ends
 sync:   nextreg 0x51,PG_B7
-        ld hl,HW_ATTR
-        ld de,SLOT1 + HW_SCREEN_SIZE
-        ld bc,HW_ATTR_SIZE
-neg_sync EQU $
-        ldir
         ld ix,marklist                          ; read
         ld iy,marklist                          ; written
 sync_n:     push ix
@@ -1021,7 +1071,7 @@ sync_n:     push ix
         ld de,(v_mend)
         or a
         sbc hl,de
-        jr nc,sync_end
+        jr nc,sync_copy
         ld e,(ix+0)
         ld d,(ix+1)
         inc ix
@@ -1043,7 +1093,7 @@ sync_n:     push ix
         ld hl,under
         add hl,de
         ld a,(hl)
-        ld hl,SLOT1 + HW_SCREEN_SIZE
+        ld hl,HW_ATTR
         add hl,de
 neg_under EQU $
         ld (hl),a
@@ -1056,8 +1106,30 @@ neg_under EQU $
 sync_gone:  pop hl
 sync_drop:  ld (hl),0
         jr sync_n
-sync_end:   ld (v_mend),iy
-        ret
+sync_copy:  ld (v_mend),iy
+        ld hl,HW_ATTR
+        ld de,SLOT1 + HW_SCREEN_SIZE
+        ld bc,HW_ATTR_SIZE
+neg_sync EQU $
+        ldir
+        ld ix,marklist
+sync_back:  push ix
+        pop hl
+        ld de,(v_mend)
+        or a
+        sbc hl,de
+        ret nc
+        ld e,(ix+0)
+        ld d,(ix+1)
+        inc ix
+        inc ix
+        ld hl,mine                              ; what the cell held: the paint
+        add hl,de
+        ld a,(hl)
+        ld hl,HW_ATTR
+        add hl,de
+        ld (hl),a
+        jr sync_back
 
 ; ---- a bag taken: off the second screen too ---------------------------------------------------------------------
 h_bag:  HOOK

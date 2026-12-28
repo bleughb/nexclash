@@ -26,12 +26,13 @@ INKS = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 
 FREE = (0x02, 0x03, 0xA0, 0xE0, 0xA2, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xFC, 0xFF)      # not-address: entries 4-15, for painting
 
 REC, V_W, V_H = 0xAFC8, S('local.var.width'), S('local.var.lines')                  # not-address: the figure call's record
-FIG, PAINT, CPAINT, BAG, CART = (S('local.' + n) for n in ('fig.entry', 'fig.paint', 'cart.paint', 'bag.take', 'cart.plot'))
+FIG, PAINT, CPAINT, RECT, BAG, CART = (S('local.' + n) for n in ('fig.entry', 'fig.paint', 'cart.paint', 'rect.paint', 'bag.take', 'cart.plot'))
 FLASH_A, FLASH_B, OVER, BLACK, LOOP, SPLASH = (S('local.' + n) for n in ('flash.a', 'flash.b', 'over.fill', 'room.black', 'loop.pass', 'splash.plot'))
 SPLASH_PICS = (S('local.pics.death.first'), S('local.pics.death.end'))
 ROM_BYTES = 0x4000              # not-address: pictures below this are the 128K's ROM 1
 HOOKS = ((FIG, 'fig.entry', 's_fig', 'figure calls'), (PAINT, 'fig.paint', 's_paint', 'figure paints'),
-         (CPAINT, 'cart.paint', 's_paint', 'cart paints'), (BAG, 'bag.take', 's_bag', 'bags'), (CART, 'cart.plot', 's_cart', 'cart plots'),
+         (CPAINT, 'cart.paint', 's_paint', 'cart paints'),
+         (RECT, 'rect.paint', 's_paint', 'rectangle paints'), (BAG, 'bag.take', 's_bag', 'bags'), (CART, 'cart.plot', 's_cart', 'cart plots'),
          (FLASH_A, 'flash.a', 's_flash', 'flashes'), (FLASH_B, 'flash.b', 's_flash', 'flashes ended'), (OVER, 'over.fill', 's_over', 'games over'),
          (BLACK, 'room.black', 's_clear', 'rooms cleared'), (LOOP, 'loop.pass', 's_loop', 'passes'), (SPLASH, 'splash.plot', 's_splash', 'splashes'))
 NAMES = {a: n for a, _s, _e, n in HOOKS}
@@ -460,6 +461,8 @@ class Checker:
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
         self.figs = {(f[0], f[1], f[2]): f for f in patch.prof['figures']}
         self.clean, self.under, self.mine, self.fp = 0, bytearray(hwaddr.ATTR_SIZE), {}, 0     # the model of the second screen's colours
+        self.ride = None            # the cart the game last painted: (its bottom right cell, rows)
+        self.stands = False         # the game has drawn a figure since it cleared the room: the room is drawn
         self.depth, self.inject = 0, None
         self.start()
 
@@ -569,6 +572,12 @@ class Checker:
             where = [i for i in range(len(a)) if a[i] != b[i]]
             self.fail('memory differs', (name, len(where), ['%04X' % (i + BANK) for i in where[:6]]))
         self.model(pc, R, mem, state)
+        if pc in (BLACK, OVER):
+            self.ride, self.stands = None, False
+        elif pc == FIG:
+            self.stands = True
+        elif pc == RECT and self.stands and mem[R[12]] | mem[R[12] + 1] << 8 == S('local.back.rect'):
+            self.ride = R[6] << 8 | R[7], R[3]
         if pc in (BLACK, OVER) and nx.sprites():
             self.fail('sprites on show in a new room or at game over', (name, len(nx.sprites())))
         if pc == LOOP and self.sym('state') == 2:
@@ -617,6 +626,17 @@ class Checker:
             new = tuple(mem[REC + 2:REC + 5]) + tuple(mem[REC + 5:REC + 7])
             old = tuple(mem[REC + 9:REC + 12]) + tuple(mem[REC + 12:REC + 14])
             self.fp = 1 if new != old else int(any(k[:5] == new for k in self.listed(self.nx.hook)))
+        elif pc == RECT and state == 2 and mem[R[12]] | mem[R[12] + 1] << 8 == S('local.back.rect'):
+            # the other painter in a cart's move (the game puts these colours back itself): D wide, C rows, up and left from HL; E
+            keep = (mem[S('local.var.protect')], mem[S('local.var.protect') + 1])
+            for y in range(R[3]):
+                for x in range(R[4]):
+                    cell = hl - 32 * y - x
+                    if hwaddr.ATTR <= cell < hwaddr.PRINTER_BUFFER and mem[cell] not in keep:
+                        i = cell - hwaddr.ATTR
+                        if i not in self.mine or self.mine[i] != mem[cell]:
+                            self.under[i] = mem[cell]
+                        self.mine[i] = e
         elif pc in (PAINT, CPAINT) and state == 2:
             figure = self.fp if pc == PAINT else 0
             w, h = mem[V_W] + (1 if a else 0), (hl >> 8 & 7) + mem[V_H]
@@ -711,6 +731,7 @@ class Checker:
         off = [(i, v, scr[6144 + i]) for i, v in colours if scr[6144 + i] != v]        # not-address: the colours
         if off:
             self.fail('colours of the second screen are wrong', (len(off), off[:3]))
+        self.under_the_ride(mem, scr)
         c['visible cells checked'] += 576                                          # not-address: the play area's cells
         c['visible cells with a figure'] += sum(1 for i in self.mine if scr[hwaddr.SCREEN_SIZE + i] == self.mine[i] != self.under[i])      # not-address
         c['visible cells with a figure, original'] += len(self.mine)
@@ -719,6 +740,23 @@ class Checker:
             at = 0x1000 + 256 * s + 0x40                # not-address: the panel's rows
             if scr[at:at + 192] != real[at:at + 192]:
                 self.fail('the panel is not refreshed', (quarter,))
+
+    def under_the_ride(self, mem, scr):
+        """Apart from the model above, by the game's own store of the colours under its cart (the game puts them back when the cart
+        moves on): the cart's colour may not lie on the second screen where the store holds another one. A painter the build and the
+        model both left out fails here"""
+        if self.ride is None:
+            return
+        at, rows = self.ride
+        store, colour = S('local.var.under'), mem[S('local.var.cart.colour')]
+        for y in range(rows):
+            for x in range(3):
+                cell, was = at - 32 * y - x, mem[store + 3 * y + x]
+                if not hwaddr.ATTR <= cell < hwaddr.PRINTER_BUFFER or was in (colour, 0x0E):      # not-address: the store's "leave"
+                    continue
+                self.c['cells under a cart, by the game\'s store'] += 1
+                if mem[cell] == colour == scr[hwaddr.SCREEN_SIZE + cell - hwaddr.ATTR]:
+                    self.fail('the ride\'s colour lies on the scenery of the second screen', ('%04X' % cell, was, colour))
 
     def result(self):
         self.c['frames'] = self.frame
@@ -797,7 +835,7 @@ class Scene:
     def step(self, pc, back=0, **k):
         R = self.regs(**k)
         sp = R[12]
-        if pc == FIG:
+        if pc in (FIG, RECT):
             self.mem[sp:sp + 2] = back.to_bytes(2, 'little')
         self.chk.step(pc, R, bytes(self.mem))
         after = _quick(bytes(self.mem), R, pc, pc + (4 if pc == OVER else 3))[0]       # what the original's routine does here
@@ -832,6 +870,10 @@ class Scene:
 
 def cell_addr(x, y):
     return 0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3      # not-address: the screen
+
+
+def cell_colour(col, row):
+    return hwaddr.ATTR + 32 * row + col
 
 
 def unit_tests(patch, states=(), enough=None):
@@ -898,6 +940,28 @@ def unit_tests(patch, states=(), enough=None):
             s.loop()
         s.figure(last, pig, colour=0x46)
         s.loop()
+        def rect(col, row, wide, rows, colour):          # the rectangle painter: held colours, what stood there before them
+            at = hwaddr.ATTR + 32 * (row + rows - 1) + col + wide - 1
+            was = bytes(s.mem[hwaddr.ATTR:hwaddr.PRINTER_BUFFER])
+            s.mem[S('local.var.cart.colour')] = colour                   # and the game's store of what stands there
+            for y in range(rows):
+                for x in range(3):
+                    s.mem[S('local.var.under') + 3 * y + x] = s.mem[max(hwaddr.ATTR, at - 32 * y - x)]
+            s.step(RECT, back=S('local.back.rect'), hl=at, de=wide << 8 | colour, c=rows)
+            keep = (s.mem[S('local.var.protect')], s.mem[S('local.var.protect') + 1])
+            for y in range(rows):
+                for x in range(wide):
+                    if s.mem[at - 32 * y - x] not in keep:
+                        s.mem[at - 32 * y - x] = colour
+            s.loop()
+            return was
+        s.mem[cell_colour(12, 7)] = s.mem[S('local.var.protect')]     # a cell the painter leaves
+        was = rect(10, 6, 3, 2, 0x42)                                  # not-address: a made-up colour byte
+        rect(10, 6, 3, 2, 0x42)                                        # not-address: painted again before the game puts them back
+        rect(11, 7, 3, 2, 0x43)                                        # not-address: over them, another colour
+        s.mem[hwaddr.ATTR:hwaddr.PRINTER_BUFFER] = was                 # the game puts the colours back itself
+        s.loop()
+        rect(31, 0, 1, 1, 0x42)                                        # not-address: the last column, the first row
         for row, col in ((3, 4), (10, 30), (17, 0)):
             s.step(BAG, a=row, c=col, de=walker[0] + 4)
             s.loop()
@@ -938,6 +1002,7 @@ def _negatives():
     return (('sprites of before stay', dict(poke={'neg_off': stay})),
             ('a figure the game hides is shown', dict(poke={'neg_hide': b'\0'})),
             ('a figure\'s paint treated as standing', dict(poke={'neg_fp': b'\xaf'})),
+            ('the rectangle painter\'s cells are not held', dict(poke={'neg_rect': b'\0'})),
             ('the colours are not copied', dict(poke={'neg_sync': b'\0\0'})),
             ('the colour under a figure is not restored', dict(poke={'neg_under': b'\0'})),
             ('a taken bag stays on the second screen', dict(poke={'neg_bag': nop3})),
@@ -947,6 +1012,7 @@ def _negatives():
             ('the panel is not copied', dict(poke={'neg_panel': b'\0\0'})),
             ('sprites a line too high', dict(poke={'neg_y': b'\xc6\x17'})),
             ('IX is lost in a hook', dict(poke={('exit', 9): b'\xc1\x00'})),
+            ('the rectangle painter is not hooked', dict(unhook=(RECT,))),
             ('figure calls have no sprite', dict(unhook=(FIG,))))
 
 

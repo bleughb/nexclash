@@ -26,6 +26,13 @@
    "note": "CALL painter for a cart left or in a room. Patched: CALL s_direct"
   },
   {
+   "name": "local.rect.paint",
+   "addr": "0xA79A",
+   "bytes": "3a125b083a13",
+   "mask": "ffffffffffff",
+   "note": "the rectangle painter past its size sums (HL bottom right cell, D width, C rows, E colour): a ride's cart and the moving lines. Patched: CALL s_paint"
+  },
+  {
    "name": "local.bag.take",
    "addr": "0x9366",
    "bytes": "cd4096d1e13a",
@@ -165,6 +172,20 @@
    "bytes": "cd6b95c3718e",
    "mask": "ffffffffffff",
    "note": "return of the cart's figure call"
+  },
+  {
+   "name": "local.back.rect",
+   "addr": "0x9628",
+   "bytes": "21f09b11c8af",
+   "mask": "ffffffffffff",
+   "note": "return of the rectangle painter's call in a cart's move (0x9600: the colours under the old place put back by 0xA7F8, those under the new one saved by 0x9F60, then painted)"
+  },
+  {
+   "name": "local.var.under",
+   "addr": "0x8D36",
+   "bytes": "000000000000",
+   "mask": "000000000000",
+   "note": "the colours under a moving cart, the game's own store (saved by 0x9F60: three cells a row from the bottom right one leftwards, rows upwards; put back by 0xA7F8, 0x0E left alone)"
   },
   {
    "name": "local.var.width",

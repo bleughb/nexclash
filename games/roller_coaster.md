@@ -53,6 +53,7 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Observations (basis; scope: this recording)
+- observed: a moving cart is painted by a second painter (0xA794, entered at 0xA79A by CALL 0x9625 in 0x9600) over the scenery; the game saves the colours under it at 0x8D36 (0x9F60) and puts them back (0xA7F8). Left unhooked it reddened the scenery on the second screen; its cells are held like any figure paint.
 - observed: at most 12 figures and about 70 sprites (designer's census); a wrap over the right edge (column 31 to column 0, by address) never happens.
 - observed: the right-edge wrap is placed 8 lines lower; the game's address rule differs in character rows 7 and 15 (lines 56-63, 120-127). Never seen in play.
 - not seen: game over (0x8F1E never runs in the recording).
@@ -60,6 +61,8 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 ## Lessons
 - [local: restored attribute clash by following the game's own paints] worked: a second screen whose colours follow the screen except under figure paint.
 - [local: at the pace step; cost 3 runs; all hooks at 3.5 MHz with a full sprite list per figure call] failed: pace 0.82; showing the sprites once a pass and running the game's plotter faster gave 1.00.
+
+- [local: the checker's colour model named the same two painters as the build and passed; a check against the game's own store of covered colours (0x8D36) sees an unknown painter] worked: judge held colours by what the game itself saves, too.
 
 ## Friction
 - reuse: [local: the hook page and verifier scheme of technician_ted] taken over; the second screen is new.
@@ -77,3 +80,4 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-28 A1 and B1: design checked, hooks built, plain and sprite builds start in OverSpec and JNext.
+- 2026-12-29 repair: the cart's painter at 0xA79A hooked (engine, checker, planted faults).
