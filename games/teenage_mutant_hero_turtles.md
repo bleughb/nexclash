@@ -73,19 +73,19 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Pace start: 92:3; 174:ENTER; 218:O; 222-225:O; 261-264:P; 268-271:P; 277:M; 290:M; 306:M; 313:A; 317:A; 321:A; 341:M
 - Pace keys: O, P, A, M
 - Pace pass: 0x923C
-- Pace: each hook waits the time the drawing took (by column and mirror) less its own; simulator over 6,000 frames: 0.996 of the original, worst third 0.995 (1.00 = the original).
+- Pace: each hook waits the time the drawing took (by column and mirror) less its own; simulator over 6,000 frames: 0.994 of the original, worst third 0.994 (1.00 = the original).
 - Registers: at every return every register, flag, R and IFF included, is compared with the original's (hooklib.CMP_R), with no exception; the divergence check has none either.
 - R: each way out sets R from its value at the hook's start (card patch.preserve-r, asm/lib/hlib_r.asm). The three drawers run the original's own code from behind the patched place (0xBB5B, 0xBD78, 0x95E5) on the game's stack, entered with every register, flag and R as the original has there and counted from what stands after its RET, whatever the column and the colour bytes; the other ways out add the difference of the patched place. The big drawers are patched at 0xBB57 and 0xBD74, behind their early returns. Interrupts are off throughout (the verifier fails a hook step with them on).
 - View buffer: before a drawer runs, the 3 bytes it can write on each line are kept in page 33 (108 bytes of them a big figure; lines off the window are left as written); the copy's hook puts them back, the latest first. Nothing else writes the view from the first figure to the copy (checked over 20,000 frames of the original, and by the verifier at every figure and copy).
 - Kept over a drawing: IX and IY as the original leaves them; the object loop (from 0xCCFE) walks its table with IX over the calls of the drawers.
-- Pace in the emulator (speed test, headless JNext, the same keys): 0.995, worst third 0.996, both builds showing the same play.
+- Pace in the emulator (speed test, headless JNext, the same keys): 0.994, worst third 0.993, both builds showing the same play.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## results
 Builds boot in the simulator; 6,000 frames of the recording and the unit cases show no difference.
 
 ## pacing measurement
-0.996 of the original over 6,000 frames, worst third 0.995 (simulator). Speed test in JNext after the IX repair: 0.997, worst third 0.997 (557 updates in 2,045 frames).
+0.994 of the original over 6,000 frames, worst third 0.994 (simulator). Speed test in JNext after the IX repair: 0.997, worst third 0.997 (557 updates in 2,045 frames).
 
 ## dependency investigation
 The figures are written into the view buffer and its colour cells alone; the next pass builds both again.

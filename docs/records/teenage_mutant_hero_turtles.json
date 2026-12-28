@@ -94,7 +94,7 @@
     "games/teenage_mutant_hero_turtles.md#pacing-measurement"
    ],
    "coverage": "the first 6,000 frames",
-   "result": "0.996 of the original, worst third 0.995"
+   "result": "0.994 of the original, worst third 0.994"
   },
   "dependencies": {
    "evidence": [

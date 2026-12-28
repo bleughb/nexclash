@@ -5,6 +5,11 @@
   {
    "n": 2,
    "stage": "B1",
+   "stop": "divergence: divergence"
+  },
+  {
+   "n": 2,
+   "stage": "B1",
    "stop": "look: look not reached"
   },
   {
@@ -26,11 +31,6 @@
    "n": 1,
    "stage": "A1",
    "stop": "bulk mode: the Patch plan needs `- Design asks"
-  },
-  {
-   "n": 1,
-   "stage": "B1",
-   "stop": "divergence: divergence"
   },
   {
    "n": 1,
