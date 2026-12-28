@@ -196,13 +196,7 @@
   },
   "date": "2026-12-28",
   "accepted": "international_match_day",
-  "via": "registered",
-  "visible_colour": {
-   "method": "attribute bytes each draw, ball, commit and exit event writes, original and hook build, at every event of the replay; cells checked = the screen cells each shown figure's pixels fall in at every commit",
-   "checked": 4526723,
-   "figure": 0,
-   "original": 659838
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "c89e9fca422f800b77d51430768dfae9",
