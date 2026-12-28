@@ -41,8 +41,8 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - Player colour: game ink 6, bright 0: every cell under a figure holds ink 6 on paper 0, not bright, in both recordings.
 - Player figure: frame 1292, 168,112-183,127: the flea standing on the ledge, its cell 0x6590/0x6591 = 21,14 in the game's own record, seen on the picture
 - Figure colours: flea and dragon: yellow (ink 6, not bright); inside (the face, the wing lines) black as the cells' paper.
-- Figure outline: 1 dot up, down, left and right, black (the cave's paper); NXC option No figure outlines.
-- Figure mask: the pictures are opaque cells; the sprite holds the ink, the enclosed dots (black) and the outline, the rest see-through.
+- Figure outline: shape: 1 dot up, down, left and right, black (the cave's paper); NXC option No figure outlines.
+- Masks: the pictures are opaque cells; the sprite holds the ink, the enclosed dots (black) and the outline, the rest see-through.
 - See-through effect: no: figures are written as whole cells over empty black cells only (0xA03D)
 - Hide: nothing: no record's colour has ink and paper alike
 - Clean scenery: possible: the hooks write no figure to the screen, which holds the bare cave.
