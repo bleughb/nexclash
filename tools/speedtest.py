@@ -153,9 +153,29 @@ def builds(rec, ref, dirs, work, run=subprocess.run):
             raise ValueError('not rebuilt: %s' % (why or ['no build with MD5 %s' % default[:8]])[0][:200])
     snap = os.path.join(ref or '', rec['inputs']['snapshot'].get('path') or '-')
     orig = got.get(plain) or (snap if os.path.isfile(snap) else None)
+    if os.path.isfile(snap):
+        tape_original(rec, snap, got.get(plain))
     if not orig or md5(orig) == default:
         raise ValueError('nothing to compare with: ' + ('no plain build and no snapshot' if not orig else 'the default build is the plain one'))
     return orig, got[default]
+
+
+def tape_original(rec, snap, plain, root=ROOT):
+    """A record's comparison when the .z80 may wait for a tape: the notes' `- Pace original: plain:` line is held to what the
+    .z80 does (bulkmode.pace_original()); without a plain build such a .z80 is no original. ValueError says which."""
+    import bulkmode
+    doc = os.path.join(root, 'games', rec.get('doc') or '-')
+    text = open(doc, encoding='utf-8').read() if os.path.isfile(doc) else ''
+    start, at, line = (bulkmode.field(text, k) for k in ('Pace start', 'Pace pass', bulkmode.PACE_ORIGINAL))
+    if line:
+        why = bulkmode.pace_original(os.path.dirname(plain) if plain else '-', text, snap, start, at)[1] if plain else \
+            '`- %s:` names a plain build and the record has none' % bulkmode.PACE_ORIGINAL
+        if why:
+            raise ValueError(why)
+    elif not plain:
+        hint = bulkmode.pace_original_hint(snap, start, at)
+        if hint:
+            raise ValueError('the record has no plain build%s' % hint)
 
 
 # --- the runs --------------------------------------------------------------------------------------------------------
