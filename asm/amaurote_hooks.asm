@@ -107,7 +107,7 @@ c_front: db 0                   ; a piece in front noted
 c_line: db 0                    ; a line of a piece drawn, what is won in eighths
         ds 7,0
 figs:   ds NFIG * 8,0           ; picture, palette, column, line, lines, mirrored, IY
-fronts: ds NFRONT * 8,0         ; figures before it, column, line, lines, address of its lowest line shown, -, -
+fronts: ds NFRONT * 8,0         ; figures before it, column, line, lines, address of its lowest line shown, its columns stored (bits 7-4), -
 atts:   ds NFIG * FIGLEN,0
 v_n:    db 0                    ; figures in the buffer
 v_nf:   db 0
@@ -116,7 +116,7 @@ v_ready: db 0                   ; 1: pictures made, sprites not set yet
 v_on:   db 0                    ; figures the sprites show
 v_new:  db 0
 v_part: db 0                    ; 1: the pictures are for a pass's rectangles, not for the whole view
-v_miss: db 0                    ; 1: a figure was left off for lack of a rectangle
+v_miss: db 0                    ; 1: a figure was cut for lack of a rectangle: the next look at the buffer makes the pictures anew
 v_half: db 0                    ; 0 / 64: the patterns not on show
 v_spks: db 0                    ; 1: sparks may be on show
 v_lost: db 0                    ; figures or pieces the lists had no room for
@@ -134,6 +134,7 @@ v_h:    db 0
 v_mir:  db 0
 v_any:  db 0
 v_tile: db 0
+CV:     ds 32,0                 ; which columns of a figure's lines a rectangle covers, bits 7-4
         ds 192,0                ; the hooks' own stack, with room for the game's handler on top of the deepest of them
 stack:
 
@@ -145,6 +146,12 @@ stack:
         and a
         sbc hl,de
         ld (v_bal),hl
+        ENDM
+
+        MACRO STORED n          ; C: a bit more, 1 if the game's loop stores column n of a piece (LD (HL),A, else NOP)
+        ld a,(SITE_LOCAL_FRONT + 11 + 6 * n)
+        rra
+        rl c
         ENDM
 
 isr_block:
@@ -505,6 +512,15 @@ h_front: ld a,(SITE_LOCAL_FRONT_BELOW)
         ld (hl),e
         inc hl
         ld (hl),d
+        inc hl
+        ld c,0                  ; the columns the game stores: it leaves out those the figure of the moment does not touch
+        STORED 0
+        STORED 1
+        STORED 2
+        STORED 3
+        ld a,c
+        swapnib
+        ld (hl),a
 .end:   ld a,-42
         jp leave
 
@@ -744,9 +760,6 @@ one:    ld (ix+3),0
         ld (ix+13),0x40
         ld (ix+18),0x40
         ret
-.miss:  ld a,1
-        ld (v_miss),a           ; the next look at the buffer makes the pictures anew
-        jr .gone
 .is:    ld (v_pic),a
         push iy                 ; the entry's first six bytes: palette, column, line, lines, mirrored
         pop hl
@@ -754,11 +767,10 @@ one:    ld (ix+3),0
         ld de,v_pal
         ld bc,5
         ldir
+.neg_hidden: call hidden
         ld a,(v_part)
         and a
-.neg_part: call nz,copied       ; carry: the original's screen gets no dot of it this pass
-        jr c,.miss
-.neg_hidden: call hidden
+.neg_part: call nz,copied
         call attrs
         ld a,(v_any)
         and a
@@ -895,9 +907,9 @@ attrs:  ld a,(v_k)
 .done:  pop ix
         ret
 
-; does the rectangle the game is about to copy for this figure's thing meet the figure? IY its entry -> carry: no. The sums are the game's
-; own (0x98CA, 0x99B0, 0x99EF): a thing that has just appeared can have a rectangle made from where the last thing in its record stood,
-; empty or elsewhere, and the screen then shows the figure only from the next pass
+; a pass copies only its things' rectangles, and the screen shows the dots of a figure only in the cells one of them covers: the others are
+; hidden (FB, v_any). Mostly a figure's own rectangle holds it whole. One of a thing that has just appeared is made from where the last
+; thing in its record stood: too small, empty or elsewhere; then all the rectangles count. IY the figure's entry
 copied: push ix
         ld e,(iy+6)
         ld d,(iy+7)
@@ -916,8 +928,160 @@ copied: push ix
         cp d
         jr z,.found
 .n:     djnz .f
-        jp .yes                 ; no thing's figure: shown
-.found: ld c,4                  ; C: columns, E: the left one + 4
+        pop ix                  ; no thing's figure: shown
+        ret
+.found: call rect
+        jr c,.cells
+        ld a,(v_x)              ; its columns in the view
+        ld l,a
+        cp 28
+        jr c,.left
+        xor a
+.left:  add a,4
+        sub e
+        jr c,.cells
+        ld a,l
+        add a,3
+        cp 28
+        jr c,.right
+        ld a,27
+.right: add a,4
+        sub e
+        cp c
+        jr nc,.cells
+        ld a,(v_y)              ; its lines there
+        ld l,a
+        bit 7,a
+        jr z,.top
+        xor a
+.top:   rrca
+        rrca
+        rrca
+        and 0x1F
+        cp h
+        jr c,.cells
+        ld a,(v_h)
+        dec a
+        add a,l
+        bit 7,a
+        jr z,.low
+        ld a,127
+.low:   rrca
+        rrca
+        rrca
+        and 0x1F
+        sub h
+        cp b
+        jr nc,.cells
+        pop ix
+        ret
+.cells: ld a,1
+        ld (v_miss),a
+        ld (v_any),a
+        ld hl,CV
+        ld de,CV + 1
+        ld bc,31
+        ld (hl),0
+        ldir
+        ld hl,(SITE_LOCAL_THING_FIND + 0x10)
+        ld b,15
+.t:     push bc
+        ld a,(hl)
+        ld ixl,a
+        inc hl
+        ld a,(hl)
+        ld ixh,a
+        inc hl
+        push hl
+        call rect
+        jr c,.next
+        ld a,(v_x)
+        add a,4
+        sub e                   ; the figure's columns from its left one
+        ld e,a
+        call meet
+        ld d,a
+        ld a,c
+        cp 5
+        jr nz,.four
+        ld a,e                  ; a rectangle of five columns: two of four
+        dec a
+        call meet
+        or d
+        ld d,a
+.four:  ld a,d
+        and a
+        jr z,.next
+        ld e,h
+        ld c,b
+        ld hl,CV
+        ld a,(v_h)
+        ld b,a
+        ld a,(v_y)
+.line:  push af
+        rrca                    ; lines outside the view come out as cells below it
+        rrca
+        rrca
+        and 0x1F
+        sub e
+        cp c
+        jr nc,.out
+        ld a,(hl)
+        or d
+        ld (hl),a
+.out:   pop af
+        inc a
+        inc hl
+        djnz .line
+.next:  pop hl
+        pop bc
+        djnz .t
+        ld hl,FB + ROWB + 1
+        ld de,CV
+        ld a,(v_h)
+        ld b,a
+.r:     ld a,(de)
+        inc de
+        ld c,4
+.c:     add a,a
+        jr c,.on
+        ld (hl),0xFF
+.on:    inc l
+        dec c
+        jr nz,.c
+        inc l
+        inc l
+        djnz .r
+        pop ix
+        ret
+
+; which of the figure's four columns a rectangle of four covers, its left one A columns left of the figure's -> A, bits 7-4
+meet:   add a,3
+        cp 7
+        jr nc,.none
+        push hl
+        ld hl,MEET
+        add hl,a
+        ld a,(hl)
+        pop hl
+        ret
+.none:  xor a
+        ret
+
+; the rectangle a pass copies for a thing, by the game's own sums (0xA8D7, 0x98CA, 0x99B0, 0x99EF). IX its record -> C: columns, E: the left
+; one + 4, H: first line / 8, B: lines / 8; carry: none
+rect:   ld a,(ix+0x0B)
+        and a
+        jr nz,.on
+        or (ix+0x12)
+        scf
+        ret z
+        ld c,4                  ; it is gone: where it stood
+        ld e,(ix+0x11)
+        ld h,(ix+0x13)
+        ld l,0
+        jr .size
+.on:    ld c,4
         ld e,(ix+0x0C)
         ld h,(ix+0x0D)          ; H: its line / 8
         ld l,0                  ; L: lines / 8 more for the way it came
@@ -949,15 +1113,15 @@ copied: push ix
         or 1
         srl a
         srl a
-        ld b,a                  ; B: lines / 8
+        ld b,a
         ld a,e
         cp 0x80
         jr nc,.left
         cp 4
         jr nc,.right
 .left:  ld e,4
-        jr .low
-.right: cp 0x1C
+.right: add a,4                 ; far to the left comes out at the right edge
+        cp 0x20
         jr c,.low
         ld e,0x1C
 .low:   ld a,h
@@ -972,46 +1136,7 @@ copied: push ix
         ld h,0
 .count: ld a,b
         dec a
-        jp m,.no                ; no line: nothing is copied
-        ld a,(v_x)              ; columns: -3 to the rectangle's width - 1 from its left one
-        add a,4
-        sub e
-        add a,3
-        ld e,a
-        ld a,c
-        add a,3
-        ld c,a
-        ld a,e
-        cp c
-        jr nc,.no
-        ld a,h                  ; lines, both + 64: no sign
-        add a,a
-        add a,a
-        add a,a
-        add a,64
-        ld c,a                  ; C: the rectangle's first
-        ld a,b
-        add a,a
-        add a,a
-        add a,a
-        add a,c
-        ld b,a                  ; B: behind its last
-        ld a,(v_y)
-        add a,64
-        cp b
-        jr nc,.no
-        ld e,a
-        ld a,(v_h)
-        add a,e
-        ld e,a
-        ld a,c
-        cp e
-        jr nc,.no
-.yes:   pop ix
-        and a
-        ret
-.no:    pop ix
-        scf
+        add a,a                 ; no line or less: carry
         ret
 
 ; FB = what hides the figure: the frame and the view's edges, then every piece drawn over it; v_any: anything
@@ -1140,10 +1265,15 @@ piece:  ld a,(v_k)
         add a,b                 ; the last common line in the figure, + 1 = + the clear line above
         ld c,a
         pop hl
-        ld a,(hl)
         inc hl
-        ld h,(hl)
-        ld l,a
+        inc hl
+        ld a,(hl)
+        ld (.on + 1),a
+        dec hl
+        ld a,(hl)
+        dec hl
+        ld l,(hl)
+        ld h,a
         add hl,de               ; its lowest common line
         push bc
         push hl
@@ -1158,13 +1288,19 @@ piece:  ld a,(v_k)
 .dx:    add a,0                 ; column of its first byte (may be left of the figure)
         ld e,a
         ld d,high FB
+        push hl
         ld a,(.dx + 1)
-        ld c,a                  ; C: column of the figure
+        add a,3
+        ld hl,MEET
+        add hl,a
+.on:    ld a,0
+.neg_on: and (hl)
+        pop hl
+        ld c,a                  ; C: the columns that hide, the left one in bit 7
 .row:   push bc
         push de
         ld b,4
-.col:   ld a,c
-        cp 4
+.col:   sla c
         jr nc,.skip
         ld a,(hl)               ; ink
         inc hl
@@ -1188,7 +1324,6 @@ piece:  ld a,(v_k)
 .skip:  inc hl
 .n:     inc hl
         inc e
-        inc c
         djnz .col
         pop de
         pop bc
@@ -1199,6 +1334,8 @@ piece:  ld a,(v_k)
         ret
 .none:  pop hl
         ret
+
+MEET:   db 0x10,0x30,0x70,0xF0,0xE0,0xC0,0x80    ; -3 to 3 columns from the figure's: which of a piece's four stand in its box
 
 ; KB = the dots of the figure's box that nothing hides, as the picture is drawn: the pattern itself says which are its dots. The original's
 ; mask clears every one of them, so a dot of the outline shows also where the dot beside it is hidden

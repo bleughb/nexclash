@@ -1065,9 +1065,11 @@ def crowd(ck, state, seed, n=15):
             bx, by, low = max(-3, min(W - 1, x + rnd.randint(-4, 4))), rnd.randint(0, 15) * 8 + 1, rnd.randint(0, rows - 1)
             shown = rows - low
             data = a + 64 * low
-            fronts += bytes((k + 1, bx & 255, by, 8 * shown, data & 255, data >> 8, 0, 0))
+            on = rnd.choice((0xF0, 0xF0, 0x80, 0xC0, 0xE0, 0x70, 0x30, 0x10, 0x60))         # not-address: the columns the game stores
+            fronts += bytes((k + 1, bx & 255, by, 8 * shown, data & 255, data >> 8, on, 0))
             d = np.uint8([[get(data + 8 * r + c) for c in range(8)] for r in range(8 * shown)])[::-1]
-            laid.append((k, bx, by, np.unpackbits(d[:, ::2] | ~d[:, 1::2], axis=1) == 1))
+            z = np.unpackbits(d[:, ::2] | ~d[:, 1::2], axis=1) == 1
+            laid.append((k, bx, by, z & np.repeat([on >> 7 - q & 1 == 1 for q in range(4)], 8)))
     put = lambda name, data: page.__setitem__(slice(y[name] - PAGE, y[name] - PAGE + len(data)), data)
     put('figs', figs)
     put('fronts', fronts)
@@ -1094,35 +1096,63 @@ def crowd(ck, state, seed, n=15):
     return wrong
 
 
-def rect_cases(ck, state):
-    """A figure in a made-up thing's record, the rectangle the game would copy here, there, empty or aside -> the cases shown wrongly"""
-    y, nx = ck.y, ck.nx
+def rect_cases(ck, state, some=70):
+    """A figure in a made-up thing's record among other things: the game's own copier, run on a buffer full of ink, says which cells of the
+    screen this pass renews; the sprites must show the figure there and nowhere else -> (cases shown wrongly, cases with a cut figure)"""
+    import random
+    np, rnd, y, nx = _np(), random.Random(7), ck.y, ck.nx
     _w, pc, regs, mem, since = next(e for e in state[1] if e[0] == 'place' and e[1] == P['pass.copy'])
-    page, bad = nx.pages[PG_HOOK], []
+    page, bad, cut, rows = nx.pages[PG_HOOK], [], 0, Model(mem.__getitem__, lambda *a: None).rows
     put = lambda name, data: page.__setitem__(slice(y[name] - PAGE, y[name] - PAGE + len(data)), data)
     word = lambda a: mem[a] | mem[a + 1] << 8
     table = word(S('thing.find') + 16)
     things = [word(table + 2 * k) for k in range(15)]
     at, key = things[3], 0xFF00                  # not-address: a pointer no thing holds
-    # column, line, lines of the figure; the thing's column and line, the old ones, moved, height; shown
-    for n, (x, line, h, tx, ty, ox, oy, moved, high, shown) in enumerate((
-            (8, 40, 32, 12, 5, 0, 0, 0, 24, True), (8, 40, 32, 12, 12, 0, 0, 0, 24, False), (8, 40, 32, 20, 5, 0, 0, 0, 24, False),
-            (8, 1, 9, 12, 16, 12, 17, 1, 24, False), (16, 40, 32, 24, 16, 12, 5, 1, 24, False), (8, 40, 32, 13, 6, 12, 5, 1, 24, True),
-            (8, 1, 4, 4, 0, 4, 0, 1, 24, False), (15, 40, 32, 16, 5, 0, 0, 0, 24, True), (16, 40, 32, 16, 5, 0, 0, 0, 24, False),
-            (-1, -20, 24, 4, 0, 0, 0, 0, 24, True))):
+    fr = np.frombuffer(bytes(ck.patch.pages[PG_FRAME][:192 * 40]), np.uint8).reshape(192, 40)[32:32 + H, 4:4 + W]
+    frame = np.unpackbits(fr, axis=1) == 1
+    names = 0x0C, 0x0D, 0x11, 0x13, 0x12, 0x1A, 0x0B
+    # column, line, lines of the figure; the thing's column and line, the old ones, moved, height, there
+    fixed = [(8, 40, 32, 12, 5, 0, 0, 0, 24, 1), (8, 40, 32, 12, 12, 0, 0, 0, 24, 1), (8, 40, 32, 20, 5, 0, 0, 0, 24, 1),
+             (8, 1, 8, 12, 0, 13, 4, 1, 24, 1), (16, 40, 32, 24, 16, 12, 5, 1, 24, 1), (8, 40, 32, 13, 6, 12, 5, 1, 24, 1),
+             (8, 1, 8, 4, 0, 4, 0, 1, 24, 1), (15, 40, 32, 16, 5, 0, 0, 0, 24, 1), (16, 40, 32, 16, 5, 0, 0, 0, 24, 1),
+             (-1, -20, 24, 4, 0, 0, 0, 0, 24, 1), (24, 70, 24, 31, 13, 28, 8, 1, 24, 1), (8, 40, 24, 12, 5, 12, 5, 1, 24, 0)]
+    for n in range(some):
+        x, line, h = rnd.randint(-3, W - 1), rnd.randint(-20, H - 1), rnd.choice((24, 32))
+        cell = lambda v: max(-3, min(15, v))                                    # not-address: farther out the game stops itself (0x9A41)
+        near = lambda q: rnd.choice((0, 0, 0, -1, 1, rnd.randint(-q, q)))
+        tx, ty = x + 4 + near(4), cell((line >> 3) + near(3))
+        fixed.append((x, line, h, tx, ty, tx + near(2), cell(ty + near(2)), rnd.randint(0, 1), h - 8 * rnd.randint(0, 1), rnd.choice((1, 1, 1, 0))))
+    for n, (x, line, h, *own) in enumerate(fixed):
         m = bytearray(mem)
         for t in things:
-            m[t + 4], m[t + 5] = 0, 0
+            for k in (4, 5, 0x0B, 0x12):
+                m[t + k] = 0
+        for t in things[4:4 + (rnd.randint(0, 3) if n >= 12 else 0)]:           # not-address: the fixed cases stand alone
+            for k, v in zip(names, (x + 4 + rnd.randint(-3, 3), cell((line >> 3) + rnd.randint(-3, 3)), x + 4, cell(line >> 3), rnd.randint(0, 1), 24, 1)):
+                m[t + k] = v & 255
         m[at + 4], m[at + 5] = key & 255, key >> 8
-        for k, v in ((0x0C, tx), (0x0D, ty), (0x11, ox), (0x13, oy), (0x12, moved), (0x1A, high)):
-            m[at + k] = v
-        put('figs', bytes((0, 1, x & 255, line & 255, h, 0, key & 255, key >> 8)))
-        put('fronts', b'')
+        for k, v in zip(names, own):
+            m[at + k] = v & 255
+        full = bytearray(m)
+        full[S('view'):S('view') + H * W] = bytes([255]) * (H * W)
+        full[hwaddr.SCREEN:hwaddr.SCREEN + 6144] = bytes(6144)                  # not-address: bytes of dots
+        got = np.frombuffer(bytes(quick_run(full, regs, pc + 3, P['pass_end'])[0]), np.uint8)
+        there = np.unpackbits(got[hwaddr.SCREEN:hwaddr.SCREEN + 6144][rows], axis=1) == 1              # not-address: bytes of dots
+        i = next(i for i, e in enumerate(ck.patch.pics) if e[3] == h)
+        kind, k, _a, _h = ck.patch.pics[i]
+        want = np.zeros((H, 8 * W), np.uint8)
+        for (dx, dy), v in ck.patch.px['%s:%d' % (kind, k)].items():
+            if 0 <= line + dy < H and 0 <= 8 * x + dx < 8 * W:
+                want[line + dy, 8 * x + dx] = v
+        want[frame] = 0
+        cut += bool((want[~there] > 0).any()) and bool((want[there] > 0).any())
+        want[~there] = 0
+        put('figs', bytes((i, 1, x & 255, line & 255, h, 0, key & 255, key >> 8)))
         put('v_n', bytes((1, 0, 1)))
         ck.place(pc, regs, bytes(m), since)
-        if bool((nx.sprites(range(4))[0] > 0).any()) != shown:
-            bad.append(n)
-    return bad
+        if (nx.sprites(range(4))[2] != want).any():
+            bad.append((n, x, line, h, own))
+    return bad, cut
 
 
 def spark_cases(ck, state):
@@ -1157,7 +1187,7 @@ def unit_tests(patch, states, few=False):
     """The kept passes again, bare and with the game's interrupt falling into the hooks; made-up crowds -> Counter ('...FAIL!')"""
     c = collections.Counter()
     mid = 'kept passes with interrupts inside the hooks'
-    for what, inject in (('kept passes', 0), (mid, 37), (mid, 29)):      # two spacings: they fall on different instructions
+    for what, inject in (('kept passes', 0), (mid, 37), (mid, 29), (mid, 19), (mid, 41)):      # the spacings a race once fell on
         ck = Checker(patch)
         ck.play_tape(states[0], inject, few)
         got, ex = ck.result()
@@ -1185,7 +1215,7 @@ def unit_tests(patch, states, few=False):
         if wrong:
             c['made-up crowds FAIL!'] += len(wrong)
             c['  %s' % (wrong[:3],)] += 1
-    wrong = rect_cases(ck, states[0])
+    wrong, c['figures cut by the rectangles of a pass'] = rect_cases(ck, states[0])
     if wrong:
         c['figures and their rectangles FAIL!'] += len(wrong)
         c['  %s' % (wrong,)] += 1
@@ -1204,6 +1234,7 @@ def negative_patches():
     """-> [(what is broken, Patch)]: each must fail the unit cases"""
     return [
         ('scenery drawn before a figure hides it too', Patch(poke={'piece.neg_piece': b'\0'})),
+        ('a piece in front hides in columns the game leaves out too', Patch(poke={'piece.neg_on': b'\x7e'})),              # LD A,(HL)
         ('nothing in front hides a figure', Patch(poke={'one.neg_hidden': bytes(3)})),
         ('the mask in front is not turned with the picture', Patch(poke={'shape.neg_turn': bytes(3)})),
         ('a figure stands a line too low', Patch(poke={('attrs.neg_line', 1): b'\x31'})),
