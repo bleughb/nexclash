@@ -4,9 +4,10 @@ made in pages of the .nex (Art): line, inside (the gaps the drawing encloses) an
 Facts and decisions: games/avalon.md; hooks: asm/avalon_hooks.asm; sites: docs/sites/avalon.json.
 """
 import collections
+import hashlib
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
 
 GAME = 'avalon'
 T = sitetable.load(GAME)
@@ -49,11 +50,42 @@ HERO_LO, HERO_HI = S('local.hero'), S('local.hero.end')
 EXTRA = tuple(S('local.extra.picture%d' % k) for k in range(4))
 DEMON = tuple(S('local.demon.picture%d' % k) for k in range(3))
 INKS = (0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)
-RECOLOUR = {'game': GAME, 'output': 'sprites',
-            'roles': dict(banks=tuple(range(ART_PAGE // 2, ART_PAGE // 2 + 6)), body=LINE, inside=INSIDE, outline=OUTLINE)}
+DARK_GREEN, DARK_CYAN = 0x14, 0x16      # not-address: RRRGGGBB, the Spectrum's colours with BRIGHT off
+COLOURS = 'docs/profiles/avalon_colours.json'          # a painted colour map; none yet: the colours of palette()
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(banks=tuple(range(ART_PAGE // 2, ART_PAGE // 2 + 6)), body=LINE, inside=INSIDE, outline=OUTLINE),
+            'note': 'key = KIND:graphic:line,byte of the picture\'s box (its 1-pixel margin included); eight values 1-15, 0 = the '
+                    'default; the turned picture follows, mirrored'}
 COLOUR_NOTE = ('Maroc bright white, his ink in the original; a room figure its own ink from the game\'s object record (never read from '
-               'the screen), one without a colour of its own the room\'s ink; the summoned thing bright cyan, the demon bright red; '
+               'the screen), one without a colour of its own the room\'s ink; the summoned thing dark cyan, the demon dark green; '
                'inside and outline black')
+scenery_map = scenerypaint.ula_map
+
+
+def map_key(k):
+    """'object:9950:3,1' -> (kind, graphic, line, byte)."""
+    kind, g, at = k.split(':')
+    y, b = at.split(',')
+    return kind, int(g, 16), int(y), int(b)
+
+
+def kind_of(g):
+    return 'maroc' if HERO_LO <= g < HERO_HI else 'summoned' if g in EXTRA else 'demon' if g in DEMON else 'object'
+
+
+def colour_map():
+    from . import coloursheet, recolour as rc
+    p = rc.build_colours_path(COLOURS)
+    p = p if os.path.isabs(p) else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), p)
+    return coloursheet.load(p)
+
+
+def eight(e):
+    """The eight colours of a map entry: a coloursheet row [.., .., colours], or the list itself."""
+    v = e[2] if len(e) in (3, 4) else e
+    if len(v) != 8 or any(type(n) is not int or not 0 <= n <= 15 for n in v):
+        raise ValueError('a map entry holds eight colours 0-15: %r' % (e,))
+    return v
 
 
 def load_profile():
@@ -125,11 +157,25 @@ def look(gb):
 class Art:
     """Every picture of the hooks' table: its key, record and 4-bit patterns."""
 
-    def __init__(self, get, graphics, outline=True):
+    def __init__(self, get, graphics, outline=True, cmap=None):
         self.pages, self.recs, self.keys, self.at, self.pics = [bytearray()], [], {}, {}, {}
+        self.paint = {}                 # record -> {(x, y): the painted colour}
+        by, used = collections.defaultdict(list), set()
+        for k, e in (cmap or {}).items():
+            k = map_key(k) if isinstance(k, str) else k
+            by[k[:2]].append((k, eight(e)))
         for g in graphics:
             gb = graphic(get, g)
-            for name, k, b in (('%04X' % g, g, gb), ('%04X:turned' % g, None, turned(gb))):
+            box = look(gb)
+            x0, y0 = min(x for x, _ in box), min(y for _, y in box)
+            paint = {}
+            for key, v in by.get((kind_of(g), g), ()):
+                spots = [((x0 + 8 * key[3] + i, y0 + key[2]), n) for i, n in enumerate(v) if n]
+                if any(q in box for q, _n in spots):
+                    used.add(key)
+                paint.update((q, n) for q, n in spots if box.get(q, 0) and (outline or box[q] != OUTLINE))
+            name = '%s:%04X' % (kind_of(g), g)
+            for name, k, b in ((name, g, gb), (name + '-turned', None, turned(gb))):
                 if k is None and not HERO_HI <= g:
                     continue
                 k = key_of(MADE, b) if k is None else k
@@ -138,9 +184,15 @@ class Art:
                         raise ValueError('two pictures with the key %04X (%s)' % (k, name))
                     continue
                 self.keys[k] = len(self.recs)
-                self.add(name, g, look(b), outline)
+                mine = paint if b is gb else {(7 - x, y): n for (x, y), n in paint.items()}     # turned() mirrors about x = 3.5
+                if mine:
+                    self.paint[len(self.recs)] = mine
+                self.add(name, g, look(b), outline, mine)
+        left = {k for ks in by.values() for k, _v in ks} - used
+        if left:
+            raise ValueError('no such place in a picture: %s' % (sorted(left)[:3],))
 
-    def add(self, name, g, pic, outline):
+    def add(self, name, g, pic, outline, paint):
         x0, y0 = min(x for x, _ in pic), min(y for _, y in pic)
         w, h = (max(x for x, _ in pic) - x0) // 16 + 1, (max(y for _, y in pic) - y0) // 16 + 1
         if w * h > 16:
@@ -151,7 +203,7 @@ class Art:
         pal = HERO_PAL if HERO_LO <= g < HERO_HI else EXTRA_PAL if g in EXTRA else DEMON_PAL if g in DEMON else OWN
         self.recs.append(bytes([pal, x0 & 255, y0 & 255, w, h, ART_PAGE + len(self.pages) - 1, len(pg) // 128, w * h]))
         self.pics[len(self.recs) - 1] = pic
-        val = lambda x, y: 0 if pic.get((x, y)) == OUTLINE and not outline else pic.get((x, y), 0)
+        val = lambda x, y: 0 if pic.get((x, y)) == OUTLINE and not outline else paint.get((x, y), pic.get((x, y), 0))
         first = 0x40 * (len(self.pages) - 1) + len(pg) // 128
         for t in range(w * h):
             tx, ty = x0 + t % w * 16, y0 + t // w * 16
@@ -181,7 +233,7 @@ def palette():
     """16 palettes of 16: line, inside, outline, then 12 entries free for painting (0xE3 is never shown)."""
     out = bytearray()
     for p in range(16):
-        line = {HERO_PAL: 0xFF, EXTRA_PAL: 0x1F, DEMON_PAL: 0xE0}.get(p, INKS[p & 7])
+        line = {HERO_PAL: 0xFF, EXTRA_PAL: DARK_CYAN, DEMON_PAL: DARK_GREEN}.get(p, INKS[p & 7])
         rest = 0x92 if line == 0 else 0
         out += bytes([0, line, rest, rest] + [INKS[i & 7] for i in range(12)])
     return bytes(out)
@@ -205,7 +257,7 @@ class Patch:
     hook_page_data = b''
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
 
-    def __init__(self, prof=None, rom_code=None, page_code=None, outline=True, memory=None):
+    def __init__(self, prof=None, rom_code=None, page_code=None, outline=True, memory=None, cmap=None):
         from .build import rom48
         self.prof = prof or load_profile()
         h = self.prof['hooks']
@@ -214,7 +266,7 @@ class Patch:
         code = bytearray(page_code or bytes.fromhex(h['page']))
         self.page_code = bytes(code)
         self.stub_extra = bytes.fromhex(h['setup']) + palette()
-        self.outline, self.art = outline, None
+        self.outline, self.art, self.cmap = outline, None, cmap
         self.graphics = [int(g, 16) for g in self.prof['figures']['graphics']]
         self.tail_addr = None
         self.regblock = ROM_ORG + len(self.rom_code)
@@ -243,7 +295,7 @@ class Patch:
 
     def make(self, get):
         """The pictures and the state page, from the game's own graphics."""
-        self.art = Art(get, self.graphics, self.outline)
+        self.art = Art(get, self.graphics, self.outline, self.cmap)
         st = bytearray(0x2000)
         st[PCODE:PCODE + len(self.page_code)] = self.page_code
         self.art.tables(st)
@@ -283,13 +335,14 @@ def build(z80, out, name, say=print):
     bad = boots(plain, pp)
     say('Boots     : with and without NEXLOAD\'s printer buffer (the stub puts 0x5B00-0x5BFF back)')
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
-    patch = Patch()
+    cmap = colour_map()
+    patch = Patch(cmap=cmap)
     spr = os.path.join(out, name + '_sprites.nex')
     zt.convert(z80, spr, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
     bad2 = boots(spr, patch)
     say(tailplace.line(patch.info))
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
-    offp = Patch(outline=False)
+    offp = Patch(outline=False, cmap=cmap)
     offf = os.path.join(out, name + '_nooutline.nex')
     zt.convert(z80, offf, None, True, quiet=True, patch=offp, keep_printer_buffer=True)
     bad3 = boots(offf, offp)
@@ -303,14 +356,51 @@ def build(z80, out, name, say=print):
     return not bad and not bad2 and not bad3 and ndiff > 0, patch
 
 
-def paint_figures(nex):
-    """{picture: its patterns' places in the picture banks} (figpaint)."""
+def colour_identity(peek):
+    """The colour map's keys and the game bytes they follow: the figures' graphics."""
+    d = hashlib.md5()
+    for g in load_profile()['figures']['graphics']:
+        d.update(graphic(peek, int(g, 16)))
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'avalon-1: KIND:graphic:line,byte', 'inputs': d.hexdigest(),
+            'geometry': None}
+
+
+def _build_of(nex, cmap=None):
+    """This version's sprite .nex -> its patch made again from the game memory it holds, outlined or not as it is."""
+    from . import figpaint
     from .recolour import banks
     have = banks(nex)
-    if ALT_PAGE // 2 not in have or ART_PAGE // 2 not in have:
-        raise ValueError('not a sprite build of this version')
-    ram = have[5] + have[2] + have[0]
-    return Patch(memory=lambda a: ram[a - hwaddr.BANK_SIZE] if a >= hwaddr.BANK_SIZE else 0).art.at
+    if ALT_PAGE // 2 not in have or any(b not in have for b in RECOLOUR['roles']['banks']):
+        raise ValueError('not an Avalon sprite build of this version')
+    ram, n = have[5] + have[2] + have[0], hwaddr.BANK_SIZE
+    get = lambda a: ram[a - n] if a >= n else 0
+    p = Patch(memory=get)
+    at, end = ROM_ORG - 0x2000, p.regblock - 0x2000            # the alt ROM page holds the start-up tail too: the hooks only
+    if have[ALT_PAGE // 2][at:end] != p.page[at:end] or have[ALT_PAGE // 2][len(p.page):] != p.state0:
+        raise ValueError('not an Avalon sprite build of this version')
+    data = b''.join(have[b] for b in RECOLOUR['roles']['banks'])
+    fig = sorted(p.art.at.items())[0][1]
+    px = figpaint.pixels(data, fig)
+    pic = next(p.art.pics[i] for i, r in enumerate(p.art.recs) if 0x40 * (r[5] - ART_PAGE) + r[6] == fig[1][0])
+    x0, y0 = min(x for x, _ in pic), min(y for _, y in pic)
+    outline = any((x - x0, y - y0) in px for (x, y), v in pic.items() if v == OUTLINE)
+    p = Patch(outline=outline, cmap=cmap)
+    p.make(get)
+    return p
+
+
+def recolour(nex, cmap):
+    """This engine's sprite .nex + a colour map -> (new .nex, info): the pictures made again; anything else is refused."""
+    from .recolour import splice
+    p = _build_of(nex, cmap)
+    data = p.pictures.ljust(len(RECOLOUR['roles']['banks']) * hwaddr.BANK_SIZE, b'\0')
+    out, changed = splice(nex, {b: data[i * hwaddr.BANK_SIZE:(i + 1) * hwaddr.BANK_SIZE] for i, b in enumerate(RECOLOUR['roles']['banks'])})
+    return out, {'banks changed': changed, 'map entries': len(cmap)}
+
+
+def paint_figures(nex):
+    """{KIND:graphic (and -turned): (columns, its patterns' places in the picture banks)} (figpaint)."""
+    return _build_of(nex).art.at
 
 
 # ---------------------------------------------------------------------------------------------
@@ -446,7 +536,7 @@ class Model:
         if not shows(gb, *key[1:]):
             self.flush()
             return 'off'
-        new = [key, cls == 1, look(gb), pal, drawn(gb)]
+        new = [key, cls == 1, {**look(gb), **art.paint.get(n, {})}, pal, drawn(gb)]
         if self.pend is not None:
             new[1] = self.pend[1]
             self.pend[:] = new
@@ -850,7 +940,7 @@ def negative_patches(patch):
         else:
             off = a - ROM_ORG
             rom[off:off + len(new)] = new
-        out.append((name, Patch(patch.prof, bytes(rom), bytes(page), patch.outline)))
+        out.append((name, Patch(patch.prof, bytes(rom), bytes(page), patch.outline, cmap=patch.cmap)))
     return out
 
 
@@ -891,7 +981,7 @@ def auto(a, z80, name, out, say):
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         if not u:
             fails['no unit case captured'] = 1
-        offp = Patch(outline=False)
+        offp = Patch(outline=False, cmap=patch.cmap)
         nq = min(quick or 3000, 3000)
         co = verify(offp, r, stop=nq, outline=False)[0]
         fails.update({'no outline: ' + k: v for k, v in co.items() if k.endswith('!')})
