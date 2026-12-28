@@ -249,5 +249,63 @@
   "date": "2026-12-28",
   "accepted": "batty",
   "via": "registered"
+ },
+ "speed": {
+  "build": "ff3b66ed118fdd12eb2f66e07e854cb2",
+  "pace": 0.9991,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "ff3b66ed118fdd12eb2f66e07e854cb2",
+   "date": "2026-12-28",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "player-colour": "9 of 11 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 3 figure(s), never read at any moment (first frame 371 at (176, 175): a line with corners that the original has too: drawn by the game, or its mask's surround (then up, down, left, right only)); the outline of 1 black figure(s) beside outlined ones (first frame 371 at (103, 106)): a black outline would look the same: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (10 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 3 figure(s), never read at any moment (first frame 371 at (176, 175): a line with corners that the original has too: drawn by the game, or i",
+    "h": "no figure of the original could be told from its scenery at any moment (10 figure(s), the build keeps them on its own screen too, or the moments are out of step"
+   },
+   "pace": 0.9991,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "ff3b66ed118fdd12eb2f66e07e854cb2",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "00ed2b4b6e10837adbec4e9b409cc94b"
+    },
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

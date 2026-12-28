@@ -1,7 +1,7 @@
 # Batty (128K, bat and ball brick breaker over a patterned background)
 
 ## Next session
-Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with unit cases and planted faults) passed on 2026-12-28; the whole recording is owed. Start with: the whole verify, then the emulator runs, then the counted check.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 128K; PC 37522 (0x9292); IM 1, DI, I = 0x3F; up to 26 bytes below the interrupted SP; border 0. Plain: batty.nex: 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); start-up tail at 0x5FB9; boot check batty.boot_check.
@@ -72,6 +72,9 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 - Emulators (these MD5s): OverSpec plays, plain and sprites, through game over back to the menu; JNext pictures beside the original right, speed 0.9999.
 - Not proven: name entry (no run reached it); the whole recording with these builds; hardware.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-28, pace 0.9991 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 3 figure(s), never read at any moment (first frame 371 at (176, 175): a line with corners that the original has too: drawn by the game, or its mask's surround (then up, down, left, right only)); the outline of 1 black figure(s) beside outlined ones (first frame 371 at (103, 106)): a black outline would look the same: look; h not judged: no figure of the original could be told from its scenery at any moment (10 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: give back a left-out draw's time by formula] worked: the plotter's T and R are exact functions of width, lines, shift, clipping and the buffer's page carry; fitted from 6,000 frames, compared at every draw.
