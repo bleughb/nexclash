@@ -50,11 +50,11 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 - Figure colours: arrow 07 white, spark 47 bright white, fireball 42 red, player 07, thing 43 bright magenta, heap 06 yellow, flames 42, sword 07: the game's table bytes, one a kind, none read from the screen. Inside (gaps a drawing closes) black, open gaps see-through. Entries 4-15 of each sixteen are free for painting (12).
 - Figure plotters: 0x7834
 - Drawn over figures: none: a cell holds one thing; a sprite's 1-dot outline covers one dot line of a neighbouring cell.
-- Player figure: two stacked cells (codes 0xA8 + 2 x direction and the next; directions 0-3 only, whatever keys are held).
-- See-through effect: none
+- Player figure: frame 1500, 80,96-87,111: two stacked cells at the position bytes 0x710E (x 10, y 12); codes 0xA8 + 2 x direction (0x710D) and the next, moved by the keys
+- See-through effect: no: 0x7834 replaces the whole cell (0x785E LD (DE),A, eight rows), nothing shows through a figure in the original
 - Hide: the three screen clears (0x8C65, 0x61AE, 0x5CAE) and a plot of a non-figure code over the cell.
 - Hidden records: none: no figure code has ink and paper alike.
-- Clean scenery: not needed: the cell under a figure is empty in the original too.
+- Clean scenery: not: one plotter writes each cell with its own colour byte, so the scenery has no colour clash to take away; the cell under a figure is empty
 - Sprites: 127 cells can hold one (most seen 21 in the recording); if none is left the game's own routine draws the figure on the screen.
 - Effects: none beyond the figures above.
 - New feature: Figures are solid, with an outline, over the walls
