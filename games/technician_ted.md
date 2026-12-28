@@ -1,5 +1,7 @@
 # technician_ted (48K, Hewson platform game, 1984)
 
+Techniques: none (no card applied as a recipe: the copy to the screen takes its rows from the game's own clean copy; ready-made sprites)
+
 ## Next session
 Stage: B2 next (engine rebuilt 2026-12-28: ready-made pictures over the bare scenery; whole recording, free checks passed). Start with: the counted check.
 
