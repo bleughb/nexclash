@@ -17,8 +17,9 @@ S = T.site
 
 BANK = hwaddr.BANK_SIZE
 PAGE = 0x2000                   # not-address: a Next memory page
+SLOT1 = 0x2000                  # not-address: where the list of held cells starts, at slot 1
 HOOK_PAGE, LOOK_PAGE, PAT_PAGE = 26, 27, 28         # not-address: Next pages of the hooks, the table, the patterns
-ROM_PAGE, B7_PAGE = 24, 14                          # not-address: the alt ROM's page (its low half behind it), the second screen's
+ROM_PAGE, B7_PAGE, WORK_PAGE = 24, 14, 15           # not-address: the alt ROM's page (its low half behind it), the second screen's, the list's
 PAT = 128                       # not-address: bytes of a 16 x 16 pattern of 4 bits
 BODY, INSIDE, OUTLINE = 1, 2, 3
 # not-address: the computer's sixteen inks in the sprite palette's 3-3-2 form
@@ -387,7 +388,7 @@ class Next(hooklib.NextModel):
     def __init__(self, sim, patch, rom, **k):
         self.rom = rom
         self.hook = bytearray(patch.pages[HOOK_PAGE])
-        self.b7 = bytearray(PAGE)
+        self.b7, self.work = bytearray(PAGE), bytearray(PAGE)
         low = patch.altrom_low[1]
         self.lib = dict(patch.pages)
         self.lib[ROM_PAGE], self.lib[ROM_PAGE + 1] = patch.page, low
@@ -403,9 +404,11 @@ class Next(hooklib.NextModel):
             self.hook = now
         elif old == B7_PAGE:
             self.b7 = now
+        elif old == WORK_PAGE:
+            self.work = now
         elif bytes(now) != bytes(self.rom[at:at + PAGE] if old == 0xFF else self.lib[old]):
             self.c['a page of the pictures or the ROM was written!'] += 1
-        mem[at:at + PAGE] = self.rom[at:at + PAGE] if v == 0xFF else self.hook if v == HOOK_PAGE else self.b7 if v == B7_PAGE else self.lib[v]
+        mem[at:at + PAGE] = self.rom[at:at + PAGE] if v == 0xFF else self.hook if v == HOOK_PAGE else self.b7 if v == B7_PAGE else self.work if v == WORK_PAGE else self.lib[v]
         self.slots[s] = v
 
     def nextreg(self, reg, v):
@@ -600,6 +603,9 @@ class Checker:
             where = [i for i in range(len(a)) if a[i] != b[i]]
             self.fail('memory differs', (name, len(where), ['%04X' % (i + BANK) for i in where[:6]]))
         self.model(pc, R, mem, state)
+        c['most cells held'] = max(c['most cells held'], (self.sym('v_mend', 2) - SLOT1) // 2)
+        if self.sym('v_over'):
+            self.fail('the held paints overflow their list', (name,))
         if pc in (BLACK, OVER):
             self.ride, self.stands = None, False
         elif pc == FIG:
@@ -1075,6 +1081,12 @@ def unit_tests(patch, states=(), enough=None):
         s.mem[hwaddr.ATTR:hwaddr.PRINTER_BUFFER] = was                 # the game puts the colours back itself
         s.loop()
         rect(31, 0, 1, 1, 0x42)                                        # not-address: the last column, the first row
+        was = bytes(s.mem[hwaddr.ATTR:hwaddr.PRINTER_BUFFER])          # every cell of the play area held at once
+        for row in range(0, LINES // 8, 3):
+            for col in range(0, 32, 8):                                # not-address: the screen's columns
+                rect(col, row, 8, 3, 0x42)                             # not-address: a made-up colour byte
+        s.mem[hwaddr.ATTR:hwaddr.PRINTER_BUFFER] = was
+        s.loop()
         for row, col in ((3, 4), (10, 30), (17, 0)):
             s.step(BAG, a=row, c=col, de=walker[0] + 4)
             s.loop()
@@ -1129,6 +1141,7 @@ def _negatives():
             ('a figure is cut whole by lines it shows through', dict(poke={'neg_dense': b'\x01'})),
             ('the pier\'s planks hide only by their own dots', dict(poke={'neg_dense': b'\xff'})),
             ('a cut copy of another place is used', dict(poke={'neg_cache': b'\x18\x06'})),
+            ('the held paints overflow their list', dict(poke={'neg_marks': (SLOT1 + 8).to_bytes(2, 'little')})),
             ('IX is lost in a hook', dict(poke={('exit', 9): b'\xc1\x00'})),
             ('the rectangle painter is not hooked', dict(unhook=(RECT,))),
             ('figure calls have no sprite', dict(unhook=(FIG,))))

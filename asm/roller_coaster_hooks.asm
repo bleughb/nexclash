@@ -23,8 +23,12 @@ P2      EQU SITE_LOCAL_VAR_PROTECT + 1
 V_PLAYER EQU SITE_LOCAL_VAR_PLAYER_COLOUR
 V_CART  EQU SITE_LOCAL_VAR_CART_COLOUR
 ENTRY   EQU 12                                  ; not-address: bytes of a list entry
-MARKS   EQU 192                                 ; not-address: cells a paint can hold at once (26 seen)
 NCELL   EQU 576                                 ; not-address: cells a paint is held in: the play area's 18 rows
+; the list of cells a paint holds: every cell of the play area fits (a cell is in it once: its flag), so it cannot overflow. The
+; recording needs 250 at the most (two bytes a cell, in the upper half of the second screen's bank, which nothing else uses)
+MARKS   EQU NCELL
+PG_WORK EQU 15                                  ; not-address: that page, at slot 1
+marklist EQU SLOT1
 NENT    EQU 32                                  ; not-address: entries
 MOSTSPR EQU 128                                 ; not-address: sprites
 ; scenery in front (the upper bytes of the second screen's page, behind its 6912): a class a cell of the play area, 0 the figure shows,
@@ -1597,7 +1601,8 @@ marks_h:     ld a,h
         ld a,d
         or a
         ret z
-marks_row:   push hl
+marks_row:   nextreg 0x51,PG_WORK                  ; the list
+        push hl
         ld b,d
 marks_cell:  ld a,h
         sub 0x58                                ; not-address: outside the colours
@@ -1665,11 +1670,16 @@ mark_mine:  ld de,mine - flags
         jr nz,mark_one
         push hl
         ld hl,(v_mend)
+neg_marks EQU $ + 1
         ld de,marklist + 2 * MARKS
         or a
         sbc hl,de
         pop hl
-        ret nc                                  ; no room left: the cell is not held
+        jr c,mark_room
+        ld a,1                                  ; no room left (cannot be: the verify fails by this name)
+        ld (v_over),a
+        ret
+mark_room:
         push hl
         ld de,-flags
         add hl,de
@@ -1692,7 +1702,7 @@ mark_stand: ld a,(hl)
 ; the second screen's colours: the game's, but under a figure's paint what was there before it. The colours held go into the
 ; game's own for the length of the copy (the second screen is the one shown: it never holds a figure's paint, not for a moment),
 ; and the game's are put back before the hook ends
-sync:   nextreg 0x51,PG_B7
+sync:   nextreg 0x51,PG_WORK
         ld ix,marklist                          ; read
         ld iy,marklist                          ; written
 sync_n:     push ix
@@ -1736,6 +1746,7 @@ sync_gone:  pop hl
 sync_drop:  ld (hl),0
         jr sync_n
 sync_copy:  ld (v_mend),iy
+        nextreg 0x51,PG_B7
         ld hl,HW_ATTR                           ; LDI in 32s: what it saves over LDIR pays the way back
         ld de,SLOT1 + HW_SCREEN_SIZE
         ld a,HW_ATTR_SIZE / 32
@@ -1753,8 +1764,10 @@ sync_ldi:
         ret z
         srl h
         rr l
-        ld a,l                                  ; the cells held: 256 at the most (0 = 256)
+        ld b,h
+        ld c,l                                  ; BC = the cells held
         ex de,hl
+        nextreg 0x51,PG_WORK
 sync_back:  ld e,(hl)
         inc hl
         ld d,(hl)
@@ -1762,13 +1775,16 @@ sync_back:  ld e,(hl)
         push hl
         ld hl,mine                              ; what the cell held: the paint
         add hl,de
-        ld c,(hl)
+        ld a,(hl)
         ld hl,HW_ATTR
         add hl,de
-        ld (hl),c
+        ld (hl),a
         pop hl
-        dec a
+        dec bc
+        ld a,b
+        or c
         jr nz,sync_back
+        nextreg 0x51,PG_B7
         ret
 
 ; ---- a bag taken: off the second screen too ---------------------------------------------------------------------
@@ -1986,6 +2002,7 @@ v_stamp: db 2
 v_hand:  db 127
 v_quarter: db 0
 v_mend:  dw marklist
+v_over:  db 0                                   ; the list was full (never: MARKS)
 v_anyfront: db 0
 v_piece: dw 0
 v_cx:    db 0
@@ -2012,7 +2029,6 @@ HSTACK:
 flags:   ds NCELL
 mine:    ds NCELL
 under:   ds NCELL
-marklist: ds 2 * MARKS
 code_end:
         ASSERT code_end <= 0x2000               ; not-address: one page
 

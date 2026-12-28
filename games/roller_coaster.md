@@ -52,7 +52,7 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - Pace start: 300-310:ENTER, 400-410:ENTER, 500-510:ENTER
 - Pace keys: O, P
 - Pace pass: 0x84D3
-- Pace: JNext, passes counted over frames 1,200-3,600 in the start room (two waterfalls), same start keys, no play keys: 1.015 of the original (each 400 frames 1.010-1.021); with 3 of 5 calls at 14 MHz 1.033, with 1 of 2 0.994. Other rooms not measured.
+- Pace: JNext, passes counted over frames 1,200-3,600 in the start room (two waterfalls), same start keys, no play keys: 1.014 of the original (each 400 frames 1.007-1.021); with 3 of 5 calls at 14 MHz 1.033, with 1 of 2 0.994. Other rooms not measured.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Observations (basis; scope: this recording)
@@ -64,6 +64,7 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 ## Lessons
 - [kb lesson.protected-colours-mark-scenery-in-front: ask at the design which scenery is drawn after the figures] failed: the old check passed because its model compared sprites with the list's whole pictures, never with what the original shows where scenery is in front.
 - [local: at the JNext pace step; cost 4 runs; a cut copy a new place] failed: a cut copy made anew at each new place gave pace 0.55; keys by cell dots and cells, a sum to find them and three row masks a copy brought it back with a faster figure routine.
+- [local: at the whole verify; cost 1 whole run; the held list cut from 256 to 192 cells to make code room] failed: 250 cells are held at once (frame 19684); quick runs never reach it. The list now holds every play cell (576, in page 15) and the verify fails by name when it is full; the most held is counted.
 - [local: restored attribute clash by following the game's own paints] worked: a second screen whose colours follow the screen except under figure paint.
 - [local: at the pace step; cost 3 runs; all hooks at 3.5 MHz with a full sprite list per figure call] failed: pace 0.82; showing the sprites once a pass and running the game's plotter faster gave 1.00.
 
@@ -87,3 +88,4 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - 2026-12-28 A1 and B1: design checked, hooks built, plain and sprite builds start in OverSpec and JNext.
 - 2026-12-29 repair: the cart's painter at 0xA79A hooked (engine, checker, planted faults); the colour copy to bank 7 no longer shows a held paint between copy and correction (the look check caught it at one frame).
 - 2026-12-29 repair: scenery in front hides figures (engine, checker's model of it, unit cases, five planted faults); census over the whole recording.
+- 2026-12-29 repair: the held-paint list overflowed in the whole run (65 passes); 576 cells in page 15, overflow fails by name, planted fault.
