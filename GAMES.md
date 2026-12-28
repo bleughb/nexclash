@@ -36,6 +36,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Bomb Jack (1986)(Elite Systems) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Bomb%20Jack%20%281986%29%28Elite%20Systems%29/Bomb%20Jack%20%281986%29%28Elite%20Systems%29.nxc) | Bronze | Nov 2026 |
 | Booty (1984)(Firebird) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Booty%20%281984%29%28Firebird%29/Booty%20%281984%29%28Firebird%29.nxc) | Bronze | Nov 2026 |
 | Bounder (1986)(Gremlin Graphics) | not yet | Beta | Dec 2026 |
+| Bounty Bob Strikes Back! (48K) | not yet | Beta | Dec 2026 |
 | BraveStarr (1987)(Go!)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/BraveStarr%20%281987%29%28Go%21%29%5B128K%5D/BraveStarr%20%281987%29%28Go%21%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
 | Brian Bloodaxe (1985)(Edge, The) | not yet | Beta | Dec 2026 |
 | Bruce Lee (1985)(U.S. Gold) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Bruce%20Lee%20%281985%29%28U.S.%20Gold%29/Bruce%20Lee%20%281985%29%28U.S.%20Gold%29.nxc) | Bronze | Nov 2026 |
@@ -217,6 +218,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Sai Combat (48K) | not yet | Beta | Dec 2026 |
 | Samurai Warrior - The Battles of... Usagi Yojimbo (1988)(Firebird) | not yet | Beta | Dec 2026 |
 | Scooby Doo in the Castle Mystery (1986)(Elite Systems) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Scooby%20Doo%20in%20the%20Castle%20Mystery%20%281986%29%28Elite%20Systems%29/Scooby%20Doo%20in%20the%20Castle%20Mystery%20%281986%29%28Elite%20Systems%29.nxc) | Beta | Nov 2026 |
+| Scuba Dive (48K) | not yet | Beta | Dec 2026 |
 | Seymour at the Movies (1991)(Codemasters)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Seymour%20at%20the%20Movies%20%281991%29%28Codemasters%29%5B128K%5D/Seymour%20at%20the%20Movies%20%281991%29%28Codemasters%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
 | Silkworm (1989)(Virgin Games)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Silkworm%20%281989%29%28Virgin%20Games%29%28128K%29/Silkworm%20%281989%29%28Virgin%20Games%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Simpsons - Bart vs the Space Mutants (1991)(Ocean)(128K) (five-level test copy) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Simpsons%20-%20Bart%20vs%20the%20Space%20Mutants%20%281991%29%28Ocean%29%5B128K%5D/Simpsons%20-%20Bart%20vs%20the%20Space%20Mutants%20%281991%29%28Ocean%29%5B128K%5D.nxc) | Beta | Nov 2026 |
