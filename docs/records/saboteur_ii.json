@@ -164,13 +164,7 @@
   },
   "date": "2026-12-28",
   "accepted": "saboteur_ii",
-  "via": "registered",
-  "visible_colour": {
-   "method": "colour cells a figure stands in: its dots or its colour in the screen memory, build against original",
-   "checked": 192349,
-   "figure": 0,
-   "original": 192284
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "18e99bf23b1206b18d4d02b3f6bcc34e",
