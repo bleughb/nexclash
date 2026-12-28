@@ -70,6 +70,10 @@ Techniques: none (cards used: see Technique use)
 - Default 1: met: both fighters in every pass; a pass without its sprite is counted and fails the verify: 0.
 - Default 2: met: the screen memory holds the game's own bare scenery, dot for dot (its pass with the draws taken out), all other memory the original's.
 - Default 3: met: checked against 0xC427 and the original's own screen at every pass.
+- Look moment 1: start of round 1: both fighters at the same places in the same stance; black and red suits, dark white skin and feet, belts whole, shadows under them; pagoda, mountain, gate, water, panel the same.
+- Look moment 2: the fight runs apart by the game's random choices: the original's fighter 1 lies on the ground, the build shows the bow after a point (yin-yang top right); figures whole.
+- Look moment 3: same clock (23) and yin-yang; both in guard, fighter 2 nearer in the build; his right foot, cut off in the original, is whole.
+- Look moment 4: fighter 1 lies, fighter 2 in guard in front of the gate; scenery untouched behind them.
 - Default 4: met: one fixed colour set a fighter, made at build time: fighter 1 black with dark white skin, fighter 2 the same with red dots in his cloth, both outlined in the ground's bright yellow; nothing is read from screen cells.
 - Default 5: met: 0x5F22, before the clear.
 - Design asks: colour differs
