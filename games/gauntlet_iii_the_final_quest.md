@@ -17,6 +17,7 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - Routine 0x8AA3: figure plotter. Evidence: 0x8ACA LD (HL),A
 - Routine 0x8A9B: figure plotter. Evidence: 0x8ACA LD (HL),A
 - Routine 0x8B22: figure plotter. Evidence: 0x8B49 LD (HL),A
+- Figure plotters: none: every figure is drawn into the buffer at 0xF000, which 0x8EE9 copies to the screen
 - Open call 28722 -> 36585 (0x7032 -> 0x8EE9): none. role unknown to the survey (6280960 pixel / 0 attribute bytes); machine search: 991965 frames from 8 starts, nearest code run 6 bytes away at 28728. Disposition: entry: `0x702F CALL 0x8B90` then `0x7032 CALL 0x8EE9`: the view copy, hooked at its own entry (local.copy.view 0x8EE9); it takes no arguments from the caller.
 - Open call 36380 -> 36511 (0x8E1C -> 0x8E9F): none. role unknown to the survey (952 pixel / 119 attribute bytes); machine search: 991965 frames from 8 starts, nearest code run 5 bytes away at 36375. Disposition: entry: `0x8E1B LD A,(HL)` / `0x8E1C CALL 0x8E9F`: the character printer, hooked at its own entry (local.char.print 0x8E9F) with A, B and C as every other caller sets them.
 - Blitter evaluation: not used: ready pictures go to Layer 2 by CPU; on the model of the Next, 1,001 frames of world 2, a figure costs 3,484 T for the original's 3,541 and a copy 57,944 for 57,987

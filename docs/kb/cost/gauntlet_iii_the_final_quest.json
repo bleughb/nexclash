@@ -1,0 +1,11 @@
+{
+ "game": "gauntlet_iii_the_final_quest",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "notes figure lines"
+  }
+ ]
+}
