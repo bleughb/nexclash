@@ -9,7 +9,7 @@ them before anything is built.
 One line a step. OK: proved over the whole recording. FAULT: the design is wrong there. CANNOT SAY: the design lacks what the step
 needs, or the recording never showed it; this is never an OK. NOT READY: a required fact is missing (named). Exit 0, 1, 3, 4.
 Details and pictures: `check/STEP.txt`, `check/*.png` beside the design (`--out DIR`). LOOK at identity.png.
-Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, list, loops, slowdown and start: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
+Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, list, loops, ready, slowdown and start: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
 `- Design check STEP: <what you found yourself, with the address>`. A run begun before this step, and a route that converts no figure, are not asked.
 
 ## How to fill it in
@@ -46,6 +46,7 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | `sprites`, only for a design without a sprite set for each figure: `{"grid": [12, 10]}` (all figures composed into these 16 x 16 squares; with proof in the run, what the figures of one picture span must fit) or `{"layer2": "why no sprites"}` | paint |
 | `rom_writes` `{"0xB190": "what keeps the Next's memory safe"}`: instructions that write below 0x4000. The original loses such a write; on the Next it lands in RAM the build pages in there | rom |
 | `loops` `{"0x9000": "how its pace is kept"}`: every loop beside the main one (`loop`) that waits by a HALT of its own and draws, by its HALT or by the CALL to a waiting routine; `{}` says there is none. After the build each gets its `- Pace loop:` line | loops |
+| `ready`: `true` (the standard: every picture is made at build time, stands in the .nex; in play it is only uploaded, cut or stacked for depth), `{"before_play": "what is made on the Next, and when"}` or `{"run_time": "why the pictures cannot be listed"}`, also `{"run_time": {"KIND": "why"}}` for some kinds only. A colour read from the screen is no reason. Without an answer: FAULT | ready |
 | `start`: the start keys, `"20-30:SPACE; 200-210:1"`, `""` when the snapshot stands in play, or `{"keys": , "frames": 900}` (how long play may take to begin after them); the notes' `- Pace start:` takes the same text | start |
 | `changes` `{"0x8123": "what this screen change is"}` | changes |
 | `timing` `{"at", "first_t", "line_t", "new_t", "up"}`: the original's copy, T-states to its first line and for each line; `new_t` the design's | proof, faults |
@@ -80,6 +81,7 @@ The required fields stay required.
 | list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. A design that takes figures at the draws has no `list`: say so in the notes. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
 | hidden | every place that takes a shown figure off the screen is in `hidden`. A figure drawn again close by moved and is not counted, so a hiding in the very frames of a move goes unseen; an end the recording never reaches is not covered | |
 | loops | every loop that waits by HALT and draws is known, so that its time is thought of before the build; a wait without HALT is not seen | |
+| ready | the figures' pictures are ready-made, or the reason is written down; names the room they take. That the list is complete is for proof and neighbours, and for the build's count of figures without their picture | |
 | start | the start keys lead into play in a free run of the original. Without the field it tries the recording's own and prints them | |
 | find | not a check: unused stretches of memory (only when named) | |
 | slowdown | not a proof: does the original slow down in busy scenes, and where the time goes (drawing, sound, game code, waiting, by routine). Information for the design, never a FAULT, and it stops stage A1 only when `loop` is missing; CANNOT SAY without `loop`, under 200 passes in play, or when the recording never gets busy. Read STEP.txt; `?` marks a guess (nexclash/designstep_slowdown.py says how far to trust the times) | |
@@ -91,7 +93,7 @@ A step of its own: `nexclash/designstep_NAME.py` with `run(d, plant)`; `--steps 
 Masked sprites in a buffer, copied to the screen in one go:
 
 ```json
-{"game": "made-up one", "player": "runner", "most_figures": 5,
+{"game": "made-up one", "player": "runner", "most_figures": 5, "ready": true,
  "figures": [{"name": "runner", "kind": "runner", "picture": {"first": "0x9400", "step": 64, "count": 8}, "width": 2, "lines": 16,
               "planes": ["ink", "mask"], "colour": "white"},
              {"name": "guard", "kind": "guard", "picture": ["0x9600", "0x9640"], "width": 2, "lines": 16, "planes": ["ink", "mask"], "colour": "bright cyan"}],
@@ -104,7 +106,7 @@ Masked sprites in a buffer, copied to the screen in one go:
 XOR figures drawn straight on the screen, ink and size from a record at IX:
 
 ```json
-{"game": "made-up two", "player": "ship", "most_figures": 9,
+{"game": "made-up two", "player": "ship", "most_figures": 9, "ready": true,
  "figures": [{"name": "ship", "kind": "ship", "picture": "0x7000", "width": 1, "lines": 8, "planes": ["ink"], "colour": "yellow"},
              {"name": "rock", "kind": "rock", "picture": {"first": "0x7008", "step": 32, "count": 4}, "width": 2, "lines": 16, "planes": ["ink"],
               "order": "columns", "colour": "bright white"}],

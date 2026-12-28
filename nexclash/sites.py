@@ -233,11 +233,14 @@ def own_index(root):
 
 def game_files(root, engine, table, index=None):
     """The game's own files: nexclash/<e>.py and <e>_*.py, every module and asm file of its records, asm/<e>*.asm,
-    the table's own `files`."""
+    the table's own `files`. Not those of a game with a sites table whose name only begins the same (saboteur, saboteur_ii)."""
     cand = set(table.data.get('files', []))
+    sd = os.path.join(root, 'docs', 'sites')
+    other = tuple(f[:-5] for f in (os.listdir(sd) if os.path.isdir(sd) else []) if f.endswith('.json') and f.startswith(engine + '_'))
     names, by = index or own_index(root)
     for sub, ext in (('nexclash', '.py'), ('asm', '.asm')):
-        cand |= {'%s/%s' % (sub, f) for f in names[sub] if f == engine + ext or f.startswith(engine + '_')}
+        cand |= {'%s/%s' % (sub, f) for f in names[sub] if (f == engine + ext or f.startswith(engine + '_'))
+                 and not any(f == o + ext or f.startswith(o + '_') for o in other)}
     for rec in by.get(engine, []):
         cand |= {'nexclash/%s.py' % m for m in rec.get('modules', []) + rec.get('own_modules', []) if m not in ('sitetable', 'hwaddr')}
         cand |= {x for x in rec.get('data', []) if x.endswith('.asm')}
@@ -612,6 +615,14 @@ def selfcheck():
     expect('a literal in an asm comment is fine', run(files={'asm/syn_game_hooks.asm': SYN_ASM + '        nop ; 0x9ABC\n'}), None)
     expect('0xFFFF as a mask is fine', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nM = 0xFFFF\n'}), None)
     expect('a site() name not in the table', run(files={'nexclash/syn_game.py': SYN_ENGINE + "\nZ = T.site('plotter.nope')\n"}), "site('plotter.nope')")
+    with tempfile.TemporaryDirectory() as tmp:     # a second part of the game with its own table: its files are not the first part's
+        _tree(tmp, files={'asm/syn_game_ii_hooks.asm': 'x', 'nexclash/syn_game_ii.py': 'x'})
+        own = lambda: set(game_files(tmp, 'syn_game', ST.load('syn_game', os.path.join(tmp, 'docs', 'sites'))))      # noqa: E731
+        got = [own()]
+        json.dump(SYN_TABLE, open(os.path.join(tmp, 'docs', 'sites', 'syn_game_ii.json'), 'w'))
+        got.append(own())
+        if not {'asm/syn_game_ii_hooks.asm', 'nexclash/syn_game_ii.py'} <= got[0] or [f for f in got[1] if '_ii' in f] or 'nexclash/syn_game_verify.py' not in got[1]:
+            bad.append('sites: the files of a game whose name begins like another one: %s' % got)
     expect('an asm name not exported', run(files={'asm/syn_game_hooks.asm': SYN_ASM + '        jp SITE_PLOTTER_NOPE\n'}), 'SITE_PLOTTER_NOPE')
     bad_table = json.loads(json.dumps(SYN_TABLE))
     bad_table['sites'].append({'name': 'sprite.thing', 'addr': 0x8100, 'bytes': '00'})
