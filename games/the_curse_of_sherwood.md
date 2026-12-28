@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the plots are returned from, the copy to the screen brings ready-made sprites)
 
 ## Next session
-Stage: B2 build made, unit cases and planted faults pass in the simulator; the whole-recording verify is still to run (stage log). Inputs: the_curse_of_sherwood.z80 sha256 310fcf87ef96, the_curse_of_sherwood.rzx sha256 6e5238fd0dea (40,802 frames).
+Stage: B2 build made, unit cases and planted faults pass in the simulator; whole recording verified, 0.9947 of the original's speed in an emulator. Inputs: the_curse_of_sherwood.z80 sha256 310fcf87ef96, the_curse_of_sherwood.rzx sha256 6e5238fd0dea (40,802 frames).
 
 ## Snapshot and start (0b)
 - Snapshot code: 0xF80A, 0xF891, 0xF994, 0xFAB2 are opcodes the game switches itself in play: not a patch, keep.
