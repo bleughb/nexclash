@@ -15,7 +15,9 @@ Not modelled: the +2A / +3 (another rule, and port 0xFF is not on it), Pentagon 
 A recording's replay never comes here: it holds the values its machine read. The originals' figures are a published emulator's
 (CREDITS.md), which passes a published ULA timing test on both machines. The Next's are measured (tools/hwtests floatbus, a KS3, core
 3.03.03, 50 Hz, 2026-12-28): the same bytes in the same order, all 143,104 T of two frames, but from 14339 T in 48K timing and 14365 in
-128K timing; in +3 timing port 0xFF is 0xFF. Not measured: 60 Hz, other boards. A build's model here has 48K timing, a 128K game's too."""
+128K timing; in +3 timing port 0xFF is 0xFF. Not measured: 60 Hz, other boards. A build's model here has 48K timing, a 128K game's too.
+Its ULA waits (pacerun.run) are moved by the same 3 T, which is assumed, not measured: both follow the picture, and a wait loop on the
+bus depends on how the two lie to each other (the bus moved alone, Arkanoid's build ran 1.78 passes for the original's one)."""
 
 # T from the interrupt to the first fetched byte
 FIRST = {'48K': 14336, '128K': 14360, 'Next': 14339}
