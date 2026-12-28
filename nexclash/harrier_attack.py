@@ -15,7 +15,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, tailplace, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
 
 GAME = 'harrier_attack'
 T = sitetable.load(GAME)
@@ -427,6 +427,7 @@ class Checker:
         self.setup()
         self.tagged = {}                                # cells whose ink the build leaves out: for the pictures
         self.gone = 0
+        self.seen = spritecheck.Passes()
 
     def setup(self):
         """The start-up code itself fills the sprite memory; registers and patterns against the pictures."""
@@ -603,6 +604,7 @@ class Checker:
             if a[3] & 0x80:
                 n = (a[3] & 63) << 1 | a[4] >> 6 & 1
                 have[a[0] | (a[2] & 1) << 8, a[1], a[2] >> 4, bytes(nx.pattern[128 * n:128 * n + 128])] += 1           # not-address: a pattern
+        self.figures_seen(shown, have)
         c['sprites compared'] += sum(want.values())
         c['most sprites'] = max(c['most sprites'], sum(have.values()))
         if len(self.fig.on) > MAXG:                     # more than the sprites: the first ones, no fault else
@@ -613,6 +615,16 @@ class Checker:
             self.fail('a figure for a pass without its sprite' if less else 'a sprite without its figure', (name, [k[:3] for k in less][:3], [k[:3] for k in more][:3]))
         if self.real and pc in (TAIL, LAND):
             self.screen(name, shown, now)
+
+    def figures_seen(self, shown, have):
+        """The figures the original shows and those for which a visible sprite stands at their place with their picture."""
+        left, got, art = collections.Counter(have), [], self.patch.art
+        for y, x, code, kind in shown:
+            key = 31 + 8 * x, 31 + 8 * y, self.rows[kind], art.tiles[art.of[code]]     # not-address: the screen's corner less the margin
+            if left[key]:
+                left[key] -= 1
+                got.append((y, x, code, kind))
+        self.seen.add(self.frame, shown, got)
 
     def screen(self, name, shown, now):
         """The list against the original's own screen: every figure cell it shows, and no figure where it shows none."""
@@ -657,10 +669,11 @@ class Checker:
         return self.c, dict(self.ex)
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, seen=None):
     """Replay the original -> (Counter, examples[, states]); failures end in '!'."""
     from . import rzx as RZ
     chk = Checker(patch, collect)
+    chk.seen = chk.seen if seen is None else seen
 
     def frame_end(sim):
         chk.frame_end(sim)
@@ -943,9 +956,9 @@ def auto(a, z80, name, out, say):
     say('Pictures  : %d, %d patterns, all in sprite memory from the start' % (len(patch.art.at), len(patch.art.tiles)))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex'}, f, indent=1)
-    quick = getattr(a, 'quick', None)
+    quick, figures = getattr(a, 'quick', None), spritecheck.Passes()
     for i, r in enumerate(list(a.rzx or [])):
-        c, ex, states = verify(patch, r, stop=quick, collect=3)
+        c, ex, states = verify(patch, r, stop=quick, collect=3, seen=figures)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         frames = max(1, c['frames']) * 69888            # not-address: T a frame
         pace = 1000 * frames / (frames + c['T build'] - c['T original'])
@@ -978,6 +991,9 @@ def auto(a, z80, name, out, say):
             ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis).get('status') != 'fail' and ok
             say('Visible   : cells with a figure %d; without its sprite %d' % (vis[0], vis[1]))
         ok = ok and not fails
+    if a.rzx:
+        say('Sprites   : %s' % spritecheck.report(runchecks.RUN, figures))
+        ok = ok and runchecks.RUN[-1]['status'] != 'fail'
     if not a.rzx:
         say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
