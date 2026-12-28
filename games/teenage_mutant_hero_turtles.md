@@ -1,6 +1,6 @@
 # Teenage Mutant Hero Turtles (48K, side view and top-down action, figures over a view buffer)
 
-Techniques: patch.tail-restore
+Techniques: patch.tail-restore, patch.preserve-r
 
 ## Next session
 Stage: B1 engine built and checked in the simulator, 2026-12-28. Start with: the whole verify (record), looppace, precheck --verify, JNext original beside build, speed test, OverSpec, then the pictures.
@@ -27,7 +27,7 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - observed: dots on attribute-0 cells (pictures 11, 14, 15, 17, 28, 29, 50, 59) take the floor's ink; counted over the recording they stand mostly on yellow ink (59: on bright blue).
 - observed: the floor's paper under the figures: blue on the side-view levels, white on 07, 08, 0B, 0C, bright blue on 0D, 0E, 19, black on 1E and 23.
 - observed: 0xCEEA prints a one-line message over the middle of the window; 0xCF10 prints the end's text over all of it; 0xDC4E clears the window.
-- observed: the game reads ROM bytes only as delay (LDIR of memory onto itself, the beeper) and the font at 0x3D08-0x3ED7; no ROM byte is run. No LD A,R runs in play (the only one, 0x61DB, is in a routine nothing calls).
+- observed: the game reads ROM bytes only as delay (LDIR of memory onto itself, the beeper) and the font at 0x3D08-0x3ED7; no ROM byte is run. LD A,R stands at 0x61E0 and 0xF626 (a routine that saves I and R) and never runs in this recording; the game holds it, so every hook keeps R.
 - unknown: levels 20 and above 23, the ending, game over (no recording); pictures 12, 18, 36, 57 are never drawn.
 
 ## Patch plan (STANDARD 4-5)
@@ -73,6 +73,8 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Pace keys: O, P, A, M
 - Pace pass: 0x923C
 - Pace: each hook waits the time the drawing took (by column and mirror) less its own; simulator over 6,000 frames: 0.996 of the original, worst third 0.995 (1.00 = the original).
+- Registers: at every return every register, R and IFF included, is compared with the original's (hooklib.CMP_R). One exception, the big drawers 0xBB4F and 0xBD6C: A and the flags but carry. After the call at 0xCD4B/0xCD51, A is overwritten by 0xCCFE LD A,(IX+0) or 0xCD70 XOR A (after the last object the routine returns to 0x9361's caller and 0xDD4F LD A,($5F51) is the first use), the flags by 0xCD6A BIT 5 and carry by 0xCD7B ADD IX,DE; after 0x954A by 0x9556 LD A,(IX+0) and 0x9559 CP 6; after 0x95A4 by 0x95A7 LD A,$FE and 0x95AB BIT 0,A, which keeps carry (it is compared).
+- R: each way out sets R from its value at the hook's start (card patch.preserve-r, asm/lib/hlib_r.asm). The big drawers' count goes by way, column and the drawn colour bytes (0 empty, 4 with a paper, 7 without), from a table measured on the original at build time; the street turtle's is fixed; the others add the difference of the patched place. The big drawers are patched at 0xBB57 and 0xBD74, behind their early returns, which run as the original's. Interrupts are off throughout (the verifier fails a hook step with them on).
 - Kept over a drawing: IX and IY as the original leaves them; the object loop (from 0xCCFE) walks its table with IX over the calls of the drawers.
 - Pace in the emulator (speed test, headless JNext, the same keys): 0.997, worst third 0.997, both builds showing the same play.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
@@ -87,6 +89,7 @@ Builds boot in the simulator; 6,000 frames of the recording and the unit cases s
 The figures are written into the view buffer and its colour cells alone; the next pass builds both again.
 
 ## Lessons
+- [local: at the divergence run; cost 1 run; comparing all but R, and only SP, IX, IY for the drawers, taken as enough] failed: the engine's compare left out what the game could read; compare hooklib.CMP_R and name each exception with its overwriting address.
 - [local: at engine build; cost not measured; a cache by picture with a protected list: a shown pattern is never written] worked: 271 patterns through 128 places.
 - [local: at engine review; cost 1 run; flood-filling the gaps of the ink alone] failed: a cell with a paper is part of the figure; compare the sprite with every dot the original shows over the scenery.
 - [local: at engine verify; cost 2 runs; checking colours against the screen's colour cells] failed: the game colours by character row, so that only holds for a figure on an aligned line.
@@ -102,6 +105,7 @@ The figures are written into the view buffer and its colour cells alone; the nex
 
 ## Technique use
 - patch.tail-restore: used: the tail stands in the printer buffer and is put back
+- patch.preserve-r: used: every way out sets R from the original's own count
 
 ## Lesson use
 - lesson.outline-is-paint-not-code: used: margin, three roles, option is pattern bytes
@@ -109,3 +113,4 @@ The figures are written into the view buffer and its colour cells alone; the nex
 ## Stage log
 - 2026-12-28 engine built from the checked design (sprites, ready-made pictures, paintable, outline option).
 - 2026-12-28 repair: the drawing hooks keep the game's IX; a planted fault and the register check cover it.
+- 2026-12-29 repair: every hook leaves R and the registers as the original; seven planted "R off by one" faults.

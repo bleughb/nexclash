@@ -39,6 +39,9 @@ DRAWN, COPIED, SHOWN_CALL = S('local.draw.done'), S('local.copy.done'), S('local
 V_LEVEL, V_TURTLE = S('local.var.level'), S('local.var.turtle')
 TABLE, STREET_PICS, TURTLE_TABLE = S('local.table.pictures'), S('local.pics.small'), S('local.turtle.colours')
 BUF, COLS = S('local.buffer.pixels'), S('local.buffer.colours')
+ROWS = S('local.table.rows')
+EXIT_E = 15                     # not-address: M1s of a figure's hook from the patched place through HLIB_R_IN
+EXIT_N = 4                      # not-address: M1s after its LD R,A up to the return
 NAMES = {PLAIN: 'plain figures', MIRROR: 'mirrored figures', STREET: 'street turtles', COPY: 'copies to the screen', PASS: 'passes',
          CLEAR: 'window clears', MSG: 'messages', END: 'end texts'}
 ENTRIES = {PLAIN: 't_plain', MIRROR: 't_mirror', STREET: 't_small', COPY: 't_show', PASS: 't_new', CLEAR: 't_clear', MSG: 't_msg', END: 't_end'}
@@ -362,15 +365,16 @@ class Patch:
         page = bytearray(rom[PAGE:RAM])
         page[y['ROM_ORG'] - PAGE:regs - PAGE] = self.rom_code
         self.page = bytes(page)
-        sites = [(PLAIN, 'local.plot.plain', 3, 0xC3), (MIRROR, 'local.plot.mirrored', 3, 0xC3), (STREET, 'local.plot.small', 3, 0xC3),
+        sites = [(PLAIN, 'local.plot.plain.draw', 4, 0xC3), (MIRROR, 'local.plot.mirrored.draw', 4, 0xC3), (STREET, 'local.plot.small', 3, 0xC3),
                  (COPY, 'local.copy.entry', 4, 0xC3), (PASS, 'local.pass.entry', 4, 0xC3), (CLEAR, 'local.clear.window', 3, 0xC3),
                  (MSG, 'local.message.call', 3, 0xCD), (END, 'local.end.call', 3, 0xCD)]
-        self.sites = [(a, T.expected(n)[:size], (bytes([op]) + y[ENTRIES[a]].to_bytes(2, 'little')).ljust(size, b'\0'))
+        self.sites = [(S(n), T.expected(n)[:size], (bytes([op]) + y[ENTRIES[a]].to_bytes(2, 'little')).ljust(size, b'\0'))
                       for a, n, size, op in sites if a not in unhook]
         self.extra_banks, self.art = {}, None
         self.blank = self.page, self.altrom             # restore_tail adds to them
 
     def set_art(self, ram):
+        rtab = exits(ram)
         y = self.syms
         get = lambda a: ram[a - RAM]                    # noqa: E731
         self.art = art = Art(get, self.cmap, self.outline, self.paper)
@@ -384,6 +388,7 @@ class Patch:
             lev += bytes([rgb(*GROUND.get(n, GROUND_ELSE)), BLACK]) + bytes(walk_colours(n))
         page[y['levtab']:y['levtab'] + len(lev)] = lev
         page[y['pictab']:y['pictab'] + len(art.pictab)] = art.pictab
+        page[y['rtab']:y['rtab'] + len(rtab)] = rtab
         for k, v in self.poke.items():
             at = y[k] if isinstance(k, str) else y[k[0]] + k[1]
             page[at:at + len(v)] = v
@@ -422,6 +427,33 @@ class Patch:
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(PAGE)}
         for p in range(HOOK_PAGE, PAT_PAGE + 2 * PAT_BANKS, 2):
             self.extra_banks[p // 2] = self.pages[p] + self.pages.get(p + 1, bytes(PAGE))
+
+
+def exits(ram):
+    """The hooks' rtab, from the original drawers run on the game's own memory, for both ways and every column: R's delta
+    with no colour bytes, D at the end, the block's columns drawn."""
+    base = bytearray(RAM) + bytearray(ram)
+    blk = base[TABLE] | base[TABLE + 1] << 8
+    line, sp, back = 40, hwaddr.PRINTER_BUFFER + 200, hwaddr.PRINTER_BUFFER     # not-address: a line, a stack
+    out = bytearray()
+    for pc in (PLAIN, MIRROR):
+        for col in range(28):
+            def run(cells, col=col, pc=pc):
+                m = bytearray(base)
+                m[blk:blk + 12] = cells
+                m[sp:sp + 2] = back.to_bytes(2, 'little')
+                R = [0] * 29
+                R[3], R[2], R[12], R[24] = col, line, sp, pc
+                return quick_run(m, R, pc, back)[1]
+            r0 = run(bytes(12))
+            mask = 0
+            for c in range(3):
+                d = [(run(bytes(3 * row + c) + b'\x38' + bytes(11 - 3 * row - c))[15] - r0[15]) % 128 for row in range(4)]
+                if d != [4] * 4 and d != [0] * 4:
+                    raise ValueError('the drawer\'s colour ways are not the ones known: %s' % d)
+                mask |= (d[0] == 4) << c
+            out += bytes([(r0[15] - EXIT_E - EXIT_N) % 128, r0[4], mask])
+    return bytes(out)
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
@@ -504,8 +536,8 @@ def build(z80, out, name, say=print):
 # ---- the verifier ------------------------------------------------------------------------------------------------------------
 
 FAST = 6.75                     # 28 MHz over 3.5 with the memory's waits
-CMP = hooklib.CMP
-INDEX = [8, 9, 10, 11]          # not-address: IXh, IXl, IYh, IYl in the simulator's registers
+CMP = hooklib.CMP_R             # every register, R included: at every return
+IFF = hooklib.IFF1
 STACK_MAX = 48                  # not-address: bytes below the game's SP nothing lives in
 FRAME_T = 69888                 # not-address: a 48K frame
 # what only the figure drawing writes and nothing reads: the view buffer, its colour cells, the drawers' own operands, the two green cells
@@ -653,6 +685,8 @@ class Checker:
                     r[3], r[2] = 1, 0
             ops[m[p]]()
             n += 1
+            if r[IFF]:                      # the game runs DI: were they on, a routine's fetches would be lost from R
+                self.c['interrupts on inside a hook!'] += 1
             if nx.slots[0] == 0xFF:
                 low = min(low, r[12])
         return 'the patched code did not come back'
@@ -697,10 +731,12 @@ class Checker:
         c['stack, most bytes'] = max(c['stack, most bytes'], self.depth)
         if self.depth > STACK_MAX:
             self.fail('too much stack', (name, self.depth))
-        # a drawer: SP and the index registers as the original leaves them (the game's object loop counts on IX over the call); the added hooks
-        # keep every one
-        same = INDEX + [12] if pc in (PLAIN, MIRROR, STREET) else CMP
-        d = [(i, ro[i], r[i]) for i in same if ro[i] != r[i]]
+        # every register at every return. The big drawers alone leave out A and F but its carry: dead after all three calls
+        # (games/teenage_mutant_hero_turtles.md, Registers)
+        big = pc in (PLAIN, MIRROR) and R[3] < 28 and R[2] < BOTTOM             # not-address: else the original's early return
+        d = [(i, ro[i], r[i]) for i in CMP if ro[i] != r[i] and not (big and i < 2)]
+        if big and (ro[1] ^ r[1]) & 1:
+            d.append(('carry', ro[1], r[1]))
         if d:
             self.fail('registers differ', (name, d))
         if pc in (PLAIN, MIRROR, STREET):
@@ -1009,8 +1045,9 @@ def regs(mem, pc, ret, L=0, C=0, B=0, A=0):
     """Registers of a call of a place: a return address on a stack of its own"""
     sp = hwaddr.PRINTER_BUFFER + 200        # not-address: a stack
     mem[sp:sp + 2] = ret.to_bytes(2, 'little')
-    R = [0x55] * 13 + [0] + [0x55] * 12 + [1, 1, 0]
+    R = [0x55] * 13 + [0] + [0x55] * 12 + [0, 1, 0]
     R += [0] * (29 - len(R))
+    R[15] = (L * 7 + C * 3 + B + pc) & 255      # R with bit 7 either way
     R[0], R[2], R[3], R[7], R[12], R[25], R[24] = A, B, C, L, sp, 0, pc
     return R
 
@@ -1086,7 +1123,11 @@ def plants():
             'no colours of the level': ({('neg_colour', 0): b'\0\0\0\0'}, ()), 'old sprites left': ({'neg_off': b'\xc9'}, ()),
             'clear keeps sprites': ({'neg_clear': b'\0\0\0'}, ()), 'message covered': ({('neg_msg', 0): b'\0\0\0\0'}, ()),
             'end text covered': ({'neg_end': b'\0\0\0'}, ()), 'paper dropped': ({}, ()),
-            'the game\'s IX lost': ({'neg_ix': b'\xe1\0'}, ())}
+            'the game\'s IX lost': ({'neg_ix': b'\xe1\0'}, ()),
+            'R off by one, figures': ({'neg_rfig': b'\x3c'}, ()), 'R off by one, street turtle': ({'rd_small': bytes([56])}, ()),
+            'R off by one, copy': ({'rd_copy': bytes([116])}, ()), 'R off by one, pass': ({'rd_pass': bytes([116])}, ()),
+            'R off by one, window clear': ({'rd_clear': bytes([116])}, ()), 'R off by one, message': ({'rd_msg': bytes([117])}, ()),
+            'R off by one, end text': ({'rd_end': bytes([117])}, ())}
 
 
 def negative(snap_ram, name, enough=1, run=None):

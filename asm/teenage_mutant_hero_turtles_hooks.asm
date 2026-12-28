@@ -21,6 +21,17 @@ LEVELS  EQU 48                                  ; not-address: levels with colou
 GROUPS  EQU 16                                  ; not-address: sixteens of the sprite palette
         INCLUDE "lib/hlib_speed.asm"
 
+; =============================== the hooks' page ===============================
+; R (every hook leaves it as the original would): R counts instructions. Each way out sets R = R at HLIB_R_IN + delta, where
+; delta = O - E - N (O the original's M1s from the patched place to where the game goes on, E the hook's through HLIB_R_IN,
+; N those after the LD R,A). The figures' O depends on the column, the way and the picture's colour bytes (h_exit).
+; R: interrupts off: the game runs DI from its start to its end (the verifier fails any hook step with them on).
+        ORG 0x0000                              ; not-address: slot 0
+code:
+HLIB_V_R EQU v_r
+        INCLUDE "lib/hlib_r.asm"
+page_on:
+
 ; =============================== entries, in the alt ROM image ===============================
         MACRO ENTER
         nextreg 0x50,PG_HOOK
@@ -29,66 +40,75 @@ GROUPS  EQU 16                                  ; not-address: sixteens of the s
         ENDM
         MACRO LEAVE
         ld sp,(v_sp)
+        HLIB_R_OUT
         nextreg 0x50,0xFF
         ENDM
+        MACRO R_SET delta                       ; delta: a byte of the page; keeps every register and flag
+        push af
+        ld a,(delta)
+        call hlib_r_set
+        pop af
+        ENDM
         ORG ROM_ORG
-; the plotters: the original's early return (column, line), then the sprite instead of the drawing
-t_plain:  ld a,c
-          cp 28                                 ; not-address: columns
-          ret nc
-          ld a,b
-          cp 144                                ; not-address: lines
-          ret nc
-          ENTER
+; the plotters: reached behind the original's own early return (column, line), then the sprite instead of the drawing
+t_plain:  ENTER
+          HLIB_R_IN
           xor a
           call h_draw
+          call h_exit
           LEAVE
           ret
-t_mirror: ld a,c
-          cp 28                                 ; not-address: columns
-          ret nc
-          ld a,b
-          cp 144                                ; not-address: lines
-          ret nc
-          ENTER
+t_mirror: ENTER
+          HLIB_R_IN
           ld a,8                                ; attribute 2's mirror bit
           call h_draw
+          call h_exit
           LEAVE
           ret
 ; the street turtle: the routine whole, its two cells' colour writes with it
 t_small:  ENTER
+          HLIB_R_IN
           call h_small
+          call h_sexit
           LEAVE
           ret
 t_show:   ENTER
+          HLIB_R_IN
           call h_show
+          R_SET rd_copy
           LEAVE
           ld (SITE_LOCAL_COPY_SAVE),sp
           jp SITE_LOCAL_COPY_ON
 t_new:    ENTER
+          HLIB_R_IN
           call h_new
+          R_SET rd_pass
           LEAVE
           ld (SITE_LOCAL_PASS_SAVE),sp
           jp SITE_LOCAL_PASS_ON
 t_clear:  ENTER
+          HLIB_R_IN
           call h_clear
+          R_SET rd_clear
           LEAVE
           xor a
           out (0xFE),a
           jp SITE_LOCAL_CLEAR_ON
 t_msg:    ENTER
+          HLIB_R_IN
           call h_msg
+          R_SET rd_msg
           LEAVE
           jp SITE_LOCAL_MESSAGE_PRINT
 t_end:    ENTER
+          HLIB_R_IN
           call h_end
+          R_SET rd_end
           LEAVE
           jp SITE_LOCAL_END_PRINT
 rom_end:
 
-; =============================== the hooks' page ===============================
-        ORG 0x0000                              ; not-address: slot 0
-code:
+        ORG page_on
         MACRO HOOK
         HLIB_SPEED_IN v_speed
         push af
@@ -128,6 +148,7 @@ h_draw: ld (v_mir),a
         ld a,(v_line)
         ld (v_y),a
         call drawn
+        call h_calc                             ; the way out's sums while fast
         HLIB_SPEED_OUT v_speed
         ; the drawing's time, less the hook's: by column, mirrored or not
         ld a,(v_col)
@@ -165,9 +186,214 @@ h_small: ld a,l
         ld a,80                                 ; not-address: its line
         ld (v_y),a
         call drawn
+        call h_scalc                            ; as above
         HLIB_SPEED_OUT v_speed
         ld hl,padsmall
         jr wait
+
+; ---- a figure's way out: R and every register as the original's drawer leaves them --------------------------------
+; rtab, 56 x 3 by way and column, measured on the original at build time: R's delta without the colour bytes, D, the block's
+; columns that are drawn (bits 0-2).
+; R = delta + per drawn cell of the block: 0 for an empty one, 4 with a paper, 7 without (the original's three ways).
+; Exit: main set = the caller's other set with B = 0, D = column - 2 or - 1, mirrored also HL = the mirror table at the last
+; picture byte; other set = BC the halo table and the last colour byte, DE the lines' table, HL the block's end; carry clear.
+; A and the other flags are not the original's: dead after all three calls (games/teenage_mutant_hero_turtles.md).
+h_calc: ld a,(v_col)
+        ld l,a
+        ld a,(v_mir)
+        or a
+        ld a,l
+        jr z,.p
+        add a,28                                ; not-address: columns
+.p:     ld l,a
+        ld h,0
+        ld e,a
+        ld d,h
+        add hl,hl
+        add hl,de                               ; 3 a column
+        ld de,rtab
+        add hl,de
+        ld b,(hl)                               ; R's delta
+        inc hl
+        ld a,(hl)
+        ld (v_d1),a
+        inc hl
+        ld a,(hl)
+        ld (v_mask),a
+        push bc
+        ld a,(v_pic)
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SITE_LOCAL_TABLE_PICTURES
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)                               ; DE = the colour block
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld (v_data),hl
+        ld hl,12                                ; not-address: cells
+        add hl,de
+        ld (v_hl2),hl
+        ex de,hl                                ; HL = the block
+        ld a,(v_mask)
+        ld e,a
+        ld d,0                                  ; D = the colour bytes' M1s
+        ld b,4
+.row:   ld c,e
+        srl c
+        call c,rcell
+        inc hl
+        srl c
+        call c,rcell
+        inc hl
+        srl c
+        call c,rcell
+        inc hl
+        djnz .row
+        ; the last cell read: the row's last drawn column
+        ld a,e
+        ld bc,-1                                ; not-address: from the block's end
+        bit 2,a
+        jr nz,.last
+        dec bc
+        bit 1,a
+        jr nz,.last
+        dec bc
+.last:  add hl,bc                               ; HL = block + 9 + column
+        ld a,(hl)
+        ld (v_bc2),a
+        ld a,high SITE_LOCAL_HALO_TABLE
+        ld (v_bc2 + 1),a
+        ; mirrored: the last picture byte read, 93 + column
+        ld hl,(v_data)
+        ld bc,96                                ; not-address: a picture's bytes
+        add hl,bc
+        ld a,e
+        ld bc,-1                                ; not-address: as above
+        bit 2,a
+        jr nz,.byte
+        dec bc
+        bit 1,a
+        jr nz,.byte
+        dec bc
+.byte:  add hl,bc
+        ld a,(hl)
+        ld (v_hl1),a
+        ld a,high SITE_LOCAL_TABLE_MIRROR
+        ld (v_hl1 + 1),a
+        pop bc                                  ; B = delta
+        ld a,b
+        add a,d
+!neg_rfig:
+        nop
+        call hlib_r_set
+        ld a,(v_line)
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld de,SITE_LOCAL_TABLE_ROWS + 64         ; not-address: where the lines' table stands after four rows
+        add hl,de
+        ld (v_de2),hl
+        ret
+; the registers, after the wait: h_calc's sums
+h_exit: exx                                     ; the caller's other set
+        ld b,0
+        ld a,(v_d1)
+        ld d,a
+        ld a,(v_mir)
+        or a
+        jr z,.q
+        ld hl,(v_hl1)
+.q:     exx
+        ld hl,(v_hl2)
+        ld de,(v_de2)
+        ld bc,(v_bc2)
+        exx
+        and a                                   ; carry clear, as the original's ADD HL,SP leaves it
+        ret
+; a drawn cell's colour byte at HL -> D + its M1s above an empty one's
+rcell:  ld a,(hl)
+        or a
+        ret z
+        and 0x38                                ; not-address: paper bits
+        ld a,d
+        jr nz,.p
+        add a,3                                 ; not-address: M1s
+.p:     add a,4                                 ; not-address: M1s
+        ld d,a
+        ret
+
+; ---- the street turtle's way out: AF', A, F, BC, DE, HL and R as the original leaves them --------------------------
+h_scalc: ld a,(rd_small)
+        call hlib_r_set
+        ; AF': the last of the 16 rows of the original's drawer (the buffer is only read)
+        ld a,(v_pic)
+        sub SMALL - 3
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld b,a                                  ; B = pose * 16
+        add a,15                                ; not-address: its last byte
+        ld e,a
+        ld d,high SITE_LOCAL_PICS_SMALL
+        ld hl,SITE_LOCAL_TABLE_SMALL + 160       ; not-address: line 80's word
+        ld a,(hl)
+        add a,13                                ; not-address: its column
+        ld c,a
+        inc l
+        ld h,(hl)
+        ld l,c
+        push bc
+        ld bc,15 * 32                           ; not-address: the last row
+        add hl,bc
+        ld a,(de)
+        ld c,a
+        ld a,(de)
+        srl a
+        or c
+        ld c,a
+        ld a,(de)
+        sla a
+        or c
+        cpl
+        ld c,a
+        ld a,(hl)
+        and c
+        ld c,a
+        ld a,(de)
+        or c
+        ld bc,32                                ; not-address: a row
+        add hl,bc
+        inc e                                   ; the last flags: the original's INC E
+        push af
+        pop hl
+        ld (v_af2),hl
+        pop bc
+        ld a,b
+        add a,16                                ; not-address: past the pose
+        ld (v_hl1),a
+        ret
+h_sexit: ld hl,(v_af2)
+        push hl
+        ex af,af'
+        pop af
+        ex af,af'
+        ld a,(v_hl1)
+        ld e,a
+        ld d,high SITE_LOCAL_PICS_SMALL
+        ld bc,32                                ; not-address: what the original leaves
+        ld hl,SITE_LOCAL_BUFFER_COLOURS + 0x10D  ; not-address: the turtle's lower cell
+        ld a,(hl)
+        and 0xF8                                ; not-address: all but the ink
+        or 4                                    ; not-address: green
+        ret
 
 ; ---- the game's IX stays: its object loop (0xCCFE) keeps its place in IX across the drawing --------------------- # not-address: the game's loop, in words
 drawn:  push ix
@@ -600,6 +826,23 @@ h_end:  HOOK
         ret
 
 v_sp:   dw 0
+v_r:    ds 3
+v_d1:   db 0
+v_mask: db 0
+v_data: dw 0
+v_bc2:  dw 0
+v_de2:  dw 0
+v_hl2:  dw 0
+v_hl1:  dw 0
+v_af2:  dw 0
+; R's delta of each way out but the figures' (O - E - N, mod 128)
+rd_small: db (68 - 9 - 4) & 127                 ; not-address: M1s
+rd_copy: db (2 - 9 - 6) & 127                   ; not-address: M1s
+rd_pass: db (2 - 9 - 6) & 127                   ; not-address: M1s
+rd_clear: db (2 - 9 - 6) & 127                  ; not-address: M1s
+rd_msg: db (1 - 9 - 4) & 127                    ; not-address: M1s
+rd_end: db (1 - 9 - 4) & 127                    ; not-address: M1s
+rtab:   ds 3 * 56                               ; stored by the build
 v_speed: db 0
 v_mir:  db 0
 v_pic:  db 0

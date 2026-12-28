@@ -5,11 +5,25 @@
  "register": true,
  "sites": [
   {
+   "name": "local.plot.plain.draw",
+   "addr": "0xBB57",
+   "bytes": "ed738dbb26002929",
+   "mask": "ffffffffffffffff",
+   "note": "the drawing behind the early return of local.plot.plain. Patched: JP to the hook"
+  },
+  {
    "name": "local.plot.plain",
    "addr": "0xBB4F",
    "bytes": "79fe1cd078fe90d0",
    "mask": "ffffffffffffffff",
    "note": "figure 24 x 32 plain: L picture, C column, B line. Patched: JP to the hook"
+  },
+  {
+   "name": "local.plot.mirrored.draw",
+   "addr": "0xBD74",
+   "bytes": "ed738dbb26002929",
+   "mask": "ffffffffffffffff",
+   "note": "the drawing behind the early return of local.plot.mirrored. Patched: JP to the hook"
   },
   {
    "name": "local.plot.mirrored",
@@ -187,6 +201,24 @@
    "bytes": "0e393a62edfe0d20",
    "mask": "ffffffffffffffff",
    "note": "writes the walkers' cells by level"
+  },
+  {
+   "name": "local.table.rows",
+   "kind": "value",
+   "value": "0xD900",
+   "note": "a word a line: the colour cells' row addresses the big drawers pop"
+  },
+  {
+   "name": "local.table.mirror",
+   "kind": "value",
+   "value": "0x7300",
+   "note": "the bytes reversed, for the mirrored drawer"
+  },
+  {
+   "name": "local.table.small",
+   "kind": "value",
+   "value": "0xD700",
+   "note": "a word a line: the small drawer's buffer rows"
   }
  ]
 }

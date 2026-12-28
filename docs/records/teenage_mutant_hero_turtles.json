@@ -32,7 +32,8 @@
   "docs/sites/teenage_mutant_hero_turtles.json"
  ],
  "shared_data": [
-  "asm/lib/hlib_speed.asm"
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
  ],
  "rebuild": {
   "args": [
@@ -50,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "auto: every hook against the original from the same state; the sprite layer against the original's drawing each pass; all pictures in unit cases; 15 planted faults"
+  "note": "auto: every hook against the original from the same state; the sprite layer against the original's drawing each pass; all pictures in unit cases; 22 planted faults"
  },
  "outputs": {
   "plain": {
@@ -59,11 +60,11 @@
   },
   "sprites": {
    "file": "teenage_mutant_hero_turtles_sprites.nex",
-   "md5": "489533235b34b6ca4e4164250e1e0717"
+   "md5": "21d83f6e08e07bdc49de531e932b1d82"
   },
   "nooutline": {
    "file": "teenage_mutant_hero_turtles_nooutline.nex",
-   "md5": "139f2cf95acf033991388786cf8883a5"
+   "md5": "dbec7b2af6c63efce513c7e425b8d3b9"
   }
  },
  "repro": [],
@@ -108,8 +109,8 @@
  "built_from": {
   "sources": "854747fbfa78ed8c",
   "outputs": {
-   "sprites": "489533235b34b6ca4e4164250e1e0717",
-   "nooutline": "139f2cf95acf033991388786cf8883a5"
+   "sprites": "21d83f6e08e07bdc49de531e932b1d82",
+   "nooutline": "dbec7b2af6c63efce513c7e425b8d3b9"
   }
  },
  "results": [
