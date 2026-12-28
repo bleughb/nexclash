@@ -54,6 +54,11 @@
   {
    "n": 1,
    "stage": "B2",
+   "stop": "look: look fault, item h"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
    "stop": "the keys: unknown key 'M (HELD FROM FRAME N'"
   }
  ]
