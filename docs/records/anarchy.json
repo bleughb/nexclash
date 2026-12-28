@@ -176,13 +176,7 @@
   },
   "date": "2026-12-28",
   "accepted": "anarchy",
-  "via": "registered",
-  "visible_colour": {
-   "method": "figure cells: sprite layer against the game's own pictures, floor against the clean room",
-   "checked": 834589,
-   "figure": 0,
-   "original": 823565
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "780a9824ceb9b16d0bf87ac37b6edcb6",
