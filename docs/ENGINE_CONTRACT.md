@@ -69,7 +69,7 @@ At each site run original and patched code from a copy to return (`simpool.machi
 compare memory, sprite pixels; keep 5 failures per key. At EVERY hook exit compare `hooklib.CMP_R`; a register left out: the notes
 name the address that overwrites it (tools/deadcheck.py). Count site writes and jumps into
 INTERIORS (1-byte first instruction: count the next bytes against its count, SEQUELS). Z80N: verifiers use `z80n.install(sim, nextreg)`.
-Fail if a hook writes the alternate ROM (lost)
+Fail if a hook writes the alternate ROM
 A hook round a routine meets the original at its CALLER return; skip nested sites (`span`).
 New games: `visiblecheck.report(checks, method, checked, figure, original)` (`Settled`, `held_cells`); none, no stamp.
 Several recordings: judge each `runchecks.RUN[mine:]`.
