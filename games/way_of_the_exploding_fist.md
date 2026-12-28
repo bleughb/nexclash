@@ -50,8 +50,8 @@ Techniques: none (cards used: see Technique use)
 - Visible colour cells: method: each cell a fighter stands in (from the game's own draw): 1,000 frames: 12,167 checked, build 0, original 12,167
 
 ## Pace
-- Pace start: 5-9:O
-- Pace keys: O,P,M
+- Pace start: 90-110:1
+- Pace keys: D,E,X,W
 - Pace pass: 0xC007
 - No frame sync, no interrupts: the game's speed is its code's time. The draw takes 50 to 959 lines (mean 423) by picture, side and shift: measured from the game's routine at build time (profile `draw`: `measure()`), waited out on the video line, less what the copy's hook used. 4,200 frames: 1.003 of the original's time, the worst pass 1.010.
 
