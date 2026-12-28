@@ -14,8 +14,8 @@ and 11, NextReg 8 bit 6 = 0); other callers of run() get them by passing such a 
 the original (48K or 128K) takes with and without waits: the figure a pad or a pace window is sized with.
 Read waits: at 28 MHz core 3.02 (and the emulator meter) waits one clock on every memory read, core 3.03 on none: measure() runs the build
 with them, and once more without where that can matter (reads_matter()): the slower figure is the ratio, the other stands beside it (mem_reads(); page 14, which never waits, is not told apart).
-Not modelled: DMA transfer time (a build that
-starts the DMA is reported unmeasured), 128K snapshots (refused: the emulator meter measures them; the dry run
+The zxnDMA runs (nexclash/dma.py SimDMA: data, port writes, its time);
+what that does not model of it makes the build's run unmeasured. Not modelled: 128K snapshots (refused: the emulator meter measures them; the dry run
 runs a 128K original for its pass counts only, original_sim allow128).
 
 Reported: passes in both runs and their ratio, with keys held and without; busy (not halted) time a pass; time
@@ -30,7 +30,7 @@ import os
 import re
 import sys
 
-from . import floatbus
+from . import dma, floatbus
 from .reboot import Reboot
 from .common import PACE_MIN     # below it the correction plan says to hand it on with the plan
 
@@ -172,6 +172,8 @@ class Ports:
             return (line >> 8) & 1 if self.st['sel'] == 0x1E else line & 0xFF
         if port & 0xFF == 0x1F:
             return self.kemp
+        if port & 0xFF in DMA_PORTS and self.st is not None and self.st.get('zxndma') is not None:
+            return self.st['zxndma'].read(port)
         if port & 1 and self.mem is not None:
             bus = (floatbus.read(regs, port, self.mem, self.clock()) if self.st is None else
                    floatbus.next_read(regs, port, self.mem, self.st, self.clock()))
@@ -231,7 +233,7 @@ def original_sim(z80, allow128=False, contended=False):
 def converted_sim(nex, pc, tail=True, sysrom=None, contended=False):
     """nextboot.booted_sim(), with the writes and interrupts a ROM swallows noted (watch_rom)."""
     from . import nextboot
-    sim, st = nextboot.booted_sim(nex, pc, tail, sysrom, contended)
+    sim, st = nextboot.booted_sim(nex, pc, tail, sysrom, contended, dma=True)
     watch_rom(sim, st)
     return sim, st
 
@@ -449,6 +451,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
             else:
                 t0 = R[25]
                 n = mem_reads(mem, pc) if mmu is not None and nr.get(7, 0) & 3 == 3 else 0     # before it runs: it may change the pages
+                held0 = st.get('dma_t', 0) if st is not None else 0
                 if ula is not None:
                     ula.waits, ula.clock = 0, 0 if nr.get(7, 0) & 3 or nr.get(8, 0) & 0x40 else cyc[0] // 8 % FRAME_T
                 ops[mem[pc]]()
@@ -457,10 +460,11 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 if ula is not None:
                     dc += ula.waits * 8
                 if n and sp == 3:
-                    if op & 0xC7 == 0xC0 and R[25] - t0 > 5:                     # a RET cc that was taken
+                    own_t = R[25] - t0 - (st.get('dma_t', 0) - held0)            # the instruction's own, a DMA block aside
+                    if op & 0xC7 == 0xC0 and own_t > 5:                          # a RET cc that was taken
                         n += 2
-                    elif op == 0xED and R[25] - t0 > 21:                         # a block move run as one step (fast_ldir)
-                        n *= (R[25] - t0 + 5) // 21
+                    elif op == 0xED and own_t > 21:                              # a block move run as one step (fast_ldir)
+                        n *= (own_t + 5) // 21
                     reads28 += n
                     if read_waits:
                         dc += n
@@ -490,8 +494,10 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                     sim.accept_interrupt(R, mem, pc)            # (fast_ldir runs a block move as one step)
     finally:
         eds[0x57], eds[0x5F] = kept[0x57], kept[0x5F]
-    return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': ports.dma, 'frames': frames, 'reads28': reads28,
-            'trap': trap}
+    why = dma.not_modelled(st, ports.dma)
+    d = st.get('zxndma') if st is not None else None
+    return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': (ports.dma or 1) if why else 0, 'dma_why': why,
+            'dma_run': (d.jobs, d.bytes, d.t) if d is not None and d.jobs else None, 'frames': frames, 'reads28': reads28, 'trap': trap}
 
 
 def first_use(sim, addrs, frames, keys=(), phase=0):
@@ -858,13 +864,14 @@ def where_note(sim, pcs):
     return said + ('; the screen reads "%s"' % text[:200] if text else '; no text readable on the screen')
 
 
-def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES, shots=None):
+def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES, shots=None, orig=None):
     """The pace inputs tried before any pace or picture check: the start keys, then the held keys (None: KEYS), on the
     original snapshot and, given one, on the build, in the simulator. The pass address (at, else the candidate the original
     ran most while at most once a frame) must run at least once every DRY_EVERY frames from its first pass on (a lead-in
     after the start keys, a demo or a level intro, is not held against it), and in the last quarter. A 128K original runs
     with its paging for the pass counts (original_sim allow128); refused there, the build alone is run.
     -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot without both.
+    orig: a .nex that stands for the original (a tape game's plain build, the notes' `Pace original`).
     A problem says where the run sat (where_note()); shots: a folder; it then saves and names the screen the run ended on."""
     from .simrun import parse_keys
     lines = []
@@ -884,8 +891,13 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         return ['no pass address: write `- Pace pass: 0xADDR` (code the game runs once a pass: its main loop or screen '
                 'copy)'], lines
     sched = schedule(text, held, after)
+    ost = None
     try:
-        osim, snap = original_sim(z80, allow128=True)
+        if orig and str(orig).endswith('.nex'):
+            snap = snapshot_of(z80)
+            osim, ost = converted_sim(orig, snap.pc)
+        else:
+            osim, snap = original_sim(z80, allow128=True)
     except Refused:
         if not nex or at is None:                        # 128K: only the build can run, and it needs the pass address
             raise
@@ -928,7 +940,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass 0x%04X; the original is '
                      '128K (not modelled): the build alone' % (text or 'none', ','.join(held) or 'none', after, frames, p))
     else:
-        oc, ofirst, omark, opcs = side(osim, None, snap.tstates)
+        oc, ofirst, omark, opcs = side(osim, ost, snap.tstates)
         p = at if at is not None else pick_pass(cands, oc, frames)
         lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass %s' % (
             text or 'none', ','.join(held) or 'none', after, frames, '0x%04X' % p if p is not None else 'none'))
@@ -969,8 +981,8 @@ def techniques(hooks_t, slow=True):
         'do less: visit only the bytes the figures reached this pass (mark the columns the plotter really drew; a box '
         'predicted from the position can be wrong at the edges); a masked figure still needs its buffer cut-out there, or the '
         'scenery shows through its paper (`python tools/knowledge.py lessons spans`)',
-        'the DMA only for plain copies and fills, never for AND / OR mask work; the report cannot measure a build that starts '
-        'the DMA (docs/DDMA.md 12-25; `python tools/knowledge.py lessons dma`)',
+        'the DMA only for plain copies and fills, never for AND / OR mask work; the report counts an ordinary zxnDMA transfer, '
+        'not the extended commands (docs/DDMA.md; `python tools/knowledge.py lessons dma`)',
         'the game routine the hook hands on to (its copier, its plotter) at 28 MHz too, with a pace window (hlib_pace) of '
         'that routine\'s original time around the hook and the routine: the window takes up the hook\'s own work '
         '(`python tools/knowledge.py lessons window`)',
@@ -998,8 +1010,9 @@ def lines(res):
                 out += ['  %s, %s:' % (', '.join(r['keys']) or 'no keys', who)] + ['  ' + x for x in side['trap'].lines()]
         o, c = r['orig']['counts'].get(p, 0), r['conv']['counts'].get(p, 0)
         if c and r['conv']['dma']:
-            out.append('  %s: the build used the DMA (%d port writes): its transfer time is not modelled, so this run is '
-                       'NOT a measurement' % (', '.join(r['keys']) or 'no keys', r['conv']['dma']))
+            out.append('  %s: the build used the DMA (%d port writes) in a way that is not modelled%s, so this run is '
+                       'NOT a measurement' % (', '.join(r['keys']) or 'no keys', r['conv']['dma'],
+                                              ': %s' % r['conv']['dma_why'] if r['conv'].get('dma_why') else ''))
             continue
         ratio = c / o if o else None
         fast = r.get('conv303') or r['conv']
@@ -1011,6 +1024,9 @@ def lines(res):
         out.append('  %-22s original %4d, converted %4d: %s; busy T a pass (3.5 MHz T) original %d, converted %d%s' % (
             (', '.join(r['keys']) or 'no keys') + ':', o, c, '%.4f' % ratio if ratio is not None else 'no passes', bo, bc,
             '; without the read waits (core 3.03) converted %d: %.4f' % (c3, c3 / o) if o and fast is not r['conv'] else ''))
+        if r['conv'].get('dma_run'):
+            out.append('  %-22s DMA (modelled, its time in the counts): %d transfers, %d bytes, %d T since the start' % (
+                ('', ) + r['conv']['dma_run']))
     if worst is None:
         out.append('Pace: not measured (no passes in the original, or the DMA ran)')
         return out, None

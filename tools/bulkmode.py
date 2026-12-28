@@ -66,6 +66,115 @@ def field(text, key):
     return got
 
 
+# --- the original of the comparisons: a game that loads from tape (`- Pace original: plain: <why>`) ----------------------
+PACE_ORIGINAL = 'Pace original'
+TAPE_LOADER = 0x0556, 0x05FF                     # not-address: the 48K ROM's LD-BYTES and LD-EDGE
+TAPE_LOADER_CODE = bytes((0x14, 0x08, 0x15, 0xF3))     # not-address: its first four bytes, so the 48K ROM is the one paged
+_tape_waits = {}
+
+
+def plain_builds(out):
+    """FOLDER/out's plain build (a list of one, or empty): the file an engine declares as `plain` (NAME_outputs.json), else
+    NAME.nex beside NAME_sprites.nex; with no sprite build at all, the files there. Never one of our own sprite builds
+    (NAME_sprites_nooutline.nex and the like): they are no original."""
+    names = sorted(os.path.basename(f) for f in glob.glob(os.path.join(glob.escape(out), '*.nex')))
+    said = []
+    for d in sorted(glob.glob(os.path.join(glob.escape(out), '*_outputs.json'))):
+        try:
+            said.append(json.load(open(d, encoding='utf-8')).get('plain') or os.path.basename(d)[:-len('_outputs.json')] + '.nex')
+        except (OSError, ValueError, AttributeError):
+            pass
+    if not said:
+        said = [n[:-len('_sprites.nex')] + '.nex' for n in names if n.endswith('_sprites.nex')] or names
+    return [os.path.join(out, n) for n in said if n in names and '_sprites' not in n]
+
+
+def tape_wait(snapshot, start='', at=None):
+    """The .z80 alone in the simulator, the start keys and then none -> {waits, passes, pc}: waits when it never runs `at`
+    after them and sits in the ROM's tape loader, the 48K ROM paged, through the last quarter of the frames. None: it
+    could not be run."""
+    from nexclash import pacerun
+    from nexclash.simrun import parse_keys
+    key = _md5(str(snapshot)), start, at
+    if key in _tape_waits:
+        return _tape_waits[key]
+    got = None
+    try:
+        text = pacerun.start_keys(start)
+        after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(text)] or [0])
+        sim, snap = pacerun.original_sim(snapshot, allow128=True)
+        frames, pcs = pacerun.DRY_FRAMES, []
+
+        def seen(f, counts):
+            if f >= after + frames - frames // 4:
+                pcs.append(sim.registers[24])
+        r = pacerun.run(sim, frames, [at] if at is not None else [], pacerun.schedule(text, [], after), phase=snap.tstates,
+                        warm=after, on_frame=seen)
+        lo, hi = TAPE_LOADER
+        passes = r['counts'].get(at, 0)
+        outside = [p for p in pcs if not lo <= p <= hi]
+        rom = bytes(sim.memory[lo + i] for i in range(len(TAPE_LOADER_CODE))) == TAPE_LOADER_CODE     # a paged 128K memory takes no slice
+        got = {'waits': bool(pcs) and not passes and not outside and rom, 'passes': passes,
+               'pc': (outside or pcs or [sim.registers[24]])[-1]}
+    except Exception:       # noqa: BLE001 - no snapshot, or one the simulator cannot run: nothing is claimed about it
+        pass
+    _tape_waits[key] = got
+    return got
+
+
+def _pass_addr(at):
+    from nexclash import pacerun
+    if not isinstance(at, str):
+        return at
+    try:
+        return pacerun.addr(at) if at else None
+    except ValueError:
+        return None
+
+
+def pace_original_hint(snapshot, start='', at=None):
+    """For a failure message: what to write when the .z80 waits for a tape, else ''."""
+    at = _pass_addr(at)
+    w = tape_wait(snapshot, start, at) if at is not None else None
+    if not (w and w['waits']):
+        return ''
+    return ('. The .z80 waits in the ROM\'s tape loader (at 0x%04X): where the build brings the tape\'s blocks from memory, the original '
+            'is the plain build: write `- %s: plain: <why, five words or more, with that address>`' % (w['pc'], PACE_ORIGINAL))
+
+
+def pace_original_line(notes):
+    """The text of the notes' `- Pace original:` line, '' without one (the look's settings hold it)."""
+    return field(notes, PACE_ORIGINAL)
+
+
+def pace_original(out, notes, snapshot, start='', at=None):
+    """The original that the dry run, the emulator meter, the look and the speed test compare with -> (path, problem). Without
+    the line: the snapshot. `- Pace original: plain: <why, with the address>` names FOLDER/out's plain build instead, and only
+    when the .z80 is seen to sit in the tape loader: a line never hides a slow or broken build."""
+    said = pace_original_line(notes)
+    if not said:
+        return str(snapshot), None
+    m = re.match(r'plain\s*:\s*(.+)$', said)
+    lo, hi = TAPE_LOADER
+    if not m or len(m.group(1).split()) < 5 or not any(lo <= int(a, 16) <= hi for a in re.findall(r'0x([0-9A-Fa-f]{4})\b', m.group(1))):
+        return None, ('`- %s:` reads `plain: <why, five words or more, with the address in the ROM tape loader (0x%04X-0x%04X) at which the '
+                      '.z80 waits>`, not %r' % (PACE_ORIGINAL, lo, hi, said))
+    at = _pass_addr(at)
+    if at is None:
+        return None, '`- %s:` needs a `- Pace pass:` address: without one nobody can see that the .z80 never reaches play' % PACE_ORIGINAL
+    plain = plain_builds(out)
+    if not plain:
+        return None, '`- %s:` names a plain build and there is none in %s (NAME.nex, never a sprite build)' % (PACE_ORIGINAL, out)
+    w = tape_wait(snapshot, start, at)
+    if w is None:
+        return None, '`- %s:` is not honoured: the .z80 could not be run to see where it waits' % PACE_ORIGINAL
+    if not w['waits']:
+        return None, ('`- %s:` is not honoured: the .z80 %s. Take the line out: the .z80 is the original'
+                      % (PACE_ORIGINAL, 'does run 0x%04X after the start keys (%d passes)' % (at, w['passes']) if w['passes'] else
+                         'does not end in the ROM\'s tape loader (PC 0x%04X)' % w['pc']))
+    return plain[0], None
+
+
 def fields(text, key):
     return [m.group(1).strip() for m in re.finditer(r'(?mi)^\s*(?:[-*]\s*)?%s:\s*(.*)$' % re.escape(key), (text or '').replace('\r\n', '\n'))]
 
@@ -2139,8 +2248,9 @@ def _part_gaps(shot, part, others, lines):
         x0, x1, y0, y1 = min(p[0] for p in on), max(p[0] for p in on), min(p[1] for p in on), max(p[1] for p in on)
         frame = x1 - x0 + 1, y1 - y0 + 1, {(x - x0, y - y0) for x, y in fig}
         its = _game_mask(fig, x0, y0, (shot.get('game_masks') or {}).get('pics', ()))
-        if its and scenery is not None:                            # the game would hide the scenery there: does it?
-            under = [p for p in ((x + x0, y + y0) for x, y in its[1] - frame[2]) if _on(p) and _bit(scenery, *p)]
+        if its and scenery is not None:                            # the game would hide the scenery there: does it? Only where the sprite does
+            sprite = set(on)                                       # too: a door frame in front of the man cuts both alike (inside_outing)
+            under = [p for p in ((x + x0, y + y0) for x, y in its[1] - frame[2]) if p in sprite and _bit(scenery, *p)]
             if len(under) >= MASKED_MIN and sum(_bit(before, *p) for p in under) > MASKED_SHOWN * len(under):
                 out.belied.append((its[0], min(on)))
                 its = None
@@ -2656,7 +2766,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     if pace is None and (pace_why or '').startswith(DRIFTED):         # a maintainer has decided it before the look (drift_open)
         lines.append('LOOK NOTE: pace %s' % pace_why)
     elif pace is None:
-        items['a'].append('pace not measured: neither the simulator (48K, no DMA) nor the emulator meter gave a ratio (%s), so it '
+        items['a'].append('pace not measured: neither the simulator (48K, DMA only as nexclash/dma.py runs it) nor the emulator meter gave a ratio (%s), so it '
                           'cannot be held to %.2f' % (pace_why or 'FOLDER/pace', want))
     bad = [t for k, _ in LOOK_ITEMS for t in items[k]]
     nc = not_comparable(shots)
@@ -2807,7 +2917,7 @@ class SpriteTap:
         self.pal9, self.half = [((i << 1) | (1 if i & 3 else 0)) for i in range(256)], None
         self.trans, self.pal_n, self._images = 0xE3, 0, {}      # pal_n: counts the palette's changes (image())
         self.clip, self.clipi = [0, 255, 0, 191], 0
-        self.sent, self.dma, self.unsent = set(), False, []    # pattern halves (128 bytes) written; a DMA port written; shown()
+        self.sent, self.dma_writes, self.unsent = set(), 0, []  # pattern halves (128 bytes) written; DMA port writes; shown()
         self.cop, self.cop_at, self.cop_mode = bytearray(2048), 0, 0
 
     def read_port(self, regs, port):
@@ -2897,9 +3007,15 @@ class SpriteTap:
             self.sent.add((self.ptr & 0x3FFF) >> 7)
             self.ptr += 1
         elif port & 0xFF in (0x6B, 0x0B):
-            self.dma = True                                 # a transfer the simulator does not run: patterns may come that way
+            self.dma_writes += 1        # the transfer itself runs below, in the Next model, and comes back here as port writes
         if self.inner is not None:
             return self.inner.write_port(regs, port, value, *x)
+
+    @property
+    def dma(self):
+        """The build used the DMA in a way the simulator does not run (nexclash/dma.py): patterns may come that way."""
+        from nexclash import dma
+        return dma.not_modelled(self.st, self.dma_writes) is not None
 
     @staticmethod
     def scale(a):
@@ -3067,7 +3183,7 @@ class Layer2Tap:
 
 class SpriteLayer(Layer):
     """A moment's sprite pixels (a copy of the tap's Layer, with all it knows: .under, .who, .box, .clip), with the sprites on show whose pattern was never sent (SpriteTap.unsent), and whether the build
-    starts a DMA the simulator does not run (it may send them)."""
+    uses the DMA in a way the simulator does not run (it may send them)."""
     unsent, dma = (), False
 
 
@@ -3082,7 +3198,7 @@ def unsent_patterns(shots):
             what = 'frame %d%s: %d sprite(s) on show whose pattern was never sent (first: sprite %d at (%d, %d))' % (
                 (s['frame'], _at(s), len(got)) + got[0])
             if lay.dma:
-                unsure = unsure or what + '; the build starts a DMA, which the simulator does not run'
+                unsure = unsure or what + '; the build uses the DMA in a way the simulator does not run'
             else:
                 c.append(what)
     return c, unsure
@@ -3543,7 +3659,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
     return out
 
 
-# --- pace in the emulator: whenever it is configured; the only figure for 128K snapshots and a build that starts the DMA --
+# --- pace in the emulator: whenever it is configured; the only figure for 128K snapshots and a build whose DMA is not modelled --
 EMU_JSON = os.path.join('pace', 'emulator.json')
 
 
@@ -3704,12 +3820,13 @@ def emu_choose(random_, played):
     return ('recorded' if r is None or p < r else 'random'), low
 
 
-def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='', recording='', constant=''):
+def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='', recording='', constant='', original=''):
     """B2, before the look: measure the sprite build against the original in the emulator meter (`python -m nexclash.pace`,
     headless JNext: $NEXCLASH_JNEXT or jnext on PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md), also when the simulator measured:
     its fixed 8 x model of a 28 MHz hook passes builds the emulator shows about 19 % slow (worst_pace gates on the worse of the
     two). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report). A figure is
     kept for the same build, original, start keys, held keys and pass address (seen: new start keys kept the old figure).
+    original: the notes' `Pace original` line (pace_original()).
     meter: the pace meter's main (tests pass a fake)."""
     path = os.path.join(rundir, EMU_JSON)
 
@@ -3729,7 +3846,13 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='',
         prof = emu_profile(start, keys, at, state, constant)
     except ValueError as e:
         return put(None, 'Pace start / Pace keys / Pace pass / Pace state: %s' % e)
-    key = {'version': EMU_VERSION, 'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
+    orig = str(snapshot)
+    if original:
+        orig, why = pace_original(os.path.join(rundir, 'out'), '- %s: %s' % (PACE_ORIGINAL, original), snapshot, start, at)
+        if why:
+            return put(None, why)
+        print('Pace (emulator): the original is %s (`- %s:`)' % (os.path.basename(orig), PACE_ORIGINAL))
+    key = {'version': EMU_VERSION, 'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(orig),
            'inputs': json.loads(json.dumps(prof))}
     if recording:
         from nexclash import recorded
@@ -3756,7 +3879,7 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='',
             if os.path.exists(os.path.join(out, f)):
                 os.remove(os.path.join(out, f))
         try:
-            meter([os.path.join(rundir, 'out', sprites[0]), '--original', str(snapshot), '--profile', os.path.join(out, 'profile.json'),
+            meter([os.path.join(rundir, 'out', sprites[0]), '--original', orig, '--profile', os.path.join(out, 'profile.json'),
                    '-o', out])
         except (SystemExit, OSError) as e:       # the wait for the emulator lock ran out, no emulator or card, it could not start
             return None, '%s: %s' % (EMU_NOT_STARTED, str(e)[:300]), True
@@ -3779,6 +3902,8 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='',
     res, why, stop = run(prof, out)
     if stop:
         return put(None, why)
+    if emu_ratio(res) is None and not original:
+        why = (why or 'no result') + pace_original_hint(snapshot, start, at)
     used, played, way, pres = 'random keys', None, None, None
     if recording:
         pprof, way = route_profile(prof, str(recording), start, at, state)
@@ -3807,7 +3932,7 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='',
     ratio = emu_ratio(res)
     if ratio is None:
         return put(None, why or 'no result')
-    return put(ratio, None, thirds=thirds, drift=emu_drift(res), build=sprites[0], original=os.path.basename(str(snapshot)),
+    return put(ratio, None, thirds=thirds, drift=emu_drift(res), build=sprites[0], original=os.path.basename(orig),
                keys_used=used, figures=said, **key)
 
 
@@ -3877,7 +4002,7 @@ def jnext_reach(snapshot, nex, start='', keys=None, at='', out='.', updates=REAC
     o, b = got['original'], got['build']
     if not o['passes']:
         got['problems'].append('the original never ran 0x%04X in JNext (%d frames after the start keys): the start keys do not reach '
-                               'play there; fix `- Pace start:`' % (J.num(prof['probe']), frames))
+                               'play there; fix `- Pace start:`' % (J.num(prof['probe']), frames) + pace_original_hint(snapshot, start, at))
     if not b['passes']:
         got['problems'].append('%s never ran 0x%04X in JNext: it does not reach play on the emulator' % (os.path.basename(str(nex)),
                                                                                                        J.num(prof['probe'])))
@@ -4393,6 +4518,48 @@ def _corner_cases(want):
     want(got[0] == len(ring_) and got[1] > len(ring_) and got[2] == 0, 'the edge dots of two drawings that touch: %r of %d' % (got, len(ring_)))
 
 
+def _pace_original_cases(want, folder):
+    """selfcheck: `- Pace original:` on two made-up 48K snapshots, one waiting in the ROM's tape loader and one that plays."""
+    at = 0x8000                                                  # not-address: the made-up game's pass
+
+    def z80(name, code, pc=at):
+        head = bytearray(30)                                     # not-address: a .z80 header, version 1
+        head[6:8], head[8:10] = pc.to_bytes(2, 'little'), (0xFF00).to_bytes(2, 'little')      # not-address: PC, SP
+        ram = bytearray(0xC000)                                  # not-address: 48K of RAM
+        ram[pc - 0x4000:pc - 0x4000 + len(code)] = code
+        path = os.path.join(folder, name)
+        open(path, 'wb').write(bytes(head) + bytes(ram))
+        return path
+    # LD IX,0x4000; LD DE,0x0100; LD A,0xFF; SCF; CALL 0x0556; JR $      /      JR $
+    tape = z80('tape.z80', bytes((0xDD, 0x21, 0, 0x40, 0x11, 0, 1, 0x3E, 0xFF, 0x37, 0xCD, 0x56, 5, 0x18, 0xFE)), at + 0x100)   # not-address: code off the pass
+    plays = z80('plays.z80', bytes((0x18, 0xFE)))                # not-address: an instruction
+    out = os.path.join(folder, 'po_out')
+    os.makedirs(out, exist_ok=True)
+    for n in ('g_sprites.nex', 'g_sprites_nooutline.nex'):
+        open(os.path.join(out, n), 'wb').write(b'x')
+    line = '- Pace original: plain: the .z80 waits in the tape loader at 0x05E9'
+    hex_ = '0x%04X' % at
+    want(plain_builds(out) == [], 'a sprite build was taken for the plain one: %r' % plain_builds(out))
+    want(pace_original(out, '', tape, '', hex_) == (tape, None), 'without the line the snapshot is the original')
+    want('Pace original: plain:' in pace_original_hint(tape, '', hex_) and pace_original_hint(plays, '', hex_) == '',
+         'the hint names the line only for a .z80 that waits in the tape loader')
+    got = pace_original(out, line, tape, '', hex_)
+    want(got[0] is None and 'there is none' in got[1], 'the tape loader and no plain build: %r' % (got,))
+    open(os.path.join(out, 'g.nex'), 'wb').write(b'x')
+    want(plain_builds(out) == [os.path.join(out, 'g.nex')], 'the plain build beside its sprite builds')
+    want(pace_original(out, line, tape, '', hex_) == (os.path.join(out, 'g.nex'), None), 'the line with a waiting .z80 and a plain build')
+    got = pace_original(out, line, plays, '', hex_)
+    want(got[0] is None and 'does run 0x8000' in got[1], 'the line on a game that reaches play was honoured: %r' % (got,))
+    got = pace_original(out, line, plays, '', '0x9000')          # not-address: never run, and no loader either
+    want(got[0] is None and 'does not end' in got[1], 'the line on a game that is stuck elsewhere was honoured: %r' % (got,))
+    for said in ('- Pace original: plain: tape at 0x05E9', '- Pace original: plain: the game loads its worlds from tape', '- Pace original: the sprites'):
+        got = pace_original(out, said, tape, '', hex_)
+        want(got[0] is None and 'reads' in got[1], 'a short or addressless line: %r' % (got,))
+    open(os.path.join(out, 'g_outputs.json'), 'w', encoding='utf-8').write('{"default": "g_sprites.nex", "plain": "own.nex"}')
+    open(os.path.join(out, 'own.nex'), 'wb').write(b'x')
+    want(plain_builds(out) == [os.path.join(out, 'own.nex')], 'the declared plain build')
+
+
 def selfcheck():
     """Pure checks on planted text and pictures. -> failures."""
     import tempfile
@@ -4700,8 +4867,9 @@ def selfcheck():
         return len(it_['h']), 'the game\'s own mask, read' in ' '.join(li_), 'did not read' in it_.unsure.get('h', '')
     its_, other_ = [('hero', 16, 16, hero_, hmask_, True)], [('hero', 16, 16, {(y, x) for x, y in hero_}, {(y, x) for x, y in hmask_}, True)]
     got = [hero_look(hair_), hero_look(hair_, its_), hero_look(hair_ | legs_gap_, its_), hero_look(legs_gap_, its_), hero_look(hair_, other_),
-           hero_look(hair_, its_, {(4, 2), (6, 2), (4, 4), (6, 4)}), hero_look((), its_), hero_look((), [], bad_=['refused'])]
-    want(got == [(1, False, True), (0, True, False), (1, True, False), (1, True, False), (1, False, False), (2, False, False), (0, True, False), (1, False, False)],
+           hero_look(hair_, its_, {(4, 2), (6, 2), (4, 4), (6, 4)}), hero_look((), its_), hero_look((), [], bad_=['refused']),
+           hero_look((), its_, {(4, 2), (6, 2), (4, 4), (6, 4)})]              # scenery in front: the sprite is open there as well
+    want(got == [(1, False, True), (0, True, False), (1, True, False), (1, True, False), (1, False, False), (2, False, False), (0, True, False), (1, False, False), (0, True, False)],
          'item h with the game\'s own mask: %r' % got)
     # item c: a graphic whose own black line has corners (gyroscope), at a moment the original shows no such figure: a fault, until its bytes say
     # it is the game's; corners the build adds round it still fail, and so does another picture's line, or one the game did not read
@@ -6107,6 +6275,7 @@ def selfcheck():
     want(n_ == [4, 5, 6, 6, 6], 'emulator pace: other keys or another pass kept the old figure, or the same ones were measured again: %r' % n_)
     want(gallery_html([], t).startswith('<!DOCTYPE html>') and report_text([]).startswith('# Batch report'), 'empty report or gallery')
     import shutil
+    _pace_original_cases(want, t)
     shutil.rmtree(t, ignore_errors=True)
     return bad
 
@@ -6125,10 +6294,12 @@ def main(argv=None):
     p.add_argument('--constant', default='', help='the notes\' `Pace constant` line')
     p.add_argument('--said', action='append', default=[], help='where each pace input came from (printed)')
     p.add_argument('--recording', default='', help='a person\'s recording: its keys are played too (nexclash/recorded.py)')
+    p.add_argument('--original', default='', help='the notes\' `Pace original` line')
     a = ap.parse_args(argv)
     for line in a.said:
         print('Pace inputs: %s' % line)
-    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at, state=a.state, recording=a.recording, constant=a.constant)
+    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at, state=a.state, recording=a.recording, constant=a.constant,
+                    original=a.original)
 
 
 if __name__ == '__main__':

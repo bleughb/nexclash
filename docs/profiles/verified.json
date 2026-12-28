@@ -1418,6 +1418,44 @@
     }
    ]
   },
+  "661b6d04be40174e258f680a56033ce7": {
+   "game": "Batty (128K)",
+   "doc": "batty.md",
+   "nex": {
+    "plain": "5abc726e263fae780395ad975d796e98",
+    "sprites": "ff3b66ed118fdd12eb2f66e07e854cb2",
+    "nooutline": "00ed2b4b6e10837adbec4e9b409cc94b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9991 of the original's speed",
+    "pace": 0.9991,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "batty",
+     "game": "Batty (128K)",
+     "doc": "batty.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5abc726e263fae780395ad975d796e98",
+      "sprites": "ff3b66ed118fdd12eb2f66e07e854cb2",
+      "nooutline": "00ed2b4b6e10837adbec4e9b409cc94b"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9991 of the original's speed",
+      "pace": 0.9991,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "1c1af4775bc0114f7b94edb7de2d4070": {
    "game": "Beyond the Ice Palace (128K)",
    "doc": "beyond_the_ice_palace.md",
@@ -5893,6 +5931,42 @@
     }
    ],
    "edition_of": "hard_drivin"
+  },
+  "68d11ea33bd6d9cafbb22c559cb3dbe5": {
+   "game": "Harrier Attack! (Durell, 1983, 48K)",
+   "doc": "harrier_attack.md",
+   "nex": {
+    "plain": "6d4c6f4ec61dfa7edc810bbcb4176d7d",
+    "sprites": "def006ef8e50f073d32b26fef2211fc4"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9819 of the original's speed",
+    "pace": 0.9819,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "harrier_attack",
+     "game": "Harrier Attack! (Durell, 1983, 48K)",
+     "doc": "harrier_attack.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6d4c6f4ec61dfa7edc810bbcb4176d7d",
+      "sprites": "def006ef8e50f073d32b26fef2211fc4"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9819 of the original's speed",
+      "pace": 0.9819,
+      "date": "2026-12-29"
+     }
+    }
+   ]
   },
   "eabd89a2fd007bccfd3dddb7aecf558b": {
    "game": "Heartbroken",
@@ -12304,6 +12378,44 @@
       "pace": 1.0007,
       "worst": 0.9992,
       "date": "2026-12-25"
+     }
+    }
+   ]
+  },
+  "9fb29cae9b0aef3b22071b92cc445076": {
+   "game": "Curse of Sherwood, The (48K)",
+   "doc": "the_curse_of_sherwood.md",
+   "nex": {
+    "plain": "f1efbfe648d0877ab83f3d1d28f58d20",
+    "sprites": "5f21ce3a9e133679d825bc76ee6a255b",
+    "nooutline": "7b547dff9dd11e0cfb5e2614dafd17cc"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9955 of the original's speed",
+    "pace": 0.9955,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "the_curse_of_sherwood",
+     "game": "Curse of Sherwood, The (48K)",
+     "doc": "the_curse_of_sherwood.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f1efbfe648d0877ab83f3d1d28f58d20",
+      "sprites": "5f21ce3a9e133679d825bc76ee6a255b",
+      "nooutline": "7b547dff9dd11e0cfb5e2614dafd17cc"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9955 of the original's speed",
+      "pace": 0.9955,
+      "date": "2026-12-29"
      }
     }
    ]
