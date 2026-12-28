@@ -127,7 +127,7 @@ def pieces(pic):
 
 
 class Art:
-    """Every picture's patterns (the same 16 x 16 once) and its list for the hooks"""
+    """Every picture's patterns (one 16 x 16 twice only where the dots round it are the same too: each can be painted) and its list for the hooks"""
 
     def __init__(self, get, cmap=None):
         np = _np()
@@ -142,14 +142,16 @@ class Art:
                         if pic[y, 8 * b + i] and v[i]:
                             pic[y, 8 * b + i] = v[i]
             big = np.pad(pic, ((0, 16), (0, 16)))
+            wide = np.pad(big, 2)
             spots = []
             for x, y in pieces(pic):
                 p = big[y:y + 16, x:x + 16]
                 data = bytes((p[:, ::2] << 4 | p[:, 1::2]).ravel())
-                if data not in seen:
-                    seen[data] = len(self.patterns)
+                key = wide[y:y + 20, x:x + 20].tobytes()
+                if key not in seen:
+                    seen[key] = len(self.patterns)
                     self.patterns.append(data)
-                spots.append((x, y, seen[data]))
+                spots.append((x, y, seen[key]))
             self.at[name], self.boxes[name] = ('at', spots), pic
             self.where[name] = len(self.lists)
             self.lists += bytes([len(spots)])
@@ -249,7 +251,8 @@ class Patch:
 
 COLOURS = 'docs/profiles/batty_colours.json'        # a painted colour map; none yet: the colours above
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=(PAT_BANK,), count=128, body=BODY, inside=INSIDE, outline=OUTLINE),     # not-address: patterns
+            'roles': dict(banks=(PAT_BANK,), count=128, body=BODY, inside=INSIDE, outline=OUTLINE,     # not-address: patterns
+                          bare={'light': 'one dot on the bat'}),
             'note': 'key = KIND:picture:line,byte of the picture\'s box (a dot of margin round it); eight values 1-15, 0 = the default'}
 scenery_map = scenerypaint.ula_map
 
@@ -299,7 +302,8 @@ def recolour(nex, cmap):
 
 def paint_figures(nex):
     """The pictures of a build as their patterns (figpaint), by the picture's place in the game."""
-    return _build_of(nex).art.at
+    art = _build_of(nex).art
+    return {**art.at, 'light': ('at', [(0, 0, art.dot)])}
 
 
 def boot_check(nex, z80, patch=None):
