@@ -65,6 +65,7 @@ Moving figures: yes: the ship, enemies in five picture sets, a capsule, a boss o
 - Pace: the fast copy wins about 63,000 T a pass; the hook waits 2,260 rounds of 26 T (150 less while the boss is plotted), less the rounds spent waiting for the beam.
 - Registers: at every return every register, flag, R and IFF included, is compared with the original's (hooklib.CMP_R), with no exception.
 - R: each way out sets R from its value at the hook's start (card patch.preserve-r, asm/lib/hlib_r.asm).
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## results
 - Boot: plain, sprite and no-outline builds pass with and without NEXLOAD.
