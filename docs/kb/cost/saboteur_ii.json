@@ -14,5 +14,22 @@
    "units_total": null,
    "until": null
   }
+ ],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B2",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: role \"play-area renderer"
+  }
  ]
 }
