@@ -112,12 +112,13 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 - Not understood: none. Not reached: the shortcut CAPS SHIFT and SPACE with (0x67FB) set (0xAA78 RST 0, a test switch no code sets in play).
 - Biggest risk: the hook's time in boxes with many figures and much furniture.
 - Design check list: none: the figures are taken from the object arrays and the order the painter is called in, not from a list read by one place.
-- Look moment 1: green room, woman and hero in two colours, a gem on the floor.
-- Look moment 2: blue-green room, ten things on tables, whole or cut as in the original.
-- Look moment 3: a room change half way: left the new, right the old.
+- Look moment 1: hall: hero in the doorway, white, solid, cut by the frame as in the original; phone, candle, vase yellow.
+- Look moment 2: the same place: no hole, no square.
+- Look moment 3: the same: digits and energy as in the original.
+- Look moment 4: the same: nothing left behind.
 - Design asks: effects, outlines, colour differs, items
 - Joystick: none: the game reads Kempston itself (menu 1)
-- Pace start: 100-130:2; 200-230:0; 400-459:8; 460-609:7
+- Pace start: 100-130:2; 200-230:0; 400-459:8; 460-609:7; 700-740:6
 - Pace keys: K:RIGHT, K:LEFT, K:UP, K:DOWN
 - Pace pass: 0xAA18
 - Pace loop: 0xC9FD: not measured: 0xAF99: four pictures of one thing, 3 whole interrupts after each, the game stands still; a window is at most 0.32 frame longer
