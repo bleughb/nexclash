@@ -10,7 +10,7 @@ import zlib
 import numpy as np
 from PIL import Image
 
-from . import designsim as sim
+from . import designsim as sim, liveness
 from .designfile import COLOURS, Fault, num, spans, place, tiles
 
 hx = '0x{:04X}'.format
@@ -817,7 +817,8 @@ def writer(d):
 
 
 def step_exits(d, plant):
-    """The registers and flags claimed unused behind a hook are unused, and a displaced CALL's routine does not use its return address."""
+    """The registers and flags claimed unused behind a hook are unused, and a displaced CALL's routine does not use its return address: the
+    recordings can prove a use, the code (nexclash/liveness.py) that there is none on any path."""
     c_, d.banks = d.conf, collections.defaultdict(collections.Counter)
     ex = {a: [y for x in s.lower().split() for y in SPLIT.get(x, [x])] for a, s in c_.EXITS.items()}
     if not ex and not c_.HOOKS:
@@ -879,10 +880,29 @@ def step_exits(d, plant):
     text = '%d places, %d passes, claimed unused: %s; %d displaced CALLs' % (len(ex), passes, ' | '.join('%s %s' % (hx(a), ' '.join(v)) for a, v in ex.items()) or '-', len(calls))
     if bad:
         return d.say(False, 'exits', text + ' -> ' + '; '.join(bad))
-    if never:
-        return cannot(d, 'exits', 'in no recording: ' + '; '.join(never))
-    if not ex and 'unused_behind' not in c_.data:
-        return cannot(d, 'exits', text + ': no register was looked at; fill in "unused_behind" ({} when the hooks keep every register and flag)')
+    code, broke = liveness.of_design(d)
+    left, dead, own = liveness.judge(code, ex, {a: t for a, t in calls.items() if a not in ran})
+    for a, x, verdict, why in left:
+        d.detail('exits', '%s %s: %s' % (hx(a), x, why))
+    for a, (verdict, why) in own.items():
+        note.append('CALL %s -> %s: its return address: %s' % (hx(a), hx(calls[a]), 'not used, by its code' if verdict == 'DEAD' else why))
+    for a, n in dead.items():
+        note.append('%s: %d of %d claimed are written before any read on every path of the code' % (hx(a), n, len(ex[a])))
+    open_ = ['%s %s: %s' % (hx(a), ' '.join(x for b, x, _, w in left if (b, w) == (a, why)), why) for a, why in dict.fromkeys((a, why) for a, _, _, why in left)]
+    open_ += ['CALL at %s never ran, and its routine %s: %s' % (hx(a), hx(calls[a]), why) for a, (verdict, why) in own.items() if verdict != 'DEAD']
+    if broke:
+        open_.append('; '.join(broke))
+    if 'unused_behind' not in c_.data:                   # filled in for the design: what the code shows to be dead
+        found, none, unknown = liveness.proposal(code, c_.HOOKS)
+        for a, why in unknown.items():
+            d.detail('exits', 'not known behind %s: %s' % (hx(a), why))
+        said = '"unused_behind": {%s}' % ', '.join('"%s": "%s"' % ('bank%d:%s' % (a.bank, hx(a)) if hasattr(a, 'bank') else hx(a), v) for a, v in found.items() if v)
+        d.detail('exits', 'proposal', said)
+        return cannot(d, 'exits', text + ': no "unused_behind" in the design ({} when the hooks keep every register and flag). By the code these are dead behind the hooks, '
+                      'copy what the hooks change: ' + said + ('; %s jump or return in the three bytes: say where the hook goes on' % ', '.join(map(hx, none)) if none else '')
+                      + ('; ' + '; '.join(open_) if open_ else ''))
+    if open_:
+        return cannot(d, 'exits', text + ', nothing changed in the recordings, but by the code: ' + '; '.join(open_))
     if not ex:
         return d.say(True, 'exits', text + ': the design says the hooks keep every register and flag' + ('; ' + '; '.join(note) if note else ''))
     return d.say(True, 'exits', text + ': nothing changed' + ('; ' + '; '.join(note) if note else ''))
