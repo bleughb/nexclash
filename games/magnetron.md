@@ -43,6 +43,7 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 - Pace start: 10-20:3; 100-110:ENTER; 310-320:0
 - Pace keys: 6, 7, 8, 9, 0
 - Pace pass: 0xC122
+- Pace constant: 0xAFFB: LD A,R: the game's random numbers (0xAFFD): droids' moves and choices
 
 ## Design check
 - Design check list: figures are taken at the game's own calls of its plotter, not from a list read at one place; every call of every window is compared
