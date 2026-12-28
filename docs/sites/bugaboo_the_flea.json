@@ -76,163 +76,147 @@
   },
   {
    "name": "local.var.flea.x",
-   "addr": "0x6590",
-   "bytes": "0f133145",
-   "mask": "00000000",
-   "note": "the flea: screen column (cell)"
+   "kind": "value",
+   "value": "0x6590",
+   "note": "address of a variable: the flea: screen column (cell)"
   },
   {
    "name": "local.var.flea.y",
-   "addr": "0x6591",
-   "bytes": "13314596",
-   "mask": "00000000",
-   "note": "screen row"
+   "kind": "value",
+   "value": "0x6591",
+   "note": "address of a variable: screen row"
   },
   {
    "name": "local.var.dragon.x",
-   "addr": "0x65A9",
-   "bytes": "064d064d",
-   "mask": "00000000",
-   "note": "the dragon: column in the cave"
+   "kind": "value",
+   "value": "0x65A9",
+   "note": "address of a variable: the dragon: column in the cave"
   },
   {
    "name": "local.var.dragon.y",
-   "addr": "0x65AA",
-   "bytes": "4d064d34",
-   "mask": "00000000",
-   "note": "row in the cave"
+   "kind": "value",
+   "value": "0x65AA",
+   "note": "address of a variable: row in the cave"
   },
   {
    "name": "local.var.scroll.x",
-   "addr": "0x6595",
-   "bytes": "253f00ff",
-   "mask": "00000000",
-   "note": "the window: column in the cave"
+   "kind": "value",
+   "value": "0x6595",
+   "note": "address of a variable: the window: column in the cave"
   },
   {
    "name": "local.var.scroll.y",
-   "addr": "0x6596",
-   "bytes": "3f00ff00",
-   "mask": "00000000",
-   "note": "row"
+   "kind": "value",
+   "value": "0x6596",
+   "note": "address of a variable: row"
   },
   {
    "name": "local.var.cur.col",
-   "addr": "0x65AF",
-   "bytes": "0c510800",
-   "mask": "00000000",
-   "note": "the dragon walk: column"
+   "kind": "value",
+   "value": "0x65AF",
+   "note": "address of a variable: the dragon walk: column"
   },
   {
    "name": "local.var.cur.row",
-   "addr": "0x65B0",
-   "bytes": "51080000",
-   "mask": "00000000",
-   "note": "the dragon walk: row"
+   "kind": "value",
+   "value": "0x65B0",
+   "note": "address of a variable: the dragon walk: row"
   },
   {
    "name": "local.var.up.attr",
-   "addr": "0xB43B",
-   "bytes": "a05ac050",
-   "mask": "00000000",
-   "note": "scroll up: colour row pointer"
+   "kind": "value",
+   "value": "0xB43B",
+   "note": "address of a variable: scroll up: colour row pointer"
   },
   {
    "name": "local.var.up.from",
-   "addr": "0xB43D",
-   "bytes": "c050a050",
-   "mask": "00000000",
-   "note": "scroll up: source pointer"
+   "kind": "value",
+   "value": "0xB43D",
+   "note": "address of a variable: scroll up: source pointer"
   },
   {
    "name": "local.var.up.to",
-   "addr": "0xB43F",
-   "bytes": "a050c5cd",
-   "mask": "00000000",
-   "note": "scroll up: destination pointer"
+   "kind": "value",
+   "value": "0xB43F",
+   "note": "address of a variable: scroll up: destination pointer"
   },
   {
    "name": "local.var.down.attr",
-   "addr": "0xB4B9",
-   "bytes": "00000000",
-   "mask": "00000000",
-   "note": "scroll down: colour row pointer"
+   "kind": "value",
+   "value": "0xB4B9",
+   "note": "address of a variable: scroll down: colour row pointer"
   },
   {
    "name": "local.var.map.at",
-   "addr": "0x6593",
-   "bytes": "4596253f",
-   "mask": "00000000",
-   "note": "the cave map: the window"
+   "kind": "value",
+   "value": "0x6593",
+   "note": "address of a variable: the cave map: the window"
   },
   {
    "name": "local.var.tiles.lo",
-   "addr": "0x65E9",
-   "bytes": "007d807c",
-   "mask": "00000000",
-   "note": "tile set of map values with bit 3 clear"
+   "kind": "value",
+   "value": "0x65E9",
+   "note": "address of a variable: tile set of map values with bit 3 clear"
   },
   {
    "name": "local.var.tiles.hi",
-   "addr": "0x65EB",
-   "bytes": "807c3f00",
-   "mask": "00000000",
-   "note": "tile set with bit 3 set"
+   "kind": "value",
+   "value": "0x65EB",
+   "note": "address of a variable: tile set with bit 3 set"
   },
   {
    "name": "local.var.in.play",
-   "addr": "0x65E8",
-   "bytes": "ff007d80",
-   "mask": "00000000",
-   "note": "255 in play"
+   "kind": "value",
+   "value": "0x65E8",
+   "note": "address of a variable: 255 in play"
   },
   {
    "name": "local.pics.flea",
+   "kind": "data",
    "addr": "0x7D80",
-   "bytes": "00000000",
-   "mask": "00000000",
+   "bytes": "000000000305090f",
    "note": "8 pictures of 32 bytes, quadrants clockwise"
   },
   {
    "name": "local.pics.dragon",
+   "kind": "data",
    "addr": "0xA14A",
-   "bytes": "00000102",
-   "mask": "00000000",
+   "bytes": "00000102071f3f7f",
    "note": "6 pictures of 192 bytes, 4 rows of 6 cells"
   },
   {
    "name": "local.blank",
+   "kind": "data",
    "addr": "0x5B00",
-   "bytes": "00000000",
-   "mask": "00000000",
+   "bytes": "0000000000000000",
    "note": "blank cells: the erase source"
   },
   {
    "name": "local.room.go",
+   "kind": "code",
    "addr": "0xB1D4",
-   "bytes": "7ee6f00f",
-   "mask": "00000000",
+   "bytes": "7ee6f00f06004fcb",
    "note": "the cave draw goes on here"
   },
   {
    "name": "local.tail",
+   "kind": "data",
    "addr": "0x68C0",
-   "bytes": "00000000",
-   "mask": "00000000",
+   "bytes": "0000000000000000",
    "note": "zero in the release and the Spanish one, never read or written in the recordings"
   },
   {
    "name": "local.dragon.after",
+   "kind": "code",
    "addr": "0x6CEB",
-   "bytes": "3aac6532",
-   "mask": "00000000",
+   "bytes": "3aac6532aa653aab",
    "note": "the return of the erase before the dragon moves"
   },
   {
    "name": "local.down.orig",
+   "kind": "code",
    "addr": "0x9F38",
-   "bytes": "22b9b421",
-   "mask": "00000000",
+   "bytes": "22b9b421805711a0",
    "note": "the original scroll down behind its first instruction"
   }
  ]

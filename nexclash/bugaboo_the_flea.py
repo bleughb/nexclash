@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace
+from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
 
 GAME = 'bugaboo_the_flea'
 T = sitetable.load(GAME)
@@ -636,6 +636,8 @@ class Checker:
                     self.own.add(self.frame, kind, zip(*(v.tolist() for v in np.nonzero(bodies[kind]))),
                                  zip(*(v.tolist() for v in np.nonzero(lit))),
                                  covered=() if self.holes is None else zip(*(v.tolist() for v in np.nonzero(self.holes))))
+        for kind in areas:                  # the cells a figure covers: their colour is the cave's own empty cell's (ink 6)
+            self.c['visible cells under a figure'] += len(set(zip(*(v.tolist() for v in np.nonzero(self.cells(kind)[::8, ::8])))))
         self.last, self.last_seen = key, ([k for k, box in areas.items() if (screen & box).any()], have_kinds)
         self.seen.add(self.frame, *self.last_seen)
 
@@ -954,6 +956,10 @@ def negative_patches(z80):
 
 # ---- auto ------------------------------------------------------------------------------------------------------------------
 
+VIS_METHOD = 'colour cells under the figures at every pass of the main loop: the build writes no attribute, the screen is the original\'s'
+VIS_NONE = 'a figure stands only on empty cave cells whose own colour is already its yellow (ink 6, not bright): the original has no clash to remove'
+
+
 def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (flea and dragon as ready-made sprites over the bare cave; the cave scrolls in one step)' % GAME)
@@ -996,6 +1002,8 @@ def auto(a, z80, name, out, say):
             runchecks.negatives(runchecks.RUN, outcomes)
             say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
             ok = ok and all(outcomes.values())
+            ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, c['visible cells under a figure'], c['cells under a figure in another ink'], 0,
+                                     original_zero_reason=VIS_NONE).get('status') != 'fail' and ok
         ok = ok and not fails
     if not a.rzx:
         say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
