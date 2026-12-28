@@ -52,7 +52,6 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - Default 2: met: rooms, furniture, doorways, texts, meters and score stay on the ULA; the screen holds the room without its people
 - Default 3: met: the original's order, because the picture is made in the game's own order (each pass compared)
 - Default 4: met: one fixed colour per person: Adrian black as in the original, with a line in the room's own paper colour; guests 1-16 red, bright red, bright blue, blue, bright blue, bright red, blue, red, bright blue, bright red, red, blue, bright blue, bright red, red, blue: the Spectrum's own colours, four each (2026-12-28: no light colours, owner: bright yellow is horrible); their light dots bright white. No bright cyan (it vanishes on the cyan walls) and no green for 12 and 16 (they walk in the green room): every type was checked against the papers of the rooms it is seen in (cyan, white, green, yellow)
-  CORRECTED 2026-12-26: was "Adrian dark white", is "Adrian black" (measured; the owner's colour rule).
 - Default 5: figures stay as long as the original shows them: they change only at the copy, at the line the game clears, and at the cell whose ink becomes its paper.
 - Hide 0x932A: the original keeps its figures +0 frames (recording): the lower half is cleared line by line in half a frame, its people go at the first line, up to half a frame early
 - Hide 0x7F2D: the original keeps its figures +1 frames (recording): the upper half, the same routine, before the end texts and the menu; its people go at the first line
@@ -63,6 +62,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - Player colour: game ink 0, bright 0: every room writes one attribute with ink 0 into all cells of the view (0xBB93; seen 0x28, 0x38, 0x20, 0x30); he is the one all black person: his light dots and the line round him show the wall's own paper, written by the hook at 0xBB93 when a room's colour changes
 - Player figure: frame 7886, 81,26-91,57: record 0, the one the keys move (0x8342, 0x834A), beside the tree in the garden
 - Figure outline: shape: 1 pixel, up / down / left / right, in the room's paper colour, round Adrian and every guest (2026-12-28; before, the guests' was clear); made round the whole figure, head and body together. NXC option `No figure outlines`, off
+- Figure mask: guest frame all 0,10-3,18 body: light dots of her arm, blanked by the game's own mask (0xBFA9 AND E)
 - Mask used: the game's mask, holes between arms and body open as in the original
 - Figure colours: by type: the type number names the person
 - Attribute squares: none: no figure or thing ever colours a cell
@@ -116,7 +116,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - Event level end: the game has none; a letter won (0xB07B) only colours rows 22-23, figures stay.
 - Event reset: action 13, object 87: 0x8CD4 JP 0x0000 resets the machine: the hook there takes Layer 2 off and puts the ROM back first. Forced only.
 - Event ending: action 0xB0B7 with 16 letters, text and cat, no figure; reached in the recording.
-- Replay proof: 7054 pictures, 25702 figures, 0 unexplained (pixels; 3400600 rows compared between passes, 19082 half-frames under a text box not compared with the table); changes C 594 (sample of 300 passes, all 294 event frames; planned hook times, nothing built), early E 0, late L 7 (clears 0, big letters 7, colours back 0); scenes forced: 6665 pictures, 0 unexplained (56 rooms x views, 22 of 23 actions, 11 ends and runs); action 13 resets the machine and has no line in the table (3259470 pixels, left out); not reached in real play: lights out, 3D specks, cooker, reset, room 1, views 8 and 12; not understood: none
+- Replay proof: 7054 pictures, 25702 figures, 0 unexplained (19082 half-frames under a text box not compared); changes C 594 (sample of 300 passes, all 294 event frames; planned hook times, nothing built), early E 0, late L 7 (clears 0, big letters 7, colours back 0); scenes forced: 6665 pictures, 0 unexplained (56 rooms x views, 22 of 23 actions, 11 ends and runs); action 13 resets the machine and has no line in the table (left out)
 - Not reached: in the recording lights out, 3D specks, the cooker, the reset, room 1, views 8 and 12 (keys 1 and 2 when drunk): all forced; compared, but the reset, which has no picture in the table.
 - Not understood: none.
 - Design asks: effects, outlines, colour none
@@ -125,6 +125,8 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - observed: known limit: a covered guest keeps up to 23 line dots beside the covered part (308 of 497 pictures); trimming them costs 5,000 to 11,000 T a pass (pace 0.91 to 0.95). The line has the wall's colour: not seen in JNext at any of 8 moments.
 - Pace keys: P,A,O,Q
 - Pace pass: 0xBEBD
+- Pace loop: 0xBEC6: 1.0068 worked out over the recording: 7054 waits, 7054 with hook work, 0 end a frame late
+- Pace loop: 0x901A: 1.0000 worked out over the recording: 650 waits, 65 with hook work, 0 end a frame late
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## New features
