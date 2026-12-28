@@ -149,7 +149,7 @@
    "docs/profiles/amaurote_colours.json": "b97f651f1a7c6408",
    "docs/sites/amaurote.json": "58e87c2a66f41e9d",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/amaurote.py": "5f551bf1166006b0",
+   "nexclash/amaurote.py": "a139e179ad2b183f",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
