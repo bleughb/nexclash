@@ -57,13 +57,13 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 
 ## Lessons
 - [local: restored attribute clash by following the game's own paints] worked: a second screen whose colours follow the screen except under figure paint.
-- [local: all hooks at 3.5 MHz with a full sprite list per figure call] failed: pace 0.82; showing the sprites once a pass and running the game's plotter faster gave 1.00.
+- [local: at the pace step; cost 3 runs; all hooks at 3.5 MHz with a full sprite list per figure call] failed: pace 0.82; showing the sprites once a pass and running the game's plotter faster gave 1.00.
 
 ## Friction
 - reuse: [local: the hook page and verifier scheme of technician_ted] taken over; the second screen is new.
-- retries: [local: sjasmplus ends a local label scope at a marker label] one assembly round lost.
+- retries: [local: at B1 assembly; cost 2 attempts; sjasmplus ends a local label scope at a marker label] one assembly round lost.
 - environment: [none: nothing of the machine or the tools' set-up stood in the way]
-- hand-rolled: [local: speedtest.py could not pair the two runs] passes were counted by a JNext script.
+- hand-rolled: [local: at speedtest.py --pair; cost 1 run; it could not pair the two runs] passes were counted by a JNext script.
 - scratch: [local: JNext pass counter] would help games whose runs drift apart.
 
 ## Technique use
