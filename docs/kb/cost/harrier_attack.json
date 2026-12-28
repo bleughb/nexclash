@@ -44,6 +44,11 @@
   {
    "n": 1,
    "stage": "B2",
+   "stop": "look: look fault, item e"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
    "stop": "site names: site names LOCAL_CHARS and LOCAL_CHARS_BASE"
   },
   {
