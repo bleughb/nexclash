@@ -28,6 +28,11 @@ NR_SLOT1, NR_SLOT3, NR_SLOT6 = hwaddr.NR_MMU0 + 1, hwaddr.NR_MMU0 + 3, hwaddr.NR
 HOME3 = 11                      # not-address: the game's own page of slot 3
 PCODE, PTAB, RECORDS = 0x600, 0xC00, 0xD00      # not-address: offsets in the state page (code, picture table, records)
 CACHE, LISTS, POFF1, POFF2 = 0x80, 0x200, 0x380, 0x480  # not-address: offsets in the state page
+GAIN, V_DEBT = 0x580, 26        # not-address: offsets in the state page
+# the time 7 MHz saves on one part's composing, by picture number, in 256 T (half the original's, measured over the recording;
+# a number it never draws: the middle of its set)
+GAINS = (46, 49, 44, 56, 55, 58, 53, 65, 55, 55, 55, 55, 55, 32, 63, 43, 46, 39, 39, 63, 53, 52, 48, 46, 55, 60, 58, 55, 53, 61,
+         64, 65, 63, 59, 68, 72, 74, 63, 63, 65, 66, 69, 76, 46, 49, 49, 58, 53, 55, 49, 53, 55, 55, 55, 55, 55, 55, 55, 55)
 PATBYTES = 128 * 128            # not-address: sprite pattern memory
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
 CMP = hooklib.CMP_R
@@ -68,8 +73,8 @@ RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': Fals
                           bare={'front': 'a picture of the room drawn over the men, never outlined'}),
             'note': 'key = KIND:number:line,byte of the picture\'s box; eight values 1-15, 0 = the default; 1 = the person\'s '
                     'colour, 2 = the black lines, 3 = the black outline'}
-COLOUR_NOTE = ('Karag\'s men bright magenta, Alorn\'s bright red, Cordrin\'s bright yellow, all others bright green (the game\'s '
-               'own table), weapons in hand bright white; the game\'s black lines stay black, outline black')
+COLOUR_NOTE = ('Karag\'s men bright magenta, Alorn\'s bright red, Cordrin\'s bright yellow, all others green, not bright (the game\'s '
+               'own side ink), weapons in hand bright white; the game\'s black lines stay black, outline black')
 scenery_map = scenerypaint.ula_map
 
 
@@ -270,7 +275,7 @@ class Art:
         return b.ljust(size, b'\0')
 
 
-def palette(green=SPECTRUM['green']):
+def palette(green=SPECTRUM['green normal']):
     """16 palettes of 16: the person's colour, black lines, black outline, the rest free; 0-3 the sides, 4 weapons, 8-15 front
     pictures by the view's ink."""
     out = bytearray()
@@ -289,7 +294,7 @@ class Patch:
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin
 
     def __init__(self, prof=None, rom_code=None, page_code=None, area_code=None, outline=True, memory=None, cmap=None,
-                 green=SPECTRUM['green']):
+                 green=SPECTRUM['green normal']):
         from .build import rom48
         self.prof = prof or load_profile()
         h = self.prof['hooks']
@@ -329,6 +334,8 @@ class Patch:
         st[PCODE:PCODE + len(self.page_code)] = self.page_code
         self.art.state(st)
         st[CACHE:CACHE + 256] = b'\xff' * 256
+        st[GAIN:GAIN + len(GAINS)] = bytes(GAINS)
+        st[V_DEBT] = 128
         st[POFF1:POFF1 + 256] = bytes(get(0x9E2F + i) if i < 118 else 0 for i in range(256))     # not-address: head places
         st[POFF2:POFF2 + 256] = bytes(get(0xDABF + i) for i in range(256))                        # not-address: item places
         # the start snapshot is past 0x602A: the three princes are composed already, so their list is filled here
@@ -1081,6 +1088,7 @@ def the_cases():
 NEGATIVES = (   # (name, symbol, replacement): each must be caught
     ('the speed left at 28 MHz', 'neg_spd', b'\0\0\0\0'),
     ('R not set on the way out', 'neg_r', b'\0\0'),
+    ('the speed left at 7 MHz behind the composer', 'neg_7', b'\0\0\0'),
     ('R not set behind the composer', 'neg_rout', b'\0\0'),
     ('the dead man not drawn back into the screen', 'neg_death', b'\0\0\0'),
     ('a screen clear leaves the sprites', 'neg_clr', b'\xc9\0\0'),

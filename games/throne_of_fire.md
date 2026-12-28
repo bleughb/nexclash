@@ -32,8 +32,9 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - Open call 0x9D02 -> 0x9D48. Disposition: entry (hooked at its first instruction).
 - Chosen: patch.pixel-ownership: the game's own composer 0x9D48 runs, its buffer writes sent to a spare page (the base byte
   of ADD A,$E0 at 0x9E2B is 0x20 for that call, slot 1 holds the page, the call runs from free bytes 0x6C57); buffer and
-  screen hold the bare room and each part is a set of ready-made sprites. Its registers, its time and its own stores are the
-  original's, so no time is given back by a table. patch.restore-speed, patch.preserve-r, patch.tail-restore (SP is in the
+  screen hold the bare room and each part is a set of ready-made sprites. Its registers and its own stores are the original's. The
+  hooks' time is given back by running the composer of a part at 7 MHz when it is owed (state page: a debt byte, 9 + 1.75 a
+  sprite in 256 T a screen copy, paid by half a part's measured composing time). patch.restore-speed, patch.preserve-r, patch.tail-restore (SP is in the
   paged top: the start-up tail stands in the printer buffer and is put back).
 - Hooks: 0x9D48 a part, 0x7AA9 a picture in front, 0x7255 a view's turn (its list emptied, so a dead view lists nobody),
   0x9862 the screen copy (sprites set behind it; a changed room takes them off before it), 0x602A / 0x671A the prince screen
@@ -44,14 +45,15 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - The prince list is filled by the build: the start snapshot is past 0x602A and holds the three princes in its buffer.
 - Picture numbers 8 and 59 and up make no sprites (the game sets no 8; 59 and up draw nothing).
 - Player colour: game ink 4, bright 1: the side table 0x68ED (read at 0x6825 by (IX+9)>>5): others green 4, Karag magenta 3,
-  Alorn red 2, Cordrin yellow 6: a prince in play has his own side's ink. Bright, as decided for this build; black lines stay black.
-- Figure colours: others bright green, Karag bright magenta, Alorn bright red, Cordrin bright yellow; weapons in hand bright
+  Alorn red 2, Cordrin yellow 6: a prince in play has his own side's ink. The build shows the green side in green that is not
+  bright (chosen for this build from a sheet of both greens); the other sides bright; black lines stay black.
+- Figure colours: others green (not bright), Karag bright magenta, Alorn bright red, Cordrin bright yellow; weapons in hand bright
   white. Body, line and outline are palette entries of their own, twelve more of each palette are free for painting.
 - Figure outline: shape: black, 1 pixel up, down, left and right, where a lit dot has nothing of the picture beside it (the
   game's pictures carry their own black lines elsewhere); NXC option `No figure outlines` (pattern data only).
 - Masks: the composer's own mask and tile streams
 - Figure plotters: none: 0x9F89 and 0xA035 write the room buffer 0xE000, which 0x988F copies to the screen
-- Over the figures: 0x7AA6 draws small pictures in front; they are sprites above the men
+- Drawn over figures: 0x7AA6-0x7AC4: small pictures in front, shown as sprites above the men
 - Design asks: see-through, outlines, colour differs, items
 - See-through effect: no: a part replaces the scenery by its own mask (0x9F89), open gaps stay see-through, front hides back
 - Clean scenery: possible: the buffer without the composer's writes, which is what this build shows
@@ -71,22 +73,24 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - Pace start: 20-30:1; 700-724:X; 760-784:X; 820-844:X; 880-904:X; 940-964:X; 1000-1024:X; 1060-1084:A; 1120-1144:A; 1180-1204:A; 1240-1264:A; 1300-1324:C; 1500-1525:C; 1700-1725:C; 1900-1925:C; 2100-2125:C
 - Pace keys: Z
 - Pace pass: 0x9862
-- Pace: emulator, frames of the passes at 0x9862 under the same keys: a pass is 8 frames; passes 0-40 (one person a view)
-  320 frames in both builds (1.000), 40-80 320 against 321 (0.997), 80-200 the two games go different ways: 0.969, 0.994 and
-  0.963 by forty passes. The hooks add about 13,000 T a pass, which shows when a pass does not fit 8 frames.
-- Speed revisit: 2026-12-29, pace 0.963 to 1.000 (emulator) passes the 0.96 minimum, below 1.00 in busy passes: give back the
-  hooks' time (the composer of one part a pass at 7 MHz)
+- Pace loop: 0x967E: 1.0021 worked out over the recording (frames 0-3000): 160 waits, 160 with hook work, 5 end a frame late, 8 early
+- Pace: emulator, states cut from the recording at frames 2283, 4753, 6332, 11223 (fights and one person a view), plain and build
+  from each, passes at 0x9862 with the two persons' records equal throughout (79-99 passes): 1.014, 1.000, 0.996, 1.000 to
+  1.002; before the repayment 0.975, 0.969, 0.984, 0.982. A new game draws its second view's room from R, so two builds from
+  the start are not the same play.
 
 ## Checked (2026-12-29)
 - Replay windows 0-4800, 7000-7600, 11000-11600, 15300-17081: at every hook the original and the build from the same state;
   at every screen copy the sprites over the build's screen against the original's screen, dot for dot; two deaths (the view
   is the original's after them) and the ending.
 - The game's composer beside the ready-made pictures: every body both ways, every man byte, held items both ways, item places
-  0-124; 14 planted faults, each caught.
+  0-124; 15 planted faults, each caught.
 - Not proven: the whole recording, frames outside the windows, rooms and front pictures never entered, OverSpec, a board.
   Item places 125-127 and picture 8 lie outside the game's tables and are not claimed.
 
 ## Registers
+Round a part's composer the speed is set by LD A,n / NEXTREG 7,A at the way in (A is loaded by 0x9D4B LD A,H before any read) and
+set back to the caller's on the way out, A and flags kept.
 Every hook's return is compared with the original's in all registers (R included). The composer's buffer is another page, so
 where it returns, some registers hold that page's address or bytes. Each is overwritten before anything reads it:
 - at 0x9D05: E by 0x9D05 POP DE; H by 0x9D1C LD HL,$E221 (else by the hook's LD HL,($E220) of the next part)
@@ -98,6 +102,9 @@ where it returns, some registers hold that page's address or bytes. Each is over
 At the death the composer also leaves its own stored SP (0x9F9D), which 0x9D4F writes before 0x9F9C reads it.
 
 ## Lessons
+- [local: at speed; cost 1 run; hook time in busy passes] worked: the composer writes a page no screen shows, so a part composed at 7 MHz gives time back; a debt byte chooses which parts, so passes balance.
+- [local: at speed; cost 1 run; a new state page variable] failed: it took the address of a variable set at the file's end and the debt never grew; grep every EQU of the page before adding one.
+- [local: at speed; cost 1 run; a speed test on a game whose new game is random] failed: the pair speed test compared different rooms (0.969 before, 1.025 after); states cut from the recording with the records logged at each pass give the same play.
 - [local: at A0; cost 1 run; the listed file was not the recorded dump] failed: the listed file was the plain Melbourne House .z80; the recording runs 6154 code bytes that differ from it and only 33 from the [a] dump, so the first A0 run dropped the recording (one survey lost, no counted attempt).
 - [local: at A0; cost not measured; comparing the recording start state with every dump before A0 names the right one] worked: byte count over the executed ranges picked the [a] dump.
 
@@ -121,3 +128,4 @@ At the death the composer also leaves its own stored SP (0x9F9D), which 0x9D4F w
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-29 build: engine, hooks, window verify, unit cases, early pictures in an emulator.
+- 2026-12-29 green side shown not bright; hooks' time repaid by the composer at 7 MHz.

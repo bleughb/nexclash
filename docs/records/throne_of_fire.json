@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 25,
-  "note": "auto: in windows of the replay, original and build at every hook with registers and memory; the sprite layer over the bare screen against the original's screen at every copy; 430 composer cases; 14 planted faults"
+  "note": "auto: in windows of the replay, original and build at every hook with registers and memory; the sprite layer over the bare screen against the original's screen at every copy; 430 composer cases; 15 planted faults"
  },
  "outputs": {
   "plain": {
@@ -59,11 +59,11 @@
   },
   "sprites": {
    "file": "throne_of_fire_sprites.nex",
-   "md5": "70048d4e86bcabfcb2ce1a023139ed5f"
+   "md5": "4e49bdf98eef94297bbfb14d5bde06f5"
   },
   "nooutline": {
    "file": "throne_of_fire_nooutline.nex",
-   "md5": "fc3f863fac3427dbacc06c770198043e"
+   "md5": "5328455b20a5662c3163607a0ec1ba92"
   }
  },
  "repro": [],
@@ -90,7 +90,7 @@
    "application": "throne_of_fire.speed",
    "id": "patch.restore-speed",
    "revision": 1,
-   "target": "28 MHz inside every hook, the caller's speed back; the composer runs at the game's speed",
+   "target": "28 MHz inside every hook, a part's composer at 7 MHz when the hooks' time is owed; the caller's speed back",
    "phases": []
   },
   {
@@ -113,8 +113,8 @@
    "evidence": [
     "games/throne_of_fire.md"
    ],
-   "coverage": "about 1,700 frames of play in an emulator",
-   "result": "0.963 to 1.000 of the plain build"
+   "coverage": "four states cut from the recording, about 790 frames each, in an emulator",
+   "result": "0.996 to 1.014 of the plain build from the same states"
   },
   "dependencies": {
    "evidence": [
@@ -129,8 +129,8 @@
  "built_from": {
   "sources": "592e2aeb00dc5974",
   "outputs": {
-   "sprites": "70048d4e86bcabfcb2ce1a023139ed5f",
-   "nooutline": "fc3f863fac3427dbacc06c770198043e"
+   "sprites": "4e49bdf98eef94297bbfb14d5bde06f5",
+   "nooutline": "5328455b20a5662c3163607a0ec1ba92"
   }
  },
  "results": [

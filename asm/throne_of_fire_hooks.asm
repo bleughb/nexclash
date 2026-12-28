@@ -38,7 +38,7 @@ K_END   EQU 84
 K_PRINCE EQU 85
 K_SHOW  EQU 84
 K_CLEAR EQU 84
-K_OUT   EQU 11
+K_OUT   EQU 17
 V_CUR   EQU ST+0                ; not-address: the view being listed (0, 1; 2 = the three princes)
 V_END   EQU ST+1                ; not-address: 1 = the ending runs: the composer writes the real buffer
 V_ROOM  EQU ST+2                ; not-address: two bytes, the rooms on screen
@@ -85,6 +85,7 @@ e_comp: call save
         or a
         jr nz,cm_real
         call record
+        call boost
         ld hl,20
         add hl,sp               ; the composer's caller
         ld e,(hl)
@@ -165,6 +166,7 @@ e_after:
         call save
         call map
         call show_play
+        call owe
         call unmap
         ld a,K_AFTER
         call rest
@@ -443,10 +445,14 @@ rom_end:
 ; ---- the trampoline in the game's free bytes: slot 1 is the spare page only between its two halves -------------------
         ORG SITE_SCRATCH_AREA
 tr_in:  nextreg 0x51,SCRPG
+tr_fast: ld a,0             ; operand set by boost: 7 MHz for this part, else the caller's speed (A is dead: 0x9D4B loads it)
+        nextreg 0x07,a
         ld hl,(VARX)        ; the displaced instruction
         jp SITE_LOCAL_COMPOSER_BODY
 tr_out: nextreg 0x51,0xFF
         push af
+tr_back: ld a,0             ; operand set by boost: the caller's speed
+neg_7:  nextreg 0x07,a
         push bc
         ld a,r
         ld c,a
@@ -468,6 +474,54 @@ area_end:
 
 ; ---- the state page's own code ----------------------------------------------------------------------------------------
         ORG PCODE
+; boost: the part's composer at 7 MHz when the hooks' time is owed (the composer writes a page the screen does not show), so
+; that a pass takes what the original's takes. The part after next pays, over the passes the two balance. Called from
+; e_comp with save's words on the stack: the caller's speed is the byte at SP+3.
+boost:  ld hl,3
+        add hl,sp
+        ld a,(hl)
+        and 3
+        ld c,a                  ; the caller's speed
+        ld (tr_back+1),a
+        ld a,(VARPIC)
+        and 0x7F
+        cp 59
+        jr nc,bo_set            ; draws nothing
+        ld hl,GAIN
+        add hl,a
+        ld e,(hl)
+        ld a,e
+        srl a
+        add a,128
+        ld d,a
+        ld a,(V_DEBT)
+        cp d
+        jr c,bo_set             ; less than half the gain owed: not this part
+        sub e
+        ld (V_DEBT),a
+        ld a,c
+        or a
+        jr nz,bo_set            ; the caller is fast already
+        ld c,1
+bo_set: ld a,c
+        ld (tr_fast+1),a
+        ret
+; owe: a screen copy's hooks have been paid for: 9 and 1.75 a sprite, in 256 T (measured: about 2300 T and 440 T a sprite)
+owe:    ld a,(V_SPR)
+        ld e,a
+        srl a
+        ld d,a
+        srl a
+        add a,d
+        add a,e
+        add a,9
+        ld d,a
+        ld a,(V_DEBT)
+        add a,d
+        jr nc,ow_set
+        ld a,255
+ow_set: ld (V_DEBT),a
+        ret
 ; lbase: HL = view V_V's list
 lbase:  ld a,(V_V)
 lbase_a:
@@ -1117,6 +1171,8 @@ page_end:
         SAVEBIN "tf_page.bin",PCODE,page_end-PCODE
 
 V_EMY   EQU ST+24               ; not-address: the sprite line of the tile in hand
+V_DEBT  EQU ST+26               ; not-address: time the hooks have cost and not yet given back, 128 = none, in 256 T
+GAIN    EQU ST+0x580            ; not-address: by picture number: the time 7 MHz saves on that part, in 256 T
 V_MID   EQU ST+25               ; not-address: the first sprite of the second view
 
 ; ---- the loader stub's part: palettes, sprites on, every sprite hidden --------------------------------------------------
