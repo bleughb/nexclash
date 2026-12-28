@@ -1,0 +1,55 @@
+{
+ "game": "international_match_day",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-21",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "A0",
+   "stop": "notes form: games/GAME.md"
+  },
+  {
+   "n": 2,
+   "stage": "B2",
+   "stop": "build: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "TypeError: unsupported operand type for //"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "missing line: Automap"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "build: GAME.nex a20abec0, GAME.nex 542e2e2a"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "notes figure lines"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "pace: the emulator meter's quiet third is N, below the N minimum, the"
+  }
+ ]
+}
