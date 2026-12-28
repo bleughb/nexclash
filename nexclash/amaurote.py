@@ -1304,12 +1304,17 @@ def auto(a, z80, name, out, say):
     say('Engine    : %s (figures and sparks as sprites; buffer and screen hold the bare scenery)' % GAME)
     ok, _p = build(z80, out, name, say)
     say('Colours   : machine and bombs bright white, insects dark red, supplies dark magenta, sparks bright white; 1-pixel black outline')
+    kept = None                                 # a busy pass for the unit cases: a stretch without one takes an earlier stretch's
     for rz in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         c, ex, states, ck = verify(Patch(), rz, stop=quick, collect=6)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
+        states = states or kept or verify(Patch(), rz, stop=STATE_FRAMES, collect=6)[2]
+        kept = states
         if not states:
-            states = verify(Patch(), rz, stop=STATE_FRAMES, collect=6)[2]
+            say('Verify    : %s: no busy pass for the unit cases -> FAILED' % os.path.basename(str(rz)))
+            ok = False
+            continue
         if not c['figure dots compared']:
             fails['no figure compared: nothing verified'] = 1
         first = next(e for e in states[0][1] if e[0] == 'place')[3].__getitem__              # any kept memory: the pictures never change
