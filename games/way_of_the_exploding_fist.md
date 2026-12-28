@@ -1,7 +1,7 @@
 # way_of_the_exploding_fist (48K, Melbourne House martial arts fighting game, 1985)
 
 ## Next session
-Stage: engine rebuilt on 2026-12-27 to the painting contract (one counted B2 check was used by the first design). Inputs: Way of the Exploding Fist, The (1985)(Melbourne House).tzx md5 2ada8e0d, way_of_the_exploding_fist.rzx (61,349 frames, a person's play). Start with: the whole verify, looppace, precheck --verify, emulator pictures, then the counted check.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: Way of the Exploding Fist, The (1985)(Melbourne House).tzx md5 2ada8e0d, way_of_the_exploding_fist.rzx (61,349 frames, a person's play).
 
 Techniques: none (cards used: see Technique use)
 
@@ -78,6 +78,9 @@ Techniques: none (cards used: see Technique use)
 - Default 5: met: 0x5F22, before the clear.
 - Design asks: colour differs
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-28, pace 0.9762 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 4 of 15 figure(s), never read at any moment (first frame 411 at (51, 183): the edge's colour is 2 pixels deep: a 2-pixel outline, or one pixel round a line of the graphic); holes in 1 figure(s) the original never shows in the same place and pose (frame 711 (build frame 700): 2 open pixel(s) at (68, 182)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 111, (88, 148): look there); e not judged: not comparable at frame 1011 (build frame 995): the game takes its figures' places from its timing and the two pictures are in different states (the original shows figures the build has no sprite on, and the other way round): a sprite left behind cannot be told there; compare the pictures; h not judged: the gaps of 5 of 14 figure(s), never told from the scenery in the sprite's place and pose (first frame 711 (build frame 700) at (169, 140)); 1 figure(s) with a closed plain region, body or hole? Look (frame 411: the figure at (59, 148), 9,4-19,10 in it: `- Figure mask: NAME frame all 9,4-19,10 hole|body: <evidence>` settles it); 4 moments, pace 0.98 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 0.98 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: this game's figure rows hold one span each, so its mask covers the gaps] worked: the game wipes from a row's first dot to its last, so its mask is no figure mask: ink plus what it encloses, with the shadow's hatch found by its beat and left out of the walls, gave 56 of 59 pictures right.

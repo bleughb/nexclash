@@ -169,5 +169,62 @@
   "date": "2026-12-28",
   "accepted": "way_of_the_exploding_fist",
   "via": "registered"
+ },
+ "speed": {
+  "build": "1377084eb331cb4a5139c4518546b198",
+  "pace": 0.9761,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "1377084eb331cb4a5139c4518546b198",
+   "date": "2026-12-28",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 711 (build frame 700): 2 open pixel(s) at (68, 182))",
+    "player-colour": "30 of 30 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 4 of 15 figure(s), never read at any moment (first frame 411 at (51, 183): the edge's colour is 2 pixels deep: a 2-pixel outline, or one pixel round a line of the graphic)",
+    "figure-holes-see-through": "look item h: the gaps of 5 of 14 figure(s), never told from the scenery in the sprite's place and pose (first frame 711 (build frame 700) at (169, 140)); 1 figure(s) with a closed plain region, body or hole? Look (frame 411: the figure at (59, 148), 9,4-19,10 in it: `- Figure mask: NAME frame all 9,4-19,10 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "c": "the outline of 4 of 15 figure(s), never read at any moment (first frame 411 at (51, 183): the edge's colour is 2 pixels deep: a 2-pixel outline, or one pixel ro",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 111, (88, 148): look there)",
+    "e": "not comparable at frame 1011 (build frame 995): the game takes its figures' places from its timing and the two pictures are in different states (the original sh",
+    "h": "the gaps of 5 of 14 figure(s), never told from the scenery in the sprite's place and pose (first frame 711 (build frame 700) at (169, 140)); 1 figure(s) with a "
+   },
+   "pace": 0.9761,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "1377084eb331cb4a5139c4518546b198",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
