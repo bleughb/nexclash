@@ -3,7 +3,7 @@
 Techniques: none
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. 
 
 ## Snapshot and start (0b)
 128K file, bank 0 at 0xC000, 7FFD never written in play. IM 2: the vector's JR reads 0x0000 (0xF3 in the ROM and in every page the hooks map there). 
@@ -99,3 +99,4 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - Runs fast: 2026-12-28, ratio 1.0216 (emulator) is above 1.02: the game runs faster than the original (the overall timing rule); hold it to the original's time with a pace window round the code that got faster
 - Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 9 figure(s), never read at any moment (first frame 1099 (build frame 1086) at (131, 92): the edge's colour also goes on inside at 64 % of the places); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: figure colours between the moments (no sprite figure was followed); h not judged: the gaps of 4 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 1099 (build frame 1086) at (149, 100)); 4 moments, pace 1.02 (emulator); defer-to-owner (the owner may overturn it)
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.02 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
