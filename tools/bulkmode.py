@@ -113,7 +113,7 @@ def tape_wait(snapshot, start='', at=None):
         lo, hi = TAPE_LOADER
         passes = r['counts'].get(at, 0)
         outside = [p for p in pcs if not lo <= p <= hi]
-        rom = bytes(sim.memory[lo:lo + len(TAPE_LOADER_CODE)]) == TAPE_LOADER_CODE
+        rom = bytes(sim.memory[lo + i] for i in range(len(TAPE_LOADER_CODE))) == TAPE_LOADER_CODE     # a paged 128K memory takes no slice
         got = {'waits': bool(pcs) and not passes and not outside and rom, 'passes': passes,
                'pc': (outside or pcs or [sim.registers[24]])[-1]}
     except Exception:       # noqa: BLE001 - no snapshot, or one the simulator cannot run: nothing is claimed about it
