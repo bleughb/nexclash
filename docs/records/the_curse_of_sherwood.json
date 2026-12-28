@@ -1,0 +1,108 @@
+{
+ "name": "the_curse_of_sherwood",
+ "game": "Curse of Sherwood, The (48K)",
+ "doc": "the_curse_of_sherwood.md",
+ "engine": "the_curse_of_sherwood",
+ "reference": "the_curse_of_sherwood",
+ "inputs": {
+  "snapshot": {
+   "name": "the_curse_of_sherwood.z80",
+   "md5": "9fb29cae9b0aef3b22071b92cc445076",
+   "path": "the_curse_of_sherwood/the_curse_of_sherwood.z80",
+   "note": "the file to process (130 of 161 chunks in the recording's start memory)"
+  },
+  "recordings": [
+   {
+    "name": "the_curse_of_sherwood.rzx",
+    "md5": "d02fea862f476096efd07487456ce1ff",
+    "path": "the_curse_of_sherwood/the_curse_of_sherwood.rzx",
+    "role": "verify: one play, 40,802 frames"
+   }
+  ]
+ },
+ "modules": [
+  "the_curse_of_sherwood"
+ ],
+ "own_modules": [
+  "the_curse_of_sherwood"
+ ],
+ "data": [
+  "asm/the_curse_of_sherwood_hooks.asm",
+  "docs/profiles/the_curse_of_sherwood.json",
+  "docs/sites/the_curse_of_sherwood.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "the_curse_of_sherwood.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: original and build from the same state at every patched place (registers with R, memory); at every copy the sprites over the scenery against the original's buffer with its figures; unit cases for every picture at every edge; 15 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "the_curse_of_sherwood.nex",
+   "md5": "322dc62e1ec1c7ccaf7646b1a1825d2f"
+  },
+  "sprites": {
+   "file": "the_curse_of_sherwood_sprites.nex",
+   "md5": "196f71ab44551763b6d297ed50fab731"
+  },
+  "nooutline": {
+   "file": "the_curse_of_sherwood_nooutline.nex",
+   "md5": "1d65bc8c82c220974f771e7983fc1da4"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Curse of Sherwood, The (48K)",
+  "engine_col": "the_curse_of_sherwood (the_curse_of_sherwood.md)",
+  "build": "the_curse_of_sherwood_sprites.nex (the figures as ready-made sprites over the bare scenery; option: no outlines)",
+  "software": "Built 2026-12-28; checks in the simulator.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, the emulator runs, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:the_curse_of_sherwood"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/the_curse_of_sherwood.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording's first frames",
+   "result": "the left-out plots' time is given back behind the copy"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/the_curse_of_sherwood.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the plotters, the copy, the text screens, the clears",
+   "result": "nothing reads the figures back from the screen"
+  },
+  "decision": "the plots are returned from, the figures are ready-made pictures",
+  "next_experiment": "hardware: walk, fight, change rooms, lose a life"
+ },
+ "built_from": {
+  "sources": "c8332783ba1a05d2",
+  "outputs": {
+   "sprites": "196f71ab44551763b6d297ed50fab731",
+   "nooutline": "1d65bc8c82c220974f771e7983fc1da4"
+  }
+ }
+}

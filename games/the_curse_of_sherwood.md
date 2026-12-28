@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the plots are returned from, the copy to the screen brings ready-made sprites)
 
 ## Next session
-Stage: B2 work built and proven in the simulator; emulator figures and the whole-run checks: see the stage log. Inputs: the_curse_of_sherwood.z80 sha256 310fcf87ef96, the_curse_of_sherwood.rzx sha256 6e5238fd0dea (40,802 frames).
+Stage: B2 build made, unit cases and planted faults pass in the simulator; the whole-recording verify is still to run (stage log). Inputs: the_curse_of_sherwood.z80 sha256 310fcf87ef96, the_curse_of_sherwood.rzx sha256 6e5238fd0dea (40,802 frames).
 
 ## Snapshot and start (0b)
 - Snapshot code: 0xF80A, 0xF891, 0xF994, 0xFAB2 are opcodes the game switches itself in play: not a patch, keep.
@@ -38,7 +38,7 @@ Stage: B2 work built and proven in the simulator; emulator figures and the whole
 - See-through effect: no: every figure clears its own shape with a mask (0xF894 LD (HL),A after AND) or ORs the doorway (0xE976).
 - Clean scenery: possible: the buffer at 0xF6B0 holds the scenery alone before any figure.
 - Player figure: frame 3003, 16,124-39,155: the player's record at 0x6090 gives the place; the robed figure with a staff (contact sheet of all pictures).
-- Player colour: game ink 7, bright 0: the play area's colour cells are 0x07 (0xFDCA fills it); dark white.
+- Player colour: dark white: the original draws him in ink 7, bright 0 (the play area's colour cells are 0x07, filled by 0xFDCA).
 - Figure outline: shape: 1 pixel up, down, left, right in black, NXC option `No figure outlines`.
 - Figure colours: one fixed colour a type: player and types 2, 3, 4, 6, 7, 9, the small ones, things, arrows and effects dark white; type 5 magenta; types 8 and 10 red; type 11 green; the doorway the room's ink (a cell of the room: green, magenta, green, cyan in rooms 37, 40, 41, 42).
 - Masks: player, effect, arrow and doorway masks stored in the file; creature masks made by the game's rule; things have none (body = the drawing).
@@ -52,8 +52,9 @@ Stage: B2 work built and proven in the simulator; emulator figures and the whole
 - Sinking and vanishing: the record keeps 0x5B88 and 0x5B86 as at 0xF773; mask down by s lines, ink by s+1 (0 at s = 0 and 31), vanishing bands cleared; checked against the game's own routine with made-up states (the recording never sinks).
 - Interrupts: on in every hook; one inside runs the ROM's routine from the hook page (hlib_r_isr).
 - Memory: the hook page stands at slot 0 (its own stack), lookup and pictures at slot 1; 379 patterns, 162 pictures.
-- Roles: body 1, inside 2, outline 3; entries 4-15 of each block of sixteen are free for painting (12).
+- Roles: body 1, inside 2, outline 3; entries 4-15 of each block of sixteen are free for painting (12). A paint file does not reach the sunk or vanishing player (put together in play); the option `No figure outlines` does (one byte and the pattern data).
 - New feature: Figures keep their own colours over the scenery
+- New feature: Outline round each figure, can be switched off
 - Joystick: the game's own Kempston choice in its menu (key 2)
 - Pace start: 20-40:0
 - Pace keys: O, P, Q, A, SPACE
@@ -61,9 +62,10 @@ Stage: B2 work built and proven in the simulator; emulator figures and the whole
 - Pace: the plots' time is paid back behind the copy (26 T a turn), less the hooks' own; simulator, whole recording: see the stage log.
 
 ## Lessons
+- [local: this game calls the ROM interrupt routine from its compose loop] failed: a bare build without the start-up automap step loses the stack at 0xF80A in an emulator; try the finished file.
 - [local: a self-switched plot store] worked: the RET replaces the LD (nn),A that switches the plot's opcode; the byte it wrote is read by the skipped loop alone.
 - [local: a plot place inside its own loop] failed: a verifier counted the whole loop at each turn; count a returned-from loop once.
-- [local: IY in a hook] failed: a composer using IY breaks the interrupt's FRAMES count; use the alternate set for a pointer.
+- [local: this game runs its hooks with interrupts on and the ROM handler] failed: a composer using IY breaks the interrupt's FRAMES count; use the alternate set for a pointer.
 - [local: a flag test after the last copy line] failed: DEC B before POP AF changed the copy's F; DJNZ keeps flags.
 
 ## Friction
@@ -83,3 +85,4 @@ Stage: B2 work built and proven in the simulator; emulator figures and the whole
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-28 stage 1 design checked by an independent reader (build after repairs).
 - 2026-12-28 engine built: sprites from ready-made pictures, verified against the original in the simulator.
+- 2026-12-28 outline option and paint roles; 15 of 15 planted faults caught by unit cases; whole-recording verify still to run.

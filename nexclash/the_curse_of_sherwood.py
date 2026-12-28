@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
 
 GAME = 'the_curse_of_sherwood'
 T = sitetable.load(GAME)
@@ -92,11 +92,11 @@ def pictures():
         return [('%s:%d' % (name or kind, first + i), S(site) + step * i, w, h, kind) for i in range(n)]
     out = run('door', 'local.pics.door_top', 1, 4, 40, 0)
     out += run('player', 'local.pics.right', 4, 3, 32, 96) + run('player', 'local.pics.left', 4, 3, 32, 96, 4)        # not-address: bytes of a picture
-    out += run('player', 'local.pics.dying', 1, 3, 32, 96, 8) + run('player', 'local.pics.dying_more', 4, 3, 32, 96, 9)     # not-address: bytes of a picture
+    out += run('player', 'local.pics.dying', 1, 3, 32, 96, 8) + run('player', 'local.pics.more_dying', 4, 3, 32, 96, 9)     # not-address: bytes of a picture
     out += run('creature', 'local.pics.foe', 40, 3, 32, 96) + run('small', 'local.pics.small', 16, 2, 16, 32)         # not-address: bytes of a picture
     out += run('puff', 'local.pics.puff', 4, 2, 16, 32) + run('cloud', 'local.pics.cloud', 3, 3, 32, 96)              # not-address: bytes of a picture
     out += run('thing', 'local.pics.thing', 13, 2, 12, 24)                                                           # not-address: bytes of a picture
-    out += run('arrow', 'local.pics.arrow', 10, 2, 8, 32) + run('arrow', 'local.pics.arrow_more', 6, 2, 8, 32, 10)     # not-address: bytes of a picture
+    out += run('arrow', 'local.pics.arrow', 10, 2, 8, 32) + run('arrow', 'local.pics.more_arrow', 6, 2, 8, 32, 10)     # not-address: bytes of a picture
     return out
 
 
@@ -123,7 +123,7 @@ def stored_mask(a):
         return a + 16
     if S('local.pics.puff') <= a < S('local.pics.puff') + 0x80:                     # not-address: the four puffs
         return a + 0x80
-    for site, n in (('local.pics.cloud', 0x120), ('local.pics.dying', 0x60), ('local.pics.dying_more', 0x180),        # not-address: runs
+    for site, n in (('local.pics.cloud', 0x120), ('local.pics.dying', 0x60), ('local.pics.more_dying', 0x180),        # not-address: runs
                     ('local.pics.right', 0x180), ('local.pics.left', 0x180)):                                       # not-address: runs
         if S(site) <= a < S(site) + n:
             return a + 0x180                                                        # not-address: ink to mask
@@ -206,7 +206,7 @@ class Art:
         seen, number = {}, 0
         for name, a, w, h, kind in keys_of(pictures()):
             ink, body = picture(get, a, kind, w, h)
-            pic = look(ink, body, outline and kind != 'door')
+            pic = look(ink, body, kind != 'door')
             for (n, y, byte), v in (cmap or {}).items():
                 if n == name:
                     for i in range(8):
@@ -234,10 +234,13 @@ class Art:
             self.desc[number * DESCLEN:number * DESCLEN + len(d)] = d
             at = ((a & 0xFFFF) - BASE >> 3) + (MIRROR if a >= MIRRORED else 0)
             self.lookup[at] = number
+            self.at[name] = ('at', [(x + 1, y + 1, n) for x, y, n in entry])         # mirrored sets too: every pattern is in a figure
             if not name.endswith('|m'):
-                self.at[name] = ('at', [(x + 1, y + 1, n) for x, y, n in entry])
-                self.boxes[name] = pic
+                self.boxes[name] = pic if outline else np.where(pic == OUTLINE, 0, pic).astype(np.uint8)
             number += 1
+        if not outline:                 # `No figure outlines`: the same pictures, places and numbers, the outline's dots see-through
+            off = lambda v: 0 if v == OUTLINE else v       # noqa: E731
+            self.patterns = [bytes(off(b >> 4) << 4 | off(b & 15) for b in p) for p in self.patterns]
         self.count = number
         if PLDOTS + len(self.dots) > PAGE:
             raise ValueError('the player\'s dots do not fit')
@@ -254,11 +257,12 @@ def palette(blocks=BLOCK_COLOURS):
 
 # costs of the hooks' own work (26 T of 3.5 MHz each): data the verify's figures set
 COSTS = (('c_base', 190), ('c_figure', 24), ('c_upload', 18), ('c_sprite', 4), ('c_compose', 420))       # not-address: times
+PATTERNS = 379                  # not-address: patterns made from this dump (set_art checks it)
 LATEST = 40                     # not-address: the latest line at which the sprites' write may start (measured: see the verify)
 
 
 # the plot opcodes the game writes itself, and what the file the sites were read from holds
-SWITCHED = {a: 0xA6 for a in (0xF891, 0xF994, 0xF9F4, 0xFAB2)}                  # not-address: opcodes
+SWITCHED = {a: 0xA6 for a in (0xF891, 0xF994, 0xF9F4, 0xFAB2)}                  # not-address: two opcodes
 
 class Patch:
     name = 'Curse of Sherwood figures -> hardware sprites (the screen gets the bare scenery; ready-made pictures)'
@@ -319,6 +323,8 @@ class Patch:
         self.pages = {HOOK_PAGE: bytes(page).ljust(PAGE, b'\0'), LOOK_PAGE: bytes(art.lookup), DESC_PAGE: bytes(art.desc)}
         data = b''.join(art.patterns)
         n = (len(data) + PAGE - 1) // PAGE
+        if len(art.patterns) != PATTERNS:
+            raise ValueError('%d patterns, expected %d' % (len(art.patterns), PATTERNS))
         self.pattern_pages = n
         for i in range(n):
             self.pages[PAT_PAGE + i] = data[PAGE * i:PAGE * (i + 1)].ljust(PAGE, b'\0')
@@ -363,7 +369,10 @@ class Patch:
 
 COLOURS = 'docs/profiles/the_curse_of_sherwood_colours.json'    # a painted colour map; none yet: the colours above
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=(), count=0, body=BODY, inside=INSIDE, outline=OUTLINE),
+            # the patterns start at the odd page PAT_PAGE; the doorway is drawn without an outline. The sunk and the vanishing player are
+            # put together in play from their dots: a paint file does not reach those, the engine's outline option does.
+            'roles': dict(banks=tuple(range(PAT_PAGE // 2, PAT_PAGE // 2 + 4)), at=PAGE, count=PATTERNS, body=BODY, inside=INSIDE,
+                          outline=OUTLINE, bare={'door': 'the doorway is scenery-like and has no outline'}),
             'note': 'key = KIND:picture:line,byte of the picture\'s box (a line above, a dot to the left of it); eight values 1-15, 0 = the default'}
 scenery_map = scenerypaint.ula_map
 
@@ -395,6 +404,8 @@ def _build_of(nex, cmap=None):
     have = banks(nex)
     ram = bytearray(have[5] + have[2] + have[0])
     p = Patch(cmap=cmap)
+    if HOOK_PAGE // 2 in have and not have[HOOK_PAGE // 2][p.syms['v_outval']]:
+        p = Patch(cmap=cmap, outline=False)         # the build of the option `No figure outlines`
     if have.get(ALT_PAGE // 2, b'')[:PAGE] != p.page or HOOK_PAGE // 2 not in have or ram[STUBS - RAM:STUBS - RAM + len(p.stubs)] != p.stubs:
         raise ValueError('not a Curse of Sherwood sprite build of this version')
     for a, old, new in p.sites:
@@ -434,7 +445,15 @@ def build(z80, out, name, say=print):
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
-    return good, patch
+    bare = Patch(cmap=cmap, outline=False)          # the option `No figure outlines`: pattern data and one byte, the same code
+    path = os.path.join(out, name + '_nooutline.nex')
+    conv = zt.convert(z80, path, None, True, quiet=True, patch=bare, keep_printer_buffer=True)
+    at = (conv[1], conv[1] + len(conv[2]))
+    bad = check(path, z80, copy.deepcopy(bare), at) + check(path, z80, copy.deepcopy(bare), at, nexload=True)
+    with open(path, 'rb') as f:
+        md5 = hashlib.md5(f.read()).hexdigest()
+    say('%-10s: %s  %s  boot %s' % (figoutline.MENU, os.path.basename(path), md5, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+    return good and not bad, patch
 
 
 # ---- what the original draws, from its registers and graphics ------------------------------------------------------------------
@@ -1181,8 +1200,8 @@ def unit_tests(patch, states=(), enough=None):
         chk.nx.hook[patch.syms['v_n']] = 0          # the records noted above never came to a copy
         for label, at, to, pokes in (('game over', S('local.path.game_over'), S('local.path.menu_cleared'), ()),
                                      ('quit', S('local.path.quit'), S('local.path.menu_cleared'), ()),
-                                     ('ending', S('local.path.ending'), S('local.path.ending_cleared'), ()),
-                                     ('message', S('local.path.message'), S('local.path.message_shown'), ())):
+                                     ('ending', S('local.path.ending'), S('local.path.end_cleared'), ()),
+                                     ('message', S('local.path.msg_start'), S('local.path.message_shown'), ())):
             if full():
                 break
             scene(chk, mem, [{0: 1, 1: 0x91, 2: 0x60, 11: 4}], None, ((SINK, 0), (VANISH, 0), (GONE, 0)))
@@ -1252,7 +1271,8 @@ def auto(a, z80, name, out, say):
     ok, patch = build(z80, out, name, say)
     say('Pictures  : %d in %d patterns' % (patch.art.count, len(patch.art.patterns)))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex'}, f, indent=1)
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'colours': {},
+                   'toggles': figoutline.toggle(name + '_nooutline.nex'), 'other': []}, f, indent=1)
     quick = getattr(a, 'quick', None)
     for i, r in enumerate(list(a.rzx or [])):
         c, ex, states = verify(patch, r, stop=quick, collect=1)
