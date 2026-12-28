@@ -30,6 +30,9 @@ the whole run all the same:
    return address is on the stack. The window goes on to the next pass outside the call, and is left out of the pace with the one
    after it. A call open for over OPEN_FRAMES frames, or to the end, is unknown.
 
+A build that starts elsewhere than the snapshot on purpose (the record's start_pc: a pass redone from its beginning): the original
+is started at the build's PC and SP, over its own memory, so both redo that pass. Every other register is compared as always.
+
 The build's own run-time bytes. Bytes that differ at boot count again once the game holds the original's value there. A few
 bytes the build keeps different by design while it runs (a cell the game composes with its figure graphics blanked) need a
 declared range, one notes line each, passed on by the runner's B2 step or by --own:
@@ -1137,9 +1140,18 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
     res = {'passes': 0, 'divergences': [], 'win_o': 0, 'win_c': 0, 'own': len(own), 'start_regs': regs, 'frames': frames,
            'first': None, 'declared': list(ranges), 'screen': screen, 'joined': 0, 'r_free': r_free, 'r_only': 0, 'r_read': None, 'unpaced': 0, 'switched': {}, 'recorded': recorded, 'dead': {}}
 
+    if getattr(cm, 'early', False):
+        res['early'] = cm.R[24], cm.R[12]
+
     def switched(off):
         for a, was, now in off:
             res['switched'].setdefault(a, (was, now, res['passes'], om.frame))
+    early = getattr(cm, 'early', False)
+    if early:
+        # The build starts at another place than the snapshot on purpose (records.py start_pc: a pass redone from its beginning).
+        # The original is started there too, over its own memory: PC and SP only; every other register is still compared.
+        om.R[12], om.R[24] = cm.R[12], cm.R[24]
+        first, regs = state_diff(om, cm, own)
     if first is not None or regs:
         switched(resync(om, cm, own))
         res['divergences'].append({'pass': 0, 'frame': 0, 'cls': UNKNOWN if regs else TIMING,
@@ -1292,6 +1304,8 @@ def lines(res, horizon=None):
     first = res.get('first') or 0
     out.append('Divergence: %d passes in %d frames of the original%s; %d divergence(s)%s; the build\'s own bytes %d'
                % (res['passes'], res['frames_o'] - first, ' from its first pass (frame %d)' % first if first else '', len(ds), ''.join(', %s %d' % kv for kv in sorted(by.items())), res['own']))
+    if res.get('early'):
+        out.append('  the build starts at PC 0x%04X, SP 0x%04X on purpose (not the snapshot\'s): the original was started there too' % res['early'])
     if res.get('screen'):
         out.append('  the screen and the attributes are compared as well (the notes\' `%s` line)' % SCREEN_KEY)
     if res.get('r_free'):
@@ -1520,7 +1534,10 @@ def machines(z80, nex, start='', keys=None, ula=False):
         sim.registers[:] = list(o.registers)
         return Machine(sim, None, snap.tstates, sched)
     c, st = pacerun.converted_sim(nex, snap.pc, contended=ula)
-    return orig(), Machine(c, st, snap.tstates, sched, pacerun.default_hook_code()), orig()
+    cm = Machine(c, st, snap.tstates, sched, pacerun.default_hook_code())
+    from . import nextboot
+    cm.early = nextboot.own_start(nex, snap.pc) != snap.pc          # the record's start_pc: the build starts elsewhere on purpose
+    return orig(), cm, orig()
 
 
 # --- selfcheck: synthetic games ---
@@ -2058,6 +2075,7 @@ def selfcheck():
         if res['verdict'] != want or not res['divergences'] or at == 0x8000 and hard[:1] == [UNKNOWN]:     # proven in that very window
             bad.append('divergence selfcheck %s: %s, want %s (%s)' % (name, res['verdict'], want, [
                 (d['cls'], d['why'][:200], (d.get('evidence') or {}).get('unused_interrupt_points')) for d in res['divergences'] if d['cls'] != TIMING][:1]))
+    bad += _selfcheck_early()
     # the stack below LD SP,0: 128 bytes under 0x10000 are dead, the next one and any at another SP are not
     for sp_c, a, want in ((0, 0xFFE0, None), (0, 0xFF80, None), (0, 0xFF7F, 0xFF7F), (0xFFFE, 0xFFE0, 0xFFE0)):
         ms = _pair()
@@ -2070,6 +2088,29 @@ def selfcheck():
     if not screen_too('- Notes\n%s the ULA stays the game\'s own\n' % SCREEN_KEY) or screen_too('- the screen compared: no line\n'):
         bad.append('divergence selfcheck: the notes\' screen line is read wrong')
     return bad + _selfcheck_r() + _selfcheck_own() + _selfcheck_figure() + _selfcheck_offscreen() + valueflow.selfcheck()
+
+
+def _selfcheck_early():
+    """A build that starts one pass early: the original's snapshot stands inside the hooked routine, the build at the top of the
+    pass with the same memory. It passes; a side effect of its hook is still a fault; unmarked, the start is refused."""
+    bad = []
+    for name, kw, early, want in (('it passes', {}, True, 'PASS'), ('a register lost', {'clobber': True}, True, 'FAULT'),
+                                  ('a stray write', {'stray': True}, True, 'FAULT'), ('R miscounted by 1', {'roff': 1}, True, 'FAULT'),
+                                  ('not stated as early', {}, False, 'PARK')):
+        om, cm, rm = _pair(**kw)
+        for m in (om, cm, rm):                        # the synthetic game's memory is a few bytes short at its end
+            list.extend(m.mem, [0] * (0x10000 - len(m.mem)))
+        if not om.go(0x8103, om.frame + 50):                    # in the middle of the routine the build's hook replaces
+            return ['divergence selfcheck, early start: the original never reached the routine']
+        start = list(om.R)
+        for i in REGS:
+            cm.R[i] = start[i]
+        cm.R[24], cm.R[12], cm.early = 0x8000, (start[12] + 2) % 65536, early
+        res = check(om, cm, 0x8000, 12, spare=rm)
+        hard = [(d['cls'], d['why'][:200]) for d in res['divergences'] if d['cls'] != TIMING][:2]
+        if res['verdict'] != want or not res['passes']:
+            bad.append('divergence selfcheck, early start, %s: %s, want %s (%s)' % (name, res['verdict'], want, hard))
+    return bad
 
 
 def _selfcheck_r():
