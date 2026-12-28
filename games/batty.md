@@ -41,7 +41,7 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 - Default 3: met: record order
 - Default 4: met: bat, ball, capsules, shots, bursts and points dark white; aliens and their bursts dark magenta; fixed, by the record's type
 - Default 5: met: a figure is on show from its rectangle copy to the next; none after a clear
-- Blitter evaluation: not used because the sprites need no copying at run time (docs/DDMA.md).
+- Blitter evaluation: the 107 patterns (13,696 bytes) go up once at the start; in play 0 pattern bytes a frame are copied, a sprite costs 5 attribute bytes (about 120 T at 28 MHz), so DMA (docs/DDMA.md) would save 0 T a pass.
 - Design asks: effects, outlines, items
 - See-through effect: no: the masks blank the body (0x9910: (screen or mask) xor dark); the dithered black shadows are black dots of the pictures and stay so, over coloured bricks too
 - Player colour: dark white: the original draws the bat in the cells' ink (no colour of its own); no floor or brick is dark white.
