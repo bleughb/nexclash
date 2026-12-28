@@ -18,7 +18,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck, z80n
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck, z80n
 
 GAME = 'inside_outing'
 T = sitetable.load(GAME)
@@ -654,6 +654,7 @@ class Pair:
         self.odd = np.zeros((192, 256), bool)               # where the original's screen holds a dot of a fault of its own (window())
         self.age = np.zeros((192, 256), int)                # for so many passes
         self.seen = np.zeros((192, 256), bool)              # what a window has shown so far (a recording may begin inside one)
+        self.on_show = [], []                               # the last pass's figures on show, those of them with their dots
 
     def fail(self, what, info=''):
         self.why.append((what, info))
@@ -918,17 +919,23 @@ class Pair:
         miss = off & ((e == 0) | (e == HOLE))
         c['passes'] += 1
         n = shown = 0
+        on, have = [], []
         for i in range(1, mem[S('objects')]):
             if not mem[OBJ['right'] + i] or not mem[OBJ['flags'] + i] & 16 or not self.kind_at(mem, i):
                 continue
             q = self.layer(mem, i, mem[S('hero.number')])
-            if not q:
+            if not q:                                   # on show by the game's memory, the build has no picture for it
+                on.append(i)
                 continue
             p, x, y, kind = q
             shown += 1
             z = (slice(max(0, y), max(0, y + p.shape[0])), slice(max(8, x), max(8, min(248, x + p.shape[1]))))
-            if not (e[z] >> 4 == KINDS.index(kind) + 1).any() and miss[z].any():
-                n += 1
+            gone = not (e[z] >> 4 == KINDS.index(kind) + 1).any() and miss[z].any()
+            n += bool(gone)
+            if e[z].size:                               # none: wholly outside the view, so not on show
+                on.append(i)
+                have += [] if gone else [i]
+        self.on_show = on, have
         c['most figures on show'] = max(c['most figures on show'], shown)
         c['figures on show'] += shown
         if n:
@@ -947,6 +954,7 @@ class Watch:
         h.patch, h.stride, h.collect, h.begin, h.sink, h.wait = patch, stride, collect, begin, sink, bool(begin)
         h.order, h.c, h.ex, h.states, h.sim = [], collections.Counter(), collections.defaultdict(list), [], designsim
         h.inter = {a + k for a, old, _n in patch.sites if old[0] == CALL for k in (1, 2)}
+        h.seen = spritecheck.Passes()
         h.live = {S('compose'), S('pass.start'), *(ROOMS if begin else ()), *PAINTERS, *COPIES, *(a + 3 for a in COPIES), *h.inter}
 
     def take(h):
@@ -1106,6 +1114,7 @@ class Watch:
         elif pc == S('pass.start') and h.pair.c['windows']:
             v = bytes(m.view())
             off = h.pair.whole(v, v[slice(*SHOTS)])
+            h.seen.add(n, *h.pair.on_show)
             h.take()
             if h.sink:
                 h.sink(n, m, h.pair, off)
@@ -1158,10 +1167,11 @@ class Watch:
         h.take()
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None, sink=None, stride=STRIDE, begin=0):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, sink=None, stride=STRIDE, begin=0, seen=None):
     """begin: nothing is compared before the first new room from this frame on.
     -> (Counter, examples, states of windows for the unit cases, the Watch: its pair has the times)"""
     h = Watch(patch, stride, collect, begin, sink)
+    h.seen = h.seen if seen is None else seen
     each = (lambda n, m: progress(n, h.c) and None) if progress else None
     _m, n, why = h.sim.walk(rzx_path, h.live, h.hit, each=each, last=stop)
     c = h.c
@@ -1552,6 +1562,16 @@ def negative_patches():
         lost.page = bytes(p)
         return lost
     lost.make = no_pieces
+    unseen = Patch(cmap={})                                 # the replay's count of figures without a sprite must fail with this one
+    all_make = unseen.make
+
+    def no_hero(peek):
+        all_make(peek)
+        p = bytearray(unseen.page)
+        p[unseen.syms['pics'] - ORG + 8 * 12] = 0           # not-address: the hero's first picture, its row's length
+        unseen.page = bytes(p)
+        return unseen
+    unseen.make = no_hero
     return [('objects are not noted', poke((('h_paint.neg_note', -1), b'\0'))),
             ('the panel gets no true picture', poke(('o_true', b'\xC9'))),
             ('furniture in front is left out', poke(('thing.neg_front', b'\xC9'))),
@@ -1572,6 +1592,7 @@ def negative_patches():
             ('what a figure\'s own window painted beyond its box is forgotten', poke((('boxed.older', 8), bytes((S('obj.right') >> 8,))))),
             ('a step at the same place counts as a new place', poke((('front', 43), b'\x18'))),
             ('a piece of a picture is not in the table', lost),
+            ('a picture of the hero is not in the table', unseen),
             ('an empty dot counts as the old outline', poke((('f_window.neg_old', 1), b'\0')))]
 
 
@@ -1587,10 +1608,11 @@ def auto(a, z80, name, out, say):
     ok, _p = build(z80, out, name, say)
     say('Colours   : one fixed colour a kind: hero dark white, man, woman, ball and plant bright green, mouse bright cyan, bird bright white, '
         'gem bright magenta, flame and things bright yellow; inside and outline black')
+    seen = spritecheck.Passes()
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         patch = Patch(cmap={})
-        c, ex, states, pair = verify(patch, r, stop=quick, collect=8)
+        c, ex, states, pair = verify(patch, r, stop=quick, collect=8, seen=seen)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         if len(states) < 8:                                 # not-address: states wanted
             states = verify(Patch(cmap={}), r, stop=STATE_FRAMES, collect=8)[2]
@@ -1626,5 +1648,8 @@ def auto(a, z80, name, out, say):
                 say('            %s: %d' % (k, c[k]))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
+    if a.rzx:
+        say('Sprites   : %s' % spritecheck.report(runchecks.RUN, seen))
+        ok = ok and runchecks.RUN[-1]['status'] != 'fail'
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
