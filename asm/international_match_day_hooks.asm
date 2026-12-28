@@ -16,9 +16,12 @@
 ; Colours: a palette row for each (team, strip ink, socks ink) in use, written when it first appears: entry 1 strip, 2 inside,
 ; 3 outline, 4 socks; 5-15 are never written afterwards with anything but the team's own table (free for painting).
 ; Hook RAM is Next page STPAGE mapped at MMU3 (0x6000-0x7FFF) while a hook runs (a library page there while a tile goes
-; out), interrupts on: the IM 2 handler pages only slot 6/7 through 7FFD (ROM 1 both times) and never reads or writes
-; 0x6000-0x7FFF, and the hooks read game data only at 0x8000 and up. Hooks run at 28 MHz and give the caller's speed
-; back; R is handed back as the original leaves it (the game reads R at local.r.read).
+; out), interrupts on: the IM 2 handlers (the menus' and the match's, by the JP at 0xFFF4) page only slot 6/7 through
+; 7FFD (ROM 1 both times) and never read or write 0x6000-0x7FFF, and the hooks read game data only at 0x8000 and up.
+; Hooks run at 28 MHz and give the caller's speed back; R is handed back as the original leaves it (the game reads R at
+; local.r.read). An interrupt inside a hook is taken through hlib_r_isr, which counts the handler's fetches: I points at
+; the hooks' own vector table (in the alt ROM image) from IM_IN to IM_OUT, so an interrupt outside a hook window costs
+; nothing; while a library page is at MMU3 a second table leads to irq_lib, which maps the hook RAM page round it.
         DEVICE ZXSPECTRUMNEXT
 
 ROM_ORG   EQU 0x2300                            ; not-address: alt ROM image hook origin (ROM 0x22CB-0x3CFF never read)
@@ -26,8 +29,8 @@ MMU3      EQU 0x53                              ; not-address: NextReg MMU slot 
 STPAGE    EQU 26                                ; not-address: the hook RAM page (bank 13, first half)
 GAMEPAGE  EQU 11                                ; not-address: bank 5's second page, MMU3's page in a 128K game
 ST        EQU 0x6000                            ; not-address: MMU3's window, where STPAGE shows while a hook runs
-HLIB_V_R  EQU ST + 0                            ; 3 bytes: R at entry, R to set, A saved
-V_SPD     EQU ST + 3                            ; the caller's speed
+HLIB_V_R  EQU ST + 0                            ; 4 bytes: R at entry, R to set, A saved, R in the interrupt
+V_SPD     EQU ST + 32                           ; the caller's speed
 V_RING    EQU ST + 4                            ; next pattern set to try (0 .. NSETS-1)
 V_ROW     EQU ST + 5                            ; attribute 2: the palette row in bits 7:4
 V_KIND    EQU ST + 6                            ; 0 / 1: the figure's team (its copy of the library)
@@ -83,20 +86,67 @@ NPIC      EQU 116                               ; not-address: whole pictures
 NLEGS     EQU 72                                ; not-address: pictures whose legs go under raised arms
 NARMS     EQU 18                                ; not-address: raised arms
 LIBPAGE   EQU 28                                ; not-address: the picture library's first page (bank 14)
+V_LIBPG   EQU ST + 33                           ; the library page at MMU3 (irq_lib maps it back)
+GAME_I    EQU 0xC3                              ; not-address: I as the game runs
+HOOK_I    EQU 0x30                              ; not-address: I inside a hook window: the table in the alt ROM image
+ISR_AT    EQU 0x2F2F                            ; not-address: hlib_r_isr: the table's bytes, both halves 0x2F
+LIB_I     EQU 0x32                              ; not-address: I while a library page is at MMU3
+ILIB_AT   EQU 0x2E2E                            ; not-address: irq_lib: that table's bytes, both halves 0x2E
 SPR_ON    EQU 0x01                              ; not-address: NR 0x15 sprites visible, S L U, not over the border
-DELTA_P   EQU 119                               ; not-address: R correction e_pl before the XOR draw
-DELTA_S   EQU 120                               ; not-address: R correction e_scene
-DELTA_P2  EQU 119                               ; not-address: R correction e_pl after the XOR draw
-DELTA_B1  EQU 119                               ; not-address: R correction e_ball before the ball draw
-DELTA_B   EQU 119                               ; not-address: R correction e_ball after the ball draw
-DELTA_C   EQU 119                               ; not-address: R correction e_commit (O 1, E 6, N 4)
-DELTA_X   EQU 120                               ; not-address: R correction e_exit (O 2, E 6, N 4)
+DELTA_P   EQU 109                               ; not-address: R correction e_pl before the XOR draw
+DELTA_S   EQU 110                               ; not-address: R correction e_scene
+DELTA_P2  EQU 109                               ; not-address: R correction e_pl after the XOR draw
+DELTA_B1  EQU 109                               ; not-address: R correction e_ball before the ball draw
+DELTA_B   EQU 109                               ; not-address: R correction e_ball after the ball draw
+DELTA_C   EQU 109                               ; not-address: R correction e_commit (O 1, E 11, N 9)
+DELTA_X   EQU 110                               ; not-address: R correction e_exit (O 2, E 11, N 9)
 
         INCLUDE "lib/hlib_speed.asm"
         DEFINE HLIB_PACE_LEAN
 
-        ORG ROM_ORG
+        DEFINE HLIB_R_ISR SITE_LOCAL_ISR_VECTOR ; the game's own way in: JR, JP to the handler now set (it ends EI / RET)
+
+; I to the hooks' vector table and back; every register and flag kept. 5 M1 each. The hook RAM page is mapped.
+        MACRO IM_IN
+        push af
+        ld a,HOOK_I
+        ld i,a
+        pop af
+        ENDM
+        MACRO IM_OUT
+        push af
+        ld a,GAME_I
+        ld i,a
+        pop af
+        ENDM
+
+; ---- R through an interrupt: the shared pair, hlib_r_isr at ISR_AT; then the vector tables (any bus byte) --------------
+; An interrupt while a library page is at MMU3: the hook RAM page back for the counts, then the library page again.
+; (R itself does not matter here: the hook's last LD R,A sets it from the counts.)
+        ORG ILIB_AT
+irq_lib: push af
+        nextreg MMU3,STPAGE
+        pop af
+        call hlib_r_isr                         ; returns with EI
+        di
+        push af
+        ld a,(V_LIBPG)
+        nextreg MMU3,a
+        pop af
+        ei
+        ret
+        ASSERT $ <= ISR_AT - 32
+        ORG ISR_AT - 32                         ; not-address: hlib_r_set and hlib_r_add are 16 bytes each
         INCLUDE "lib/hlib_r.asm"
+        ASSERT hlib_r_isr == ISR_AT
+        ASSERT $ <= HOOK_I * 0x100
+        ORG HOOK_I * 0x100
+        DS 257,low ISR_AT
+        ORG LIB_I * 0x100
+        DS 257,low ILIB_AT
+rom_end:
+
+        ORG ROM_ORG
         INCLUDE "lib/hlib_pace.asm"
 
 ; ---- the XOR draw of one figure (IX = its record): its new image as the figure's patterns --------------------------
@@ -106,6 +156,7 @@ DELTA_X   EQU 120                               ; not-address: R correction e_ex
 ; polled at 28 MHz (at 3.5 MHz the window's own cost was about 1,200 T a call). Two R windows: R is set before the XOR
 ; draw and after it.
 e_pl:   nextreg MMU3,STPAGE
+        IM_IN
         HLIB_R_IN
         push af
         push bc
@@ -122,9 +173,11 @@ e_pl:   nextreg MMU3,STPAGE
         pop bc
         pop af
         HLIB_R_OUT
+        IM_OUT
         nextreg MMU3,GAMEPAGE
         call SITE_LOCAL_XOR_DISPATCH            ; the game's draw, stores NOPed, at 28 MHz
         nextreg MMU3,STPAGE
+        IM_IN
         HLIB_R_IN
         push af
         push bc
@@ -141,6 +194,7 @@ e_pl:   nextreg MMU3,STPAGE
         pop bc
         pop af
         HLIB_R_OUT
+        IM_OUT
         nextreg MMU3,GAMEPAGE
         ret
 
@@ -247,6 +301,7 @@ pace_target:
 ; ---- ball and shadow: the game's draw, then their patterns -----------------------------------------------------------
 ; A pace window too: the game's ball draw (stores NOPed) and the patterns at 28 MHz, then a wait to its time.
 e_ball: nextreg MMU3,STPAGE
+        IM_IN
         HLIB_R_IN
         push af
         push bc
@@ -274,9 +329,11 @@ e_ball: nextreg MMU3,STPAGE
         pop bc
         pop af
         HLIB_R_OUT
+        IM_OUT
         nextreg MMU3,GAMEPAGE
         call SITE_LOCAL_BALL_DRAW
         nextreg MMU3,STPAGE
+        IM_IN
         HLIB_R_IN
         push af
         push bc
@@ -294,12 +351,14 @@ e_ball: nextreg MMU3,STPAGE
         pop bc
         pop af
         HLIB_R_OUT
+        IM_OUT
         nextreg MMU3,GAMEPAGE
         ret
 
 ; ---- the match loop after its draws: show the sprites in depth order, then the LD A,(flag) it replaces ---------------
 e_commit:
         nextreg MMU3,STPAGE
+        IM_IN
         HLIB_R_IN
         push af
         push bc
@@ -319,11 +378,13 @@ e_commit:
         pop af
         ld a,(SITE_LOCAL_MATCH_FLAG)
         HLIB_R_OUT
+        IM_OUT
         nextreg MMU3,GAMEPAGE
         ret
 
 ; ---- the match loop's exit: hide every sprite, then the DI / LD A,0 it replaces -------------------------------------
 e_exit: nextreg MMU3,STPAGE
+        IM_IN
         HLIB_R_IN
         push af
         push bc
@@ -341,12 +402,14 @@ e_exit: nextreg MMU3,STPAGE
         di
         ld a,0
         HLIB_R_OUT
+        IM_OUT
         nextreg MMU3,GAMEPAGE
         ret
 
 ; ---- a full-screen scene from the match (goal, half time): sprites off until the next commit, then XOR A / OUT (254),A
 e_scene:
         nextreg MMU3,STPAGE
+        IM_IN
         HLIB_R_IN
         push af
         ld a,DELTA_S
@@ -356,6 +419,7 @@ e_scene:
         xor a
         out (254),a
         HLIB_R_OUT
+        IM_OUT
         nextreg MMU3,GAMEPAGE
         ret
 
@@ -690,14 +754,23 @@ upl:    push bc
         add hl,hl
         ld a,h
         add a,LIBPAGE
+        di                                      ; a few T: the page and I change together (the interrupt's pulse outlasts it)
+        ld (V_LIBPG),a
         nextreg MMU3,a
+        ld a,LIB_I
+        ld i,a
+        ei
         ld a,d
         add a,high ST
         ld h,a
         ld l,e
         ld c,0x5B                               ; not-address: the pattern port
         .128 outi
+        di
         nextreg MMU3,STPAGE
+        ld a,HOOK_I
+        ld i,a
+        ei
         pop hl
         inc hl
         pop bc
@@ -1005,7 +1078,7 @@ hideall:
         xor a
         ld (V_PR),a
         ret
-rom_end:
+        ASSERT $ <= ILIB_AT
 
 ; ---- the loader stub's setup: the shadow's and the ball's palette rows, transparency, sprites off ------------------------
         ORG 0xD000                              ; not-address: the loader stub's setup origin

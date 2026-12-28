@@ -231,6 +231,12 @@
    "kind": "value",
    "value": "0xA8B7",
    "note": "the match loop's end flag (nonzero = leave the loop); e_commit runs the LD A,(flag) it replaces"
+  },
+  {
+   "name": "local.isr.vector",
+   "kind": "value",
+   "value": "0xFFFF",
+   "note": "where IM 2 goes (I = 0xC3, table of 0xFF): JR to 0xFFF4, JP to the handler now set, 0x8A56 in the menus (stored by 0x89F7), 0x8A26 in a match (0x8A1F); hlib_r_isr CALLs it for an interrupt inside a hook window"
   }
  ]
 }

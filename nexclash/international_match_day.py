@@ -8,10 +8,11 @@ under it. The build makes those stores NOPs and hooks the draw (e_pl: the record
 ball draw (e_ball), the match loop after its draws (e_commit: sprites in depth order) and the match loop's exit
 (e_exit: all hidden). The library holds every picture of the game's two tables as 4-bit tiles with body, inside, outline
 and socks as palette entries of their own, one copy a team; a palette row for each (team, strip, socks) in play. Hooks
-live in alt ROM image 1 and map their own RAM page at MMU3 with interrupts on (the IM 2 handler never touches
-0x6000-0x7FFF). The engine brings its own verify and boot check (the generic ones are 48K only).
+live in alt ROM image 1 and map their own RAM page at MMU3 with interrupts on (the IM 2 handlers never touch
+0x6000-0x7FFF); an interrupt inside a hook window goes through hlib_r_isr, so R gets the handler's fetches too. The engine brings its own verify and boot check (the generic ones are 48K only).
 """
 import collections
+import copy
 import hashlib
 import os
 
@@ -34,6 +35,8 @@ B_SCR, S_SCR = S('local.ball.screen'), S('local.shadow.screen')
 B_GFX, S_GFX = S('local.ball.gfx'), S('local.shadow.gfx')
 PICS, ARMS, BALL_IMG, SCROLL = S('local.picture.table'), S('local.arms.table'), S('local.ball.image'), S('local.scroll')
 TAIL = S('start.tail')
+ISR_STACK = range(0x5E4B, 0x5E90)       # not-address: the handler's own stack
+ISR_DEPTH = 96                          # not-address: stack bytes below SP an interrupted hook may leave different
 PAINT, EDGE, KEY = S('local.draw.paint'), S('local.draw.edge'), S('local.draw.key')
 NEW, OLD = S('local.draw.new'), S('local.draw.old')
 PITCH_INK = S('local.pitch.ink')         # the pitch's own ink, set from the team menu's choice
@@ -45,6 +48,7 @@ ROM_ORG = 0x2300                        # not-address: the alt ROM image's hook 
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
 STPAGE, ST_BANK, GAMEPAGE = 26, 13, 11  # not-address: hook RAM page (asm STPAGE), its bank, MMU3's game page
 ST = 0x6000                             # not-address: MMU3's window (asm ST)
+V_BUP = 20                              # not-address: hook RAM offset (asm): ball and shadow patterns are up
 ST_N = 0x2000                           # not-address: the page's size
 FIG, ENT, NENT, NFIG = 0x400, 32, 19, 17        # not-address: entry table offset in the page, entry size, entries, figures
 BALL_E, SHAD_E = 17, 18                 # not-address: ball and shadow entries
@@ -405,6 +409,7 @@ class Patch:
             snap.banks[5] = bytes(ram[:BANK_N])
             snap.banks[2] = bytes(ram[BANK_N:2 * BANK_N])
             top = snap.banks[0]
+            self.banks = [bytes(snap.banks[b]) for b in range(8)]     # what the handlers page in
             self.lib = library(lambda a: top[a - 0xC000] if a >= 0xC000 else ram[a - hwaddr.SCREEN])     # not-address: bank 0's place
             self.page0 = state_page(self.lib, clean, self.lost)
             self.extra_banks[ST_BANK] = self.page0 + bytes(ST_N)
@@ -484,6 +489,7 @@ class _Next(hooklib.NextModel):
                 m[ST:ST + ST_N] = self.under
             elif was == STPAGE and 0 <= n < len(ns.lib):
                 m[ST:ST + ST_N] = bytes(ns.lib[n:n + ST_N]).ljust(ST_N, b'\0')
+                ns.pace['library pages'] += 1
             else:
                 self.bad.append((v, was))
             self.at3 = v
@@ -521,8 +527,34 @@ def _run(sim, stop, limit=3000000):   # not-address: instruction budget
 SITE_BYTES = set()
 
 
-def hook_event(patch, kind, pc, mem, R, ns, alt, Sim, speed=0):
+def _accept(sim):
+    """The CPU takes an IM 2 interrupt before the next instruction."""
+    R, m = sim.registers, sim.memory
+    sp = R[12] = (R[12] - 2) & 0xFFFF
+    m[sp], m[(sp + 1) & 0xFFFF] = R[24] & 255, R[24] >> 8
+    v = R[14] << 8 | 0xFF                       # not-address: the bus byte
+    R[24] = m[v] | m[(v + 1) & 0xFFFF] << 8
+    R[26], R[15] = 0, R[15] & 0x80 | (R[15] + 1) & 0x7F
+
+
+def _paging(sim, banks, held):
+    """The interrupt handlers' OUT (C),A to port 0x7FFD, before it runs: the bank at 0xC000 in the flat memory (the game has
+    bank 0 there at every hook). held: the banks as this run left them."""
+    R, m = sim.registers, sim.memory
+    pc = R[24]
+    if m[pc] != 0xED or m[(pc + 1) & 0xFFFF] != 0x79 or (R[2], R[3]) != (0x7F, 0xFD):   # not-address: the port
+        return
+    was, new = held.get('at', 0), R[0] & 7
+    if new != was:
+        held[was] = bytes(m[0xC000:0x10000])                       # not-address: the paged bank
+        m[0xC000:0x10000] = held.get(new, banks[new])              # not-address: the paged bank
+        held['at'] = new
+
+
+def hook_event(patch, kind, pc, mem, R, ns, alt, Sim, speed=0, irq=None, trace=None):
     """Run the original and the patched game from one state to the site's return (pc + 3, same SP).
+    irq: an interrupt, taken by the original at the site and by the patched game before its instruction number irq; trace:
+    a list, gets (PC, IFF) before every instruction of the patched run.
     -> (failures, original memory after, patched memory after)."""
     from .simpool import machine
     f = []
@@ -533,6 +565,13 @@ def hook_event(patch, kind, pc, mem, R, ns, alt, Sim, speed=0):
     o = bytearray(mem)
     o[0:hwaddr.SCREEN] = alt
     so = machine(Sim, o, list(R), 'o', copy=True)
+    if irq is not None:
+        held, n = {}, 0
+        _accept(so)
+        while not stop(so.registers) and n < 3000000:          # not-address: instruction budget
+            _paging(so, patch.banks, held)
+            so.opcodes[so.memory[so.registers[24]]]()
+            n += 1
     if not _run(so, stop):
         return ['original did not return'], None, None
     oa = bytes(so.memory)
@@ -545,9 +584,16 @@ def hook_event(patch, kind, pc, mem, R, ns, alt, Sim, speed=0):
     t0 = nm.now()
     try:
         n, ops, m, Rr = 0, sp.opcodes, sp.memory, sp.registers
+        held = {}
         while not stop(Rr):
+            if trace is not None:
+                trace.append((Rr[24], Rr[26]))
+            if irq is not None:
+                if n == irq:
+                    _accept(sp)
+                _paging(sp, patch.banks, held)
             ops[m[Rr[24]]]()
-            if Rr[12] < low[0] and sp0 - Rr[12] < 0x8000:      # not-address: size, mask or offset
+            if irq is None and Rr[12] < low[0] and sp0 - Rr[12] < 0x8000:      # not-address: size, mask or offset
                 low[0] = Rr[12]
             n += 1
             if n > 3000000:                                    # not-address: instruction budget
@@ -572,7 +618,9 @@ def hook_event(patch, kind, pc, mem, R, ns, alt, Sim, speed=0):
     for a in range(hwaddr.SCREEN, 0x10000):                    # not-address: 64K
         if oa[a] == pa[a]:
             continue
-        if 0 < (sp0 - a) & 0xFFFF <= MAX_CLEARANCE or a in SITE_BYTES:
+        if 0 < (sp0 - a) & 0xFFFF <= (MAX_CLEARANCE if irq is None else ISR_DEPTH) or a in SITE_BYTES:
+            continue
+        if irq is not None and a in ISR_STACK:
             continue
         if kind in 'pb' and hwaddr.SCREEN <= a < SCREEN_END and pa[a] == mem[a]:
             kept += 1                                          # a figure byte or cell the original drew: left alone
@@ -1016,6 +1064,7 @@ def unit_tests(patch, states, neg=None):
                 fl.append('sprite pixels differ from the figures')
             for k in fl:
                 c['%s at speed %d: %s!' % (kind, speed, k[0] if isinstance(k, tuple) else k)] += 1
+    isr_cases(patch, states, c, alt, Sim)
     crowd_cases(c)
     dive_cases(c)
     time_cases(patch, states, c, alt, Sim)
@@ -1023,6 +1072,60 @@ def unit_tests(patch, states, neg=None):
     if draws and shows:
         picture_cases(patch, draws[-1], shows[-1], c, alt, Sim)
     return c
+
+
+def isr_cases(patch, states, c, alt, Sim):
+    """One interrupt at every instruction edge of each hook (the first and the last time each instruction runs; a figure and the
+    ball also with their tiles to upload): R, registers, memory and sprites as with the interrupt taken at the site by the
+    original. A quick run reaches no exit or full-screen scene: a commit's state at those sites. The planted fault, a build
+    whose interrupts go straight to the game's routine, must be caught."""
+    last = {v[0]: v for v in states}
+    if 'p' in last:                     # the draw's figure put on the screen, so that its tiles go out
+        v = last['p']
+        m, ix = bytearray(v[3]), v[2][8] << 8 | v[2][9]
+        x = (m[SCROLL] | m[SCROLL + 1] << 8) + 128
+        m[ix + 2], m[ix + 5], m[ix + 6], m[ix + 7] = 3, x & 255, x >> 8 & 255, 80   # columns, x, row
+        last['p'] = v[:3] + (bytes(m),) + v[4:]
+    if 'c' in last:
+        for k, pc in (('x', EXIT), ('s', SCENE)):
+            last.setdefault(k, (k, pc) + last['c'][2:])
+    bad = copy.copy(patch)
+    bad.page = patch.page
+    for i in ('30', '32'):                      # LD A,HOOK_I / LIB_I, LD I,A
+        bad.page = bad.page.replace(bytes.fromhex('3E%sED47' % i), bytes.fromhex('3EC3ED47'))
+    bad_alt, missed = alt_of(bad), True
+    for kind, pc, R, mem, ns0, _model in last.values():
+        if not R[26]:
+            continue
+        for fresh in ((False, True) if kind in 'pb' else (False,)):
+            start = ns0.copy()
+            if fresh:
+                for k in range(NENT):
+                    start.page[FIG + ENT * k] = 0           # E_VIS: hidden, so its picture is sent again
+                start.page[V_BUP] = 0
+            plain, trace = start.copy(), []
+            hook_event(patch, kind, pc, bytearray(mem), R, plain, alt, Sim, trace=trace)
+            first, then = {}, {}
+            for n, (at, iff) in enumerate(trace):
+                if iff:
+                    first.setdefault(at, n)
+                    then[at] = n
+            for n in sorted(set(first.values()) | set(then.values())):
+                ns = start.copy()
+                fl = hook_event(patch, kind, pc, bytearray(mem), R, ns, alt, Sim, irq=n)[0]
+                if not fl and (ns.attrs != plain.attrs or ns.pattern != plain.pattern):
+                    fl = ['sprites differ']
+                c['interrupt cases'] += 1
+                c['interrupt cases with tiles to send'] += bool(plain.pace['library pages'])
+                for k in fl:
+                    c['%s interrupted: %s!' % (kind, k[0] if isinstance(k, tuple) else k)] += 1
+            if missed:
+                for n in sorted(first.values())[::7]:
+                    if hook_event(bad, kind, pc, bytearray(mem), R, start.copy(), bad_alt, Sim, irq=n)[0]:
+                        missed = False
+                        break
+    if last and missed:
+        c['planted fault: an interrupt past hlib_r_isr not caught!'] += 1
 
 
 def time_cases(patch, states, c, alt, Sim):
@@ -1324,7 +1427,8 @@ def auto(a, z80, name, out, say):
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and (u['cases'] > 0 or not reached)
-        say('Unit      : %d cases (collected states x 4 speeds; %d pictures) -> %s' % (u['cases'], u['pictures'], 'PASS' if not uf else 'FAIL %s' % uf))
+        say('Unit      : %d cases (collected states x 4 speeds; %d pictures); %d with an interrupt inside a hook (%d sending tiles) -> %s' % (
+            u['cases'], u['pictures'], u['interrupt cases'], u['interrupt cases with tiles to send'], 'PASS' if not uf else 'FAIL %s' % uf))
         for n, p in negs:
             _applied(p, z80)
             upto = min(quick or NEG_FRAMES, NEG_FRAMES)
