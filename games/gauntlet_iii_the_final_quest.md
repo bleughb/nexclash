@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: gauntlet_iii_start.z80 (start state of the introduction's recording), the U.S. Gold tape, eight machine recordings (one a world). Hooks: asm/gauntlet_iii_the_final_quest_hooks.asm; engine and verifier: nexclash/gauntlet_iii_the_final_quest.py. Next: the counted check, the second emulator, a world change, a test on a board.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Figures solid on a second layer over the bare map, one colour a type; all eight worlds.
 
 ## Structure (read in code, proved by the replay)
 - A pass is one run of the interrupt routine (IM 2, 0x8080), interrupts off, 4 frames as a rule: heroes turned round (0x8720), the view buffer 0xF000 copied to screen lines 0-127 (0x8EE9), the map drawn into the buffer anew (0x8B90), the figures over it (0x88F2), then movement. Music is called four times between them.
@@ -84,6 +84,7 @@ Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inp
 - 2026-12-28: the start-up tail moved from 0x7D00 to 0x745E (the game reads 0x7D00); the ROM 0 run in world 8 found to be the original's own crash after "Game over" and named in the record; figures without a sprite counted. MD5: sprites da6e3da20c270bfc7ecc63928c728580, no outline c59ffdc3a4559bcecdf9d729b5cb0eff, stray c6912fb51eaf8fa87a0a780cfc2ce6af.
 
 - 2026-12-28: plain build added (MD5 f404220b37464ab15e26741f361b14fa): loader cases, two planted faults caught, world 1 played in an emulator.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 
 ## Lessons
 - [local: the tail lay in bytes the game loads and only reads] failed: "unused while the front end runs" said nothing about the game; one observation of all recordings over 0x5B00-0xBFFF gave the places that are free.
