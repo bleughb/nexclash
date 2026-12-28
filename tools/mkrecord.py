@@ -123,7 +123,7 @@ def credit(recs, folder, prior):
 
 
 def record(spec, snap, recs):
-    return {'name': spec['name'], **({'order': spec['order']} if spec.get('order') is not None else {}), **({'plain_rom': spec['plain_rom']} if spec.get('plain_rom') else {}),
+    return {'name': spec['name'], **({'order': spec['order']} if spec.get('order') is not None else {}),
             'game': spec['game'], 'doc': spec['doc'], 'engine': spec['engine'], 'reference': spec['name'],
             'inputs': {'snapshot': snap, 'recordings': recs},
             'modules': [spec['engine']], 'own_modules': [spec['engine']],
