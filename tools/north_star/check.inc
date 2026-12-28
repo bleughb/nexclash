@@ -216,7 +216,7 @@ static void compare_memory(void) {
     memcpy(m, ram + 5 * 16384, 16384);
     memcpy(m + 16384, ram + 2 * 16384, 16384);
     memcpy(m + 32768, ram, 16384);
-    static const int sites[] = {0xfb23, 0xfb2a, 0xfc4d, 0xa642, 0xc589, 0xc06c, 0xc080, 0xc32c};
+    static const int sites[] = {0xfb23, 0xfb2a, 0xfc4d, 0xa642, 0xc589, 0xc06c, 0xc080, 0xc32c, 0xc93f, 0xc286};
     for (unsigned j = 0; j < sizeof sites / sizeof *sites; j++)
         memset(m + sites[j] - 0x4000, 0, 3);
     unsigned long live = crc32(0, m, 0xff00 - 0x4000);
