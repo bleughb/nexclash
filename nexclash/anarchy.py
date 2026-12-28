@@ -38,8 +38,8 @@ UPRIGHT = {_AT + d for _k, up, _l in PICTURES for d in up} | {_AT + 0x480}      
 NUMBER = {a: i for i, (a, _k, _h) in enumerate(PICS)}
 SIDE, ROOM, BOX, ROW = 16, 18, 32, 1 << 8     # a picture, with a dot of room round it, its four sprites; bytes a picture takes
 # one fixed colour a kind (the computer's 0-15): the original draws everybody in the floor's ink, so none has a colour of his own
-COLOURS_OF = {'player': 7, 'spinner': 13, 'hunter': 11, 'box': 12, 'shot': 14}
-COLOUR_NAMES = {7: 'dark white', 13: 'bright cyan', 11: 'bright magenta', 12: 'bright green', 14: 'bright yellow'}
+COLOURS_OF = {'player': 7, 'spinner': 13, 'hunter': 4, 'box': 12, 'shot': 14}
+COLOUR_NAMES = {7: 'dark white', 13: 'bright cyan', 4: 'dark green', 12: 'bright green', 14: 'bright yellow'}
 ROLES = (1, 2, 3)                               # body, inside, outline: entries of a kind's palette row; 4-15 are free for painting
 
 

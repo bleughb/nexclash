@@ -38,7 +38,7 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 - Default 1: met: nobody is drawn into cells.
 - Default 2: met: floor, blocks, bursts, panel, curtain stay on the ULA.
 - Default 3: met: the records' order.
-- Default 4: met: one fixed colour a kind: tank dark white, spinner bright cyan, hunter bright magenta, box bright green, shot bright yellow.
+- Default 4: met: one fixed colour a kind: tank dark white, spinner bright cyan, hunter dark green (was bright magenta: lost between the magenta walls; round 5,434 hunters of the recording 0.2 % of the dots are green, 9 % magenta, 17 % red), box bright green, shot bright yellow.
 - Default 5: met: see Hide.
 - Player colour: dark white: the tank has no colour of its own (it takes the floor's yellow on red, white on black, by the cell)
 - Figure colours: by type: a palette row by the picture's kind, but record 0 is always the player's: with two ways held at once (+9 is 3 or 12) the game reads past his list and draws him with a hunter's picture (0xBFD0), which made him flash magenta before 2026-12-28. The hunter is a tank of nearly his shape, in his own colour
