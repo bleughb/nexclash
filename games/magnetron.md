@@ -122,6 +122,7 @@ Behind every window all memory but the window's buffer, its place on the screen 
 - 2026-12-28 R kept by every hook (the game's random numbers): 23 broken builds caught, short replay and frames 31,500-33,000 identical; see Pacing measurement (real files not measured; a maintainer's decision is needed for the check).
 - 2026-12-28 colours: droids bright magenta (were yellow), shots and bursts bright yellow (were white), left body bright cyan (was cyan); data only.
 
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+
 ## Lesson use
 - [none: no shared lesson decided anything here; the design came with its own proofs]
-- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
