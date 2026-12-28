@@ -43,7 +43,8 @@ def quick_run(mem, R, start, stop):
     s = CSimulator(bytearray(mem))
     for i in range(len(R)):
         s.registers[i] = R[i]
-    s.run(start, stop)
+    if start != stop:                                       # there already: no run round to the next time
+        s.run(start, stop)
     return s.memory, list(s.registers)
 
 
@@ -569,6 +570,7 @@ class Scene:
             chk.nodots = False
             return
         stops = [(BODY_AT, None)] + ([(PAINT, TARGET[PAINT])] if lines >= 3 else []) + [(SHOWN, TARGET[SHOWN])]
+        # (the screen-copy hook keeps only registers and speed: it is compared over the recording, not here)
         m2, r2 = quick_run(ram_ret, R, DRAW, BODY_AT)
         at = BODY_AT
         for pc, end in stops[1:]:

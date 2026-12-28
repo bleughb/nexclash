@@ -73,6 +73,13 @@ t_coll: ENTER
         call h_cout
         LEAVE
         ret
+; the draw's copy to the screen at 28 MHz
+t_copy: ENTER
+        call h_fin
+        call SITE_LOCAL_COPY
+        call h_fout
+        LEAVE
+        ret
 t_knight: ENTER
         call h_knight
         LEAVE
@@ -145,6 +152,23 @@ isr:    push af
         HLIB_R_OUT
         ret
         ENDM
+
+; the game's own paint, collision read and screen copy run at 28 MHz (they pay for the hooks' time): the speed the
+; game had is kept, left at 28 on the way out of the first hook and given back by the second
+h_fin:  HOOK
+        call fast
+        UNHOOK D_PIN
+h_fout: HOOK
+        call slow
+        UNHOOK D_POUT
+fast:   ld a,(v_speed)
+        ld (v_orig),a
+        ld a,3
+        ld (v_speed),a                          ; not-address: 28 MHz
+        ret
+slow:   ld a,(v_orig)
+        ld (v_speed),a
+        ret
 
 ; ---- the draw's entry: what is drawn now ---------------------------------------------------------------
 h_draw: HOOK
@@ -339,7 +363,8 @@ h_pin:  HOOK
         call copy_in
 !neg_paint: ld hl,WB
         ld (SITE_LOCAL_PAINT_OPERAND),hl
-pin_x:  UNHOOK D_PIN
+pin_x:  call fast
+        UNHOOK D_PIN
 pin_scr: call forget                            ; what it writes now is on the screen: the copy holds it no more
         jr pin_x
 h_pout: HOOK
@@ -352,7 +377,8 @@ h_pout: HOOK
         ld ix,8                                 ; not-address: above IY and IX stand HL, DE, BC, AF
         add ix,sp
         set 6,(ix-3)                            ; not-address: HL's high byte: the screen's address, as the original's paint leaves it
-pout_x: UNHOOK D_POUT
+pout_x: call slow
+        UNHOOK D_POUT
 
 ; the rectangle's cells below 0x40 (those the paint writes) out of the copy
 forget: ld hl,(v_at)
@@ -500,26 +526,79 @@ keep:   ld hl,(v_at)
 
 ; ---- the collision read: from the copy, with the paint in it ---------------------------------------------
 h_cin:  HOOK
-        ld hl,ATTR
-        ld de,WB
-        ld bc,768                               ; not-address: cells
+        ; only the cells the read can reach: from the figure's first cell, its rows and columns and one more of each
+        ld a,(SITE_LOCAL_VAR_ROWS)
+        add a,2
+        cp 25                                   ; not-address: cell rows and one
+        jr c,.rows
+        ld a,24                                 ; not-address: cell rows
+.rows:  ld b,a                                  ; B = rows
+        ld a,(SITE_LOCAL_VAR_COLS)
+        add a,2
+        cp 33                                   ; not-address: cell columns and one
+        jr c,.cols
+        ld a,32                                 ; not-address: cell columns
+.cols:  ld c,a                                  ; C = columns
+        ld a,(SITE_LOCAL_VAR_Y)
+        and 0xF8
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld a,(SITE_LOCAL_VAR_X)
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        ld e,a
+        ld d,0
+        add hl,de                               ; HL = the first cell
+.r:     push bc
+        push hl
+        ld a,h
+        cp 3
+        jr nc,.x
+        ld de,ATTR
+        add hl,de
+        ld d,h
+        ld e,l
+        ld a,d
+        sub high (ATTR-WB)
+        ld d,a                                  ; DE = the copy's cell
+        push bc
+        ld b,0
         ldir
-        ld hl,OV
-        ld de,WB
-        ld bc,3                                 ; not-address: three times 256
-.l:     ld a,(hl)
+        pop bc
+        pop hl
+        push hl                                 ; the row's first cell again: the paint over the copy
+        ld a,h
+        add a,high WB
+        ld d,a
+        ld e,l
+        ld a,l
+        push de
+        ld de,OV
+        add hl,de
+        pop de
+        ld b,c
+.o:     ld a,(hl)
         cp 0xFF
         jr z,.n
 !neg_coll: ld (de),a
 .n:     inc hl
         inc de
-        djnz .l
-        dec c
-        jr nz,.l
+        djnz .o
+.x:     pop hl
+        ld de,32
+        add hl,de
+        pop bc
+        djnz .r
         ld hl,WB
         ld (SITE_LOCAL_COLLIDE_OPERAND),hl
+        call fast
         UNHOOK D_CIN
 h_cout: HOOK
+        call slow
         ld hl,ATTR
         ld (SITE_LOCAL_COLLIDE_OPERAND),hl
         push ix
@@ -1160,6 +1239,7 @@ attrs:  ld a,(v_slot)
 v_sp:   dw 0
 v_r:    ds 4
 v_speed: db 0
+v_orig: db 0
 v_title: db 1                                   ; the start file stands on the title page
 v_slot: db NOSLOT
 v_kind: db 0

@@ -40,6 +40,13 @@
    "note": "CALL of the knight's collision read of the colour cells. Patched: to t_coll: it reads the copy, with the paint"
   },
   {
+   "name": "local.copy.call",
+   "addr": "0xB7F6",
+   "bytes": "cdffb7",
+   "mask": "ffffff",
+   "note": "CALL of the draw's own copy of the composed box to the screen. Patched: to t_copy, the same call at 28 MHz: it pays for the hooks' time"
+  },
+  {
    "name": "local.panel.call1",
    "addr": "0xCC83",
    "bytes": "cdd9bc",
@@ -114,6 +121,13 @@
    "bytes": "f3fd216c5b",
    "mask": "ffffffffff",
    "note": "the collision read; not patched"
+  },
+  {
+   "name": "local.copy",
+   "addr": "0xB7FF",
+   "bytes": "fd7e01",
+   "mask": "ffffff",
+   "note": "the draw's copy of the composed box to the screen"
   },
   {
    "name": "local.collide.base",
@@ -285,6 +299,18 @@
    "kind": "value",
    "value": "0x5BCE",
    "note": "its cells a row; live data, nothing compared"
+  },
+  {
+   "name": "local.var.rows",
+   "kind": "value",
+   "value": "0xC402",
+   "note": "rows of cells the collision read walks; live data, nothing compared"
+  },
+  {
+   "name": "local.var.cols",
+   "kind": "value",
+   "value": "0xC404",
+   "note": "its columns; live data, nothing compared"
   }
  ]
 }

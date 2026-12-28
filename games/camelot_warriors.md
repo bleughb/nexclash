@@ -30,6 +30,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
   copy) the figure's pictures go by DMA into the hidden one of two pattern groups of its slot and the sprites are set. The paint (0xB6FD) runs
   on a copy of the cells (operand 0xB639), so the screen keeps the room's colours; the collision read (0xD97F, 0xBD4C, operand 0xBD89) takes that
   copy with the paint in it: the same answers as the original, in every room, and no coloured square is ever on screen.
+  The game's own paint, collision read and its copy to the screen (0xB7F6 -> 0xB7FF) run at 28 MHz, pace 1.00; the copy is narrowed to the cells the read reaches (0xC402 rows, 0xC404 columns).
   The knight's restore (0xD861) clears the copy under him; the room load (0xC9F5, 0xD268, 0xE6E5), the panel (0xCC83, 0xCC9B) and the title
   page (0xC686) take every sprite off. Title page: no sprite, the game's own figures and paint.
 - Slots: knight 0, creatures 2, 0, 1 -> 1, 2, 3 (the game's drawing order, later in front); 16 sprites and 2 x 16 patterns a slot (128 patterns).
@@ -63,7 +64,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - Interrupts: the draw runs with interrupts off; elsewhere an interrupt inside a hook runs the ROM's routine from the hooks' page and R gets its fetches (hlib_r_isr).
 
 ## Results
-@RESULTS@
+Checked over the first 20,000 frames of the recording (not the whole recording): every pass of the patched places compared dot for dot and registers with R exactly; 26 of 26 planted faults caught; all 269 pictures at the corners and cut lines. Speed 1.00 of the original over the start room (121 game updates, JNext); the game's own paint, collision read and copy to the screen run at 28 MHz to pay for the hooks. The speed test cannot gather its 1000 frames: the knight dies within seconds with fixed keys.
 
 ## Hardware checklist
 - Boot the sprite build, SPACE on the title page: the title's creatures look as in the original, play starts.
@@ -74,6 +75,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 
 ## Lessons
 - [local: ready-made pictures with two pattern groups a slot] worked: ready-made pictures for both of the game's picture tables whole (269) with a slot of two pattern groups per figure and a DMA upload on a picture change; applies where few figures are drawn one at a time.
+- [local: at the speed test; cost 4 runs; hooks cost 1.2 ms an update] worked: running the figure paint, collision read and screen copy of the game at 28 MHz from their call sites brought pace from 0.88 to 1.00.
 - [local: the paint and the collision read share a copy of the cells] worked: a game that reads the cells its figure paint writes can have both redirected (two operands): the decisions stay exact and no painted cell is ever on screen; simpler than keeping the paint in some rooms.
 - [local: at the unit cases; cost 2 runs; the game's buffer holds 7 bytes a line and 48 lines] failed: a made-up draw of a picture larger than that hangs the game's own compose; such pictures are tried by the hooks alone.
 
@@ -94,3 +96,4 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 ## Stage log
 - 2026-12-29 design and independent check (six repairs named).
 - 2026-12-29 engine built: all six repairs, checker and planted faults, emulator looks.
+- 2026-12-29 speed: copy of the cells read narrowed to the rectangle; paint, collision read and draw copy at 28 MHz; dragon without outline.

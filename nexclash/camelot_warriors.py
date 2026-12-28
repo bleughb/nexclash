@@ -41,6 +41,7 @@ PAL_KNIGHT, PAL_FROG, PAL_PARTS = 0, 1, 8       # creatures: PAL_PARTS + colour 
 
 DRAW, PAINT, SHOWN, KNIGHT = S('local.draw.entry'), S('local.paint.call'), S('local.shown'), S('local.knight.restore')
 COLL = S('local.coll.call')
+COPY = S('local.copy.call')
 PANELS = (S('local.panel.call1'), S('local.panel.call2'))
 ROOMS = tuple(S('local.room.call%d' % i) for i in (1, 2, 3))
 TITLE = S('local.title.call')
@@ -48,12 +49,13 @@ TAIL = S('local.tail')          # 128 bytes the game neither reads nor writes ov
 # (site, stub, target the original goes to, name)
 HOOKS = ((DRAW, 't_draw', S('local.draw.body'), 'draws'), (PAINT, 't_paint', PAINT + 3, 'paints'), (SHOWN, 't_show', SHOWN + 4, 'shows'),
          (KNIGHT, 't_knight', S('local.restore'), 'knight restores'), (COLL, 't_coll', COLL + 3, 'collision reads'),
+         (COPY, 't_copy', COPY + 3, 'screen copies'),
          (PANELS[0], 't_panel', S('local.panel'), 'panels'), (PANELS[1], 't_panel', S('local.panel'), 'panels'),
          *((a, 't_room', S('local.room.load'), 'room loads') for a in ROOMS), (TITLE, 't_title', S('local.title'), 'title pages'))
 NAMES = {a: n for a, _e, _t, n in HOOKS}
 CMP = hooklib.CMP_R             # all but T, MEMPTR; R too
 SITE_NAMES = dict(zip((a for a, _e, _t, _n in HOOKS), (
-    'local.draw.entry', 'local.paint.call', 'local.shown', 'local.knight.restore', 'local.coll.call', 'local.panel.call1', 'local.panel.call2',
+    'local.draw.entry', 'local.paint.call', 'local.shown', 'local.knight.restore', 'local.coll.call', 'local.copy.call', 'local.panel.call1', 'local.panel.call2',
     'local.room.call1', 'local.room.call2', 'local.room.call3', 'local.title.call')))
 
 
