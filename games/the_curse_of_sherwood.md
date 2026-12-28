@@ -58,8 +58,12 @@ Stage: B2 build made, unit cases and planted faults pass in the simulator; whole
 - New feature: Figures keep their own colours over the scenery
 - New feature: Outline round each figure, can be switched off
 - Joystick: the game's own Kempston choice in its menu (key 2)
-- Pace start: 20-40:0
-- Pace keys: O, P, Q, A, SPACE
+- Pace start: 97-117:0
+- Pace keys: O, P
+- Look moment 1: the monk stands in front of the fence: white and solid in the build, half yellow in the original; no hole, no square.
+- Look moment 2: the same place: fence, bushes and gravestone as in the original.
+- Look moment 3: the same: the panel, score and weapon as in the original.
+- Look moment 4: the same: nothing left behind.
 - Pace pass: 0xFD17
 - Pace: the plots' time is paid back behind the copy (26 T a turn), less the hooks' own; simulator, whole recording: see the stage log.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
