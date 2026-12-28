@@ -1,0 +1,41 @@
+{
+ "game": "technician_ted",
+ "stages": [],
+ "stops": [
+  {
+   "n": 4,
+   "stage": "B2",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "the Patch plan needs a `Chosen:` line"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "Blitter line: notes have no `Blitter evaluation:` line with measured n"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "Default N is not met"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "divergence: hook side effect at pass N, frame N"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "reach, simulator, original"
+  }
+ ]
+}
