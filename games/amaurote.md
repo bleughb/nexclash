@@ -3,7 +3,7 @@
 Techniques: `patch.clean-scenery`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified as a sample; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 128K; the recording's own start state, bank 0 at 0xC000, IM 2, interrupts on. Start-up tail 0xBF1E (dead bytes) in both files: the converter's own choice for the plain one, 0x8B53, is game code (it stopped at the start in JNext); 0x5B00-0x5BFF kept.
@@ -114,3 +114,4 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 - 2026-12-28 whole recording with these builds passed (586,944 frames, 188,386 screens, 14 of 14 planted faults), 0.9994 of the original's speed in JNext (worst third 0.9985); looppace: cannot say (no wait with hook work).
 - 2026-12-29 pace and burst looked at again: no code change; Pace state named.
 - 2026-12-29 stretches of the recording that start in the middle of the game: a fault of the check, not of the build. A start state can have another bank than 0 at 0xC000, or the interrupt's return address inside a picture or the frame (the handler puts the two bytes back); the check now makes its pictures and frame from the snapshot the build is made from, and judges each recording by its own checks. The builds are unchanged.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
