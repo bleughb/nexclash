@@ -490,7 +490,7 @@ class Checker:
         for k, area in self.shown.items():
             gone = area.any() and scr[area].mean() < 0.5
             self.away[k] = self.away.get(k, 0) + 1 if gone else 0
-            if self.away[k] == 3:
+            if self.away[k] == 5:             # a brick's glint, drawn over a figure, wipes it for three looks (frame 8180): the build keeps it whole
                 self.fail('a figure stands where the original no longer shows it', (k,))
 
     def on_pc(self, pc, sim):

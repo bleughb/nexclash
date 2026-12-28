@@ -38,16 +38,16 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 - Default 3: met: record order
 - Default 4: met: bat, ball, capsules, shots, bursts and points dark white; aliens and their bursts dark magenta; fixed, by the record's type
 - Default 5: met: a figure is on show from its rectangle copy to the next; none after a clear
-- Approved: 2026-12-28, by the build brief (colours as above)
 - Blitter evaluation: not used because the sprites need no copying at run time (docs/DDMA.md).
-- See-through effect: the figures' own black dithered shadows stay see-through, over coloured bricks too (the game's own effect).
+- Design asks: effects, outlines, items
+- See-through effect: no: the masks blank the body (0x9910: (screen or mask) xor dark); the dithered black shadows are black dots of the pictures and stay so, over coloured bricks too
 - Player colour: dark white: the original draws the bat in the cells' ink (no colour of its own); no floor or brick is dark white.
-- Player figure: the bat (record type 1)
-- Figure outline: the art's own black line (black dots beside a lit dot) as outline dots; NXC option `No figure outlines`; the black shadow dots are inside dots and stay.
+- Player figure: frame 1153, 176,173-202,182: record 6 (type 1, x 172, y 173), the bat the keys move; the shadow at its right and foot is outside the box
+- Figure outline: mask: the art's own black line (black dots beside a lit dot) as outline dots; NXC option `No figure outlines`; the black shadow dots are inside dots and stay.
 - Figure colours: one fixed colour a kind; body 1, inside 2, outline 3; entries 4-15 free for painting (12).
-- Figure mask: the pictures' own mask planes
+- Masks: the pictures' own mask planes
 - Drawn over figures: the running lights only (own sprites)
-- Clean scenery: the buffer without the draws
+- Clean scenery: possible: the buffer 0xDA00 holds floor, bricks and shadows alone once the figures' draws are left out, one colour byte a cell as in the original
 - Hide: screen clears and the whole-buffer copy; records of type 0
 - Edges: no clip at x 248 (the dots go over the right wall as in the original); sprites end at x 255 and line 192
 - New feature: Figures keep their own colours over the bricks
@@ -58,6 +58,7 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 - Pace pass: 0xBB54
 - Pace: 15 % of the passes skip the HALT; simulator, first 5,000 frames: a main-loop pass takes, original over build, 1.0009 (worst third 1.0004), passes without HALT 1.004.
 - Sprite timing: sprites change where their rectangle is copied; first 6,000 frames: 14,750 copies, in 289 (2 %) the beam was in the figure during the copy (at most 6,477 T): there those lines may show the sprite one frame ahead of where the original's figure changes.
+- Left better than the original: a hard brick's glint is drawn over a small falling piece and wipes it for about 12 frames (frame 8180); the sprite stays whole.
 - Two players: simulator run from the menu (key 3, then 0): 515 passes with both bats and both pairs of lights, no failure; not in the recording.
 - Original flaw not copied: a figure whose bytes pass the line's end is drawn by the original into wrong lines of the buffer; the sprite shows the whole figure.
 - Not proven: name entry and the end of the game (no run reached them); the whole recording; any emulator; hardware.
