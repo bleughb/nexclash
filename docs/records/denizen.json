@@ -1,0 +1,110 @@
+{
+ "name": "denizen",
+ "game": "Denizen (128K)",
+ "doc": "denizen.md",
+ "engine": "denizen",
+ "reference": "denizen",
+ "inputs": {
+  "snapshot": {
+   "name": "denizen.z80",
+   "md5": "4850c04d88e90aab2b4ce9228f26402d",
+   "path": "denizen/denizen.z80",
+   "note": "the file to process: a 128K snapshot waiting in BASIC, all loading done"
+  },
+  "recordings": [
+   {
+    "name": "denizen.rzx",
+    "md5": "d4ed0f2ddbf1bb07e42f69ea5a4e37de",
+    "path": "denizen/denizen.rzx",
+    "role": "verify: a machine's play, 6,000 frames, level 1",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "denizen"
+ ],
+ "own_modules": [
+  "denizen"
+ ],
+ "data": [
+  "asm/denizen_hooks.asm",
+  "docs/profiles/denizen.json",
+  "docs/sites/denizen.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "denizen.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 3,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R; A and F after the left-out draws apart); at every show the sprites over the room's tiles against the original's buffer; unit cases for all 60 entries at the edges and all 64 rooms of three levels; 20 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "denizen.nex",
+   "md5": "e53771cd0095f023ebd5500e6e92b549"
+  },
+  "sprites": {
+   "file": "denizen_sprites.nex",
+   "md5": "0172b581dae59e408452335e9d1df471"
+  },
+  "nooutline": {
+   "file": "denizen_nooutline.nex",
+   "md5": "5ee21031ca3bcb3f4c9a4860c3ab64c2"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Denizen (128K)",
+  "engine_col": "denizen (denizen.md)",
+  "build": "denizen_sprites.nex (the figures as ready-made sprites over the bare rooms; option: no outlines)",
+  "software": "Built 2026-12-29; checks in the simulator, pictures on JNext and OverSpec.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:denizen"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/denizen.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the whole recording",
+   "result": "the left-out draws' time is given back: 0.9991 of the original"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/denizen.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "both plotters, the copy, the colour paint, the clears",
+   "result": "nothing reads the figures back"
+  },
+  "decision": "the draws are left out, the figures are ready-made pictures",
+  "next_experiment": "hardware: walk rooms, shoot, lose a life"
+ },
+ "plain_rom": "128",
+ "built_from": {
+  "sources": "d419188b377351b6",
+  "outputs": {
+   "sprites": "0172b581dae59e408452335e9d1df471",
+   "nooutline": "5ee21031ca3bcb3f4c9a4860c3ab64c2"
+  }
+ }
+}
