@@ -5,7 +5,7 @@ Exceptions: PLAYBOOK 6; supplied R needs natural play.
 ## Files
 nexclash/<engine>.py, asm/<engine>_hooks.asm, docs/profiles/<record>.json (hook hex + symbols, from
 `tools/asm2profile.py <engine>`), docs/sites/<engine>.json (new engines: `"register": true`, no row or detector), games/<game>.md,
-docs/records/<record>.json. No table possible: engines.py row + detectors.py, maintainer-merged.
+docs/records/<record>.json. No table: engines.py row + detectors.py, maintainer-merged.
 ## Module names
 REQUIRED (doccheck):
 | Name | Contract |
@@ -59,14 +59,14 @@ nexclash/tapeset.py `load`, blocks by content; record `inputs.tapes`.
 - Stack bytes below the END SP are dead: never compared.
 - Lines given back by a fixed cut: less the hook's own entry lines.
 
-## Hook library (new engines)
+## Hook library (new engines; old ones keep theirs)
 asm/lib/hlib_*.asm + nexclash/hooklib.py: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
 (interrupts on: HLIB_R_ISR), HLIB_IFF_DI/_EI; pace: hlib_pace_wait, seconds: hlib_long_wait; sprites: write NextReg 0x4B, hlib_commit. unit_tests: `hooklib.every_site` (`windows=`), `hide_cases`. Record: `hooklib.FILES` in `shared_data`.
 ENGINE_TEMPLATES.
 
 ## Verify loop
 At each site run original and patched code from a copy to return (`simpool.machine`),
-compare memory, sprite pixels; keep 5 failures per key. At EVERY hook exit compare `hooklib.CMP_R`; a register left out: the notes
+compare memory, sprite pixels; 5 failures a key. At EVERY hook exit compare `hooklib.CMP_R`; a register left out: the notes
 name the address that overwrites it (tools/deadcheck.py). Count site writes and jumps into
 INTERIORS (1-byte first instruction: count the next bytes against its count, SEQUELS). Z80N: verifiers use `z80n.install(sim, nextreg)`.
 Fail if a hook writes the alternate ROM
