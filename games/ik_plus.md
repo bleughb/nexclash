@@ -27,6 +27,7 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Room table: none: one background.
 - Figure plotters: none: 0x6A1D, 0x6AEC, 0x6B46 and 0xAC7F draw into the buffer 0xF300, which 0x8560 copies to the screen
 - Drawn over figures: 0x9CBC-0x9CFF: the referee and his balloon, opaque, over the fighters; the build cuts their rectangles out of the sprites.
+- Left to the original drawing (stores stay; the sprite leaves these cells out): poses 39/43/47, whose first 7 cells the game fills at run time (0xA3BB), and 40/41/42, whose star cells 0xA4A4 blanks while a fighter's flag is 0. Poses 50-52, 63, 64 and unknown pictures: the original draws the whole figure.
 - Design: hooks at 0x9126 (notes emptied), 0xA5B6 (a fighter noted: pose, table page, column, direction), 0x9AB9 (referee), 0xAC1B and 0xAC50 (a ball's picture byte, then its place and phase; read where the game still holds them), 0xABE7 (shield), 0x6A00 (copy). Only the stores 0x6B2B and 0x6B78 are made NOP, per draw, while the pose has a sprite; they stay for poses 39, 43 and 47 (their first seven cells are filled in play with points and stars: the sprite holds the rest and lies on the screen's figure) and for any pose with no picture (50, 51, 52, 63, 64 and numbers over 69), which is counted. Compose loops, reflections, balls' and shield's bytes, referee and texts all run as before.
 - Copy: the hook waits until the raster is outside lines 150-249 (the interrupt is at 248), then with interrupts off uploads the noted patterns into the half of the pattern memory not on show (28 MHz), runs the game's own copy at 28 MHz, writes the sprite attributes at once behind it, restores the interrupt state and waits out the rest of the original's copy time.
 - Design asks: effects, outlines, colour differs, colour none
@@ -69,23 +70,22 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Pace start: 20-40:0; 200-220:0; 400-420:N; 600-620:0
 - Pace keys: 6
 - Pace pass: 0x81DF
-- Pace: the game has no wait in play: its speed is its drawing time, so the build waits out what its 28 MHz copy saves less what its hooks take.
+- Pace: the game has no wait in play: its speed is its drawing time, so the build waits out what its 28 MHz copy saves less what its hooks take. Measured in JNext, build against plain: a game started by keys 1.0008 (worst third 0.9992, three fighters); three fighters from a state in the recording 0.9989; the ball round (one fighter and balls) 0.9973. The recording never draws two fighters. The copy's time constant (2440 units) is the one JNext gave; the simulator's model alone had 1911, which ran the build about 4 % fast. With 2440 the simulator's model says the opposite (original/build time 0.945 to 0.973 over windows of the recording): the two disagree by about 4 %, and only a board test can settle it.
 - Joystick: the game's own choice at the start (keys, Kempston, one or two players).
-- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: a suit drawn by three table pages] worked: the bytes where two of the game's own pages differ mark the suit exactly.
 - [local: the hooks page at slot 0 with IM 2] worked: byte 0 of the page holds the ROM's 0xF3, the offset the game's JR at 0xFFFF reads.
-- [local: the interrupt state saved twice] failed: a restore with one fetch more when interrupts were on than off shifted R; both ways now fetch the same.
-- [local: the ball's x read from the accumulator] failed: A there is the column; the whole dot x is in the word the game pushed.
+- [local: at the verify of the hooks; cost 2 runs; the interrupt state restored unevenly] failed: a restore with one fetch more when interrupts were on than off shifted R; both ways now fetch the same.
+- [local: at the verify of the ball hook; cost 2 runs; the ball's x read from the accumulator] failed: A there is the column; the whole dot x is in the word the game pushed.
 - [local: a ready-made halo on a shifted blit] worked: the game smears a mask inside one byte only; compare the halo's byte edges apart.
 - [local: a referee redraw that clears lines 0-23] worked: found by the compare: figure heads vanish for one picture in the original.
 
 ## Friction
 - reuse: [local: the frame of the_curse_of_sherwood] records, lists and verify taken over
-- retries: [local: hand-counted R deltas] set from the verifier's differences
+- retries: [local: at the verify; cost 3 runs; R deltas] set from the verifier's differences
 - environment: [none: nothing of the machine or the tools' set-up stood in the way]
-- hand-rolled: [local: a composite of sprites over the build's screen] checked dot for dot against the original's buffer
+- hand-rolled: [local: at the verify; cost not measured; a composite of sprites over the build's screen] checked dot for dot against the original's buffer
 - scratch: [none: no script is needed again]
 
 ## Technique use

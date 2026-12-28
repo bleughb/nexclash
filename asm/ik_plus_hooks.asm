@@ -8,6 +8,7 @@
 ; slot 1. Interrupts are off in every hook (the raster says when: none can fall into the long one), so no interrupt is lost and the
 ; game's interrupt routine never runs while the slots are moved. Byte 0 of the page is the ROM's (the game's IM 2 vector jumps back
 ; through it: JR with the offset read from address 0).
+; R: interrupts off: every hook runs with DI between reading R and setting it (the long one only at a raster that no interrupt reaches)
         DEVICE ZXSPECTRUMNEXT
 PG_HOOK EQU 26                                  ; not-address: 8K page of the hooks, at slot 0
 PG_DESC EQU 27                                  ; not-address: the pictures' lists, at slot 1
@@ -372,7 +373,7 @@ h_pre:  HLIB_R_IN
         ret
 
 ; HL = the raster line
-line:   ld bc,0x243B
+line:   ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1E
         out (c),a
         inc b
@@ -983,7 +984,7 @@ v_t0:   dw 0
 v_extra: dw 0                                   ; time owed beyond the copy's, in 26 T
 v_unknown: dw 0                                 ; draws of a picture the file has not: left to the screen
 v_dropped: dw 0                                 ; sprites past a half's places
-c_copy: dw 1911                                 ; not-address: the game's copy, in 26 T (measured; data)
+c_copy: dw 2440                                 ; not-address: the game's copy, in 26 T (measured; data)
 v_nbox: db 0
 v_blink: db 0                                   ; 1: the lines the game clears are cut from the sprites too (NXC option)
 v_wipe: db 0

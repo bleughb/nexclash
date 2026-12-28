@@ -61,19 +61,19 @@
   },
   "sprites": {
    "file": "ik_plus_sprites.nex",
-   "md5": "aeb4b799a03167c20581e74828f473bb"
+   "md5": "291fb577ded13fec0beeb6deb166cbba"
   },
   "outline": {
    "file": "ik_plus_outline.nex",
-   "md5": "4b0e0d6a7c0458088fb978729f7641c6"
+   "md5": "8795c8ffb9666ba292d6d47af96ee876"
   },
   "suits": {
    "file": "ik_plus_suits.nex",
-   "md5": "40caf0f4a1ffa8dbdd9322c9efde6e49"
+   "md5": "58a370b2287f709c83fd6fbfc985d86f"
   },
   "blink": {
    "file": "ik_plus_blink.nex",
-   "md5": "4c13666f872c304b303a861de00c6116"
+   "md5": "4f0baa84e50c654c8d99d6d5d013fb2e"
   }
  },
  "repro": [],
@@ -108,12 +108,12 @@
   "next_experiment": "hardware: fight, ball round, menu"
  },
  "built_from": {
-  "sources": "714f9e0fa85be30c",
+  "sources": "f2d32fd184851f79",
   "outputs": {
-   "sprites": "aeb4b799a03167c20581e74828f473bb",
-   "outline": "4b0e0d6a7c0458088fb978729f7641c6",
-   "suits": "40caf0f4a1ffa8dbdd9322c9efde6e49",
-   "blink": "4c13666f872c304b303a861de00c6116"
+   "sprites": "291fb577ded13fec0beeb6deb166cbba",
+   "outline": "8795c8ffb9666ba292d6d47af96ee876",
+   "suits": "58a370b2287f709c83fd6fbfc985d86f",
+   "blink": "4f0baa84e50c654c8d99d6d5d013fb2e"
   }
  }
 }

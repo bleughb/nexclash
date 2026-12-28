@@ -62,15 +62,15 @@
   {
    "name": "local.store.plain",
    "addr": "0x6B2B",
-   "bytes": "77dd23",
-   "mask": "ffffff",
+   "bytes": "77dd23012000",
+   "mask": "ffffffffffff",
    "note": "LD (HL),A: a fighter cell byte into the buffer. Made a NOP while the fighter has a sprite"
   },
   {
    "name": "local.store.mirrored",
    "addr": "0x6B78",
-   "bytes": "770120",
-   "mask": "ffffff",
+   "bytes": "7701200009c1",
+   "mask": "ffffffffffff",
    "note": "the same store of the mirrored loop"
   },
   {
