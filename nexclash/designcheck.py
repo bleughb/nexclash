@@ -22,7 +22,7 @@ import traceback
 
 import numpy as np
 
-from . import designfile, designsim as sim, designsteps
+from . import designfile, designsim as sim, designstep_ready, designsteps
 
 QUICK = ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours')     # minutes; one pass over the recording feeds the last four
 SLOW = ('proof', 'faults', 'edges', 'exits', 'rcount', 'changes', 'colour', 'kinds', 'keys')
@@ -188,11 +188,15 @@ def stage(folder, notes, recordings, tell):
         return 'no design/design.json in the runner folder: the design as data, docs/DESIGN_CHECK.md says how to fill it in'
     if not recordings:                                   # nothing to replay: the lists of the design still have to be there
         try:
-            missing = designfile.read(path).missing
+            design = designfile.read(path)
+            missing = design.missing
         except designfile.Bad as e:
             return 'the design cannot be read: %s' % e
         if missing:
             return 'the design is not ready, it lacks: ' + '; '.join(missing)
+        why = designstep_ready.problem(design.data)
+        if why:
+            return 'the design check: ' + why
         return None if answered(notes, 'recording') else 'no recording, so nothing was checked: write `- %s recording: <how you proved it>` in the notes' % NOTE
     key = hashlib.sha256()
     here = os.path.dirname(os.path.abspath(__file__))
@@ -283,7 +287,7 @@ def made_up(folder, frames=40, name='made_up', colours=None):
 def design_of(at):
     """The right design of the made-up program"""
     draw = 0x8200
-    return {'game': 'made-up', 'player': 'runner', 'most_figures': 2,
+    return {'game': 'made-up', 'player': 'runner', 'most_figures': 2, 'ready': True,
             'figures': [{'name': 'runner', 'kind': 'runner', 'picture': '0x9400', 'width': 2, 'lines': 16, 'planes': ['ink', 'mask'], 'colour': 'black'},
                         {'name': 'guard', 'kind': 'guard', 'picture': '0x9440', 'width': 2, 'lines': 16, 'planes': ['ink', 'mask'], 'colour': 'bright white'}],
             'not_pictures': ['0x9480', '0x93C0'], 'draws': [{'at': draw, 'x': 'b * 8', 'y': 'c', 'picture': 'hl', 'place': 'peekw(sp) - 3'}],
@@ -820,6 +824,14 @@ def _waits_check(folder, design):
             ('declared', 'loops', False, dict(loop=loop, loops=good), True, '1 more, all declared'),
             ('another declared', 'loops', False, dict(loop=loop, loops={'0x9000': 'one two three'}), False, '1 loops'),
             ('no reason given', 'loops', False, dict(loop=loop, loops={hex(fade): 'ok'}), False, '1 loops'),
+            ('not answered', 'ready', False, dict(ready=None), False, 'not answered'),
+            ('ready-made', 'ready', False, dict(ready=True), True, 'ready-made pictures'),
+            ('drawn in play, no reason', 'ready', False, dict(ready={'run_time': 'it is easier'}), False, 'under 6 words'),
+            ('drawn in play, its reason', 'ready', False, dict(ready={'run_time': 'the game turns the body by a table of angles, 4,096 pictures'}), True, 'table of angles'),
+            ('made at the level load', 'ready', False, dict(ready={'before_play': 'all pictures of a level, at its load'}), True, 'before play'),
+            ('one kind in play', 'ready', False, dict(ready={'run_time': {'runner': 'its body is put together from cells on screen'}}), True, 'runner: its body'),
+            ('a kind that is none', 'ready', False, dict(ready={'run_time': {'ghost': 'its body is put together from cells on screen'}}), False, 'the kind of no figure'),
+            ('its plant', 'ready', True, dict(ready=True), True, 'CAUGHT'),
             ('its plant', 'loops', True, dict(loop=loop, loops=good), True, 'CAUGHT'),
             ('a write to the ROM', 'rom', False, {}, False, 'WRITES to 0x0000..0x0001'),
             ('a write to the ROM declared', 'rom', False, dict(rom_writes={hex(ldir): 'the hook keeps ROM there'}, rom_ok=[0x38]), True, 'all declared'),

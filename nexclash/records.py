@@ -69,7 +69,8 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   pin             shared behaviour the game keeps ({"altrom_fill": "rom3"}): auto rebuilds it so and skips the ROM
                   path check (it verifies as it was verified)
   rom_paths_known ROM differences the ROM path check lists as KNOWN, not faults: [{image, from, to, why}]
-                  (hex addresses; nextboot.rom_paths known; Knight Tyme's Bridge star map)
+                  (hex addresses; nextboot.rom_paths known; Knight Tyme's Bridge star map; image "rom0": the
+                  128K's ROM 0 run where the build brings none)
   excluded        reason string: plan() never rebuilds or re-verifies this game (--affected, release,
                   --full); `selftest.py --game NAME [--verify]` still runs it explicitly
   canary          1 = tool-chain canary stage 1, 2 = stage 2 (selftest --canary); canary_quick =
@@ -1040,7 +1041,7 @@ LEGEND = ('Notes in brackets say who played the recordings a game was checked ag
           'not a person, which covers less of the game; such games are first-round and may be deferred to a person if '
           'problems appear. "player unconfirmed": not yet recorded who played them. Mark: how well the game was checked, '
           'highest first: gold (a person played it 100%), silver (a whole-recording replay passed), bronze (a brief test by a '
-          'person), beta (passed up to B2, not B3); docs/BULK.md "Check marks". BOARD FAIL: the latest test of the build '
+          'person), beta (briefly machine-played and automatically tested on emulators of the Next, up to B2, not B3); docs/BULK.md "Check marks". BOARD FAIL: the latest test of the build '
           'shown here on that board failed, whatever its mark. Speed: the game updates of this build against the original\'s in the '
           'same time; a build that runs slower is said to, and is no failure.')
 
