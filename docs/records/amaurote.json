@@ -1,0 +1,145 @@
+{
+ "name": "amaurote",
+ "game": "Amaurote (128K)",
+ "doc": "amaurote.md",
+ "engine": "amaurote",
+ "reference": "amaurote",
+ "inputs": {
+  "snapshot": {
+   "name": "amaurote.z80",
+   "md5": "5629dd8c16544c36000e3d3e515d1551",
+   "path": "amaurote/amaurote.z80",
+   "note": "the recording's own start state"
+  },
+  "recordings": [
+   {
+    "name": "amaurote.rzx",
+    "md5": "6ba026963554602b3247b474cd813f01",
+    "path": "amaurote/amaurote.rzx",
+    "role": "verify: one play through the city (586,932 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "amaurote"
+ ],
+ "own_modules": [
+  "amaurote"
+ ],
+ "data": [
+  "asm/amaurote_hooks.asm",
+  "docs/profiles/amaurote.json",
+  "docs/sites/amaurote.json",
+  "docs/profiles/amaurote_colours.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "amaurote.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: registers, R and memory at every patched place, the sprite layer against a model proved on the original's own screen, unit cases, 14 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "amaurote.nex",
+   "md5": "36a23796d8e81655064b36b3bf9dcb82"
+  },
+  "sprites": {
+   "file": "amaurote_sprites.nex",
+   "md5": "6d73d6feb40de4b53f295e063da81931"
+  },
+  "nooutline": {
+   "file": "amaurote_nooutline.nex",
+   "md5": "274fb26726a2106bc58b028df8546866"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Amaurote (128K)",
+  "engine_col": "amaurote (amaurote.md)",
+  "build": "amaurote_sprites.nex (figures and sparks as sprites over the bare city)",
+  "software": "Verified against the whole recording in the simulator.",
+  "hardware": "Not tested.",
+  "next": "The emulator runs, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:amaurote"
+ ],
+ "techniques": [
+  {
+   "application": "amaurote.city",
+   "id": "patch.clean-scenery",
+   "revision": 1,
+   "target": "the plotter's stores say NOP",
+   "phases": []
+  },
+  {
+   "application": "amaurote.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "time won is waited out at each pass",
+   "phases": []
+  },
+  {
+   "application": "amaurote.random",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "R as the replaced code leaves it",
+   "phases": []
+  },
+  {
+   "application": "amaurote.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the caller's speed latched and put back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/amaurote.md#stage-log"
+   ],
+   "coverage": "the recording to frame 111,000, every patched place",
+   "result": "time in the patched places 0.9987 of the original's; the pictures are made in time won in the two drawing loops"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/amaurote.md#stage-log"
+   ],
+   "coverage": "every store of the plotter and every reader of the buffer",
+   "result": "the plotter still keeps and restores the scenery behind each figure; only its drawing stores are gone, and nothing reads them back"
+  },
+  "decision": "hardware sprites over the clean scenery of the game's own buffer",
+  "next_experiment": "the whole recording, then two emulators"
+ },
+ "built_from": {
+  "sources": "4c9c426886a8e0f1",
+  "outputs": {
+   "sprites": "6d73d6feb40de4b53f295e063da81931",
+   "nooutline": "274fb26726a2106bc58b028df8546866"
+  }
+ },
+ "results": [
+  {
+   "application": "amaurote.city",
+   "check": "the sprite layer against the model at every pass",
+   "scope": "the first 9,000 frames",
+   "evidence": "games/amaurote.md#stage-log",
+   "status": "pass",
+   "build": "6d73d6fe"
+  }
+ ]
+}
