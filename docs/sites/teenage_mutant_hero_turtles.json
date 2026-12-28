@@ -1,0 +1,242 @@
+{
+ "game": "Teenage Mutant Hero Turtles (1990)(Image Works)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.sprite.plain",
+   "addr": "0xBB57",
+   "bytes": "ed738dbb26002929",
+   "mask": "ffffffffffffffff",
+   "note": "the drawing behind the early return of local.plot.plain. Patched: JP to the hook"
+  },
+  {
+   "name": "local.plot.plain",
+   "addr": "0xBB4F",
+   "bytes": "79fe1cd078fe90d0",
+   "mask": "ffffffffffffffff",
+   "note": "figure 24 x 32 plain: L picture, C column, B line. Patched: JP to the hook"
+  },
+  {
+   "name": "local.sprite.mirrored",
+   "addr": "0xBD74",
+   "bytes": "ed738dbb26002929",
+   "mask": "ffffffffffffffff",
+   "note": "the drawing behind the early return of local.plot.mirrored. Patched: JP to the hook"
+  },
+  {
+   "name": "local.plot.mirrored",
+   "addr": "0xBD6C",
+   "bytes": "79fe1cd078fe90d0",
+   "mask": "ffffffffffffffff",
+   "note": "the same, mirrored. Patched: JP to the hook"
+  },
+  {
+   "name": "local.plot.small",
+   "addr": "0x95E1",
+   "bytes": "7d110d50cd93dc21edeecdf1",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the street turtle: L pose, LD DE and CALL, then its two cells turned green. Patched whole: JP to the hook"
+  },
+  {
+   "name": "local.copy.entry",
+   "addr": "0xE16B",
+   "bytes": "ed7383e33140db01",
+   "mask": "ffffffffffffffff",
+   "note": "the view copied to the screen. Patched: JP to the hook"
+  },
+  {
+   "name": "local.pass.entry",
+   "addr": "0x9769",
+   "bytes": "ed73bc973a5d5f31",
+   "mask": "ffffffffffffffff",
+   "note": "a pass begins (the background is built). Patched: JP to the hook"
+  },
+  {
+   "name": "local.clear.window",
+   "addr": "0xDC4E",
+   "bytes": "afd3feed736bdc31",
+   "mask": "ffffffffffffffff",
+   "note": "the play window cleared (level and screen changes). Patched: JP to the hook"
+  },
+  {
+   "name": "local.message.call",
+   "addr": "0xCEEA",
+   "bytes": "cdceaccd0ee4",
+   "mask": "ffffffffffff",
+   "note": "CALL of the print of a one-line message. Patched: CALL to the hook"
+  },
+  {
+   "name": "local.end.call",
+   "addr": "0xCF10",
+   "bytes": "cd08b4cd36b6",
+   "mask": "ffffffffffff",
+   "note": "CALL of the print of the full-window text. Patched: CALL to the hook"
+  },
+  {
+   "name": "local.copy.on",
+   "kind": "value",
+   "value": "0xE16F",
+   "note": "where the copy goes on"
+  },
+  {
+   "name": "local.copy.save",
+   "kind": "value",
+   "value": "0xE383",
+   "note": "the operand the copy keeps SP in"
+  },
+  {
+   "name": "local.pass.on",
+   "kind": "value",
+   "value": "0x976D",
+   "note": "where the background routine goes on"
+  },
+  {
+   "name": "local.pass.save",
+   "kind": "value",
+   "value": "0x97BC",
+   "note": "the operand it keeps SP in"
+  },
+  {
+   "name": "local.clear.on",
+   "kind": "value",
+   "value": "0xDC51",
+   "note": "where the clear goes on"
+  },
+  {
+   "name": "local.message.print",
+   "kind": "value",
+   "value": "0xACCE",
+   "note": "the one-line print"
+  },
+  {
+   "name": "local.end.print",
+   "kind": "value",
+   "value": "0xB408",
+   "note": "the full-window print"
+  },
+  {
+   "name": "local.var.level",
+   "kind": "value",
+   "value": "0xED62",
+   "note": "the level"
+  },
+  {
+   "name": "local.var.turtle",
+   "kind": "value",
+   "value": "0xED5C",
+   "note": "the chosen turtle 0-3"
+  },
+  {
+   "name": "local.table.pictures",
+   "kind": "value",
+   "value": "0x6078",
+   "note": "64 entries of 4 bytes: the colour block, the picture"
+  },
+  {
+   "name": "local.pics.small",
+   "kind": "value",
+   "value": "0xB500",
+   "note": "the street turtle: 16 bytes a pose"
+  },
+  {
+   "name": "local.turtle.colours",
+   "kind": "value",
+   "value": "0x9149",
+   "note": "two bytes a turtle, written into the colour blocks"
+  },
+  {
+   "name": "local.buffer.pixels",
+   "kind": "value",
+   "value": "0xF000",
+   "note": "the view buffer, 32 a row, 120 lines"
+  },
+  {
+   "name": "local.buffer.colours",
+   "kind": "value",
+   "value": "0xEE00",
+   "note": "its colour cells, 32 x 15"
+  },
+  {
+   "name": "local.halo.table",
+   "kind": "value",
+   "value": "0xB300",
+   "note": "the original drawers mask round a picture byte"
+  },
+  {
+   "name": "local.copy.done",
+   "kind": "value",
+   "value": "0xE385",
+   "note": "the copy returns"
+  },
+  {
+   "name": "local.draw.done",
+   "kind": "value",
+   "value": "0xBB8C",
+   "note": "both plotters leave here"
+  },
+  {
+   "name": "local.pass.shown",
+   "kind": "value",
+   "value": "0x9364",
+   "note": "the call of the copy in the main loop"
+  },
+  {
+   "name": "local.loop.start",
+   "kind": "value",
+   "value": "0x923C",
+   "note": "the loop"
+  },
+  {
+   "name": "local.colours.turtle",
+   "addr": "0x910C",
+   "bytes": "3a5ced875f160021",
+   "mask": "ffffffffffffffff",
+   "note": "writes the chosen turtle's colours into its blocks"
+  },
+  {
+   "name": "local.colours.level",
+   "addr": "0xBFBC",
+   "bytes": "0e393a62edfe0d20",
+   "mask": "ffffffffffffffff",
+   "note": "writes the walkers' cells by level"
+  },
+  {
+   "name": "local.table.rows",
+   "kind": "value",
+   "value": "0xD900",
+   "note": "a word a line: the colour cells' row addresses the big drawers pop"
+  },
+  {
+   "name": "local.table.lines",
+   "kind": "value",
+   "value": "0xD700",
+   "note": "a word a line: the pixel rows the drawers write"
+  },
+  {
+   "name": "local.table.dump",
+   "kind": "value",
+   "value": "0x5B20",
+   "note": "where the drawers write for lines off the window"
+  },
+  {
+   "name": "local.draw.save",
+   "kind": "value",
+   "value": "0xBB8D",
+   "note": "the operand the big drawers keep SP in"
+  },
+  {
+   "name": "local.small.place",
+   "kind": "value",
+   "value": "0x500D",
+   "note": "the street turtle's column and line, the original's DE"
+  },
+  {
+   "name": "local.small.rest",
+   "kind": "value",
+   "value": "0x95E5",
+   "note": "the street turtle behind the patched place"
+  }
+ ]
+}

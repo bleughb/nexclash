@@ -297,7 +297,7 @@ What v2 adds:
   of at least 258 lines: nextbench frame_sync, Rainbow rsafe), so the stub must reset $64 (C2 #26),
   and the F3 key (50 / 60 Hz) changes the frame length under a running game.
 - Tilemap attribute byte (2-byte entries): bits 7:4 palette offset (used), bit 3 X mirror, bit 2 Y
-  mirror, bit 1 rotate 90 clockwise (with the mirrors: 0/90/180/270), bit 0 ULA over the tile.
+  mirror, bit 1 rotate 90 clockwise (with the mirrors: 0/90/180/270; rotate inverts the X mirror), bit 0 ULA over the tile.
   A tile that is another's mirror or rotation needs NO definition of its own: dedupe tile
   definitions by orientation before running out of the shared budget (Rainbow: 176). Tilemap
   scroll is per pixel ($2F/$30 X 0-319, $31 Y 0-255, wraps; a published Next guide, SimpleTileMap):

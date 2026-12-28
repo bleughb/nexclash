@@ -18,6 +18,7 @@ A recording's replay never comes here: it holds the values its machine read. The
 128K timing; in +3 timing port 0xFF is 0xFF. Not measured: 60 Hz, other boards. A build's model here has 48K timing, a 128K game's too.
 Its ULA waits (pacerun.run) are measured too, by the same test: the 48K's pattern, but the first at 14336 T (128K timing 14362), 3 T before
 the first byte. A wait loop on the bus depends on how the two lie to each other: neither is ever moved alone."""
+from . import bank128
 
 # T from the interrupt to the first fetched byte
 FIRST = {'48K': 14336, '128K': 14360, 'Next': 14339}
@@ -83,7 +84,7 @@ def next_read(regs, port, mem, st, t):
     pages = st.get('pages')
     if pages is None:
         return None
-    page = pages.get(14 if st.get('p7ffd', 0) & 8 or st['nr'].get(0x69, 0) & 0x40 else 10)
+    page = pages.get(14 if bank128.next_shadow(st) else 10)
     if page is None:
         return None
     return value((t + sample(lambda a: mem[a], regs[PC])) % FRAME['Next'], page.__getitem__, 'Next')

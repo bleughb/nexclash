@@ -102,14 +102,17 @@ is a JP over whole instructions; the hook replays them.
 | 43474 | LD (43065),A | e_ecoll | 0 | the giant item collected |
 - Memory: hook page (page 26) at slot 0 only in the handler's hooks: state, kind tables, palette, conversion table,
   cache, Enhanced directory, stack at 0x1F00. Store: banks 14-19. No game RAM written. Start-up tail at 0x9644 (the
-  stack space below its low-water mark: untouched or write-first in all three recordings, `scan`); round 2's 0x6200
-  held round 3's level data, read at frame 2,710 (the selftest's ROM-paths check found it): the earlier builds were
-  wrong there.
+  stack space below its low-water mark: `scan`; round 2's 0x6200 held round 3's level data). A dump saved before its
+  set-up ran (stack at 0x61xx: `[a2]`) still needs 0x9644: its tail goes below that stack (`tail_at`).
 - Figures: 22 path A figures, sprites 64 + 2f and 65 + 2f; clip window y 16-191.
 - Patterns: cache of 26 entries (slots 0-25), keyed by copy and mode (Enhanced: by record); a miss fills the oldest
   entry no figure shows. Resident: B 52-79, C 80-94, E 96-127.
 - Speed: handler hooks at 28 MHz (hlib_speed); main-loop hooks at the game's speed. DMA / DDMA: not used (the work is a
   table conversion or a 128 / 256-byte copy, OTIR from the store).
+
+## Edition `[a2]` 1.1 (2026-12-28, record bubble_bobble_edf7fe67)
+1.0 stayed black after the controls menu (plain too): its tail lay on set-up code not yet run, in a span the boot check
+skipped; it now fails a tail not just below the stack. No recording, no replay.
 
 ## Results (2026-11-30)
 Builds: plain 0361edf3, one-colour sprites a0d4e90d (_loading 27884352), Enhanced 10756ff4 (_loading ce436856): the
@@ -200,7 +203,7 @@ hooks at 0x2300 since round 4 (the loader's prints need the ROM at 0x2211); ever
 - bubble_2p_gameover.rzx: OverSpec `overspec GAME --headless --record-rzx OUT --scenario S` (the game on the command
   line); two players from bubble_bobble.z80, seeded play, game over, back to the title.
 - High-score entry: one high score (200,000) and no name entry at game over with 1,180 points; open (a score above it).
-- OverSpec attract clip: ZXDB 722 already has an archive reel (722.rzx from bubble.rzx): not overwritten.
+- OverSpec attract clip: ZXDB 722 has an archive reel: not overwritten.
 
 ## Open
 - Hardware: the test copy on the Next (the fix on and off, a cheat, Continue).
@@ -231,6 +234,7 @@ hooks at 0x2300 since round 4 (the loader's prints need the ROM at 0x2211); ever
 - [local: the model; the painting's identity] The verifier's Next model needs the resident patterns the set-up
   uploads; sheets() converts the painting's identity to the engine's.
 - [local: BRIEFING A2 says auto proves tails; round 2 never ran it] The tail at 0x6200 sat on round 3's level data.
+- [local: one tail address for every dump] failed: live code in an earlier dump; play unrecorded builds past the menu.
 - [local: OverSpec] Its recorder takes the game on the command line; an unknown flag opened a window: documented only.
 - [doc docs/NXC_PATCHES.md §4. Cheats] The archive PAUSE skip left 4 stack bytes a pause: a crash at game over.
 - [doc docs/NXC_PATCHES.md §4. Cheats] Tape banks with the fix off need the plain .nex, so a place for its tail.
@@ -253,21 +257,16 @@ hooks at 0x2300 since round 4 (the loader's prints need the ROM at 0x2211); ever
 - patch.display-atomic-switch: no help (the hooks run where the original draws)
 
 ## Friction
-- reuse: [tool nexclash.rzx] trace / cut / extract for the census, the IFF check, round frames and captures;
-  coloursheet.read / changes / redraw and recolour.run unchanged for the painting
+- reuse: [tool nexclash.rzx] census and captures; coloursheet and recolour.run unchanged for the painting
 - retries: [local: the two-instruction B site; dead registers and interrupts; the resident patterns in the model]
 - environment: [local: the full verify needs 8 workers side by side, about 6 minutes a look for bubble.rzx]
-- hand-rolled: [local: OverSpec pace (reset-robust counter), soak, captures and the recording scenario: scratch scripts]
-- hand-rolled: [local: the loader harness's every-combination run (bb_harness_check.py) and OverSpec runs from the menu]
-- scratch: [none: the scratch scripts stay in the session folder, none belongs in the repo]
+- hand-rolled: [local: OverSpec pace, soak, captures, menu runs and the loader harness's combinations: scratch scripts]
+- scratch: [none: none belongs in the repo]
 
 ## Lesson use
 - [none: two dumps taken off the list]
 
 ## Stage log
-- 2026-11-30, stages 0-1 (analysis and design), about 3 h, ~70 tool calls, 1 owner round (colours: the arcade's).
-- 2026-11-30, stage 2 round 2 (paths A, A', D), about 7 h, ~200 tool calls.
-- 2026-11-30, stage 2 round 3 (paths B, C, E; Enhanced colours), about 6 h, ~200 tool calls, 0 owner rounds.
-- 2026-11-30, round 4 (NXC 1.0), about 7 h,
-  ~250 tool calls, 0 owner rounds.
-- 2026-11-30, round 5 (the owner's report), ~150 tool calls.
+- 2026-11-30: stages 0-1 about 3 h, ~70 tool calls, 1 owner round (colours: the arcade's); stage 2 rounds 2 and 3
+  about 7 h and 6 h, ~200 calls each; round 4 (NXC 1.0) about 7 h, ~250; round 5 (the owner's report) ~150.
+- 2026-12-28: edition `[a2]` 1.1 (start-up tail).
