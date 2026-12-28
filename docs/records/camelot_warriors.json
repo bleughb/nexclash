@@ -107,22 +107,22 @@
  },
  "verified": {
   "deps": {
-   "asm/camelot_warriors_hooks.asm": "34875b78b657432a",
+   "asm/camelot_warriors_hooks.asm": "7ca12a33523a0cb2",
    "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/camelot_warriors.json": "5d640fdc958757c6",
-   "docs/sites/camelot_warriors.json": "3a15eb610040c5c6",
+   "docs/sites/camelot_warriors.json": "1291c5b1966b572b",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/bank128.py": "359f356eb3c13f19",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
-   "nexclash/camelot_warriors.py": "690c94364fe62733",
-   "nexclash/camelot_warriors_check.py": "c2293ac7bff44a8a",
+   "nexclash/camelot_warriors.py": "15ca4b7c479dc670",
+   "nexclash/camelot_warriors_check.py": "6db8ebb513f56f61",
    "nexclash/codescan.py": "bc08e40ae8817cec",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
@@ -132,7 +132,7 @@
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "0d5408de60fb677a",
    "nexclash/figpaint.py": "6a61baf7af991b33",
-   "nexclash/floatbus.py": "5df21d113d384cc3",
+   "nexclash/floatbus.py": "524be2490905cccb",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/hooklib.py": "80258ac0129a851d",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -170,7 +170,7 @@
    "recipe": "03783d35c2fc93f8",
    "proof": "69d564ef0153b2ad",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "9e66f1d921978d25"
+   "dispatch": "a4a3d6d25cb84deb"
   },
   "date": "2026-12-29",
   "accepted": "camelot_warriors",
@@ -251,7 +251,13 @@
   },
   "date": "2026-12-29",
   "accepted": "camelot_warriors",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour cells at every patched place: the build's screen against the original's without the cells the original's own paint changed round a figure",
+   "checked": 108995328,
+   "figure": 0,
+   "original": 208450
+  }
  },
  "speed": {
   "build": "67e65990d64b73fa928294696b94f70d",
