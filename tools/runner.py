@@ -6023,6 +6023,23 @@ def _half_read(ctx):
     return (None, said) if done else (said, None)
 
 
+def cmd_spans(a, stages):
+    """B1's hook span step alone, on FOLDER/out's build (seconds; nothing written or counted)."""
+    run = load(a.dir)
+    if not run:
+        print('spans: a run folder is needed. Nothing was run')
+        return 2
+    ctx = context(a.dir, run, stages, run['stage'])
+    try:
+        why = _hook_spans(ctx)
+    except (Need, Park) as e:
+        why = str(e)
+    except (Exception, SystemExit) as e:        # noqa: BLE001 - say it, never a traceback
+        why = 'could not run: %s: %s' % (type(e).__name__, str(e)[:200])
+    print('SPANS %s (nothing counted or written)' % ('FAIL: %s' % why if why else 'PASS'))
+    return 1 if why else 0
+
+
 def _buffer_hint(notes):
     """A named buffer beside named plotters: a plotter that writes only the buffer needs `Figure plotters: none` with why."""
     plot = re.search(r'(?m)^- Figure plotters: (?!none)', notes)
@@ -8263,6 +8280,11 @@ def selfcheck_precheck():
         code, out = go('precheck')
         want(code == 0 and 'earlier version of the checks removed' in out and not os.path.exists(old_) and not look_outdated(lookd)
              and 'VOID' not in go('status')[1], 'precheck kept an old look picture: %s %s' % (code, out[-600:]))
+        code, out = go('spans')                              # the fake snapshot cannot be read: said, exit 1
+        want(code == 1 and 'SPANS FAIL' in out, 'spans on an unreadable snapshot: %s %s' % (code, out[-400:]))
+        keep['_hook_spans'], globals()['_hook_spans'] = globals()['_hook_spans'], lambda c: None
+        code, out = go('spans')
+        want(code == 0 and 'SPANS PASS' in out, 'spans with nothing displaced: %s %s' % (code, out[-400:]))
         code, out = go('static')
         want(code == 0 and 'STATIC PASS' in out, 'static on notes and files with nothing open: %s %s' % (code, out[-900:]))
         open(notes, 'w', encoding='utf-8').write(text0.replace('- Blitter evaluation: CPU: 100 bytes a frame\n', ''))
@@ -10004,6 +10026,7 @@ def main(argv=None, stages=None):
     p = sub.add_parser('notes', parents=[common], help='A1 / B1 / B2: every notes problem of the stage at once (free; nothing written '
                        'or counted)')
     p.add_argument('stage', nargs='?', help='A1, B1 or B2 (default: the run\'s stage)')
+    sub.add_parser('spans', parents=[common], help='B1\'s hook span step alone, on FOLDER/out\'s build (free)')
     p = sub.add_parser('md5s', parents=[common], help='rebuild by the full build command and compare the record\'s .nex MD5s (seconds to '
                        'minutes); --write puts the right ones in')
     p.add_argument('--write', action='store_true')
@@ -10045,7 +10068,8 @@ def main(argv=None, stages=None):
     return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'giveback': cmd_giveback, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'player': cmd_player, 'refs': cmd_refs, 'stop': cmd_stop,
             'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'batch-report': cmd_batch_report, 'back': cmd_back,
             'dryrun': cmd_dryrun, 'precheck': cmd_precheck,
-            'static': cmd_static, 'notes': cmd_notes, 'md5s': cmd_md5s}[a.cmd](a, stages)
+            'static': cmd_static, 'notes': cmd_notes, 'md5s': cmd_md5s,
+            'spans': cmd_spans}[a.cmd](a, stages)
 
 
 if __name__ == '__main__':

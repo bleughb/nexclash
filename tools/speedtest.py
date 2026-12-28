@@ -6,6 +6,10 @@ conversion of the same snapshot? Run before every release (docs/BULK.md "Start +
     python tools/speedtest.py --pair PLAIN.nex SPRITES.nex --notes games/GAME.md [--out DIR] [--frames 1000]
                                                       two finished files of a game without a record, before its long replays
     python tools/speedtest.py --report [--out DIR]    the results so far, slowest first, then what was not reached
+    python tools/speedtest.py --steps "FRAME:KEY/HELD ..." LAST ADDR[,ADDR] NEX [NEX ...] [--out DIR]
+                                                      the step meter: the frame of every pass of the addresses in each file, keys
+                                                      by frame up to frame LAST; against the first file it names WHERE time is lost
+                                                      (pass numbers), also where --pair says `not measured`
     python tools/speedtest.py --selfcheck             made-up runs, no emulator and no game data
 
 For each game (docs/records): the plain and the default build, taken from --builds by their MD5 or rebuilt from the reference
@@ -457,6 +461,73 @@ def first_profile(tries, orig, nex, work, frames, constant=''):
     return dict(best, why=' | '.join(tried))
 
 
+STEP_JUMPS = 8              # --steps: the passes where most frames are lost that are listed
+
+
+def steps_script(keys, last, addrs):
+    """The step meter's JNext script. keys: "FRAME:KEY/HELD ..." (frames held); ValueError on another form."""
+    at = {}
+    for e in keys.split():
+        m = re.fullmatch(r'(\d+):([^/"]+)/(\d+)', e)
+        if not m:
+            raise ValueError('a key is FRAME:KEY/HELD, not %r' % e)
+        at.setdefault(int(m[1]), []).append('press "%s"' % m[2].lower())
+        at.setdefault(int(m[1]) + int(m[3]), []).append('release "%s"' % m[2].lower())
+    at.setdefault(last, []).append('exit 0')
+    s = ''.join('on execute %d do\n  log "S%04X ${FRAME} ${CYCLE}"\nend\n' % (a, a) for a in addrs)
+    return s + ''.join('on frame %d do\n%send\n' % (f, ''.join('  %s\n' % x for x in at[f])) for f in sorted(at))
+
+
+def steps_passes(log):
+    """A step run's log -> {'ADDR': [[frame, cycle]]}."""
+    got = {}
+    for a, f, c in re.findall(r'S([0-9A-F]{4}) (\d+) (\d+)', log):
+        got.setdefault(a, []).append([int(f), int(c)])
+    return got
+
+
+def steps_lines(runs, names, addrs):
+    """runs: steps_passes() of each file -> (report lines, every file ran every address)."""
+    out, ok = [], True
+    for a in ('%04X' % x for x in addrs):
+        base = runs[0].get(a, [])
+        for n, (name, r) in enumerate(zip(names, runs)):
+            v = r.get(a, [])
+            if len(v) < 2:
+                out.append('%s 0x%s: %d pass(es): nothing measured' % (name, a, len(v)))
+                ok = False
+                continue
+            out.append('%s 0x%s: %d passes, frames %d-%d, %.3f frames a pass' % (name, a, len(v), v[0][0], v[-1][0],
+                                                                                 (v[-1][0] - v[0][0]) / (len(v) - 1)))
+            if not n or len(base) < 2:
+                continue
+            lag = [(v[i][0] - v[0][0]) - (base[i][0] - base[0][0]) for i in range(min(len(v), len(base)))]
+            jumps = sorted(((lag[i] - lag[i - 1], i) for i in range(1, len(lag)) if lag[i] > lag[i - 1]), key=lambda x: (-x[0], x[1]))
+            out.append('  against %s: %+d frames over %d passes%s' % (names[0], lag[-1], len(lag), ''.join(
+                '; pass %d (frame %d) +%d' % (i, v[i][0], d) for d, i in jumps[:STEP_JUMPS])))
+    return out, ok
+
+
+def steps(keys, last, addrs, nexes, out):
+    """--steps: run each file, keep OUT/steps.json, print the lines. Exit 0 measured, 2 not."""
+    out = os.path.abspath(out)
+    script, card, jobs = steps_script(keys, last, addrs), J.card(), []
+    for i, x in enumerate(nexes):
+        d = os.path.join(out, 't%d' % i)
+        shutil.rmtree(d, ignore_errors=True)
+        jobs.append((os.path.abspath(x), script, d, last, card, None))
+    J.run_all(jobs, timeout=max(120, last // 10))
+    runs = []
+    for j in jobs:
+        with open(os.path.join(j[2], 'run.log'), errors='replace') as f:
+            runs.append(steps_passes(f.read()))
+    with open(os.path.join(out, 'steps.json'), 'w', encoding='utf-8') as f:
+        json.dump(dict(zip((os.path.basename(x) for x in nexes), runs)), f)
+    lines, ok = steps_lines(runs, [os.path.basename(x) for x in nexes], addrs)
+    print('\n'.join(lines))
+    return 0 if ok else 2
+
+
 def pair(plain, nex, notes, out, frames=FRAMES):
     """Two finished files and the game's notes -> the result row; no record, reference or recording."""
     name = os.path.splitext(os.path.basename(notes))[0]
@@ -578,6 +649,7 @@ def main(argv=None):
     ap.add_argument('--again', action='store_true')
     ap.add_argument('--report', action='store_true')
     ap.add_argument('--pair', nargs=2, metavar=('PLAIN', 'SPRITES'), help='two finished .nex files of a game without a record (with --notes)')
+    ap.add_argument('--steps', nargs='+', metavar='ARG', help='KEYS LAST ADDR[,ADDR] NEX [NEX ...]: the step meter')
     ap.add_argument('--notes', help='the notes of the --pair game: its `Pace` lines')
     ap.add_argument('--one', help=argparse.SUPPRESS)
     ap.add_argument('--selfcheck', action='store_true')
@@ -589,6 +661,17 @@ def main(argv=None):
     if a.one:                                              # a worker's child: one game, its row as the last line
         print('ROW ' + json.dumps(one(a.one, a)))
         return 0
+    if a.steps:
+        import bulkmode
+        why = bulkmode.emu_missing() or ('wants KEYS LAST ADDR[,ADDR] NEX [NEX ...]' if len(a.steps) < 4 else
+                                         ', '.join('no file ' + f for f in a.steps[3:] if not os.path.isfile(f)))
+        if not why:
+            try:
+                return steps(a.steps[0], int(a.steps[1]), [int(x, 16) for x in a.steps[2].split(',')], a.steps[3:], a.out)
+            except ValueError as e:
+                why = str(e)
+        print('speedtest --steps: ' + why)
+        return 2
     if a.report:
         return report(list(results(a.out).values()))
     import bulkmode
@@ -786,6 +869,18 @@ def selfcheck():
             bad.append('the figure of another build was written')
         except ValueError:
             pass
+    s = steps_script('10:SPACE/5', 100, [0x8000])
+    want('press "space"' in s and 'on frame 15 do' in s and 'on execute 32768 do' in s and 'exit 0' in s, 'steps script: %r' % s)
+    try:
+        steps_script('10:SPACE', 100, [0x8000])
+        bad.append('steps: a key without its frames was taken')
+    except ValueError:
+        pass
+    log = ''.join('x S8000 %d 7\n' % f for f in (10, 12, 14, 16, 18))
+    slow = ''.join('x S8000 %d 7\n' % f for f in (10, 12, 17, 19, 21))       # planted: 3 frames lost at pass 2
+    lines, ok = steps_lines([steps_passes(log), steps_passes(slow)], ['a', 'b'], [0x8000])
+    want(ok and '  against a: +3 frames over 5 passes; pass 2 (frame 17) +3' in lines, 'steps did not name the lost pass: %s' % lines)
+    want(not steps_lines([steps_passes(log), {}], ['a', 'b'], [0x8000])[1], 'steps: a file that never ran the address passed')
     return bad
 
 
