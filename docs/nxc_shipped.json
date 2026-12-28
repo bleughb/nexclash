@@ -1067,7 +1067,8 @@
    "nex_md5": "650eddff57431785a87e4d6bfb04eb2d",
    "patch_md5": "e9acfa66710d80a88532a9d2740bf721",
    "trainers": "f1d1ec663299",
-   "packaging": "24ac3807831e"
+   "packaging": "24ac3807831e",
+   "known": "the shipped patch is release 1.0; main is 1.1 (two clears hooked), the patch is not rebuilt yet"
   },
   {
    "patch": "Road Runner and Wile E. Coyote (1991)(Hi-Tec Software)[48-128K]/Road Runner and Wile E. Coyote (1991)(Hi-Tec Software)[48-128K].nxc",

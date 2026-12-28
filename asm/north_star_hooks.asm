@@ -54,6 +54,31 @@ g_final:
         CLEAR_ROW $15,0
 g_name:
         CLEAR_ROW $7f,0
+; $C93F clears the whole screen for every menu page: no figure may stay on it. Sprites off and no player
+; to draw, then the displaced LD HL,$4000 and the clear's own set-up. The JPs and NEXTREGs (125 T) are
+; paid exactly by 25 LDIR steps done as LDI (5 T less each, the same M1 count). R is set back (B is dead:
+; BC is loaded below), AF is kept.
+g_clear:
+        nextreg $15,0
+        nextreg $7f,0
+        push af
+        ld a,r
+        ld b,a
+        sub 10
+        xor b
+        and $7f
+        xor b
+        ld r,a
+        pop af
+        ld hl,$4000
+        ld d,h
+        ld e,$01
+        ld bc,$1800
+        ld (hl),l
+        DUP 25
+        ldi
+        EDUP
+        jp $c949
 ; The character's animation index may change between its draw and the ISR.
         MACRO SAVE_ROW
         ldi
