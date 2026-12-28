@@ -50,6 +50,7 @@ Stage: B1 (builds made), B2 open: the whole recording has not been verified; no 
 - Pace keys: Z, CAPS
 - Pace pass: 0x92D0
 - Pace: simulator, 1,500 frames, build against original: rooms 556 of 555 passes of 0x9C84 with Z held, 66,701 of 69,183 with no key (0.96); lift 64 of 64 passes of 0x9B95
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Observations (basis; scope: this recording)
 - observed: 3,000 frames of the recording and later windows: build and original alike at every patched place, sprites equal to the figures the XORs have on the screen.
