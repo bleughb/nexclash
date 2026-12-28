@@ -3698,7 +3698,7 @@ def emu_profile(start='', keys=None, at='', state='', constant=''):
     if prof['start']:
         prof['play_from'] = last + 50
     prof['dirs'] = [jn(k) for k in pacerun.default_held(keys)]
-    prof['first'] = list(prof['dirs'])
+    prof['first'] = [jn(k) for k in pacerun.turns(pacerun.default_held(keys))[0]]       # opposite directions held together move nobody
     prof.setdefault('play_from', last + 50)
     if state:                                    # `Pace state`: the count starts at their first change, and stops where the runs part
         prof['state'] = prof['align'] = ['0x%04X' % pacerun.addr(x.strip()) for x in state.split(',') if x.strip()]
@@ -3777,8 +3777,9 @@ def drift_open(rundir, build_md5, notes='', *sim):
     m = re.match(r'\d{4}-\d\d-\d\d, build ([0-9a-f]{8}): *\S+.*: *\S+', field(notes, DRIFT_KEY) or '')
     if not why or m and build_md5 and build_md5.startswith(m.group(1)):
         return None
-    return ('pace: %s. Neither a pass nor a fail: a maintainer decides, `- %s: YYYY-MM-DD, build %s: <who>: <their words>`, never the run itself'
-            % (why, DRIFT_KEY, (build_md5 or '?')[:8]))
+    return ('pace: %s. Neither a pass nor a fail: a maintainer decides, `- %s: YYYY-MM-DD, build %s: <who>: <their words>`, never the run itself%s'
+            % (why, DRIFT_KEY, (build_md5 or '?')[:8], '' if field(notes, 'Pace state') else
+               '. First name bytes that tell the room or position, `- Pace state: 0xADDR`: the meter then starts both counts together and stops where the runs part'))
 
 
 def slow_thirds(rundir, notes=''):
@@ -6159,6 +6160,8 @@ def selfcheck():
     want(pr['state'] == pr['align'] == ['0x8496', '0x8497'] and pr['first'] == ['K:LEFT'], 'emulator pace, state bytes: %r' % pr)
     near = [bool(emu_needed(*x_)) for x_ in ((0.97, 'simulator'), (1.10, 'simulator'), (1.17, 'simulator'), (0.90, 'simulator'), (0.97, 'simulator; emulator 0.9800'), (None, 'emulator'))]
     want(near == [True, True, False, False, False, False], 'a simulator figure near the minimum: %r' % near)
+    want(emu_profile('5-9:2', ['O', 'P', 'SPACE'])['first'] == ['o', 'space'],
+         'opposite directions held together before the first pass: %r' % emu_profile('5-9:2', ['O', 'P', 'SPACE'])['first'])
     pr = emu_profile('5-9:SYM+M; 20-21:CAPS', ['SYM'])          # A224: SYM / CAPS alone are JNext matrix keys, not `sym`
     want(pr['start'] == [[5, 'm', 5], [5, '7,1', 5], [20, '0,0', 2]] and pr['dirs'] == ['7,1'], 'SYM / CAPS profile wrong: %r' % pr)
     # no `Pace keys`: the simulator's default held keys, not none (terramex: the dry run passed on them, the meter had no input);

@@ -340,12 +340,15 @@ def judge(runs, frames=FRAMES):
     if len(apart) > len(ws) // 5:
         return no(NOT_MEASURED, 'the two runs are not in the same game: %d of %d stretches differ by more than the hooks can cost' % (
             len(apart), len(ws)), frames=n, updates=len(uo))
-    res = dict(phases=P.phases([w for i, w in enumerate(ws) if i not in apart]))
+    kept = [w for i, w in enumerate(ws) if i not in apart]
+    res = dict(phases=P.phases(kept))
     drift = bulkmode.emu_drift(res)
     if drift:
         return no(NOT_MEASURED, 'the two runs are not in the same game: ' + '; '.join(drift.values()), frames=n, updates=len(uo))
     r = bulkmode.emu_phases(res)
-    return dict(result=OK, why='', pace=speedtag.cut(r['all']), worst=speedtag.cut(min(r['quiet'], r['busy'])), frames=n, updates=len(uo), runs=len(runs), apart=len(apart))
+    low = min((w for w in kept if w[3]), key=lambda w: w[2] / w[3])            # one stretch, where the means hide it
+    return dict(result=OK, why='', pace=speedtag.cut(r['all']), worst=speedtag.cut(min(r['quiet'], r['busy'])), frames=n, updates=len(uo), runs=len(runs), apart=len(apart),
+                slowest=[speedtag.cut(low[2] / low[3]), low[0], low[1] - 1])
 
 
 def changing(nex, prof, probe, d, end, card):
@@ -379,7 +382,10 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
         d = os.path.join(out, tag)
         shutil.rmtree(d, ignore_errors=True)
         J.launch(prog, shots(P.script(prog, p, probe, most, seed, False, end), probe, at, jns), d, end, card).wait(timeout=900)
-        return P.load(d) if os.path.isfile(os.path.join(d, 'run.log')) else ([], [])
+        if not os.path.isfile(os.path.join(d, 'run.log')):
+            return [], []
+        rows, cnt = P.load(d)
+        return P.undouble(rows)[0], cnt
     whole, prof = prof, {k: v for k, v in prof.items() if k not in ('start_orig', 'play_from_orig', 'probe_rearm', 'state', 'reach')}
     others = None
     while True:
@@ -420,6 +426,8 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
 
 
 PART = ('the two runs show the same play for', 'the two runs are not in the same game')     # judge()'s words for runs that part
+HINT = (' (`- Pace state:` in the notes, bytes that tell the room or position, starts both counts at the game\'s own first step '
+        'and stops them where the runs part)')
 
 
 def with_constant(got, line, orig, nex, prof, work, frames, again=None):
@@ -458,7 +466,8 @@ def first_profile(tries, orig, nex, work, frames, constant=''):
         if got['result'] == OK:
             return dict(got, why='')
         best = max([x for x in (best, got) if x], key=lambda x: (x['result'] == NOT_MEASURED, x.get('frames') or 0))
-    return dict(best, why=' | '.join(tried))
+    parted = any(part in t for t in tried for part in PART)
+    return dict(best, why=' | '.join(tried) + (HINT if parted else ''))
 
 
 STEP_JUMPS = 8              # --steps: the passes where most frames are lost that are listed
@@ -590,7 +599,8 @@ def say(r):
         return '%-40s %s: %s' % (r['game'], r['result'].upper(), r['why'])
     return '%-40s %s (pace %.4f, worst third %.4f, %d updates in %d frames of play, %d %% of the picture moved, keys from %s)' % (
         r['game'], speedtag.say(r['pace']), r['pace'], r['worst'], r['updates'], r['frames'], round(100 * (r.get('moved') or 0)), r['keys']) + (
-            '; from copies of both files, %s' % r['copies'] if r.get('copies') else '')
+            '; from copies of both files, %s' % r['copies'] if r.get('copies') else '') + (
+            '; slowest stretch %.4f (updates %d to %d)' % tuple(r['slowest']) if r.get('slowest') else '')
 
 
 def write(r, when, root=ROOT):
@@ -772,6 +782,8 @@ def selfcheck():
     dear = [dict(r, C=r['C'] + max(0, min(i - 100, 40)) * 2 * c, T28=r['T28'] + max(0, min(i - 100, 40)) * 2 * c) for i, r in enumerate(rows(300, 4))]
     got = judge(run(build=dear))
     want(got['result'] == OK and got['apart'] == 0 and got['pace'] < 0.95, 'a scene the hooks slow down was left out: %s' % got)
+    want(got['slowest'][0] < 0.7 < got['pace'] and 90 <= got['slowest'][1] <= 140 and 'slowest stretch' in say(dict(got, game='g', keys='k')),
+         'the slowest stretch hid behind the mean: %s' % got)
     want(judge(run(build=rows(300, 4)))['pace'] == 1.0, 'the same pace is not 1')
     want(judge(run(figures=[None] * 12, equal=12))['result'] == OK, 'figures drawn on the ULA picture as the original\'s are no figures')
     for what, k, kind, word in (

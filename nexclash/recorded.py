@@ -22,7 +22,8 @@ CHECKED = 64        # ... of them, those that change rarely are compared (signat
 BUSY_WINDOW = 20    # updates
 UPDATES_MOST = 1500  # the longest route the speed test plays
 START_HELD = 5       # frames a start key is held at least (pacerun.start_keys' own hold)
-VERSION = 4          # raise it when inputs() reads differently: a kept reading is made again
+OPENING = 250       # frames of play whose presses belong to the recording's opening (inputs()['opening'])
+VERSION = 5          # raise it when inputs() reads differently: a kept reading is made again
 
 
 def read(path, at, state=(), frames=FRAMES, replay=None):
@@ -127,10 +128,17 @@ def inputs(got):
         start_why = 'no key pressed before play (frame %d)' % play
     else:
         start = held_long(key_schedule(before))
+    # the presses from the first start key into play, moved to frame 30: what to press when the start keys alone leave a run
+    # that dies or waits (Camelot Warriors: SPACE, a sword stroke 95 frames later, then Q)
+    opened = None
+    if start:
+        early_on = sorted((f, k) for f, k in got['keys'].items() if f <= play + OPENING)
+        shift = early_on[0][0] - 30
+        opened = held_long(key_schedule([(f - shift, k) for f, k in early_on]))
     used = collections.Counter(k for f, ks in got['keys'].items() if f >= play for k in ks)
     keyed = sum(1 for f in got['keys'] if f >= play)
     keys = [k for k, n in sorted(used.items(), key=lambda kv: (-kv[1], kv[0])) if n >= SHARE * keyed][:MOST]
-    return dict(play=play, start=start, start_why=start_why, keys=keys or None,
+    return dict(play=play, start=start, start_why=start_why, opening=opened, keys=keys or None,
                 keys_why=None if keys else 'no named key in play')
 
 

@@ -3651,9 +3651,36 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
                                                    *([] if dry else [os.path.join(ctx['rundir'], 'dryrun')]), **more)
         if not more and problems and problems[0].startswith('original:'):
             problems = [problems[0] + bulkmode.pace_original_hint(snap, start or '', at)] + problems[1:]
+        if problems:
+            problems = [problems[0] + _own_keys(ctx, snap, nex, at, start, keys, dry)] + problems[1:]
         return problems, ['Dry run: %s' % s for s in said] + lines
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
+
+
+def _own_keys(ctx, snap, nex, at, start, keys, dry=None):
+    """A dry run that missed play, and a person's recording: the keys the recording itself pressed, tried the same way ->
+    words for the fault line ('' when there is nothing else to propose)."""
+    if at is None or not ctx.get('run'):
+        return ''
+    got = _from_recording(ctx, '0x%04X' % at)
+    if not got.get('start'):
+        return '. The recording gives no start keys: %s' % got['start_why'] if got.get('start_why') else ''
+    from nexclash import pacerun
+    held = ', '.join(got.get('keys') or []) or keys
+    tried = []
+    for what, own in (('own start keys', got['start']), ('opening presses, moved to frame 30,', got.get('opening'))):
+        if not own or pacerun.start_keys(own) == pacerun.start_keys(start or '') and _held(held) == _held(keys):
+            continue
+        try:
+            bad, _ = (dry or pacerun.dry_run)(snap, nex, own, _held(held), at, (), pacerun.DRY_FRAMES)
+        except (pacerun.Refused, ValueError):
+            continue
+        line = '`- Pace start: %s`%s' % (own, ' and `- Pace keys: %s`' % held if held else '')
+        if not bad:
+            return '. The recording\'s %s reach play: %s' % (what, line)
+        tried.append(line)
+    return '. The recording\'s own keys were tried and miss it too: %s' % '; '.join(tried) if tried else ''
 
 
 def _b2_dry(ctx, build=False, dry=None):
@@ -7609,6 +7636,15 @@ def selfcheck_bulk():
              'bulk B2 dry run: keys that never reach play did not FAIL with the reason: %r %r' % (got, seen))
         want(need(lambda c: _b2_dry(c, dry=fake_dry), dict(bd, run=dict(run, mode='single'))) is None,
              'single mode: the dry run is a report, never a fail')
+        keep_rec = globals()['_from_recording']
+        globals()['_from_recording'] = lambda ctx, at: {'start': '1196:SPACE', 'opening': '30:SPACE; 125:SPACE', 'keys': ['Q']}
+        try:        # only the opening reaches play: it is proposed; nothing reaches it: said so
+            opened = _own_keys(bd, 'z', None, 0x8123, 'ENTER', None, lambda z80, nex, start, *a: ([] if start.startswith('30') else ['no'], []))
+            none = _own_keys(bd, 'z', None, 0x8123, 'ENTER', None, lambda *a: (['no'], []))
+        finally:
+            globals()['_from_recording'] = keep_rec
+        want('reach play: `- Pace start: 30:SPACE; 125:SPACE` and `- Pace keys: Q`' in opened and 'miss it too' in none,
+             'dry run: the recording\'s own keys were not proposed: %r / %r' % (opened, none))
         open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER then SPACE\n- Pace pass: 0x8123\n')
         want(need(lambda c: _b2_dry(c, build=True, dry=fake_dry), bd) is None and seen[-1][0].endswith('zed_sprites.nex'),
              'bulk B2 dry run on the build: %r' % (seen[-1:],))

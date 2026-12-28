@@ -50,6 +50,12 @@ RETS = (0xC9, 0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8)
 DMA_PORTS = (0x6B, 0x0B)     # zxnDMA / MB02 DMA port low bytes
 
 
+BURST = 0.1                  # share of the passes that follow another at once: more, and the address runs per figure, not per loop
+TURN = 100                   # frames: opposite directions among the held keys take turns, this long each
+OPPOSED = (('K:LEFT', 'K:RIGHT'), ('K:UP', 'K:DOWN'), ('O', 'P'), ('Q', 'A'), ('Z', 'X'), ('5', '8'), ('6', '7'))
+LIVES = re.compile(r'\b(GAME OVER|LIVES|LIFE|VIDAS?|VIES|LEBEN|VITE)\b', re.I)
+
+
 class Refused(ValueError):
     pass
 
@@ -127,6 +133,64 @@ def held_keys(keys):
 def default_held(keys):
     """held_keys(keys), or the default held keys when none are given."""
     return held_keys(keys) or KEYS.split(',')
+
+
+def turns(keys):
+    """Held keys -> [keys] with no two opposite directions: one list, or two that take turns (O and P held together move
+    nobody, and the run sat in one place)."""
+    a, b = list(keys), list(keys)
+    for x, y in OPPOSED:
+        if x in keys and y in keys:
+            a, b = [k for k in a if k != y], [k for k in b if k != x]
+    return [a] if a == b else [a, b]
+
+
+def burst_share(clocks):
+    """The share of the passes (their clocks) that follow the one before within a third of a usual pass: 0 for an address run
+    once a game loop, high for one run once a figure (speedtest.bursts, the same rule). Under 20 passes: 0, nothing to tell."""
+    gaps = [b - a for a, b in zip(clocks, clocks[1:])]
+    if len(gaps) < 20:
+        return 0.0
+    usual = sorted(gaps)[len(gaps) * 9 // 10]
+    return sum(g < 0.3 * usual for g in gaps) / len(gaps)
+
+
+def steadier(sim, frames, sched, phase, lead, loops, prefer=(), st=None):
+    """An address that marks the game's loop better than a bursty one: the free run again with every address's clocks, of
+    those that ran about once a loop the steadiest (pace.steadiest), a hooked site before others. -> address or None."""
+    from .pace import steadiest
+    frame, hits, most = [0], {}, int(loops * 1.3) + 1
+
+    def on_pc(pc, t):
+        if pc >= 0x4000 and frame[0] >= lead:
+            got = hits.get(pc)
+            if got is None:
+                hits[pc] = got = []
+            if len(got) <= most:
+                got.append((frame[0] * FRAME_T + t) * 8)
+
+    def on_frame(f, _counts):
+        frame[0] = f
+    run(sim, lead + frames, keys=sched, st=st, phase=phase, on_pc=on_pc, on_frame=on_frame)
+    ok = {a: c for a, c in hits.items() if 0.7 * loops <= len(c) <= most and burst_share(c) <= BURST}
+    best = steadiest(ok)
+    return next((a for a in best if a in prefer), best[0] if best else None)
+
+
+def burst_words(pc, share, better):
+    return ('WARNING: the pass address 0x%04X comes in bursts (%d %% of its passes follow another at once): it runs once a figure, not '
+            'once a game loop, and its count says little of the pace%s' % (pc, round(100 * share), '; a steadier one: `- Pace pass: 0x%04X`'
+            % better if better is not None else '; no steadier address was found in this run'))
+
+
+def slowest(orig, conv):
+    """The slowest stretch of the pass clocks of the two runs, pass by pass -> (ratio, first pass, last pass, original's clock at
+    its start), or None with too few passes. The mean over the window hides a slow scene."""
+    n = min(len(orig), len(conv))
+    w = max(10, n // 20)
+    got = [((orig[k + w] - orig[k]) / (conv[k + w] - conv[k]), k + 1, k + w + 1, orig[k])
+           for k in range(0, n - w, w) if conv[k + w] > conv[k]]
+    return min(got) if got else None
 
 
 def key_ports(keys):
@@ -315,7 +379,16 @@ def schedule(start, keys, warm):
     """start: '5-9:SPACE; 40-44:ENTER' (simrun.parse_keys: 0-based frames, inclusive); keys: held from frame `warm` on.
     -> [(first, last or None, keys)]"""
     from .simrun import parse_keys
-    return [(a, b, sorted(k)) for a, b, k in parse_keys(start)] + ([(warm, None, held_keys(keys))] if held_keys(keys) else [])
+    out = [(a, b, sorted(k)) for a, b, k in parse_keys(start)]
+    held = held_keys(keys)
+    if held:
+        sets = turns(held)
+        last = warm
+        if len(sets) > 1:
+            out += [(warm + i * TURN, warm + i * TURN + TURN - 1, sets[i & 1]) for i in range((LEAD_CAP + 4 * FRAMES) // TURN)]
+            last = out[-1][1] + 1
+        out.append((last, None, sets[0]))
+    return out
 
 
 def alt_code(img, rom=None, gap=16):
@@ -370,7 +443,7 @@ def game_page(st):
     return own
 
 
-def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0, on_frame=None, read_waits=False, on_pc=None, on_int=None):
+def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0, on_frame=None, read_waits=False, on_pc=None, on_int=None, times=None):
     """Free-run sim for warm + `frames` interrupts; passes and time are counted after the first `warm` frames. keys: a
     schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted while their slot maps
     the game's own page (game_page: never a hook page's code at the same address). st: the Next model's state
@@ -435,9 +508,13 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 note_pages(st, at, before, mmu)
             if frame == warm and warm:
                 counts.clear(); hooks.clear(); busy = idle = reads28 = 0
+                if times is not None:
+                    times.clear()
                 warm = 0
             if pc in watch and own(pc):
                 counts[pc] += 1
+                if times is not None:
+                    times.setdefault(pc, []).append(cyc[0])
             in_hook = mmu is not None and (hook_code(pc, st) if pc < 0x4000 else not own(pc))    # above it: a page of the build's own
             if in_hook and not was_hook and not (inside is not None and was_ret):
                 inside = [pc, R[12]]                                # a new entry (not a return from code it called)
@@ -625,6 +702,7 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
     res = {'frames': frames, 'runs': [], 'sites': ['%s 0x%04X' % (n, a) for a, n in found], 'syms': syms or {},
            'start': start}
+    clocks = []                                                # per key set: the pass clocks of the original and the build
     for keys in keysets:
         keys = default_held(keys) if keys is None else held_keys(keys) or []
         sched = schedule(start, keys, after)
@@ -633,13 +711,16 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
             lead = plain and first_pass(z80, cands, sched, phase, cap=plain * 3 // 2 + 600, contended=True) if waits else plain
             if waits and lead is None:
                 continue
-            o = run(original_sim(z80, contended=waits)[0], frames, cands, sched, phase=phase, warm=lead or 0)
+            to = {}
+            o = run(original_sim(z80, contended=waits)[0], frames, cands, sched, phase=phase, warm=lead or 0, times=to)
             if any(o['counts'].values()):
                 break
         res.setdefault('lead', []).append(lead)
         if res['runs'] or not waits:
             sim0, st0 = converted_sim(nex, snap.pc, contended=waits)
-        c = run(sim0, frames, cands, sched, st=st0, phase=phase, warm=lead or 0, read_waits=True)
+        tc = {}
+        c = run(sim0, frames, cands, sched, st=st0, phase=phase, warm=lead or 0, read_waits=True, times=tc)
+        clocks.append((to, tc, sched, lead or 0, waits))
         fast = c
         if reads_matter(o, c, cands):                      # once more as core 3.03 runs it: no read waits at 28 MHz
             sim0, st0 = converted_sim(nex, snap.pc, contended=waits)
@@ -649,6 +730,15 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     p = at if at is not None else pick_pass(cands, o0, frames)
     res['pass'] = p
     res['pass_name'] = names.get(p, 'given' if at is not None else None)
+    if p is None:
+        return res
+    for r, (to, tc, sched, lead, waits) in zip(res['runs'], clocks):
+        r['slowest'] = slowest(to.get(p, []), tc.get(p, []))
+    to, _, sched, lead, waits = clocks[0]
+    share = burst_share(to.get(p, []))
+    if share > BURST:
+        loops = len(to[p]) * (1 - share)
+        res['burst'] = share, steadier(original_sim(z80, contended=waits)[0], frames, sched, phase, lead, loops, set(cands))
     return res
 
 
@@ -865,6 +955,13 @@ def where_note(sim, pcs):
     return said + ('; the screen reads "%s"' % text[:200] if text else '; no text readable on the screen')
 
 
+def life_note(seen):
+    """(frame, the screen's words) of a lives or game over page, or None -> the words for a fault line."""
+    if seen:
+        return '. A life was lost or the game ended: at frame %d the screen read "%s"' % seen
+    return '. No lives or game over page was seen on the way (only the ROM\'s font can be read)'
+
+
 def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES, shots=None, orig=None):
     """The pace inputs tried before any pace or picture check: the start keys, then the held keys (None: KEYS), on the
     original snapshot and, given one, on the build, in the simulator. The pass address (at, else the candidate the original
@@ -891,7 +988,6 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
     if not cands:
         return ['no pass address: write `- Pace pass: 0xADDR` (code the game runs once a pass: its main loop or screen '
                 'copy)'], lines
-    sched = schedule(text, held, after)
     ost = None
     try:
         if orig and str(orig).endswith('.nex'):
@@ -903,12 +999,18 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         if not nex or at is None:                        # 128K: only the build can run, and it needs the pass address
             raise
         osim, snap = None, snapshot_of(z80)
+    sched = schedule(text, held, after)
     last = after + frames - max(1, frames // 4)
+    died = {}                                               # simulator object -> the first lives / game over page seen
 
-    def side(sim, st, phase):
+    def side(sim, st, phase, times=None):
         first, mark, pcs = {}, {}, []
 
         def seen(f, counts):
+            if f > after and not f % 25 and sim not in died:
+                page = screen_text(sim.memory)
+                if page.count(' / ') < 4 and LIVES.search(page):
+                    died[sim] = f, page[:80]
             if f >= last:
                 pcs.append(sim.registers[24])
             for c in cands:
@@ -916,7 +1018,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
                     first[c] = f
             if f == last:
                 mark.update(counts)
-        r = run(sim, frames, cands, sched, st=st, phase=phase, warm=after, on_frame=seen)
+        r = run(sim, frames, cands, sched, st=st, phase=phase, warm=after, on_frame=seen, times=times)
         return r['counts'], first, mark, pcs
     where = 'in %d frames after the start keys (frame %d on)' % (frames, after)
 
@@ -941,14 +1043,21 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass 0x%04X; the original is '
                      '128K (not modelled): the build alone' % (text or 'none', ','.join(held) or 'none', after, frames, p))
     else:
-        oc, ofirst, omark, opcs = side(osim, ost, snap.tstates)
+        oclocks = {}
+        oc, ofirst, omark, opcs = side(osim, ost, snap.tstates, oclocks)
         p = at if at is not None else pick_pass(cands, oc, frames)
         lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass %s' % (
             text or 'none', ','.join(held) or 'none', after, frames, '0x%04X' % p if p is not None else 'none'))
         if p is None:
             return ['no candidate site ran at most once a frame and at all in the original %s: write `- Pace pass: 0xADDR`, '
                     'and check `- Pace start:` reaches play' % where], lines
-        probs = [x + where_note(osim, opcs) + screen_note(osim, shots, 'original') for x in judge('original', oc, ofirst, omark)]
+        probs = [x + where_note(osim, opcs) + life_note(died.get(osim)) + screen_note(osim, shots, 'original')
+                 for x in judge('original', oc, ofirst, omark)]
+        share = burst_share(oclocks.get(p, []))
+        if share > BURST:
+            fresh = converted_sim(orig, snap.pc) if ost is not None else (original_sim(z80, allow128=True)[0], None)
+            lines.append('  ' + burst_words(p, share, steadier(fresh[0], frames, sched, snap.tstates, after,
+                                                              len(oclocks[p]) * (1 - share), set(cands), fresh[1])))
     if nex and not probs:
         bsim, st = converted_sim(nex, snap.pc)
         bc, bfirst, bmark, bpcs = side(bsim, st, snap.tstates)
@@ -957,7 +1066,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
             bad = [b + ' (the original runs it: the build stalls or differs; fix the build)' for b in bad]
         elif bad:
             bad = [b + ' (the original is 128K and not run: the keys or the build)' for b in bad]
-        probs += [b + where_note(bsim, bpcs) + screen_note(bsim, shots, 'build') for b in bad]
+        probs += [b + where_note(bsim, bpcs) + life_note(died.get(bsim)) + screen_note(bsim, shots, 'build') for b in bad]
     return probs, lines
 
 
@@ -1004,6 +1113,8 @@ def lines(res):
                    p, res['pass_name'], fr, ' from the original\'s first hooked pass (frame %s)' % '/'.join(map(str, lead))
                    if lead else '', ', start keys %s' % res['start'] if res.get('start') else '',
                    'with' if all(r.get('waits') for r in res['runs']) else 'WITHOUT the'))
+    if res.get('burst'):
+        out.append('  ' + burst_words(p, *res['burst']))
     worst = best = None
     for r in res['runs']:
         for who, side in (('the original', r['orig']), ('the build', r['conv'])):
@@ -1025,6 +1136,10 @@ def lines(res):
         out.append('  %-22s original %4d, converted %4d: %s; busy T a pass (3.5 MHz T) original %d, converted %d%s' % (
             (', '.join(r['keys']) or 'no keys') + ':', o, c, '%.4f' % ratio if ratio is not None else 'no passes', bo, bc,
             '; without the read waits (core 3.03) converted %d: %.4f' % (c3, c3 / o) if o and fast is not r['conv'] else ''))
+        if r.get('slowest'):
+            s = r['slowest']
+            out.append('  %-22s slowest stretch: passes %d-%d (about frame %d): %.4f of the original\'s speed there, pass by pass (the '
+                       'two runs may show other scenes)' % ('', s[1], s[2], s[3] // (FRAME_T * 8), s[0]))
         if r['conv'].get('dma_run'):
             out.append('  %-22s DMA (modelled, its time in the counts): %d transfers, %d bytes, %d T since the start' % (
                 ('', ) + r['conv']['dma_run']))
@@ -1446,9 +1561,47 @@ def selfcheck():
         got.append(hi << 8 | beam.read_port(None, 0x253B))
     if got != [INT_LINE, 311, 0, 247]:                    # hooks compare the line with 248 (cyclone, scooby_doo, rainbow)
         bad.append('pacerun: video line base: %r (the interrupt at line %d, the first pixel row 0)' % (got, INT_LINE))
+    bad += _meter_check()
     bad += _hook_page_check()
     bad += _read_waits_check()
     bad += _rom_writes_check() + _pages_check() + _loops_check() + _waits_check()
+    return bad
+
+
+def _meter_check():
+    """Made-up 48K programs: opposite keys take turns; a bursty pass address is named with a steadier one, a steady one is not;
+    a lives page is read; the slowest stretch is found."""
+    from skoolkit.simulator import Simulator
+    bad = []
+    got = schedule('5-9:0', ['O', 'P', 'SPACE'], 20)
+    if [k for _, _, k in got[1:3]] != [['O', 'SPACE'], ['P', 'SPACE']] or any('O' in k and 'P' in k for _, _, k in got) \
+            or len(schedule('5-9:0', ['O', 'SPACE'], 20)) != 2:
+        bad.append('pacerun: opposite keys were held together: %r' % got[:4])
+    # 8000: EI / HALT / HALT / CALL draw / CALL fig x3 / JR 8000; fig (0x9100) is the bursty address, draw (0x9000) the steady one
+    mem = [0] * 65536
+    mem[0x38], mem[0x39] = 0xFB, 0xC9
+    mem[0x8000:0x8011] = [0xFB, 0x76, 0x76, 0xCD, 0x00, 0x90, 0xCD, 0x00, 0x91, 0xCD, 0x00, 0x91, 0xCD, 0x00, 0x91, 0x18, 0xEF]
+    mem[0x9000], mem[0x9100] = 0xC9, 0xC9
+    new = lambda: Simulator(list(mem), {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})   # noqa: E731
+    times = {}
+    run(new(), 100, (0x9000, 0x9100), times=times)
+    steady, bursty = burst_share(times[0x9000]), burst_share(times[0x9100])
+    better = steadier(new(), 100, [], 0, 0, len(times[0x9100]) * (1 - bursty), {0x9000})
+    if steady > BURST or bursty <= BURST or better != 0x9000 or '0x9000' not in burst_words(0x9100, bursty, better):
+        bad.append('pacerun: bursts %.2f steady, %.2f bursty, steadier %r' % (steady, bursty, better))
+    # the slowest stretch: passes of 10 clocks, one stretch of 20 in the build
+    orig = [10 * i for i in range(200)]
+    conv = [10 * i + 10 * max(0, min(i - 100, 10)) for i in range(200)]
+    s = slowest(orig, conv)
+    if not s or s[:3] != (0.5, 101, 111) or slowest(orig, orig)[0] != 1.0:
+        bad.append('pacerun: the slowest stretch: %r' % (s,))
+    side = {'counts': {0x9000: 100}, 'busy': 800, 'idle': 0, 'hooks': {}, 'dma': 0}
+    said = '\n'.join(lines({'frames': 100, 'pass': 0x9000, 'pass_name': 'loop', 'syms': {}, 'burst': (0.6, 0x8000),
+                            'runs': [{'keys': [], 'orig': side, 'conv': side, 'slowest': (0.5, 101, 111, 0)}]})[0])
+    if not all(w in said for w in ('comes in bursts', '0x8000', 'slowest stretch: passes 101-111')):
+        bad.append('pacerun: the report does not say what the run found: %s' % said)
+    if 'life was lost' not in life_note((300, 'LIVES 2')) or not LIVES.search('VIDAS: 2') or LIVES.search('ALIVE'):
+        bad.append('pacerun: the lives page words')
     return bad
 
 

@@ -399,6 +399,15 @@ def duplicates(us):
     return [(u, g // 8) for u, g, i in gaps if i > 0 and g < 8 * DUP_T and 2 * g < med]
 
 
+def undouble(us):
+    """(the rows without the probe's doubled hits, how many were dropped). More than 1 in 20 flagged: they are the game's
+    own short passes, not JNext's double firing, and all are kept."""
+    dup = {u for u, _ in duplicates(us)}
+    if not dup or len(dup) > max(2, len(us) // 20):
+        return us, 0
+    return [r for r in us if r['u'] not in dup], len(dup)
+
+
 def reached(us, idx):
     """The first update at which one of the state bytes idx (indices into the profile's state list) differs from
     its value at the first update, or None: the input never changed them."""
@@ -412,15 +421,24 @@ def table(prog_b, prog_o, probe, note, uo, ub, co, cb, nstate, window, limit, se
     """more: [(update rows of the original, of the build)] of further seeds' runs: their equal stretches count too; need: the updates
     asked for. reach: indices into the profile's state list of the bytes the input must change (its "reach" key). apart: updates at which
     the two runs show different screens (recorded.apart()): a window with one of them compares two different scenes and is left out."""
+    raw = (('original', uo), ('build', ub))
+    (uo, no), (ub, nb) = undouble(uo), undouble(ub)
+    more = tuple((undouble(a)[0], undouble(b)[0]) for a, b in more)
     first, upto = lockstep(uo, ub, nstate)
     lines = ['PACE  %s (%s) vs %s (%s): probe 0x%04X (%s), input keyed to updates, seed %d' % (
         os.path.basename(prog_b), J.md5(prog_b)[:8], os.path.basename(prog_o), J.md5(prog_o)[:8], probe, note, seed)]
-    for tag, us in (('original', uo), ('build', ub)):
+    for tag, us in raw:
         dup = duplicates(us)
         if dup:
             lines.append('WARNING: %s: the probe fired twice around an interrupt %d time(s), first at update %d (%d T '
                          'after the hit before): a JNext duplicate shifts the update count and the keyed input; guard the '
-                         'probe or move it (lesson jnext-execute-probe-fires-twice)' % (tag, len(dup), dup[0][0], dup[0][1]))
+                         'probe or move it (lesson jnext-execute-probe-fires-twice)%s' % (tag, len(dup), dup[0][0], dup[0][1],
+                         '; dropped from the count' if (no if tag == 'original' else nb) else ''))
+    from .pacerun import BURST, burst_share
+    share = burst_share([r['C'] for r in uo])
+    if share > BURST:
+        lines.append('WARNING: 0x%04X comes in bursts (%d %% of its passes follow another at once): it runs once a figure, not once a '
+                     'game loop, and the ratio says little of the pace; `runner.py dryrun` names a steadier `- Pace pass:`' % (probe, round(100 * share)))
     if reach:
         got = [(tag, reached(us, reach)) for tag, us in (('original', uo), ('build', ub))]
         miss = [tag for tag, r in got if r is None]
@@ -478,7 +496,8 @@ def table(prog_b, prog_o, probe, note, uo, ub, co, cb, nstate, window, limit, se
         if more:
             lines.append('runs: %d seeds, the equal stretches of %d of them, %d updates together' % (1 + len(more), used, ph[0][1]['updates']))
     else:
-        lines.append('lockstep: not checked (no state addresses in the profile)')
+        lines.append('lockstep: not checked (no state addresses in the profile)%s' % (
+            '; if the two runs drift apart, name bytes that tell the room or position in `- Pace state:`' if not apart else ''))
     pen = ph[0][1]['penalty']
     warn = []
     if pen > limit:
@@ -650,6 +669,9 @@ def selfcheck():
     dup = run[:20] + [dict(run[19], u=21, C=run[19]['C'] + 2400, INT=20)] + [dict(r, u=r['u'] + 1) for r in run[20:]]
     if duplicates(dup) != [(21, 300)]:
         bad.append(('duplicate probe hit missed', duplicates(dup)))
+    clean = [r for r in dup if r['u'] != 21]
+    if undouble(dup) != (clean, 1) or undouble(run) != (run, 0):
+        bad.append(('a doubled probe hit was not dropped', undouble(dup)[1], undouble(run)[1]))
     short = [dict(u=i + 1, F=i // 7, C=80000 * i, INT=i // 7) for i in range(70)]     # 10,000 T updates, 7 a frame
     if duplicates(run) or duplicates(short):
         bad.append(('duplicate on a clean run', duplicates(run), duplicates(short)))
@@ -695,6 +717,11 @@ def selfcheck():
             lines, res = table(prog, prog, 0x8000, 'given', o, b, [], [], 2, 10, 2.0, 1, reach=[1])
             if ok != (res is not None) or ok != ('keys did not reach play' not in lines[-1]):
                 bad.append(('reach %s' % label, lines[1:3]))
+        per_figure = [dict(r, T28=0, C=(i // 3) * 2240000 + i % 3 * 20000) for i, r in enumerate(moved)]
+        for what, rows_, warned in (('once a figure', per_figure, True), ('once a loop', moved, False)):
+            lines, _ = table(prog, prog, 0x8000, 'given', rows_, rows_, [], [], 0, 10, 2.0, 1)
+            if any('comes in bursts' in ln for ln in lines) != warned:
+                bad.append(('bursty probe %s' % what, lines[1:4]))
         lines, res = table(prog, prog, 0x8000, 'given', still, still, [], [], 2, 10, 2.0, 1)
         if res is None or not any(ln.startswith('reach: not checked') for ln in lines):
             bad.append(('reach not asked', lines[1:3]))
