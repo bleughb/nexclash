@@ -14,5 +14,67 @@
    "units_total": null,
    "until": null
   }
+ ],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B2",
+   "stop": "divergence: hook side effect at pass N, frame N"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: role \"character printer \" is not one of"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: the evidence says `LD ,A (after AND at N"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "Open call N"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "Default N: the runner cannot measure it. Write `- Default N"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "SELFTEST FAILED: N problem"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "`python selftest.py --rules` names N line of your files, e.g. speed au"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "docs/techniques/patch.pace-limiter.md: N words > N"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "notes figure lines"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "original: N never ran in N frames after the start keys"
+  }
  ]
 }

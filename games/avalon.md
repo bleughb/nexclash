@@ -42,7 +42,7 @@ Moving figures likely (pixels redrawn in 92% of 307 s). GATE: CHECK, 3 CALL site
 - Default 5: met: the play-area clear 0xE25B (hide_sprites: each room change, the title and the end screens) takes every figure out and hides its sprites; the game's messages print to the status panel (0xE2E0 from 0xE7D3), outside the play area the sprites are clipped to, so no window covers a sprite; Avalon has no pause window in the recording.
 - Design asks: effects, see-through, outlines, colour none, unconvertible
 - Effects in this game: the 0xD4EE / 0xD4F9 pair (an OR draw erased again at once at Maroc's place) and the border flash at 0xE493 stay as the original (standing answer item a).
-- Figure outline: black, 1 pixel up, down, left and right, round every figure (on by default, NXC option `No figure outlines`: the same patterns with the outline dots clear); reason: black sets the figures apart from walls in their own colours. Every picture keeps the 1-pixel margin.
+- Figure outline: shape: black, 1 pixel up, down, left and right, round every figure (on by default, NXC option `No figure outlines`: the same patterns with the outline dots clear); reason: black sets the figures apart from walls in their own colours. Every picture keeps the 1-pixel margin.
 - See-through: open gaps show the scenery; gaps the drawing encloses are solid (black); front hides back.
 - Unconvertible: anything the hooks cannot convert stays as the original and is listed (standing answer item d).
 - Speed: 1.0276 of the original in an emulator, slowest third 1.0061. DI game with no frame sync, so hook time is game time; hooks run at 28 MHz. R and the stack are the original's at every return.
