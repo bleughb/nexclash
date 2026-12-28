@@ -170,7 +170,7 @@
    "rom": "e50ee485fb4a21d2",
    "dispatch": "bcf15f8a760f16af"
   },
-  "date": "2026-12-28",
+  "date": "2026-12-29",
   "accepted": "bugaboo_the_flea",
   "via": "registered",
   "visible_colour": {
@@ -246,9 +246,16 @@
    "rom": "e50ee485fb4a21d2",
    "dispatch": "bcf15f8a760f16af"
   },
-  "date": "2026-12-28",
+  "date": "2026-12-29",
   "accepted": "bugaboo_the_flea",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour cells under the figures at every pass of the main loop: the build writes no attribute, the screen is the original's",
+   "checked": 4910,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "a figure stands only on empty cave cells whose own colour is already its yellow (ink 6, not bright): the original has no clash to remove"
+  }
  },
  "speed": {
   "build": "88c519c6ebdedcdb171912a432dfdecf",
