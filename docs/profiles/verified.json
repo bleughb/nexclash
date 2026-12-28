@@ -4444,6 +4444,42 @@
     }
    ]
   },
+  "dffdc3dc01f5b0747f8aa57380cdc7f8": {
+   "game": "Fairlight II (128K)",
+   "doc": "fairlight_ii.md",
+   "nex": {
+    "plain": "1aab6abe8050a86318cd50e4149b11af",
+    "sprites": "5bd4b5b52883471564891db31205a919"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.999 of the original's speed",
+    "pace": 0.999,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "fairlight_ii",
+     "game": "Fairlight II (128K)",
+     "doc": "fairlight_ii.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1aab6abe8050a86318cd50e4149b11af",
+      "sprites": "5bd4b5b52883471564891db31205a919"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.999 of the original's speed",
+      "pace": 0.999,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "f8cb45c3c3eb74f38ab322272007e304": {
    "game": "Fantastic Voyage (128K)",
    "doc": "fantastic_voyage.md",
