@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck
 
 GAME = 'way_of_the_exploding_fist'
 T = sitetable.load(GAME)
@@ -617,6 +617,7 @@ class Checker:
         self.page, self.sprites = bytearray(patch.page), None        # the hooks' page and the sprites, kept between passes
         self.site_bytes = {a + i for a, _o, n in patch.sites for i in range(len(n))}
         self.known, self.open, self.truth, self.frame = {}, None, None, 0
+        self.seen = spritecheck.Passes()
         from .nextboot import _roms
         self.rom0 = bytes(_roms()[0][:PAGE])
 
@@ -770,6 +771,8 @@ class Checker:
         if lost:
             self.fail('a figure or a hole on the screen memory', (lost,))
         cells = np.zeros((24, 32), bool)
+        on = [k for k in self.shown if self.shown[k][0].any()]        # the fighters the game's draw puts on the screen
+        self.seen.add(self.frame, [KINDS[k] for k in on], [KINDS[k] for k in on if own[k][TOP:].any()])
         for k, (ink, full, whole, plain) in self.shown.items():
             e = own[k]
             line, inside, ring, dark, open_ = e == BODY, e == INSIDE, e == OUTLINE, e == SHADOW, e == DOTS
@@ -862,10 +865,11 @@ def scratch(sp):
         | set(range(S('local.fig.state') + 4, S('local.fig.state') + 8)) | set(range(S('local.fig.state') + 11, S('local.fig.state') + 19))
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None, every=1):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, every=1, seen=None):
     """Replay the original -> (Counter, examples[, states]); failures end in '!'."""
     from .simrun import play_rzx
     chk = Checker(patch, collect, every)
+    chk.seen = chk.seen if seen is None else seen
 
     class Hooks:
         write_filter = chk.site_bytes
@@ -1135,9 +1139,9 @@ def auto(a, z80, name, out, say):
     say('Pictures  : %d of each fighter, %d tiles each' % (PICS, sum(len(t) for t in patch.art.tiles[0].values()) // 128))      # not-address: bytes a tile
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex'}, f, indent=1)
-    quick = getattr(a, 'quick', None)
+    quick, seen = getattr(a, 'quick', None), spritecheck.Passes()
     for i, r in enumerate(list(a.rzx or [])):
-        c, ex, states = verify(patch, r, stop=quick, collect=3, every=1 if quick else 6)
+        c, ex, states = verify(patch, r, stop=quick, collect=3, every=1 if quick else 6, seen=seen)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         pace = 1000 * c['T build'] / max(1, c['T original'])
         if not c['passes checked'] or not PACE[0] <= pace <= PACE[1]:
@@ -1167,6 +1171,9 @@ def auto(a, z80, name, out, say):
             ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis).get('status') != 'fail' and ok
             say('Visible   : cells a fighter stands in %d; with a figure in the screen memory %d; original %d' % tuple(vis))
         ok = ok and not fails
+    if a.rzx:
+        say('Sprites   : %s' % spritecheck.report(runchecks.RUN, seen))
+        ok = ok and runchecks.RUN[-1]['status'] != 'fail'
     if not a.rzx:
         say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
