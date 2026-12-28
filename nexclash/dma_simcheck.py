@@ -29,7 +29,7 @@ def _original():
 
 
 def build(prog, port=0x6B):
-    """-> the .nex's path: the game with its CALL turned into a hook that sends `prog` to the DMA's port by OTIR."""
+    """-> the .nex's path: the game with its CALL turned into a hook that sends `prog` to the DMA's port with an OTIR."""
     ram = _original()
     ram[1:3] = struct.pack('<H', HOOK)
     at = HOOK + 32
