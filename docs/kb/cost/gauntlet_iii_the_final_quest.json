@@ -15,6 +15,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "missing line: Automap"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "notes figure lines"
   },
   {
