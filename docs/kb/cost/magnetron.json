@@ -10,6 +10,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "reach, simulator, GAME.nex"
   },
   {
