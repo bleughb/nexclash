@@ -48,7 +48,8 @@ Moving figures likely (pixels redrawn in 92% of 307 s). GATE: CHECK, 3 CALL site
 - Speed: 1.0276 of the original in an emulator, slowest third 1.0061. DI game with no frame sync, so hook time is game time; hooks run at 28 MHz. R and the stack are the original's at every return.
 - Painting: line, inside and outline are palette entries 1, 2 and 3; 12 entries (4-15) are free in each palette. Colour map docs/profiles/avalon_colours.json (no file: the colours above), keys KIND:graphic:line,byte with KIND maroc, object, summoned or demon; the turned picture follows mirrored; `recolour` on the finished .nex, and the "figures" section changes body, inside and outline.
 - New feature: figures move as sprites, without colour squares
-- New feature: paintable figures; outlines can be switched off
+- New feature: paintable figures
+- New feature: figure outlines can be switched off
 - Figure plotters: 0xDB98-0xDC88, 0xDC89-0xDD23
 - Pace start: 79-83:1; 85-89:1; 119-125:ENTER; 183-187:ENTER; 1181-1199:K:FIRE
 - Pace keys: K:LEFT,K:FIRE

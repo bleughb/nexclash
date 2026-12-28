@@ -1,0 +1,139 @@
+{
+ "name": "avalon",
+ "game": "The Legend of Avalon (48K)",
+ "doc": "avalon.md",
+ "engine": "avalon",
+ "reference": "avalon",
+ "inputs": {
+  "snapshot": {
+   "name": "avalon.z80",
+   "md5": "3996f67625a37b22acd69db1216c8f18",
+   "path": "avalon/avalon.z80",
+   "note": "the user's snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "avalon.rzx",
+    "md5": "56fb69e9d794626752aeffda562d92b4",
+    "path": "avalon/avalon.rzx",
+    "role": "verify: a person's play, 256631 frames"
+   }
+  ]
+ },
+ "modules": [
+  "avalon"
+ ],
+ "own_modules": [
+  "avalon"
+ ],
+ "data": [
+  "asm/avalon_hooks.asm",
+  "docs/profiles/avalon.json",
+  "docs/sites/avalon.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "avalon.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: the replay with registers and RAM at every hook run; the sprite layer against the plotter model; the visible colour cells; units at 4 speeds and the negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "avalon.nex",
+   "md5": "93ef514a35ea97a967a9c99fcabcd53e"
+  },
+  "sprites": {
+   "file": "avalon_sprites.nex",
+   "md5": "059866b26da39b0d8866d2bbb479791a"
+  },
+  "nooutline": {
+   "file": "avalon_nooutline.nex",
+   "md5": "eb31a76414276860b7fae3fce88f4acf"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "The Legend of Avalon (48K)",
+  "engine_col": "avalon (avalon.md)",
+  "build": "avalon_sprites.nex (the figures as solid sprites with a black outline, ready-made and paintable pictures; the screen under them as the original draws it)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:avalon"
+ ],
+ "techniques": [
+  {
+   "application": "avalon.figures",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "the one figure plotter: each figure a ready-made picture as a solid sprite over the game's own pixels",
+   "phases": []
+  },
+  {
+   "application": "avalon.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, the caller's speed back (also after a fast body)",
+   "phases": []
+  },
+  {
+   "application": "avalon.repay",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the hooks' estimated time is a debt repaid by running the plotter's own body at 28 MHz while the debt is above 0 (estimated saving off)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/avalon.md"
+   ],
+   "coverage": "the recording in an emulator, and 1,400 frames of play in the simulator",
+   "result": "hooks at 28 MHz, their time repaid by the plotter's own body at 28 MHz: 1.0276 of the original in an emulator, slowest third 1.0061"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/avalon.md"
+   ],
+   "coverage": "every plotter caller",
+   "result": "the screen bytes are as the original writes them; two colour writes put the room's colour in place of the figure's, and only 0xE610, which swaps two inks in place, reads those cells"
+  },
+  "decision": "sprites over the unchanged screen",
+  "next_experiment": "hardware: the figures show, the play-area clear hides them, pace by eye against the original"
+ },
+ "built_from": {
+  "sources": "34810d503ea22528",
+  "outputs": {
+   "sprites": "059866b26da39b0d8866d2bbb479791a",
+   "nooutline": "eb31a76414276860b7fae3fce88f4acf"
+  }
+ },
+ "results": [
+  {
+   "application": "avalon.figures",
+   "check": "the sprite layer against the plotter model at every plot, erase and play-area clear",
+   "scope": "the whole recording",
+   "evidence": "games/avalon.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "059866b2"
+  }
+ ]
+}

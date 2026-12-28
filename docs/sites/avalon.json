@@ -149,21 +149,21 @@
    "addr": "0xE9C0",
    "bytes": "cd98db3a",
    "mask": "ffffffff",
-   "note": "CALL plotter.entry: the extra figure through local.extra; the hook tells its callers apart by the return address (this + 3)"
+   "note": "CALL plotter.entry: the extra figure through local.thing; the hook tells its callers apart by the return address (this + 3)"
   },
   {
    "name": "local.call.extra.draw",
    "addr": "0xE9DA",
    "bytes": "cd98db3a",
    "mask": "ffffffff",
-   "note": "CALL plotter.entry: the extra figure through local.extra; the hook tells its callers apart by the return address (this + 3)"
+   "note": "CALL plotter.entry: the extra figure through local.thing; the hook tells its callers apart by the return address (this + 3)"
   },
   {
    "name": "local.call.extra.erase2",
    "addr": "0xEA18",
    "bytes": "cd98db18",
    "mask": "ffffffff",
-   "note": "CALL plotter.entry: the extra figure through local.extra; the hook tells its callers apart by the return address (this + 3)"
+   "note": "CALL plotter.entry: the extra figure through local.thing; the hook tells its callers apart by the return address (this + 3)"
   },
   {
    "name": "local.call.block.erase",
@@ -204,7 +204,7 @@
    "note": "the graphic address the block plotter draws (and the hero's pointer)"
   },
   {
-   "name": "local.extra",
+   "name": "local.thing",
    "kind": "value",
    "value": "0xEC94",
    "note": "the extra figure's graphic pointer"
@@ -248,13 +248,13 @@
    "note": "the room's colour byte"
   },
   {
-   "name": "local.hero",
+   "name": "local.hero.first",
    "kind": "value",
    "value": "0x9950",
    "note": "the hero's 8 graphics"
   },
   {
-   "name": "local.hero.end",
+   "name": "local.hero.stop",
    "kind": "value",
    "value": "0x9CD0",
    "note": "the byte after them"
@@ -302,13 +302,13 @@
    "note": "a graphic of the demon"
   },
   {
-   "name": "local.made",
+   "name": "local.made.first",
    "kind": "value",
    "value": "0x8000",
    "note": "the buffer of the pictures the game turns round"
   },
   {
-   "name": "local.made.end",
+   "name": "local.made.stop",
    "kind": "value",
    "value": "0x8400",
    "note": "its end"

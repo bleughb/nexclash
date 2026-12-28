@@ -5,6 +5,7 @@ Facts and decisions: games/avalon.md; hooks: asm/avalon_hooks.asm; sites: docs/s
 """
 import collections
 import hashlib
+import importlib
 import os
 
 from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
@@ -40,13 +41,13 @@ HERO = ('hero.draw', 'title.draw', 'rise.draw')
 REST = ('hero.erase', 'title.erase', 'rise.erase', 'extra.draw', 'extra.erase', 'extra.erase2', 'room.draw', 'room.erase', 'end.draw')
 CALLERS = dict([(S('local.call.' + n) + 3, 1) for n in HERO] + [(S('local.call.' + n) + 3, 2) for n in REST])
 CODE_LO, CODE_HI = 0xC000, 0xE000   # not-address: slot 6: graphics hidden by the state page are not followed
-MADE, MADE_END = S('local.made'), S('local.made.end')
+MADE, MADE_END = S('local.made.first'), S('local.made.stop')
 ART_PAGE = 32                   # not-address: the first Next page of the pictures
 LINE, INSIDE, OUTLINE = 1, 2, 3  # not-address: palette entries of a picture's parts
 TABLE, RECS, BUCK = 0x0400, 0x1800, 0x0200   # not-address: offsets in the state page (the asm's BUCK)
 OWN = 0xFF                      # not-address: a record's colour: the object's own ink
 HERO_PAL, EXTRA_PAL, DEMON_PAL = 8, 9, 10
-HERO_LO, HERO_HI = S('local.hero'), S('local.hero.end')
+HERO_LO, HERO_HI = S('local.hero.first'), S('local.hero.stop')
 EXTRA = tuple(S('local.extra.picture%d' % k) for k in range(4))
 DEMON = tuple(S('local.demon.picture%d' % k) for k in range(3))
 INKS = (0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)
@@ -767,6 +768,44 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
     return fl, kind, reached / 8.0 - (so.registers[RT] - t_o), (len(cells), len(uncov), len(lit)), what
 
 
+def lookchecks():
+    """nexclash.lookcheck: not a plain import, as its picture writer is development-only and this module builds."""
+    return importlib.import_module('nexclash.lookcheck')
+
+
+def own_dots(get, R):
+    """The dots the game's own plotter lights for this call on an empty screen (the original code, not the pictures)."""
+    from .simpool import machine
+    blank = _Ov(get)
+    blank.ov = {hwaddr.SCREEN + i: 0 for i in range(0x1800)}        # not-address: the bitmap's bytes
+    sim = machine(_rw(), blank, list(R), 'o')
+    sim.set_tracer(_Ports(ports=[]))
+    if not _run(sim, (get(R[RSP]) | get((R[RSP] + 1) & 0xFFFF) << 8, (R[RSP] + 2) & 0xFFFF)):
+        return None
+    screen = bytes(blank[hwaddr.SCREEN + i] for i in range(0x1800))     # not-address: the bitmap's bytes
+    return lookchecks().lit(screen, CLIP[0], CLIP[2], CLIP[1] + 1, CLIP[3] + 1)
+
+
+def own_look(patch, get, R, frame):
+    """Each picture, the first time it is drawn: the body dots the .nex holds against the game's own drawing."""
+    from . import figpaint
+    hl = R[6] << 8 | R[7]
+    g = get(hl) | get((hl + 1) & 0xFFFF) << 8
+    art = patch.art
+    n = art.keys[key_of(g, graphic(get, g))]
+    if n in patch.compared:
+        return
+    name, fig = list(art.at.items())[n]
+    x, y = Model.place((g, get(PX) | get(PX + 1) << 8, get(PY)))
+    x0, y0 = min(a for a, _ in art.pics[n]), min(b for _, b in art.pics[n])
+    body = {(x + x0 + a, y + y0 + b) for (a, b), v in figpaint.pixels(patch.pictures, fig).items() if v not in (INSIDE, OUTLINE)}
+    body = {q for q in body if CLIP[0] <= q[0] <= CLIP[1] and CLIP[2] <= q[1] <= CLIP[3]}
+    ink = own_dots(get, R)
+    if ink:                                             # nothing lit: all of it outside the play area, compared later
+        patch.compared.add(n)
+        patch.own.add(frame, name.split(':')[0], body, ink)
+
+
 def first_memory(rzx_path):
     """The game's memory in the recording's own snapshot (its graphics never change)."""
     from .simrun import play_rzx
@@ -795,6 +834,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
     ex = collections.defaultdict(list)
     states = []
     patch.seen = spritecheck.Passes()
+    patch.own, patch.compared = lookchecks().Own(), set()
     if patch.art is None:
         patch.make(first_memory(rzx_path))
     alt = _alt(patch)
@@ -854,6 +894,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
             if snap and what and sum(1 for s in states if s[0] == what) < collect:
                 states.append((what, pc) + snap)
             c['calls: ' + str(what)] += 1
+            if what in ('new', 'moved', 'again'):
+                own_look(patch, h.get, R, h.frame)
             if what == 'overflow':
                 h.fail('a figure beyond the sprite set')
             if pc == PLOT:
@@ -1009,6 +1051,9 @@ def auto(a, z80, name, out, say):
             c['pattern bytes uploaded'], c['hook calls building patterns'], c['most pattern bytes in a frame'],
             c['sprite attribute bytes']))
         say('Figures   : ' + spritecheck.report(runchecks.RUN, patch.seen))
+        lookcheck = lookchecks()
+        say('Look      : ' + lookcheck.own(runchecks.RUN, patch.own))
+        ok = ok and not patch.own.wrong
         ok = ok and not patch.seen.without
         method = ('at every hook exit, the colour cells under each shown figure\'s pixels in the play area: lit on the '
                   'ULA in the original, and lit with no opaque sprite pixel over them in the build')
