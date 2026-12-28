@@ -31,7 +31,7 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - Design check: start: the title, with the front end in memory; every later block comes from the Next's pages.
 - Design check: exits: figures go with the next copy after the map was drawn without them (boxes, tables, level changes); a character printed over the view takes the dots in its cell away.
 - See-through effect: no: masks blank the figure's body.
-- Player colour: game ink of the level, bright 1: he has no colour of his own (one attribute for scenery and figures): dark white with a black line, readable on cyan, yellow, red and blue papers (sheet of eight worlds looked at).
+- Player colour: dark white: he has no colour of his own (one attribute for scenery and figures); with a black line, readable on cyan, yellow, red and blue papers (sheet of eight worlds looked at).
 - Figure outline: shape: 1 pixel, up / down / left / right, black. NXC option `No figure outlines`, off.
 - Figure colours: by type: heroes dark white; shots, arrows and bursts bright white; magic bright magenta; treasure orange; drinks bright red and lilac; every monster one colour chosen once from its worlds' colours, never read from the screen.
 - Paint names: RECOLOUR (heroes, hero_shot, arrow, magic, treasure, drink, drink_2, burst: body, inside, line are palette entries of their own). Monsters and things of the levels are named by the profile's `level_kinds`; single dots by page and place.
