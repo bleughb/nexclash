@@ -68,6 +68,7 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 - Pace keys: Z, N, K, M
 - Pace pass: 0x8BFD
 - Pace: no frame wait, so the hooks' time is the game's: by instruction list at 3.5 MHz a plain cell -5 T of 748, a new figure +147, a kept one +85, a freed one +124. The busy case is the scroll (768 plain plots).
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [none: the recording held and the survey needed no retry] failed: none this stage.
