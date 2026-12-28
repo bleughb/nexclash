@@ -28,8 +28,18 @@ The PLOTTERS are the one thing a game must say: the code that draws AND erases i
 
   - Figure plotters: 0xA-0xB[, 0xC-0xD ...]: <what they are>
 
+or `- Figure plotters: none: <why no code of the game draws figures into the screen, 5 words or more>`.
 Never in it: the code that wipes the area, prints the text or draws the box. A window the game draws with the figure's own plotter
 is not seen as a window. A game that composes its picture in a buffer and copies it has no such code: NOT REACHED, said.
+
+- `over`: other code drew INTO a cell of a standing figure and the figure stayed (sparks over a soldier by XOR, a line of text):
+  what it drew lies under the build's solid sprite, unseen. Whether that is right is a decision, not a sum: each such writer is
+  listed and must be named in the notes, or the gate fails:
+
+  - Drawn over figures: 0xA-0xB[, ...]: <what it is, and how the build shows it, 5 words or more>
+
+The gate (`--gate`, a stage's step): a new build fails on a FAULT, on an unnamed writer, on a missing plotters line. A build that is
+the released one (`--released`: the caller compares the MD5) gets the same text as a warning. NOT REACHED passes the gate and says so.
 
 Every run plants two faults of its own in the build's pictures, from the same marks: the sprites frozen as they were when a window came
 (must be `left over`), and all sprites hidden from then on (must be `hidden` or `bare`). With no figure overwritten in the run
@@ -56,6 +66,9 @@ UNSEEN = 0.02              # share of frames inside hooked routines (no game poi
 MIN_BACK = 4               # bytes a window took before "put back" is believed of them all
 KEEP = 12                  # faults listed, pictures kept
 FAULTS = ('left over', 'hidden')
+OVER = '- Drawn over figures:'
+OVER_FRAMES, OVER_PX = 3, 8      # frames, and pixels in all, a writer must have drawn under a shown sprite before it is listed
+NONE = re.compile(re.escape(KEY) + r'\s*none:\s*(\S+(?:\s+\S+){4,})')
 
 
 def plotters(text):
@@ -72,9 +85,21 @@ def plotters(text):
 def declared(notes):
     """The notes' `- Figure plotters:` line -> ranges, or None when there is none."""
     for line in notes.splitlines():
-        if line.startswith(KEY):
+        if line.startswith(KEY) and not NONE.match(line):
             return plotters(line[len(KEY):].split(':')[0])
     return None
+
+
+def named_over(notes):
+    """The notes' `- Drawn over figures:` lines -> ranges; a line without its reason raises ValueError."""
+    out = []
+    for line in notes.splitlines():
+        if line.startswith(OVER):
+            where, _, why = line[len(OVER):].partition(':')
+            if len(why.split()) < 5:
+                raise ValueError('%s: say what draws there and how the build shows it (5 words or more)' % line[:60])
+            out += plotters(where)
+    return out
 
 
 def _cell(i):
@@ -108,8 +133,7 @@ class Entry(dict):
     def __getitem__(self, k):
         v = dict.__getitem__(self, k)
         if k == 'state':
-            (z, o7), regs = v
-            return (zlib.decompress(z), o7), regs
+            return ((zlib.decompress(v[0][0]), v[0][1]),) + tuple(v[1:])
         return v
 
 
@@ -126,6 +150,7 @@ class Marks:
 
     def _new(self):
         self.drawn, self.gone, self.back = set(), {}, {}
+        self.into = {}                           # byte -> {writer: pixels it changed beside or in a figure that stayed}
 
     def store(self, i, old, v, plotter, rmw, pc):
         own = self.own[i]
@@ -135,8 +160,12 @@ class Marks:
             self.gone.pop(i, None)
             self.back.pop(i, None)
             self.took.pop(i, None)
+            self.into.pop(i, None)
             return
         lose = own & ~v
+        if own & v and (old ^ v) & ~(0 if rmw else lose):
+            w = self.into.setdefault(i, {})
+            w[pc] = w.get(pc, 0) | (old ^ v) & ~(0 if rmw else lose)
         if not lose:
             return
         if rmw:                                  # an XOR, OR or AND through the figure: whose pixel it is now is not known
@@ -234,17 +263,21 @@ class Original:
     def on_desync(self, f, message):
         self.desync = (f, message)
 
+    def when(self):
+        return ()                          # beamcheck: the time
+
     def point(self, taken):
         pc = self.R[24]
         z = self.ram()
         self.entry = Entry(pt=(pc, self.hits.get(pc, 0) + (self.inside.get(pc, 0) if self.cut else 0)), cut=self.cut, ports=self.ports, sites=[], n=self.n, int=taken, frame=self.frame,
-                           r=self.rlog, state=((zlib.compress(z[0], 1), z[1]), list(self.R)))
+                           r=self.rlog, state=((zlib.compress(z[0], 1), z[1]), list(self.R)) + self.when())
         self.log.append(self.entry)
         self.ports, self.rlog, self.hits, self.inside, self.cut, self.n, self.due = [], [], {}, {}, False, 0, False
 
     def shown(self):
         e = self.entry
         e['scr'] = self.screen()
+        e['into'] = self.marks.into
         e['marks'] = self.marks.frame(e['scr'])
 
     def on_interrupt(self, sim, prev_pc):
@@ -315,6 +348,7 @@ class Judge:
         self.name, self.keep = name, keep
         self.c = collections.Counter()
         self.faults, self.open = [], {}
+        self.over_by = {}                  # writer -> [frames, pixels, first frame] drawn into a shown figure's cells
         self.new_segment()
 
     def new_segment(self):
@@ -365,6 +399,15 @@ class Judge:
             return
         self.c['frames judged'] += 1
         scr, spr = picture
+        under = collections.Counter()
+        for i, ws in (entry.get('into') or {}).items():
+            for pc, m in ws.items():
+                under[pc] += bin(m & spr[i] & self.last[i]).count('1')
+        for pc, n in under.items():
+            if n:
+                w = self.over_by.setdefault(pc, [0, 0, entry['frame']])
+                w[0] += 1
+                w[1] += n
         o = entry['scr']
         pend, self.pend = self.pend, {}
         shown, self.shown = self.shown, {}
@@ -609,8 +652,53 @@ def _check(b, own, rzx, ranges, stop, progress, snapshots, short):
         j.close_all()
     res.update(shorter={k: a for k, a in shorter.items() if a is not None}, counts=judges[0].c, faults=judges[0].faults, lost=info.get('lost', []),
                frozen=len(judges[1].bad()), none=len([f for f in judges[2].faults if f['kind'] in ('hidden', 'bare') and not f['brief']]))
+    res['over'] = {pc: w for pc, w in sorted(judges[0].over_by.items()) if w[0] >= OVER_FRAMES and w[1] >= OVER_PX}
     res['verdict'], res['why'] = verdict(res)
     return res
+
+
+def spans(pcs, gap=32):
+    """Writers' addresses -> [(first, last)], those up to gap bytes apart together."""
+    out = []
+    for a in sorted(pcs):
+        if out and a - out[-1][1] <= gap:
+            out[-1][1] = a
+        else:
+            out.append([a, a])
+    return [tuple(x) for x in out]
+
+
+def gate(z80, nex, rzx, notes, released=False, **kw):
+    """The stage's step (see the head) -> (exit code, lines, result or None): 0 passed, or a warning only (released), 1 failed,
+    2 not run. notes: the text of games/<game>.md."""
+    out, bad, res = [], [], None
+    none = [m for m in map(NONE.match, notes.splitlines()) if m]
+    try:
+        ranges, named = declared(notes), named_over(notes)
+    except ValueError as e:
+        ranges, named, bad = None, [], [str(e)]
+    if not ranges and not bad:
+        if none:
+            return 0, ['Window gate: NOT JUDGED: no figure plotters: %s' % none[0].group(1)], None
+        bad.append('the notes name no code that draws the figures: a line "%s 0xA-0xB: <what they are>"' % KEY)
+    if not bad and not rzx:
+        return 0, ['Window gate: NOT JUDGED: no recording; look at each window over a figure yourself'], None
+    if not bad:
+        try:
+            res = run_files(z80, nex, rzx, ranges, **kw)
+        except Exception as e:                   # noqa: BLE001 - a build the model cannot run is said, never a pass
+            return 2, ['Window gate: not run: %s: %s' % (type(e).__name__, e)], None
+        out = lines(res)
+        if res['verdict'] == 'FAULT':
+            bad.append('the sprites do not do at a window what the original does')
+        if not res['plots']:
+            bad.append('the plotters named never wrote to the screen: name the code that does, or "%s none: <why>"' % KEY)
+        for lo, hi in spans(pc for pc in res['over'] if not any(a <= pc <= b for a, b in named)):
+            bad.append('0x%04X-0x%04X draws over figures and lies under the sprites: name it (a figure\'s own plotter: in "%s"; else a line '
+                       '"%s 0x%04X-0x%04X: <what it is, how the build shows it>")' % (lo, hi, KEY, OVER, lo, hi))
+    said = 'passed%s' % (' (%s: %s)' % (res['verdict'], res['why']) if res and res['verdict'] == 'NOT REACHED' else '') if not bad else \
+        ('WARNING, released as it is, cure it in the next version: ' if released else 'FAILED: ') + '; '.join(bad)
+    return int(bool(bad) and not released), out + ['Window gate: ' + said], res
 
 
 def verdict(res):
@@ -663,6 +751,10 @@ def lines(res):
             out.append('    frame %d, %d frames: up to %d pixels in %s, over by %s' % (f['frame'], f['frames'], f['px'], f['box'], _by(f))
                        if kind == 'left over' else
                        '    frame %d, %d frames: up to %d pixels in %s' % (f['frame'], f['frames'], f['px'], f['box']))
+    for lo, hi in spans(res.get('over', ())):
+        ws = [w for pc, w in res['over'].items() if lo <= pc <= hi]
+        out.append('  Over a figure: 0x%04X-0x%04X drew %d pixels under a shown sprite in %d frame(s), first at frame %d' % (
+            lo, hi, sum(w[1] for w in ws), max(w[0] for w in ws), min(w[2] for w in ws)))
     for d in res['desync']:
         out.append('  the replay of %s lost sync at frame %d (%s): judged up to there' % d)
     return out
@@ -708,9 +800,9 @@ def run_files(z80, nex, rzx, ranges, stop=None, progress=None, snapshots='auto')
 CNT, FIG = 0x7000, 0x4884            # the made-up game: a frame counter; the figure's cell (x 32, y 96)
 
 
-def made_up_game():
+def made_up_game(sparks=False):
     """A 48K game: a plotter (0x8800) draws an 8 x 8 figure every frame; at frame 20 a window routine (0x9000) blanks its upper
-    half and waits 30 frames; then play goes on. -> 64K memory"""
+    half and waits 30 frames; then play goes on. sparks: other code (0x9100) turns two pixels of the figure every frame. -> 64K memory"""
     mem = [0] * 0x10000
     mem[0x5800:0x5B00] = [0x07] * 768
     mem[0xFE00:0xFF01] = [0xFD] * 257
@@ -718,10 +810,11 @@ def made_up_game():
     w = lambda a: (a & 255, a >> 8)                                     # noqa: E731
     m = hd._Asm(mem)
     m.org(0x8000).emit(0xF3, 0x31, *w(0xF000), 0x3E, 0xFE, 0xED, 0x47, 0xED, 0x5E, 0xFB).label('loop').emit(
-        0x76, 0xCD, 'plot', 0x21, *w(CNT), 0x34, 0x7E, 0xFE, 20, 0xCC, 'window', 0x18, ('rel', 'loop'))
+        0x76, 0xCD, 'plot', *([0xCD, 0x00, 0x91] if sparks else []), 0x21, *w(CNT), 0x34, 0x7E, 0xFE, 20, 0xCC, 'window', 0x18, ('rel', 'loop'))
     m.org(0x8800).label('plot').emit(0x21, *w(FIG), 0x06, 8).label('p').emit(0x36, 0xFF, 0x24, 0x10, ('rel', 'p'), 0xC9)
     m.org(0x9000).label('window').emit(0x21, *w(FIG), 0x06, 4).label('k').emit(0x36, 0x00, 0x24, 0x10, ('rel', 'k'), 0x06, 30).label(
         'h').emit(0x76, 0x10, ('rel', 'h'), 0xC9)
+    m.org(0x9100).emit(0x21, *w(FIG), 0x7E, 0xEE, 0x18, 0x77, 0xC9)
     return m.done()
 
 
@@ -748,18 +841,22 @@ def selfcheck():
     half the original keeps passes; the one that leaves it all and the one that hides it all fail, each on its own fault; no
     window in the run, or plotters that draw nothing, is no pass; the notes line reads and refuses. -> [problem]"""
     import tempfile
+    from unittest import mock
     from skoolkit.snapshot import write_snapshot
     from .machine import Machine
     from .rzx import write_rzx
     bad = []
     mem = made_up_game()
     with tempfile.TemporaryDirectory() as t:
-        z, rec = os.path.join(t, 'g.z80'), os.path.join(t, 'g.rzx')
-        write_snapshot(z, mem[0x4000:], ['PC=32768', 'SP=61440'], ['iff=0'])
-        m = Machine(z)
-        frames = [(f, list(i)) for f, i in (m.frame() for _ in range(70))]
-        with open(z, 'rb') as fh:
-            write_rzx(rec, [(fh.read(), frames)])
+        def record(name, mem):
+            z = os.path.join(t, name + '.z80')
+            write_snapshot(z, mem[0x4000:], ['PC=32768', 'SP=61440'], ['iff=0'])
+            m = Machine(z)
+            frames = [(f, list(i)) for f, i in (m.frame() for _ in range(70))]
+            with open(z, 'rb') as fh:
+                write_rzx(z[:-3] + 'rzx', [(fh.read(), frames)])
+            return z[:-3] + 'rzx'
+        rec, sparky, ran = record('g', mem), record('s', made_up_game(True)), {}
 
         def run(window, stop=None, ranges=((0x8800, 0x880F),)):
             o, b = hd.flat_original(mem), hd.flat_build(made_up_build(mem, window))
@@ -776,6 +873,30 @@ def selfcheck():
         for name, r in (('no window in the run', run('clip', stop=15)), ('a plotter that never draws', run('leave', ranges=((0x8900, 0x890F),)))):
             if r['verdict'] != 'NOT REACHED':
                 bad.append('%s: %s' % (name, r['verdict']))
+        def gated(notes, window='clip', sparks=False, **k):
+            game, key = made_up_game(sparks), (window, sparks, k.get('stop'), notes[:40])
+
+            def once(z80, nex, rzx, ranges, **kw):
+                if key not in ran:
+                    o, b = hd.flat_original(game), hd.flat_build(made_up_build(game, window))
+                    ran[key] = check(b, hd.own_bytes(o, b), rzx, ranges, **kw)
+                return ran[key]
+            with mock.patch.object(sys.modules[__name__], 'run_files', once):
+                return gate('', '', k.pop('rzx', [sparky if sparks else rec]), notes, **k)[:2]
+        line = KEY + ' 0x8800-0x880F: the plotter'
+        spark = '\n' + OVER + ' 0x9100-0x9108: sparks, hidden by the solid sprite on purpose'
+        for name, want, said, r in (
+                ('a good build', 0, 'gate: passed', gated(line)), ('a fault', 1, 'gate: FAILED', gated(line, 'leave')),
+                ('the same, released', 0, 'WARNING, released', gated(line, 'leave', released=True)),
+                ('sparks nobody named', 1, '0x9106-0x9106 draws over', gated(line, sparks=True)),
+                ('sparks nobody named, released', 0, '0x9106-0x9106 draws over', gated(line, sparks=True, released=True)),
+                ('sparks named', 0, 'gate: passed', gated(line + spark, sparks=True)),
+                ('sparks named without a reason', 1, '5 words', gated(line + '\n' + OVER + ' 0x9100-0x9108: sparks')),
+                ('no plotters line', 1, 'name no code', gated('x')), ('no plotters, with a reason', 0, 'NOT JUDGED', gated(KEY + ' none: the picture is made in a buffer')),
+                ('plotters that never draw', 1, 'never wrote', gated(KEY + ' 0x8900-0x890F: not the plotter')),
+                ('no window reached', 0, 'NOT REACHED', gated(line, stop=15)), ('no recording', 0, 'NOT JUDGED', gated(line, rzx=[]))):
+            if r[0] != want or said not in r[1][-1]:
+                bad.append('gate, %s: %d %s' % (name, r[0], r[1][-1]))
     if declared('x\n- Figure plotters: 0x8800-0x880F, 0x9A05-0x9CD8: both\n') != [(0x8800, 0x880F), (0x9A05, 0x9CD8)] or declared('none') is not None:
         bad.append('the notes line is not read')
     try:
@@ -819,18 +940,43 @@ def selfcheck():
     return bad
 
 
+def _write(a, res):
+    """--out's pictures and --json's file."""
+    if a.out:
+        for p in pictures(res, a.out):
+            print('  picture: %s' % p)
+    if a.json:
+        with open(a.json, 'w', encoding='utf-8') as fh:
+            json.dump({'verdict': res['verdict'], 'why': res['why'], 'counts': dict(res['counts']), 'frozen': res['frozen'], 'none': res['none'],
+                       'over': {'0x%04X' % k: v for k, v in res['over'].items()},
+                       'faults': [{k: v for k, v in f.items() if k not in ('pic', 'core')} for f in res['faults']]}, fh, indent=1)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='python -m nexclash.windowcheck', description='the window check: sprites at every window as the original')
     ap.add_argument('z80')
     ap.add_argument('nex')
-    ap.add_argument('--rzx', action='append', required=True)
+    ap.add_argument('--rzx', action='append', default=[])
     ap.add_argument('--notes', help='the game\'s notes, with a "%s" line' % KEY)
     ap.add_argument('--plotters', help='0xA-0xB[,0xC-0xD]: in place of the notes line')
     ap.add_argument('--stop', type=int, help='frames of each recording (default: all)')
     ap.add_argument('--segments', action='store_true', help='play every snapshot of the recording as its own start')
+    ap.add_argument('--gate', action='store_true', help='a stage\'s step: also fail on code that draws over figures and is not named in --notes')
+    ap.add_argument('--released', action='store_true', help='with --gate: the build is the released one, faults only warn')
     ap.add_argument('--out', help='pictures of the faults')
     ap.add_argument('--json')
     a = ap.parse_args(argv)
+    if a.gate:
+        with open(a.notes, encoding='utf-8') as fh:
+            notes = fh.read()
+        code, said, res = gate(a.z80, a.nex, a.rzx, notes, a.released, stop=a.stop, snapshots=True if a.segments else 'auto',
+                               progress=lambda n: print('progress  : frame %d' % n, file=sys.stderr, flush=True))
+        print('\n'.join(said))
+        if res:
+            _write(a, res)
+        return code
+    if not a.rzx:
+        ap.error('--rzx is needed')
     try:
         if a.plotters:
             ranges = plotters(a.plotters)
@@ -847,13 +993,7 @@ def main(argv=None):
         print('Window check: not run: %s: %s' % (type(e).__name__, e))
         return 2
     print('\n'.join(lines(res)))
-    if a.out:
-        for p in pictures(res, a.out):
-            print('  picture: %s' % p)
-    if a.json:
-        with open(a.json, 'w', encoding='utf-8') as fh:
-            json.dump({'verdict': res['verdict'], 'why': res['why'], 'counts': dict(res['counts']), 'frozen': res['frozen'], 'none': res['none'],
-                       'faults': [{k: v for k, v in f.items() if k not in ('pic', 'core')} for f in res['faults']]}, fh, indent=1)
+    _write(a, res)
     return {'PASS': 0, 'FAULT': 1}.get(res['verdict'], 2)
 
 
