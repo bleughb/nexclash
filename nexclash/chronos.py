@@ -47,6 +47,7 @@ ENTRY = dict(zip(PCS, ('t_new', 't_blit', 't_erase', 't_ship', 't_boss', 't_copy
 SITE_NAME = dict(zip(PCS, ('local.loop.entry', 'local.blit.entry', 'local.ship.erase', 'local.ship.draw', 'local.boss.entry',
                            'local.copy.call', 'local.attr.call', 'local.exit.zone', 'local.exit.over')))
 CALLS = (LOOP, COPY, ATTR)
+SIZE = dict(zip(PCS, (3, 4, 3, 4, 3, 3, 3, 4, 4)))           # not-address: the bytes of each patched instruction
 
 # ---- the pictures: ship 0-3, enemies 4-31, capsule 32-51, boss 52-60 --------------------------------------------------------
 PICS = 61                       # not-address: pictures
@@ -248,9 +249,9 @@ class Patch:
         for a in PCS:
             if a in unhook:
                 continue
-            size = len(T.expected(SITE_NAME[a]))
+            size = SIZE[a]
             op = 0xCD if a in CALLS else 0xC3
-            self.sites.append((a, T.expected(SITE_NAME[a]), (bytes([op]) + y[ENTRY[a]].to_bytes(2, 'little')).ljust(size, b'\0')))
+            self.sites.append((a, T.expected(SITE_NAME[a])[:size], (bytes([op]) + y[ENTRY[a]].to_bytes(2, 'little')).ljust(size, b'\0')))
         self.extra_banks, self.art = {}, None
         self.blank = self.page, self.altrom
 
@@ -506,10 +507,6 @@ def lay(area, pic, x, y, over=None):
             area[y0:y1, x0:x1][p >= 0] = p[p >= 0]
 
 
-def signed(v):
-    return v - 65536 if v > 32767 else v
-
-
 class Checker:
     """Original and build from one state at every patched place."""
 
@@ -586,16 +583,16 @@ class Checker:
         if pc == BLIT:
             return (S('local.blit.on'),)
         if pc == ERASE:
-            return (S('local.ship.erase.on'),)
+            return (S('local.behind.erase'),)
         if pc == SHIP:
-            return (S('local.ship.draw.on'),)
+            return (S('local.behind.draw'),)
         if pc == BOSS:
             return (S('local.boss.shift'), S('local.boss.plain'))
         if pc == COPY:
             return (S('local.copy.on'),)
         if pc == ATTR:
             return (S('local.attr.next'),)
-        return (S('local.exit.zone.on'),) if pc == ZONE else (S('local.exit.over.on'),)
+        return (S('local.behind.zone'),) if pc == ZONE else (S('local.behind.over'),)
 
     def entry(self, pc, R, mem):
         """what a plotter's registers say: (picture number or None, x, y) of the figure's first dot on the screen"""

@@ -4,7 +4,7 @@
 ; plotters only note (picture, place); at the copy the figures are XORed out first (the game's own routines), the copy runs at
 ; 28 MHz while the beam is below the view, the sprites change with it, and the figures are XORed back in, so that memory,
 ; registers and the game's own erase calls stay as the original's. The pass then waits out the time the fast copy saved.
-; The game runs its loop with interrupts off. Entries are free bytes of the 48K ROM (alt ROM image); code and tables a page of
+; R: interrupts off: the game runs its loop with DI (the verifier fails any hook step with them on). Entries are free bytes of the 48K ROM (alt ROM image); code and tables a page of
 ; RAM at slot 0 with its own stack; patterns at slot 1 while they are sent. Both are ROM again outside a hook.
         DEVICE ZXSPECTRUMNEXT
 PG_HOOK EQU 26                                  ; not-address: 8K page of the hooks, at slot 0
@@ -53,13 +53,13 @@ t_erase:  ENTER
           call h_erase
           LEAVE
           ld bc,29                              ; not-address: the replaced instruction: the line step
-          jp SITE_LOCAL_SHIP_ERASE_ON
+          jp SITE_LOCAL_BEHIND_ERASE
 t_ship:   ENTER
           call h_ship
           LEAVE
           ld b,8                                ; not-address: the replaced instructions: lines, sum
           ld c,0
-          jp SITE_LOCAL_SHIP_DRAW_ON
+          jp SITE_LOCAL_BEHIND_DRAW
 t_boss:   ENTER
           call h_boss
           LEAVE
@@ -108,12 +108,12 @@ t_zone:   ENTER
           call h_zone
           LEAVE
           ld sp,(SITE_LOCAL_VAR_STACK)
-          jp SITE_LOCAL_EXIT_ZONE_ON
+          jp SITE_LOCAL_BEHIND_ZONE
 t_over:   ENTER
           call h_over
           LEAVE
           ld sp,(SITE_LOCAL_VAR_STACK)
-          jp SITE_LOCAL_EXIT_OVER_ON
+          jp SITE_LOCAL_BEHIND_OVER
 rom_end:
 
         ORG page_on
@@ -345,7 +345,7 @@ h_mid:  ld hl,STRIP
 !neg_strip:
         ldir
         HLIB_SPEED_OUT v_speed2
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1F                               ; the video line's low byte
         out (c),a
         inc b
@@ -597,7 +597,7 @@ upload: ld a,(v_k)
         ld (hl),d
         ld a,(v_k)
         rrca                                    ; the slot's number, its half in bit 7
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,e                                  ; 64 patterns a page
         and 0xC0

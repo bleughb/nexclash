@@ -1,0 +1,140 @@
+{
+ "name": "chronos",
+ "game": "Chronos (48K)",
+ "doc": "chronos.md",
+ "engine": "chronos",
+ "reference": "chronos",
+ "inputs": {
+  "snapshot": {
+   "name": "chronos.z80",
+   "md5": "d973ab83b9a3b33d2e1de091ecf4cce4",
+   "path": "chronos/chronos.z80",
+   "note": "the recording's start snapshot"
+  },
+  "recordings": [
+   {
+    "name": "chronos.rzx",
+    "md5": "8dec7dc0c4a4118662adb5d2d080b5c6",
+    "path": "chronos/chronos.rzx",
+    "role": "verify: one long play"
+   }
+  ]
+ },
+ "modules": [
+  "chronos"
+ ],
+ "own_modules": [
+  "chronos"
+ ],
+ "data": [
+  "asm/chronos_hooks.asm",
+  "docs/profiles/chronos.json",
+  "docs/sites/chronos.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "chronos.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: registers, R and memory at every patched place, the sprite layer against the pictures and the original screen, unit cases, 26 broken builds"
+ },
+ "outputs": {
+  "plain": {
+   "file": "chronos.nex",
+   "md5": "c79cf8504d2929fe003e9c49b84a414f"
+  },
+  "sprites": {
+   "file": "chronos_sprites.nex",
+   "md5": "dbdc63d3eb7b74cac0da3b394ba66243"
+  },
+  "nooutline": {
+   "file": "chronos_nooutline.nex",
+   "md5": "e610b28e5b0a838eecb43300c533d5d4"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Chronos (48K)",
+  "engine_col": "chronos (chronos.md)",
+  "build": "chronos_sprites.nex (figures as sprites over the scenery)",
+  "software": "Verified in windows of the recording.",
+  "hardware": "Not tested.",
+  "next": "The whole recording, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:chronos"
+ ],
+ "techniques": [
+  {
+   "application": "chronos.random",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "R as the replaced code leaves it",
+   "phases": []
+  },
+  {
+   "application": "chronos.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the caller's speed latched and put back",
+   "phases": []
+  },
+  {
+   "application": "chronos.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail put back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/chronos.md#pacing-measurement"
+   ],
+   "coverage": "five zones in JNext",
+   "result": "1.00 to 1.02 of the original"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/chronos.md#dependency-investigation"
+   ],
+   "coverage": "the loop and its plotters",
+   "result": "one buffer read, kept"
+  },
+  "decision": "sprites over the unchanged scenery",
+  "next_experiment": "the whole recording, then hardware"
+ },
+ "built_from": {
+  "sources": "e5b1b0bf1ee981cb",
+  "outputs": {
+   "sprites": "dbdc63d3eb7b74cac0da3b394ba66243",
+   "nooutline": "e610b28e5b0a838eecb43300c533d5d4"
+  }
+ },
+ "results": [
+  {
+   "application": "chronos.random",
+   "check": "original against patched code at every patched place",
+   "scope": "the first 3,000 frames and 13 windows of the recording",
+   "evidence": "games/chronos.md#results",
+   "status": "pass",
+   "build": "dbdc63d3"
+  }
+ ]
+}
