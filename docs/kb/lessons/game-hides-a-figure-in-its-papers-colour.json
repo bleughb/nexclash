@@ -1,0 +1,31 @@
+{
+ "id": "lesson.game-hides-a-figure-in-its-papers-colour",
+ "kind": "pitfall",
+ "claim": "A game may hide a figure by giving its record a colour whose ink and paper are alike (black on black) while still drawing it. A build with fixed colours then shows it: read the record's colour byte at the draw and put up no sprite.",
+ "limit": "Only where the figure's own record carries a colour byte. A figure in the scenery's colour by chance is not hidden; ask in which scenes the byte changes, the ending included.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-28 technician_ted: in the closing scene the bell before its turn and the note once taken have colour byte 0; the build showed both. Only the whole recording reached it (frame 128,245 of 130,755).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "next_check": "Count over the whole recording the draws whose colour byte has ink and paper alike; plant a build without the test.",
+ "words": [
+  "colour",
+  "hidden",
+  "ink",
+  "paper",
+  "black on black",
+  "ending",
+  "record"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A1",
+  "B2"
+ ]
+}
