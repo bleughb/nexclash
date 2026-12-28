@@ -1,0 +1,347 @@
+{
+ "game": "Escape from the Planet of the Robot Monsters (Domark 1990, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.draw.entry",
+   "addr": "0x9BAF",
+   "bytes": "ddcb0c4e2803",
+   "note": "BIT 1,(IX+12): the drawer has a record in IX and turns to the routine for its size"
+  },
+  {
+   "name": "local.draw.turn",
+   "addr": "0x9BB3",
+   "bytes": "2803c3ee9ddd",
+   "note": "the jump behind that test: 16-dot figure, 16-dot figure all black for this pass, 32-dot furniture"
+  },
+  {
+   "name": "local.draw.next",
+   "addr": "0x9BC2",
+   "bytes": "e1c105c2279b",
+   "note": "POP HL; POP BC: the drawer goes on to the next record"
+  },
+  {
+   "name": "local.draw.list",
+   "addr": "0x9B12",
+   "bytes": "2154f1223a9b",
+   "note": "the drawer: every record of the list at 0xFF95, far to near, into the buffer at 0x8000"
+  },
+  {
+   "name": "local.pass.draw",
+   "addr": "0xF0B2",
+   "bytes": "cd129bcd4ea3",
+   "note": "main loop: CALL the drawer",
+   "bank": 0
+  },
+  {
+   "name": "local.pass.copy",
+   "addr": "0xF0B5",
+   "bytes": "cd4ea3cdcfa3",
+   "note": "main loop: CALL the copy of the finished view to the screen",
+   "bank": 0
+  },
+  {
+   "name": "local.pass.copied",
+   "addr": "0xF0B8",
+   "bytes": "cdcfa3cd6192",
+   "note": "main loop behind the copy: CALL the cleaning of the used tiles",
+   "bank": 0
+  },
+  {
+   "name": "local.pass.cleaned",
+   "addr": "0xF0BB",
+   "bytes": "cd6192cdcd92",
+   "note": "main loop behind the cleaning",
+   "bank": 0
+  },
+  {
+   "name": "local.copy.entry",
+   "addr": "0xA34E",
+   "bytes": "f3cdc87ded73",
+   "note": "DI; CALL 0x7DC8 (music): the copy of the view; other callers show texts and pictures with it"
+  },
+  {
+   "name": "local.copy.music",
+   "addr": "0x7DC8",
+   "bytes": "3aa6f3b72822",
+   "note": "the music player's call"
+  },
+  {
+   "name": "local.copy.rest",
+   "addr": "0xA352",
+   "bytes": "ed73c8a32158",
+   "note": "LD (0xA3C8),SP: the copy behind the music"
+  },
+  {
+   "name": "local.level.paint",
+   "addr": "0xF075",
+   "bytes": "cd557b3aa5f3",
+   "note": "a level starts: CALL the cell painter with the level data's attribute in A, over the view",
+   "bank": 0
+  },
+  {
+   "name": "local.over.black",
+   "addr": "0xEFC8",
+   "bytes": "cd557b3e0f26",
+   "note": "the game is over: CALL the filling of cells, the whole view black on black",
+   "bank": 0
+  },
+  {
+   "name": "local.cells.fill",
+   "addr": "0x7B55",
+   "bytes": "087c26002929",
+   "note": "fills a block of screen cells with one attribute"
+  },
+  {
+   "name": "local.level.blocks",
+   "addr": "0x68C8",
+   "bytes": "00c002dcabc4",
+   "note": "where the levels' blocks of 0x4AB bytes stand in bank 6, a word a level; they are copied to 0x5B00"
+  },
+  {
+   "name": "local.tail.room",
+   "addr": "0x7B7E",
+   "bytes": "075050524553",
+   "note": "text of the tape version (start tape, rewind): read only when the game was loaded on a 48K"
+  },
+  {
+   "name": "local.copy.shift",
+   "addr": "0xA359",
+   "bytes": "01000009f921",
+   "note": "LD BC,n in the copy: the view stands n / 2 lines lower (shaking); n is written by the game"
+  },
+  {
+   "name": "local.pic.jake",
+   "addr": "0xC0C4",
+   "bytes": "00000000c00f",
+   "note": "15 pictures of 29 lines: the first player",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.thrown_jake",
+   "addr": "0xCE5C",
+   "bytes": "700070008807",
+   "note": "3 of 32 lines: thrown",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.fall",
+   "addr": "0xE280",
+   "bytes": "c003c003200c",
+   "note": "a player falls: this and 4 more",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.more_fall",
+   "addr": "0xE2F8",
+   "bytes": "c007c0072008",
+   "note": "4 pictures of 29 lines, 120 bytes apart",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.ladder_jake",
+   "addr": "0xDE50",
+   "bytes": "000000000c00",
+   "note": "2 of 30 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.duke",
+   "addr": "0xC790",
+   "bytes": "000000008007",
+   "note": "15 pictures of 29 lines: the second player",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.thrown_duke",
+   "addr": "0xCFDC",
+   "bytes": "700070008807",
+   "note": "3 of 32 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.ladder_duke",
+   "addr": "0xDF40",
+   "bytes": "000000000c00",
+   "note": "2 of 30 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.robot",
+   "addr": "0xBB84",
+   "bytes": "000000000000",
+   "note": "6 pictures of 27 lines"
+  },
+  {
+   "name": "local.pic.other_robot",
+   "addr": "0xBE0C",
+   "bytes": "000000000000",
+   "note": "6 pictures of 29 lines"
+  },
+  {
+   "name": "local.pic.hostage",
+   "addr": "0xD15C",
+   "bytes": "c007c0072008",
+   "note": "3 pictures of 29 lines: the people to rescue",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.other_hostage",
+   "addr": "0xD2C4",
+   "bytes": "6c5cfc7fba5a",
+   "note": "1 of 26 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.mine.flying",
+   "addr": "0xE030",
+   "bytes": "000000000000",
+   "note": "4 of 23 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.mine.rolling",
+   "addr": "0xE4D8",
+   "bytes": "0000c003c003",
+   "note": "1 of 16 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.grenade",
+   "addr": "0xDE18",
+   "bytes": "000000030003",
+   "note": "1 of 14 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.ray",
+   "addr": "0xD42C",
+   "bytes": "0000f007c001",
+   "note": "10 of 8 lines: shots",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.ring",
+   "addr": "0xD92C",
+   "bytes": "000000000000",
+   "note": "6 of 21 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.smoke",
+   "addr": "0xDB24",
+   "bytes": "000030032002",
+   "note": "4 of 30 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.sparks",
+   "addr": "0xDD04",
+   "bytes": "000000000000",
+   "note": "3 of 23 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.item",
+   "addr": "0x79FE",
+   "bytes": "000080008000",
+   "note": "2 of 22 lines"
+  },
+  {
+   "name": "local.pic.points",
+   "addr": "0xE518",
+   "bytes": "0000b813b813",
+   "note": "1 of 9 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.big_robot",
+   "addr": "0xE62C",
+   "bytes": "000000000000",
+   "note": "4 of 64 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.pod",
+   "addr": "0xECC4",
+   "bytes": "0000e007e007",
+   "note": "3 of 31 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.door",
+   "addr": "0xD32C",
+   "bytes": "e065e07f7879",
+   "note": "2 of 32 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.fence",
+   "addr": "0xE1A0",
+   "bytes": "0000000e000c",
+   "note": "2 of 28 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.gate",
+   "addr": "0xE53C",
+   "bytes": "000000000000",
+   "note": "2 of 30 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.other_gate",
+   "addr": "0xF110",
+   "bytes": "000000e00060",
+   "note": "1 of 16 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.shadow",
+   "addr": "0xEA2C",
+   "bytes": "000080020000",
+   "note": "1 of 8 lines",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.beam",
+   "addr": "0xEA4C",
+   "bytes": "4002e0074002",
+   "note": "3 of 32 lines: the lift",
+   "bank": 0
+  },
+  {
+   "name": "local.pic.desk",
+   "addr": "0xB7C4",
+   "bytes": "00ff00fc001f",
+   "note": "3 of 29 lines, 32 dots wide"
+  },
+  {
+   "name": "local.pic.crate",
+   "addr": "0xBA04",
+   "bytes": "00ff00ff00ff",
+   "note": "2 of 29 lines, 32 dots wide"
+  },
+  {
+   "name": "local.pic.broken",
+   "addr": "0xD56C",
+   "bytes": "00ff00fc003f",
+   "note": "6 of 25 lines, 32 dots wide",
+   "bank": 0
+  },
+  {
+   "name": "local.level.room",
+   "addr": "0x5B00",
+   "bytes": "085b415d",
+   "note": "the block of the level that is played, 0x4AB bytes; in the last level 3 pictures of 32 lines stand 0x2DA bytes into it"
+  },
+  {
+   "name": "local.clean.entry",
+   "addr": "0xA3CF",
+   "bytes": "f3ed731ba421",
+   "note": "the cleaning of the buffer: tiles whose mark is 0 are drawn anew; LD HL,marks stands 9 bytes on"
+  }
+ ]
+}
