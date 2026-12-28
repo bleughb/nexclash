@@ -32,6 +32,12 @@ Techniques: none (cards used: see Technique use)
 - What is in front: the game's flag 0xC427 (0: fighter 1 is drawn last); the last one takes the higher sprite numbers. A shadow on the ground lies behind its own fighter.
 - Tiles go to the half of his patterns that is not on show, only when his picture changes. At most 24 sprites in 4,200 frames, 26 possible.
 - R: the game reads it (0x9CA8, 0xA3FF, 0x97D2). The table holds the draw's own count for each picture, fighter, side and shift; the rows' part (one instruction for each set bit in the draw's multiplication 0xC319) is added. Checked at every pass.
+- Figure buffer: 0xF730-0xFF2F: drawn by 0xC234-0xC3E3, 0x8803-0x8AE8; copied by 0xC3E4-0xC406: the fighters are sprites, not drawn into the window
+- Build's own bytes: 0x8AE9-0x8B17: written by 0x8803-0x8AE8; read by 0x8803-0x8AE8: work bytes of the part plotter, which the build leaves out
+- Build's own bytes: 0x8B1B-0x8B1C: written by 0x8803-0x8AE8; read by 0x8803-0x8AE8: work bytes of the part plotter, which the build leaves out
+- Build's own bytes: 0xC407-0xC408: written by 0xC2B5-0xC3E3; read by 0xC2B5-0xC3E3, 0x8803-0x8AE8: work bytes of the draw, which the build leaves out
+- Build's own bytes: 0xC40B-0xC40E: written by 0xC2B5-0xC3E3; read by 0xC2B5-0xC3E3, 0x8803-0x8AE8: work bytes of the draw, which the build leaves out
+- Build's own bytes: 0xC412-0xC419: written by 0xC2B5-0xC3E3; read by 0xC2B5-0xC3E3, 0x8803-0x8AE8: work bytes of the draw, which the build leaves out
 - Only the draw used, so not kept: the window 0xF730, the plotter's 0x8AE9-0x8B1E, 0xC407-0xC408, 0xC40B-0xC40E, 0xC412-0xC419, the bytes under the stack, the other register set (each other user loads it first: 0x5FCB, 0x9D69, 0x9D7F).
 
 ## Look
