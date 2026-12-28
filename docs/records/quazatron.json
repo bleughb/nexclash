@@ -117,67 +117,67 @@
   },
   "mono": {
    "file": "quazatron_mono.nex",
-   "md5": "2d9d30d4d464cc1f678d328e173f3c91"
+   "md5": "a673265d833d55f9a1cc702baeed5ed4"
   },
   "mono_space": {
    "file": "quazatron_mono_space.nex",
-   "md5": "f3a2ea1609cdef53921331a4240fab76"
+   "md5": "c503b7f91452957871751dc8f97e9017"
   },
   "mono_centred": {
    "file": "quazatron_mono_centred.nex",
-   "md5": "32264ec75de1a504814f52b86ed29a28"
+   "md5": "f69d7db0318706ed2bd5e25d0a514670"
   },
   "mono_centred_space": {
    "file": "quazatron_mono_centred_space.nex",
-   "md5": "8242be7408b6fb1b79385d12bdc756b3"
+   "md5": "731d295eb6ecd5879422019d5ee7c664"
   },
   "mono_fastscroll": {
    "file": "quazatron_mono_fastscroll.nex",
-   "md5": "ba98da8d1bbb8ff24ee7da37b7f008b8"
+   "md5": "d87f1d4cd28b0d53105044288eb413a4"
   },
   "mono_fastscroll_space": {
    "file": "quazatron_mono_fastscroll_space.nex",
-   "md5": "9ffcdd7f89ee2d12dff65ea5616d2e69"
+   "md5": "17a7f103ce960c3be5b55199efc925f0"
   },
   "mono_fastscroll_centred": {
    "file": "quazatron_mono_fastscroll_centred.nex",
-   "md5": "9d58ced51188ed763722c5983703825d"
+   "md5": "436d7e23a2772fdb18bd09a627347090"
   },
   "mono_fastscroll_centred_space": {
    "file": "quazatron_mono_fastscroll_centred_space.nex",
-   "md5": "c1cb84777d4ccbcb87195f99a8cc302a"
+   "md5": "2c6bd71166369884dc81a917c6c68c07"
   },
   "colour": {
    "file": "quazatron_colour.nex",
-   "md5": "9c9a9a468c5591a6a5a9851c0105e78e"
+   "md5": "e47b2f40733d8bba0fa184356a905c84"
   },
   "colour_space": {
    "file": "quazatron_colour_space.nex",
-   "md5": "1522d19f5d45a736d2e84d62d7ed566f"
+   "md5": "54b8880d2205eded5a20176842344a15"
   },
   "colour_centred": {
    "file": "quazatron_colour_centred.nex",
-   "md5": "0c0730f78eee71a07ca9ae99eeffdaba"
+   "md5": "0fad4c576332a42dac366b3428c9e2bf"
   },
   "colour_centred_space": {
    "file": "quazatron_colour_centred_space.nex",
-   "md5": "f22503c140a0291e9ee9052a442cf847"
+   "md5": "1ccfed046a47dd597d51e9933350e9ab"
   },
   "colour_fastscroll": {
    "file": "quazatron_colour_fastscroll.nex",
-   "md5": "a969c7006afaeaf2c24358fa192af572"
+   "md5": "c72e81d2514e79b2a2eb2879fdd7a13c"
   },
   "colour_fastscroll_space": {
    "file": "quazatron_colour_fastscroll_space.nex",
-   "md5": "257a1ebf799956f01bb32890d8874c90"
+   "md5": "3ca23bbfeda534567a9699df10c8e4b3"
   },
   "colour_fastscroll_centred": {
    "file": "quazatron_colour_fastscroll_centred.nex",
-   "md5": "e6dbbf6881e73647bbabb4fb42d0cfd6"
+   "md5": "501b00fbf69422f8892a49cacfdd1d26"
   },
   "colour_fastscroll_centred_space": {
    "file": "quazatron_colour_fastscroll_centred_space.nex",
-   "md5": "0a11c134a45c2b4730b3805cbfc441ab"
+   "md5": "151aabab5c83d81fc18143e2246357c5"
   }
  },
  "repro": [],
@@ -309,6 +309,12 @@
      "machine": "real Next",
      "text": "v1.3 played by the owner on a real Next, 2026-11-17: played fine"
     }
+   },
+   {
+    "version": "1.6",
+    "date": null,
+    "build": "e47b2f40733d8bba0fa184356a905c84",
+    "note": "sprite see-through index (NextReg 0x4B = 0xE3) written at start"
    }
   ]
  }

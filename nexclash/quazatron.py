@@ -53,7 +53,7 @@ INTERIORS = (0xBE2F, 0xBE30, 0xBE83, 0xBE84, 0xBFED, 0xBFEE, 0xBFFC, 0xBFFD, 0xE
 # hook page layout (asm EQUs)
 ROLETAB = 0xD800            # session 3: in sprite store page S0 (0xD800 at slot 6), sprite_store() puts it
 ROLETAB_OFF = 0x1800
-PALINIT_OFF = 0x80          # in the setup block (0xD080)
+PALINIT_OFF = 0x90          # in the setup block (0xD090)
 DECKPAL_OFF = 0x1100        # in sprite store page S0 (0xD100 at slot 6)
 FLAGS_OFF = 0x1200          # in S0 (0xD200): 40 x 32 canvas cells, 0xFF = rewrite at the first commit
 V_OX, V_OY, V_L2ON, V_DECKP = 0x4BC4, 0x4BC6, 0x4BC7, 0x4BC8
