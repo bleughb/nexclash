@@ -64,6 +64,12 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - Controls: 7 up, 6 down, 5 slower, 8 faster, 0 rocket, 9 bomb, SPACE eject
 - Pace start: 287-296:1; 478-490:6
 - Comparison moments: nobody steers in this flight and the foes come by chance; after a climb the build's plane was shot down before pass 154 in some runs and the original's in others (15 starts tried), after a short dive both fly on past the last moment
+- Pace third: quiet 0.9276: drift: updates 1 to 147 take the same frames in both; at 148 the original loses its plane to a chance hit (7 frames an update), the build still flies (9): two different flights.
+- Joystick: cursor: the game reads row 0xEFFE and 0xF7FE keys 7 up, 6 down, 5 slower, 8 faster, 0 rocket: the cursor layout; it reads no joystick itself (9 bomb and SPACE eject stay on the keyboard)
+- Look moment 1: the black Harrier at the top left, one cloud, sea, score and four gauges: the same places and colours in both; no block round the plane.
+- Look moment 2: the plane over the edge of a cloud, a second cloud coming in: same dots, no colour block in the cloud.
+- Look moment 3: the red ship on the sea, the blue rocket in flight, two clouds: all at the same dots.
+- Look moment 4: plane and cloud after the ship has gone: the same, the fuel gauge equal; nothing left behind.
 - Pace keys: 7
 - Pace pass: 0x6003
 - Tail: 79 bytes at 0xB000 (free RAM, set by the engine). ROM: Sinclair's, untouched.

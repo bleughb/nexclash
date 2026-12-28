@@ -54,6 +54,11 @@
   {
    "n": 1,
    "stage": "B2",
+   "stop": "pace, thirds: pace"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
    "stop": "site names: site names LOCAL_CHARS and LOCAL_CHARS_BASE"
   },
   {
