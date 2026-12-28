@@ -1275,13 +1275,15 @@ def _own_rims(part, sp):
 def own_lines(shots):
     """The figures (figlog.art()) whose edge line is the game's own at any moment: at another one the background may hide it.
     -> {art: True, or 'mask': seen only where it could be the original's mask surround as well}; .parts: [(pixels, the same)]
-    of those figures, for one the clip window cuts (_cut_own())."""
+    of those figures, for one the clip window cuts (_cut_own()); .drawn: the outline colours the original draws itself (_drawn_edges())
+    where it shows the figure at the same place, for the moments at which it stands elsewhere."""
     from nexclash import figlog, figsplit
     out = _Own()
     out.parts = []
     for s in shots:
         for part in _whole_parts(s.get('layer') or {}):
             sp = figsplit.split(part)
+            out.drawn |= _drawn_edges(s, part, sp) if len(sp.colours) > 1 else frozenset()
             is_ = sp.kind in ('outline', 'unsure') and _own_line(s, part, sp)
             if is_:
                 out[figlog.art(part)] = True if is_ is True else out.get(figlog.art(part), is_)
@@ -1290,8 +1292,8 @@ def own_lines(shots):
 
 
 class _Own(dict):
-    """own_lines(): {art: True or 'mask'}; .parts."""
-    parts = ()
+    """own_lines(): {art: True or 'mask'}; .parts; .drawn."""
+    parts, drawn = (), frozenset()
 
 
 def _cut_own(part, clip, own):
@@ -1374,15 +1376,17 @@ def outline_problems(layer, shot=None, own=None):
             s = figsplit.Split('own', part, 'the line round it is the game\'s own')
         elif s.kind == 'outline' and s.diagonal and not s.thick and _as_the_original(shot, part, s):
             s = figsplit.Split('own', part, 'the original shows the whole line here, corner dots and all')
+        # a figure built of sprites half a box apart (batman's door frame) is several figures to figures(): at the seam its line goes on in the
+        # next one, and the cut looks like a corner. A corner with nothing beside it still counts
+        seam = lambda p: any(q in layer and q not in part for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)))
         if len(s.colours) > 1:                                     # what the original draws there itself is no second outline; one colour stays
-            s.colours = s.colours - _drawn_edges(shot, part, s) or s.colours
+            s.colours = s.colours - _drawn_edges(shot, part, s) - (getattr(own, 'drawn', frozenset()) if ink is None else frozenset()) or s.colours
+        if len(s.colours) > 1:                                     # nor is the inside where the figure's next piece goes on (the neck between two sprites)
+            s.colours = frozenset(c for c in s.colours if not all(seam(p) for p in s.line if part[p] == c)) or s.colours
         each = [{part[p] for p in s.line if n in who.get(p, ())} for n in {n for p in part for n in who.get(p, ())}]
         if len(s.colours) > 1 and (each and not any(len(c) > 1 for c in each) or _own_rims(part, s)):       # one colour a sprite: two figures side by side?
             s.kind, s.why, s.colours = 'unsure', 'the outline has another colour in each sprite: one figure, or two side by side', frozenset()
         found.splits.append((min(part), s, part))
-        # a figure built of sprites half a box apart (batman's door frame) is several figures to figures(): at the seam its line goes on in the
-        # next one, and the cut looks like a corner. A corner with nothing beside it still counts
-        seam = lambda p: any(q in layer and q not in part for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)))
         for kind, pts in (('diagonal', [p for p in s.diagonal if not seam(p)]), ('thick', s.thick), ('colours', s.line if len(s.colours) > 1 else ())):
             if pts:
                 first, n = out.get(kind, (min(pts), 0))
@@ -4702,6 +4706,28 @@ def selfcheck():
                              'layer': Layer({**man_, **shade_}), 'comparable': True}
     got = [[k_ for k_, _, _ in outline_problems(x_['layer'], x_)] for x_ in (shot_s(drawn_s, sky_), shot_s(sky_, sky_), shot_s(drawn_s, drawn_s))]
     want(got[0] == [] and 'colours' in got[1] and 'colours' in got[2], 'a shadow the original draws at the edge of an outlined figure: %r' % got)
+    # known from one moment, it holds at another where the original's figure stands elsewhere; not where it stands here without the black
+    ink_ = [q_ for q_ in man_ if (q_[0] + q_[1]) % 3 == 0 and man_[q_] == (205, 205, 205)]
+    def drew(pts_):
+        s_ = bytearray(sky_)
+        for x_, y_ in pts_:
+            s_[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] |= 0x80 >> (x_ & 7)
+        return bytes(s_)
+    away_, bare_ = drew([(x_ - 60, y_) for x_, y_ in ink_ + list(shade_)]), drew(ink_)
+    run_ = own_lines([shot_s(drawn_s, sky_)])
+    got = [[k_ for k_, _, _ in outline_problems(x_['layer'], x_, o_)] for x_, o_ in ((shot_s(away_, sky_), run_), (shot_s(away_, sky_), own_lines([])), (shot_s(bare_, sky_), run_))]
+    want('colours' not in got[0] and 'colours' in got[1] and 'colours' in got[2], 'a shadow known from another moment: %r' % got)
+    # a figure in two pieces: the skin at the neck, where the next piece goes on, is no outline; the same dots with nothing beside them are
+    neck_ = {(x_, y_): (205, 205, 0) if x_ in (100, 115) or y_ in (100, 123) else (0, 0, 0) for x_ in range(100, 116) for y_ in range(100, 124)}
+    neck_.update({(x_, 100): (205, 205, 205) for x_ in range(103, 113)})
+    head_ = {(x_, 99): (205, 0, 0) for x_ in range(103, 113)}
+    whole_, _whole_parts_ = Layer({**neck_, **head_}), globals()['_whole_parts']
+    try:
+        globals()['_whole_parts'] = lambda l_: [neck_]
+        got = [[k_ for k_, _, _ in outline_problems(l_)] for l_ in (whole_, Layer(neck_))]
+    finally:
+        globals()['_whole_parts'] = _whole_parts_
+    want('colours' not in got[0] and 'colours' in got[1], 'the cut between two pieces of a figure: %r' % got)
     # the notes settle a gap: body, so its fill is right and leaving it open is "not judged"; a line for another place or size settles nothing
     line_ = lambda box_, kind_: '- Figure mask: hero frame all %d,%d-%d,%d %s: the game fills it\n' % (box_ + (kind_,))
     def say(f_, text):
