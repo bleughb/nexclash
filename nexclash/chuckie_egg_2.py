@@ -774,7 +774,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, windows=None):
     def on_pc(pc, sim):
         if state['in']:
             chk.on_pc(pc, sim)
-    n, err = RZ.trace(rzx_path, PCS, on_pc, stop=stop, on_frame_end=frame_end)
+    n, err = RZ.trace(rzx_path, PCS, on_pc if windows else chk.on_pc, stop=stop, on_frame_end=frame_end)
     chk.frame = n
     if err:
         chk.fail('replay stopped', (err,))

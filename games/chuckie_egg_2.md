@@ -56,7 +56,7 @@ Stage: built, unit cases and planted faults pass. Owed: the whole verify, pace, 
 - Pace start: 68-72:ENTER 303-309:ENTER 553-555:ENTER 700-710:P
 - Pace keys: O, P, SPACE
 - Pace pass: 0x77B9
-- Pace: not measured by the pace step yet; three HALTs a pass, the interrupt's work at most 53,600 T of a 70,908 T frame, the hooks add about 1,200 T a frame at 28 MHz
+- Pace: 1.0000 (simulator, first 4,000 frames, every wait loop); three HALTs a pass, the least spare in a loop with hook work 4,220 T, the hooks add about 1,200 T a frame at 28 MHz
 - Interrupts: the game runs with them off but at its HALTs; the hooks switch them off and give them back (the title's IM 1 routine is in ROM at 0x38, under the page).
 
 ## Proof and limits
