@@ -711,6 +711,16 @@ def _shown(scr, x, y, std=None):
     return tuple((std or _std())[((a & 7) if _bit(scr, x, y) else ((a >> 3) & 7)) + br])
 
 
+SAME_FIGURE = 0.85           # share of a figure's pixels that are dark or lit alike in the original where it shows the same figure at the same place
+
+
+def same_figure(scr, col, std=None):
+    """True when the original's screen shows this figure here: its black pixels black there and its other pixels lit (or the paper's
+    colour), at SAME_FIGURE of them. Colours are not compared: the build's are its own. col: {(x, y): colour class}."""
+    black = colour_class((0, 0, 0), std)
+    return sum((_shown(scr, x, y, std) == black) == (c == black) for (x, y), c in col.items()) >= SAME_FIGURE * len(col)
+
+
 def missing_surround(after_scr, layer, std=None, before_scr=None):
     """Figures (9 or more pixels) that do not stand out where they need a surround (owner, 2026-12-22: an outline is needed
     where a figure merges into objects or other sprites; it is also on by default for single-colour sprites, not measured here). The figure's ink is its pixels in a colour other than the paper under them (a rim in
@@ -723,8 +733,11 @@ def missing_surround(after_scr, layer, std=None, before_scr=None):
     a surround the build lost), not where the original touches the same colour too (its own look). Pixels off the screen
     or outside the build's clip window (layer.clip) are not counted: a figure at the edge of the play area is cut there, its
     outline with it.
-    -> [(x, y) of each figure]; .why: {(x, y): 'lost' | 'blend' | 'hidden'}."""
+    The original can only tell a lost surround where it shows the same figure at the same place (same_figure()): in a moment out of
+    step another figure, or none, stands there, and such an edge is not counted.
+    -> [(x, y) of each figure]; .why: {(x, y): 'lost' | 'blend' | 'hidden'}; .apart: [(x, y)] figures the original shows elsewhere."""
     out = _Found()
+    out.apart = []
     clip = getattr(layer, 'clip', None)
     cut = lambda q: clip is not None and not (clip[0] <= q[0] <= clip[2] and clip[1] <= q[1] <= clip[3])
     for part in _parts(layer):
@@ -738,6 +751,9 @@ def missing_surround(after_scr, layer, std=None, before_scr=None):
             out.why[min(on)] = 'hidden'
             continue
         pairs = blend = lost = 0
+        there = before_scr is None or same_figure(before_scr, col, std)
+        if not there:
+            out.apart.append(min(on))
         for p in ink:
             for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)):
                 if not _on(q) or q in ink or cut(q):
@@ -751,7 +767,7 @@ def missing_surround(after_scr, layer, std=None, before_scr=None):
                     blend += 1
                 elif before_scr is None:
                     blend += 1
-                elif _shown(before_scr, q[0], q[1], std) != col[p]:   # the original keeps them apart there: its mask
+                elif there and _shown(before_scr, q[0], q[1], std) != col[p]:   # the original keeps them apart there: its mask
                     blend += 1
                     lost += 1
                 # else: the original shows the same colour there too (no mask of its own): the original's look, no fault
@@ -2356,6 +2372,9 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                               'at %s): sprites are solid inside the mask unless the game is set see-through from the original\'s '
                               'evidence' % (s['frame'], at, len(hc), min(hc)))
         m = missing_surround(s['after_scr'], s['layer'], before_scr=s.get('before_scr')) if not see_through else ()
+        if getattr(m, 'apart', None):
+            notes.append('frame %d%s: %d figure(s) stand elsewhere in the original (first at %s): whether a surround was lost there is not judged at this moment'
+                         % (s['frame'], at, len(m.apart), m.apart[0]))
         if m:
             items['c'].append('frame %d%s: %d figure(s) that do not stand out with no surround (first at %s: %s): an outline or the '
                               'mask surround is needed where the figure merges into its paper, objects or other sprites (owner, 2026-12-22)'
@@ -4377,6 +4396,18 @@ def selfcheck():
          and missing_surround(scen, dark, before_scr=scen) == [] and missing_surround(scen, dark) == [(20, 20)],
          'a surround the original clears and the build lost: %r; with the ring %r; the original touching too %r'
          % (lost, missing_surround(scen, ring, before_scr=cleared), missing_surround(scen, dark, before_scr=scen)))
+    # a moment out of step: the same black figure with light dots inside, over black floor lines; the original shows another figure there
+    # (robot monsters: a droid where the build has the hero): no lost surround; the original with that figure and its ring there: lost
+    hero_ = {p_: (205, 205, 205) if (p_[0] + p_[1]) % 3 == 0 else (0, 0, 0) for p_ in dark}
+    other_ = _inked(on_yellow, 0, 0, 31, 23)
+    away_, here_ = bytearray(on_yellow), bytearray(cleared)
+    for x_, y_ in dark:
+        at_, bit_ = ((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3), 0x80 >> (x_ & 7)
+        away_[at_] |= bit_ if (x_ * y_) % 2 else 0
+        here_[at_] = here_[at_] | bit_ if hero_[x_, y_] == (0, 0, 0) else here_[at_] & ~bit_ & 0xFF
+    away_, here_ = missing_surround(other_, hero_, before_scr=bytes(away_)), missing_surround(other_, hero_, before_scr=bytes(here_))
+    want(away_ == [] and away_.apart == [(20, 20)] and here_ == [(20, 20)] and here_.why[(20, 20)] == 'lost' and here_.apart == [],
+         'a surround judged against another figure of the original: %r (%r), against the same one: %r (%r)' % (away_, away_.apart, here_, here_.apart))
     bare = {'frame': 300, 'before_scr': on_black, 'before_pic': looksbs.ula_picture(on_black), 'after_scr': on_black,
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(on_black), dark), 'layer': dark}
     seen_ = dict(bare, before_scr=on_yellow, after_scr=on_yellow, before_pic=looksbs.ula_picture(on_yellow),
