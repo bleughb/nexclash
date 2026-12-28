@@ -60,7 +60,7 @@ Moving figures: yes: the ship, enemies in five picture sets, a capsule, a boss o
 - Routine lines: none
 - Joystick: none: the game's own menu offers its joysticks
 - Pace start: 20-30:5; 100-110:SPACE
-- Pace keys: Q, A, O, P, M
+- Pace keys: M
 - Pace pass: 0xD0A6
 - Pace: the fast copy wins about 63,000 T a pass; the hook waits 2,260 rounds of 26 T (150 less while the boss is plotted), less the rounds spent waiting for the beam.
 - Registers: at every return every register, flag, R and IFF included, is compared with the original's (hooklib.CMP_R), with no exception.
