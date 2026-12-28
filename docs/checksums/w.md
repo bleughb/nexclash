@@ -10,5 +10,6 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Where Time Stood Still (where_time_stood_still): `where_time_stood_still.nex` e8c5e50a32e8868c9740d742104da786, `where_time_stood_still_sprites.nex` 09c4b1abac6743ac58dd8b824ee03835; verified 2026-12-24
 - Who Dares Wins II (who_dares_wins_ii): `who_dares_wins_ii.nex` 757fe83fd05dc1c7320f2ce1bca8c9cf, `who_dares_wins_ii_sprites.nex` cb18a977235ec59107e84ca70534d036; verified 2026-12-13
 - Way of the Tiger (way_of_the_tiger_1986_kixx): `way_of_the_tiger_1986_kixx.nex` 4b00abdadcad716c489519c8447c3233, `way_of_the_tiger_1986_kixx_sprites.nex` 89e8f8cd6bf1b9d9d3f89cdedf1a9a1c; verified 2026-12-19 (machine-played; deferred to a person 2026-12-19: first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified)
+- Wheelie (Microsphere, 1983, 48K) (wheelie): `wheelie.nex` ce7f5c34d897936b0700ab11c456b58e, `wheelie_sprites.nex` d14c09813be00e72872d4f71219a3e26; verified 2026-12-28
 - Wizard's Lair (48K) (wizard_s_lair): `wizard_s_lair.nex` 2fa83f1d1efaa96968bbca393b7fbc64, `wizard_s_lair_sprites.nex` 6026f723e36f8d0ddcba677a5fdf5d38; verified 2026-12-28 (machine-played)
 <!-- end generated -->

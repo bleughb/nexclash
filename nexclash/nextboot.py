@@ -257,6 +257,13 @@ def boot_restores(nex, tail_pc, z80, sysrom=None):
 PROOF_STATE = re.compile(r'(finish_proof_\d+|_section_[1-9]\d*)\.rzx$')     # recordings that start mid-game: nexclash.finproof's states, longrec's sections
 
 
+def _rom0_known(lost, known):
+    """ROM 0 addresses run that a build lacks -> (those the record's rom_paths_known names with image "rom0", the rest:
+    faults). A name of its own: an image number would also take the differing data reads at those addresses."""
+    named = [a for a in lost if any(i == 'rom0' and lo <= a <= hi for i, lo, hi, _why in known)]
+    return named, [a for a in lost if a not in set(named)]
+
+
 def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=None, unpacked_pc=None,
               read_image=None):
     """Every ROM byte the ORIGINAL game runs or reads in its recordings, against what each built .nex
@@ -434,6 +441,11 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             if rom0:                                                 # run, not read: the 128K's editor ROM; NextZXOS's ROM 0 is another program
                 have, own0 = _x[0]['alt'][0] if alt_on else None, zt.rom128_0()
                 lost = [a for a in rom0 if have is None or have[a] != own0[a]]
+                named, lost = _rom0_known(lost, known)
+                if named:
+                    lines.append('            KNOWN (the record\'s rom_paths_known): %d addresses of the 128K\'s ROM 0, first 0x%04X: %s'
+                                 % (len(named), named[0], '; '.join(sorted({w for i, lo, hi, w in known
+                                                                            if i == 'rom0' and any(lo <= a <= hi for a in named)}))))
                 if lost:
                     faults[name] = faults.get(name, []) + [(0, lost[0], 'run')]
                     lines.append('            MISMATCH: the game runs the 128K\'s ROM 0 (%d addresses, first 0x%04X), which the Next does not have: the build must bring it '
@@ -1486,6 +1498,9 @@ def selfcheck():
     hi = [raster(st, 0x1E) for _ in range(1)]
     if lo != [n & 0xFF for n in range(RASTER_LINES)] or hi != [1] or raster(st, 0x1F) != 0 or raster(st, 0x1E) != 0:
         bad.append('raster: NR 0x1F / 0x1E do not count lines 0-%d' % (RASTER_LINES - 1))
+    # a ROM 0 run is known only by an entry of image "rom0" and only inside its range
+    if _rom0_known([0x28, 0x36, 0x37, 0x2191], [('rom0', 0x28, 0x36, 'x'), (0, 0x2191, 0x2193, 'y')]) != ([0x28, 0x36], [0x37, 0x2191]):
+        bad.append('rom_paths: rom_paths_known takes the wrong ROM 0 addresses')
     # the set-up's hold (Spellbound / Three Weeks / the loading stubs): 250 frames of "until line 192, until not"
     code = bytes.fromhex('21FA00' 'CD10C0' '2B' '7C' 'B5' '20F8' '00' + '00' * 4 +      # C000: LD HL,250 / CALL fr / ..
                          'CD20C0' 'FEC0' '20F9' 'CD20C0' 'FEC0' '28F9' 'C9' + '00' +   # C010 fr: one frame
