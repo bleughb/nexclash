@@ -42,7 +42,7 @@ Stage: B1, built and checked in the simulator; emulator pictures taken. Owed: th
 - Design asks: outlines, colour differs
 - See-through effect: no: the masks blank what is behind a figure (0xDBEA AND (HL) with the mask, then OR ink)
 - Clean scenery: possible: the buffer holds tiles alone once the plotters are left out
-- Player colour: the game's own, cell by cell (table 0xF89F, painted by 0xF81B): middle bright white with its blue unlit dots (the eye), side cells bright green, corner cells bright cyan (the original adds the floor's BRIGHT bit; all but a few floors are bright).
+- Player colour: game ink 7, bright 1: the body; the game's own, cell by cell (table 0xF89F, painted by 0xF81B): middle bright white with its blue unlit dots (the eye), side cells bright green, corner cells bright cyan (the original adds the floor's BRIGHT bit; all but a few floors are bright).
 - Player figure: frame 2591, 208,24-231,47: column 25 (0xA624), line 16 (0xA625), room 49
 - Figure outline: mask: the art's own black rim; where a lit dot meets see-through the build adds a black dot (one dot up, down, left, right, a palette entry of its own); NXC option `No figure outlines` removes only the added dots.
 - Figure colours: palette entries a kind: 1 body (robot white, aliens magenta, explosion and flame red), 2 the art's black rim, 3 added outline, 4 eye, 5 hands, 6 limbs (4-6 the robot only); entries 7-15 free for painting (9). Turned directions of an alien share patterns: painting one paints all four.

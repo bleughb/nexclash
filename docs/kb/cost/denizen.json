@@ -1,0 +1,11 @@
+{
+ "game": "denizen",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Chosen: names no card id"
+  }
+ ]
+}
