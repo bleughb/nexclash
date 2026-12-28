@@ -41,8 +41,9 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 - Hook memory: alternate 48K ROM from 0x3000. The game reads 0x0000-0x03FF for its random numbers (0xAFFD) and runs over 0x0000-0x2FFE when it clears its room (LDIR 0xB190, values lost), so both see Sinclair's bytes; what that LDIR writes there is lost as on the original (the image is never opened for writing, and the hooks' pages are in slots 0 and 1 with interrupts off only).
 - Controls: the game's own menu, kept: 1 keyboard, 2 cursor joystick, 3 Sinclair joystick (6 left, 7 right, 8 down, 9 up, 0 fire), 4 Kempston; then ENTER (table read from the code, 0xEE4B); nothing to add.
 - Pace start: 10-20:3; 100-110:ENTER; 310-320:0
-- Pace keys: 6, 7, 8, 9, 0
+- Pace keys: 6, 7, 8, 9
 - Pace pass: 0xC122
+- Pace state: 0xB000, 0xB001, 0xEC02, 0xEC03, 0xEC04, 0xEC05
 - Pace constant: 0xAFFB: LD A,R: the game's random numbers (0xAFFD): droids' moves and choices
 
 ## Design check
