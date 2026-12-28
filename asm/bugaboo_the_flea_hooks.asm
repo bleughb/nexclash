@@ -27,14 +27,14 @@ ENTRY   EQU 1 + 3 * DRAGONS                     ; not-address: bytes of a pictur
         INCLUDE "lib/hlib_speed.asm"
 
 ; what R gets before the game's own cell walk runs, or before the hook's RET
-D_FLEA  EQU 0x6A                                ; not-address: R
-D_DRAGON EQU 0x6B                               ; not-address: R
-D_LEFT  EQU 0x23                                ; not-address: R
-D_RIGHT EQU 0x23                                ; not-address: R
-D_UP    EQU 0x75                                ; not-address: R
-D_DOWN  EQU 0x18                                ; not-address: R
-D_ROOM  EQU 0x6F                                ; not-address: R
-D_CLS   EQU 0x70                                ; not-address: R
+D_FLEA  EQU 0x6A                                ; not-address: R register delta
+D_DRAGON EQU 0x6B                               ; not-address: R register delta
+D_LEFT  EQU 0x23                                ; not-address: R register delta
+D_RIGHT EQU 0x23                                ; not-address: R register delta
+D_UP    EQU 0x75                                ; not-address: R register delta
+D_DOWN  EQU 0x18                                ; not-address: R register delta
+D_ROOM  EQU 0x6F                                ; not-address: R register delta
+D_CLS   EQU 0x70                                ; not-address: R register delta
 
 ; =============================== entries, in the alt ROM image ===============================
         MACRO ENTER
@@ -504,7 +504,7 @@ sk_cell: push de
 h_left: SCROLL T_LEFT, sh_left, -1, 0
         ld hl,0x0042                            ; not-address: the original's exit: A = 0, F of its last DEC A
         call exit_h
-        ld hl,0x0000                            ; not-address: BC
+        ld hl,0x0000                            ; not-address: register BC value
         ld (HSTACK - 6),hl
         ld hl,0x5ABF                            ; not-address: DE, HL as the original leaves them
         ld (HSTACK - 8),hl
@@ -513,30 +513,30 @@ h_left: SCROLL T_LEFT, sh_left, -1, 0
         UNHOOK D_LEFT
         ret
 h_right: SCROLL T_RIGHT, sh_right, 1, 0
-        ld hl,0x0042                            ; not-address: A, F
+        ld hl,0x0042                            ; not-address: registers A and F
         call exit_h
-        ld hl,0x0000                            ; not-address: BC
+        ld hl,0x0000                            ; not-address: register BC value
         ld (HSTACK - 6),hl
-        ld hl,0x5AA0                            ; not-address: DE
+        ld hl,0x5AA0                            ; not-address: register DE value
         ld (HSTACK - 8),hl
-        ld hl,0x5ABF                            ; not-address: HL
+        ld hl,0x5ABF                            ; not-address: register HL value
         ld (HSTACK - 10),hl
         UNHOOK D_RIGHT
         ret
 h_up:   SCROLL T_UP, sh_up, 0, -1
         ld hl,0x5AA0                            ; not-address: its three row pointers as it leaves them
         ld (SITE_LOCAL_VAR_UP_ATTR),hl
-        ld hl,0x50C0                            ; not-address: screen
+        ld hl,0x50C0                            ; not-address: a screen address the original leaves
         ld (SITE_LOCAL_VAR_UP_FROM),hl
-        ld hl,0x50A0                            ; not-address: screen
+        ld hl,0x50A0                            ; not-address: a screen address the original leaves
         ld (SITE_LOCAL_VAR_UP_TO),hl
-        ld hl,0x0040                            ; not-address: A, F
+        ld hl,0x0040                            ; not-address: registers A and F
         call exit_h
-        ld hl,0x0020                            ; not-address: BC
+        ld hl,0x0020                            ; not-address: register BC value
         ld (HSTACK - 6),hl
-        ld hl,0x50A0                            ; not-address: DE
+        ld hl,0x50A0                            ; not-address: register DE value
         ld (HSTACK - 8),hl
-        ld hl,0x50C0                            ; not-address: HL
+        ld hl,0x50C0                            ; not-address: register HL value
         ld (HSTACK - 10),hl
         UNHOOK D_UP
         ret
@@ -555,11 +555,11 @@ h_down: SCROLL T_DOWN, sh_down, 0, 1
         push af
         pop hl
         call exit_h
-        ld hl,0x0000                            ; not-address: BC
+        ld hl,0x0000                            ; not-address: register BC value
         ld (HSTACK - 6),hl
-        ld hl,0x5840                            ; not-address: DE
+        ld hl,0x5840                            ; not-address: register DE value
         ld (HSTACK - 8),hl
-        ld hl,0x5820                            ; not-address: HL
+        ld hl,0x5820                            ; not-address: register HL value
         ld (HSTACK - 10),hl
         UNHOOK D_DOWN
         ret
@@ -584,7 +584,7 @@ neg_dmove: ld (v_dx),a
         jp show_flea
 
 ; DE = the raster line
-raster: ld bc,0x243B
+raster: ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1E
         out (c),a
         inc b

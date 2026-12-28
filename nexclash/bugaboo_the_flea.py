@@ -44,6 +44,7 @@ NAMES = {a: n for a, _e, n in HOOKS}
 CALLS = (CLS_MENU, CLS_END)     # CALLs; the others are JPs at a routine's first instruction
 PLACES = {FLEA: 'local.flea.draw', DRAGON: 'local.dragon.draw', LEFT: 'local.scroll.left', RIGHT: 'local.scroll.right', UP: 'local.scroll.up',
           DOWN: 'local.scroll.down', ROOM: 'local.room.draw', CLS_MENU: 'local.cls.menu', CLS_END: 'local.cls.end'}
+TAIL = S('local.tail')           # zero bytes of the game the recordings never touch: the loader's start-up tail
 INTERIORS = ()                  # every replaced routine is left as a whole
 CMP = hooklib.CMP_R             # all but T, MEMPTR; R too
 
@@ -150,7 +151,7 @@ class Patch:
     uses_printer_buffer = True          # the game's blank cells stand there
     keep_printer_buffer = True
     hook_page_data = b''
-    tail_addr = None
+    tail_addr = TAIL
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin
 
     def __init__(self, prof=None, cmap=None, poke=None, unhook=()):
@@ -278,7 +279,9 @@ def build(z80, out, name, say=print):
     from . import z80tonex as zt
     from .nextboot import check
     good, cmap, patch = True, colour_map(), None
-    for label, tail, patch in (('Plain', '', tailplace.PlainAltrom(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(cmap=cmap))):
+    plain = tailplace.PlainAltrom(keep_printer_buffer=True)
+    plain.tail_addr = TAIL          # the converter's own choice, below the stack, is read by the game's first interrupt
+    for label, tail, patch in (('Plain', '', plain), ('Sprites', '_sprites', Patch(cmap=cmap))):
         path = os.path.join(out, name + tail + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         at = (conv[1], conv[1] + len(conv[2]))

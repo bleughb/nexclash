@@ -1,0 +1,77 @@
+# Bugaboo the Flea (48K, Quicksilva 1983; Spanish release La Pulga)
+
+## Next session
+Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready-made sprites over the bare cave, the cave's scroll in one step). Start with: the emulator runs and the record.
+
+## Snapshot and start (0b)
+- Release built: Bugaboo The Flea (1983)(Quicksilva).z80 (MD5 16d5509c51d1a8de0169d51cb56bcacd), PC in the ROM (BASIC still running), IM 1, interrupts on. Plain and sprite .nex: simulated boot OK. The BASIC loader at 0x5D2B-0x5DAA is running code: not free.
+- Recording (verify): rec.rzx, MD5 b45c45111d3cf9d2ada08c6321b8d049, 2805 frames, replayed from its own start state (MD5 4d5c5e56b9311cd153dd2100bd4768a5) with the build's patches. Its state differs from the release: byte 0x6D5F holds RET (a cheat: the dragon never catches) and byte 0x7225 differs. The build never carries the cheat. It proves nothing about the catch.
+- 0x6CCF changes while the game runs (the game's own self-modified INC/DEC, the dragon's direction).
+- Second witness: the Spanish La Pulga .sna (MD5 997d2f3adf6f949708b4d0a884f6f4b1) with rec19.rzx (no cheat); every place verified the same, 148 figures against the original's dots, none wrong.
+- Start: from the release's own start the menu takes about 2,700 frames to reach play with G tapped every 200 frames; 1 and 0 move, A stops, 5 6 7 8 look round.
+
+## Suitability and coverage (stage 0)
+- Moving figures: yes: the flea and the dragon; the cave scrolls a whole cell at a time under them.
+- Decision: suitable
+
+## Patch plan (STANDARD 4-5)
+Default 1: each figure a solid sprite, pictures ready-made in the .nex. Default 2: scenery and text on the ULA. Default 3: the game has no order between the two (whole cells over empty cave); the flea's sprites lie over the dragon's. Default 4: each figure keeps the original's own yellow, black inside and outline. Default 5: a figure shows as long as the original shows it (the dragon's erase before its own move excepted).
+- Routine 0xA02A: figure plotter. Evidence: 0xA03D LD (DE),A
+- Routine 0xA044: figure plotter. Evidence: 0xA04C CALL 0xA02A
+- Routine 0x6DAA: figure plotter. Evidence: 0x6DDD CALL 0xA02A
+- Routine 0x9F7A: scroller. Evidence: 0x9FB6 LDIR
+- Routine 0x9FD2: scroller. Evidence: 0xA00E LDDR
+- Routine 0x9F04: scroller. Evidence: 0xB41C LDIR
+- Routine 0x9F35: scroller. Evidence: 0xB49B LDIR
+- Render model: figures are written straight to the screen as whole cells (opaque, no buffer, no mask) over empty cave cells and erased with the blank cells at 0x5B00. Flea 16 x 16 (cell 0x6590/0x6591, 8 pictures 0x7D80, quadrants clockwise); dragon 48 x 32 (cave place 0x65A9/0x65AA less the window's 0x6595/0x6596, 6 pictures 0xA14A). The cave: map at (0x6593), 96 wide, window 22 rows.
+- Design: JP at 0xA044 and 0x6DAA into the hooks, which place the sprites and then walk the game's own cell loop with the screen write made a read (same instructions, so registers, R, flags, memory and time stay); JP at 0x9F7A, 0x9FD2, 0x9F04, 0x9F35: the whole move made by the hook below the beam; 0xB1D0, 0xB229, 0x71DE: figures off.
+- Figure plotters: 0xA044, 0x6DAA (the cell writer 0xA02A under both)
+- Drawn over figures: none: the cave's own writes are new rows and columns where no figure is; scroll (moves the sprites with it)
+- Scroll time: the original takes 145k T uncontended, 147.7k to 148.5k T contended (about 2.4 frames, pixels moving row by row). The hook waits, starts the shift at raster line 176 (below the cave), moves the sprites (the shift ends 89 lines later at most), and returns at 659 to 663 lines from the entry with a signed debt, so the mean is the original's. Line counts assume 312 lines a frame (50 Hz). Carry set at 0x9F35 (no caller does it) runs the original.
+- New row and column: the caller draws them behind the return, about 290 raster lines for a row. Left and right: the column stays ahead of the beam. Down: the top row's cells after about the sixth show one frame late (that frame repeats the row below). Up: about the last seven cells of the new bottom row one frame late. Reasoned from measured times, not seen on a machine.
+- Flea and dragon time: the sprite work at 28 MHz is made up by running the first two (flea) or three (dragon) cells of the game's walk at 28 MHz; R is set to the original's.
+- Dragon erase: the erase at 0x6CE8, followed at once by the draw at 0x6D0E, leaves the sprite on (return address 0x6CEB); the draw hides it when the dragon has left the window. Every other erase hides.
+- Catch: the dragon takes the flea (0x6D5B): the flea's erase hides its sprite, pictures 0xA44A / 0xA50A go through the dragon's hook. Never recorded; unit cases and one simulator run with the flea put into the dragon's box (both pictures drawn, the original's 0x65BE set).
+- Pictures: 14 (flea 8, dragon 6) in 78 patterns, all uploaded at start; most sprites 14 in play (16 possible), 6 on a line. The margin of a dot is in every picture. Body 1, inside 2, outline 3; entries 4-15 free for painting (12) in each figure's sixteen.
+- Player colour: game ink 6, bright 0: every cell under a figure holds ink 6 on paper 0, not bright, in both recordings.
+- Player figure: flea
+- Figure colours: flea and dragon: yellow (ink 6, not bright); inside (the face, the wing lines) black as the cells' paper.
+- Figure outline: 1 dot up, down, left and right, black (the cave's paper); NXC option No figure outlines.
+- Figure mask: the pictures are opaque cells; the sprite holds the ink, the enclosed dots (black) and the outline, the rest see-through.
+- See-through effect: none: figures stand only over empty black cells
+- Hide: nothing: no record's colour has ink and paper alike
+- Clean scenery: the screen holds the bare cave (the hooks write no figure to it).
+- Blitter evaluation: not used because the shift is the only large copy and fits below the beam with LDI at 28 MHz (docs/DDMA.md).
+- Chosen: none: own design (whole-cell figures, own walk). Rejected: ready-made-picture cards of buffer games (no buffer here).
+- New feature: The cave moves in one step, not top to bottom
+- New feature: The flea and the dragon are solid sprites
+- New feature: The dragon no longer flickers as it moves
+- No option for the original scroll look: left out.
+- Joystick: none
+- Pace start: 100-130:G (from the recording's start state)
+- Pace keys: 1, 0, A
+- Pace pass: 0x6D5B
+- Pace: the hooked places take 1.00 to 1.04 of the original's uncontended time in the simulator; the scroll is set to the original's contended time. Not measured in an emulator.
+
+## Lessons
+- [local: walking the game's own cell loop with the screen write made a read] worked: registers, flags, R and time stay without a model of them; a LD E,(HL) where LD (DE),A stood costs the same T and one fetch.
+- [local: enclosed dots filled with the figure's colour] failed: the flea's face and the dragon's wing lines vanished; they are the cells' paper and are black. Sign: the contact sheet shows a blob; cost: one rebuild.
+- [local: LDI with the row counter in C] failed: each LDI counts BC down; the right shift moved the wrong rows; cost: one run.
+- [local: a recording with the catch switched off] failed: the flea stands inside the dragon's box for long stretches and one cell writer makes the later figure cut the earlier: compare those cells apart, and use a second recording without the cheat.
+
+## Technique use
+- [none: no card chosen; own design]
+
+## Lesson use
+- [none: no shared lesson read: the design was checked and handed over]
+
+## Friction
+- reuse: [local: the scaffolding of the Technician Ted engine (pages, patterns, verifier model)]
+- retries: [local: inside colour, BC counter, R of the fast cells]
+- environment: [local: heavy runs wait for a place]
+- hand-rolled: [local: the checker's cell model of the two figures]
+- scratch: [none: scratch scripts dropped]
+
+## Stage log
+- 2026-12-23 stage 0 (intake: survey, gate, notes).
+- 2026-12-28 design (checked and repaired), engine built: sprites, one-step scroll.
