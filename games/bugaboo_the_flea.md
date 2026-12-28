@@ -57,6 +57,7 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - Pace keys: 1, 0, A
 - Pace pass: 0x6D5B
 - Pace: the hooked places take 1.00 to 1.04 of the original's uncontended time in the simulator; the scroll is set to the original's contended time. Not measured in an emulator.
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: walking the game's own cell loop with the screen write made a read] worked: registers, flags, R and time stay without a model of them; a LD E,(HL) where LD (DE),A stood costs the same T and one fetch.
