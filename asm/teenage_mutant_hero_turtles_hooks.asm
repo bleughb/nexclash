@@ -726,9 +726,8 @@ colours: cp LEVELS
 
 ; ---- the view goes to the screen: the pass's sprites go on show, the others off ------------------------------------
 h_show: HOOK
-        call restore
 !neg_restore:
-
+        call restore
         call show
         UNHOOK
         ret

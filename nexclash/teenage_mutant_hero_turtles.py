@@ -610,6 +610,7 @@ class Checker:
         self.c, self.ex = collections.Counter(), collections.defaultdict(list)
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
         self.before = []
+        self.built = None            # the build's view after a copy of this pass: the game copies some views twice with nothing between
         self.list, self.frame, self.inject, self.states, self.collect = [], 0, None, [], 0
         self.kept = collections.Counter()
         self.passes, self.pass_at, self.pass_extra = [], None, 0
@@ -691,7 +692,13 @@ class Checker:
             to = S('local.message.print') if pc == MSG else S('local.end.print')
             ostop = bstop = (to,)
         nx.real = 0.0
-        err = self.patched(pc, R, mem, bstop)
+        held = mem
+        if pc == COPY and self.built is not None:   # a second copy and no drawer since the first: the build holds the view it put back
+            if bytes(mem[BUFS:]) != self.buf1:      # there, the original its figures. Only when the game wrote nothing in between.
+                self.fail('the view was written between two copies')
+            else:
+                held = bytes(mem[:BUFS]) + self.built
+        err = self.patched(pc, R, held, bstop)
         spent = nx.now()
         name = NAMES[pc]
         if err:
@@ -728,6 +735,7 @@ class Checker:
             if bytes(mem[BUFS:]) != self.buf1:
                 self.fail('the view was written between the last figure and the copy')
             a[BUFS - RAM:] = b[BUFS - RAM:]
+            self.built = bytes(b[BUFS - RAM:])
         lo, hi = sp - STACK_MAX - RAM, sp - RAM
         a[lo:hi] = b[lo:hi]
         if a != b:
@@ -738,7 +746,7 @@ class Checker:
                 self.fail(k.rstrip('!'), (name, v))
                 nx.c[k] = 0
         if pc == PASS:
-            self.list, self.before = [], []
+            self.list, self.before, self.built = [], [], None
         elif pc == COPY:
             self.shown(mem)
         elif pc == CLEAR and nx.sprites():
@@ -770,6 +778,7 @@ class Checker:
         elif bytes(mem[BUFS:]) != self.buf1:
             self.fail('the view was written between two figures')
         self.buf1 = bytes(mo[BUFS:0x10000])                     # not-address: 64K
+        self.built = None
         self.list.append((n, x, y, mirrored, dots, cells, colours, bytes(mo[BUF:BUF + 32 * 120]), mem[V_TURTLE] & 3, mem[V_LEVEL]))
         self.before.append((bytes(mem[BUF:BUF + 32 * 120]), bytes(mem[COLS:COLS + 480])))
         w = self.waited
@@ -1030,7 +1039,7 @@ def regs(mem, pc, ret, L=0, C=0, B=0, A=0):
     return R
 
 
-def scene(chk, ram, level, turtle, figs, speed=0, ends=(COPY,)):
+def scene(chk, ram, level, turtle, figs, speed=0, ends=(COPY,), spoil=False):
     """A made-up pass: the figures [(pc, picture, column, line)] drawn over the buffer, then the copy"""
     m = state_of(ram, level, turtle)
     chk.step(PASS, regs(m, PASS, 0x8000), bytes(m), speed)              # not-address: any return
@@ -1040,7 +1049,9 @@ def scene(chk, ram, level, turtle, figs, speed=0, ends=(COPY,)):
         chk.step(pc, R, bytes(m))
         if pc != STREET and col < 28 and line < BOTTOM or pc == STREET:
             m = bytearray(quick_run(m, R, pc, S('local.pass.shown'))[0])
-    for pc in ends:
+    for i, pc in enumerate(ends):
+        if spoil and i:             # the game writes a byte of the view between two copies
+            m[BUFS + 0x300] ^= 0xFF
         chk.step(pc, regs(m, pc, 0x8000), bytes(m))                     # not-address: any return
 
 
@@ -1073,6 +1084,9 @@ def unit_tests(patch, states=(), enough=None):
         scene(chk, patch.ram, level, 1, [(PLAIN, 0, 8, 56), (MIRROR, 50, 14, 72), (PLAIN, 13, 2, 110), (PLAIN, 20, 20, 24)], ends=(COPY, MSG))
         scene(chk, patch.ram, level, 2, [(PLAIN, 3, 10, 60)], ends=(COPY, END))
         scene(chk, patch.ram, level, 3, [(PLAIN, 3, 10, 60)], ends=(COPY, CLEAR))
+    for i in range(12):                                                 # the level opening: one figure climbs in, each view copied twice
+        scene(chk, patch.ram, 25, i % 4, [(PLAIN, 60, i, 96 - 8 * i)], ends=(COPY, COPY))
+    scene(chk, patch.ram, 25, 0, [(PLAIN, 3, 8, 56), (MIRROR, 50, 9, 60)], ends=(COPY, COPY))     # two over each other, copied twice
     for i in range(30):                                                 # many figures, then none: nothing left over
         scene(chk, patch.ram, 1, i % 4, [(PLAIN, (i * 7 + j) % BIG, (j * 3) % 26, (j * 29) % 140) for j in range(14)])
         scene(chk, patch.ram, 1, i % 4, [(PLAIN, i % BIG, 4, 60)] if i % 2 else [])
@@ -1093,6 +1107,13 @@ def overflow(patch):
     return chk.result()[0]
 
 
+def written_between(patch):
+    """A view copied twice with a byte written in between -> the checker's count of it (the second copy of an untouched view passes)"""
+    chk = Checker(patch)
+    scene(chk, patch.ram, 25, 0, [(PLAIN, 60, 4, 64)], ends=(COPY, COPY), spoil=True)
+    return chk.result()[0]['the view was written between two copies!']
+
+
 def plants():
     """{name: (poke, unhook)} of broken builds, one for every hook"""
     return {'no plain figures': ({}, (PLAIN,)), 'no mirrored figures': ({}, (MIRROR,)), 'street turtle left': ({}, (STREET,)),
@@ -1101,6 +1122,7 @@ def plants():
             'no colours of the level': ({('neg_colour', 0): b'\0\0\0\0'}, ()), 'old sprites left': ({'neg_off': b'\xc9'}, ()),
             'clear keeps sprites': ({'neg_clear': b'\0\0\0'}, ()), 'message covered': ({('neg_msg', 0): b'\0\0\0\0'}, ()),
             'end text covered': ({'neg_end': b'\0\0\0'}, ()), 'paper dropped': ({}, ()),
+            'the view written between two copies': ({}, ()),
             'the game\'s IX lost': ({'neg_ix': b'\xe1\0'}, ()), 'figures left in the view': ({'neg_restore': b'\0\0\0'}, ()),
             'R off by one, figures': ({'rd_out': bytes([122])}, ()), 'R off by one, into the drawers': ({'rd_in': bytes([120])}, ()),
             'R off by one, into the street turtle': ({'rd_in_small': bytes([120])}, ()),
@@ -1115,6 +1137,8 @@ def negative(snap_ram, name, enough=1, run=None):
     p = Patch(poke=poke, unhook=unhook, paper=name != 'paper dropped')
     p.set_art(snap_ram[:])
     p.ram = bytes(snap_ram)
+    if name == 'the view written between two copies':      # not a broken build: the checker's own rule for the second copy
+        return written_between(p)
     if name == 'a shown pattern taken':         # more pictures in two passes than the memory holds: the right build leaves sprites out
         return overflow(p)['upload into a shown pattern!']              # for want of a place, and never writes into one on show
     c = unit_tests(p, enough=enough) if run is None else run(p)

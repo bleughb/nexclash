@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "auto: every hook against the original from the same state; the sprite layer against the original's drawing each pass; all pictures in unit cases; 24 planted faults"
+  "note": "auto: every hook against the original from the same state; the sprite layer against the original's drawing each pass; all pictures in unit cases; 25 planted faults"
  },
  "outputs": {
   "plain": {
