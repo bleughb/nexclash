@@ -2248,8 +2248,9 @@ def _part_gaps(shot, part, others, lines):
         x0, x1, y0, y1 = min(p[0] for p in on), max(p[0] for p in on), min(p[1] for p in on), max(p[1] for p in on)
         frame = x1 - x0 + 1, y1 - y0 + 1, {(x - x0, y - y0) for x, y in fig}
         its = _game_mask(fig, x0, y0, (shot.get('game_masks') or {}).get('pics', ()))
-        if its and scenery is not None:                            # the game would hide the scenery there: does it?
-            under = [p for p in ((x + x0, y + y0) for x, y in its[1] - frame[2]) if _on(p) and _bit(scenery, *p)]
+        if its and scenery is not None:                            # the game would hide the scenery there: does it? Only where the sprite does
+            sprite = set(on)                                       # too: a door frame in front of the man cuts both alike (inside_outing)
+            under = [p for p in ((x + x0, y + y0) for x, y in its[1] - frame[2]) if p in sprite and _bit(scenery, *p)]
             if len(under) >= MASKED_MIN and sum(_bit(before, *p) for p in under) > MASKED_SHOWN * len(under):
                 out.belied.append((its[0], min(on)))
                 its = None
@@ -4860,8 +4861,9 @@ def selfcheck():
         return len(it_['h']), 'the game\'s own mask, read' in ' '.join(li_), 'did not read' in it_.unsure.get('h', '')
     its_, other_ = [('hero', 16, 16, hero_, hmask_, True)], [('hero', 16, 16, {(y, x) for x, y in hero_}, {(y, x) for x, y in hmask_}, True)]
     got = [hero_look(hair_), hero_look(hair_, its_), hero_look(hair_ | legs_gap_, its_), hero_look(legs_gap_, its_), hero_look(hair_, other_),
-           hero_look(hair_, its_, {(4, 2), (6, 2), (4, 4), (6, 4)}), hero_look((), its_), hero_look((), [], bad_=['refused'])]
-    want(got == [(1, False, True), (0, True, False), (1, True, False), (1, True, False), (1, False, False), (2, False, False), (0, True, False), (1, False, False)],
+           hero_look(hair_, its_, {(4, 2), (6, 2), (4, 4), (6, 4)}), hero_look((), its_), hero_look((), [], bad_=['refused']),
+           hero_look((), its_, {(4, 2), (6, 2), (4, 4), (6, 4)})]              # scenery in front: the sprite is open there as well
+    want(got == [(1, False, True), (0, True, False), (1, True, False), (1, True, False), (1, False, False), (2, False, False), (0, True, False), (1, False, False), (0, True, False)],
          'item h with the game\'s own mask: %r' % got)
     # item c: a graphic whose own black line has corners (gyroscope), at a moment the original shows no such figure: a fault, until its bytes say
     # it is the game's; corners the build adds round it still fail, and so does another picture's line, or one the game did not read
