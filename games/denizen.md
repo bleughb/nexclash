@@ -29,7 +29,7 @@ Stage: B1, built and checked in the simulator; emulator pictures taken. Owed: th
 - Routine 0xDA2F: screen copier. Evidence: 0xDAB9 LDI
 - Routine 0xF81B: attribute writer. Evidence: 0xF854 LD (HL),A
 - Render model: back buffer, tiles then figures, one copy a pass; flip screen.
-- Chosen: own design (ready-made pictures, the draw left out, its time given back). Rejected: blitting at run time (the pictures are all known).
+- Chosen: none: own design, ready-made sprites, the figures' draws left out and their time given back. Rejected: render.clean-back-buffer (the game fills its buffer from the tiles at each pass, so it is clean once the draws are left out)
 - Design: JP at 0xDBC1 and 0xEF9C: in a lit room the figure is noted (picture, column, line) and the plotter's time and R are given back; in a dark or blue room the original draws. CALL at 0xF589 (behind the HALT after the copy, frame's top border): the noted figures go to the sprites, later drawn in front. CALL at 0xF81B: the robot's colour paint left out in a lit room. CALL at 0xDF57, 0xDF0C, 0xF8D2: every sprite off.
 - Alien pictures: the plot compares the 144 bytes in memory with the three levels' stored sets, never the level byte; no match = the original draws.
 - Pictures: 42 stored in 116 patterns of 128, uploaded once; 60 table entries (turned directions share patterns by the sprite's mirror and rotate bits). Two dots of room round every drawing (painting, outlines).
