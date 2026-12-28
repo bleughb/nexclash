@@ -88,7 +88,7 @@ The figures are written into the view buffer and its colour cells alone; the nex
 
 ## Friction
 - reuse: [none: the earlier sprite engines gave the shapes used]
-- retries: [none: the lessons above name what had to be done again]
+- retries: [local: figure parts in paper] the first build lost every figure part drawn in the cell's paper colour (eye ring, windows, frames), seen only in the picture sheet: compare whole cells; the design stage stopped on start keys and on the wording of two notes lines; no run lost
 - environment: [none: no harness or git workaround needed]
 - hand-rolled: [local: at pace and colour design; cost 1 run; a replay listing every draw call with its colour cells]
 - scratch: [none: kept outside the checkout]
