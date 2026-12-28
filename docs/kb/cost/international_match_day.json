@@ -45,6 +45,11 @@
    "n": 1,
    "stage": "B2",
    "stop": "notes figure lines"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "pace: the emulator meter's quiet third is N, below the N minimum, the"
   }
  ]
 }
