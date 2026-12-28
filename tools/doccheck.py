@@ -691,7 +691,8 @@ def own_contract_selfcheck():
 def asm_contract(engines=None, records=None, is_new=None, source=None):
     """A new engine's assembly meets hooklib.new_engine_problems (the safe interrupt-state read, no fixed speed, R through
     interrupts, the sprite see-through index). New: as own_contract (none of its records marked, verified or on main);
-    an older one is a warning. -> (fail lines, the names of older engines with a finding)"""
+    an older one is a warning, but the see-through index is asked of every engine (all write it since 2026-12-29).
+    -> (fail lines, the names of older engines with a finding)"""
     sys.path.insert(0, ROOT)
     from nexclash import hooklib, records as R
     records = R.all_records() if records is None else records
@@ -709,6 +710,9 @@ def asm_contract(engines=None, records=None, is_new=None, source=None):
     for mod in sorted({m for m, _ in _engines()}) if engines is None else engines:
         recs = [r for r in records if r.get('engine') == mod]
         got = hooklib.new_engine_problems((source or read)(mod, recs))
+        every = [x for x in got if hooklib.NO_INDEX in x]
+        fail.extend('%s: %s' % (mod, x) for x in every)
+        got = [x for x in got if x not in every]
         if not got:
             continue
         done = all(r.get('mark') or r.get('verified') or (is_new and not is_new('docs/records/%s.json' % r['name']))
@@ -723,7 +727,10 @@ def asm_contract_selfcheck():
     f, old = asm_contract(['new', 'main', 'marked'], recs, is_new=lambda rel: 'main' not in rel,
                           source=lambda m, r: {'asm/%s_hooks.asm' % m: ' nextreg 0x07,0\n'})
     ok = len(f) == 1 and f[0].startswith('new: ') and old == ['main', 'marked']
-    return [] if ok else ['asm_contract self-check failed: %r %r' % (f, old)]
+    g = asm_contract(['marked'], recs, is_new=lambda rel: False,
+                     source=lambda m, r: {'asm/x_hooks.asm': ' ld bc,0x303B\n'})[0]
+    ok = ok and len(g) == 1 and g[0].startswith('marked: ')
+    return [] if ok else ['asm_contract self-check failed: %r %r %r' % (f, old, g)]
 
 
 def engine_one(engine):
