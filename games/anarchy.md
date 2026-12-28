@@ -40,6 +40,10 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 - Default 3: met: the records' order.
 - Default 4: met: one fixed colour a kind: tank dark white, spinner bright cyan, hunter dark green (was bright magenta: lost between the magenta walls; round 5,434 hunters of the recording 0.2 % of the dots are green, 9 % magenta, 17 % red), box bright green, shot bright yellow.
 - Default 5: met: see Hide.
+- Look moment 1: clock 1:46 in both; the spinning enemies top left and bottom left stand at the original's places, cyan with a black line where the original draws them yellow on the yellow floor; the tank dark white in the gap; blocks, frame, digits the same.
+- Look moment 2: clock 1:40; a second enemy left of the wall, same place and turn in both; the clock and the digits stay in front of the enemy behind them.
+- Look moment 3: clock 1:34; the enemy beside the striped blocks touches them without changing their colours; the tank unmoved.
+- Look moment 4: clock 1:28; three enemies at the original's places; floor pattern whole under every figure, nothing left behind where they were.
 - Player colour: dark white: the tank has no colour of its own (it takes the floor's yellow on red, white on black, by the cell)
 - Figure colours: by type: a palette row by the picture's kind, but record 0 is always the player's: with two ways held at once (+9 is 3 or 12) the game reads past his list and draws him with a hunter's picture (0xBFD0), which made him flash magenta before 2026-12-28. The hunter is a tank of nearly his shape, in his own colour
 - Figure outline: mask: 1 pixel, black, above, below, left and right of the ink, on the outside. NXC option `No figure outlines`, off
