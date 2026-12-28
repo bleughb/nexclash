@@ -1,0 +1,65 @@
+{
+ "game": "scuba_dive",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-22",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 3,
+   "stage": "B2",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "notes form: games/GAME.md"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "Default N: the runner cannot measure it. Write `- Default N"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "SELFTEST FAILED: N problem"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "`python selftest.py --rules` names N line of your files, e.g. nexclash"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item e"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "notes figure lines"
+  }
+ ]
+}
