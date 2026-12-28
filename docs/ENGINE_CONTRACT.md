@@ -59,7 +59,7 @@ nexclash/tapeset.py `load`, blocks by content; record `inputs.tapes`.
 - Stack bytes below the END SP are dead: never compared.
 - Lines given back by a fixed cut: less the hook's own entry lines.
 
-## Hook library (new engines; old ones keep theirs)
+## Hook library (new engines)
 asm/lib/hlib_*.asm + nexclash/hooklib.py: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
 (interrupts on: HLIB_R_ISR), HLIB_IFF_DI/_EI; pace: hlib_pace_wait, seconds: hlib_long_wait; sprites: write NextReg 0x4B, hlib_commit. unit_tests: `hooklib.every_site` (`windows=`), `hide_cases`. Record: `hooklib.FILES` in `shared_data`.
 ENGINE_TEMPLATES.
@@ -75,7 +75,7 @@ New games: `visiblecheck.report(checks, method, checked, figure, original)` (`Se
 Several recordings: judge each `runchecks.RUN[mine:]`.
 Shortcut: patched N calls, then trampoline + original.
 
-## Look checks (new engines)
+## Look checks
 | Call | Fails on |
 |---|---|
 | `figoutline.Hidden` / `report` | outline or inside dots alone beside a covered part (patch.covered-outline); limit: count + reason, printed |
