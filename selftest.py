@@ -2190,6 +2190,11 @@ def tools_check(src, ci=False):
           'UNPROVEN and run through its room routine; a build that enters the game past a key wait is met there%s' % (
               'OK' if not hdb else 'FAIL', '' if not hdb else ' (%s)' % hdb[:3]))
     bad = list(bad) + hdb
+    import deadcheck                            # registers a hook gives back changed (tools/deadcheck.py)
+    ddb = side.call(deadcheck.selfcheck)
+    print('%-4s tools: deadcheck on a made-up game: the hook that loses IX, which the loop reads, is a fault; one that leaves BC '
+          'changed, loaded anew before any read, passes%s' % ('OK' if not ddb else 'FAIL', '' if not ddb else ' (%s)' % ddb[:3]))
+    bad = list(bad) + ddb
     from nexclash import windowcheck as _wc
     wcb = _wc.selfcheck()
     print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '
@@ -2504,6 +2509,11 @@ def tools_check(src, ci=False):
     print('%-4s tools: DMA policies, assembled hooks, functional model, negative controls and profiler%s' % (
         'OK' if not dbad else 'FAIL', '' if not dbad else ' (%s)' % str(dbad)[:300]))
     cbad += len(dbad)
+    from nexclash import dma_simcheck
+    sbad = side.call(dma_simcheck.selfcheck)
+    print('%-4s tools: the simulator\'s zxnDMA (patterns, timing, pace, divergence; planted faults)%s' % (
+        'OK' if not sbad else 'FAIL', '' if not sbad else ' (%s)' % str(sbad)[:300]))
+    cbad += len(sbad)
     from nexclash import tailplace, survey as _sv, z80tonex as _zt   # tail restore fallback (patch.tail-restore)
     tpw = tempfile.mkdtemp(prefix='nexclash_tail_')
     tbad = tailplace.selfcheck(tpw)
