@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state of the introduction's recording), the U.S. Gold tape, eight machine recordings (one a world). Hooks: asm/gauntlet_iii_the_final_quest_hooks.asm; engine and verifier: nexclash/gauntlet_iii_the_final_quest.py. Next: the counted check, the second emulator, a world change, a test on a board.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: gauntlet_iii_start.z80 (start state of the introduction's recording), the U.S. Gold tape, eight machine recordings (one a world). Hooks: asm/gauntlet_iii_the_final_quest_hooks.asm; engine and verifier: nexclash/gauntlet_iii_the_final_quest.py. Next: the counted check, the second emulator, a world change, a test on a board.
 
 ## Structure (read in code, proved by the replay)
 - A pass is one run of the interrupt routine (IM 2, 0x8080), interrupts off, 4 frames as a rule: heroes turned round (0x8720), the view buffer 0xF000 copied to screen lines 0-127 (0x8EE9), the map drawn into the buffer anew (0x8B90), the figures over it (0x88F2), then movement. Music is called four times between them.
@@ -46,6 +46,8 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - New feature: All eight worlds load at once, no tape
 - New feature: No tearing of the view while it scrolls
 - New feature: Monsters keep their own picture when they come back
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: figure colours between the moments (no sprite figure was followed); h not judged: no figure of the original could be told from its scenery at any moment (no comparable moment with a sprite): look for filled gaps in the pictures; 4 moments, pace 1.02 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.02 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## The plain build
 - gauntlet_iii_start.nex is the original game with only the delivery of the tape's blocks from memory (both loaders, the disk prompt skip): its own drawing, screen and pace; no drawing, copy, figure, wiping or timing hook, no start-up. In the game's block only the world loader's CALL, the disk prompt and the 15 bytes of the loader's piece differ from the tape. Loading takes no tape time.

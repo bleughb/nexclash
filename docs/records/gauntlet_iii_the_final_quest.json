@@ -267,5 +267,61 @@
   "date": "2026-12-29",
   "accepted": "gauntlet_iii_the_final_quest",
   "via": "registered"
+ },
+ "speed": {
+  "build": "7f3eddc2d3a8ab277ff1e7c0ffa574d5",
+  "pace": 1.0185,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "7f3eddc2d3a8ab277ff1e7c0ffa574d5",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "no figure shown to look at",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (no comparable moment with a sprite): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "no figure of the original could be told from its scenery at any moment (no comparable moment with a sprite): look for filled gaps in the pictures"
+   },
+   "pace": 1.0185,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "7f3eddc2d3a8ab277ff1e7c0ffa574d5",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
