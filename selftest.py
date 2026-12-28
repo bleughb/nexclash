@@ -2190,6 +2190,11 @@ def tools_check(src, ci=False):
           'UNPROVEN and run through its room routine; a build that enters the game past a key wait is met there%s' % (
               'OK' if not hdb else 'FAIL', '' if not hdb else ' (%s)' % hdb[:3]))
     bad = list(bad) + hdb
+    import deadcheck                            # registers a hook gives back changed (tools/deadcheck.py)
+    ddb = side.call(deadcheck.selfcheck)
+    print('%-4s tools: deadcheck on a made-up game: the hook that loses IX, which the loop reads, is a fault; one that leaves BC '
+          'changed, loaded anew before any read, passes%s' % ('OK' if not ddb else 'FAIL', '' if not ddb else ' (%s)' % ddb[:3]))
+    bad = list(bad) + ddb
     from nexclash import windowcheck as _wc
     wcb = _wc.selfcheck()
     print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '
