@@ -53,6 +53,10 @@ Moving figures: likely (pixels redrawn through 97% of 302 s). GATE: CHECK, 3 CAL
 - Later: smooth scrolling. The game moves the whole play area 4 dots a step with RLD / RRD (0x659C / 0x6650) and its colours by whole cells. The step is regular and the figure stands still on the screen, so a landscape on a Layer 2 or tile page moved by the scroll registers could glide dot by dot between steps; the colours of the few coloured things would move with it. Not begun.
 - Risk: the first pass after a turn shows no rider for the ten scroll steps, as the original.
 - Pace pass: 0x6C00
+- Look moment 1: the fall: bike upside down on the road, white, whole; slope, trees, bars, lives and texts as the original, the same place in both.
+- Look moment 2: bike on its back wheel, white; road and hills at the same place; no square round him.
+- Look moment 3: bike white, bird above him yellow, both with the hill's green up to their lines where the original has black squares; GAS sign, fuel and lives as the original.
+- Look moment 4: the same place with one life less: bike and bird whole, green behind both; nothing left behind.
 - Pace pass why: 0x6C00 starts each pass of the play loop; the loop waits for the frame counter 0x5C78 (0xEC00, 0xEBF3), with the engine's sound in the time left.
 - Pace start: 240-248:SPACE; 340-348:ENTER
 - Pace keys: M
