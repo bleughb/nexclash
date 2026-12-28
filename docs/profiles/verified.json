@@ -4362,6 +4362,42 @@
     }
    ]
   },
+  "8cb9a25a3f1d2529060ba692dcd429d9": {
+   "game": "Escape from the Planet of the Robot Monsters (128K)",
+   "doc": "escape_from_the_planet_of_the_robot_monsters.md",
+   "nex": {
+    "plain": "b5b77175f5baa2256d31c5f8545a3777",
+    "sprites": "4cf233fadd7127aafda21d8377d7e06c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0096,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "escape_from_the_planet_of_the_robot_monsters",
+     "game": "Escape from the Planet of the Robot Monsters (128K)",
+     "doc": "escape_from_the_planet_of_the_robot_monsters.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b5b77175f5baa2256d31c5f8545a3777",
+      "sprites": "4cf233fadd7127aafda21d8377d7e06c"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0096,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "be8f38faaafcb0717d7ea21fe5b43ccc": {
    "game": "Eugene - Lord of the Bathroom",
    "doc": "eugene_lord_of_the_bathroom.md",
@@ -7446,6 +7482,42 @@
       "pace": 1.0,
       "worst": 0.9999,
       "date": "2026-12-25"
+     }
+    }
+   ]
+  },
+  "fecae09c0990da3421f26771f50e9623": {
+   "game": "Magnetron",
+   "doc": "magnetron.md",
+   "nex": {
+    "plain": "6abdc4acd03154138dd2589f87f7f3d3",
+    "sprites": "81346798fb957bba4c55049d1e5b87f1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0008,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "magnetron",
+     "game": "Magnetron",
+     "doc": "magnetron.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6abdc4acd03154138dd2589f87f7f3d3",
+      "sprites": "81346798fb957bba4c55049d1e5b87f1"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0008,
+      "date": "2026-12-28"
      }
     }
    ]

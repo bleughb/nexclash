@@ -1,0 +1,41 @@
+{
+ "game": "escape_from_the_planet_of_the_robot_monsters",
+ "stages": [],
+ "stops": [
+  {
+   "n": 3,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 2,
+   "stage": "A0",
+   "stop": "notes form: games/GAME.md"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "the recording was dropped"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item a"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, GAME.nex"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "site names: site names LOCAL_PIC_DUKE and LOCAL_PIC_DUKE_LADDER"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "verify: selftest --verify --quick N"
+  }
+ ]
+}

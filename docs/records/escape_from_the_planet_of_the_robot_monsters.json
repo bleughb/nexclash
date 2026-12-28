@@ -1,0 +1,327 @@
+{
+ "name": "escape_from_the_planet_of_the_robot_monsters",
+ "game": "Escape from the Planet of the Robot Monsters (128K)",
+ "doc": "escape_from_the_planet_of_the_robot_monsters.md",
+ "engine": "escape_from_the_planet_of_the_robot_monsters",
+ "reference": "escape_from_the_planet_of_the_robot_monsters",
+ "inputs": {
+  "snapshot": {
+   "name": "escape_from_the_planet_of_the_robot_monsters.z80",
+   "md5": "8cb9a25a3f1d2529060ba692dcd429d9",
+   "path": "escape_from_the_planet_of_the_robot_monsters/escape_from_the_planet_of_the_robot_monsters.z80",
+   "note": "the recording's own start state, proved to hold the released game"
+  },
+  "recordings": [
+   {
+    "name": "escape_from_the_planet_of_the_robot_monsters.rzx",
+    "md5": "4d657bf8be9bb8cd98f41c0ab75094d6",
+    "path": "escape_from_the_planet_of_the_robot_monsters/escape_from_the_planet_of_the_robot_monsters.rzx",
+    "role": "verify: one play from the menu to the last level (67798 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "escape_from_the_planet_of_the_robot_monsters"
+ ],
+ "own_modules": [
+  "escape_from_the_planet_of_the_robot_monsters"
+ ],
+ "data": [
+  "asm/escape_from_the_planet_of_the_robot_monsters_hooks.asm",
+  "docs/profiles/escape_from_the_planet_of_the_robot_monsters.json",
+  "docs/sites/escape_from_the_planet_of_the_robot_monsters.json",
+  "docs/profiles/escape_from_the_planet_of_the_robot_monsters_colours.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "escape_from_the_planet_of_the_robot_monsters.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: the replay with registers and memory behind every pass, screen and Layer 2 against a model of the original's own order; unit cases through the game's own drawer; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "escape_from_the_planet_of_the_robot_monsters.nex",
+   "md5": "b5b77175f5baa2256d31c5f8545a3777"
+  },
+  "sprites": {
+   "file": "escape_from_the_planet_of_the_robot_monsters_sprites.nex",
+   "md5": "4cf233fadd7127aafda21d8377d7e06c"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Escape from the Planet of the Robot Monsters (128K)",
+  "engine_col": "escape_from_the_planet_of_the_robot_monsters (escape_from_the_planet_of_the_robot_monsters.md)",
+  "build": "escape_from_the_planet_of_the_robot_monsters_sprites.nex (figures on Layer 2 over the room and its things)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:escape_from_the_planet_of_the_robot_monsters"
+ ],
+ "techniques": [
+  {
+   "application": "escape_from_the_planet_of_the_robot_monsters.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "two Layer 2 pictures change places right behind the game's own copy",
+   "phases": []
+  },
+  {
+   "application": "escape_from_the_planet_of_the_robot_monsters.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "hooks run at 28 MHz and give the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "escape_from_the_planet_of_the_robot_monsters.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time the hooks win is waited out before the copy",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/escape_from_the_planet_of_the_robot_monsters.md#pacing-measurement"
+   ],
+   "coverage": "every pass of the replay, build against original",
+   "result": "see Pacing measurement"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/escape_from_the_planet_of_the_robot_monsters.md#dependency-investigation"
+   ],
+   "coverage": "every hooked place compared",
+   "result": "the game never reads its picture back"
+  },
+  "decision": "figures on Layer 2 in the game's own order, room things stay the game's own",
+  "next_experiment": "hardware: the figures show solid, each in his own colour, at the original speed"
+ },
+ "built_from": {
+  "sources": "8a988b0134cfa8f8",
+  "outputs": {
+   "sprites": "4cf233fadd7127aafda21d8377d7e06c"
+  }
+ },
+ "results": [
+  {
+   "application": "escape_from_the_planet_of_the_robot_monsters.figures",
+   "check": "screen and Layer 2 against the model behind every pass, registers and memory too",
+   "scope": "the recording",
+   "evidence": "games/escape_from_the_planet_of_the_robot_monsters.md#results",
+   "status": "pass",
+   "build": "caffac9a"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/escape_from_the_planet_of_the_robot_monsters_hooks.asm": "85ea88818ec8001a",
+   "docs/profiles/escape_from_the_planet_of_the_robot_monsters.json": "542f4cb2b8e79c65",
+   "docs/profiles/escape_from_the_planet_of_the_robot_monsters_colours.json": "3af4b5568230abbc",
+   "docs/sites/escape_from_the_planet_of_the_robot_monsters.json": "0608389e23498db5",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/escape_from_the_planet_of_the_robot_monsters.py": "ba7059865ed222c2",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "c27a5737c9de8eca",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "e8b65dfe65a76418",
+   "proof": "4ad9bc5c6278e5bc",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "af6b493267708120"
+  },
+  "date": "2026-12-28",
+  "accepted": "escape_from_the_planet_of_the_robot_monsters",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "4cf233fadd7127aafda21d8377d7e06c",
+  "pace": 1.0096,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "4cf233fadd7127aafda21d8377d7e06c",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "20 of 28 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 12 figure(s), never read at any moment (first frame 1905 (build frame 2063) at (149, 77))",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (22 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 12 figure(s), never read at any moment (first frame 1905 (build frame 2063) at (149, 77))",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "no figure of the original could be told from its scenery at any moment (22 figure(s), the build keeps them on its own screen too, or the moments are out of step"
+   },
+   "pace": 1.0096,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "4cf233fadd7127aafda21d8377d7e06c",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/escape_from_the_planet_of_the_robot_monsters_hooks.asm": "85ea88818ec8001a",
+   "docs/profiles/escape_from_the_planet_of_the_robot_monsters.json": "542f4cb2b8e79c65",
+   "docs/profiles/escape_from_the_planet_of_the_robot_monsters_colours.json": "3af4b5568230abbc",
+   "docs/sites/escape_from_the_planet_of_the_robot_monsters.json": "0608389e23498db5",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/escape_from_the_planet_of_the_robot_monsters.py": "ba7059865ed222c2",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "c27a5737c9de8eca",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "e8b65dfe65a76418",
+   "proof": "4ad9bc5c6278e5bc",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "af6b493267708120"
+  },
+  "date": "2026-12-28",
+  "accepted": "escape_from_the_planet_of_the_robot_monsters",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the original's order, ink and masks",
+   "checked": 697387,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "every dot of every shown picture is compared with its figure's own colour"
+  }
+ }
+}
