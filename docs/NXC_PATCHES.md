@@ -161,7 +161,7 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 
 - What the patch carries of the game: the packager measures it (`python -m nexclash.derived PATCH.nxc --game GAME`), writes the number and
   the list in its report and one sentence in the notes: `Pictures: made from your own copy of the game when it starts.` (a build with a
-  recipe, nexclash/startpics.py) and / or `Carries N bytes made from the game's pictures.` Never a refusal; do not take the sentence out.
+  recipe, nexclash/startpics.py) and / or `Carries N bytes made from the game.` Never a refusal; do not take the sentence out.
 
 ## 6. Checks before committing
 - A rebuild's .nxc (`auto --no-record`) carries the record's verified proof only if the report has no line starting

@@ -2,6 +2,7 @@
 
   python -m nexclash.derived BUILD.nex --game GAME.z80        what the .nex holds beyond the player's own copy
   python -m nexclash.derived PATCH.nxc --game GAME            the same for a patch, opened with an accepted game file
+  ... --record SLUG                                           the number and the notice into the game's record
 
 Carried = the banks the game's file does not supply, and the bytes a build changes in the banks it does. In them it looks for:
   copies     runs of 16 bytes or more that stand in the game's banks too: as they are, mirrored, read backwards, or a picture's
@@ -17,6 +18,7 @@ import re
 BANK = 16384                            # not-address: bytes of a bank
 RUN = 16                                # bytes of a copy that counts
 STRIDES = tuple(range(1, 13)) + (16, 24, 32)        # not-address: bytes from one line of a picture to the next
+COPIES = 1024                           # fewer bytes of copies alone (the printer buffer the stub puts back, a small table): no notice
 LEAST = 5                               # lines of an 8 x 8 piece that hold dots and differ from each other
 K1, K2 = 0x9E3779B97F4A7C15, 0xC2B2AE3D27D4EB4F     # not-address: a hash's factors
 
@@ -297,14 +299,14 @@ def text(m):
     return '\n'.join(lines)
 
 
-TOLD = re.compile(r" ?(Pictures: made from your own copy of the game when it starts\.|Carries \d+ bytes made from the game's (?:pictures|bytes)\.)")
+TOLD = re.compile(r" ?(Pictures: made from your own copy of the game when it starts\.|Carries \d+ bytes made from the game\.)")
 
 
 def notice(m):
     """The line a report and the NXC text have: what the patch carries of the game, or that its pictures come from the player's copy"""
     own = 'Pictures: made from your own copy of the game when it starts.' if m.get('maker') else ''
-    if m['pictures']:
-        return (own + ' Carries %d bytes made from the game\'s pictures.' % (m['pictures'] + m['beside'])).strip()
+    if m['pictures'] or m['copies'] >= COPIES:
+        return (own + ' Carries %d bytes made from the game.' % m['derived']).strip()
     return own
 
 
@@ -330,6 +332,24 @@ def told_in(path, media, say):
             f.write(patch)
     except (ValueError, KeyError, OSError, ImportError) as e:
         say('Carried   : not measured (%s)' % str(e)[:120])
+
+
+def in_record(slug, build, m):
+    """docs/records/<slug>.json gets "carried": the number, for which build, and the notice while pictures are carried"""
+    import hashlib
+    import os
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'records', slug + '.json')
+    with open(path, encoding='utf-8', newline='') as f:
+        text_ = f.read()
+    nl = '\r\n' if '\r\n' in text_ else '\n'
+    rec = json.loads(text_)
+    with open(build, 'rb') as f:
+        md5 = hashlib.md5(f.read()).hexdigest()
+    rec['carried'] = {'build': md5, 'pictures': m['pictures'] + m['beside'], 'copies': m['copies'], 'notice': notice(m)}
+    out = json.dumps(rec, indent=1, ensure_ascii=False)
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write((out + ('\n' if text_.endswith('\n') else '')).replace('\n', nl))
+    return rec['carried']
 
 
 def selfcheck():
@@ -372,6 +392,7 @@ def main():
     ap.add_argument('file', nargs='?')
     ap.add_argument('--game', help='the game file (a patch: one it accepts; a build: the snapshot it was made from)')
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--record', metavar='SLUG', help='write the number and the notice into docs/records/SLUG.json')
     ap.add_argument('--selfcheck', action='store_true')
     a = ap.parse_args()
     if a.selfcheck or not a.file:
@@ -380,6 +401,8 @@ def main():
         return 1 if bad else 0
     m = (of_nxc if a.file.lower().endswith('.nxc') else of_nex)(a.file, a.game)
     print(json.dumps(m) if a.json else text(m))
+    if a.record:
+        print('record: %s' % in_record(a.record, a.file, m))
     return 0
 
 
