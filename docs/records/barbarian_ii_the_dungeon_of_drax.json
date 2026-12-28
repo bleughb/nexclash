@@ -1,0 +1,301 @@
+{
+ "name": "barbarian_ii_the_dungeon_of_drax",
+ "game": "Barbarian II: The Dungeon of Drax (128K)",
+ "doc": "barbarian_ii_the_dungeon_of_drax.md",
+ "engine": "barbarian_ii_the_dungeon_of_drax",
+ "reference": "barbarian_ii_the_dungeon_of_drax",
+ "inputs": {
+  "snapshot": {
+   "name": "barbarian_ii_the_dungeon_of_drax.z80",
+   "md5": "dc8b7175fe4eedb2e464e87e4c4d781d",
+   "path": "barbarian_ii_the_dungeon_of_drax/barbarian_ii_the_dungeon_of_drax.z80",
+   "note": "the recording's own start state (the menu), proved to hold the released game"
+  },
+  "recordings": [
+   {
+    "name": "barbarian_ii_the_dungeon_of_drax.rzx",
+    "md5": "1859c7db8e96789b64e540604e436c73",
+    "path": "barbarian_ii_the_dungeon_of_drax/barbarian_ii_the_dungeon_of_drax.rzx",
+    "role": "verify: one play from the menu through all four levels to the ending (53206 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "barbarian_ii_the_dungeon_of_drax"
+ ],
+ "own_modules": [
+  "barbarian_ii_the_dungeon_of_drax"
+ ],
+ "data": [
+  "asm/barbarian_ii_the_dungeon_of_drax_hooks.asm",
+  "docs/profiles/barbarian_ii_the_dungeon_of_drax.json",
+  "docs/sites/barbarian_ii_the_dungeon_of_drax.json",
+  "docs/profiles/barbarian_ii_the_dungeon_of_drax_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "barbarian_ii_the_dungeon_of_drax.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: the replay with registers, memory, time and two interrupts at every copy of the view, screen and sprite layer against the game's records; unit cases for every picture of man, princess and four levels both ways and at every edge; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "barbarian_ii_the_dungeon_of_drax.nex",
+   "md5": "9517583aacb8e59245df65ce94ddb696"
+  },
+  "sprites": {
+   "file": "barbarian_ii_the_dungeon_of_drax_sprites.nex",
+   "md5": "c0a8af990aa43e483e792e6654468e20"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Barbarian II: The Dungeon of Drax (128K)",
+  "engine_col": "barbarian_ii_the_dungeon_of_drax (barbarian_ii_the_dungeon_of_drax.md)",
+  "build": "barbarian_ii_the_dungeon_of_drax_sprites.nex (hero, creatures and effects as sprites over the game's own clean scenery)",
+  "software": "B1: identical to the recording; B2 not run",
+  "hardware": "Not tested.",
+  "next": "B2."
+ },
+ "checks": [
+  "asm2profile:barbarian_ii_the_dungeon_of_drax"
+ ],
+ "techniques": [
+  {
+   "application": "barbarian_ii_the_dungeon_of_drax.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "patterns go into the half not on show; the sprites change with the copy, below the view",
+   "phases": []
+  },
+  {
+   "application": "barbarian_ii_the_dungeon_of_drax.speed",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time the 28 MHz copy wins is waited out, counted in video lines",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/barbarian_ii_the_dungeon_of_drax.md#pacing-measurement"
+   ],
+   "coverage": "every copy of the recording",
+   "result": "the hook takes 660 lines; the original's copy takes at least 662"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/barbarian_ii_the_dungeon_of_drax.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording with the figures kept off the screen",
+   "result": "the game never reads its figures back"
+  },
+  "decision": "hero, creatures and effects as sprites over the game's own clean scenery",
+  "next_experiment": "hardware: figures solid, one colour a kind, at the original speed, music steady"
+ },
+ "checked": {
+  "deps": {
+   "asm/barbarian_ii_the_dungeon_of_drax_hooks.asm": "4c4b6faaba52b31c",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/barbarian_ii_the_dungeon_of_drax.json": "866abfce17eb3b41",
+   "docs/profiles/barbarian_ii_the_dungeon_of_drax_colours.json": "896252bfba97a5b4",
+   "docs/sites/barbarian_ii_the_dungeon_of_drax.json": "94a42c0e2eef456d",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/barbarian_ii_the_dungeon_of_drax.py": "ae30fa445934d2ae",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "8b66d793c904ccbe",
+   "proof": "9f5d597ddcbe4ac7",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "0d11833bd3cb3993"
+  },
+  "date": "2026-12-28",
+  "accepted": "barbarian_ii_the_dungeon_of_drax",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every copy, the colour cells of the view a figure stands in, build and original: cells whose dots differ from the clean scenery show the figure in the cell's own colour",
+   "checked": 417750,
+   "figure": 0,
+   "original": 339732
+  }
+ },
+ "speed": {
+  "build": "c0a8af990aa43e483e792e6654468e20",
+  "pace": 0.9999,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "c0a8af990aa43e483e792e6654468e20",
+   "date": "2026-12-27",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 761 (build frame 757): 2 open pixel(s) at (122, 149))",
+    "player-colour": "5 of 9 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 761 (build frame 757): 2 open pixel(s) at (122, 149))",
+    "h": "no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 0.9999,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "c0a8af990aa43e483e792e6654468e20",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/barbarian_ii_the_dungeon_of_drax_hooks.asm": "4c4b6faaba52b31c",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/barbarian_ii_the_dungeon_of_drax.json": "866abfce17eb3b41",
+   "docs/profiles/barbarian_ii_the_dungeon_of_drax_colours.json": "896252bfba97a5b4",
+   "docs/sites/barbarian_ii_the_dungeon_of_drax.json": "94a42c0e2eef456d",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/barbarian_ii_the_dungeon_of_drax.py": "ae30fa445934d2ae",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "8b66d793c904ccbe",
+   "proof": "9f5d597ddcbe4ac7",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "0d11833bd3cb3993"
+  },
+  "date": "2026-12-28",
+  "accepted": "barbarian_ii_the_dungeon_of_drax",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every copy, the colour cells of the view a figure stands in, build and original: cells whose dots differ from the clean scenery show the figure in the cell's own colour",
+   "checked": 417750,
+   "figure": 0,
+   "original": 339732
+  }
+ }
+}

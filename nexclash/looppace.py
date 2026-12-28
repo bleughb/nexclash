@@ -9,14 +9,22 @@ original's code, so it knows what each hook costs. This command listens to it:
 - the time the build's hooks took more (or less) than the original's code since the HALT before.
 More extra time than spare: the build's wait ends a frame (or more) late. So much saved that the wait before would have done: a frame early.
 Pace = the original's frames / the build's frames, for all passes and for those with hook work alone (an average with the empty
-passes hid a room fade at 0.89 once).
+passes hid a room fade at 0.89 once). Fewer than FEW waits with hook work, of which at most FEW_LATE end late, are too few for a figure of
+their own (one frame late once read 0.86): the frames they lost are set against the whole loop's, and the line says "few waits".
 
 The engine says what its hooks cost by one function (3.5 MHz T, running totals of every hook call so far, the original's code and the build's,
 with all a hook is charged for: interrupt entries, copies, waits):
 
     def hook_times(checker): return original_t, build_t
 
-`checker` is the object whose method verify() hands to rzx.trace, or the hooks object it hands to simrun.play_rzx. An engine without it: the same function in a file of its own, `--times`.
+`checker` is the object whose method verify() hands to rzx.trace, or the hooks object it hands to simrun.play_rzx. When verify() hands over a
+function of its own (`def on_pc(..)` inside verify, its counts in local variables), `checker` holds those variables by their names: they must
+be variables that function uses. An engine without hook_times: the same function in a file of its own, `--times FILE.py`. Example for a verify()
+with a local Counter c that adds up both times at each site, for either way:
+
+    def hook_times(checker):
+        return checker.c['T original'], checker.c['T build']
+
 A wait without a HALT (a loop that polls the frame counter): name the first address of the wait with `--wait`.
 
 Limits, said in the report: the clock is the recording's, without memory waits; time saved in the game's own code (a part run at 7 MHz) is only
@@ -30,6 +38,7 @@ import math
 import sys
 
 MINIMUM = 0.96
+FEW, FEW_LATE = 20, 2                      # waits with hook work: fewer, at most so many late, are judged over the whole loop
 FRAME = {False: 69888, True: 70908}         # T a frame: 48K, 128K
 OVER = 400                                  # T a frame of a recording may end late (the last instruction, an interrupt switched off)
 
@@ -77,10 +86,36 @@ class Meter:
             late = [self.late(s, x) for _, s, x, _ in rows]
             pace = lambda which: (lambda f, l: f / max(1, f + l))(sum(rows[i][0] for i in which), sum(late[i] for i in which)) if which else None
             hooked = [i for i, r in enumerate(rows) if r[3]]
+            few = 0 < len(hooked) < FEW and sum(late[i] > 0 for i in hooked) <= FEW_LATE
             out.append(dict(address=a, waits=len(rows), hooked=len(hooked), frames=sum(r[0] for r in rows), pace=pace(range(len(rows))),
-                            pace_hooked=pace(hooked), late=sum(x > 0 for x in late), early=sum(x < 0 for x in late), odd=self.odd[a],
+                            pace_hooked=pace(hooked), few=few, lost=sum(max(0, x) for x in late), late=sum(x > 0 for x in late), early=sum(x < 0 for x in late), odd=self.odd[a],
                             spare=min((rows[i][1] for i in hooked), default=None), extra=max((rows[i][2] for i in hooked), default=None)))
         return out
+
+
+def judged(row):
+    """The pace a loop is held to: the lower of the whole loop's and its hooked waits' own; the whole loop's alone when those are few."""
+    return row['pace'] if row['few'] else min(row['pace'], row['pace_hooked'])
+
+
+def checker_of(on_pc):
+    """What hook_times() gets for the function verify() hands to rzx.trace: the object it is a method of, else its variables by name. They are looked
+    up at each call: a variable may be set after the function was made."""
+    own = getattr(on_pc, '__self__', None)
+    return own if own is not None else _Variables(on_pc)
+
+
+class _Variables:
+    def __init__(self, function):
+        names, cells = getattr(getattr(function, '__code__', None), 'co_freevars', ()), getattr(function, '__closure__', None) or ()
+        self.__dict__['_cells'] = dict(zip(names, cells))
+
+    def __getattr__(self, name):
+        try:
+            return self.__dict__['_cells'][name].cell_contents
+        except (KeyError, ValueError):
+            raise AttributeError('hook_times asks for %r; the function verify() hands to rzx.trace uses %s' % (
+                name, ', '.join(sorted(self.__dict__['_cells'])) or 'no variable of verify()')) from None
 
 
 def halts(memory, banked=None):
@@ -143,7 +178,7 @@ def measure(module, patch, rzx_path, waits, frame_t, stop=None, hook_times=None,
     named, waits = frozenset(named), frozenset(waits) | frozenset(named)
 
     def trace(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
-        own, checker = frozenset(pcs), getattr(on_pc, '__self__', None)
+        own, checker = frozenset(pcs), checker_of(on_pc)
 
         def listen(pc, sim):
             if pc in own:
@@ -188,12 +223,14 @@ def report(meter, missed=(), minimum=MINIMUM):
         if not r['hooked']:
             out.append(head + '; no hook works in this loop')
             continue
-        slow = min(r['pace'], r['pace_hooked']) < minimum
+        slow = judged(r) < minimum
         code = 1 if slow else code
         out.append('%s; the %d with hook work alone %.4f (%d end late, %d early; least spare %d T, most extra %d T)%s' % (
-            head, r['hooked'], r['pace_hooked'], r['late'], r['early'], r['spare'], r['extra'], ' BELOW %.2f' % minimum if slow else ''))
-        out.append('  - Pace loop: 0x%04X: %.4f worked out over the recording: %d waits, %d with hook work, %d end a frame late' % (
-            r['address'], min(r['pace'], r['pace_hooked']), r['waits'], r['hooked'], r['late']))
+            head, r['hooked'], r['pace_hooked'], r['late'], r['early'], r['spare'], r['extra'], (
+                '; few waits: judged over the whole loop, %d frame(s) lost in %d' % (r['lost'], r['frames']) if r['few'] else '') + (
+                    ' BELOW %.2f' % minimum if slow else '')))
+        out.append('  - Pace loop: 0x%04X: %.4f worked out over the recording: %d waits, %d with hook work, %d end a frame late%s' % (
+            r['address'], judged(r), r['waits'], r['hooked'], r['late'], ' (few waits: over the whole loop)' if r['few'] else ''))
     for a, n in sorted(meter.odd.items()):
         out.append('0x%04X: %d waits left out: longer than a frame (interrupts off, or the wait began before the frame)' % (a, n))
     if missed:
@@ -238,6 +275,16 @@ def selfcheck():
         bad.append('hook times that go down were taken')
     except ValueError:
         pass
+    # few waits with hook work: one late among 7 of 368 is no slow loop; three late are one, so are 20 waits with one in ten late, and a
+    # loop that is hardly more than its few hooked waits
+    for what, waits, hooked, late, want in (('1 late of 7 in 368', 368, 7, 1, 0), ('3 late of 7 in 368', 368, 7, 3, 1), ('2 late of 20 in 368', 368, 20, 2, 1),
+                                            ('1 late of 7 in 8', 8, 7, 1, 1), ('none late of 7', 368, 7, 0, 0)):
+        m = Meter(F)
+        for i in range(waits):
+            wait(3, 100, 50 if i < hooked else 0, 0 if i >= hooked else 151 if i < late else 50)
+        lines, code = report(m)
+        if code != want or ('few waits' in lines[0]) != ('few waits' in lines[1]) or ('few waits' in lines[0]) != (hooked < FEW and late <= FEW_LATE):
+            bad.append('few waits, %s: %d, %s' % (what, code, lines))
     if report(Meter(F))[1] != 3:
         bad.append('no wait at all was called good')
 
@@ -271,6 +318,24 @@ def selfcheck():
             r = m.table()[0]
             if (r['waits'], r['hooked'], r['late'], dict(missed)) != (20, 20, late, {0x8001: 1}):
                 bad.append('made-up engine, %d T extra: %r, missed %r' % (extra, r, dict(missed)))
+        def closed(extra):                                    # verify() with a function of its own and its counts in a local variable
+            def verify(p, r, stop=None):
+                def on_pc(pc, sim):
+                    c['o'] += 100
+                    c['b'] += 100 + extra
+                c = collections.Counter()
+                return rzx.trace(r, {5}, on_pc, stop=stop), {}
+            return SimpleNamespace(verify=verify, hook_times=lambda checker: (checker.c['o'], checker.c['b']))
+        for extra, late in ((100, 0), (101, 20)):
+            r = measure(closed(extra), None, None, {7}, F)[0].table()[0]
+            if (r['waits'], r['hooked'], r['late']) != (20, 20, late):
+                bad.append('counts in a variable of verify(), %d T extra: %r' % (extra, r))
+        try:
+            measure(closed(0), None, None, {7}, F, hook_times=lambda checker: (checker.n, 0))
+            bad.append('a variable that verify() has not was read')
+        except AttributeError as e:
+            if 'uses c' not in str(e):
+                bad.append('the names hook_times can use are not said: %s' % e)
         r = measure(engine(0), None, None, {7}, F, named={5})[0].table()
         if [x['address'] for x in r] != [5]:
             bad.append('a wait named by hand: %r' % r)

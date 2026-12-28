@@ -174,9 +174,9 @@ def save_map(m, path, note):
         json.dump(d, open(path, 'w'), indent=0)
 
 
-def pick(nex, game=None):
+def pick(nex, game=None, eng=None):
     """-> (name, module) for the engine that accepts this .nex; ValueError with every reason if none."""
-    eng = engines()
+    eng = engines() if eng is None else eng
     if game:
         if game not in eng:
             raise ValueError('%s has no recolour (engines with recolour: %s)' % (game, ', '.join(sorted(eng)) or 'none'))
@@ -188,6 +188,10 @@ def pick(nex, game=None):
             return name, mod
         except ValueError as e:
             why.append('%s: %s' % (name, e))
+        except LookupError as e:                # another game's bytes: its tables hold no such entry (not this engine's .nex)
+            if game:
+                raise
+            why.append('%s: not its build (%s %s)' % (name, type(e).__name__, e))
         except OSError as e:                    # an engine that needs a file to check (Ghosts 'n Goblins' game) is
             if game:                            # not this .nex's: the others are still tried (2026-11-30)
                 raise
@@ -488,6 +492,20 @@ def selfcheck():
     import json
     import tempfile
     import types
+    def lost(n, m):
+        return {}['graphics']
+    mine = types.SimpleNamespace(RECOLOUR={}, build_map=None)
+    real = globals()['repaint'], globals()['build_map']
+    globals()['repaint'], globals()['build_map'] = (lambda mod, n, m: mod.check(n, m)), (lambda mod, n=None: {})
+    try:                                        # an engine that stops on another game's .nex with its own KeyError is passed over
+        mine.check = lambda n, m: None
+        other = types.SimpleNamespace(check=lost)
+        if pick(nex, None, {'a_other': other, 'b_mine': mine})[0] != 'b_mine':
+            bad.append('pick: not the engine that accepts it')
+    except LookupError as e:
+        bad.append('pick: another engine\'s %r ended the search' % e)
+    finally:
+        globals()['repaint'], globals()['build_map'] = real
     work = tempfile.mkdtemp(prefix='nexclash_ident_')
     ident = {'schema': 1, 'game': 'g', 'engine': 'e', 'keys': 'k-1', 'inputs': 'a' * 32, 'geometry': None}
     eng = types.SimpleNamespace(colour_identity=lambda peek: dict(ident, inputs='a' * 31 + chr(97 + peek(0x4000) % 2)),
@@ -519,7 +537,8 @@ def selfcheck():
         bad.append('spliced a bank the .nex lacks')
     except ValueError:
         pass
-    return bad + figpaint.selfcheck()
+    from . import nxcrassets
+    return bad + figpaint.selfcheck() + nxcrassets.selfcheck()
 
 
 def _main(argv=None):

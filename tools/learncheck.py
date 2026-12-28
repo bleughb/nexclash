@@ -367,6 +367,38 @@ def check_friction(rel, t, cs, ps, ctx, required):
     return bad
 
 
+def trouble_lines(t):
+    """-> [(what, key, line)] of the lines that report trouble: Friction retries / environment / hand-rolled, "failed:" lessons."""
+    import knowledge
+    out = [('friction ' + m.group(1), m.group(1), m.group(2)) for m in (re.match(r'([\w-]+):\s*(\[.*)', x)
+           for x in _section(t, 'Friction') or []) if m and m.group(1) in knowledge.TROUBLE_KEYS]
+    return out + [('lesson %d' % i, '', x) for i, x in enumerate(_section(t, 'Lessons') or [], 1) if lesson_kind(x) == 'failed']
+
+
+def fact_problems(rel, t):
+    """docs/LEARNING_CAPTURE.md §2b, a new game's notes: a trouble line tagged local or repair states where and what it
+    cost, "[local: at STEP; cost N attempts; reason]" (the reviewer judges from that). -> problems."""
+    import knowledge
+    return ['%s: %s: state the step or tool and the cost inside the tag: "[%s: at <tool or stage step>; cost <runs | attempts | '
+            'minutes | not measured>; <what went wrong>]"' % (rel, what, m.group(1))
+            for what, _, line in trouble_lines(t) for m in [TAG.match(line)]
+            if m and m.group(1) in ('local', 'repair') and not knowledge.FACTS_TAG.match(line)]
+
+
+def tool_warnings(rel, t, vocab=None):
+    """A new game's retries / environment line that names a toolkit tool and is tagged local -> warnings (never a fail)."""
+    import knowledge
+    vocab = vocab or knowledge.tool_names()
+    out = []
+    for what, key, line in trouble_lines(t):
+        if key in ('retries', 'environment') and line.startswith('[local'):
+            tool = knowledge.fault_tool(line, vocab, True)
+            if tool:
+                out.append('%s: %s is [local] and names %s: a reviewer decides it before the release '
+                           '(python tools/knowledge.py review)' % (rel, what, tool))
+    return out
+
+
 def check_lesson_use(rel, t, required, ids):
     """docs/LEARNING.md 5: "## Lesson use" - `- lesson.<id>: used | helped | no help: why | corrected: what` per shared
     lesson read, or `- [none: <why>]`. Required only in notes changed since it was introduced (old notes are left
@@ -743,6 +775,9 @@ def check(ctx=None):
         if re.search(r'^## Lesson candidates', t, re.M):
             bad.append('%s: both "## Lessons" and "## Lesson candidates"' % rel)
         bad += notes_problems(rel, t, lessons, stray, revisited, cs, ps, ctx, lesson_ids)
+        if base and changed is not None and rel in changed and not _at_base(base, rel):   # a new game's notes only
+            for w in fact_problems(rel, t) + tool_warnings(rel, t):
+                print('learncheck: WARNING ' + w)
         if changed is not None and rel in changed:
             import notesfill
             bad += [x for x in [notesfill.problem(rel, t)] if x]
@@ -924,6 +959,7 @@ def selfcheck():
         if (machine_problem('l.json', json.dumps(e)) is None) != ok:
             bad.append('machine decision %r' % e)
     bad += capture_selfcheck()
+    bad += facts_selfcheck()
     bad += lesson_limits_selfcheck()
     return bad
 
@@ -989,6 +1025,24 @@ def lesson_limits_selfcheck():
     finally:
         knowledge.check_lessons = keep
     return [] if got == ['%s: claim over the limit' % rel] and not none else ['lesson limits of the diff: %r %r' % (got, none)]
+
+
+def facts_selfcheck():
+    """fact_problems / tool_warnings: the bare tag is named, the facts form passes, a released-style line stays valid."""
+    bad = []
+    vocab = ({'codescan', 'verify'}, set())
+    old = '## Friction\n- retries: [local: codescan stopped the run twice]\n## Lessons\n- [local: the box is 3 px wide here] failed: x\n'
+    new = old.replace('[local: ', '[local: at A0 codescan; cost 2 stops; ')
+    if len(fact_problems('g.md', old)) != 2 or fact_problems('g.md', new):
+        bad.append('facts form: %s / %s' % (fact_problems('g.md', old), fact_problems('g.md', new)))
+    if fact_problems('g.md', '## Friction\n- retries: [none: nothing]\n## Lessons\n- [kb lesson.x] failed: y\n'):
+        bad.append('facts form asked of a [none] or [kb] line')
+    for x in (old, new):
+        if len(tool_warnings('g.md', x, vocab)) != 1 or _check_tag('local', x.split('[local')[1].split(']')[0], x, {}, {}, {}):
+            bad.append('tool warning or grammar: %s' % x)
+    if tool_warnings('g.md', old.replace('[local: codescan', '[repair: codescan'), vocab):
+        bad.append('a repair line warns')
+    return bad
 
 
 def capture_selfcheck():

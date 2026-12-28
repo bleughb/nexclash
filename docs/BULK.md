@@ -158,9 +158,16 @@ it, with the jump as the reader.
 
 ## The bulk look (B2)
 
+`runner.py -d FOLDER static` (about a minute at most) runs every notes, record and source test of the stage's `check` alone. A line is
+FAIL (only another build cures it), STOP (`check` refuses it: a fix), TO WRITE (lines only the pictures give) or WARN;
+the first three end `static` and `precheck` with exit 1. `md5s [--write]` holds the record's .nex MD5s to the full build
+command (seconds to minutes); precheck does that first at B2. `early [--nex FILES]` starts the finished .nex files from their
+title in JNext, plain beside sprites: play reached, not blank or frozen, sprites on (a step of B1 and, before the whole
+recording, of B3). B2's `check` asks for the `- Look moment K:` and `- Pace loop:` lines before its verify.
+
 Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (free: no attempt, mark, flag or notes line;
 `--verify` first runs the 2000- and 20000-frame quick verifies, `--nex FILES` checks other files; `check` reuses a quick verify's pass, its own or `precheck --verify`'s, on the same build, inputs, package versions and `NEXCLASH_*` settings, notes edits aside: `REUSED`, `--rerun` runs it): one line per step for FOLDER/out's build: the
-dry runs, a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
+dry runs, the start-up (sprite patterns read past their page, a see-through hole in the screen's 32 colours), a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
 for 128K), the pace, the divergence check (48K; `check` takes its result) and the look's checklist, and with `--verify` the planted faults counted. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
 MD5s with the same version of the checks, `Pace start` / `Pace keys` / `Pace pass` and the same look settings in the notes (`See-through`, `Figure colours`, `Figure outline`, `Figure mask`, `Player colour`, `Attribute squares`, a default not covered), when a 128K game's JNext is unset, when the look's moments reached no
 figure (start keys needed), or on an exception in the toolkit or the engine with no FAIL verdict before it.
@@ -184,9 +191,10 @@ in different games (over the run or a third of it, over a frame an update more t
 B2 stops, no attempt, no park and no pass, until a maintainer decides for that build (`- Pace drift decided:`); no words excuse a whole run that did not drift.
 A game with random numbers, or a pass that also runs before the figure's first step: `- Pace state: 0x8496, 0x8497` names bytes that follow play (the player's or a
 chaser's place). The meter then counts from their first change, compares only while they are equal in both runs and adds other keys' runs; too little of that is not measured.
-Passes of a title or menu before the last start key are never counted. The simulator's figure alone under 1.15 is no pass in bulk mode (it has been 18 % off): the emulator must
-measure. Another loop with its own HALT that the recording ran and that draws through a hook (a talking scene) is named and needs `- Pace loop: 0xHALT: 0.9871 <how>` or
-`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). `python -m nexclash.looppace GAME ORIGINAL.z80 RECORDING.rzx` works them all out from the recording and prints the lines, for an engine with `hook_times(checker)` (its --help). Give the passes with figures on show: an average with the empty ones hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
+Then (random numbers from R or a clock) `- Pace constant: 0xAFFB: LD A,R: <what it feeds>` has copies of both files measured with that read made constant; what the real files must still show: `nexclash/pace.py`.
+Passes of a title or menu before the last start key are never counted. The simulator's figure alone under 1.15 is no pass in bulk mode: the emulator must
+measure. PACE.txt gives the figure with the read waits of 28 MHz (core 3.02, the emulator; it counts) and without (core 3.03). Another loop with its own HALT that the recording ran and that draws through a hook (a talking scene) is named and needs `- Pace loop: 0xHALT: 0.9871 <how>` or
+`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). `python -m nexclash.looppace GAME ORIGINAL.z80 RECORDING.rzx` works them all out from the recording and prints the lines, for an engine with `hook_times(checker)` (its --help). Give the passes with figures on show: an average hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
 (all 128K games, contended pages): 1,106 lines on the replay, 1,333 to 1,347 on the machine (Laser Squad): size it with
 `python -m nexclash.pacerun ORIGINAL.z80 --time 0xROUTINE --start KEYS` (T with and without waits, 48K and 128K). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
@@ -214,11 +222,12 @@ one in the original's order (where two sprites overlap, the original's pixel say
 the original also shows a figure vote, never scenery, and an XOR-drawn original does not vote, `bulkmode.depth_votes`); e no sprite where the
 original shows no ink (with `- See-through: yes` the pieces of one outline sprite are one figure; a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
 after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
-ink of its game under it and still fails); f sprite colours stand out from the paper behind them, one fixed colour per figure type, chosen from the colours the original shows
+ink of its game under it and still fails), nor a sprite left on the first screen after play ends, when the run gets there (`bulkmode.left_on_menu`; else said as not judged); f sprite colours stand out from the paper behind them, one fixed colour per figure type, chosen from the colours the original shows
 at some moment of its run (dark white is always allowed; any other colour fails; a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames, then the recording's play is searched (`recorded_colours`);
 counted on the sprites and the aligned scenery only, leaving out cells whose attribute blinks in the original within 12 frames,
 `bulkmode.compared_pixels`); g the HUD
-and scenery unchanged (cells away from the figures; other scenery at a moment with no sprite is not judged, with the shares). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
+and scenery unchanged (cells away from the figures; other scenery at a moment with no sprite is looked for in all of the original's run: there, the build is
+only out of step, a `LOOK NOTE`; nowhere, not judged, with the shares), and no cell in a screen colour the build never wrote and the Next shows wrongly (`nexclash/setupcheck.py`). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
 shows the scenery (two figures that touch are judged each by itself; another figure standing in a gap, told by its sprites, fills nothing); a sprite covering it past a 1-pixel surround fails; a closed plain region (a shirt or a ring) is asked, not failed; and
 a `- Figure mask:` line in the notes settles one either way (matched by its size and place in the figure, and said in a `LOOK NOTE`). A gap the
@@ -288,7 +297,9 @@ under each figure at run time, so figures flickered colour as they moved:
   as sprites with a fixed colour, never as attribute squares. One the hooks cannot convert: `- Attribute squares: kept:
   <reason and evidence>`.
 - Outlines: on by default when the sprites are single colour, and wherever a figure merges into objects or other sprites;
-  1 pixel, only the up / down / left / right neighbours of the figure (no diagonals), one fixed colour. Where the original
+  1 pixel, only the up / down / left / right neighbours of the figure (no diagonals), one fixed colour: the play area's main background colour in its exact shade (black on black, dark white on
+  dark white: a clean gap, never a brighter ring); what the game's own picture already has round it IS its outline and stays as drawn: a dark line stays dark (never trimmed for ours), a ring of lit dots outside it takes the floor's colour, never the body's; no second ring; ours only where a lit body dot would touch the scenery; rooms of one colour each: that room's, from the game's room data; a mainly
+  black figure the dark scenery swallows keeps a visible one, dark white; light figures on a bright field (white and yellow on bright green) take black. Where the original
   has its own see-through effect both looks are built: the standing design the default, the effect (outline only) an NXC option.
 
 Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the screen (`bulkmode.default4_problem`); the bulk
@@ -365,6 +376,7 @@ the record's MD5s, else rebuilt), starts both in headless JNext (contended memor
 that play goes on and the figures show, and counts the same game updates in both, with the same keys, over at least 1,000 frames of play.
 
     python tools/speedtest.py GAME [GAME ...] -j 2 --reference DIR --out DIR      (--all: every game; run again: goes on where it stopped)
+    python tools/speedtest.py --pair PLAIN.nex SPRITES.nex --notes games/GAME.md --out DIR   (no record yet: minutes, before the long replays; exit 4: below 0.96)
     python tools/speedtest.py GAME --write                                        (puts the result into the record's `speed` field)
     python tools/playtest.py BUILD.nex --plain PLAIN.nex --start "150:space 220:1"  (starts and plays? OverSpec, $NEXCLASH_OVERSPEC; no JNext or CSpect needed)
     python tools/speedtest.py --report --out DIR                                  (the results so far, slowest first)
@@ -374,7 +386,7 @@ ones. Only updates in which both runs show the same moment count, less the last 
 makes them drift apart, up to six runs with other keys are added together. The address counted must run once per game loop: one that comes in
 bursts (once per figure) is changed for one that does not, or refused. A stretch in which the runs differ by more than the hooks can cost is another event,
 not speed: it is left out and counted (`apart`). It never guesses: `NOT REACHED` (no play, or no figures) and `NOT MEASURED` (too little of the same play)
-carry no figure, and `--write` leaves the record alone; the way out is a `- Pace start:` line in the notes. Look at `OUT/GAME/try0/look1.png`:
+carry no figure, and `--write` leaves the record alone; the way out is a `- Pace start:` line in the notes, or `- Pace constant:`. Look at `OUT/GAME/try0/look1.png`:
 plain and default build side by side. It measures one way of playing: a scrolling game whose player stands still reads too fast (one read
 0.998 with 1 screen shown and 0.93 while it scrolled), so read "N % of the picture moved" and give such a game its keys in the notes.
 After `--write`: `python -m nexclash.records views`.
@@ -389,7 +401,8 @@ After `--write`: `python -m nexclash.records views`.
 RUN.json `rzx_whole` the person's file; the notes say what was left out). Not proved, or its
   code is another edition's (seen before the survey), or in bulk differs at all (bytes the game writes itself never count) with no `- Snapshot
   code:` line: A0 drops it (`- Recording dropped:`) and names the file the recording does prove, to take first; none: the
-  machine plays. Never a question. A named file that is absent: `- File to process: <file>: <content reason>`.
+  machine plays. Never a question. A tape's code is compared where its blocks lie, elsewhere with its loaded state.
+  A proof does not say no other title fits better: `--all FOLDER RECORDING` lists every file. A named file that is absent: `- File to process: <file>: <content reason>`.
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
 - Sprites: the picture check draws anchor sprites, mirrored, turned and scaled (no relative sprites), over the ULA in the standard colours. A build that shows no sprite at a moment is judged on its Layer 2 (256 x 192 only, the first Layer 2 palette); with `- Default 1: not covered:` (no figure plotter) that overlay is lines, so items c-f judge no mask, surround or figure colour on it.
@@ -403,7 +416,8 @@ contrast rule): on when the sprites are single colour and wherever a figure merg
 display toggle that starts off, gives the build without it (`figoutline.toggle(<build without>)`); a game whose default has
 none offers `Figure outlines`, off (`figoutline.toggle_on(<build with>)`). Where the look is a taste call (an outline or the
 original's own see-through effect) both are built: the standing design is the default, the other an NXC option. The engine
-adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes: `- Figure outline: mask|shape|none: <evidence>`.
+adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes: `- Figure outline: mask|shape|none: <evidence>`. One single-colour figure that needs none beside outlined ones:
+`- Figure without outline: <colour> <what it is>: <evidence>`, a line each, the colour as the look names it (`dark yellow`); never the player's nor black.
 Since 2026-12-26 (owner: "outlines are optional in NXC so should be togglable", "the safest is to always allow for it") every
 figure's sprites keep a 1-pixel margin, outline or not, and the option is pattern data only: an engine with `RECOLOUR['roles']` and
 `paint_figures` (`nexclash/figpaint`) needs no toggle code, its build gets the twin and the menu line from the patterns.
