@@ -545,7 +545,7 @@ class Checker:
         self.own = {q: v for q, v in b.ov.items() if SCRATCH <= q < SCRATCH_END}
         figure = pc == PRINT and (R[RB] in PLANE + (ROCKET,) or ATTR_OF.get(R[RB]) == R[RC])
         for q in set(a.ov) | set(b.ov):
-            if SCRATCH <= q < SCRATCH_END or r0[RSP] - (DEAD if self.irq is None else 2 * DEAD) - 8 <= q < R[RSP]:
+            if SCRATCH <= q < SCRATCH_END or r0[RSP] - (DEAD if self.irq is None else 2 * DEAD) - 8 <= q < r0[RSP]:       # under the stack as it ends: an interrupt writes there
                 continue
             want = a[q]
             if RAM <= q < hwaddr.ATTR and (figure or pc == DOT or pc in PILOTS and b[q] == 0):

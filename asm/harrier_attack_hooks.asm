@@ -55,6 +55,7 @@ FAT4:   DS 256                  ; code -> sprite attribute byte 4
 ROWF:   DS 16                   ; a row of the map holds something: only such rows are read
 
 HLIB_V_R EQU vr
+; R: own interrupt routine: irq (below) adds the fetches of an interrupt inside a hook to vr
         INCLUDE "lib/hlib_r.asm"
 
 ; an interrupt inside a hook is taken through irq (the counts of R: 7 fetches each way)
