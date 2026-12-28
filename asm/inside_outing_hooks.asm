@@ -114,7 +114,7 @@ which:  db 1                    ; not 0 in the RAM page, 0 in the alternate ROM 
         ds 0x2200 - $,0         ; not-address: the page's own stack below
 stack:
 last:   ds 128,0                ; the outline's entry each object had last
-known:  ds 128,0                ; the object is in the list of the figures drawn since the room began, 2: in a window of its own
+known:  ds 128,0                ; the object is in the list of the figures drawn since the room began; from 128 on: in a window of its own, + 64 turned, + width
         ASSERT $ == CODE
 
 ; ================================================================ at the caller's speed, in the alternate ROM
@@ -1504,7 +1504,9 @@ ask:    ld a,(v_ask)
         call wide
         jp ring.go
 
-; the window's own figure comes first in the list, the one drawn last
+; the window's own figure comes first in the list, the one drawn last. One without a ring that only takes another step where it stands
+; (as wide, turned the same way, the window no more than its box) keeps its place: what older windows have painted beyond its box
+; is still there, and pictures of one width are alike there
 front:  ld a,(v_obj)
         ld e,a
         or 0x80
@@ -1513,7 +1515,52 @@ front:  ld a,(v_obj)
         ld a,(hl)
         or a
         ret z
-        ld (hl),2
+        ld h,high SITE_LOCAL_OBJ_FLAGS
+        ld a,(hl)
+        and 2
+        rrca
+        rrca
+        rrca
+        or 0x80
+        ld b,a                  ; 0x80, 0x40: turned, its width
+        ld h,high SITE_LOCAL_OBJ_LEFT
+        ld d,(hl)
+        res 7,l
+        inc h
+        ld a,(hl)               ; right
+        ld c,a
+        sub d
+        and 0x3F
+        or b
+        ld b,a
+        set 7,l
+        ld h,high known
+        ld a,(hl)
+        ld (hl),b
+        cp b
+        jr nz,.new
+        ld a,(v_ring)
+        or a
+        jr nz,.new
+        ld b,c
+        ld c,d
+        ld hl,(WX)
+        sbc hl,bc
+        jr nz,.new
+        ld h,high SITE_LOCAL_OBJ_TOP
+        ld l,e
+        set 7,l
+        ld c,(hl)
+        inc h
+        res 7,l
+        ld b,(hl)               ; bottom
+        ld hl,(WX + 4)
+        or a
+        sbc hl,bc
+        ret z
+.new:   ld a,e
+        or 0x80
+        ld l,a
         ld bc,(WX)
         ld h,high spans
         ld (hl),c
@@ -1558,8 +1605,8 @@ boxed:  bit 0,(iy + P_CLASS)
         ld l,a
         ld h,high known
         ld a,(hl)
-        cp 2
-        ret nz
+        rla
+        ret nc
         push de
         ld de,(v_obj)
         ld a,(v_i)

@@ -647,6 +647,7 @@ class Pair:
         self.art = {q: np.array(p, np.uint8) for q, p in patch.pictures.items()}
         self.turn = {q: p[:, ::-1] for q, p in self.art.items()}
         self.when = collections.Counter()                   # an object's last window in this room
+        self.place = {}                                     # ... where it stood then
         self.span = {}                                      # ... and its columns
         self.inject = None                                  # an interrupt behind so many instructions of every window
         self.right = True                                   # the way the strips of a new room go
@@ -801,6 +802,7 @@ class Pair:
             c['outline dots outside a window'] += int((v != 0).sum())
         if strip:
             self.when.clear()
+            self.place.clear()
         for i in order:
             k = pre[OBJ['picture'] + i]
             if not self.patch.page[self.patch.syms['pics'] - ORG + 8 * k]:                  # not-address: a row's length
@@ -855,7 +857,12 @@ class Pair:
             if bad.any():
                 self.fail('the outline round the window', '%d dots (%s)' % (bad.sum(), own[3]))
         if not strip:
-            self.when[regs[0]], self.span[regs[0]] = c['windows'], (x0, x1)
+            i = regs[0]
+            box = [pre[OBJ[k] + i] for k in ('left', 'right', 'top', 'bottom')]
+            place = box, pre[OBJ['flags'] + i] & 2
+            # another step at the same place, no more than the box painted: beyond it all stays as older windows left it
+            if self.place.get(i) != place or [x0 - 8, x1 - 8, y0, y1] != box or own and own[3] in self.patch.ring:
+                self.when[i], self.span[i], self.place[i] = c['windows'], (x0, x1), place
         # what is seen: the bare room with Layer 2 over it is the original's screen, but for the outline
         o, bare = lit(truth), lit(self.bare)
         right = o if whole is None else lit(whole)
@@ -1468,18 +1475,22 @@ def _cases(patch, states, done, few):
     # an outline goes on from a dot of the man's picture that lies beyond his box: it stays away if no window has painted it
     # since he stands there; if the gem's own last window has, it is there
     w, h = size(kinds['gem'][0])
-    for turned, after, wide in ((False, True, 0), (True, True, 0), (False, False, 0), (True, False, 0), (False, True, 3), (True, True, 3)):
+    for turned, after, wide, step in ((False, True, 0, 0), (True, True, 0, 0), (False, False, 0, 0), (True, False, 0, 0), (False, True, 3, 0),
+                                      (True, True, 3, 0), (False, True, 3, 1), (True, True, 3, 1)):
         b = bench()
         b.clear(3)
         b.m.poke(S('hero.number'), 2)
         x, y = 96 + (-1 if turned else 14) - w // 2, 70 + 13 + 1                            # not-address: where that dot stands
-        b.put(1, kinds['gem'][0], x, y, depth=100 if after else 40)
+        b.put(1, kinds['gem'][0], x, y, depth=100 if after and not step else 40)
         b.draw(x, x + w, y - 1, y + h)
         b.put(2, hero, 96, 70, turned, depth=60)            # not-address: a place
         b.draw(96 - wide, 110 + wide, 70, 112, 2)           # wide: he came from there, his own window paints that dot
+        if step:                                            # another step where he stands, his window no more than his box
+            b.put(2, STEP, 96, 70, turned, depth=60)        # not-address: a place
+            b.draw(96, 110, 70, 112, 2)
         if not after:
             b.draw(x, x + w, y - 1, y + h)
-        b.put(1, kinds['gem'][0], x, y + 1, depth=100 if after else 40)
+        b.put(1, kinds['gem'][0], x, y + 1, depth=100 if after and not step else 40)
         b.draw(x, x + w, y, y + h + 1)
         done('outline goes on from a dot beyond a box', b)
     good, steps, n = None, 0, 8 if few else 24              # not-address: places in the hook
@@ -1494,6 +1505,7 @@ def _cases(patch, states, done, few):
         done('interrupt in the hooks', b, 'an interrupt spoils the picture' if (e != good).any() else None)
 
 
+STEP = 32                                                   # not-address: another of the hero's pictures, as wide as his first
 SOLID = 134                                                 # not-address: number of a piece of furniture without a gap
 BESIDE = 59                                                 # not-address: number of a thing with a black edge all round
 TOPPED = 58                                                 # not-address: a picture's number
@@ -1558,6 +1570,7 @@ def negative_patches():
             ('a picture reaches out of its box into the ring', poke(('boxed', b'\xC9'))),
             ('a picture never reaches out of its box into the ring', poke((('boxed.older', 2), b'\0'))),
             ('what a figure\'s own window painted beyond its box is forgotten', poke((('boxed.older', 8), bytes((S('obj.right') >> 8,))))),
+            ('a step at the same place counts as a new place', poke((('front', 43), b'\x18'))),
             ('a piece of a picture is not in the table', lost),
             ('an empty dot counts as the old outline', poke((('f_window.neg_old', 1), b'\0')))]
 

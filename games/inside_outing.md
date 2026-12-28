@@ -108,7 +108,7 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 - Not understood: none. Not reached: the shortcut CAPS SHIFT and SPACE with (0x67FB) set (0xAA78 RST 0, a test switch no code sets in play).
 - Biggest risk: the hook's time in boxes with many figures and much furniture.
 - Design check list: none: the figures are taken from the object arrays and the order the painter is called in, not from a list read by one place.
-- Look moment 1: green room, woman and hero in two colours, a gem on the floor, bottle and lamp yellow.
+- Look moment 1: green room, woman and hero in two colours, a gem on the floor.
 - Look moment 2: blue-green room, ten things on tables, whole or cut as in the original.
 - Look moment 3: a room change half way: left the new, right the old.
 - Design asks: effects, outlines, colour differs, items
@@ -126,8 +126,8 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 ## Results
 - demonstrated (simulator): the first 9,000 frames and frames 98,200-100,400: registers with R, memory, the bare screen, the picture dot for dot but for the outline; every figure on show has its dots.
 - Counted, not compared with the original's screen: dots of last columns the original leaves out. A window in which the original paints a figure with two pictures at once (50 in these frames, 372 dots, at most 247 in one) is compared with the same window painted by the original's own code from settled figures. A wrong dot of the original counts as known only until a window covers it; any other dot that differs at the end of a pass is a failure.
-- Every place where whole replays had found faults: none left; frames 98,200 to the end (217,855) replayed without a difference.
-- Unit cases through the game's own code (all 49 pictures both ways, edges, new rooms, outlines, interrupts, speeds): 18 kinds pass, 21 of 21 broken builds caught.
+- Every place where whole replays had found faults: none left; frames 80,000 to the end (217,855) replayed without a difference.
+- Unit cases through the game's own code (all 49 pictures both ways, edges, new rooms, outlines, interrupts, speeds): 18 kinds pass, 22 of 22 broken builds caught.
 - Paint: the outline comes off the finished build as paint and gives the option's build byte for byte; a paint map changes pictures and palette only; 12 of 16 entries of each kind are free.
 - Looked at, original beside build: twelve moments in nine rooms.
 - Seen in an emulator (JNext), beside the plain build: menu, start, first two rooms (before the ring repair).
@@ -139,7 +139,7 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 
 ## Engine (as built)
 - Layer 2 entry = kind x 16 + 1 body, 2 inside, 3 outline (0: the outline put where nothing was, same colour); the other 12 of each kind are free for painting. Defaults are palette bytes (`BODY`), none read from the screen.
-- Ring: the line of dots round a window lies on objects that end where the window begins; the game's list for the window lacks them. Does a figure end there (the hook keeps a list of those drawn in the room), or does one come out from under the outline, the game's sort runs once more for the window with its ring (no painting, its bytes put back); a figure placed since then ends in the ring where its own window ended (12, 32, 34, 36 have dots beyond their box).
+- Ring: the line of dots round a window lies on objects that end where the window begins; the game's list for the window lacks them. Does a figure end there (the hook keeps a list of those drawn in the room), or does one come out from under the outline, the game's sort runs once more for the window with its ring (no painting, its bytes put back); a figure placed since then (a step on the spot is no new place) ends in the ring where its own window ended (12, 32, 34, 36 have dots beyond their box).
 - Paging: the code stands in the alternate ROM from 0x2300 and again, with variables, in a RAM page that is in slot 1 in the fast part only; there slot 0 holds Layer 2 or the second picture, slot 6 the pictures. The ROM is back before game code runs: the game stores to ROM addresses (0xCA06, 0xE0CA) and reads the letters.
 - R: the painter's hook leaves 6 fetches more for each object; the copy's hook, which always follows, takes them off before anything reads R (0xD234).
 
@@ -159,7 +159,7 @@ As under "Reads its own picture": none.
 - [local: the painter's last column] worked: comparing the picture seen, not the lists, showed that the original drops a picture's last column at some places; the build draws it.
 - [local: a flag in a page the ROM is filled from] failed: the start-up set "this is the RAM page" before the alternate ROM was filled from that page, so the ROM said the same and the first interrupt took the wrong way; the verifier's model set the flag for itself and never saw it. Now the flag stands where Sinclair's ROM holds 0.
 - [local: an entry of 0 used as a name] failed: 'no outline before' was 0, the same as an empty dot, so the outline round a window copied a figure's dots outside it. Check what is written, not only what was there.
-- [local: a start inside a replaced instruction] failed: the saved PC was the third byte of the build's own jump.
+- [local: a start inside a replaced instruction] failed: the saved PC was in the build's own jump.
 - [local: what an outline covered cannot be worked out later] worked: an outline taken away must give back what stands behind it; one put where nothing was has its own entry (0 of the kind): taking it away brought back a figure's column that no window had painted.
 - [local: the ring round a window needs the list of a larger window] worked: a gem's outline, gone on from a thing whose box only touched the window, left three dots of it bare for 332 passes. The verifier holds every dot an outline leaves against the original's own screen.
 
