@@ -4,7 +4,7 @@ Techniques: `detect.buffer-layout-producer`, `detect.pacing-structure`, `detect.
 
 ## Current build
 
-North Star 1.0 targets the original 1988 Gremlin TOSEC snapshot. The native game draws the scenery, actors and HUD. The Next displays the moving figures in the game's bright white ink with opaque black detail. The original tape picture appears while the loader patches the snapshot. All three trainers default to off. The physical Spectrum Next checklist is below.
+North Star 1.1 targets the original 1988 Gremlin snapshot. The native game draws the scenery, actors and HUD. The Next displays the moving figures in the game's bright white ink with opaque black detail. The original tape picture appears while the loader patches the snapshot. All three trainers default to off. The physical Spectrum Next checklist is below.
 
 ## Inputs and decisions
 
@@ -82,6 +82,20 @@ Rebuild with `python nexclash.py auto` on the TOSEC file. For the loading varian
 
 Direct diagnostic cuts taken inside an already active interrupt can start the first transfer on line 258. The saved-state phase differs from an interrupt entered normally during play. Those cuts are separate from the retail boot and the paired full-play measurements. On the name-entry cut, 106 completed copies passed. On the late finale cut, 111,502 beeper transitions matched in order.
 
+## 1.1 (2026-12-28): the clears outside play
+
+1.0 left the figures on the screen when a game was quit: on the quit picture, the title menu and Redefine Keys (the
+death wipe at $C06C and the game-end clear at $C32C turn the sprites off; these two clears did not).
+
+| Site | Native | Hook |
+|---|---|---|
+| $C286 | CALL $C42F, the viewport clear on leaving a game | `g_final`, the gate of $C32C |
+| $C93F | LD HL,$4000, the whole-screen clear of every menu page | `g_clear`: sprites and player off, R set back, AF kept; its 125 T paid by 25 LDIR steps done as LDI |
+
+Checked: each clear run from both machines (registers, T-states, memory, sprites off) with two planted faults caught,
+part of every `auto` build; OverSpec and JNext: quit, menu, Redefine Keys without figures, the next game has them.
+ROM paths on both whole recordings with the longer ROM code: passed. Owed: the whole-recording verify (needs the C compiler and zlib of its checker) and a board run.
+
 ## Hardware checklist
 
 On a physical Spectrum Next at the normal 48K PAL speed, open the patch with the named original beside it. Check the three menu defaults, the loading picture and entry into level 1. Walk past coloured scenery, extend the lance in both directions, collect an item and watch an enemy-contact death. Compare the first and last wipe strips, the tone spacing and the pace. Then try each trainer on its own. Alternate video timings and user-selected CPU speeds have not been measured.
@@ -90,6 +104,8 @@ On a physical Spectrum Next at the normal 48K PAL speed, open the patch with the
 
 - [local: North Star IM 2 copier] A correct finished bitmap can still leave stray actor pixels on every sampled partial copy. Check actual ULA bytes between $FB2A and $FC4D.
 - [local: North Star masked actor branch] A NOP at $AD91 inherits NZ from the earlier occupied-slot test. There were 963 type-4 draws subject to that same branch.
+- [local: North Star clears] failed: only the clears the recordings play were hooked (none quits a game): quit each
+  build and open every menu page.
 
 ## Friction
 
@@ -105,6 +121,10 @@ On a physical Spectrum Next at the normal 48K PAL speed, open the patch with the
 - detect.pacing-structure: helped. Measured the flag wait and beeper ports on a play segment.
 - detect.routine-removal: helped. The positive differences exposed the compositor's game-state writes.
 
+## Lesson use
+
+- [none: a repair of this game's own hooks]
+
 ## Stage log
 
 - 2026-11-28, stage 1 feasibility, one owner brief, no design-question round. Reassessed after two publication times failed the visible-pixel check. Maintainer review can start from the saved reproducer. Git remained read-only as requested.
@@ -112,3 +132,4 @@ On a physical Spectrum Next at the normal 48K PAL speed, open the patch with the
 - 2026-11-28, stage 2 prototype. Compared the Altered Beast 1.3 border upload with North Star’s interrupt and direct wipe paths. Reassessed after both timing schedules missed native intervals. The mirror and sprite alignment passed, with two independent release failures recorded above. No shared engine code or published record changed.
 
 - Round 3. Moved pre-EI work into the native ISR delay, matched the wipe and transition fetch counts, verified all 20 sound paths, and exercised the delivered menu and trainers. The field and scanout measurements are in the round 3 verification table.
+- 2026-12-28, 1.1: figures left on the menu pages after a quit (two unhooked clears).

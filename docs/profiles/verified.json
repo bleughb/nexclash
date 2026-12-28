@@ -487,6 +487,42 @@
     }
    ]
   },
+  "96c77509e05030f71b126475feed5d65": {
+   "game": "Anarchy (128K machine)",
+   "doc": "anarchy.md",
+   "nex": {
+    "plain": "3d0d2eb7d60a5e8c805dba5a1c74101a",
+    "sprites": "780a9824ceb9b16d0bf87ac37b6edcb6"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "anarchy",
+     "game": "Anarchy (128K machine)",
+     "doc": "anarchy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "3d0d2eb7d60a5e8c805dba5a1c74101a",
+      "sprites": "780a9824ceb9b16d0bf87ac37b6edcb6"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "051e51044a5c7eb854e560159644d6d2": {
    "game": "Ant Attack (48K)",
    "doc": "ant_attack.md",
@@ -2253,11 +2289,11 @@
    "game": "Bubble Bobble",
    "doc": "bubble_bobble.md",
    "nex": {
-    "plain": "5680becf4678e04f98699e319269b7fc",
-    "sprites": "b34b6dc0cf0a146a8e3508819211066a",
-    "loading": "578457a27dc4e8572f35c1f65c10f85d",
-    "enhanced": "5a4449410d0acbed9890bb5a9b280ed3",
-    "enhanced_loading": "fafdf0ab3353858bac03bbe5b9f801f5"
+    "plain": "8f3340595af90335b3690f00dcc967b6",
+    "sprites": "69646109f82324b6daf2866101773f58",
+    "loading": "2026c8497f9c5a2c05d100b617d8f75c",
+    "enhanced": "a2738a80dea70535360d3c734ad502f9",
+    "enhanced_loading": "fadbe3e89c40e86fed6f842dd9524100"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -2273,11 +2309,11 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "plain": "5680becf4678e04f98699e319269b7fc",
-      "sprites": "b34b6dc0cf0a146a8e3508819211066a",
-      "loading": "578457a27dc4e8572f35c1f65c10f85d",
-      "enhanced": "5a4449410d0acbed9890bb5a9b280ed3",
-      "enhanced_loading": "fafdf0ab3353858bac03bbe5b9f801f5"
+      "plain": "8f3340595af90335b3690f00dcc967b6",
+      "sprites": "69646109f82324b6daf2866101773f58",
+      "loading": "2026c8497f9c5a2c05d100b617d8f75c",
+      "enhanced": "a2738a80dea70535360d3c734ad502f9",
+      "enhanced_loading": "fadbe3e89c40e86fed6f842dd9524100"
      },
      "grade": "none",
      "mark": "beta",
@@ -5700,6 +5736,44 @@
     }
    ]
   },
+  "0fa2eea6e423d5251c36386c9c919eae": {
+   "game": "Halls of the Things (48K)",
+   "doc": "halls_of_the_things.md",
+   "nex": {
+    "plain": "253b72a1e64aec86698c70c9066958c9",
+    "sprites": "1c176b11aa5474ade7baeec787bb2dea",
+    "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9969 of the original's speed",
+    "pace": 0.9969,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "halls_of_the_things",
+     "game": "Halls of the Things (48K)",
+     "doc": "halls_of_the_things.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "253b72a1e64aec86698c70c9066958c9",
+      "sprites": "1c176b11aa5474ade7baeec787bb2dea",
+      "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9969 of the original's speed",
+      "pace": 0.9969,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "18809405ae5fdacbf254c4ed5029b76c": {
    "game": "Hard Drivin'",
    "doc": "hard_drivin.md",
@@ -8761,9 +8835,9 @@
    "game": "North Star",
    "doc": "north_star.md",
    "nex": {
-    "plain": "a0c2e0d9be915208303046c30d80ed43",
-    "sprites": "cdbec73ced1545d678d849a508bdbf35",
-    "loading": "650eddff57431785a87e4d6bfb04eb2d"
+    "plain": "dc708e3c4f3ff7a7af90dafa0d569e46",
+    "sprites": "5eda7e37e32335f963bf5af69054b2a2",
+    "loading": "356a2018962341699b7f0038ab78adf7"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8779,9 +8853,9 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "a0c2e0d9be915208303046c30d80ed43",
-      "sprites": "cdbec73ced1545d678d849a508bdbf35",
-      "loading": "650eddff57431785a87e4d6bfb04eb2d"
+      "plain": "dc708e3c4f3ff7a7af90dafa0d569e46",
+      "sprites": "5eda7e37e32335f963bf5af69054b2a2",
+      "loading": "356a2018962341699b7f0038ab78adf7"
      },
      "grade": "human-played",
      "mark": "bronze",
@@ -8798,9 +8872,9 @@
    "game": "North Star",
    "doc": "north_star.md",
    "nex": {
-    "plain": "383107c1a5fde0d38522bc9877622d84",
-    "sprites": "b4db66c6098bbc85ccd897fb2be96892",
-    "loading": "3e01020bb2ac59d5257e01fd49d03df3"
+    "plain": "83528fa8bd8d6ce969f56e7f7f5eb33d",
+    "sprites": "355c241e970dc3915099436c57a4ca03",
+    "loading": "53b410f582ec779aca67f3cbd514e2d9"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -8816,9 +8890,9 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "plain": "383107c1a5fde0d38522bc9877622d84",
-      "sprites": "b4db66c6098bbc85ccd897fb2be96892",
-      "loading": "3e01020bb2ac59d5257e01fd49d03df3"
+      "plain": "83528fa8bd8d6ce969f56e7f7f5eb33d",
+      "sprites": "355c241e970dc3915099436c57a4ca03",
+      "loading": "53b410f582ec779aca67f3cbd514e2d9"
      },
      "grade": "none",
      "mark": "beta",
