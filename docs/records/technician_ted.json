@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "technician_ted_sprites.nex",
-   "md5": "16722f50ae2f367ab40ebcdf5211bb85"
+   "md5": "6581023a6d46386fd0fb2f16695a41fc"
   },
   "nooutline": {
    "file": "technician_ted_nooutline.nex",
-   "md5": "7eff5336695be4ffb3fed16cfbb4a5b0"
+   "md5": "64ad7085b99904b015cf38e9c37f8252"
   }
  },
  "repro": [],
@@ -99,10 +99,10 @@
   "next_experiment": "hardware: walk, jump, ride a belt, change rooms, lose a life"
  },
  "built_from": {
-  "sources": "b1a32a957b63fc22",
+  "sources": "02987a04469c9c25",
   "outputs": {
-   "sprites": "16722f50ae2f367ab40ebcdf5211bb85",
-   "nooutline": "7eff5336695be4ffb3fed16cfbb4a5b0"
+   "sprites": "6581023a6d46386fd0fb2f16695a41fc",
+   "nooutline": "64ad7085b99904b015cf38e9c37f8252"
   }
  }
 }

@@ -40,8 +40,8 @@ Stage: engine rebuilt 2026-12-28 (ready-made pictures over the bare scenery). St
 - New feature: Figures keep their own colours over the scenery
 - Interrupts: on in every hook; an interrupt inside one runs the ROM's routine from the hooks' page and R gets its fetches (hlib_r_isr).
 - Joystick: none: the game reads Kempston itself (0xAB8B IN D,(C) with BC = 0x001F in a loop, bit 5 set in 0xA45B when it is there)
-- Pace start: ENTER from frame 60 (held 10 frames)
-- Pace keys: O, P, Z, X (the recording: O left, P right, Z and X jump); or K:LEFT, K:FIRE
+- Pace start: 208-217:ENTER
+- Pace keys: O, P, X
 - Pace pass: 0xAF5D
 - Pace: an update takes two frames by the game's own count (0xBFDD: FRAMES less 2, what is left over is made up), so the hooks' 4,500 T an update
   (3 % of it, at 28 MHz) come out of the tune's loop; a room's pictures cost at most 36,000 T once.
