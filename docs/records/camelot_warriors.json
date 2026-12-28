@@ -209,7 +209,7 @@
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "0d5408de60fb677a",
    "nexclash/figpaint.py": "6a61baf7af991b33",
-   "nexclash/floatbus.py": "524be2490905cccb",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/hooklib.py": "80258ac0129a851d",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -251,13 +251,7 @@
   },
   "date": "2026-12-29",
   "accepted": "camelot_warriors",
-  "via": "registered",
-  "visible_colour": {
-   "method": "colour cells at every patched place: the build's screen against the original's without the cells the original's own paint changed round a figure",
-   "checked": 108995328,
-   "figure": 0,
-   "original": 208450
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "67e65990d64b73fa928294696b94f70d",
