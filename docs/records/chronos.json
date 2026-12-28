@@ -229,7 +229,7 @@
    "nexclash/codescan.py": "bc08e40ae8817cec",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
@@ -239,7 +239,7 @@
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "0d5408de60fb677a",
    "nexclash/figpaint.py": "6a61baf7af991b33",
-   "nexclash/floatbus.py": "5df21d113d384cc3",
+   "nexclash/floatbus.py": "524be2490905cccb",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/hooklib.py": "80258ac0129a851d",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -281,12 +281,6 @@
   },
   "date": "2026-12-29",
   "accepted": "chronos",
-  "via": "registered",
-  "visible_colour": {
-   "method": "every sprite against the pattern of the picture the game plotted, and the listed pictures against the original screen, each pass",
-   "checked": 69784,
-   "figure": 0,
-   "original": 69784
-  }
+  "via": "registered"
  }
 }
