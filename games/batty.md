@@ -32,7 +32,7 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 - Routine 0xB8E6: pixel plotter. Evidence: 0xB91D LD (DE),A
 - Render model: each pass saves the background under the records (0x97DE), draws the 11 records of 22 bytes at 0x9AD0 into the buffer as (screen or mask) xor dark, copies each record's changed rectangle to the screen (0x9C25) and puts the background back (0x989A). A pass waits at the HALT 0xBB37 only when not busy.
 - Chosen: none: own design (ready-made pictures, the draw left out, its time given back). Rejected: blitting at run time (the pictures are all known).
-- Figure plotters: 0x9992-0x9ACF: the masked draw of every record's picture into the buffer at 0xDA00 (the build leaves it out)
+- Figure plotters: none: 0x9992 draws them into the buffer 0xDA00 (the build leaves it out), which 0x9C25 copies to the screen
 - Design: CALL at 0x9992 notes the figure's ready-made picture and leaves the draw out, waiting and counting R for what it took (formula by width, lines, shift, clipping and the page carry); CALL at 0x9C2F (a record's rectangle copy) writes that record's sprites; the lights (0xB8E6) are two one-dot sprites in front; records gone lose their sprites at the pass hooks (0xBB54, 0xBBC3, 0xBD13, 0xBC55); the two screen clears (0x97B4, 0x97C3) and the full copy (0xBDCF) turn every sprite off.
 - Pictures: 61 and the light dot in 107 patterns of 128 (one bank, uploaded at start); the header 0x891C is listed twice (12 lines: capsule; 27: the rocket pack).
 - Depth: record order, later records in front (4 sprites a record), lights in front of all.
