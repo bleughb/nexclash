@@ -7,15 +7,15 @@
   {
    "name": "local.draw.entry",
    "addr": "0xB572",
-   "bytes": "c3e4b6",
-   "mask": "ffffff",
+   "bytes": "c3e4b682be07",
+   "mask": "ffffffffffff",
    "note": "the figure draw: JP to its body. Patched: the JP's operand, to t_draw: what is drawn is kept"
   },
   {
    "name": "local.paint.call",
    "addr": "0xB6FD",
-   "bytes": "cd27b6",
-   "mask": "ffffff",
+   "bytes": "cd27b6cd64b8",
+   "mask": "ffffffffffff",
    "note": "CALL of the paint of the cells round a creature. Patched: the CALL's operand, to t_paint: the paint goes into a copy"
   },
   {
@@ -28,64 +28,64 @@
   {
    "name": "local.knight.restore",
    "addr": "0xD861",
-   "bytes": "cda682",
-   "mask": "ffffff",
+   "bytes": "cda6822af0c4",
+   "mask": "ffffffffffff",
    "note": "CALL: the cells under the knight get the room's colours. Patched: to t_knight: the copy's cells too"
   },
   {
    "name": "local.coll.call",
    "addr": "0xD97F",
-   "bytes": "cd4cbd",
-   "mask": "ffffff",
+   "bytes": "cd4cbdc9cdae",
+   "mask": "ffffffffffff",
    "note": "CALL of the knight's collision read of the colour cells. Patched: to t_coll: it reads the copy, with the paint"
   },
   {
    "name": "local.copy.call",
    "addr": "0xB7F6",
-   "bytes": "cdffb7",
-   "mask": "ffffff",
+   "bytes": "cdffb7fd213a",
+   "mask": "ffffffffffff",
    "note": "CALL of the draw's own copy of the composed box to the screen. Patched: to t_copy, the same call at 28 MHz: it pays for the hooks' time"
   },
   {
    "name": "local.panel.call1",
    "addr": "0xCC83",
-   "bytes": "cdd9bc",
-   "mask": "ffffff",
+   "bytes": "cdd9bcc921ce",
+   "mask": "ffffffffffff",
    "note": "CALL of the panel drawn over the play area. Patched: to t_panel: sprites off"
   },
   {
    "name": "local.panel.call2",
    "addr": "0xCC9B",
-   "bytes": "cdd9bc",
-   "mask": "ffffff",
+   "bytes": "cdd9bcc9219a",
+   "mask": "ffffffffffff",
    "note": "the panel's other CALL. Patched: to t_panel"
   },
   {
    "name": "local.room.call1",
    "addr": "0xC9F5",
-   "bytes": "cd11e8",
-   "mask": "ffffff",
+   "bytes": "cd11e82aaec4",
+   "mask": "ffffffffffff",
    "note": "CALL of the room load (the only full clear). Patched: to t_room: sprites off"
   },
   {
    "name": "local.room.call2",
    "addr": "0xD268",
-   "bytes": "cd11e8",
-   "mask": "ffffff",
+   "bytes": "cd11e8210600",
+   "mask": "ffffffffffff",
    "note": "the room load's second CALL. Patched: to t_room"
   },
   {
    "name": "local.room.call3",
    "addr": "0xE6E5",
-   "bytes": "cd11e8",
-   "mask": "ffffff",
+   "bytes": "cd11e8cdba83",
+   "mask": "ffffffffffff",
    "note": "the room load's third CALL. Patched: to t_room"
   },
   {
    "name": "local.title.call",
    "addr": "0xC686",
-   "bytes": "cd3ac7",
-   "mask": "ffffff",
+   "bytes": "cd3ac7210000",
+   "mask": "ffffffffffff",
    "note": "CALL of the title page. Patched: to t_title: no sprites until a room is loaded"
   },
   {
@@ -98,15 +98,15 @@
   {
    "name": "local.paint",
    "addr": "0xB627",
-   "bytes": "fd7e01",
-   "mask": "ffffff",
+   "bytes": "fd7e01b7c8fd",
+   "mask": "ffffffffffff",
    "note": "the paint: LD A,(IY+1); the game writes RET here when it is off; not patched"
   },
   {
    "name": "local.paint.base",
    "addr": "0xB638",
-   "bytes": "110058",
-   "mask": "ffffff",
+   "bytes": "110058292929",
+   "mask": "ffffffffffff",
    "note": "LD DE,$5800 in the paint: the hooks set the operand for one call and put it back"
   },
   {
@@ -125,8 +125,8 @@
   {
    "name": "local.copy",
    "addr": "0xB7FF",
-   "bytes": "fd7e01",
-   "mask": "ffffff",
+   "bytes": "fd7e01fe03d8",
+   "mask": "ffffffffffff",
    "note": "the draw's copy of the composed box to the screen"
   },
   {
@@ -159,15 +159,15 @@
   {
    "name": "local.room.load",
    "addr": "0xE811",
-   "bytes": "cd9c83",
-   "mask": "ffffff",
+   "bytes": "cd9c83cdb88b",
+   "mask": "ffffffffffff",
    "note": "the room load; not patched"
   },
   {
    "name": "local.title",
    "addr": "0xC73A",
-   "bytes": "210100",
-   "mask": "ffffff",
+   "bytes": "21010022a8c4",
+   "mask": "ffffffffffff",
    "note": "the title page; not patched"
   },
   {
