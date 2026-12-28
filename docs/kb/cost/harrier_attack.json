@@ -1,0 +1,70 @@
+{
+ "game": "harrier_attack",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-20",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B2",
+   "stop": "build: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 2,
+   "stage": "B2",
+   "stop": "divergence: divergence"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: `CALL N` at N touches no memory"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item a"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item e"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "pace, thirds: pace"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "site names: site names LOCAL_CHARS and LOCAL_CHARS_BASE"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "verify: selftest --verify --quick N"
+  }
+ ]
+}
