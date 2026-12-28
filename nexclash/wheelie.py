@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, tailplace, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
 
 GAME = 'wheelie'
 T = sitetable.load(GAME)
@@ -481,6 +481,7 @@ class Checker:
         self.fig = Figures()
         self.c, self.ex = collections.Counter(), collections.defaultdict(list)
         self.states, self.collect, self.kept, self.frame = [], collect, collections.Counter(), 0
+        self.seen = spritecheck.Passes()
 
     def fail(self, k, info=()):
         self.c[k + '!'] += 1
@@ -618,6 +619,7 @@ class Checker:
         if not mem:
             return
         c['passes compared'] += 1
+        self.figures_seen(have)
         c['sprite dots compared'] += int((want > 0).sum())
         lit, area = np.zeros((VIEW_H, 256), bool), np.frombuffer(bytes(mem[RAM:SCREEN_END]), np.uint8)
         for cell in {e[2] for e in listed(mem)}:                    # the cells the original's figures stand in, as its screen shows them
@@ -630,6 +632,14 @@ class Checker:
         c['cells with an uncovered figure'] += grid(lit & (have == 0))
         if (lit & (have == 0)).any():
             self.fail('a figure for a pass without its picture', (name, 'dots of the original not covered', int((lit & (have == 0)).sum())))
+
+    def figures_seen(self, have):
+        """The original's figures on show (those with a dot nothing later covers) and those whose own dots the sprites hold."""
+        np = _np()
+        want = self.fig.layer(self.fig.show)
+        owner = self.fig.layer([(x, y, (p > 0).view(np.uint8), i) for i, (x, y, p, _row) in enumerate(self.fig.show)])
+        on = [i for i in range(len(self.fig.show)) if (owner == i + 1).any()]
+        self.seen.add(self.frame, on, [i for i in on if (have[owner == i + 1] == want[owner == i + 1]).all()])
 
     def result(self):
         self.c['frames'] = self.frame
@@ -650,10 +660,11 @@ def nx_load(nx, st):
     nx.nr.update(nr)
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, seen=None):
     """Replay the original -> (Counter, examples[, states]); failures end in '!'."""
     from . import rzx as RZ
     chk = Checker(patch, collect)
+    chk.seen = chk.seen if seen is None else seen
 
     def frame_end(sim):
         chk.frame_end(sim)
@@ -782,9 +793,9 @@ def auto(a, z80, name, out, say):
     say('Pictures  : %d; %d patterns stay in sprite memory, the rider\'s come in as he needs them' % (len(patch.art.at), patch.art.fixed))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex'}, f, indent=1)
-    quick = getattr(a, 'quick', None)
+    quick, seen = getattr(a, 'quick', None), spritecheck.Passes()
     for i, r in enumerate(list(a.rzx or [])):
-        c, ex, states = verify(patch, r, stop=quick, collect=3)
+        c, ex, states = verify(patch, r, stop=quick, collect=3, seen=seen)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         frames = max(1, c['frames']) * 69888            # not-address: T a frame
         pace = 1000 * frames / (frames + c['T build'] - c['T original'])
@@ -818,6 +829,9 @@ def auto(a, z80, name, out, say):
             ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis).get('status') != 'fail' and ok
             say('Visible   : cells a figure stands in %d; with a figure dot no sprite covers %d; original %d' % tuple(vis))
         ok = ok and not fails
+    if a.rzx:
+        say('Sprites   : %s' % spritecheck.report(runchecks.RUN, seen))
+        ok = ok and runchecks.RUN[-1]['status'] != 'fail'
     if not a.rzx:
         say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
