@@ -36,7 +36,7 @@ Stage: B1, built and checked in the simulator; emulator pictures taken. Owed: th
 - Default 1: met: robot, aliens, explosions and flame are sprites from ready-made pictures
 - Default 2: met: tiles, panel and texts stay on the ULA
 - Default 3: met: the game's draw order (aliens, explosions, robot, flame)
-- Default 4: met: the robot in its own colours from the game's table 0xF89F, fixed to each picture dot by dot; aliens bright magenta; explosion and flame bright red
+- Default 4: met: the robot in its own colours from the game's table 0xF89F, fixed to each picture dot by dot; aliens magenta; explosion and flame red (the darker ones of the palette)
 - Default 5: met: figures change at the show behind each copy; none after a clear; none in dark or blue rooms
 - Blitter evaluation: the 116 patterns (14,848 bytes) go up once at the start; in play 0 pattern bytes a frame are copied, so DMA (docs/DDMA.md) would save 0 T a pass.
 - Design asks: outlines, colour differs

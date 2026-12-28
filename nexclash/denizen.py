@@ -75,8 +75,8 @@ DEAD = {PLOT: (0, 1), FLAME: (0, 1), CELLS: (0, 1)}     # A, F (games/denizen.md
 # the palette's entries of a figure: the drawing, the art's own black rim, the outline the build adds, and the robot's own colours
 BODY, RIM, OUTLINE, EYE, HANDS, LIMBS = 1, 2, 3, 4, 5, 6
 LIT, BLACKS = (BODY, HANDS, LIMBS), (RIM, EYE)
-WHITE, BLUE, GREEN, CYAN, MAGENTA, RED, BLACK = 0xFF, 0x03, 0x1C, 0x1F, 0xE3, 0xE0, 0x00      # not-address: the computer's colours
-FREE = (0x02, 0x14, 0x16, 0xA0, 0xA2, 0xB4, 0xB6, 0xFC, 0x49)       # not-address: entries 7-15
+WHITE, BLUE, GREEN, CYAN, MAGENTA, RED, BLACK = 0xFF, 0x03, 0x1C, 0x1F, 0xA2, 0xA0, 0x00      # not-address: the computer's colours (magenta and red not bright)
+FREE = (0x02, 0x14, 0x16, 0xE0, 0xE3, 0xB4, 0xB6, 0xFC, 0x49)       # not-address: entries 7-15
 BLOCKS = ((WHITE, BLACK, BLACK, BLUE, GREEN, CYAN), (MAGENTA, BLACK, BLACK, BLUE, GREEN, CYAN),
           (RED, BLACK, BLACK, BLUE, GREEN, CYAN), (RED, BLACK, BLACK, BLUE, GREEN, CYAN))
 KINDS = ('player', 'alien', 'boom', 'flame')
