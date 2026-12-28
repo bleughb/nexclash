@@ -1,0 +1,108 @@
+{
+ "name": "bugaboo_the_flea",
+ "game": "Bugaboo the Flea (48K)",
+ "doc": "bugaboo_the_flea.md",
+ "engine": "bugaboo_the_flea",
+ "reference": "bugaboo_the_flea",
+ "inputs": {
+  "snapshot": {
+   "name": "bugaboo_the_flea.z80",
+   "md5": "16d5509c51d1a8de0169d51cb56bcacd",
+   "path": "bugaboo_the_flea/bugaboo_the_flea.z80",
+   "note": "the Quicksilva release"
+  },
+  "recordings": [
+   {
+    "name": "bugaboo_the_flea.rzx",
+    "md5": "b45c45111d3cf9d2ada08c6321b8d049",
+    "path": "bugaboo_the_flea/bugaboo_the_flea.rzx",
+    "role": "verify: a person's play, 2,805 frames, from its own start state, in which 0x6D5F holds RET (a cheat: the dragon never catches) and 0x7225 differs from the release; the build does not carry the cheat"
+   }
+  ]
+ },
+ "modules": [
+  "bugaboo_the_flea"
+ ],
+ "own_modules": [
+  "bugaboo_the_flea"
+ ],
+ "data": [
+  "asm/bugaboo_the_flea_hooks.asm",
+  "docs/profiles/bugaboo_the_flea.json",
+  "docs/sites/bugaboo_the_flea.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "bugaboo_the_flea.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, all RAM, CPU speed); at every pass the original's screen against the bare cave with the sprites' dots over it; unit cases for every picture at the edges, the four scrolls, the clears, interrupts inside; 14 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "bugaboo_the_flea.nex",
+   "md5": "7952881560899b4e4779fee564c95954"
+  },
+  "sprites": {
+   "file": "bugaboo_the_flea_sprites.nex",
+   "md5": "d41faf0ee853d630ed765f164d619034"
+  },
+  "nooutline": {
+   "file": "bugaboo_the_flea_nooutline.nex",
+   "md5": "513d306654250724af281e7b80ee538c"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Bugaboo the Flea (48K)",
+  "engine_col": "bugaboo_the_flea (bugaboo_the_flea.md)",
+  "build": "bugaboo_the_flea_sprites.nex (flea and dragon as ready-made sprites over the bare cave, the cave scrolls in one step; option: no outlines)",
+  "software": "Verified against the recording in the simulator.",
+  "hardware": "Not tested.",
+  "next": "The emulator runs, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:bugaboo_the_flea"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/bugaboo_the_flea.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording",
+   "result": "the scroll returns at the original's contended mean time; the figures' hooks take the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/bugaboo_the_flea.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the two figure routines, the four scroll routines, the clears",
+   "result": "figures stand only over empty cave cells; nothing reads them back from the screen"
+  },
+  "decision": "suitable",
+  "next_experiment": "the emulator runs"
+ },
+ "built_from": {
+  "sources": "11692600ccdc0f5e",
+  "outputs": {
+   "sprites": "d41faf0ee853d630ed765f164d619034",
+   "nooutline": "513d306654250724af281e7b80ee538c"
+  }
+ }
+}
