@@ -3,7 +3,7 @@
 Techniques: patch.tail-restore, patch.preserve-r
 
 ## Next session
-Stage: B1 engine built and checked in the simulator, 2026-12-28. Start with: the whole verify (record), looppace, precheck --verify, JNext original beside build, speed test, OverSpec, then the pictures.
+Whole recording verified, speed test, JNext and OverSpec pictures looked at, 2026-12-29. Open: a test on a board; levels 20 and above 23, the ending and game over are in no recording.
 
 ## Snapshot and start (0b)
 48K; the recording's start snapshot (title screen), interrupts off for good, stack 0x5C5A/0x5C5C. The recording has 73,514 frames. No range of the game's memory is proven free: the start-up tail stands in the printer buffer and its bytes are put back from the alt ROM before the game starts.
@@ -53,7 +53,7 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Paper left see-through (22 picture cells and the walkers' 5): p39 cells 0 1 2 (the road round its roof), p51 cells 2 5 6 7 8, p52 and p53 cells 0 2 3 5 6 7 8 (road grey under them in every draw), p54 cell 4, p55 and p56 cells 4 7 (the walkers' white is the street's). Boxes p30-36: the floor shows inside the frame; outline as every figure (the option takes it off).
 - Figure plotters: none: 0xBB4F, 0xBD6C and 0x95E1 draw them into the view buffer 0xF000, which 0xE16B copies to the screen
 - Figure buffer: 0xEE00-0xFEFF: drawn by 0xBB4F-0xBFBB, 0x95E1-0x95F7, 0xDC93-0xDCC6, 0x9769-0x9AB4, 0xDC4E-0xDC92; copied by 0xE16B-0xE385, 0xE40E-0xE429: the view holds the scene without its figures at the copy, they are sprites (0xE417 copies bytes onto themselves as a delay)
-- Drawn over figures: the one-line message (lines 72-87: figures there go off until the next copy) and the end text (all off)
+- Drawn over figures: 0xACCE-0xACF3: the one-line message, printed over lines 72-87 of the window (figures there go off until the next copy), 0xB408-0xB4CF: the end's text, printed over the whole window (all figures off)
 - See-through effect: no: 0xBBA2 writes the figure into the buffer over the scenery, masked by the table 0xB300; nothing shows through it
 - Player figure: frame 1501, 136,72-159,103: picture 5 at column 14, line 72, as the drawer 0xBB4F/0xBD6C is called
 - List emptied at 0x9769 (the level opening copies twice); the list goes on show at 0xE16B
