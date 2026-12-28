@@ -1,0 +1,255 @@
+{
+ "game": "Way of the Exploding Fist, The (1985)(Melbourne House)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.fig.call1",
+   "addr": "0xC1C8",
+   "bytes": "cd4fc3c9",
+   "mask": "ffffffff",
+   "note": "PATCHED (CALL h_fig over CALL 0xC34F): fighter 1's draw into the window (from 0xC1A2; frame pointer 0xC428, place 0xC41B/0xC41C); left out: his sprites are listed and uploaded instead, and the draw's time waited out; then RET"
+  },
+  {
+   "name": "local.fig.call2",
+   "addr": "0xC1F2",
+   "bytes": "cd4fc3c9",
+   "mask": "ffffffff",
+   "note": "PATCHED (CALL h_fig over CALL 0xC34F): fighter 2's draw (from 0xC1CC; frame pointer 0xC42A, place 0xC41D/0xC41E), as local.fig.call1"
+  },
+  {
+   "name": "local.fig.draw",
+   "addr": "0xC34F",
+   "bytes": "783212c4793213c4",
+   "mask": "ffffffffffffffff",
+   "note": "the fighter frame draw: LD A,B / LD (0xC412),A / LD A,C / LD (0xC413),A; B,C = position in the window, HL = frame data, DE = the window base; each part through 0xC2B5 -> plotter.entry; not patched; no longer reached"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x8803",
+   "bytes": "3a0ec4e6feca1388",
+   "mask": "ffffffffffffffff",
+   "note": "the part plotter: run-length spans, left/right edge bytes masked by tables 0xB500/0xB600, middle bytes stored solid (LDIR at 0x8A8B); only caller 0xC301; not patched"
+  },
+  {
+   "name": "local.copy.call1",
+   "addr": "0xC0FD",
+   "bytes": "cde4c3c9",
+   "mask": "ffffffff",
+   "note": "PATCHED (CALL h_copy over CALL 0xC3E4): the joint window's copy to the screen (both fighters in one window, path 0xC0A0); the hook runs the original copy, then commits the sprites (after the pixels arrive)"
+  },
+  {
+   "name": "local.copy.call2",
+   "addr": "0xC14E",
+   "bytes": "cde4c33a38c4",
+   "mask": "ffffffffffff",
+   "note": "PATCHED (CALL h_copy over CALL 0xC3E4): fighter 1's own window copy (path 0xC101, fighters apart)"
+  },
+  {
+   "name": "local.copy.call3",
+   "addr": "0xC19E",
+   "bytes": "cde4c3c9",
+   "mask": "ffffffff",
+   "note": "PATCHED (CALL h_copy over CALL 0xC3E4): fighter 2's own window copy (path 0xC101, second half)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xC3E4",
+   "bytes": "3a09c4473a0ac44f",
+   "mask": "ffffffffffffffff",
+   "note": "the window copier: LD A,(0xC409) rows / LD A,(0xC40A) bytes, LDIR a row to the screen at DE (screen layout); not patched"
+  },
+  {
+   "name": "local.window.fill",
+   "addr": "0xC234",
+   "bytes": "cd05c33e0032b4c2",
+   "mask": "ffffffffffffffff",
+   "note": "fills the window 0xF730 from the clean scenery copy at 0x8000 (32 bytes a row, 64 rows) and zeroes the rows below it; not patched"
+  },
+  {
+   "name": "local.random.r",
+   "addr": "0x9CA8",
+   "bytes": "ed5f3245a6af",
+   "mask": "ffffffffffff",
+   "note": "LD A,R / LD (0xA645),A: the game reads R (also 0xA3FF, 0x97D2), so every hook leaves R as the original would; not patched"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xF730",
+   "note": "the window (back) buffer: linear rows of local.win.width bytes, local.win.rows rows"
+  },
+  {
+   "name": "local.win.rows",
+   "kind": "value",
+   "value": "0xC409",
+   "note": "rows of the current window (byte)"
+  },
+  {
+   "name": "local.win.width",
+   "kind": "value",
+   "value": "0xC40F",
+   "note": "bytes a row of the current window (byte; the plotter's stride 0xC40D is set from it)"
+  },
+  {
+   "name": "local.win1.x",
+   "kind": "value",
+   "value": "0xC434",
+   "note": "fighter 1's window left x (4 units a byte; byte column = x >> 2)"
+  },
+  {
+   "name": "local.win1.y",
+   "kind": "value",
+   "value": "0xC436",
+   "note": "fighter 1's window top screen y"
+  },
+  {
+   "name": "local.win2.x",
+   "kind": "value",
+   "value": "0xC438",
+   "note": "fighter 2's window left x (path 0xC0A0 sets it equal to local.win1.x)"
+  },
+  {
+   "name": "local.win2.y",
+   "kind": "value",
+   "value": "0xC43A",
+   "note": "fighter 2's window top screen y"
+  },
+  {
+   "name": "local.depth.flag",
+   "kind": "value",
+   "value": "0xC427",
+   "note": "which fighter is drawn last (0: fighter 2 then 1; else 1 then 2): the later one is in front"
+  },
+  {
+   "name": "local.plot.state",
+   "kind": "value",
+   "value": "0x8AE9",
+   "note": "the plotter's variables and work buffers 0x8AE9-0x8B1F: the hook saves them after the original draw and puts them back after its plane draws"
+  },
+  {
+   "name": "local.fig.state",
+   "kind": "value",
+   "value": "0xC407",
+   "note": "the frame draw's variables 0xC407-0xC419, saved and put back like local.plot.state"
+  },
+  {
+   "name": "local.scene.clear",
+   "addr": "0x5F22",
+   "bytes": "2100585d5413363f",
+   "mask": "ffffffffffffffff",
+   "note": "PATCHED (CALL hide_sprites over LD HL,0x5800): a new scene starts: attributes, then pixels cleared, the scenery drawn, 0x6010 paints its colours; the hook hides the sprites first and loads HL"
+  },
+  {
+   "name": "local.pass.apart",
+   "addr": "0xC101",
+   "bytes": "3a34c4573a35c492",
+   "mask": "ffffffffffffffff",
+   "note": "the pass with a window for each fighter, from its start: the build starts there (the recording's start state stands inside its first draw)"
+  },
+  {
+   "name": "local.fig.kind",
+   "kind": "value",
+   "value": "0xC411",
+   "note": "0 while fighter 1 is drawn, 1 while fighter 2 is (switches his cloth's pattern on: tables 0xB800 / 0xB900 by row)"
+  },
+  {
+   "name": "local.fig.side",
+   "kind": "value",
+   "value": "0xC410",
+   "note": "the fighter in hand looks: 0 to the right, 1 to the left (drawn through the turning table 0xB700)"
+  },
+  {
+   "name": "local.win.top",
+   "kind": "value",
+   "value": "0xC41A",
+   "note": "top screen row of the window in hand"
+  },
+  {
+   "name": "local.fig1.picture",
+   "kind": "value",
+   "value": "0xC423",
+   "note": "fighter 1's picture number, 0-58 (byte; from 0xAA12)"
+  },
+  {
+   "name": "local.fig2.picture",
+   "kind": "value",
+   "value": "0xC425",
+   "note": "fighter 2's picture number (byte; from 0xAA52)"
+  },
+  {
+   "name": "local.fig1.place",
+   "kind": "value",
+   "value": "0xC41B",
+   "note": "fighter 1's place: across (2 dots a step), down"
+  },
+  {
+   "name": "local.fig2.place",
+   "kind": "value",
+   "value": "0xC41D",
+   "note": "fighter 2's place, as local.fig1.place"
+  },
+  {
+   "name": "local.pictures.table",
+   "kind": "value",
+   "value": "0xC440",
+   "note": "59 words: picture less local.pictures.base (the word after them is their end)"
+  },
+  {
+   "name": "local.pictures.base",
+   "kind": "value",
+   "value": "0x44CC",
+   "note": "added to a word of local.pictures.table: a picture = parts, steps across (28 = 56 dots), rows (70), then parts of (x, y or 255 = on the ground, bytes, bytes a row, rows of one span each)"
+  },
+  {
+   "name": "local.scene.number",
+   "kind": "value",
+   "value": "0x5F00",
+   "note": "the scene, 1-3: 0x5F3F picks its set-up by it through the table 0x5F0A"
+  },
+  {
+   "name": "local.scenery",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "the clean scenery of rows 72-135, 32 bytes a row; the floor below is empty"
+  },
+  {
+   "name": "local.cloth.tables",
+   "kind": "value",
+   "value": "0xB800",
+   "note": "fighter 2's cloth: 256 bytes for the first, third.. row of a part, then 256 for the others: which dots of a byte stay"
+  },
+  {
+   "name": "local.fig.sides",
+   "kind": "value",
+   "value": "0xC41F",
+   "note": "the side each fighter looks to (2 bytes; 0 right, 1 left): copied to local.fig.side by his draw"
+  },
+  {
+   "name": "local.fig1.pointer",
+   "kind": "value",
+   "value": "0xC428",
+   "note": "the address of fighter 1's picture (word); fighter 2's follows"
+  },
+  {
+   "name": "local.pass.prepare",
+   "addr": "0xBF49",
+   "bytes": "2a23c4cb25cb1411",
+   "mask": "ffffffffffffffff",
+   "note": "the pass from the pictures' numbers and the fighters' places: pictures' addresses, windows, draws, copies; not patched (the unit cases start here)"
+  },
+  {
+   "name": "local.edge.tables",
+   "kind": "value",
+   "value": "0xB500",
+   "note": "the plotter's edges: 256 bytes for the first byte of a row's span, 256 for the last: the bits of the window that stay"
+  },
+  {
+   "name": "local.fig1.before",
+   "kind": "value",
+   "value": "0xC42C",
+   "note": "where fighter 1 stood in his last pass: left, right, top, foot; fighter 2's follows (the window covers both places)"
+  }
+ ]
+}

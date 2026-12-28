@@ -2594,6 +2594,7 @@ def b1(ctx):
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
             Step(HOOKSPAN_STEP, fn=_hook_spans),
             Step(HOOKDIFF_STEP, fn=_b1_hookdiff),
+            Step(DEADCHECK_STEP, fn=_deadcheck),
             Step(WINDOW_STEP, fn=_b1_window),
             Step(BEAM_STEP, fn=_b1_beam),
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
@@ -2758,6 +2759,45 @@ def _b1_hookdiff(ctx):
         return None
     return ('hookdiff FAULT (%s): name each fault and its cause in RESUME.md (runner folder, a line with the word "hookdiff"), '
             'then check again; B2 fixes them' % (lines[1] if len(lines) > 1 else lines[:1])[:200])
+
+
+DEADCHECK_STEP = ('register check (`python tools/deadcheck.py <SNAPSHOT> <sprite .nex> --rzx <RECORDING>`, 48K and 128K): at every patched '
+                  'site reached, the registers the build gives back against the original\'s; one that differs AND is read by the game before '
+                  'it is written is a fault (a game of docs/dead_legacy.json: a warning)')
+
+
+def _deadcheck_run(argv):
+    return subprocess.run(argv, cwd=ROOT, capture_output=True, text=True)
+
+
+def _deadcheck(ctx):
+    """B1 and precheck: tools/deadcheck.py on the sprite build in FOLDER/out, over the recording (else the start state and the
+    pace inputs). Needs no engine and no pass address, and measures 128K too, where the divergence check is skipped. A FAIL only
+    for a register that differs and is read; not run: a report line. ctx['deadcheck']: its last lines."""
+    if ctx.get('preview'):
+        return None
+    sprites, plain = _out_nexes(ctx['rundir'])
+    nexes = sprites or plain
+    if not nexes:
+        ctx.setdefault('report', []).append('  deadcheck: no build in FOLDER/out, not run')
+        return None
+    argv = [sys.executable, os.path.join(ROOT, 'tools', 'deadcheck.py'), ctx['run']['snapshot'], nexes[0], '--game', ctx['slug']]
+    rzx = ctx['run'].get('rzx')
+    if rzx and os.path.exists(rzx):
+        argv += ['--rzx', rzx]
+    else:
+        start, keys, _ = _pace_inputs(ctx)
+        argv += (['--start', start] if start else []) + (['--keys', ','.join(_held(keys))] if _held(keys) else [])
+    r = _deadcheck_run(argv)
+    lines = (r.stdout or '').splitlines()
+    said = [l for l in lines if 'FAULT' in l or l.startswith(('deadcheck', 'WARN', '  NOT RUN'))]
+    ctx['deadcheck'] = said
+    ctx.setdefault('report', []).extend('  ' + l.strip() for l in said[:14])
+    if r.returncode != 1:            # 0 PASS or a released game's WARN; 2 not run (the lines say why)
+        return None
+    faults = [l.strip() for l in lines if l.strip().startswith('FAULT')]
+    return Fault('deadcheck: %s (%d in all): a hook gives the game a register changed that it goes on to read' % (
+        (faults or ['FAULT'])[0][:200], len(faults)))
 
 
 WINDOW_FRAMES, WINDOW_SECONDS = 3000, 900
@@ -2931,6 +2971,7 @@ def _look_readers():
     out['bulkmode.mark_overlay'] = lambda notes: noted_defaults(notes or '').get(1, ('',))[0] == 'not covered'
     out['figoutline.setting'], out['playercolour.setting'] = word(figoutline.setting), word(playercolour.setting)
     out['figmask.overrides'], out['figmask.game_mask_lines'] = figmask.overrides, figmask.game_mask_lines
+    out['bulkmode.pace_original_line'] = bulkmode.pace_original_line
     return out
 
 
@@ -3507,10 +3548,19 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
         sites = json.load(open(os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']), encoding='utf-8')).get('sites') or []
     except (OSError, ValueError, AttributeError):
         sites = []
+    snap, more = build_snapshot(ctx), {}
+    if bulkmode.field(_notes(ctx) or '', bulkmode.PACE_ORIGINAL):     # a tape game: the plain build stands for the original
+        orig, why = bulkmode.pace_original(os.path.join(ctx['rundir'], 'out'), _notes(ctx), snap, start or '', at)
+        if why:
+            return [why], []
+        more = {'orig': orig}
+        said = said + ['the original is %s (`- %s:`)' % (os.path.basename(orig), bulkmode.PACE_ORIGINAL)]
     try:
-        problems, lines = (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, _held(keys), at,
+        problems, lines = (dry or pacerun.dry_run)(snap, nex, start, _held(keys), at,
                                                    pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES,
-                                                   *([] if dry else [os.path.join(ctx['rundir'], 'dryrun')]))
+                                                   *([] if dry else [os.path.join(ctx['rundir'], 'dryrun')]), **more)
+        if not more and problems and problems[0].startswith('original:'):
+            problems = [problems[0] + bulkmode.pace_original_hint(snap, start or '', at)] + problems[1:]
         return problems, ['Dry run: %s' % s for s in said] + lines
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
@@ -3592,7 +3642,9 @@ def _emu_pace_argv(ctx):
     return ['tools/bulkmode.py', 'emupace', ctx['rundir'], build_snapshot(ctx), '--start', start or '', '--keys', keys or '',
             '--pass', at or '', '--state', _note_line(_notes(ctx) or '', 'Pace state') or '',
             '--constant', _note_line(_notes(ctx) or '', 'Pace constant') or ''] + (
-                ['--recording', ctx['run']['rzx']] if _person_rzx(ctx) else []) + [x for s in said for x in ('--said', s)]
+                ['--recording', ctx['run']['rzx']] if _person_rzx(ctx) else []) + (
+                    ['--original', _note_line(_notes(ctx) or '', bulkmode.PACE_ORIGINAL)]
+                    if _note_line(_notes(ctx) or '', bulkmode.PACE_ORIGINAL) else []) + [x for s in said for x in ('--said', s)]
 
 
 PACE_FIX_STEP = ('a pace below the %.2f minimum is a fix this run makes, never a question: make the hooks faster from '
@@ -3677,7 +3729,7 @@ def _b2_look_bulk(ctx, capture=None):
         return None
     ans = _bulk(ctx)
     out = os.path.join(ctx['rundir'], 'look')
-    sprites, plain = _out_nexes(ctx['rundir'])
+    sprites = _out_nexes(ctx['rundir'])[0]
     if not sprites:                                  # a notes or build fix, not a question for the owner
         return 'look: no sprite build (*_sprites.nex) in %s to look at' % os.path.join(ctx['rundir'], 'out')
     if not _start_given(ctx):                       # both builds must leave the title the same way: the notes name the keys
@@ -3691,9 +3743,20 @@ def _b2_look_bulk(ctx, capture=None):
     except ValueError as e:
         return 'look: `Pace pass`: %s' % e
     masks = figmask.game_mask_lines(notes)[0]
+    before = bulkmode.plain_builds(os.path.join(ctx['rundir'], 'out'))      # never one of our sprite builds as "before"
+    original = bulkmode.pace_original_line(notes)
+    if original:
+        why = bulkmode.pace_original(os.path.join(ctx['rundir'], 'out'), '- %s: %s' % (bulkmode.PACE_ORIGINAL, original),
+                                     build_snapshot(ctx), start or '', at)[1]
+        if why:
+            return 'look: not judged: %s' % why
+    elif not before:
+        hint = bulkmode.pace_original_hint(build_snapshot(ctx), start or '', at)
+        if hint:
+            return 'look: not judged: there is no plain build and no usable original%s' % hint
     played = {'recording': ctx['run']['rzx']} if _person_rzx(ctx) else {}     # moments along the player's route
     try:
-        shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
+        shots = (capture or bulkmode.capture)(build_snapshot(ctx), before[0] if before else None, sprites[0], start,
                                               _held(keys), at=at, mask_lines=masks, **played)
         bulkmode.write_pictures(shots, out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
@@ -3726,7 +3789,7 @@ def _b2_look_bulk(ctx, capture=None):
     with open(jpath, 'w', encoding='utf-8') as f:
         json.dump({'lines': lines, 'faults': ['%s: %s' % kt for kt in faults], 'items': items, 'not_judged': items.not_judged(na), 'unsure': items.unsure, 'player_colour': items.player,
                    'frames': [s['frame'] for s in shots],
-                   'pace': ctx['pace_worst'], 'pace_source': source, 'plain': os.path.basename(plain[0]) if plain else None,
+                   'pace': ctx['pace_worst'], 'pace_source': source, 'plain': os.path.basename(before[0]) if before else None,
                    'sprites': os.path.basename(sprites[0]), 'md5': md5, 'moments': was.get('moments'),
                    'moments_md5': was.get('moments_md5')}, f, indent=1)      # the agent's lines of the last build that passed
     if played and shots and isinstance(shots[0], dict) and shots[0].get('keys'):
@@ -5998,7 +6061,12 @@ def early_look(ctx, nexes, run_all=None, reach=None):
         folder = os.path.join(out, os.path.splitext(name)[0])
         try:
             with contextlib.redirect_stdout(io.StringIO()):     # the meter's own tables
-                r = (reach or bulkmode.jnext_reach)(snap, nex, start or '', held, at or '', os.path.join(folder, 'reach'))
+                orig = snap
+                if bulkmode.field(_notes(ctx) or '', bulkmode.PACE_ORIGINAL):
+                    orig, why = bulkmode.pace_original(os.path.join(ctx['rundir'], 'out'), _notes(ctx), snap, start or '', at)
+                    if why:
+                        raise ValueError(why)
+                r = (reach or bulkmode.jnext_reach)(orig, nex, start or '', held, at or '', os.path.join(folder, 'reach'))
             bad += ['%s: %s' % (name, p) for p in r['problems']]
             shots[name] = (sprite, early_shots(snap, nex, start or '', held, at or '', folder, run_all))
         except (Exception, SystemExit) as e:        # noqa: BLE001
@@ -6017,8 +6085,8 @@ def early_look(ctx, nexes, run_all=None, reach=None):
 
 
 def _early_nexes(ctx):
-    sprites, plain = _out_nexes(ctx['rundir'])
-    return [(p, False) for p in plain[:1]] + [(s, True) for s in sprites[:1]]
+    plain = bulkmode.plain_builds(os.path.join(ctx['rundir'], 'out'))
+    return [(p, False) for p in plain[:1]] + [(s, True) for s in _out_nexes(ctx['rundir'])[0][:1]]
 
 
 def _early_gate(ctx, look=None):
@@ -6289,10 +6357,16 @@ def cmd_precheck(a, stages):
         if miss:
             put('reach, JNext', 'FAIL' if need_emu else 'SKIP', 'not run: %s%s' % (miss, ' (this 128K game\'s check needs it)'
                                                                                   if need_emu else ''))
+        orig = build_snapshot(ctx)
+        if nexes and not miss and bulkmode.field(_notes(ctx) or '', bulkmode.PACE_ORIGINAL):
+            got, why = bulkmode.pace_original(os.path.join(a.dir, 'out'), _notes(ctx), orig, start or '', at)
+            if why:
+                put('pace original', 'FAIL', why)
+            orig = got or orig
         for nex in ([] if miss else nexes):
             name = os.path.basename(nex)
             try:
-                r = bulkmode.jnext_reach(build_snapshot(ctx), nex, start or '', _held(keys), at or '',
+                r = bulkmode.jnext_reach(orig, nex, start or '', _held(keys), at or '',
                                          os.path.join(a.dir, 'precheck', 'jnext', os.path.splitext(name)[0]))
             except (Exception, SystemExit) as e:        # noqa: BLE001
                 r = {'problems': ['could not run: %s' % str(e)[:200]], 'warnings': []}
@@ -6308,11 +6382,20 @@ def cmd_precheck(a, stages):
         verdict, said = ctx.get('divergence') or (None, 'not run: %s' % ('a 128K game' if _is128(ctx) else 'the line above says why'))
         put('divergence', 'FAIL' if got else 'PASS' if verdict == 'PASS' else 'SKIP' if verdict is None else 'WARN',
             '%s (check would %s)' % (got, 'count it' if isinstance(got, Fault) else 'not count it') if got else said[:300])
+        try:                                     # every register at every patched site, 128K too
+            got = _deadcheck(ctx)
+        except Exception as e:      # noqa: BLE001 - a step that could not run is its failing line
+            got = 'could not run: %s' % str(e)[:200]
+        said = ctx.get('deadcheck') or ['not run']
+        passed = any(l == 'deadcheck: PASS' for l in said)
+        put('registers', 'FAIL' if got else 'WARN' if any(l.startswith('WARN') for l in said) else 'PASS' if passed else 'SKIP',
+            got if got else (next((l for l in said if l.startswith('WARN')), said[-1]))[:300])
         if miss:
             put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
         else:
             bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '', state=_note_line(_notes(ctx) or '', 'Pace state') or '',
-                              constant=_note_line(_notes(ctx) or '', 'Pace constant') or '')
+                              constant=_note_line(_notes(ctx) or '', 'Pace constant') or '',
+                              original=_note_line(_notes(ctx) or '', bulkmode.PACE_ORIGINAL) or '')
         pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'), notes=_notes(ctx) or '')
         third = bulkmode.thirds_open(a.dir, _notes(ctx) or '')
         drift = bulkmode.drift_open(a.dir, md5s.get(os.path.basename(sprites[0])) if sprites else None, _notes(ctx) or '', ctx.get('pace_worst'))
