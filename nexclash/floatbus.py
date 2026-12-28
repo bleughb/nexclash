@@ -14,6 +14,7 @@ the caller's. The Next (guide r3, the port table) answers on 0x..FF alone, and n
 Not modelled: the +2A / +3 (another rule, and port 0xFF is not on it), Pentagon (no floating bus), what the ULA's waits add inside the IN.
 A recording's replay never comes here: it holds the values its machine read. The figures are a published emulator's (CREDITS.md), which
 passes a published ULA timing test on both machines; the Next's own timing is not measured: no proof that a build runs on a board."""
+from . import bank128
 
 FIRST = {'48K': 14336, '128K': 14360}               # T from the interrupt to the first fetched byte
 LINE = {'48K': 224, '128K': 228}
@@ -77,7 +78,7 @@ def next_read(regs, port, mem, st, t):
     pages = st.get('pages')
     if pages is None:
         return None
-    page = pages.get(14 if st.get('p7ffd', 0) & 8 or st['nr'].get(0x69, 0) & 0x40 else 10)
+    page = pages.get(14 if bank128.next_shadow(st) else 10)
     if page is None:
         return None
     return value((t + sample(lambda a: mem[a], regs[PC])) % FRAME['48K'], page.__getitem__)

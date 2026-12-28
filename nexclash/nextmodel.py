@@ -116,6 +116,8 @@ class NextState:
         a0, a1, a2, a3, a4 = self.attr[i]
         if not a3 & 0x80:
             return None
+        if a2 & 0x0E:
+            raise ValueError('sprite %d: attribute 2 = 0x%02X asks for mirror or rotate, which this model does not draw' % (i, a2))
         x = a0 + (a2 & 1) * 256 - 32
         y = a1 + (a4 & 1) * 256 - 32
         base = (a3 & 0x3F) * 256 + (128 if a4 & 0x40 else 0)

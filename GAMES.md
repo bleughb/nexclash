@@ -14,6 +14,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Alien Highway (1986)(Vortex) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Alien%20Highway%20%281986%29%28Vortex%29%5Baka%20Encounter%202%5D/Alien%20Highway%20%281986%29%28Vortex%29%5Baka%20Encounter%202%5D.nxc) | Bronze | Nov 2026 |
 | Alter Ego (2011)(RetroSouls)(RU) | not yet | Beta | Dec 2026 |
 | Altered Beast (1988)(Activision)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Altered%20Beast%20%281988%29%28Activision%29%5B128K%5D/Altered%20Beast%20%281988%29%28Activision%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
+| Amaurote (128K) | not yet | Beta | Dec 2026 |
 | Anarchy (128K machine) | not yet | Beta | Dec 2026 |
 | Ant Attack (48K) | not yet | Beta | Dec 2026 |
 | Antiquity Jones (2012)(Paul Jenkinson) | not yet | Beta | Dec 2026 |
@@ -45,12 +46,14 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Bruce Lee (1985)(U.S. Gold) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Bruce%20Lee%20%281985%29%28U.S.%20Gold%29/Bruce%20Lee%20%281985%29%28U.S.%20Gold%29.nxc) | Bronze | Nov 2026 |
 | Bubble Bobble (1987)(Firebird Software)(48-128K) | [NXC 48-128K](https://github.com/jattree/nxc/blob/main/patches/Bubble%20Bobble%20%281987%29%28Firebird%20Software%29%5B48-128K%5D/Bubble%20Bobble%20%281987%29%28Firebird%20Software%29%5B48-128K%5D.nxc), [NXC 48-128K](https://github.com/jattree/nxc/blob/main/patches/Bubble%20Bobble%20%281987%29%28Firebird%20Software%29%5B48-128K%5D/Bubble%20Bobble%20%281987%29%28Firebird%20Software%29%5B48-128K%5D.nxc) | Beta | Nov 2026 |
 | Bubbler (1987)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Bubbler%20%281987%29%28Ultimate%20Play%20The%20Game%29/Bubbler%20%281987%29%28Ultimate%20Play%20The%20Game%29.nxc) | Bronze | Nov 2026 |
+| Bugaboo the Flea (48K) | not yet | Beta | Dec 2026 |
 | Cabal (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cabal%20%281988%29%28Ocean%29%5B128K%5D/Cabal%20%281988%29%28Ocean%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
 | Carlos Sainz - Campeonato del Mundo de Rallies (1990)(Zigurat)(48K-128K)(ES) | not yet | Beta | Dec 2026 |
 | Cauldron (1985)(Palace) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cauldron%20%281985%29%28Palace%29/Cauldron%20%281985%29%28Palace%29.nxc) | Silver | Oct 2026 |
 | Cauldron II - The Pumpkin Strikes Back (1986)(Palace Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cauldron%20II%20-%20The%20Pumpkin%20Strikes%20Back%20%281986%29%28Palace%20Software%29/Cauldron%20II%20-%20The%20Pumpkin%20Strikes%20Back%20%281986%29%28Palace%20Software%29.nxc) | Bronze | Nov 2026 |
 | Chase H.Q. (1989)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Chase%20H.Q.%20%281989%29%28Ocean%29%28128K%29/Chase%20H.Q.%20%281989%29%28Ocean%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | Chuckie Egg (1983)(A'n'F) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Chuckie%20Egg%20%281983%29%28A%27n%27F%29/Chuckie%20Egg%20%281983%29%28A%27n%27F%29%5Ba3%5D%5Ba3%5D.nxc) | Bronze | Oct 2026 |
+| Chuckie Egg 2 (48K) | not yet | Beta | Dec 2026 |
 | Cisco Heat (1991)(Image Works)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cisco%20Heat%20%281991%29%28Image%20Works%29%28128K%29/Cisco%20Heat%20%281991%29%28Image%20Works%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | City Connection (1988)(Lemos, Manuel)(PT) | not yet | Beta | Dec 2026 |
 | Cobra (1986)(Ocean) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cobra%20%281986%29%28Ocean%29/Cobra%20%281986%29%28Ocean%29.nxc) | Bronze | Nov 2026 |
@@ -68,6 +71,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Dan Dare - Pilot of the Future (1986)(Virgin Games) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dan%20Dare%20-%20Pilot%20of%20the%20Future%20%281986%29%28Virgin%20Games%29/Dan%20Dare%20-%20Pilot%20of%20the%20Future%20%281986%29%28Virgin%20Games%29.nxc) | Beta | Dec 2026 |
 | Darkman (1991)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Darkman%20%281991%29%28Ocean%29%5B128K%5D/Darkman%20%281991%29%28Ocean%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
 | Deathchase (1983)(Micromega) | not yet | Silver | Dec 2026 |
+| Denizen (128K) | not yet | Beta | Dec 2026 |
 | Dingo (2011)(Tardis Remakes) | not yet | Beta | Dec 2026 |
 | Dizzy - The Ultimate Cartoon Adventure (1987)(Code Masters) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dizzy%20-%20The%20Ultimate%20Cartoon%20Adventure%20%281987%29%28Code%20Masters%29/Dizzy%20-%20The%20Ultimate%20Cartoon%20Adventure%20%281987%29%28Code%20Masters%29.nxc) | Silver | Oct 2026 |
 | Dizzy 2 - Treasure Island Dizzy (1989)(Code Masters)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dizzy%202%20-%20Treasure%20Island%20Dizzy%20%281989%29%28Code%20Masters%29%28128K%29/Dizzy%202%20-%20Treasure%20Island%20Dizzy%20%281989%29%28Code%20Masters%29%28128K%29.nxc) | Bronze | Oct 2026 |
@@ -137,6 +141,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Impossamole (1990)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
 | Incredible Shrinking Fireman, The (1986)(Mastertronic) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Incredible%20Shrinking%20Fireman%2C%20The%20%281986%29%28Mastertronic%29/Incredible%20Shrinking%20Fireman%2C%20The%20%281986%29%28Mastertronic%29.nxc) | Bronze | Oct 2026 |
 | Inferno (1993)(Proxima Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Inferno%20%281993%29%28Proxima%20Software%29/Inferno%20%281993%29%28Proxima%20Software%29.nxc) | Bronze | Nov 2026 |
+| Inside Outing (48K) | not yet | Beta | Dec 2026 |
 | International Karate (1985)(System 3) | not yet | Beta | Dec 2026 |
 | International Match Day (128K) | not yet | Beta | Dec 2026 |
 | Into the Eagle's Nest (1987)(Pandora)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Into%20the%20Eagle%27s%20Nest%20%281987%29%28Pandora%29%28128K%29/Into%20the%20Eagle%27s%20Nest%20%281987%29%28Pandora%29%28128K%29%5Ba%5D%5Ba%5D.nxc) | Beta | Nov 2026 |
@@ -266,6 +271,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Terramex (1987)(Grandslam Entertainments)(128K) | not yet | Beta | Dec 2026 |
 | Thanatos (128K) | not yet | Beta | Dec 2026 |
 | That Sinking Feeling (2017-08-02)(Sunteam)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
+| The Legend of Avalon (48K) | not yet | Beta | Dec 2026 |
 | The Way of the Exploding Fist (48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1985)(Mikro-Gen)(48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1986)(Mikro-Gen)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29.nxc) | Bronze | Nov 2026 |

@@ -1,0 +1,318 @@
+{
+ "name": "denizen",
+ "game": "Denizen (128K)",
+ "doc": "denizen.md",
+ "engine": "denizen",
+ "reference": "denizen",
+ "inputs": {
+  "snapshot": {
+   "name": "denizen.z80",
+   "md5": "4850c04d88e90aab2b4ce9228f26402d",
+   "path": "denizen/denizen.z80",
+   "note": "the file to process: a 128K snapshot waiting in BASIC, all loading done"
+  },
+  "recordings": [
+   {
+    "name": "denizen.rzx",
+    "md5": "d4ed0f2ddbf1bb07e42f69ea5a4e37de",
+    "path": "denizen/denizen.rzx",
+    "role": "verify: a machine's play, 6,000 frames, level 1",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "denizen"
+ ],
+ "own_modules": [
+  "denizen"
+ ],
+ "data": [
+  "asm/denizen_hooks.asm",
+  "docs/profiles/denizen.json",
+  "docs/sites/denizen.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "denizen.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 3,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R; A and F after the left-out draws apart); at every show the sprites over the room's tiles against the original's buffer; unit cases for all 60 entries at the edges and all 64 rooms of three levels; 20 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "denizen.nex",
+   "md5": "2411469ff37ba0f5cfa8a4f1f6ae18fd"
+  },
+  "sprites": {
+   "file": "denizen_sprites.nex",
+   "md5": "133da30199c786790a1d5425d8481b15"
+  },
+  "nooutline": {
+   "file": "denizen_nooutline.nex",
+   "md5": "760e8f761126d4fc611efe2e143f0273"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Denizen (128K)",
+  "engine_col": "denizen (denizen.md)",
+  "build": "denizen_sprites.nex (the figures as ready-made sprites over the bare rooms; option: no outlines)",
+  "software": "Built 2026-12-29; checks in the simulator, pictures on JNext and OverSpec.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:denizen"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/denizen.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the whole recording",
+   "result": "the left-out draws' time is given back: 0.9991 of the original"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/denizen.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "both plotters, the copy, the colour paint, the clears",
+   "result": "nothing reads the figures back"
+  },
+  "decision": "the draws are left out, the figures are ready-made pictures",
+  "next_experiment": "hardware: walk rooms, shoot, lose a life"
+ },
+ "plain_rom": "128",
+ "start_pc": "0xF488",
+ "built_from": {
+  "sources": "d419188b377351b6",
+  "outputs": {
+   "sprites": "133da30199c786790a1d5425d8481b15",
+   "nooutline": "760e8f761126d4fc611efe2e143f0273"
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/denizen_hooks.asm": "677f263f348a99e3",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/denizen.json": "d5b3a9ca2b29750f",
+   "docs/sites/denizen.json": "5772ca0c4c6544c2",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/denizen.py": "d30748249c0acb94",
+   "nexclash/designsim.py": "56514cdfdeeabbea",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "65bad4efd4a251fa",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "615da4d00dfcfc99",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "814aad0692a5104a",
+   "proof": "dbfb20cd4f37b3b4",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "d47e1d80d8a002cc"
+  },
+  "date": "2026-12-29",
+  "accepted": "denizen",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every colour paint of the recording: the robot's nine cells of the colour buffer after the build's hook",
+   "checked": 4860,
+   "figure": 0,
+   "original": 4860
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/denizen_hooks.asm": "677f263f348a99e3",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/denizen.json": "d5b3a9ca2b29750f",
+   "docs/sites/denizen.json": "5772ca0c4c6544c2",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/denizen.py": "d30748249c0acb94",
+   "nexclash/designsim.py": "56514cdfdeeabbea",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "65bad4efd4a251fa",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "615da4d00dfcfc99",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "814aad0692a5104a",
+   "proof": "dbfb20cd4f37b3b4",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "d47e1d80d8a002cc"
+  },
+  "date": "2026-12-29",
+  "accepted": "denizen",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "133da30199c786790a1d5425d8481b15",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "133da30199c786790a1d5425d8481b15",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 1161 (build frame 1160): 1 open pixel(s) at (54, 41))",
+    "sprite-colours-fixed": "look item f: 1 figure(s) only crossed cells whose ink is their colour (first at frame 861 (79, 15)): one read from the cell would look the same",
+    "player-colour": "4 of 36 figures shown have it (ink 7, bright 1, the game's own), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 9 figure(s), never read at any moment (first frame 1161 (build frame 1160) at (84, 31): the edge's colour also goes on inside at 55 % of the places)",
+    "items-no-attr-squares": "look item g: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1161 (build frame 1160), cell (11, 7)): the figure's own square, or scenery? Look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (28 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 9 figure(s), never read at any moment (first frame 1161 (build frame 1160) at (84, 31): the edge's colour also goes on inside at 55 % of the",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 861, (42, 39): look there)",
+    "f": "1 figure(s) only crossed cells whose ink is their colour (first at frame 861 (79, 15)): one read from the cell would look the same",
+    "g": "1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1161 (build frame 1160), cell (11, 7)): the figur",
+    "h": "no figure of the original could be told from its scenery at any moment (28 figure(s), the build keeps them on its own screen too, or the moments are out of step"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "133da30199c786790a1d5425d8481b15",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "760e8f761126d4fc611efe2e143f0273"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
