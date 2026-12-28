@@ -1,12 +1,12 @@
 # The learning loop (every stage; CLAUDE.md "End of every stage")
 
 **At each stage, incorporate or disposition reusable learning and keep the record consistent.**
-`python tools/learncheck.py` (doccheck, PR CI) checks structure; the session checks substance.
-Failures, successes, retries, kb entry, hand-overs,
-held games, batch findings: docs/LEARNING_CAPTURE.md (games after its cut-off).
+`python tools/learncheck.py` (doccheck, CI) checks structure; the session, substance.
+Failures, successes, retries, hand-overs, held games:
+docs/LEARNING_CAPTURE.md (games after its cut-off).
 
 ## 1. Source refresh and verification freeze
-Git: refresh before development or final verification (clean tree, nothing verifying); not at every stage.
+Git: refresh before development or final verification (clean tree, nothing verifying).
 `git fetch origin main`, review it, `git merge origin/main`.
 `python -m nexclash.records deps <game>` lists what the stamp depends on: a merge touching none of them
 invalidates nothing. A merge that waits: the Stage log line says why.
@@ -27,6 +27,8 @@ cost more than one attempt; count and `--cause` go to stage_close; `tools/stoplo
 network workaround), `hand-rolled` (a missing command done by hand), `scratch` (scratchpad
 scripts: kept in tools/probes/ or dropped, why).
 A `[local]` lesson naming shared code (simpool, rzx, z80tonex, ...) fails: it is tool / doc / backlog / kb.
+
+New games: trouble lines give step, cost (CAPTURE 2b).
 
 ## 3. Dispositions (one or more per lesson, each must resolve)
 | Tag | Meaning | learncheck checks |

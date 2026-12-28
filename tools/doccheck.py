@@ -42,7 +42,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10700, 'docs/PLAYBOOK.md': 27750, 'docs/COLOURS.md': 9000, 'docs/MAINTAIN.md': 6000,
           'docs/BRIEFING.md': 56000, 'docs/LEARNINGS.md': 90000, 'docs/TECHNIQUES.md': 68000,
           'docs/VERIFICATION.md': 72000, 'README.md': 13000, 'docs/techniques/STANDARD.md': 32000,
-          'docs/LEARNING.md': 6000, 'docs/LEARNING_CAPTURE.md': 6000, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500,
+          'docs/LEARNING.md': 6000, 'docs/LEARNING_CAPTURE.md': 6000, 'docs/BATCH_REVIEW.md': 2500, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500,
           'docs/stages/A0.md': 2250, 'docs/stages/A1.md': 2200, 'docs/stages/B1.md': 1850, 'docs/stages/B2.md': 2950, 'docs/stages/B3.md': 2100, 'docs/stages/MAINTAINER.md': 1100, 'docs/stages/README.md': 1250, 'docs/stages/RULES.md': 3600,
           'docs/DEPENDENCIES.md': 8200}
 GAME_BUDGET = 25000          # games/<game>.md without its lesson sections (lesson_bytes); older notes over it are listed and must not grow
@@ -147,11 +147,62 @@ def headings():
 CONTRACT = ('auto', 'verify', 'unit_tests', 'load_profile', 'CMP')     # docs/ENGINE_CONTRACT.md REQUIRED
 
 
-def engine_contract():
+def unwritten(records=None):
+    """Engines a sites table registers before their module is written (stage B1 asks for the table first) and no record
+    uses yet -> their names: a warning line, not a check of a file that is not there."""
+    gone = {m for m, _ in _engines() if not os.path.exists(os.path.join(ROOT, 'nexclash', m + '.py'))}
+    if gone and records is None:
+        from nexclash import records as R
+        records = R.all_records()
+    return gone - {r.get('engine') for r in records or ()}
+
+
+def unwritten_selfcheck():
+    """Planted: a registered name with no module stops no engine check; with a record that uses it, it fails as any engine."""
+    global _engines
+    real, name = _engines, 'no_such_engine_planted'
+    rows = real()
+    _engines = lambda: rows + ((name, None),)                                                   # noqa: E731
+    try:
+        ok = (unwritten([]) == {name} and unwritten([{'engine': name}]) == set()
+              and name not in str(engine_contract([])) + str(auto_contract()) and name in str(engine_contract([{'engine': name}])))
+    except OSError as e:
+        ok = False and e
+    finally:
+        _engines = real
+    return [] if ok else ['unwritten engine self-check failed']
+
+
+ROOM_LINE = re.compile(r'(docs/techniques/[\w.-]+\.md): (\d+) words > (\d+)')
+
+
+def room_left(line, main_words):
+    """A card over its budget: the line with the words origin/main's card holds and the room a branch has, so two open pull
+    requests that each fit alone are read as such. main_words(path) -> words of its body there, or None."""
+    m = ROOM_LINE.search(line)
+    had = main_words(m.group(1)) if m else None
+    if had is None:
+        return line
+    return '%s; origin/main holds %d, so this branch has room for %d more: merge it first, then shorten' % (line, had, max(0, int(m.group(3)) - had))
+
+
+def _main_words(path):
+    import techindex
+    r = subprocess.run(['git', 'show', 'origin/main:' + path], cwd=ROOT, capture_output=True, text=True, encoding='utf-8')
+    try:
+        return len(techindex._meta(r.stdout)[1].split()) if not r.returncode else None
+    except ValueError:
+        return None
+
+
+def engine_contract(records=None):
     """docs/ENGINE_CONTRACT.md REQUIRED names in every module of nexclash/engines.py (read, not imported)."""
     out = collections.defaultdict(list)
     defs = module_names()                                # once: it parses every module (was once per engine, 90 s)
+    planned = unwritten(records)
     for mod, det in _engines():
+        if mod in planned:
+            continue
         names = defs.get(mod, set())
         miss = [x for x in ((det,) if det else ()) + CONTRACT if x not in (names, defs.get('detectors', set()))[x == det]]
         if miss:
@@ -176,6 +227,8 @@ def auto_contract():
     (without it a lost sync is a warning and the run passes on the frames before it)."""
     out = collections.defaultdict(list)
     for mod in sorted({m for m, _ in _engines()}):
+        if not os.path.exists(os.path.join(ROOT, 'nexclash', mod + '.py')):
+            continue                                        # engine_contract says so where a record uses it
         src = open(os.path.join(ROOT, 'nexclash', mod + '.py'), encoding='utf-8').read()
         calls = _facts(os.path.join(ROOT, 'nexclash', mod + '.py'))['calls']     # top-level function -> its call names
         c = set(calls.get('auto', ()))
@@ -289,7 +342,7 @@ def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=bo
     if records is None:
         from nexclash import records as R
         records = R.all_records()
-    engines = sorted({m for m, _ in _engines()}) if engines is None else engines
+    engines = sorted({m for m, _ in _engines()} - unwritten(records)) if engines is None else engines
     defs = module_names() if defs is None else defs
     if legacy is None:
         d = json.load(open(os.path.join(ROOT, PAINT_LEGACY), encoding='utf-8'))
@@ -596,6 +649,83 @@ def colour_rule_selfcheck():
     return [] if ok else ['colour_rule_notes self-check failed: %r %r %r' % (f, w, st)]
 
 
+def own_contract(engines=None, records=None, is_new=None, source=None, begun=None):
+    """A new engine with figure parts has a verify that calls lookcheck.own() (lookcheck.asks). New: none of its records is marked,
+    verified or on main; an older one, or one under way before the rule (begun: docs/audit_open.json "own"), is a warning.
+    -> (fail lines, the names of older engines without it)"""
+    sys.path.insert(0, ROOT)
+    from nexclash import lookcheck, records as R
+    records = R.all_records() if records is None else records
+    is_new = is_new or newness()[0]
+
+    def read(mod):
+        with open(os.path.join(ROOT, 'nexclash', mod + '.py'), encoding='utf-8', errors='replace') as f:
+            return f.read()
+    if begun is None:
+        with open(os.path.join(ROOT, 'docs', 'audit_open.json'), encoding='utf-8') as f:
+            begun = json.load(f).get('own', [])
+    fail, old = [], []
+    for mod in sorted({m for m, _ in _engines()}) if engines is None else engines:
+        src = (source or read)(mod)
+        if not lookcheck.unasked(src):
+            continue
+        lines = [lookcheck.asks(r, mod, src, released=bool(is_new) and not is_new('docs/records/%s.json' % r['name']))
+                 for r in records if r.get('engine') == mod] or [lookcheck.asks({}, mod, src)]
+        if all(lines) and mod not in begun:
+            fail.append(lines[0])
+        else:
+            old.append(mod)
+    return fail, old
+
+
+def own_contract_selfcheck():
+    """-> failures: a new engine without own() fails; one that calls it, a marked one and one on main do not"""
+    parts = "RECOLOUR = {'roles': {}}"
+    recs = [dict(name=n, engine=n) for n in ('new', 'main', 'asked', 'begun')] + [dict(name='marked', engine='marked', mark='beta')]
+    f, old = own_contract(['new', 'main', 'marked', 'asked', 'begun'], recs, begun=['begun'], is_new=lambda rel: 'main' not in rel,
+                          source=lambda m: parts + ('; lookcheck.own(checks, seen)' if m == 'asked' else ''))
+    ok = len(f) == 1 and 'nexclash/new.py' in f[0] and old == ['main', 'marked', 'begun']
+    return [] if ok else ['own_contract self-check failed: %r %r' % (f, old)]
+
+
+def asm_contract(engines=None, records=None, is_new=None, source=None):
+    """A new engine's assembly meets hooklib.new_engine_problems (the safe interrupt-state read, no fixed speed, R through
+    interrupts, the sprite see-through index). New: as own_contract (none of its records marked, verified or on main);
+    an older one is a warning. -> (fail lines, the names of older engines with a finding)"""
+    sys.path.insert(0, ROOT)
+    from nexclash import hooklib, records as R
+    records = R.all_records() if records is None else records
+    is_new = is_new or newness()[0]
+
+    def read(mod, recs):
+        paths = {p for r in recs for k in ('data', 'shared_data') for p in r.get(k, []) if p.endswith(('.asm', '.inc'))}
+        paths |= {'asm/%s_hooks.asm' % mod}
+        for p in list(paths):
+            paths |= R.asm_includes(p)
+        paths = [p for p in paths if not p.startswith('asm/lib/')] + ['nexclash/%s.py' % mod]
+        return {p: open(os.path.join(ROOT, p), encoding='utf-8', errors='replace').read()
+                for p in paths if os.path.exists(os.path.join(ROOT, p))}
+    fail, old = [], []
+    for mod in sorted({m for m, _ in _engines()}) if engines is None else engines:
+        recs = [r for r in records if r.get('engine') == mod]
+        got = hooklib.new_engine_problems((source or read)(mod, recs))
+        if not got:
+            continue
+        done = all(r.get('mark') or r.get('verified') or (is_new and not is_new('docs/records/%s.json' % r['name']))
+                   for r in recs) if recs else bool(is_new) and not is_new('nexclash/%s.py' % mod)
+        old.append(mod) if done else fail.extend('%s: %s' % (mod, x) for x in got)
+    return fail, old
+
+
+def asm_contract_selfcheck():
+    """-> failures: a new engine with a fault fails; a marked one and one on main do not"""
+    recs = [dict(name=n, engine=n) for n in ('new', 'main')] + [dict(name='marked', engine='marked', mark='beta')]
+    f, old = asm_contract(['new', 'main', 'marked'], recs, is_new=lambda rel: 'main' not in rel,
+                          source=lambda m, r: {'asm/%s_hooks.asm' % m: ' nextreg 0x07,0\n'})
+    ok = len(f) == 1 and f[0].startswith('new: ') and old == ['main', 'marked']
+    return [] if ok else ['asm_contract self-check failed: %r %r' % (f, old)]
+
+
 def engine_one(engine):
     """The source-only engine contract lines of the upload for one engine (negative controls counted, auto(), on_desync):
     runner precheck."""
@@ -603,6 +733,8 @@ def engine_one(engine):
     out = [x for t, xs in fail.items() for x in ['%s: %s' % (t, y) for y in xs]]
     if os.path.exists(os.path.join(ROOT, 'nexclash', engine + '.py')):
         out += ['%s: %s' % (t, y) for t, xs in auto_contract().items() for y in xs if y in ('nexclash/%s.py' % engine, engine)]
+        out += own_contract([engine])[0]
+        out += asm_contract([engine])[0]
     return out
 
 
@@ -670,6 +802,10 @@ def main():
                     warn['path does not exist'].append('%s  %s' % (loc, p))
     for k, v in engine_contract().items():
         fail[k].extend(v)
+    if unwritten():
+        warn['registered sites table, its engine not written yet'].extend('nexclash/%s.py' % m for m in sorted(unwritten()))
+    if unwritten_selfcheck():
+        fail['engine contract: unwritten engine self-check'].extend(unwritten_selfcheck())
     cf, cw, cs = colour_rule_notes()
     key = 'notes read the figure colour from the screen (owner rule 2026-12-22, doccheck.colour_rule_notes)'
     fail[key].extend(cf + colour_rule_selfcheck())
@@ -696,6 +832,17 @@ def main():
         fail[k].extend(v)
     for k, v in pw.items():
         warn[k].extend(v)
+    of, old = own_contract()
+    if of + own_contract_selfcheck():
+        fail['engine contract: figures are compared with the original (nexclash/lookcheck.py own)'].extend(of + own_contract_selfcheck())
+    if old:
+        warn['engine contract: figures not yet compared with the original'].append('%d engines from before (python -m nexclash.lookcheck '
+                                                                                  'lists them)' % len(old))
+    af, old = asm_contract()
+    if af + asm_contract_selfcheck():
+        fail['engine contract: new assembly (nexclash/hooklib.py new_engine_problems)'].extend(af + asm_contract_selfcheck())
+    if old:
+        warn['engine contract: older assembly the new-engine rules would not pass'].append('%d engines from before' % len(old))
     from nexclash import jnext as _jnext       # play profiles kept here name the bytes the input must change
     for f in sorted(glob.glob('docs/profiles/*.json')):
         try:
@@ -727,7 +874,9 @@ def main():
         fail['generated views out of date: run `python -m nexclash.records views`'].extend(v.replace(os.sep, '/') for v in views)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import techindex                      # technique cards, predicates, recipes (docs/techniques/STANDARD.md)
-    fail['technique cards / recipes (python tools/techindex.py)'].extend(techindex.check())
+    fail['technique cards / recipes (python tools/techindex.py)'].extend(room_left(x, _main_words) for x in techindex.check())
+    if room_left('docs/techniques/a.md: 610 words > 600 (size budget)', lambda p: 580).count('room for 20 more') != 1:
+        fail['technique cards / recipes (python tools/techindex.py)'].append('tools/doccheck.py room_left self-check failed')
     if not fail['technique cards / recipes (python tools/techindex.py)']:
         del fail['technique cards / recipes (python tools/techindex.py)']
     import knowledge                      # records' predicate values, docs/risks.json, the export (tools/knowledge.py)
@@ -746,6 +895,13 @@ def main():
         if lf_size(f) - lesson_bytes(f) > cap:
             fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes, lesson sections apart' % (
                 f.replace(os.sep, '/'), lf_size(f) - lesson_bytes(f), cap))
+    from stage_close import stale_stage                  # a released game's `Stage:` line (with its own planted cases)
+    for f in glob.glob('games/*.md'):
+        rec = os.path.join('docs', 'records', os.path.basename(f)[:-3] + '.json')
+        words = stale_stage(open(f, encoding='utf-8').read())
+        if words and os.path.exists(rec) and (lambda r: r.get('mark') or r.get('verified'))(json.load(open(rec, encoding='utf-8'))):
+            warn['released game whose `Stage:` line still speaks of a failed or open check (tools/stage_close.py)'].append(
+                '%s  "%s"' % (f.replace(os.sep, '/'), words))
     for title, d in (('WARN', warn), ('FAIL', fail)):
         for k, v in d.items():
             print('%s %s (%d)' % (title, k, len(v)))

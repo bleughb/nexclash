@@ -403,7 +403,8 @@ def _rom_paths(out, rep):
     import glob
     from nexclash import nextboot
     rzxs, quick = _AUTO.get('rzx'), _AUTO.get('quick')
-    nexes = sorted(glob.glob(os.path.join(out, '*.nex')))
+    # this run's builds only: another game's files left in the -o folder are not this build's to judge
+    nexes = sorted(f for f in glob.glob(os.path.join(out, '*.nex')) if os.path.getmtime(f) >= _AUTO.get('started', 0))
     waived = next((c for c in _CHECKS if c['check'] == 'rom_paths'), None)      # the record pin
     if waived and not (rzxs and nexes):
         return
