@@ -19,6 +19,13 @@ BUFHI   EQU 0x20                ; not-address: the composer's buffer base byte w
 MAXP    EQU 12                  ; not-address: parts a view holds
 MAXF    EQU 12                  ; not-address: front pictures a view holds
 NSPR    EQU 128
+VARX    EQU 0xE220              ; not-address: the part's column, two bytes added (a variable in the buffer's unshown lines)
+VARPIC  EQU 0xE120              ; not-address: the part's picture number and man (the same)
+VARREC  EQU 0xDFC0              ; not-address: the two views' records, 32 bytes each
+CROWN5  EQU 0xD62A              ; not-address: the two bytes of head 1 the game ORs its crown dot into
+CROWN12 EQU 0xD638              ; not-address: the second of them
+BUFTOP  EQU 0xE040              ; not-address: the first buffer line that goes to the screen
+BUFMID  EQU 0xE800              ; not-address: the buffer's second third
 ; R: what each place adds to R's value at save so that R is the original's where it goes on (measured by the verify)
 K_COMP  EQU 81
 K_REAL  EQU 84
@@ -60,13 +67,13 @@ POFF2   EQU ST+0x480            ; not-address: copy of the held item places 0xDA
 PCODE   EQU ST+0x600            ; not-address: the page's code
 PTAB    EQU ST+0xC00            ; not-address: 128 words: each picture's record (0 none)
 
-        ORG 0x386E
+        ORG 0x3902              ; not-address: behind 0x3901, which the game reads (0xFFC2) and must find as FF
 ; ---- the composer 0x9D48: LD HL,($E220) -> JP e_comp ------------------------------------------------------------
 e_comp: call save
-        ld a,($D62A)            ; the crown dots the game ORs into head 1 (slot 6: read before the state page)
+        ld a,(CROWN5)            ; the crown dots the game ORs into head 1 (slot 6: read before the state page)
         and 4
         ld c,a
-        ld a,($D638)
+        ld a,(CROWN12)
         and 4
         add a,a
         or c
@@ -89,7 +96,7 @@ e_comp: call save
         dec hl
         ld (hl),e
         ld a,BUFHI
-        ld (SITE_LOCAL_BUF_BASE),a
+        ld (SITE_LOCAL_BUF_BASE+1),a
         call unmap
         ld a,K_COMP
         call rest
@@ -99,7 +106,7 @@ cm_real:
         ld a,K_REAL
         call rest
 call_comp:
-        ld hl,(SITE_LOCAL_VAR_X)
+        ld hl,(VARX)
         jp SITE_LOCAL_COMPOSER_BODY
 ; ---- the front picture: CALL $777A -> CALL e_front ---------------------------------------------------------------
 e_front:
@@ -131,10 +138,10 @@ neg_view:
         ret
 ; ---- the copy of the composed views to the screen 0x9862: LD HL,$E040 -> JP e_copy ---------------------------------
 e_copy: call save
-        ld a,($DFC1)
+        ld a,(VARREC+1)
         and 0x7F
         ld b,a
-        ld a,($DFE1)
+        ld a,(VARREC+33)
         and 0x7F
         ld c,a
         call map
@@ -152,7 +159,7 @@ e_copy: call save
         call unmap
         ld a,K_COPY
         call rest
-        ld hl,$E040             ; the displaced instruction
+        ld hl,BUFTOP             ; the displaced instruction
         jp SITE_LOCAL_COPY_BODY
 e_after:
         call save
@@ -217,7 +224,7 @@ e_clear:
         call unmap
         ld a,K_CLEAR
         call rest
-        ld hl,$5800             ; the displaced instruction
+        ld hl,HW_ATTR            ; the displaced instruction
         ret
 
 save:   ex (sp),hl
@@ -303,13 +310,13 @@ death:  call map
         ld a,b
         or a
         jp z,dt_out
-        ld hl,(SITE_LOCAL_VAR_X)
+        ld hl,(VARX)
         push hl
-        ld hl,($E120)
+        ld hl,(VARPIC)
         push hl
-        ld a,(SITE_LOCAL_ITEM_KIND)
+        ld a,(SITE_LOCAL_ITEM_KIND+1)
         ld h,a
-        ld a,(SITE_LOCAL_ITEM_PLACE)
+        ld a,(SITE_LOCAL_ITEM_PLACE+1)
         ld l,a
         push hl
         ld c,0                  ; C = the part
@@ -326,16 +333,16 @@ dt_p:   push bc
         ld b,(hl)               ; man
         inc hl
         ld a,(hl)
-        ld (SITE_LOCAL_ITEM_KIND),a
+        ld (SITE_LOCAL_ITEM_KIND+1),a
         inc hl
         ld a,(hl)
-        ld (SITE_LOCAL_ITEM_PLACE),a
+        ld (SITE_LOCAL_ITEM_PLACE+1),a
         call unmap
         ld a,e
-        ld (SITE_LOCAL_VAR_X),a
+        ld (VARX),a
         xor a
-        ld (SITE_LOCAL_VAR_X+1),a
-        ld ($E120),bc
+        ld (VARX+1),a
+        ld (VARPIC),bc
 neg_death:
         call call_comp
         pop bc
@@ -343,13 +350,13 @@ neg_death:
         djnz dt_p
         pop hl
         ld a,h
-        ld (SITE_LOCAL_ITEM_KIND),a
+        ld (SITE_LOCAL_ITEM_KIND+1),a
         ld a,l
-        ld (SITE_LOCAL_ITEM_PLACE),a
+        ld (SITE_LOCAL_ITEM_PLACE+1),a
         pop hl
-        ld ($E120),hl
+        ld (VARPIC),hl
         pop hl
-        ld (SITE_LOCAL_VAR_X),hl
+        ld (VARX),hl
         ld c,0                  ; the front pictures of the view again, over the men
 dt_f:   push bc
         call map
@@ -399,10 +406,10 @@ copy_view:
         add a,a
         add a,a
         ld c,a                  ; the column it starts at
-        ld hl,$E040
+        ld hl,BUFTOP
         ld b,6
         call cv_th
-        ld hl,$E800
+        ld hl,BUFMID
         ld b,5
 cv_th:  push bc
         push hl
@@ -436,7 +443,7 @@ rom_end:
 ; ---- the trampoline in the game's free bytes: slot 1 is the spare page only between its two halves -------------------
         ORG SITE_SCRATCH_AREA
 tr_in:  nextreg 0x51,SCRPG
-        ld hl,(SITE_LOCAL_VAR_X)        ; the displaced instruction
+        ld hl,(VARX)        ; the displaced instruction
         jp SITE_LOCAL_COMPOSER_BODY
 tr_out: nextreg 0x51,0xFF
         push af
@@ -450,7 +457,7 @@ tr_out: nextreg 0x51,0xFF
 neg_rout:
         ld r,a
         ld a,0xE0
-        ld (SITE_LOCAL_BUF_BASE),a
+        ld (SITE_LOCAL_BUF_BASE+1),a
         pop bc
         pop af
 tr_ret: jp 0
@@ -515,7 +522,7 @@ empty_all:
         ld (LISTS+257),a
         ret
 ; record: the part the composer is about to make. C = crown dots; the game's registers are on the stack above our return
-record: ld a,($E120)
+record: ld a,(VARPIC)
         and 0x7F
         cp 8
         ret z                   ; no such picture
@@ -539,22 +546,22 @@ neg_59: ret nc                  ; 59 and up draw nothing
         ld a,(hl)
         ld (de),a
         inc de
-        ld hl,(SITE_LOCAL_VAR_X)
+        ld hl,(VARX)
         ld a,l
         add a,h
         ld (de),a
         inc de
-        ld hl,($E120)
+        ld hl,(VARPIC)
         ld a,l
         ld (de),a
         inc de
         ld a,h
         ld (de),a
         inc de
-        ld a,(SITE_LOCAL_ITEM_KIND)
+        ld a,(SITE_LOCAL_ITEM_KIND+1)
         ld (de),a
         inc de
-        ld a,(SITE_LOCAL_ITEM_PLACE)
+        ld a,(SITE_LOCAL_ITEM_PLACE+1)
         ld (de),a
         inc de
         ld a,c
@@ -593,21 +600,47 @@ front:  ld a,(V_CUR)
         ld a,(hl)
         ld (de),a
         ret
-; rooms: B, C = the two views' rooms: a changed room takes every sprite off before the copy
+; rooms: B, C = the two views' rooms: a view whose room changed loses its sprites before the copy; the other's stay
 rooms:  ld a,(V_ROOM)
         cp b
-        jr nz,ro_new
-        ld a,(V_ROOM+1)
+        jr z,ro_one
+        ld a,b
+        ld (V_ROOM),a
+        ld d,0
+        ld a,(V_MID)
+        ld e,a
+        push bc
+        call blank
+        pop bc
+ro_one: ld a,(V_ROOM+1)
         cp c
         ret z
-ro_new: ld a,b
-        ld (V_ROOM),a
         ld a,c
         ld (V_ROOM+1),a
-        xor a
-        ld (V_SPR),a
+        ld a,(V_MID)
+        ld d,a
+        ld a,(V_SHOWN)
+        ld e,a
+; blank: the sprites D up to E off the screen (the count on show stays: the next draw writes or hides them)
+blank:  ld a,e
 neg_room:
-        jp hide
+        sub d
+        ret z
+        ret c
+        ld e,a
+        ld a,d
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld c,0x57
+        xor a
+bk_l:
+        out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        dec e
+        jr nz,bk_l
+        ret
 ; cleared: the screen is cleared: the two views' lists empty, no sprite on show
 cleared:
         xor a
@@ -639,6 +672,8 @@ show_play:
         call clip
         xor a
         call view
+        ld a,(V_SPR)
+        ld (V_MID),a            ; where the second view's sprites begin
         ld a,1
         call view
         jp hide
@@ -706,7 +741,7 @@ vw_f:   call lbase
         add a,a
         ld l,a
         ld h,0
-        ld de,$5800+5*32
+        ld de,HW_ATTR+5*32
         add hl,de
         ld a,(hl)
         and 7
@@ -957,7 +992,7 @@ em_x:   push hl
         push hl
         call upload
         ld a,c
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         pop hl
         ld c,0x57
@@ -1025,7 +1060,7 @@ neg_up: ld (hl),e
         rrca
         and 0x80
         or h
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,e                  ; page = first + pattern / 64
         rlca
@@ -1065,7 +1100,7 @@ hide:   ld a,(V_SPR)
         ret c
         ld d,a
         ld a,e
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld c,0x57
         xor a
@@ -1082,6 +1117,7 @@ page_end:
         SAVEBIN "tf_page.bin",PCODE,page_end-PCODE
 
 V_EMY   EQU ST+24               ; not-address: the sprite line of the tile in hand
+V_MID   EQU ST+25               ; not-address: the first sprite of the second view
 
 ; ---- the loader stub's part: palettes, sprites on, every sprite hidden --------------------------------------------------
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory

@@ -3,7 +3,7 @@
 Techniques: `patch.pixel-ownership`, `patch.restore-speed`, `patch.preserve-r`, `patch.tail-restore`
 
 ## Next session
-Stage: B1. Built and checked over windows of the recording; early pictures looked at in JNext. Next: the whole-recording verify,
+Stage: B1. Built and checked over windows of the recording; early pictures looked at in an emulator. Next: the whole-recording verify,
 OverSpec, a test on a board. Engine nexclash/throne_of_fire.py, asm/throne_of_fire_hooks.asm, docs/sites/throne_of_fire.json.
 
 ## Snapshot and start (0b)
@@ -43,8 +43,8 @@ Moving figures: yes (two room views in the upper half, each with the player and 
   attribute) with their black halo.
 - The prince list is filled by the build: the start snapshot is past 0x602A and holds the three princes in its buffer.
 - Picture numbers 8 and 59 and up make no sprites (the game sets no 8; 59 and up draw nothing).
-- Player colour: game ink per side, bright 1: table 0x68ED (read at 0x6825 by (IX+9)>>5, the record's side bits): others
-  green 4, Karag magenta 3, Alorn red 2, Cordrin yellow 6. Bright, as decided for this build; black lines stay black.
+- Player colour: game ink 4, bright 1: the side table 0x68ED (read at 0x6825 by (IX+9)>>5): others green 4, Karag magenta 3,
+  Alorn red 2, Cordrin yellow 6: a prince in play has his own side's ink. Bright, as decided for this build; black lines stay black.
 - Figure colours: others bright green, Karag bright magenta, Alorn bright red, Cordrin bright yellow; weapons in hand bright
   white. Body, line and outline are palette entries of their own, twelve more of each palette are free for painting.
 - Figure outline: shape: black, 1 pixel up, down, left and right, where a lit dot has nothing of the picture beside it (the
@@ -61,7 +61,7 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - Default 3: met: the game's own order, later parts in front, front pictures above
 - Default 4: met: one fixed colour a side, taken from the record that is drawn, never from the screen's cells
 - Default 5: met: a person shows from the screen copy that showed him in the original, and no longer
-- Blitter evaluation: not used: at most 43 sprites of 16 x 16 and 19 new patterns a pass (design count), patterns by OUTINB
+- Blitter evaluation: not used: at most 41 sprites of 16 x 16 on show in the windows (43 by the design count), patterns by OUTINB
 - Edges: no part is placed past its view (the recording); sprites are clipped to lines 16-103 in play
 - Hide: screen clear, changed room, a view's new turn, death, ending
 - New feature: Each prince's men in his own colour
@@ -71,10 +71,20 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - Pace start: 20-30:1; 700-724:X; 760-784:X; 820-844:X; 880-904:X; 940-964:X; 1000-1024:X; 1060-1084:A; 1120-1144:A; 1180-1204:A; 1240-1264:A; 1300-1324:C; 1500-1525:C; 1700-1725:C; 1900-1925:C; 2100-2125:C
 - Pace keys: Z
 - Pace pass: 0x9862
-- Pace: emulator, frames of the passes at 0x9862 under the same keys: a pass of the game is 8 frames; the first 40 passes
-  took 320 frames in both builds, the first 80 ran at 0.998 of the original's speed; over 200 passes 0.989, where the two
-  games had gone different ways. The hooks add about 13,000 T to a pass, which shows when a pass does not fit 8 frames.
-- Speed revisit: 2026-12-29, pace 0.989 to 1.000 (emulator) passes the 0.96 minimum
+- Pace: emulator, frames of the passes at 0x9862 under the same keys: a pass is 8 frames; passes 0-40 (one person a view)
+  320 frames in both builds (1.000), 40-80 320 against 321 (0.997), 80-200 the two games go different ways: 0.969, 0.994 and
+  0.963 by forty passes. The hooks add about 13,000 T a pass, which shows when a pass does not fit 8 frames.
+- Speed revisit: 2026-12-29, pace 0.963 to 1.000 (emulator) passes the 0.96 minimum, below 1.00 in busy passes: give back the
+  hooks' time (the composer of one part a pass at 7 MHz)
+
+## Checked (2026-12-29)
+- Replay windows 0-4800, 7000-7600, 11000-11600, 15300-17081: at every hook the original and the build from the same state;
+  at every screen copy the sprites over the build's screen against the original's screen, dot for dot; two deaths (the view
+  is the original's after them) and the ending.
+- The game's composer beside the ready-made pictures: every body both ways, every man byte, held items both ways, item places
+  0-124; 14 planted faults, each caught.
+- Not proven: the whole recording, frames outside the windows, rooms and front pictures never entered, OverSpec, a board.
+  Item places 125-127 and picture 8 lie outside the game's tables and are not claimed.
 
 ## Registers
 Every hook's return is compared with the original's in all registers (R included). The composer's buffer is another page, so
@@ -88,12 +98,12 @@ where it returns, some registers hold that page's address or bytes. Each is over
 At the death the composer also leaves its own stored SP (0x9F9D), which 0x9D4F writes before 0x9F9C reads it.
 
 ## Lessons
-- [local: the listed file was not the recorded dump] failed: the listed file was the plain Melbourne House .z80; the recording runs 6154 code bytes that differ from it and only 33 from the [a] dump, so the first A0 run dropped the recording (one survey lost, no counted attempt).
-- [local: comparing the recording start state with every snapshot dump of the game before A0 names the right dump] worked: byte count over the executed ranges picked the [a] dump.
+- [local: at A0; cost 1 run; the listed file was not the recorded dump] failed: the listed file was the plain Melbourne House .z80; the recording runs 6154 code bytes that differ from it and only 33 from the [a] dump, so the first A0 run dropped the recording (one survey lost, no counted attempt).
+- [local: at A0; cost not measured; comparing the recording start state with every dump before A0 names the right one] worked: byte count over the executed ranges picked the [a] dump.
 
-- [local: a composer that draws into a buffer, when its registers and time must be the original's; memory map] worked: run it and send only its stores to a spare page, by the base byte of its address routine; no timing table, no second decoder for registers.
-- [local: a start snapshot taken after a list is composed] failed: the prince screen showed the persons of the snapshot's buffer without sprites until the build filled that list.
-- [local: emulator key scripts that start before frame 450] failed: a script without the 500 frames of the emulator's own start never reached play and counted no pass.
+- [local: at B1 hooks; cost not measured; a buffer composer whose registers and time must be the original's] worked: run it and send only its stores to a spare page, by the base byte of its address routine; no timing table, no second decoder for registers.
+- [local: at B1 pictures; cost 1 run; a start snapshot taken after a list is composed] failed: the prince screen showed the persons of the snapshot's buffer without sprites until the build filled that list.
+- [local: at the pace run; cost 3 runs; emulator key scripts that start before frame 450] failed: a script without the 500 frames of the emulator's own start never reached play and counted no pass.
 
 ## Friction
 - reuse: [none: nothing new at survey]

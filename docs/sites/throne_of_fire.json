@@ -5,10 +5,10 @@
  "register": true,
  "sites": [
   {
-   "name": "composer.entry",
+   "name": "local.composer.entry",
    "addr": "0x9D48",
-   "bytes": "2a20e2",
-   "mask": "ffffff",
+   "bytes": "2a20e27c",
+   "mask": "ffffffff",
    "note": "the person composer: D = cell row, E220+E221 = column, E120 = picture and mirror, E121 = man. Patched: LD HL,($E220) -> JP e_comp"
   },
   {
@@ -19,10 +19,10 @@
    "note": "the composer behind its first instruction. Not patched"
   },
   {
-   "name": "front.call",
+   "name": "local.front.call",
    "addr": "0x7AA9",
-   "bytes": "cd7a77",
-   "mask": "ffffff",
+   "bytes": "cd7a77eb",
+   "mask": "ffffffff",
    "note": "CALL $777A of the front picture routine: IX = picture, DE = cell place. Patched: CALL e_front"
   },
   {
@@ -40,42 +40,42 @@
    "note": "EX DE,HL and the eight-line loop of a front picture (IX picture, DE address, B 8; POP DE; RET). Not patched"
   },
   {
-   "name": "view.entry",
+   "name": "local.view.entry",
    "addr": "0x7255",
-   "bytes": "fd7e00",
-   "mask": "ffffff",
+   "bytes": "fd7e0032",
+   "mask": "ffffffff",
    "note": "a view's turn, IY = its record. Patched: LD A,(IY+0) -> CALL e_view"
   },
   {
-   "name": "copy.entry",
+   "name": "local.copy.entry",
    "addr": "0x9862",
-   "bytes": "2140e0",
-   "mask": "ffffff",
+   "bytes": "2140e011",
+   "mask": "ffffffff",
    "note": "both views from the buffer to the screen. Patched: LD HL,$E040 -> JP e_copy"
   },
   {
    "name": "local.copy.body",
    "addr": "0x9865",
-   "bytes": "114040",
-   "mask": "ffffff",
+   "bytes": "114040cd",
+   "mask": "ffffffff",
    "note": "the copy behind its first instruction. Not patched"
   },
   {
-   "name": "death.entry",
+   "name": "local.death.entry",
    "addr": "0x7B39",
-   "bytes": "dd7e04",
-   "mask": "ffffff",
+   "bytes": "dd7e04fe",
+   "mask": "ffffffff",
    "note": "a man dies: the view is dissolved on the screen. Patched: LD A,(IX+4) -> JP e_death"
   },
   {
    "name": "local.death.body",
    "addr": "0x7B3C",
-   "bytes": "fe06c8",
-   "mask": "ffffff",
+   "bytes": "fe06c8dd",
+   "mask": "ffffffff",
    "note": "CP 6 / RET Z. Not patched"
   },
   {
-   "name": "end.entry",
+   "name": "local.end.entry",
    "addr": "0x71AE",
    "bytes": "dde5dd4e05",
    "mask": "ffffffffff",
@@ -84,72 +84,66 @@
   {
    "name": "local.end.body",
    "addr": "0x71B3",
-   "bytes": "3e12",
-   "mask": "ffff",
+   "bytes": "3e1232c5",
+   "mask": "ffffffff",
    "note": "the ending behind its first instructions. Not patched"
   },
   {
-   "name": "prince.begin",
+   "name": "local.prince.begin",
    "addr": "0x602A",
-   "bytes": "cd039b",
-   "mask": "ffffff",
+   "bytes": "cd039b21",
+   "mask": "ffffffff",
    "note": "CALL $9B03 before the three princes are composed. Patched: CALL e_prince"
   },
   {
    "name": "local.prince.body",
    "addr": "0x9B03",
-   "bytes": "c31f9b",
-   "mask": "ffffff",
+   "bytes": "c31f9bc3",
+   "mask": "ffffffff",
    "note": "the routine that call runs. Not patched"
   },
   {
-   "name": "prince.shown",
+   "name": "local.prince.shown",
    "addr": "0x671A",
-   "bytes": "210009",
-   "mask": "ffffff",
+   "bytes": "210009cd",
+   "mask": "ffffffff",
    "note": "LD HL,$0900 after the prince screen is copied. Patched: CALL e_show"
   },
   {
-   "name": "screen.cleared",
+   "name": "local.screen.cleared",
    "addr": "0x60A0",
-   "bytes": "210058",
-   "mask": "ffffff",
+   "bytes": "21005811",
+   "mask": "ffffffff",
    "note": "LD HL,$5800 of the screen clear. Patched: CALL e_clear"
   },
   {
    "name": "local.buf.base",
-   "addr": "0x9E2C",
-   "bytes": "e0",
-   "mask": "ff",
-   "note": "the operand of ADD A,$E0 in the composer's address routine: the buffer's base byte"
-  },
-  {
-   "name": "local.var.x",
-   "addr": "0xE220",
-   "bytes": "1004",
-   "mask": "0000",
-   "note": "the column of the part (two bytes added)"
+   "addr": "0x9E2B",
+   "bytes": "c6e057c9",
+   "mask": "ffffffff",
+   "note": "ADD A,$E0 of the composer's address routine: its operand is the buffer's base byte"
   },
   {
    "name": "local.item.kind",
-   "addr": "0xA170",
-   "bytes": "15",
-   "mask": "00",
-   "note": "operand: the held item of the part"
+   "addr": "0xA16F",
+   "bytes": "3e15878726da",
+   "mask": "ff00ffffffff",
+   "note": "LD A,n / ADD A,A / ADD A,A / LD H,$DA: n is the held item"
   },
   {
    "name": "local.item.place",
-   "addr": "0xA074",
-   "bytes": "eb",
-   "mask": "00",
-   "note": "operand: the held item's place number"
+   "addr": "0xA073",
+   "bytes": "3eeb21bfda",
+   "mask": "ff00ffffff",
+   "note": "LD A,n / LD HL,$DABF: n is the held item's place number"
   },
   {
    "name": "scratch.area",
    "addr": "0x6C57",
-   "bytes": "0000000000000000",
-   "mask": "ffffffffffffffff",
-   "note": "free bytes (zero, never used by the game): the trampoline round the composer and the copy"
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "free bytes (zero, never used by the game): the trampoline round the composer and the copy",
+   "kind": "data"
   }
  ]
 }

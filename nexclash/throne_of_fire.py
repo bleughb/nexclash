@@ -12,14 +12,16 @@ kept here). After a screen copy the sprite layer over the build's screen must sh
 """
 import collections
 import hashlib
+import importlib
 import os
 
 from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
 
 GAME = 'throne_of_fire'
 T = sitetable.load(GAME)
-S = T.site
-ROM_ORG = 0x386E                # not-address: the alt ROM image's free span starts here
+full = lambda n: n if n.startswith(('local.', 'scratch.')) else 'local.' + n     # the sites table's name of a place
+S = lambda n: T.site(full(n))
+ROM_ORG = 0x3902                # not-address: in the alt ROM's free span, behind 0x3901, which the game reads
 ALT_PAGE, SPAGE, SCRPG, ART_PAGE = 24, 25, 26, 32      # not-address: Next pages (the asm's)
 SLOT = 0x2000                   # not-address: one MMU slot
 NR_SLOT1, NR_SLOT3, NR_SLOT6 = hwaddr.NR_MMU0 + 1, hwaddr.NR_MMU0 + 3, hwaddr.NR_MMU0 + 6     # not-address: MMU registers
@@ -32,35 +34,38 @@ CMP = hooklib.CMP_R
 DEAD_STACK = 96                 # not-address: stack bytes below SP the hooks and the composer may use
 BUF, BUF_END = 0xE000, 0xF000   # not-address: the game's room buffer
 AREA = S('scratch.area')
+VARX, VARPIC, VARREC = 0xE220, 0xE120, 0xDFC0     # not-address: the composer's column, its number and man, the views' records
 # name: (hook symbol, jump opcode, extra bytes, stop: None = the caller's return, else a site)
 PATCHES = {'composer.entry': ('e_comp', 0xC3, b'', None), 'front.call': ('e_front', 0xCD, b'', 'local.front.loop'),
            'view.entry': ('e_view', 0xCD, b'', 'view+3'), 'copy.entry': ('e_copy', 0xC3, b'', None),
            'death.entry': ('e_death', 0xC3, b'', 'local.death.body'), 'end.entry': ('e_end', 0xC3, b'\0\0', 'local.end.body'),
-           'prince.begin': ('e_prince', 0xCD, b'', 'prince+3'), 'prince.shown': ('e_show', 0xCD, b'', 'show+3'),
-           'screen.cleared': ('e_clear', 0xCD, b'', 'clear+3')}
+           'prince.begin': ('e_prince', 0xCD, b'', 'prince+3'), 'local.prince.shown': ('e_show', 0xCD, b'', 'show+3'),
+           'local.screen.cleared': ('e_clear', 0xCD, b'', 'clear+3')}
 SITE = {S(n): n for n in PATCHES}
 # registers the composer leaves otherwise in the build (its buffer is the spare page), per return: name -> instruction that
 # overwrites them is in games/throne_of_fire.md (Registers)
 RNAMES = ('A', 'F', 'B', 'C', 'D', 'E', 'H', 'L', 'IXh', 'IXl', 'IYh', 'IYl', 'SP', '-', 'I', 'R', "A'", "F'", "B'", "C'",
           "D'", "E'", "H'", "L'")
-COMPOSER_DEAD = {0x9D05: ('H', 'E'), 0x9D27: ('H', 'E', "H'"), 0x7242: ('H', 'E'), 0x724E: ('H', 'E'), 0x6036: ('H',), 0x603F: ('H',), 0x6048: ('H',)}     # not-address: returns
+COMPOSER_DEAD = {0x9D05: ('H', 'E'), 0x9D27: ('H', 'E', "H'"), 0x7242: ('H', 'E'), 0x724E: ('H', 'E'), 0x6036: ('H',), 0x603F: ('H',), 0x6048: ('H',)}     # not-address: the composer's return places, from the notes
 SPECTRUM = {'green': 0x1C, 'green normal': 0x14, 'magenta': 0xE3, 'red': 0xE0, 'yellow': 0xFC, 'white': 0xFF, 'black': 0x00}
 INKS = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6)       # not-address: RRRGGGBB, BRIGHT off
 FILL, LINE, OUTLINE = 1, 2, 3   # not-address: palette entries of a picture's parts
 PAL_WEAPON, PAL_FRONT = 4, 8
 SIDES = ('others', 'karag', 'alorn', 'cordrin')
-SETS = ((0xD700, 8, 6, 4, 6, 0xA340, 0xFBA0, 0), (0xD806, 4, 8, 5, 6, 0xA340, 0xFBA0, 9), (0xCF48, 30, 4, 5, 3, 0xA6E8, 0xABD8, 13),
-        (0xD880, 8, 6, 4, 6, 0xF000, 0xF2D0, 43), (0xD976, 8, 5, 3, 6, 0xF618, 0xF8A0, 51))
+SETS = ((0xD700, 8, 6, 4, 6, 0xA340, 0xFBA0, 0), (0xD806, 4, 8, 5, 6, 0xA340, 0xFBA0, 9), (0xCF48, 30, 4, 5, 3, 0xA6E8, 0xABD8, 13),      # not-address: the picture sets
+        (0xD880, 8, 6, 4, 6, 0xF000, 0xF2D0, 43), (0xD976, 8, 5, 3, 6, 0xF618, 0xF8A0, 51))      # not-address: the picture sets
 #        stream, pictures, control bytes each, cells wide, cells high, tiles, masks, first picture number
 HEAD_PIC, ITEM_PIC, FRONT_PIC = 64, 80, 112      # not-address: picture numbers in the hooks' table
 HEADS, ITEMS, FRONTS = 0xD600, 0xDA5B, 0xC008    # not-address: the game's picture data
+ITEM_BIAS = 0xC0C0              # not-address: the game adds this to each tile word (0xA18A)
 TILES_ITEM = 0xE800             # not-address: the item tiles (in the buffer's lines that are never shown)
 NFRONT = 14
 PRINCES = ((2, 7, 0x20), (13, 3, 0x40), (25, 2, 0x60))  # column, picture, man: the arguments at 0x602D-0x6045
 ROWS = tuple((y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 for y in range(192))
 COLOURS = 'docs/profiles/throne_of_fire_colours.json'
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=tuple(range(ART_PAGE // 2, ART_PAGE // 2 + 3)), body=FILL, inside=LINE, outline=OUTLINE),
+            'roles': dict(banks=tuple(range(ART_PAGE // 2, ART_PAGE // 2 + 4)), body=FILL, inside=LINE, outline=OUTLINE,
+                          bare={'front': 'a picture of the room drawn over the men, never outlined'}),
             'note': 'key = KIND:number:line,byte of the picture\'s box; eight values 1-15, 0 = the default; 1 = the person\'s '
                     'colour, 2 = the black lines, 3 = the black outline'}
 COLOUR_NOTE = ('Karag\'s men bright magenta, Alorn\'s bright red, Cordrin\'s bright yellow, all others bright green (the game\'s '
@@ -72,7 +77,7 @@ def load_profile():
     return enginekit.load_profile(GAME)
 
 
-def is_throne(snap):
+def is_throne_of_fire(snap):
     if getattr(snap, 'machine', None) is None and hasattr(snap, 'banks'):
         if getattr(snap, 'is128', False):
             return False
@@ -136,7 +141,7 @@ def item_picture(get, j):
     pic = {}
     for half in range(2):
         a = ITEMS + 4 * j + 2 * half
-        w = (get(a) | get(a + 1) << 8) + 0xC0C0 & 0xFFFF
+        w = (get(a) | get(a + 1) << 8) + ITEM_BIAS & 0xFFFF
         for k in range(8):
             q = get(TILES_ITEM + (w & 255) + 256 * k) << 8 | get(TILES_ITEM + (w >> 8) + 256 * k)
             for x in range(16):
@@ -207,7 +212,7 @@ class Art:
     """The ready-made patterns and, per picture, the tiles to put up: (width in dots, [(dx, dy, pattern)])."""
 
     def __init__(self, get, outline=True, cmap=None):
-        self.pats, self.index, self.recs, self.at, self.pics = [], {}, {}, {}, {}
+        self.pats, self.recs, self.at, self.pics = [], {}, {}, {}
         by, used = collections.defaultdict(list), set()
         for k, e in (cmap or {}).items():
             k = map_key(k) if isinstance(k, str) else k
@@ -217,7 +222,9 @@ class Art:
             self.pics[num] = (kind, width, full)
             if not full:
                 continue
-            x0, y0 = min(x for x, _ in full), min(y for _, y in full)
+            # the box holds the picture and one dot more on every side, so an outline has its place beside every dot
+            x0, y0 = min(x for x, _ in full) - 1, min(y for _, y in full) - 1
+            near = {(x + i, y + j) for x, y in full for i, j in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))}
             paint = {}
             for key, v in by.get((kind, name), ()):
                 spots = [((x0 + 8 * key[3] + i, y0 + key[2]), n) for i, n in enumerate(v) if n]
@@ -225,23 +232,18 @@ class Art:
                     used.add(key)
                 paint.update((q, n) for q, n in spots if q in full)
             val = lambda x, y: (0 if full.get((x, y)) == OUTLINE and not outline else paint.get((x, y), full.get((x, y), 0)))
-            tiles, ids = [], []
-            x1, y1 = max(x for x, _ in full), max(y for _, y in full)
+            tiles = []
+            x1, y1 = max(x for x, _ in full) + 1, max(y for _, y in full) + 1
             for ty in range(y0, y1 + 1, 16):
                 for tx in range(x0, x1 + 1, 16):
-                    if not any((tx + i, ty + j) in full for j in range(16) for i in range(16)):
+                    if not any((tx + i, ty + j) in near for j in range(16) for i in range(16)):
                         continue
                     b = bytes(val(tx + 2 * c, ty + r) << 4 | val(tx + 2 * c + 1, ty + r) for r in range(16) for c in range(8))
-                    # the pattern's place depends on the picture alone (not on the colours), so a repaint keeps every place
-                    key = bytes(full.get((tx + i, ty + j), 0) for j in range(16) for i in range(16))
-                    n = self.index.get(key) if not by else None
-                    if n is None:
-                        n = self.index[key] = len(self.pats)
-                        self.pats.append(b)
+                    n = len(self.pats)                  # every picture its own patterns: a repaint touches one picture
+                    self.pats.append(b)
                     tiles.append((tx, ty, n))
-                    ids.append(n)
             self.recs[num] = (width, tiles)
-            self.at['%s:%s' % (kind, name)] = (max(1, (x1 - x0) // 16 + 1), ids)
+            self.at['%s:%s' % (kind, name)] = ('at', [(tx - x0, ty - y0, n) for tx, ty, n in tiles])
         left = {k for ks in by.values() for k, _v in ks} - used
         if left:
             raise ValueError('no such place in a picture: %s' % (sorted(left)[:3],))
@@ -315,7 +317,7 @@ class Patch:
         self.sites = []
         for n, (sym, op, pad, _stop) in PATCHES.items():
             new = bytes([op]) + self.syms[sym].to_bytes(2, 'little') + pad
-            self.sites.append((S(n), T.expected(n)[:len(new)], new))
+            self.sites.append((S(n), T.expected(full(n))[:len(new)], new))
         self.sites.append((AREA, bytes(len(self.area_code)), self.area_code))
         self.extra_banks = {}
         if memory is not None:
@@ -337,7 +339,7 @@ class Patch:
         self.pictures = self.art.banks()
 
     def apply(self, snap):
-        if not is_throne(snap):
+        if not is_throne_of_fire(snap):
             raise ValueError('Not the supported Throne of Fire snapshot')
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
         n = hwaddr.BANK_SIZE
@@ -495,6 +497,31 @@ class NextState:
         return out
 
 
+def ns_copy(ns, patch):
+    n = NextState(patch)
+    n.nr, n.attr, n.pat, n.page = dict(ns.nr), [list(a) for a in ns.attr], bytearray(ns.pat), bytearray(ns.page)
+    n.patp, n.spi, n.spb = ns.patp, ns.spi, ns.spb
+    return n
+
+
+def swap_faults(M, atcopy, rooms):
+    """At the start of a screen copy: a view whose room changes has no sprite on show, the other view keeps all of its own."""
+    if atcopy is None:
+        return ['the hook did not reach the copy']
+    if M.rooms is None:
+        return []
+    before, during = atcopy
+    out = []
+    for v in (0, 1):
+        side = lambda attrs: [i for i, a in enumerate(attrs) if a[3] & 0x80 and ((a[0] + 256 * (a[2] & 1) - 24) % 512 >= 128) == v]   # its middle
+        had, has = side(before), side(during)
+        if rooms[v] != M.rooms[v] and set(has) & set(had):
+            out.append('old sprites over a new room: %d in view %d' % (len(set(has) & set(had)), v))
+        elif rooms[v] == M.rooms[v] and rooms[1 - v] != M.rooms[1 - v] and set(had) - set(has):
+            out.append('a figure taken off while the other view changes room: %d in view %d' % (len(set(had) - set(has)), v))
+    return out
+
+
 class _Ports:
     def __init__(self, ns=None, ports=None):
         self.ns, self.ports = ns, ports
@@ -633,6 +660,7 @@ class Machine:
         self.fronts = [[], [], []]
         self.shot = {}                  # screen bytes the build's last copy left (where the original's hold persons)
         self.ending = False
+        self.rooms = None               # the rooms of the last screen copy
 
     def overlay(self, get, v):
         """{address: byte} of view v's buffer as the build has it: the bare room with the front pictures."""
@@ -681,6 +709,18 @@ def event(M, pc, get, R, out=None):
     install(sp, ns.nextreg)
     sp.set_tracer(_Ports(ns=ns))
     speed = ns.nr.get(hwaddr.NR_TURBO, 0)
+    atcopy = None
+    if name == 'copy.entry':
+        before = [list(a) for a in ns.attr]
+        try:                                    # first to the copy's own code: what the screen shows while it runs
+            tmp = ns_copy(ns, patch)
+            early = machine(Sim, _OvP(get, pre, M.alt, M.psite, tmp, patch.pictures), list(R), 'q')
+            install(early, tmp.nextreg)
+            early.set_tracer(_Ports(ns=tmp))
+            if _run(early, (S('local.copy.body'), None), ns=tmp) is not False:
+                atcopy = (before, tmp.attr)
+        except Exception as x:
+            fl.append('hook crashed: %s' % str(x)[:80])
     try:
         reached = _run(sp, stop, ns=ns)
     except Exception as x:
@@ -737,7 +777,7 @@ def event(M, pc, get, R, out=None):
         M.clean[v] = None
     elif name == 'composer.entry' and not M.ending:
         v = M.view
-        num = get(0xE120) & 127
+        num = get(VARPIC) & 127
         if M.clean[v] is None:
             M.clean[v] = {}
         for at in o.ov:                             # the bytes the game's composer changes, as they were before
@@ -750,6 +790,10 @@ def event(M, pc, get, R, out=None):
             at = so.registers[4] << 8 | so.registers[5]
             M.fronts[M.view].append((at, R[8] << 8 | R[9]))
     elif name == 'copy.entry':
+        if not M.ending:
+            rooms = [get(VARREC + 1) & 127, get(VARREC + 33) & 127]        # not-address: the second record is 32 bytes on
+            fl.extend(swap_faults(M, atcopy, rooms))
+            M.rooms = rooms
         M.shot = {}
         for a, v in p.ov.items():
             if hwaddr.SCREEN <= a < hwaddr.ATTR and o.ov.get(a, get(a)) != v:
@@ -775,13 +819,13 @@ def event(M, pc, get, R, out=None):
         M.ending = False
         M.view = 2
         M.clean, M.fronts, M.parts = [None] * 3, [[], [], []], [0, 0, 0]
-    elif name == 'screen.cleared':
+    elif name == 'local.screen.cleared':
         M.clean[0] = M.clean[1] = None
         M.fronts, M.parts[0], M.parts[1] = [[], [], []], 0, 0
         M.shot = {}
         if M.ns.layer():
             fl.append('a sprite on show after the screen clear')
-    elif name == 'prince.shown':
+    elif name == 'local.prince.shown':
         show = _Ov(get, o.ov)
         if M.clean[2] is not None:
             for src, dst, n in ((0xE080, 0x4880, 4), (0xE800, 0x5000, 6)):     # not-address: the game's two copies
@@ -856,7 +900,7 @@ def first_memory(rzx_path):
     return box[0].__getitem__
 
 
-WINDOWS = ((0, 3000), (7000, 7600), (11000, 11600), (15300, 17081))
+WINDOWS = ((0, 3000), (7000, 7600), (11000, 11600), (15300, 17081))      # not-address: frame numbers
 
 
 def verify(patch, rzx_path, stop=None, progress=None, collect=0, windows=WINDOWS):
@@ -921,7 +965,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, windows=WINDOWS
                 c['ending'] += 1
             elif name == 'prince.begin':
                 c['ending'] = 0
-            if collect and name in ('composer.entry', 'copy.entry', 'death.entry', 'prince.shown'):
+            if collect and name in ('composer.entry', 'copy.entry', 'death.entry', 'local.prince.shown'):
                 if sum(1 for s in states if s[0] == name) < collect:
                     states.append((name, pc, list(R), bytearray(h.get(a) for a in range(65536))))
             fl, name, info = event(h.M, pc, h.get, R)
@@ -955,7 +999,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, windows=WINDOWS
     return c, ex, states
 
 
-def unit_cases(patch, state, cases, clocks=(0,)):
+def unit_tests(patch, state, cases, clocks=(0,), own=None):
     """Each case (D, column, number, man byte, item, place) composed by the original and by the build from one captured view
     state, then copied and judged. -> Counter."""
     c = collections.Counter()
@@ -966,8 +1010,9 @@ def unit_cases(patch, state, cases, clocks=(0,)):
             for y in range(16, 104):            # an empty room, so only the part shows
                 for col in range(32):
                     mem[BUF + ROWS[y] + col] = 0
-            mem[0xE220], mem[0xE221], mem[0xE120], mem[0xE121] = x, 0, num, man
-            mem[S('local.item.kind')], mem[S('local.item.place')] = k, q
+            cx, pic = VARX, VARPIC
+            mem[cx], mem[cx + 1], mem[pic], mem[pic + 1] = x, 0, num, man
+            mem[S('local.item.kind') + 1], mem[S('local.item.place') + 1] = k, q
             M = Machine(patch)
             M.ns.nr[hwaddr.NR_TURBO] = speed
             R = list(R0)
@@ -978,7 +1023,18 @@ def unit_cases(patch, state, cases, clocks=(0,)):
             after = _original(S('composer.entry'), mem, R)
             Rc = list(R0)
             Rc[RPC] = S('copy.entry')
+            if own is not None:
+                seen = []
+                globals()['out_hook'] = lambda _M, orig, _b, layer: seen.append((orig, layer))
             fl2, _name, info = event(M, S('copy.entry'), after.__getitem__, Rc)
+            if own is not None:
+                globals()['out_hook'] = None
+                for orig, layer in seen:                # the original's lit dots against the pictures' coloured dots
+                    ink = {(c * 8 + i, y) for y in range(16, 104) for c in range(32) for i in range(8)
+                           if orig[hwaddr.SCREEN + ROWS[y] + c] >> (7 - i) & 1}
+                    held = {q for q, (pal, _v) in layer.items() if pal == PAL_WEAPON}
+                    body = {q for q, (_p, v) in layer.items() if v == FILL}
+                    own.add(c['cases'], 'body %d' % (num & 127), body, ink, covered=held)
             c['cases'] += 1
             c['figure dots'] += info.get('figure dots', 0)
             for f in fl + fl2:
@@ -1031,6 +1087,7 @@ NEGATIVES = (   # (name, symbol, replacement): each must be caught
     ('the prince screen without its 64 lines', 'neg_prince', b'\0\0\0'),
     ('a pattern never uploaded again', 'neg_up', b'\xc9'),
     ('old sprites left on', 'neg_hide', b'\0\0'),
+    ('a changed room keeps the old sprites over the copy', 'neg_room', b'\xc9'),
     ('the ending still composes into the spare page', 'neg_end', b'\x3e\0'),
     ('a view\'s list never emptied (a dead view listed again)', 'neg_view', b'\0\0\0'),
     ('the pictures in front do not cover the men', 'neg_front', b'\0\0\0'),
@@ -1038,7 +1095,7 @@ NEGATIVES = (   # (name, symbol, replacement): each must be caught
     ('IX and IY swapped on the way out', 'neg_ix', b'\xdd\xe1\xfd\xe1'),
 )
 # name's symbol -> the frames its broken build is replayed over (else the first 3,000)
-PLANT_WINDOWS = {'neg_death': (15300, 16300), 'neg_end': (16100, 16500)}
+PLANT_WINDOWS = {'neg_death': (15300, 16300), 'neg_end': (16100, 16500)}     # not-address: frame numbers
 
 
 def negative_patches(patch):
@@ -1071,6 +1128,11 @@ def pace_lines(patch):
     return out
 
 
+def lookchecks():
+    """nexclash.lookcheck: not a plain import, as its picture writer is development-only and this module builds."""
+    return importlib.import_module('nexclash.lookcheck')
+
+
 def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (composer hooks: each person ready-made sprites over the bare room)' % GAME)
@@ -1081,7 +1143,8 @@ def auto(a, z80, name, out, say):
         c, ex, states = verify(patch, r, stop=quick, collect=1)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         st = [s for s in states if s[0] == 'composer.entry']
-        u = unit_cases(patch, st[0], the_cases()) if st else collections.Counter()
+        own = lookchecks().Own()
+        u = unit_tests(patch, st[0], the_cases(), own=own) if st else collections.Counter()
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         if not u:
             fails['no unit case captured'] = 1
@@ -1093,7 +1156,7 @@ def auto(a, z80, name, out, say):
             nc = verify(q, r, stop=w[1], windows=(w,))[0]
             caught = any(k.endswith('!') for k in nc)
             if not caught and st:
-                caught = any(k.endswith('FAIL!') for k in unit_cases(q, st[0], the_cases()))
+                caught = any(k.endswith('FAIL!') for k in unit_tests(q, st[0], the_cases()))
             outcomes[nm] = caught
         runchecks.negatives(runchecks.RUN, outcomes)
         missed = [k for k, v in outcomes.items() if not v]
@@ -1105,10 +1168,13 @@ def auto(a, z80, name, out, say):
         say('Verify    : %s  %d frames, windows %s: %d composer calls, %d screen copies (%d with persons), %d deaths, %d prince '
             'screens, %d endings, most %d parts and %d sprites -> %s' % (
                 os.path.basename(str(r)), c['frames'], ' '.join('%d-%d' % w for w in WINDOWS), c['composer.entry'],
-                c['copy.entry'], c['copies with persons'], c['death.entry'], c['prince.shown'], c['end.entry'], c['most parts'],
+                c['copy.entry'], c['copies with persons'], c['death.entry'], c['local.prince.shown'], c['end.entry'], c['most parts'],
                 c['most sprites'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for ln in pace_lines(patch):
             say('Pace      : ' + ln)
+        lookcheck = lookchecks()
+        say('Look      : ' + lookcheck.own(runchecks.RUN, own))
+        ok = ok and not own.wrong
         say('Figures   : ' + spritecheck.report(runchecks.RUN, patch.seen))
         ok = ok and not patch.seen.without
         method = 'at every screen copy, the cells where the original screen differs from the build\'s: a sprite pixel over each'

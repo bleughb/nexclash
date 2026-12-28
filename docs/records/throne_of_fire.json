@@ -1,0 +1,154 @@
+{
+ "name": "throne_of_fire",
+ "game": "Throne Of Fire (48K)",
+ "doc": "throne_of_fire.md",
+ "engine": "throne_of_fire",
+ "reference": "throne_of_fire",
+ "inputs": {
+  "snapshot": {
+   "name": "throne_of_fire.z80",
+   "md5": "64726416590ed231fd6d9bd89a58ade9",
+   "path": "throne_of_fire/throne_of_fire.z80",
+   "note": "the [a] dump: the one the recording runs"
+  },
+  "recordings": [
+   {
+    "name": "throne_of_fire.rzx",
+    "md5": "0d348dc6fa5035dd26f5918477467947",
+    "path": "throne_of_fire/throne_of_fire.rzx",
+    "role": "verify: a person's play, 17081 frames (128K start state)"
+   }
+  ]
+ },
+ "modules": [
+  "throne_of_fire"
+ ],
+ "own_modules": [
+  "throne_of_fire"
+ ],
+ "data": [
+  "asm/throne_of_fire_hooks.asm",
+  "docs/profiles/throne_of_fire.json",
+  "docs/sites/throne_of_fire.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "throne_of_fire.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: in windows of the replay, original and build at every hook with registers and memory; the sprite layer over the bare screen against the original's screen at every copy; 430 composer cases; 14 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "throne_of_fire.nex",
+   "md5": "73de2c5d5083127c991bdcb20887cf13"
+  },
+  "sprites": {
+   "file": "throne_of_fire_sprites.nex",
+   "md5": "70048d4e86bcabfcb2ce1a023139ed5f"
+  },
+  "nooutline": {
+   "file": "throne_of_fire_nooutline.nex",
+   "md5": "fc3f863fac3427dbacc06c770198043e"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Throne Of Fire (48K)",
+  "engine_col": "throne_of_fire (throne_of_fire.md)",
+  "build": "throne_of_fire_sprites.nex (persons as ready-made sprites in their side's colour over the bare room)",
+  "software": "Checked against windows of the recording",
+  "hardware": "Not tested.",
+  "next": "Whole-recording verify, OverSpec, a hardware round."
+ },
+ "checks": [
+  "asm2profile:throne_of_fire"
+ ],
+ "techniques": [
+  {
+   "application": "throne_of_fire.figures",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "the game's composer writes a spare page; each composed part a ready-made sprite",
+   "phases": []
+  },
+  {
+   "application": "throne_of_fire.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, the caller's speed back; the composer runs at the game's speed",
+   "phases": []
+  },
+  {
+   "application": "throne_of_fire.r",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "R at every hook return as the original leaves it",
+   "phases": []
+  },
+  {
+   "application": "throne_of_fire.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail stands in the printer buffer and is put back from the alt ROM",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/throne_of_fire.md"
+   ],
+   "coverage": "about 1,700 frames of play in an emulator",
+   "result": "0.963 to 1.000 of the plain build"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/throne_of_fire.md"
+   ],
+   "coverage": "the windows of the recording",
+   "result": "the game's composer keeps its registers and time; nothing reads the composed persons back (design poke run)"
+  },
+  "decision": "sprites over the bare room",
+  "next_experiment": "hardware: two views with a fight and a death"
+ },
+ "built_from": {
+  "sources": "592e2aeb00dc5974",
+  "outputs": {
+   "sprites": "70048d4e86bcabfcb2ce1a023139ed5f",
+   "nooutline": "fc3f863fac3427dbacc06c770198043e"
+  }
+ },
+ "results": [
+  {
+   "application": "throne_of_fire.figures",
+   "check": "the sprite layer over the build's screen against the original's screen at every copy",
+   "scope": "frames 0-3000, 7000-7600, 11000-11600 and 15300-17081 of the recording",
+   "evidence": "games/throne_of_fire.md#registers",
+   "status": "pass",
+   "build": "70048d4e"
+  }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x3901",
+   "to": "0x3901",
+   "why": "one read by 0xFFC2 in the first frame of the recording, which starts on a 128K inside its own interrupt code at 0xFFF4: the byte read is the recording machine's, 0x06 there; the game read from its 48K file reads 0xFF here as on a 48K, and the verifier compares every hooked place with the original"
+  }
+ ]
+}
