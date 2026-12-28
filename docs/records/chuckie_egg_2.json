@@ -35,7 +35,9 @@
  "shared_data": [
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_r.asm",
-  "asm/lib/hlib_iff.asm"
+  "asm/lib/hlib_iff.asm",
+  "asm/startpics.asm",
+  "docs/profiles/startpics.json"
  ],
  "rebuild": {
   "args": [
@@ -62,11 +64,11 @@
   },
   "sprites": {
    "file": "chuckie_egg_2_sprites.nex",
-   "md5": "823ab45fd19b745d833ab6b1efdc4263"
+   "md5": "41d35c2f8658bd68f8ab90f8b71c4de6"
   },
   "nooutline": {
    "file": "chuckie_egg_2_nooutline.nex",
-   "md5": "1ec31d069ee9f3b46544aafadca584e3"
+   "md5": "ca1293c20b77590cc2491d8c7cdaadcb"
   }
  },
  "repro": [],

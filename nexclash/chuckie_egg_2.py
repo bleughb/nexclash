@@ -175,35 +175,25 @@ class Art:
 def recipe(art, pictures, cmap):
     """The same patterns as steps for the start-up (startpics.py): look()'s rule, then the places pieces() found"""
     np = _np()
-    ink, out, small, large, line, mark = 1, 2, 4, 8, 16, 0x80
+    ink, closed, line = 1, 2, 4
 
     def solid(q):
-        q.flood(ink | out, 0, out)
-        q.places(ink | out | small | large | mark, 0, SMALL, small, large, mark)
-        q.near(ink, ink | small, line)
-        q.map({ink: BODY, small: INSIDE, out | line: OUTLINE, large | line: OUTLINE}, 0)
+        q.near(ink, ink | closed, line)
+        q.map({ink: BODY, closed: INSIDE, line: OUTLINE}, 0)
 
-    def filled(q):                      # every closed place is small
-        q.flood(ink | out, 0, out)
-        q.near(ink, ink, line)
-        q.map({ink: BODY, out: 0, out | line: OUTLINE}, INSIDE)
-
-    def bare(q):                        # no closed place
-        q.near(ink, ink, line)
+    def glass(q):                       # a bubble's inside stays open, without an outline
+        q.near(ink, ink | closed, line)
         q.map({ink: BODY, line: OUTLINE}, 0)
-
-    def glass(q):
-        q.flood(ink | out, 0, out)
-        q.near(ink, ink, line)
-        q.map({ink: BODY, out | line: OUTLINE}, 0)
     r = startpics.Recipe()
     r.dest(PAT_PAGE // 2)
     for place, w, rows, kind in pictures:
         name = '%s:%04X' % (kind, int(place, 16))
         r.size(8 * w + 2, 8 * rows + 2)
         r.read(ink, int(place, 16), w, 8 * rows, x=1, y=1)
-        gaps = startpics.closed(np.pad(art.dots[int(place, 16)][1], 1))
-        r.piece(*(('bare', bare) if not gaps else ('glass', glass) if kind == 'bubble' else ('filled', filled) if max(gaps) <= SMALL else ('solid', solid)))
+        gaps = [at for n, at in startpics.closed(np.pad(art.dots[int(place, 16)][1], 1)) if n <= SMALL or kind == 'bubble']
+        if gaps:                        # a larger one is an opening: outlined like the outside
+            r.fill(gaps, ink | closed, 0, closed)
+        r.piece(*(('glass', glass) if kind == 'bubble' else ('solid', solid)))
         painted = [(8 * b, y, v) for (n, y, b), v in (cmap or {}).items() if n == name and any(v)]
         if painted:
             r.paint(painted)

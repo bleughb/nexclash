@@ -29,9 +29,9 @@ MAGIC, MAGIC_AT = b'NXPICS1\0', 3
 GAME48 = {0x4000: 5, 0x8000: 2, 0xC000: 0}      # not-address: the banks a 48K game (or a 128K one with bank 0) runs in
 PRINTER = (5, 0x1B00, 0x1C00)                   # not-address: NEXLOAD writes here; the stub puts it back only after the pictures
 SPEED = 23.6e6                                  # T a second at 28 MHz with the memory's waits, the slower core's
-AIM, MOST = 1.0, 3.0                            # seconds
-END, SIZE, READ, MAP, NEAR, FLOOD, PLACES, LIMIT, CELLS, DEST, CUT, COPY, PUT, CALL, PACK, KEEP = range(16)
-FIXED = (0, 2, 21, 3, 3, 3, 7, 4, 12, 3, 2, 11, 2, 2, 13, 5)       # bytes behind an op
+AIM, MOST = 1.0, 3.0                            # seconds; a key pressed and let go meanwhile is lost: as short as can be
+END, SIZE, READ, MAP, NEAR, FLOOD, PLACES, LIMIT, CELLS, DEST, CUT, COPY, PUT, CALL, PACK, KEEP, FILL = range(17)
+FIXED = (0, 2, 21, 3, 3, 3, 7, 4, 12, 3, 2, 11, 2, 2, 13, 5, 4)       # bytes behind an op
 
 
 def _np():
@@ -148,6 +148,16 @@ class Recipe:
         if value == mask or bits & mask == 0:
             raise ValueError('startpics: flood() would not end')
         self._op(FLOOD, bytes([mask, value, bits]))
+
+    def fill(self, dots, mask, value, bits):
+        """From each [(x, y)]: the closed place it stands in, of dots with (dot AND mask) = value, gets `bits`. closed() gives the dots: much
+        quicker than flood(), and a dot's place is no picture"""
+        if value == mask or bits & mask == 0 or not dots:
+            raise ValueError('startpics: fill() would not end, or has no dot')
+        for i in range(0, len(dots), 255):
+            part = dots[i:i + 255]
+            self._op(FILL, bytes([mask, value, bits, len(part)]))
+            self.out += b''.join(w16(spot(x, y)) for x, y in part)
 
     def places(self, mask, value, most, small, large, mark=0x80):
         """The closed places with (dot AND mask) = value, each by its size: up to `most` dots get `small`, larger ones `large`. mark: a
@@ -306,10 +316,12 @@ def run(recipe, origin, pages, wrote=None):
             hit = (cv & p[0]) != 0
             hit = hit[:h, 1:w + 1] | hit[2:h + 2, 1:w + 1] | hit[1:h + 1, :w] | (np.pad(hit, ((0, 0), (0, 1)))[1:h + 1, 2:w + 2])
             body[hit & ((body & p[1]) == 0)] |= p[2]
-        elif op in (FLOOD, PLACES):
+        elif op in (FLOOD, PLACES, FILL):
             free = (body & p[0]) == p[1]
             left = {(int(y), int(x)) for y, x in zip(*np.nonzero(free))}
-            starts = [q for q in sorted(left) if op == PLACES or q[0] in (0, h - 1) or q[1] in (0, w - 1)]
+            seeds = [divmod((recipe[rp + 2 * i] | recipe[rp + 2 * i + 1] << 8) - CANVAS, LINE) for i in range(p[3])] if op == FILL else []
+            rp += 2 * len(seeds)
+            starts = [(y - 1, x - 1) for y, x in seeds] if op == FILL else [q for q in sorted(left) if op == PLACES or q[0] in (0, h - 1) or q[1] in (0, w - 1)]
             for q in starts:
                 if q not in left:
                     continue
@@ -320,7 +332,9 @@ def run(recipe, origin, pages, wrote=None):
                         if n in left:
                             left.discard(n)
                             todo.append(n)
-                bits = p[2] if op == FLOOD else p[5] if len(todo) <= word(3) else p[6]
+                if op == FILL and any(y in (0, h - 1) or x in (0, w - 1) for y, x in todo):
+                    raise ValueError('startpics: fill() reaches the canvas\'s edge: the place is not closed')
+                bits = p[2] if op != PLACES else p[5] if len(todo) <= word(3) else p[6]
                 for y, x in todo:
                     body[y, x] |= bits
         elif op == LIMIT:
@@ -425,8 +439,8 @@ def run_page(pages, n, wrote=None):
 
 
 def closed(ink):
-    """The sizes of the closed places of a figure: the dots (a bool array, its margin included) that no way of up, down, left, right leads
-    out of. A recipe leaves the steps out a figure does not need: none (no flood()), all small (no places())"""
+    """[(size, (x, y) of one of its dots)] of a figure's closed places: the dots (a bool array, its margin included) that no way of up,
+    down, left, right leads out of. A recipe leaves the steps out a figure does not need: nothing closed, no fill()"""
     left, sizes = {(int(y), int(x)) for y, x in zip(*_np().nonzero(~ink))}, []
     while left:
         todo, out = [left.pop()], False
@@ -437,8 +451,9 @@ def closed(ink):
                     left.discard(q)
                     todo.append(q)
         if not out:
-            sizes.append(len(todo))
-    return sizes
+            y, x = min(todo)
+            sizes.append((len(todo), (x, y)))
+    return sorted(sizes)
 
 
 def _pages(banks):
@@ -654,6 +669,8 @@ def _sample():
     r.read(2, 0x9100, 2, 16)
     r.limit(2, 1000)
     r.keep(3, 4, 5, 6, 1)
+    r.dot([(x, y, 0x20 if x in (8, 14) or y in (8, 14) else 0) for x in range(8, 15) for y in range(8, 15)])
+    r.fill([(10, 10), (12, 12)], 0x60, 0, 0x40)
     r.cut([(0, 0)], bits=8)
     r.copy(0xBF80, 0x100, 14, 0x3000)
     r.copy(0xC000, 0x40, 14, 0x3200, mirror=True)
@@ -750,14 +767,14 @@ def selfcheck(slow=True):
             entry = code[at] | code[at + 1] << 8
             hit = False
             # stores, ORs and ANDs, a block copy; the empty canvas; the way back; an open run forgotten; the size compared
-            entry, codes = {SIZE: (entry, (0xD5,)), CALL: (entry, (0x22,)), FLOOD: (syms['fill'] + 0x40, (0xE5, 0xFD)), PLACES: (entry, (0x38,))}.get(
+            entry, codes = {SIZE: (entry, (0xD5,)), CALL: (entry, (0x22,)), FLOOD: (syms['fill'] + 0x40, (0xE5, 0xFD)), PLACES: (entry, (0x38,)), FILL: (entry, (0xCD,))}.get(
                 op, (entry, (0x77, 0x12, 0xB6, 0xA6, 0xED)))
             for a in range(entry, entry + 0x90):
                 v = code[a - CODE]
                 if v not in codes or v == 0xED and code[a - CODE + 1] != 0xB0:
                     continue
                 try:
-                    got, _t = z80_run(banks, page, dict.fromkeys(range(a, a + {0x22: 3, 0xED: 2, 0xFD: 2, 0x38: 2}.get(v, 1)), 0))
+                    got, _t = z80_run(banks, page, dict.fromkeys(range(a, a + {0x22: 3, 0xCD: 3, 0xED: 2, 0xFD: 2, 0x38: 2}.get(v, 1)), 0))
                     hit = bool(differs(got))
                 except (RuntimeError, IndexError, KeyError):
                     hit = True
@@ -778,7 +795,7 @@ def _ops_of(r):
             out.append(op)
             p = data[i + 1:i + 1 + FIXED[op]]
             i += 1 + FIXED[op]
-            i += {MAP: lambda: 2 * p[2], CELLS: lambda: 2 * p[10], CUT: lambda: 2 * p[1], PUT: lambda: (6 if p[0] else 3) * p[1]}.get(op, lambda: 0)()
+            i += {MAP: lambda: 2 * p[2], CELLS: lambda: 2 * p[10], CUT: lambda: 2 * p[1], FILL: lambda: 2 * p[3], PUT: lambda: (6 if p[0] else 3) * p[1]}.get(op, lambda: 0)()
     return out + [END]
 
 

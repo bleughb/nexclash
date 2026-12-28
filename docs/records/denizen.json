@@ -34,7 +34,9 @@
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
-  "asm/lib/hlib_r.asm"
+  "asm/lib/hlib_r.asm",
+  "asm/startpics.asm",
+  "docs/profiles/startpics.json"
  ],
  "rebuild": {
   "args": [
@@ -61,11 +63,11 @@
   },
   "sprites": {
    "file": "denizen_sprites.nex",
-   "md5": "133da30199c786790a1d5425d8481b15"
+   "md5": "d2dba3adacf00bc9f34e2633a984a13c"
   },
   "nooutline": {
    "file": "denizen_nooutline.nex",
-   "md5": "760e8f761126d4fc611efe2e143f0273"
+   "md5": "3b138e833f137107d889300c48d4b1a8"
   }
  },
  "repro": [],

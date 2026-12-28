@@ -12,7 +12,7 @@ CODE_ORG EQU 0x2000                             ; not-address: slot 1
 CANVAS  EQU 0x8000                              ; not-address: slots 4-5
 WINDOW  EQU 0x4000                              ; not-address: slots 2-3
 LINE    EQU 128                                 ; not-address: dots of a canvas line
-OPS     EQU 15
+OPS     EQU 16
 
         MACRO NEXTOP
         jp main
@@ -95,6 +95,7 @@ op_table:
         db 2 : dw o_call                        ; 13 place of a shared piece
         db 13 : dw o_pack                       ; 14 see below
         db 5 : dw o_keep                        ; 15 canvas place (2), dots, lines, bits that stay
+        db 4 : dw o_fill                        ; 16 and, equal, set, count; list
 op_table_end:
         ASSERT op_table_end - op_table == 3 * (OPS + 1)
 
@@ -924,6 +925,25 @@ o_keep: ld a,(par+4)
         add hl,de
         dec c
         jr nz,.l
+        NEXTOP
+
+; ---- 16: from each dot of a list: the place it stands in, (dot AND a) = b, gets `set`. Closed places only: no rim is drawn
+o_fill: ld hl,(par)
+        ld a,(par+2)
+        call rules
+        ld a,(par+3)
+        ld b,a
+.one:   push bc
+        ld hl,(rp)
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (rp),hl
+        ex de,hl
+        call try
+        pop bc
+        djnz .one
         NEXTOP
 
 ; ---- the maker's own memory
