@@ -62,7 +62,7 @@ rom_end:
 ; =============================== the hooks' page ===============================
         ORG 0x0000                              ; not-address: slot 0
         MACRO HOOK
-        HLIB_R_IN
+        HLIB_R_IN                               ; R: interrupts off: the game is DI at every site; the verify fails at a site entered with IFF set
         HLIB_SPEED_IN v_speed
         ld (v_sp),sp
         ld sp,HSTACK
@@ -861,7 +861,7 @@ push2:  push hl
         ld (hl),e
         ld (v_sp),hl
         ret
-h_pdone: HLIB_R_IN
+h_pdone: HLIB_R_IN                              ; R: interrupts off: as above
         ld (v_sp),sp
         ld sp,HSTACK
         push af
