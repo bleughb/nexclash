@@ -57,6 +57,7 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - Pace keys: 1, 0, A
 - Pace pass: 0x6D5B
 - Pace: hooked places 1.00 to 1.04 of the original's uncontended time (simulator). The scroll is set to the original's contended time.
+- Pace third: quiet 0.3690: drift: updates 521-540: the original stands still (2 ms a pass) while the build is in a jump (35 ms a pass); each run's passes sorted alone give 1.44, 1.26 and 1.00, no third slower.
 - Look moment 1: start of play, status line still being drawn; the flea sits at the same place, the cave is the same.
 - Look moment 2: clock 00:02 in both; the flea at the same place in the same yellow; black outline shows only where it crosses the green floor's top edge; cave, plants and spiders the same.
 - Look moment 3: clock 00:08 in both; as moment 2.
