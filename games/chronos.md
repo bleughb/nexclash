@@ -49,10 +49,10 @@ Moving figures: yes: the ship, enemies in five picture sets, a capsule, a boss o
 - Ground strip: the figures' dots in buffer lines 121-127 are kept for the strip (saved and restored round the XOR-outs); sprites are clipped at line 120.
 - Copy time: the copy waits for video line 124-235, so scenery and sprites change in the same frame and nothing tears (the original copies at any line).
 - Hide: 0xD5C4, 0xDE52, ink = paper at the copy and after 0xD110, a figure not plotted in a pass
-- Look moment 1: space: the ship white, enemies green, stars and shots as the original's.
-- Look moment 2: the capsule with its letter, bright yellow.
-- Look moment 3: the boss room: the boss dark white, the frame's colours as the original's.
-- Look moment 4: a zone's fade: the view black, no sprite; then the next colour, sprites back.
+- Look moment 1: the ship and an enemy in play: ship bright white, enemy green, the zone's scenery and stars as in the original.
+- Look moment 2: the ship low over the line beside the machine: white, whole; the machine in the zone's colour.
+- Look moment 3: open space: the ship white, the planet green, the stars the game's own dots.
+- Look moment 4: the menu after the last life: no sprite stays on it.
 - New feature: Ship, enemies, capsule and boss in own colours
 - New feature: Outline round each figure, can be switched off
 - New feature: Picture changes without tearing
@@ -60,7 +60,7 @@ Moving figures: yes: the ship, enemies in five picture sets, a capsule, a boss o
 - Routine lines: none
 - Joystick: none: the game's own menu offers its joysticks
 - Pace start: 20-30:5; 100-110:SPACE
-- Pace keys: M
+- Pace keys: M, A, P
 - Pace pass: 0xD0A6
 - Pace: the fast copy wins about 63,000 T a pass; the hook waits 2,260 rounds of 26 T (150 less while the boss is plotted), less the rounds spent waiting for the beam.
 - Registers: at every return every register, flag, R and IFF included, is compared with the original's (hooklib.CMP_R), with no exception.
