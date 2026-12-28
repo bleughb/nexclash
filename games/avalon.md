@@ -84,7 +84,7 @@ Moving figures likely (pixels redrawn in 92% of 307 s). GATE: CHECK, 3 CALL site
 
 ## Friction
 - reuse: [none: new engine]
-- retries: [none: no attempt lost]
+- retries: [local: at B2; cost 2 attempts and the park; hooks changed R and SP, and gaps in figures were filled as outline] the divergence and look check found our own faults; [repair: say all form faults of the A1 and B2 notes in one free run] seven of the 13 stops were one line of the notes each (role word, evidence, open call, Default, figure lines, a card's length)
 - environment: [none: survey and aim re-ran once after a long first discover pass]
 - hand-rolled: [none: no missing command]
 - scratch: [none: no scratch scripts at A1]; B1: two probes in the run folder (a camera census with a sub-byte allowance for the byte-aligned plotter, a one-call hook trace)
