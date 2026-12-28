@@ -6594,6 +6594,42 @@
     }
    ]
   },
+  "bed8e68db5a6796bdfcb9feb5864fdb9": {
+   "game": "International Match Day (128K)",
+   "doc": "international_match_day.md",
+   "nex": {
+    "plain": "a20abec05faeb93841e9d848db2bd222",
+    "sprites": "c89e9fca422f800b77d51430768dfae9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0177,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "international_match_day",
+     "game": "International Match Day (128K)",
+     "doc": "international_match_day.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a20abec05faeb93841e9d848db2bd222",
+      "sprites": "c89e9fca422f800b77d51430768dfae9"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0177,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "0566e3b37d49c6fa6f62e81eb883ad0c": {
    "game": "Into the Eagle's Nest",
    "doc": "into_the_eagles_nest.md",
@@ -10606,6 +10642,42 @@
     }
    ]
   },
+  "3df891060b330a52be8e79970e31206d": {
+   "game": "Saboteur II (48K)",
+   "doc": "saboteur_ii.md",
+   "nex": {
+    "plain": "17328885b014a92c03b1f9d06b99fbb8",
+    "sprites": "18e99bf23b1206b18d4d02b3f6bcc34e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9955 of the original's speed",
+    "pace": 0.9955,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "saboteur_ii",
+     "game": "Saboteur II (48K)",
+     "doc": "saboteur_ii.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "17328885b014a92c03b1f9d06b99fbb8",
+      "sprites": "18e99bf23b1206b18d4d02b3f6bcc34e"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9955 of the original's speed",
+      "pace": 0.9955,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "d8fb649ba5d8fa086cac43d0cd1c497e": {
    "game": "Sabre Wulf",
    "doc": "sabre_wulf.md",
@@ -11954,6 +12026,44 @@
     }
    ]
   },
+  "b46a6d01103a897e2ded009ddca820c0": {
+   "game": "Technician Ted (48K)",
+   "doc": "technician_ted.md",
+   "nex": {
+    "plain": "5a8b34814ed43a835a652a877800e815",
+    "sprites": "6581023a6d46386fd0fb2f16695a41fc",
+    "nooutline": "64ad7085b99904b015cf38e9c37f8252"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0001,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "technician_ted",
+     "game": "Technician Ted (48K)",
+     "doc": "technician_ted.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5a8b34814ed43a835a652a877800e815",
+      "sprites": "6581023a6d46386fd0fb2f16695a41fc",
+      "nooutline": "64ad7085b99904b015cf38e9c37f8252"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0001,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "4f8a2f026db9aed1c192bc5eff1a9531": {
    "game": "Terra Cresta (128K)",
    "doc": "terra_cresta.md",
@@ -13279,6 +13389,42 @@
     }
    ],
    "edition_of": "wanted_monty_mole"
+  },
+  "ecaa49470ca407489d7678197a1de4e7": {
+   "game": "Way of the Exploding Fist, The (48K)",
+   "doc": "way_of_the_exploding_fist.md",
+   "nex": {
+    "plain": "2dd60cee349b0aee32228542e9334142",
+    "sprites": "1377084eb331cb4a5139c4518546b198"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9761 of the original's speed",
+    "pace": 0.9761,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "way_of_the_exploding_fist",
+     "game": "Way of the Exploding Fist, The (48K)",
+     "doc": "way_of_the_exploding_fist.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2dd60cee349b0aee32228542e9334142",
+      "sprites": "1377084eb331cb4a5139c4518546b198"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9761 of the original's speed",
+      "pace": 0.9761,
+      "date": "2026-12-28"
+     }
+    }
+   ]
   },
   "a933d0af2c9fc8ff18bf087a4db9ad54": {
    "game": "Way of the Tiger",
