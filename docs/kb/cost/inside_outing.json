@@ -1,0 +1,11 @@
+{
+ "game": "inside_outing",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own bytes lines"
+  }
+ ]
+}
