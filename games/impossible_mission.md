@@ -48,7 +48,8 @@ Stage: B1 (builds made), B2 open: the whole recording has not been verified; no 
 - Joystick: the game's own menu offers Kempston and Interface 2.
 - Pace start: 50-60:0, 400-800:Z
 - Pace keys: Z, CAPS
-- Pace pass: 0xB02A
+- Pace pass: 0x8E5A
+- Pace loop: 0x922B: not measured: one HALT, then the robots are taken off (0xAF32), 0xA20F runs and they are put on again (0xAF4E); no figure moves there
 - Pace: JNext, frame of each step of a held run right (374 steps over 590 frames, two rooms and the lift): 1.002 of the original (first rooms 0.998, robots' room 1.005), never more than 2 frames apart; with 48 lines for a robot it was 0.983, in the robots' room 0.954
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
@@ -70,7 +71,7 @@ Stage: B1 (builds made), B2 open: the whole recording has not been verified; no 
 
 ## Friction
 - reuse: [local: the entry and verifier scheme of roller_coaster and technician_ted] taken over.
-- retries: [none: no counted attempt lost]
+- retries: [local: at B1; cost 1 stop; site names HAND_BUF and HAND_BUF_OLD, one the start of the other] no counted attempt lost
 - environment: [none: nothing of the machine or the tools stood in the way]
 - hand-rolled: [local: per-hook check windows; cost none; whole replays take minutes] the verify takes frame windows.
 - scratch: [none: scratch scripts dropped]
