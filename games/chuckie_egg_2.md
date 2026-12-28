@@ -25,6 +25,7 @@ Stage: built, unit cases and planted faults pass. Owed: the whole verify, pace, 
 - Picture choice: table 0x91B7, index = record +0x0D + frame (0x8E70-0x8E90). Pictures 0xF496, 0xF4C8, 0xF4FA, 0xF53C (table 81-87, smoke puffs by their shape) are drawn by nothing in the whole recording; which record or room sets base 81 is not established. They are listed, so a record that draws one has its sprite.
 - Collision: 0x937D reads the screen's DOTS (0x93E3-0x93EE). The build writes every dot the game writes; only colour cells differ, and the verify runs 0x937D at every call with both colours.
 - Design: hook at 0x807A (the draw's colour-cell loop: the hook runs it and leaves out the write where a converted figure stands on a cell whose paper is not the ink), 0x7FC9 (erase), 0x7DE1 (clear), CALLs at 0x77A4 and 0x9487 (the two wipes), 0x7EFC (the settle). Sprites change at the settle for the interrupt's list, at once for draws and erases outside it; an erase that a draw follows at once (callers 0x7EEA, 0x9183, 0x97E1) moves nothing. Entries in the game's unused memory 0xA633 up (0xA629-0xA632 is the tenth high score), tail 0xA700; the rest in page 26 at slot 0 with its own stack. Nothing is paged at 0xC000.
+- Chosen: none: own design, figures as ready-made sprites over the screen the game itself draws. Rejected: render.clean-back-buffer (no buffer: the game draws straight to the screen)
 - Pictures: 152 in 362 patterns; 128 places hold two halves of 64: a picture is loaded when first shown, the other half when one is full.
 - Open call 0x76BF -> 0x7DE1. Disposition: entry: `0x76BF CALL 0x7DE1`, hooked at the clear's entry
 - Open call 0x7ABE -> 0x7E71. Disposition: fallback: the tile printer draws scenery, left as the game's
@@ -35,8 +36,8 @@ Stage: built, unit cases and planted faults pass. Owed: the whole verify, pace, 
 - Open call 0x9186 -> 0x8063. Disposition: entry: `0x9186 CALL 0x8063`, hooked inside the draw
 - Open call 0x946B -> 0x7FC9. Disposition: entry: `0x946B CALL 0x7FC9`, hooked at the erase's entry
 - Open call 0x9670 -> 0x7FC9. Disposition: entry: `0x9670 CALL 0x7FC9`, hooked at the erase's entry
-- Design asks: see-through, outlines
-- See-through effect: yes: the figures are ORed at 0x80A8, so scenery dots and colour show in their gaps; kept: a sprite's inside and gaps are see-through
+- Design asks: outlines
+- See-through effect: no: the figures are ORed (0x80A8 LD (HL),A) with no mask, how the plotter draws and no designed effect; an enclosed place of up to 24 dots is solid, larger openings, open gaps and the bubbles' glass show the room
 - Clean scenery: not: the game draws figures straight over the screen; the sprites cover the figure's own dots
 - Player figure: frame 2250, 16,168-23,183: Harry's record 0xA451, looked at in the simulator's picture
 - Figure outline: mask: 1 dot up, down, left, right of the drawing, its own palette entry in the room's paper; option `No figure outlines`
@@ -53,7 +54,7 @@ Stage: built, unit cases and planted faults pass. Owed: the whole verify, pace, 
 - New feature: Figures keep their own colour, with no colour clash
 - New feature: Thin outline round the figures (option to switch off)
 - Joystick: none: the game reads keys that the player defines
-- Pace start: 68-72:ENTER 303-309:ENTER 553-555:ENTER 700-710:P
+- Pace start: 68-72:ENTER, 303-309:ENTER, 553-555:ENTER, 700-710:P
 - Pace keys: O, P, SPACE
 - Pace pass: 0x77B9
 - Pace: 1.0000 (simulator, first 4,000 frames, every wait loop); three HALTs a pass, the least spare in a loop with hook work 4,220 T, the hooks add about 1,200 T a frame at 28 MHz

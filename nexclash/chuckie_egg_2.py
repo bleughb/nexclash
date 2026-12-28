@@ -5,9 +5,9 @@ docs/sites/chuckie_egg_2.json (no game address stands in this module).
 The game OR-draws its figures straight to the screen and finds its hits in the screen's dots, so every dot it writes stays. The sprite
 lies over the figure's own dots; the build's one change to the screen is that a draw does not give the cells under a converted figure
 the figure's ink (they keep the scenery's colour). Every picture is ready-made here from the game's own bytes (profile `pictures`:
-place, width, rows, kind) as 4-bit patterns in pages of the .nex: 1 body, 3 outline; a picture's inside and its open gaps are
-see-through (the room behind shows as the game draws it); entry 2 and 4-15 are free for painting. The colour of a figure is the ink
-of the record drawn, the outline's the paper of the room.
+place, width, rows, kind) as 4-bit patterns in pages of the .nex: 1 body, 2 inside, 3 outline; a picture's
+open gaps and larger openings are see-through, and the glass of the bubbles; entries 4-15 are free for painting. The colour of a
+figure is the ink of the record drawn, that of the inside and the outline the paper of the room.
 
 Verify: the original and the patched code from the same recorded state at every patched place: registers with R, memory (but the
 cells whose ink is not written), and the sprite layer dot for dot against what the ORIGINAL's draws and erases leave on screen (kept
@@ -83,9 +83,27 @@ def bits(get, place, w, rows):
     return np.unpackbits(out, axis=1).astype(bool)
 
 
-def look(ink):
-    """Dots with one dot of margin round them -> 0 nothing (the inside of the drawing too: the room shows there), 1 body, 3 outline
-    (up, down, left, right, outside the drawing alone)"""
+SMALL = 24                      # dots of an enclosed place that is still the figure's own inside; larger ones are openings
+
+
+def small_places(free):
+    """The dots of the 4-connected places of `free` that hold at most SMALL dots"""
+    left, out = {(int(y), int(x)) for y, x in zip(*_np().nonzero(free))}, []
+    while left:
+        todo = [left.pop()]
+        for y, x in todo:
+            for q in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if q in left:
+                    left.discard(q)
+                    todo.append(q)
+        if len(todo) <= SMALL:
+            out += todo
+    return out
+
+
+def look(ink, glass=False):
+    """Dots with one dot of margin round them -> 0 nothing, 1 body, 2 inside (an enclosed place of at most SMALL dots: solid; the
+    bubbles are glass and stay open), 3 outline (up, down, left, right, outside the drawing and in its larger openings)"""
     np = _np()
     out = np.zeros(ink.shape, bool)
     out[0], out[-1], out[:, 0], out[:, -1] = (~ink[k] for k in (0, -1, (slice(None), 0), (slice(None), -1)))
@@ -98,12 +116,17 @@ def look(ink):
         g[:, 1:] |= out[:, :-1]
         g[:, :-1] |= out[:, 1:]
         out = g & ~ink
+    inside = np.zeros_like(ink)
+    if not glass:
+        for y, x in small_places(~ink & ~out):
+            inside[y, x] = True
+        out = ~ink & ~inside
     near = np.zeros_like(ink)
     near[1:] |= ink[:-1]
     near[:-1] |= ink[1:]
     near[:, 1:] |= ink[:, :-1]
     near[:, :-1] |= ink[:, 1:]
-    return np.where(ink, BODY, np.where(out & near, OUTLINE, 0)).astype(np.uint8)
+    return np.where(ink, BODY, np.where(inside, INSIDE, np.where(out & near, OUTLINE, 0))).astype(np.uint8)
 
 
 def pieces(pic):
@@ -128,7 +151,7 @@ class Art:
             a = int(place, 16)
             name = '%s:%04X' % (kind, a)
             ink = bits(get, a, w, rows)
-            pic = look(np.pad(ink, 1))
+            pic = look(np.pad(ink, 1), kind == 'bubble')
             for (n, y, b), v in (cmap or {}).items():
                 if n == name:
                     for i in range(8):
@@ -545,8 +568,8 @@ class Checker:
             if f:
                 pic = self.looked.get(f[5])
                 if pic is None:
-                    pic = self.looked[f[5]] = look(np.pad(f[4], 1))
-                table = np.array([0, 256 * BODY + f[1], 512, 256 * OUTLINE + paper(mem)], np.uint16)
+                    pic = self.looked[f[5]] = look(np.pad(f[4], 1), f[0].startswith('bubble:'))
+                table = np.array([0, 256 * BODY + f[1], 256 * INSIDE + paper(mem), 256 * OUTLINE + paper(mem)], np.uint16)
                 lay(want, table[pic], f[2] - 1, f[3] - 1)
         return want
 
@@ -946,6 +969,7 @@ NEGATIVES = (('the ink of a figure written into the cells', dict(poke={'neg_ink'
              ('sprites no longer used stay', dict(poke={('neg_off', 3): NOP3 + b'\0'})),
              ('the figure\'s colour is another', dict(poke={'neg_col': NOP3})),
              ('the outline\'s colour is not the room\'s', dict(poke={'neg_line': NOP3})),
+             ('the inside\'s colour is not the room\'s', dict(poke={'neg_in': NOP3})),
              ('the sprites one line low', dict(poke={('neg_y', 1): b'\x21'})),
              ('the draws have no sprites', dict(unhook=(ATTR_LOOP,))),
              ('IX is lost', dict(poke={('neg_ix', 1): b'\0'})))

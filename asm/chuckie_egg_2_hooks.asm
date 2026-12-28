@@ -318,7 +318,7 @@ one:    ld a,(v_at)
         call colour
 neg_col: nextreg 0x41,a
         ld a,c
-        add a,3                                 ; not-address: the outline's entry
+        add a,2                                 ; not-address: the inside's entry, then the outline's (0x40 counts on)
         nextreg 0x40,a
         ld a,(SITE_LOCAL_VAR_PAPER)             ; the play area's main background
         rrca
@@ -333,6 +333,7 @@ neg_col: nextreg 0x41,a
         rrca
         or b
         call colour
+neg_in:  nextreg 0x41,a
 neg_line: nextreg 0x41,a
         ld a,(ix+3)
         ld e,a
