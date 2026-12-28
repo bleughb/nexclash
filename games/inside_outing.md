@@ -79,7 +79,7 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 - Attribute squares: none left: the game colours no cell for a figure
 - Figure colours: by picture number; the hero and the three men of the last room share pictures and are told apart by (0x679C)
 - Figure colours: by type: man, woman, ball bright green: each is met in one room only, in that room's ink
-- Figure colours: by type: mouse bright cyan; bird bright white (stands on white-striped walls and yellow rooms, apart from mouse and things)
+- Figure colours: by type: mouse bright cyan; bird dark green (reads on white-striped walls and yellow rooms, apart from mouse and things)
 - Figure colours: by type: plant bright green: a plant; gem bright magenta: apart from plants and rooms of green (seen beside the woman in room 11); flame and things to take bright yellow
 - Items: what can be taken is bright yellow; gems bright magenta in the room; panel icons stay as the original draws them
 - Paint names from the start: RECOLOUR (hero, man, woman, mouse, bird, flame, plant, ball, gem, thing), COLOURS, colour_identity, scenery_map (picture numbers of the objects without figure group; walls 23, 45, 46 by room).

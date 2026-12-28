@@ -35,7 +35,7 @@ PARTS = ('body', 'inside', 'outline')           # the lit dots, the black ones, 
 ENTRY = {(k, p): 16 * (i + 1) + 1 + j for i, k in enumerate(KINDS) for j, p in enumerate(PARTS)}     # not-address: 16 entries a kind
 FREE = {k: tuple(range(16 * (i + 1) + 4, 16 * (i + 1) + 16)) for i, k in enumerate(KINDS)}            # not-address: free for painting
 # one fixed colour a kind, of the game's own palette (never read from the screen): why, see the notes
-BODY = dict(hero=DARK_WHITE, man=0x1C, woman=0x1C, ball=0x1C, mouse=0x1F, bird=0xFF, plant=0x1C, gem=0xE7, flame=0xFC,    # not-address: RRRGGGBB
+BODY = dict(hero=DARK_WHITE, man=0x1C, woman=0x1C, ball=0x1C, mouse=0x1F, bird=0x14, plant=0x1C, gem=0xE7, flame=0xFC,    # not-address: RRRGGGBB
             thing=0xFC)                         # not-address: RRRGGGBB
 JP, CALL = 0xC3, 0xCD                           # not-address: instructions
 HOOKS = (('object.copy', 'h_box', CALL), ('second_object_copy', 'h_box', CALL), ('strip.copy', 'h_strip', CALL),
@@ -1606,7 +1606,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (figures on Layer 2, the screen keeps the bare room)' % GAME)
     ok, _p = build(z80, out, name, say)
-    say('Colours   : one fixed colour a kind: hero dark white, man, woman, ball and plant bright green, mouse bright cyan, bird bright white, '
+    say('Colours   : one fixed colour a kind: hero dark white, man, woman, ball and plant bright green, mouse bright cyan, bird dark green, '
         'gem bright magenta, flame and things bright yellow; inside and outline black')
     seen = spritecheck.Passes()
     for r in list(a.rzx or []):
