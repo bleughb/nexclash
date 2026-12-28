@@ -48,7 +48,7 @@ Stage: B1 (builds made), B2 open: the whole recording has not been verified; no 
 - Joystick: the game's own menu offers Kempston and Interface 2.
 - Pace start: 50-60:0, 400-800:Z
 - Pace keys: Z, CAPS
-- Pace pass: 0x9C84
+- Pace pass: 0x92D0
 - Pace: simulator, 1,500 frames, build against original: rooms 556 of 555 passes of 0x9C84 with Z held, 66,701 of 69,183 with no key (0.96); lift 64 of 64 passes of 0x9B95
 
 ## Observations (basis; scope: this recording)
