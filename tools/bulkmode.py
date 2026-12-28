@@ -830,6 +830,22 @@ def same_figure(scr, col, std=None):
     return sum((_shown(scr, x, y, std) == black) == (c == black) for (x, y), c in col.items()) >= SAME_FIGURE * len(col)
 
 
+def main_paper(scr, std=None):
+    """The screen's main background colour: the paper most cells of the play area show."""
+    cells = [scr[6144 + i] & 0x78 for i in range(768)]
+    n = max(sorted(set(cells)), key=cells.count)
+    return tuple((std or _std())[(n >> 3 & 7) + (8 if n & 0x40 else 0)])
+
+
+def own_rim(part, layer, colour, std=None):
+    """The dots of a figure's outline when it is in the main background's colour (the outline's colour by the rules): edge dots in that
+    colour next to a body dot in another. They keep the body apart from what lies behind and are no ink of it, so they may meet
+    that colour. A body in that colour with no such ring keeps its edge. -> set of (x, y)"""
+    inside, near = set(part), lambda p: ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1))
+    main = {p for p in inside if colour_class(tuple(layer[p]), std) == colour}
+    return {p for p in main if any(q not in inside for q in near(p)) and any(q in inside and q not in main for q in near(p))}
+
+
 def missing_surround(after_scr, layer, std=None, before_scr=None):
     """Figures (9 or more pixels) that do not stand out where they need a surround (owner, 2026-12-22: an outline is needed
     where a figure merges into objects or other sprites; it is also on by default for single-colour sprites, not measured here). The figure's ink is its pixels in a colour other than the paper under them (a rim in
@@ -852,6 +868,7 @@ def missing_surround(after_scr, layer, std=None, before_scr=None):
     out.apart, out.strips = [], []
     clip = getattr(layer, 'clip', None)
     cut = lambda q: clip is not None and not (clip[0] <= q[0] <= clip[2] and clip[1] <= q[1] <= clip[3])
+    main = main_paper(after_scr, std)
     for part in _parts(layer):
         on = [p for p in part if _on(p)]
         if len(on) < 9:
@@ -865,6 +882,7 @@ def missing_surround(after_scr, layer, std=None, before_scr=None):
             out.append(min(on))
             out.why[min(on)] = 'hidden'
             continue
+        ink -= own_rim(part, layer, main, std)
         pairs = blend = lost = 0
         there = before_scr is None or same_figure(before_scr, col, std)
         if not there:
@@ -4706,6 +4724,15 @@ def selfcheck():
     want(hb == [(20, 20)] and hb.why[(20, 20)] == 'hidden' and missing_surround(on_yellow, dark) == []
          and missing_surround(on_black, lined) == [], 'contrast rule: black on black %r, on yellow %r, outlined %r'
          % (hb, missing_surround(on_yellow, dark), missing_surround(on_black, lined)))
+    # an outline in the main background's colour, on an object with another paper: the ring may meet that colour, the body may not
+    cyan, box = (0, 215, 215), bytearray(bytes(6144) + bytes([0x28]) * 768)
+    for i_ in [y_ * 32 + x_ for y_ in range(2, 5) for x_ in range(2, 4)]:
+        box[6144 + i_] = 0x38                                                         # a white object the figure stands half before
+    side = {(x_ - 1, y_): c_ for (x_, y_), c_ in dark.items()}                         # its ring ends with the object's last column
+    ringed = {**{p_: cyan for p_ in figoutline.outline(side)}, **side}
+    bare = {p_: (0, 0, 0) if (p_[0] + p_[1]) % 9 == 0 else cyan for p_ in side}        # a body in that colour with spots, no ring
+    want(main_paper(bytes(box)) == colour_class(cyan) and missing_surround(bytes(box), ringed) == [] and missing_surround(bytes(box), bare) != [],
+         'a ring in the main background colour: %r, a spotted body in it %r' % (missing_surround(bytes(box), ringed), missing_surround(bytes(box), bare)))
     # the original's mask clears a ring round its figure in scenery ink; the build shows the scenery ink against the figure
     scen = _inked(on_yellow, 1, 1, 5, 6)
     cleared = bytearray(scen)
