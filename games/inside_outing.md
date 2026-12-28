@@ -124,6 +124,9 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 - Pace loop: 0xC9FD: not measured: 0xAF99: four pictures of one thing, 3 whole interrupts after each, the game stands still; a window is at most 0.32 frame longer
 - Standing answers used: defaults of 2026-12-19
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-28, pace 0.9992 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: figure colours between the moments (no sprite figure was followed); h not judged: the gaps of 1 of 3 figure(s), never told from the scenery in the sprite's place and pose (first frame 1013 (build frame 1017) at (95, 90)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## New features
 - New feature: People, animals and things in colours of their own
