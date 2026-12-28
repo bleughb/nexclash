@@ -69,6 +69,7 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Pace keys: O, P, A, M
 - Pace pass: 0x923C
 - Pace: each hook waits the time the drawing took (by column and mirror) less its own; simulator over 6,000 frames: 0.996 of the original, worst third 0.995 (1.00 = the original).
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## results
 Builds boot in the simulator; 6,000 frames of the recording and the unit cases show no difference.
