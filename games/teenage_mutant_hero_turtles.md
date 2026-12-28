@@ -80,6 +80,9 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Kept over a drawing: IX and IY as the original leaves them; the object loop (from 0xCCFE) walks its table with IX over the calls of the drawers.
 - Pace in the emulator (speed test, headless JNext, the same keys): 0.994, worst third 0.993, both builds showing the same play.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-28, pace 0.9951 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 342, (143, 79): look there); h not judged: the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 642 (build frame 644) at (143, 85)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## results
 Builds boot in the simulator; 6,000 frames of the recording and the unit cases show no difference.

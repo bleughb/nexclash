@@ -288,5 +288,63 @@
   "date": "2026-12-29",
   "accepted": "teenage_mutant_hero_turtles",
   "via": "registered"
+ },
+ "speed": {
+  "build": "b0a17f4538ed8a501fda5261177691b8",
+  "pace": 0.995,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "b0a17f4538ed8a501fda5261177691b8",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 342, (143, 79): look there)",
+    "player-colour": "no figure shown has it (ink 4, bright 1, the game's own), and which one is the player is not known: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 642 (build frame 644) at (143, 85))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 342, (143, 79): look there)",
+    "h": "the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 642 (build frame 644) at (143, 85))"
+   },
+   "pace": 0.995,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "b0a17f4538ed8a501fda5261177691b8",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "25114ea3b59aa53649c56fd4162d8cde"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
