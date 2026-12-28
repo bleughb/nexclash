@@ -669,7 +669,7 @@ EVENTS = frozenset(PLOTS) | {MAP, COPY, CHAR, TURN, LEVEL}
 REST = {MAP: S('map.rest'), CHAR: S('char.rest'), TURN: S('turn.rest'), LEVEL: S('level.rest')}
 NAMES = {MAP: 'map', COPY: 'copy', CHAR: 'letter', TURN: 'turn', LEVEL: 'level'}
 EARLY = 2500                                    # and before it: what a pass before was late is won back
-LATE = 1500                                     # T a pass may be behind at any hook: figures of a few lines in a row, 1,464 at most in the eight whole recordings
+LATE = 1750                                     # T a pass may be behind at any hook: figures of a few lines in a row, 1,608 at most in the eight whole recordings
 
 
 class Pair:
