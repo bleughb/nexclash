@@ -1,0 +1,301 @@
+{
+ "game": "Impossible Mission (1985)(Epyx - U.S. Gold)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.call.droid_draw",
+   "addr": "0x8E5A",
+   "bytes": "cd008e011800",
+   "mask": "ffffffffffff",
+   "note": "CALL droid.draw in the robots pass (IX = the record)"
+  },
+  {
+   "name": "local.call.droid_off",
+   "addr": "0xAF41",
+   "bytes": "cd0c8e011800",
+   "mask": "ffffffffffff",
+   "note": "CALL droid.off: only the old place"
+  },
+  {
+   "name": "local.call.droid_on",
+   "addr": "0xAF6A",
+   "bytes": "cd198e011800",
+   "mask": "ffffffffffff",
+   "note": "CALL droid.on: only the new place"
+  },
+  {
+   "name": "local.agent.jump",
+   "addr": "0xB02E",
+   "bytes": "c326932282bf",
+   "mask": "ffffffffffff",
+   "note": "JP agent.plot with DE = the new place"
+  },
+  {
+   "name": "local.agent.pose",
+   "addr": "0x92D0",
+   "bytes": "2a80bf114000",
+   "mask": "ffffffffffff",
+   "note": "LD HL,(buffer): the agent buffer filled from IX, shifted by (shift)"
+  },
+  {
+   "name": "local.agent.bob1",
+   "addr": "0x93C3",
+   "bytes": "ed5b80bfd5e1",
+   "mask": "ffffffffffff",
+   "note": "LD DE,(buffer): the walking bob, 1 line up"
+  },
+  {
+   "name": "local.agent.up8",
+   "addr": "0x9480",
+   "bytes": "2a80bfe5d101",
+   "mask": "ffffffffffff",
+   "note": "LD HL,(buffer): 8 lines up"
+  },
+  {
+   "name": "local.agent.up12",
+   "addr": "0x9499",
+   "bytes": "2a80bfe5d101",
+   "mask": "ffffffffffff",
+   "note": "LD HL,(buffer): 12 lines up"
+  },
+  {
+   "name": "local.agent.down8",
+   "addr": "0x95D1",
+   "bytes": "2a80bf019f00",
+   "mask": "ffffffffffff",
+   "note": "LD HL,(buffer): 8 lines down (into a hole)"
+  },
+  {
+   "name": "local.droid.compose",
+   "addr": "0x8E9F",
+   "bytes": "dd7e0b470e18",
+   "mask": "ffffffffffff",
+   "note": "LD A,(IX+11): a robot buffer filled from IY"
+  },
+  {
+   "name": "local.droid.wipe",
+   "addr": "0x9161",
+   "bytes": "210081010003",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x8100: the robot buffers wiped"
+  },
+  {
+   "name": "local.screen.clear",
+   "addr": "0x6984",
+   "bytes": "210040110140",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x4000: the dots wiped"
+  },
+  {
+   "name": "local.curtain.draw",
+   "addr": "0x683D",
+   "bytes": "218059116059",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x5980: attributes to black"
+  },
+  {
+   "name": "local.reveal.end",
+   "addr": "0x68A4",
+   "bytes": "e1d9c9e52138",
+   "mask": "ffffffffffff",
+   "note": "POP HL / EXX / RET at the end of the reveal"
+  },
+  {
+   "name": "local.game.over",
+   "addr": "0x98E6",
+   "bytes": "210040cdf598",
+   "mask": "ffffffffffff",
+   "note": "the end of game stripes"
+  },
+  {
+   "name": "local.game.end",
+   "addr": "0xB152",
+   "bytes": "210a00220c7e",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x000A: the end picture scrolls in"
+  },
+  {
+   "name": "local.room.paper",
+   "addr": "0x6973",
+   "bytes": "3222bf010003",
+   "mask": "ffffffffffff",
+   "note": "LD (paper),A at a room paint"
+  },
+  {
+   "name": "local.lift.curtain",
+   "addr": "0x9D65",
+   "bytes": "cd3d68cd8469",
+   "mask": "ffffffffffff",
+   "note": "CALL curtain: the lift shaft screen"
+  },
+  {
+   "name": "local.zap.place",
+   "addr": "0xAED8",
+   "bytes": "21f08a2807",
+   "mask": "ffffffffff",
+   "note": "LD HL,pictures.zap: the arc is about to be XORed at DE"
+  },
+  {
+   "name": "local.death.step",
+   "addr": "0xAFD0",
+   "bytes": "cd42982180bb",
+   "mask": "ffffffffffff",
+   "note": "CALL agent.hide in the dissolve loop"
+  },
+  {
+   "name": "local.death.end",
+   "addr": "0xB00F",
+   "bytes": "2180bb018001",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0xBB80: the buffers are blanked"
+  },
+  {
+   "name": "local.hand.draw",
+   "addr": "0x7C22",
+   "bytes": "2a1b7ced5b78",
+   "mask": "ffffffffffff",
+   "note": "LD HL,(hand buffer): the pointer is about to be XORed"
+  },
+  {
+   "name": "local.hand.compose",
+   "addr": "0x7C9B",
+   "bytes": "3a7cbb470e18",
+   "mask": "ffffffffffff",
+   "note": "LD A,(hand shift): the pointer picture is put into a buffer"
+  },
+  {
+   "name": "local.agent.plot",
+   "addr": "0x9326",
+   "bytes": "2a80bfd90e30",
+   "mask": "ffffffffffff",
+   "note": "the agent XOR (not patched)"
+  },
+  {
+   "name": "local.droid.draw",
+   "addr": "0x8E00",
+   "bytes": "dd5e00dd5601",
+   "mask": "ffffffffffff",
+   "note": "the robot XOR with both places (not patched)"
+  },
+  {
+   "name": "local.droid.off",
+   "addr": "0x8E0C",
+   "bytes": "d9dd5e02dd56",
+   "mask": "ffffffffffff",
+   "note": "the old place only (not patched)"
+  },
+  {
+   "name": "local.droid.on",
+   "addr": "0x8E19",
+   "bytes": "0e1806031aae",
+   "mask": "ffffffffffff",
+   "note": "the new place only (not patched)"
+  },
+  {
+   "name": "local.agent.hide",
+   "addr": "0x9842",
+   "bytes": "2a00bfe52a02",
+   "mask": "ffffffffffff",
+   "note": "takes the agent off the screen (not patched)"
+  },
+  {
+   "name": "local.curtain_run",
+   "addr": "0x683D",
+   "bytes": "218059116059",
+   "mask": "ffffffffffff",
+   "note": "the curtain routine (patched at its first instruction)"
+  },
+  {
+   "name": "local.var.buf_new",
+   "kind": "value",
+   "value": "0xBF80",
+   "note": "the agent buffer of the new picture"
+  },
+  {
+   "name": "local.var.place_new",
+   "kind": "value",
+   "value": "0xBF00",
+   "note": "the agent new place"
+  },
+  {
+   "name": "local.var.shift",
+   "kind": "value",
+   "value": "0xBF0A",
+   "note": "the agent shift"
+  },
+  {
+   "name": "local.var.paper",
+   "kind": "value",
+   "value": "0xBF22",
+   "note": "the room paper byte"
+  },
+  {
+   "name": "local.var.liftstate",
+   "kind": "value",
+   "value": "0xBF20",
+   "note": "room kind"
+  },
+  {
+   "name": "local.var.hand_buf",
+   "kind": "value",
+   "value": "0x7C1B",
+   "note": "the pointer buffer of the new picture"
+  },
+  {
+   "name": "local.var.hand_new",
+   "kind": "value",
+   "value": "0xBB78",
+   "note": "the pointer new place"
+  },
+  {
+   "name": "local.var.hand_shift",
+   "kind": "value",
+   "value": "0xBB7C",
+   "note": "the pointer shift"
+  },
+  {
+   "name": "local.var.hand_lines",
+   "kind": "value",
+   "value": "0x7C32",
+   "note": "the operand of LD B,n in the pointer XOR: its lines"
+  },
+  {
+   "name": "local.droids",
+   "kind": "value",
+   "value": "0x8920",
+   "note": "the robot records, 24 bytes each"
+  },
+  {
+   "name": "local.buf.droids",
+   "kind": "value",
+   "value": "0x8100",
+   "note": "the robot buffers"
+  },
+  {
+   "name": "local.buf.agent",
+   "kind": "value",
+   "value": "0xBB80",
+   "note": "the agent buffers 0xBB80 and 0xBC40"
+  },
+  {
+   "name": "local.pics.zap",
+   "kind": "value",
+   "value": "0x8AF0",
+   "note": "the four electricity pictures, 32 bytes each"
+  },
+  {
+   "name": "local.pics.droid",
+   "kind": "value",
+   "value": "0x8520",
+   "note": "the seven robot pictures, 96 bytes each"
+  },
+  {
+   "name": "local.curtain.top",
+   "kind": "value",
+   "value": "0x5980",
+   "note": "the curtain start"
+  }
+ ]
+}

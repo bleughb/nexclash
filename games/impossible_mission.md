@@ -1,0 +1,77 @@
+# Impossible Mission (48K, flip-screen search game with robots)
+
+Techniques: none (no card applied: the game's screen stays its own, ready-made sprites lie over its XOR figures).
+
+## Next session
+Stage: B1 (builds made), B2 open: the whole recording has not been verified; no speed, JNext or OverSpec run yet. Inputs: impossible_mission.z80, impossible_mission.rzx.
+
+## Snapshot and start (0b)
+- 48K; the game installs IM 2 itself (I = 0x84, handler 0x6565). Plain and sprite builds carry Sinclair's 48K ROM as their alternate ROM: 0x7B88 and 0x9E00 are CALL 0x006F, a JP (HL) byte that the Next's own ROM does not hold.
+- Recording proof: 156 of 159 chunks of the file to process are in the recording's start RAM.
+- Start keys: `50-60:0` at the menu; keyboard: CAPS left, Z right, P up, L down, B or SPACE fire.
+
+## Suitability and coverage (stage 0)
+- Moving figures: yes (the agent, up to three robots, their electricity, the pointer hand of the music rooms and the pocket computer).
+- GATE: OK. Clash: clear (4.5 % of frames). Decision: suitable.
+
+## Patch plan (STANDARD 4-5)
+- Routine 0x9326: figure plotter. Evidence: 0x9339 LD (DE),A
+- Routine 0x8E19: figure plotter. Evidence: 0x8E1F LD (DE),A
+- Routine 0xAEE4: figure plotter. Evidence: 0xAEEB LD (DE),A
+- Routine 0x7C31: figure plotter. Evidence: 0x7C37 LD (DE),A
+- Routine 0x6984: rectangle filler. Evidence: 0x698F LDIR
+- Render model: figures are composed from ready pictures into buffers (the agent 0xBB80/0xBC40, robots 0x8100 + 0x100 a record) and XORed straight onto the screen, off at the old place and on at the new one in one loop. Screen wipe 0x6984, curtain 0x683D, reveal 0x685F.
+- Chosen: hardware sprites over the game's own screen, its XOR left as it is. Every dot an XOR changes is one of the figure's ink dots and lies under the sprite's body; the sprite's inside covers the furniture. No store of the game is changed.
+- Design: design/design.json and design/model.py of this run (0 unexplained dots in 136,198 frames). Changed from it: the XOR stores are not removed (above), and no range of game memory is used: hooks and pictures lie in Next pages, the entries in free bytes of the ROM image. The design's four free ranges are not used.
+- Figure plotters: 0x9326-0x9358: the agent, 0x8E19-0x8E3B: the robots, 0xAEE4-0xAEF6: the electricity, 0x7C31-0x7C55: the pointer hand
+- Drawn over figures: 0x9F46-0x9FD9: the Searching box is copied over the screen; a figure under it stays on top as a sprite
+- Pictures: 35 of the agent (each also as the body alone for the lift shaft), 7 robot, 4 electricity, the hand with 24 and with 22 lines; 608 patterns. The agent's pose is copied to one of two sets of six patterns when it changes; the others are loaded once.
+- Depth: electricity, robots, the agent, the hand in front.
+- Default 1: met: every XOR figure is a sprite from ready-made pictures
+- Default 2: met: rooms, furniture, text and panel stay the game's own screen
+- Default 3: met: XOR has no order; chosen: electricity, robots, agent, hand
+- Default 4: met: the figures black as the game's ink, the hand bright white
+- Default 5: met: a figure shows while the game's picture of it stands; off under the curtain, at wipes, at the end pictures and while the agent dissolves
+- Design asks: outlines
+- See-through effect: no: the XOR draws (0x8E1E XOR (HL)) are how the game draws over its scenery, no designed effect; here a figure is solid, its open gaps show the room
+- Clean scenery: not: the rooms are drawn by code and the game's screen is kept
+- Player figure: not told: the frame and box are to be read from the game's record with a picture (open)
+- Figure outline: shape: 1 pixel up, down, left, right, the room's paper (byte at 0xBF22); none on the lift shaft screen; the hand black; option "No figure outlines"
+- Player colour: game ink 0, bright 1: rooms paint bright cyan 0x68 or green 0x60 paper with black ink; black with a paper-coloured outline
+- Figure colours: black figures (the game's ink), inside and outline the room's paper; the hand bright white with a black outline (read on any cell colour).
+- Roles: body 1, inside 2, outline 3; entries 4-15 of each sixteen are free for painting. Room paint writes entries 2 and 3 of the first three blocks only (switch: v_follow in the hook page).
+- Blitter evaluation: not used because a pose change copies at most 768 bytes, under 5 % of the game's two-frame cycle
+- New feature: Solid figures: furniture no longer shows through
+- New feature: Thin figure outlines (option: No figure outlines)
+- Joystick: the game's own menu offers Kempston and Interface 2.
+- Pace start: 50-60:0, 400-800:Z
+- Pace keys: Z, CAPS
+- Pace pass: 0x9C84
+- Pace: not measured
+
+## Observations (basis; scope: this recording)
+- observed: 3,000 frames of the recording and later windows: build and original alike at every patched place, sprites equal to the figures the XORs have on the screen.
+- observed: the agent is always shown on the ULA as well; at the right edge of the lift screen the game wraps his right columns to the left 8 lines lower, and that wrapped part stays without sprite (the original's look).
+- observed: during the death dissolve the agent's sprite is off and the game's own dots show.
+- not seen: game over, the time-up end picture (0xB100 is not reached in the recording).
+
+## Lessons
+- [local: at the build; cost 0 runs; XOR figures without patching the stores] worked: sprites over the XOR's own dots keep the game's memory byte-exact.
+- [local: at the unit cases; cost 1 run; the picture maker changed its source array] failed: electricity pictures held extra dots; the mask was copied before holes were added.
+
+## Friction
+- reuse: [local: the entry and verifier scheme of roller_coaster and technician_ted] taken over.
+- retries: [none: no counted attempt lost]
+- environment: [none: nothing of the machine or the tools stood in the way]
+- hand-rolled: [local: per-hook check windows; cost none; whole replays take minutes] the verify takes frame windows.
+- scratch: [none: scratch scripts dropped]
+
+## Technique use
+- [none: no card applied]
+
+## Lesson use
+- [none: no shared lesson read]
+
+## Stage log
+- 2026-12-22 stage 0 (intake: survey, gate, notes).
+- 2026-12-29 A1 and B1: design checked and repaired, hooks built, plain, sprite and no-outline builds, unit cases and 12 broken builds.
