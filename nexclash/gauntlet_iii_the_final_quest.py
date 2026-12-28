@@ -1543,10 +1543,14 @@ def auto(a, z80, name, out, say):
     from . import runchecks, tapeset, visiblecheck
     say('Game      : %s' % name)
     say('Engine    : %s (figures on two Layer 2 pictures, all worlds from memory)' % GAME)
-    if not getattr(a, 'tape', None):
-        raise SystemExit('Gauntlet III needs its tape: --tape FILE')
-    tapeset.load([str(t) for t in a.tape], TAPE_SETS)
-    tp = str(list(a.tape)[0])
+    given = [str(t) for t in getattr(a, 'tape', None) or ()]
+    if not given:                                               # a tool that names none: the reference folder's
+        try:
+            given = [reference_tape()]
+        except ValueError:
+            raise SystemExit('Gauntlet III needs its tape: --tape FILE')
+    tapeset.load(given, TAPE_SETS)
+    tp = given[0]
     ok, patch = build(z80, tp, out, name, say)
     bad = plain_tests(Plain(tp))
     missed = [nm for nm, q in negative_plain(tp) if not plain_tests(q)]

@@ -107,7 +107,7 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 
 ## Friction
 - reuse: [local: the machine model, picture model and pair of the newest Layer 2 engine were copied and changed; a shared module would save each new engine about 300 lines]
-- retries: [local: ink and mask swapped once in the model, the level loader's two steps read wrongly once; both shown by the first replay]
+- retries: [repair: the B1 check runs `auto` without `--tape`; an engine that needs a tape must take the reference folder's by itself] 1 counted attempt at B1; [local: ink and mask swapped once in the model, the level loader's two steps read wrongly once; both shown by the first replay]
 - environment: [none: no workaround]
 - hand-rolled: [local: a ZX0 packer in plain Python (310 KB in 0.3 s, to 49 percent), because the toolkit's packer is an outside program]
 - scratch: [local: the front end run on with the tape answered from the file, from the title into the first world; not kept]
