@@ -51,6 +51,10 @@ Stage: built, unit cases and planted faults pass. Owed: the whole verify, pace, 
 - Default 4: met: one colour a record, the game's own, never sampled from cells
 - Default 5: met: a figure is shown from its draw to its erase or a clear; a record the game hides (ink = paper in all its cells) has none
 - Blitter evaluation: not used: a hook lists a record and writes 4-8 colour cells, at most 1,400 T of 3.5 MHz time; the settle at most 3,200 T
+- Look moment 1: Harry by the lorry, the bird over the yard: Harry's yellow no longer colours the grass at his feet, which is yellow in the original; the same places and pictures.
+- Look moment 2: the bird passes the moon: its tip stays white, in the original it takes the bird's cyan; the bird whole and in one colour.
+- Look moment 3: the bird at the right edge of the yard, the star under it untouched; Harry thin and clean before the grass.
+- Look moment 4: the bird flies back to the left, its wings as in the original; sign, ladder, lorry and score the same dot for dot.
 - New feature: Figures keep their own colour, with no colour clash
 - New feature: Thin outline round the figures (option to switch off)
 - Joystick: none: the game reads keys that the player defines
