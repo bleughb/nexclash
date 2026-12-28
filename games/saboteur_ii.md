@@ -57,7 +57,7 @@ Techniques: none (A1: no eligible card; the renderer leaves the figure layers ou
 - Figure outline: mask: 1 pixel up, down, left and right, where the drawing ends; needed: black figures cannot be made out in the caves and at night. NXC option `No figure outlines`, off
 - Figure without outline: yellow glider: the game draws it in its own yellow, read on every wall it crosses
 - See-through effect: no: solid; closed gaps up to 24 dots belong to the figure, gaps the drawing leaves open show the scenery; glider and motorbike: the original's own dots, no gap filled
-- Attribute squares: none left: the figures' cells keep the scenery's colours, glider and motorbike lose their blue squares, and the puma the square of flame colour on its head (its cells use codes 164-166 as well)
+- Attribute squares: none left: the figures' cells keep the scenery's colours; glider and motorbike lose their blue squares, the puma its flame-coloured one
 - Paint names: ninja, guard, puma, thrown, bat, flame, bike, glider: body 1, inside 2, outline 3, entries 4-15 free (12; the motorbike's red is 6, its cyan 12). Pixels: KIND:picture:line,byte; the turned picture follows. The flame's yellow and her five inks under current are palette rows of their own over the same tiles
 - Visible colour cells: method: each cell a figure stands in, its dots or colour in the screen memory: build 0, original 15,974 of 15,975 in the parts replayed
 
@@ -66,7 +66,7 @@ Techniques: none (A1: no eligible card; the renderer leaves the figure layers ou
 - Pace keys: m,n
 - Pace pass: 0x90A3
 - Build's own bytes: 0x9E44-0x9E4C: written by 0x9C2D-0x9E0C; read by 0x9C5C-0x9DAF: the renderer's cell in hand, made anew for each cell; the figures are left out of it
-- The main loop has no HALT: it runs as fast as the renderer lets it; the hook's time above is its pace (at least 0.99 worked out).
+- The main loop has no HALT: the hook's time above is its pace (at least 0.99 worked out).
 
 ## Patch plan (STANDARD 4-5)
 Proven at A1 (disassembly + `scan --writers` over frames 0-6000 of the recording, layers 0x644C-0x6F8B): the survey
@@ -79,6 +79,7 @@ pixels) placed on the cell grid, never at pixel positions.
 - Routine 0xA7BC: rectangle filler. Evidence: 0xA7C5 LD (HL),255
 - Routine 0x9B96: character printer. Evidence: 0x9BA8 LD (DE),A
 - Routine 0xEF9C: other. Evidence: 0xEFB4 LD (HL),A
+- Figure plotters: none: one renderer composes scenery and figures of a cell in its own 8 bytes
 - 0x9BD3 role: play-area renderer; per cell flagged in 0x620C it builds 8 pixel bytes + 1 attribute in 0x9E44 from scenery 0x644C (tiles 0xDB8E, 9 bytes), guard layers 0x6B0C and 0x6D4C (tiles 0xD39D, generated mask via 0x700C, mirror via table 0x5B80 in 0x9E24), player layer 0x68CC (tiles 0xF361) and foreground layer 0x668C (mask+data tiles at 0x9E4E, drawn last), then writes the cell to 0x4000 and the attribute at 0x9DAF LD (DE),A. Figure ink goes into the scenery attribute (AND 248 then OR colour; guards 0 unless tiles 164-166 take the flash colour 0x9B5C, player colour from 0x9D34).
 - 0xAB13 role: figure block writer, 6 wide x 7 high tile numbers into a layer at cell offset (0x96D5); a cell is skipped where the scenery tile is 199 or above (the game's depth rule). Callers: player 0x970C (layer 0x68CC), guards 0x8D5A (IX table, layer 0x6B0C or 0x6D4C by IX+9 bit 7). 0xB734 is the same writer mirrored (facing left, entered from 0xAB1D).
 - 0xA7BC role: clears the figure layers 0x68CC-0x6F8B to 0xFF before figures are written again. 0x9B96 role: text/HUD printer (font 0xF089; the score at 0xE4A3 prints through it). 0xEF9C role: shock on the energy bar, XORs its cells below the play area in place (called from the renderer at 0x9D28).
