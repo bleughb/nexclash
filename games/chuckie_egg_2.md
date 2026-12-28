@@ -78,6 +78,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole
 - [local: the draw's colour-cell loop 0x807A as the only draw hook] worked: one hook takes the picture and leaves the ink out; R needs the loop's fetches by the record's rows and width (hlib_r_add).
 - [local: cells alike in ink and paper keep the game's write] worked: the game hides its black bats on black that way; writing those cells keeps them hidden and samples nothing.
 - [local: a hole in ROM for the hooks' entries] failed: the 128K's ROM 1 has code at 0x386E up, which its IM 1 routine calls; the entries stand in the game's unused memory instead.
+- [local: the recipe of the start-up pictures] worked: the flood is only done for pictures with a closed place: 2.7 s became 1.3 s.
 
 ## Technique use
 - [none: no card chosen; own design]
@@ -86,6 +87,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole
 - 2026-12-28 design and its independent check.
 - 2026-12-29 engine built: unit cases, 15 planted faults, first 3,000 frames identical.
 - 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-29: the pictures are made at start-up from the game's own banks (nexclash/startpics.py), in 1.33 s; the same picture bytes as before; bytes carried of the game: 46,437 to 101 (hook tables).
 
 ## Friction
 - reuse: [local: an engine's Art, look and Next model] copied from another ready-made-picture engine

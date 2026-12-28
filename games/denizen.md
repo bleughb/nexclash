@@ -86,6 +86,7 @@ BC, DE and HL are given back as the originals leave them.
 - 2026-12-23: A0 survey passed (machine play).
 - 2026-12-29: design, independent check, build, checks in the simulator, JNext and OverSpec pictures.
 - 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-29: the pictures are made at start-up from the game's own banks (nexclash/startpics.py), in 0.32 s; the same picture bytes as before; bytes carried of the game: 19,003 to 262 (the 256 are the printer buffer the stub puts back).
 
 ## Lessons
 - [local: at the unit cases; cost 1 attempt; the forced rooms of levels 2 and 3 compared with the snapshot] failed: the design took the alien pictures as fixed; each level loads its own. The hook compares the picture in memory with all three sets.
@@ -93,6 +94,7 @@ BC, DE and HL are given back as the originals leave them.
 - [local: at the build; cost not measured; eye and hands as own palette entries] worked: a figure coloured by cells in the original gets a fixed dot-by-dot map from the game's own table.
 - [local: at the JNext run; cost 2 runs; a key read with OUT (0xFF)] worked: the whole screen was garbage in the plain build too, which the simulator cannot show; the OUT replaced by a 2-byte JR in both builds, and the checker counts any write to port 0xFF as a failure.
 - [local: at the survey; cost 3 runs; this game's menu keys are its own] failed: the machine play with the toolkit's own start keys stayed in the start lift for the whole survey; `--start-key` and `--keys` reached more rooms.
+- [local: the recipe of the start-up pictures] worked: the robot's cell colours come from the game's own table, read at the start.
 
 ## Friction
 - reuse: [local: the frame of the batty engine]
