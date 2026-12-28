@@ -1,5 +1,6 @@
 {
  "name": "batty",
+ "plain_rom": "128",
  "game": "Batty (128K)",
  "doc": "batty.md",
  "engine": "batty",
@@ -56,15 +57,15 @@
  "outputs": {
   "plain": {
    "file": "batty.nex",
-   "md5": "68b80cd7fff24b10d3446d1e64771301"
+   "md5": "5abc726e263fae780395ad975d796e98"
   },
   "sprites": {
    "file": "batty_sprites.nex",
-   "md5": "90391334838799414beb9c3f1c516abb"
+   "md5": "ff3b66ed118fdd12eb2f66e07e854cb2"
   },
   "nooutline": {
    "file": "batty_nooutline.nex",
-   "md5": "5895385698beb183e1d856d3c8f4487b"
+   "md5": "00ed2b4b6e10837adbec4e9b409cc94b"
   }
  },
  "repro": [],
@@ -99,10 +100,10 @@
   "next_experiment": "hardware: play a round, lose a ball, two players"
  },
  "built_from": {
-  "sources": "7e9fb63e6f2a2fb4",
+  "sources": "5a0d2ad4b17117aa",
   "outputs": {
-   "sprites": "90391334838799414beb9c3f1c516abb",
-   "nooutline": "5895385698beb183e1d856d3c8f4487b"
+   "sprites": "ff3b66ed118fdd12eb2f66e07e854cb2",
+   "nooutline": "00ed2b4b6e10837adbec4e9b409cc94b"
   }
  }
 }

@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck
+from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
 
 GAME = 'batty'
 T = sitetable.load(GAME)
@@ -26,6 +26,7 @@ RAM = hwaddr.BANK_SIZE
 PAGE = 0x2000                   # not-address: a Next memory page
 PAT_PAGE = 26                   # not-address: the asm's PG_PAT
 PAT_BANK = PAT_PAGE // 2
+ROM_PAGE = 24                   # not-address: the pages with the 128K's ROM 1 (ROM_PAGE: its upper half, the start-up's registers in it)
 SLOT1 = 0x2000                  # not-address: where a page of slot 1 stands
 PAT = 128                       # not-address: bytes of a 16 x 16 pattern of 4 bits
 WIDE, LINES = 256, 192          # not-address: dots of the screen
@@ -179,6 +180,9 @@ class Patch:
         self.stub_extra = self.setup
         self.sites = [(a, T.expected(n), b'\xcd' + y[e].to_bytes(2, 'little')) for a, e, n in self._places() if a not in unhook]
         self.extra_banks, self.art, self.area = {}, None, b''
+        # the 128K's own two ROMs: the game's interrupt goes on in ROM 1, and the snapshot's FLAGS bit 4 sends NextZXOS's ROM into the disk's
+        # motor timer, which pages bank 7 and counts down a byte of the game's buffer
+        tailplace.bring_rom128(self, ROM_PAGE)
 
     @staticmethod
     def _places():
@@ -217,7 +221,7 @@ class Patch:
             raise ValueError('the lists do not fit: ends at %04X' % (CODE + len(page)))
         self.area = page.ljust(TOP - CODE, b'\0')
         data = b''.join(art.patterns).ljust(RAM, b'\0')
-        self.extra_banks = {PAT_BANK: data}
+        self.extra_banks = {**self.extra_banks, PAT_BANK: data}
         setup = bytearray(self.setup)
         cols = bytearray(256)
         for k, c in enumerate(COLOUR):
@@ -306,20 +310,23 @@ def paint_figures(nex):
     return {**art.at, 'light': ('at', [(0, 0, art.dot)])}
 
 
-def boot_check(nex, z80, patch=None):
-    """The built .nex booted by the Next model against the patched snapshot: registers, banks, RAM outside the tail, ROM, paging,
-    MMU and the sprite enable -> what differs. (bootcheck.boot_check wants an engine with an alt ROM page; this one has none.)"""
+def boot_check(nex, z80, patch=None, tail=None):
+    """The built .nex booted by the Next model against the patched snapshot: registers, banks, RAM outside the tail, both of the 128K's
+    ROMs as the alternate ROM, paging, MMU and the sprite enable -> what differs. patch None: the plain build. (bootcheck.boot_check
+    lays an image over Sinclair's ROM's upper half alone, so it does not fit a build with the 128K's two ROMs.)"""
     import copy
+    from skoolkit import ROM128, read_bin_file
     from . import nextboot, z80tonex as zt
-    from .build import rom48
     s = zt.Z80Snapshot(z80)
-    if patch is not None:
-        patch = copy.deepcopy(patch)
-        patch.apply(s)
-    probe = zt.build_tail(s, 0x8000, None, False)[0]                # not-address: any place, for its length
-    t0 = zt.choose_tail_addr(s, len(probe), None, True)[0]
+    sprites = patch is not None
+    patch = copy.deepcopy(patch) if sprites else tailplace.Plain128(True)
+    patch.apply(s)
+    probe = zt.build_tail(s, 0x8000, patch.slot1, True)[0]          # not-address: any place, for its length
+    t0, t1 = tail or (zt.choose_tail_addr(s, len(probe), None, True)[0], None)
+    t1 = t1 or t0 + len(probe)
     st = nextboot.boot(nex, s.pc)
-    R, mem, bad = st['R'], st['mem'], list(st['bad'])
+    R, mem = st['R'], st['mem']
+    bad = [b for b in st['bad'] if not b[0].startswith('read of ROM')]
     w = lambda h, l: R[h] * 256 + R[l]
     got = [w(2, 3), w(4, 5), w(6, 7), w(0, 1), w(8, 9), w(10, 11), w(18, 19), w(20, 21), w(22, 23), w(16, 17), R[12], R[14], R[27], R[26]]
     exp = [s.bc, s.de, s.hl, s.a * 256 + s.f, s.ix, s.iy, s.bc_, s.de_, s.hl_, s.a_ * 256 + s.f_, s.sp, s.i, s.im, s.iff1]
@@ -328,16 +335,26 @@ def boot_check(nex, z80, patch=None):
     bad += [('NEX bank differs from the (patched) snapshot', b) for b in range(8) if bytes(banks[b]) != bytes(s.banks[b])]
     top = s.port7ffd & 7
     ram = s.banks[5] + s.banks[2] + s.banks[top]
-    diffs = [a for a in range(RAM, 0x10000) if mem[a] != ram[a - RAM] and not t0 <= a < t0 + len(probe)]       # not-address: 64K
+    diffs = [a for a in range(RAM, 0x10000) if mem[a] != ram[a - RAM] and not t0 <= a < t1]      # not-address: 64K
     if diffs:
         bad.append(('RAM differs', len(diffs), diffs[:6]))
-    if bytes(mem[a] for a in range(RAM)) != bytes(rom48()):
-        bad.append(('slots 0/1 differ from the 48K ROM',))
+    regs = range(patch.slot1[1], patch.slot1[1] + 20)               # not-address: the start-up's registers in ROM 1
+    for k in (0, 1):
+        own = read_bin_file(ROM128[k], RAM)
+        off = [a for a in range(RAM) if st['alt'][k][a] != own[a] and not (k and a in regs)]
+        if off:
+            bad.append(('alternate ROM image %d is not the 128K\'s ROM %d' % (k, k), len(off), off[:4]))
+    own = read_bin_file(ROM128[1], RAM)
+    off = [a for a in range(RAM) if mem[a] != own[a] and a not in regs]
+    if off:
+        bad.append(('slots 0/1 differ from the 128K\'s ROM 1', len(off), off[:4]))
+    if st['nr'].get(0x8C) != 0x80:
+        bad.append(('$8C', st['nr'].get(0x8C)))
     if st['p7ffd'] != s.port7ffd or not st['p1ffd'] & 4:
         bad.append(('paging', hex(st['p7ffd']), hex(st['p1ffd'])))
     if st['mmu'] != [0xFF, 0xFF, 10, 11, 4, 5, 2 * top, 2 * top + 1]:       # not-address: the 128K layout's pages
         bad.append(('MMU', st['mmu']))
-    if patch is not None and st['nr'].get(0x15) != 1:
+    if sprites and st['nr'].get(0x15) != 1:
         bad.append(('sprites not enabled by setup', st['nr'].get(0x15)))
     return bad
 
@@ -349,8 +366,9 @@ def build(z80, out, name, say=print):
     good, patch = True, None
     for label, tail, patch in (('Plain', '', None), ('Sprites', '_sprites', Patch(cmap=colour_map()))):
         path = os.path.join(out, name + tail + '.nex')
-        conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
-        bad = boot_check(path, z80, copy.deepcopy(patch))
+        # the plain build carries the same ROMs (the record's "plain_rom": "128")
+        conv = zt.convert(z80, path, None, True, quiet=True, patch=patch or tailplace.Plain128(True), keep_printer_buffer=True)
+        bad = boot_check(path, z80, copy.deepcopy(patch), (conv[1], conv[1] + len(conv[2])))
         with open(path, 'rb') as f:
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))

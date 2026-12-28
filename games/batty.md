@@ -4,7 +4,10 @@
 Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with unit cases and planted faults) passed on 2026-12-28; the whole recording is owed. Start with: the whole verify, then the emulator runs, then the counted check.
 
 ## Snapshot and start (0b)
-128K; PC 37522 (0x9292); IM 1, DI, I = 0x3F; up to 26 bytes below the interrupted SP; border 0. Plain: batty.nex: tail at 0x5CDE (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
+128K; PC 37522 (0x9292); IM 1, DI, I = 0x3F; up to 26 bytes below the interrupted SP; border 0. Plain: batty.nex: 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); start-up tail at 0x5FB9; boot check batty.boot_check.
+- ROM: every build carries the 128K's ROM 1 and ROM 0 as the alternate ROM (record "plain_rom": "128"). The original runs ROM code from its IM 1 interrupt alone (whole recording: 256 addresses, 0x0038-0x39A9 and 0x3A42-0x3AD6 of ROM 1); FLAGS (0x5C3B) bit 4 is set.
+- ROM, the fault without it (OverSpec): NextZXOS's ROM takes that bit to 0x387F, pages bank 7 and counts down 0xE600 (the game's buffer); the machine reset to BASIC about 100 frames into round 1. Clearing the bit by hand cured it.
+- MD5: plain 5abc726e263fae780395ad975d796e98, sprites ff3b66ed118fdd12eb2f66e07e854cb2, no outlines 00ed2b4b6e10837adbec4e9b409cc94b.
 - Recording proof: 55/85 chunks of Batty (1987)(Hit-Pak).z80 in the recording's start RAM (65%; needs 43): proved, the recording holds the file to process
 - Snapshot code: the differing bytes (8 in the last survey) are the game's own play state, not a patch: keep. Each is written by the game (0x97D0 by 0x97AD, 0xB550 by 0xB4F9, 0xB606 by 0xB5FD, 0xB616-0xB635 and 0xB63B by 0xB4F2-0xB62F) or is the pointer word at 0xB793 (LD (0xB793),IY at 0xB9B1).
 
@@ -62,19 +65,22 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 - Left better than the original: a hard brick's glint is drawn over a small falling piece and wipes it for about 12 frames (frame 8180); the sprite stays whole.
 - Two players: simulator run from the menu (key 3, then 0): 515 passes with both bats and both pairs of lights, no failure; not in the recording.
 - Original flaw not copied: a figure whose bytes pass the line's end is drawn by the original into wrong lines of the buffer; the sprite shows the whole figure.
-- Not proven: name entry and the end of the game (no run reached them); the whole recording; any emulator; hardware.
+- Emulators (these MD5s): OverSpec plays, plain and sprites, through game over back to the menu; JNext pictures beside the original right, speed 0.9999.
+- Not proven: name entry (no run reached it); the whole recording with these builds; hardware.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: give back a left-out draw's time by formula] worked: the plotter's T and R are exact functions of width, lines, shift, clipping and the buffer's page carry; fitted from 6,000 frames, compared at every draw.
-- [local: local labels after a neg_ label] failed: a neg_ label starts a new local-label scope in the assembler; the labels around it were renamed.
-- [local: made-up states at the right edge] failed: unit cases whose bytes pass the line's end differ from the original (it loses a page carry there); those are compared for time and R only.
+- [local: at the assembler; cost not measured; local labels after a neg_ label] failed: a neg_ label starts a new local-label scope in the assembler; the labels around it were renamed.
+- [local: at the unit cases; cost not measured; made-up states at the right edge] failed: unit cases whose bytes pass the line's end differ from the original (it loses a page carry there); those are compared for time and R only.
+
+- [local: at the emulator runs; cost 1 rebuild; a 128K game that needs its own ROM shows only in OverSpec] worked: JNext and the simulator checks passed on NextZXOS's ROM; OverSpec's reset. Both 128K ROMs (tailplace.bring_rom128, "plain_rom": "128") cured it.
 
 ## Friction
 - reuse: [local: scaffolding of the technician_ted engine]
-- retries: [local: the start keys and the snapshot's 128K paging took four starts; the recording was dropped once; the evidence line had words after its instruction]
+- retries: [local: at the first build; cost 4 attempts; the start keys and the snapshot's 128K paging; the recording was dropped once; the evidence line had words after its instruction]
 - environment: [none: nothing stood in the way]
-- hand-rolled: [local: a boot check for a 128K build without an alt ROM] bootcheck.boot_check needs patch.altrom
+- hand-rolled: [local: at the boot check; cost not measured; its own for a build with the 128K's two ROMs] bootcheck.boot_check lays an image over Sinclair's ROM's upper half alone
 - scratch: [none: no script is needed again]
 
 ## Technique use
@@ -86,3 +92,4 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-28 design (A1) and first engine: ready-made pictures, sprites at the rectangle copy, the draw's time given back; short run with unit cases and 12 planted faults passed.
+- 2026-12-28 ROM repair: both 128K ROMs in every build (OverSpec reset to BASIC without them); short check 6,000 frames passed, 12 planted faults.
