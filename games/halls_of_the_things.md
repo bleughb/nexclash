@@ -60,7 +60,7 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 - Effects: none beyond the figures above.
 - New feature: Figures are solid, with an outline, over the walls
 - R: the game reads R for its random numbers; every path of the hooks leaves R as the original does (98 fetches a plot, 99 in the white mode; 1 for a clear's LD HL).
-- ROM: ROMLINE
+- ROM: the game reads 48K ROM bytes: 0x7326 (CP (IY+0), a coin flip the maze building takes by carry; 104 addresses 0x0906-0x3AFF in the recording), 0x8289 (0x001A), 0x82F7/0x82F9 and 0x8432/0x8434 (0x0100-0x0102). The Next's own ROM3 differs in 5,131 bytes of 0x0906-0x3AFF and at 0x001A, so both builds carry Sinclair's whole ROM as alt ROM; the only bytes of their own (register block, kept tail) stand at 0x3C80-0x3CEF, above every address read. Proof owed: the rom_paths line of the whole verify.
 - Memory: hooks 0xEE00-0xEFDD, tables and map 0xF000-0xF77F: zeros at the start and never written by the game in the recording.
 - Routine lines: none: no routine of another game is used.
 - Joystick: none: not looked at.
