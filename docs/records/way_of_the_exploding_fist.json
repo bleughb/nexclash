@@ -168,13 +168,7 @@
   },
   "date": "2026-12-28",
   "accepted": "way_of_the_exploding_fist",
-  "via": "registered",
-  "visible_colour": {
-   "method": "colour cells a fighter stands in (from the game's own draw): cells whose screen memory holds anything but the bare scenery",
-   "checked": 150218,
-   "figure": 0,
-   "original": 150218
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "1377084eb331cb4a5139c4518546b198",
