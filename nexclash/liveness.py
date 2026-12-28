@@ -1194,16 +1194,16 @@ def words(verdict, reasons, most=2):
 
 # --- against what a recording runs -----------------------------------------------------------------------------------------------------
 class Steps:
-    """Every instruction of some frames, in order: (key, Ins, SP, first byte read, how many, first byte written, how many)"""
+    """Every instruction of some frames, in order: (key, Ins, SP, first byte read, how many, first byte written, how many, in a handler)"""
 
     def __init__(self, frames):
-        self.frames, self.rows, self.kinds = frames, [], {}
+        self.frames, self.rows, self.kinds, self.back = frames, [], {}, None
 
     def settle(self, block):
         pass
 
     def interrupt(self, m, pc):
-        pass
+        self.back = m.peekw(m.R[sim.SP]), m.R[sim.SP] + 2 & 0xFFFF
 
     def step(self, m):
         if m.frame not in self.frames:
@@ -1220,7 +1220,9 @@ class Steps:
                 q = kinds[b] = (Ins(b),) + sim.access(b)[1:]
             i, r, w = q
             r, w = r(R) if r else None, w(R) if w else None
-            rows.append((p >> 14 << 16 | pc, i, R[SP], r, w))
+            if self.back and pc == self.back[0] and R[SP] == self.back[1]:
+                self.back = None
+            rows.append((p >> 14 << 16 | pc, i, R[SP], r, w, self.back is not None))
         return f
 
 
@@ -1231,7 +1233,7 @@ def used(rows):
         if row is None:
             live, mem = set(), {}
             continue
-        k, i, sp, r, w = row
+        k, i, sp, r, w, inside = row
         kind = i.kind
         if kind == 'push':
             lo, hi = mem.pop(sp - 2 & 0xFFFF, None), mem.pop(sp - 1 & 0xFFFF, None)
@@ -1257,6 +1259,15 @@ def used(rows):
                     mem[a] = {'*'}
             live -= {hi, lo}
             live |= {x for x, y in zip((lo, hi), was) if y}
+        elif inside and (i.store or i.load):             # a handler that keeps the registers in memory and brings them back
+            nn, regs = i.store or i.load
+            for x, q in enumerate(regs):
+                a = nn + x & 0xFFFF
+                if i.store:
+                    live |= {q} if mem.pop(a, None) else set()
+                elif q in live:
+                    live.discard(q)
+                    mem[a] = {'*'}
         elif kind == 'count':
             was = live
             live = live - i.wr | i.rd - {'IFF'} | ({'B', 'C'} if was & {'Fp', 'B'} else set())
