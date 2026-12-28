@@ -24,6 +24,7 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 - Routine 0x9B12: figure plotter. Evidence: 0x9C34 LD (HL),A; hooked at 0x9BAF, where it turns to the routine for the size.
 - Routine 0xA34E: screen copier. Evidence: 0xA365 LDI; nine callers, only 0xF0B5 shows play.
 - Routine 0x7B55: attribute writer. Evidence: 0x7B75 LD (HL),A; at 0xEFC8 it paints the view black on black.
+- Figure plotters: none: 0x9B12 draws into the buffer 0x8000; 0xA34E copies the finished view to the screen
 - Decision Layer 2, not sprites: figures and furniture stand in front of each other in one depth order.
 - Blitter evaluation: not used: ready coloured pictures go to Layer 2 by CPU (LDIX, LDIRX); with that a pass takes 1.0021 of the original's time over the whole recording (23,424 passes, single ones 0.87 to 1.22; simulator)
 - Default 1: met: every figure in its own colour, on Layer 2, in the game's order; whole recording (simulator, 67,799 frames): 106,712 figures over 23,424 passes, 0 passes with a figure without its picture
