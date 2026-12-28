@@ -55,7 +55,7 @@ Moving figures likely (pixels redrawn in 92% of 307 s). GATE: CHECK, 3 CALL site
 
 ## Lessons
 - [none: stage 0 only ran the survey, no approach failed] failed: none
-- [kb lesson.savebin-after-overlapping-org] failed (B1): the page code SAVEBIN at the end of the source saved the setup's bytes over 0xD000-0xD06F; moved each SAVEBIN under its block.
+- [deferred Open: reconsider when another game meets lesson savebin-after-overlapping-org] failed (B1): the page code SAVEBIN at the end of the source saved the setup's bytes over 0xD000-0xD06F; moved each SAVEBIN under its block.
 - [none: nothing new beyond the toolkit's own survey] worked: none
 - [kb lesson.pace-debt-fast-body] worked (B2): with no frame sync the hook time is game time; counting each hook's estimated time as a debt and running the game's own plotter body at 28 MHz while the debt is above 0 (a per-call, per-part, per-row fit of the body) took the simulator pace from 0.849 to 1.002 with no pattern cache.
 - [kb lesson.hook-routine-at-28mhz-in-one-window: the return kept in never-run site bytes] failed then worked (B2): a fast body entered with its exit address PUSHed left SP 2 lower at the body's entry and the divergence check stopped it; swapping the caller's return for the exit (the real return in the clear site's never-run NOPs) kept the stack the original's.

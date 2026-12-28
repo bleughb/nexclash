@@ -222,14 +222,14 @@
    "note": "set to 14 by the play-area clear (the displaced LD (nn),A of screen.clear)"
   },
   {
-   "name": "attr.hero.ink",
+   "name": "local.hero.ink",
    "addr": "0xE24C",
    "bytes": "b1190e06",
    "mask": "ffffffff",
    "note": "the hero's 3 x 6 colour cells: OR C (his ink over the room's colour) -> LD A,C: the cells keep the room's colour, his sprite has his own"
   },
   {
-   "name": "attr.figure.ink",
+   "name": "local.figure.ink",
    "addr": "0xE458",
    "bytes": "3aa8ea77",
    "mask": "ffffffff",
@@ -248,67 +248,67 @@
    "note": "the room's colour byte"
   },
   {
-   "name": "gfx.hero",
+   "name": "local.hero",
    "kind": "value",
    "value": "0x9950",
    "note": "the hero's 8 graphics"
   },
   {
-   "name": "gfx.hero.end",
+   "name": "local.hero.end",
    "kind": "value",
    "value": "0x9CD0",
    "note": "the byte after them"
   },
   {
-   "name": "gfx.extra.0",
+   "name": "local.extra.picture0",
    "kind": "value",
    "value": "0xA0DC",
    "note": "a graphic of the summoned thing"
   },
   {
-   "name": "gfx.extra.1",
+   "name": "local.extra.picture1",
    "kind": "value",
    "value": "0xA0F0",
    "note": "a graphic of the summoned thing"
   },
   {
-   "name": "gfx.extra.2",
+   "name": "local.extra.picture2",
    "kind": "value",
    "value": "0xA105",
    "note": "a graphic of the summoned thing"
   },
   {
-   "name": "gfx.extra.3",
+   "name": "local.extra.picture3",
    "kind": "value",
    "value": "0xA128",
    "note": "a graphic of the summoned thing"
   },
   {
-   "name": "gfx.demon.0",
+   "name": "local.demon.picture0",
    "kind": "value",
    "value": "0xA6CF",
    "note": "a graphic of the demon"
   },
   {
-   "name": "gfx.demon.1",
+   "name": "local.demon.picture1",
    "kind": "value",
    "value": "0xA748",
    "note": "a graphic of the demon"
   },
   {
-   "name": "gfx.demon.2",
+   "name": "local.demon.picture2",
    "kind": "value",
    "value": "0xA7C6",
    "note": "a graphic of the demon"
   },
   {
-   "name": "gfx.made",
+   "name": "local.made",
    "kind": "value",
    "value": "0x8000",
    "note": "the buffer of the pictures the game turns round"
   },
   {
-   "name": "gfx.made.end",
+   "name": "local.made.end",
    "kind": "value",
    "value": "0x8400",
    "note": "its end"

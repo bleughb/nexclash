@@ -39,15 +39,15 @@ HERO = ('hero.draw', 'title.draw', 'rise.draw')
 REST = ('hero.erase', 'title.erase', 'rise.erase', 'extra.draw', 'extra.erase', 'extra.erase2', 'room.draw', 'room.erase', 'end.draw')
 CALLERS = dict([(S('local.call.' + n) + 3, 1) for n in HERO] + [(S('local.call.' + n) + 3, 2) for n in REST])
 CODE_LO, CODE_HI = 0xC000, 0xE000   # not-address: slot 6: graphics hidden by the state page are not followed
-MADE, MADE_END = S('gfx.made'), S('gfx.made.end')
+MADE, MADE_END = S('local.made'), S('local.made.end')
 ART_PAGE = 32                   # not-address: the first Next page of the pictures
 LINE, INSIDE, OUTLINE = 1, 2, 3  # not-address: palette entries of a picture's parts
 TABLE, RECS, BUCK = 0x0400, 0x1800, 0x0200   # not-address: offsets in the state page (the asm's BUCK)
 OWN = 0xFF                      # not-address: a record's colour: the object's own ink
 HERO_PAL, EXTRA_PAL, DEMON_PAL = 8, 9, 10
-HERO_LO, HERO_HI = S('gfx.hero'), S('gfx.hero.end')
-EXTRA = tuple(S('gfx.extra.%d' % k) for k in range(4))
-DEMON = tuple(S('gfx.demon.%d' % k) for k in range(3))
+HERO_LO, HERO_HI = S('local.hero'), S('local.hero.end')
+EXTRA = tuple(S('local.extra.picture%d' % k) for k in range(4))
+DEMON = tuple(S('local.demon.picture%d' % k) for k in range(3))
 INKS = (0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)
 RECOLOUR = {'game': GAME, 'output': 'sprites',
             'roles': dict(banks=tuple(range(ART_PAGE // 2, ART_PAGE // 2 + 6)), body=LINE, inside=INSIDE, outline=OUTLINE)}
@@ -235,7 +235,7 @@ class Patch:
         for a, (sym, n, _k) in HK.items():
             old = T.expected(SITE_NAMES[a])[:n]
             self.sites.append((a, old, (b'\xc3' + self.syms[sym].to_bytes(2, 'little')).ljust(n, b'\0')))
-        for n, new in (('attr.hero.ink', b'\x79'), ('attr.figure.ink', b'\x3a' + ROOM.to_bytes(2, 'little'))):
+        for n, new in (('local.hero.ink', b'\x79'), ('local.figure.ink', b'\x3a' + ROOM.to_bytes(2, 'little'))):
             self.sites.append((S(n), T.expected(n)[:len(new)], new))
         self.extra_banks = {}
         if memory is not None:
