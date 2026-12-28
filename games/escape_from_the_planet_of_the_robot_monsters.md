@@ -92,10 +92,10 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 Behind the cleaning of the buffer (0xF0BB) all memory but the hidden columns of the buffer and the drawer's own notes in its code is the original's, so nothing reads the figures back.
 
 ## Look
-- Look moment 1: (black line, before 2026-12-28) a flying mine's dithered shadow was a solid black shape: a fault of the build, cured (see Shadows)
-- Look moment 2: (built code on the recording's passes, original beside build, enlarged 8 times) level 1: the hero reads as in the original, black body with a ring of the floor's red round it, his inside dots dark white; no floor line is cut farther than the original cuts it
-- Look moment 3: levels 2 and 6: the robot, the person and the flying mine keep the game's closed black line, with one colour inside and no pale patch or second ring; the mine's face shows; the shadow under it stays speckled
-- Look moment 4: (emulator, from the title, level 0, an earlier build) title and text screens as the original; flying mines stand over their dithered shadows; the two runs drift a few passes apart
+- Look moment 1: level 0, two runs a few steps apart: hero black with light dots inside, two robots cool grey, the person at the console tan, shots ivory; floor lines whole up to every figure.
+- Look moment 2: the hero turned, robot, person and three shots; door shut where the original has it open (other pass); no pale patch, no second ring.
+- Look moment 3: hero from behind, shots; person's black lines closed; panel, desk and railing as the original.
+- Look moment 4: robot whole in front of the railing, nothing left where it stood before.
 
 ## Lessons
 - [local: this game's pictures carry their own outlines, dark or lit ring] failed: the mask's edge was trimmed as a surround and our line put there, which gave a second ring beside the lit one and lost the dark one, and a line round a shadow filled it. Warning: compare every picture dot for dot with the sprite before drawing any line of your own; a check that shares the builder's function cannot see this
