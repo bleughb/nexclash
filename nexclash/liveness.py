@@ -50,7 +50,7 @@ NAMES.update({'ixh': ('IXh',), 'ixl': ('IXl',), 'iyh': ('IYh',), 'iyl': ('IYl',)
 ORDER = 'a f b c d e h l ixh ixl iyh iyl ^a ^f ^b ^c ^d ^e ^h ^l'.split()
 PAIR = {0: ('B', 'C'), 1: ('D', 'E'), 2: ('H', 'L')}
 TRACED = 3000                                            # frames of a recording whose every instruction is looked at; memory is compared at all
-DEEP, SHAPES, MOST = 40, 48, 150000                                  # words on the followed stack; stacks at one instruction; steps of one question
+DEEP, SHAPES, MOST, ENOUGH = 40, 12, 60000, 6000                                  # words on the followed stack; stacks at one instruction; steps of one question
 
 
 def held(stk, sav):
@@ -789,7 +789,7 @@ class Code:
             if same and self.stores == old and self.targets == had:
                 break
             had = self.targets
-        self.raw = None
+        self.raw, self.called = None, {}
 
     # --- jump tables --------------------------------------------------------------------------------------------------------------------
     def _tables(self):
@@ -856,15 +856,17 @@ class Code:
     def frames(self, k):
         """The routines the instruction at k is a part of -> {(entry, stk, sav)}; one made up here (a loose root) counts only when there is no other"""
         got = self.code.get(k, set())
-        return {f for f in got if self.roots.get(f[0]) != 'loose' or self.procs[f[0], None].callers} or got or {(None, (), None)}
+        return {f for f in got if self.roots.get(f[0]) != 'loose' or any(c[1] is None for c in self.procs[f[0], None].callers)} or got or {(None, (), None)}
 
     # --- who calls a routine -----------------------------------------------------------------------------------------------------------
     def callers(self, e):
         """-> ([(routine, back, stk, sav)], [(address, why the list is not whole)])"""
+        if e in self.called:
+            return self.called[e]
         out, doubt = set(), []
         p = self.procs.get((e, None))
-        for c, _, f, back in (p.callers if p else ()):
-            if back is not None:
+        for c, pl, f, back in (p.callers if p else ()):
+            if back is not None and pl is None:          # the callers' shapes, not a question asked before
                 out.add((c, back, f[2], f[3]))
         if e is None or self.roots.get(e) and not out:
             doubt.append((e, {'start': 'the main program returns', 'handler': 'back to where the interrupt came', 'loose': 'no CALL of this routine is found',
@@ -876,7 +878,8 @@ class Code:
             doubt.append((k, 'the address of the routine 0x%04X is taken there: it may be entered by a computed jump' % cpu(e)))
         for k, what in self.looks_like(cpu(e)) if e is not None else ():
             doubt.append((k, 'bytes that look like a %s 0x%04X, in memory no path reaches' % (what, cpu(e))))
-        return sorted(out, key=repr), doubt
+        self.called[e] = sorted(out, key=repr), doubt
+        return self.called[e]
 
     def looks_like(self, a):
         """Memory no path reaches that would be a CALL or JP to a"""
@@ -967,7 +970,7 @@ class Code:
             return 'LIVE', [(exit_, 'every stack instruction reads it' if place == 'SP' else 'the interrupts read it', ())]
         frames = self.frames(exit_)
         todo = collections.deque(((e, exit_, place, stk, sav), None) for e, stk, sav in sorted(frames, key=repr))
-        came, unk, places, steps, many = {}, {}, set(), 0, {}
+        came, unk, places, steps, many, ended = {}, {}, set(), 0, {}, set()
 
         def way(n):
             out = []
@@ -992,6 +995,8 @@ class Code:
                 continue
             came[node] = parent
             steps += 1
+            if unk and steps > ENOUGH:                   # not DEAD already; a LIVE one behind it is no longer looked for
+                break
             if steps > MOST:
                 unk[node[1], 'more than %d steps' % MOST] = node
                 break
@@ -1032,6 +1037,9 @@ class Code:
                             if k2 is not None and (p2 is None or g is not None or type(push) is tuple):
                                 todo.append(((e, k2, g if p2 is not None else None, st + ((push,) if push else ()), sv), node))
                 else:                                    # the end of the routine itself: behind every CALL of it
+                    if (e, o, k in self.seen.succ and k) in ended:
+                        continue
+                    ended.add((e, o, k in self.seen.succ and k))
                     sites, doubt = self.callers(e)
                     for k2, why in doubt:
                         unk.setdefault((k2 if k2 is not None else k, why), node)
