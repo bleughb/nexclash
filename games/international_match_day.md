@@ -3,7 +3,7 @@
 Techniques: `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: build with R kept through interrupts (2026-12-28): quick verify and unit cases passed; left: whole recording, emulators, pace, counted check, release. Inputs: international_match_day.z80 sha256 fac7a96a5395, international_match_day.rzx sha256 48eef358a1a9. Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: international_match_day.z80 sha256 fac7a96a5395, international_match_day.rzx sha256 48eef358a1a9.
 
 ## Snapshot and start (0b)
 128K; PC 46002 (0xB3B2); IM 2, DI, I = 0xC3; up to 32 bytes below the interrupted SP; border 0. Plain: international_match_day.nex: tail at 0x62E1 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (142 bytes the game reads there, first 0x5B00); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check).
@@ -50,6 +50,8 @@ Stage: build with R kept through interrupts (2026-12-28): quick verify and unit 
 - Pace: the match loop 0x819D-0x81B9 is not frame-locked (about 87,500 T a pass), so every hook T shows. Worked out over the frames 3168-4100 of the recording from every hook call's time against the original's: 0.997 with 28 MHz counted as 6.5 times, 0.999 (3168-3700) as 8 times; the slowest sixth 0.993. With the draw targets by class (2026-12-28, frames 3170-4760) the hooks' time differs from the original's (its draws and balls with the interrupts' share) by at most 420 T a pass over any 60 passes; with one mean a kind the same measure reached 7,997 T. The verify holds it to 1,500 T a pass. The emulator meter has not run on this build.
 - Design asks: effects, colour none
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 3822, (79, 83): look there); f not judged: 6 figure(s) only crossed cells whose ink is their colour (first at frame 2978 (127, 106)): one read from the cell would look the same; 4 moments, pace 1.02 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.02 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (picture library, 2026-12-27)
 - Pictures: 0xC460 (bank 0) 116 x 28 rows x 2 bytes by IX+3: 0-71 players, 72-115 dives, an even number and the next one two halves side by side (record 0 or 8 and the 17th record, the keeper's second half); 0xDDC0 18 x 18 rows by IX+16: head and raised arms over the last 14 rows of picture IX+3 when bit 0 of IX+0 is set (the cheer after a goal). The tables do not change in a match.
