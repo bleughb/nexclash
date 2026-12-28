@@ -79,7 +79,7 @@ Shortcut: patched path N calls, then trampoline + original.
 | Call | Fails on |
 |---|---|
 | `figoutline.Hidden` / `report` | outline or inside dots alone beside a covered part (patch.covered-outline); a limit: count + reason, printed |
-| `lookcheck.Own` / `own` | body dots unlike the ORIGINAL's screen or picture data (`lit`) |
+| `lookcheck.Own` / `own` | body dots unlike the ORIGINAL's screen or picture data (`lit`); a new game says `source='screen'` or `'data'`, the build's picture maker proves no look |
 | `lookcheck.Ways` / `ways` | a kind a sprite in some passes only, undeclared |
 | `spritecheck.Passes` / `report` | a shown figure without a sprite |
 

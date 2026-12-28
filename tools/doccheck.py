@@ -667,7 +667,7 @@ def own_contract(engines=None, records=None, is_new=None, source=None, begun=Non
     fail, old = [], []
     for mod in sorted({m for m, _ in _engines()}) if engines is None else engines:
         src = (source or read)(mod)
-        if not lookcheck.unasked(src):
+        if not lookcheck.unasked(src) and not lookcheck.weak(mod, src):
             continue
         lines = [lookcheck.asks(r, mod, src, released=bool(is_new) and not is_new('docs/records/%s.json' % r['name']))
                  for r in records if r.get('engine') == mod] or [lookcheck.asks({}, mod, src)]
@@ -683,7 +683,7 @@ def own_contract_selfcheck():
     parts = "RECOLOUR = {'roles': {}}"
     recs = [dict(name=n, engine=n) for n in ('new', 'main', 'asked', 'begun')] + [dict(name='marked', engine='marked', mark='beta')]
     f, old = own_contract(['new', 'main', 'marked', 'asked', 'begun'], recs, begun=['begun'], is_new=lambda rel: 'main' not in rel,
-                          source=lambda m: parts + ('; lookcheck.own(checks, seen)' if m == 'asked' else ''))
+                          source=lambda m: parts + ("; lookcheck.own(checks, seen, source='screen')" if m == 'asked' else ''))
     ok = len(f) == 1 and 'nexclash/new.py' in f[0] and old == ['main', 'marked', 'begun']
     return [] if ok else ['own_contract self-check failed: %r %r' % (f, old)]
 
