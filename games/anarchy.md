@@ -49,11 +49,14 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 - Pace keys: 7,8,5,6
 - Pace pass: 0x8F38
 - New feature: machines and tank keep their colours while the floor flashes
-- The six one-HALT loops (0x930E and 0x93F9 wait at 0x93BD and 0x93D3, 0x92B7 and 0x9401 at 0x87DC), worked out over frames 1 to 3,300 only: no wait ends a frame late; the curtain that opens has 39,524 T to spare with one tank on show.
-  - Pace loop: 0x93BD: 1.0000 worked out over 3,300 frames: 12 waits, 12 with hook work, 0 end a frame late
-  - Pace loop: 0x93D3: 1.0000 worked out over 3,300 frames: 12 waits, 11 with hook work, 0 end a frame late
-  - Pace loop: 0x8B2B: 1.0000 worked out over 3,300 frames: 12 waits, 1 with hook work, 0 end a frame late
-  - Pace loop: 0x8C1C: 1.0000 worked out over 3,300 frames: 10 waits, 1 with hook work, 0 end a frame late
+- The six one-HALT loops (0x930E and 0x93F9 wait at 0x93BD and 0x93D3, 0x92B7 and 0x9401 at 0x87DC), worked out over the whole recording: one wait of 1,601 ends a frame late; the curtain that opens has 39,524 T to spare with one tank on show.
+  - Pace loop: 0x87BE: 1.0000 worked out over the recording: 37 waits, 4 with hook work, 0 end a frame late
+  - Pace loop: 0x8A1C: 1.0000 worked out over the recording: 823 waits, 18 with hook work, 0 end a frame late
+  - Pace loop: 0x8B2B: 1.0000 worked out over the recording: 204 waits, 3 with hook work, 0 end a frame late
+  - Pace loop: 0x8C1C: 1.0000 worked out over the recording: 100 waits, 12 with hook work, 0 end a frame late
+  - Pace loop: 0x93BD: 0.9963 worked out over the recording: 216 waits, 216 with hook work, 1 end a frame late
+  - Pace loop: 0x93D3: 1.0000 worked out over the recording: 204 waits, 33 with hook work, 0 end a frame late
+  - Pace loop: 0xA6E7: 0.9950 worked out over the recording: 17 waits, 17 with hook work: one HALT before the saved colours are copied back at a room's end; its wait counts 6,000 frames of play, no slow stretch
 
 ## Results
 - B1, simulator, frames 1 to 3,600: 1,344 passes, 1,793 pictures (739,822 figure dots), 334 whole interrupt handlers: registers, memory, R, sprite layer and floor as they must be. 569 unit cases with and without outlines; 15 of 15 planted faults caught. Not seen there: the hunter's four pictures (they come later).
