@@ -302,9 +302,10 @@ class Follow:
         kind = 'x' if base in SWAPPED else 'a' if base in ACC else None
         return r if kind is None else base + "'" * (self.bank[kind] ^ (r != base))
 
-    def watch(self, site, names):
+    def watch(self, site, names, proof=None):
+        """proof(name) False: the value is read and changes nothing (Proof)."""
         by = {self.phys(r): r for r in names}
-        self.watches.append([site, set(by), 0, {}, by])
+        self.watches.append([site, set(by), 0, {}, by, proof])
 
     def step(self, pc, mem, sp):
         if not self.watches:
@@ -315,9 +316,11 @@ class Follow:
         elif kind == 'exaf':
             self.bank['a'] ^= 1
         for w in self.watches[:]:
-            site, pend, _, saved, names = w
+            site, pend, _, saved, names, proof = w
 
             def used(p):
+                if proof and not proof(names.get(p, p)):
+                    return
                 e = self.read[site, names.get(p, p)]
                 e[0] += 1
                 e[1][pc] += 1
@@ -476,6 +479,13 @@ class Build:
             b = page >> 1
         return (pc & 0x3FFF) not in self.own[b]
 
+    def returns_to_hook(self, sp, sp0):
+        """True when the stack below the entry's holds a way back into the build's code: a hook round a routine (it pushes
+        its second half's address and jumps into the routine). The exit is then where that routine returns to, not `fall`."""
+        mem = self.sim.memory
+        return any(not self.in_game(mem[a] + 256 * mem[(a + 1) & 0xFFFF])
+                   for a in ((sp + i) & 0xFFFF for i in range(0, min((sp0 - sp) & 0xFFFF, 32), 2)))
+
     def run(self, e, fall):
         """From e to the hook's exit -> (registers, pc, sp) or None."""
         R, mem, ops = self.sim.registers, self.sim.memory, self.sim.opcodes
@@ -483,7 +493,8 @@ class Build:
         try:
             for n in range(RUN_LIMIT):
                 pc = R[24]
-                if n and (pc == fall or (R[12] - sp0) & 0xFFFF < 0x400) and self.in_game(pc):
+                above = (R[12] - sp0) & 0xFFFF < 0x400
+                if n and (above or pc == fall and not self.returns_to_hook(R[12], sp0)) and self.in_game(pc):
                     return list(R), pc, R[12]
                 if mem[pc] == 0x76:
                     R[24] = (pc + 1) & 0xFFFF
@@ -534,6 +545,56 @@ class Original:
                 continue
             ops[mem[pc]]()
         return None
+
+
+class Proof:
+    """Does a value the code reads change anything? Two copies of the original from the exit, one with the build's value: a
+    carry rotated in and then masked off leaves them equal again (no effect); another path, another byte written or no such
+    meeting within WATCH_LIMIT is an effect."""
+
+    def __init__(self, is128):
+        self.pair = None
+        self.is128 = is128
+
+    def affects(self, mem, regs, name, build_regs):
+        if self.pair is None:
+            self.pair = Original(self.is128), Original(self.is128)
+        a, b = self.pair
+        for x in (a, b):
+            x.state(mem, regs)
+        if name in REG:
+            b.sim.registers[REG[name]] = build_regs[REG[name]]
+        else:
+            bit, i = dict(FLAGS)[name.rstrip("'")], 17 if name.endswith("'") else 1
+            b.sim.registers[i] = b.sim.registers[i] & ~bit | build_regs[i] & bit
+        ra, rb = a.sim.registers, b.sim.registers
+        for n in range(WATCH_LIMIT):
+            for x in (a, b):
+                R = x.sim.registers
+                pc = R[24]
+                if x.sim.memory[pc] == 0x76:
+                    R[24] = (pc + 1) & 0xFFFF
+                else:
+                    x.sim.opcodes[x.sim.memory[pc]]()
+            if ra[24] != rb[24]:
+                return True
+            if (ra[0] == rb[0] and not (ra[1] ^ rb[1]) & 0xD7 and ra[2:13] == rb[2:13] and ra[16] == rb[16]
+                    and not (ra[17] ^ rb[17]) & 0xD7 and ra[18:24] == rb[18:24]):
+                return self.written(a, b, ra[12])
+        return True
+
+    def written(self, a, b, sp):
+        """True when the two memories differ above the dead stack below sp."""
+        dead = {(sp - i) & 0xFFFF for i in range(1, 129)}
+        if not self.is128:
+            return a.mem != b.mem and any(x != y and i not in dead for i, (x, y) in enumerate(zip(a.mem, b.mem)))
+        for bank in range(8):
+            x, y = a.mem.banks[bank], b.mem.banks[bank]
+            if x != y:
+                slot = 0x4000 if bank == 5 else 0x8000 if bank == 2 else 0xC000
+                if any(u != v and slot + i not in dead for i, (u, v) in enumerate(zip(x, y))):
+                    return True
+        return False
 
 
 def differences(o, c):
@@ -607,6 +668,14 @@ def entries(runs, ran, ram, build_banks, retargets=None):
     return out
 
 
+class _Kept:
+    """A 128K memory's copy, as Original.state reads it."""
+
+    def __init__(self, mem):
+        self.banks = [bytes(b) for b in mem.banks]
+        self.roms, self.o7ffd = mem.roms, mem.o7ffd
+
+
 class Measure:
     def __init__(self, build, is128, sites, counts, samples):
         self.build, self.is128, self.sites = build, is128, sites
@@ -617,6 +686,7 @@ class Measure:
         self.diff = collections.defaultdict(collections.Counter)          # site -> register -> arrivals that differ
         self.exits = collections.defaultdict(set)
         self.follow = Follow()
+        self.proof = Proof(is128)
         self.pending = []                                                 # [site, exit pc, exit sp, names, age]
         self.pcs = frozenset(a for _, a in sites)
 
@@ -625,7 +695,7 @@ class Measure:
         if self.pending:
             for p in self.pending[:]:
                 if pc == p[1] and R[12] == p[2]:
-                    self.follow.watch(p[0], p[3])
+                    self.follow.watch(p[0], p[3], p[5])
                     self.pending.remove(p)
                 else:
                     p[4] += 1
@@ -678,7 +748,16 @@ class Measure:
             self.diff[key][r] += 1
         follow = [r for r in d if r not in FIXED and self.follow.read.get((key, r), (0,))[0] < 3]
         if follow:
-            self.pending.append([key, xpc, xsp, follow, 0])
+            self.pending.append([key, xpc, xsp, follow, 0, self.prover(o, c)])
+
+    def prover(self, o, c):
+        """The proof for this arrival's exit: the original's state there, kept while the registers are followed."""
+        mem = self.spare.mem
+        if self.is128:
+            kept = _Kept(mem)
+        else:
+            kept = list(mem)
+        return lambda name: self.proof.affects(kept, o, name, c)
 
     def result(self):
         faults = []
@@ -842,7 +921,7 @@ def legacy(name):
 
 # ------------------------------------------------------------------ self-check
 
-def made_up(clobber_ix):
+def made_up(clobber_ix, carry='', wrapper=False):
     """A game whose loop reads IX after its routine at 0x8100, and a build whose hook at 0xF000 does the routine's work, leaves BC
     changed (the loop loads BC before it reads it) and, `clobber_ix`, loses IX."""
     mem = [0] * 65536
@@ -856,18 +935,28 @@ def made_up(clobber_ix):
         0x01, 0x00, 0x00,                          # LD BC,0
         0xC3, 0x04, 0x80)                          # JP loop
     put(0x8100, 0x3A, 0x00, 0x92, 0x3C, 0x32, 0x00, 0x92, 0xC9)      # LD A,(0x9200) : INC A : LD (0x9200),A : RET
+    if carry:                                      # the hook gives carry back set: the loop rotates it in
+        rot = [0x1F, 0x1F, 0x1F, 0xE6, 0x1F] if carry == 'masked' else [0x1F]       # RRA x3 : AND 31 / RRA
+        put(0x8007, *([0x3E, 0x08] + rot + [0x32, 0x00, 0x91, 0x01, 0x00, 0x00, 0xB7, 0xC3, 0x04, 0x80]))
     build = list(mem)
     build[0x8100:0x8103] = [0xC3, 0x00, 0xF0]                          # JP 0xF000
     hook = [0x3A, 0x00, 0x92, 0x3C, 0x32, 0x00, 0x92, 0x01, 0x34, 0x12]    # the work, LD BC,0x1234
     if clobber_ix:
         hook += [0xDD, 0x21, 0x00, 0x00]                               # LD IX,0
-    build[0xF000:0xF000 + len(hook) + 1] = hook + [0xC9]
+    if carry:
+        hook += [0x37]                                                  # SCF
+    if wrapper:     # LD IX back to 0x9000 (kept) or 0 (lost) in the second half; PUSH HL : LD HL,0xF100 : EX (SP),HL : JP back into the routine, which returns to the hook's second half
+        hook = [0xE5, 0x21, 0x00, 0xF1, 0xE3, 0x3A, 0x00, 0x92, 0xC3, 0x03, 0x81]
+        build[0xF100:0xF108] = [0xDD, 0x21, 0x00, 0x00 if clobber_ix else 0x90] + [0x01, 0x34, 0x12, 0xC9]
+        build[0xF000:0xF000 + len(hook)] = hook
+    else:
+        build[0xF000:0xF000 + len(hook) + 1] = hook + [0xC9]
     return mem, build
 
 
-def made_up_run(clobber_ix, passes=40):
+def made_up_run(clobber_ix, passes=40, **kw):
     from skoolkit.simulator import Simulator
-    mem, patched = made_up(clobber_ix)
+    mem, patched = made_up(clobber_ix, **kw)
     bsim = Simulator(patched, {'PC': 0x8000, 'SP': 0xFF00 - 0x2000})
     ram = {b: bytes(mem[a:a + 0x4000]) for b, a in BASE48.items()}
     build = Build(bsim, None, ram, False)
@@ -900,6 +989,18 @@ def selfcheck():
     changed = {reg for d in r['diff'].values() for reg in d}
     if r['verdict'] != 'PASS' or not {'B', 'C'} <= changed:
         bad.append('a changed register nothing reads: %s, changed %s' % (r['verdict'], sorted(changed)))
+    r = made_up_run(False, wrapper=True)
+    if r['verdict'] != 'PASS' or not any(s['measured'] for s in r['stat'].values()):
+        bad.append('a hook round a routine: %s %s' % (r['verdict'], r['faults']))
+    r = made_up_run(True, wrapper=True)
+    if 'IXh' not in {reg for _, reg, _, _ in r['faults']}:
+        bad.append('a hook round a routine that loses IX in its second half: %s' % r['verdict'])
+    r = made_up_run(False, carry='masked')
+    if r['verdict'] != 'PASS':
+        bad.append('a carry rotated in and masked off: %s %s' % (r['verdict'], r['faults']))
+    r = made_up_run(False, carry='kept')
+    if 'Fc' not in {reg for _, reg, _, _ in r['faults']}:
+        bad.append('a carry rotated into a value that is kept: %s' % r['verdict'])
     if declared('- Register changed on purpose: 0x87A2 HL: the copy takes the composed picture\n') != {(0x87A2, 'H'), (0x87A2, 'L')}:
         bad.append('the notes line that declares a changed register')
     if legacy('no_such_game') or length(0xDD, 0x36) != 4 or length(0xDD, 0x7E) != 3 or length(0xED, 0x4B) != 4:
