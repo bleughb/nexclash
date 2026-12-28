@@ -1,0 +1,155 @@
+{
+ "game": "throne_of_fire",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "composer.entry",
+   "addr": "0x9D48",
+   "bytes": "2a20e2",
+   "mask": "ffffff",
+   "note": "the person composer: D = cell row, E220+E221 = column, E120 = picture and mirror, E121 = man. Patched: LD HL,($E220) -> JP e_comp"
+  },
+  {
+   "name": "local.composer.body",
+   "addr": "0x9D4B",
+   "bytes": "7c855fd9",
+   "mask": "ffffffff",
+   "note": "the composer behind its first instruction. Not patched"
+  },
+  {
+   "name": "front.call",
+   "addr": "0x7AA9",
+   "bytes": "cd7a77",
+   "mask": "ffffff",
+   "note": "CALL $777A of the front picture routine: IX = picture, DE = cell place. Patched: CALL e_front"
+  },
+  {
+   "name": "local.front.place",
+   "addr": "0x777A",
+   "bytes": "7ae6070f",
+   "mask": "ffffffff",
+   "note": "cell place -> buffer address. Not patched"
+  },
+  {
+   "name": "local.front.loop",
+   "addr": "0x7AAC",
+   "bytes": "ebdd7e00",
+   "mask": "ffffffff",
+   "note": "EX DE,HL and the eight-line loop of a front picture (IX picture, DE address, B 8; POP DE; RET). Not patched"
+  },
+  {
+   "name": "view.entry",
+   "addr": "0x7255",
+   "bytes": "fd7e00",
+   "mask": "ffffff",
+   "note": "a view's turn, IY = its record. Patched: LD A,(IY+0) -> CALL e_view"
+  },
+  {
+   "name": "copy.entry",
+   "addr": "0x9862",
+   "bytes": "2140e0",
+   "mask": "ffffff",
+   "note": "both views from the buffer to the screen. Patched: LD HL,$E040 -> JP e_copy"
+  },
+  {
+   "name": "local.copy.body",
+   "addr": "0x9865",
+   "bytes": "114040",
+   "mask": "ffffff",
+   "note": "the copy behind its first instruction. Not patched"
+  },
+  {
+   "name": "death.entry",
+   "addr": "0x7B39",
+   "bytes": "dd7e04",
+   "mask": "ffffff",
+   "note": "a man dies: the view is dissolved on the screen. Patched: LD A,(IX+4) -> JP e_death"
+  },
+  {
+   "name": "local.death.body",
+   "addr": "0x7B3C",
+   "bytes": "fe06c8",
+   "mask": "ffffff",
+   "note": "CP 6 / RET Z. Not patched"
+  },
+  {
+   "name": "end.entry",
+   "addr": "0x71AE",
+   "bytes": "dde5dd4e05",
+   "mask": "ffffffffff",
+   "note": "the ending. Patched: PUSH IX / LD C,(IX+5) -> JP e_end / NOP / NOP"
+  },
+  {
+   "name": "local.end.body",
+   "addr": "0x71B3",
+   "bytes": "3e12",
+   "mask": "ffff",
+   "note": "the ending behind its first instructions. Not patched"
+  },
+  {
+   "name": "prince.begin",
+   "addr": "0x602A",
+   "bytes": "cd039b",
+   "mask": "ffffff",
+   "note": "CALL $9B03 before the three princes are composed. Patched: CALL e_prince"
+  },
+  {
+   "name": "local.prince.body",
+   "addr": "0x9B03",
+   "bytes": "c31f9b",
+   "mask": "ffffff",
+   "note": "the routine that call runs. Not patched"
+  },
+  {
+   "name": "prince.shown",
+   "addr": "0x671A",
+   "bytes": "210009",
+   "mask": "ffffff",
+   "note": "LD HL,$0900 after the prince screen is copied. Patched: CALL e_show"
+  },
+  {
+   "name": "screen.cleared",
+   "addr": "0x60A0",
+   "bytes": "210058",
+   "mask": "ffffff",
+   "note": "LD HL,$5800 of the screen clear. Patched: CALL e_clear"
+  },
+  {
+   "name": "local.buf.base",
+   "addr": "0x9E2C",
+   "bytes": "e0",
+   "mask": "ff",
+   "note": "the operand of ADD A,$E0 in the composer's address routine: the buffer's base byte"
+  },
+  {
+   "name": "local.var.x",
+   "addr": "0xE220",
+   "bytes": "1004",
+   "mask": "ffff",
+   "note": "the column of the part (two bytes added)"
+  },
+  {
+   "name": "local.item.kind",
+   "addr": "0xA170",
+   "bytes": "15",
+   "mask": "ff",
+   "note": "operand: the held item of the part"
+  },
+  {
+   "name": "local.item.place",
+   "addr": "0xA074",
+   "bytes": "eb",
+   "mask": "ff",
+   "note": "operand: the held item's place number"
+  },
+  {
+   "name": "scratch.area",
+   "addr": "0x6C57",
+   "bytes": "0000000000000000",
+   "mask": "ffffffffffffffff",
+   "note": "free bytes (zero, never used by the game): the trampoline round the composer and the copy"
+  }
+ ]
+}

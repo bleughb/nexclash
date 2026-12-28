@@ -1,0 +1,1109 @@
+; Throne of Fire (48K) - the persons as hardware sprites over the game's own room. Facts: games/throne_of_fire.md; sites:
+; docs/sites/throne_of_fire.json; engine nexclash/throne_of_fire.py.
+;
+; The game composes each person into its room buffer (0xE000, laid out like the screen) and copies the buffer to the screen. The
+; build lets the game's own composer run, at its own speed and with its own registers, but sends its buffer writes to a spare
+; page at 0x2000 (the base byte of the address routine is changed for that one call): the buffer and the screen then hold the
+; bare room. Each composed part is noted; after the screen copy its ready-made pictures are put up as sprites.
+
+        DEVICE ZXSPECTRUMNEXT
+        INCLUDE "lib/hlib_speed.asm"
+
+SPAGE   EQU 25                  ; not-address: Next page of the state (bank 12's upper half)
+SCRPG   EQU 26                  ; not-address: the spare page the composer writes into (slot 1 while it runs)
+PICPG   EQU 32                  ; not-address: the first page of the ready-made patterns
+PHOME   EQU 11                  ; not-address: the game's own page of slot 3
+ST      EQU 6*0x2000            ; not-address: slot 6, the state page while a hook works
+PIC     EQU 3*0x2000            ; not-address: slot 3 while a pattern is uploaded
+BUFHI   EQU 0x20                ; not-address: the composer's buffer base byte while it writes into the spare page
+MAXP    EQU 12                  ; not-address: parts a view holds
+MAXF    EQU 12                  ; not-address: front pictures a view holds
+NSPR    EQU 128
+; R: what each place adds to R's value at save so that R is the original's where it goes on (measured by the verify)
+K_COMP  EQU 81
+K_REAL  EQU 84
+K_FRONT EQU 84
+K_VIEW  EQU 84
+K_COPY  EQU 84
+K_AFTER EQU 84
+K_DEATH EQU 84
+K_END   EQU 84
+K_PRINCE EQU 85
+K_SHOW  EQU 84
+K_CLEAR EQU 84
+K_OUT   EQU 11
+V_CUR   EQU ST+0                ; not-address: the view being listed (0, 1; 2 = the three princes)
+V_END   EQU ST+1                ; not-address: 1 = the ending runs: the composer writes the real buffer
+V_ROOM  EQU ST+2                ; not-address: two bytes, the rooms on screen
+V_PG    EQU ST+4                ; not-address: the game's page of slot 6
+V_SPR   EQU ST+5                ; not-address: the next sprite
+V_SHOWN EQU ST+6                ; not-address: sprites on show
+V_YOFF  EQU ST+7                ; not-address: added to every sprite line (64 on the prince screen)
+V_PAL   EQU ST+8                ; not-address: attribute byte 2 without the x bit: palette and mirror
+V_LEFT  EQU ST+9                ; not-address: the picture's left dot (word)
+V_TOP   EQU ST+11               ; not-address: its top line (word)
+V_W     EQU ST+13               ; not-address: its width in dots
+V_D     EQU ST+14               ; not-address: the part's record: row, column, number, man, item, place, crown dots
+V_X     EQU ST+15               ; not-address:
+V_P     EQU ST+16               ; not-address:
+V_R     EQU ST+17               ; not-address:
+V_K     EQU ST+18               ; not-address:
+V_Q     EQU ST+19               ; not-address:
+V_HV    EQU ST+20               ; not-address:
+V_V     EQU ST+21               ; not-address: the view being drawn
+V_MIR   EQU ST+22               ; not-address: 8 = mirrored
+V_OVF   EQU ST+23               ; not-address: parts or sprites that found no room (a count)
+CACHE   EQU ST+0x80             ; not-address: 128 words, the pattern each sprite slot holds
+LISTS   EQU ST+0x200            ; not-address: three views of 128 bytes: parts, fronts, then MAXP x 7 and MAXF x 3
+POFF1   EQU ST+0x380            ; not-address: copy of the head places 0x9E2F (by picture number)
+POFF2   EQU ST+0x480            ; not-address: copy of the held item places 0xDABF
+PCODE   EQU ST+0x600            ; not-address: the page's code
+PTAB    EQU ST+0xC00            ; not-address: 128 words: each picture's record (0 none)
+
+        ORG 0x386E
+; ---- the composer 0x9D48: LD HL,($E220) -> JP e_comp ------------------------------------------------------------
+e_comp: call save
+        ld a,($D62A)            ; the crown dots the game ORs into head 1 (slot 6: read before the state page)
+        and 4
+        ld c,a
+        ld a,($D638)
+        and 4
+        add a,a
+        or c
+        rrca
+        rrca
+        ld c,a
+        call map
+        ld a,(V_END)
+        or a
+        jr nz,cm_real
+        call record
+        ld hl,20
+        add hl,sp               ; the composer's caller
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (tr_ret+1),de
+        ld de,tr_out
+        ld (hl),d
+        dec hl
+        ld (hl),e
+        ld a,BUFHI
+        ld (SITE_LOCAL_BUF_BASE),a
+        call unmap
+        ld a,K_COMP
+        call rest
+        jp tr_in
+cm_real:
+        call unmap
+        ld a,K_REAL
+        call rest
+call_comp:
+        ld hl,(SITE_LOCAL_VAR_X)
+        jp SITE_LOCAL_COMPOSER_BODY
+; ---- the front picture: CALL $777A -> CALL e_front ---------------------------------------------------------------
+e_front:
+        call SITE_LOCAL_FRONT_PLACE
+        call save
+        call map
+        call front
+        call unmap
+        ld a,K_FRONT
+        call rest
+        ret
+; ---- a view's turn: LD A,(IY+0) -> CALL e_view --------------------------------------------------------------------
+e_view: call save
+        call map
+        ld hl,2
+        add hl,sp               ; saved IY
+        ld a,(hl)
+        rlca
+        rlca
+        rlca
+        and 1
+        ld (V_CUR),a
+        call empty
+        call unmap
+        ld a,K_VIEW
+        call rest
+        ld a,(iy+0)             ; the displaced instruction
+        ret
+; ---- the copy of the composed views to the screen 0x9862: LD HL,$E040 -> JP e_copy ---------------------------------
+e_copy: call save
+        ld a,($DFC1)
+        and 0x7F
+        ld b,a
+        ld a,($DFE1)
+        and 0x7F
+        ld c,a
+        call map
+        call rooms
+        ld hl,20
+        add hl,sp
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (tr_copy+1),de
+        ld de,e_after
+        ld (hl),d
+        dec hl
+        ld (hl),e
+        call unmap
+        ld a,K_COPY
+        call rest
+        ld hl,$E040             ; the displaced instruction
+        jp SITE_LOCAL_COPY_BODY
+e_after:
+        call save
+        call map
+        call show_play
+        call unmap
+        ld a,K_AFTER
+        call rest
+        jp tr_copy
+; ---- a man dies, 0x7B39: LD A,(IX+4) -> JP e_death -----------------------------------------------------------------
+e_death:
+        call save
+        ld a,(ix+4)
+        cp 6
+        jr z,de_no
+        call death
+de_no:  ld a,K_DEATH
+        call rest
+        ld a,(ix+4)             ; the displaced instruction
+        jp SITE_LOCAL_DEATH_BODY
+; ---- the ending 0x71AE: PUSH IX / LD C,(IX+5) -> JP e_end ----------------------------------------------------------
+e_end:  call save
+        call map
+        ld a,1
+        ld (V_END),a
+        call empty_all
+        call show_play
+        call unmap
+        ld a,K_END
+        call rest
+        push ix                 ; the displaced instructions
+        ld c,(ix+5)
+        jp SITE_LOCAL_END_BODY
+; ---- the game starts again: CALL $9B03 at 0x602A -> CALL e_prince ---------------------------------------------------
+e_prince:
+        call save
+        call map
+        xor a
+        ld (V_END),a
+        call empty_all
+        ld a,2
+        ld (V_CUR),a
+        call unmap
+        ld a,K_PRINCE
+        call rest
+        jp SITE_LOCAL_PRINCE_BODY
+; ---- the prince screen is on: LD HL,$0900 at 0x671A -> CALL e_show --------------------------------------------------
+e_show: call save
+        call map
+        call show_prince
+        call unmap
+        ld a,K_SHOW
+        call rest
+        ld hl,$0900             ; the displaced instruction
+        ret
+; ---- the screen is cleared: LD HL,$5800 at 0x60A0 -> CALL e_clear ----------------------------------------------------
+e_clear:
+        call save
+        call map
+        call cleared
+        call unmap
+        ld a,K_CLEAR
+        call rest
+        ld hl,$5800             ; the displaced instruction
+        ret
+
+save:   ex (sp),hl
+        push af
+        push bc
+        push de
+        exx
+        push hl
+        push de
+        push bc
+        exx
+        push ix
+        push iy
+        HLIB_SPEED_IN_SP
+        pop bc
+        ld a,r
+        ld c,a
+        push bc                 ; B = the caller's speed, C = R
+        jp (hl)
+; rest: A = what R has to move on from its value at save; returns to the hook's tail with every register as at entry
+rest:   ld e,a
+        pop hl
+        pop bc
+        ld a,c
+        add a,e
+        xor c
+        and 0x7F
+        xor c
+        ld d,a
+        ld a,b
+neg_spd:
+        nextreg 0x07,a
+        ld a,d
+neg_r:  ld r,a
+        pop iy
+        pop ix
+        exx
+        pop bc
+        pop de
+        pop hl
+        exx
+        pop de
+        pop bc
+        pop af
+        ex (sp),hl
+        ret
+; map / unmap: the state page at slot 6, the game's page kept. A lost, BC kept.
+map:    push bc
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,0x56
+        out (c),a
+        inc b
+        in a,(c)
+        nextreg 0x56,SPAGE
+        ld (V_PG),a
+        pop bc
+        ret
+unmap:  ld a,(V_PG)
+        nextreg 0x56,a
+        ret
+; death: IX = the view's record. Its men are composed into the real buffer, the front pictures drawn over them again and the view
+; copied to the screen, so that the game's own dissolve eats them; its sprites go.
+death:  call map
+        ld a,(V_END)
+        or a
+        jp nz,unmap
+        ex af,af'
+        push af
+        ex af,af'
+        push ix
+        pop hl
+        ld a,l
+        rlca
+        rlca
+        rlca
+        and 1
+        ld (V_V),a
+        call lbase              ; HL = the view's list
+        ld a,(hl)
+        or a
+        ld b,a
+        call unmap
+        ld a,b
+        or a
+        jp z,dt_out
+        ld hl,(SITE_LOCAL_VAR_X)
+        push hl
+        ld hl,($E120)
+        push hl
+        ld a,(SITE_LOCAL_ITEM_KIND)
+        ld h,a
+        ld a,(SITE_LOCAL_ITEM_PLACE)
+        ld l,a
+        push hl
+        ld c,0                  ; C = the part
+dt_p:   push bc
+        call map
+        ld a,c
+        call rec_at             ; HL = part C of view V_V
+        ld d,(hl)
+        inc hl
+        ld e,(hl)               ; column
+        inc hl
+        ld c,(hl)               ; number
+        inc hl
+        ld b,(hl)               ; man
+        inc hl
+        ld a,(hl)
+        ld (SITE_LOCAL_ITEM_KIND),a
+        inc hl
+        ld a,(hl)
+        ld (SITE_LOCAL_ITEM_PLACE),a
+        call unmap
+        ld a,e
+        ld (SITE_LOCAL_VAR_X),a
+        xor a
+        ld (SITE_LOCAL_VAR_X+1),a
+        ld ($E120),bc
+neg_death:
+        call call_comp
+        pop bc
+        inc c
+        djnz dt_p
+        pop hl
+        ld a,h
+        ld (SITE_LOCAL_ITEM_KIND),a
+        ld a,l
+        ld (SITE_LOCAL_ITEM_PLACE),a
+        pop hl
+        ld ($E120),hl
+        pop hl
+        ld (SITE_LOCAL_VAR_X),hl
+        ld c,0                  ; the front pictures of the view again, over the men
+dt_f:   push bc
+        call map
+        call lbase
+        inc hl
+        ld a,c
+        cp (hl)
+        jr nc,dt_fx
+        call front_at
+        push hl
+        pop ix
+        call unmap
+        call draw_front
+        pop bc
+        inc c
+        jr dt_f
+dt_fx:  pop bc
+        call unmap
+dt_out: call map
+        ld a,(V_V)
+        push af
+        call lbase
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        call show_play
+        call unmap
+        pop af
+        call copy_view
+        ex af,af'
+        pop af
+        ex af,af'
+        ret
+; draw_front: IX = the picture, DE = the buffer address: the game's own loop
+draw_front:
+        ld hl,df_ret
+        push hl
+        push hl
+        ld b,8
+        jp SITE_LOCAL_FRONT_LOOP
+df_ret: ret
+; copy_view: A = the view: its half of the buffer's lines 16-103 to the screen (what 0x9862 does for both)
+copy_view:
+        and 1
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld c,a                  ; the column it starts at
+        ld hl,$E040
+        ld b,6
+        call cv_th
+        ld hl,$E800
+        ld b,5
+cv_th:  push bc
+        push hl
+        ld a,l
+        add a,c
+        ld l,a
+        ld b,8
+cv_l:   push bc
+        push hl
+        ld d,h
+        ld e,l
+        ld a,d
+        sub 0xA0
+        ld d,a
+        ld bc,16
+        ldir
+        pop hl
+        inc h
+        pop bc
+        djnz cv_l
+        pop hl
+        ld a,l
+        add a,32
+        ld l,a
+        pop bc
+        djnz cv_th
+        ret
+rom_end:
+        SAVEBIN "tf_rom.bin",e_comp,rom_end-e_comp
+
+; ---- the trampoline in the game's free bytes: slot 1 is the spare page only between its two halves -------------------
+        ORG SITE_SCRATCH_AREA
+tr_in:  nextreg 0x51,SCRPG
+        ld hl,(SITE_LOCAL_VAR_X)        ; the displaced instruction
+        jp SITE_LOCAL_COMPOSER_BODY
+tr_out: nextreg 0x51,0xFF
+        push af
+        push bc
+        ld a,r
+        ld c,a
+        sub K_OUT
+        xor c
+        and 0x7F
+        xor c
+neg_rout:
+        ld r,a
+        ld a,0xE0
+        ld (SITE_LOCAL_BUF_BASE),a
+        pop bc
+        pop af
+tr_ret: jp 0
+tr_copy:
+        jp 0
+area_end:
+        SAVEBIN "tf_area.bin",tr_in,area_end-tr_in
+
+; ---- the state page's own code ----------------------------------------------------------------------------------------
+        ORG PCODE
+; lbase: HL = view V_V's list
+lbase:  ld a,(V_V)
+lbase_a:
+        ld h,a
+        ld l,0
+        srl h
+        rr l                    ; view * 128
+        push de
+        ld de,LISTS
+        add hl,de
+        pop de
+        ret
+; rec_at: A = part -> HL (view V_V)
+rec_at: ld e,a
+        ld d,7
+        mul d,e
+        call lbase
+        inc hl
+        inc hl
+        add hl,de
+        ret
+; front_at: A = front -> HL = picture, DE = buffer address (view V_V)
+front_at:
+        ld e,a
+        ld d,3
+        mul d,e
+        call lbase
+        add hl,90
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld l,a
+        ld h,$C0                ; not-address: the front pictures' page byte
+        ret
+; empty: the current view's list
+empty:  ld a,(V_CUR)
+        call lbase_a
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        ret
+empty_all:
+        xor a
+        ld (LISTS),a
+        ld (LISTS+1),a
+        ld (LISTS+128),a
+        ld (LISTS+129),a
+        ld (LISTS+256),a
+        ld (LISTS+257),a
+        ret
+; record: the part the composer is about to make. C = crown dots; the game's registers are on the stack above our return
+record: ld a,($E120)
+        and 0x7F
+        cp 8
+        ret z                   ; no such picture
+        cp 59
+        ret nc                  ; 59 and up draw nothing
+        ld a,(V_CUR)
+        call lbase_a
+        ld a,(hl)
+        cp MAXP
+        jr nc,full
+        inc (hl)
+        inc hl
+        inc hl
+        ld e,a
+        ld d,7
+        mul d,e
+        add hl,de
+        ex de,hl
+        ld hl,2+13
+        add hl,sp               ; saved D
+        ld a,(hl)
+        ld (de),a
+        inc de
+        ld hl,(SITE_LOCAL_VAR_X)
+        ld a,l
+        add a,h
+        ld (de),a
+        inc de
+        ld hl,($E120)
+        ld a,l
+        ld (de),a
+        inc de
+        ld a,h
+        ld (de),a
+        inc de
+        ld a,(SITE_LOCAL_ITEM_KIND)
+        ld (de),a
+        inc de
+        ld a,(SITE_LOCAL_ITEM_PLACE)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        ret
+full:   ld hl,V_OVF
+        inc (hl)
+        ret
+; front: a picture drawn in front: IX = it, DE = its buffer address (both saved above our return)
+front:  ld a,(V_CUR)
+        cp 2
+        ret nc
+        call lbase_a
+        inc hl
+        ld a,(hl)
+        cp MAXF
+        jr nc,full
+        inc (hl)
+        ld e,a
+        ld d,3
+        mul d,e
+        add hl,89
+        add hl,de
+        ex de,hl
+        ld hl,2+4
+        add hl,sp
+        ld a,(hl)               ; IX low
+        ld (de),a
+        inc de
+        ld hl,2+12
+        add hl,sp
+        ld a,(hl)
+        ld (de),a
+        inc de
+        inc hl
+        ld a,(hl)
+        ld (de),a
+        ret
+; rooms: B, C = the two views' rooms: a changed room takes every sprite off before the copy
+rooms:  ld a,(V_ROOM)
+        cp b
+        jr nz,ro_new
+        ld a,(V_ROOM+1)
+        cp c
+        ret z
+ro_new: ld a,b
+        ld (V_ROOM),a
+        ld a,c
+        ld (V_ROOM+1),a
+        xor a
+        ld (V_SPR),a
+neg_room:
+        jp hide
+; cleared: the screen is cleared: the two views' lists empty, no sprite on show
+cleared:
+        xor a
+        ld (LISTS),a
+        ld (LISTS+1),a
+        ld (LISTS+128),a
+        ld (LISTS+129),a
+        ld (V_SPR),a
+neg_clr:
+        jp hide
+show_prince:
+        ld a,64
+neg_prince:
+        ld (V_YOFF),a
+        xor a
+        ld (V_SPR),a
+        ld e,191
+        ld d,0
+        call clip
+        ld a,2
+        call view
+        jp hide
+show_play:
+        xor a
+        ld (V_YOFF),a
+        ld (V_SPR),a
+        ld e,103
+        ld d,16
+        call clip
+        xor a
+        call view
+        ld a,1
+        call view
+        jp hide
+clip:   nextreg 0x1C,2
+        nextreg 0x19,0
+        nextreg 0x19,255
+        ld a,d
+        nextreg 0x19,a
+        ld a,e
+        nextreg 0x19,a
+        ret
+; view: A = view: its parts in the game's order, then the front pictures over them
+view:   ld (V_V),a
+        call lbase
+        ld a,(hl)
+        or a
+        ret z                   ; nobody in it: the front pictures are on the screen already
+        ld b,a
+        ld c,0
+vw_p:   push bc
+        ld a,c
+        call rec_at
+        ld de,V_D
+        ld bc,7
+        ldir
+        call part
+        pop bc
+        inc c
+        djnz vw_p
+        ld c,0
+vw_f:   call lbase
+        inc hl
+        ld a,c
+        cp (hl)
+        ret nc
+        push bc
+        call front_at           ; HL = picture, DE = buffer address
+        push hl
+        ld a,e
+        and 31
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        ld (V_LEFT),hl
+        ld a,d
+        and 0x18
+        ld c,a
+        ld a,e
+        rlca
+        rlca
+        rlca
+        and 7
+        or c
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld (V_TOP),hl
+        ld a,(V_V)              ; the view's ink: its one attribute
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,$5800+5*32
+        add hl,de
+        ld a,(hl)
+        and 7
+        or 8
+        swapnib
+        ld (V_PAL),a
+        xor a
+        ld (V_MIR),a
+        pop hl
+        ld a,l                  ; 0x08, 0x10 ... -> picture 112 + 0, 1 ...
+        rrca
+        rrca
+        rrca
+        and 31
+        add a,112-1
+        call emit
+        pop bc
+        inc c
+        jr vw_f
+; part: V_D.. = one record: the body, then the head or the held item, placed as 0x9D48 places them
+part:   ld a,(V_P)
+        and 0x80
+        rrca
+        rrca
+        rrca
+        rrca
+        ld (V_MIR),a            ; 8 = mirrored
+        ld a,(V_P)
+        and 0x7F
+        ld c,a                  ; C = the picture number
+        sub 9
+        cp 4
+        jr nc,pt_x
+        ld a,(V_X)
+        and 0xFE
+        ld (V_X),a
+pt_x:   ld a,(V_R)
+        rlca
+        rlca
+        rlca
+        and 3                   ; the man's side
+        swapnib
+        ld b,a
+        ld a,(V_MIR)
+        or b
+        ld (V_PAL),a
+        ld a,(V_X)
+        ld e,a
+        ld d,8
+        mul d,e
+        ld (V_LEFT),de
+        ld a,(V_D)
+        ld e,a
+        ld d,8
+        mul d,e
+        ld (V_TOP),de
+        ld a,c
+        push bc
+        call emit
+        pop bc
+        ld a,(V_W)              ; the body's width in dots, 0 = no picture
+        or a
+        ret z
+        rrca
+        rrca
+        rrca
+        and 31
+        ld b,a                  ; B = width in cells
+        ld a,(V_R)
+        rla
+        jr c,pt_item
+        ld l,c
+        ld h,0
+        add hl,hl
+        ld de,POFF1
+        jr pt_off
+pt_item:
+        ld a,(V_Q)
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,POFF2
+pt_off: add hl,de
+        ld a,(hl)               ; lines and rows
+        inc hl
+        ld c,(hl)               ; dots and columns
+        ld e,a
+        rrca
+        rrca
+        rrca
+        and 31
+        ld d,a
+        ld a,(V_D)
+        add a,d
+        sub 2
+        and 31
+        cp 29
+        jr c,pt_r
+        sub 32
+pt_r:   ld l,a
+        rla
+        sbc a,a
+        ld h,a
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,e
+        and 7
+        add hl,a
+        ld (V_TOP),hl
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 31
+        ld d,a                  ; D = columns
+        ld a,c
+        and 7
+        ld e,a                  ; E = dots
+        ld a,(V_MIR)
+        or a
+        ld a,(V_X)
+        jr nz,pt_m
+        add a,d
+        jr pt_c
+pt_m:   add a,b
+        inc a
+        sub d
+        ld d,a
+        ld a,8
+        sub e
+        ld e,a
+        ld a,d
+pt_c:   sub 2                   ; the window starts two columns left
+        ld l,a
+        rla
+        sbc a,a
+        ld h,a
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,e
+        add hl,a
+        ld (V_LEFT),hl
+        ld a,(V_R)
+        rla
+        jr c,pt_i2
+        ld a,(V_R)
+        and 0xE0
+        rlca
+        rlca
+        rlca
+        ld c,a                  ; head j
+        ld a,(V_R)
+        cp 0x20
+        jr c,pt_h
+        and 0x1F
+        jr nz,pt_h
+        ld a,c
+        add a,3
+        ld c,a
+pt_h:   ld a,c
+        cp 1
+        jr nz,pt_h2
+        ld a,(V_HV)
+        or a
+        jr z,pt_h2
+        add a,6
+        ld c,a
+pt_h2:  ld a,c
+        add a,64
+        jp emit
+pt_i2:  ld a,(V_MIR)
+        or 4*16                 ; weapons: their own palette
+        ld (V_PAL),a
+        ld a,(V_K)
+        add a,80
+; emit: A = picture: its tiles as sprites at V_LEFT, V_TOP, palette and mirror V_PAL
+emit:   ld l,a
+        ld h,0
+        add hl,hl
+        ld de,PTAB
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        or h
+        ld (V_W),a
+        ret z
+        ld a,(hl)
+        ld (V_W),a
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,b
+        or a
+        ret z
+em_l:   push bc
+        ld a,(V_SPR)
+        cp NSPR
+        jr nc,em_full
+        ld c,a                  ; C = the sprite
+        ld a,(hl)               ; dx
+        inc hl
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        ld a,(V_PAL)
+        and 8
+        jr z,em_x
+        push hl                 ; mirrored: width - 16 - dx
+        ld a,(V_W)
+        sub 16
+        ld l,a
+        ld h,0
+        or a
+        sbc hl,de
+        ex de,hl
+        pop hl
+em_x:   push hl
+        ld hl,(V_LEFT)
+        add hl,de
+        add hl,32
+        ex (sp),hl              ; HL = record, (SP) = sprite x
+        ld a,(hl)               ; dy
+        inc hl
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        push hl
+        ld hl,(V_TOP)
+        add hl,de
+        add hl,32
+        ld a,(V_YOFF)
+        add hl,a
+        ld a,l
+        pop hl
+        ld b,a                  ; B = sprite y
+        ld e,(hl)               ; pattern
+        inc hl
+        ld d,(hl)
+        inc hl
+        ex (sp),hl              ; HL = x, (SP) = next tile
+        push hl
+        call upload
+        ld a,c
+        ld bc,0x303B
+        out (c),a
+        pop hl
+        ld c,0x57
+        out (c),l
+        ld d,a
+        ld a,(V_EMY)
+        out (c),a
+        ld a,(V_PAL)
+        ld e,a
+        ld a,h
+        and 1
+        or e
+        out (c),a
+        ld a,d
+        srl a
+        or 0xC0
+        out (c),a
+        ld a,d
+        rrca
+        rrca
+        and 0x40
+        or 0x80
+        out (c),a
+        ld hl,V_SPR
+        inc (hl)
+        pop hl
+        pop bc
+        dec b
+        jp nz,em_l
+        ret
+em_full:
+        ld hl,V_OVF
+        inc (hl)
+        pop bc
+        ret
+; upload: C = sprite slot, DE = pattern, B = sprite y (kept in V_EMY)
+upload: ld a,b
+        ld (V_EMY),a
+        ld l,c
+        ld h,0
+        add hl,hl
+        ld a,l
+        add a,0x80              ; not-address: CACHE's low byte
+        ld l,a
+        ld a,h
+        adc a,CACHE>>8
+        ld h,a
+        ld a,(hl)
+        cp e
+        jr nz,up_do
+        inc hl
+        ld a,(hl)
+        cp d
+        ret z
+        dec hl
+up_do:
+neg_up: ld (hl),e
+        inc hl
+        ld (hl),d
+        push bc
+        ld a,c
+        srl a
+        ld h,a
+        ld a,c
+        rrca
+        and 0x80
+        or h
+        ld bc,0x303B
+        out (c),a
+        ld a,e                  ; page = first + pattern / 64
+        rlca
+        rlca
+        and 3
+        ld h,a
+        ld a,d
+        add a,a
+        add a,a
+        or h
+        add a,PICPG
+        nextreg 0x53,a
+        ld a,e
+        and 63
+        ld d,a
+        ld e,128
+        mul d,e
+        ld hl,PIC
+        add hl,de
+        ld bc,0x5B
+        DUP 128
+        outinb
+        EDUP
+        nextreg 0x53,PHOME
+        pop bc
+        ret
+; hide: the sprites from V_SPR to the ones on show
+hide:   ld a,(V_SPR)
+        ld e,a
+        ld a,(V_SHOWN)
+        ld d,a
+        ld a,e
+        ld (V_SHOWN),a
+        ld a,d
+        sub e
+        ret z
+        ret c
+        ld d,a
+        ld a,e
+        ld bc,0x303B
+        out (c),a
+        ld c,0x57
+        xor a
+hd_l:
+neg_hide:
+        out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        dec d
+        jr nz,hd_l
+        ret
+page_end:
+        SAVEBIN "tf_page.bin",PCODE,page_end-PCODE
+
+V_EMY   EQU ST+24               ; not-address: the sprite line of the tile in hand
+
+; ---- the loader stub's part: palettes, sprites on, every sprite hidden --------------------------------------------------
+        ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory
+setup:  nextreg 0x43,0x20
+        nextreg 0x40,0
+        ld hl,colours
+        ld b,0
+st_o:   ld a,(hl)
+        nextreg 0x41,a
+        inc hl
+        djnz st_o
+        nextreg 0x4B,0
+        xor a
+st_h:   nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        cp 128
+        jr nz,st_h
+        nextreg 0x1C,2
+        nextreg 0x19,0
+        nextreg 0x19,255
+        nextreg 0x19,16
+        nextreg 0x19,103
+        nextreg 0x15,0x01       ; sprites on, sprite 127 in front
+        ret
+colours:
+setup_end:
+        SAVEBIN "tf_setup.bin",setup,setup_end-setup
