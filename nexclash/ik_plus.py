@@ -689,6 +689,12 @@ class Checker:
         self.reset_picture()
         self.start()
 
+    def wipe(self, mem):
+        """The game is about to clear the buffer's lines 0-23 (a changed referee picture): all they hold now, the figures', the
+        balls' and the shield's dots, is what the sprites may still show there"""
+        self.wiped_dots |= buffer_dots(mem[BUFFER:BUFFER_END])[0:24].astype(_np().uint8)       # not-address: the cleared lines
+        self.lost[0:24] = 0
+
     def reset_picture(self):
         np = _np()
         self.ball_e = None
@@ -876,8 +882,7 @@ class Checker:
             if mem[REF_FRAME] != mem[REF_LAST]:
                 self.wiped = True
                 if not self.patch.blink:
-                    self.wiped_dots |= self.lost[0:24]
-                    self.lost[0:24] = 0
+                    self.wipe(mem)
         elif pc == BALL_E:          # the game turns the byte over between this read and the ball's place
             self.ball_e = mem[(R[10] << 8 | R[11]) + 0x58]     # not-address: IY + the picture byte
         elif pc == BALL:
@@ -943,13 +948,14 @@ class Checker:
         if (have[inbox] > 0).any():
             self.fail('a sprite over the referee or his balloon', (int((have[inbox] > 0).sum()),))
         loose = (self.loose > 0) & ~inbox
-        # a head the game cleared with the balloon's lines, shown by its sprite: the original's buffer held it
+        # a head or a shield the game cleared with the balloon's lines, shown by its sprite: the buffer held it. What is drawn after the
+        # clear may hide the same dot, so where a sprite hides it the screen's own answer is as good
         had = orig.copy()
         if self.wiped and not self.patch.blink:
             had[0:24] |= self.wiped_dots & (have[0:24] > 0)
         halo = halo_explains(self.ball_o, self.ball_r, had, comp) & ~inbox
         c['ball halo dots that differ'] += int((halo & (comp != had)).sum())
-        diff = (comp != had) & ~loose & ~halo
+        diff = (comp != orig) & (comp != had) & ~loose & ~halo      # the screen, or what the game cleared
         want = np.zeros((LINES, WIDE), np.uint8)
         names, got = [], []
         blocks = {int(b) for b in np.unique(block[have > 0])}
@@ -1211,10 +1217,12 @@ def unit_tests(patch, states=(), enough=None):
             if full():
                 break
 
-            def wiped(m):
+            def wiped(m, col=col):
+                if col == 17:                           # the shield as well, reaching into the cleared lines
+                    m[SHIELD_STATE], m[SHIELD_STATE + 1], m[SHIELD_STATE + 2] = SHIELD_AT
+                    m = call(chk, m, SHIELD_DRAW)
                 chk.wiped = True
-                chk.wiped_dots |= chk.lost[0:24]
-                chk.lost[0:24] = 0
+                chk.wipe(m)
                 m = bytearray(m)
                 m[BUFFER:BUFFER + 24 * ROWS_BYTES] = bytes(24 * ROWS_BYTES)     # not-address: the game's cleared lines
                 return m
@@ -1266,6 +1274,7 @@ def unit_tests(patch, states=(), enough=None):
 
 
 BALL_STATE = S('local.ball.state')
+SHIELD_AT = 18, 88, 0             # a made-up shield whose blade reaches into the lines the balloon clears
 SHIELD_STATE = S('local.shield.state')
 NOP = b'\0'
 NEGATIVES = (('the fighters are not noted', dict(poke={'neg_fight': NOP * 3})),

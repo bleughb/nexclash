@@ -18,16 +18,16 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 ## Patch plan (STANDARD 4-5)
 
 - Chosen: none: own design (ready-made pictures as sprites, the two buffer stores left out, the time given back at the copy). Rejected: patch.attribute-shadow (excluded by the card tool: no hook page slot is free).
-- Routine 0x6A1D: figure plotter. Evidence: 0x6A86 LD (HL),A
+- Routine 0x6A1D: other. Evidence: 0x6A86 LD (HL),A
 - Routine 0x6AEC: figure plotter. Evidence: 0x6B2B LD (HL),A
 - Routine 0x6B46: figure plotter. Evidence: 0x6B78 LD (HL),A
 - Routine 0xAC7F: figure plotter. Evidence: 0xAC8A LD (HL),A
 - Routine 0x8560: screen copier. Evidence: 0x8560 LDI
 - Routine 0x6BA7: character printer. Evidence: 0x6BBB LD (DE),A
-- Open call 0x7C03 -> 0x6B99: fallback: it is the credits' text loop, run before the recording and the build's snapshot start; unchanged.
+- Open call 0x7C03 -> 0x6B99: none: the credits' text loop, run before the recording and the build's snapshot start. Disposition: fallback: original look drawn, the hooks touch none of its text printing.
 - Render model: a pass clears the back buffer 0xF300 (32 x 88 lines = screen lines 104-191), draws the fighters, then in the ball round the shield and the balls, the referee and his balloon, and copies the buffer to the screen (0x6A00). A fighter is built each pass from 8-byte cells (record 0xAFF0 + 12 x pose, cells from the table 0xAF62) through a table page that gives the suit: 0x64 white, 0x63 grey (the data byte itself), 0x65 black.
 - Room table: none: one background.
-- Figure plotters: none: 0x6A1D, 0x6AEC, 0x6B46 and 0xAC7F draw into the buffer 0xF300, which 0x8560 copies to the screen
+- Figure plotters: none: 0x6A1D (the fighter draw's entry, hooked at its only caller 0xA5B6; its own store draws the reflection), 0x6AEC, 0x6B46 and 0xAC7F draw into the buffer 0xF300, which 0x8560 copies to the screen
 - Drawn over figures: 0x9CBC-0x9CFF: the referee and his balloon, opaque, over the fighters; the build cuts their rectangles out of the sprites.
 - Figures hidden in the original: two fighters drawn in one pose at one place show only the later one (all 176 such passes of the recording); the check asks a sprite of every figure that keeps a dot after the later ones are drawn.
 - Balls over one another or over a figure: the game takes each ball's halo from its shifted screen bytes, the ready picture has the halo of its unshifted bytes, so at some overlaps the sprites show a dot the original's halo clears (or the other way round). Accepted as it is (the exact cure is eight times the ball pictures); the check allows exactly the dots the two halos account for, and asks that the ready picture be the game's own bytes and that the shift lose no ink.
@@ -75,6 +75,7 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Pace keys: 6
 - Pace pass: 0x81DF
 - Pace: the game has no wait in play (no HALT loop): its speed is its drawing time, so the build waits out what its 28 MHz copy saves less what its hooks take. The emulator (JNext), build against plain, over the same states: a game started by keys 1.0002 (first 100 passes; 1.0008 by the speed test, worst third 0.9992; three fighters), three fighters from a state of the recording 0.9989, the ball round (one fighter and balls) 0.9973 (70 passes). The recording never draws two fighters.
+- The referee's balloon removed: the game clears lines 104-127 after it has drawn the figures and the shield, so the original shows a shield or heads cut for that one picture (held about 100 frames at the end of a bout); the sprites keep them whole, and `Heads blink as before` restores the cut.
 - Pace model: the simulator reads the same builds 3-5 % slow (original/build 0.945-0.973 over windows of the recording) and the emulator 1.00. What the simulator does not count, measured on the copy call 0x6A00 of a started game: the original's takes 53,980 T in the simulator, 62,223 T with 48K memory contention (SkoolKit CMIOSimulator: the copy writes the screen at 3.5 MHz), 74,488 T in the emulator, where the interrupt handler (11,291 T of each 70,908 T frame) takes its share of the longer time (62,223 / (1 - 0.159) = 74,000). The build copies at 28 MHz, without contention, so the time it must wait out is that much larger than the simulator's: the copy time constant is the emulator's (2440 units; the simulator's alone, 1911, ran the build about 4 % fast in the emulator). The board test settles it.
 - Joystick: the game's own choice at the start (keys, Kempston, one or two players).
 
