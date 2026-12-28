@@ -24,9 +24,9 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 - unknown: which writers draw bat, ball, aliens and items; the movement keys; how 0x9910 and 0x989A split scenery from figures; rounds past the first 15000 frames.
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0x9C25: screen copier. Evidence: 0x9D1E LDI (the changed rectangle of one record)
-- Routine 0x9910: figure plotter. Evidence: 0x99EF LD (HL),A (into the back buffer at 0xDA00)
-- Routine 0xB8E6: pixel plotter. Evidence: 0xB91D LD (DE),A (the bat's two running lights, buffer line 179)
+- Routine 0x9C25: screen copier. Evidence: 0x9D1E LDI
+- Routine 0x9910: figure plotter. Evidence: 0x99EF LD (HL),A
+- Routine 0xB8E6: pixel plotter. Evidence: 0xB91D LD (DE),A
 - Render model: each pass saves the background under the records (0x97DE), draws the 11 records of 22 bytes at 0x9AD0 into the buffer as (screen or mask) xor dark, copies each record's changed rectangle to the screen (0x9C25) and puts the background back (0x989A). A pass waits at the HALT 0xBB37 only when not busy.
 - Chosen: none: own design (ready-made pictures, the draw left out, its time given back). Rejected: blitting at run time (the pictures are all known).
 - Figure plotters: 0x9992

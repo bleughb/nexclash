@@ -1,0 +1,16 @@
+{
+ "game": "batty",
+ "stages": [],
+ "stops": [
+  {
+   "n": 4,
+   "stage": "A0",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "the recording was dropped"
+  }
+ ]
+}
