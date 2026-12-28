@@ -1,0 +1,31 @@
+{
+ "game": "bugaboo_the_flea",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "`- Figure outline:` line needed in the Patch plan"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "Window gate: FAILED"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "divergence: divergence"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "pace, thirds: pace"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, GAME.nex"
+  }
+ ]
+}
