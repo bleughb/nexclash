@@ -30,6 +30,7 @@ Stage: B2 build made, unit cases and planted faults pass in the simulator; whole
 - Routine 0xEECC: rectangle filler. Evidence: 0xEED7 LDIR
 - Open call 0x891C -> 0x89CC: entry hook. Disposition: entry: `0x891C CALL 0x89CC` (the clear is hooked at its own entry)
 - Open call 0x8993 -> 0x89CC: entry hook. Disposition: entry: `0x8993 CALL 0x89CC` (the same)
+- Chosen: none: own design (ready-made pictures as sprites, committed at the buffer copy 0xF458; the plots are left out and their time paid back). Rejected: patch.preserve-r (the game reads no R over the whole recording).
 - Render model: the main loop draws every figure far to near (0xF6B0) into a back buffer at 0xC400 (32 x 144, screen line 48 down) and copies it to the screen (0xF458). Figures: the player (composed at 0xC200: sunk, vanishing), creatures and small ones (the room's sets made by 0xFF9A / 0xF47A), arrows, things, the doorway.
 - Room table: 0x5B08 the room; records of 20 bytes at 0x6054 (16); the position of the player is in its record (0x6090).
 - Figure plotters: 0xF87B-0xF89E, 0xF97F-0xF9A1, 0xF9E0-0xFA01, 0xFAA3-0xFABF, 0xE971-0xE993
