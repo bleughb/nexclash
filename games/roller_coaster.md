@@ -33,8 +33,8 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - Default 3: met: XOR has no order; chosen: cart before player before the rest
 - Default 4: met: each object the ink of its own colour byte, never read from the screen; player yellow
 - Default 5: met: a figure shows while the game's picture of it stands; ink = paper has no sprite
-- Design asks: see-through, outlines, colour differs
-- See-through effect: yes: the game XORs figures over scenery (0xA1E3 XOR (HL)); here a figure is solid in front, its open gaps see-through
+- Design asks: outlines, colour differs
+- See-through effect: no: every figure is XORed with no mask (0xA1E3 XOR (HL)); over scenery and over each other that garbles both, how the plotter draws and no designed effect; here a figure is solid, its open gaps show the room
 - Clean scenery: not: the rooms are drawn by code with the rides already in them
 - Player figure: frame 1163, 24,112-31,127: record picture 0x7D00-0x7D70, seen in the look sheet
 - Figure outline: shape: 1 pixel up, down, left, right, black (the play area's background); option "No figure outlines"
