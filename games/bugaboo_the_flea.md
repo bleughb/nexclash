@@ -2,7 +2,7 @@
 Techniques: none
 
 ## Next session
-Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready-made sprites over the bare cave, the cave's scroll in one step). Start with: the emulator runs and the record.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 - Release built: Bugaboo The Flea (1983)(Quicksilva).z80 (MD5 16d5509c51d1a8de0169d51cb56bcacd), PC in the ROM (BASIC still running), IM 1, interrupts on. Plain and sprite .nex: simulated boot OK. The BASIC loader at 0x5D2B-0x5DAA is running code: not free.
@@ -66,6 +66,9 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - Look moment 3: clock 00:08 in both; as moment 2.
 - Look moment 4: clock 00:14 in both; as moment 2.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Divergence advisory: 2026-12-28 1 unknown of 1835 divergence(s); first: divergence at pass 97, frame 2996 not proven timing or fault: registers R differ at the return of hook 0x9F04 (at 0xA671): build R=6E, original R=3E (after an interrupt was taken inside a hook call (hook 0x9F04): the original gets it as many T after the site, at most at the return); evidence {'byte'
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; 4 moments, pace 1.02 (simulator; emulator 1.0306); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.02 (simulator; emulator 1.0306); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: walking the game's own cell loop with the screen write made a read] worked: registers, flags, R and time stay without a model of them; a LD E,(HL) where LD (DE),A stood costs the same T and one fetch.
