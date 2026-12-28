@@ -59,6 +59,8 @@ REG = 'A F B C D E H L IXh IXl IYh IYl SP . I R A\' F\' B\' C\' D\' E\' H\' L\' 
 # registers a hook may return differing, each with the instruction that overwrites it before anything reads it (games notes)
 ARROW_LEFT = {0: 0xFACB, 1: 0xF6ED, 2: 0xFAAC, 3: 0xF6C9, 4: 0xFAC3, 5: 0xFAC3, 6: 0xFAC0, 7: 0xFAC0}       # not-address: see above
 RET = b'\xc9'
+OR_HL = b'\xb6'
+STORES = {S('local.plot.' + n): (S('local.plot.first_' + k), S('local.plot.ret_' + k)) for n, k in (('masked', 'a'), ('even', 'b'), ('small', 'c'))}
 OPCODES = tuple(S('local.plot.opcode_' + n) for n in 'abcd')
 INTERIORS = ()                  # every patched instruction keeps its place; the clears' fourth bytes are never run alone
 CMP = hooklib.CMP_R             # all but T, MEMPTR; R too
@@ -334,7 +336,12 @@ class Patch:
                 old = self._old(a, 3)
                 self.sites.append((a, old, bytes([op]) + y[e].to_bytes(2, 'little')))
         for a in PLOTS:
-            if a not in unhook:
+            if a in unhook:
+                continue
+            if a in STORES:                     # it stores its opcode first: the last of its two turns' is left there, then the return
+                first, back = STORES[a]
+                self.sites += [(first, self._old(first, 1), OR_HL), (back, self._old(back, 1), RET)]
+            else:
                 self.sites.append((a, self._old(a, 1), RET))
 
     @staticmethod

@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "the_curse_of_sherwood_sprites.nex",
-   "md5": "bc16d104e4342043327e9a0ed585950d"
+   "md5": "5f21ce3a9e133679d825bc76ee6a255b"
   },
   "nooutline": {
    "file": "the_curse_of_sherwood_nooutline.nex",
-   "md5": "cbbe78d47ff886d5ed7a36336d0793ae"
+   "md5": "7b547dff9dd11e0cfb5e2614dafd17cc"
   }
  },
  "repro": [],
@@ -99,10 +99,10 @@
   "next_experiment": "hardware: walk, fight, change rooms, lose a life"
  },
  "built_from": {
-  "sources": "e0d761e37ed47f87",
+  "sources": "9264db0a19d45dee",
   "outputs": {
-   "sprites": "bc16d104e4342043327e9a0ed585950d",
-   "nooutline": "cbbe78d47ff886d5ed7a36336d0793ae"
+   "sprites": "5f21ce3a9e133679d825bc76ee6a255b",
+   "nooutline": "7b547dff9dd11e0cfb5e2614dafd17cc"
   }
  },
  "verified": {
