@@ -1,0 +1,36 @@
+{
+ "game": "denizen",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Chosen: names no card id"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "`- Player colour:` line needed in the Patch plan"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own files only"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, GAME.nex"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, original"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "the checks themselves changed since the last passing precheck . Run `p"
+  }
+ ]
+}

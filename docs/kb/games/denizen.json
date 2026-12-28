@@ -1,0 +1,786 @@
+{
+ "game": "denizen",
+ "schema": 1,
+ "machine": "128K",
+ "engine": null,
+ "inputs": {
+  "z80": "4850c04d88e90aab2b4ce9228f26402d",
+  "rzx": [
+   "d4ed0f2ddbf1bb07e42f69ea5a4e37de"
+  ],
+  "coverage_revision": 8,
+  "args": [
+   null,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 6001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 3642,
+ "source_buffers": {
+  "55855": [
+   [
+    43584,
+    47487,
+    2073599
+   ]
+  ]
+ },
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "Denizen (1988)(Players)(128K).nex",
+  "tail": "tail at 0x5C7A (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (35 bytes the game reads there, first 0x5B00)",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "converted (docs/records/denizen.json)",
+ "routines": [
+  {
+   "routine": 55855,
+   "role": "screen copier",
+   "pixel_bytes": 2073600,
+   "attr_bytes": 0,
+   "block_copy_bytes": 2073600,
+   "calls": 540,
+   "T_median": 65109,
+   "fingerprint": {
+    "n": 83,
+    "full": "d1fff5fa9f",
+    "win": [
+     "0b9c0d0a9e",
+     "294e276730",
+     "2b838c7de8",
+     "33030a0db7",
+     "44e70a4cc9",
+     "4e6f8b860b",
+     "5dda079f40",
+     "60bcf25c81",
+     "68bd7c1939",
+     "6e6020dff4",
+     "7044eb9f71",
+     "7fcf867bcb",
+     "8e984e5060",
+     "9fe5391216",
+     "b798d5a9c4",
+     "c84ce4c691",
+     "d38db06edf",
+     "f3ba26dcaf",
+     "fe638614bd"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 55888,
+   "role": "screen copier",
+   "pixel_bytes": 0,
+   "attr_bytes": 259200,
+   "block_copy_bytes": 259200,
+   "calls": 540,
+   "T_median": 8207,
+   "fingerprint": {
+    "n": 72,
+    "full": "c4d065344b",
+    "win": [
+     "0b9c0d0a9e",
+     "294e276730",
+     "2b838c7de8",
+     "33030a0db7",
+     "44e70a4cc9",
+     "4e6f8b860b",
+     "5dda079f40",
+     "60bcf25c81",
+     "68bd7c1939",
+     "6e6020dff4",
+     "7044eb9f71",
+     "7fcf867bcb",
+     "8e984e5060",
+     "9fe5391216",
+     "b798d5a9c4",
+     "c84ce4c691",
+     "d38db06edf",
+     "f3ba26dcaf",
+     "fe638614bd"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 51238,
+   "role": "unknown",
+   "pixel_bytes": 56384,
+   "attr_bytes": 0,
+   "block_copy_bytes": 56384,
+   "calls": 60,
+   "T_median": 33189,
+   "fingerprint": {
+    "n": 96,
+    "full": "b4e3d05abc",
+    "win": [
+     "013293b14a",
+     "0243b1d07c",
+     "046ad12993",
+     "0e042404a0",
+     "103aa9d825",
+     "105c860dc1",
+     "1ae70aea13",
+     "1b406c76cc",
+     "2630cfc607",
+     "26cc22978d",
+     "27582b0a3e",
+     "28ec535b43",
+     "324a92f037",
+     "333a4a48b4",
+     "33d50a5197",
+     "352a6700cd",
+     "3abaf48bd2",
+     "3c2ecafefd",
+     "41df642022",
+     "41f2a0dc5c",
+     "488004cfb9",
+     "4e4e58ec49",
+     "547de95b9e",
+     "55979c1d3e",
+     "5a1ca8fe5f",
+     "5b7c09bcdf",
+     "5fe3ccbc06",
+     "617726e2d7",
+     "63da28b971",
+     "68456f1f42",
+     "696e0a552c",
+     "6aa30af15e",
+     "6b500e1948",
+     "6c9e3cc923",
+     "759f1b7415",
+     "76ab31f4a5",
+     "76b2ef7107",
+     "79df7515e6",
+     "7b1c53c74f",
+     "7ce42211f8",
+     "83d51d029b",
+     "83dfdfbb72",
+     "87bf7c9318",
+     "95abf7360d",
+     "963d7be74e",
+     "99c76c03bc",
+     "a7553e1980",
+     "aac2c8fc6f",
+     "ab0b63148b",
+     "b27e3af393",
+     "b4a028934c",
+     "b7926b5aa5",
+     "ba7f226a65",
+     "be802a544f",
+     "c00cd08160",
+     "c11ae802ab",
+     "c2f8ebbae0",
+     "c51b5712eb",
+     "c9cb2691b5",
+     "cbb5712a48",
+     "cd150428ec",
+     "d2957ae34b",
+     "d306d57a13",
+     "d67e3cbabc",
+     "d7e8eeaf7f",
+     "d853a53e02",
+     "d8db049517",
+     "ded6b2a665",
+     "e797d3bbf9",
+     "f08db0ecf4",
+     "f19d234eec",
+     "f4311a7cda",
+     "f6ac57429d",
+     "f70addb773",
+     "fa7e2e1676",
+     "fafbf97268",
+     "fbf6cae776",
+     "fbfbaebb37",
+     "fe1bab208e"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 56123,
+   "role": "character printer",
+   "pixel_bytes": 52032,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 6504,
+   "T_median": 568,
+   "fingerprint": {
+    "n": 19,
+    "full": "7173ad31c5",
+    "win": [
+     "0c35d4d7b5",
+     "1000e2e93d",
+     "17f0ae1396",
+     "54e2f836f1",
+     "560b57cf63",
+     "72ce0fb8f1",
+     "92f35d4a56",
+     "a2906ceca1",
+     "e1570b0eba",
+     "e42d17c985",
+     "ec1908f18a",
+     "ece540b26b",
+     "ff8facac1c",
+     "ff9df3978a"
+    ]
+   },
+   "callers": 8
+  },
+  {
+   "routine": 57164,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 50560,
+   "block_copy_bytes": 0,
+   "calls": 5056,
+   "T_median": 265,
+   "fingerprint": {
+    "n": 4,
+    "full": "bc62a7c300",
+    "win": [
+     "bc62a7c300"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 56068,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 39840,
+   "block_copy_bytes": 39840,
+   "calls": 83,
+   "T_median": 3100,
+   "fingerprint": {
+    "n": 25,
+    "full": "e2d056274a",
+    "win": [
+     "02de7c3a51",
+     "068977bbeb",
+     "0a7b7f3acd",
+     "0ee0b3ebe6",
+     "214013e945",
+     "6516787ca8",
+     "88c25cb7cd",
+     "9362f8ba66",
+     "98dae920f5",
+     "bd62987b02",
+     "fd17681001"
+    ]
+   },
+   "callers": 4
+  }
+ ],
+ "measured": {
+  "frames": 6001,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   8,
+   8
+  ],
+  "ld_a_r_run": {
+   "51100": 62,
+   "51105": 62,
+   "62304": 320,
+   "62313": 320,
+   "64481": 540
+  },
+  "r_uses": {
+   "51100": "random",
+   "51105": "other",
+   "62304": "random",
+   "62313": "random",
+   "64481": "random"
+  },
+  "ld_r_a_run": {},
+  "interrupts_accepted": 3642,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rw",
+   "3": "r",
+   "6": "r",
+   "7": "r"
+  },
+  "attr_writes": 352088,
+  "pace": {
+   "busy": 1515,
+   "halt": 1936,
+   "spin": 191
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 24728": 772,
+   "halt 62852": 540,
+   "halt 62856": 540,
+   "halt 51112": 62,
+   "spin 24710": 60,
+   "busy 24717": 51
+  },
+  "wait_gaps": {
+   "1": 1382,
+   "3": 3,
+   "4": 2,
+   "6": 129,
+   "7": 377,
+   "8": 1,
+   "14": 14,
+   "15": 17,
+   "17": 1,
+   "26": 4,
+   "36": 2,
+   "50": 3
+  },
+  "tape": {
+   "ula_reads": 424206,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 680,
+   "over": 2249944,
+   "rmw": 1204
+  },
+  "xor_pcs": {},
+  "play_runs": 2,
+  "see": {
+   "50421": {
+    "kind": "orand",
+    "draws": 625,
+    "inverts": 0,
+    "keeps": 182,
+    "clears": 460,
+    "painted": 0,
+    "taken": 8,
+    "inks": {
+     "5": 8
+    },
+    "in_play": 0
+   },
+   "56380": {
+    "kind": "orand",
+    "draws": 60,
+    "inverts": 0,
+    "keeps": 30,
+    "clears": 0,
+    "painted": 0,
+    "taken": 8,
+    "inks": {
+     "66": 2,
+     "68": 4,
+     "70": 2
+    },
+    "in_play": 541
+   },
+   "56351": {
+    "kind": "orand",
+    "draws": 0,
+    "inverts": 0,
+    "keeps": 0,
+    "clears": 49,
+    "painted": 0,
+    "taken": 0,
+    "inks": {},
+    "in_play": 541
+   }
+  },
+  "copies": {
+   "computed": 387,
+   "fresh": 1863426,
+   "scroll": 858,
+   "static": 100581,
+   "zero": 286576
+  },
+  "fresh_pcs": {
+   "56003": 64775,
+   "55997": 64643,
+   "55993": 64533,
+   "55995": 64421,
+   "55999": 64133,
+   "56045": 63791,
+   "56009": 63523,
+   "56047": 63496
+  },
+  "same_source": {
+   "unwritten": 39685,
+   "written": 1858801
+  },
+  "screen_reads": {
+   "attr copy": 248,
+   "pixel draw": 1884
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     8,
+     8
+    ],
+    "ld_a_r_executed": 1304,
+    "ld_a_r_pcs": [
+     51100,
+     51105,
+     62304,
+     62313,
+     64481
+    ],
+    "r_flag_pcs": [],
+    "r_random_pcs": [
+     51100,
+     62304,
+     62313,
+     64481
+    ],
+    "r_other_pcs": [
+     51105
+    ],
+    "r_dead_pcs": [],
+    "ld_r_a_pcs": [],
+    "r_pace_critical": false
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 3642,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 352088
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 2251828,
+    "fresh": 0.9482,
+    "same": 0.9458
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "copies": 1965252,
+    "same": 0.9458,
+    "fresh": 0.9482
+   }
+  }
+ ],
+ "controls": {
+  "schema": 1,
+  "input_types": [
+   {
+    "type": "keyboard",
+    "how": "read from the code"
+   }
+  ],
+  "ports_read": [
+   "0x7FFE",
+   "0xBFFE",
+   "0xDFFE",
+   "0xEFFE",
+   "0xF7FE",
+   "0xFBFE",
+   "0xFDFE",
+   "0xFEFE"
+  ],
+  "start": {
+   "sequence": [
+    "S",
+    "S",
+    "3",
+    "0",
+    "S",
+    "S",
+    "0"
+   ],
+   "how": "seen to respond"
+  },
+  "keys": [
+   {
+    "key": "5",
+    "function": "unknown",
+    "how": "given with --keys, by whom not recorded",
+    "effect": "RAM changed (22 bytes), no clear move on screen"
+   },
+   {
+    "key": "6",
+    "function": "up",
+    "how": "given with --keys, by whom not recorded",
+    "effect": "ink moved up (-0, -22 px) while held"
+   },
+   {
+    "key": "7",
+    "function": "unknown",
+    "how": "given with --keys, by whom not recorded",
+    "effect": "RAM changed (19 bytes), no clear move on screen"
+   },
+   {
+    "key": "8",
+    "function": "left",
+    "how": "given with --keys, by whom not recorded",
+    "effect": "ink moved left (-4, -0 px) while held"
+   },
+   {
+    "key": "0",
+    "function": "down-right",
+    "how": "given with --keys, by whom not recorded",
+    "effect": "ink moved down-right (+3, +2 px) while held"
+   },
+   {
+    "key": "SPACE",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "SYM",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "M",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "N",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "B",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "ENTER",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "L",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "K",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "J",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "H",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "P",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "O",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "I",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "U",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "Y",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "9",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "1",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "2",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "3",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "4",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "Q",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "W",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "E",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "R",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "T",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "A",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "S",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "D",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "F",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "G",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "SHIFT",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "Z",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "X",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "C",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "V",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   }
+  ]
+ }
+}

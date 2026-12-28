@@ -1,0 +1,224 @@
+{
+ "game": "Denizen (1988)(Players)(128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.plot.entry",
+   "addr": "0xDBC1",
+   "bytes": "f3ed7300dc3acda5",
+   "mask": "ffffffffffffffff",
+   "note": "the masked plotter 24 x 24: DI / LD (SP save),SP. Patched: JP s_plot: in a lit room the figure is noted, not drawn",
+   "bank": 0
+  },
+  {
+   "name": "local.plot.body",
+   "addr": "0xDBC6",
+   "bytes": "3acda56f26002954",
+   "mask": "ffffffffffffffff",
+   "note": "where the plotter goes on: LD A,(y); not patched",
+   "bank": 0
+  },
+  {
+   "name": "local.flame.entry",
+   "addr": "0xEF9C",
+   "bytes": "f3ed73dbefed7b36",
+   "mask": "ffffffffffffffff",
+   "note": "the muzzle flame plotter 8 x 8: DI / LD (SP save),SP. Patched: JP s_flame",
+   "bank": 0
+  },
+  {
+   "name": "local.flame.body",
+   "addr": "0xEFA1",
+   "bytes": "ed7b36a62a38a6d1",
+   "mask": "ffffffffffffffff",
+   "note": "where the flame plotter goes on; not patched",
+   "bank": 0
+  },
+  {
+   "name": "local.show.entry",
+   "addr": "0xF589",
+   "bytes": "3adfa5e640cc",
+   "mask": "ffffffffffff",
+   "note": "after the HALT behind the screen copy: LD A,(flags). Patched: CALL s_show: the sprites change here, in the top border",
+   "bank": 0
+  },
+  {
+   "name": "local.clear.play",
+   "addr": "0xDF57",
+   "bytes": "06080e01d906",
+   "mask": "ffffffffffff",
+   "note": "the play area is cleared: LD B,8 / LD C,1. Patched: CALL s_clear / NOP: every sprite off",
+   "bank": 0
+  },
+  {
+   "name": "local.clear.wipe",
+   "addr": "0xDF0C",
+   "bytes": "1107070605cd",
+   "mask": "ffffffffffff",
+   "note": "the wipe: LD DE,0x0707. Patched: CALL s_wipe: every sprite off",
+   "bank": 0
+  },
+  {
+   "name": "local.level.end",
+   "addr": "0xF8D2",
+   "bytes": "110606cd35da",
+   "mask": "ffffffffffff",
+   "note": "the level is over: LD DE,0x0606. Patched: CALL s_end: every sprite off",
+   "bank": 0
+  },
+  {
+   "name": "local.cells.entry",
+   "addr": "0xF81B",
+   "bytes": "3a26a66f26005f54",
+   "mask": "ffffffffffffffff",
+   "note": "the player's colours into the colour buffer: LD A,(direction). Patched: CALL s_cells: left out in a lit room",
+   "bank": 0
+  },
+  {
+   "name": "local.cells.after",
+   "kind": "value",
+   "value": "0xF572",
+   "note": "the instruction behind CALL 0xF81B"
+  },
+  {
+   "name": "local.keys.port",
+   "addr": "0xDAFE",
+   "bytes": "d3ffdbfea0c9",
+   "mask": "ffffffffffff",
+   "note": "the key read: OUT (0xFF),A before IN A,(0xFE) does nothing on a 128K and sets the Timex screen mode on a Next. Patched in both builds: JR $+2 (1 M1 as the OUT, 12 T for 11)",
+   "bank": 0
+  },
+  {
+   "name": "local.copy.show",
+   "addr": "0xDA2F",
+   "bytes": "c3aadac3feda",
+   "mask": "ffffffffffff",
+   "note": "the play area goes to the screen; not patched",
+   "bank": 0
+  },
+  {
+   "name": "local.pass.loop",
+   "addr": "0xF4DB",
+   "bytes": "cddcf9cd3dfa",
+   "mask": "ffffffffffff",
+   "note": "the main loop; not patched",
+   "bank": 0
+  },
+  {
+   "name": "local.table.colours",
+   "kind": "value",
+   "value": "0xF89F",
+   "note": "the player's colours, 3 x 3 cells a direction"
+  },
+  {
+   "name": "local.table.dark",
+   "kind": "value",
+   "value": "0xD932",
+   "note": "a byte a room: bit 0 dark, bit 1 blue"
+  },
+  {
+   "name": "local.var.room",
+   "kind": "value",
+   "value": "0xA62D",
+   "note": "the room"
+  },
+  {
+   "name": "local.var.x",
+   "kind": "value",
+   "value": "0xA5CC",
+   "note": "the figure's column"
+  },
+  {
+   "name": "local.var.y",
+   "kind": "value",
+   "value": "0xA5CD",
+   "note": "the figure's top line"
+  },
+  {
+   "name": "local.var.picture",
+   "kind": "value",
+   "value": "0xA5CE",
+   "note": "the figure's picture"
+  },
+  {
+   "name": "local.var.flame_picture",
+   "kind": "value",
+   "value": "0xA636",
+   "note": "the flame's picture"
+  },
+  {
+   "name": "local.var.flame_at",
+   "kind": "value",
+   "value": "0xA638",
+   "note": "the flame's place in the buffer"
+  },
+  {
+   "name": "local.var.dir",
+   "kind": "value",
+   "value": "0xA626",
+   "note": "the player's direction"
+  },
+  {
+   "name": "local.var.cell_y",
+   "kind": "value",
+   "value": "0xA625",
+   "note": "the player's top line"
+  },
+  {
+   "name": "local.var.cell_x",
+   "kind": "value",
+   "value": "0xA624",
+   "note": "the player's column"
+  },
+  {
+   "name": "local.var.plotter_sp",
+   "kind": "value",
+   "value": "0xDC00",
+   "note": "the plotter keeps SP here (the operand of its LD SP)"
+  },
+  {
+   "name": "local.var.flame_sp",
+   "kind": "value",
+   "value": "0xEFDB",
+   "note": "the flame plotter keeps SP here"
+  },
+  {
+   "name": "local.var.flags",
+   "kind": "value",
+   "value": "0xA5DF",
+   "note": "bits 6 and 7: dark, blue"
+  },
+  {
+   "name": "local.pictures",
+   "kind": "value",
+   "value": "0xB94A",
+   "note": "36 pictures: 32 of 144 bytes, then 4 of 16"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0xAA4A",
+   "note": "the play area's back buffer, 30 x 128"
+  },
+  {
+   "name": "local.colours",
+   "kind": "value",
+   "value": "0xA68A",
+   "note": "the colour buffer, 30 a row"
+  },
+  {
+   "name": "local.start",
+   "kind": "value",
+   "value": "0xF488",
+   "note": "the machine code's entry: the build starts here (no loader)"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0x5D00",
+   "note": "the hooks' entries in the free BASIC area"
+  }
+ ]
+}

@@ -1,0 +1,322 @@
+{
+ "name": "inside_outing",
+ "game": "Inside Outing (48K)",
+ "doc": "inside_outing.md",
+ "engine": "inside_outing",
+ "reference": "inside_outing",
+ "inputs": {
+  "snapshot": {
+   "name": "inside_outing.z80",
+   "md5": "b2984242ad19a4b4c8665e825ceef603",
+   "path": "inside_outing/inside_outing.z80",
+   "note": "the recording's own start state, proved to hold the released game"
+  },
+  "recordings": [
+   {
+    "name": "inside_outing.rzx",
+    "md5": "287b5cefaea500f8d533c4a3591c4f11",
+    "path": "inside_outing/inside_outing.rzx",
+    "role": "verify: one play through all rooms (217855 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "inside_outing"
+ ],
+ "own_modules": [
+  "inside_outing"
+ ],
+ "data": [
+  "asm/inside_outing_hooks.asm",
+  "docs/profiles/inside_outing.json",
+  "docs/sites/inside_outing.json",
+  "docs/profiles/inside_outing_colours.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "inside_outing.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: the replay with registers, R, memory and time at every window; the bare room with Layer 2 over it against the original's screen, dot for dot; unit cases through the game's own code; planted faults"
+ },
+ "start_pc": "0xA901",
+ "outputs": {
+  "plain": {
+   "file": "inside_outing.nex",
+   "md5": "a3ddf84be8d12e6ae7419ef0cc4d6b0d"
+  },
+  "sprites": {
+   "file": "inside_outing_sprites.nex",
+   "md5": "75adb3130b269abcdd540144d1f10211"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Inside Outing (48K)",
+  "engine_col": "inside_outing (inside_outing.md)",
+  "build": "inside_outing_sprites.nex (people, animals and things on Layer 2 over the bare room)",
+  "software": "First 9,000 frames of the recording compared; the whole one is still to run",
+  "hardware": "Not tested.",
+  "next": "The whole recording, then the pre-check."
+ },
+ "checks": [
+  "asm2profile:inside_outing"
+ ],
+ "techniques": [
+  {
+   "application": "inside_outing.room",
+   "id": "patch.scratch-redirect",
+   "revision": 1,
+   "target": "the figures' pictures are emptied: the game's painter leaves them out of the buffer at 0xDDEE",
+   "phases": []
+  },
+  {
+   "application": "inside_outing.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the copy's own time is worked out and the rest waited out",
+   "phases": []
+  },
+  {
+   "application": "inside_outing.random",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R behind every window is the original's: 0xD234 reads it",
+   "phases": []
+  },
+  {
+   "application": "inside_outing.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "hooks run at 28 MHz and give the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/inside_outing.md#pacing-measurement"
+   ],
+   "coverage": "every window of the replay, build against original",
+   "result": "see Pacing measurement"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/inside_outing.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording with the figures' pictures emptied",
+   "result": "memory equal: the game never reads its figures back"
+  },
+  "decision": "figures on Layer 2 over the game's own rooms, painted without figures by its own painter",
+  "next_experiment": "the whole recording; then hardware: the figures show solid at the original speed"
+ },
+ "checked": {
+  "deps": {
+   "asm/inside_outing_hooks.asm": "d42e3a7deb348a02",
+   "docs/profiles/inside_outing.json": "af8e31fd50baea67",
+   "docs/profiles/inside_outing_colours.json": "5275231fb9d2b622",
+   "docs/sites/inside_outing.json": "baf71190b0f0ff02",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/designsim.py": "56514cdfdeeabbea",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/inside_outing.py": "b08f45a0b779447a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "615da4d00dfcfc99",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "293e0d377ae26027",
+   "proof": "5a875ed7f177073e",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "ae01987335ea5539"
+  },
+  "date": "2026-12-29",
+  "accepted": "inside_outing",
+  "via": "registered"
+ },
+ "verified": {
+  "deps": {
+   "asm/inside_outing_hooks.asm": "d42e3a7deb348a02",
+   "docs/profiles/inside_outing.json": "af8e31fd50baea67",
+   "docs/profiles/inside_outing_colours.json": "5275231fb9d2b622",
+   "docs/sites/inside_outing.json": "baf71190b0f0ff02",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/designsim.py": "56514cdfdeeabbea",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/inside_outing.py": "b08f45a0b779447a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "615da4d00dfcfc99",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "293e0d377ae26027",
+   "proof": "5a875ed7f177073e",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "ae01987335ea5539"
+  },
+  "date": "2026-12-29",
+  "accepted": "inside_outing",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the bare room with Layer 2 over it against the original's screen, dot for dot",
+   "checked": 739981,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "every dot of every figure drawn is compared with its kind's own entry"
+  }
+ },
+ "speed": {
+  "build": "75adb3130b269abcdd540144d1f10211",
+  "pace": 0.9992,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "75adb3130b269abcdd540144d1f10211",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "no figure shown has it (ink 6, bright 0, the game's own), and which one is the player is not known: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 3 figure(s), never told from the scenery in the sprite's place and pose (first frame 1013 (build frame 1017) at (95, 90))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "the gaps of 1 of 3 figure(s), never told from the scenery in the sprite's place and pose (first frame 1013 (build frame 1017) at (95, 90))"
+   },
+   "pace": 0.9992,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "75adb3130b269abcdd540144d1f10211",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

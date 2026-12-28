@@ -1,0 +1,158 @@
+{
+ "game": "Chuckie Egg 2 (A&F Software)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.draw.attr",
+   "addr": "0x807A",
+   "bytes": "c5e57ee6f8fdb609772310f6e1c1190d20eefd",
+   "mask": "ffffffffffffffffffffffffffffffffffffff",
+   "note": "the draw (every figure record): the loop over its colour cells, PUSH BC .. JR. Patched: CALL t_draw (which writes the cells) / JP to what follows"
+  },
+  {
+   "name": "local.erase.entry",
+   "addr": "0x7FC9",
+   "bytes": "fd6e0efd660f",
+   "mask": "ffffffffffff",
+   "note": "the erase of a record's saved copy: LD L,(IY+0x0E). Patched: CALL t_erase"
+  },
+  {
+   "name": "local.screen.clear",
+   "addr": "0x7DE1",
+   "bytes": "210040110140",
+   "mask": "ffffffffffff",
+   "note": "the screen clear: LD HL,0x4000. Patched: CALL t_cls"
+  },
+  {
+   "name": "local.wipe.call",
+   "addr": "0x77A4",
+   "bytes": "cd2890f3ed5e",
+   "mask": "ffffffffffff",
+   "note": "CALL of the screen wipe at local.wipe.entry. Patched: the operand, to t_wipe"
+  },
+  {
+   "name": "local.wipe2.call",
+   "addr": "0x9487",
+   "bytes": "cd59903e00cd",
+   "mask": "ffffffffffff",
+   "note": "CALL of the screen wipe at local.wipe2.entry. Patched: the operand, to t_wipe2"
+  },
+  {
+   "name": "local.isr.last",
+   "addr": "0x7EFC",
+   "bytes": "c46380fb",
+   "mask": "ffffffff",
+   "note": "the interrupt's last draw, CALL NZ (the lying item: scenery) and EI. Patched: CALL t_settle"
+  },
+  {
+   "name": "local.draw.entry",
+   "addr": "0x8063",
+   "bytes": "fd6e02fd6603",
+   "mask": "ffffffffffff",
+   "note": "the draw; not patched"
+  },
+  {
+   "name": "local.wipe.entry",
+   "addr": "0x9028",
+   "bytes": "060e0e83",
+   "mask": "ffffffff",
+   "note": "the screen wipe; not patched"
+  },
+  {
+   "name": "local.wipe2.entry",
+   "addr": "0x9059",
+   "bytes": "060ec5cb",
+   "mask": "ffffffff",
+   "note": "the second screen wipe; not patched"
+  },
+  {
+   "name": "local.isr.end",
+   "addr": "0x7F00",
+   "bytes": "c9f32a00",
+   "mask": "ffffffff",
+   "note": "RET of the interrupt; not patched"
+  },
+  {
+   "name": "local.collision.entry",
+   "addr": "0x937D",
+   "bytes": "fd2151a4",
+   "mask": "ffffffff",
+   "note": "the hit test against the screen's dots; not patched"
+  },
+  {
+   "name": "local.frames",
+   "addr": "0x91B7",
+   "bytes": "12e444e4",
+   "mask": "ffffffff",
+   "note": "the table of pictures; not patched"
+  },
+  {
+   "name": "local.draw.done",
+   "kind": "value",
+   "value": "0x808C",
+   "note": "the draw goes on: the dots"
+  },
+  {
+   "name": "local.ret.list",
+   "kind": "value",
+   "value": "0x7EF0",
+   "note": "a draw asked for by the interrupt's list: the settle follows"
+  },
+  {
+   "name": "local.ret.erase.list",
+   "kind": "value",
+   "value": "0x7EED",
+   "note": "an erase of the interrupt's list: the draw follows"
+  },
+  {
+   "name": "local.ret.erase.one",
+   "kind": "value",
+   "value": "0x9186",
+   "note": "an erase followed at once by the draw"
+  },
+  {
+   "name": "local.ret.erase.two",
+   "kind": "value",
+   "value": "0x97E4",
+   "note": "an erase followed at once by the draw"
+  },
+  {
+   "name": "local.rec.harry",
+   "kind": "value",
+   "value": "0xA451",
+   "note": "the player's record; live data, nothing compared"
+  },
+  {
+   "name": "local.rec.first",
+   "kind": "value",
+   "value": "0xA490",
+   "note": "the creatures' records, 26 bytes each, the eighth the falling item; live data, nothing compared"
+  },
+  {
+   "name": "local.var.paper",
+   "kind": "value",
+   "value": "0x5C8D",
+   "note": "the room's colour byte; live data, nothing compared"
+  },
+  {
+   "name": "local.var.room",
+   "kind": "value",
+   "value": "0xA3FE",
+   "note": "the room; live data, nothing compared"
+  },
+  {
+   "name": "local.pixels",
+   "kind": "value",
+   "value": "0x4000",
+   "note": "the screen; live data, nothing compared"
+  },
+  {
+   "name": "local.area",
+   "kind": "value",
+   "value": "0xA633",
+   "note": "the game's unused bytes 0xA633-0xA969 (zero over the whole recording): the hooks' entries; live data, nothing compared"
+  }
+ ]
+}

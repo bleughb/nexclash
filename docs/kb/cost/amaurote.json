@@ -1,0 +1,26 @@
+{
+ "game": "amaurote",
+ "stages": [],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "hook spans: a hook displaces an entry point (move the hook to the shar"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "the recording was dropped"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "Window gate: FAILED"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  }
+ ]
+}
