@@ -5,6 +5,11 @@
   {
    "n": 2,
    "stage": "B1",
+   "stop": "look: look fault, item f"
+  },
+  {
+   "n": 2,
+   "stage": "B1",
    "stop": "verify: selftest --verify --quick N"
   },
   {
@@ -16,11 +21,6 @@
    "n": 1,
    "stage": "B1",
    "stop": "look: look fault, item c"
-  },
-  {
-   "n": 1,
-   "stage": "B1",
-   "stop": "look: look fault, item f"
   },
   {
    "n": 1,
