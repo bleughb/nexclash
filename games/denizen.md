@@ -7,7 +7,7 @@ Stage: B1, built and checked in the simulator; emulator pictures taken. Owed: th
 
 ## Snapshot and start (0b)
 128K snapshot waiting in BASIC (PC 0x1F3D, ROM PAUSE, all loading done); 7FFD 0x10; SP 0x5FAC; IM 1 with the ROM handler; IY kept for it.
-- The builds (plain and sprites) set PC to the machine code's entry 0xF488 (what the BASIC line's USR runs): no BASIC, no loader, no tape.
+- The sprite build sets PC to the machine code's entry 0xF488 (what the BASIC line's USR runs): no BASIC, no loader, no tape.
 - The key read at 0xDAFE does `OUT (0xFF),A` before `IN A,(0xFE)`: nothing on a 128K, the Timex screen mode on a Next (the picture turned to black and white garbage on JNext, plain and sprite builds alike). Both builds patch it to `JR $+2` (same registers, R and no flags; 12 T for 11).
 - ROM: both builds carry the 128K's ROM 1 and ROM 0 (record "plain_rom": "128"). The intro portrait's noise is copied from ROM bytes.
 - Memory: hooks and lists in an own Next page (slot 1, mapped inside a hook only); patterns in another. In game memory: the entries at 0x5D00-0x5E1F, in the BASIC program's text (no operand points there, never written in play). Start-up tail at 0x5E40.

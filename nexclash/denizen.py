@@ -277,13 +277,13 @@ def palette():
 
 
 class Plain(tailplace.Plain128):
-    """The plain build: both of the 128K's ROMs, started at the machine code's entry like the sprite build"""
-    name = 'plain conversion (the 128K\'s ROMs; starts at the machine code\'s entry)'
+    """The plain build: both of the 128K's ROMs; it starts where the snapshot stands (the BASIC waits for a key, then starts the
+    machine code); the sprite build starts at the machine code's entry"""
+    name = 'plain conversion (the 128K\'s ROMs; the key read\'s OUT left out)'
     tail_addr = TAIL
 
     def apply(self, snap):
         tailplace.Plain128.apply(self, snap)
-        snap.pc = START
         bank = bytearray(snap.banks[0])
         at = TIMEX - 3 * RAM
         if bytes(bank[at:at + 2]) != T.expected('local.keys.port')[:2]:
