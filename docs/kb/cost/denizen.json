@@ -15,6 +15,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "own files only"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "reach, simulator, GAME.nex"
   },
   {

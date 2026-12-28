@@ -55,8 +55,13 @@ Stage: B1, built and checked in the simulator; emulator pictures taken. Owed: th
 - Pace keys: 6, 0
 - Pace pass: 0xF4DB
 - Pace loop: 0xF4DB
+- Pace loop: 0x6098: not measured: a wait of B frames (HALT, DJNZ) before a new level is set up; the one hook in that loop (0xDF57) clears the screen once
 - Pace: simulator, the whole recording, 540 main-loop passes: original over build 0.9991 (thirds 0.9991, 0.9993, 0.9990). A pass is about 8 frames and waits at HALTs.
 - Interrupts: off inside every hook (the plotters run with them off in the original); the show runs just after the HALT's interrupt.
+- Look moment 1: the aliens' room, robot at the top: six aliens whole and in one magenta, where the original has them as bare lines on the floor; robot, wall and floor the same.
+- Look moment 2: the same places 300 frames on; the alien at the robot's side touches it without taking its cells' colours.
+- Look moment 3: the energy bar falls as in the original, the aliens stand still at the wall as there.
+- Look moment 4: as moment 3; pipes, doorway and lift plate dot for dot the same, no colour squares round any figure.
 - Joystick: none added: the game's own menu offers Kempston
 - Hook time less the original's, a hook (3.5 MHz T, simulator): figure draw -194, flame +618, show +1430, colour paint -146, clear and wipe +984, key read +1. The robot's draw gives the show's time back.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
@@ -88,7 +93,7 @@ BC, DE and HL are given back as the originals leave them.
 
 ## Friction
 - reuse: [local: the frame of the batty engine]
-- retries: [local: at the first build; cost 4 runs; R counts, a sprite counter lost in the loop, garbage figures in forced rooms]
+- retries: [repair: the official check names one notes error at a time; the look check drew rotated sprites wrong] 3 stops at A1 and one false alarm at the look; [local: at the first build; cost 4 runs; R counts, a sprite counter lost in the loop, garbage figures in forced rooms]
 - environment: [none: no workaround]
 - hand-rolled: [local: at the boot check; cost not measured; the toolkit's Plain128 subclassed to set the start and patch the key read] the plain build needs both
 - scratch: [none: no script is needed again]
