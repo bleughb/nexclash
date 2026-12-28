@@ -117,7 +117,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - Event reset: action 13, object 87: 0x8CD4 JP 0x0000 resets the machine: the hook there takes Layer 2 off and puts the ROM back first. Forced only.
 - Event ending: action 0xB0B7 with 16 letters, text and cat, no figure; reached in the recording.
 - Replay proof: 7054 pictures, 25702 figures, 0 unexplained (19082 half-frames under a text box not compared); changes C 594 (sample of 300 passes, all 294 event frames; planned hook times, nothing built), early E 0, late L 7 (clears 0, big letters 7, colours back 0); scenes forced: 6665 pictures, 0 unexplained (56 rooms x views, 22 of 23 actions, 11 ends and runs); action 13 resets the machine and has no line in the table (left out)
-- Not reached: in the recording lights out, 3D specks, the cooker, the reset, room 1, views 8 and 12 (keys 1 and 2 when drunk): all forced; compared, but the reset, which has no picture in the table.
+- Not reached: in the recording lights out, 3D specks, the cooker, the reset, room 1, views 8 and 12 (keys 1 and 2 when drunk): all forced and compared, but the reset.
 - Not understood: none.
 - Design asks: effects, outlines, colour none
 - Controls: O, P, Q, A, SPACE; F; ENTER with G quits; Kempston, Sinclair and cursor on the menu (0xB37B, 0xB35D): kept.
