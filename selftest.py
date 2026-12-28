@@ -2337,6 +2337,11 @@ def tools_check(src, ci=False):
           'reboot trap (a RET to 0; not straight code, not an interrupt) and the beam log (ahead / behind, ports, interrupts)%s' % (
               'OK' if not fbb else 'FAIL', '' if not fbb else ' (%s)' % str(fbb)[:200]))
     cbad += len(fbb)
+    from nexclash import hookpage
+    hpbad = hookpage.selfcheck()
+    print('%-4s tools: a hook page left over the ROM round a CALL of the game is found, the ROM mapped back passes' % (
+        'OK' if not hpbad else 'FAIL'))
+    cbad += hpbad
     from nexclash import longrec
     lrbad = side.call(longrec.selfcheck)
     print('%-4s tools: very long recordings on a made-up one - its parts are the recording, the scan over them answers as over the whole, a damaged '
