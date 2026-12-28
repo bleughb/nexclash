@@ -43,7 +43,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - Default 3: met: the game's drawing order: later in front
 - Default 4: met: knight dark white (no colour of his own), frog green, creatures their own colour byte, set pieces the original's colours part by part
 - Default 5: met: a figure shows as long as the game shows it; rooms, panel, title take it off
-- Player colour: dark white
+- Player colour: dark white: the game gives the knight no colour of his own: his paint switch is off (0xB627 holds RET) and his cells get the room's colours back (0x82A6): white ink mostly, green or red over such scenery
 - Player figure: frame 1703, 72,16-87,55: the knight's own record (0xC401, 0xC400 = 72, 16), picture 0xAF5C of 40 lines
 - Figure colours: knight dark white; frog normal green (knight table 40-45); creature the ink of 0xC4B8 at each draw, not bright; torch, splash, candle, candle holder and biting plant the original's own ink dot by dot, their paper showing through
 - Figure outline: shape: 1 dot up, down, left, right, black; NXC option `No figure outlines`; none on the set pieces whose paper carries colour
@@ -59,7 +59,6 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - Joystick: none
 - Pace start: 30-45:SPACE
 - Pace keys: P, O, Q
-- Pace pass: 0xD9CA
 - Registers: every hook leaves all registers and R as the original does (compared at every patched place over the whole recording); IY = 0x5C3A behind 0xB7F9.
 - Interrupts: the draw runs with interrupts off; elsewhere an interrupt inside a hook runs the ROM's routine from the hooks' page and R gets its fetches (hlib_r_isr).
 

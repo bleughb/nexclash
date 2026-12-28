@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "camelot_warriors_sprites.nex",
-   "md5": "4263ac45b6c97ace1f9164c46be388c4"
+   "md5": "f2388a498cca6a77d964d35fd97ade64"
   },
   "nooutline": {
    "file": "camelot_warriors_nooutline.nex",
@@ -99,9 +99,9 @@
   "next_experiment": "hardware: walk, jump, fight, change rooms, lose a life, turn into a frog"
  },
  "built_from": {
-  "sources": "4cd69fb0f4b6620e",
+  "sources": "64c345a023184a6f",
   "outputs": {
-   "sprites": "4263ac45b6c97ace1f9164c46be388c4",
+   "sprites": "f2388a498cca6a77d964d35fd97ade64",
    "nooutline": "eaad929427388d61cbdb3ea6b61926ab"
   }
  }

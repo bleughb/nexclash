@@ -290,7 +290,7 @@ class Checker:
             inside, line = set(), set()
         else:
             inside, line = surround(f.lit, f.w, f.h)
-            if not self.patch.outline:
+            if not self.patch.outline or '%04X' % f.pic in cw.load_profile()['bare']:
                 line = set()
         for dots, role in ((line, cw.OUTLINE), (inside, cw.INSIDE), (f.lit, cw.BODY)):
             for x, y in dots:
@@ -711,7 +711,7 @@ def negatives(y):
             ('a sinking figure is not cut', dict(poke={'neg_cut': b'\0\0'})),
             ('a cut picture is taken for a whole one', dict(poke={'neg_cutf': b'\x3e\x00'})),
             ('the knight\'s table left out', dict(art={'knight_table': False})),
-            ('paper parts filled black', dict(art={'filled': (0xA036, 0xA068, 0x9832, 0x9874)})),
+            ('paper parts filled black', dict(art={'filled': tuple(int(k, 16) for k in cw.load_profile()['parts'] if ':' not in k)})),
             ('set pieces in one colour', dict(art={'mono_parts': True})),
             ('an interrupt in a hook loses its R', dict(poke={cw.ISR_AT: 'isr'})),
             ('a hook loses IX', dict(poke={'ix': None})),
@@ -743,68 +743,3 @@ def negative_patches(z80):
         p.apply(zt.Z80Snapshot(z80))
         out.append((n, p))
     return out
-
-
-# ---- auto ------------------------------------------------------------------------------------------------------------------
-
-VIS_METHOD = ('colour cells at every patched place: the build\'s screen against the original\'s without the cells the original\'s own paint '
-              'changed round a figure')
-
-
-def auto(a, z80, name, out, say):
-    say('Game      : %s' % name)
-    say('Engine    : %s (the game\'s own dots stay; knight, creatures and set pieces as ready-made sprites over them)' % cw.GAME)
-    ok, patch = cw.build(z80, out, name, say)
-    say('Pictures  : %d in %d patterns' % (len(patch.art.records), len(patch.art.patterns)))
-    from . import figoutline
-    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}, f, indent=1)
-    quick = getattr(a, 'quick', None)
-    for i, r in enumerate(list(a.rzx or [])):
-        c, ex, states = verify(patch, r, stop=quick, collect=2)
-        fails = {k: v for k, v in c.items() if k.endswith('!')}
-        if not c['shows'] or not c['figures: knight'] or not c['figures: creature']:
-            fails['nothing checked'] = 1
-        text = spritecheck.report(runchecks.RUN, verify.last.seen, declared='')
-        if verify.last.seen.without or not verify.last.seen.figures:
-            fails['figures without a sprite'] = verify.last.seen.without
-        looks = lookcheck.own(runchecks.RUN, verify.last.own)
-        if verify.last.own.wrong or not verify.last.own.figures:
-            fails['a figure is not drawn as the original draws it'] = 1
-        u = unit_tests(patch, states)
-        fails.update({k: v for k, v in u.items() if k.endswith('!')})
-        say('Unit      : %d draws, %d pictures, %d collision reads, %d interrupts inside a hook -> %s' % (
-            u['unit cases'], u['pictures'], u['collision reads'], u['interrupts inside a hook'],
-            'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
-        say('Verify    : %s  %d frames; %s; %d figures (%s), %d cut; %d sprite dots; most sprites %d; %s -> %s' % (
-            os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[k], k) for k in dict.fromkeys(NAMES.values())), c['figures'],
-            ', '.join('%s %d' % (k[9:], c[k]) for k in sorted(c) if k.startswith('figures: ')), c['figures cut'], c['sprite dots compared'],
-            c['most sprites'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
-        say('            %s' % '; '.join('%s %d' % (k, c[k]) for k in (
-            'cells the original paints and the build leaves', 'dots hidden by a solid cell', 'part dots compared with the original\'s ink',
-            'part dots of a colour other than the original\'s', 'creature dots the original shows in that colour',
-            'creature dots the original shows in another colour', 'draws of no slot', 'draws of an unknown picture',
-            'draws with too few or too many lines', 'draws left to the game (no colour byte, no fixed colours)', 'removals')))
-        say('            T of the hooks at 28 MHz as 3.5 MHz T: %s; stack %d bytes' % (
-            ', '.join('%s at most %d' % (k, c['T most ' + k]) for k in dict.fromkeys(NAMES.values()) if c[k]), c['stack, most bytes']))
-        say('            ' + looks)
-        for k, v in list(ex.items()) + list(UNIT_EX.items()):
-            say('            %s: %s' % (k, str(v)[:300]))
-        if not i:
-            outcomes = {}
-            for n, p in negative_patches(z80):
-                bad = sorted(k for k in unit_tests(p, states, enough=3) if k.endswith('!'))
-                outcomes[n] = bool(bad)
-                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-6] if bad else 'MISSED'))
-            runchecks.negatives(runchecks.RUN, outcomes)
-            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
-            ok = ok and all(outcomes.values())
-            vis = [c['visible cells checked'], 0, c['cells the original paints and the build leaves']]
-            vis[0] = sum(c[k] for k in dict.fromkeys(NAMES.values())) * CELLS
-            ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis).get('status') != 'fail' and ok
-            say('Visible   : colour cells %d; with a figure\'s colour %d; original %d' % tuple(vis))
-        ok = ok and not fails
-    if not a.rzx:
-        say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
-    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
-    return ok

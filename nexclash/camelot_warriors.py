@@ -15,7 +15,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hwaddr, sitetable, tailplace
+from . import enginekit, figoutline, hooklib, hwaddr, scenerypaint, sitetable, tailplace
 
 GAME = 'camelot_warriors'
 T = sitetable.load(GAME)
@@ -51,6 +51,7 @@ HOOKS = ((DRAW, 't_draw', S('local.draw.body'), 'draws'), (PAINT, 't_paint', PAI
          (PANELS[0], 't_panel', S('local.panel'), 'panels'), (PANELS[1], 't_panel', S('local.panel'), 'panels'),
          *((a, 't_room', S('local.room.load'), 'room loads') for a in ROOMS), (TITLE, 't_title', S('local.title'), 'title pages'))
 NAMES = {a: n for a, _e, _t, n in HOOKS}
+CMP = hooklib.CMP_R             # all but T, MEMPTR; R too
 SITE_NAMES = dict(zip((a for a, _e, _t, _n in HOOKS), (
     'local.draw.entry', 'local.paint.call', 'local.shown', 'local.knight.restore', 'local.coll.call', 'local.panel.call1', 'local.panel.call2',
     'local.room.call1', 'local.room.call2', 'local.room.call3', 'local.title.call')))
@@ -140,7 +141,7 @@ def pattern(box, x, y):
 class Art:
     """Every picture's patterns and records. cmap: {(picture address, line, byte of the box): eight values} (painting)."""
 
-    def __init__(self, get, parts, outline=True, cmap=None, filled=(), knight_table=True, mono_parts=False):
+    def __init__(self, get, parts, outline=True, cmap=None, filled=(), knight_table=True, mono_parts=False, bare=()):
         pics = pictures(get)
         if not knight_table:
             pics = {a: v for a, v in pics.items() if v[2][0][0] != 'k'}
@@ -164,7 +165,7 @@ class Art:
                     flags |= F_HOLD
             else:
                 box = look(lit, w, h)
-                if not outline:
+                if not outline or key in bare:     # a picture that joins scenery of its own shape
                     box = {p: v for p, v in box.items() if v != OUTLINE}
                 variants = [box]
             for box in variants:
@@ -252,7 +253,7 @@ class Patch:
     def set_art(self, ram):
         from .build import rom48
         y = self.syms
-        self.art = art = Art(lambda a: ram[a - RAM], self.prof['parts'], self.outline, self.cmap, **self.artk)
+        self.art = art = Art(lambda a: ram[a - RAM], self.prof['parts'], self.outline, self.cmap, bare=self.prof['bare'], **self.artk)
         page = bytearray(self.code)
         if y['rom_keys'] > KEY_TABLES:
             raise ValueError('the ROM\'s key tables are overwritten')
@@ -309,8 +310,12 @@ def _pat_banks():
 
 
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=_pat_banks(), count=PATTERNS, body=BODY, inside=INSIDE, outline=OUTLINE),
+            'roles': dict(banks=_pat_banks(), count=PATTERNS, body=BODY, inside=INSIDE, outline=OUTLINE,
+                          bare=load_profile()['bare']),
             'note': 'key = picture address:line,byte of the picture\'s box (a line above, a dot to the left); eight values 1-15, 0 = the default'}
+
+
+scenery_map = scenerypaint.ula_map
 
 
 def map_key(k):
@@ -395,11 +400,6 @@ def build(z80, out, name, say=print):
     return good, main
 
 
-def auto(a, z80, name, out, say):
-    from . import camelot_warriors_check as ck
-    return ck.auto(a, z80, name, out, say)
-
-
 def unit_tests(patch, *x, **k):
     from . import camelot_warriors_check as ck
     return ck.unit_tests(patch, *x, **k)
@@ -413,3 +413,69 @@ def verify(patch, rzx_path, *x, **k):
 def hook_times(checker):
     """The patched places' total 3.5 MHz T: (the original's, the build's)."""
     return checker.c['T original'], checker.c['T build']
+
+
+# ---- auto ------------------------------------------------------------------------------------------------------------------
+
+VIS_METHOD = ('colour cells at every patched place: the build\'s screen against the original\'s without the cells the original\'s own paint '
+              'changed round a figure')
+
+
+def auto(a, z80, name, out, say):
+    from . import camelot_warriors_check as ck
+    from . import figoutline, lookcheck, runchecks, spritecheck, visiblecheck
+    say('Game      : %s' % name)
+    say('Engine    : %s (the game\'s own dots stay; knight, creatures and set pieces as ready-made sprites over them)' % GAME)
+    ok, patch = build(z80, out, name, say)
+    say('Pictures  : %d in %d patterns' % (len(patch.art.records), len(patch.art.patterns)))
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}, f, indent=1)
+    quick = getattr(a, 'quick', None)
+    for i, r in enumerate(list(a.rzx or [])):
+        c, ex, states = ck.verify(patch, r, stop=quick, collect=2)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['shows'] or not c['figures: knight'] or not c['figures: creature']:
+            fails['nothing checked'] = 1
+        text = spritecheck.report(runchecks.RUN, ck.verify.last.seen, declared='')
+        if ck.verify.last.seen.without or not ck.verify.last.seen.figures:
+            fails['figures without a sprite'] = ck.verify.last.seen.without
+        looks = lookcheck.own(runchecks.RUN, ck.verify.last.own)
+        if ck.verify.last.own.wrong or not ck.verify.last.own.figures:
+            fails['a figure is not drawn as the original draws it'] = 1
+        u = ck.unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('!')})
+        say('Unit      : %d draws, %d pictures, %d collision reads, %d interrupts inside a hook -> %s' % (
+            u['unit cases'], u['pictures'], u['collision reads'], u['interrupts inside a hook'],
+            'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
+        say('Verify    : %s  %d frames; %s; %d figures (%s), %d cut; %d sprite dots; most sprites %d; %s -> %s' % (
+            os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[k], k) for k in dict.fromkeys(NAMES.values())), c['figures'],
+            ', '.join('%s %d' % (k[9:], c[k]) for k in sorted(c) if k.startswith('figures: ')), c['figures cut'], c['sprite dots compared'],
+            c['most sprites'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('            %s' % '; '.join('%s %d' % (k, c[k]) for k in (
+            'cells the original paints and the build leaves', 'dots hidden by a solid cell', 'part dots compared with the original\'s ink',
+            'part dots of a colour other than the original\'s', 'creature dots the original shows in that colour',
+            'creature dots the original shows in another colour', 'draws of no slot', 'draws of an unknown picture',
+            'draws with too few or too many lines', 'draws left to the game (no colour byte, no fixed colours)', 'removals')))
+        say('            T of the hooks at 28 MHz as 3.5 MHz T: %s; stack %d bytes' % (
+            ', '.join('%s at most %d' % (k, c['T most ' + k]) for k in dict.fromkeys(NAMES.values()) if c[k]), c['stack, most bytes']))
+        say('            ' + looks)
+        for k, v in list(ex.items()) + list(ck.UNIT_EX.items()):
+            say('            %s: %s' % (k, str(v)[:300]))
+        if not i:
+            outcomes = {}
+            for n, p in ck.negative_patches(z80):
+                bad = sorted(k for k in ck.unit_tests(p, states, enough=3) if k.endswith('!'))
+                outcomes[n] = bool(bad)
+                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-6] if bad else 'MISSED'))
+            runchecks.negatives(runchecks.RUN, outcomes)
+            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
+            ok = ok and all(outcomes.values())
+            vis = [c['visible cells checked'], 0, c['cells the original paints and the build leaves']]
+            vis[0] = sum(c[k] for k in dict.fromkeys(NAMES.values())) * 768          # not-address: colour cells
+            ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis).get('status') != 'fail' and ok
+            say('Visible   : colour cells %d; with a figure\'s colour %d; original %d' % tuple(vis))
+        ok = ok and not fails
+    if not a.rzx:
+        say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
