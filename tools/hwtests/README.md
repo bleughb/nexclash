@@ -65,14 +65,18 @@ Each .BIN holds the bus at every T of two frames. The screen, per timing and por
   ULA picture off; `40FF` through that port.
 
 The T formula was checked in SkoolKit: 209,664 samples, all at the T they claim. Control (`FBNEG` = 1): no picture byte.
-Board: not run yet. Emulators, 2026-12-28 (all start the .nex in +3 timing):
+Board and emulators, 2026-12-28 (all start the .nex in +3 timing; the board at 50 Hz):
 
 | | 48K | 128K | +3 timing |
 |---|---|---|---|
 | the model (floatbus.py) | 14336 | 14360 | not modelled |
+| **KS3, core 3.03.03** | **14339; every byte as the model** | **14365; every byte as the model** | port $FF none; $0FFD from 14366: the bytes with bit 0 set, idle $7F |
 | JNext 1.3.0 | 14340; the last colour byte of every line missing | 14365; the same | port $FF none; $0FFD: the bytes with bit 0 set, idle $7F |
 | OverSpec (real NextZXOS) | 14340; every byte as the model | 14366; every byte as the model | none, $0FFD neither |
 | CSpect | not the ULA's bytes: another value every 8 T, not on the screen | the same | $FF as in 48K, $0FFD none |
+
+On the board Terra Cresta's and Arkanoid's waits ended in 32 frames of 32, in both timings; the bus is there at 7, 14 and
+28 MHz too, and with NextReg 8 bit 2 set it is not. Not measured: 60 Hz, another board or core.
 
 So CSpect ends a game's wait by chance and is no evidence for one.
 
