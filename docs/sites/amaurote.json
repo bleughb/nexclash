@@ -203,7 +203,7 @@
    "note": "the address the fill loads"
   },
   {
-   "name": "local.view",
+   "name": "local.view.base",
    "kind": "value",
    "value": "0x6C00",
    "note": "the buffer: 128 lines of 28 bytes"
@@ -245,7 +245,7 @@
    "note": "a pass of play begins"
   },
   {
-   "name": "local.plot",
+   "name": "local.plot.figure",
    "kind": "value",
    "value": "0x88CF",
    "note": "plots a figure: IX its record of place and picture on the way in"
@@ -257,7 +257,7 @@
    "note": "behind plot.entry: the loop over the rows"
   },
   {
-   "name": "local.front",
+   "name": "local.front.entry",
    "addr": "0x82D1",
    "bytes": "2b2b2b2b",
    "note": "DEC HL four times: a piece of scenery in front goes into the buffer: HL behind its lowest line, SP its data, B lines"
@@ -293,7 +293,7 @@
    "note": "... four bytes wide"
   },
   {
-   "name": "local.full",
+   "name": "local.full.start",
    "kind": "value",
    "value": "0x84C3",
    "note": "copies the whole view"
@@ -311,7 +311,7 @@
    "note": "RET: the whole view is copied"
   },
   {
-   "name": "local.dissolve",
+   "name": "local.dissolve.begin",
    "kind": "value",
    "value": "0x83C4",
    "note": "one of the eight steps: C which dots"
@@ -335,7 +335,7 @@
    "note": "puts the backgrounds back, the last figure first"
   },
   {
-   "name": "local.sparks",
+   "name": "local.sparks.start",
    "kind": "value",
    "value": "0xB412",
    "note": "moves and draws up to 50 sparks"

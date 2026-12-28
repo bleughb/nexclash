@@ -70,7 +70,7 @@ fast_in: ld bc,HW_PORT_NEXT_REG_SELECT
         dec hl
         dec hl
         dec hl
-        jp SITE_LOCAL_FRONT + 4
+        jp SITE_LOCAL_FRONT_ENTRY + 4
 .plot:  ld bc,0xBC00            ; not-address: B = the game's table page, C = 0, as the site's own instruction
         jp SITE_LOCAL_PLOT_ENTRY + 3
 plot_out: ld sp,(SITE_LOCAL_SP_KEPT)
@@ -149,7 +149,7 @@ stack:
         ENDM
 
         MACRO STORED n          ; C: a bit more, 1 if the game's loop stores column n of a piece (LD (HL),A, else NOP)
-        ld a,(SITE_LOCAL_FRONT + 11 + 6 * n)
+        ld a,(SITE_LOCAL_FRONT_ENTRY + 11 + 6 * n)
         rra
         rl c
         ENDM
@@ -273,7 +273,7 @@ h_fill: call none
         ld a,-17
         jp leave
 h_clear: call none
-        ld hl,SITE_LOCAL_VIEW
+        ld hl,SITE_LOCAL_VIEW_BASE
         ld (stack - 6),hl
         ld a,-17
         jp leave
@@ -618,7 +618,7 @@ h_dissolve:
         call nz,make
         call flip
         call s_none
-        ld hl,SITE_LOCAL_VIEW
+        ld hl,SITE_LOCAL_VIEW_BASE
         ld (stack - 4),hl
         ld a,-17
         jp leave
@@ -675,18 +675,19 @@ flip:   ld a,(v_ready)
         jr nz,.l
 .rest:  ld a,(v_on)
         sub e
-        jr c,.done
-        jr z,.done
+        jr c,hide_sprites.done
+        jr z,hide_sprites.done
         add a,a                 ; four sprites a figure
         add a,a
         ld b,a
         ld a,e
         add a,a
         add a,a
-.h:     nextreg 0x34,a
+hide_sprites:                   ; those the last pass showed and this one does not
+        nextreg 0x34,a
         nextreg 0x38,0
         inc a
-        djnz .h
+        djnz hide_sprites
 .done:  ld a,e
         ld (v_on),a
         ld a,(v_half)

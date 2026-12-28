@@ -204,7 +204,7 @@ class Patch:
         self.sites = [(S(n), old(n), call(n)) for n in CALLS if n not in unhook]
         self.sites += [(S('plot.entry'), old('plot.entry'), jump('plot_in', 3)),
                        (S('plot.done'), old('plot.done')[:4], jump('plot_out', 4)),
-                       (S('front'), old('front'), jump('front_in', 4)),
+                       (S('front.entry'), old('front'), jump('front_in', 4)),
                        (S('front.done'), old('front.done')[:4], jump('front_out', 4))]
         self.sites = [s for s in self.sites if s[0] not in [S(n) for n in unhook]]
         keep = old('store.drawn')
@@ -320,9 +320,9 @@ def paint_figures(nex):
 # ---- the verifier's model: which dot of the view is whose ----------------------------------------------------------------------------
 P = {k: S(k) for k in ('plot.entry', 'plot.done', 'front.done', 'erase.figure', 'pass.copy', 'full.begin', 'full.copy', 'view.dissolve',
                        'view.clear', 'view.fill', 'spark.draw', 'spark.low', 'spark.side', 'pass.begin')}
-P.update(frame_done=S('frame.done'), loop=S('loop'), plot=S('plot'), front=S('front'), restored=S('buffer.filled'), copies=S('copies'),
-         wide=S('copy.wide'), narrow=S('copy.narrow'), full=S('full'), full_go=S('full.go'), full_end=S('full.end'), dissolve=S('dissolve'),
-         dissolve_step=S('dissolve.step'), dissolve_end=S('dissolve.end'), pass_end=S('pass.end'), sparks=S('sparks'),
+P.update(frame_done=S('frame.done'), loop=S('loop'), plot=S('plot.figure'), front=S('front.entry'), restored=S('buffer.filled'), copies=S('copies'),
+         wide=S('copy.wide'), narrow=S('copy.narrow'), full=S('full.start'), full_go=S('full.go'), full_end=S('full.end'), dissolve=S('dissolve.begin'),
+         dissolve_step=S('dissolve.step'), dissolve_end=S('dissolve.end'), pass_end=S('pass.end'), sparks=S('sparks.start'),
          spark_erase=S('spark.erase'), spark_dots=S('spark.lit'), sparks_end=S('sparks.end'), rows=S('plot.rows'))
 SPARK_OWNER = 30                                # not-address: above every figure's number
 LINE = 4                                        # an outline dot in the model's ink: 1 ink, 0 inside
@@ -391,7 +391,7 @@ class Model:
         return _np().unpackbits(m.view()[hwaddr.SCREEN:hwaddr.SCREEN + 6144][self.rows], axis=1)          # not-address: bytes of dots
 
     def buffer(self, m):
-        a = S('view')
+        a = S('view.base')
         return _np().unpackbits(m.view()[a:a + H * W].reshape(H, W), axis=1)
 
     def check(self, m):
@@ -414,7 +414,7 @@ class Model:
         """Lines from the top; the lowest lands at the buffer's address hl; on: the columns that are stored."""
         np = _np()
         h = len(ink)
-        y0, x0 = divmod(hl - S('view') + 1024 * W, W)
+        y0, x0 = divmod(hl - S('view.base') + 1024 * W, W)
         y0 -= 1024
         for c in range(4):
             if on[c]:
@@ -430,7 +430,7 @@ class Model:
                     self.clean[g] = np.where(s, i, self.clean[g])
 
     def box(self, hl, h):
-        y0, x0 = divmod(hl - S('view') + 1024 * W, W)
+        y0, x0 = divmod(hl - S('view.base') + 1024 * W, W)
         y0 -= 1024
         out = []
         for c in range(4):
@@ -513,7 +513,7 @@ class Model:
             a, d, w = self.head
             h = 2 * m.reg('b')
             if h:
-                y, x = divmod(a - S('view'), W)
+                y, x = divmod(a - S('view.base'), W)
                 self.copy((slice(y, y + h), slice(8 * x, 8 * (x + w))))
         elif pc == P['full']:
             self.busy, self.caller = 1, m.peekw(m.reg('sp'))
@@ -556,7 +556,7 @@ class Model:
                 k = np.unpackbits(np.uint8([m.peek(a)])) == 1
                 self.s_own[q][k], self.s_ink[q][k] = SPARK_OWNER, m.peek(m.reg('ix') + 1) >> 3 & 1
         elif pc == P['spark_erase']:
-            a, d, ix = m.reg('hl') - S('view'), m.reg('de'), m.reg('ix')
+            a, d, ix = m.reg('hl') - S('view.base'), m.reg('de'), m.reg('ix')
             y, x = self.line.get(d & 0xFFE0, -1), (d & 31) - 2                    # not-address: a line's first byte
             self.sparks.pop(ix, None)
             if y >= 0 and 0 <= x < W and 0 <= a < H * W:
@@ -984,7 +984,7 @@ class Checker:
                 break
             self.sim.opcodes[m[r[RPC]]]()
         have, want = bytearray(m[RAM:]), bytearray(want[RAM:])
-        v = S('view') - RAM
+        v = S('view.base') - RAM
         if have[v:v + H * W] != mem[v + RAM:v + RAM + H * W]:
             self.fail('the plotter still draws into the buffer')
         have[v:v + H * W + W] = want[v:v + H * W + W]          # and the line behind the view, where a figure at its foot reaches
@@ -1008,7 +1008,7 @@ class Checker:
         return self.c, dict(self.ex)
 
 
-NAMES = {S(n): n for n in CALLS + ('plot.entry', 'plot.done', 'front', 'front.done')}
+NAMES = {**{S(n): n for n in CALLS + ('plot.entry', 'plot.done', 'front.done')}, S('front.entry'): 'front'}
 STOPS = sorted(set(NAMES) | {P[k] for k in ('frame_done', 'loop', 'plot', 'front', 'restored', 'copies', 'wide', 'narrow', 'full', 'full_go', 'full_end',
                                             'dissolve', 'dissolve_step', 'dissolve_end', 'pass_end', 'sparks', 'spark_erase', 'spark_dots', 'sparks_end', 'rows')}
                | {P['pass.begin'], P['wide'] + 1, P['narrow'] + 1})
@@ -1134,7 +1134,7 @@ def rect_cases(ck, state, some=70):
         for k, v in zip(names, own):
             m[at + k] = v & 255
         full = bytearray(m)
-        full[S('view'):S('view') + H * W] = bytes([255]) * (H * W)
+        full[S('view.base'):S('view.base') + H * W] = bytes([255]) * (H * W)
         full[hwaddr.SCREEN:hwaddr.SCREEN + 6144] = bytes(6144)                  # not-address: bytes of dots
         got = np.frombuffer(bytes(quick_run(full, regs, pc + 3, P['pass_end'])[0]), np.uint8)
         there = np.unpackbits(got[hwaddr.SCREEN:hwaddr.SCREEN + 6144][rows], axis=1) == 1              # not-address: bytes of dots
@@ -1238,7 +1238,7 @@ def negative_patches():
         ('nothing in front hides a figure', Patch(poke={'one.neg_hidden': bytes(3)})),
         ('the mask in front is not turned with the picture', Patch(poke={'shape.neg_turn': bytes(3)})),
         ('a figure stands a line too low', Patch(poke={('attrs.neg_line', 1): b'\x31'})),
-        ('pictures go into the patterns on show', Patch(poke={('flip.neg_half', 1): b'\0'})),
+        ('pictures go into the patterns on show', Patch(poke={('hide_sprites.neg_half', 1): b'\0'})),
         ('an interrupt takes our page away', Patch(poke={'neg_slot': bytes(3)})),
         ('R is one short behind a figure taken out', Patch(poke={('h_erase.neg_r', 1): bytes((-16 & 255,))})),
         ('insects in the player\'s colour', Patch(poke={('PALS', 1): b'\1' * 12})),

@@ -61,6 +61,10 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 - New feature: Every kind of figure keeps its own colour
 - New feature: Outline round each figure, can be switched off
 - Joystick: none: no read of port 0x1F was found in the game's banks
+- Look moment 1: the machine above the road junction and a bomb on the pipe: white, solid, at the places of the original, where both are yellow on yellow.
+- Look moment 2: the same: scenery, hexagon frame and panel as in the original; the bomb count blinks.
+- Look moment 3: the bomb still white on the pipe; in the original it has just burst: the two runs are a few frames apart.
+- Look moment 4: the burst in the build shows as white lines in front of the pipe; the machine whole, no hole and no square.
 - Pace start: 200-210:SPACE; 600-610:SPACE; 2600-2610:SPACE
 - Pace keys: P
 - Pace pass: 0xA8CB
