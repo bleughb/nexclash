@@ -71,3 +71,4 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 
 ## Stage log
 - 2026-12-28 B1: built from the checked design; first 9,000 frames identical, unit cases (made-up crowds, sparks, interrupts inside the hooks) and 11 planted faults.
+- 2026-12-28 B1, whole run: figures shown by the cells the game copies, scenery hiding only in the columns it stores, the interrupt race; unit cases with interrupts at four spacings, 82 made-up rectangles, 14 planted faults. Hooks' model to frame 111,000: 36,014 screens identical, time 0.999 of the original's.
