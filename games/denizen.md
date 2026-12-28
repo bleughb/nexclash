@@ -105,6 +105,3 @@ BC, DE and HL are given back as the originals leave them.
 
 ## Lesson use
 - [none: no shared lesson needed changing]
-
-## Lesson use
-- [none: the lessons shown at A1 were read; none decided anything in this build]
