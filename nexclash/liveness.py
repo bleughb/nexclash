@@ -1429,7 +1429,7 @@ def selfcheck():
     ask('LDI and its count', {0x8000: call + ['LDI', 'LD BC,0', 'LD DE,0', 'LD HL,0', 'JP 32768']}, {'c': D, 'b': D, 'd': (LV, 0x8003)})
     ask('the count of LDI, looked at', {0x8000: call + ['LDI', 'LD BC,0', 'JP PE,32768', 'JP 32768']}, {'c': (LV, 0x8008), 'b': (LV, 0x8008)})
     ask('LDIR', {0x8000: call + ['LDIR', 'LD BC,0', 'JP 32768']}, {'c': (LV, 0x8003), 'b': (LV, 0x8003)})
-    c = _made({0x8000: ['JP 32768'], 0x5000: ['CALL 41216', 'LD A,B', 'JP 32768'], 0xA100: ['LD D,1', 'RET']})
+    c = _made({0x8000: ['JP 32768'], 0x5000: ['PUSH BC', 'LD B,0', 'CALL 41216', 'POP BC', 'JP 32768'], 0xA100: ['LD D,1', 'RET']})
     c.ask(c.key(0x5000), 'B')                            # code no path reaches: a question there must not make its routines look known
     if c.ask(c.key(0xA102), 'C')[0] != 'UNKNOWN':
         bad.append('liveness: a routine nobody calls, after another question went through it: not UNKNOWN')
