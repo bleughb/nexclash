@@ -1,0 +1,327 @@
+{
+ "game": "Magnetron (Firebird 1988)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.plot.entry",
+   "addr": "0xAAC8",
+   "bytes": "f37e23666f7e",
+   "note": "the piece plotter: HL = where the picture's address stands; places in 9F08, 9F0A"
+  },
+  {
+   "name": "local.window.begin",
+   "addr": "0xC05E",
+   "bytes": "cd28af2102ec",
+   "note": "a window begins: CALL the copy of the clean room into it",
+   "bank": 0
+  },
+  {
+   "name": "local.window.walk",
+   "addr": "0xC061",
+   "bytes": "2102ec7efeff",
+   "note": "the walk through the depth list, back to front",
+   "bank": 0
+  },
+  {
+   "name": "local.call.first",
+   "addr": "0xC0A6",
+   "bytes": "cdc8aa2a6ebf",
+   "note": "CALL the plotter: the player, his first piece",
+   "bank": 0
+  },
+  {
+   "name": "local.his.first",
+   "addr": "0xC0A3",
+   "bytes": "2a509fcdc8aa",
+   "note": "LD HL,(9F50): his first piece",
+   "bank": 0
+  },
+  {
+   "name": "local.his.second",
+   "addr": "0xC0A9",
+   "bytes": "2a6ebfcdc8aa",
+   "note": "LD HL,(BF6E): the second",
+   "bank": 0
+  },
+  {
+   "name": "local.his.third",
+   "addr": "0xC0AF",
+   "bytes": "2a4a9fcdc8aa",
+   "note": "LD HL,(9F4A): the third",
+   "bank": 0
+  },
+  {
+   "name": "local.his.fourth",
+   "addr": "0xC0B5",
+   "bytes": "2a4e9f3a0a9f",
+   "note": "LD HL,(9F4E): the fourth, his head",
+   "bank": 0
+  },
+  {
+   "name": "local.call.second",
+   "addr": "0xC0AC",
+   "bytes": "cdc8aa2a4a9f",
+   "note": "his second piece",
+   "bank": 0
+  },
+  {
+   "name": "local.call.third",
+   "addr": "0xC0B2",
+   "bytes": "cdc8aa2a4e9f",
+   "note": "his third piece",
+   "bank": 0
+  },
+  {
+   "name": "local.call.fourth",
+   "addr": "0xC0C8",
+   "bytes": "cdc8aa3a33c1",
+   "note": "his fourth piece, the head",
+   "bank": 0
+  },
+  {
+   "name": "local.call.main",
+   "addr": "0xC0DD",
+   "bytes": "cdc8aa2a769f",
+   "note": "a droid, a shot, a burst, a single piece of the player",
+   "bank": 0
+  },
+  {
+   "name": "local.call.plate",
+   "addr": "0xC119",
+   "bytes": "cdc8aa2a769f",
+   "note": "the class plate, made at C1E2 just before",
+   "bank": 0
+  },
+  {
+   "name": "local.window.show",
+   "addr": "0xC122",
+   "bytes": "cda3af2a1e9f",
+   "note": "CALL the copy of the finished window to the screen",
+   "bank": 0
+  },
+  {
+   "name": "local.window.shown",
+   "addr": "0xC125",
+   "bytes": "2a1e9fc3e3bf",
+   "note": "behind that copy: the next record",
+   "bank": 0
+  },
+  {
+   "name": "local.pass.end",
+   "addr": "0xC12B",
+   "bytes": "fb21039f3418",
+   "note": "EI: all windows of the pass are done",
+   "bank": 0
+  },
+  {
+   "name": "local.copy.entry",
+   "addr": "0xAFA3",
+   "bytes": "3a0f9f4f8787",
+   "note": "a window to the screen"
+  },
+  {
+   "name": "local.page.wipe",
+   "addr": "0xB129",
+   "bytes": "2140002273b1",
+   "note": "the view is wiped for a page of text: LD HL,0040"
+  },
+  {
+   "name": "local.page.goes",
+   "addr": "0xB12C",
+   "bytes": "2273b1114340",
+   "note": "goes on"
+  },
+  {
+   "name": "local.room.show",
+   "addr": "0xB4D2",
+   "bytes": "f3ed734db531",
+   "note": "the whole view is copied to the screen: DI: LD (B54D),SP"
+  },
+  {
+   "name": "local.room.goes",
+   "addr": "0xB4D7",
+   "bytes": "3100f00e0221",
+   "note": "LD SP,F000: goes on"
+  },
+  {
+   "name": "local.room.colours",
+   "addr": "0xB54F",
+   "bytes": "af32ea9fcd82",
+   "note": "the cells of the view in the room's colours"
+  },
+  {
+   "name": "local.view.fill",
+   "addr": "0xADC1",
+   "bytes": "210058771101",
+   "note": "all cells of the view = A"
+  },
+  {
+   "name": "local.shell.mark",
+   "addr": "0xBC8B",
+   "bytes": "326f9f3eff32",
+   "note": "LD (9F6F),A: the record of the body the player left behind is being made"
+  },
+  {
+   "name": "local.shell.goes",
+   "addr": "0xBC8E",
+   "bytes": "3eff32759fcd",
+   "note": "behind it"
+  },
+  {
+   "name": "local.hit.flash",
+   "addr": "0xA3EA",
+   "bytes": "cdc1ad1803cd",
+   "note": "the player is hit: CALL the filling of all cells with a changing ink"
+  },
+  {
+   "name": "local.hit.flashed",
+   "addr": "0xA3ED",
+   "bytes": "1803cd4fb53a",
+   "note": "behind it"
+  },
+  {
+   "name": "local.hit.calm",
+   "addr": "0xA3EF",
+   "bytes": "cd4fb53a169f",
+   "note": "the flashing is over: CALL the room's colours"
+  },
+  {
+   "name": "local.hit.calmed",
+   "addr": "0xA3F2",
+   "bytes": "3a169fa7ca16",
+   "note": "behind it"
+  },
+  {
+   "name": "local.pictures",
+   "addr": "0x8080",
+   "bytes": "be81c3811c82",
+   "note": "159 words: where each picture stands",
+   "kind": "data"
+  },
+  {
+   "name": "local.plates",
+   "addr": "0xD5FC",
+   "bytes": "004800400038",
+   "note": "the two characters of each class plate",
+   "bank": 0,
+   "kind": "data"
+  },
+  {
+   "name": "local.font",
+   "addr": "0x64E9",
+   "bytes": "c0809b9b9f9e",
+   "note": "the characters, 8 bytes each",
+   "kind": "data"
+  },
+  {
+   "name": "local.walk.place",
+   "kind": "value",
+   "value": "0x9F76",
+   "note": "where the walk stands in the depth list"
+  },
+  {
+   "name": "local.walk.passes",
+   "kind": "value",
+   "value": "0x9F03",
+   "note": "counts the passes"
+  },
+  {
+   "name": "local.piece.x",
+   "kind": "value",
+   "value": "0x9F08",
+   "note": "a piece's place in the window, 16 bits"
+  },
+  {
+   "name": "local.piece.y",
+   "kind": "value",
+   "value": "0x9F0A",
+   "note": "its line in the window"
+  },
+  {
+   "name": "local.piece.lines",
+   "kind": "value",
+   "value": "0x9F11",
+   "note": "lines of the window"
+  },
+  {
+   "name": "local.piece.last",
+   "kind": "value",
+   "value": "0x9F10",
+   "note": "one less"
+  },
+  {
+   "name": "local.window.cell",
+   "kind": "value",
+   "value": "0x9F0C",
+   "note": "the window's first column"
+  },
+  {
+   "name": "local.window.line",
+   "kind": "value",
+   "value": "0x9F0F",
+   "note": "its first line"
+  },
+  {
+   "name": "local.record",
+   "kind": "value",
+   "value": "0x9F6E",
+   "note": "the record being made, 8 bytes"
+  },
+  {
+   "name": "local.shell.flags",
+   "kind": "value",
+   "value": "0x9F6F",
+   "note": "its flags; bit 7: the player"
+  },
+  {
+   "name": "local.room.stack",
+   "kind": "value",
+   "value": "0xB54D",
+   "note": "where the view's copy keeps SP"
+  },
+  {
+   "name": "local.depth.list",
+   "kind": "value",
+   "value": "0xEC02",
+   "note": "the records back to front, 8 bytes each, ended by FF"
+  },
+  {
+   "name": "local.window.buffer",
+   "kind": "value",
+   "value": "0xEF20",
+   "note": "the window, 4 bytes a line"
+  },
+  {
+   "name": "local.room.clean",
+   "kind": "value",
+   "value": "0xF000",
+   "note": "the clean room, 32 bytes a line"
+  },
+  {
+   "name": "local.plate.word",
+   "kind": "value",
+   "value": "0xC1E0",
+   "note": "the address of the class plate made in play"
+  },
+  {
+   "name": "local.plate.made",
+   "kind": "value",
+   "value": "0xC1E2",
+   "note": "the class plate made in play"
+  },
+  {
+   "name": "local.tail.place",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "128 bytes the game never uses"
+  },
+  {
+   "name": "local.burst.on",
+   "kind": "value",
+   "value": "0x9FEB",
+   "note": "not 0: the player's droid bursts"
+  }
+ ]
+}
