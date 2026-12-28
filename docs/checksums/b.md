@@ -34,6 +34,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Batman: The Movie (128K) (batman_the_movie): `batman_the_movie.nex` 553ebfd19d575ba5b79e63dbe0640c14, `batman_the_movie_sprites.nex` 3b03caded104a70176c8b12113798cc1; verified 2026-12-26
 - Bobby Bearing (48K) (bobby_bearing): `bobby_bearing.nex` 28c1bce1b0acec50e7b23d25be10a50e, `bobby_bearing_sprites.nex` 5e17fdc526fbb32f44f8762f11468198; verified 2026-12-27
 - Bounder (48K) (bounder): `bounder.nex` e7af58f50e5f9aeb0f39c6219cd7e5ee, `bounder_sprites.nex` f87b664033e63d4ac7b1585c6e9395c0, `bounder_nooutline.nex` 527a027a882a7b194dcb1dc1c0f6d3e5; verified never
+- Bounty Bob Strikes Back! (U.S. Gold, 1985, 48K) (bounty_bob_strikes_back): `bounty_bob_strikes_back.nex` f09e49318044cd4f9ebf6297a4f32190, `bounty_bob_strikes_back_sprites.nex` 988a88e30b123944140002fe639d5033; verified 2026-12-28
 - Brian Bloodaxe (The Edge, 1985, 48K) (brian_bloodaxe): `brian_bloodaxe.nex` bcc164ffc00ed6421872988f3bcc9ab7, `brian_bloodaxe_sprites.nex` 8f1973b110a87c2314da12beee810629; verified 2026-12-26
 - Battlecar Marauder (128K) (marauder): `marauder.nex` e70743399fd007ef02c47d44e66541ca, `marauder_sprites.nex` 500db8c7461a33aeafa184af0cf7e686; verified never
 <!-- end generated -->
