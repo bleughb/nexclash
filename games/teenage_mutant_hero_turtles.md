@@ -3,7 +3,7 @@
 Techniques: patch.tail-restore, patch.preserve-r
 
 ## Next session
-Whole recording verified, speed test, JNext and OverSpec pictures looked at, 2026-12-29. Open: a test on a board; levels 20 and above 23, the ending and game over are in no recording.
+Stage: whole recording verified, speed test, JNext and OverSpec pictures looked at, 2026-12-29. Open: a test on a board; levels 20 and above 23, the ending and game over are in no recording.
 
 ## Snapshot and start (0b)
 48K; the recording's start snapshot (title screen), interrupts off for good, stack 0x5C5A/0x5C5C. The recording has 73,514 frames. No range of the game's memory is proven free: the start-up tail stands in the printer buffer and its bytes are put back from the alt ROM before the game starts.
