@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck
+from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
 
 GAME = 'technician_ted'
 T = sitetable.load(GAME)
@@ -408,12 +408,13 @@ def paint_figures(nex):
 
 
 def build(z80, out, name, say=print):
-    """The plain and the sprite build with their boot checks. -> (ok, patch applied)"""
+    """The plain build (Sinclair's ROM as its alt ROM: two bytes of the key scan differ in the Next's own) and the sprite build, with
+    their boot checks. -> (ok, patch applied)"""
     import copy
     from . import z80tonex as zt
     from .nextboot import check
     good, cmap, patch = True, colour_map(), None
-    for label, tail, patch in (('Plain', '', None), ('Sprites', '_sprites', Patch(cmap=cmap))):
+    for label, tail, patch in (('Plain', '', tailplace.PlainAltrom(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(cmap=cmap))):
         path = os.path.join(out, name + tail + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         at = (conv[1], conv[1] + len(conv[2]))
@@ -524,7 +525,7 @@ class Checker:
         self.nx = Next(self.sim, patch, self.rom_p, speed=speed, fast=FAST)
         self.c, self.ex = collections.Counter(), collections.defaultdict(list)
         self.states, self.kept, self.collect, self.frame = [], collections.Counter(), collect, 0
-        self.seen = spritecheck.Passes()
+        self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
         self.belts, self.plots, self.white = {}, [], None
         self.shown, self.away, self.busy, self.inject, self.hit = [], 0, False, None, False
         self.start()
@@ -708,7 +709,7 @@ class Checker:
             while mem[p]:
                 a = mem[p + 2] | mem[p + 3] << 8
                 for i in range(mem[p]):
-                    at = (a & 0xFF00) + (a + i & 255)
+                    at = a - (a & 255) + (a + i & 255)
                     for y in range(8):
                         out[at + 256 * y - WORK + CLEAN] = mem[at + 256 * y]
                     cell = (at >> 11 & 1) * 256 + (at & 255)
@@ -763,6 +764,11 @@ class Checker:
                 self.fail('the figure is not the one the game drew', n)
         self.seen.add(self.frame, [n for n, _c, _a in self.plots],
                       [n for n, _c, area in self.plots if any((b[area == BODY] == BODY).all() for b in bodies.values())])
+        if c['pictures shown'] % 8 == 1:            # every eighth update, dot by dot: the sprites of a figure's own colours against its picture data
+            for (n, de), _c, area in self.plots:
+                block = 0 if n == 'Ted' else 16 * ((n - (OBJECTS & 255)) // RECORD + 1)         # not-address: a figure's sixteen colours
+                self.own.add(self.frame, 'Ted' if n == 'Ted' else 'an object', zip(*(v.tolist() for v in np.nonzero(bodies[block] == BODY))),
+                             zip(*(v.tolist() for v in np.nonzero(area == BODY))))
         c['sprite dots compared'] += int((want != 0).sum())
         c['most sprites'] = max(c['most sprites'], len(shown))
         lines = np.zeros(LINES + 32, np.int32)
@@ -961,6 +967,9 @@ def auto(a, z80, name, out, say):
         text = spritecheck.report(runchecks.RUN, verify.last.seen, declared='')
         if verify.last.seen.without or not verify.last.seen.figures:
             fails['figures without a sprite'] = verify.last.seen.without
+        looks = lookcheck.own(runchecks.RUN, verify.last.own)
+        if verify.last.own.wrong or not verify.last.own.figures:
+            fails['a figure is not drawn as the original draws it'] = 1
         u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
         say('Unit      : %d cases, every picture of every room -> %s' % (u['unit cases'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
@@ -969,6 +978,7 @@ def auto(a, z80, name, out, say):
             c['most sprites'], c['most sprites on a line'], c['most patterns a room'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         say('            T of the hooks at 28 MHz as 3.5 MHz T: %s; stack %d bytes' % (
             ', '.join('%s at most %d' % (k, c['T most ' + k]) for k in dict.fromkeys(NAMES.values()) if c[k]), c['stack, most bytes']))
+        say('            ' + looks)
         for k, v in list(ex.items()) + (list(UNIT_EX.items()) if u else []):
             say('            %s: %s' % (k, str(v)[:220]))
         if not i:

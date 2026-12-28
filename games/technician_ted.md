@@ -36,8 +36,9 @@ Stage: engine rebuilt 2026-12-28 (ready-made pictures over the bare scenery). St
 - Roles: body 1, inside 2, outline 3; entries 4-15 of each figure's sixteen are free for painting (12).
 - Player colour: game ink 7, bright 0: the ground of 48 of the 49 rooms has white ink, not bright; Ted has no colour of his own and takes the cell's
 - Objects' colours: each keeps the ink of its own colour byte (record +9); the paper box it dragged along is gone.
-- New feature: Figures keep their colours; no colour boxes round them
+- New feature: Figures keep their own colours over the scenery
 - Interrupts: on in every hook; an interrupt inside one runs the ROM's routine from the hooks' page and R gets its fetches (hlib_r_isr).
+- Joystick: none: the game reads Kempston itself (0xAB8B IN D,(C) with BC = 0x001F in a loop, bit 5 set in 0xA45B when it is there)
 - Pace start: ENTER from frame 60 (held 10 frames)
 - Pace keys: O, P, Z, X (the recording: O left, P right, Z and X jump); or K:LEFT, K:FIRE
 - Pace pass: 0xAF5D
@@ -47,7 +48,7 @@ Stage: engine rebuilt 2026-12-28 (ready-made pictures over the bare scenery). St
 ## Lessons
 - [local: a start key pressed before the title looks] failed: a build that "never starts" in the emulator was only slower to boot than the key was held;
   cost: one lost attempt. Sign: the plain build plays, interrupts stay 0, the game's title waits with interrupts off: measure the boot in frames first.
-- [kb patch.keep-game-buffer-hide-from-screen: none yet] worked: a game that composes in a work buffer beside a clean copy needs no hook on its copy to
+- [local: a clean copy beside the work buffer] worked: a game that composes in a work buffer beside a clean copy needs no hook on its copy to
   the screen: change the copy's source operand to the clean copy; hits and time stay the game's.
 - [local: hlib_r_isr stands at 0x0038 itself] worked: a JP to it adds one fetch to R; the page's 0x0038 must be its first byte.
 - [local: a unit test's register list] failed: SkoolKit's register 13 is no register; a filler there moved ADD HL,SP and looked like a fault of the hook.
