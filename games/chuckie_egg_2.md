@@ -3,7 +3,7 @@
 Techniques: none (own design: ready-made sprites over the game's own screen)
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: chuckie_egg_2.z80, chuckie_egg_2.rzx (1,112,345 frames).
+Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified as a sample; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 128K-mode snapshot: 7FFD 0x10 (ROM 1, bank 0 at the top), PC 0x003A, IM 1. From the first frame the game's own code runs; it reads and runs the 128K's ROM 1 (its IM 1 routine calls 0x386E; map codes 128 up are drawn from 0x3C00), so both builds carry the 128K's two ROMs (record `plain_rom: 128`).
@@ -85,6 +85,7 @@ Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inp
 ## Stage log
 - 2026-12-28 design and its independent check.
 - 2026-12-29 engine built: unit cases, 15 planted faults, first 3,000 frames identical.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 
 ## Friction
 - reuse: [local: an engine's Art, look and Next model] copied from another ready-made-picture engine
