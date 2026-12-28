@@ -51,7 +51,7 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Figure outline: shape: 1 dot up, down, left, right, black, in the patterns; NXC option `No figure outlines` (patterns only). It separates the figures from the blue walls.
 - Figure colours: each picture's own cells. A cell with a paper is opaque in the original, so every dot of it is solid in that paper; a gap with no 2 x 2 of floor (single dot, dither) is black; wider open gaps see-through, closed ones the floor's paper. The 8 dotted pictures' attribute-0 dots one fixed colour (11 green; 14 15 17 white; 28 29 59 yellow; 50 magenta).
 - Paper left see-through (22 picture cells and the walkers' 5): p39 cells 0 1 2 (the road round its roof), p51 cells 2 5 6 7 8, p52 and p53 cells 0 2 3 5 6 7 8 (road grey under them in every draw), p54 cell 4, p55 and p56 cells 4 7 (the walkers' white is the street's). Boxes p30-36: the floor shows inside the frame; outline as every figure (the option takes it off).
-- Figure plotters: 0xBB4F-0xBD6B, 0xBD6C-0xBFBB, 0x95E1-0x95F7: the plain and mirrored 24 x 32 figures, the street turtle 8 x 16
+- Figure plotters: none: 0xBB4F, 0xBD6C and 0x95E1 draw them into the view buffer 0xF000, which 0xE16B copies to the screen
 - Drawn over figures: the one-line message (lines 72-87: figures there go off until the next copy) and the end text (all off)
 - See-through effect: no: 0xBBA2 writes the figure into the buffer over the scenery, masked by the table 0xB300; nothing shows through it
 - Player figure: frame 1501, 136,72-159,103: picture 5 at column 14, line 72, as the drawer 0xBB4F/0xBD6C is called
