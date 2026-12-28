@@ -1,0 +1,332 @@
+{
+ "name": "magnetron",
+ "game": "Magnetron",
+ "doc": "magnetron.md",
+ "engine": "magnetron",
+ "reference": "magnetron",
+ "inputs": {
+  "snapshot": {
+   "name": "magnetron.z80",
+   "md5": "fecae09c0990da3421f26771f50e9623",
+   "path": "magnetron/magnetron.z80",
+   "note": "the recording's own start state, made on a Pentagon and renamed 128K"
+  },
+  "recordings": [
+   {
+    "name": "magnetron.rzx",
+    "md5": "9fad67a621f2a0bd698d90c6fa67fc8a",
+    "path": "magnetron/magnetron.rzx",
+    "role": "verify: a machine player from the menu on (200079 frames), its start state renamed 128K"
+   }
+  ]
+ },
+ "modules": [
+  "magnetron"
+ ],
+ "own_modules": [
+  "magnetron"
+ ],
+ "data": [
+  "asm/magnetron_hooks.asm",
+  "docs/profiles/magnetron.json",
+  "docs/sites/magnetron.json",
+  "docs/profiles/magnetron_colours.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "magnetron.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 45,
+  "note": "auto: the replay with registers and memory behind every window, screen and Layer 2 against a model of the original's own order; unit cases through the game's own walk; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "magnetron.nex",
+   "md5": "6abdc4acd03154138dd2589f87f7f3d3"
+  },
+  "sprites": {
+   "file": "magnetron_sprites.nex",
+   "md5": "81346798fb957bba4c55049d1e5b87f1"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Magnetron",
+  "engine_col": "magnetron (magnetron.md)",
+  "build": "magnetron_sprites.nex (figures on Layer 2 over the room)",
+  "software": "Short replay and unit cases pass; the whole recording is not verified yet",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:magnetron"
+ ],
+ "techniques": [
+  {
+   "application": "magnetron.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "two Layer 2 pictures change places right behind the game's own copy of a window",
+   "phases": []
+  },
+  {
+   "application": "magnetron.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "hooks run at 28 MHz and give the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "magnetron.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time the hooks win is waited out before the copy",
+   "phases": []
+  },
+  {
+   "application": "magnetron.preserve-r",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "every hook sets R before it returns; the plot hooks add the plotter's own M1 cycles, counted per column",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/magnetron.md#pacing-measurement"
+   ],
+   "coverage": "every window of the replay, build against original",
+   "result": "see Pacing measurement"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/magnetron.md#dependency-investigation"
+   ],
+   "coverage": "every hooked place compared",
+   "result": "the game never reads its picture back"
+  },
+  "decision": "figures on Layer 2 in the game's own order",
+  "next_experiment": "hardware: the figures show solid, each in his own colour, at the original speed"
+ },
+ "built_from": {
+  "sources": "c96d2572c7459881",
+  "outputs": {
+   "sprites": "81346798fb957bba4c55049d1e5b87f1"
+  }
+ },
+ "results": [
+  {
+   "application": "magnetron.figures",
+   "check": "screen and Layer 2 against the model behind every window, registers and memory too",
+   "scope": "the recording's first 4,000 frames, R compared at every hook's return",
+   "evidence": "games/magnetron.md#results",
+   "status": "pass",
+   "build": "81346798"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/magnetron_hooks.asm": "eed92dd788f7ce49",
+   "docs/profiles/magnetron.json": "7a71c3c6fbd91665",
+   "docs/profiles/magnetron_colours.json": "1e4bf5b6a2dab57c",
+   "docs/sites/magnetron.json": "c05971f8728833d7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/magnetron.py": "369c5d9d3a71c297",
+   "nexclash/nextboot.py": "c27a5737c9de8eca",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "b197db40621a79c8",
+   "proof": "ec4a2e3b9ff20068",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "9d314601ef806971"
+  },
+  "date": "2026-12-28",
+  "accepted": "magnetron",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "81346798fb957bba4c55049d1e5b87f1",
+  "pace": 1.0008,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "81346798fb957bba4c55049d1e5b87f1",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "4 of 4 figures shown have it (ink 7, bright 1, the game's own), not confirmed as the player: look",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)"
+   },
+   "pace": 1.0008,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "81346798fb957bba4c55049d1e5b87f1",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/magnetron_hooks.asm": "eed92dd788f7ce49",
+   "docs/profiles/magnetron.json": "7a71c3c6fbd91665",
+   "docs/profiles/magnetron_colours.json": "1e4bf5b6a2dab57c",
+   "docs/sites/magnetron.json": "c05971f8728833d7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/magnetron.py": "369c5d9d3a71c297",
+   "nexclash/nextboot.py": "87e4e2d3a95e0feb",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "b197db40621a79c8",
+   "proof": "ec4a2e3b9ff20068",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "9d314601ef806971"
+  },
+  "date": "2026-12-28",
+  "accepted": "magnetron",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the original's order and dots",
+   "checked": 765293,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "every dot of every shown picture is compared with its figure's own colour"
+  }
+ }
+}
