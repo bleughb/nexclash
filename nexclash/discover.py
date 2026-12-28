@@ -11,7 +11,8 @@ python -m nexclash.discover record GAME.z80 -o OUT.rzx [--minutes M] [--budget N
     nexclash/controls.py) and, when the
     search stalled, OUT.stuck.txt with the decoded screen text.
     Start keys: --start-key "S" (or "S then ENTER", chords such as "CS+0") is pressed first, before the machine's own
-    start rounds. Without it the start-key sweep runs: each fixed start key that starts something is pressed first in a
+    start rounds; "wait N" among them is N frames of no input (a BASIC screen reads keys late). A key that pauses the game
+    is found and left out; the report's `warnings` say a still screen or no machine code. Without it the start-key sweep runs: each fixed start key that starts something is pressed first in a
     short run, and a key that reaches routines the first pick did not, and more distinct routines in all, replaces it (a
     start key may pick a mode: pictures off, a demo). The report says `start_key`, `start_key_how` and `start_sweep`.
     --keys "typed" is letters, SPACE and ENTER (a game played by typing words).
@@ -49,6 +50,8 @@ BACK = (25, 300, 1500)          # frames before the last near-target code ran: s
 SWEEP_HOLD, SWEEP_IDLE = 5, 30
 START_PRESSES = 12             # presses the screen may still ask for after the start keys
 STATIC_FRAMES = 150             # a screen this still while playing the recording out gets the LADDER keys
+PAUSE_SUSPECTS = 8              # pressed keys tried, latest first, when the screen stands still: one of them may have paused
+WAIT = re.compile(r'(?i)wait\s+(\d+)$')      # a start "key": frames of no input, for a screen that reads keys late
 
 
 class DNode(Node):
@@ -72,6 +75,7 @@ class DiscoverRecorder(SearchRecorder):
         self.presses = []                       # (rule or 'ladder', key, screen changed share)
         self.deadline = deadline
         self.read_lines = []
+        self.pause_keys = []                    # keys that stopped the game: pressed again, then left out
 
     def mem(self):
         return self._view(0, 0x10000)
@@ -203,7 +207,8 @@ class DiscoverRecorder(SearchRecorder):
         each kept only when it changed the screen."""
         forced = list(self.forced)
         for k in forced:
-            self.play([(parse_inputs(k), 5), (frozenset(), 60)])
+            w = WAIT.match(k)
+            self.play([(frozenset(), int(w.group(1)))] if w else [(parse_inputs(k), 5), (frozenset(), 60)])
         chosen = ST.PromptRecorder.auto_start(self, rounds)
         if forced:
             got = self.report.get('start', 'none detected')
@@ -361,6 +366,70 @@ class DiscoverRecorder(SearchRecorder):
         self.stalled = last_gain < explored // 2
         return best
 
+    def moving(self):
+        """The display changes by itself: over 80 idle frames, three or more of eight looks differ from the one before."""
+        seen, n = self._attrs(0x4000, 0x5B00), 0
+        for _ in range(8):
+            self.run(10, frozenset())
+            now = self._attrs(0x4000, 0x5B00)
+            n, seen = n + (now != seen), now
+        return n >= 3
+
+    def _tap(self, k):
+        self.run(5, parse_inputs(k))
+        self.run(20, frozenset())
+
+    def _wakes(self, g, k):
+        """Is `k` a pause (or quit) key, from the state `g`: some tap (the key again, SPACE, ENTER, fire) sets the screen
+        moving and `k` then stops it. -> that tap or None"""
+        for r in dict.fromkeys([k] + [x for x in ('SPACE', 'ENTER', self.fire()) if self._allowed(x)]):
+            self.m.load(g)
+            self._tap(r)
+            if self.moving():
+                self._tap(k)
+                if not self.moving():
+                    return r
+        return None
+
+    def _probe(self, work):
+        """work(state) with the state and the coverage put back after it."""
+        g, cov = self.m.save(), getattr(self.m, 'cov', None)
+        try:
+            self.m.cov = set()
+            return work(g)
+        finally:
+            self.m.load(g)
+            self.m.cov = cov
+
+    def pause_key(self, path):
+        """The screen stands still. Did a key the recording pressed pause the game? -> (the pause key, the tap that wakes
+        the game) or None"""
+        pressed = list(dict.fromkeys(k for held, _ in reversed(path) for k in sorted(held)))[:PAUSE_SUSPECTS]
+
+        def work(g):
+            if self.moving():
+                return None
+            return next(((k, r) for k in pressed for r in [self._wakes(g, k)] if r), None)
+        return self._probe(work)
+
+    def drop_pause_keys(self):
+        """In play (the screen moving), each key to explore with is tapped once: one that stops the game, and stops it again
+        after it was woken, is a pause key and is not played."""
+        def work(g):
+            if not self.moving():
+                return []
+            out = []
+            for k in [a for a in self.atoms if '+' not in a]:
+                self.m.load(g)
+                self.moving()                      # to the same place as the look above
+                self._tap(k)
+                if not self.moving() and self._wakes(self.m.save(), k):
+                    out.append(k)
+            return out
+        for k in self._probe(work):
+            self.pause_keys.append(k)
+            self.atoms = [a for a in self.atoms if k not in a.split('+')]
+
     def extend(self, best, frames):
         """SearchRecorder.extend run on the machine: play from the best state to `frames`, answering what the screen
         asks first (a press not followed by a change is not repeated on that text), and after STATIC_FRAMES of a
@@ -369,7 +438,7 @@ class DiscoverRecorder(SearchRecorder):
         total = sum(n for _, n in path)
         self._load(best.state)
         atoms = self.atoms or ['SPACE']
-        prev, still, tried, text = None, 0, [], None
+        prev, still, tried, text, asked = None, 0, [], None, False
         last = self._attrs(0x4000, 0x5B00)
         while total < frames:
             key = None
@@ -377,10 +446,19 @@ class DiscoverRecorder(SearchRecorder):
             if s and s.text() != text:
                 text, tried = s.text(), []
             got = follow(s.lines, self.fire(), tried) if s else None
-            if got and self._allowed(got[0]) and (got[0] in KEYPOS or got[0] in KEMPSTON):
+            woke = None
+            if still >= STATIC_FRAMES and not asked:
+                asked, woke = True, self.pause_key(path)
+            if woke:
+                if woke[0] not in self.pause_keys:
+                    self.pause_keys.append(woke[0])
+                atoms = [a for a in atoms if woke[0] not in a.split('+')] or ['SPACE']
+                key = woke[1]
+                got = (key, 'a pause key was pressed')
+            elif got and self._allowed(got[0]) and (got[0] in KEYPOS or got[0] in KEMPSTON) and got[0] not in self.pause_keys:
                 key = got[0]
             elif still >= STATIC_FRAMES:
-                key = next((k for k in LADDER if k not in tried and self._allowed(k)), None)
+                key = next((k for k in LADDER if k not in tried and self._allowed(k) and k not in self.pause_keys), None)
             if key:
                 tried.append(key)
                 steps = [(parse_inputs(key), 5), (frozenset(), 20)]
@@ -400,7 +478,7 @@ class DiscoverRecorder(SearchRecorder):
             if share < 0.02:
                 still += sum(n for _, n in steps)
             else:
-                still, tried = 0, [] if not key else tried
+                still, tried, asked = 0, [] if not key else tried, False
             last = now
             if key:
                 self.presses.append(('extend: ' + got[1] if got else 'extend: ladder', key, round(share, 3)))
@@ -443,6 +521,36 @@ class DiscoverRecorder(SearchRecorder):
             return s.lines
         r = ST.PromptRecorder.screen(self)
         return list(r.lines) if r else []
+
+
+def still_frames(z80, path):
+    """The recording played again from the snapshot, looked at every 50 frames -> frames in looks where no display byte
+    had changed."""
+    r = DiscoverRecorder(z80, 1, log=None)
+    seen, still, since = r._attrs(0x4000, 0x5B00), 0, 0
+    for held, n in path:
+        while n:
+            step = min(n, 50 - since)
+            r.run(step, held)
+            n, since = n - step, since + step
+            if since == 50:
+                now = r._attrs(0x4000, 0x5B00)
+                still, seen, since = still + 50 * (now == seen), now, 0
+    return still
+
+
+def play_warnings(rep):
+    """What a report's counts hide -> lines: the screen mostly still, a pause key, no machine code at all."""
+    out = []
+    still, total = rep.get('screen_still', 0), rep.get('frames', 0)
+    if total and 4 * still >= total:
+        out.append('screen still for %d of %d frames: paused, waiting at a prompt or stopped; look at the picture' % (still, total))
+    if rep.get('pause_keys'):
+        out.append('%s paused the game: pressed again and left out of later input' % ' '.join(rep['pause_keys']))
+    if rep.get('ram_code') == 0:
+        out.append('NO GAME REACHED? no machine code ran from RAM: a BASIC game, or the start keys were pressed before its screens '
+                   'read them (give them with waits: --start-key "1 then wait 600 then ENTER")')
+    return out
 
 
 def _say(*a):
@@ -521,10 +629,11 @@ def typed_keys(keys):
 
 
 def given_start(text):
-    """'N' / 'S then ENTER' / 'CS+0' -> the start keys pressed first, in order; ValueError names an unknown key. None when empty."""
+    """'N' / 'S then ENTER' / 'CS+0' / '1 then wait 600 then ENTER' -> the start keys (and waits, in frames) pressed first, in
+    order; ValueError names an unknown key. None when empty."""
     if not text or not text.strip():
         return None
-    return [key_name(k.strip()) for k in re.split(r'\s*(?:\bthen\b|,)\s*', text.strip(), flags=re.I) if k.strip()]
+    return ['wait %s' % WAIT.match(k.strip()).group(1) if WAIT.match(k.strip()) else key_name(k.strip()) for k in re.split(r'\s*(?:\bthen\b|,)\s*', text.strip(), flags=re.I) if k.strip()]
 
 
 CALLS = frozenset((0xCD, 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4, 0xFC))     # CALL nn and CALL cc,nn
@@ -602,6 +711,8 @@ def record(z80, out_rzx, frames=6000, budget=20000, seed=1, minutes=8.0, inputs=
     r.start_game(None)
     start_cov = set(r.cov)
     r.choose_inputs(keys)
+    if not (keys and typed_keys(keys)):
+        r.drop_pause_keys()
     if keys and typed_keys(keys):
         r.report['keys_kind'] = 'typed words'
     if forced:
@@ -621,7 +732,11 @@ def record(z80, out_rzx, frames=6000, budget=20000, seed=1, minutes=8.0, inputs=
     rep.update(rzx=os.path.basename(out_rzx), frames=sum(len(f) for _, f in segs), replay=err or 'ok',
                ram_code=len(r.seen), best_state_frame=best.frames, seconds=round(time.time() - t0),
                prompts_answered=['%s -> %s (%.0f%% changed)' % (ru, k, 100 * s) for ru, k, s in r.presses if s >= 0.05][:40],
-               presses_tried=len(r.presses), screens_read=r.read_lines[:12], played_by='machine')
+               presses_tried=len(r.presses), screens_read=r.read_lines[:12], played_by='machine',
+               pause_keys=r.pause_keys, screen_still=still_frames(z80, path))
+    rep['warnings'] = play_warnings(rep)
+    for w in rep['warnings']:
+        log('discover: ' + w)
     if r.stalled:
         lines = r.stuck_text(best)
         stem = os.path.splitext(out_rzx)[0]
@@ -960,6 +1075,7 @@ def selfcheck():
         if r3.prompt_steps(node):
             bad.append('prompt: a QUIT line was answered')
         bad += _start_key_check(t)
+        bad += _still_check(t)
     finally:
         shutil.rmtree(t, ignore_errors=True)
     return bad
@@ -1010,6 +1126,86 @@ def _start_key_check(t):
     return bad
 
 
+# P pauses and P goes on; the screen changes every frame while it runs
+PAUSE_GAME = '''
+        LD D,0
+        LD HL,0
+loop:   HALT
+        LD BC,$DFFE
+        IN A,(C)
+        CPL
+        AND 1
+        LD E,A
+        LD A,D
+        LD D,E
+        OR A
+        JR NZ,draw
+        LD A,E
+        OR A
+        JR Z,draw
+        LD A,H
+        XOR 1
+        LD H,A
+draw:   LD A,H
+        OR A
+        JR NZ,loop
+        INC L
+        LD A,L
+        LD ($4000),A
+        JR loop
+'''
+
+
+def _still_check(t):
+    """A game paused by a key the recording pressed: found, and the tap that wakes it; a game that waits still is not taken for
+    paused; a still recording is said; waits in the start keys, also in the pace schedule; no machine code is said."""
+    from skoolkit.snapshot import write_snapshot
+    from .pacerun import start_keys
+    from .search import _assemble
+    bad = []
+    mem = [0] * 49152
+    code = _assemble(PAUSE_GAME, 0x8000)
+    mem[0x4000:0x4000 + len(code)] = list(code)
+    z = os.path.join(t, 'pause.z80')
+    write_snapshot(z, mem, ('pc=32768', 'sp=65000', 'hl=0'), ('iff=1', 'im=1'), '48K')
+    r = DiscoverRecorder(z, 1, log=None)
+    path = [(frozenset(), 20), (frozenset(['O']), 5), (frozenset(), 20), (frozenset(['P']), 5), (frozenset(), 100)]
+    for held, n in path:
+        r.run(n, held)
+    if r.moving() or r.pause_key(path) != ('P', 'P'):
+        bad.append('pause: the key that paused was not found: %r %r' % (r.moving(), r.pause_key(path)))
+    r.atoms = ['O']
+    node = DNode(None, path, r.m.save(), _mask(None, set()), sum(n for _, n in path))
+    out = r.extend(node, 600)
+    if r.pause_keys != ['P'] or not r.moving() or any('P' in held for held, _ in out[len(path) + 8:]):
+        bad.append('pause: not woken, or P pressed again: %r' % r.pause_keys)
+    if still_frames(z, path + [(frozenset(), 850)]) < 800 or still_frames(z, [(frozenset(), 500)]):
+        bad.append('pause: still frames %d' % still_frames(z, path + [(frozenset(), 850)]))
+    said = play_warnings({'screen_still': 800, 'frames': 1000, 'ram_code': 0, 'pause_keys': ['P']})
+    if len(said) != 3 or play_warnings({'screen_still': 100, 'frames': 1000, 'ram_code': 500, 'pause_keys': []}):
+        bad.append('pause: warnings %r' % said)
+    r = DiscoverRecorder(z, 1, log=None)
+    r.run(40)
+    r.atoms = ['O', 'P']
+    r.drop_pause_keys()
+    if r.atoms != ['O'] or r.pause_keys != ['P'] or not r.moving():
+        bad.append('pause: P not left out of the keys explored: %r %r' % (r.atoms, r.pause_keys))
+    mem[0x4000:0x4000 + len(code)] = [0x18, 0xFE] + [0] * (len(code) - 2)      # a game that only waits: no key "paused" it
+    write_snapshot(z, mem, ('pc=32768', 'sp=65000'), (), '48K')
+    r = DiscoverRecorder(z, 1, log=None)
+    if r.pause_key(path) is not None:
+        bad.append('pause: a waiting screen taken for a paused one')
+    keys = given_start('1 then wait 600 then enter')
+    if keys != ['1', 'wait 600', 'ENTER'] or start_keys(' then '.join(keys)) != '5-9:1; 640-644:ENTER' or \
+            start_keys('SPACE then ENTER') != '5-9:SPACE; 40-44:ENTER':
+        bad.append('start keys with a wait: %r %r' % (keys, start_keys(' then '.join(keys))))
+    r.forced = ['1', 'wait 600']
+    r.auto_start()
+    if sum(1 for _ in r.first) < 665:
+        bad.append('start keys: the wait was not played')
+    return bad
+
+
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(prog='python -m nexclash.discover', description=__doc__.split('\n')[0])
@@ -1035,7 +1231,7 @@ def main(argv=None):
                     'pressed first from the snapshot (--start-key wins)')
     for p in (a1, a2):
         p.add_argument('--start-key', help='start keys pressed first, before the machine\'s own start rounds: "S", "S then ENTER", '
-                       '"CS+0" (a chord); record: no start-key sweep then')
+                       '"CS+0" (a chord), "1 then wait 600 then ENTER"; record: no start-key sweep then')
     a1.add_argument('--no-sweep', action='store_true', help='record: no start-key sweep (the machine\'s first pick stands)')
     a = ap.parse_args(argv)
     os.makedirs(os.path.dirname(os.path.abspath(a.output)), exist_ok=True)

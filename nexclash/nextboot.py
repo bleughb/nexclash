@@ -2,7 +2,8 @@
 start-up tail on a model of the Next memory system until the snapshot PC, then checks the result.
 
 Model (Part A facts only): 8K pages; MMU slots 0-7 via NEXTREG $50-$57, $FF in slot 0/1 = ROM;
-an unlocked 7FFD/1FFD write remaps slots 0/1 to ROM and 6/7 to the 7FFD bank; 7FFD bit 5 locks
+an unlocked paging write remaps slots 0/1 to ROM and 6/7 to the 7FFD bank (the port decoded as a Next
+does, paging_port; 1FFD bit 0 = the +3's all-RAM maps); 7FFD bit 5 locks
 paging, NEXTREG $08 bit 7 = 1 unlocks it; ROM number = 1FFD bit 2 (hi) + 7FFD bit 4 (lo);
 alt ROM $8C: bit 7 enable, bit 6 write mode (reads ROM, writes alt), image = ROM number bit 0.
 NEX launch state: paging UNLOCKED (every hardware-tested build pages with legacy writes without
@@ -21,6 +22,7 @@ take the alt ROM image from alt_image(patch): what the stub leaves there, over t
     python -m nexclash.nextboot GAME_sprites.nex GAME.z80 [PATCHED_REFERENCE_UNUSED]
 """
 import hashlib
+import json
 import os
 import re
 import sys
@@ -156,6 +158,52 @@ def rom_view(patch, sysrom=None):
 def start_pc(nex):
     """The snapshot PC a built .nex jumps to (tail_of)."""
     return tail_of(nex)[0]
+
+
+RECORDS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'records')
+
+
+def record_start(nex):
+    """The record's `start_pc` for this build (docs/ENGINE_CONTRACT.md Record), or None. The record is the one whose
+    plain output's name, the longest, begins the file's; the plain build itself starts at the snapshot's PC."""
+    name, best = os.path.basename(str(nex)), ('', None)
+    for f in os.listdir(RECORDS) if os.path.isdir(RECORDS) else ():
+        if not f.endswith('.json'):
+            continue
+        with open(os.path.join(RECORDS, f), encoding='utf-8') as h:
+            rec = json.load(h)
+        plain = ((rec.get('outputs') or {}).get('plain') or {}).get('file') or f[:-5] + '.nex'
+        stem = plain[:-4]
+        if name.startswith(stem + '_') and len(stem) > len(best[0]):
+            best = stem, rec.get('start_pc')
+    return None if best[1] is None else int(best[1], 0)
+
+
+def own_start(nex, pc):
+    """Where the boot of a finished build ends: the record's `start_pc` for a build that starts elsewhere than the
+    snapshot's PC on purpose, else pc. The build's start-up tail must jump there, or into code of its own below
+    0x4000 that does (handover); boot() raises when it never gets there."""
+    to = record_start(nex)
+    if to is None:
+        return pc
+    jumps = start_pc(nex)
+    if jumps != to and jumps >= 0x4000:
+        raise RuntimeError('boot: the record\'s start_pc is 0x%04X, %s jumps to 0x%04X' % (to, os.path.basename(str(nex)), jumps))
+    return to
+
+
+def handover(step, R, via, to):
+    """boot() for a stated start whose tail jumps to `via`, the build's own code below 0x4000: run there, then on until
+    the program leaves 0x0000-0x3FFF, which must be at `to`."""
+    for wanted in (lambda: R[24] == via, lambda: R[24] >= 0x4000):
+        for _ in range(START_STEPS):
+            if wanted():
+                break
+            step()
+        else:
+            raise RuntimeError('boot: the hand-over to the record\'s start_pc 0x%04X never came' % to)
+    if R[24] != to:
+        raise RuntimeError('boot: the record\'s start_pc is 0x%04X, the build\'s own start-up code goes to 0x%04X' % (to, R[24]))
 
 
 def tail_of(nex):
@@ -453,6 +501,18 @@ def _tail_rest(r, ta, tail):
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(out, f)
     return out
+
+
+def tail_used(nex, rzx):
+    """A build against one more recording, its start-up tail alone (a plain build has no hooks: the tail is all that differs from the original in
+    RAM): -> the fault, or None"""
+    _, ta, tn = tail_of(nex)
+    if ta < 0x4000:                                          # the tail stands in the ROM image, not in game memory
+        return None
+    mem = boot(nex, start_pc(nex), after=_tail_addr(nex))['mem']
+    state, frame, pc, at, _, of = _tail_rest(rzx, ta, bytes(mem[a] for a in range(ta, ta + tn)))
+    return None if state != 'used' else 'the game uses the start-up tail\'s bytes 0x%04X-0x%04X at frame %d of %d%s: they hold the tail, not the snapshot\'s' % (
+        ta, ta + tn - 1, frame, of, ' (0x%04X at PC %d)' % (at, pc) if pc is not None else '')
 
 
 def _roms():
@@ -810,7 +870,7 @@ def raster(st, reg):
     return max(st.get('line', 0), 0) >> 8
 
 
-def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None):
+def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None, ports=None):
     """Run the NEX from its entry point until PC == pc_stop. Returns the machine state dict.
     nexload: start with the printer buffer overwritten as NEXLOAD leaves it (NEXLOAD_PRINTER).
     sysrom: the system ROM3 (default Sinclair's: a check of the stub alone, as the engines' own boot
@@ -818,6 +878,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     ROM to prove an image does not depend on it, BRIEFING C2 #5). nr: NextRegs as the loader leaves them
     (default {}: what each build sets is what the checks see). min_steps: pc_stop counts only after that
     many instructions (a game resuming inside the automap code's own addresses). after: pc_stop counts only once
+    ports: a NextPorts subclass, to hear the ports this one drops (nxcrassets: the sprite patterns).
     PC has been at `after` (the start-up tail, _tail_addr: a game PC inside the stub's own range, Fairlight 0xC085)."""
     banks, sp, pc = load_nex(nex)
     with open(nex, 'rb') as f:
@@ -905,7 +966,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     sim.low_writes = True                                    # slots 0 and 1 can hold RAM: Mem decides what a write does
     z80n.install(sim, nextreg)
 
-    sim.set_tracer(NextPorts(st, nextreg))
+    sim.set_tracer((ports or NextPorts)(st, nextreg))
     ops, mem, n = sim.opcodes, sim.memory, 0
     if retained_file is not None:
         # NEXLOAD supplies an open handle for the launched file here.
@@ -955,6 +1016,8 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
         n += 1
         if n > limit:
             raise RuntimeError('boot did not reach the tail %d (at %d)' % (after, R[24]))
+    if after is not None and record_start(nex) == pc_stop and start_pc(nex) != pc_stop:
+        handover(step, R, start_pc(nex), pc_stop)
     while R[24] != pc_stop or n < min_steps:
         step()
         n += 1
@@ -978,9 +1041,52 @@ def regblock_overlap(patch, regs):
             page[slot1[1] + i - 0x2000] not in (rom[slot1[1] + i], 0, 0xFF, v)]
 
 
+def paging_port(port):
+    """The paging register a Next with 128K timing (as a 128K build sets it) takes an OUT to `port` as: 0x1FFD,
+    0xDFFD, 0x7FFD or None. All need address lines 1-0 = 01; lines 15-12 = 0001 are 0x1FFD (before 0x7FFD), 1101
+    are 0xDFFD, else A15 = 0 is 0x7FFD (FPGA zxnext.vhd port decode; ports.txt). A 128K pages on A15 = 0, A1 = 0."""
+    if port & 3 != 1:
+        return None
+    if port & 0xF000 == 0x1000:                             # not-address: port decode
+        return 0x1FFD
+    if port & 0xF000 == 0xD000:                             # not-address: port decode
+        return 0xDFFD
+    return None if port & 0x8000 else 0x7FFD                # not-address: port decode
+
+
+def paging_trap(port, value):
+    """None, or how an OUT by a 128K game's own code does something else on a Next than on a 128K."""
+    on128, on_next = not port & 0x8002, paging_port(port)   # not-address: port decode
+    name = 'paging port 0x%04X' % port
+    if on128 and on_next == 0x1FFD:
+        return 'paging port 0x1nFD (0x%04X): a Next takes it as 0x1FFD' % port
+    if on128 and on_next is None:
+        return name + ': a 128K pages on it, a Next does not (address line 0 is 0)'
+    if not on128 and on_next == 0xDFFD and value & 0x0F:
+        return name + ': no paging on a 128K, a Next takes it as 0xDFFD (more RAM banks)'
+    return None
+
+
+ALL_RAM = ((0, 1, 2, 3), (4, 5, 6, 7), (4, 5, 6, 3), (4, 7, 6, 3))      # 1FFD bit 0 set: the banks by bits 2-1
+
+
+def map_paging(st):
+    """boot()'s MMU after a paging write, from st['p7ffd'] / ['p1ffd'] / ['pdffd']."""
+    if st['p1ffd'] & 1:
+        st['mmu'][:] = [p for b in ALL_RAM[st['p1ffd'] >> 1 & 3] for p in (2 * b, 2 * b + 1)]
+        st['all_ram'] = True
+        return
+    if st.pop('all_ram', False):
+        st['mmu'][2:6] = [10, 11, 4, 5]
+    b = st['p7ffd'] & 7 | (st.get('pdffd', 0) & 0x0F) << 3
+    st['mmu'][0:2] = [0xFF, 0xFF]
+    st['mmu'][6:8] = [2 * b, 2 * b + 1]
+
+
 class NextPorts:
     """boot()'s I/O ports: 0x243B selects a NextReg and reads the selection back, 0x253B reads or writes the selected
-    register (a write is the NEXTREG instruction's, MMU registers read the live mapping), 7FFD / 1FFD page.
+    register (a write is the NEXTREG instruction's, MMU registers read the live mapping), the paging ports as a Next
+    decodes them (paging_port); an unlocked write a 128K would take differently is kept in st['traps'].
     st: boot()'s machine state; nextreg(reg, val): its NEXTREG write."""
 
     def __init__(self, st, nextreg):
@@ -1010,11 +1116,14 @@ class NextPorts:
             st['sel'] = value
         elif port == 0x253B:
             self.nextreg(st['sel'], value)
-        elif port in (0x7FFD, 0x1FFD) and not st['p7ffd'] & 0x20:
-            st['p7ffd' if port == 0x7FFD else 'p1ffd'] = value
-            b = st['p7ffd'] & 7
-            st['mmu'][0:2] = [0xFF, 0xFF]
-            st['mmu'][6:8] = [2 * b, 2 * b + 1]
+        elif not st['p7ffd'] & 0x20:
+            why = paging_trap(port, value)
+            if why:
+                st.setdefault('traps', []).append((why, value, None if regs is None else regs[24]))
+            to = paging_port(port)
+            if to:
+                st[{0x7FFD: 'p7ffd', 0x1FFD: 'p1ffd', 0xDFFD: 'pdffd'}[to]] = value
+                map_paging(st)
 
 
 def ports_selfcheck():
@@ -1048,6 +1157,33 @@ def ports_selfcheck():
     io.write_port(None, 0x253B, 30)
     if st['mmu'][4] != 30:
         bad.append('MMU4 written 30 through 0x253B maps %r' % st['mmu'][4])
+    return bad + paging_selfcheck()
+
+
+def paging_selfcheck():
+    """The paging ports as a Next decodes them, seen on a JNext test build too: a game's OUT (0xFD),A with A = 0x13 (the
+    planted trap: a 128K pages bank 3, a Next takes 0x1FFD and its all-RAM map) is named; the cure (0x7FFD) is not. -> failures"""
+    bad = []
+
+    def after(port, value, locked=0):
+        st = {'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'p7ffd': locked, 'p1ffd': 0, 'ports': {}, 'sel': 0, 'nr': {}}
+        NextPorts(st, None).write_port(None, port, value)
+        return st
+    for port, value, mmu6, trap in ((0x13FD, 0x13, 14, '0x1FFD'), (0x03FD, 3, 6, None), (0x23FD, 3, 6, None),
+                                    (0x7FFD, 3, 6, None), (0x1FFD, 4, 0, '0x1FFD'), (0x00FC, 3, 0, 'does not'),
+                                    (0xDFFD, 1, 16, 'more RAM'), (0xFFFD, 7, 0, None), (0xBFFD, 9, 0, None)):
+        st = after(port, value)
+        got = st.get('traps', [])
+        if st['mmu'][6] != mmu6 or bool(got) != bool(trap) or trap and trap not in got[0][0]:
+            bad.append('paging port 0x%04X = %02X: MMU6 %d, flags %s' % (port, value, st['mmu'][6], got))
+    st = after(0x13FD, 0x13, locked=0x20)
+    if st.get('traps') or st['mmu'][6] != 0:
+        bad.append('a locked machine pages or flags on 0x13FD')
+    st = after(0x1FFD, 1)
+    st['p1ffd'] = 0
+    map_paging(st)
+    if st['mmu'] != [0xFF, 0xFF, 10, 11, 4, 5, 0, 1]:
+        bad.append('leaving the all-RAM map: %s' % st['mmu'])
     return bad
 
 
@@ -1065,8 +1201,8 @@ def _tail_addr(nex):
 def nexload_lost(nex, s):
     """The addresses of the snapshot's bytes (s: z80tonex.Z80Snapshot) in 0x5B00-0x5BFF that the build holds at its start
     without NEXLOAD and loses with it (the worst-case loader model)."""
-    tail = _tail_addr(nex)
-    plain, nl = boot(nex, s.pc, after=tail)['mem'], boot(nex, s.pc, nexload=True, after=tail)['mem']
+    tail, pc = _tail_addr(nex), own_start(nex, s.pc)
+    plain, nl = boot(nex, pc, after=tail)['mem'], boot(nex, pc, nexload=True, after=tail)['mem']
     return [a for a in range(0x5B00, 0x5C00) if nl[a] != s.read(a) and plain[a] == s.read(a)]
 
 
@@ -1077,11 +1213,13 @@ def nexload_check(nex, z80):
     the Wood started anyway on NextZXOS 2.10, see NEXLOAD_PRINTER). A warning:
     other snapshot bytes there lost to NEXLOAD (harmless only if the game writes them before reading them), or a
     stack there with a start the boot model does not follow. keep_printer_buffer (z80tonex) puts them back."""
-    s = zt.Z80Snapshot(z80)
+    s = zt.load_snapshot(z80)
     stack = 0x5B00 <= s.sp < 0x5C00
     try:
         lost = [a - 0x5B00 for a in nexload_lost(nex, s)]
     except (ValueError, RuntimeError, KeyError) as e:
+        if record_start(nex) is not None:                    # a stated start is held to
+            return [str(e)[:160]], []
         return [], (['stack at 0x%04X in the printer buffer and the start not followed (%s): prove NEXLOAD keeps it'
                      % (s.sp, str(e)[:60])] if stack else [])
     top = range(s.sp - 0x5B00, min(256, s.sp - 0x5B00 + 16)) if stack else range(0)
@@ -1131,6 +1269,7 @@ def booted_sim(nex, pc, tail=True, sysrom=None, contended=False):
         return Kept
     _rw_simulator = capture
     try:
+        pc = own_start(nex, pc) if tail else pc
         st = boot(nex, pc, sysrom=sysrom or system_rom3()[0], nexload=True, after=_tail_addr(nex) if tail else None)
     finally:
         _rw_simulator = base
@@ -1221,15 +1360,15 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     ROM3 + alt ROM patch bytes), paging lock, $8C. Returns a list of problems (empty = OK).
     nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back)."""
     import copy
-    s = zt.Z80Snapshot(z80)
+    s = zt.load_snapshot(z80)
     if patch is None:
         patch = zt.plain_patch(s, tail[0] if tail else None)
     if patch is not None:
         patch = copy.deepcopy(patch)          # apply() again on a fresh snapshot, caller's object untouched
         patch.apply(s)
-    needs = rom_missing(nex, zt.Z80Snapshot(z80), pc=s.pc, z80=z80)         # an engine's apply() may move the start (a file saved inside the ROM's interrupt)
+    needs = rom_missing(nex, zt.load_snapshot(z80), pc=s.pc, z80=z80)         # an engine's apply() may move the start (a file saved inside the ROM's interrupt)
     sysrom = sysrom if sysrom is not None else system_rom3()[0]
-    st = boot(nex, s.pc, nexload=nexload, sysrom=sysrom, after=_tail_addr(nex))
+    st = boot(nex, own_start(nex, s.pc), nexload=nexload, sysrom=sysrom, after=_tail_addr(nex))
     R, mem, bad = st['R'], st['mem'], list(st['bad'])
     if needs and needs[1]:                               # Marsport 1.0: a reset at the first key on a Next, and every check passed on Sinclair's ROM
         bad.append(('no ROM of its own', needs[0]))
@@ -1298,6 +1437,44 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     return bad
 
 
+def start_selfcheck():
+    """record_start / own_start on made-up records and a made-up tail: the plain build keeps the snapshot's PC, the
+    others take the stated one, a tail that jumps elsewhere fails; no key: nothing changes. -> failures"""
+    import tempfile
+    bad, keep = [], (globals()['RECORDS'], globals()['start_pc'])
+    with tempfile.TemporaryDirectory() as d:
+        for name, extra in (('game', {'start_pc': '0xC101'}), ('game_two', {})):
+            with open(os.path.join(d, name + '.json'), 'w', encoding='utf-8') as f:
+                json.dump(dict(extra, outputs={'plain': {'file': name + '.nex'}}), f)
+        globals()['RECORDS'], globals()['start_pc'] = d, lambda nex: 0xC101
+        try:
+            for nex, want in (('game.nex', 0x8973), ('game_sprites.nex', 0xC101), ('game_two_sprites.nex', 0x8973)):
+                if own_start(nex, 0x8973) != want:
+                    bad.append('own_start(%s) = %04X, want %04X' % (nex, own_start(nex, 0x8973), want))
+            for path, fine in (((0x2A39, 0x2A3C, 0xC101), True), ((0x2A39, 0x9000, 0xC101), False)):
+                R, ran = [0] * 25, iter((0x5B10,) + path)
+                R[24] = 0x5B00
+
+                def step():
+                    R[24] = next(ran)
+                try:
+                    handover(step, R, 0x2A39, 0xC101)
+                    got = True
+                except RuntimeError:
+                    got = False
+                if got != fine:
+                    bad.append('hand-over through %s: %s' % (path, got))
+            globals()['start_pc'] = lambda nex: 0x8000
+            try:
+                own_start('game_sprites.nex', 0x8973)
+                bad.append('a start_pc the build does not jump to was taken')
+            except RuntimeError:
+                pass
+        finally:
+            globals()['RECORDS'], globals()['start_pc'] = keep
+    return bad
+
+
 def selfcheck():
     """Synthetic cases (no game data; selftest --tools): the raster model ends a loading picture's hold (and a
     frozen line, the old model, never does), NR 0x1E/0x1F read as the hardware counts, and rom_paths reports a
@@ -1321,7 +1498,13 @@ def selfcheck():
     fd, nex = tempfile.mkstemp(suffix='.nex')
     os.write(fd, bytes(hdr) + code + bytes(16384 - len(code)))
     os.close(fd)
+    bad += start_selfcheck()
     try:
+        try:
+            boot(nex, 0x9999, limit=2000)
+            bad.append('a start the build never reaches passed')
+        except RuntimeError:
+            pass
         st = boot(nex, 0xC00B)
         if st.get('line') != 193:
             bad.append('raster: the hold ended at line %s, want 193 after 250 frames' % st.get('line'))
