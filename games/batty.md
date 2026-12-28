@@ -1,7 +1,7 @@
 # Batty (128K, bat and ball brick breaker over a patterned background)
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording and the ROM paths verified; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 128K; PC 37522 (0x9292); IM 1, DI, I = 0x3F; up to 26 bytes below the interrupted SP; border 0. Plain: batty.nex: 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); start-up tail at 0x5FB9; boot check batty.boot_check.
@@ -100,3 +100,4 @@ Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-28 design (A1) and first engine: ready-made pictures, sprites at the rectangle copy, the draw's time given back; short run with unit cases and 12 planted faults passed.
 - 2026-12-28 ROM repair: both 128K ROMs in every build (OverSpec reset to BASIC without them); short check 6,000 frames passed, 12 planted faults.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
