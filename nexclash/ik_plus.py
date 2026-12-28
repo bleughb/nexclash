@@ -50,6 +50,7 @@ MASKPAGE, PHASES, BALL_DATA, SHIELD_DATA = S('local.page.mask'), S('local.phases
 REF_LAST = S('local.referee.last')
 REF_FRAME, REF_COL, BAL_W, BAL_COL = (S('local.referee.frame'), S('local.referee.column'), S('local.balloon.width'),
                                       S('local.balloon.column'))
+TAIL = S('local.boot.tail')
 BALL_LOOP, SHIELD_DRAW = S('local.ball.loop'), S('local.shield.draw')
 
 # the patched places: (place, the hooks' entry, its kind, CALL or JP)
@@ -202,7 +203,8 @@ def fighter_picture(get, pose):
                 keep[p] = True
     W, R = np.pad(whole, 1), np.pad(mask, 1)
     role = np.zeros((82, 82), np.uint8)
-    role[nb4(W) & ~W] = OUTLINE
+    B = W | R                                   # the ring lies round the rim too: room for an outline on the finished file
+    role[nb4(B) & ~B] = OUTLINE
     role[R & ~W] = RIM
     role[W] = SKIN
     K, G, L = np.pad(keep, 1), np.pad(grey, 1), np.pad(line, 1)
@@ -285,7 +287,7 @@ class Art:
         np = _np()
         self.patterns, self.at, self.boxes, self.roles, self.loose = [], {}, {}, {}, {}
         self.desc, self.has = bytearray(PAGE), bytearray(NPIC)
-        seen, self.most = {}, 0
+        self.most = 0
         for number, (name, role, loose, ncells) in sorted(pictures(get).items()):
             pic = role.copy()
             for (n, y, byte), v in (cmap or {}).items():
@@ -295,14 +297,12 @@ class Art:
                             pic[y, 8 * byte + i] = v[i]
             spots = pieces(pic)
             big = np.pad(pic if outline else np.where(pic == OUTLINE, 0, pic), ((0, 16), (0, 16))).astype(np.uint8)
-            entry = []
+            entry = []                   # no pattern is shared: each sprite is painted with the outline round its own dots
             for x, y in spots:
                 p = big[y:y + 16, x:x + 16]
                 data = bytes((p[:, ::2] << 4 | p[:, 1::2]).ravel())
-                if data not in seen:
-                    seen[data] = len(self.patterns)
-                    self.patterns.append(data)
-                entry.append((x - 1, y - 1, seen[data]))
+                entry.append((x - 1, y - 1, len(self.patterns)))
+                self.patterns.append(data)
             if len(entry) > (DESCLEN - 1) // 4:
                 raise ValueError('picture %s: %d sprites' % (name, len(entry)))
             d = bytearray([len(entry)])
@@ -338,13 +338,17 @@ def palette(original=False, outline=False):
 class Plain(tailplace.PlainAltrom):
     """the plain conversion with the Sinclair ROM the game reads (the noise sound, the interrupt's JR)"""
 
+    def apply(self, snap):
+        self.tail_addr = TAIL
+        super().apply(snap)
+
 
 class Patch:
     name = 'IK+ fighters, balls and shield -> hardware sprites (ready-made pictures; only the fighters\' two stores left out)'
     uses_printer_buffer = True
     keep_printer_buffer = True
     hook_page_data = b''
-    tail_addr = None
+    tail_addr = S('local.boot.tail')
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside the game's memory
 
     def __init__(self, prof=None, cmap=None, poke=None, unhook=(), outline=False, original=False, blink=False):
@@ -439,7 +443,7 @@ class Patch:
 COLOURS = 'docs/profiles/ik_plus_colours.json'      # a painted colour map; none yet: the colours above
 PATTERNS = 0                                        # set from the art below
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=tuple(range(PAT_PAGE // 2, PAT_PAGE // 2 + 10)), body=LIT, inside=SKIN, outline=OUTLINE,
+            'roles': dict(banks=tuple(range(PAT_PAGE // 2, PAT_PAGE // 2 + 6)), body=LIT, inside=SKIN, outline=OUTLINE,
                           bare={'ball': 'a ball has its own halo from the game', 'shield': 'as the ball'}),
             'note': 'key = KIND:picture:line,byte of the picture\'s box (a line above, a dot to the left of it); eight values 1-15, 0 = the default'}
 scenery_map = scenerypaint.ula_map

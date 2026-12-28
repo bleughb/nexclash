@@ -252,6 +252,12 @@
    "kind": "value",
    "value": "0x62F0",
    "note": "free bytes: the stack of a verifier's made-up call"
+  },
+  {
+   "name": "local.boot.tail",
+   "kind": "value",
+   "value": "0x5E20",
+   "note": "128 bytes never read or written over the recording: the start-up tail"
   }
  ]
 }
