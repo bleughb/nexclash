@@ -267,6 +267,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | SWIV (1991)(Storm) | not yet | Beta | Dec 2026 |
 | Target - Renegade (1988)(Imagine)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Target%20-%20Renegade%20%281988%29%28Imagine%29%28128K%29/Target%20-%20Renegade%20%281988%29%28Imagine%29%28128K%29.nxc) | Beta | Oct 2026 |
 | Technician Ted (48K) | not yet | Beta | Dec 2026 |
+| Teenage Mutant Hero Turtles (48K) | not yet | Beta | Dec 2026 |
 | Terra Cresta (1986)(Imagine)(128K) | not yet | Bronze | Dec 2026 |
 | Terramex (1987)(Grandslam Entertainments)(128K) | not yet | Beta | Dec 2026 |
 | Thanatos (128K) | not yet | Beta | Dec 2026 |
