@@ -1,6 +1,6 @@
 # Games
 
-Marks: Beta = passed the automatic checks; Bronze = a brief test by a person; Silver = a whole-recording replay passed; Gold = a person played it 100% ([how a mark is earned](docs/BULK.md#check-marks-and-the-beta-release)).
+Marks: **Beta** = briefly played by machine and automatically tested on more than one emulator of the Spectrum Next hardware, not yet tried by a person (some betas from before 23 December 2026 have had one emulator or only the automatic checks so far; they are being caught up); **Bronze** = a brief test by a person; **Silver** = a whole-recording replay passed; **Gold** = a person played it 100% ([how a mark is earned](docs/BULK.md#check-marks-and-the-beta-release)).
 Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jattree/nxc](https://github.com/jattree/nxc).
 
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
