@@ -36,10 +36,11 @@ OWE_COPY   EQU 2227
 OWE_MAP    EQU 3565
 OWE_MAP0   EQU 3516
 OWE_PLOT   EQU 0x10000 - 1
-OWE_TALL   EQU 83
+OWE_TALL   EQU 84
 OWE_TALLC  EQU 145
 OWE_SMALL  EQU 62
 OWE_SMALLC EQU 107
+OWE_TOP    EQU 3                ; the original's own time for cutting a figure off at the top
 ; the hooks' own time at 28 MHz where memory waits: rounds; lines in 1/32, tested lines in 1/16 rounds
 FAST_FIG   EQU 9
 FAST_LINE  EQU 87
@@ -48,6 +49,7 @@ FAST_MASK  EQU 26               ; a line whose scenery mask is looked at takes t
 FAST_COVS  EQU 21               ; a small figure behind the scenery, whatever its lines
 FAST_TEST  EQU 117
 FAST_TESTS EQU 67
+FAST_TURNED EQU 4               ; a line drawn turned round takes this more (lines in 1/32)
 FAST_COPY  EQU 352
 FAST_BOX   EQU 3
 FAST_CLR   EQU 60
@@ -434,6 +436,16 @@ h_fig:  ld (v_h),a
         jr nz,.t2
         ld e,FAST_TESTS
 .t2:    call book
+        ld a,(v_h)
+        cp 16
+        jr z,.timed             ; the small ones are never turned round
+        ld a,(v_pg)
+        rlca
+        jr nc,.timed
+        ld a,(v_n)
+        ld d,a
+        ld e,FAST_TURNED
+        call book
 .timed:
 ; the last line's end, as the original leaves it in HL', and its time
         ld a,(v_h0)
@@ -494,7 +506,11 @@ h_fig:  ld (v_h),a
         ld b,4
         bsrl de,b
         add de,OWE_PLOT
-        ld hl,(v_fast)
+        ld a,(v_bc + 1)
+        rlca
+        jr nc,.whole
+        add de,OWE_TOP
+.whole: ld hl,(v_fast)
         call settle
         pop hl
 .neg_end: exx

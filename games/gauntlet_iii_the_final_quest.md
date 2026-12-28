@@ -63,6 +63,7 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - 2026-12-28: the bounded rule is gone: the second map and narrow figures are in time. Strayed walkers. First run in an emulator from the title: the game stood still (our pieces lay in the interrupt table's bytes) and the Warrior's first nine pictures were wiped by our start-up; both cured, each with a check.
 - 2026-12-28: a tall plain figure waited 65 T longer than the original, so 32 in a row passed the limit: OWE_TALL 84 to 83. The walker unit case gave a 16-line thing the size of a walker, a pair no level loader writes (state tables: size fits picture); the case now takes the size from the picture.
 - 2026-12-28: after that change: worlds 1, 3, 7, 8 (4,000 frames each) identical with all unit cases and planted faults; started from the title into world 1 in an emulator. The other worlds and the whole recordings are to be run again. MD5: sprites a3b5c95c76685654891951be90393b89, no outline 6a00fa5fe69381523ceb6e1e1ddce922, stray dd113b3b1765d59082d6215e9bf1fbd3.
+- 2026-12-28: unit cases of worlds 2, 6 and 4. A message's letters left the hooks rounds to make good, which the check read as early; it now counts them. Figure times booked anew (tall, cut off at the top, turned round); over the made-up cases of all eight worlds 2,020 to 3,047 T early and 1,219 late became 1,115 to 1,274 early and 1,253 late. The check's machine no longer shows an interrupt it never takes (the level hook's read of the interrupt state). MD5: sprites 35a6e0e95a14100526488613bf0eccf6, no outline d82cfe7462667952ebe6a4cb5d801c92, stray 06185ae6207dc2e0d41e5f28da7e7528.
 
 ## Lessons
 - [local: the picture data of a level equals the sum of its groups] worked: comparing the two for all forty levels showed that the loader's two steps add up, before any replay did.
@@ -73,6 +74,8 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - [local: work nobody sees, with no time of its own in the original] worked: the next piece of the game's own work runs fast and pays for it; no rule in the check has to excuse it.
 - [local: late passes read hook by hook in windows of frames] worked: it named the map drawn twice without a copy, which the totals over 10,568 passes hid.
 - [local: a limit passed only by many figures of one kind in a row] worked: the lateness printed figure by figure showed a fixed overshoot each, a wait to shorten and no work to speed up.
+- [local: early figures came from debt left by letters the check did not count] worked: printing the hooks' debt beside each figure showed it; retuning the waits alone had only moved the fault to the next world.
+- [local: one wait number for plain and turned figures] failed: every retune for one kind made the other late or early; each kind's own extra time, measured one figure at a time from no debt, ended it.
 
 ## Technique use
 - patch.restore-speed: used

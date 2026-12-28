@@ -506,7 +506,9 @@ class Machine:
         from skoolkit.simulator import Simulator
         rom = rom48()
         self.patch = patch
-        self.sim = (Simulator if patch is None else rw_simulator())(list(rom) + [0] * (ALL - len(rom)), dict())
+        # int_active 0: this machine never takes an interrupt, so none may look pending (LD A,I would read "off" for one that is
+        # accepted at its end; a hook then reads again, which only works when the interrupt has really been taken)
+        self.sim = (Simulator if patch is None else rw_simulator())(list(rom) + [0] * (ALL - len(rom)), dict(), config={'int_active': 0})
         self.sim.low_writes = patch is not None
         self.mem, self.R, self.nx, self.total = self.sim.memory, self.sim.registers, None, 0
         if patch is not None:
@@ -678,6 +680,7 @@ class Pair:
         self.o, self.b, self.truth = Machine(None), Machine(patch, speed, waits), Truth(patch)
         self.t = collections.defaultdict(lambda: [0, 0, 0])
         self.gap, self.gaps, self.last = 0, [0, 0], None
+        self.letters = 0                                        # T the letters took longer and no hook has made good yet
         self.late = LATE * (2 if waits else 1)
         self.missing = 0
         self.begin(mem)
@@ -723,6 +726,7 @@ class Pair:
             tr.figures += 1
             if tr.plot(R, mem, PLOTS[pc]) is None:
                 self.missing += 1
+        owed = self.debt()
         to, tb = o.run(stop, sp), b.run(stop, sp)
         if to is None or tb is None:
             return ['%s: does not come to its end: %s (at %04X)' % (kind, 'the original' if to is None else 'the build', b.R[RPC])]
@@ -740,14 +744,26 @@ class Pair:
         s[0], s[1], s[2] = s[0] + to, s[1] + tb, s[2] + 1
         if pc not in (CHAR, LEVEL):                             # text over the view and a level's lists: once a level, no part of a pass
             if pc in (TURN, COPY) and self.last != TURN:        # a pass starts at a frame's edge, with the heroes' turning and the copy
-                self.gap = 0
+                self.gap, self.letters = 0, 0
+            else:
+                # what a hook waits less to make good the letters' time is not early: the letters' time was never counted
+                made = min(self.letters, max(0, self.debt() - owed) * 26)       # not-address: T a round of the wait
+                self.letters -= made
+                self.gap += made
             self.gap, self.last = self.gap + tb - to, pc
+        elif pc == CHAR:
+            self.letters += max(0, tb - to)
         self.gaps = [min(self.gaps[0], self.gap), max(self.gaps[1], self.gap)]
         if self.gap > self.late and not self.speed:
             why.append('%s: too slow (%d T behind)' % (kind, self.gap))
         if self.gap < -EARLY and not self.speed:
             why.append('%s: too fast (%d T early)' % (kind, -self.gap))
         return why
+
+    def debt(self):
+        """The build's rounds of 26 T to make good, as a number: 0 or below."""
+        v = int.from_bytes(bytes(self.b.var('v_debt', 2)), 'little')
+        return v - (v >> 15 << 16)                              # not-address: a signed word
 
     def compare(self, pc, kind, sp, twice=False):
         np = _np()
@@ -994,6 +1010,24 @@ def _cases(patch, states, few, done):
             b.plot(spots[j % len(spots)][0], spots[j % len(spots)][1], 5 * j % 90, 8 * j % 200, False, j)
     b.copy()
     done('32 figures', b)
+    # as many figures as there can be, all tall: plain, cut off at the top, behind a message's letters; the hero each way round
+    one = S('hero.one')
+    rev = lambda v: int('{:08b}'.format(v)[::-1], 2)
+    for y, letters in ((40, 0), (-1, 0), (40, 4)):              # not-address: lines, letters
+        for _way in range(2):
+            b.step(TURN, hl=one)
+            for r in range(one, one + 192, 6):                  # not-address: a picture's bytes
+                q = b.mem[r:r + 6]
+                b.mem[r:r + 6] = [rev(q[n]) for n in (4, 5, 2, 3, 0, 1)]                        # not-address: ink and mask, last byte first
+            b.begin()
+            b.copy()
+            for k in range(letters):
+                b.step(CHAR, bc=(3 + k) << 8 | (9 + k), af=0x3000)                              # not-address: a place, a character
+            b.begin()
+            for j in range(32):                                 # not-address: all the objects there can be
+                b.plot(one, 32, y, 8 * j % 200)                 # not-address: columns here
+            b.copy()
+            done('32 tall figures, each way round, cut off, behind letters', b)
     b.begin()
     b.plot(spots[0][0], spots[0][1], 40, 64)
     b.pair.gap = -EARLY // 2                                    # its clearing is nobody's time: it happens between games
@@ -1097,6 +1131,9 @@ def _cases(patch, states, few, done):
             if tuple(b.pair.b.nx.colours[e] for e in lib.entries(k)) != patch.three(lib.colour[k]):
                 b.why.append('level %d: the colours of %s' % (n, k))
         done('levels and heroes', b)
+    b.pair.b.R[RT] = 69888 - 19                                 # not-address: the next interrupt's moment inside the level hook
+    b.step(LEVEL, iff=1)
+    done('a level loaded at an interrupt\'s moment', b)
     b.mem[:] = was
     # the tape's blocks from memory
     for q in delivery_tests(patch, few):
@@ -1203,6 +1240,14 @@ def negative_patches(tape_path):
         q = bytearray(p.pages[k])
         q[o + 9] ^= 0x10                                        # not-address: a bit
         p.pages[k] = bytes(q)
+    def deaf(p):                                                # the level hook's EI is gone
+        q = bytearray(p.pieces)
+        at = p.syms['x_level'] - p.syms['x_base'] + 8           # not-address: behind the page's way back, POP AF, JP PO
+        if q[at] != 0xFB:                                       # not-address: EI
+            raise ValueError('no EI at the end of the level hook')
+        q[at] = 0
+        p.pieces = bytes(q)
+
     def table(p):                                               # a byte where the interrupt table lies before the start
         q = bytearray(p.game_block)
         q[0x7F00 - p.lib.tp.to['6']] = 0x3E                     # not-address: that table; an instruction
@@ -1221,6 +1266,7 @@ def negative_patches(tape_path):
             ('a message\'s time is taken from the copy', y('h_copy.neg_owed', nop(2))),
             ('HL\' is not the original\'s', y('h_fig.neg_end', nop(1))),
             ('a level keeps the last one\'s colours', y('level.neg_colour', nop(3))),
+            ('a level leaves the interrupts off', Lists(deaf)),
             ('two pictures of a level in each other\'s places', Lists(swap)),
             ('heroes without pictures', Lists(gone)),
             ('a piece of ours in the interrupt table', Lists(table)),
