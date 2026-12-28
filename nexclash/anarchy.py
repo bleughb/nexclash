@@ -8,7 +8,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
 
 GAME = 'anarchy'
 T = sitetable.load(GAME)
@@ -679,7 +679,8 @@ class Pair:
         shot, mix = (np.unpackbits(q.astype(np.uint8).reshape(24, 32, 8).transpose(0, 2, 1).reshape(192, 32), axis=1) for q in (a, b))
         mix, stand = mix.copy(), np.zeros((192, 256), bool)
         cut = can.repeat(8, 0).repeat(8, 1)
-        for x, y, p in self.shown:
+        owner = np.zeros((192, 256), np.uint8)     # which figure (the list's place, from 1) each dot of `want` belongs to
+        for i, (x, y, p) in enumerate(self.shown, 1):
             n = NUMBER.get(p)
             if n is None:
                 f.append(('a picture the build does not know', hex(p)))
@@ -698,10 +699,14 @@ class Pair:
                 if q is not None:
                     col = np.array([0] + [1 + (g[0] << 1 | g[1]) for g in (rgb9(COLOURS_OF[KINDS[row]]), rgb9(0), rgb9(0))], np.uint16)
                     box[z] = np.where((q[y_] != 0) & cut[z], col[q[y_]], box[z])
+                    owner[z] = np.where((q[y_] != 0) & cut[z], i, owner[z])
                 else:
                     box[z] = np.where(solid[y_] & cut[z], ink[y_], box[z])
                     stand[z] |= solid[y_] & cut[z]
         have = layer(self.nx)
+        # the figures the original shows, and those whose every dot in front is on the build's sprite layer
+        on = [i for i, (_x, _y, p) in enumerate(self.shown, 1) if p not in NUMBER or (owner == i).any()]
+        self.figures = on, [i for i in on if (owner == i).any() and (have[owner == i] == want[owner == i]).all()]
         if (have != want).any():
             y, x = (int(q[0]) for q in np.nonzero(have != want))
             f.append(('the sprite layer is not the game\'s figures', kind, int((have != want).sum()), 'first', x, y, int(have[y, x]), int(want[y, x])))
@@ -736,6 +741,7 @@ class Checker:
         self.patch, self.collect, self.pair = patch, collect, None
         self.c, self.ex, self.states = collections.Counter(), collections.defaultdict(list), []
         self.frame, self.since, self.records, self.dead, self.column = 0, 0, {}, False, 0
+        self.seen = spritecheck.Passes()
 
     def fail(self, k, info=()):
         self.c[k + '!'] += 1
@@ -810,6 +816,8 @@ class Checker:
             c['visible cells checked'] += q.cells
             c['visible cells with a figure, original'] += q.original
             c['cells the original leaves stale'] += q.left
+        if kind in ('show', 'first'):
+            self.seen.add(self.frame, *q.figures)
         if kind == 'show':
             c['longest h_show and copy, T'] = max(c['longest h_show and copy, T'], int(q.t[1]))
         if self.collect and kind == 'pass':
@@ -824,10 +832,11 @@ class Checker:
                 self.states.append((R, ram))
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, seen=None):
     """Replay the original; every hooked place runs on both machines. -> (Counter, examples, Checker); failures end in '!'."""
     from . import rzx as RZ
     chk = Checker(patch, collect)
+    chk.seen = chk.seen if seen is None else seen
 
     def frame_end(_sim):
         chk.frame += 1
@@ -1127,9 +1136,9 @@ def auto(a, z80, name, out, say):
         same = dress_figures(f.read(), {'*': {'outline': 0}}) == g.read()
     ok = ok and same
     say('Outline   : taken off the finished build as paint, no assembling: %s' % ('the same file' if same else 'ANOTHER FILE'))
-    outcomes, quick = {}, getattr(a, 'quick', None)
+    outcomes, quick, figures = {}, getattr(a, 'quick', None), spritecheck.Passes()
     for r in list(a.rzx or []):
-        c, ex, chk = verify(Patch(), r, stop=quick, collect=4)
+        c, ex, chk = verify(Patch(), r, stop=quick, collect=4, seen=figures)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         states, records = chk.states, chk.records
         if len(records) < len(PICS):
@@ -1162,6 +1171,8 @@ def auto(a, z80, name, out, say):
             outcomes[n] = outcomes.get(n) or bool(k)
             say('Negative  : %s -> %s' % (n, 'caught' if k else 'MISSED'))
     if a.rzx:
+        say('Sprites   : %s' % spritecheck.report(runchecks.RUN, figures))
+        ok = ok and runchecks.RUN[-1]['status'] != 'fail'
         runchecks.negatives(runchecks.RUN, outcomes)
     else:
         say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
