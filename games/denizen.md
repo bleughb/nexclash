@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the figure plotters are left out, ready-made sprites go up behind the game's own copy)
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 128K snapshot waiting in BASIC (PC 0x1F3D, ROM PAUSE, all loading done); 7FFD 0x10; SP 0x5FAC; IM 1 with the ROM handler; IY kept for it.
@@ -85,6 +85,7 @@ BC, DE and HL are given back as the originals leave them.
 ## Stage log
 - 2026-12-23: A0 survey passed (machine play).
 - 2026-12-29: design, independent check, build, checks in the simulator, JNext and OverSpec pictures.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 
 ## Lessons
 - [local: at the unit cases; cost 1 attempt; the forced rooms of levels 2 and 3 compared with the snapshot] failed: the design took the alien pictures as fixed; each level loads its own. The hook compares the picture in memory with all three sets.
