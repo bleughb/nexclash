@@ -33,7 +33,7 @@ def short(items, n):
 
 # --- the pictures the draws give against the pictures listed ----------------------------------------------------------------------
 def drawn_values(d):
-    """{picture value of a draw: [where and when first, the design's shape() knows it]} over the recordings (made once, shared)"""
+    """{picture value of a draw: [where and when first, the design's shape() knows it, the draws that gave it]} over the recordings (made once, shared)"""
     if d._values is None:
         d._values = {}
         for r in d.recs:
@@ -47,31 +47,36 @@ def drawn_values(d):
                             known = d.conf.shape(m, v) is not None
                         except (KeyError, IndexError, ValueError, TypeError):
                             known = False
-                        d._values[v] = ['%s frame %d, draw at %s' % (os.path.basename(r), n, hx(m.reg('pc'))), known]
+                        d._values[v] = ['%s frame %d, draw at %s' % (os.path.basename(r), n, hx(m.reg('pc'))), known, set()]
+                    d._values[v][2].add(m.reg('pc'))
             sim.walk(r, list(d.conf.draw_at), hit)
     return d._values
 
 
 def unlisted_drawn(d, have=None, values=None):
     """-> (faults, unsure): drawn picture values that are no listed picture. A listed address no draw ever gives that lies in the
-    drawn one's bytes is a wrong address (2 bytes off). With a model that replaces "check" and no "shape", a value need not be an
-    address: unsure, never an OK. have / values: for a planted fault."""
+    drawn one's bytes is a wrong address (2 bytes off). A model (its own "check" or "shape") may draw from something else than a
+    picture address: a draw none of whose values is a listed or known picture is such a one and is not judged (the model's proof
+    answers for it); another unlisted value of a model is unsure, never an OK. have / values: for a planted fault."""
     values = drawn_values(d) if values is None else values
     L = listed(d)
     plain = have is None
     have = {a for _, a, *_ in L} if plain else have
     size = {a: w * h * n for _, a, w, h, n in L}
-    own_model = 'check' in vars(d.conf) and 'shape' not in vars(d.conf)
+    model = 'check' in vars(d.conf) or 'shape' in vars(d.conf)
+    pictured = {at for v, (_, known, sites) in values.items() if v in have or known for at in sites}
     faults, unsure = [], []
-    for v, (where, known) in sorted(values.items()):
+    for v, (where, known, sites) in sorted(values.items()):
         if v in have or (known and plain):
             continue
         near = sorted((abs(v - a), a) for a in have if a not in values and abs(v - a) < size.get(a, size.get(v, 0)))
         if near:
             faults.append('%04X is drawn (%s) and not listed; %04X is listed and never drawn: the address is %d byte(s) off' % (
                 v, where, near[0][1], near[0][0]))
-        else:
-            (unsure if own_model else faults).append('%04X is drawn (%s) and not listed' % (v, where))
+        elif not model:
+            faults.append('%04X is drawn (%s) and not listed' % (v, where))
+        elif sites & pictured:
+            unsure.append('%04X is drawn (%s) and not listed' % (v, where))
     return faults, unsure
 
 
@@ -119,7 +124,7 @@ def step_proof(d, plant):
         if faults:
             d.say(False, 'proof', 'the draws give pictures that are not listed: ' + short(faults, 4))
         elif unsure:
-            cannot(d, 'proof', 'the model has no "shape" for what the draws give, so the draws are not proven: ' + short(unsure, 3))
+            cannot(d, 'proof', 'the model\'s draws give values that are no listed picture, so the draws are not proven: ' + short(unsure, 3))
     if most and len(most) == len(d.recs[:len(d.conf.RECS)]):
         d.sprites = max(most) + (proven,)
         if len(spanned) == len(most):
@@ -582,7 +587,7 @@ def step_neighbours(d, plant):
         ims.append(Image.fromarray(np.kron(bits, np.ones((3, 3), np.uint8)).astype(np.uint8)).convert('RGB'))
     d.sheet(ims[:96], 12, 'neighbours.png', labels[:96])
     if unsure and not cand and not unlisted:
-        return cannot(d, 'neighbours', 'the model has no "shape" for what the draws give: ' + short(unsure, 3))
+        return cannot(d, 'neighbours', 'the model\'s draws give values that are no listed picture: ' + short(unsure, 3))
     return d.say(not cand and not unlisted, 'neighbours', '%d listed pictures; %d unlisted beside them%s' % (
         len(L), len(cand), ': ' + ' '.join(labels[:12]) + ' -> LOOK at neighbours.png; add them or name them in not_pictures' if cand else ' in memory or pointer tables') + note)
 
@@ -1245,7 +1250,7 @@ def step_sheet(d, plant):
         return d.say(False, 'sheet', '%d pictures; %d drawn ones wrong: %s' % (len(it), len(faults), short(faults, 4)))
     if unsure:
         d.detail('sheet', unsure)
-        return cannot(d, 'sheet', '%d pictures -> identity.png; the model has no "shape" for what the draws give: %s' % (len(it), short(unsure, 3)))
+        return cannot(d, 'sheet', '%d pictures -> identity.png; the model\'s draws give values that are no listed picture: %s' % (len(it), short(unsure, 3)))
     if empty:
         return cannot(d, 'sheet', '%d pictures; no lit dot in %s: a wrong address or format, or made in play -> identity.png' % (len(it), short(empty, 6)))
     return d.say(True, 'sheet', '%d pictures -> identity.png (LOOK at it)' % len(it))
