@@ -1,0 +1,11 @@
+{
+ "game": "camelot_warriors",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "verify: selftest --verify --quick N"
+  }
+ ]
+}
