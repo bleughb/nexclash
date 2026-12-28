@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the copy to the screen takes its rows from the game's own clean copy; ready-made sprites)
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: technician_ted.z80, technician_ted.rzx (130,755 frames).
 
 ## Snapshot and start (0b)
 48K, PC 0xC062 (RAM), IM 1, DI, SP 0x5BFB (printer buffer), border 1; BASIC line RANDOMIZE USR 24114. Plain-.nex boot: simulated boot OK (tail 0x5B00, converter default); SP in the printer buffer so the 0x5B00 strategy is unavailable.
@@ -77,6 +77,7 @@ Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 first engine (sprites converted at run time over the original's figures); 2026-12-22 its speed.
 - 2026-12-28 engine rebuilt: bare scenery on the screen, ready-made pictures, paintable; hidden objects of the closing scene repaired; whole recording (130,755 frames) identical, free checks passed.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 
 ## Friction
 - reuse: [local: hook pages at slot 0/1 with their own interrupt entry] the scheme of the earlier engines was taken over; only the page's 0x0038 had to be its first byte
