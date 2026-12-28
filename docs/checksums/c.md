@@ -35,4 +35,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Carlos Sainz: Campeonato del Mundo de Rallies (48K) (carlos_sainz): `carlos_sainz.nex` a20e88301e0339c1c9e1d349e77dc3e5, `carlos_sainz_sprites.nex` a7eda7b26b036898a5dcf02c640d2def, `carlos_sainz_original.nex` 6ef8c045f4dcbd3977202c96a6fb0e01; verified never
 - City Connection (48K) (city_connection): `city_connection.nex` bed32316e3c17624abdf068c5eb8d19b, `city_connection_sprites.nex` 071d4e1b71d9b2a42e62624731cc55b0, `city_connection_nooutline.nex` 92d0d1063b0d2ef7ca7e9ab088210033; verified never
 - Contact Sam Cruise (48K) (contact_sam_cruise): `contact_sam_cruise.nex` 1a4ef64156c50fd4ac18691f8884288f, `contact_sam_cruise_sprites.nex` ec5e6c5228c1c32542f6474d161e04f9, `contact_sam_cruise_sprites_nooutline.nex` 09676e5ea31ed44f4fd9dd0c3cb8b7ba; verified 2026-12-26
+- Curse of Sherwood, The (48K) (the_curse_of_sherwood): `the_curse_of_sherwood.nex` f1efbfe648d0877ab83f3d1d28f58d20, `the_curse_of_sherwood_sprites.nex` 5f21ce3a9e133679d825bc76ee6a255b, `the_curse_of_sherwood_nooutline.nex` 7b547dff9dd11e0cfb5e2614dafd17cc; verified 2026-12-29
 <!-- end generated -->

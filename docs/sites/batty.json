@@ -1,0 +1,127 @@
+{
+ "game": "Batty (1987)(Hit-Pak)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.plot.entry",
+   "addr": "0x9992",
+   "bytes": "e6074f1a4728",
+   "mask": "ffffffffffff",
+   "note": "the plotter: AND 7 / LD C,A, DE = the picture's header, IX = the record. Patched: CALL t_draw: a figure's draw into the buffer is left out, its picture noted, the draw's time and R given back"
+  },
+  {
+   "name": "local.copy.record",
+   "addr": "0x9C2F",
+   "bytes": "dd6e02dd7e11",
+   "mask": "ffffffffffff",
+   "note": "a record's changed rectangle goes to the screen: LD L,(IX+2). Patched: CALL t_copy: the record's sprites change here"
+  },
+  {
+   "name": "local.lights.entry",
+   "addr": "0xB8E6",
+   "bytes": "1160f03a71b9",
+   "mask": "ffffffffffff",
+   "note": "the bat's running lights drawn into the buffer: LD DE,0xF060. Patched: CALL t_lights: the two dots as sprites too"
+  },
+  {
+   "name": "local.pass.play",
+   "addr": "0xBB54",
+   "bytes": "21259ccd6ab6",
+   "mask": "ffffffffffff",
+   "note": "the main loop's copies begin: LD HL,0x9C25. Patched: CALL t_pass: records gone lose their sprites"
+  },
+  {
+   "name": "local.pass.lost",
+   "addr": "0xBBC3",
+   "bytes": "21259ccd6ab6",
+   "mask": "ffffffffffff",
+   "note": "the lost ball and round end loop, the same"
+  },
+  {
+   "name": "local.pass.wait",
+   "addr": "0xBD13",
+   "bytes": "21259ccd6ab6",
+   "mask": "ffffffffffff",
+   "note": "another drawing loop, the same"
+  },
+  {
+   "name": "local.pass.over",
+   "addr": "0xBC55",
+   "bytes": "21259ccd6ab6",
+   "mask": "ffffffffffff",
+   "note": "another drawing loop, the same"
+  },
+  {
+   "name": "local.clear.attrs",
+   "addr": "0x97B4",
+   "bytes": "010280110000",
+   "mask": "ffffffffffff",
+   "note": "the screen clear by PUSH, attributes: LD BC,0x8002. Patched: CALL t_clr1: sprites off"
+  },
+  {
+   "name": "local.clear.pixels",
+   "addr": "0x97C3",
+   "bytes": "010c00110000",
+   "mask": "ffffffffffff",
+   "note": "the same for the pixels: LD BC,0x000C"
+  },
+  {
+   "name": "local.copy.full",
+   "addr": "0xBDCF",
+   "bytes": "1100402100da",
+   "mask": "ffffffffffff",
+   "note": "the whole buffer to the screen: LD DE,0x4000. Patched: CALL t_full: sprites off"
+  },
+  {
+   "name": "local.pass.halt",
+   "addr": "0xBB37",
+   "bytes": "76f3dd21549b",
+   "mask": "ffffffffffff",
+   "note": "the HALT a pass waits at when it is not busy; not patched"
+  },
+  {
+   "name": "local.var.plotter_sp",
+   "kind": "value",
+   "value": "0x97DC",
+   "note": "the plotter keeps SP here; live data, nothing compared"
+  },
+  {
+   "name": "local.var.light",
+   "kind": "value",
+   "value": "0xB971",
+   "note": "the lights' place and direction; live data, nothing compared"
+  },
+  {
+   "name": "local.pic.tall",
+   "kind": "value",
+   "value": "0x891C",
+   "note": "the picture whose height byte the game sets: 12 the capsule, 27 the rocket pack"
+  },
+  {
+   "name": "local.records",
+   "kind": "value",
+   "value": "0x9AD0",
+   "note": "the eleven records of 22 bytes; live data, nothing compared"
+  },
+  {
+   "name": "local.light.row",
+   "kind": "value",
+   "value": "0xF060",
+   "note": "the buffer row of the lights"
+  },
+  {
+   "name": "local.copier",
+   "kind": "value",
+   "value": "0x9C25",
+   "note": "the rectangle copier"
+  },
+  {
+   "name": "local.screen",
+   "kind": "value",
+   "value": "0x4000",
+   "note": "the screen"
+  }
+ ]
+}

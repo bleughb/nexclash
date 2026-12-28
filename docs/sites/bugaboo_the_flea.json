@@ -1,0 +1,230 @@
+{
+ "game": "Bugaboo The Flea (1983)(Quicksilva)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.flea.draw",
+   "addr": "0xA044",
+   "bytes": "3a90655f3a916557",
+   "mask": "ffffffffffffffff",
+   "note": "the flea: four cells from HL (the blank cells at 0x5B00: erase). Patched: JP t_flea, which does the same walk without the screen write"
+  },
+  {
+   "name": "local.dragon.draw",
+   "addr": "0x6DAA",
+   "bytes": "0e043aaa6532b065",
+   "mask": "ffffffffffffffff",
+   "note": "the dragon: 6 x 4 cells from HL. Patched: JP t_dragon, the same walk without the screen writes"
+  },
+  {
+   "name": "local.scroll.left",
+   "addr": "0x9F7A",
+   "bytes": "1100402101403e08",
+   "mask": "ffffffffffffffff",
+   "note": "the cave moves one cell left, row by row. Patched: JP t_left: the whole move in the lower border"
+  },
+  {
+   "name": "local.scroll.right",
+   "addr": "0x9FD2",
+   "bytes": "111f40211e403e08",
+   "mask": "ffffffffffffffff",
+   "note": "the cave moves right. Patched: JP t_right"
+  },
+  {
+   "name": "local.scroll.up",
+   "addr": "0x9F04",
+   "bytes": "2120401100400100",
+   "mask": "ffffffffffffffff",
+   "note": "the cave moves up. Patched: JP t_up"
+  },
+  {
+   "name": "local.scroll.down",
+   "addr": "0x9F35",
+   "bytes": "21a05a22b9b4218057",
+   "mask": "ffffffffffffffffff",
+   "note": "the cave moves down (carry 0 at both callers). Patched: JP t_down"
+  },
+  {
+   "name": "local.room.draw",
+   "addr": "0x69D6",
+   "bytes": "cdd0b121807d",
+   "mask": "ffffffffffff",
+   "note": "CALL of the whole cave's draw, its only caller. Patched: CALL t_room: figures off. The draw itself stays: its row loop jumps into its first instructions"
+  },
+  {
+   "name": "local.cls.menu",
+   "addr": "0xB229",
+   "bytes": "cdaf0d2145b2",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x0DAF (CLS) before the menu. Patched: CALL t_cls"
+  },
+  {
+   "name": "local.cls.end",
+   "addr": "0x71DE",
+   "bytes": "cdaf0d115866",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x0DAF (CLS) before the end screen. Patched: CALL t_cls"
+  },
+  {
+   "name": "local.loop",
+   "addr": "0x6D5B",
+   "bytes": "3aa965a7",
+   "mask": "ffffffff",
+   "note": "once a pass: the dragon catches the flea"
+  },
+  {
+   "name": "local.var.flea.x",
+   "kind": "value",
+   "value": "0x6590",
+   "note": "address of a variable: the flea: screen column (cell)"
+  },
+  {
+   "name": "local.var.flea.y",
+   "kind": "value",
+   "value": "0x6591",
+   "note": "address of a variable: screen row"
+  },
+  {
+   "name": "local.var.dragon.x",
+   "kind": "value",
+   "value": "0x65A9",
+   "note": "address of a variable: the dragon: column in the cave"
+  },
+  {
+   "name": "local.var.dragon.y",
+   "kind": "value",
+   "value": "0x65AA",
+   "note": "address of a variable: row in the cave"
+  },
+  {
+   "name": "local.var.scroll.x",
+   "kind": "value",
+   "value": "0x6595",
+   "note": "address of a variable: the window: column in the cave"
+  },
+  {
+   "name": "local.var.scroll.y",
+   "kind": "value",
+   "value": "0x6596",
+   "note": "address of a variable: row"
+  },
+  {
+   "name": "local.var.cur.col",
+   "kind": "value",
+   "value": "0x65AF",
+   "note": "address of a variable: the dragon walk: column"
+  },
+  {
+   "name": "local.var.cur.row",
+   "kind": "value",
+   "value": "0x65B0",
+   "note": "address of a variable: the dragon walk: row"
+  },
+  {
+   "name": "local.var.up.attr",
+   "kind": "value",
+   "value": "0xB43B",
+   "note": "address of a variable: scroll up: colour row pointer"
+  },
+  {
+   "name": "local.var.up.from",
+   "kind": "value",
+   "value": "0xB43D",
+   "note": "address of a variable: scroll up: source pointer"
+  },
+  {
+   "name": "local.var.up.to",
+   "kind": "value",
+   "value": "0xB43F",
+   "note": "address of a variable: scroll up: destination pointer"
+  },
+  {
+   "name": "local.var.down.attr",
+   "kind": "value",
+   "value": "0xB4B9",
+   "note": "address of a variable: scroll down: colour row pointer"
+  },
+  {
+   "name": "local.var.map.at",
+   "kind": "value",
+   "value": "0x6593",
+   "note": "address of a variable: the cave map: the window"
+  },
+  {
+   "name": "local.var.tiles.lo",
+   "kind": "value",
+   "value": "0x65E9",
+   "note": "address of a variable: tile set of map values with bit 3 clear"
+  },
+  {
+   "name": "local.var.tiles.hi",
+   "kind": "value",
+   "value": "0x65EB",
+   "note": "address of a variable: tile set with bit 3 set"
+  },
+  {
+   "name": "local.var.in.play",
+   "kind": "value",
+   "value": "0x65E8",
+   "note": "address of a variable: 255 in play"
+  },
+  {
+   "name": "local.pics.flea",
+   "kind": "data",
+   "addr": "0x7D80",
+   "bytes": "000000000305090f",
+   "note": "8 pictures of 32 bytes, quadrants clockwise"
+  },
+  {
+   "name": "local.pics.dragon",
+   "kind": "data",
+   "addr": "0xA14A",
+   "bytes": "00000102071f3f7f",
+   "note": "6 pictures of 192 bytes, 4 rows of 6 cells"
+  },
+  {
+   "name": "local.blank",
+   "kind": "data",
+   "addr": "0x5B00",
+   "bytes": "0000000000000000",
+   "note": "blank cells: the erase source"
+  },
+  {
+   "name": "local.room.go",
+   "kind": "code",
+   "addr": "0xB1D0",
+   "bytes": "16001e007ee6f00f",
+   "note": "the whole cave's draw, which the hook goes on to"
+  },
+  {
+   "name": "local.tail",
+   "kind": "data",
+   "addr": "0x68C0",
+   "bytes": "0000000000000000",
+   "note": "zero in the release and the Spanish one, never read or written in the recordings"
+  },
+  {
+   "name": "local.flea.caught",
+   "kind": "code",
+   "addr": "0x6D8E",
+   "bytes": "d13e03ba214aa4fa",
+   "note": "the return of the erase of the flea the dragon has caught: the only one without a draw behind it"
+  },
+  {
+   "name": "local.dragon.after",
+   "kind": "code",
+   "addr": "0x6CEB",
+   "bytes": "3aac6532aa653aab",
+   "note": "the return of the erase before the dragon moves"
+  },
+  {
+   "name": "local.down.orig",
+   "kind": "code",
+   "addr": "0x9F38",
+   "bytes": "22b9b421805711a0",
+   "note": "the original scroll down behind its first instruction"
+  }
+ ]
+}
