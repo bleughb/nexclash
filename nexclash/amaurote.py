@@ -204,7 +204,7 @@ class Patch:
         self.sites = [(S(n), old(n), call(n)) for n in CALLS if n not in unhook]
         self.sites += [(S('plot.entry'), old('plot.entry'), jump('plot_in', 3)),
                        (S('plot.done'), old('plot.done')[:4], jump('plot_out', 4)),
-                       (S('front.entry'), old('front'), jump('front_in', 4)),
+                       (S('front.entry'), old('front.entry'), jump('front_in', 4)),
                        (S('front.done'), old('front.done')[:4], jump('front_out', 4))]
         self.sites = [s for s in self.sites if s[0] not in [S(n) for n in unhook]]
         keep = old('store.drawn')
