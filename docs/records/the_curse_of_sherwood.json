@@ -247,13 +247,7 @@
   },
   "date": "2026-12-29",
   "accepted": "the_curse_of_sherwood",
-  "via": "registered",
-  "visible_colour": {
-   "method": "every copy: the screen and colour cells of the build against the original copying the scenery alone",
-   "checked": 165167,
-   "figure": 0,
-   "original": 165167
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "5f21ce3a9e133679d825bc76ee6a255b",
