@@ -322,7 +322,7 @@ Neither the notes' words nor an engine's `COLOURS` / `colour_identity` (what a p
 
 Each game shows one check mark (owner, 2026-12-21): **gold** a person played it 100% (who, date, machine); **silver** a
 whole-recording replay passed, B3 (frames, how far the recording reaches; "no finish proof" when the record has none);
-**bronze** a brief test by a person (who, date); **beta** passed up to B2, not B3. The record field `mark` keeps a version
+**bronze** a brief test by a person (who, date); **beta** briefly played by machine and automatically tested on more than one emulator of the Next's hardware, up to B2, not B3; no person yet. The record field `mark` keeps a version
 history (version, date, build checksum, what changed, the mark that version earned and its evidence); the game shows the
 highest mark any version earned, with that version ("bronze (earned on v1.0)"). A build is its .nex MD5: another build under
 the same version number is a new entry that inherits nothing, and the shown mark says "an earlier build" until that one
