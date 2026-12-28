@@ -47,6 +47,12 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - New feature: No tearing of the view while it scrolls
 - New feature: Monsters keep their own picture when they come back
 
+## The plain build
+- gauntlet_iii_start.nex is the original game with only the delivery of the tape's blocks from memory (both loaders, the disk prompt skip): its own drawing, screen and pace; no drawing, copy, figure, wiping or timing hook, no start-up. In the game's block only the world loader's CALL, the disk prompt and the 15 bytes of the loader's piece differ from the tape. Loading takes no tape time.
+- Comparisons take this file as the original: the .z80 has no worlds and waits in the ROM's tape loader (0x05E9) on a black screen.
+- Pace original: plain: the .z80 waits for its world in the ROM tape loader at 0x05E9
+- Controls: 6 left, 7 right, 8 down, 9 up, 0 fire (the game's menu, 2 Define Controls, 4 Interface 2 right; also offered: keyboard, Kempston, Interface 2 left, cursor)
+
 ## Pacing measurement
 - Model of the Next, world 1, 4,001 frames: a copy 58,158 T for the original's 57,987; a figure 5,586 for 5,636; a pass at any hook at most 541 T early or 638 T late.
 - Pace start: 300-306:2; 450-456:4; 600-606:3; 750-756:0; 1000-1006:SPACE; 1200-1206:ENTER
@@ -70,6 +76,8 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - 2026-12-28: after that change: worlds 1, 3, 7, 8 (4,000 frames each) identical with all unit cases and planted faults; started from the title into world 1 in an emulator. The other worlds and the whole recordings are to be run again. MD5: sprites a3b5c95c76685654891951be90393b89, no outline 6a00fa5fe69381523ceb6e1e1ddce922, stray dd113b3b1765d59082d6215e9bf1fbd3.
 - 2026-12-28: unit cases of worlds 2, 6 and 4. A message's letters left the hooks rounds to make good, which the check read as early; it now counts them. Figure times booked anew (tall, cut off at the top, turned round); over the made-up cases of all eight worlds 2,020 to 3,047 T early and 1,219 late became 1,115 to 1,274 early and 1,253 late. The check's machine no longer shows an interrupt it never takes (the level hook's read of the interrupt state). MD5: sprites 35a6e0e95a14100526488613bf0eccf6, no outline d82cfe7462667952ebe6a4cb5d801c92, stray 06185ae6207dc2e0d41e5f28da7e7528.
 - 2026-12-28: the start-up tail moved from 0x7D00 to 0x745E (the game reads 0x7D00); the ROM 0 run in world 8 found to be the original's own crash after "Game over" and named in the record; figures without a sprite counted. MD5: sprites da6e3da20c270bfc7ecc63928c728580, no outline c59ffdc3a4559bcecdf9d729b5cb0eff, stray c6912fb51eaf8fa87a0a780cfc2ce6af.
+
+- 2026-12-28: plain build added (MD5 f404220b37464ab15e26741f361b14fa): loader cases, two planted faults caught, world 1 played in an emulator.
 
 ## Lessons
 - [local: the tail lay in bytes the game loads and only reads] failed: "unused while the front end runs" said nothing about the game; one observation of all recordings over 0x5B00-0xBFFF gave the places that are free.

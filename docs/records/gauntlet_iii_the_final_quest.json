@@ -116,6 +116,10 @@
   "note": "auto: every hooked routine on original and build, screen, buffer and Layer 2 against a model of the original's own order and masks; unit cases; planted faults"
  },
  "outputs": {
+  "plain": {
+   "file": "gauntlet_iii_start.nex",
+   "md5": "f404220b37464ab15e26741f361b14fa"
+  },
   "sprites": {
    "file": "gauntlet_iii_start_sprites.nex",
    "md5": "c737d9e34ded1ad24c5efd2b7341ea21"

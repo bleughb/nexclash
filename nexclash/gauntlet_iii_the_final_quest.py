@@ -309,6 +309,7 @@ class Patch:
     uses_printer_buffer = False
     keep_printer_buffer = True
     hook_page_data = b''
+    pieces_at = 0                                               # not-address: from which of the small pieces' bytes on they are written
     tail_addr, max_tail = TAIL, TAIL_ROOM
     altrom = None
 
@@ -388,20 +389,7 @@ class Patch:
         for a, old, new in self.game_sites() + [(S('store_of_pieces'), b'', self.pieces)]:
             main[a - tp.to['6']:a - tp.to['6'] + len(new)] = new
         self.game_block = bytes(main)
-        table = b''
-        for c in tp.names:
-            d, items = self.game_block if c == '6' else tp.blocks[c], []
-            for i in range(0, len(d), 4096):                    # not-address: a piece
-                z = pack(d[i:i + 4096])                         # not-address: as above
-                if used + len(z) > PAGE:
-                    page, used = page + 1, 0
-                pages.setdefault(page, bytearray(PAGE))[used:used + len(z)] = z
-                items.append(bytes((page,)) + used.to_bytes(2, 'little'))
-                used += len(z)
-            table += tp.to[c].to_bytes(2, 'little') + bytes((len(items),)) + b''.join(items)
-        if page > PG_LAST:
-            raise ValueError('the pictures and blocks need page %d' % page)
-        self.last = page
+        table, page = self._blocks(pages, page, used)
         # lists
         lists, first = bytearray(80), len(lib.levels) * 2       # not-address: 40 words
         heroes_at = len(lists)
@@ -437,6 +425,27 @@ class Patch:
             raise ValueError('the table of blocks does not fit')
         put('blocks', table)
         pages[PG_HOOK], pages[PG_LV] = hook, lists.ljust(PAGE, b'\0')
+        self._banks(pages)
+
+    def _blocks(self, pages, page, used):
+        """The tape's blocks, packed into pages from (page, used) on -> (the hooks' table of them, the last page)"""
+        tp, table = self.lib.tp, b''
+        for c in tp.names:
+            d, items = self.game_block if c == '6' else tp.blocks[c], []
+            for i in range(0, len(d), 4096):                    # not-address: a piece
+                z = pack(d[i:i + 4096])                         # not-address: as above
+                if used + len(z) > PAGE:
+                    page, used = page + 1, 0
+                pages.setdefault(page, bytearray(PAGE))[used:used + len(z)] = z
+                items.append(bytes((page,)) + used.to_bytes(2, 'little'))
+                used += len(z)
+            table += tp.to[c].to_bytes(2, 'little') + bytes((len(items),)) + b''.join(items)
+        if page > PG_LAST:
+            raise ValueError('the pictures and blocks need page %d' % page)
+        self.last = page
+        return table, page
+
+    def _banks(self, pages):
         self.pages = {k: bytes(v) for k, v in pages.items()}
         blank = bytes(PAGE)
         self.extra_banks = {b: self.pages.get(2 * b, blank) + self.pages.get(2 * b + 1, blank) for b in {k // 2 for k in self.pages}}
@@ -451,6 +460,76 @@ class Patch:
                 raise ValueError('unexpected code at %04X' % a)
             b[o:o + len(new)] = new
         snap.banks[2] = bytes(b)
+
+
+class Plain(Patch):
+    """The plain build: the original game, its own drawing, screen and pace, with only the delivery of the tape's blocks from
+    memory: the front end's loader, the game's own world loader and the disk prompt skip. The same loader code as the sprite
+    build's; of the small pieces only the game's loader one is written, and there is no start-up of its own."""
+    name = 'Gauntlet III, the original with its tape\'s blocks from memory'
+    loaders = ('world.load.call',)
+
+    def __init__(self, tape_path=None, poke=None, prof=None):
+        self.lib, self.outline, self.cmap, self.stray = library(tape_path or reference_tape()), False, {}, False
+        h = (prof or load_profile())['hooks']
+        self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
+        code = bytearray.fromhex(h['code'])
+        for k, v in (poke or {}).items():
+            code[y[k] - ORG:y[k] - ORG + len(v)] = v
+        self.pieces_at = y['e_load'] - y['x_base']              # the game's loader piece is the last of the small pieces
+        self.pieces, front = bytes.fromhex(h['pieces'])[self.pieces_at:], bytes.fromhex(h['front'])
+        self.stub_extra, self.setup_call = b'', None
+        n = 'front.load.body'
+        self.sites = [(S(n), T.expected('local.' + n)[:len(front)], front)]
+        tp, main = self.lib.tp, bytearray(self.lib.tp.main)
+        for a, _old, new in self.game_sites() + [(S('store_of_pieces') + self.pieces_at, b'', self.pieces)]:
+            main[a - tp.to['6']:a - tp.to['6'] + len(new)] = new
+        self.game_block = bytes(main)
+        pages = {}
+        table, _page = self._blocks(pages, PG_FREE, 0)
+        hook = bytearray(PAGE)
+        hook[:len(code)] = code
+        if len(table) > y['code_end'] - y['blocks']:
+            raise ValueError('the table of blocks does not fit')
+        hook[y['blocks'] - ORG:y['blocks'] - ORG + len(table)] = table
+        pages[PG_HOOK] = hook
+        self._banks(pages)
+
+    def game_sites(self):
+        return [s for s in Patch.game_sites(self) if s[0] in [S(n) for n in self.loaders + ('disk.prompt',)]]
+
+    def own_places(self):
+        """-> the addresses of the game's block that are the loader's"""
+        out = self.game_sites() + [(S('store_of_pieces') + self.pieces_at, b'', self.pieces)]
+        return {a + i for a, _old, new in out for i in range(len(new))}
+
+
+def plain_tests(plain):
+    """The plain build: both loaders bring the tape's bytes, the game's start moves its piece into place, and nowhere but at the
+    loader's places does the game's block differ from the tape's -> faults"""
+    tp, own = plain.lib.tp, plain.own_places()
+    bad = delivery_tests(plain) + start_test(plain)
+    other = [tp.to['6'] + i for i, (a, b) in enumerate(zip(plain.game_block, tp.main)) if a != b and tp.to['6'] + i not in own]
+    if other:
+        bad.append('the plain build changes %d bytes of the game beside the loader, from 0x%04X' % (len(other), other[0]))
+    if len(plain.game_block) != len(tp.main) or set(plain.pages) - {PG_HOOK} - set(range(PG_FREE, PG_LAST + 1)):
+        bad.append('the plain build carries more than the loader and the blocks')
+    return bad
+
+
+def negative_plain(tape_path):
+    """Broken plain builds plain_tests() must catch."""
+    drawing, damaged = Plain(tape_path), Plain(tape_path)
+    n = HOOKS[0][0]
+    q, a = bytearray(drawing.game_block), S(n) - drawing.lib.tp.to['6']
+    q[a:a + 3] = bytes((JP, 0, 0))                              # a drawing hook got in
+    drawing.game_block = bytes(q)
+    at = damaged.syms['blocks'] - ORG + 3                       # not-address: the first block's first piece
+    k, o = damaged.pages[PG_HOOK][at], int.from_bytes(damaged.pages[PG_HOOK][at + 1:at + 3], 'little')         # not-address: its page and place
+    q = bytearray(damaged.pages[k])
+    q[o + 9] ^= 0x10                                            # not-address: a bit
+    damaged.pages[k] = bytes(q)
+    return [('the plain build has a drawing hook', drawing), ('the plain build has a damaged block', damaged)]
 
 
 SIG = 24                                        # not-address: where in the first picture that is never turned the heroes are told apart
@@ -521,7 +600,7 @@ class Machine:
             at = patch.syms['pal'] - ORG
             self.nx.colours = list(patch.pages[PG_HOOK][at:at + 256])
             self.nx.nr[0x12] = PG_L2 // 2                       # not-address: NextReg: Layer 2's bank
-            self.sites = [(a, list(new)) for a, _o, new in patch.game_sites()] + [(S('pieces'), list(patch.pieces))]
+            self.sites = [(a, list(new)) for a, _o, new in patch.game_sites()] + [(S('pieces') + patch.pieces_at, list(patch.pieces))]
 
     def var(self, name, n=1):
         """A variable of the hooks while their page is out."""
@@ -1193,7 +1272,7 @@ def start_test(patch):
         return ['the game\'s start does not come back']
     if m.R[14] != 0x81 or set(m.mem[0x8100:0x8201]) != {0x80}:  # not-address: register I; the table and what it holds
         bad.append('the game\'s start does not set its interrupt table')
-    at = S('pieces')
+    at = S('pieces') + patch.pieces_at
     if bytes(m.mem[at:at + len(patch.pieces)]) != patch.pieces:
         bad.append('the game\'s start does not bring the pieces to their place')
     return bad
@@ -1318,10 +1397,16 @@ def build(z80, tape_path, out, name, say=print):
         files[suffix] = os.path.basename(f)
         first = first or p
         say('%s: %s  %s  boot %s' % (what, os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+    p = Plain(tape_path)
+    f = os.path.join(str(out), name + '.nex')
+    zt.convert(str(z80), f, None, True, quiet=True, patch=p)
+    bad = boot_check(f, z80, p)
+    ok = ok and not bad
+    say('%s: %s  %s  boot %s' % ('Plain     ', os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
     with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
         toggles = dict(figoutline.toggle(files['_nooutline']))
         toggles[STRAY_MENU] = {'logic': False, 'what': STRAY_WHAT, 'default': files['_stray'], 'loading': None, 'colours': {}}
-        json.dump({'default': files[''], 'plain': None, 'toggles': toggles}, f, indent=1)
+        json.dump({'default': files[''], 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
     return ok, first
 
 
@@ -1460,6 +1545,11 @@ def auto(a, z80, name, out, say):
     tapeset.load([str(t) for t in a.tape], TAPE_SETS)
     tp = str(list(a.tape)[0])
     ok, patch = build(z80, tp, out, name, say)
+    bad = plain_tests(Plain(tp))
+    missed = [nm for nm, q in negative_plain(tp) if not plain_tests(q)]
+    ok = ok and not bad and not missed
+    say('Plain     : both loaders and the game\'s start -> %s; negative controls: %d of 2 caught' % (
+        'only the loader differs from the tape' if not bad else 'FAILED %s' % str(bad[:3])[:300], 2 - len(missed)))
     seen = spritecheck.Passes()
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
