@@ -8,6 +8,11 @@
    "stop": "original: N never ran in N frames after the start keys"
   },
   {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look fault, item g"
+  },
+  {
    "n": 1,
    "stage": "A0",
    "stop": "the recording was dropped"
@@ -21,11 +26,6 @@
    "n": 1,
    "stage": "B1",
    "stop": "figure lines: `- See-through effect"
-  },
-  {
-   "n": 1,
-   "stage": "B1",
-   "stop": "look: look fault, item g"
   }
  ]
 }
