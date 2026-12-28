@@ -33,10 +33,10 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - unknown: levels 20 and above 23, the ending, game over (no recording); pictures 12, 18, 36, 57 are never drawn.
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0xBB4F: figure drawer. Evidence: 0xBBA2 LD (HL),A
-- Routine 0xBD6C: figure drawer. Evidence: 0xBDC2 LD (HL),A
-- Routine 0x95E1: figure drawer. Evidence: 0x95F6 LD (HL),A
-- Routine 0xE16B: copy. Evidence: 0xE17D LDI
+- Routine 0xBB4F: figure plotter. Evidence: 0xBBA2 LD (HL),A
+- Routine 0xBD6C: figure plotter. Evidence: 0xBDC2 LD (HL),A
+- Routine 0x95E1: figure plotter. Evidence: 0x95F6 LD (HL),A
+- Routine 0xE16B: screen copier. Evidence: 0xE17D LDI
 - Routine 0xDC4E: other. Evidence: 0xDC62 LD (HL),A
 - Draws: the drawers AND the buffer with a mask table and OR the picture in, then write the colour cells; all replaced by sprites.
 - Design: hardware sprites of ready-made pictures over the scenery; patterns cached by picture, least recently used, never one of the current list or on show, sent by DMA; the list goes out in one run at the copy.
