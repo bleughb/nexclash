@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the game's screen stays its own; a second screen without the figures is shown under ready-made sprites).
 
 ## Next session
-Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been verified. Inputs: roller_coaster.z80, roller_coaster.rzx (a person's play).
+Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been verified since the depth repair. Inputs: roller_coaster.z80, roller_coaster.rzx (a person's play).
 
 ## Snapshot and start (0b)
 - Snapshot code: keep the recording: its 7 differing bytes are run-time state, not a patch (operands of LD B,n the game writes: 0xB300, 0xB406, 0xB6B4, 0xB6D2, 0xB6D6, 0xB721, 0xB73D).
@@ -28,6 +28,9 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - Drawn over figures: 0x891C-0x8950: takes the player's lowest lines off and on again to look at the dots, the sprite stays
 - Pictures: 182 ready-made (body, inside, outline as palette entries of their own; 431 patterns), loaded into the pattern memory as needed.
 - Depth: rides and lines, then the player, the cart in front.
+- Scenery in front: the game keeps two colours a room (0x5B12, 0x5B13) from its painter; those cells are its scenery. An XORed figure there takes the cell's colours and is part of the drawing. Cut: a protected cell with 16 of 64 dots or more (water, waterfall, rock, bricks, planks, girders, bags) hides the figure whole; with fewer (lines, fringes) by its own dots; empty, not at all. Judged on the room when it stands, a bag's cell empty once taken; the waterfall moves by FLASH only, so the cut holds.
+- Census (whole recording, 87,793 passes, 100 rooms, 348 room+kind pairs, 30,316 room+kind+cell places): never hidden 29,205, always 1,018, sometimes 93 (lines cells, bags taken); 79 rooms and 32 kinds have a hidden place. No case of the original hiding a figure by a fault alone was left whole: every protected cell is scenery the game keeps unpainted (judged; the tower of the drop ride hides its own canopy rings too).
+- Cut copies: a sprite over front cells is a copy of its piece with those dots out, keyed by the dots in the cell and which cells (by the place where lines hide), kept in the 128 pattern places; wholly hidden pieces are not put. Where 4 or more sprites are cut in a draw, the figure routine runs at 14 MHz in four calls of seven, else 7 MHz.
 - Default 1: met: every object the figure routine and the cart plotter draw is a sprite from ready-made pictures
 - Default 2: met: rooms, text, bags and panel stay on the ULA (the second screen)
 - Default 3: met: XOR has no order; chosen: cart before player before the rest
@@ -39,7 +42,7 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - Player figure: frame 1163, 24,112-31,127: record picture 0x7D00-0x7D70, seen in the look sheet
 - Figure outline: shape: 1 pixel up, down, left, right, black (the play area's background); option "No figure outlines"
 - Player colour: game ink 6, bright 1: the game paints his cells with 0x5B0D (0x46, at times 0x06); shown bright yellow
-- Figure colours: the record's ink byte (+0; 0x63: the player's 0x5B0D, the ride's 0x5B25, the pig its last). The pig's cyan (picture 0xE16C and its three others) is fixed. The turning posts (0xD900-0xD930) keep bright white: the original shows it over black in the log flume room (recording frame 5001). Where the original protects a cell from the paint (0x5B12, 0x5B13) it shows a figure in the cell's colour (the pig over the sky: white); the sprite keeps its own.
+- Figure colours: the record's ink byte (+0; 0x63: the player's 0x5B0D, the ride's 0x5B25, the pig its last). The pig's cyan (picture 0xE16C and its three others) is fixed. The turning posts (0xD900-0xD930) keep bright white: the original shows it over black in the log flume room (recording frame 5001). Where the original protects a cell from the paint (0x5B12, 0x5B13) and draws in it, the sprite is cut (Scenery in front); over an empty protected cell it keeps its own colour.
 - Roles: body 1, inside 2, outline 3; entries 4-15 of each sixteen are free for painting.
 - Speed: the attribute painter runs at 28 MHz and the figure routine at 7 MHz in two calls of three (no port and no sound in either); that pays the hooks.
 - Blitter evaluation: not used because a hook copies 768 colour bytes and 384 panel bytes a pass, under 3 % of a pass
@@ -49,7 +52,7 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - Pace start: 300-310:ENTER, 400-410:ENTER, 500-510:ENTER
 - Pace keys: O, P
 - Pace pass: 0x84D3
-- Pace: JNext, passes counted over frames 1,200-6,000 in the start room, same start keys, no play keys: 1.003 of the original (each 400 frames 1.000-1.007). Without the speed-ups 0.824. Other rooms not measured.
+- Pace: JNext, passes counted over frames 1,200-3,600 in the start room (two waterfalls), same start keys, no play keys: 1.015 of the original (each 400 frames 1.010-1.021); with 3 of 5 calls at 14 MHz 1.033, with 1 of 2 0.994. Other rooms not measured.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Observations (basis; scope: this recording)
@@ -59,6 +62,8 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - not seen: game over (0x8F1E never runs in the recording).
 
 ## Lessons
+- [kb lesson.protected-colours-mark-scenery-in-front: ask at the design which scenery is drawn after the figures] failed: the old check passed because its model compared sprites with the list's whole pictures, never with what the original shows where scenery is in front.
+- [local: at the JNext pace step; cost 4 runs; a cut copy a new place] failed: a cut copy made anew at each new place gave pace 0.55; keys by cell dots and cells, a sum to find them and three row masks a copy brought it back with a faster figure routine.
 - [local: restored attribute clash by following the game's own paints] worked: a second screen whose colours follow the screen except under figure paint.
 - [local: at the pace step; cost 3 runs; all hooks at 3.5 MHz with a full sprite list per figure call] failed: pace 0.82; showing the sprites once a pass and running the game's plotter faster gave 1.00.
 
@@ -81,3 +86,4 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-28 A1 and B1: design checked, hooks built, plain and sprite builds start in OverSpec and JNext.
 - 2026-12-29 repair: the cart's painter at 0xA79A hooked (engine, checker, planted faults); the colour copy to bank 7 no longer shows a held paint between copy and correction (the look check caught it at one frame).
+- 2026-12-29 repair: scenery in front hides figures (engine, checker's model of it, unit cases, five planted faults); census over the whole recording.

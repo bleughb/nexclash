@@ -450,7 +450,7 @@ def cell_class(mem, scr, cell):
 def front_dots(np, classes, scr):
     """192 x 256, true where scenery is in front of the figures; scr: the room without them"""
     out = np.zeros((192, 256), bool)
-    dots = np.unpackbits(np.frombuffer(bytes(scr[:6144]), np.uint8)[[_byte(y) + c for y in range(192) for c in range(32)]]).reshape(192, 256)
+    dots = np.unpackbits(np.frombuffer(bytes(scr[:hwaddr.SCREEN_SIZE]), np.uint8)[[_byte(y) + c for y in range(192) for c in range(32)]]).reshape(192, 256)
     for cell, kind in classes.items():
         y, x = 8 * (cell >> 5), 8 * (cell & 31)
         out[y:y + 8, x:x + 8] = True if kind == 1 else dots[y:y + 8, x:x + 8] != 0
@@ -649,7 +649,7 @@ class Checker:
         """The second screen's colours from the game's own paints"""
         a, hl, e = R[0], R[6] << 8 | R[7], R[5]
         if pc == FIG and state == 1:                # the room stands: what is in front of its figures, by the original's screen
-            scr = mem[hwaddr.SCREEN:hwaddr.SCREEN + 6144]
+            scr = mem[hwaddr.SCREEN:hwaddr.SCREEN + hwaddr.SCREEN_SIZE]
             found = {cell: cell_class(mem, scr, cell) for cell in range(576)}          # not-address: the play area's cells
             self.front, self.taken = {k: v for k, v in found.items() if v}, []
         elif pc == BAG:
