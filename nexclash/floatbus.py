@@ -13,9 +13,10 @@ Which ports: odd ones with A5 set. An odd port with A5 clear is where a Kempston
 the caller's. The Next (guide r3, the port table) answers on 0x..FF alone, and not while NextReg 8 bit 2 gives that port to the Timex modes.
 Not modelled: the +2A / +3 (another rule, and port 0xFF is not on it), Pentagon (no floating bus), what the ULA's waits add inside the IN.
 A recording's replay never comes here: it holds the values its machine read. The originals' figures are a published emulator's
-(CREDITS.md), which passes a published ULA timing test on both machines. The Next's are measured (tools/hwtests floatbus, a KS3, core
-3.03.03, 50 Hz, 2026-12-28): the same bytes in the same order, all 143,104 T of two frames, but from 14339 T in 48K timing and 14365 in
-128K timing; in +3 timing port 0xFF is 0xFF. Not measured: 60 Hz, other boards. A build's model here has 48K timing, a 128K game's too.
+(CREDITS.md), which passes a published ULA timing test on both machines. The Next's are measured (tools/hwtests floatbus, 50 Hz: a KS3, core
+3.03.03, and an N-Go, core 3.03.00, 2026-12-28 / 29): the same bytes in the same order, all 143,104 T of two frames, but from 14339 T in 48K timing and 14365 in
+128K timing; in +3 timing port 0xFF is 0xFF. At 60 Hz (measured too, not modelled: a build sets 50 Hz)
+the frame has 264 lines and all of it comes 24 lines sooner (128K timing 23). A build's model here has 48K timing, a 128K game's too.
 Its ULA waits (pacerun.run) are measured too, by the same test: the 48K's pattern, but the first at 14336 T (128K timing 14362), 3 T before
 the first byte. A wait loop on the bus depends on how the two lie to each other: neither is ever moved alone."""
 from . import bank128
