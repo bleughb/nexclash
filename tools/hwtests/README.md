@@ -47,6 +47,35 @@ Reading the results: tests 2, 5 and 6 passing = C2 #34's design works (hooks may
 interrupts off; the game's handler is reached through a RETI trampoline or the game's own uniform
 table). Test 4 says whether a game handler that ends EI;RET needs the trampoline at all.
 
+## floatbus - what the floating bus gives, and when
+
+    python tools/hwtests/build.py floatbus -o OUTDIR
+    python tools/hwtests/floatbus_read.py FOLDER        (the folder with FLOATBUS.TXT and FLOATB1-4.BIN)
+
+Question: does a Next answer an IN from port $FF with the byte the ULA is fetching, and at the T-state
+`nexclash/floatbus.py` says? No keys: about a minute, green border = saved, red = photograph the screen. It switches
+the timing (NextReg $03): as started, 48K, 128K, +3 (port $0FFD), and puts it back; the picture may drop for a moment.
+Each .BIN holds the bus at every T of two frames. The screen, per timing and port:
+
+- `T14336 L224 F69888`: the first picture byte's T after the interrupt, T a line, T a frame (128K: 14360, 228, 70908);
+- 8 bytes from there (`00200121FFFFFFFF` = pixel, colour, pixel, colour, 4 idle), the four starts as T below the
+  largest (0-3 once each), `OK` = a repeated capture was equal, `T32A32` = Terra Cresta's and Arkanoid's own waits, how
+  many of 32 ended within a frame (0 = the game would hang);
+- `SPEED`: of 4096 INs, how many were not $FF at 3.5, 7, 14, 28 MHz; `TIMEX` with NextReg 8 bit 2 set; `OFF` with the
+  ULA picture off; `40FF` through that port.
+
+The T formula was checked in SkoolKit: 209,664 samples, all at the T they claim. Control (`FBNEG` = 1): no picture byte.
+Board: not run yet. Emulators, 2026-12-28 (all start the .nex in +3 timing):
+
+| | 48K | 128K | +3 timing |
+|---|---|---|---|
+| the model (floatbus.py) | 14336 | 14360 | not modelled |
+| JNext 1.3.0 | 14340; the last colour byte of every line missing | 14365; the same | port $FF none; $0FFD: the bytes with bit 0 set, idle $7F |
+| OverSpec (real NextZXOS) | 14340; every byte as the model | 14366; every byte as the model | none, $0FFD neither |
+| CSpect | not the ULA's bytes: another value every 8 T, not on the screen | the same | $FF as in 48K, $0FFD none |
+
+So CSpect ends a game's wait by chance and is no evidence for one.
+
 ## z80ntest - every Z80N instruction against nexclash/z80n.py
 
     python tools/hwtests/build.py z80ntest -o OUTDIR
