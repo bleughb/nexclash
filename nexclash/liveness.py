@@ -10,11 +10,12 @@ For a hook's return address each register and flag gets one of three answers:
     UNKNOWN   a path leaves what can be followed: the address, and why. In doubt it is always this.
 
 How: the value in the register at the address is followed, one place at a time, through every branch. EX, EXX and EX AF,AF' move it; PUSH leaves a
-copy on the stack, POP brings that back; any other use is a read (also INC B, or a copy LD C,B). A CALL is entered, its answer kept
+copy on the stack, POP brings that back; any other use is a read (also INC B, or a copy LD C,B; LDI only
+counts BC down: that is followed). A CALL is entered, its answer kept
 for the next caller. A RET at the end of the routine goes on behind every CALL of it: those in followed code, those the recording showed, and
 bytes elsewhere that look like one. Where it stops, UNKNOWN:
-    a jump to an address made at run time (JP (HL), a pushed value and RET, an inline text's return address): the targets the recording
-    showed are followed too, so that a read there is found, but they are never all
+    a jump to an address made at run time (JP (HL), a pushed value and RET, an inline text's return address), unless
+    every way to it begins with the same table of addresses and all targets the recording showed are in that: then all of the table is followed
     an instruction whose opcode, or a jump whose target, is written by the game (seen in the recording, or by a followed LD (nn))
     bytes no recording runs that are not the start state's (unpacked or loaded later); code at 0xC000 of a bank not known
     a routine nobody calls; a stack pointer taken from somewhere unknown
@@ -111,8 +112,11 @@ class Ins:
         elif o == 0xED and not ix:
             e = b[1]
             if e >> 5 == 5 and e & 7 < 2 and e < 0xC0:   # LDI, CPI: BC is counted down, and P tells whether it got to 0
-                rd |= {'B', 'C'}
-                wr |= {'B', 'C'}
+                if e < 0xB0:                             # once: a BC that means nothing stays so, and with it P
+                    self.kind = 'count'
+                else:
+                    rd |= {'B', 'C'}
+                    wr |= {'B', 'C'}
             if e >> 6 == 1 and e & 7 == 5:
                 self.kind = 'ret'
                 rd.add('IFF')
@@ -434,7 +438,7 @@ class Code:
                 return None
             k = next(iter(before))
             i = self.one(k)
-            if i is None or i.kind not in ('plain', 'exaf', 'exx') and not (i.kind == 'push') or i.kind in ('exaf', 'exx'):
+            if i is None or i.kind not in ('plain', 'push'):
                 return None
             if i.wr & set(places):
                 return tuple(dict(zip(*i.gives))[p] for p in places) if i.gives and set(places) <= set(i.gives[0]) and self.fixed(k, i.n) else None
@@ -460,9 +464,9 @@ class Code:
         if self._hand and stk == () and forms[0].kind == 'jp' and k in self.seen.leaves and (not self.went(k) or k in self.seen.early):
             return [('ret', place)]                      # a handler that leaves by a JP it wrote the interrupted address into
         out = [('unk', '%s (%d form%s known)' % (more, len(forms), '' if len(forms) == 1 else 's'))] if more else []
-        for i in forms:
+        for i in forms if not more or not self._value else ():
             out += self._step(k, i, place, stk, sav)
-        if more:
+        if more and not self._value:
             for t in self.went(k):
                 out.append(('go', t, place, stk, sav)) if forms[0].kind in ('jp', 'jr') else None
         return out
@@ -501,7 +505,7 @@ class Code:
                     go(t, st=st)
                 return
             out.append(('unk', '%s (%d target%s seen)' % (what, len(seen), '' if len(seen) == 1 else 's')))
-            for t in seen:
+            for t in seen if not self._value else ():    # for the shape only: what the stack holds behind it is a guess
                 go(t, st=st)
 
         def pull():
@@ -509,6 +513,10 @@ class Code:
             return (stk[-1], stk if stk[-1] == 'F' else stk[:-1]) if stk else (None, stk)
         if kind == 'plain':
             go(nxt)
+        elif kind == 'count':
+            go(nxt)
+            for x in ('Fp', 'B') if place == 'C' else ('Fp',) if place == 'B' else ():
+                go(nxt, x)
         elif kind == 'exx':
             go(nxt, _swapped(place, SWAP_X) if place else place)
         elif kind == 'exaf':
@@ -694,7 +702,7 @@ class Code:
             k, place, stk, sav = fact
             self._value = p.place is not None
             shape = p.place is None
-            if shape and not self._hand:
+            if shape and self._shaping:                  # never by a question: the code it strays into has callers nobody knows
                 self.code.setdefault(k, set()).add((p.entry, stk, sav))
             for o in self.flow(k, place, stk, sav):
                 if o[0] == 'go':
@@ -740,7 +748,7 @@ class Code:
         ran = {q << 16 | a for q in range(10) for a in (np.nonzero(np.frombuffer(s.start, np.uint8, 0x4000, q * 0x4000))[0] + {2: 0x8000, 5: 0x4000, 8: 0, 9: 0}.get(q, 0xC000)).tolist()
                if q not in (2, 5) or not self.is128 or q << 16 | 0xC000 | a & 0x3FFF not in went}
         ran |= went
-        self.before, had, self.tables, self.into = {}, None, {}, {}
+        self.before, had, self.tables, self.into, self._shaping = {}, None, {}, {}, True
         while True:
             self.procs, self.work, self.code, self._value, self._handler, self.closed = {}, [], {}, False, {}, {}
             self.roots, self._hand, self.handlers = {}, False, ({}, {})
@@ -789,7 +797,7 @@ class Code:
             if same and self.stores == old and self.targets == had:
                 break
             had = self.targets
-        self.raw, self.called = None, {}
+        self.raw, self.called, self._shaping = None, {}, False
 
     # --- jump tables --------------------------------------------------------------------------------------------------------------------
     def _tables(self):
@@ -806,7 +814,9 @@ class Code:
                 continue
             if forms[0].kind == 'ret' and not any(f[1][-1:] == ('?',) for f in self.code[k]):
                 continue
-            runs = self._bases(k, inside)
+            near = bytes(self.data[p] for p in (self.at(k - 2), self.at(k - 1))) if cpu(k) & 0x3FFF > 1 else b''
+            self._goal = {cpu(t) for t in self.went(k)}
+            runs = self._bases(k, inside, self._offsets if near == b'\x4E\x09' and forms[0].kind == 'ind' else self._run_at)
             if runs and {cpu(t) for t in self.went(k)} <= runs:
                 got = {self.key(t, k) for t in runs}
                 if None not in got:
@@ -831,7 +841,27 @@ class Code:
             a += 2
         return out
 
-    def _bases(self, k, inside):
+    def _offsets(self, a, k, inside):
+        """The same for ADD HL,BC / LD C,(HL) / ADD HL,BC / JP (HL): each byte is the way from itself to the code. The table lies somewhere in the 256
+        bytes from a on; all of every stretch of possible entries that holds a target seen"""
+        rows = []
+        for x in range(256):
+            q = self.key(a + x & 0xFFFF, k)
+            t = self.key(cpu(q) + self.data[self.at(q)] & 0xFFFF, k) if q is not None and cpu(q) >= 0x5B00 else None
+            good = t is not None and q not in self.code and q not in inside and (t in self.code or t not in inside) and not self.later[self.at(t)]
+            if good and (self.seen.other[self.at(q)] or self.at(q) in self.stores):
+                return []                                # a table that is written
+            rows.append(cpu(t) if good else None)
+        out, group = set(), set()
+        for t in rows + [None]:
+            if t is not None:
+                group.add(t)
+            else:
+                out |= group if group & self._goal else set()
+                group = set()
+        return out
+
+    def _bases(self, k, inside, run_at):
         """All the words of the tables the ways to the jump k begin with, or None"""
         todo, done, out = [k], {k}, set()
         while todo:
@@ -846,7 +876,7 @@ class Code:
                 i = self.one(p)
                 if i is None or i.kind == 'ind' or i.load and len(i.load[1]) == 2:
                     return None                          # a pointer from memory: any table
-                run = self._run_at(i.gives[1][0] | i.gives[1][1] << 8, p, inside) if i.gives and len(i.gives[0]) == 2 else []
+                run = run_at(i.gives[1][0] | i.gives[1][1] << 8, p, inside) if i.gives and len(i.gives[0]) == 2 else []
                 if len(run) > 1:
                     out.update(run)
                 else:
@@ -868,7 +898,7 @@ class Code:
         for c, pl, f, back in (p.callers if p else ()):
             if back is not None and pl is None:          # the callers' shapes, not a question asked before
                 out.add((c, back, f[2], f[3]))
-        if e is None or self.roots.get(e) and not out:
+        if e is None or not out:
             doubt.append((e, {'start': 'the main program returns', 'handler': 'back to where the interrupt came', 'loose': 'no CALL of this routine is found',
                               None: 'no CALL of this routine is found'}[self.roots.get(e)]))
         elif self.roots.get(e) == 'handler':
@@ -891,7 +921,6 @@ class Code:
                     if p is not None:
                         known[p] = True
             known[5 * 0x4000:5 * 0x4000 + 0x1B00] = True
-            known[0x20000:] = True
             for lo, hi in self.skip:                     # the design's own pictures
                 known[lo:hi] = True
             op = np.zeros(256, bool)
@@ -900,9 +929,9 @@ class Code:
             self.raw = collections.defaultdict(list)
             for p in at.tolist():
                 q = p >> 14
-                if not self.is128 and q not in (0, 2, 5) or p & 0x3FFF > 0x3FFD:
+                if not self.is128 and q not in (0, 2, 5, 8) or p & 0x3FFF > 0x3FFD:
                     continue
-                a0 = {2: 0x8000, 5: 0x4000}.get(q, 0xC000) + (p & 0x3FFF)
+                a0 = {2: 0x8000, 5: 0x4000, 8: 0, 9: 0}.get(q, 0xC000) + (p & 0x3FFF)
                 self.raw[self.data[p + 1] | self.data[p + 2] << 8].append((q << 16 | a0, 'JP' if self.data[p] & 7 in (2, 3) else 'CALL'))
         return self.raw.get(a, [])
 
@@ -1223,6 +1252,14 @@ def used(rows):
                     mem[a] = {'*'}
             live -= {hi, lo}
             live |= {x for x, y in zip((lo, hi), was) if y}
+        elif kind == 'count':
+            was = live
+            live = live - i.wr | i.rd - {'IFF'} | ({'B', 'C'} if was & {'Fp', 'B'} else set())
+            for x, y in ((w, None), (r, {'*'})):
+                if x and y:
+                    mem[x[0]] = y
+                elif x:
+                    mem.pop(x[0], None)
         elif kind in ('exx', 'exaf'):
             live = {_swapped(x, SWAP_X if kind == 'exx' else SWAP_A) for x in live}
         elif kind == 'exdehl':
@@ -1300,11 +1337,12 @@ def _instructions(tries=2):
                 to = _swapped(x, moves[i.kind])
             elif i.kind == 'exdehl':
                 to = {'D': 'H', 'E': 'L', 'H': 'D', 'L': 'E'}.get(x, x)
-            wrong = [y for y in index if y != to and value(got, y) != value(base, y)]
+            also = {'B': ('Fp',), 'C': ('B', 'Fp')}.get(x, ()) if i.kind == 'count' else ()
+            wrong = [y for y in index if y != to and y not in also and value(got, y) != value(base, y)]
             wrong += [n for n, r in (('SP', 12), ('PC', 24)) if got[r] != base[r]] + (['memory'] if writes != wrote else [])
             if x in i.wr:
                 wrong += [x + ' as written'] if value(got, x) != value(base, x) else []
-            elif value(got, to) != value(now, x):
+            elif value(got, to) != value(now, x) and not (i.kind == 'count' and x in 'BC'):
                 wrong.append(x + ' passing through')
             if wrong:
                 bad.append('%s, %s altered: %s' % (bytes(op).hex(), x, ', '.join(wrong)))
@@ -1388,7 +1426,13 @@ def selfcheck():
     ask('memory filled later', {0x8000: call + ['LD B,1', 'CALL 33536', 'LD C,1', 'JP 32768'], 0x8300: ['RET']}, {'c': (U, 0x8300), 'b': D}, later=(0x8300,))
     ask('bytes that look like a CALL', {0x8000: ['CALL 33280', 'LD BC,0', 'JP 32768'], 0x8200: call + ['LD D,1', 'RET'], 0xA000: ['CALL 33280', 'LD A,B']},
         {'b': (U, 0xA000), 'd': D}, at=0x8203)
-    ask('LDI and its count', {0x8000: call + ['LDI', 'LD BC,0', 'LD DE,0', 'LD HL,0', 'JP 32768']}, {'c': (LV, 0x8003), 'd': (LV, 0x8003)})
+    ask('LDI and its count', {0x8000: call + ['LDI', 'LD BC,0', 'LD DE,0', 'LD HL,0', 'JP 32768']}, {'c': D, 'b': D, 'd': (LV, 0x8003)})
+    ask('the count of LDI, looked at', {0x8000: call + ['LDI', 'LD BC,0', 'JP PE,32768', 'JP 32768']}, {'c': (LV, 0x8008), 'b': (LV, 0x8008)})
+    ask('LDIR', {0x8000: call + ['LDIR', 'LD BC,0', 'JP 32768']}, {'c': (LV, 0x8003), 'b': (LV, 0x8003)})
+    c = _made({0x8000: ['JP 32768'], 0x5000: ['CALL 41216', 'LD A,B', 'JP 32768'], 0xA100: ['LD D,1', 'RET']})
+    c.ask(c.key(0x5000), 'B')                            # code no path reaches: a question there must not make its routines look known
+    if c.ask(c.key(0xA102), 'C')[0] != 'UNKNOWN':
+        bad.append('liveness: a routine nobody calls, after another question went through it: not UNKNOWN')
     import tempfile
     from .designcheck import _play
     ram = bytearray(49152)                               # DI / LD B,3 / LD HL,9000 / LD (HL),B / DJNZ / PUSH AF / XOR A / POP AF / JR 8001
