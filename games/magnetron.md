@@ -22,6 +22,7 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 - Routine 0xAFA3: screen copier. Evidence: 0xAFCF LDI; replaced at 0xC122; its CALLs at 0xA9F5 and 0xAA23 always copy to line 144, below the view (0xAAA6 LD A,144), and stay.
 - Routine 0xB4D2: screen copier. Evidence: 0xB4FA LD (HL),E; the whole view: figures off first.
 - Routine 0xADC1: attribute writer. Evidence: 0xADCB LDIR; the flash when the player is hit (0xA3EA) and other pages.
+- Figure plotters: none: drawn into the buffer 0xEF20, which 0xAFA3 copies to the screen
 - Decision Layer 2, not sprites: up to 10 figures of up to four pieces cover each other in one depth order.
 - Blitter evaluation: not used: ready coloured pictures go to Layer 2 by CPU (LDIRX); with that a window takes 1.0051 of the original's time over the whole recording (65,790 windows, single ones 0.38 to 2.21, made up by the next; simulator)
 - Default 1: met: every figure in its own colour, on Layer 2, in the game's order; whole recording (simulator, 200,080 frames): 214,322 figures in 65,790 windows, 0 windows with a figure without its picture
