@@ -952,7 +952,7 @@ off:    push af
         ret
 
 ; ---------------------------------------------------------------- the body the player left behind is listed next
-h_shell: ld (SITE_LOCAL_RECORDFLAGS),a
+h_shell: ld (SITE_LOCAL_SHELL_FLAGS),a
         di
         ld a,r
         push af
