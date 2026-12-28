@@ -158,7 +158,8 @@ it, with the jump as the reader.
 
 ## The bulk look (B2)
 
-`runner.py -d FOLDER static` (about a minute at most) runs every notes, record and source test of the stage's `check` alone. A line is
+`runner.py -d FOLDER static` (about a minute at most) runs every notes, record and source test of the stage's `check` alone. `notes [STAGE]`
+(A1, B1, B2) lists every notes problem at once and names the steps it did not run. A `static` line is
 FAIL (only another build cures it), STOP (`check` refuses it: a fix), TO WRITE (lines only the pictures give) or WARN;
 the first three end `static` and `precheck` with exit 1. `md5s [--write]` holds the record's .nex MD5s to the full build
 command (seconds to minutes); precheck does that first at B2. `early [--nex FILES]` starts the finished .nex files from their

@@ -1,0 +1,27 @@
+{
+ "id": "lesson.savebin-after-overlapping-org",
+ "kind": "pitfall",
+ "claim": "In a hook source whose blocks share addresses (state-page code and the loader's setup at overlapping ORGs), a SAVEBIN at the end of the file saves the bytes the last ORG wrote over: put each block's SAVEBIN right after the block.",
+ "evidence": [
+  {
+   "game": "games/avalon.md",
+   "text": "the page code SAVEBIN at the end of the source saved the setup's bytes over 0xD000-0xD06F; moved each SAVEBIN under its block.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "asm2profile",
+  "savebin",
+  "org",
+  "overlap",
+  "setup",
+  "page code"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "stage": [
+  "B1"
+ ]
+}
