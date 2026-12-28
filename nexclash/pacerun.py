@@ -394,6 +394,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     counts, hooks = collections.Counter(), {}
     nr = st['nr'] if st is not None else {}
     mmu = st['mmu'] if st is not None else None
+    late = floatbus.NEXT_WAITS - 14335 if st is not None else 0     # sk.contended_simulator's first wait is the 48K's, at 14335
     ula = sim if hasattr(sim, 'waits') else None                   # sk.contended_simulator: the ULA's waits go on the clock
     if ula is not None:
         ula.mmu = mmu
@@ -453,7 +454,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 n = mem_reads(mem, pc) if mmu is not None and nr.get(7, 0) & 3 == 3 else 0     # before it runs: it may change the pages
                 held0 = st.get('dma_t', 0) if st is not None else 0
                 if ula is not None:
-                    ula.waits, ula.clock = 0, 0 if nr.get(7, 0) & 3 or nr.get(8, 0) & 0x40 else cyc[0] // 8 % FRAME_T
+                    ula.waits, ula.clock = 0, 0 if nr.get(7, 0) & 3 or nr.get(8, 0) & 0x40 else (cyc[0] // 8 - late) % FRAME_T
                 ops[mem[pc]]()
                 sp = nr.get(7, 0) & 3
                 dc = (R[25] - t0) * MULT[sp]

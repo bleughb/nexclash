@@ -12438,6 +12438,44 @@
     }
    ]
   },
+  "aafc44b077d72ce5d124bdfb4b06224f": {
+   "game": "Teenage Mutant Hero Turtles (48K)",
+   "doc": "teenage_mutant_hero_turtles.md",
+   "nex": {
+    "plain": "b1144b22858f0ecf377d7c02ac0defa6",
+    "sprites": "b0a17f4538ed8a501fda5261177691b8",
+    "nooutline": "25114ea3b59aa53649c56fd4162d8cde"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.995 of the original's speed",
+    "pace": 0.995,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "teenage_mutant_hero_turtles",
+     "game": "Teenage Mutant Hero Turtles (48K)",
+     "doc": "teenage_mutant_hero_turtles.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b1144b22858f0ecf377d7c02ac0defa6",
+      "sprites": "b0a17f4538ed8a501fda5261177691b8",
+      "nooutline": "25114ea3b59aa53649c56fd4162d8cde"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.995 of the original's speed",
+      "pace": 0.995,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "4f8a2f026db9aed1c192bc5eff1a9531": {
    "game": "Terra Cresta (128K)",
    "doc": "terra_cresta.md",
