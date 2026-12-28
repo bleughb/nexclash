@@ -58,11 +58,15 @@
  "outputs": {
   "plain": {
    "file": "chuckie_egg_2.nex",
-   "md5": ""
+   "md5": "a0b37d514c74c1f42b2fa73d7fe7b58b"
   },
   "sprites": {
    "file": "chuckie_egg_2_sprites.nex",
-   "md5": ""
+   "md5": "bfeb12a886717b2348b9c8c49a6246a4"
+  },
+  "nooutline": {
+   "file": "chuckie_egg_2_nooutline.nex",
+   "md5": "fd460173386d5d227c1f62674affc8f5"
   }
  },
  "repro": [],
