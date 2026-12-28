@@ -2,7 +2,7 @@
 Techniques: none
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 - Release built: Bugaboo The Flea (1983)(Quicksilva).z80 (MD5 16d5509c51d1a8de0169d51cb56bcacd), PC in the ROM (BASIC still running), IM 1, interrupts on. Plain and sprite .nex: simulated boot OK. The BASIC loader at 0x5D2B-0x5DAA is running code: not free.
@@ -95,3 +95,4 @@ Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-28 design (checked and repaired), engine built: sprites, one-step scroll.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
