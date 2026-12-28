@@ -13,8 +13,11 @@ exit: read before it is written = FAULT (a register saved to memory counts as re
 differing are faults as they are. A hook that hands the game another value on purpose (a buffer's address) is declared in the
 notes, one line a site: `- Register changed on purpose: 0x87A2 HL: <why>` (read with --game). Every few hundred arrivals a site is sampled, spread over the run.
 
-Not covered: interrupts inside a measured hook (none are taken), hooks in the ROM's addresses alone, a routine that does not come
+A build that uses the zxnDMA runs where the simulator has it (the CPU's registers are the same either way).\nNot covered: interrupts inside a measured hook (none are taken), hooks in the ROM's addresses alone, a routine that does not come
 back without an interrupt (counted as `no exit`), sites the run never reaches, and a site where only an instruction's operand differs (not a jump or call). A PASS is a PASS for what the lines list.
+A read is no fault when the build holds the original's value on reaching the reader, or when the value changes nothing there
+(a carry rotated in and masked off); IFF given back different just before the game's own DI or EI is none. A later hook that
+gives a register back, but waits for the video line first, is not followed that far: declare it in the notes.
 Exit 0 PASS, 1 FAULT (with --game NAME of docs/dead_legacy.json: WARN, exit 0), 2 not run."""
 import argparse
 import collections
@@ -27,10 +30,10 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 LEGACY = os.path.join(ROOT, 'docs', 'dead_legacy.json')
-FRAMES = 30000              # of the recording, at most
+FRAMES = 6000               # of the recording: about a minute; --frames for more
 FREE_FRAMES = 3000          # without a recording
 SAMPLES = 200               # arrivals measured at each site
-SECONDS = 600               # the measuring replay stops after this (what was measured is reported)
+SECONDS = 240               # the measuring replay stops after this (what was measured is reported)
 RUN_LIMIT = 150000          # instructions one hooked routine may run
 WATCH_LIMIT = 20000         # instructions a changed register is followed
 GIVE_UP = 8                 # arrivals in a row without an exit: the site is not sampled further
@@ -319,7 +322,7 @@ class Follow:
             site, pend, _, saved, names, proof = w
 
             def used(p):
-                if proof and not proof(names.get(p, p)):
+                if proof and not proof(names.get(p, p), p, pc, sp):
                     return
                 e = self.read[site, names.get(p, p)]
                 e[0] += 1
@@ -366,7 +369,14 @@ def banks_of(mem, is128):
     """A machine's RAM as {bank: bytes-like of 16K} (a view where the memory has banks)."""
     if is128:
         return {b: mem.banks[b] for b in range(8)}
+    mem = flat(mem)
     return {b: bytes(mem[a:a + 0x4000]) for b, a in BASE48.items()}
+
+
+def flat(mem):
+    """64K that can be sliced: a recording of a 48K game on a 128K machine gives a paged memory."""
+    pages = getattr(mem, 'memory', None)
+    return mem if pages is None else [*pages[0], *pages[1], *pages[2], *pages[3]]
 
 
 class Inputs:
@@ -531,14 +541,14 @@ class Original:
             self.mem.out7ffd(mem.o7ffd)
             self.paging.value = mem.o7ffd
         else:
-            self.mem[:] = mem[0:0x10000]
+            self.mem[:] = flat(mem)[0:0x10000]
         self.sim.registers[:] = regs
 
-    def run(self, xpc, xsp):
+    def run(self, xpc, xsp, again=False):
         R, mem, ops = self.sim.registers, self.sim.memory, self.sim.opcodes
         for n in range(RUN_LIMIT):
             pc = R[24]
-            if n and pc == xpc and R[12] == xsp:
+            if (n or again) and pc == xpc and R[12] == xsp:
                 return list(R)
             if mem[pc] == 0x76:
                 R[24] = (pc + 1) & 0xFFFF
@@ -677,9 +687,10 @@ class _Kept:
 
 
 class Measure:
-    def __init__(self, build, is128, sites, counts, samples):
+    def __init__(self, build, is128, sites, counts, samples, ram):
+        self.ram = ram
         self.build, self.is128, self.sites = build, is128, sites
-        self.spare = Original(is128)
+        self.spare, self.other = Original(is128), Original(is128)
         self.step_of = {k: max(1, counts[k] // samples) for k in sites}
         self.seen = collections.Counter()
         self.stat = {k: collections.Counter() for k in sites}
@@ -721,7 +732,13 @@ class Measure:
             return
         regs = list(R)
         ram = banks_of(mem, self.is128)
-        self.build.state(ram, regs, mem.o7ffd if self.is128 else 0)
+        if self.rewritten(key, ram):
+            st['rewritten'] += 1
+            return
+        p7ffd = mem.o7ffd if self.is128 else 0
+        kept = _Kept(mem) if self.is128 else list(flat(mem))
+        arrival = {b: bytes(x) for b, x in ram.items()}, regs, p7ffd, kept, self.sites[key]
+        self.build.state(ram, regs, p7ffd)
         got = self.build.run(pc, self.sites[key])
         if got is None:
             st['no exit'] += 1
@@ -744,20 +761,65 @@ class Measure:
         st['measured'] += 1
         self.exits[key].add(xpc)
         d = differences(o, c)
+        if 'IFF' in d and self.spare.sim.memory[xpc] in (0xF3, 0xFB):     # DI / EI is the next thing the game does
+            d.remove('IFF')
         for r in d:
             self.diff[key][r] += 1
         follow = [r for r in d if r not in FIXED and self.follow.read.get((key, r), (0,))[0] < 3]
         if follow:
-            self.pending.append([key, xpc, xsp, follow, 0, self.prover(o, c)])
+            self.pending.append([key, xpc, xsp, follow, 0, self.prover(o, c, arrival, xpc, xsp)])
 
-    def prover(self, o, c):
+    def build_has_it(self, kept_in, xpc, xsp, p, at, sp):
+        """The build and the original run on from the arrival to the reading instruction: True when the build holds the
+        original's value there (a later hook gave it back)."""
+        ram, regs, p7ffd, mem, fall = kept_in
+        if p not in REG:
+            return False
+        self.build.state(ram, regs, p7ffd)
+        got = self.build.run(regs[24], fall)
+        if got is None or got[1] != xpc:
+            return False
+        R, m, ops = self.build.sim.registers, self.build.sim.memory, self.build.sim.opcodes
+        try:
+            for n in range(RUN_LIMIT):
+                pc = R[24]
+                if pc == at and R[12] == sp:
+                    break
+                if m[pc] == 0x76:
+                    R[24] = (pc + 1) & 0xFFFF
+                    continue
+                ops[m[pc]]()
+            else:
+                return False
+            mine = R[REG[p]]
+            o = self.other
+            o.state(mem, regs)
+            if o.run(xpc, xsp) is None or o.run(at, sp, again=True) is None:
+                return False
+            return o.sim.registers[REG[p]] == mine
+        except Exception:           # noqa: BLE001 - not shown equal: the finding stands
+            return False
+
+    def rewritten(self, key, ram):
+        """The game has written other code where the patch is (an overlay, a self-change): the build's own run would hold the
+        game's bytes there, not the patch, so this arrival says nothing."""
+        b, pc = key
+        ref, base = self.ram.get(b), BASE48.get(b, 0xC000)
+        if ref is None:
+            return False
+        end = self.sites[key] if self.sites[key] > pc else pc + 4
+        return any(ram[b][a - base & 0x3FFF] != ref[a - base & 0x3FFF]
+                   for a in range(pc, end) if (a - base) & 0x3FFF in self.build.changed[b])
+
+    def prover(self, o, c, arrival, xpc, xsp):
         """The proof for this arrival's exit: the original's state there, kept while the registers are followed."""
         mem = self.spare.mem
         if self.is128:
             kept = _Kept(mem)
         else:
-            kept = list(mem)
-        return lambda name: self.proof.affects(kept, o, name, c)
+            kept = list(mem)                     # self.mem is a flat 48K list
+        return lambda name, p, at, sp: (not self.build_has_it(arrival, xpc, xsp, p, at, sp)
+                                        and self.proof.affects(kept, o, name, c))
 
     def result(self):
         faults = []
@@ -777,13 +839,17 @@ def lines(res):
     out = ['deadcheck: %s, %d frame(s) of the %s, %d patched site(s) reached, %d arrival(s) measured%s' % (
         '128K' if res['is128'] else '48K', res['frames'], res['source'], len(res['sites']),
         sum(s['measured'] for s in res['stat'].values()), ' (STOPPED by the time limit)' if res.get('cut') else '')]
+    if res.get('met'):
+        out.append('  %s' % res['met'])
+    if res.get('dma'):
+        out.append('  DMA not modelled: %s' % res['dma'])
     if res.get('desync'):
         out.append('  the replay lost the recording: %s' % res['desync'])
     for k in sorted(res['sites']):
         s, d = res['stat'][k], res['diff'].get(k, {})
         out.append('  site %s: %d arrival(s), %d measured%s%s%s; exits %s; changed %s' % (
             name(k), res['seen'][k], s['measured'],
-            ', %d no exit' % s['no exit'] if s['no exit'] else '', ', %d no match' % s['no match'] if s['no match'] else '',
+            ', %d no exit' % s['no exit'] if s['no exit'] else '', (', %d no match' % s['no match'] if s['no match'] else '') + (', %d where the game has other code (not measured)' % s['rewritten'] if s['rewritten'] else ''),
             ', %d exit not met' % s['exit not met'] if s['exit not met'] else '',
             ' '.join('%04X' % a for a in sorted(res['exits'].get(k, ()))[:4]) or '-', ' '.join(sorted(d)) or 'nothing'))
     if res.get('retargets'):
@@ -795,6 +861,8 @@ def lines(res):
         out.append('  FAULT site %s: %s differs at %d arrival(s)%s' % (name(k), r, n, ', the game reads it at %s' % at if at else ''))
     if not res['sites']:
         out.append('  NOT RUN: no patched site was reached')
+    elif res['verdict'] == 'NOT RUN' and any(s['rewritten'] for s in res['stat'].values()):
+        out.append("  NOT RUN: at the sites reached the game has other code than the snapshot (it loads or moves itself later)")
     out.append('deadcheck: %s' % res['verdict'])
     return out
 
@@ -846,6 +914,30 @@ def free_replay(z80, start, keys, frames, pcs, on_pc):
     return frames, None
 
 
+def boot_build(z80, nex, snap, ram, is128):
+    """-> (simulator, state, the RAM the booted build is compared with, note). A build that hands over at another PC than the
+    snapshot's is booted to its own, and compared with its start snapshot beside it, else (48K) with the original run to it."""
+    from nexclash import pacerun
+    try:
+        return pacerun.converted_sim(nex, snap.pc) + (ram, None)
+    except RuntimeError:
+        from nexclash import hookdiff, nextboot
+        hand = nextboot.tail_of(nex)[0]
+        if hand == snap.pc:
+            raise
+        found = hookdiff.start_snapshots(z80, nex, hand)
+        if found:
+            all_ram = pacerun.snapshot_of(found[0]).ram(-1)
+        elif not is128:
+            original = hookdiff.start_sides(z80, nex)[0]
+            all_ram = [original.peek(a) for a in range(0x4000, 0x10000)]
+        else:
+            raise
+        ram = ({b: bytes(all_ram[b * 0x4000:(b + 1) * 0x4000]) for b in range(8)} if is128 else
+               {b: bytes(all_ram[a - 0x4000:a]) for b, a in ((5, 0x4000), (2, 0x8000), (0, 0xC000))})
+        return pacerun.converted_sim(nex, hand) + (ram, 'the build hands over at 0x%04X, the snapshot is at 0x%04X' % (hand, snap.pc))
+
+
 def run(z80, nex, rzx=None, start='', keys=None, frames=None, samples=SAMPLES, seconds=SECONDS):
     """-> report dict (lines()). Raises pacerun.Refused / RuntimeError when the build cannot be booted."""
     from nexclash import pacerun, rzx as RZ
@@ -856,7 +948,7 @@ def run(z80, nex, rzx=None, start='', keys=None, frames=None, samples=SAMPLES, s
         ram = {b: bytes(all_ram[b * 0x4000:(b + 1) * 0x4000]) for b in range(8)}
     else:
         ram = {b: bytes(all_ram[a - 0x4000:a]) for b, a in ((5, 0x4000), (2, 0x8000), (0, 0xC000))}
-    sim, st = pacerun.converted_sim(nex, snap.pc)
+    sim, st, ram, met = boot_build(z80, nex, snap, ram, is128)
     build = Build(sim, st, ram, is128, pacerun.default_hook_code())
     runs, watch = candidates(build, is128)
     frames = frames or (FRAMES if rzx else FREE_FRAMES)
@@ -880,7 +972,7 @@ def run(z80, nex, rzx=None, start='', keys=None, frames=None, samples=SAMPLES, s
     if len(sites) > MAX_ENTRIES:
         sites = dict(sorted(sites.items(), key=lambda kv: -ran[kv[0]])[:MAX_ENTRIES])
     res = {'retargets': retargets, 'is128': is128, 'frames': n, 'desync': err, 'source': 'recording' if rzx else 'snapshot (%s)' % ('the recording cannot be replayed: %s' % unread if unread else 'no recording')}
-    m = Measure(build, is128, sites, ran, samples)
+    m = Measure(build, is128, sites, ran, samples, ram)
     if sites:
         t0, ticks = time.time(), [0]
 
@@ -893,6 +985,8 @@ def run(z80, nex, rzx=None, start='', keys=None, frames=None, samples=SAMPLES, s
             replay(range(65536) if rzx else None, on_pc)
         except _Cut:
             res['cut'] = True
+    res['met'] = met
+    res['dma'] = getattr((st or {}).get('zxndma'), 'problem', None)      # a simulator with the zxnDMA (nexclash/dma.py) says so
     return _verdict(m, res)
 
 
@@ -921,7 +1015,7 @@ def legacy(name):
 
 # ------------------------------------------------------------------ self-check
 
-def made_up(clobber_ix, carry='', wrapper=False):
+def made_up(clobber_ix, carry='', wrapper=False, later=False):
     """A game whose loop reads IX after its routine at 0x8100, and a build whose hook at 0xF000 does the routine's work, leaves BC
     changed (the loop loads BC before it reads it) and, `clobber_ix`, loses IX."""
     mem = [0] * 65536
@@ -939,6 +1033,11 @@ def made_up(clobber_ix, carry='', wrapper=False):
         rot = [0x1F, 0x1F, 0x1F, 0xE6, 0x1F] if carry == 'masked' else [0x1F]       # RRA x3 : AND 31 / RRA
         put(0x8007, *([0x3E, 0x08] + rot + [0x32, 0x00, 0x91, 0x01, 0x00, 0x00, 0xB7, 0xC3, 0x04, 0x80]))
     build = list(mem)
+    if later:                                      # a second patched site before the read: its hook gives IX back
+        put(0x8007, 0x00, 0x00, 0x00, 0xDD, 0x7E, 0x00, 0x32, 0x00, 0x91, 0x01, 0x00, 0x00, 0xC3, 0x04, 0x80)
+        build = list(mem)
+        build[0x8007:0x800A] = [0xC3, 0x00, 0xF2]
+        build[0xF200:0xF207] = [0xDD, 0x21, 0x00, 0x90, 0xC3, 0x0A, 0x80]        # LD IX,0x9000 : JP 0x800A
     build[0x8100:0x8103] = [0xC3, 0x00, 0xF0]                          # JP 0xF000
     hook = [0x3A, 0x00, 0x92, 0x3C, 0x32, 0x00, 0x92, 0x01, 0x34, 0x12]    # the work, LD BC,0x1234
     if clobber_ix:
@@ -954,7 +1053,7 @@ def made_up(clobber_ix, carry='', wrapper=False):
     return mem, build
 
 
-def made_up_run(clobber_ix, passes=40, **kw):
+def made_up_run(clobber_ix, passes=40, paged=False, **kw):
     from skoolkit.simulator import Simulator
     mem, patched = made_up(clobber_ix, **kw)
     bsim = Simulator(patched, {'PC': 0x8000, 'SP': 0xFF00 - 0x2000})
@@ -963,7 +1062,12 @@ def made_up_run(clobber_ix, passes=40, **kw):
     runs, watch = candidates(build, False)
 
     def replay(pcs, on_pc):
-        sim = Simulator(list(mem), {'PC': 0x8000, 'SP': 0xE000})
+        if paged:
+            from skoolkit.pagingtracer import Memory
+            m = Memory([bytearray(16384) for _ in range(8)], 0)
+            for a in range(0x4000, 0x10000):
+                m[a] = mem[a]
+        sim = Simulator(m if paged else list(mem), {'PC': 0x8000, 'SP': 0xE000})
         R = sim.registers
         for _ in range(passes * 16):
             pc = R[24]
@@ -973,7 +1077,7 @@ def made_up_run(clobber_ix, passes=40, **kw):
     ran = collections.Counter()
     replay(watch, lambda pc, sim: ran.update([(bank_at(sim.memory, pc, False), pc)]))
     sites = entries(runs, ran, ram, {b: build.bank(b) for b in ram})
-    m = Measure(build, False, sites, ran, 10)
+    m = Measure(build, False, sites, ran, 10, ram)
     replay(None, m.on_pc)
     return _verdict(m, {'is128': False, 'frames': 0, 'source': 'made-up game'})
 
@@ -1001,6 +1105,12 @@ def selfcheck():
     r = made_up_run(False, carry='kept')
     if 'Fc' not in {reg for _, reg, _, _ in r['faults']}:
         bad.append('a carry rotated into a value that is kept: %s' % r['verdict'])
+    r = made_up_run(False, paged=True)
+    if r['verdict'] != 'PASS':
+        bad.append('a 48K game replayed on a paged machine: %s %s' % (r['verdict'], r['faults']))
+    r = made_up_run(True, later=True)
+    if r['verdict'] != 'PASS':
+        bad.append('a register a later hook gives back: %s %s' % (r['verdict'], r['faults']))
     if declared('- Register changed on purpose: 0x87A2 HL: the copy takes the composed picture\n') != {(0x87A2, 'H'), (0x87A2, 'L')}:
         bad.append('the notes line that declares a changed register')
     if legacy('no_such_game') or length(0xDD, 0x36) != 4 or length(0xDD, 0x7E) != 3 or length(0xED, 0x4B) != 4:
