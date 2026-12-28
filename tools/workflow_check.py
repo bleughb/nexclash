@@ -82,6 +82,15 @@ class WorkflowChecks(unittest.TestCase):
         self.assertNotIn(T, module.CMP)
         self.assertNotIn(MEMPTR, module.CMP)
 
+    def test_template_judges_each_recording_by_its_own_checks(self):
+        module = load(ROOT/'tools/templates/verify_contract.py')
+        checks, per = [], []
+        for planted in ('fail', 'pass'):                 # the first recording fails; the second must not carry it
+            mine = len(checks)
+            checks.append({'check': 'display', 'status': planted})
+            per.append(module.failed_checks(checks, mine))
+        self.assertEqual(per, [{'display'}, set()])
+
     def test_template_coverage_and_reproducible_reruns(self):
         module = load(ROOT/'tools/templates/verify_contract.py')
         cases = [('level1', i, i) for i in range(12)]
