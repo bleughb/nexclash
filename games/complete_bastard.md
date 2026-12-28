@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: complete_bastard.z80 (the recording's start state), complete_bastard.rzx (a person's, 48438 frames). Hooks: asm/complete_bastard_hooks.asm; engine and verifier: nexclash/complete_bastard.py. Next: the counted check, the look, a test on a board.
+Stage: B2 passed, beta 1.0. Next: a test on a board. 
 
 ## Snapshot and start (0b)
 128K; PC 56 (0x0038); IM 1, DI, I = 0x00; up to 26 bytes below the interrupted SP; border 0. Plain: start.nex: tail at 0x5C7A (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); simulated boot: nextboot.check models 48K start-up only.
@@ -189,3 +189,4 @@ People's graphics blanked over the whole recording change only the two buffers a
 - 2026-12-24 stage A1 (design: people on two Layer 2 pages, made in the game's own drawing order).
 - 2026-12-27 stage B1 (engine, unit cases, 17 broken builds caught; no counted check yet).
 - 2026-12-28 reserve 4 rounds less.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
