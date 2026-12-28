@@ -3,7 +3,7 @@
 Techniques: `patch.pixel-ownership`, `patch.restore-speed`, `patch.pace-limiter`
 
 ## Next session
-Stage: engine built again with ready-made pictures and painting by data (2026-12-28); record and quick check made, the counted check is next. Inputs: avalon.z80 md5 3996f676 (snapshot), avalon.rzx md5 56fb69e9 (256631 frames, person's play; A0 analysed the first 15355, the A1 census all of them), source file md5 0f7b546e. Open points: ## Open.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: avalon.z80 md5 3996f676 (snapshot), avalon.rzx md5 56fb69e9 (256631 frames, person's play; A0 analysed the first 15355, the A1 census all of them), source file md5 0f7b546e. Open points: ## Open.
 
 ## Snapshot and start (0b)
 48K, PC 0x80BB (RAM), IM 1, DI, SP 0xFF50, border 0, RAMTOP 0xFF57; plain .nex boot: tail at 0x5B00, simulated boot OK.
@@ -61,6 +61,8 @@ Moving figures likely (pixels redrawn in 92% of 307 s). GATE: CHECK, 3 CALL site
 - Risk (A1): settled: the whole recording needs at most 8 figures and 32 patterns at once. The AND NOT erase also clears scenery pixels under a figure in the original; the ULA keeps that until the room redraw.
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 - Those words accept the general list of standing answers only; this game's colour choices and the rebuilt engine have not been shown to the owner for approval.
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; h not judged: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Open
 - Page code SAVEBIN after a later ORG saved over 0xD000-0xD06F (lesson savebin-after-overlapping-org): reconsider as a shared lesson when another game meets it.
