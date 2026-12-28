@@ -63,9 +63,12 @@ def is_way_of_the_exploding_fist(snap):
 
 KINDS = ('player', 'opponent')
 BODY, INSIDE, OUTLINE, SHADOW, DOTS = 1, 2, 3, 4, 5
-WHITE, DARK_WHITE, RED = 0xFF, 0xB6, 0xE0       # not-address: colours RRRGGGBB
+DARK_WHITE, RED, GROUND_COLOUR = 0xB6, 0xE0, 0xFC   # not-address: colours RRRGGGBB
 # body, inside, outline, shadow, dots left out of the cloth
-COLOURS_OF = {'player': (0x00, WHITE, DARK_WHITE, 0x00, 0x00), 'opponent': (0x00, WHITE, DARK_WHITE, 0x00, RED)}
+# body, skin and belt, outline, shadow, cloth dots. The outline is the ground he stands on: bright yellow in all three scenes.
+COLOURS_OF = {'player': (0x00, DARK_WHITE, GROUND_COLOUR, 0x00, 0x00), 'opponent': (0x00, DARK_WHITE, GROUND_COLOUR, 0x00, RED)}
+SCENES = 3
+FLOOR = range(17, 24)                                   # not-address: the attribute rows of the ground the fighters stand on
 FREE = (0x03, 0xA0, 0xE0, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xD8, 0xFC)     # not-address: entries 6-15: the computer's colours
 # dots the flood finds open that are body: a belt whose end the drawing leaves open, a foot whose edges are the shadow's
 CLOSED = {1: ((12, 39, 13, 39), (12, 40, 22, 44)), 19: ((12, 38, 18, 40),), 42: ((40, 56, 41, 61), (40, 62, 42, 62))}
@@ -934,6 +937,76 @@ def rom_noise_given(patch):
     return bytes(rom_view(patch, bytes(v ^ 0x55 for v in rom))[a:b]) == bytes(rom[a:b])
 
 
+def palette_left(patch):
+    """Run the build's own start-up set-up -> {sprite palette entry: (first byte, second byte)} as a Next takes it."""
+    from . import sk
+    org, stop, sp = patch.syms['setup'], 0x5B00, TAIL_ADDR + 0x80       # not-address: a return address, a stack
+    m = bytearray(2 * RAM + 2 * RAM)
+    m[org:org + len(patch.stub_extra)] = patch.stub_extra
+    m[sp], m[sp + 1] = stop & 255, stop >> 8
+    sim = sk.rw_simulator()(m)
+    got, at = {}, {'sel': 0, 'i': 0, 'half': None}
+
+    def nextreg(reg, v):
+        if reg == 0x43:                                 # not-address: NextReg numbers
+            at.update(sel=v, half=None)
+        elif reg == 0x40:                               # not-address: NextReg number
+            at.update(i=v, half=None)
+        elif reg in (0x41, 0x44) and at['sel'] >> 4 & 7 == 2:       # not-address: the first sprite palette
+            if reg == 0x41:                             # not-address: one byte, an entry each
+                got[at['i']] = v, 1 if v & 3 else 0
+            elif at['half'] is None:
+                at['half'] = v
+                return
+            else:
+                got[at['i']] = at['half'], v & 1
+            at.update(i=at['i'] + 1 & 255, half=None)
+    from . import z80n
+    z80n.install(sim, nextreg)
+    r, ops = sim.registers, sim.opcodes
+    r[12], r[24] = sp, org
+    for _ in range(4000):                               # not-address: instructions
+        if r[24] == stop:
+            break
+        ops[sim.memory[r[24]]]()
+    return got
+
+
+def ground_colour(mem, scene):
+    """The colour of the ground in a scene, from the game's own set-up of that scene."""
+    from skoolkit import CSimulator
+    m = bytearray(mem)
+    m[S('local.scene.number')] = scene
+    stop, sp = 0x5B00, TAIL_ADDR + 0x80                 # not-address: a return address, a stack
+    m[sp], m[sp + 1] = stop & 255, stop >> 8
+    o = CSimulator(m)
+    o.registers[12] = sp
+    o.run(CLEAR, stop)
+    seen = collections.Counter(o.memory[0x5800 + 32 * row + col] for row in FLOOR for col in range(32))       # not-address: the attribute area
+    (a, n), = seen.most_common(1)
+    if n != 32 * len(FLOOR):
+        return None
+    level = 7 if a & 64 else 5                          # not-address: the ULA's two levels of a colour part
+    red, green, blue = (level if a >> 3 & bit else 0 for bit in (2, 4, 1))
+    return red << 5 | green << 2 | blue >> 1
+
+
+def palette_faults(patch, mem):
+    """The colours the build's set-up leaves in both fighters' palette rows, against those meant; the outline against
+    the ground of each scene. -> [fault names]"""
+    got, out = palette_left(patch), []
+    for k, kind in enumerate(KINDS):
+        row = {e: got.get(16 * (k + 1) + e) for e in (BODY, INSIDE, OUTLINE, SHADOW, DOTS)}
+        for e, colour in zip((BODY, INSIDE, SHADOW, DOTS), (COLOURS_OF[kind][i] for i in (0, 1, 3, 4))):
+            if row[e] != tuple(rgb9(colour)):
+                out.append('a palette entry holds another colour than meant!')
+        for scene in range(1, SCENES + 1):
+            ground = ground_colour(mem, scene)
+            if ground is None or row[OUTLINE] != tuple(rgb9(ground)):
+                out.append('an outline is not the colour of the ground!')
+    return sorted(set(out))
+
+
 def unit_tests(patch, states, enough=None):
     """Every picture of both fighters, both ways round, at every shift, on the ground and high, near both edges, in front and behind; the scene's clearing. -> Counter, failures end in FAIL!; enough: stop after so many failures."""
     c = collections.Counter()
@@ -946,6 +1019,13 @@ def unit_tests(patch, states, enough=None):
     if not rom_noise_given(patch):
         c['the noise routine reads other ROM bytes FAIL!'] += 1
         UNIT_EX['the noise routine reads other ROM bytes!'] = [NOISE]
+        if enough:
+            return c
+
+    c['unit cases'] += 1 + SCENES                       # the palette; the outline against each scene's ground
+    for name in palette_faults(patch, pick['scene'][1]):
+        c[name[:-1] + ' FAIL!'] += 1
+        UNIT_EX[name] = [(palette_left(patch).get(16 + OUTLINE),)]
         if enough:
             return c
 
@@ -1026,7 +1106,10 @@ NEGATIVES = (('the fighters not shown', dict(poke={'neg_s': b'\0\0\0'})),
              ('a picture\'s tiles are another\'s', dict(look=_shift_look)),
              ('cloth dots in the skin', dict(look=_dots_look)),
              ('a cut foot left open', dict(look=_open_look)),
-             ('Sinclair\'s ROM not brought', dict(own_rom=False)))
+             ('Sinclair\'s ROM not brought', dict(own_rom=False)),
+             ('the palette written a byte an entry', dict(poke={('neg_pal', 4): b'\x41'})),
+             ('the first fighter\'s outline white', dict(poke={('colours', 2 * OUTLINE): b'\xFF\x01'})),
+             ('the second fighter\'s outline white', dict(poke={('colours', 2 * (16 + OUTLINE)): b'\xFF\x01'})))
 
 
 def applied(patch, z80):

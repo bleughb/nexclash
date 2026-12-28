@@ -35,9 +35,9 @@ Techniques: none (cards used: see Technique use)
 - Only the draw used, so not kept: the window 0xF730, the plotter's 0x8AE9-0x8B1E, 0xC407-0xC408, 0xC40B-0xC40E, 0xC412-0xC419, the bytes under the stack, the other register set (each other user loads it first: 0x5FCB, 0x9D69, 0x9D7F).
 
 ## Look
-- Player colour: game ink 0, bright 0: black: his cloth and lines are the ink of the ground he stands on, black in all three scenes; skin and belt had the ground's yellow for want of a colour of their own: bright white
-- Figure colours: fixed: fighter 1 black, fighter 2 black with red dots where the original's cloth pattern leaves dots out, so the pattern that tells them apart stays and is a colour; skin and belts bright white, shadows black. Red only in whole black areas (a dot of a 3 x 3 block of fighter 1's ink, not beside skin on two sides): the lines of face, hands and shoes, which the original's pattern breaks up, are black and whole as fighter 1's; all 59 pictures looked at
-- Figure outline: shape: 1 pixel, dark white, above, below, left and right of the body: he is mainly black, jumps in front of dark bushes, and the two often overlap. NXC option `No figure outlines`, off
+- Player colour: game ink 0, bright 0: black: his cloth and lines are the ink of the ground he stands on, black in all three scenes; skin and belt had the ground's yellow for want of a colour of their own: dark white, as player sprites have it (bright white was the other choice)
+- Figure colours: fixed: fighter 1 black, fighter 2 black with red dots where the original's cloth pattern leaves dots out, so the pattern that tells them apart stays and is a colour; skin and belts dark white, shadows black. Red only in whole black areas (a dot of a 3 x 3 block of fighter 1's ink, not beside skin on two sides): the lines of face, hands and shoes, which the original's pattern breaks up, are black and whole as fighter 1's; all 59 pictures looked at
+- Figure outline: shape: 1 pixel, bright yellow (RRRGGGBB 0xFC), above, below, left and right of the body: the colour of the ground the fighters stand on, which is attribute 0x70 in all three scenes (read from each scene's set-up by the unit cases), so one palette entry serves them all. It shows where he jumps in front of dark bushes and where the two overlap. Its own paint entry. NXC option `No figure outlines`, off
 - See-through effect: no: every row is wiped between its first and last dot; solid here inside the drawing, open gaps show the scenery
 - Attribute squares: none: the fighters never coloured a cell, and the cells' colours no longer reach them
 - Paint names: player, opponent, a palette row each: body 1, inside 2, outline 3, shadow 4, cloth dots 5 (fighter 2), entries 6-15 free (10). Pixels: KIND:picture[g]:x,y; the turned picture follows
@@ -60,7 +60,7 @@ Techniques: none (cards used: see Technique use)
 - Default 1: met: both fighters in every pass; a pass without its sprite is counted and fails the verify: 0.
 - Default 2: met: the screen memory holds the game's own bare scenery, dot for dot (its pass with the draws taken out), all other memory the original's.
 - Default 3: met: checked against 0xC427 and the original's own screen at every pass.
-- Default 4: met: one fixed colour set a fighter, made at build time: fighter 1 black with bright white skin, fighter 2 the same with red dots in his cloth; nothing is read from screen cells.
+- Default 4: met: one fixed colour set a fighter, made at build time: fighter 1 black with dark white skin, fighter 2 the same with red dots in his cloth, both outlined in the ground's bright yellow; nothing is read from screen cells.
 - Default 5: met: 0x5F22, before the clear.
 - Design asks: colour differs
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
@@ -71,6 +71,7 @@ Techniques: none (cards used: see Technique use)
 - [local: this game works out its windows before the draw, posed states start there] failed then worked: states posed at the draw itself had windows of other pictures; started where the game works the windows out, with the last places set too, all 241 agree.
 - [local: this engine's kept hook page holds code and state together] failed then worked: the kept hook page carried the good build's code, so eight faults of ten passed; only state and lists are carried now: 12 of 12 caught.
 - [local: this game's noise is the ROM's own bytes] failed then worked: the ROM path check found 27 other bytes under the beeper's noise (0x000A-0x03FF); hooks in RAM and Sinclair's ROM as alternate ROM give the recording's bytes, a unit case with a planted fault guards it.
+- [local: this engine wrote its 9-bit palette a byte an entry] failed then worked: the set-up sent two bytes a colour through NR 0x41, which takes one, so the first fighter was all black and the second had the computer's colours; every unit case compared palette numbers, none colours. NR 0x44 now, and a case runs the set-up and reads back the colours, with planted faults.
 
 ## Friction
 - reuse: [local: nexclash/saboteur.py] ready-made pictures, checker and auto skeleton; the first design's tail restore kept.
@@ -93,3 +94,4 @@ Techniques: none (cards used: see Technique use)
 - 2026-12-22 B1, B2 of the first design (run-time cut); one counted check failed on the look.
 - 2026-12-27 engine rebuilt: ready-made pictures, bare scenery on the screen, time and R from a table; 4,200 frames identical (544 passes), 241 unit cases, 12 of 12 planted faults caught; the whole verify owed.
 - 2026-12-28 ROM path fault cured (Sinclair's ROM brought); 242 unit cases, 13 planted faults.
+- 2026-12-28 palette fault cured (NR 0x44); outline the ground's bright yellow, skin dark white; 246 unit cases, 16 planted faults.

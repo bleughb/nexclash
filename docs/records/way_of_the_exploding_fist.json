@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "way_of_the_exploding_fist_sprites.nex",
-   "md5": "dd177bdaa077add521ff39e609abf645"
+   "md5": "1377084eb331cb4a5139c4518546b198"
   }
  },
  "repro": [],
@@ -98,7 +98,7 @@
  "built_from": {
   "sources": "3244f6348d1a34de",
   "outputs": {
-   "sprites": "dd177bdaa077add521ff39e609abf645"
+   "sprites": "1377084eb331cb4a5139c4518546b198"
   }
  }
 }

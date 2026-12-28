@@ -421,11 +421,11 @@ lists_end:
 setup:  nextreg 0x43,0x20               ; sprite palette 0, one entry after the other
         nextreg 0x40,0x10
         ld hl,colours
-        ld b,32
-.c:     ld a,(hl)
+        ld b,64                         ; 32 entries, two bytes each (9-bit colour)
+neg_pal: ld a,(hl)
         inc hl
-        nextreg 0x41,a
-        djnz .c
+        nextreg 0x44,a
+        djnz neg_pal
         nextreg 0x4B,0                  ; the see-through entry
         nextreg 0x1C,2
         nextreg 0x19,0
@@ -440,7 +440,7 @@ setup:  nextreg 0x43,0x20               ; sprite palette 0, one entry after the 
         jr nz,.h
         nextreg 0x15,0x01               ; sprites over the screen, inside the clip window
         ret
-colours: ds 32
+colours: ds 64
 setup_end:
 
         SAVEBIN "wotef_page.bin",0x2000,lists_end-0x2000

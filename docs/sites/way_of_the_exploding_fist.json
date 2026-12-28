@@ -203,6 +203,12 @@
    "note": "added to a word of local.pictures.table: a picture = parts, steps across (28 = 56 dots), rows (70), then parts of (x, y or 255 = on the ground, bytes, bytes a row, rows of one span each)"
   },
   {
+   "name": "local.scene.number",
+   "kind": "value",
+   "value": "0x5F00",
+   "note": "the scene, 1-3: 0x5F3F picks its set-up by it through the table 0x5F0A"
+  },
+  {
    "name": "local.scenery",
    "kind": "value",
    "value": "0x8000",
