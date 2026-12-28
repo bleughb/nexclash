@@ -245,7 +245,7 @@ def beam(z80, rzx=None, frames=None, keys=None, stop=None, nex=None, at=(), writ
     if not (at or write or read or ports or ints or nextregs):
         write = [SCREEN]
         nextregs = range(0x34, 0x7A) if nex else ()
-    log = Log(at, write, read, ports, ints, nextregs, in_frames, '128K' if is128 and not nex else '48K')
+    log = Log(at, write, read, ports, ints, nextregs, in_frames, 'Next' if nex else '128K' if is128 else '48K')
     if nex:
         sched = [(a, b, sorted(k)) for a, b, k in parse_keys(keys or '')]
         n = _build(log, z80, nex, frames or 500, sched, waits)

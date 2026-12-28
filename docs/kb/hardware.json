@@ -62,7 +62,7 @@
   {"port": "1FFD", "name": "+2A/+3 paging", "what": "OUT: bit 0 special paging, bit 2 ROM high bit, bit 3 disk motor"},
   {"port": "FFFD", "name": "AY register select", "what": "OUT: register number 0-15; IN: read the selected register", "status": "hw"},
   {"port": "BFFD", "name": "AY data", "what": "OUT: value for the selected register", "status": "hw"},
-  {"port": "FF", "name": "floating bus", "what": "IN from an unattached port returns the byte the ULA is fetching (attribute or pixel) or 0xFF in the border: games use it to sync to the beam (Arkanoid, Cobra, Sidewize). The Next's floating bus differs by timing mode: check BRIEFING A1 before relying on it"},
+  {"port": "FF", "name": "floating bus", "what": "IN from an unattached port returns the byte the ULA is fetching (attribute or pixel) or 0xFF in the border: games use it to sync to the beam (Arkanoid, Cobra, Sidewize). The Next gives it on port 0x..FF in 48K and 128K timing, as those machines (KS3, core 3.03.03, 2026-12-28: first byte 14339 / 14365 T after the interrupt; tools/hwtests floatbus), not in +3 timing, the one a .nex starts in"},
   {"port": "243B", "name": "Next register select", "what": "OUT: NextReg number; then port 253B reads / writes it. Hooks use the NEXTREG instruction instead", "status": "hw"},
   {"port": "253B", "name": "Next register data", "what": "IN / OUT the selected NextReg", "status": "hw"},
   {"port": "303B", "name": "Next sprite slot / flags", "what": "OUT: sprite slot for attribute and pattern upload; IN: bit 0 collision, bit 1 over 12 sprites on a line", "status": "hw"},

@@ -69,7 +69,7 @@ Board and emulators, 2026-12-28 (all start the .nex in +3 timing; the board at 5
 
 | | 48K | 128K | +3 timing |
 |---|---|---|---|
-| the model (floatbus.py) | 14336 | 14360 | not modelled |
+| floatbus.py, the original machines (its Next: 14339) | 14336 | 14360 | not modelled |
 | **KS3, core 3.03.03** | **14339; every byte as the model** | **14365; every byte as the model** | port $FF none; $0FFD from 14366: the bytes with bit 0 set, idle $7F |
 | JNext 1.3.0 | 14340; the last colour byte of every line missing | 14365; the same | port $FF none; $0FFD: the bytes with bit 0 set, idle $7F |
 | OverSpec (real NextZXOS) | 14340; every byte as the model | 14366; every byte as the model | none, $0FFD neither |
