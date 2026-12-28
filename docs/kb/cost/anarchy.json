@@ -1,0 +1,11 @@
+{
+ "game": "anarchy",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "site names: site names LOCAL_COLUMN and LOCAL_COLUMN_FULL"
+  }
+ ]
+}
