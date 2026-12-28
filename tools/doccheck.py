@@ -649,9 +649,10 @@ def colour_rule_selfcheck():
     return [] if ok else ['colour_rule_notes self-check failed: %r %r %r' % (f, w, st)]
 
 
-def own_contract(engines=None, records=None, is_new=None, source=None):
+def own_contract(engines=None, records=None, is_new=None, source=None, begun=None):
     """A new engine with figure parts has a verify that calls lookcheck.own() (lookcheck.asks). New: none of its records is marked,
-    verified or on main; an older one is a warning. -> (fail lines, the names of older engines without it)"""
+    verified or on main; an older one, or one under way before the rule (begun: docs/audit_open.json "own"), is a warning.
+    -> (fail lines, the names of older engines without it)"""
     sys.path.insert(0, ROOT)
     from nexclash import lookcheck, records as R
     records = R.all_records() if records is None else records
@@ -660,6 +661,9 @@ def own_contract(engines=None, records=None, is_new=None, source=None):
     def read(mod):
         with open(os.path.join(ROOT, 'nexclash', mod + '.py'), encoding='utf-8', errors='replace') as f:
             return f.read()
+    if begun is None:
+        with open(os.path.join(ROOT, 'docs', 'audit_open.json'), encoding='utf-8') as f:
+            begun = json.load(f).get('own', [])
     fail, old = [], []
     for mod in sorted({m for m, _ in _engines()}) if engines is None else engines:
         src = (source or read)(mod)
@@ -667,7 +671,7 @@ def own_contract(engines=None, records=None, is_new=None, source=None):
             continue
         lines = [lookcheck.asks(r, mod, src, released=bool(is_new) and not is_new('docs/records/%s.json' % r['name']))
                  for r in records if r.get('engine') == mod] or [lookcheck.asks({}, mod, src)]
-        if all(lines):
+        if all(lines) and mod not in begun:
             fail.append(lines[0])
         else:
             old.append(mod)
@@ -677,10 +681,10 @@ def own_contract(engines=None, records=None, is_new=None, source=None):
 def own_contract_selfcheck():
     """-> failures: a new engine without own() fails; one that calls it, a marked one and one on main do not"""
     parts = "RECOLOUR = {'roles': {}}"
-    recs = [dict(name=n, engine=n) for n in ('new', 'main', 'asked')] + [dict(name='marked', engine='marked', mark='beta')]
-    f, old = own_contract(['new', 'main', 'marked', 'asked'], recs, is_new=lambda rel: 'main' not in rel,
+    recs = [dict(name=n, engine=n) for n in ('new', 'main', 'asked', 'begun')] + [dict(name='marked', engine='marked', mark='beta')]
+    f, old = own_contract(['new', 'main', 'marked', 'asked', 'begun'], recs, begun=['begun'], is_new=lambda rel: 'main' not in rel,
                           source=lambda m: parts + ('; lookcheck.own(checks, seen)' if m == 'asked' else ''))
-    ok = len(f) == 1 and 'nexclash/new.py' in f[0] and old == ['main', 'marked']
+    ok = len(f) == 1 and 'nexclash/new.py' in f[0] and old == ['main', 'marked', 'begun']
     return [] if ok else ['own_contract self-check failed: %r %r' % (f, old)]
 
 
