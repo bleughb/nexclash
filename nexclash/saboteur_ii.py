@@ -19,7 +19,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck
 
 GAME = 'saboteur_ii'
 T = sitetable.load(GAME)
@@ -836,6 +836,7 @@ class Checker:
         self.states, self.collect, self.frame = [], collect, 0
         self.stamps, self.fire, self.screen = [], None, None
         self.away, self.busy, self.ints = 0, False, 0
+        self.seen = spritecheck.Passes()
         self.on_screen = _screen_bytes()
 
     def fail(self, k, info=()):
@@ -1025,11 +1026,17 @@ class Checker:
             self.fail('the sprite layer is not the game\'s figures', (name, int((have != want).sum()), 'first', x, y, int(have[y, x]), int(want[y, x])))
         if open_:
             self.fail('a figure for a pass without its sprite', ('cells of a map no picture explains', open_))
-        for kind, r in seen:
+        on, full = ['cells no picture explains'] if open_ else [], []       # the original's figures on show, those with a sprite
+        for i, (kind, r) in enumerate(seen):
             c['kind ' + kind] += 1
             row = ROWS_OF.index(kind)
-            if (want[r] >> 4 == row).any() and not (have[r] >> 4 == row).any():
-                self.fail('a figure for a pass without its sprite', (kind,))
+            if (want[r] >> 4 == row).any():
+                on.append('%d %s' % (i, kind))
+                if (have[r] >> 4 == row).any():
+                    full.append(on[-1])
+                else:
+                    self.fail('a figure for a pass without its sprite', (kind,))
+        self.seen.add(self.frame, on, full)
         if front is not None:                   # glider and motorbike: not a dot the original does not show in that colour
             drawn = (v[MARKS:MARKS + CELLS] != 0) & front                                   # this pass's cells of it
             drawn = drawn.reshape(ROWS, COLS).repeat(8, 0).repeat(8, 1)
@@ -1076,10 +1083,11 @@ class Checker:
 PCS = tuple(NAMES) + (PASS + 3, ROOM + 3)
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None, every=1):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, every=1, seen=None):
     """Replay the original -> (Counter, examples[, states]); failures end in '!'."""
     from . import rzx as RZ
     chk = Checker(patch, collect, every=every)
+    chk.seen = chk.seen if seen is None else seen
 
     def frame_end(sim):
         chk.frame_end(sim)
@@ -1341,9 +1349,9 @@ def auto(a, z80, name, out, say):
     say('Pictures  : %d, both ways round, %d tiles' % (len(patch.art.boxes), len(patch.art.tiles)))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex'}, f, indent=1)
-    quick = getattr(a, 'quick', None)
+    quick, seen = getattr(a, 'quick', None), spritecheck.Passes()
     for i, r in enumerate(list(a.rzx or [])):
-        c, ex, states = verify(patch, r, stop=quick, collect=3)
+        c, ex, states = verify(patch, r, stop=quick, collect=3, seen=seen)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         pace = 1000 * c['T build'] / max(1, c['T original'])
         if not c['passes'] or not PACE[0] <= pace <= PACE[1]:
@@ -1372,6 +1380,9 @@ def auto(a, z80, name, out, say):
             ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis).get('status') != 'fail' and ok
             say('Visible   : cells a figure stands in %d; with the figure in the screen memory %d; original %d' % tuple(vis))
         ok = ok and not fails
+    if a.rzx:
+        say('Sprites   : %s' % spritecheck.report(runchecks.RUN, seen))
+        ok = ok and runchecks.RUN[-1]['status'] != 'fail'
     if not a.rzx:
         say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
