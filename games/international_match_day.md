@@ -3,7 +3,7 @@
 Techniques: `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: international_match_day.z80 sha256 fac7a96a5395, international_match_day.rzx sha256 48eef358a1a9.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: international_match_day.z80 and its recording.
 
 ## Snapshot and start (0b)
 128K; PC 46002 (0xB3B2); IM 2, DI, I = 0xC3; up to 32 bytes below the interrupted SP; border 0. Plain: international_match_day.nex: tail at 0x62E1 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (142 bytes the game reads there, first 0x5B00); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check).
@@ -129,3 +129,4 @@ Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inp
 - 2026-12-28: draw targets by class (from the game's own routine); quick verify of 4,000 frames: identical, 541 unit cases, eight planted faults caught.
 - 2026-12-28: whole-replay faults were the check's (dive half, crowd); rules made exact.
 - 2026-12-28: R kept through interrupts (hlib_r_isr); figures without a sprite counted.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
