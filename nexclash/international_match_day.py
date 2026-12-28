@@ -15,7 +15,7 @@ import collections
 import hashlib
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, simrun, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, simrun, spritecheck, visiblecheck
 
 ENGINE = 'international_match_day'
 T = sitetable.load(ENGINE)
@@ -768,6 +768,13 @@ class Checker:
         self.drawn = set()                      # figures drawn since the last commit
         self.times = collections.deque(maxlen=PACE_PASSES + 1)     # (hooks' T, original's) at every pass
         self.drift = 0                          # the worst T a pass over PACE_PASSES passes
+        self.seen = spritecheck.Passes()
+
+    def figures_seen(self, want, got):
+        """The original's figures with a dot nothing in front covers, and those whose own such dots the shown sprites hold."""
+        own = composite({k: (v[0], dict.fromkeys(v[1], k), v[2]) for k, v in self.model.items()})      # dot -> figure in front
+        lost = {k for d, k in own.items() if got.get(d) != want[d]}
+        self.seen.add(self.frame, own.values(), set(own.values()) - lost)
 
     def fail(self, k, info=()):
         self.c[k + '!'] += 1
@@ -834,6 +841,7 @@ class Checker:
             self.drawn.clear()
         if kind == 'c' and not fl:
             want, got = composite(model), sprite_pixels(ns)
+            self.figures_seen(want, got)
             c['sprite pixels compared'] += len(set(want) | set(got))
             c['most figures'] = max(c['most figures'], len(model))
             c['most sprites'] = max(c['most sprites'], sum(1 for a in ns.attrs if a[3] & 0x80))
@@ -951,13 +959,14 @@ def hook_times(checker):
     return checker.o, checker.b
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None, enough=0):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, enough=0, seen=None):
     """Replay the original (C simulator); at every hook site run original and patched from the same state and compare
     registers (R included) and memory; at each commit compare the shown sprites' pixels and colours with the design's model of
     the figures drawn, whose body is the game's own image, and count figures without a sprite (0). enough: stop after so many
     failures (a broken build). -> (Counter, examples[, states]); failures end in '!'."""
     from . import rzx as RZ
     k = Checker(patch, collect, enough)
+    k.seen = k.seen if seen is None else seen
     c, ns, hits = k.c, k.ns, k.hits
     try:
         fc, err = RZ.trace(rzx_path, PCS | k.cells, k.on_pc, stop=stop, on_frame_end=k.frame_end)
@@ -1286,8 +1295,9 @@ def auto(a, z80, name, out, say):
     outcomes = {}
     quick = getattr(a, 'quick', None)
     negs = list(negative_patches(patch))     # built first: a control whose bytes are not found fails in seconds
+    seen = spritecheck.Passes()
     for r in list(a.rzx or []):
-        cc, ex, states = verify(patch, r, stop=quick, collect=3)
+        cc, ex, states = verify(patch, r, stop=quick, collect=3, seen=seen)
         fails = {k: v for k, v in cc.items() if k.endswith('!')}
         reached = cc['events c'] > 0                           # a quick run may end before the first match (about frame 3169)
         ok = ok and not fails and (reached or bool(quick))
@@ -1324,6 +1334,8 @@ def auto(a, z80, name, out, say):
             outcomes[n] = True if outcomes.get(n) or got else got if outcomes.get(n) is None else outcomes[n]
             say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED' if outcomes[n] is not None else 'never reached'))
     if a.rzx:
+        say('Figures   : %s' % spritecheck.report(runchecks.RUN, seen))
+        ok = ok and runchecks.RUN[-1]['status'] != 'fail'
         runchecks.negatives(runchecks.RUN, outcomes)
     else:
         say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
