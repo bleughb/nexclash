@@ -1,0 +1,11 @@
+{
+ "game": "chuckie_egg_2",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: the evidence says `LD ,A` at N, the snapshot holds `LD ,A"
+  }
+ ]
+}

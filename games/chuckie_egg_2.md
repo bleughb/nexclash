@@ -59,6 +59,7 @@ Stage: built, unit cases and planted faults pass. Owed: the whole verify, pace, 
 - Pace pass: 0x77B9
 - Pace: 1.0000 (simulator, first 4,000 frames, every wait loop); three HALTs a pass, the least spare in a loop with hook work 4,220 T, the hooks add about 1,200 T a frame at 28 MHz
 - Interrupts: the game runs with them off but at its HALTs; the hooks switch them off and give them back (the title's IM 1 routine is in ROM at 0x38, under the page).
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Proof and limits
 - Verify: registers with R at every hook's exit; memory equal but the colour cells left out; sprite layer dot for dot against what the original's draws and erases leave; hit test 0x937D equal with both colours.
