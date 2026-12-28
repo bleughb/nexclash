@@ -64,7 +64,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - Interrupts: the draw runs with interrupts off; elsewhere an interrupt inside a hook runs the ROM's routine from the hooks' page and R gets its fetches (hlib_r_isr).
 
 ## Results
-Checked over the first 20,000 frames of the recording (not the whole recording): every pass of the patched places compared dot for dot and registers with R exactly; 26 of 26 planted faults caught; all 269 pictures at the corners and cut lines. Speed 1.00 of the original over the start room (121 game updates, JNext); the game's own paint, collision read and copy to the screen run at 28 MHz to pay for the hooks. The speed test cannot gather its 1000 frames: the knight dies within seconds with fixed keys.
+Stamp run not yet made. The checker over the first 20,000 frames (and once over all 45,421 without fault): every pass of the patched places compared dot for dot and registers with R exactly; 26 of 26 planted faults caught; all 269 pictures at the corners and cut lines. Speed 1.00 of the original over the start room (121 game updates, JNext); the game's own paint, collision read and copy to the screen run at 28 MHz to pay for the hooks. The speed test cannot gather its 1000 frames: the knight dies within seconds with fixed keys.
 
 ## Hardware checklist
 - Boot the sprite build, SPACE on the title page: the title's creatures look as in the original, play starts.
