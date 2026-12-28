@@ -133,6 +133,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Incredible Shrinking Fireman, The (1986)(Mastertronic) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Incredible%20Shrinking%20Fireman%2C%20The%20%281986%29%28Mastertronic%29/Incredible%20Shrinking%20Fireman%2C%20The%20%281986%29%28Mastertronic%29.nxc) | Bronze | Oct 2026 |
 | Inferno (1993)(Proxima Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Inferno%20%281993%29%28Proxima%20Software%29/Inferno%20%281993%29%28Proxima%20Software%29.nxc) | Bronze | Nov 2026 |
 | International Karate (1985)(System 3) | not yet | Beta | Dec 2026 |
+| International Match Day (128K) | not yet | Beta | Dec 2026 |
 | Into the Eagle's Nest (1987)(Pandora)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Into%20the%20Eagle%27s%20Nest%20%281987%29%28Pandora%29%28128K%29/Into%20the%20Eagle%27s%20Nest%20%281987%29%28Pandora%29%28128K%29%5Ba%5D%5Ba%5D.nxc) | Beta | Nov 2026 |
 | Jack the Nipper (1986)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Jack%20the%20Nipper%20%281986%29%28Gremlin%20Graphics%20Software%29/Jack%20the%20Nipper%20%281986%29%28Gremlin%20Graphics%20Software%29%5Ba%5D.nxc) | Beta | Nov 2026 |
 | Jack the Nipper II - In Coconut Capers (1987)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Jack%20the%20Nipper%20II%20-%20In%20Coconut%20Capers%20%281987%29%28Gremlin%20Graphics%20Software%29/Jack%20the%20Nipper%20II%20-%20In%20Coconut%20Capers%20%281987%29%28Gremlin%20Graphics%20Software%29%5Ba%5D.nxc) | Beta | Nov 2026 |
@@ -219,6 +220,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Rocky Horror Show, The (1985)(CRL Group) | not yet | Beta | Dec 2026 |
 | Rod-Land (1991)(Storm) | not yet | Beta | Dec 2026 |
 | Ruff and Reddy in the Space Adventure (1990)(Hi-Tec)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29.nxc) | Beta | Nov 2026 |
+| Saboteur II (48K) | not yet | Beta | Dec 2026 |
 | Saboteur! (48K) | not yet | Beta | Dec 2026 |
 | Sabre Wulf (1984)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29.nxc) | Beta | Nov 2026 |
 | Sacred Armour of Antiriad, The (1986)(Palace Software) | not yet | Bronze | Dec 2026 |
@@ -254,10 +256,12 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Switchblade (1991)(Gremlin Graphics) | not yet | Beta | Dec 2026 |
 | SWIV (1991)(Storm) | not yet | Beta | Dec 2026 |
 | Target - Renegade (1988)(Imagine)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Target%20-%20Renegade%20%281988%29%28Imagine%29%28128K%29/Target%20-%20Renegade%20%281988%29%28Imagine%29%28128K%29.nxc) | Beta | Oct 2026 |
+| Technician Ted (48K) | not yet | Beta | Dec 2026 |
 | Terra Cresta (1986)(Imagine)(128K) | not yet | Bronze | Dec 2026 |
 | Terramex (1987)(Grandslam Entertainments)(128K) | not yet | Beta | Dec 2026 |
 | Thanatos (128K) | not yet | Beta | Dec 2026 |
 | That Sinking Feeling (2017-08-02)(Sunteam)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
+| The Way of the Exploding Fist (48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1985)(Mikro-Gen)(48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1986)(Mikro-Gen)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | Through the Trap Door (1987)(Piranha) | not yet | Bronze | Dec 2026 |
