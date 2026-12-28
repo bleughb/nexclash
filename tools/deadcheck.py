@@ -13,7 +13,8 @@ exit: read before it is written = FAULT (a register saved to memory counts as re
 differing are faults as they are. A hook that hands the game another value on purpose (a buffer's address) is declared in the
 notes, one line a site: `- Register changed on purpose: 0x87A2 HL: <why>` (read with --game). Every few hundred arrivals a site is sampled, spread over the run.
 
-A build that uses the zxnDMA runs where the simulator has it (the CPU's registers are the same either way).\nNot covered: interrupts inside a measured hook (none are taken), hooks in the ROM's addresses alone, a routine that does not come
+A build that uses the zxnDMA runs where the simulator has it (the CPU's registers are the same either way).
+Not covered: interrupts inside a measured hook (none are taken), hooks in the ROM's addresses alone, a routine that does not come
 back without an interrupt (counted as `no exit`), sites the run never reaches, and a site where only an instruction's operand differs (not a jump or call). A PASS is a PASS for what the lines list.
 A read is no fault when the build holds the original's value on reaching the reader, or when the value changes nothing there
 (a carry rotated in and masked off); IFF given back different just before the game's own DI or EI is none. A later hook that
