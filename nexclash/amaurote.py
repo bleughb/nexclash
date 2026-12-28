@@ -78,6 +78,15 @@ def is_amaurote(snap):
 
 
 # ---- pictures ----------------------------------------------------------------------------------------------------------------------
+def own_pages(m):
+    """A replayed machine -> get(address) with the pictures' bank (0) at 0xC000, whichever bank is paged at that moment: a recording
+    may begin while the game has another one there. Only for a verify() without the build's snapshot: a state in the middle of a game
+    may also hold an interrupt's return address inside a picture or the frame (the game's handler puts those two bytes back)"""
+    v = m.view().copy()
+    v[3 * RAM:] = m.mem[:RAM]
+    return v.tolist().__getitem__
+
+
 def entries(get):
     """The game's two tables, place / 3 -> (address, lines)"""
     a = S('pictures')
@@ -222,6 +231,7 @@ class Patch:
 
     def set_art(self, get):
         """The pages, from the game's own pictures."""
+        self.art = get                          # what the pages are made of: the model reads the same
         self.pics, where = pictures(get)
         if len(self.pics) != NPICS:
             raise ValueError('%d pictures' % len(self.pics))
@@ -891,7 +901,7 @@ class Checker:
         pc = m.reg('pc')
         self.frame = n
         if self.model is None:
-            self.model = Model(m.view().tolist().__getitem__, lambda k, d: self.fail(k, (d,)))
+            self.model = Model(self.patch.art, lambda k, d: self.fail(k, (d,)))
         if pc in NAMES and self.model.on:
             from . import designsim as sim
             regs = list(m.R)
@@ -1018,7 +1028,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, keep=None):
     """-> (Counter, examples, states, the Checker)"""
     from . import designsim as sim
     if patch.pages is None:
-        patch.set_art(sim.openstart(rzx_path).view().tolist().__getitem__)
+        patch.set_art(own_pages(sim.openstart(rzx_path)))
     ck = Checker(patch, collect=collect)
     if keep is not None:
         keep.append(ck)
@@ -1303,28 +1313,33 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (figures and sparks as sprites; buffer and screen hold the bare scenery)' % GAME)
     ok, _p = build(z80, out, name, say)
+    from .z80tonex import Z80Snapshot
+    art = _peek(Z80Snapshot(str(z80)).banks)    # the pictures as the build holds them, not as a recording's own start state has them
+
+    def made(p):
+        p.set_art(art)
+        return p
     say('Colours   : machine and bombs bright white, insects dark red, supplies dark magenta, sparks bright white; 1-pixel black outline')
     kept = None                                 # a busy pass for the unit cases: a stretch without one takes an earlier stretch's
+    mine, dots_all, empty = 0, 0, []            # this stretch's first check in runchecks.RUN; figure dots of all; stretches with none
     for rz in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
-        c, ex, states, ck = verify(Patch(), rz, stop=quick, collect=6)
+        c, ex, states, ck = verify(made(Patch()), rz, stop=quick, collect=6)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
-        states = states or kept or verify(Patch(), rz, stop=STATE_FRAMES, collect=6)[2]
+        states = states or kept or verify(made(Patch()), rz, stop=STATE_FRAMES, collect=6)[2]
         kept = states
         if not states:
             say('Verify    : %s: no busy pass for the unit cases -> FAILED' % os.path.basename(str(rz)))
             ok = False
             continue
+        dots_all += c['figure dots compared']
         if not c['figure dots compared']:
-            fails['no figure compared: nothing verified'] = 1
-        first = next(e for e in states[0][1] if e[0] == 'place')[3].__getitem__              # any kept memory: the pictures never change
-        good = Patch()
-        good.set_art(first)
-        u = unit_tests(good, states)
+            empty.append(os.path.basename(str(rz)))
+        u = unit_tests(made(Patch()), states)
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         caught = {}
         for nm, q in negative_patches():
-            q.set_art(first)
+            made(q)
             caught[nm] = any(k.endswith('FAIL!') for k in unit_tests(q, states, few=True))
         runchecks.negatives(runchecks.RUN, caught)
         missed = [nm for nm, hit in caught.items() if not hit]
@@ -1335,20 +1350,29 @@ def auto(a, z80, name, out, say):
         for line in (spritecheck.report(runchecks.RUN, ck.seen), figoutline.report(runchecks.RUN, ck.lone, max(1, ck.lone.passes // 10), LONE_WHY),
                      lookcheck.own(runchecks.RUN, ck.dots), lookcheck.ways(runchecks.RUN, ck.ways)):
             say('Look      : %s' % line)
-        fails.update({q['check']: 1 for q in runchecks.RUN if q.get('status') == 'fail'})
+        fails.update({q['check']: 1 for q in runchecks.RUN[mine:] if q.get('status') == 'fail'})    # this stretch's own
         vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, c['figure dots compared'], 0, 0, VIS_ZERO)
         if vc.get('status') == 'fail':
             fails['visible colour cells: %s' % vc.get('why')] = 1
         say('Visible   : method %s; cells checked %d; still a figure colour 0; original 0 (%s)' % (VIS_METHOD, c['figure dots compared'], VIS_ZERO))
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d screens, %d figure dots -> %s' % (os.path.basename(str(rz)), c['frames'], c['screens compared'],
-                                                                             c['figure dots compared'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+                                                                             c['figure dots compared'], 'FAILED %s' % fails if fails else 'IDENTICAL' if c['figure dots compared']
+                                                                             else 'IDENTICAL, no figure shown: the figure checks not measured'))
+        mine = len(runchecks.RUN)
         say('            time in the patched places: %.4f of the original' % (ck.times[0] / max(1, ck.times[1])))
         for k in sorted(c):
             if not k.endswith('!'):
                 say('            %s: %d' % (k, c[k]))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
+    if empty:
+        if not dots_all:
+            ok = False
+            say('Verify    : no figure compared in any recording: nothing verified -> FAILED')
+        else:                                   # a stretch with no figure says nothing of them: the others' measurements stand
+            passed = {q['check'] for q in runchecks.RUN if q['status'] == 'pass'}
+            runchecks.RUN[:] = [q for q in runchecks.RUN if not (q['status'] == 'not measured' and q['check'] in passed)]
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
 
