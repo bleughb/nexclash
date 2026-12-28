@@ -1,0 +1,30 @@
+{
+ "id": "lesson.128k-game-on-the-nexts-own-128k-rom",
+ "kind": "pitfall",
+ "claim": "A 128K game left on the Next's own 128K ROM: with FLAGS (0x5C3B) bit 4 set, its interrupt pages bank 7 and counts 0xE600 down, and the machine can reset. Bring the 128K's ROMs in the build (plain_rom 128).",
+ "limit": "Seen in OverSpec (and CSpect), not on JNext or the simulator. A game that never runs ROM code in interrupts is not hit.",
+ "evidence": [
+  {
+   "game": "games/batty.md",
+   "text": "NextZXOS's ROM takes the bit to 0x387F, pages bank 7, counts down 0xE600; reset to BASIC about 100 frames into round 1.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "128K",
+  "ROM",
+  "FLAGS",
+  "0x5C3B",
+  "bank 7",
+  "reset",
+  "IM 1"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A0",
+  "B1"
+ ]
+}
