@@ -51,8 +51,8 @@ Stage: B1, built and checked in the simulator; emulator pictures taken. Owed: th
 - Hide: play area clear 0xDF57, wipe 0xDF0C, level end 0xF8D2; dark and blue rooms show none (the list stays empty)
 - New feature: Aliens magenta, explosions and gun flame red
 - New feature: Aliens and robot lose their colours in dark rooms
-- Pace start: 20-30:S; 100-110:S; 200-210:3; 300-310:0
-- Pace keys: 8, 0
+- Pace start: 20-30:S; 100-110:S; 200-210:3; 300-310:0; 420-620:7; 640-790:8; 800-860:6
+- Pace keys: 6, 0
 - Pace pass: 0xF4DB
 - Pace loop: 0xF4DB
 - Pace: simulator, the whole recording, 540 main-loop passes: original over build 0.9991 (thirds 0.9991, 0.9993, 0.9990). A pass is about 8 frames and waits at HALTs.
