@@ -3,7 +3,7 @@
 Techniques: `patch.pixel-ownership`, `patch.restore-speed`, `patch.pace-limiter`
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: avalon.z80 md5 3996f676 (snapshot), avalon.rzx md5 56fb69e9 (256631 frames, person's play; A0 analysed the first 15355, the A1 census all of them), source file md5 0f7b546e. Open points: ## Open.
+Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 48K, PC 0x80BB (RAM), IM 1, DI, SP 0xFF50, border 0, RAMTOP 0xFF57; plain .nex boot: tail at 0x5B00, simulated boot OK.
@@ -110,3 +110,4 @@ Moving figures likely (pixels redrawn in 92% of 307 s). GATE: CHECK, 3 CALL site
 - 2026-12-21 B1 (bulk): sites table, alt ROM hooks at the two plotters and the play-area clear, state page 25, engine avalon.py, plain + sprite + no-outline builds with boot checks.
 - 2026-12-28 engine rebuilt: ready-made pictures, fixed colours, 4-neighbour outline, one hook less (0xDDA1), the figures' colour cells left in the room's colour.
 - 2026-12-28 painting by data (colour map, recolour, paint_figures, scenery_map), demon dark green and summoned thing dark cyan, record made.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
