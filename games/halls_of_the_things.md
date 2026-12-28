@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: one plotter, one sprite a cell; R kept as patch.preserve-r says)
 
 ## Next session
-Stage: B1 next: engine built (sprites by cell at the one plotter), whole recording and free checks passed 2026-12-28. Start with: the counted check.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 48K; PC 25081 (0x61F9, a key wait); IM 1, DI (the game runs with interrupts off); SP 0xFFF4; border 0. Plain .nex: tail at 0x5B01; simulated boot OK. Keys in the recording: SPACE (frame 84) from the start state, then Z, N, K, M, O, X, P, F, CAPS SHIFT, 1, H in play (read from replayed port reads).
@@ -74,6 +74,9 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 - Pace third: quiet 0.8968: drift: from the first update on the two runs are in different games (the creatures go by random numbers): passes of 25154, 17815, 17400 T against 13426, 17808, 20815; the same kind of pass costs the same in both (9546, 13204, 13461, 23401 T); from equal states 1.035
 - Pace: no frame wait, so the hooks' time is the game's: by instruction list at 3.5 MHz a plain cell -5 T of 748, a new figure +147, a kept one +85, a freed one +124. The busy case is the scroll (768 plain plots).
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-28, pace 0.9969 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 1300, (15, 151): look there); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [none: the recording held and the survey needed no retry] failed: none this stage.

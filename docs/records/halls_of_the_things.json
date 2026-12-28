@@ -167,5 +167,62 @@
   "date": "2026-12-28",
   "accepted": "halls_of_the_things",
   "via": "registered"
+ },
+ "speed": {
+  "build": "1c176b11aa5474ade7baeec787bb2dea",
+  "pace": 0.9969,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "1c176b11aa5474ade7baeec787bb2dea",
+   "date": "2026-12-28",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 1300, (15, 151): look there)",
+    "player-colour": "8 of 8 figures shown have it (dark white, the game's own), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 1300, (15, 151): look there)"
+   },
+   "pace": 0.9969,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "1c176b11aa5474ade7baeec787bb2dea",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+    },
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
