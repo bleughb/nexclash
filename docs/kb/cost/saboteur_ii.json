@@ -1,0 +1,45 @@
+{
+ "game": "saboteur_ii",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-19",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B2",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: role \"play-area renderer"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item e"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "verify: selftest --verify --quick N"
+  }
+ ]
+}

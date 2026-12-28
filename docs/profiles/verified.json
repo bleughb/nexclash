@@ -487,6 +487,42 @@
     }
    ]
   },
+  "051e51044a5c7eb854e560159644d6d2": {
+   "game": "Ant Attack (48K)",
+   "doc": "ant_attack.md",
+   "nex": {
+    "plain": "33f4b48ede314dff0176301f8249e153",
+    "sprites": "67c60c7d1f7811ef643daf820b644d06"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.978 of the original's speed",
+    "pace": 0.978,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "ant_attack",
+     "game": "Ant Attack (48K)",
+     "doc": "ant_attack.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "33f4b48ede314dff0176301f8249e153",
+      "sprites": "67c60c7d1f7811ef643daf820b644d06"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.978 of the original's speed",
+      "pace": 0.978,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "1876f55c485e38990c6091d3c1a4a347": {
    "game": "Antiquity Jones",
    "doc": "antiquity_jones.md",
@@ -2130,11 +2166,11 @@
    "game": "Bruce Lee",
    "doc": "bruce_lee.md",
    "nex": {
-    "plain": "7906d5691b504f78c040a28ef6690437",
-    "sprites": "1b9e3d4474d480877908817e651cc006",
-    "enhanced": "45d870293a6c0b3fb4feb682c27242de",
-    "loading": "a1fedc58046f2e6c2bbf405e75ae7528",
-    "enhanced_loading": "d3fcb6b84ac571b605e770a9a5418567"
+    "plain": "715b739b8199369469d8f0bdac8a05b8",
+    "sprites": "8bcef8198b19547299c8ae648a60743f",
+    "enhanced": "f83e6139b4038145d29641969b8291d1",
+    "loading": "5812dc78a1969e22fcfec4df5677a719",
+    "enhanced_loading": "7021ee1d27bb1c39a7dc815cca5a1cb0"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2152,11 +2188,11 @@
      ],
      "proof": "differential",
      "nex": {
-      "plain": "7906d5691b504f78c040a28ef6690437",
-      "sprites": "1b9e3d4474d480877908817e651cc006",
-      "enhanced": "45d870293a6c0b3fb4feb682c27242de",
-      "loading": "a1fedc58046f2e6c2bbf405e75ae7528",
-      "enhanced_loading": "d3fcb6b84ac571b605e770a9a5418567"
+      "plain": "715b739b8199369469d8f0bdac8a05b8",
+      "sprites": "8bcef8198b19547299c8ae648a60743f",
+      "enhanced": "f83e6139b4038145d29641969b8291d1",
+      "loading": "5812dc78a1969e22fcfec4df5677a719",
+      "enhanced_loading": "7021ee1d27bb1c39a7dc815cca5a1cb0"
      },
      "grade": "human-played",
      "mark": "bronze",
@@ -2998,6 +3034,42 @@
      "mark": "bronze",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "1cf5800b48999fc80711bfaafd8b7763": {
+   "game": "How to be a Complete Bastard (128K)",
+   "doc": "complete_bastard.md",
+   "nex": {
+    "plain": "c824d9c26b7f23e3951ff40091c4bb00",
+    "sprites": "cc364fbcff52835df38cec006a77fd76"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0041,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "complete_bastard",
+     "game": "How to be a Complete Bastard (128K)",
+     "doc": "complete_bastard.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c824d9c26b7f23e3951ff40091c4bb00",
+      "sprites": "cc364fbcff52835df38cec006a77fd76"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0041,
+      "date": "2026-12-28"
      }
     }
    ]
@@ -4290,6 +4362,42 @@
     }
    ]
   },
+  "8cb9a25a3f1d2529060ba692dcd429d9": {
+   "game": "Escape from the Planet of the Robot Monsters (128K)",
+   "doc": "escape_from_the_planet_of_the_robot_monsters.md",
+   "nex": {
+    "plain": "b5b77175f5baa2256d31c5f8545a3777",
+    "sprites": "4cf233fadd7127aafda21d8377d7e06c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0096,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "escape_from_the_planet_of_the_robot_monsters",
+     "game": "Escape from the Planet of the Robot Monsters (128K)",
+     "doc": "escape_from_the_planet_of_the_robot_monsters.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b5b77175f5baa2256d31c5f8545a3777",
+      "sprites": "4cf233fadd7127aafda21d8377d7e06c"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0096,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "be8f38faaafcb0717d7ea21fe5b43ccc": {
    "game": "Eugene - Lord of the Bathroom",
    "doc": "eugene_lord_of_the_bathroom.md",
@@ -4440,6 +4548,42 @@
      "mark": "bronze",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "dffdc3dc01f5b0747f8aa57380cdc7f8": {
+   "game": "Fairlight II (128K)",
+   "doc": "fairlight_ii.md",
+   "nex": {
+    "plain": "1aab6abe8050a86318cd50e4149b11af",
+    "sprites": "5bd4b5b52883471564891db31205a919"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.999 of the original's speed",
+    "pace": 0.999,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "fairlight_ii",
+     "game": "Fairlight II (128K)",
+     "doc": "fairlight_ii.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1aab6abe8050a86318cd50e4149b11af",
+      "sprites": "5bd4b5b52883471564891db31205a919"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.999 of the original's speed",
+      "pace": 0.999,
+      "date": "2026-12-28"
      }
     }
    ]
@@ -6450,6 +6594,42 @@
     }
    ]
   },
+  "bed8e68db5a6796bdfcb9feb5864fdb9": {
+   "game": "International Match Day (128K)",
+   "doc": "international_match_day.md",
+   "nex": {
+    "plain": "a20abec05faeb93841e9d848db2bd222",
+    "sprites": "c89e9fca422f800b77d51430768dfae9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0177,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "international_match_day",
+     "game": "International Match Day (128K)",
+     "doc": "international_match_day.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a20abec05faeb93841e9d848db2bd222",
+      "sprites": "c89e9fca422f800b77d51430768dfae9"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0177,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "0566e3b37d49c6fa6f62e81eb883ad0c": {
    "game": "Into the Eagle's Nest",
    "doc": "into_the_eagles_nest.md",
@@ -7338,6 +7518,42 @@
       "pace": 1.0,
       "worst": 0.9999,
       "date": "2026-12-25"
+     }
+    }
+   ]
+  },
+  "fecae09c0990da3421f26771f50e9623": {
+   "game": "Magnetron",
+   "doc": "magnetron.md",
+   "nex": {
+    "plain": "6abdc4acd03154138dd2589f87f7f3d3",
+    "sprites": "81346798fb957bba4c55049d1e5b87f1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0008,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "magnetron",
+     "game": "Magnetron",
+     "doc": "magnetron.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6abdc4acd03154138dd2589f87f7f3d3",
+      "sprites": "81346798fb957bba4c55049d1e5b87f1"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0008,
+      "date": "2026-12-28"
      }
     }
    ]
@@ -10390,6 +10606,78 @@
     }
    ]
   },
+  "6008d76f92a0b16d682ad1076fdf8050": {
+   "game": "Saboteur! (48K)",
+   "doc": "saboteur.md",
+   "nex": {
+    "plain": "be0b62dda550078acc2964c89dc4838f",
+    "sprites": "046408a85fab6fee416ac3954009067a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0129,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "saboteur",
+     "game": "Saboteur! (48K)",
+     "doc": "saboteur.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "be0b62dda550078acc2964c89dc4838f",
+      "sprites": "046408a85fab6fee416ac3954009067a"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0129,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
+  "3df891060b330a52be8e79970e31206d": {
+   "game": "Saboteur II (48K)",
+   "doc": "saboteur_ii.md",
+   "nex": {
+    "plain": "17328885b014a92c03b1f9d06b99fbb8",
+    "sprites": "18e99bf23b1206b18d4d02b3f6bcc34e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9955 of the original's speed",
+    "pace": 0.9955,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "saboteur_ii",
+     "game": "Saboteur II (48K)",
+     "doc": "saboteur_ii.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "17328885b014a92c03b1f9d06b99fbb8",
+      "sprites": "18e99bf23b1206b18d4d02b3f6bcc34e"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9955 of the original's speed",
+      "pace": 0.9955,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "d8fb649ba5d8fa086cac43d0cd1c497e": {
    "game": "Sabre Wulf",
    "doc": "sabre_wulf.md",
@@ -11738,6 +12026,44 @@
     }
    ]
   },
+  "b46a6d01103a897e2ded009ddca820c0": {
+   "game": "Technician Ted (48K)",
+   "doc": "technician_ted.md",
+   "nex": {
+    "plain": "5a8b34814ed43a835a652a877800e815",
+    "sprites": "6581023a6d46386fd0fb2f16695a41fc",
+    "nooutline": "64ad7085b99904b015cf38e9c37f8252"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0001,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "technician_ted",
+     "game": "Technician Ted (48K)",
+     "doc": "technician_ted.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5a8b34814ed43a835a652a877800e815",
+      "sprites": "6581023a6d46386fd0fb2f16695a41fc",
+      "nooutline": "64ad7085b99904b015cf38e9c37f8252"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0001,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "4f8a2f026db9aed1c192bc5eff1a9531": {
    "game": "Terra Cresta (128K)",
    "doc": "terra_cresta.md",
@@ -11816,6 +12142,44 @@
       "pace": 0.9922,
       "worst": 0.9893,
       "date": "2026-12-25"
+     }
+    }
+   ]
+  },
+  "eb99db9686147fc12483870789cf762f": {
+   "game": "Thanatos (128K)",
+   "doc": "thanatos.md",
+   "nex": {
+    "plain": "153e0390436d71c41d1ac8b96fb68222",
+    "sprites": "4530c5733f701523f6201bf75ec55f64",
+    "nooutline": "19eeffc9136cc6166d91059b6ac3ff3d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0216,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "thanatos",
+     "game": "Thanatos (128K)",
+     "doc": "thanatos.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "153e0390436d71c41d1ac8b96fb68222",
+      "sprites": "4530c5733f701523f6201bf75ec55f64",
+      "nooutline": "19eeffc9136cc6166d91059b6ac3ff3d"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0216,
+      "date": "2026-12-28"
      }
     }
    ]
@@ -13026,6 +13390,42 @@
    ],
    "edition_of": "wanted_monty_mole"
   },
+  "ecaa49470ca407489d7678197a1de4e7": {
+   "game": "Way of the Exploding Fist, The (48K)",
+   "doc": "way_of_the_exploding_fist.md",
+   "nex": {
+    "plain": "2dd60cee349b0aee32228542e9334142",
+    "sprites": "1377084eb331cb4a5139c4518546b198"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9761 of the original's speed",
+    "pace": 0.9761,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "way_of_the_exploding_fist",
+     "game": "Way of the Exploding Fist, The (48K)",
+     "doc": "way_of_the_exploding_fist.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2dd60cee349b0aee32228542e9334142",
+      "sprites": "1377084eb331cb4a5139c4518546b198"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9761 of the original's speed",
+      "pace": 0.9761,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "a933d0af2c9fc8ff18bf087a4db9ad54": {
    "game": "Way of the Tiger",
    "doc": "way_of_the_tiger_1986_kixx.md",
@@ -13062,6 +13462,42 @@
      "deferred": {
       "reason": "first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified",
       "date": "2026-12-19"
+     }
+    }
+   ]
+  },
+  "262260f4ed6c3dc32cb74e2c9502e903": {
+   "game": "Wheelie (Microsphere, 1983, 48K)",
+   "doc": "wheelie.md",
+   "nex": {
+    "plain": "ce7f5c34d897936b0700ab11c456b58e",
+    "sprites": "d14c09813be00e72872d4f71219a3e26"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "wheelie",
+     "game": "Wheelie (Microsphere, 1983, 48K)",
+     "doc": "wheelie.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ce7f5c34d897936b0700ab11c456b58e",
+      "sprites": "d14c09813be00e72872d4f71219a3e26"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "date": "2026-12-28"
      }
     }
    ]
