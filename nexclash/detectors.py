@@ -3991,3 +3991,11 @@ def is_navy_seals(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+def is_teenage_mutant_hero_turtles(snap):
+    from . import sitetable
+    try:
+        return sitetable.load('teenage_mutant_hero_turtles').accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False

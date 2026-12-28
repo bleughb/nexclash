@@ -12,13 +12,19 @@ The byte is taken late in the instruction: 10 T after an IN A,(n) starts, 11 aft
 Which ports: odd ones with A5 set. An odd port with A5 clear is where a Kempston interface answers, 0xFFFD is the sound chip: they stay
 the caller's. The Next (guide r3, the port table) answers on 0x..FF alone, and not while NextReg 8 bit 2 gives that port to the Timex modes.
 Not modelled: the +2A / +3 (another rule, and port 0xFF is not on it), Pentagon (no floating bus), what the ULA's waits add inside the IN.
-A recording's replay never comes here: it holds the values its machine read. The figures are a published emulator's (CREDITS.md), which
-passes a published ULA timing test on both machines; the Next's own timing is not measured: no proof that a build runs on a board."""
+A recording's replay never comes here: it holds the values its machine read. The originals' figures are a published emulator's
+(CREDITS.md), which passes a published ULA timing test on both machines. The Next's are measured (tools/hwtests floatbus, a KS3, core
+3.03.03, 50 Hz, 2026-12-28): the same bytes in the same order, all 143,104 T of two frames, but from 14339 T in 48K timing and 14365 in
+128K timing; in +3 timing port 0xFF is 0xFF. Not measured: 60 Hz, other boards. A build's model here has 48K timing, a 128K game's too.
+Its ULA waits (pacerun.run) are measured too, by the same test: the 48K's pattern, but the first at 14336 T (128K timing 14362), 3 T before
+the first byte. A wait loop on the bus depends on how the two lie to each other: neither is ever moved alone."""
 from . import bank128
 
-FIRST = {'48K': 14336, '128K': 14360}               # T from the interrupt to the first fetched byte
-LINE = {'48K': 224, '128K': 228}
-FRAME = {'48K': 69888, '128K': 70908}
+# T from the interrupt to the first fetched byte
+FIRST = {'48K': 14336, '128K': 14360, 'Next': 14339}
+NEXT_WAITS = 14336                                  # T from the interrupt to a build's first ULA wait
+LINE = {'48K': 224, '128K': 228, 'Next': 224}
+FRAME = {'48K': 69888, '128K': 70908, 'Next': 69888}
 PC = 24
 
 
@@ -81,7 +87,7 @@ def next_read(regs, port, mem, st, t):
     page = pages.get(14 if bank128.next_shadow(st) else 10)
     if page is None:
         return None
-    return value((t + sample(lambda a: mem[a], regs[PC])) % FRAME['48K'], page.__getitem__)
+    return value((t + sample(lambda a: mem[a], regs[PC])) % FRAME['Next'], page.__getitem__, 'Next')
 
 
 def selfcheck():
@@ -102,6 +108,14 @@ def selfcheck():
     got = [p for p in (0xFFFF, 0x28FF, 0x40FF, 0x7FFE, 0x001F, 0xFFFD, 0x00DF) if ours(p)]
     if got != [0xFFFF, 0x28FF, 0x40FF]:
         bad.append('floatbus: ports %s' % ['%04X' % p for p in got])
+    # the Next's rule: its first byte 14339 T on (3 later than a 48K's), none with NextReg 8 bit 2 set or on another port
+    regs = [0] * 26
+    regs[PC] = 0x8000
+    mem, st = {0x8000: 0xDB, 0x8001: 0xFF}, {'nr': {}, 'pages': {10: scr}}
+    got = [next_read(regs, p, mem, dict(st, nr={8: n}), t - 10) for p, n, t in (
+        (0x28FF, 0, 14339), (0x28FF, 0, 14338), (0x28FF, 4, 14339), (0x28FD, 0, 14339))]
+    if got != [scr[0], 0xFF, None, None]:
+        bad.append('floatbus: the Next: %r' % got)
     from skoolkit import CSimulator
     from skoolkit.simulator import Simulator
     # LD A,FF: IN A,(FF): CP 3F: JR NC,-6: JR $. The LD's 7 T count: a pass takes 30 T, so from an even T it would only ever meet pixels

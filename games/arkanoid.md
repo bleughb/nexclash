@@ -118,7 +118,7 @@ tearing unmeasured. Emulator differences: floating bus above.
 
 ## Open
 - Owner: is this small clash worth a sprite build with its hook cost? BRIGHT: keep the game's dimming in shadow cells or not?
-- Next's floating bus on port 0xFF; real speed; a human recording; rounds and endings listed under Inputs.
+- Real speed (the floating bus and this game's wait loop work on a KS3: tools/hwtests floatbus, 2026-12-28); a human recording; rounds and endings listed under Inputs.
 
 ### 1.1 (2026-12-25): the hooks out of the ROM space the game reads
 An alien below the screen gets the attribute address 0x38xx and pixel addresses 0x39E6-0x39FF. Its erase (0x8A47..) ANDs its own pixels:
@@ -131,7 +131,7 @@ check, never seen in play). The hooks are at 0x20A0 now and 0x386E-0x3CFF is $FF
 - [local: guard every displaced byte] apply() checked 3 bytes at sites that displace 4-6 (LD (nn),SP at 0x93E7, the
   5-byte run at 0x9420): DISPLACED now holds each site's full span (Codex, 2026-11-22). Outputs unchanged.
 - [tool nexclash/floatbus.py] demonstrated: a game that polls the floating bus hung `record`, `survey` and every free run (machine.py returned 0xFF on odd ports). The shared machines have the bus now; `record --waits` also counts the ULA's waits (163 passes in 161 frames, as a published emulator; without them the loop runs 2.5 passes a frame).
-- [deferred Open: reconsider when a maintainer reviews the pilot] inferred: 0x848F makes the Next's floating bus load-bearing for this game; unverified, first item of the checklist.
+- [deferred Open: reconsider when a maintainer reviews the pilot] inferred: 0x848F makes the Next's floating bus load-bearing for this game; the wait loop itself ended 32 times of 32 on a KS3 (2026-12-28, tools/hwtests floatbus); the build still to be played.
 - [deferred Open: reconsider when a maintainer reviews the pilot] observed: routine attribution called the main XOR plotters "top": they are inline after SP moves; `scan --writers` and the disassembly found them. `inspect` warned "loader snapshot" for a snapshot running its title.
 - [deferred Open: reconsider when a maintainer reviews the pilot] demonstrated: measure the clash before building. On this game the owner had to ask; the count here reuses the verify's replay, so it took about 20 min once the hooks existed. A cheaper count from the XOR writes alone should fit stage 1 (not tried). Candidate step: "is there clash to remove?" with this number in the design question.
 - [local: only XOR overlays have such a parity check] demonstrated: an overlay needs no model of the ULA: one independent parity check on the game's XOR writes caught the Disrupt case and every pixel negative.
