@@ -528,6 +528,7 @@ def main(argv=None, prog='python -m nexclash.search'):
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--seeds', help='comma-separated seeds: keep each recording that adds code')
     ap.add_argument('--room-threshold', type=float, default=0.25)
+    ap.add_argument('--waits', action='store_true', help="count the ULA's waits (a game timed by the floating bus: Arkanoid)")
     ap.add_argument('--attract', type=int, default=0, help='record N frames with no input instead')
     ap.add_argument('--no-prompts', action='store_true'); ap.add_argument('--no-stuck', action='store_true')
     ap.add_argument('--poke', action='append', default=[],
@@ -545,7 +546,8 @@ def main(argv=None, prog='python -m nexclash.search'):
 
 
 def _main(a, tool=None):
-    from .machine import FAST
+    from . import machine
+    FAST, machine.WAITS = machine.FAST, a.waits
     pokes = parse_pokes(a.poke + (open(a.pokes).read().splitlines() if a.pokes else []))
     keys = [k for s in a.keys.split(',') for k in parse_inputs(s)] if a.keys else None
     script = open(a.script).read() if a.script else None

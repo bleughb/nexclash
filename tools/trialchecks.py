@@ -87,6 +87,9 @@ def placed_blocks(asm_text, blocks, syms):
     out = []
     for name, start in SAVEBIN.findall(asm_text):
         key = block_key(name)
+        if key not in blocks:                   # a profile whose name holds '_' keys the block after all of it (asm2profile)
+            base = os.path.splitext(os.path.basename(name))[0]
+            key = max((k for k in blocks if base.endswith('_' + k)), key=len, default=key)
         if key in blocks:
             out.append((key, evaluate(start, syms), blocks[key]))
     return out

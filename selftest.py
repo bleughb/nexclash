@@ -74,6 +74,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -584,6 +585,45 @@ def _replay_route(rec, d, lines, rz):
     return paths, None, 0
 
 
+def extra_tails(rec, d, out, lines, used=None):
+    """The recordings a stamp does not replay (verify.human_rzx, --human alone does): each build's start-up tail against the whole of them, a
+    matter of seconds. A plain build has no verifier: its tail is what can be wrong in it (Magicland Dizzy's lay on code the player's
+    recording runs at frame 509, and every check agreed). -> failures"""
+    import glob
+    from nexclash import nextboot
+    bad = 0
+    for r in rec['verify'].get('human_rzx', []):
+        path = os.path.join(d, r)
+        if not os.path.isfile(path):
+            lines.append('NOTE %s: %s not held: no build\'s start-up tail was looked at in it' % (rec['name'], r))
+            continue
+        for nex in sorted(glob.glob(os.path.join(out, '*.nex'))):
+            try:
+                why = (used or nextboot.tail_used)(nex, path)
+            except (ValueError, RuntimeError, KeyError) as e:
+                lines.append('NOTE %s: %s not looked at in %s: %s' % (rec['name'], os.path.basename(nex), r, str(e)[:120]))
+                continue
+            if why:
+                bad += 1
+                lines.append('FAIL %s %s in %s: %s' % (rec['name'], os.path.basename(nex), r, why))
+    return bad
+
+
+def extra_tails_check():
+    """extra_tails() on made-up files: a tail the extra recording uses fails, a free one and one not held do not. -> failures"""
+    import tempfile
+    bad = []
+    with tempfile.TemporaryDirectory() as t:
+        for n in ('a.nex', 'b.rzx'):
+            open(os.path.join(t, n), 'wb').close()
+        for held, why, want, word in (('b.rzx', 'the tail is used', 1, 'FAIL'), ('b.rzx', None, 0, ''), ('c.rzx', 'the tail is used', 0, 'not held')):
+            lines = []
+            got = extra_tails({'name': 'g', 'verify': {'human_rzx': [held]}}, t, t, lines, lambda nex, rzx, why=why: why)
+            if got != want or word not in ' '.join(lines):
+                bad.append('extra recordings, the tail: %s %s' % (got, lines))
+    return bad
+
+
 def reverify(rec, d, lines, human=False, replay=None):
     """The record's verify recipe: full analysis + differential verification (+ repro builds verified
     from the same recording). Also checks the build decisions it derives equal the stored ones. replay: these
@@ -626,6 +666,8 @@ def reverify(rec, d, lines, human=False, replay=None):
     bad += _verify_report(_report(out, name), rec['name'], lines, rec)
     bad += _checks_status(out, name, rec['name'], lines, bool(rz), rec)
     bad += _visible_gate(rec, out, name, lines)
+    if not human:
+        bad += extra_tails(rec, d, out, lines)
     if expect is not None and not QUICK:        # the finish proof's run: as strong as when it was made
         from nexclash import finproof, runchecks
         fpb = finproof.compare(expect, runchecks.read(out, name), _report(out, name))
@@ -828,6 +870,7 @@ def _run_one(rec, action, src, work, human, lines):
 
 def smoke_rzx_census(ez, er, ok):
     import rzx_census                           # probe (tools/probes/README.md): C-simulator PC census
+    ok('probe rzx_census: callers and frame buckets on a made-up recording', not rzx_census.selfcheck(), rzx_census.selfcheck())
     r = rzx_census.census(er, [40092, 43909], stop=300, sample_frames=[0, 1, 2],
                           memory=[(40092, 4)])
     ok('probe rzx_census (300 frames): ISR 40092 x299 from frame 0, 43909 x141017 (= scan --writers)',
@@ -970,6 +1013,20 @@ def verification_selfcheck():
                 prf_ok = nxcout.qualified(prf) == (want != 'complete' and inj is not None or frozen and want != 'complete')
                 if got != want or not prf_ok:
                     bad.append('%s: %s (want %s), PRF1 %s' % (label, got, want, prf.get(nxcout.QUALIFY, 'complete')))
+        out = os.path.join(d, 'shared_folder')              # another game's build left in the -o folder is not judged
+        os.makedirs(out)
+        for f in ('mine_sprites.nex', 'left_behind.nex'):
+            open(os.path.join(out, f), 'wb').write(b'')
+        os.utime(os.path.join(out, 'left_behind.nex'), (1, 1))
+        cli._CHECKS.clear()
+        cli._AUTO.clear()
+        cli._AUTO.update(rzx=['synthetic.rzx'], quick=None, z80=None, started=os.path.getmtime(os.path.join(out, 'mine_sprites.nex')) - 2)
+        with mock.patch.object(nextboot, 'rom_paths', side_effect=OSError('stop here')) as seen, \
+                mock.patch.object(cli, 'print', create=True), mock.patch('builtins.print'):
+            cli._finish(out, 'mine', list(rep0))
+        judged = [os.path.basename(x) for x in seen.call_args[0][0]] if seen.call_args else None
+        if judged != ['mine_sprites.nex']:
+            bad.append('the ROM path check judges another game\'s build in the folder: %s' % judged)
     return bad
 
 
@@ -995,8 +1052,8 @@ def visible_gate_check():
     """The visible-colour-cells gate at the stamp boundary (no game data): missing report, zero cells, figure cells,
     an original with none and no reason -> no verified stamp; a valid report -> stamp; below the cut-off, unaffected.
     -> failures"""
-    from nexclash import runchecks, visiblecheck
-    bad = visiblecheck.selfcheck()
+    from nexclash import lookcheck, runchecks, setupcheck, spritecheck, visiblecheck, zx0pack
+    bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + setupcheck.selfcheck() + lookcheck.selfcheck() + zx0pack.selfcheck() + extra_tails_check()
     with tempfile.TemporaryDirectory() as d:
         for label, args, want in (('missing', None, True), ('zero cells', ('m', 0, 0, 4), True),
                                   ('figure cells', ('m', 768, 2, 4), True), ('original 0, no reason', ('m', 768, 0, 0), True),
@@ -1483,6 +1540,15 @@ def snapshot_types_check():
                 bad.append('%s .szx read differently from its .z80: %s' % (machine, diff))
             if loopcheck._ram_of_snapshot(s) != loopcheck._ram_of_snapshot(z):
                 bad.append('%s: loopcheck._ram_of_snapshot reads the .szx differently' % machine)
+            try:                                          # the plain conversion: the same .nex from either
+                made = []
+                for p in (z, s):
+                    zt.convert(p, p + '.nex', quiet=True)
+                    made.append(open(p + '.nex', 'rb').read())
+                if made[0] != made[1] or nextboot.check(s + '.nex', s) != nextboot.check(z + '.nex', z):
+                    bad.append('%s: the plain conversion of the .szx differs from the .z80\'s' % machine)
+            except ValueError as e:
+                bad.append('%s: the plain conversion of a .szx failed: %s' % (machine, e))
             if nextboot.boot_restores(os.path.join(d, 'unused.nex'), a.pc, s) != set():    # tail jumps straight to the game
                 bad.append('%s: boot_restores did not read the .szx' % machine)
             try:
@@ -1610,6 +1676,18 @@ def mkrecord_check(mkrecord):
             if rt.get('rom_paths_known') != [{'lo': 1}] or rt.get('zz_unknown') != {'kept': 1} or rt.get('order') != 7 \
                     or [t['id'] for t in rt['techniques']] != ['t.x', 't.pace'] or rt['outputs']['plain']['md5'] != 'a' * 32:
                 bad.append('mkrecord: a rerun dropped a field or entry the record held and the SPEC does not set: %s' % sorted(rt))
+            held['inputs'] = dict(held['inputs'], tapes=[{'set': 'old', 'files': []}])       # a tape the SPEC does not name stays
+            json.dump(held, open(rp, 'w'), indent=1)
+            with contextlib.redirect_stdout(io.StringIO()):
+                mkrecord.main([os.path.join(d, 'spec.json'), os.path.join(d, 'ref')], run=fake(ok))
+            kept = json.load(open(rp))['inputs'].get('tapes')
+            tape = os.path.join(d, 'side.tap')
+            open(tape, 'wb').write(b'tape')
+            made = mkrecord.stage_tapes(dict(spec, tapes=[{'set': 'new', 'files': [[tape, 'g.tap']]}]), os.path.join(d, 'ref'))
+            if kept != [{'set': 'old', 'files': []}] or made != [{'set': 'new', 'files': [
+                    {'name': 'g.tap', 'md5': hashlib.md5(b'tape').hexdigest(), 'path': 'g/g.tap'}]}]:
+                bad.append('mkrecord: tapes: %s kept, %s made' % (kept, made))
+            json.dump(held, open(rp, 'w'), indent=1)
             first = open(rp, 'rb').read()
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
@@ -1733,6 +1811,30 @@ def shared_name_rules(sources=None, own=None):
     """hooklib.shared_names() as `--rules` lines: it takes seconds, so not only inside the tool checks of an upload."""
     from nexclash import hooklib
     return ['nexclash/' + x for x in hooklib.shared_names(sources, own)]
+
+
+def lint_check(folder=None, module='ruff'):
+    """The lint command of .github/workflows/checks.yml, as it stands there, on this checkout -> (failures, the line to print). It first has
+    to find an undefined name planted in a file of its own. ruff not installed: skipped, and said."""
+    import importlib.util
+    import shlex
+    folder = folder or HERE
+    with open(os.path.join(HERE, '.github', 'workflows', 'checks.yml'), encoding='utf-8') as f:
+        m = re.search(r'run: >\n((?: +(?:ruff check|--).*\n)+)', f.read())
+    if not m:
+        return ['lint: checks.yml has no "ruff check" command to run'], ''
+    if importlib.util.find_spec(module) is None:
+        return [], 'lint: SKIPPED, ruff is not installed (the online checks run it: an undefined name fails there)'
+
+    def run(at):
+        r = subprocess.run([sys.executable, '-m', module] + shlex.split(m.group(1))[1:] + ['--output-format', 'concise', '--no-cache'], cwd=at, capture_output=True, text=True)
+        return [] if r.returncode == 0 else [x for x in (r.stdout + r.stderr).splitlines() if re.search(r':\d+:\d+:|rror', x)] or ['ruff ended with %d' % r.returncode]
+    with tempfile.TemporaryDirectory() as t:
+        with open(os.path.join(t, 'planted.py'), 'w', encoding='utf-8') as f:
+            f.write('def f():\n    return nowhere\n')
+        if not any('F821' in x for x in run(t)):
+            return ['lint: an undefined name planted in a file was not found'], ''
+    return ['lint: ' + x for x in run(folder)], 'lint: OK'
 
 
 def dependency_rule_check():
@@ -2093,7 +2195,11 @@ def tools_check(src, ci=False):
     print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '
           'passes, the one that leaves it and the one that hides it all fail, a run with no window is NOT REACHED%s' % (
               'OK' if not wcb else 'FAIL', '' if not wcb else ' (%s)' % wcb[:3]))
-    bad = list(bad) + wcb
+    from nexclash import beamcheck as _bc
+    bcb = _bc.selfcheck()
+    print('%-4s tools: beamcheck on a made-up figure of two parts: set together it passes; its second part set after or in the beam, or '
+          'left on a new room, fails; an original as slow is no fault%s' % ('OK' if not bcb else 'FAIL', '' if not bcb else ' (%s)' % bcb[:2]))
+    bad = list(bad) + wcb + bcb
     from nexclash import figkit as _fk
     fkb = side.call(_fk.selfcheck)
     print('%-4s tools: figkit contract tests T1-T9 on a made-up game: a model figure kit passes each (hide, depth, solid, '
@@ -2219,6 +2325,12 @@ def tools_check(src, ci=False):
           'refuses 128K; an engine\'s own machine class is taken%s' % (
               'OK' if not m128 else 'FAIL', '' if not m128 else ' (%s)' % str(m128)[:200]))
     cbad += len(m128)
+    from nexclash import beamlog, floatbus, reboot
+    fbb = floatbus.selfcheck() + reboot.selfcheck() + beamlog.selfcheck()
+    print('%-4s tools: the floating bus (fetch order on both machines, the ports, a wait for the beam ends with it and never without), the '
+          'reboot trap (a RET to 0; not straight code, not an interrupt) and the beam log (ahead / behind, ports, interrupts)%s' % (
+              'OK' if not fbb else 'FAIL', '' if not fbb else ' (%s)' % str(fbb)[:200]))
+    cbad += len(fbb)
     from nexclash import longrec
     lrbad = side.call(longrec.selfcheck)
     print('%-4s tools: very long recordings on a made-up one - its parts are the recording, the scan over them answers as over the whole, a damaged '
@@ -3602,6 +3714,9 @@ def main():
         gc.disable()                            # as in tools/rulecheck.py
         bad = dependency_rule_check()
         print(chr(10).join(bad) or 'dependency rule: OK')
+        lint, said = lint_check()
+        print(chr(10).join(lint) or said)
+        bad += lint
         return 1 if bad else 0
     if '--tools-ci' in flags:                   # no game data, whatever folder is given
         pl = tools_ci_planted()

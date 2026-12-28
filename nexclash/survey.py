@@ -1368,7 +1368,7 @@ def joystick_section(z80, out, js, executed=None):
     The keys come from the machine player's report beside the survey folder, where there is one."""
     from . import controls, joyauto, z80tonex as zt
     try:
-        snap = zt.Z80Snapshot(z80)
+        snap = zt.load_snapshot(z80)
         rep = controls.discover_report(os.path.dirname(os.path.abspath(out)))
         record = controls.from_discover(rep) if rep else None
         found = joyauto.look(snap.banks, snap.is128, record, executed=executed)
@@ -1381,7 +1381,7 @@ def joystick_section(z80, out, js, executed=None):
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
            plain=True, preview=True, whole=False):
     from skoolkit.snapshot import Snapshot, SnapshotError
-    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan, recproof
+    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan, recproof, tailplace
     from .simrun import run
     from .identify import identify
     from .engines import find
@@ -1521,8 +1521,11 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     log('survey: plain conversion ...')
     plain_nex = os.path.join(out, name + '.nex')
     an, note = None, ''
+    static = tailplace.reached(s.memory, [a for a in range(0x4000, 0x10000)
+                                          if sc.flags[a if a < 0xC000 or not is128 else a + (s.out7ffd & 7) * 0x4000] & memscan.EXEC])
     if rz and plain:    # 128K too: below 0xC000 (where a tail must end) banks 5 and 2 never move, so 'rd'/'wr' are exact there
         an = memscan.access_scan(sc, is128, s.sp)    # the analysis pass's own access scan: analyse()'s result, no second replay
+        an['static'] = static
     elif is128:
         note = ' (128K, no recording: tail not proven - prove it with `scan --range`, PLAYBOOK 1)'
     cap, orig = {}, zt.convert
@@ -1547,6 +1550,10 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     if cut:
         log('survey: the free memory it lists over the whole recording ...')
         free_words, js['free_scan'] = spans_over_recording(rz, sc, is128, log)
+    for r in memscan.default_ranges(is128):                 # a free span that code of an untaken path runs or stores in is not free
+        for a, b in memscan.listed_spans(sc, r, is128):
+            if a < 0xC000 and any(x in static for x in range(a, b + 1)):        # banks above 0xC000: not followed
+                free_words[a, b] = free_words.get((a, b), '') + ' ' + tailplace.UNPROVEN
     boot = 'not run'
     if not plain:
         boot = 'not run (--no-plain)'
