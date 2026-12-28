@@ -52,7 +52,6 @@
    "neg_msb": "0x01AB",
    "neg_wipe": "0x0746",
    "neg_ztog": "0x09F6",
-   "off": "0x021C",
    "pad_poll": "0x38CB",
    "place": "0x011D",
    "rom_end": "0x3A95",

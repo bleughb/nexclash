@@ -689,7 +689,8 @@ se1:    nextreg 0x38,a
         ret
 
 ; A = first slot, B = slots: not on show
-off:    ld c,a
+hide_sprites:
+        ld c,a
         call slotptr
 of1:    res 7,(ix+3)
         ld de,5
@@ -843,7 +844,7 @@ ag3:    ld a,(v_half)
         UNHOOKD D_AGENT
 ag_off: ld a,S_AGENT
         ld b,6
-        call off
+        call hide_sprites
         UNHOOKD D_AGENT
 
 ; picture C of set B into the six places from (v_half), cut below (v_limit) lines
@@ -965,7 +966,7 @@ droff:  ld a,c
         add a,a
         add a,S_DROID
         ld b,4
-        jp off
+        jp hide_sprites
 ; DE = the new place, HL = its buffer
 droid:  push de
         push hl
@@ -1072,7 +1073,7 @@ h_dwipe: HOOK
 neg_wipe: call dblank
         ld a,S_DROID
         ld b,12
-        call off
+        call hide_sprites
         UNHOOK D_DWIPE
 dblank: ld hl,v_droid
         ld b,12
@@ -1090,7 +1091,7 @@ gone:   xor a
         ld (v_zap+7),a
         ld (v_zap+11),a
         ld b,SPRITES
-        jp off
+        jp hide_sprites
 h_curtain: HOOK
         ld a,1
 neg_cur: ld (v_cur),a
@@ -1182,7 +1183,7 @@ neg_ztog: ld (hl),0                             ; the same again: taken off
         add a,a
         add a,b
         ld b,3
-        call off
+        call hide_sprites
         UNHOOK D_ZAP
 za2:    inc hl
         inc hl
@@ -1239,7 +1240,7 @@ neg_die2: ld a,1
         ld (v_die),a
         ld a,S_AGENT
         ld b,6
-        call off
+        call hide_sprites
         UNHOOK D_DIE
 h_dead: HOOK
         xor a
@@ -1247,7 +1248,7 @@ h_dead: HOOK
 neg_dead: call blank
         ld a,S_AGENT
         ld b,6
-        call off
+        call hide_sprites
         UNHOOK D_DEAD
 blank:  ld a,0xFF
         ld (v_pose),a
@@ -1292,7 +1293,7 @@ ha1:    ld e,0x30                               ; not-address: the fourth colour
         jr ha_end
 ha_off: ld a,S_HAND
         ld b,4
-        call off
+        call hide_sprites
 ha_end: ld a,(v_speed)                          ; the pointer's XOR, the game's own code after this hook, runs at 28 MHz too
         ld (v_hspeed),a
         ld a,D_HAND

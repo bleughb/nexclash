@@ -33,7 +33,7 @@ Stage: B1 (builds made), B2 open. JNext and OverSpec pictures looked at, speed t
 - Default 2: met: rooms, furniture, text and panel stay the game's own screen
 - Default 3: met: XOR has no order; chosen: electricity, robots, agent, hand
 - Default 4: met: the figures black as the game's ink, the hand bright white
-- Default 5: met: a figure shows while the game's picture of it stands; off under the curtain, at wipes, at the end pictures and while the agent dissolves
+- Default 5: met: a figure shows while the game's picture of it stands; off (`hide_sprites`) under the curtain, at wipes, at the end pictures and while the agent dissolves
 - Design asks: outlines
 - See-through effect: no: the XOR draws (0x8E1E XOR (HL)) are how the game draws over its scenery, no designed effect; here a figure is solid, its open gaps show the room
 - Clean scenery: not: the rooms are drawn by code and the game's screen is kept
@@ -68,10 +68,12 @@ Stage: B1 (builds made), B2 open. JNext and OverSpec pictures looked at, speed t
 
 - [local: JNext pictures; cost 1 run; XOR figures that stay under a sprite] worked: beam-free move, then a fast redraw with the pace held; a checker that never looks at the beam or at the game's own screen state misses both faults.
 - [local: at the pace count; cost 1 run; a wait that takes a routine's time] failed: the wait with interrupts on ran the frame handler the original's DI had lost, rooms 0.90; held off again it is 1.00.
+- [local: at the speed test; cost 3 runs; a pass address that comes in bursts] failed: 0x8E5A runs once a robot, twenty times in a quarter second and then not at all, so the meter's thirds compared nothing; 0x8E52, once a round of the robots, beats every 2 frames in both builds.
+- [local: at the whole recording; cost 1 run; hook code in the ROM's free bytes 0x386E-0x3CFF] worked: a figure over the top of the screen makes the game's XOR read those bytes and write them back; harmless, named in the record.
 
 ## Friction
 - reuse: [local: the entry and verifier scheme of roller_coaster and technician_ted] taken over.
-- retries: [local: at B1; cost 1 stop; site names HAND_BUF and HAND_BUF_OLD, one the start of the other] no counted attempt lost
+- retries: [local: at B1; cost 1 stop; site names HAND_BUF and HAND_BUF_OLD, one the start of the other] no counted attempt lost; [repair: look check item c took an outline in the room's colour for ink of the figure] 1 precheck; [local: at the speed; the robots' wait of 48 lines was too long, 0.954 in their room] 2 rebuilds
 - environment: [none: nothing of the machine or the tools stood in the way]
 - hand-rolled: [local: per-hook check windows; cost none; whole replays take minutes] the verify takes frame windows.
 - scratch: [none: scratch scripts dropped]

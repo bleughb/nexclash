@@ -28,7 +28,7 @@
   "tail": "tail at 0x5C7A (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (31 bytes the game reads there, first 0x5B00)",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/impossible_mission.json)",
  "routines": [
   {
    "routine": 36352,
