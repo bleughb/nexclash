@@ -65,7 +65,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - Interrupts: the draw runs with interrupts off; elsewhere an interrupt inside a hook runs the ROM's routine from the hooks' page and R gets its fetches (hlib_r_isr).
 
 ## Results
-Stamp run not yet made. The checker over the first 20,000 frames: every pass of the patched places compared dot for dot and registers with R exactly; all planted faults caught; all 269 pictures at the corners and cut lines. Speed, draws in 700 frames of JNext against the plain build, from states cut from the recording, no keys: start 0.98, three creatures 1.00, large creature 1.02, dragon 1.00, candle 1.02, water 0.99, frog 1.00 (43 draws), stairs 1.00 (30 draws). The speed test cannot gather its 1000 frames: the knight dies within seconds with fixed keys.
+Stamp run not yet made. The checker over the first 20,000 frames: every pass of the patched places compared dot for dot and registers with R exactly; 28 of 28 planted faults caught; all 269 pictures at the corners and cut lines. Speed, draws in 700 frames of JNext against the plain build, from states cut from the recording, no keys: start 0.98, three creatures 1.00, large creature 1.02, dragon 1.00, candle 1.02, water 0.99, frog 1.00 (43 draws), stairs 1.00 (30 draws). The speed test cannot gather its 1000 frames: the knight dies within seconds with fixed keys.
 
 ## Hardware checklist
 - Boot the sprite build, SPACE on the title page: the title's creatures look as in the original, play starts.
