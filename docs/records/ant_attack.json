@@ -1,0 +1,291 @@
+{
+ "name": "ant_attack",
+ "game": "Ant Attack (48K)",
+ "doc": "ant_attack.md",
+ "engine": "ant_attack",
+ "reference": "ant_attack",
+ "inputs": {
+  "snapshot": {
+   "name": "ant_attack.z80",
+   "md5": "051e51044a5c7eb854e560159644d6d2",
+   "path": "ant_attack/ant_attack.z80",
+   "note": "the recording's own starting snapshot (bulk batch_001; md5 051e5104)"
+  },
+  "recordings": [
+   {
+    "name": "ant_attack.rzx",
+    "md5": "f7b4e383006aeb7a78e7facf72969850",
+    "path": "ant_attack/ant_attack.rzx",
+    "role": "verify: a play of the isometric rescue game (46487 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "ant_attack"
+ ],
+ "own_modules": [
+  "ant_attack"
+ ],
+ "data": [
+  "asm/ant_attack_hooks.asm",
+  "docs/profiles/ant_attack.json",
+  "docs/sites/ant_attack.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "ant_attack.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: the original and the patched hooks from the same state at every cube, figure, copy and BASIC return; registers (R included) and RAM; the sprite layer against the figure model at every copy, with the clip cross-checked against the buffer bytes each figure left; visible colour cells; sprites off at every BASIC return; unit tests at four speeds and 10 negative controls; the no-outline build too"
+ },
+ "outputs": {
+  "plain": {
+   "file": "ant_attack.nex",
+   "md5": "33f4b48ede314dff0176301f8249e153"
+  },
+  "sprites": {
+   "file": "ant_attack_sprites.nex",
+   "md5": "67c60c7d1f7811ef643daf820b644d06"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Ant Attack (48K)",
+  "engine_col": "ant_attack (ant_attack.md)",
+  "build": "ant_attack_sprites.nex (every figure a solid sprite over the unchanged screen, clipped behind the walls drawn after it)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round (simulator pace 1.00; the pace debt is repaid by the game's own copier run faster)."
+ },
+ "checks": [
+  "asm2profile:ant_attack"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/ant_attack.md#verify-b2"
+   ],
+   "coverage": "the pace report: 1500 frames, same keys, original against converted",
+   "result": "1.00 in the simulator (see games/ant_attack.md Verify (B2))"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/ant_attack.md#build-b1"
+   ],
+   "coverage": "every caller of the plotter, the cube jump and the copier",
+   "result": "the overlay keeps the game's own buffer and screen stores; R and every register are put back at each hook return"
+  },
+  "decision": "figures as solid sprites placed at the copy, clipped by the silhouettes of the cubes drawn after them; the ULA keeps the scenery and HUD",
+  "next_experiment": "hardware: the figures show behind and in front of walls, pace at least 0.95"
+ },
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x2D2B",
+   "to": "0x2D2D",
+   "why": "the hook site e_bas: ROM STACK-BC's first instruction (LD IY,ERR_NR: FD 21 3A 5C) begins with a JP to the hook in the alt ROM image, which runs that instruction itself and returns to 0x2D2F; BASIC runs it at every return from USR (Default 5: the sprites are hidden there). The verifier runs the hook against the original at every BASIC return (registers, R and memory equal)"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/ant_attack_hooks.asm": "4502eab20cefecf5",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/ant_attack.json": "03821ed122897614",
+   "docs/sites/ant_attack.json": "2d14242f292f2c7f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/ant_attack.py": "07c70668f376df67",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "c27a5737c9de8eca",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "c6f0eb4ca45d7171",
+   "proof": "dde3dfd4ffdb93f0",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "b7aced30bb2bda8e"
+  },
+  "date": "2026-12-28",
+  "accepted": "ant_attack",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "67c60c7d1f7811ef643daf820b644d06",
+  "pace": 0.978,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "67c60c7d1f7811ef643daf820b644d06",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 1479, (8, -1): look there)",
+    "player-colour": "11 of 11 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 732 (build frame 726) at (113, 64))",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 1479, (8, -1): look there)",
+    "h": "the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 732 (build frame 726) at (113, 64))"
+   },
+   "pace": 0.978,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "67c60c7d1f7811ef643daf820b644d06",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/ant_attack_hooks.asm": "4502eab20cefecf5",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/ant_attack.json": "03821ed122897614",
+   "docs/sites/ant_attack.json": "2d14242f292f2c7f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/ant_attack.py": "07c70668f376df67",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "a5dbec6b4339d4e4",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "c6f0eb4ca45d7171",
+   "proof": "dde3dfd4ffdb93f0",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "b7aced30bb2bda8e"
+  },
+  "date": "2026-12-28",
+  "accepted": "ant_attack",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every copy, the colour cells under each shown figure's ink pixels in the play area: lit on the ULA in the original, and lit with no opaque sprite pixel over them in the build",
+   "checked": 45617,
+   "figure": 0,
+   "original": 45617
+  }
+ }
+}
