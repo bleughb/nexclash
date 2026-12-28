@@ -3873,6 +3873,8 @@ def _b2_look_bulk(ctx, capture=None):
         if hint:
             return 'look: not judged: there is no plain build and no usable original%s' % hint
     played = {'recording': ctx['run']['rzx']} if _person_rzx(ctx) else {}     # moments along the player's route
+    if ctx['run'].get('rzx'):
+        played['colours_from'] = ctx['run']['rzx']      # item f: the original's colours, whoever recorded it
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), before[0] if before else None, sprites[0], start,
                                               _held(keys), at=at, mask_lines=masks, **played)

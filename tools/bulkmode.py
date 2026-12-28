@@ -1989,6 +1989,22 @@ def _settled(region, ink, lines):
     return None
 
 
+GAPS_SAID = 24              # item h: gaps named in one line; more are counted
+
+
+def every_gap(fh):
+    """Item h: every filled gap of every figure of a moment, not the largest alone -> 'at (x, y): X0,Y0-X1,Y1 (N px), ...; ...'"""
+    said, more = [], 0
+    for fig in fh:
+        boxes = fh.write.get(fig) or []
+        take = boxes[:max(GAPS_SAID - sum(len(b) for _, b in said), 0)]
+        more += len(boxes) - len(take)
+        if take:
+            said.append((fig, take))
+    return '; '.join('at %s: %s' % (fig, ', '.join('%d,%d-%d,%d (%d px)' % (*box, n) for n, box in take)) for fig, take in said) + (
+        '; %d more' % more if more else '')
+
+
 class Gaps(_Found):
     """filled_holes(): the figures with a gap filled in; .why, .first by figure; .judged / .left: figures judged, and not;
     .see: every pixel a judged figure's gaps hold; .blank: [(figure, first pixel)] the original's own mask blanks a gap there;
@@ -2000,7 +2016,7 @@ class Gaps(_Found):
         _Found.__init__(self)
         self.first, self.judged, self.left, self.see, self.blank, self.paper, self.sampled = {}, 0, 0, set(), [], [], []
         self.notes, self.open, self.same, self.away, self.doubt, self.masked, self.belied = {}, [], [], [], [], set(), []
-        self.write = {}            # {figure: (x0, y0, x1, y1)} of its largest filled gap, as a `- Figure mask:` line writes it
+        self.write = {}            # {figure: [(pixels, (x0, y0, x1, y1))]} of its filled gaps, the largest first, as `- Figure mask:` lines write them
 
     def take(self, g):
         """Add what another Gaps found."""
@@ -2300,7 +2316,7 @@ def _part_gaps(shot, part, others, lines):
         bad, papers = [], {}
         hidden = {(x + x0, y + y0) for x, y in gaps.union(*doubt)}
         xor = scenery is not None and sum(_bit(scenery, *p) and not _bit(before, *p) and p not in hidden for p in _ink_side(layer, on, fig)) >= MASKED_MIN
-        most = 0
+        filled = []                          # (pixels filled, the gap's box) of every gap of this figure with a fill
         for region in _parts(dict.fromkeys(gaps)) + [sorted(r) for r in doubt]:
             here = [(x + x0, y + y0) for x, y in region]
             scen = [(x + x0, y + y0) for x, y in region if (x, y) not in near]
@@ -2317,9 +2333,9 @@ def _part_gaps(shot, part, others, lines):
             elif scenery is after or len(scen) >= MASKED_MIN or (scenery is None and m.gaps.intersection(region)):     # else a guess
                 got = [p for p in fill if a is None or b is None or o(a, p) != o(b, p)]
                 bad += got
-                if len(got) > most:
-                    most, out.write[min(on)] = len(got), (min(p[0] for p in region), min(p[1] for p in region),
-                                                          max(p[0] for p in region), max(p[1] for p in region))
+                if got:
+                    filled.append((len(got), (min(p[0] for p in region), min(p[1] for p in region),
+                                              max(p[0] for p in region), max(p[1] for p in region))))
         own = {c: ps for c, ps in papers.items() if len(ps) >= FILLED_MIN}
         if own and None not in own:
             (out.sampled if len(own) > 1 else out.paper).append((min(on), min(own)))
@@ -2327,6 +2343,7 @@ def _part_gaps(shot, part, others, lines):
             out.append(min(on))
             out.why[min(on)] = len(bad)
             out.first[min(on)] = min(bad)
+            out.write[min(on)] = sorted(filled, key=lambda q: (-q[0], q[1]))
     return out
 
 
@@ -2655,10 +2672,10 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                          % (s['frame'], at, fh.paper[0][0]))
         if fh:
             items['h'].append('frame %d%s: %d figure(s) with a gap filled in (first at %s: %d sprite pixels over background the '
-                              'original shows inside the figure\'s outline, from %s): solid is the figure\'s body, the gaps between '
+                              'original shows inside the figure\'s outline, from %s; every gap: %s): solid is the figure\'s body, the gaps between '
                               'legs, under arms and inside rings show the scenery (nexclash/figmask.py; part of the body after all: '
-                              '`- Figure mask: NAME frame all %d,%d-%d,%d body: <evidence>` for the first, or the game\'s own mask, `- Game mask:`, docs/BULK.md)'
-                              % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]], *fh.write[fh[0]]))
+                              '`- Figure mask: NAME frame all %d,%d-%d,%d body: <evidence>` for the first, one such line a gap, or the game\'s own mask, `- Game mask:`, docs/BULK.md)'
+                              % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]], every_gap(fh), *fh.write[fh[0]][0][1]))
         votes += sum(depth_votes(s['before_scr'], s['layer'], after_scr=s.get('after_scr')))
         d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'), next_scrs=s.get('before_next') or ())
         if d:
@@ -3430,9 +3447,10 @@ def add_recorded(shots, recording, at, replay=None):
 
 
 def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
-            recording=None):
+            recording=None, colours_from=None):
     """The look's moments (_capture). With a person's recording they are taken along the player's route; a run that does not
-    follow it takes today's held keys instead. Every shot says which in 'keys'."""
+    follow it takes today's held keys instead. Every shot says which in 'keys'.
+    colours_from: a recording of any kind (a machine's too) whose colours item f may look in; default: recording."""
     why = None
     if recording:
         way, why = look_route(recording, start, at)
@@ -3445,14 +3463,14 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             if not off and 2 * len(apart) < len(got):
                 for s in got:
                     s['keys'] = 'the player\'s, along the recording'
-                return add_recorded(got, recording, at)
+                return add_recorded(got, colours_from or recording, at)
             why = 'the run does not follow the recording at moment %s' % ', '.join(map(str, off)) if off else \
                 'along it the two pictures show the figures in different places at moment %s' % ', '.join(map(str, apart))
     got = _capture(snapshot, plain, sprites, start, keys, frames, moments, at, controls, restart, mask_lines)
     for s in got:
         s.pop('follows', None)
         s['keys'] = 'the held keys' + (' (not the recording\'s: %s)' % why if why else '')
-    return add_recorded(got, recording, at)
+    return add_recorded(got, colours_from or recording, at)
 
 
 def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
@@ -4882,6 +4900,14 @@ def selfcheck():
     got = {(m_, k): [len(judge_items([gapshot(o_, f_)], 1.0, a)[0][i]) for i in 'ch'] for m_, o_ in (('mask', maskd), ('or', ored)) for k, f_ in fills.items()}
     want(got == {('mask', 'open'): [0, 0], ('mask', 'fixed'): [0, 0], ('mask', 'cell'): [0, 1],
                  ('or', 'open'): [0, 0], ('or', 'fixed'): [0, 1], ('or', 'cell'): [0, 1]}, 'a closed gap, items c and h: %r' % got)
+    two, gap2 = bytearray(dots), {(x, y) for x in range(84, 92) for y in range(82, 86)}       # two gaps filled: item h names both
+    for x, y in body_ - gap2:
+        setbit(two, x, y, 1)
+    s_ = gapshot(two, fills['fixed'])
+    s_['layer'].update(dict.fromkeys(gap2, (0, 0, 0)))
+    s_['after_pic'] = looksbs.draw_layer(looksbs.ula_picture(bytes(dots)), s_['layer'])
+    said = ' '.join(judge_items([s_], 1.0, a)[0]['h'])
+    want('every gap: at (76, 80): 7,8-16,15 (' in said and ', 8,2-15,5 (' in said, 'item h names every filled gap: %r' % said)
     # the scenery at a moment with no sprite: other scenery is "not judged" with its share, the same scenery passes
     scen_ = lambda own_: judge_items([dict(gapshot(dots, None, own_), layer={})], 1.0, a, no_sprites=True)[0]     # noqa: E731
     got = [(x.not_judged(NO_SPRITE_NA).get('g', ''), len(x['g'])) for x in (scen_(dots), scen_(bytes([255]) * 6144 + dots[6144:]))]
