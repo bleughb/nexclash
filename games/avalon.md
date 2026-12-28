@@ -51,6 +51,10 @@ Moving figures likely (pixels redrawn in 92% of 307 s). GATE: CHECK, 3 CALL site
 - New feature: paintable figures
 - New feature: figure outlines can be switched off
 - Figure plotters: 0xDB98-0xDC88, 0xDC89-0xDD23
+- Look moment 1: Maroc in front of the open door: solid white with his black line; the door keeps its green, half of it is white in the original.
+- Look moment 2: the same: frame, scroll and text as in the original.
+- Look moment 3: the same place; no hole in the figure, no square round it.
+- Look moment 4: the same: nothing left behind.
 - Pace start: 79-83:1; 85-89:1; 119-125:ENTER; 183-187:ENTER; 1181-1199:K:FIRE
 - Pace keys: K:LEFT,K:FIRE
 - Pace pass: 0xD476
