@@ -2253,11 +2253,11 @@
    "game": "Bubble Bobble",
    "doc": "bubble_bobble.md",
    "nex": {
-    "plain": "5680becf4678e04f98699e319269b7fc",
-    "sprites": "b34b6dc0cf0a146a8e3508819211066a",
-    "loading": "578457a27dc4e8572f35c1f65c10f85d",
-    "enhanced": "5a4449410d0acbed9890bb5a9b280ed3",
-    "enhanced_loading": "fafdf0ab3353858bac03bbe5b9f801f5"
+    "plain": "8f3340595af90335b3690f00dcc967b6",
+    "sprites": "69646109f82324b6daf2866101773f58",
+    "loading": "2026c8497f9c5a2c05d100b617d8f75c",
+    "enhanced": "a2738a80dea70535360d3c734ad502f9",
+    "enhanced_loading": "fadbe3e89c40e86fed6f842dd9524100"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -2273,11 +2273,11 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "plain": "5680becf4678e04f98699e319269b7fc",
-      "sprites": "b34b6dc0cf0a146a8e3508819211066a",
-      "loading": "578457a27dc4e8572f35c1f65c10f85d",
-      "enhanced": "5a4449410d0acbed9890bb5a9b280ed3",
-      "enhanced_loading": "fafdf0ab3353858bac03bbe5b9f801f5"
+      "plain": "8f3340595af90335b3690f00dcc967b6",
+      "sprites": "69646109f82324b6daf2866101773f58",
+      "loading": "2026c8497f9c5a2c05d100b617d8f75c",
+      "enhanced": "a2738a80dea70535360d3c734ad502f9",
+      "enhanced_loading": "fadbe3e89c40e86fed6f842dd9524100"
      },
      "grade": "none",
      "mark": "beta",
