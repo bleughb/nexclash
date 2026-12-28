@@ -1,0 +1,29 @@
+{
+ "id": "lesson.inc-flags-after-or-test-loop",
+ "kind": "pitfall",
+ "claim": "A test loop `OR (HL) / INC H / DJNZ` leaves INC H's flags, not the OR's: add `OR A` before the JR Z that asks whether any byte was set.",
+ "limit": "Any INC/DEC of an 8-bit register after the OR; DJNZ itself keeps the flags.",
+ "evidence": [
+  {
+   "game": "games/harrier_attack.md",
+   "text": "B1 2026-12-22: the empty-cell test of the figure scan gave an empty figure cell a sprite; the unit case 'empty figure cell' caught it, OR A fixed it.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "flags",
+  "inc h",
+  "djnz",
+  "or (hl)",
+  "empty cell",
+  "zero test"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.0.11",
+ "stage": [
+  "B1"
+ ]
+}
