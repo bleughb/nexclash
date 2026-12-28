@@ -52,7 +52,7 @@
   ],
   "auto_record": false,
   "minutes": 60,
-  "note": "auto: original and build from the same state at every patched place (registers with R, memory); at every copy the sprites over the screen the build leaves against the original's buffer; unit cases for every picture both ways and over the edge; 14 planted faults"
+  "note": "auto: original and build from the same state at every patched place (registers with R, memory); at every copy the sprites over the screen the build leaves against the original's buffer; unit cases for every picture both ways, alone in each table and over the edge; 16 planted faults"
  },
  "outputs": {
   "plain": {
@@ -108,7 +108,7 @@
   "next_experiment": "hardware: fight, ball round, menu"
  },
  "built_from": {
-  "sources": "f2d32fd184851f79",
+  "sources": "9203b75a79b4da19",
   "outputs": {
    "sprites": "291fb577ded13fec0beeb6deb166cbba",
    "outline": "8795c8ffb9666ba292d6d47af96ee876",

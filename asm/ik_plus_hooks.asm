@@ -152,7 +152,7 @@ neg_ref: ld (v_front),a
 
 h_e:    BEGIN
         ld a,(iy+0x58)                          ; not-address: the ball record's picture byte
-        ld (v_e),a
+neg_e:  ld (v_e),a
         END D_E
 
 ; A = pose, D = the fighter's table page, HL = buffer place (column)

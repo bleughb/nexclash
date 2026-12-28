@@ -16,6 +16,8 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Decision: suitable
 
 ## Patch plan (STANDARD 4-5)
+
+- Chosen: none: own design (ready-made pictures as sprites, the two buffer stores left out, the time given back at the copy). Rejected: patch.attribute-shadow (excluded by the card tool: no hook page slot is free).
 - Routine 0x6A1D: figure plotter. Evidence: 0x6A86 LD (HL),A
 - Routine 0x6AEC: figure plotter. Evidence: 0x6B2B LD (HL),A
 - Routine 0x6B46: figure plotter. Evidence: 0x6B78 LD (HL),A
@@ -34,7 +36,7 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - See-through effect: no: every figure is masked over the floor (0x6B29 AND B, then OR C).
 - Clean scenery: possible: the buffer at 0x9133 holds the floor alone.
 - Player figure: frame 146674, 104,133-151,183: the fighter with the white suit (number 0), steered by O and P alone.
-- Player colour: bright white: his suit is white in the original and the floor is dark white, so bright white is his own look and reads apart from the floor; black lines of the original run round him.
+- Player colour: game ink 7, bright 0: the play area's cells (rows 13-23) are all 0x38, ink 0 on paper 7, in two play states of the recording; the white suit is the unlit dots there, so the original shows it in colour 7. The build draws the suit bright (palette 0xFF) on the floor's 0xB6 (design decision 1 of this build), with the original's black lines round him.
 - Figure outline: none: the original draws its own black lines round each figure on a light floor, so an added outline would only thicken them; where a white suit's edge has a gap nothing is invented. Option `Figure outlines` paints the ring in black.
 - Figure colours: by the table page that draws the fighter (the record drawn): white suit bright white, grey suit dark red, black suit dark blue; skin dark white and lines black as the original draws; balls and shield black.
 - Masks: fighters: the game's own mask (page 0x66), its rim kept as floor colour; faces, hands and bellies that lines and suit close in are solid.
@@ -70,7 +72,8 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Pace start: 20-40:0; 200-220:0; 400-420:N; 600-620:0
 - Pace keys: 6
 - Pace pass: 0x81DF
-- Pace: the game has no wait in play: its speed is its drawing time, so the build waits out what its 28 MHz copy saves less what its hooks take. Measured in JNext, build against plain: a game started by keys 1.0008 (worst third 0.9992, three fighters); three fighters from a state in the recording 0.9989; the ball round (one fighter and balls) 0.9973. The recording never draws two fighters. The copy's time constant (2440 units) is the one JNext gave; the simulator's model alone had 1911, which ran the build about 4 % fast. With 2440 the simulator's model says the opposite (original/build time 0.945 to 0.973 over windows of the recording): the two disagree by about 4 %, and only a board test can settle it.
+- Pace: the game has no wait in play (no HALT loop): its speed is its drawing time, so the build waits out what its 28 MHz copy saves less what its hooks take. The emulator (JNext), build against plain, over the same states: a game started by keys 1.0002 (first 100 passes; 1.0008 by the speed test, worst third 0.9992; three fighters), three fighters from a state of the recording 0.9989, the ball round (one fighter and balls) 0.9973 (70 passes). The recording never draws two fighters.
+- Pace model: the simulator reads the same builds 3-5 % slow (original/build 0.945-0.973 over windows of the recording) and the emulator 1.00. What the simulator does not count, measured on the copy call 0x6A00 of a started game: the original's takes 53,980 T in the simulator, 62,223 T with 48K memory contention (SkoolKit CMIOSimulator: the copy writes the screen at 3.5 MHz), 74,488 T in the emulator, where the interrupt handler (11,291 T of each 70,908 T frame) takes its share of the longer time (62,223 / (1 - 0.159) = 74,000). The build copies at 28 MHz, without contention, so the time it must wait out is that much larger than the simulator's: the copy time constant is the emulator's (2440 units; the simulator's alone, 1911, ran the build about 4 % fast in the emulator). The board test settles it.
 - Joystick: the game's own choice at the start (keys, Kempston, one or two players).
 
 ## Lessons

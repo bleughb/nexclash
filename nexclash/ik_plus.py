@@ -218,7 +218,8 @@ def fighter_picture(get, pose):
             if k in skip:
                 loose[8 * row:8 * row + 8, 8 * col:8 * col + 8] = True
     # red and blue suits keep the white table's fold lines where the grey and black tables light them
-    return role, [loose, loose | (line & ~grey), loose | (line & ~fill)]
+    speck = grey & ~line & ~fill & ~whole       # the grey table's own dots beyond the figure's outline: dropped specks too
+    return role, [loose, loose | (line & ~grey) | speck, loose | (line & ~fill)]
 
 
 def blit_picture(get, data, rows, width):
@@ -283,7 +284,7 @@ def pieces(pic):
 class Art:
     """Every picture's patterns and list for the hooks"""
 
-    def __init__(self, get, cmap=None, outline=False):
+    def __init__(self, get, cmap=None, outline=False, lose=False):
         np = _np()
         self.patterns, self.at, self.boxes, self.roles, self.loose = [], {}, {}, {}, {}
         self.desc, self.has = bytearray(PAGE), bytearray(NPIC)
@@ -295,6 +296,9 @@ class Art:
                     for i in range(8):
                         if y < pic.shape[0] and 8 * byte + i < pic.shape[1] and pic[y, 8 * byte + i] and v[i]:
                             pic[y, 8 * byte + i] = v[i]
+            if lose and number == 0:        # a planted fault: one line dot of one picture left out
+                y, x = next(zip(*(pic == LINE).nonzero()))
+                pic[y, x] = SKIN
             spots = pieces(pic)
             big = np.pad(pic if outline else np.where(pic == OUTLINE, 0, pic), ((0, 16), (0, 16))).astype(np.uint8)
             entry = []                   # no pattern is shared: each sprite is painted with the outline round its own dots
@@ -351,11 +355,12 @@ class Patch:
     tail_addr = S('local.boot.tail')
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside the game's memory
 
-    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), outline=False, original=False, blink=False):
+    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), outline=False, original=False, blink=False, lose=False):
         """poke: {label or (label, offset): bytes} for a broken build; unhook: places left as the game's."""
         from .build import rom48
         self.prof, self.cmap, self.poke = prof or load_profile(), cmap, dict(poke or {})
         self.outline, self.original, self.unhook, self.blink = outline, original, unhook, blink
+        self.lose = lose
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code, self.code, self.setup = (bytes.fromhex(h[k]) for k in ('rom', 'code', 'setup'))
@@ -391,7 +396,7 @@ class Patch:
 
     def set_art(self, ram):
         y = self.syms
-        self.art = art = Art(lambda a: ram[a - RAM], self.cmap, self.outline)
+        self.art = art = Art(lambda a: ram[a - RAM], self.cmap, self.outline, self.lose)
         page = bytearray(self.code)
         page[y['t_has']:y['t_has'] + NPIC] = art.has
         if int.from_bytes(page[y['c_copy']:y['c_copy'] + 2], 'little') != COPY_T:
@@ -648,6 +653,7 @@ class Checker:
 
     def reset_picture(self):
         np = _np()
+        self.ball_e = None
         self.items = []                 # this picture's (kind, x, y, block, roles, loose)
         self.lost = np.zeros((LINES, WIDE), np.uint8)       # dots the build's buffer lacks
         self.loose = np.zeros((LINES, WIDE), np.uint8)      # dots not compared
@@ -830,9 +836,11 @@ class Checker:
                 self.wiped = True
                 if not self.patch.blink:
                     self.lost[0:24] = 0
+        elif pc == BALL_E:          # the game turns the byte over between this read and the ball's place
+            self.ball_e = mem[(R[10] << 8 | R[11]) + 0x58]     # not-address: IY + the picture byte
         elif pc == BALL:
             hl = R[6] * 256 + R[7]
-            e, ph = mem[(R[10] << 8 | R[11]) + 0x58], R[9] - (PHASES & 255)     # not-address: IY + the picture byte; IXl
+            e, ph = self.ball_e, R[9] - (PHASES & 255)     # not-address: the byte as the game read it; IXl
             if e in (0, 30) and 0 <= ph < 16:
                 n = BALLID + 16 * (e // 30) + ph
                 self.items.append(('ball', mem[R[12] + 1], TOP + (hl >> 5), 3, art.roles[n], n))
@@ -1107,6 +1115,12 @@ def unit_tests(patch, states=(), enough=None):
                     break
                 draw_scene([(poses[col % len(poses)], pg, col, col & 1, 0)])
                 chk.frame = n = n + 1
+        for k, pose in enumerate(poses):                # every picture alone in each table: no other figure hides a dot
+            for b, pg in enumerate(pages):
+                if full():
+                    break
+                draw_scene([(pose, pg, 14, (k + b) & 1, 0)])
+                chk.frame = n = n + 1
         draw_scene([(70, pages[0], 3, 0, 0), (50, pages[1], 12, 0, 1)])      # no picture: the screen keeps it
         n += 1
 
@@ -1184,7 +1198,9 @@ NEGATIVES = (('the fighters are not noted', dict(poke={'neg_fight': NOP * 3})),
              ('the black suit takes the white suit\'s colours', dict(poke={('neg_block', 1): NOP})),
              ('a turned fighter is not turned', dict(poke={'neg_mirr': b'\x18'})),
              ('no second sprite over the right edge', dict(poke={'neg_wrap': b'\xc9\x00\x00'})),
-             ('a hook loses IX', dict(poke={'neg_ix': b'\xdd\x21\x00\x00'})))
+             ('a hook loses IX', dict(poke={'neg_ix': b'\xdd\x21\x00\x00'})),
+             ('one dot of one picture is left out', dict(lose=True)),
+             ('the ball\'s picture byte is not noted where the game reads it', dict(poke={'neg_e': NOP * 3})))
 
 
 def applied(patch, z80):
