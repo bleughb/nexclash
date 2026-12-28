@@ -3055,7 +3055,8 @@ class SpriteTap:
         off, got = a2 & 0xF0, {}
         for j in range(16):
             for i in range(16):
-                jj, ii = (15 - j if a2 & 4 else j), (15 - i if a2 & 8 else i)
+                # rotate transposes and inverts the X mirror (the hardware: x mirror xor rotate), so alone it is 90 clockwise
+                jj, ii = (15 - j if a2 & 4 else j), (15 - i if bool(a2 & 8) != bool(a2 & 2) else i)
                 if a2 & 2:
                     jj, ii = ii, jj
                 if four:
@@ -5969,6 +5970,16 @@ def selfcheck():
     for v in (40, 40, 0, 0x80):
         tap.write_port(None, 0x57, v)
     want(tap.layer() == {}, 'sprites shown with NR 0x15 bit 0 clear')
+    # mirror and rotate, all 8: SpriteTap's picture against looksbs.TURNED, written out by hand
+    pat4 = bytearray(128)
+    for (col, row), v in zip(looksbs.TURN_DOTS, (1, 2, 3)):
+        pat4[row * 8 + col // 2] |= v << (0 if col & 1 else 4)
+    turner = SpriteTap(None, {'nr': {}, 'nrlog': []})
+    turner.trans = 0                     # the pattern's empty nibbles
+    for a2, spots in sorted(looksbs.TURNED.items()):
+        image = turner._image(bytes(pat4), a2, True)
+        want([image.get(s_) for s_ in spots] == [_rgb9(turner.pal9[v]) for v in (1, 2, 3)] and set(image) == set(spots),
+             'sprite tap, attribute 2 = 0x%02X: drawn at %r, want %r' % (a2, sorted(image), sorted(spots)))
     st['nr'][0x15] = 1
     got = tap.layer()
     want(len(got) == 16 and set(got.values()) == {(255, 0, 0)} and (8, 8) in got, 'sprite tap layer wrong: %r' % sorted(got.items())[:3])
