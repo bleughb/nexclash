@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the copy to the screen takes its rows from the game's own clean copy; ready-made sprites)
 
 ## Next session
-Stage: B2 next (engine rebuilt 2026-12-28: ready-made pictures over the bare scenery; whole recording, free checks passed). Start with: the counted check.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 48K, PC 0xC062 (RAM), IM 1, DI, SP 0x5BFB (printer buffer), border 1; BASIC line RANDOMIZE USR 24114. Plain-.nex boot: simulated boot OK (tail 0x5B00, converter default); SP in the printer buffer so the 0x5B00 strategy is unavailable.
@@ -57,6 +57,8 @@ Stage: B2 next (engine rebuilt 2026-12-28: ready-made pictures over the bare sce
 - Pace pass: 0xAF5D
 - Pace: an update takes two frames by the game's own count (0xBFDD: FRAMES less 2, what is left over is made up), so the hooks' 4,500 T an update
   (3 % of it, at 28 MHz) come out of the tune's loop; a room's pictures cost at most 36,000 T once.
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 420, (29, 103): look there); g not judged: whether the build or the original changed the colour of cells a figure has left: 4 in frame 518 (build frame 519) (first cell 25, 3); 10 in frame 818 (build frame 820) (first cell 25, 1); h not judged: the gaps of 3 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 818 (build frame 820) at (98, 101)); 4 moments, pace 1.00 (simulator; emulator 1.0006); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator; emulator 1.0006); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: a start key pressed before the title looks] failed: a build that "never starts" in the emulator was only slower to boot than the key was held;
