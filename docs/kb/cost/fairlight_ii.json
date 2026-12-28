@@ -1,0 +1,31 @@
+{
+ "game": "fairlight_ii",
+ "stages": [],
+ "stops": [
+  {
+   "n": 3,
+   "stage": "B1",
+   "stop": "build: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 3,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "verify: selftest --verify --quick N"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own bytes lines"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, GAME.nex"
+  }
+ ]
+}

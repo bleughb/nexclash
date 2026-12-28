@@ -23,7 +23,8 @@ The marks, highest first:
   silver  a whole-recording replay passed (B3): frames, how far the recording reaches; "no finish proof" when the
           record has none (it cannot be rechecked without its recording)
   bronze  a brief test by a person: who, date
-  beta    passed the stages up to B2, not B3: the reason
+  beta    briefly played by machine, automatically tested on more than one emulator of the Next, stages up to B2 passed
+          (not B3); no person yet: the reason
 Each record's "mark" keeps a history: per version its date, build checksum, a note of what changed and the mark that
 version earned with its evidence. A build is its default .nex MD5 (a variant's stands in the entry's "builds"): another
 build under the same version number is a new entry and inherits nothing. The game shows the highest mark any version
@@ -79,7 +80,7 @@ from nexclash.boardmark import board_latest, board_say, outputs_of  # noqa: E402
 BY = ('derive', 'set', 'stage B2', 'stage B3', 'demote')
 LABEL = 'mark: %s'
 LABEL_COLOURS = {'beta': 'c5def5', 'bronze': 'cd7f32', 'silver': 'c0c0c0', 'gold': 'ffd700'}
-LABEL_TEXT = {'beta': 'Check mark: passed up to B2, not B3', 'bronze': 'Check mark: a brief test by a person',
+LABEL_TEXT = {'beta': 'Check mark: machine-played, tested automatically on several Next emulators; no person yet', 'bronze': 'Check mark: a brief test by a person',
               'silver': 'Check mark: a whole-recording replay passed', 'gold': 'Check mark: a person played it 100%'}
 SPEED_LABEL_TEXT = 'Works, but its default build runs slower than the original'
 NO_FINISH_PROOF = 'no finish proof'

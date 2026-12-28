@@ -29,10 +29,10 @@ the penalty is beyond +-limit % (2: slower, or faster than the original's pace) 
 over 5 ms longer than in the original; never refuses. docs/CHECKS.md.
 
 A game whose random numbers hang on R or on time plays two different games, and the state bytes part at once. The notes' line
-`- Pace constant: 0xAFFB: LD A,R: <what it feeds>` (the profile's `constant`, or --constant) names the read. Only when the real files gave no
-figure because their states part (never for keys that miss play, a stop, or missing `Pace state` bytes) the same bytes are changed in throwaway
-copies of both files (OUT/copies) and those are measured. The value is this tool's, never the notes'. The real files must still have run all their
-updates, and their hooks may take at most COPY_MORE times the copies' an update, else the copies show an easier game: not measured.
+`- Pace constant: 0xAFFB: LD A,R: <what it feeds>` (the profile's `constant`, or --constant) names the read. With it the real files' figure
+counts only where `state` bytes held both runs in one game. Where the states part, or none are named (never for keys that miss play or a stop),
+the same bytes are changed in throwaway copies of both files (OUT/copies), which give the figure. The value is this tool's, never the notes'.
+The real files must still have run all their updates, and their hooks may take at most COPY_MORE times the copies' an update, else the copies show an easier game: not measured.
 The result line says it is from copies. The simulator's figure of the real files counts beside it as always.
 
 --core 3.03: JNext runs as core 3.02 (at 28 MHz every memory read waits one clock); with this it runs without these waits, as core 3.03.
@@ -308,14 +308,13 @@ def hook_ms(us):
 
 
 def copies_wanted(uo, ub, nstate, updates, reach):
-    """May copies stand in for real files that gave no figure? None, or why not: only two whole runs of play whose states part."""
-    if not nstate:
-        return 'no `Pace state` bytes: nothing shows that the two runs part'
+    """May copies stand in for real files that gave no figure? None, or why not: only two whole runs of play, and where `Pace state` bytes
+    are named, only when their states part."""
     if min(len(uo), len(ub)) < 0.9 * updates:
         return 'the real files made %d and %d of %d updates: they stop or never reach play' % (len(uo), len(ub), updates)
     if reach and any(reached(us, reach) is None for us in (uo, ub)):
         return 'the keys did not reach play in the real files'
-    return None if lockstep(uo, ub, nstate)[0] is not None else 'the real files stay in the same game'
+    return None if not nstate or lockstep(uo, ub, nstate)[0] is not None else 'the real files stay in the same game'
 
 
 def copies_easier(real, copied):
@@ -507,11 +506,19 @@ def more_runs(pair, uo, ub, nstate, window, updates, seed, out):
     return got
 
 
+def real_figure(lines, res, nstate):
+    """With a `Pace constant` named: (lines, does the real files' figure stand). Only `Pace state` bytes can show that both runs played
+    one game; without them their ratio is no figure."""
+    if res is None or nstate:
+        return lines, res is not None
+    return lines[:-1] + ['RESULT: not measured: no `Pace state` bytes show that both runs played one game: their ratio is no figure'], False
+
+
 def from_copies(a, place, pair, probe, note, state, reach, uo, ub, lines, out):
     """The real files gave no figure (lines): measure copies with the read at `place` made constant -> (lines, result or None; its
     `copies` says what was changed). The last line is always one RESULT line."""
     real = [('real files: ' + ln) if ln.startswith('RESULT') else ln for ln in lines]
-    no = lambda why: (real + ['RESULT: not measured: the real files part, and copies with a constant do not help: ' + why], None)
+    no = lambda why: (real + ['RESULT: not measured: the real files give no figure, and copies with a constant do not help: ' + why], None)
     why = copies_wanted(uo, ub, len(state), a.updates, reach)
     if why:
         return no(why)
@@ -600,7 +607,10 @@ def main(argv=None):
                            recorded.apart(uo, ub, len(state), len(seen)) if route else ())
     if route:
         lines.insert(0, 'keys: the recording\'s, followed for %d of %d updates' % (followed, a.updates))
-    if constant and res is not None:
+    stands = res is not None
+    if constant and not route:
+        lines, stands = real_figure(lines, res, len(state))
+    if constant and stands:
         lines.insert(-1, 'constant: not used: the real files gave a figure')
     elif constant and not route:
         lines, res = from_copies(a, constant, pair, probe, note, state, [state.index(x) for x in reach], uo, ub, lines, out)
@@ -736,7 +746,8 @@ def selfcheck():
             bad.append(('constant: the instructions',))
         parts = [dict(r, S0=r['S0'] + 1) if r['u'] > 5 else r for r in moved]
         for what, args, ok in (('two games', (moved, parts, 2, 50, [1]), True), ('the same game', (moved, moved, 2, 50, [1]), False), ('a build that stops', (moved, parts[:20], 2, 50, []), False),
-                               ('keys that miss play', (still, [dict(r, S0=0) for r in still], 2, 50, [1]), False), ('no state bytes', (moved, parts, 0, 50, []), False)):
+                               ('keys that miss play', (still, [dict(r, S0=0) for r in still], 2, 50, [1]), False), ('no state bytes', (moved, parts, 0, 50, []), True),
+                               ('no state bytes, a build that stops', (moved, parts[:20], 0, 50, []), False)):
             if (copies_wanted(*args) is None) != ok:
                 bad.append(('constant: copies for %s' % what, copies_wanted(*args)))
         # a slow build stays slow in the copies, and a copy that asks less of the hooks than the real game is refused
@@ -750,6 +761,17 @@ def selfcheck():
             if pen != want or bool((res or {}).get('copies')) != (want is not None) or sum(ln.startswith('RESULT') for ln in lines) != 1 or not lines[-1].startswith('RESULT') \
                     or (want is None) != ('easier game' in lines[-1]) or (want is not None) != ('FROM COPIES' in lines[-1]):
                 bad.append(('from copies, cost %s, hooks %s ms' % (cost, hook), pen, lines[-1]))
+        # a constant named and no state bytes: the real files' ratio (two games here: 1.5) is no figure, the copies give it at once;
+        # with state bytes a figure of the real files stands
+        two_games = ['PACE', 'RESULT: penalty -36.55% over 200 updates']
+        said, stands = real_figure(two_games, {}, 0)
+        if stands or 'no figure' not in said[-1] or real_figure(two_games, {}, 2) != (two_games, True):
+            bad.append(('constant: the real files\' figure without state bytes', said, stands))
+        lines, res = from_copies(args, (0x8101, None), lambda k, d, f: (dear(1, 0), [], dear(1.1, 3), []), 0x8000, 'given', [], [],
+                                 dear(1, 0), dear(0.66, 3), said, os.path.join(t, 'fn'))
+        if not res or round(res['phases'][0][1]['penalty'], 1) != 10.0 or 'FROM COPIES' not in lines[-1] or sum(ln.startswith('RESULT') for ln in lines) != 1 \
+                or not any('real files: RESULT' in ln and 'no figure' in ln for ln in lines):
+            bad.append(('constant, no state bytes: not from copies', lines[-3:]))
         # a routine made faster and not padded back (lesson fast-draw-must-pad-to-original-time): the build doing the
         # same updates in 10% less time warns as faster than the original; the same time does not warn
         fast = [dict(r, C=int(r['C'] * 0.9)) for r in moved]

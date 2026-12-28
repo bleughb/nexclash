@@ -26,19 +26,19 @@ the pre-altrom toolkit byte for byte.
 Canonical record names (`auto` names outputs after its input); `altrom` where proven, dedicated
 builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
-363 records: 28 silver, 113 bronze, 222 beta.
+369 records: 28 silver, 113 bronze, 228 beta.
 
 | Page | Records |
 |---|---|
 | [0-9](checksums/0-9.md) | 1 |
-| [A](checksums/a.md) | 26 |
+| [A](checksums/a.md) | 27 |
 | [B](checksums/b.md) | 34 |
 | [C](checksums/c.md) | 32 |
 | [D](checksums/d.md) | 15 |
 | [E](checksums/e.md) | 8 |
-| [F](checksums/f.md) | 12 |
+| [F](checksums/f.md) | 13 |
 | [G](checksums/g.md) | 15 |
-| [H](checksums/h.md) | 21 |
+| [H](checksums/h.md) | 22 |
 | [I](checksums/i.md) | 9 |
 | [J](checksums/j.md) | 7 |
 | [K](checksums/k.md) | 7 |
@@ -49,11 +49,11 @@ builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 | [P](checksums/p.md) | 21 |
 | [Q](checksums/q.md) | 3 |
 | [R](checksums/r.md) | 18 |
-| [S](checksums/s.md) | 39 |
-| [T](checksums/t.md) | 25 |
+| [S](checksums/s.md) | 40 |
+| [T](checksums/t.md) | 26 |
 | [U](checksums/u.md) | 4 |
 | [V](checksums/v.md) | 2 |
-| [W](checksums/w.md) | 8 |
+| [W](checksums/w.md) | 9 |
 | [X](checksums/x.md) | 0 |
 | [Y](checksums/y.md) | 2 |
 | [Z](checksums/z.md) | 3 |
