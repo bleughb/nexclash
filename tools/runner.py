@@ -2594,6 +2594,7 @@ def b1(ctx):
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
             Step(HOOKSPAN_STEP, fn=_hook_spans),
             Step(HOOKDIFF_STEP, fn=_b1_hookdiff),
+            Step(DEADCHECK_STEP, fn=_deadcheck),
             Step(WINDOW_STEP, fn=_b1_window),
             Step(BEAM_STEP, fn=_b1_beam),
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
@@ -2758,6 +2759,45 @@ def _b1_hookdiff(ctx):
         return None
     return ('hookdiff FAULT (%s): name each fault and its cause in RESUME.md (runner folder, a line with the word "hookdiff"), '
             'then check again; B2 fixes them' % (lines[1] if len(lines) > 1 else lines[:1])[:200])
+
+
+DEADCHECK_STEP = ('register check (`python tools/deadcheck.py <SNAPSHOT> <sprite .nex> --rzx <RECORDING>`, 48K and 128K): at every patched '
+                  'site reached, the registers the build gives back against the original\'s; one that differs AND is read by the game before '
+                  'it is written is a fault (a game of docs/dead_legacy.json: a warning)')
+
+
+def _deadcheck_run(argv):
+    return subprocess.run(argv, cwd=ROOT, capture_output=True, text=True)
+
+
+def _deadcheck(ctx):
+    """B1 and precheck: tools/deadcheck.py on the sprite build in FOLDER/out, over the recording (else the start state and the
+    pace inputs). Needs no engine and no pass address, and measures 128K too, where the divergence check is skipped. A FAIL only
+    for a register that differs and is read; not run: a report line. ctx['deadcheck']: its last lines."""
+    if ctx.get('preview'):
+        return None
+    sprites, plain = _out_nexes(ctx['rundir'])
+    nexes = sprites or plain
+    if not nexes:
+        ctx.setdefault('report', []).append('  deadcheck: no build in FOLDER/out, not run')
+        return None
+    argv = [sys.executable, os.path.join(ROOT, 'tools', 'deadcheck.py'), ctx['run']['snapshot'], nexes[0], '--game', ctx['slug']]
+    rzx = ctx['run'].get('rzx')
+    if rzx and os.path.exists(rzx):
+        argv += ['--rzx', rzx]
+    else:
+        start, keys, _ = _pace_inputs(ctx)
+        argv += (['--start', start] if start else []) + (['--keys', ','.join(_held(keys))] if _held(keys) else [])
+    r = _deadcheck_run(argv)
+    lines = (r.stdout or '').splitlines()
+    said = [l for l in lines if 'FAULT' in l or l.startswith(('deadcheck', 'WARN', '  NOT RUN'))]
+    ctx['deadcheck'] = said
+    ctx.setdefault('report', []).extend('  ' + l.strip() for l in said[:14])
+    if r.returncode != 1:            # 0 PASS or a released game's WARN; 2 not run (the lines say why)
+        return None
+    faults = [l.strip() for l in lines if l.strip().startswith('FAULT')]
+    return Fault('deadcheck: %s (%d in all): a hook gives the game a register changed that it goes on to read' % (
+        (faults or ['FAULT'])[0][:200], len(faults)))
 
 
 WINDOW_FRAMES, WINDOW_SECONDS = 3000, 900
@@ -6342,6 +6382,14 @@ def cmd_precheck(a, stages):
         verdict, said = ctx.get('divergence') or (None, 'not run: %s' % ('a 128K game' if _is128(ctx) else 'the line above says why'))
         put('divergence', 'FAIL' if got else 'PASS' if verdict == 'PASS' else 'SKIP' if verdict is None else 'WARN',
             '%s (check would %s)' % (got, 'count it' if isinstance(got, Fault) else 'not count it') if got else said[:300])
+        try:                                     # every register at every patched site, 128K too
+            got = _deadcheck(ctx)
+        except Exception as e:      # noqa: BLE001 - a step that could not run is its failing line
+            got = 'could not run: %s' % str(e)[:200]
+        said = ctx.get('deadcheck') or ['not run']
+        passed = any(l == 'deadcheck: PASS' for l in said)
+        put('registers', 'FAIL' if got else 'WARN' if any(l.startswith('WARN') for l in said) else 'PASS' if passed else 'SKIP',
+            got if got else (next((l for l in said if l.startswith('WARN')), said[-1]))[:300])
         if miss:
             put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
         else:
