@@ -1,7 +1,7 @@
 # way_of_the_exploding_fist (48K, Melbourne House martial arts fighting game, 1985)
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: Way of the Exploding Fist, The (1985)(Melbourne House).tzx md5 2ada8e0d, way_of_the_exploding_fist.rzx (61,349 frames, a person's play).
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: way_of_the_exploding_fist.z80 and its recording.
 
 Techniques: none (cards used: see Technique use)
 
@@ -112,3 +112,4 @@ Techniques: none (cards used: see Technique use)
 - 2026-12-27 engine rebuilt: ready-made pictures, bare scenery on the screen, time and R from a table; 4,200 frames identical (544 passes), 241 unit cases, 12 of 12 planted faults caught; the whole verify owed.
 - 2026-12-28 ROM path fault cured (Sinclair's ROM brought); 242 unit cases, 13 planted faults.
 - 2026-12-28 palette fault cured (NR 0x44); outline the ground's bright yellow, skin dark white; 246 unit cases, 16 planted faults.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
