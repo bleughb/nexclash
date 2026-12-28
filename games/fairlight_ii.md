@@ -3,7 +3,7 @@
 Techniques: `patch.clean-scenery`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 built, starts in JNext; next: the whole recording (engine's verify), pre-check, counted check. Inputs: fairlight_ii.z80 sha256 da6ec0b933cf, one person's recording of 46,487 frames, 70 rooms. Hooks: asm/fairlight_ii_hooks.asm; engine and verifier: nexclash/fairlight_ii.py. Main part (indoors) only; part 1 (outdoors) is a separate load.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Speed 1.001.
 
 ## Snapshot and start (0b)
 - Snapshot code: 13 bytes differ from the file to process and none is a patch, keep: all are operands of instructions the game rewrites (JR distances and AND masks in the two shifted plot routines around 0x6997-0x69F6 and 0x8D8A-0x8F84).
@@ -194,3 +194,4 @@ A1: lines 24-175 emptied every round, whole recording: memory equal. The game re
 - 2026-12-27 stage B1 (hooks, engine, unit cases, 11 broken builds caught, first 5,500 frames compared; no counted check yet).
 - 2026-12-28 look repair: player bright white, troll and monk darker, outline in the room's paper (owner).
 - 2026-12-28 start cured (paging writes to 0x7FFD in both builds); both start and reach play in JNext.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
