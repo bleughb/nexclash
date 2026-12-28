@@ -530,6 +530,7 @@ def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(
 
 
 BLINK = 12                   # frames either side of a moment: an original attribute cell that changes within them blinks
+FLICKER = 6                  # ... and a figure it shows this close before AND after the moment flickers (item e, flickers())
 
 
 STAYS = 4                    # times RESTART while the screen is still the one of play: a long death scene, where a start key may quit
@@ -1033,7 +1034,14 @@ def _unseen(scr, p, colour):
     return c is not None and c == colour_class(under) and not a & 0x80
 
 
-def left_behind(before_scr, layer, after_scr=None, see_through=False):
+def flickers(around, layer, on):
+    """An original's own flicker: its screen held ink under this figure (OWN_INK of it) within FLICKER frames BEFORE the moment and
+    again within FLICKER frames AFTER it. A figure that went away is there before and never after: no flicker. around: (the
+    original's screens of the frames before, of the frames after), or None."""
+    return bool(around) and all(any(own_ink(scr, layer, on) >= OWN_INK for scr in side) for side in around)
+
+
+def left_behind(before_scr, layer, after_scr=None, see_through=False, around=None):
     """Figures (4-connected sprite pixels, with_small_pieces()) over cells where the original shows no ink at all: a sprite left after its figure
     went. A figure over its own game's ink on the build's screen (after_scr: OWN_INK or more of its pixels inked, where the
     original's cells hold none) is no left-over: the build's game drew that figure there, so the two moments are out of step
@@ -1049,7 +1057,7 @@ def left_behind(before_scr, layer, after_scr=None, see_through=False):
     -> [(x, y) of each, its top-left pixel]; .resynced: the figures judged against the build's own
     screen."""
     out = _Found()
-    out.resynced, out.unseen = [], []
+    out.resynced, out.unseen, out.flicker = [], [], []
     who = getattr(layer, 'who', None) if see_through else None
     whole = [[p for p, ns in who.items() if fig.intersection(ns)] for fig in figures(layer) if fig] if who else []
     for part in whole or with_small_pieces(_parts(layer)):
@@ -1060,6 +1068,8 @@ def left_behind(before_scr, layer, after_scr=None, see_through=False):
                 out.resynced.append(min(part))
             elif after_scr is not None and all(_unseen(after_scr, p, layer[p]) for p in on):
                 out.unseen.append(min(part))
+            elif flickers(around, layer, on):
+                out.flicker.append(min(part))
             else:
                 out.append(min(part))
     return out
@@ -2570,7 +2580,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     log = next((s['figures'] for s in shots if s.get('figures') is not None), None)
     stood = {}                  # item e: the sprites standing where the original shows none -> at how many moments
     for s in shots:
-        for p_ in left_behind(s['before_scr'], s['layer'], s.get('after_scr'), see_through):
+        for p_ in left_behind(s['before_scr'], s['layer'], s.get('after_scr'), see_through, s.get('around')):
             stood[p_] = stood.get(p_, 0) + 1
     moved_on = []               # ... moments not judged for item e: another state of a timing-random game
     kin = log.kin() if log else {}
@@ -2692,7 +2702,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'), next_scrs=s.get('before_next') or ())
         if d:
             items['d'].append('frame %d%s: %s' % (s['frame'], at, d))
-        e = left_behind(s['before_scr'], s['layer'], s.get('after_scr'), see_through)
+        e = left_behind(s['before_scr'], s['layer'], s.get('after_scr'), see_through, s.get('around'))
         if e and s.get('random') and s.get('after_scr') is not None and all(stood[p_] < 2 for p_ in e) \
                 and unmatched_figures(s['before_scr'], s['after_scr'], s['layer']):
             moved_on.append('%d%s' % (s['frame'], at))
@@ -2702,6 +2712,9 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         if e.unseen:
             notes.append('frame %d%s: %d sprite pixel group(s) in the very colour of what is under them, so nothing shows: no figure '
                          'left behind (first at %s)' % (s['frame'], at, len(e.unseen), e.unseen[0]))
+        if e.flicker:
+            notes.append('frame %d%s: %d figure(s) the original flickers: not on its screen at this frame, on it within %d frames before '
+                         'and again after (first at %s)' % (s['frame'], at, len(e.flicker), FLICKER, e.flicker[0]))
         if e.resynced:
             notes.append('frame %d%s: %d figure(s) where the original shows none stand over the build\'s own figure ink: the moments '
                          'are out of step (game flow), judged against the build\'s own screen (first at %s)'
@@ -3560,6 +3573,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
         last = [None]
         att = {}                                     # the before side: its attributes around each moment (blink_cells)
         nxt = {}                                     # ... and its screens of the DEPTH_NEXT frames after each (depth_problem)
+        round_ = {}                                  # ... and of the FLICKER frames either side (flickers())
         log = CellLog()                              # item g: whose colour changed where a figure has been
         log.wrote = dyes.wrote if dyes else None
         own = want is None and horizon is None
@@ -3574,6 +3588,8 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
                 dyes.now = f
             if own and any(abs(f - m) <= BLINK for m in marks):
                 att[f] = bytes(bank128.shown_screen(sim, st)[6144:6912])
+            if own and any(abs(f - m) <= FLICKER for m in marks):
+                round_[f] = bytes(bank128.shown_screen(sim, st))
             if own and any(0 < f - m <= DEPTH_NEXT for m in marks):
                 nxt[f] = bytes(bank128.shown_screen(sim, st))
             if horizon is None and f >= play_from and not (want is not None and len(shots) >= len(marks)):
@@ -3643,7 +3659,9 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
             _, f, scr, layer, n = near.pop()
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n, 'the run ended inside the window'))
         shots = [x + (blink_cells(att, x[0]) if own else (), log,
-                      [nxt[f] for f in range(x[0] + 1, x[0] + 1 + DEPTH_NEXT) if f in nxt]) for x in shots]
+                      [nxt[f] for f in range(x[0] + 1, x[0] + 1 + DEPTH_NEXT) if f in nxt],
+                      tuple([round_[f] for f in side_ if f in round_] for side_ in (range(x[0] - FLICKER, x[0]), range(x[0] + 1, x[0] + 1 + FLICKER)))
+                      ) for x in shots]
         if played and not (horizon or shift or turn):   # are this side's moments the recording's screens?
             followed[own] = [played.base is not None and passed and route_follows(way, x[1], x[4] - played.base - 1)
                              for x, passed in zip(shots, went_on([x[4] for x in shots]))]
@@ -3696,7 +3714,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
                 'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
                 'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours),
                 'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0],
-                'before_next': b[8], 'random': rand, 'follows': not way or all(k < len(followed.get(o, ())) and followed[o][k] for o in (True, False))}
+                'before_next': b[8], 'around': b[9], 'random': rand, 'follows': not way or all(k < len(followed.get(o, ())) and followed[o][k] for o in (True, False))}
         if a and a[1] is not None and view(b, a) < SCENERY_MATCH:
             share, f = shown_later(screens, a[1], a[2])
             shot['elsewhere'] = share, None if f is None else -f
@@ -5611,6 +5629,12 @@ def selfcheck():
          'item e in a timing-random game: %r' % [(bool(g_[0]['e']), g_[0].unsure.get('e')) for g_ in got_])
     want(timing_random(blank, [elsewhere, blank, elsewhere]) and not timing_random(blank, [elsewhere, blank, blank])
          and not timing_random(blank, []), 'timing-random game not told')
+    hung_ = {(x, y): (205, 205, 205) for x in range(16, 24) for y in range(16, 24)}
+    shown_ = _inked(bytes(6144) + bytes([7]) * 768, 2, 2, 2, 2)
+    gone_ = bytes(6144) + bytes([7]) * 768
+    got_ = [left_behind(gone_, hung_, gone_, False, r) for r in (([shown_], [gone_, shown_]), ([shown_], [gone_]), ([gone_], [shown_]), None)]
+    want([len(g_) for g_ in got_] == [0, 1, 1, 1] and len(got_[0].flicker) == 1,
+         'item e: a flicker is shown before and after; a figure that went, or one that only comes, is left behind: %r' % got_)
     black_, yellow_ = bytes(6144) + bytes(768), bytes(6144) + bytes([0x30]) * 768     # dots left of a sprite cut away
     dots_ = {(55, 119): (0, 0, 0), (64, 119): (0, 0, 0)}
     got_ = [left_behind(black_, dots_, black_), left_behind(yellow_, dots_, yellow_), left_behind(black_, {(55, 119): (205, 205, 205)}, black_)]
