@@ -592,8 +592,9 @@ def altrom_fill(org, page, lo, hi, low=None, whole=False, img0=None, img1_last=F
 
 
 def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=None, regs=None, altrom=None,
-               printer=None, altrom_low=None, altrom_whole=False, altrom0=None, tail_rom=False):
-    """tail_rom (tail_in_rom): tail_addr is in alt ROM image 1 (0x2000-0x3FFF, inside the patch page's altrom
+               printer=None, altrom_low=None, altrom_whole=False, altrom0=None, tail_rom=False, maker=None):
+    """maker: the page of the start-up picture maker (startpics.py), called once before the setup.
+    tail_rom (tail_in_rom): tail_addr is in alt ROM image 1 (0x2000-0x3FFF, inside the patch page's altrom
     range): the tail is copied into the page with the register block, before the alt ROM is filled, and the stub
     ends LD E,A / NEXTREG $8C,$80 / JP tail."""
     code = bytearray()
@@ -625,6 +626,10 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
             code += out_port(0xFFFD, reg)
             code += out_port(0xBFFD, val)
         code += out_port(0xFFFD, snap.ay_last)
+
+    if maker is not None:
+        from . import startpics
+        code += startpics.stub_call(maker)
 
     # optional patch setup routine (e.g. sprite pattern upload), in the stub bank
     if setup_call is not None:
@@ -888,6 +893,7 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
          setup_call          address to CALL from the stub (or None)
          hook_page_data      bytes for the stub bank's upper 8K page (or b'')
          extra_banks         {bank: bytes}
+         start_pictures      (optional) startpics.Recipe: these pictures are made at start-up, not carried
          uses_printer_buffer True if the tail must not go at 0x5B00
          keep_printer_buffer (optional) True: the stub restores the snapshot's 0x5B00-0x5BFF after
                              NEXLOAD (games that keep data or their stack there; 48K and 128K;
@@ -947,10 +953,15 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
     printer = None
     if keep_printer_buffer or getattr(patch, 'keep_printer_buffer', False):
         printer = bytes(snap.banks[5][0x1B00:0x1C00])   # bank 5 is at 0x4000 on 128K too: the same bytes back
+    recipe, maker = getattr(patch, 'start_pictures', None), None
+    if recipe is not None:                          # the pictures are made at start-up (startpics.py): the banks as they go out
+        from . import startpics
+        _check_patch_data(patch)
+        made, maker = startpics.install(recipe, {**snap.banks, **patch.extra_banks})
     stub = build_stub(snap, tail, tail_addr, p3_off, force50,
                       patch.setup_call if patch is not None else None, slot1, regs, altrom, printer,
                       getattr(patch, 'altrom_low', (None,))[0] if patch is not None and getattr(patch, 'altrom_low', None) else None,
-                      altrom_whole(patch), altrom0(patch), tail_rom)
+                      altrom_whole(patch), altrom0(patch), tail_rom, maker)
     if len(stub) > 0x1000:
         raise ValueError('stub too long')
 
@@ -961,7 +972,7 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
         _check_patch_data(patch)
         bank10[0x1000:0x1000 + len(patch.stub_extra)] = patch.stub_extra
         bank10[0x2000:0x2000 + len(patch.hook_page_data)] = patch.hook_page_data
-        banks.update(patch.extra_banks)
+        banks.update(patch.extra_banks if recipe is None else made)
     if altrom_whole(patch):
         if ROM48_BANK in banks:
             raise ValueError('bank %d holds the whole alt ROM image source (z80tonex.ROM48_BANK); the build uses it'

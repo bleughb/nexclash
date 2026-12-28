@@ -19,7 +19,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
 
 GAME = 'chuckie_egg_2'
 T = sitetable.load(GAME)
@@ -172,6 +172,45 @@ class Art:
         self.table = bytes(table + lists)
 
 
+def recipe(art, pictures, cmap):
+    """The same patterns as steps for the start-up (startpics.py): look()'s rule, then the places pieces() found"""
+    np = _np()
+    ink, out, small, large, line, mark = 1, 2, 4, 8, 16, 0x80
+
+    def solid(q):
+        q.flood(ink | out, 0, out)
+        q.places(ink | out | small | large | mark, 0, SMALL, small, large, mark)
+        q.near(ink, ink | small, line)
+        q.map({ink: BODY, small: INSIDE, out | line: OUTLINE, large | line: OUTLINE}, 0)
+
+    def filled(q):                      # every closed place is small
+        q.flood(ink | out, 0, out)
+        q.near(ink, ink, line)
+        q.map({ink: BODY, out: 0, out | line: OUTLINE}, INSIDE)
+
+    def bare(q):                        # no closed place
+        q.near(ink, ink, line)
+        q.map({ink: BODY, line: OUTLINE}, 0)
+
+    def glass(q):
+        q.flood(ink | out, 0, out)
+        q.near(ink, ink, line)
+        q.map({ink: BODY, out | line: OUTLINE}, 0)
+    r = startpics.Recipe()
+    r.dest(PAT_PAGE // 2)
+    for place, w, rows, kind in pictures:
+        name = '%s:%04X' % (kind, int(place, 16))
+        r.size(8 * w + 2, 8 * rows + 2)
+        r.read(ink, int(place, 16), w, 8 * rows, x=1, y=1)
+        gaps = startpics.closed(np.pad(art.dots[int(place, 16)][1], 1))
+        r.piece(*(('bare', bare) if not gaps else ('glass', glass) if kind == 'bubble' else ('filled', filled) if max(gaps) <= SMALL else ('solid', solid)))
+        painted = [(8 * b, y, v) for (n, y, b), v in (cmap or {}).items() if n == name and any(v)]
+        if painted:
+            r.paint(painted)
+        r.cut([(x, y) for x, y, _n in art.at[name][1]])
+    return r
+
+
 class Patch:
     name = 'Chuckie Egg 2 figures -> hardware sprites over the game\'s own screen (ready-made pictures; the 128K\'s own two ROMs)'
     hook_page_data = b''
@@ -220,6 +259,7 @@ class Patch:
         self.pages = {HOOK_PAGE: bytes(page).ljust(PAGE, b'\0')}
         for i in range(2 * n):
             self.pages[PAT_PAGE + i] = data[PAGE * i:PAGE * (i + 1)].ljust(PAGE, b'\0')
+        self.start_pictures = recipe(art, self.prof['pictures'], self.cmap)
         setup = bytearray(self.setup)
         at = y['entries'] - y['SETUP_ORG']
         setup[at:at + 16] = bytes((0, NORMAL[7], 0, 0)) + bytes(FREE)
@@ -297,13 +337,13 @@ def _build_of(nex, cmap=None):
 
 def recolour(nex, cmap):
     """This engine's sprite .nex + a colour map -> (new .nex, info): the patterns made again; anything else is refused."""
-    from .recolour import banks, splice
+    from .recolour import banks
     p = _build_of(nex, {map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()})
     have = banks(nex)
     new = {b: p.extra_banks[b] for b in range(PAT_PAGE // 2, max(p.extra_banks) + 1)}
-    if any(len(have[b]) != len(v) for b, v in new.items()):
+    if any(len(have.get(b, b'')) != len(v) for b, v in new.items()):
         raise ValueError('not a Chuckie Egg 2 sprite build of this version')
-    out, changed = splice(nex, new)
+    out, changed = startpics.repaint(nex, p, new)
     return out, {'banks changed': changed, 'map entries': len(cmap)}
 
 
