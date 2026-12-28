@@ -1,0 +1,41 @@
+{
+ "game": "batty",
+ "stages": [],
+ "stops": [
+  {
+   "n": 4,
+   "stage": "A0",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "the recording was dropped"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: the evidence says `LDI ` at N, the snapshot holds `LDI` the"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "Window gate: FAILED"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item f"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, original"
+  }
+ ]
+}

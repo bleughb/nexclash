@@ -84,7 +84,7 @@ Next's, at 3.5 MHz only): a hook held to the real time of a routine that copies 
 (the_sentinel: 0.84 for 0.99). Only the pace comes from it: the verdict, the comparison and the passes are the run without the waits, where every
 key lands where it always did. What the second run finds and the first did not is said (`WITH THE ULA'S WAITS`), not judged.
 
-Not modelled (as pacerun, which has no contention at all): DMA time, 28 MHz wait states, 128K (refused). A re-sync copies the original's screen too: a build that keeps
+Not modelled (as pacerun, which has no contention at all): what nexclash/dma.py SimDMA does not model of the zxnDMA, 28 MHz wait states, 128K (refused). A re-sync copies the original's screen too: a build that keeps
 figures off the ULA shows the original's figure pixels until its next redraw. Exit 0 PASS (no divergence, or timing only), 1 FAULT,
 2 PARK (unknown), 3 no pass in the window (not measured).
 """
@@ -101,7 +101,7 @@ import re
 import sys
 import tempfile
 
-from . import pacerun, valueflow
+from . import dma, pacerun, valueflow
 
 FRAME_C = pacerun.FRAME_T * 8
 GAME = 0x4000                 # game memory starts here (the screen is 0x4000-0x5AFF)
@@ -1282,8 +1282,9 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
             since = pend = None
             switched(resync(om, cm, own))
             continue
-        if cm.ports.dma:
-            res['dma'] = True                       # DMA transfers are not modelled: memory would differ for no reason
+        why_dma = dma.not_modelled(cm.st, cm.ports.dma)
+        if why_dma:
+            res['dma'] = why_dma                    # a transfer that is not modelled: memory would differ for no reason
             break
         if not lead:
             pend = [om.time() - t_o + (pend[0] if pend else 0), cm.time() - t_c + (pend[1] if pend else 0), k]
@@ -1444,8 +1445,8 @@ def lines(res, horizon=None):
         out.append(NO_PASS % res['frames_o'])
         return out
     if res['verdict'] == 'UNMEASURED':
-        out.append('Divergence check: not measured: the build starts the DMA at frame %d (DMA transfers are not modelled)'
-                   % res['frames_o'])
+        out.append('Divergence check: not measured: the build uses the DMA at frame %d in a way that is not modelled (%s)'
+                   % (res['frames_o'], res['dma']))
         return out
     without = ', the last part without a hook this check switched off (see above)' if res.get('switched') else ''
     out.append('Divergence check: %s' % {'PASS': 'PASS (strict to the end; divergences timing only%s)' % without if ds else 'PASS (no divergence)',
