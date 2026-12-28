@@ -84,6 +84,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Elite (1985)(Firebird) | not yet | Beta | Nov 2026 |
 | Elite (1985)(Firebird)[a] | [NXC ELITE128](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITE128%5D.nxc), [NXC ELITEJCV](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITEJCV%5D.nxc), [NXC a](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5Ba%5D.nxc) | Beta | Nov 2026 |
 | Enigma Force (1985)(Beyond) | not yet | Beta | Dec 2026 |
+| Escape from the Planet of the Robot Monsters (128K) | not yet | Beta | Dec 2026 |
 | Espada Sagrada, La (1990)(Topo Soft) | not yet | Beta | Dec 2026 |
 | Eugene - Lord of the Bathroom (1999)(Manic Miner Technologies) | not yet | Beta | Dec 2026 |
 | Everyone's a Wally (1985)(Mikro-Gen) (updated) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Everyone%27s%20a%20Wally%20%281985%29%28Mikro-Gen%29/Everyone%27s%20a%20Wally%20%281985%29%28Mikro-Gen%29.nxc) | Bronze | Oct 2026 |
@@ -154,6 +155,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | M.O.V.I.E. (1986)(Imagine) | [NXC](https://github.com/jattree/nxc/blob/main/patches/M.O.V.I.E.%20%281986%29%28Imagine%29/M.O.V.I.E.%20%281986%29%28Imagine%29%5Ba%5D%5Ba%5D.nxc) | Bronze | Nov 2026 |
 | Mad Mix 2 - en el Castillo de los Fantasmas (1990)(Topo Soft)(128K)(ES) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Mad%20Mix%202%20-%20en%20el%20Castillo%20de%20los%20Fantasmas%20%281990%29%28Topo%20Soft%29%28128K%29%28ES%29/Mad%20Mix%202%20-%20en%20el%20Castillo%20de%20los%20Fantasmas%20%281990%29%28Topo%20Soft%29%28128K%29%28ES%29.nxc) | Bronze | Nov 2026 |
 | Mad Mix Game (1988)(Topo Soft)(ES) | not yet | Beta | Dec 2026 |
+| Magnetron | not yet | Beta | Dec 2026 |
 | Majikazo (2012)(RetroWorks) | not yet | Beta | Dec 2026 |
 | Manic Miner (1983)(Bug-Byte Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Manic%20Miner%20%281983%29%28Bug-Byte%20Software%29/Manic%20Miner%20%281983%29%28Bug-Byte%20Software%29.nxc) | Bronze | Nov 2026 |
 | Marsport (1985)(Gargoyle Games) | not yet | Beta | Dec 2026 |
