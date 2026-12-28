@@ -310,6 +310,21 @@ def quick_run(mem, R, start, stop):
     return s.memory, list(s.registers)
 
 
+def ula_waits(mem, R, start, stop):
+    """The T a 48K's ULA makes the original wait from start to stop (the clock: the state's T within its frame)"""
+    from .sk import contended_simulator
+    s = contended_simulator()(bytearray(mem), {})
+    r, waited = s.registers, 0
+    for i in range(len(R)):
+        r[i] = R[i]
+    r[24], r[26] = start, 0
+    while r[24] != stop:
+        s.waits, s.clock = 0, (r[25] + waited) % 69888      # not-address: T a frame of a 48K
+        s.opcodes[s.memory[r[24]]]()
+        waited += s.waits
+    return waited
+
+
 def play_dots(screen):
     """The window's dots of the screen bytes: 176 x 256"""
     np = _np()
@@ -674,10 +689,11 @@ class Checker:
             return self.fail(err, (name,))
         m, r = self.sim.memory, list(self.sim.registers)
         spent = nx.now() - t0
-        c['T original'] += ro[25] - R[25]
+        t_orig = ro[25] - R[25] + (ula_waits(mem, R, pc, stop) if pc in SCROLL else 0)   # a shift writes the screen: a 48K makes it wait
+        c['T original'] += t_orig
         c['T build'] += round(spent)
         c['T of ' + name] += round(spent)
-        c['T orig of ' + name] += ro[25] - R[25]
+        c['T orig of ' + name] += t_orig
         c['T most ' + name] = max(c['T most ' + name], round(spent))
         if pc in SCROLL:
             start, end = self.var16('v_from'), self.var16('v_end')
