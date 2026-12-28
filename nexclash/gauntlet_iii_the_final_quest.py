@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, scenerypaint, sitetable, z80n
+from . import enginekit, hooklib, hwaddr, scenerypaint, sitetable, spritecheck, z80n
 
 GAME = 'gauntlet_iii_the_final_quest'
 T = sitetable.load(GAME)
@@ -33,7 +33,7 @@ PG_HOOK, PG_LV, PG_L2, PG_FREE = 24, 25, 26, 35           # not-address: Next pa
 PG_LAST = 95                                    # not-address: the last page of a Next with 1 MB
 TRANS, BLACK = 0xE3, 0x00                       # not-address: Layer 2 colours RRRGGGBB
 DARK_WHITE, WHITE = 0xB6, 0xFF                  # not-address: as above
-TAIL, TAIL_ROOM = 0x7D00, 128                   # not-address: unused while the front end runs
+TAIL, TAIL_ROOM = 0x745E, 128                   # not-address: zeros that the front end never runs and no recording reads unwritten; block 6 lies over them
 LEFT, RIGHT, LINES, SHIFT = 16, 240, 128, 8     # not-address: the view on the screen; how far right the picture lies in Layer 2
 BUF = S('buffer')
 HEROES = ('hero_1', 'hero_2', 'hero_3', 'hero_4', 'hero_5', 'hero_6', 'hero_7', 'hero_8')      # not-address: in the tape's order
@@ -574,7 +574,16 @@ class Truth:
         self.full = self.bare = None
         self.next, self.shown = (np.zeros((LINES + 80, 320), np.uint8) for _ in range(2))      # not-address: room round the view
         self.fresh, self.figures = True, 0                      # figures plotted since the last copy or map
+        self.own, self.seen_own = (np.zeros((LINES + 80, 320), np.int16) for _ in range(2))  # not-address: whose dot, as next, shown
+        self.figs, self.seen_figs = {}, {}                      # the figures of the two pictures by number: (name, has dots)
         self.c = collections.Counter()
+
+    def on_show(self):
+        """-> the figures the shown picture holds: {name: its number, or None for one with no picture of ours to look for}"""
+        own = _np().unique(self.seen_own[40:40 + LINES, 8 + LEFT:8 + RIGHT])                  # not-address: as view()
+        out = {self.seen_figs[n][0]: n for n in own.tolist() if n}
+        out.update({name: None for name, dots in self.seen_figs.values() if not dots})
+        return out
 
     def buffer(self, m):
         return _np().frombuffer(bytes(m[BUF:BUF + 32 * LINES]), _np().uint8).reshape(LINES, 32)
@@ -649,12 +658,18 @@ class Truth:
             if lines != h:                                      # the scenery's mask is not made for it
                 front = np.zeros((lines, 8 * wide), bool)
             h, w = lines, wide
-        if kind is None or r1 <= r0 or x >= RIGHT:              # unknown, or nothing of it in the view
+        if r1 <= r0 or x >= RIGHT:                              # nothing of it in the view
+            return kind
+        n = len(self.figs) + 1
+        self.figs[n] = ((n, kind, '%04X' % a), kind is not None)
+        if kind is None:
             return kind
         e = np.array((0,) + self.lib.entries(kind), np.uint8)[form]
         e[np.pad(front, 1, mode='edge')] = 0
         q = self.next[y - 1 + 40:y + h + 41, x - 1 + 8:x + 8 * w + 9]                           # not-address: the margins of self.next
         q[e > 0] = e[e > 0]
+        own_q = self.own[y - 1 + 40:y + h + 41, x - 1 + 8:x + 8 * w + 9]                        # not-address: the same place
+        own_q[e > 0] = _np().where(form < 3, n, 0)[e > 0]       # its own dots; its line only covers others
         self.c[kind] += 1
         return kind
 
@@ -675,8 +690,9 @@ LATE = 1750                                     # T a pass may be behind at any 
 class Pair:
     """The original and the build side by side, and what must be seen."""
 
-    def __init__(self, patch, mem, speed=0, waits=False):
+    def __init__(self, patch, mem, speed=0, waits=False, seen=None):
         self.patch, self.speed = patch, speed
+        self.seen, self.frame = seen or spritecheck.Passes(), 0
         self.o, self.b, self.truth = Machine(None), Machine(patch, speed, waits), Truth(patch)
         self.t = collections.defaultdict(lambda: [0, 0, 0])
         self.gap, self.gaps, self.last = 0, [0, 0], None
@@ -731,15 +747,21 @@ class Pair:
         if to is None or tb is None:
             return ['%s: does not come to its end: %s (at %04X)' % (kind, 'the original' if to is None else 'the build', b.R[RPC])]
         if pc == MAP:
-            tr.next[:] = 0
+            tr.next[:], tr.own[:], tr.figs = 0, 0, {}
             tr.fresh, tr.new, tr.figures = True, True, 0
         elif pc == COPY and getattr(tr, 'new', True):
-            tr.shown[:] = tr.next
+            tr.shown[:], tr.seen_own[:], tr.seen_figs = tr.next, tr.own, dict(tr.figs)
             tr.new, tr.figures = False, 0
         elif pc == CHAR:
             y, x = 40 + 8 * R[RB], 8 + 8 * R[RC]                # not-address: the margins of the picture kept here
             tr.shown[y:y + 8, x:x + 8] = 0
+            tr.seen_own[y:y + 8, x:x + 8] = 0
         why += self.compare(pc, kind, sp, twice)
+        if pc == COPY:                                          # what the original shows, and which of them Layer 2 really holds
+            shown = tr.on_show()
+            own = tr.seen_own[40:40 + LINES, 8 + LEFT:8 + RIGHT]                                # not-address: as view()
+            wrong = set(own[b.view() != tr.view()].tolist())
+            self.seen.add(self.frame, shown, [name for name, n in shown.items() if n is not None and n not in wrong])
         s = self.t[kind]
         s[0], s[1], s[2] = s[0] + to, s[1] + tb, s[2] + 1
         if pc not in (CHAR, LEVEL):                             # text over the view and a level's lists: once a level, no part of a pass
@@ -835,8 +857,8 @@ def view_rows():
 class _Hooks:
     """What simrun.play_rzx calls."""
 
-    def __init__(self, patch, collect=0, progress=None):
-        self.patch, self.collect, self.progress = patch, collect, progress
+    def __init__(self, patch, collect=0, progress=None, seen=None):
+        self.patch, self.collect, self.progress, self.seen = patch, collect, progress, seen
         self.c, self.ex, self.states = collections.Counter(), collections.defaultdict(list), []
         self.frame, self.pair, self.last = 0, None, 0
         self.inter = {a + k for a, _o, new in patch.game_sites() for k in range(1, len(new))}
@@ -872,7 +894,7 @@ class _Hooks:
             return
         mem = self.flat()
         if self.pair is None:
-            self.pair = Pair(self.patch, mem)
+            self.pair = Pair(self.patch, mem, seen=self.seen)
         c['%s events' % NAMES.get(pc, 'figure')] += 1
         if pc == COPY and len(self.states) < self.collect and c['copy events'] % 61 == 1:       # not-address: a stride
             self.states.append((list(R), bytes(mem[hwaddr.SCREEN:])))
@@ -881,6 +903,7 @@ class _Hooks:
             self.pair.truth.c['now'] = 0
         elif pc in PLOTS:
             self.pair.truth.c['now'] += 1
+        self.pair.frame = self.frame
         for w in self.pair.event(pc, R, mem):
             self.fail(w.split(' (')[0], (w,))
         if self.pair.missing:
@@ -894,10 +917,10 @@ def hook_times(checker):
     return (p.o.total, p.b.total) if p else (0, 0)
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, seen=None):
     """-> (Counter, examples, states at copies for the unit cases, the Pair)"""
     from .simrun import play_rzx
-    h = _Hooks(patch, collect, progress)
+    h = _Hooks(patch, collect, progress, seen)
     h.c['frames'] = play_rzx(rzx_path, h, stop=stop)
     if h.pair:
         h.c.update({k: v for k, v in h.pair.truth.c.items() if k != 'now'})
@@ -1437,9 +1460,10 @@ def auto(a, z80, name, out, say):
     tapeset.load([str(t) for t in a.tape], TAPE_SETS)
     tp = str(list(a.tape)[0])
     ok, patch = build(z80, tp, out, name, say)
+    seen = spritecheck.Passes()
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
-        c, ex, states, pair = verify(patch, r, stop=quick, collect=4)
+        c, ex, states, pair = verify(patch, r, stop=quick, collect=4, seen=seen)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         if not c['figure dots compared']:
             fails['no figure compared: nothing verified'] = 1
@@ -1470,5 +1494,8 @@ def auto(a, z80, name, out, say):
             say('            a pass at any of its hooks: %d T early to %d T late' % (-pair.gaps[0], pair.gaps[1]))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
+    if a.rzx:
+        say(spritecheck.report(runchecks.RUN, seen))
+        ok = ok and not seen.without
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok

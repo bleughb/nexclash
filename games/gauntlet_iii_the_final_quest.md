@@ -38,6 +38,9 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - Figures at column 240 and beyond show nothing: only their time, flag and registers are kept (the original draws in columns of the buffer nobody sees).
 - Small pieces: 0x7F00-0x7FFF at run time. They lie at 0x8100 in the tape's block 6: the game's start (0x8245) changes 0x7F00-0x8000, its interrupt table of 0x80, with 0x8100-0x8200, once, and only if 0x7F00 still holds 0x80.
 - Strayed walkers: monsters with their routine at 0xC79B-0xC7ED (bank 3) take their type from 0xCFA7 + 3 x D + E + 4; 0xC7A3 leaves D and E alone when the figure is still marked as covered (it stood just out of view), so E is the map's height in tiles: 30 changes nothing, 20 gives type + 13, 12 type + 33. In 24 of the 40 levels that is another monster's picture or a type of a level before. The build shows the walker's own first picture. NXC option `Original monster flicker`, off.
+- Start-up tail: 128 bytes at 0x745E (zeros in the start state, never read before written in the introduction's and the eight worlds' recordings; block 6 is loaded over them). At 0x7D00, used before, lie the heroes' types, which block 6 brings and the game only reads.
+- Figures without a sprite: a pass is one view copy; shown is each figure with a dot of its own left in the original's picture, have is each whose dots Layer 2 holds. The planted fault `heroes without pictures` makes the count fail.
+- The original hangs after a late "Game over": 0xD5EB jumps to 0x6F00, which the game's own map marking (0x8454 / 0x845E) and 0xD955 had written over in earlier worlds; it runs into the 128K's ROM 0 and loops at 0x5C83 (world 8 recording, frame 35030). ROM 0 is not brought: record `rom_paths_known`.
 - Next pages: hooks 24, lists 25, Layer 2 26-34, pictures and packed blocks 35-95: a Next with 1 MB is full.
 - New feature: All eight worlds load at once, no tape
 - New feature: No tearing of the view while it scrolls
@@ -56,6 +59,7 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 
 ## Not proven
 - A board, a second emulator, a world change in play, two players.
+- What the build does on a Next at that same late "Game over" (the same bytes are damaged, another ROM lies under them).
 
 ## Stage log
 - 2026-12-27 B1: hooks, engine, eight worlds from memory; unit cases pass, 13 of 13 planted faults caught.
@@ -64,8 +68,11 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - 2026-12-28: a tall plain figure waited 65 T longer than the original, so 32 in a row passed the limit: OWE_TALL 84 to 83. The walker unit case gave a 16-line thing the size of a walker, a pair no level loader writes (state tables: size fits picture); the case now takes the size from the picture.
 - 2026-12-28: after that change: worlds 1, 3, 7, 8 (4,000 frames each) identical with all unit cases and planted faults; started from the title into world 1 in an emulator. The other worlds and the whole recordings are to be run again. MD5: sprites a3b5c95c76685654891951be90393b89, no outline 6a00fa5fe69381523ceb6e1e1ddce922, stray dd113b3b1765d59082d6215e9bf1fbd3.
 - 2026-12-28: unit cases of worlds 2, 6 and 4. A message's letters left the hooks rounds to make good, which the check read as early; it now counts them. Figure times booked anew (tall, cut off at the top, turned round); over the made-up cases of all eight worlds 2,020 to 3,047 T early and 1,219 late became 1,115 to 1,274 early and 1,253 late. The check's machine no longer shows an interrupt it never takes (the level hook's read of the interrupt state). MD5: sprites 35a6e0e95a14100526488613bf0eccf6, no outline d82cfe7462667952ebe6a4cb5d801c92, stray 06185ae6207dc2e0d41e5f28da7e7528.
+- 2026-12-28: the start-up tail moved from 0x7D00 to 0x745E (the game reads 0x7D00); the ROM 0 run in world 8 found to be the original's own crash after "Game over" and named in the record; figures without a sprite counted. MD5: sprites da6e3da20c270bfc7ecc63928c728580, no outline c59ffdc3a4559bcecdf9d729b5cb0eff, stray c6912fb51eaf8fa87a0a780cfc2ce6af.
 
 ## Lessons
+- [local: the tail lay in bytes the game loads and only reads] failed: "unused while the front end runs" said nothing about the game; one observation of all recordings over 0x5B00-0xBFFF gave the places that are free.
+- [local: a ROM run near a recording's end] worked: the screens before it and the writers of the jumped-to bytes showed the original's own crash, not play.
 - [local: the picture data of a level equals the sum of its groups] worked: comparing the two for all forty levels showed that the loader's two steps add up, before any replay did.
 - [local: this game keeps a 3-byte front mask a line for each figure] worked: a mask test without branches (SBC A,A / CPL / AND (HL)) takes the same time for hidden and shown dots, so the wait can be reckoned.
 - [local: ink and mask swapped in the model] failed: the first model read mask before ink; the original's own buffer, compared after every plot, showed it at once.

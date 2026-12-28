@@ -122,6 +122,26 @@
   }
  },
  "repro": [],
+ "rom_paths_known": [
+  {
+   "image": "rom0",
+   "from": "0x0028",
+   "to": "0x0036",
+   "why": "after the final \"Game over\" of the world 8 recording (frame 35030 of 35566) the game jumps to 0x6F00 (from 0xD5EB). The game's own map marking (0x8454 / 0x845E) and 0xD955 had written over that routine during earlier worlds, so it runs into data, into the 128K's ROM 0, and stays in a loop at 0x5C83: the original does not come back either. Intact, the routine runs no ROM. Not part of play, so the build does not bring ROM 0"
+  },
+  {
+   "image": "rom0",
+   "from": "0x005C",
+   "to": "0x006A",
+   "why": "after the final \"Game over\" of the world 8 recording (frame 35030 of 35566) the game jumps to 0x6F00 (from 0xD5EB). The game's own map marking (0x8454 / 0x845E) and 0xD955 had written over that routine during earlier worlds, so it runs into data, into the 128K's ROM 0, and stays in a loop at 0x5C83: the original does not come back either. Intact, the routine runs no ROM. Not part of play, so the build does not bring ROM 0"
+  },
+  {
+   "image": "rom0",
+   "from": "0x2191",
+   "to": "0x2193",
+   "why": "after the final \"Game over\" of the world 8 recording (frame 35030 of 35566) the game jumps to 0x6F00 (from 0xD5EB). The game's own map marking (0x8454 / 0x845E) and 0xD955 had written over that routine during earlier worlds, so it runs into data, into the 128K's ROM 0, and stays in a loop at 0x5C83: the original does not come back either. Intact, the routine runs no ROM. Not part of play, so the build does not bring ROM 0"
+  }
+ ],
  "status": {
   "title": "Gauntlet III: The Final Quest (128K)",
   "engine_col": "gauntlet_iii_the_final_quest (gauntlet_iii_the_final_quest.md)",
