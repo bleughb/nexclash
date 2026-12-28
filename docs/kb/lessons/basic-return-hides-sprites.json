@@ -1,0 +1,31 @@
+{
+ "id": "lesson.basic-return-hides-sprites",
+ "kind": "method",
+ "claim": "A game that returns to BASIC between plays (USR from a BASIC loop) changes screen only through BASIC: a hook on ROM STACK-BC 0x2D2B, where every USR returns, can hide the sprites at each title, game end and message screen.",
+ "limit": "Only where the game's own code never calls STACK-BC (check the snapshot for CALL/JP 0x2D28 and 0x2D2B); BASIC may run for a few frames inside play too.",
+ "evidence": [
+  {
+   "game": "games/ant_attack.md",
+   "text": "JP e_bas over the first instruction of STACK-BC in the alternate ROM page; it hides sprites 0-31 once and clears the pass's lists; the verify checks an empty sprite layer at every BASIC return; a negative that keeps them is caught.",
+   "quote": "a JP over the first instruction of STACK-BC 0x2D2B, where every USR return passes, hides the sprites at every title, game end and message screen",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "Default 5",
+  "sprites off",
+  "menu",
+  "BASIC",
+  "USR",
+  "STACK-BC",
+  "ROM hook",
+  "message screen"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}
