@@ -60,7 +60,7 @@ t_draw: ENTER
         jp SITE_LOCAL_DRAW_BODY
 t_paint: ENTER
         call h_pin
-        call SITE_LOCAL_PAINT
+        call SITE_LOCAL_PAINT_MAIN
         call h_pout
         LEAVE
         ret
@@ -70,14 +70,14 @@ t_paint: ENTER
 t_show: ENTER
         call h_prep
         LEAVE
-        call SITE_LOCAL_COPY
+        call SITE_LOCAL_COPY_MAIN
         ENTER
         call h_show
         LEAVE
         ret
 t_coll: ENTER
         call h_cin
-        call SITE_LOCAL_COLLIDE
+        call SITE_LOCAL_COLLIDE_MAIN
         call h_cout
         LEAVE
         ret
@@ -88,7 +88,7 @@ t_knight: ENTER
 t_panel: ENTER
         call h_panel
         LEAVE
-        jp SITE_LOCAL_PANEL
+        jp SITE_LOCAL_PANEL_MAIN
 t_room: ENTER
         call h_room
         LEAVE
@@ -96,7 +96,7 @@ t_room: ENTER
 t_title: ENTER
         call h_title
         LEAVE
-        jp SITE_LOCAL_TITLE
+        jp SITE_LOCAL_TITLE_MAIN
 rom_end:
 
 ; =============================== the hooks' page ===============================
@@ -178,13 +178,13 @@ capture: ld hl,(v_sp)
         xor a
         ld (v_kind),a                           ; 0 knight, 1 creature
         ld (v_known),a
-        ld hl,SITE_LOCAL_RET_KNIGHT
+        ld hl,SITE_LOCAL_RET_KNIGHT_ON
         call same
         jr z,.kn
         ld hl,SITE_LOCAL_RET_KNIGHT_OFF
         call same
         jr z,.kn
-        ld hl,SITE_LOCAL_RET_CREATURE
+        ld hl,SITE_LOCAL_RET_CREATURE_ON
         call same
         jr z,.cr
         ld hl,SITE_LOCAL_RET_CREATURE_OFF
@@ -340,7 +340,7 @@ lookup: nextreg 0x51,PG_REC
 h_pin:  HOOK
         xor a
         ld (v_red),a
-        ld a,(SITE_LOCAL_PAINT)
+        ld a,(SITE_LOCAL_PAINT_MAIN)
         cp 0xC9                                 ; not-address: RET: the game has its paint off
         jr z,pin_x
         ld a,(iy+1)

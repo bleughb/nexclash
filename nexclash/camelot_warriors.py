@@ -48,8 +48,8 @@ TAIL = S('local.tail')          # 128 bytes the game neither reads nor writes ov
 # (site, stub, target the original goes to, name)
 HOOKS = ((DRAW, 't_draw', S('local.draw.body'), 'draws'), (PAINT, 't_paint', PAINT + 3, 'paints'), (SHOWN, 't_show', SHOWN + 3, 'shows'),
          (KNIGHT, 't_knight', S('local.restore'), 'knight restores'), (COLL, 't_coll', COLL + 3, 'collision reads'),
-         (PANELS[0], 't_panel', S('local.panel'), 'panels'), (PANELS[1], 't_panel', S('local.panel'), 'panels'),
-         *((a, 't_room', S('local.room.load'), 'room loads') for a in ROOMS), (TITLE, 't_title', S('local.title'), 'title pages'))
+         (PANELS[0], 't_panel', S('local.panel.main'), 'panels'), (PANELS[1], 't_panel', S('local.panel.main'), 'panels'),
+         *((a, 't_room', S('local.room.load'), 'room loads') for a in ROOMS), (TITLE, 't_title', S('local.title.main'), 'title pages'))
 NAMES = {a: n for a, _e, _t, n in HOOKS}
 CMP = hooklib.CMP_R             # all but T, MEMPTR; R too
 SITE_NAMES = dict(zip((a for a, _e, _t, _n in HOOKS), (

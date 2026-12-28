@@ -96,7 +96,7 @@
    "note": "DI / LD IX,$C400: the draw; not patched"
   },
   {
-   "name": "local.paint",
+   "name": "local.paint.main",
    "addr": "0xB627",
    "bytes": "fd7e01b7c8fd",
    "mask": "00ffffffffff",
@@ -116,14 +116,14 @@
    "note": "the operand of the instruction above"
   },
   {
-   "name": "local.collide",
+   "name": "local.collide.main",
    "addr": "0xBD4C",
    "bytes": "f3fd216c5b",
    "mask": "ffffffffff",
    "note": "the collision read; not patched"
   },
   {
-   "name": "local.copy",
+   "name": "local.copy.main",
    "addr": "0xB7FF",
    "bytes": "fd7e01fe03d8",
    "mask": "ffffffffffff",
@@ -150,7 +150,7 @@
    "note": "the knight's cells from the room's colours; not patched"
   },
   {
-   "name": "local.panel",
+   "name": "local.panel.main",
    "addr": "0xBCD9",
    "bytes": "060821d6bf",
    "mask": "ffffffffff",
@@ -164,14 +164,14 @@
    "note": "the room load; not patched"
   },
   {
-   "name": "local.title",
+   "name": "local.title.main",
    "addr": "0xC73A",
    "bytes": "21010022a8c4",
    "mask": "ffffffffffff",
    "note": "the title page; not patched"
   },
   {
-   "name": "local.ret.knight",
+   "name": "local.ret.knight.on",
    "kind": "value",
    "value": "0xD874",
    "note": "return address of the knight's draw"
@@ -183,7 +183,7 @@
    "note": "of the knight's removal"
   },
   {
-   "name": "local.ret.creature",
+   "name": "local.ret.creature.on",
    "kind": "value",
    "value": "0xE196",
    "note": "of a creature's draw"
