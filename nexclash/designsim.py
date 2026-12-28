@@ -19,6 +19,7 @@ from skoolkit.rzxplay import InputRecording, parse_rzx
 from skoolkit.simutils import ROM48, from_snapshot
 from skoolkit.snapshot import Snapshot
 
+from . import floatbus
 from .simrun import KEMPSTON, ROWS
 
 SIZE = 0x28000                                   # 8 banks and two ROMs
@@ -103,7 +104,10 @@ class M:
                 if (port >> 8) & (row ^ 0xFF) == 0:
                     v &= ~bits
             return v
-        return self.kemp if port & 0xFF == 0x1F else 0xFF
+        if port & 0xFF == 0x1F:
+            return self.kemp
+        bus = None if self.pentagon else floatbus.read(registers, port, self.memory, registers[CLOCK], '128K' if self.is128 else '48K')
+        return 0xFF if bus is None else bus
 
     def write_port(self, registers, port, value, offset=0):
         if self.is128 and port & 0x8002 == 0 and not self.out7ffd & 32:

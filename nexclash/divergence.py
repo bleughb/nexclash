@@ -418,7 +418,7 @@ class Machine:
         self.own = pacerun.game_page(st)                # a pass counts only with the game's own page at ADDR's slot
         self.cyc, self.frame, self.next_int = phase % pacerun.FRAME_T * 8, 0, FRAME_C
         self.sched = sched
-        self.ports = pacerun.Ports(sim.tracer, self.held(0), lambda: self.cyc // 8 % pacerun.FRAME_T, st)
+        self.ports = pacerun.Ports(sim.tracer, self.held(0), lambda: self.cyc // 8 % pacerun.FRAME_T, st, self.mem)
         sim.set_tracer(self.ports)
         self.watch = self.flow = None                # the declared bytes' Watch; what is read from a figure buffer, followed
         self.trace, self.build_code = None, frozenset()   # build_code: the build's own bytes in game memory, run as hook code
