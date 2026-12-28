@@ -1107,29 +1107,40 @@ sync_gone:  pop hl
 sync_drop:  ld (hl),0
         jr sync_n
 sync_copy:  ld (v_mend),iy
-        ld hl,HW_ATTR
+        ld hl,HW_ATTR                           ; LDI in 32s: what it saves over LDIR pays the way back
         ld de,SLOT1 + HW_SCREEN_SIZE
-        ld bc,HW_ATTR_SIZE
-neg_sync EQU $
-        ldir
-        ld ix,marklist
-sync_back:  push ix
-        pop hl
-        ld de,(v_mend)
+        ld a,HW_ATTR_SIZE / 32
+neg_sync EQU $ - 1
+sync_ldi:
+        DUP 32
+        ldi
+        EDUP
+        dec a
+        jr nz,sync_ldi
+        ld hl,(v_mend)
+        ld de,marklist
         or a
         sbc hl,de
-        ret nc
-        ld e,(ix+0)
-        ld d,(ix+1)
-        inc ix
-        inc ix
+        ret z
+        srl h
+        rr l
+        ld a,l                                  ; the cells held: 256 at the most (0 = 256)
+        ex de,hl
+sync_back:  ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
         ld hl,mine                              ; what the cell held: the paint
         add hl,de
-        ld a,(hl)
+        ld c,(hl)
         ld hl,HW_ATTR
         add hl,de
-        ld (hl),a
-        jr sync_back
+        ld (hl),c
+        pop hl
+        dec a
+        jr nz,sync_back
+        ret
 
 ; ---- a bag taken: off the second screen too ---------------------------------------------------------------------
 h_bag:  HOOK

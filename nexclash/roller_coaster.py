@@ -748,7 +748,8 @@ class Checker:
         if self.ride is None:
             return
         at, rows = self.ride
-        store, colour = S('local.var.under'), mem[S('local.var.cart.colour')]
+        at_store = S('local.under.load') + 1              # the operand of the game's LD DE: its store
+        store, colour = mem[at_store] | mem[at_store + 1] << 8, mem[S('local.var.cart.colour')]
         for y in range(rows):
             for x in range(3):
                 cell, was = at - 32 * y - x, mem[store + 3 * y + x]
@@ -944,9 +945,10 @@ def unit_tests(patch, states=(), enough=None):
             at = hwaddr.ATTR + 32 * (row + rows - 1) + col + wide - 1
             was = bytes(s.mem[hwaddr.ATTR:hwaddr.PRINTER_BUFFER])
             s.mem[S('local.var.cart.colour')] = colour                   # and the game's store of what stands there
+            store = int.from_bytes(s.mem[S('local.under.load') + 1:S('local.under.load') + 3], 'little')
             for y in range(rows):
                 for x in range(3):
-                    s.mem[S('local.var.under') + 3 * y + x] = s.mem[max(hwaddr.ATTR, at - 32 * y - x)]
+                    s.mem[store + 3 * y + x] = s.mem[max(hwaddr.ATTR, at - 32 * y - x)]
             s.step(RECT, back=S('local.back.rect'), hl=at, de=wide << 8 | colour, c=rows)
             keep = (s.mem[S('local.var.protect')], s.mem[S('local.var.protect') + 1])
             for y in range(rows):
@@ -1003,7 +1005,7 @@ def _negatives():
             ('a figure the game hides is shown', dict(poke={'neg_hide': b'\0'})),
             ('a figure\'s paint treated as standing', dict(poke={'neg_fp': b'\xaf'})),
             ('the rectangle painter\'s cells are not held', dict(poke={'neg_rect': b'\0'})),
-            ('the colours are not copied', dict(poke={'neg_sync': b'\0\0'})),
+            ('the colours are not copied', dict(poke={'neg_sync': b'\1'})),
             ('the colour under a figure is not restored', dict(poke={'neg_under': b'\0'})),
             ('a taken bag stays on the second screen', dict(poke={'neg_bag': nop3})),
             ('a cart does not change its sprite', dict(poke={'neg_cart': nop3})),

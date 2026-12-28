@@ -181,11 +181,11 @@
    "note": "return of the rectangle painter's call in a cart's move (0x9600: the colours under the old place put back by 0xA7F8, those under the new one saved by 0x9F60, then painted)"
   },
   {
-   "name": "local.var.under",
-   "addr": "0x8D36",
-   "bytes": "000000000000",
-   "mask": "000000000000",
-   "note": "the colours under a moving cart, the game's own store (saved by 0x9F60: three cells a row from the bottom right one leftwards, rows upwards; put back by 0xA7F8, 0x0E left alone)"
+   "name": "local.under.load",
+   "addr": "0x9610",
+   "bytes": "11368df5d5",
+   "mask": "ffffffffff",
+   "note": "LD DE,the game's own store of the colours under a moving cart (saved by 0x9F60: three cells a row from the bottom right one leftwards, rows upwards; put back by 0xA7F8, 0x0E left alone)"
   },
   {
    "name": "local.var.width",

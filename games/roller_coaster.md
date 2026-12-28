@@ -80,4 +80,4 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-28 A1 and B1: design checked, hooks built, plain and sprite builds start in OverSpec and JNext.
-- 2026-12-29 repair: the cart's painter at 0xA79A hooked (engine, checker, planted faults).
+- 2026-12-29 repair: the cart's painter at 0xA79A hooked (engine, checker, planted faults); the colour copy to bank 7 no longer shows a held paint between copy and correction (the look check caught it at one frame).
