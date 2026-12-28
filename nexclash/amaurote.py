@@ -1202,7 +1202,7 @@ def build(z80, out, name, say=print):
     ok, first = True, None
     for suffix, what, p in (('', 'Plain     ', None), ('_sprites', 'Sprites   ', Patch(cmap=colour_map()))):
         f = os.path.join(str(out), name + suffix + '.nex')
-        zt.convert(str(z80), f, None, True, quiet=True, patch=p, keep_printer_buffer=True)
+        zt.convert(str(z80), f, TAIL, True, quiet=True, patch=p, keep_printer_buffer=True)      # both files: the converter's own place is game code (0x8B53)
         bad = boot_check(f, z80, p)
         ok, first = ok and not bad, first or p
         with open(f, 'rb') as h:
@@ -1235,8 +1235,8 @@ def boot_check(nex, z80, patch):
                '7FFD': s.port7ffd & 0x3F}                          # not-address: port value
         bad += [(nexload, 'register at the game start', k, got[k], exp[k]) for k in exp if got[k] != exp[k]]
         ram = bytes(RAM) + bytes(s.banks[5]) + bytes(s.banks[2]) + bytes(s.banks[s.port7ffd & 7])
-        diffs = [a for a in range(hwaddr.SCREEN, len(ram)) if mem[a] != ram[a] and (not patch or not TAIL <= a < TAIL + TAIL_ROOM)]
-        if diffs and patch:
+        diffs = [a for a in range(hwaddr.SCREEN, len(ram)) if mem[a] != ram[a] and not TAIL <= a < TAIL + TAIL_ROOM]
+        if diffs:
             bad.append((nexload, 'RAM at the game start differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
     return bad
 

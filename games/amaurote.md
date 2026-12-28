@@ -6,7 +6,7 @@ Techniques: `patch.clean-scenery`, `patch.pace-limiter`, `patch.preserve-r`, `pa
 Stage: B1 built, 1.0. Open: the whole recording (586,932 frames; compared so far: the first 9,000), the record (docs/records), two emulators.
 
 ## Snapshot and start (0b)
-128K; the recording's own start state, bank 0 at 0xC000, IM 2, interrupts on. Start-up tail 0xBF1E (dead bytes); 0x5B00-0x5BFF kept.
+128K; the recording's own start state, bank 0 at 0xC000, IM 2, interrupts on. Start-up tail 0xBF1E (dead bytes) in both files: the converter's own choice for the plain one, 0x8B53, is game code (it stopped at the start in JNext); 0x5B00-0x5BFF kept.
 - Start keys (free run): `SPACE` at frames 200-210 and 600-610; play from frame 2508.
 
 ## Suitability and coverage (stage 0)
