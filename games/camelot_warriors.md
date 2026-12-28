@@ -65,6 +65,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - Pace: 0xD874 is behind the knight's draw, once a step (3 to 4 frames). JNext, walking and jumping through four lives: 109 steps in both builds over frames 556-1,412, never more than one frame apart (0.998 of the original).
 - Registers: every hook leaves all registers and R as the original does (compared at every patched place over the whole recording); IY = 0x5C3A behind 0xB7F9.
 - Interrupts: the draw runs with interrupts off; elsewhere an interrupt inside a hook runs the ROM's routine from the hooks' page and R gets its fetches (hlib_r_isr).
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
 The whole recording (45,421 frames): every pass of the patched places compared dot for dot and registers with R exactly; 28 of 28 planted faults caught; all 269 pictures at the corners and cut lines. Speed, draws in 700 frames of JNext against the plain build, from states cut from the recording, no keys: start 0.98, three creatures 1.00, large creature 1.02, dragon 1.00, candle 1.02, water 0.99, frog 1.00 (43 draws), stairs 1.00 (30 draws). The speed test cannot gather its 1000 frames: the knight dies within seconds with fixed keys.
