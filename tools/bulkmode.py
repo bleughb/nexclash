@@ -1025,6 +1025,14 @@ def with_small_pieces(parts):
     return out
 
 
+def _unseen(scr, p, colour):
+    """Is a sprite pixel of this colour the same as what the screen under it shows there (its ink where the bit is set, else its paper)"""
+    a = scr[6144 + (p[1] >> 3) * 32 + (p[0] >> 3)]
+    under = tuple(_std()[((a if _bit(scr, *p) else a >> 3) & 7) + (8 if a & 0x40 else 0)])
+    c = colour_class(tuple(colour))
+    return c is not None and c == colour_class(under) and not a & 0x80
+
+
 def left_behind(before_scr, layer, after_scr=None, see_through=False):
     """Figures (4-connected sprite pixels, with_small_pieces()) over cells where the original shows no ink at all: a sprite left after its figure
     went. A figure over its own game's ink on the build's screen (after_scr: OWN_INK or more of its pixels inked, where the
@@ -1033,13 +1041,15 @@ def left_behind(before_scr, layer, after_scr=None, see_through=False):
     sprite has no ink of its game under it and is still caught. The share is taken over the figure's ink pixels only (those
     not in the paper colour of the build's cell under them): a whole-tile opaque sprite is mostly paper, and its paper pixels
     say nothing about the ink under it. Paper pixels over the build's ink count against it (a sprite cannot hide its figure
-    behind the build's ink). see_through (the notes' setting: outline sprites round bodies the game draws on the ULA): the pieces
+    behind the build's ink). A figure that shows nothing - every pixel in the very colour the build's screen has at that place
+    (the two black hand dots of a sprite cut away by scenery, over black paper) - is no figure anyone can see (.unseen).
+    see_through (the notes' setting: outline sprites round bodies the game draws on the ULA): the pieces
     of one figure's sprites (figures()) are judged together, an up / down / left / right outline falls apart at every corner; its game's
     ink lies BESIDE the pieces, so OWN_INK of them must touch ink on the build's screen: an outline left over bare scenery has none.
     -> [(x, y) of each, its top-left pixel]; .resynced: the figures judged against the build's own
     screen."""
     out = _Found()
-    out.resynced = []
+    out.resynced, out.unseen = [], []
     who = getattr(layer, 'who', None) if see_through else None
     whole = [[p for p, ns in who.items() if fig.intersection(ns)] for fig in figures(layer) if fig] if who else []
     for part in whole or with_small_pieces(_parts(layer)):
@@ -1048,6 +1058,8 @@ def left_behind(before_scr, layer, after_scr=None, see_through=False):
         if cells and not any(_cell_ink(before_scr, cx, cy) for cx, cy in cells):
             if after_scr is not None and (beside_ink(after_scr, on) if whole else own_ink(after_scr, layer, on)) >= OWN_INK:
                 out.resynced.append(min(part))
+            elif after_scr is not None and all(_unseen(after_scr, p, layer[p]) for p in on):
+                out.unseen.append(min(part))
             else:
                 out.append(min(part))
     return out
@@ -2687,6 +2699,9 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         elif e:
             items['e'].append('frame %d%s: %d sprite figure(s) where the original shows no figure and the build\'s own screen none '
                               'under it (first at %s)' % (s['frame'], at, len(e), e[0]))
+        if e.unseen:
+            notes.append('frame %d%s: %d sprite pixel group(s) in the very colour of what is under them, so nothing shows: no figure '
+                         'left behind (first at %s)' % (s['frame'], at, len(e.unseen), e.unseen[0]))
         if e.resynced:
             notes.append('frame %d%s: %d figure(s) where the original shows none stand over the build\'s own figure ink: the moments '
                          'are out of step (game flow), judged against the build\'s own screen (first at %s)'
@@ -5596,6 +5611,11 @@ def selfcheck():
          'item e in a timing-random game: %r' % [(bool(g_[0]['e']), g_[0].unsure.get('e')) for g_ in got_])
     want(timing_random(blank, [elsewhere, blank, elsewhere]) and not timing_random(blank, [elsewhere, blank, blank])
          and not timing_random(blank, []), 'timing-random game not told')
+    black_, yellow_ = bytes(6144) + bytes(768), bytes(6144) + bytes([0x30]) * 768     # dots left of a sprite cut away
+    dots_ = {(55, 119): (0, 0, 0), (64, 119): (0, 0, 0)}
+    got_ = [left_behind(black_, dots_, black_), left_behind(yellow_, dots_, yellow_), left_behind(black_, {(55, 119): (205, 205, 205)}, black_)]
+    want([len(g_) for g_ in got_] == [0, 2, 1] and len(got_[0].unseen) == 2,
+         'item e: black dots on black show nothing; on yellow, or white on black, they are left behind: %r' % got_)
     want(left_behind(redscr, red) == [] and left_behind(redscr, far) == [(100, 100)] and hidden_figures(redscr, white) == [(10, 11)]
          and hidden_figures(redscr, red) == [] and scenery_share(redscr, redscr, red) == 1.0
          and scenery_share(_inked(redscr, 0, 8, 31, 23), redscr, red) < SCENERY_MATCH,
