@@ -2504,6 +2504,11 @@ def tools_check(src, ci=False):
     print('%-4s tools: DMA policies, assembled hooks, functional model, negative controls and profiler%s' % (
         'OK' if not dbad else 'FAIL', '' if not dbad else ' (%s)' % str(dbad)[:300]))
     cbad += len(dbad)
+    from nexclash import dma_simcheck
+    sbad = side.call(dma_simcheck.selfcheck)
+    print('%-4s tools: the simulator\'s zxnDMA (patterns, timing, pace, divergence; planted faults)%s' % (
+        'OK' if not sbad else 'FAIL', '' if not sbad else ' (%s)' % str(sbad)[:300]))
+    cbad += len(sbad)
     from nexclash import tailplace, survey as _sv, z80tonex as _zt   # tail restore fallback (patch.tail-restore)
     tpw = tempfile.mkdtemp(prefix='nexclash_tail_')
     tbad = tailplace.selfcheck(tpw)
