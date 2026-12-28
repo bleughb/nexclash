@@ -122,6 +122,7 @@ e_view: call save
         rlca
         and 1
         ld (V_CUR),a
+neg_view:
         call empty
         call unmap
         ld a,K_VIEW
@@ -175,6 +176,7 @@ de_no:  ld a,K_DEATH
 ; ---- the ending 0x71AE: PUSH IX / LD C,(IX+5) -> JP e_end ----------------------------------------------------------
 e_end:  call save
         call map
+neg_end:
         ld a,1
         ld (V_END),a
         call empty_all
@@ -250,7 +252,7 @@ neg_spd:
         nextreg 0x07,a
         ld a,d
 neg_r:  ld r,a
-        pop iy
+neg_ix: pop iy
         pop ix
         exx
         pop bc
@@ -518,7 +520,7 @@ record: ld a,($E120)
         cp 8
         ret z                   ; no such picture
         cp 59
-        ret nc                  ; 59 and up draw nothing
+neg_59: ret nc                  ; 59 and up draw nothing
         ld a,(V_CUR)
         call lbase_a
         ld a,(hl)
@@ -720,6 +722,7 @@ vw_f:   call lbase
         rrca
         and 31
         add a,112-1
+neg_front:
         call emit
         pop bc
         inc c

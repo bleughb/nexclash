@@ -1,0 +1,113 @@
+# Throne Of Fire (48K game, 128K recording; two-view castle fighting game)
+
+Techniques: `patch.pixel-ownership`, `patch.restore-speed`, `patch.preserve-r`, `patch.tail-restore`
+
+## Next session
+Stage: B1. Built and checked over windows of the recording; early pictures looked at in JNext. Next: the whole-recording verify,
+OverSpec, a test on a board. Engine nexclash/throne_of_fire.py, asm/throne_of_fire_hooks.asm, docs/sites/throne_of_fire.json.
+
+## Snapshot and start (0b)
+- Start keys (tested in the simulator on the file to process): 1 (one player), name entry grid (P1 keys on this dump Q up, A down, Z left, X right, C fire; move to OK, C), then the prince screen, C. The recording uses redefined keys (Q, A, I, O, SPACE).
+128K; PC 65535 (0xFFFF); IM 2, DI, I = 0xA2; up to 20 bytes below the interrupted SP; border 1. Plain: throne_of_fire.nex: tail at 0x6C57 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (177 bytes the game reads there, first 0x5B00); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
+
+- Snapshot code: keep the file to process; the 33 bytes the recording start state differs in are in ranges the game itself writes while played (scan --writers over the recording: 0x66E4, 0x6E6A, 0x738D-0x73D6, 0x741D, 0x7782-0x789B, 0x873D, 0x8E9D, 0x937A-0x93D2, 0x973C-0x97A6, 0xA074-0xA170, bank 0 0xDC24): self-modified operands and variables, not a patch
+- Recording proof: 129/164 chunks of Throne Of Fire (1987)(Melbourne House)[a].z80 in the recording's start RAM (79%; needs 64): proved, the recording holds the file to process
+
+## Suitability and coverage (stage 0)
+Moving figures: yes (two room views in the upper half, each with the player and other characters walking and fighting). GATE: OK - every CALL site to the top plot routines in code that ran was reached.
+- Decision: suitable
+
+## Observations (basis; scope: this recording)
+- observed: 0x988F copies the composed buffers to the screen (called from 0x9862, rows from 0xE040, and from 0x9512). Room scenery is composed by 0x7790 / 0x7871 (SP-stream shape drawers, run under 0x7865 / 0x785E) into 0xE140-0xE8BF and 0xE980-0xEBBF; 0x73FE (from 0x73E5) fills the background by PUSH. Characters: the room loop from 0x9C2E calls 0x9D48 (called from 0x9D02, 0x9D24, 0x9BC3, 0x9BD8), which composes into the buffer through the address routine 0x9E20 with self-modified operands (0x9F74..0xA170). 0x9500 is the game step (CALL 0x963F twice with IX 0xDFC0 / 0xDFE0, the two princes; then 0x966A map views; then attribute fill 0x983F, one byte per view). Interrupts mostly off (2146 in 17082 frames), one HALT in 0x966A.
+- inferred: 0x9D48 and the code it reaches (0x9D66 table walk, 0x9F89 on) is the figure composer the earlier survey could not locate. IX 0xDFC0 / 0xDFE0 are the two player records. Each view has one attribute colour, so attribute clash is small (survey: 1.3% of frames).
+- unknown: Which calls of 0x9D48 draw the player and which the other characters; how scenery drawn in front of a figure is layered; frames per game pass (needs a Pace pass address); whether R (LD A,R at 0x6695, 0x6877, 0x850B) matters to the replay.
+
+## Patch plan (STANDARD 4-5)
+- Routine 0x988F: screen copier. Evidence: 0x9891 LDI
+- Routine 0x9F89: back buffer writer. Evidence: 0x9F1E LD (HL),A
+- Routine 0xA035: back buffer writer. Evidence: 0x9F48 LD (HL),A
+- Routine 0x7AA6: back buffer writer. Evidence: 0x7ABD LD (HL),A
+- Routine 0x7B39: other. Evidence: 0x7B65 LD (HL),A
+- Routine 0x60A0: rectangle filler. Evidence: 0x60AB LDIR
+- Open call 0x9D02 -> 0x9D48. Disposition: entry (hooked at its first instruction).
+- Chosen: patch.pixel-ownership: the game's own composer 0x9D48 runs, its buffer writes sent to a spare page (the base byte
+  of ADD A,$E0 at 0x9E2B is 0x20 for that call, slot 1 holds the page, the call runs from free bytes 0x6C57); buffer and
+  screen hold the bare room and each part is a set of ready-made sprites. Its registers, its time and its own stores are the
+  original's, so no time is given back by a table. patch.restore-speed, patch.preserve-r, patch.tail-restore (SP is in the
+  paged top: the start-up tail stands in the printer buffer and is put back).
+- Hooks: 0x9D48 a part, 0x7AA9 a picture in front, 0x7255 a view's turn (its list emptied, so a dead view lists nobody),
+  0x9862 the screen copy (sprites set behind it; a changed room takes them off before it), 0x602A / 0x671A the prince screen
+  (its sprites 64 lines lower than the buffer), 0x60A0 a screen clear, 0x7B39 a death (the view's men composed into the real
+  buffer and copied, then the game's dissolve eats them), 0x71AE the ending (the composer writes the real buffer again).
+- The front pictures 0xC008-0xC070 are sprites of their own above the view's men, in the view's one ink (read from its
+  attribute) with their black halo.
+- The prince list is filled by the build: the start snapshot is past 0x602A and holds the three princes in its buffer.
+- Picture numbers 8 and 59 and up make no sprites (the game sets no 8; 59 and up draw nothing).
+- Player colour: game ink per side, bright 1: table 0x68ED (read at 0x6825 by (IX+9)>>5, the record's side bits): others
+  green 4, Karag magenta 3, Alorn red 2, Cordrin yellow 6. Bright, as decided for this build; black lines stay black.
+- Figure colours: others bright green, Karag bright magenta, Alorn bright red, Cordrin bright yellow; weapons in hand bright
+  white. Body, line and outline are palette entries of their own, twelve more of each palette are free for painting.
+- Figure outline: shape: black, 1 pixel up, down, left and right, where a lit dot has nothing of the picture beside it (the
+  game's pictures carry their own black lines elsewhere); NXC option `No figure outlines` (pattern data only).
+- Masks: the composer's own mask and tile streams
+- Figure plotters: none: 0x9F89 and 0xA035 write the room buffer 0xE000, which 0x988F copies to the screen
+- Over the figures: 0x7AA6 draws small pictures in front; they are sprites above the men
+- Design asks: see-through, outlines, colour differs, items
+- See-through effect: no: a part replaces the scenery by its own mask (0x9F89), open gaps stay see-through, front hides back
+- Clean scenery: possible: the buffer without the composer's writes, which is what this build shows
+- Player figure: frame 2734, 30,40-70,100: the left view's prince, as the picture after the start keys shows him
+- Default 1: met: every person, head and held item is a sprite from a ready-made pattern
+- Default 2: met: room, panel and texts stay on the ULA; buffer and screen hold the bare room
+- Default 3: met: the game's own order, later parts in front, front pictures above
+- Default 4: met: one fixed colour a side, taken from the record that is drawn, never from the screen's cells
+- Default 5: met: a person shows from the screen copy that showed him in the original, and no longer
+- Blitter evaluation: not used: at most 43 sprites of 16 x 16 and 19 new patterns a pass (design count), patterns by OUTINB
+- Edges: no part is placed past its view (the recording); sprites are clipped to lines 16-103 in play
+- Hide: screen clear, changed room, a view's new turn, death, ending
+- New feature: Each prince's men in his own colour
+- New feature: Weapons in hand in white
+- New feature: Figure outlines can be switched off
+- Joystick: none: the game reads its own keys
+- Pace start: 20-30:1; 700-724:X; 760-784:X; 820-844:X; 880-904:X; 940-964:X; 1000-1024:X; 1060-1084:A; 1120-1144:A; 1180-1204:A; 1240-1264:A; 1300-1324:C; 1500-1525:C; 1700-1725:C; 1900-1925:C; 2100-2125:C
+- Pace keys: Z
+- Pace pass: 0x9862
+- Pace: emulator, frames of the passes at 0x9862 under the same keys: a pass of the game is 8 frames; the first 40 passes
+  took 320 frames in both builds, the first 80 ran at 0.998 of the original's speed; over 200 passes 0.989, where the two
+  games had gone different ways. The hooks add about 13,000 T to a pass, which shows when a pass does not fit 8 frames.
+- Speed revisit: 2026-12-29, pace 0.989 to 1.000 (emulator) passes the 0.96 minimum
+
+## Registers
+Every hook's return is compared with the original's in all registers (R included). The composer's buffer is another page, so
+where it returns, some registers hold that page's address or bytes. Each is overwritten before anything reads it:
+- at 0x9D05: E by 0x9D05 POP DE; H by 0x9D1C LD HL,$E221 (else by the hook's LD HL,($E220) of the next part)
+- at 0x9D27: E by 0x9D28 POP DE; H by 0x9D29 POP HL; H' (alternate) by 0x9D77 / 0x9D86 / 0x9D9D / 0x9DB6 / 0x9DCF, the next
+  part's stream address after 0x9D4E EXX (from the design's exits step; reads before it are not ruled out by a poke run)
+- at 0x7242: H by 0x7242 POP HL; E by 0x7278 LD DE,$001E or 0x9865 LD DE,$4040
+- at 0x724E: H by 0x724E POP HL
+- at 0x6036, 0x603F, 0x6048: H by 0x6036 LD HL,$4003, 0x603F LD HL,$6002, 0x60A0 LD HL,$5800
+At the death the composer also leaves its own stored SP (0x9F9D), which 0x9D4F writes before 0x9F9C reads it.
+
+## Lessons
+- [local: the listed file was not the recorded dump] failed: the listed file was the plain Melbourne House .z80; the recording runs 6154 code bytes that differ from it and only 33 from the [a] dump, so the first A0 run dropped the recording (one survey lost, no counted attempt).
+- [local: comparing the recording start state with every snapshot dump of the game before A0 names the right dump] worked: byte count over the executed ranges picked the [a] dump.
+
+- [local: a composer that draws into a buffer, when its registers and time must be the original's; memory map] worked: run it and send only its stores to a spare page, by the base byte of its address routine; no timing table, no second decoder for registers.
+- [local: a start snapshot taken after a list is composed] failed: the prince screen showed the persons of the snapshot's buffer without sprites until the build filled that list.
+- [local: emulator key scripts that start before frame 450] failed: a script without the 500 frames of the emulator's own start never reached play and counted no pass.
+
+## Friction
+- reuse: [none: nothing new at survey]
+- retries: [none: no counted attempt lost]
+- environment: [none: no workaround]
+- hand-rolled: [none: toolkit commands only]
+- scratch: [none: none kept]
+
+## Technique use
+- [none: no card or probe used this stage]
+
+## Lesson use
+- [none: no shared lesson read]
+
+## Stage log
+- 2026-12-23 stage 0 (intake: survey, gate, notes).
+- 2026-12-29 build: engine, hooks, window verify, unit cases, early pictures in an emulator.

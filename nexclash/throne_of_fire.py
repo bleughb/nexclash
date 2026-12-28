@@ -1031,7 +1031,14 @@ NEGATIVES = (   # (name, symbol, replacement): each must be caught
     ('the prince screen without its 64 lines', 'neg_prince', b'\0\0\0'),
     ('a pattern never uploaded again', 'neg_up', b'\xc9'),
     ('old sprites left on', 'neg_hide', b'\0\0'),
+    ('the ending still composes into the spare page', 'neg_end', b'\x3e\0'),
+    ('a view\'s list never emptied (a dead view listed again)', 'neg_view', b'\0\0\0'),
+    ('the pictures in front do not cover the men', 'neg_front', b'\0\0\0'),
+    ('picture numbers 59 and up listed', 'neg_59', b'\0'),
+    ('IX and IY swapped on the way out', 'neg_ix', b'\xdd\xe1\xfd\xe1'),
 )
+# name's symbol -> the frames its broken build is replayed over (else the first 3,000)
+PLANT_WINDOWS = {'neg_death': (15300, 16300), 'neg_end': (16100, 16500)}
 
 
 def negative_patches(patch):
@@ -1080,13 +1087,13 @@ def auto(a, z80, name, out, say):
             fails['no unit case captured'] = 1
         nq = min(quick or 3000, 3000)
         outcomes = {}
-        for nm, q in negative_patches(patch):
+        for (nm, sym, _b), (_n, q) in zip(NEGATIVES, negative_patches(patch)):
             q.make(first_memory(r))
-            nc = verify(q, r, stop=nq if nm != 'the dead man not drawn back into the screen' else 16300,
-                        windows=WINDOWS if 'dead' not in nm else ((15300, 16300),))[0]
+            w = PLANT_WINDOWS.get(sym, (0, nq))
+            nc = verify(q, r, stop=w[1], windows=(w,))[0]
             caught = any(k.endswith('!') for k in nc)
             if not caught and st:
-                caught = any(k.endswith('FAIL!') for k in unit_cases(q, st[0], the_cases()[:60]))
+                caught = any(k.endswith('FAIL!') for k in unit_cases(q, st[0], the_cases()))
             outcomes[nm] = caught
         runchecks.negatives(runchecks.RUN, outcomes)
         missed = [k for k, v in outcomes.items() if not v]
