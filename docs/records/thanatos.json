@@ -1,0 +1,303 @@
+{
+ "name": "thanatos",
+ "game": "Thanatos (128K)",
+ "doc": "thanatos.md",
+ "engine": "thanatos",
+ "reference": "thanatos",
+ "inputs": {
+  "snapshot": {
+   "name": "thanatos.z80",
+   "md5": "eb99db9686147fc12483870789cf762f",
+   "path": "thanatos/thanatos.z80",
+   "note": "the recording's own start snapshot"
+  },
+  "recordings": [
+   {
+    "name": "thanatos.rzx",
+    "md5": "489144b74175d23acf1495c405884af8",
+    "path": "thanatos/thanatos.rzx",
+    "role": "verify: a person's play (105,771 frames, from its own start snapshot)"
+   }
+  ]
+ },
+ "modules": [
+  "thanatos"
+ ],
+ "own_modules": [
+  "thanatos"
+ ],
+ "data": [
+  "asm/thanatos_hooks.asm",
+  "docs/profiles/thanatos.json",
+  "nexclash/thanatos_pictures.py",
+  "docs/profiles/thanatos_colours.json",
+  "docs/sites/thanatos.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "thanatos.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: every pass of the main loop in the original and the build from the same state (all RAM below the play area, registers, the drawer's calls, time); the shown Layer 2 screen dot for dot against the pictures painted from the game's own calls, and against the original's ink; no figure for a pass without its picture, no old copy left; R and every register as the original's after every call; the landscape against the game's own without figures; unit cases for every picture over every edge, turned both ways, at the four speeds, and with an interrupt inside every hook; 14 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "thanatos.nex",
+   "md5": "153e0390436d71c41d1ac8b96fb68222"
+  },
+  "sprites": {
+   "file": "thanatos_sprites.nex",
+   "md5": "4530c5733f701523f6201bf75ec55f64"
+  },
+  "nooutline": {
+   "file": "thanatos_sprites_nooutline.nex",
+   "md5": "19eeffc9136cc6166d91059b6ac3ff3d"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Thanatos (128K)",
+  "engine_col": "thanatos (thanatos.md)",
+  "build": "thanatos_sprites.nex (the figures as solid pictures over the landscape; option: no outlines)",
+  "software": "Rebuilt 2026-12-28; the whole verify of this build is owed.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:thanatos"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/thanatos.md#pace"
+   ],
+   "coverage": "about 40,000 frames in five parts of the recording",
+   "result": "the main loop has no HALT; whole passes take 0.9996 to 1.004 of the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/thanatos.md#how-the-game-draws"
+   ],
+   "coverage": "the drawer's callers, the castles' filler, the copier, the screen clear",
+   "result": "only the castles read the buffer back, and their parts stay in it; interrupts stay on"
+  },
+  "decision": "the game draws the landscape alone, the figures are ready-made pictures on two Layer 2 screens",
+  "next_experiment": "hardware: fly, breathe fire, pass a castle, cross the sea"
+ },
+ "plain_rom": "sinclair",
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/thanatos_hooks.asm": "519fd92fd56569b4",
+   "docs/profiles/thanatos.json": "3b05cdabb1339584",
+   "docs/profiles/thanatos_colours.json": "aeafae2e28adc275",
+   "docs/sites/thanatos.json": "b65889c79f03cd2b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "c27a5737c9de8eca",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/thanatos.py": "d257e6e3ce3e66dd",
+   "nexclash/thanatos_pictures.py": "16c8e94b1379ff4a",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "08e98eaf94602e6a",
+   "proof": "a80ef4083e68287b",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "bce4d5b7e77cd5cc"
+  },
+  "date": "2026-12-28",
+  "accepted": "thanatos",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "4530c5733f701523f6201bf75ec55f64",
+  "pace": 1.0216,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "4530c5733f701523f6201bf75ec55f64",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "no figure shown has it (dark white, the default), and which one is the player is not known: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 9 figure(s), never read at any moment (first frame 1099 (build frame 1086) at (131, 92): the edge's colour also goes on inside at 64 % of the places)",
+    "figure-holes-see-through": "look item h: the gaps of 4 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 1099 (build frame 1086) at (149, 100))",
+    "outline-default-on": "the notes have no `- Figure outline:` line",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 9 figure(s), never read at any moment (first frame 1099 (build frame 1086) at (131, 92): the edge's colour also goes on inside at 64 % of th",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "the gaps of 4 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 1099 (build frame 1086) at (149, 100))"
+   },
+   "pace": 1.0216,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "4530c5733f701523f6201bf75ec55f64",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "19eeffc9136cc6166d91059b6ac3ff3d"
+    },
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/thanatos_hooks.asm": "519fd92fd56569b4",
+   "docs/profiles/thanatos.json": "3b05cdabb1339584",
+   "docs/profiles/thanatos_colours.json": "aeafae2e28adc275",
+   "docs/sites/thanatos.json": "b65889c79f03cd2b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "87e4e2d3a95e0feb",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/thanatos.py": "d257e6e3ce3e66dd",
+   "nexclash/thanatos_pictures.py": "16c8e94b1379ff4a",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "08e98eaf94602e6a",
+   "proof": "a80ef4083e68287b",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "bce4d5b7e77cd5cc"
+  },
+  "date": "2026-12-28",
+  "accepted": "thanatos",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen's colour cells under every figure dot: BRIGHT and the figure's own ink",
+   "checked": 680278,
+   "figure": 0,
+   "original": 675339
+  }
+ }
+}

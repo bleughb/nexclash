@@ -1,0 +1,352 @@
+{
+ "game": "thanatos",
+ "schema": 1,
+ "machine": "128K",
+ "engine": null,
+ "inputs": {
+  "z80": "eb99db9686147fc12483870789cf762f",
+  "rzx": [
+   "489144b74175d23acf1495c405884af8"
+  ],
+  "coverage_revision": 6,
+  "args": [
+   15000,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 15001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 10824,
+ "source_buffers": {
+  "33949": [
+   [
+    24576,
+    29183,
+    8031742
+   ],
+   [
+    34112,
+    34175,
+    55774
+   ]
+  ]
+ },
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "thanatos.nex",
+  "tail": "WARNING: no proven-safe tail location; converter default used",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "converted (docs/records/thanatos.json)",
+ "routines": [
+  {
+   "routine": 33949,
+   "role": "screen copier",
+   "pixel_bytes": 7139328,
+   "attr_bytes": 892416,
+   "block_copy_bytes": 8031744,
+   "calls": 3486,
+   "T_median": 64840,
+   "fingerprint": {
+    "n": 96,
+    "full": "4593db0f3c",
+    "win": [
+     "2dddac0584",
+     "2f8aa2c9e3",
+     "4a50714ce0",
+     "5241a0e637",
+     "5c34af0c3a",
+     "72c45f7c22",
+     "79143f67a4",
+     "7c8ab87377",
+     "7ecbf548c9",
+     "8156e7e37b",
+     "ae4ffca3ca",
+     "b3416625f0",
+     "cf3fc9785e",
+     "cfc95ec9bc",
+     "d816b6ca60",
+     "e0a1b9e3bd",
+     "f062f5512e",
+     "f525bb99ad"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 53476,
+   "role": "plotter",
+   "pixel_bytes": 30720,
+   "attr_bytes": 3840,
+   "block_copy_bytes": 34555,
+   "calls": 5,
+   "T_median": 163880,
+   "fingerprint": {
+    "n": 11,
+    "full": "ae2c9b4eec",
+    "win": [
+     "0ac3cb844d",
+     "33955167fa",
+     "4336bd7ce5",
+     "51b84d4d96",
+     "c4d7356f26",
+     "dac4329046"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 53332,
+   "role": "plotter",
+   "pixel_bytes": 9549,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 9549,
+   "T_median": 37,
+   "fingerprint": {
+    "n": 9,
+    "full": "127da52d5f",
+    "win": [
+     "29a8f5f603",
+     "be25cdbffc",
+     "ee54f97944",
+     "f4afd64ee4"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 53503,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 7680,
+   "block_copy_bytes": 7680,
+   "calls": 10,
+   "T_median": 16163,
+   "fingerprint": {
+    "n": 5,
+    "full": "0a87f2c10c",
+    "win": [
+     "0a87f2c10c"
+    ]
+   },
+   "callers": 4
+  },
+  {
+   "routine": 3652,
+   "role": "plotter",
+   "pixel_bytes": 6656,
+   "attr_bytes": 832,
+   "block_copy_bytes": 7454,
+   "calls": 2,
+   "T_median": 82330,
+   "callers": 2
+  },
+  {
+   "routine": 52507,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 5772,
+   "block_copy_bytes": 0,
+   "calls": 444,
+   "T_median": 857,
+   "fingerprint": {
+    "n": 16,
+    "full": "33d41c3aec",
+    "win": [
+     "01b850c725",
+     "09afa062c5",
+     "2586026dcd",
+     "2cfd452254",
+     "6a4b2bea13",
+     "7dcc694065",
+     "8e6afb3435",
+     "a5dbeff2d5",
+     "bb3fb72a90",
+     "dd6404c713",
+     "fd55052616"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "measured": {
+  "frames": 15001,
+  "recordings": 1,
+  "whole": false,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   35,
+   36
+  ],
+  "ld_a_r_run": {
+   "31784": 4809,
+   "31844": 1088,
+   "55017": 917,
+   "57000": 136,
+   "57046": 1124,
+   "57252": 91,
+   "57263": 91,
+   "57353": 724,
+   "57675": 136,
+   "59403": 71,
+   "59451": 30
+  },
+  "interrupts_accepted": 10824,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rw",
+   "3": "rw",
+   "4": "r",
+   "6": "rwx",
+   "7": "rx"
+  },
+  "attr_writes": 911423,
+  "pace": {
+   "busy": 9957,
+   "halt": 10,
+   "poll": 10,
+   "spin": 847
+  },
+  "spin_at_poll_loops": 72,
+  "pace_pcs": {
+   "busy 33354": 202,
+   "spin 33354": 127,
+   "busy 33303": 120,
+   "busy 33405": 119,
+   "busy 33351": 98,
+   "spin 33349": 95
+  },
+  "wait_gaps": {
+   "1": 72,
+   "14": 1,
+   "15": 1,
+   "18": 1,
+   "21": 1,
+   "26": 1,
+   "43": 1,
+   "50": 13
+  },
+  "tape": {
+   "ula_reads": 11966,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 7182801,
+   "over_rom": 6656,
+   "xor_rom": 5016
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 837103,
+   "static": 8660,
+   "zero": 6337038
+  },
+  "fresh_pcs": {
+   "34076": 90415,
+   "34069": 66282,
+   "33978": 66115,
+   "34062": 64697,
+   "34083": 63736,
+   "33985": 63146,
+   "34055": 62896,
+   "34048": 61534
+  },
+  "same_source": {
+   "unwritten": 2660,
+   "written": 812140
+  },
+  "screen_reads": {
+   "attr draw": 5297,
+   "attr other": 64,
+   "pixel draw": 42355
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     35,
+     36
+    ],
+    "ld_a_r_executed": 9217,
+    "ld_a_r_pcs": [
+     31784,
+     31844,
+     55017,
+     57000,
+     57046,
+     57252,
+     57263,
+     57353
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "interrupts_accepted": 10824,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "attribute_writes": 911423
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 7182801,
+    "fresh": 0.9898,
+    "same": 0.9602
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "copies": 845763,
+    "same": 0.9602,
+    "fresh": 0.9898
+   }
+  }
+ ]
+}
