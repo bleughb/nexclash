@@ -49,7 +49,12 @@ Stage: B1 (builds made), B2 open. JNext and OverSpec pictures looked at, speed t
 - Pace start: 50-60:0, 400-800:Z
 - Pace keys: Z, CAPS
 - Pace pass: 0x8E52
-- Pace loop: 0x922B: not measured: one HALT, then the robots are taken off (0xAF32), 0xA20F runs and they are put on again (0xAF4E); no figure moves there
+- Pace loop: 0x91EB: 0.9886 worked out over the recording (20,000 frames): 5 waits, 5 with hook work, 4 end a frame late
+- Pace loop: 0x922B: 0.9919 worked out over the recording (20,000 frames): 21 waits, 21 with hook work, 19 end a frame late
+- Look moment 1: the first robots' room: the robot before the candy machine is whole and black with a cyan rim, where the original turns it red, blue and white; the agent stands a few steps further left (he came in 12 frames later with the same key held), solid, no colour square.
+- Look moment 2: the robot at the bed stays solid before the red bed, where the original shows the bed through it; the bed and the candy machine keep their colours.
+- Look moment 3: agent and three robots solid, floors, lifts and furniture as the original's, nothing left behind where the robots came from.
+- Look moment 4: the robot again before the candy machine, whole; its place, pose and the two others' the same as in the original.
 - Pace: 0x8E52 is the robots' round, once every 2 frames in both builds (JNext, 1,310 frames: 537 passes plain, 542 sprites). JNext, frame of each step of a held run right (374 steps over 590 frames, two rooms and the lift): 1.002 of the original (first rooms 0.998, robots' room 1.005), never more than 2 frames apart; with 48 lines for a robot it was 0.983, in the robots' room 0.954
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
