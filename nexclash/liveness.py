@@ -331,6 +331,7 @@ class Code:
         self.data = self.mem.tobytes()
         self.later = s.other & ~s.own
         self.slot0, self.slot3 = m0.slots[0] >> 14, m0.slots[3] >> 14
+        self.all_went = set().union(*s.succ.values()) if s.succ else set()
         self.pc0 = self.key(m0.reg('pc'), None)
         self.im2 = s.im2 or m0.R[27] == 2
         self._ins, self.stores = {}, {}
@@ -351,7 +352,7 @@ class Code:
             got = {k >> 16 for k in self.seen.succ[frm] if cpu(k) == a}
             if got:
                 return tuple(sorted(got))
-        ran = [p for p in ((8, 9) if q == 0 else range(8)) if self.seen.start[p * 0x4000 + (a & 0x3FFF)]]
+        ran = [p for p in ((8, 9) if q == 0 else range(8)) if self.seen.start[p * 0x4000 + (a & 0x3FFF)] and (p not in (2, 5) or p << 16 | a in self.all_went)]
         if ran:
             return tuple(ran)
         used = self.seen.roms if q == 0 else self.seen.pages
@@ -735,7 +736,7 @@ class Code:
         """The followed code: every routine, its callers, the words on the stack at every instruction. Twice: the first pass finds what the code
         writes into itself and which instructions are jumped to."""
         s = self.seen
-        went = set().union(*s.succ.values()) if s.succ else set()
+        went = self.all_went
         ran = {q << 16 | a for q in range(10) for a in (np.nonzero(np.frombuffer(s.start, np.uint8, 0x4000, q * 0x4000))[0] + {2: 0x8000, 5: 0x4000, 8: 0, 9: 0}.get(q, 0xC000)).tolist()
                if q not in (2, 5) or not self.is128 or q << 16 | 0xC000 | a & 0x3FFF not in went}
         ran |= went
@@ -966,7 +967,7 @@ class Code:
             return 'LIVE', [(exit_, 'every stack instruction reads it' if place == 'SP' else 'the interrupts read it', ())]
         frames = self.frames(exit_)
         todo = collections.deque(((e, exit_, place, stk, sav), None) for e, stk, sav in sorted(frames, key=repr))
-        came, unk, places, steps = {}, {}, set(), 0
+        came, unk, places, steps, many = {}, {}, set(), 0, {}
 
         def way(n):
             out = []
@@ -995,6 +996,10 @@ class Code:
                 unk[node[1], 'more than %d steps' % MOST] = node
                 break
             e, k, pl, stk, sav = node
+            n = many[k] = many.get(k, 0) + 1
+            if n > 4 * SHAPES:
+                unk.setdefault((k, 'reached with over %d different stacks' % (4 * SHAPES)), node)
+                continue
             hit = asked(pl, node)
             if hit:
                 return hit
@@ -1299,7 +1304,7 @@ def _instructions(tries=2):
     return bad
 
 
-def _made(blocks, handler=None, later=()):
+def _made(blocks, handler=None, later=(), went=()):
     """A made-up 48K program {address: [instructions or bytes]} -> its Code; handler: an address the interrupts were seen to go to"""
     from skoolkit.z80 import Assembler
     block = bytearray(sim.SIZE)
@@ -1314,6 +1319,8 @@ def _made(blocks, handler=None, later=()):
     s.first = m.mem.copy()
     if handler is not None:
         s.vectors.add(m.ph(handler) >> 14 << 16 | handler)
+    for k, v in dict(went).items():
+        s.succ[m.ph(k) >> 14 << 16 | k] |= {m.ph(t) >> 14 << 16 | t for t in v}
     for a in later:
         s.other[m.ph(a)] = True
     return Code(m, s.end(m))
@@ -1333,6 +1340,11 @@ def selfcheck():
             if got != verdict or where and where not in [cpu(k) for k, _, _ in why]:
                 bad.append('liveness: %s, %s: %s, wanted %s%s' % (what, name, words(got, why), verdict, ' at 0x%04X' % where if where else ''))
     D, LV, U = ('DEAD', 0), 'LIVE', 'UNKNOWN'
+    def table(more):                                     # LD A,(9000) / LD L,A / LD H,0 / ADD HL,HL / LD DE,table / ADD HL,DE / LD A,(HL) / INC HL / LD H,(HL) / LD L,A / JP (HL)
+        return {0x8000: call + ['LD C,1', 'LD A,(36864)', 'LD L,A', 'LD H,0', 'ADD HL,HL', 'LD DE,33536', 'ADD HL,DE', 'LD A,(HL)', 'INC HL', 'LD H,(HL)', 'LD L,A', 'JP (HL)'],
+                0x8300: [bytes([0, 0x84, 0x10, 0x84, 0x20, 0x84] + more)], 0x8400: ['LD B,0', 'JP 32768'], 0x8410: ['LD B,1', 'JP 32768'], 0x8420: ['LD A,B', 'JP 32768']}
+    ask('a jump table, two of its targets seen', table([]), {'b': (LV, 0x8420), 'c': D, 'e': D}, went={0x8014: (0x8400, 0x8410)})
+    ask('a target seen that is not in the table', table([]), {'b': (U, 0x8014), 'c': D}, went={0x8014: (0x8400, 0x8500)})
     rare = call + ['LD A,(36864)', 'CP 7', 'JR NZ,32780']                                       # 0x800B: the instruction behind the rare branch
     ask('a read behind a rare branch', {0x8000: rare + ['LD C,B', 'LD BC,0', 'JP 32768']}, {'b': (LV, 0x800A), 'c': D, 'a': D, 'f': D, 'd': D})
     ask('the same without the read', {0x8000: rare + ['NOP', 'LD BC,0', 'LD DE,0', 'JP 32768']}, {'b': D, 'c': D, 'd': D})

@@ -1,0 +1,34 @@
+{
+ "id": "lesson.registers-dead-by-code-not-by-recording",
+ "kind": "method",
+ "claim": "That a hook may leave a register changed is proved by the code, not by a replay: every path from the hook's return address writes it first. `python -m nexclash.liveness GAME ADDRESS` says DEAD, LIVE (where) or UNKNOWN (what stops it).",
+ "limit": "A recording can show a read, never that there is none. A computed jump, a jump the game writes or memory filled later ends as UNKNOWN: save the register, or read those paths yourself.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-29: the design check's step exits asks the code; made-up programs with a read behind a rare branch, a flag used after two jumps and a read in the caller's caller are LIVE although a short replay runs none of them.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "dead registers",
+  "unused_behind",
+  "hook exit",
+  "liveness",
+  "flags",
+  "interrupt handler",
+  "computed jump"
+ ],
+ "enforced_by": [
+  "nexclash/liveness.py",
+  "nexclash/designsteps.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

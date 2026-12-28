@@ -2198,6 +2198,12 @@ def tools_check(src, ci=False):
     print('%-4s tools: deadcheck on a made-up game: the hook that loses IX, which the loop reads, is a fault; one that leaves BC '
           'changed, loaded anew before any read, passes%s' % ('OK' if not ddb else 'FAIL', '' if not ddb else ' (%s)' % ddb[:3]))
     bad = list(bad) + ddb
+    from nexclash import liveness as _lv        # which registers a game still reads behind an address, from its code
+    lvb = side.call(_lv.selfcheck)
+    print('%-4s tools: liveness, every instruction against the simulator; made-up programs: a read behind a rare branch, a flag after two jumps, '
+          'in the caller\'s caller, through EXX, a computed jump, a changed operand and a handler that saves nothing are found, their good twins '
+          'are dead%s' % ('OK' if not lvb else 'FAIL', '' if not lvb else ' (%s)' % lvb[:3]))
+    bad = list(bad) + lvb
     from nexclash import windowcheck as _wc
     wcb = _wc.selfcheck()
     print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '

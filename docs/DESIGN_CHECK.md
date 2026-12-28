@@ -86,7 +86,7 @@ No step proves these. Answer each in the notes before building (yes with the add
 | neighbours | no unlisted picture beside the listed ones, in tables or given by any draw | yes |
 | proof | scenery + listed figures = the shown picture, dot for dot | |
 | faults | six faults in the list; the proof sees each | |
-| edges, exits, rcount | figures at the sides; registers behind the hooks (`"unused_behind": {}`: the hooks keep every register; a place or CALL counts as run when any recording runs it); T and R formulas (no `drawers`: OK only when no LD A,R runs) | |
+| edges, exits, rcount | figures at the sides; registers behind the hooks: the recordings can prove a read, the code (nexclash/liveness.py) that every path writes the register first. OK needs that for all of `unused_behind` (`{}`: the hooks keep every register). Without the field the step prints it filled in: copy what the hooks change. CANNOT SAY names the address that reads it or stops the search (`python -m nexclash.liveness RECORDING ADDRESS`); T and R formulas (no `drawers`: OK only when no LD A,R runs) | |
 | changes | pictures of each large screen change, to be looked at | |
 | colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT. A kind whose `colour` is lost on what it stands on in over a quarter of its pictures: CANNOT SAY with a clearer one, unless it is the original's own or the entry gives its reason, `colour_why` | |
 | keys | every key and half row from states in play | |
