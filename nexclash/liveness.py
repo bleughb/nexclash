@@ -51,7 +51,7 @@ NAMES.update({'ixh': ('IXh',), 'ixl': ('IXl',), 'iyh': ('IYh',), 'iyl': ('IYl',)
 ORDER = 'a f b c d e h l ixh ixl iyh iyl ^a ^f ^b ^c ^d ^e ^h ^l'.split()
 PAIR = {0: ('B', 'C'), 1: ('D', 'E'), 2: ('H', 'L')}
 TRACED = 3000                                            # frames of a recording whose every instruction is looked at; memory is compared at all
-DEEP, SHAPES, MOST, ENOUGH = 40, 12, 60000, 6000                                  # words on the followed stack; stacks at one instruction; steps of one question
+FULL, DEEP, SHAPES, MOST, ENOUGH = 700000, 40, 12, 60000, 6000                                  # words on the followed stack; stacks at one instruction; steps of one question
 
 
 def held(stk, sav):
@@ -320,7 +320,7 @@ class Proc:
 
     def __init__(self, entry, place):
         self.entry, self.place = entry, place
-        self.facts, self.rets, self.unders, self.events = {}, set(), set(), {}
+        self.facts, self.rets, self.unders, self.events = set(), set(), set(), {}
         self.callers, self.kids, self.many = set(), set(), {}
 
 
@@ -338,7 +338,7 @@ class Code:
         self.all_went = set().union(*s.succ.values()) if s.succ else set()
         self.pc0 = self.key(m0.reg('pc'), None)
         self.im2 = s.im2 or m0.R[27] == 2
-        self._ins, self.stores = {}, {}
+        self._ins, self.stores, self.size = {}, {}, 0
         self.targets, self.taken = set(), {}
         self._shape()
 
@@ -669,10 +669,10 @@ class Code:
         p = self.procs.get((entry, place))
         if p is None:
             p = self.procs[entry, place] = Proc(entry, place)
-            self._add(p, (entry, place, ('R',) if self._hand and entry in self.seen.vectors else (), None), None)
+            self._add(p, (entry, place, ('R',) if self._hand and entry in self.seen.vectors else (), None))
         return p
 
-    def _add(self, p, fact, parent):
+    def _add(self, p, fact):
         if fact not in p.facts:
             n = p.many[fact[0]] = p.many.get(fact[0], 0) + 1
             if n > SHAPES:
@@ -680,21 +680,22 @@ class Code:
                 if p.place is None:
                     self._ret(p, None)
                 return
-            p.facts[fact] = parent
+            p.facts.add(fact)
+            self.size += 1
             self.work.append((p, fact))
 
     def _behind(self, p, fact, back, got):
         """The called routine came back with the value at `got`: the caller p goes on"""
         _, place, stk, sav = fact
         if back is not None:
-            self._add(p, (back, got if place is not None else None, stk, sav), fact)
+            self._add(p, (back, got if place is not None else None, stk, sav))
 
     def _beneath(self, p, fact, u):
         """The called routine took its return address off the stack and goes on as a part of its caller"""
         k, got, push = u
         _, place, stk, sav = fact
         if k is not None:
-            self._add(p, (k, got if place is not None else None, stk + ((push,) if push else ()), sav), fact)
+            self._add(p, (k, got if place is not None else None, stk + ((push,) if push else ()), sav))
 
     def _run(self):
         while self.work:
@@ -707,7 +708,7 @@ class Code:
             for o in self.flow(k, place, stk, sav):
                 if o[0] == 'go':
                     if shape or o[2] is not None or held(o[3], o[4]):
-                        self._add(p, o[1:], fact)
+                        self._add(p, o[1:])
                 elif o[0] == 'call':
                     t, back, pl, st, sv = o[1:]
                     there = held(st, sv)
@@ -997,6 +998,10 @@ class Code:
         """-> ('DEAD' | 'LIVE' | 'UNKNOWN', [(address, why, way)]): the value `place` holds when the game goes on at the key exit_"""
         if place in ('I', 'SP') and (place == 'SP' or self.im2):
             return 'LIVE', [(exit_, 'every stack instruction reads it' if place == 'SP' else 'the interrupts read it', ())]
+        if self.size > FULL:                             # memory: the routines' shapes stay, answers of older questions go
+            self.procs, self.closed, self.size = {q: p for q, p in self.procs.items() if q[1] is None}, {}, 0
+            for p in self.procs.values():
+                p.callers = {c for c in p.callers if c[1] is None}
         frames = self.frames(exit_)
         todo = collections.deque(((e, exit_, place, stk, sav), None) for e, stk, sav in sorted(frames, key=repr))
         came, unk, places, steps, many, ended = {}, {}, set(), 0, {}, set()
