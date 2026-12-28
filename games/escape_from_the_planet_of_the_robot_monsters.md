@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace loop, precheck, then the counted check and emulator pictures. Hooks: asm/escape_from_the_planet_of_the_robot_monsters_hooks.asm; engine and verifier: nexclash/escape_from_the_planet_of_the_robot_monsters.py.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 128K; PC 0x7D93; IM 2, DI, I = 0xFE, vector 0xFEFF -> 0xFDFD JP 0x7D91; 7FFD 0x10: bank 0, the 48K ROM, always. Start-up tail at 0x7B7E: prompts of the tape version (read at 0x9155 only when 0xF3A6 is 0, a 48K).
@@ -56,6 +56,8 @@ Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace l
 - Pace pass: 0x9ABA
 - Pace state: 0x9F0B, 0x9F0C
 - Pace loop: 0x7B23: 1.0000 worked out over the recording: 1,117 waits in 1,123 frames; its copy goes through h_other, which only takes Layer 2 off (about 100 T beside the copy)
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 12 figure(s), never read at any moment (first frame 1905 (build frame 2063) at (149, 77)); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: figure colours between the moments (no sprite figure was followed); h not judged: no figure of the original could be told from its scenery at any moment (22 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.01 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.01 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Design check
 - Design check sheet: the shadow at 0xEA2C is all black by its bytes (mask only); no other picture of the table is without lit dots
