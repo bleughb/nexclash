@@ -107,11 +107,11 @@ def _grow(a):
 
 
 def look(ink, mask=None, outline=True, inside=True):
-    """The sprite's picture, one dot of margin round the source: 0 nothing, 1 body (the game's ink), 2 inside (what the game's own
-    mask holds opaque, and small enclosed places), 3 outline (up, down, left, right of the figure)"""
+    """The sprite's picture, one dot of margin round the source: 0 nothing, 1 body (the game's ink), 2 inside (enclosed places
+    that the game's own mask holds opaque, and small ones), 3 outline (up, down, left, right; the mask's rim lies there: no second)"""
     np = _np()
     ink = np.pad(ink, 1)
-    opaque = ink.copy() if mask is None else ink | ~np.pad(mask, 1, constant_values=True)
+    opaque = ink.copy()
     free = ~opaque
     seen = np.zeros_like(opaque)
     seen[0], seen[-1], seen[:, 0], seen[:, -1] = free[0], free[-1], free[:, 0], free[:, -1]
@@ -121,6 +121,9 @@ def look(ink, mask=None, outline=True, inside=True):
             break
         seen = g
     holes = free & ~seen
+    if mask is not None:
+        opaque |= holes & ~np.pad(mask, 1, constant_values=True)
+        holes &= ~opaque
     while holes.any():
         y, x = [int(v[0]) for v in np.nonzero(holes)]
         one = np.zeros_like(holes)
