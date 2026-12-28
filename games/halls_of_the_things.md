@@ -1,5 +1,7 @@
 # Halls of the Things (48K, overhead maze on eight floors)
 
+Techniques: none (no card applied as a recipe: one plotter, one sprite a cell; R kept as patch.preserve-r says)
+
 ## Next session
 Stage: engine built (sprites by cell at the one plotter), 2026-12-28. Start with: the whole verify (bulk record / verify), the pace and emulator runs.
 
