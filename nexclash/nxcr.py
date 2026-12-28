@@ -303,6 +303,32 @@ def create(name, patch, paths, *, declarations=None, descriptions=None, packs=No
     return doc
 
 
+def create_all(name, patch, paths, **kwargs):
+    """create() for every dump a patch accepts: paths, one list of the player's file(s) for each target. One recipe with
+    all of them: a view names each target that gives it, and a target whose own banks differ (the plain game of another
+    dump) gets a view of its own, plain-N."""
+    doc = None
+    for own in paths:
+        one = create(name, patch, own, **kwargs)
+        if doc is None:
+            doc = one
+            continue
+        (tid, target), = one["targets"].items()
+        if tid in doc["targets"]:
+            raise ValueError("Two files of one target: " + tid)
+        doc["targets"][tid] = target
+        for vid, view in one["views"].items():
+            same = next((v for v in doc["views"].values()
+                         if all(v[k] == view[k] for k in ("base", "sets", "mask", "banks_sha256"))), None)
+            if same:
+                same["targets"].append(tid)
+            elif view["base"] == "plain":
+                doc["views"]["plain-" + tid.split("-")[1]] = view
+            else:
+                raise ValueError("%s: %s gives another build" % (tid, vid))
+    return doc
+
+
 def seal(doc):
     """Detect contributor edits, including edits to informational fields."""
     return digest(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode())

@@ -334,7 +334,7 @@ def build(z80, out, name, say=print):
         say('%s: %s  %s  boot %s' % (what, os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     toggles = dict(figoutline.toggle(files['_nooutline']))
     toggles.update(seethrough.toggle(files['_seethrough']))
-    toggles[CUT_MENU] = files['_cutkiller']
+    toggles[CUT_MENU] = {'default': files['_cutkiller']}
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': files[''], 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
     return ok, first
