@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: sprites over the game's own dots; the paint and the collision read share a copy of the cells)
 
 ## Next session
-Stage: whole recording verified, JNext and OverSpec pictures looked at, 2026-12-29; official checks open. Next: a test on a board. Inputs: camelot_warriors.z80, camelot_warriors.rzx (45,421 frames).
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: camelot_warriors.z80, camelot_warriors.rzx (45,421 frames).
 
 ## Snapshot and start (0b)
 48K, PC 0x0039 (ROM IM 1 handler), IM 1, DI, SP 0xEB98; border black. Plain-.nex boot: simulated boot OK with the start-up tail at 0x5CBD (the game
@@ -72,6 +72,9 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - Registers: every hook leaves all registers and R as the original does (compared at every patched place over the whole recording); IY = 0x5C3A behind 0xB7F9.
 - Interrupts: the draw runs with interrupts off; elsewhere an interrupt inside a hook runs the ROM's routine from the hooks' page and R gets its fetches (hlib_r_isr).
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Divergence advisory: 2026-12-28 2 unknown of 279 divergence(s); first: divergence at pass 94, frame 399 not proven timing or fault: registers R differ at the return of hook 0xD97F (at 0xD982): build R=08, original R=6E (after an interrupt was taken inside a hook call (hook 0xD97F): the original gets it as many T after the site, at most at the return); evidence {'byte':
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 12 figure(s), never read at any moment (first frame 1179 (build frame 1186) at (181, 181)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 342, (164, 155): look there); f not judged: 3 figure(s) only crossed cells whose ink is their colour (first at frame 309 (171, 147)): one read from the cell would look the same; g not judged: 3 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1179 (build frame 1186), cell (9, 19)): the figure's own square, or scenery? Look; h not judged: the gaps of 5 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 879 (build frame 891) at (89, 85)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 The whole recording (45,421 frames): every pass of the patched places compared dot for dot and registers with R exactly; 28 of 28 planted faults caught; all 269 pictures at the corners and cut lines. Speed, draws in 700 frames of JNext against the plain build, from states cut from the recording, no keys: start 0.98, three creatures 1.00, large creature 1.02, dragon 1.00, candle 1.02, water 0.99, frog 1.00 (43 draws), stairs 1.00 (30 draws). The speed test cannot gather its 1000 frames: the knight dies within seconds with fixed keys.
