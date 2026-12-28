@@ -7,15 +7,13 @@ game, without mapping the ROM back, lets the same write land in the hooks or the
 
 It reads asm/ENGINE_hooks.asm (macros and includes expanded), follows every path from the labels nothing in the source jumps
 to, and lists each CALL or JP into the game made while NextReg 0x50 / 0x51 hold a page. With a recording it replays the
-ORIGINAL, takes the instructions that wrote below 0x4000, and fails when one of them can be reached from a listed routine and
-writes into the slot the page is in. Not seen: a jump made through a register or the stack, a routine the recording never ran.
-Exit 0: no such write. 1: FAULT. 3: CANNOT SAY (calls listed, no recording; or a target that cannot be worked out)."""
+ORIGINAL and fails when a listed routine, between its entry and its return, writes below 0x4000 into the slot the page is in.
+Not seen: a jump the hooks make through a register or the stack; a case the recording never ran.
+Exit 0: no such write. 1: FAULT. 3: CANNOT SAY (no recording, a target that cannot be worked out, a routine never run)."""
 import argparse
 import os
 import re
 import sys
-
-from . import codescan
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONDITIONS = {'nz', 'z', 'nc', 'c', 'po', 'pe', 'p', 'm'}
@@ -54,8 +52,26 @@ class Source:
     def __init__(self, lines, names=()):
         self.code, self.labels, self.names, self.alias = [], {}, dict(names), {}
         macros, inside, scope, module = {}, None, '', ''
-        flat = []
+        flat, defined, conditions = [], set(), []       # conditions: [this branch taken (None: unknown, both read), after ELSE]
         for file, n, line in lines:
+            m = re.match(r'\s*(IFDEF|IFNDEF|IF|ELSE|ELSEIF|ENDIF)\b\s*(\w*)', line, re.I)
+            if m:
+                word = m.group(1).upper()
+                if word in ('IFDEF', 'IFNDEF'):
+                    conditions.append((m.group(2) in defined) == (word == 'IFDEF'))
+                elif word == 'IF':
+                    conditions.append(None)
+                elif word == 'ENDIF':
+                    if conditions:
+                        conditions.pop()
+                elif conditions and conditions[-1] is not None:
+                    conditions[-1] = not conditions[-1] if word == 'ELSE' else None
+                continue
+            if False in conditions:
+                continue
+            m = re.match(r'\s*DEFINE\s+(\w+)', line, re.I)
+            if m:
+                defined.add(m.group(1))
             m = re.match(r'\s*MACRO\s+(\w+)\s*(.*)', line, re.I)
             if m:
                 inside = m.group(1)
@@ -64,9 +80,10 @@ class Source:
                 inside = None
             elif inside:
                 macros[inside][1].append((file, n, line))
-            elif re.match(r'\s*DEFINE\s+\w+\s+\S', line, re.I):                  # a routine named for an included library
-                name, value = line.split(None, 2)[1:]
-                self.alias[name] = value.strip()
+            elif re.match(r'\s*DEFINE\s', line, re.I):                              # a routine named for an included library
+                q = line.split(None, 2)[1:]
+                if len(q) == 2:
+                    self.alias[q[0]] = q[1].strip()
             else:
                 flat.append((file, n, line))
 
@@ -225,35 +242,17 @@ def calls(src):
     return sorted(found.values())
 
 
-def reach(mem, entry, limit=6000):
-    """Addresses of the instructions of the game reachable from entry: branches and CALLs, to each RET."""
-    seen, todo = set(), [entry]
-    while todo and len(seen) < limit:
-        a = todo.pop()
-        while a not in seen and 0x4000 <= a < 0x10000:                             # not-address: RAM
-            seen.add(a)
-            op, n = mem[a], codescan.length(mem, a)
-            next1 = mem[a + 1 & 0xFFFF]
-            word = next1 | mem[a + 2 & 0xFFFF] << 8
-            if op in (0x10, 0x18, 0x20, 0x28, 0x30, 0x38):
-                todo.append(a + 2 + (next1 - 256 if next1 > 127 else next1) & 0xFFFF)
-            elif op == 0xC3 or op == 0xCD or op & 0xC7 in (0xC2, 0xC4):
-                todo.append(word)
-            if op in (0xC3, 0xC9, 0x18, 0xE9) or op == 0xED and next1 in (0x4D, 0x45) or op in (0xDD, 0xFD) and next1 == 0xE9:
-                break
-            a = a + n & 0xFFFF
-    return seen
-
-
-def judge(found, mem, rom_writes):
-    """(faults, cannot) for the listed calls, given the original's writes below 0x4000 {instruction: addresses}."""
+def judge(found, wrote):
+    """(faults, cannot) for the listed calls, given what the original wrote below 0x4000 while each routine ran:
+    {routine: {instruction: addresses}}; a routine never entered is not in it."""
     faults, cannot = [], []
     for where, target, text, state in found:
         if target is None:
             cannot.append('%s %s: its address cannot be worked out' % (where, text))
-            continue
-        for pc in sorted(reach(mem, target) & set(rom_writes)):
-            hit = [a for a in rom_writes[pc] if a < 0x4000 and state[a >> 13] != 'rom']          # not-address: the ROM's slots
+        elif target not in wrote:
+            cannot.append('%s 0x%04X: the recording never ran it' % (where, target))
+        for pc, to in sorted(wrote.get(target, {}).items()):
+            hit = [a for a in to if a < 0x4000 and state[a >> 13] != 'rom']          # not-address: the ROM's slots
             if hit:
                 faults.append('%s calls 0x%04X with %s a page: the instruction at 0x%04X writes 0x%04X..0x%04X (%d places), lost '
                               'on the original' % (where, target, ' and '.join('slot %d' % k for k in (0, 1) if state[k] != 'rom'),
@@ -261,17 +260,58 @@ def judge(found, mem, rom_writes):
     return faults, cannot
 
 
-def original_writes(rzx, frames=0):
-    """-> (the game's memory at the end, {instruction: {CPU addresses below 0x4000 it wrote}}, frames replayed)"""
+def watcher(targets):
+    """A designsim.Cov that also keeps, for each routine in targets, the writes below 0x4000 made from its entry to its
+    return: .wrote {routine: {instruction: addresses}}."""
     from . import designsim as sim
-    cov, n = sim.Cov(), [0]
+
+    class Writes(dict):                                    # Cov calls setdefault(instruction, set()) at every such write
+        def __init__(self):
+            dict.__init__(self)
+            self.inside, self.wrote = {}, {}               # {routine entered: (return address, stack after it)}
+
+        def setdefault(self, pc, default):
+            class Both:
+                def add(_, a):
+                    got.add(a)
+                    for t in self.inside:
+                        self.wrote[t].setdefault(pc, set()).add(a)
+            got = dict.setdefault(self, pc, default)
+            return Both()
+
+    class Watch(sim.Cov):
+        def __init__(self):
+            sim.Cov.__init__(self)
+            self.rom_writes = Writes()
+            self.wrote = self.rom_writes.wrote
+
+        def step(self, m):
+            f, inside, wrote = sim.Cov.step(self, m), self.rom_writes.inside, self.wrote
+
+            def g(pc):
+                if inside:
+                    for t, (back, sp) in list(inside.items()):
+                        if pc == back and m.R[sim.SP] == sp:
+                            del inside[t]
+                if pc in targets and pc not in inside:
+                    top = m.R[sim.SP]
+                    inside[pc] = m.peekw(top), top + 2 & 0xFFFF
+                    wrote.setdefault(pc, {})
+                return f(pc)
+            return g
+    return Watch()
+
+
+def original_writes(rzx, targets, frames=0):
+    """-> ({routine of targets: {instruction: {CPU addresses below 0x4000 written}}}, frames replayed)"""
+    from . import designsim as sim
+    cov, n = watcher(frozenset(targets)), [0]
 
     def each(k, m):
         n[0] = k + 1
         return bool(frames) and k + 1 >= frames
-    m = sim.replay(rzx, cov, each=each)[0]
-    mem = bytearray(m.peek(a) for a in range(0x10000))
-    return mem, cov.rom_writes, n[0]
+    sim.replay(rzx, cov, each=each)
+    return cov.wrote, n[0]
 
 
 def source_of(engine, asm=None, root=ROOT):
@@ -289,22 +329,30 @@ def selfcheck():
             'HPG EQU 26\nentry:  ENTER\n        call prep\n        LEAVE\n        call SITE_COPY\n        ret\nprep:   ret\n')
     bad = good.replace('        LEAVE\n        call SITE_COPY\n', '        call SITE_COPY\n        LEAVE\n')
     inner = good.replace('prep:   ret\n', 'prep:   jp nz,SITE_COPY\n        ret\n')          # from a routine of the hooks
-    mem = bytearray(0x10000)
-    mem[0x8000:0x8004] = bytes((0xCD, 0x10, 0x80, 0xC9))       # CALL 0x8010 / RET
-    mem[0x8010:0x8012] = bytes((0x77, 0xC9))                   # LD (HL),A / RET
-    wrote = {0x8010: {0x0100}}                                 # not-address: a write into slot 0
+    wrote = {0x8000: {0x8010: {0x0100}}}                       # not-address: the routine writes into slot 0
     fails = []
 
     def got(text, writes):
         src = Source([('t.asm', n, q) for n, q in enumerate(text.split('\n'), 1) if q.strip()], {'SITE_COPY': 0x8000})
-        return judge(calls(src), mem, writes)[0]
+        return judge(calls(src), writes)[0]
     for name, text, writes, want in (('ROM back for the game call', good, wrote, 0), ('the page left in place', bad, wrote, 1),
-                                     ('a jump from a hook routine', inner, wrote, 1), ('the write goes to the other slot', bad, {0x8010: {0x2100}}, 0),
-                                     ('the game writes nothing there', bad, {}, 0)):
+                                     ('a jump from a hook routine', inner, wrote, 1), ('the write goes to the other slot', bad, {0x8000: {0x8010: {0x2100}}}, 0),
+                                     ('the game writes nothing there', bad, {0x8000: {}}, 0)):
         n = len(got(text, writes))
         print('  %-36s %s' % (name, 'ok' if n == want else 'WRONG: %d faults' % n))
         if n != want:
             fails.append(name)
+    from . import designsim as sim
+    m = sim.M(bytearray(sim.SIZE), [], 0, False)
+    m.poke(0x8000, 0xCD, 0x10, 0x80, 0x32, 0x02, 0x00, 0xC9)   # CALL 0x8010 / LD (2),A / RET
+    m.poke(0x8010, 0x32, 0x01, 0x00, 0xC9)                     # LD (1),A / RET
+    w = watcher({0x8010})
+    m.reg('sp', 0x9000)                                        # not-address: a stack
+    m.call(0x8000, w, t=70000)
+    ok = w.wrote == {0x8010: {0x8010: {1}}}
+    print('  %-36s %s' % ('only writes inside the routine', 'ok' if ok else 'WRONG: %s' % w.wrote))
+    if not ok:
+        fails.append('watcher')
     print('hookpage selfcheck: %s' % ('FAILED ' + ', '.join(fails) if fails else 'passed'))
     return 1 if fails else 0
 
@@ -331,8 +379,8 @@ def main(argv=None):
     if not a.rzx:
         print('CANNOT SAY: give --rzx to see whether these routines write below 0x4000')
         return 3
-    mem, writes, frames = original_writes(a.rzx, a.frames)
-    faults, cannot = judge(found, mem, writes)
+    wrote, frames = original_writes(a.rzx, {q[1] for q in found if q[1] is not None}, a.frames)
+    faults, cannot = judge(found, wrote)
     for q in faults + cannot:
         print('  ' + q)
     print('%s over %d frames' % ('FAULT: map the ROM back round the call' if faults else 'CANNOT SAY' if cannot else 'OK', frames))
