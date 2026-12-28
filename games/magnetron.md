@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B1 (engine, unit cases, short replay). Next: the whole verify, the pace loop, precheck, then the counted check and emulator pictures. Hooks: asm/magnetron_hooks.asm; engine and verifier: nexclash/magnetron.py.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K ROM, bank 0); both are renamed 128K, nothing else changed (the toolkit's route for such a state). The game never pages. PC 0xE6E6, IM 2, I = 0xEB, DI, SP 0x61A4. Start-up tail at 0x8000 (128 bytes no instruction reads, writes or runs in the whole recording).
@@ -46,6 +46,8 @@ The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K 
 - Pace pass: 0xC122
 - Pace state: 0xB000, 0xB001, 0xEC02, 0xEC03, 0xEC04, 0xEC05
 - Pace constant: 0xAFFB: LD A,R: the game's random numbers (0xAFFD): droids' moves and choices
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: figure colours between the moments (no sprite figure was followed); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Design check
 - Design check list: figures are taken at the game's own calls of its plotter, not from a list read at one place; every call of every window is compared
