@@ -240,6 +240,12 @@
    "kind": "value",
    "value": "0xD0D0",
    "note": "behind the CALL of the copy, its only caller"
+  },
+  {
+   "name": "local.var.shippos",
+   "kind": "value",
+   "value": "0xE901",
+   "note": "the ship's place, a word: buffer offset * 2, bit 0 the shifted pictures"
   }
  ]
 }

@@ -16,6 +16,7 @@ PICS    EQU 61                                  ; not-address: pictures: ship 4,
 MOSTFIG EQU 16                                  ; not-address: figures a pass
 SLOTS   EQU 128                                 ; not-address: sprites and patterns of 4 bits
 STRIP   EQU SITE_LOCAL_BUFFER + 121 * 32        ; the buffer lines 121-127 the ground strip is made from
+BOSSPAD EQU 150                                 ; not-address: rounds of the wait
 STRIPN  EQU 7 * 32                              ; not-address: their bytes
         INCLUDE "lib/hlib_speed.asm"
 
@@ -384,7 +385,13 @@ h_end:  HLIB_SPEED_OUT v_speed2
         jr c,.p0
         sbc hl,de
         jr c,.p0
-        ld b,h
+        ld a,(SITE_LOCAL_VAR_BOSS)              ; a boss is drawn three times: more of the saved time is used up
+        dec a
+        jr nz,.nb
+        ld de,BOSSPAD
+        sbc hl,de
+        jr c,.p0
+.nb:    ld b,h
         ld c,l
         ld a,b
         or c

@@ -867,6 +867,24 @@ def scene(chk, ram, figs, speed=0, attr=0x47, ends=(COPY,), strip=0, fade=None):
         chk.step(pc, regs(m, pc), bytes(m))
 
 
+def real_ship(chk, ram, col, line, odd, strip=0):
+    """A ship the game itself draws, so that the copy's hook has a figure to take out and put back"""
+    m = quiet_state(ram)
+    m[S('local.var.strip')] = strip
+    m[S('local.var.ship')] = 0
+    at = S('local.var.shippos')
+    m[at:at + 2] = (2 * (32 * line + col) + odd).to_bytes(2, 'little')
+    chk.step(LOOP, regs(m, LOOP), bytes(m))
+    R = regs(m, ERASE)
+    R[24] = S('local.draw.ship')
+    mm, at_plot = step_run(m, R, R[24], (ERASE,))
+    chk.step(ERASE, at_plot, bytes(mm))
+    m = game_call(m, S('local.draw.ship'))
+    chk.made_up = False
+    chk.step(COPY, regs(m, COPY), bytes(m))
+    chk.made_up = True
+
+
 def unit_tests(patch, states=(), enough=None):
     """All 61 pictures at every edge of the view, shifted and not, each blank and seen; the colour hook's both turns;
     the ways out; many figures then none."""
@@ -904,6 +922,8 @@ def unit_tests(patch, states=(), enough=None):
         scene(chk, patch.ram, figs[:3], ends=(COPY, ZONE, ATTR))
         if full():
             break
+    for i, (col, line) in enumerate(((8, 40), (12, 116), (3, 118), (27, 119), (4, 0), (20, 114))):
+        real_ship(chk, patch.ram, col, line, i & 1, strip=i >> 2 & 1)
     # a plot outside the pass is not listed
     m = quiet_state(patch.ram)
     scene(chk, patch.ram, [(0, 8, 40, 0)])
