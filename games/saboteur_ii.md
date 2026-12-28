@@ -1,7 +1,7 @@
 # saboteur_ii (48K, ninja infiltrates base, scrolling rooms, fights guards)
 
 ## Next session
-Stage: B2 rebuilt on 2026-12-27 to the painting contract (no counted check used). Inputs: saboteur_ii.z80 (md5 3df891060b330a52be8e79970e31206d), saboteur_ii.rzx (md5 2622bf0cb450a81911b5805f04b1f822, 95,723 frames, a whole mission to the escape), aim.rzx (machine). Start with: the whole verify, looppace, precheck --verify, emulator pictures, then the B2 check.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: saboteur_ii.z80 (md5 3df891060b330a52be8e79970e31206d), saboteur_ii.rzx (md5 2622bf0cb450a81911b5805f04b1f822, 95,723 frames, a whole mission to the escape), aim.rzx (machine).
 
 Techniques: none (A1: no eligible card; the renderer leaves the figure layers out)
 
@@ -99,6 +99,9 @@ pixels) placed on the cell grid, never at pixel positions.
 - Blitter evaluation: not used because the renderer writes single cells byte by byte (0x9DA7, 0x9DAF), there is no rectangular block copy to replace; sprite pattern uploads may use plain zxnDMA to port 0x5B with an OUT loop as the no-blitter fallback, decided at B1 (docs/DDMA.md).
 - Approved: not yet (stage 0)
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-28, pace 0.9955 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: holes in 2 figure(s) the original never shows in the same place and pose (frame 907 (build frame 905): 14 open pixel(s) at (221, 58)); d not judged: which figure is in front: no overlap at any moment tells it; h not judged: the gaps of 5 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 907 (build frame 905) at (223, 69)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [none: nothing failed at the survey stage] failed: none

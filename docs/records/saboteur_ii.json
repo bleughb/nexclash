@@ -165,5 +165,61 @@
   "date": "2026-12-28",
   "accepted": "saboteur_ii",
   "via": "registered"
+ },
+ "speed": {
+  "build": "18e99bf23b1206b18d4d02b3f6bcc34e",
+  "pace": 0.9955,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "18e99bf23b1206b18d4d02b3f6bcc34e",
+   "date": "2026-12-28",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 2 figure(s) the original never shows in the same place and pose (frame 907 (build frame 905): 14 open pixel(s) at (221, 58))",
+    "player-colour": "8 of 12 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 5 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 907 (build frame 905) at (223, 69))"
+   },
+   "look_open": {
+    "c": "holes in 2 figure(s) the original never shows in the same place and pose (frame 907 (build frame 905): 14 open pixel(s) at (221, 58))",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "the gaps of 5 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 907 (build frame 905) at (223, 69))"
+   },
+   "pace": 0.9955,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "18e99bf23b1206b18d4d02b3f6bcc34e",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
