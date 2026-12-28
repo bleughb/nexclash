@@ -14,6 +14,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Alien Highway (1986)(Vortex) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Alien%20Highway%20%281986%29%28Vortex%29%5Baka%20Encounter%202%5D/Alien%20Highway%20%281986%29%28Vortex%29%5Baka%20Encounter%202%5D.nxc) | Bronze | Nov 2026 |
 | Alter Ego (2011)(RetroSouls)(RU) | not yet | Beta | Dec 2026 |
 | Altered Beast (1988)(Activision)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Altered%20Beast%20%281988%29%28Activision%29%5B128K%5D/Altered%20Beast%20%281988%29%28Activision%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
+| Anarchy (128K machine) | not yet | Beta | Dec 2026 |
 | Ant Attack (48K) | not yet | Beta | Dec 2026 |
 | Antiquity Jones (2012)(Paul Jenkinson) | not yet | Beta | Dec 2026 |
 | Arc of Yesod, The (1985)(Thor Computer Software)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Arc%20of%20Yesod%2C%20The%20%281985%29%28Thor%20Computer%20Software%29%5B128K%5D/Arc%20of%20Yesod%2C%20The%20%281985%29%28Thor%20Computer%20Software%29%5B128K%5D.nxc) | Beta | Nov 2026 |
@@ -114,6 +115,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Gyroscope (1985)(Melbourne House) | not yet | Beta | Dec 2026 |
 | H.A.T.E. (1989)(Gremlin Graphics) | not yet | Beta | Dec 2026 |
 | H.E.R.O. (1984)(Activision) | not yet | Beta | Dec 2026 |
+| Halls of the Things (48K) | not yet | Beta | Dec 2026 |
 | Hard Drivin' (1989)(Domark)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Hard%20Drivin%27%20%281989%29%28Domark%29%28128K%29/Hard%20Drivin%27%20%281989%29%28Domark%29%28128K%29.nxc) | Silver | Nov 2026 |
 | Head over Heels (1987)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Head%20over%20Heels%20%281987%29%28Ocean%29%28128K%29/Head%20over%20Heels%20%281987%29%28Ocean%29%28128K%29%5Baka%20Foot%20and%20Mouth%5D.nxc) | Bronze | Nov 2026 |
 | Heartbroken (1989)(Atlantis Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Heartbroken%20%281989%29%28Atlantis%20Software%29/Heartbroken%20%281989%29%28Atlantis%20Software%29.nxc) | Bronze | Nov 2026 |
