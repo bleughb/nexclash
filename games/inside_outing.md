@@ -118,7 +118,7 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 - Look moment 4: the same: nothing left.
 - Design asks: effects, outlines, colour differs, items
 - Joystick: none: the game reads Kempston itself (menu 1)
-- Pace start: 100-130:2; 200-230:0; 400-459:8; 460-609:7; 700-740:6
+- Pace start: 100-130:2; 200-230:0; 400-459:8; 460-609:7; 700-712:6
 - Pace keys: K:RIGHT, K:LEFT, K:UP, K:DOWN
 - Pace pass: 0xAA18
 - Pace loop: 0xC9FD: not measured: 0xAF99: four pictures of one thing, 3 whole interrupts after each, the game stands still; a window is at most 0.32 frame longer
