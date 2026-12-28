@@ -62,21 +62,21 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 - New feature: Every kind of figure keeps its own colour
 - New feature: Outline round each figure, can be switched off
 - Joystick: none: no read of port 0x1F was found in the game's banks
-- Look moment 1: the machine above the road junction and a bomb on the pipe: white, solid, at the places of the original, where both are yellow on yellow.
-- Look moment 2: the same: scenery, hexagon frame and panel as in the original; the bomb count blinks.
-- Look moment 3: the bomb still white on the pipe; in the original it has just burst: the two runs are a few frames apart.
-- Look moment 4: the burst in the build shows as white lines in front of the pipe; the machine whole, no hole and no square.
+- Look moment 1: the machine half behind the fence and the bushes: white where it shows, cut by the same posts as in the original, where it is yellow on yellow.
+- Look moment 2: the same place, the arrows bright in both; fence and bushes in front, no square.
+- Look moment 3: as moment 2, the face in the panel at the same picture.
+- Look moment 4: as moment 2, the arrows white in both; scenery, hexagon frame and panel as in the original.
 - Burst: lit dots white, cleared dots black, at the original's places. A black cleared dot lies on lit scenery and is seen, though the cell's paper is black. Where a later spark renews the same byte, the original loses an earlier dot and the build still shows it until that spark ends its step (153 dots over two bursts).
-- Pace start: 200-210:SPACE; 600-610:SPACE; 2600-2610:SPACE
-- Pace keys: P
+- Pace start: 200-210:SPACE; 600-610:SPACE; 2600-2610:L
+- Pace keys: L
 - Pace pass: 0xA8CB
 - Pace state: 0xA171, 0xA172
-- Pace state is the machine's place (first record at 0xA170, bytes 1 and 2). The insects take other ways from run to run, so without it the meter compares two different scenes (0.9542 with build 6d73d6fe); with it, 600 updates in lockstep, 1.0297.
+- Pace state is the machine's place (first record at 0xA170, bytes 1 and 2). The insects take other ways from run to run, so without it the meter compares two different scenes (0.9542 with build 6d73d6fe); with it, 600 updates in lockstep, 1.0297 (both with key P).
 - Pace loop: none: the play loop waits for nothing, so what the code costs is the speed; the HALT at 0x9130 (loop 0x9118) is no wait with hook work
 - Pace loop: 0x84CC: not measured: looppace sees no wait with hook work in 60,000 frames; the hook behind the HALT stands in for one of the site's six delays and takes that delay's time
 - Pace loop: 0x847D: not measured: the same; the dissolve runs once when a view is made anew, and its hook's time stands in the account of the next line
 - Pace: hooks and their waits take 0.9972 of the replaced code's time (whole recording, simulator); time won by the fast loops pays for making the pictures, the rest is waited out at a pass. R is read at 0x914E and 0xB2F0 and kept, so no constant is needed for measuring.
-- Pace per pass, same state in both (simulator): free run with the Pace keys 0.9997 of 549 passes, every 40 passes 0.995 or more; two bursts 0.9962 over 92 passes, the first passes of a burst down to 0.94, won back in the next ones (a spark hook is 588 T against 26 T).
+- Pace per pass, same state in both (simulator): free run with key P held 0.9997 of 549 passes, every 40 passes 0.995 or more; two bursts 0.9962 over 92 passes, the first passes of a burst down to 0.94, won back in the next ones (a spark hook is 588 T against 26 T).
 - Blitter evaluation: not used: making the patterns, not moving them, takes the time; 4 patterns a figure, two halves of 60 patterns, at most 66 sprites in the first 9,000 frames (docs/DDMA.md).
 
 ## Lessons
