@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. 
 
 ## Snapshot and start (0b)
 The recording and its start state were made on a Pentagon with 7FFD = 0x10 (48K ROM, bank 0); both are renamed 128K, nothing else changed (the toolkit's route for such a state). The game never pages. PC 0xE6E6, IM 2, I = 0xEB, DI, SP 0x61A4. Start-up tail at 0x8000 (128 bytes no instruction reads, writes or runs in the whole recording).
@@ -124,3 +124,4 @@ Behind every window all memory but the window's buffer, its place on the screen 
 
 ## Lesson use
 - [none: no shared lesson decided anything here; the design came with its own proofs]
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
