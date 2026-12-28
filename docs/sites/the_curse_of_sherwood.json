@@ -41,6 +41,8 @@
   {"name": "local.path.message_shown", "kind": "value", "value": "0xEE25", "note": "ink gone"},
   {"name": "local.path.message_over", "kind": "value", "value": "0xEE3C", "note": "the ink given back"},
   {"name": "local.path.message_done", "kind": "value", "value": "0xEE44", "note": "behind it"},
+  {"name": "local.boot.tail", "kind": "value", "value": "0x5DCB", "note": "149 bytes never read before written in the whole recording: the start-up tail"},
+  {"name": "local.boot.regs", "kind": "value", "value": "0x5E00", "note": "in the same bytes: the start state loaded from RAM"},
   {"name": "local.stubs", "kind": "value", "value": "0x5CB1", "note": "128 bytes of RAM the game never reads or writes: the hooks' entries"},
   {"name": "local.player.called", "kind": "value", "value": "0xF7F4", "note": "the mask copy the player record hook goes on into"},
   {"name": "local.save.under", "kind": "value", "value": "0xF4B4", "note": "the save-under routine"},

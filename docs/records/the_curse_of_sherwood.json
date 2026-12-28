@@ -56,15 +56,15 @@
  "outputs": {
   "plain": {
    "file": "the_curse_of_sherwood.nex",
-   "md5": "322dc62e1ec1c7ccaf7646b1a1825d2f"
+   "md5": "f1efbfe648d0877ab83f3d1d28f58d20"
   },
   "sprites": {
    "file": "the_curse_of_sherwood_sprites.nex",
-   "md5": "196f71ab44551763b6d297ed50fab731"
+   "md5": "bc16d104e4342043327e9a0ed585950d"
   },
   "nooutline": {
    "file": "the_curse_of_sherwood_nooutline.nex",
-   "md5": "1d65bc8c82c220974f771e7983fc1da4"
+   "md5": "cbbe78d47ff886d5ed7a36336d0793ae"
   }
  },
  "repro": [],
@@ -99,10 +99,10 @@
   "next_experiment": "hardware: walk, fight, change rooms, lose a life"
  },
  "built_from": {
-  "sources": "c8332783ba1a05d2",
+  "sources": "e0d761e37ed47f87",
   "outputs": {
-   "sprites": "196f71ab44551763b6d297ed50fab731",
-   "nooutline": "1d65bc8c82c220974f771e7983fc1da4"
+   "sprites": "bc16d104e4342043327e9a0ed585950d",
+   "nooutline": "cbbe78d47ff886d5ed7a36336d0793ae"
   }
  }
 }

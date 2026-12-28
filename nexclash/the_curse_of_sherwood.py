@@ -264,12 +264,55 @@ LATEST = 40                     # not-address: the latest line at which the spri
 # the plot opcodes the game writes itself, and what the file the sites were read from holds
 SWITCHED = {a: 0xA6 for a in (0xF891, 0xF994, 0xF9F4, 0xFAB2)}                  # not-address: two opcodes
 
+BOOT_TAIL, BOOT_REGS = S('local.boot.tail'), S('local.boot.regs')
+REGS = ('bc_', 'de_', 'hl_', 'a_', 'f_', 'ix', 'iy', 'bc', 'de', 'hl', 'a', 'f')
+ONES = {n: 0xFF if len(n.rstrip('_')) == 1 else 0xFFFF for n in REGS}       # not-address: the ROM's own empty bytes
+
+
+def start_from_ram(snap, ram):
+    """The game's random numbers read any byte of the ROM, so the alternate ROM has to be Sinclair's to the last byte: the start-up's
+    register block in it must hold the ROM's own 0xFF. So the converter's tail loads 0xFF everywhere and goes to a second copy of its
+    own register restore in RAM, with the true values, which ends at the snapshot's PC. Both stand in bytes the game never reads
+    before it writes them. ram: the 48K from 0x4000, changed; snap: its registers and PC changed."""
+    from . import z80tonex as zt
+    at = zt.build_tail(snap, 0, None)[2]                        # where the register restore begins in a tail that carries its registers
+    code = zt.build_tail(snap, BOOT_REGS - at, None)[0][at:]
+    if BOOT_REGS + len(code) > BOOT_TAIL + 149:                 # not-address: the free bytes
+        raise ValueError('the start state does not fit: %d bytes' % len(code))
+    ram[BOOT_REGS - RAM:BOOT_REGS - RAM + len(code)] = code
+    for n, v in ONES.items():
+        setattr(snap, n, v)
+    snap.pc = BOOT_REGS
+
+
+def true_start(path, z80):
+    """the build run on from its tail to the snapshot's PC: every register there the snapshot's -> problems"""
+    from . import nextboot, z80tonex as zt
+    s = zt.load_snapshot(z80)
+    R = nextboot.boot(path, s.pc, nexload=True, after=nextboot._tail_addr(path))['R']
+    w = lambda h, l: R[h] * 256 + R[l]                          # not-address: a register pair
+    got = (w(2, 3), w(4, 5), w(6, 7), w(0, 1), R[8] << 8 | R[9], R[10] << 8 | R[11], w(18, 19), w(20, 21), w(22, 23), w(16, 17), R[12], R[14], R[15])
+    want = (s.bc, s.de, s.hl, s.a << 8 | s.f, s.ix, s.iy, s.bc_, s.de_, s.hl_, s.a_ << 8 | s.f_, s.sp, s.i, s.r)
+    return [('start registers', got, want)] if got != want else []
+
+
+class Plain(tailplace.PlainAltrom):
+    """the plain conversion with the same start"""
+
+    def apply(self, snap):
+        ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+        self.tail_addr = BOOT_TAIL
+        start_from_ram(snap, ram)
+        snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:RAM]), bytes(ram[RAM:2 * RAM]), bytes(ram[2 * RAM:])
+        super().apply(snap)
+
+
 class Patch:
     name = 'Curse of Sherwood figures -> hardware sprites (the screen gets the bare scenery; ready-made pictures)'
     uses_printer_buffer = True
     keep_printer_buffer = True
     hook_page_data = b''
-    tail_addr = None
+    tail_addr = BOOT_TAIL
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside the game's memory
 
     def __init__(self, prof=None, cmap=None, poke=None, unhook=(), outline=True, colours=BLOCK_COLOURS, costs=COSTS):
@@ -359,6 +402,7 @@ class Patch:
             if bytes(checked[a - RAM:a - RAM + len(old)]) != old:
                 raise ValueError('unexpected code at %04X' % a)
             ram[a - RAM:a - RAM + len(new)] = new
+        start_from_ram(snap, ram)
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:RAM]), bytes(ram[RAM:2 * RAM]), bytes(ram[2 * RAM:])
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(PAGE)}
         for p in range(HOOK_PAGE, max(self.pages), 2):
@@ -434,13 +478,13 @@ def build(z80, out, name, say=print):
     from . import z80tonex as zt
     from .nextboot import check
     good, cmap, patch = True, colour_map(), None
-    for label, tail, patch in (('Plain', '', tailplace.PlainAltrom(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(cmap=cmap))):
+    for label, tail, patch in (('Plain', '', Plain(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(cmap=cmap))):
         path = os.path.join(out, name + tail + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         at = (conv[1], conv[1] + len(conv[2]))
         if tail and at[0] < STUBS + 128 and at[1] > STUBS:
             raise ValueError('the start-up tail lies over the hooks\' entries: %04X-%04X' % at)
-        bad = check(path, z80, copy.deepcopy(patch), at) + check(path, z80, copy.deepcopy(patch), at, nexload=True)
+        bad = check(path, z80, copy.deepcopy(patch), at) + check(path, z80, copy.deepcopy(patch), at, nexload=True) + true_start(path, z80)
         with open(path, 'rb') as f:
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
@@ -449,7 +493,7 @@ def build(z80, out, name, say=print):
     path = os.path.join(out, name + '_nooutline.nex')
     conv = zt.convert(z80, path, None, True, quiet=True, patch=bare, keep_printer_buffer=True)
     at = (conv[1], conv[1] + len(conv[2]))
-    bad = check(path, z80, copy.deepcopy(bare), at) + check(path, z80, copy.deepcopy(bare), at, nexload=True)
+    bad = check(path, z80, copy.deepcopy(bare), at) + check(path, z80, copy.deepcopy(bare), at, nexload=True) + true_start(path, z80)
     with open(path, 'rb') as f:
         md5 = hashlib.md5(f.read()).hexdigest()
     say('%-10s: %s  %s  boot %s' % (figoutline.MENU, os.path.basename(path), md5, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
@@ -555,6 +599,11 @@ def screen_box(area, dots, x, y):
     if y0 < y1 and x0 < x1:
         p = dots[y0 - y:y1 - y, x0 - x:x1 - x]
         area[y0:y1, x0:x1][p != 0] = p[p != 0]
+
+
+def screen_line(y):
+    """the display file's address of screen line y"""
+    return hwaddr.SCREEN + ((y & 0xC0) << 5) + ((y & 7) << 8) + ((y & 0x38) << 2)          # not-address: the line's bits
 
 
 def buffer_dots(data):
@@ -933,6 +982,11 @@ class Checker:
         """The sprite layer over the scenery alone against the original's buffer with its figures"""
         np, nx, c = _np(), self.nx, self.c
         clean, orig = buffer_dots(self.clean), buffer_dots(mem[BUFFER:BUFFER_END])
+        cells = lambda a: a.reshape(LINES // 8, 8, ROWS_BYTES, 8).any((1, 3))         # which 8 x 8 cells of the play area hold a dot
+        drawn = cells(orig != clean)                                                 # the original's figures, in the cells' colours
+        screen = buffer_dots(bytes(b for y in range(TOP, TOP + LINES) for a in [screen_line(y)] for b in self.sim.memory[a:a + ROWS_BYTES]))
+        c['visible cells checked'] += int(drawn.sum())
+        c['visible cells held'] += int((cells(screen != clean) & drawn).sum())
         comp = clean.copy()
         have = np.zeros((LINES, WIDE), np.uint8)
         shown = nx.sprites()
@@ -1283,6 +1337,7 @@ def auto(a, z80, name, out, say):
         if verify.last.seen.without or not verify.last.seen.figures:
             fails['figures without a sprite'] = verify.last.seen.without
         looks = lookcheck.own(runchecks.RUN, verify.last.own)
+        visiblecheck.report(runchecks.RUN, VIS_METHOD, c['visible cells checked'], c['visible cells held'], c['visible cells checked'])
         if verify.last.own.wrong or not verify.last.own.figures:
             fails['a figure is not drawn as the original draws it'] = 1
         u = unit_tests(patch, states)

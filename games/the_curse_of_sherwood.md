@@ -7,9 +7,10 @@ Stage: B2 build made, unit cases and planted faults pass in the simulator; the w
 
 ## Snapshot and start (0b)
 - Snapshot code: 0xF80A, 0xF891, 0xF994, 0xFAB2 are opcodes the game switches itself in play: not a patch, keep.
-48K; PC 56 (0x0038); IM 1, DI, I = 0x3F; border 0. Plain: tail 0x5D61 (stack side), 0x5B00-0x5BFF kept; simulated boot OK.
+48K; PC 56 (0x0038); IM 1, DI, I = 0x3F; border 0. Plain: tail 0x5DCB, 0x5B00-0x5BFF kept; simulated boot OK.
 - Recording proof: 130/161 chunks of the file in the recording's start RAM: proved.
 - ROM: the game's random numbers read the ROM (pointer 0x5B00 + FRAMES, 0x0000-0x3FFF), so no byte of the ROM is used: the hooks' entries are in RAM the game never touches (0x5CB1-0x5D30).
+- Start-up: the random routine at 0xF322 can read any ROM byte, so the alternate ROM is Sinclair's to the last byte (register block all 0xFF) and the true registers are loaded by a restore in RAM (0x5E00); tail at 0x5DCB. 0x5DCB-0x5E5F is never read before written in the whole recording (the old place, 0x5D61, was: 0x5D77 at frame 28305).
 
 ## Suitability and coverage (stage 0)
 - Moving figures: yes (robed figures, arrows and creatures over coloured scenery in a play area under a score panel). GATE OK. Clash NONE.
@@ -86,3 +87,5 @@ Stage: B2 build made, unit cases and planted faults pass in the simulator; the w
 - 2026-12-28 stage 1 design checked by an independent reader (build after repairs).
 - 2026-12-28 engine built: sprites from ready-made pictures, verified against the original in the simulator.
 - 2026-12-28 outline option and paint roles; 15 of 15 planted faults caught by unit cases; whole-recording verify still to run.
+- 2026-12-28 first whole run: hooks clean; the ROM read, the tail and the colour-cell count repaired; rom_paths passes over the whole recording.
+- 2026-12-28 JNext pace 0.9947 of the original (worst third 0.9971); quick 2,000-frame check passes; the whole-recording verify is still to run.
