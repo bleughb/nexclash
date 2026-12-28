@@ -1,0 +1,366 @@
+{
+ "name": "the_sentinel",
+ "game": "The Sentinel (48K)",
+ "doc": "the_sentinel.md",
+ "engine": "the_sentinel",
+ "reference": "the_sentinel",
+ "inputs": {
+  "snapshot": {
+   "name": "the_sentinel.z80",
+   "md5": "8a87ff9640a4af9a666d53ab354f6747",
+   "path": "the_sentinel/the_sentinel.z80",
+   "note": "the recording's own starting snapshot written as a .z80 (bulk batch_001; RAM and registers equal to the recording's SZX)"
+  },
+  "recordings": [
+   {
+    "name": "the_sentinel.rzx",
+    "md5": "3579bad23192d6b156bdf45ee6b906a3",
+    "path": "the_sentinel/the_sentinel.rzx",
+    "role": "verify: a play of the landscape game (4400283 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "the_sentinel"
+ ],
+ "own_modules": [
+  "the_sentinel"
+ ],
+ "data": [
+  "asm/the_sentinel_hooks.asm",
+  "docs/profiles/the_sentinel.json",
+  "docs/sites/the_sentinel.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "the_sentinel.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 600,
+  "note": "auto: the original and the build from the same state at every view, wait, colour fill, pan step and interrupt; registers (R included), RAM, ports, the CPU speed, the speed latch and the hooks' clock; the time of each view with its wait and of each pan step against the original's; the player's goes for each enemy turn within 3 % of the original's; no pan step or colour fill under the beam; the interrupt routine at the game's speed; the colour cells after every view; unit tests at four speeds and a slower 28 MHz, 9 negative controls; both options and their pair too"
+ },
+ "outputs": {
+  "plain": {
+   "file": "the_sentinel.nex",
+   "md5": "f8aad438c88a943ad87bdcc47c4b0e32"
+  },
+  "sprites": {
+   "file": "the_sentinel_sprites.nex",
+   "md5": "cf71ddea86c7e47e57f5a482cf88a697"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "The Sentinel (48K)",
+  "engine_col": "the_sentinel (the_sentinel.md)",
+  "build": "the_sentinel_sprites.nex (views drawn at 28 MHz, there about 8 times sooner; turns, looks and new views take the original's time; options Quick turning and Fast slide)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round (views there sooner and whole, turning and enemies at the original's pace)."
+ },
+ "checks": [
+  "asm2profile:the_sentinel"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/the_sentinel.md#verify-b2"
+   ],
+   "coverage": "the pace report: same keys, original against converted",
+   "result": "the player's goes for each enemy turn as in the original (1.00), the game clock 0x83B1 at the original's rate (see games/the_sentinel.md)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/the_sentinel.md#build-b1"
+   ],
+   "coverage": "the view entry, the main loop's start, the colour fill, the pan step call and the interrupt jump",
+   "result": "R, every register, the speed and the stack are put back at each hook return"
+  },
+  "decision": "the renderer at 28 MHz with its time given back before the next command, pan steps held to their time, the interrupt routine at the game's speed; the ULA keeps everything",
+  "next_experiment": "hardware: views appear sooner and whole, turning and enemy timing unchanged, pace at least 0.96"
+ },
+ "built_from": {
+  "sources": "1fb5878924be4764",
+  "outputs": {
+   "sprites": "cf71ddea86c7e47e57f5a482cf88a697"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/the_sentinel_hooks.asm": "0c8399357056d630",
+   "docs/profiles/the_sentinel.json": "7ed79357b952232b",
+   "docs/sites/the_sentinel.json": "12ed6439c9d0b3e8",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/divergence.py": "646e707c41f7cc45",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy6.py": "ed1f00c87c3d5db7",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/flicker.py": "542e13e4b2fe1c52",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/handback.py": "fbb17de886d6e079",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/jnext.py": "d9f303d6cc3423aa",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/knowledge_page.py": "0c28537752598ee6",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/looksheet.py": "a534c8bbb472f34c",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "87e4e2d3a95e0feb",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcout.py": "0e72d0f6a0bc6940",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/pace.py": "f4aa0a4f6d0e7a89",
+   "nexclash/pacerun.py": "2aff1b622ea26899",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/reboot.py": "04ee607b15598a8d",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorded.py": "42f5fac698cc2283",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/reference_pack.py": "a84b2d554fb696b4",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdsave.py": "11c114511a7aaaa4",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/speedtag.py": "2e8558004ae34b9c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/steady.py": "8e8e7670ac58cd4f",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/the_sentinel.py": "f11e5c067d812b21",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/userflow.py": "f24acbd2293fac8f",
+   "nexclash/valueflow.py": "7d5479965b59045e",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "4f92eb1b201f8ad6",
+   "proof": "8d384f57d6dfd783",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "333635bf27dee000"
+  },
+  "date": "2026-12-28",
+  "accepted": "the_sentinel",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "cf71ddea86c7e47e57f5a482cf88a697",
+  "pace": 0.9881,
+  "how": "the pace step of its B2 check (simulator; emulator 1.0000)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "cf71ddea86c7e47e57f5a482cf88a697",
+   "date": "2026-12-28",
+   "na": {
+    "sprites-solid-depth": "a route with no sprites",
+    "sprite-colours-fixed": "a route with no sprites",
+    "player-colour": "a route with no sprites",
+    "outline-1px-4way": "a route with no sprites",
+    "items-no-attr-squares": "a route with no sprites",
+    "figure-holes-see-through": "a route with no sprites",
+    "outline-default-on": "a route with no sprites",
+    "taste-calls-as-options": "a route with no sprites"
+   },
+   "look_open": {},
+   "pace": 0.9881,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "28d50c260053e08772b2cfbf71eebe92",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "cf71ddea86c7e47e57f5a482cf88a697",
+    "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/the_sentinel_hooks.asm": "0c8399357056d630",
+   "docs/profiles/the_sentinel.json": "7ed79357b952232b",
+   "docs/sites/the_sentinel.json": "12ed6439c9d0b3e8",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "b725e1c7661b0276",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/divergence.py": "27b892440e1f3da0",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy6.py": "ed1f00c87c3d5db7",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/flicker.py": "542e13e4b2fe1c52",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/handback.py": "fbb17de886d6e079",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/jnext.py": "b7041f7250ab34f5",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/knowledge_page.py": "0c28537752598ee6",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/looksheet.py": "a534c8bbb472f34c",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcout.py": "07adfe32ea248a27",
+   "nexclash/nxcr.py": "6d69e0eeb353ecce",
+   "nexclash/pace.py": "b8a328c721341611",
+   "nexclash/pacerun.py": "b8d6e944d39dd562",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorded.py": "42f5fac698cc2283",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/reference_pack.py": "a84b2d554fb696b4",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdsave.py": "11c114511a7aaaa4",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/speedtag.py": "2e8558004ae34b9c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/steady.py": "8e8e7670ac58cd4f",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/the_sentinel.py": "f11e5c067d812b21",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/userflow.py": "f24acbd2293fac8f",
+   "nexclash/valueflow.py": "7d5479965b59045e",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "4f92eb1b201f8ad6",
+   "proof": "8d384f57d6dfd783",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "333635bf27dee000"
+  },
+  "date": "2026-12-28",
+  "accepted": "the_sentinel",
+  "via": "registered",
+  "visible_colour": {
+   "method": "after every view the 768 screen colour cells of the build against the original after the same view (the verify's memory compare of every byte either wrote)",
+   "checked": 532992,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the smoothness route converts no figure: the game draws in its own colours and the build leaves every colour cell the original's, so no cell holds a figure colour in either"
+  },
+  "replay": "sample: 68000 of 4400283 frames of the_sentinel.rzx, seed 66600c33"
+ }
+}

@@ -216,7 +216,7 @@ def report(sc, n, rzx, keys, ranges, after, is128, watch, more=None):
         wfirst = _spans(idx, lambda i: sc.flags[i] and sc.first.get(i, (0,))[0] == WRITE)
         nfree = sum(b - a + 1 for a, b in free)
         lines.append('Range %s: %d of %d bytes untouched' % (r, nfree, len(idx)))
-        for a, b in listed_spans(sc, r, is128):
+        for a, b in sorted(listed_spans(sc, r, is128), key=lambda s: 'UNPROVEN' in (more or {}).get(s, '')):     # doubted ones last
             lines.append('  untouched   %s-%s (%d bytes)%s' % (_label(a, is128), _label(b, is128), b - a + 1, (more or {}).get((a, b), '')))
         for a, b in used[:12]:
             k, pc = sc.first.get(a, (0, -1))

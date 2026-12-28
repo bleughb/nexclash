@@ -1,0 +1,330 @@
+{
+ "name": "scuba_dive",
+ "game": "Scuba Dive (48K)",
+ "doc": "scuba_dive.md",
+ "engine": "scuba_dive",
+ "reference": "scuba_dive",
+ "inputs": {
+  "snapshot": {
+   "name": "scuba_dive.z80",
+   "md5": "dc4eddc8be7dcf06ad45f5ab9a317c2c",
+   "path": "scuba_dive/scuba_dive.z80",
+   "note": "the game's start state, taken from the recording (the file to process: 122 of 127 256-byte chunks in its RAM)"
+  },
+  "recordings": [
+   {
+    "name": "scuba_dive.rzx",
+    "md5": "23b12f7877e8ed621f0899d78db9e9af",
+    "path": "scuba_dive/scuba_dive.rzx",
+    "role": "verify: a play from the menu (skill 1) through the dives, 135,497 frames"
+   }
+  ]
+ },
+ "modules": [
+  "scuba_dive"
+ ],
+ "own_modules": [
+  "scuba_dive"
+ ],
+ "data": [
+  "asm/scuba_dive_hooks.asm",
+  "docs/profiles/scuba_dive.json",
+  "docs/sites/scuba_dive.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "scuba_dive.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: the whole replay with registers, R and RAM at every hook run; the sprite layer against the pictures the plotted bytes show, place, colour and order; visible colour cells every 25 frames; unit cases (every picture, edges, order, places); 9 broken builds"
+ },
+ "outputs": {
+  "plain": {
+   "file": "scuba_dive.nex",
+   "md5": "f642ff39e972725819c6547e39bda965"
+  },
+  "sprites": {
+   "file": "scuba_dive_sprites.nex",
+   "md5": "bcce324dec3a98a06d4f846b82580962"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Scuba Dive (48K)",
+  "engine_col": "scuba_dive (scuba_dive.md)",
+  "build": "scuba_dive_sprites.nex (diver, creatures, boat and octopus as ready-made solid sprites in front of the unchanged screen, the plot and diver routines at 28 MHz in paced windows)",
+  "software": "In progress: rebuilt 2026-12-28, the whole verify is still to run",
+  "hardware": "Not tested.",
+  "next": "The whole verify, emulator pictures, the check, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:scuba_dive"
+ ],
+ "techniques": [
+  {
+   "application": "scuba_dive.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the save-under plotter 0xB470, the diver's XOR plotter 0xDFD5 and the octopus 0xB35D",
+   "phases": []
+  },
+  {
+   "application": "scuba_dive.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook",
+   "phases": []
+  },
+  {
+   "application": "scuba_dive.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "every hook",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/scuba_dive.md#pace"
+   ],
+   "coverage": "every hook call of the parts replayed (simulator)",
+   "result": "the game paces itself (interrupts mostly off); the plot and diver routines run at 28 MHz in windows padded to the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/scuba_dive.md#observations-basis-scope-this-recording"
+   ],
+   "coverage": "every plotter caller; scan --writers",
+   "result": "the diver's collision reads figure pixels (0xE236) and logic reads cell colours (0xB8D2): the ULA and the attributes keep every original write"
+  },
+  "decision": "sprites over the unchanged screen",
+  "next_experiment": "hardware: the figures show solid, the pace holds"
+ },
+ "results": [
+  {
+   "application": "scuba_dive.overlay",
+   "check": "the sprite layer against the plotted bytes at every draw; visible colour cells",
+   "scope": "frames 0-6,000, 90,000-102,000 and 120,000-130,000 of the recording",
+   "evidence": "games/scuba_dive.md#build-rebuilt-2026-12-28",
+   "status": "pass",
+   "build": "bcce324d"
+  }
+ ],
+ "built_from": {
+  "sources": "91ec0b5449e2a78c",
+  "outputs": {
+   "sprites": "bcce324dec3a98a06d4f846b82580962"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/scuba_dive_hooks.asm": "3e621d95dbaaacf6",
+   "docs/profiles/scuba_dive.json": "91fc460c0f49ac4d",
+   "docs/sites/scuba_dive.json": "741a4fdba82bec02",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "87e4e2d3a95e0feb",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/scuba_dive.py": "7b6b08bfbc8962ee",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "7d5396dcf57fbace",
+   "proof": "50450b6f16484117",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "4ddf55d7d7282116"
+  },
+  "date": "2026-12-28",
+  "accepted": "scuba_dive",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "bcce324dec3a98a06d4f846b82580962",
+  "pace": 1.0068,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "bcce324dec3a98a06d4f846b82580962",
+   "date": "2026-12-28",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 61, (67, 48): look there)",
+    "player-colour": "4 of 14 figures shown have it (ink 6, bright 0, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 321 (build frame 310) at (67, 59))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 61, (67, 48): look there)",
+    "h": "the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 321 (build frame 310) at (67, 59))"
+   },
+   "pace": 1.0068,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "bcce324dec3a98a06d4f846b82580962",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/scuba_dive_hooks.asm": "3e621d95dbaaacf6",
+   "docs/profiles/scuba_dive.json": "91fc460c0f49ac4d",
+   "docs/sites/scuba_dive.json": "741a4fdba82bec02",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/scuba_dive.py": "7b6b08bfbc8962ee",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "7d5396dcf57fbace",
+   "proof": "50450b6f16484117",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "4ddf55d7d7282116"
+  },
+  "date": "2026-12-28",
+  "accepted": "scuba_dive",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every 25 frames, each play-area colour cell still holding a colour the figure colour writer 0xB72D set: each set ULA pixel there under a shown sprite pixel (the sprite colour shows) or not (the cell ink, a figure colour, shows); frames ending inside the scene drawer or a figure's draw loop left out (the ULA is half drawn)",
+   "checked": 80139,
+   "figure": 0,
+   "original": 51078
+  }
+ }
+}

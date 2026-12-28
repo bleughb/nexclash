@@ -38,6 +38,12 @@
    "text": "A 24-bit key of running byte sums gave two of 885 tiles one key: another figure's tile for one update. Adding with carry costs nothing and parts them. Collect the tiles of the whole recording once and try hash variants on them offline.",
    "quote": "Two of the 885 different tiles of the recording had one 24-bit key",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/wizard_s_lair.md",
+   "text": "compares the 48 image bytes on every hit",
+   "quote": "compares the 48 image bytes on every hit",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

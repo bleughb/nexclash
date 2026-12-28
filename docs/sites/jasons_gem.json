@@ -1,0 +1,224 @@
+{
+ "game": "Jason's Gem (1985, Mastertronic, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xBDB7",
+   "bytes": "0680f5e51aa0",
+   "mask": "ffffffffffff",
+   "note": "the main figure plotter: HL screen byte, C start pixel bit, DE graphic, A rows; walks each graphic byte bit by bit, a 1 sets the pixel, a 0 clears it (an 8-pixel overwrite per row). Not patched"
+  },
+  {
+   "name": "local.fig8.entry",
+   "addr": "0xBDA5",
+   "bytes": "2a6b5be5d12a",
+   "mask": "ffffffffffff",
+   "note": "the 8 x 16 figure caller (LD HL,(gfx) / PUSH HL / POP DE / LD HL,(pos)): one plotter call of 16 rows. Patched: JP to the hook, which shows the figure as a sprite, then does the LD HL and goes on at +3"
+  },
+  {
+   "name": "local.fig16.entry",
+   "addr": "0xC39B",
+   "bytes": "e5d5c5f52aa2",
+   "mask": "ffffffffffff",
+   "note": "the 16 x 16 figure caller (PUSH HL/DE/BC/AF, LD HL,(gfx)): four 8 x 8 quarters, left/right then the lower half 16 bytes on. Patched: JP to the hook, which shows the figure, then does the three PUSHes and goes on at +3"
+  },
+  {
+   "name": "local.fig32.entry",
+   "addr": "0xCA27",
+   "bytes": "2a965b1114ff",
+   "mask": "ffffffffffff",
+   "note": "the 32 x 16 figure caller (LD HL,(pos) / LD DE,gfx): four 8-wide strips of 8 rows, then the lower half from gfx + 32. Patched: JP to the hook, then the LD HL and on at +3"
+  },
+  {
+   "name": "local.xor.entry",
+   "addr": "0x822E",
+   "bytes": "0610c5e50602",
+   "mask": "ffffffffffff",
+   "note": "the XOR plotter: HL screen byte (byte aligned), DE graphic of 2 bytes x 16 rows. Not patched (DJNZ 0x8242 jumps back to +2, so its callers are patched instead)"
+  },
+  {
+   "name": "local.xor.call1",
+   "addr": "0x8254",
+   "bytes": "cd2e82cd",
+   "mask": "ffffffff",
+   "note": "object A: XOR erase at the old place (CALL local.xor.entry). Not patched: a draw of the same object always follows, the sprite stays until it moves"
+  },
+  {
+   "name": "local.xor.call2",
+   "addr": "0x8281",
+   "bytes": "cd2e823e",
+   "mask": "ffffffff",
+   "note": "object A: XOR draw after a move one way. Patched: CALL to the XOR hook"
+  },
+  {
+   "name": "local.xor.call3",
+   "addr": "0x82AA",
+   "bytes": "cd2e82af",
+   "mask": "ffffffff",
+   "note": "object A: XOR draw after a move the other way. Patched: CALL to the XOR hook"
+  },
+  {
+   "name": "local.xor.call4",
+   "addr": "0x8352",
+   "bytes": "cd2e82cd",
+   "mask": "ffffffff",
+   "note": "object B: XOR erase at the old place. Not patched: a draw of the same object always follows, the sprite stays until it moves"
+  },
+  {
+   "name": "local.xor.call5",
+   "addr": "0x837F",
+   "bytes": "cd2e823e",
+   "mask": "ffffffff",
+   "note": "object B: XOR draw after a move one way. Patched: CALL to the XOR hook"
+  },
+  {
+   "name": "local.xor.call6",
+   "addr": "0x83A8",
+   "bytes": "cd2e82af",
+   "mask": "ffffffff",
+   "note": "object B: XOR draw after a move the other way. Patched: CALL to the XOR hook"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xC342",
+   "bytes": "21004011014001ff17",
+   "mask": "ffffffffffffffffff",
+   "note": "the screen clear between rooms (LD HL,0x4000 / LD DE / LD BC / LD (HL),0 / LDIR). Patched: CALL to the hook, which hides every figure and does the LD HL"
+  },
+  {
+   "name": "local.clear.title",
+   "addr": "0xC8C0",
+   "bytes": "21004011014001ff17",
+   "mask": "ffffffffffffffffff",
+   "note": "the screen clear before a bonus or title text, from 0xC4F9 and 0xC842 (LD HL,0x4000 first). Patched: CALL to the hook, which hides every figure and does the LD HL"
+  },
+  {
+   "name": "local.clear.lost",
+   "addr": "0x8B15",
+   "bytes": "21004011014001ff17",
+   "mask": "ffffffffffffffffff",
+   "note": "the screen clear after the craft hits, from 0xBC6B (LD HL,0x4000 first). Patched: CALL to the hook, which hides every figure and does the LD HL"
+  },
+  {
+   "name": "local.clear.over",
+   "addr": "0x8CA0",
+   "bytes": "21004011014001ff17",
+   "mask": "ffffffffffffffffff",
+   "note": "the first screen clear after the play when no life is left, from 0x97E3 (LD HL,0x4000 first). Patched: CALL to the hook, which hides every figure and does the LD HL"
+  },
+  {
+   "name": "local.clear.won",
+   "addr": "0x8F2A",
+   "bytes": "210040110140360001",
+   "mask": "ffffffffffffffffff",
+   "note": "the first screen clear after the play when the game is won, from 0x97EA (LD HL,0x4000 first). Patched: CALL to the hook, which hides every figure and does the LD HL"
+  },
+  {
+   "name": "local.clear.menu",
+   "addr": "0x9480",
+   "bytes": "210040110140360001",
+   "mask": "ffffffffffffffffff",
+   "note": "the menu's screen clear: the first after the play when it was broken off, from 0x97DC (LD HL,0x4000 first). Patched: CALL to the hook, which hides every figure and does the LD HL"
+  },
+  {
+   "name": "local.man.wipe",
+   "addr": "0xCE58",
+   "bytes": "2a685b0610af77cde4",
+   "mask": "ffffffffffffffffff",
+   "note": "the man's 16 rows wiped at the end of his last walk (LD HL,(position) / LD B,16 / XOR A / LD (HL),A ...). Patched: CALL to the hook, which hides the man and does the LD HL"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0x5F00",
+   "note": "the hooks' constant entry stubs, inside a free area of 1536 bytes (0x5F00-0x64FF): zero in the snapshot, never read or written by the game or the ROM over the whole recording and over the snapshot's own start path (scans in games/jasons_gem.md); 0x4E above the highest calculator-stack byte the recording touches, 0x40 below the lowest stack pointer seen (0x6540)"
+  },
+  {
+   "name": "local.fig8.pos",
+   "kind": "value",
+   "value": "0x5B68",
+   "note": "the 8 x 16 figure's screen byte address (word)"
+  },
+  {
+   "name": "local.fig8.bit",
+   "kind": "value",
+   "value": "0x5B6A",
+   "note": "the 8 x 16 figure's start pixel bit (0x80 >> x mod 8)"
+  },
+  {
+   "name": "local.fig8.gfx",
+   "kind": "value",
+   "value": "0x5B6B",
+   "note": "the 8 x 16 figure's graphic pointer (word, 16 bytes a frame)"
+  },
+  {
+   "name": "local.fig16.pos",
+   "kind": "value",
+   "value": "0x5B7C",
+   "note": "the 16 x 16 figure's screen byte address (word)"
+  },
+  {
+   "name": "local.fig16.bit",
+   "kind": "value",
+   "value": "0x5B7E",
+   "note": "the 16 x 16 figure's start pixel bit"
+  },
+  {
+   "name": "local.fig16.gfx",
+   "kind": "value",
+   "value": "0x5BA2",
+   "note": "the 16 x 16 figure's graphic pointer (word, 32 bytes: quarters top-left, top-right, bottom-left, bottom-right)"
+  },
+  {
+   "name": "local.fig32.pos",
+   "kind": "value",
+   "value": "0x5B96",
+   "note": "the 32 x 16 figure's screen byte address (word)"
+  },
+  {
+   "name": "local.fig32.bit",
+   "kind": "value",
+   "value": "0x5B98",
+   "note": "the 32 x 16 figure's start pixel bit"
+  },
+  {
+   "name": "local.fig32.gfx",
+   "kind": "value",
+   "value": "0xFF14",
+   "note": "the 32 x 16 figure's graphic (fixed: strips of 8 bytes, the lower half 32 bytes on; LD DE immediates at the caller)"
+  },
+  {
+   "name": "local.xor.a.pos",
+   "kind": "value",
+   "value": "0x5B40",
+   "note": "XOR object A's screen address (word); object B uses its own record"
+  },
+  {
+   "name": "local.xor.a.gfx",
+   "kind": "value",
+   "value": "0x5B56",
+   "note": "XOR object A's graphic pointer (word, frames 32 bytes apart)"
+  },
+  {
+   "name": "local.gfx.man",
+   "kind": "value",
+   "value": "0x6D60",
+   "note": "the man's 8 graphics (8 x 16, 16 bytes each): 4 walking right, 4 walking left"
+  },
+  {
+   "name": "local.gfx.lander",
+   "kind": "value",
+   "value": "0x65D6",
+   "note": "the lander's 4 graphics (16 x 16 in quarters, 32 bytes each)"
+  },
+  {
+   "name": "local.gfx.creatures",
+   "kind": "value",
+   "value": "0x6F54",
+   "note": "the creatures' graphics: 8 of 3 frames (16 x 16, 2 bytes a row, 32 bytes a frame), 100 bytes apart; the ten room records at 0x7790 (50 bytes each) name no other"
+  }
+ ]
+}
