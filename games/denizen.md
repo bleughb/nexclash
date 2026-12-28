@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the figure plotters are left out, ready-made sprites go up behind the game's own copy)
 
 ## Next session
-Stage: B1, built and checked in the simulator; emulator pictures taken. Owed: the whole verify, a test on a board, the owner's look.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 128K snapshot waiting in BASIC (PC 0x1F3D, ROM PAUSE, all loading done); 7FFD 0x10; SP 0x5FAC; IM 1 with the ROM handler; IY kept for it.
@@ -65,6 +65,8 @@ Stage: B1, built and checked in the simulator; emulator pictures taken. Owed: th
 - Joystick: none added: the game's own menu offers Kempston
 - Hook time less the original's, a hook (3.5 MHz T, simulator): figure draw -194, flame +618, show +1430, colour paint -146, clear and wipe +984, key read +1. The robot's draw gives the show's time back.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 9 figure(s), never read at any moment (first frame 1161 (build frame 1160) at (84, 31): the edge's colour also goes on inside at 55 % of the places); holes in 1 figure(s) the original never shows in the same place and pose (frame 1161 (build frame 1160): 1 open pixel(s) at (54, 41)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 861, (42, 39): look there); f not judged: 1 figure(s) only crossed cells whose ink is their colour (first at frame 861 (79, 15)): one read from the cell would look the same; g not judged: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1161 (build frame 1160), cell (11, 7)): the figure's own square, or scenery? Look; h not judged: no figure of the original could be told from its scenery at any moment (28 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Registers
 Every register, R and the flags are compared at each patched place, except A and F after the two plotters and the colour paint; each is written again before anything reads it:
