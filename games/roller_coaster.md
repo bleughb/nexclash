@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the game's screen stays its own; a second screen without the figures is shown under ready-made sprites).
 
 ## Next session
-Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been verified since the depth repair. Inputs: roller_coaster.z80, roller_coaster.rzx (a person's play).
+Stage: whole recording verified 2026-12-29 (161,557 frames), JNext and OverSpec pictures looked at; the official checks B1 and B2 are open. Inputs: roller_coaster.z80, roller_coaster.rzx (a person's play).
 
 ## Snapshot and start (0b)
 - Snapshot code: keep the recording: its 7 differing bytes are run-time state, not a patch (operands of LD B,n the game writes: 0xB300, 0xB406, 0xB6B4, 0xB6D2, 0xB6D6, 0xB721, 0xB73D).
@@ -52,7 +52,7 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 - Pace start: 300-310:ENTER, 400-410:ENTER, 500-510:ENTER
 - Pace keys: O, P
 - Pace pass: 0x84D3
-- Pace: JNext, passes counted over frames 1,200-3,600 in the start room (two waterfalls), same start keys, no play keys: 1.014 of the original (each 400 frames 1.007-1.021); with 3 of 5 calls at 14 MHz 1.033, with 1 of 2 0.994. Other rooms not measured.
+- Pace: JNext, passes counted over frames 1,200-3,600 in the start room (two waterfalls), same start keys, no play keys: 1.014 of the original (each 400 frames 1.007-1.021); with 3 of 5 calls at 14 MHz 1.033, with 1 of 2 0.994. Walking between the start room and the log flume (frames 1,100-2,800, same keys in both): 1.042, by stretches 1.024 to 1.060. Other rooms not measured.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Observations (basis; scope: this recording)
