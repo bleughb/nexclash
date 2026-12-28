@@ -257,6 +257,13 @@ def boot_restores(nex, tail_pc, z80, sysrom=None):
 PROOF_STATE = re.compile(r'(finish_proof_\d+|_section_[1-9]\d*)\.rzx$')     # recordings that start mid-game: nexclash.finproof's states, longrec's sections
 
 
+def _rom0_known(lost, known):
+    """ROM 0 addresses run that a build lacks -> (those the record's rom_paths_known names with image "rom0", the rest:
+    faults). A name of its own: an image number would also take the differing data reads at those addresses."""
+    named = [a for a in lost if any(i == 'rom0' and lo <= a <= hi for i, lo, hi, _why in known)]
+    return named, [a for a in lost if a not in set(named)]
+
+
 def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=None, unpacked_pc=None,
               read_image=None):
     """Every ROM byte the ORIGINAL game runs or reads in its recordings, against what each built .nex
@@ -434,6 +441,11 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             if rom0:                                                 # run, not read: the 128K's editor ROM; NextZXOS's ROM 0 is another program
                 have, own0 = _x[0]['alt'][0] if alt_on else None, zt.rom128_0()
                 lost = [a for a in rom0 if have is None or have[a] != own0[a]]
+                named, lost = _rom0_known(lost, known)
+                if named:
+                    lines.append('            KNOWN (the record\'s rom_paths_known): %d addresses of the 128K\'s ROM 0, first 0x%04X: %s'
+                                 % (len(named), named[0], '; '.join(sorted({w for i, lo, hi, w in known
+                                                                            if i == 'rom0' and any(lo <= a <= hi for a in named)}))))
                 if lost:
                     faults[name] = faults.get(name, []) + [(0, lost[0], 'run')]
                     lines.append('            MISMATCH: the game runs the 128K\'s ROM 0 (%d addresses, first 0x%04X), which the Next does not have: the build must bring it '
@@ -501,6 +513,18 @@ def _tail_rest(r, ta, tail):
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(out, f)
     return out
+
+
+def tail_used(nex, rzx):
+    """A build against one more recording, its start-up tail alone (a plain build has no hooks: the tail is all that differs from the original in
+    RAM): -> the fault, or None"""
+    _, ta, tn = tail_of(nex)
+    if ta < 0x4000:                                          # the tail stands in the ROM image, not in game memory
+        return None
+    mem = boot(nex, start_pc(nex), after=_tail_addr(nex))['mem']
+    state, frame, pc, at, _, of = _tail_rest(rzx, ta, bytes(mem[a] for a in range(ta, ta + tn)))
+    return None if state != 'used' else 'the game uses the start-up tail\'s bytes 0x%04X-0x%04X at frame %d of %d%s: they hold the tail, not the snapshot\'s' % (
+        ta, ta + tn - 1, frame, of, ' (0x%04X at PC %d)' % (at, pc) if pc is not None else '')
 
 
 def _roms():
@@ -858,7 +882,7 @@ def raster(st, reg):
     return max(st.get('line', 0), 0) >> 8
 
 
-def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None):
+def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None, ports=None):
     """Run the NEX from its entry point until PC == pc_stop. Returns the machine state dict.
     nexload: start with the printer buffer overwritten as NEXLOAD leaves it (NEXLOAD_PRINTER).
     sysrom: the system ROM3 (default Sinclair's: a check of the stub alone, as the engines' own boot
@@ -866,6 +890,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     ROM to prove an image does not depend on it, BRIEFING C2 #5). nr: NextRegs as the loader leaves them
     (default {}: what each build sets is what the checks see). min_steps: pc_stop counts only after that
     many instructions (a game resuming inside the automap code's own addresses). after: pc_stop counts only once
+    ports: a NextPorts subclass, to hear the ports this one drops (nxcrassets: the sprite patterns).
     PC has been at `after` (the start-up tail, _tail_addr: a game PC inside the stub's own range, Fairlight 0xC085)."""
     banks, sp, pc = load_nex(nex)
     with open(nex, 'rb') as f:
@@ -953,7 +978,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     sim.low_writes = True                                    # slots 0 and 1 can hold RAM: Mem decides what a write does
     z80n.install(sim, nextreg)
 
-    sim.set_tracer(NextPorts(st, nextreg))
+    sim.set_tracer((ports or NextPorts)(st, nextreg))
     ops, mem, n = sim.opcodes, sim.memory, 0
     if retained_file is not None:
         # NEXLOAD supplies an open handle for the launched file here.
@@ -1200,7 +1225,7 @@ def nexload_check(nex, z80):
     the Wood started anyway on NextZXOS 2.10, see NEXLOAD_PRINTER). A warning:
     other snapshot bytes there lost to NEXLOAD (harmless only if the game writes them before reading them), or a
     stack there with a start the boot model does not follow. keep_printer_buffer (z80tonex) puts them back."""
-    s = zt.Z80Snapshot(z80)
+    s = zt.load_snapshot(z80)
     stack = 0x5B00 <= s.sp < 0x5C00
     try:
         lost = [a - 0x5B00 for a in nexload_lost(nex, s)]
@@ -1347,13 +1372,13 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     ROM3 + alt ROM patch bytes), paging lock, $8C. Returns a list of problems (empty = OK).
     nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back)."""
     import copy
-    s = zt.Z80Snapshot(z80)
+    s = zt.load_snapshot(z80)
     if patch is None:
         patch = zt.plain_patch(s, tail[0] if tail else None)
     if patch is not None:
         patch = copy.deepcopy(patch)          # apply() again on a fresh snapshot, caller's object untouched
         patch.apply(s)
-    needs = rom_missing(nex, zt.Z80Snapshot(z80), pc=s.pc, z80=z80)         # an engine's apply() may move the start (a file saved inside the ROM's interrupt)
+    needs = rom_missing(nex, zt.load_snapshot(z80), pc=s.pc, z80=z80)         # an engine's apply() may move the start (a file saved inside the ROM's interrupt)
     sysrom = sysrom if sysrom is not None else system_rom3()[0]
     st = boot(nex, own_start(nex, s.pc), nexload=nexload, sysrom=sysrom, after=_tail_addr(nex))
     R, mem, bad = st['R'], st['mem'], list(st['bad'])
@@ -1473,6 +1498,9 @@ def selfcheck():
     hi = [raster(st, 0x1E) for _ in range(1)]
     if lo != [n & 0xFF for n in range(RASTER_LINES)] or hi != [1] or raster(st, 0x1F) != 0 or raster(st, 0x1E) != 0:
         bad.append('raster: NR 0x1F / 0x1E do not count lines 0-%d' % (RASTER_LINES - 1))
+    # a ROM 0 run is known only by an entry of image "rom0" and only inside its range
+    if _rom0_known([0x28, 0x36, 0x37, 0x2191], [('rom0', 0x28, 0x36, 'x'), (0, 0x2191, 0x2193, 'y')]) != ([0x28, 0x36], [0x37, 0x2191]):
+        bad.append('rom_paths: rom_paths_known takes the wrong ROM 0 addresses')
     # the set-up's hold (Spellbound / Three Weeks / the loading stubs): 250 frames of "until line 192, until not"
     code = bytes.fromhex('21FA00' 'CD10C0' '2B' '7C' 'B5' '20F8' '00' + '00' * 4 +      # C000: LD HL,250 / CALL fr / ..
                          'CD20C0' 'FEC0' '20F9' 'CD20C0' 'FEC0' '28F9' 'C9' + '00' +   # C010 fr: one frame

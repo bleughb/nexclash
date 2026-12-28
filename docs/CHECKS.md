@@ -4,7 +4,7 @@ Four checks a patch author runs on a BUILD in headless JNext, with the original 
 what the differential verifiers cannot see: a freeze after minutes of play, a slower game, a picture that
 is wrong between two frame ends, figures that look wrong. Each one warns and never refuses, and prints a
 result block (`<out>/RESULT.txt`) that games/<game>.md and the proof record quote. They are for going
-forward (owner, 2026-11-04): run them on new builds; published games are not re-checked unless the owner
+forward: run them on new builds; published games are not re-checked unless the owner
 picks one. Game facts come in as arguments and a profile; nothing in them knows a game.
 
 ## Setup
@@ -31,9 +31,7 @@ still picture for 20 s while the input changed (`--static`): a FREEZE when the o
 picture still, a wait (a menu or message the profile never answered) when it did; a LOOP when every PC
 sample for 20 s sits in one 64-byte span that is not a profile wait or a span the original sat in; a crash
 (JNext exit, the run ending early, errors). Keeps the last pictures before each finding; sheet.png shows
-both runs once a minute: look at it, the input must reach play.
-Three Weeks 25eab33d against the .z80 original, 15 min, seed 1: no freeze, loop or crash; the still periods
-in both are the control menu waiting for its key.
+both runs once a minute: the input must reach play.
 
 ## pace: the penalty meter (plan 10)
 `python -m nexclash.pace BUILD.nex --original PLAIN.nex --profile P.json [--probe ADDR] --updates 600`
@@ -49,8 +47,7 @@ profiler and picks the commonest once-per-update count (slower, ~1 min). Warns b
 build faster than the original misses the ORIGINAL target too) and on interrupts held off over 5 ms longer
 than in the original. ORIGINAL is the default pace target: a negative penalty means a hook needs the pace
 limiter (card patch.pace-limiter; new engines have it in asm/lib).
-Three Weeks, plain .nex control, probe 0xA8ED, 600 updates in lockstep: d386a699 **+11.38%**, 25eab33d
-**+0.05%** (the approved hook-speed build). Automatic probe (0x8B5D): d386a699 +10.94%.
+Three Weeks, plain .nex control: slow hooks **+11.38%**, the approved build **+0.05%**.
 
 ## flicker: every video frame (plan 11)
 `python -m nexclash.flicker BUILD.nex --original PLAIN.nex --profile P.json --from F --frames 300`
@@ -64,14 +61,17 @@ NOT MEASURED / INCOMPLETE. Figures on Layer 2 (since 1.5.0; such a game's earlie
 10 frames and back; give `--original` and the probe: what the original does at the same game progress is left out.
 "0 figures seen: this check proves nothing" (looksheet too): move the window. Page and the Curse of the Pharaoh
 (6763c47a, frames 230-349): 4 figures, clean; the overlay off for one frame, or ten alternate ones: each named.
-Nightshade walk (frames 400-699, probe 0xE200, plain .nex control at 1.12 changes an update): a94ebbb5
-(the round-2 blink build) **6 out of step, 2 vanished, 2.62 changes an update**; 1cf6b276 (the fix)
-**0, 0, 1.00**.
+Nightshade walk (plain .nex at 1.12 changes an update): the blink build **6 out of step, 2 vanished, 2.62**; the fix **0, 0, 1.00**.
 
 ## windowcheck: figures at windows, both ways (simulator)
 `python -m nexclash.windowcheck GAME.z80 BUILD.nex --rzx REC.rzx --notes games/<game>.md --out DIR`: at a window over a figure,
 what the original overwrote must not show, what it left must. The notes line `- Figure plotters:` and the limits: the
-module's head. NOT REACHED is no pass: record each window opened.
+module's head. NOT REACHED is no pass: record each window opened. `--gate` (B1; `--released`: warns) also fails on code
+that draws over a standing figure until `- Drawn over figures:` names it.
+
+## beamcheck: what the television shows (advisory)
+`python -m nexclash.beamcheck` (arguments as windowcheck's): figures shown half moved, halves apart, late, or left on a new
+room, on five short windows; the original's own flaws are left out.
 
 ## looksheet: look sheet with flags (plan 13)
 `python -m nexclash.looksheet BUILD.nex --at 600,900,1200 --profile P.json` (or `--jns FILES`, or

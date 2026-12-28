@@ -16,10 +16,65 @@ an alt ROM build (patch.altrom + patch.slot1 = (page, register block)) whose reg
 patch.altrom, with ~95 bytes of the 48K ROM's 0xFF block (below 0x3D00) after it; not ram_slot1_after_alt.
 """
 from . import z80tonex as zt
+from .patchreads import _flow, patch_reads_check
 from .enginekit import restore_tail, restored_boot_check
 
 CARD = 'patch.tail-restore'
 FALLBACK = 0x5B00
+
+
+UNPROVEN = ('UNPROVEN: code followed from what ran (static flow, the paths the recording did not take) runs into it or stores there; '
+            'prove it or take another place')
+def reached(mem, ran):
+    """mem: the 64K view; ran: the addresses of instructions that ran. -> the set of addresses that static flow from them reaches as
+    code (branches not taken, jumps and calls, falling through: a menu path the recording never took), or that such code stores at
+    by number. The other entries of a row of JPs count. Other jump tables and stores through pointers are not followed: outside this set is still no proof."""
+    out, done, todo = set(), set(), [a for a in ran if a >= 0x4000]
+    for a in [a for a in todo if a < 0xFFFE]:    # a table of JPs with one entry that ran: the others are entries too
+        for step in (-3, 3):
+            b = a + step
+            while mem[a] == 0xC3 and 0x4000 <= b < 0xFFFE and mem[b] == 0xC3:
+                todo.append(b)
+                b += step
+    while todo:
+        a = todo.pop()
+        if a in done or a < 0x4000 or a > 0xFFFF:
+            continue
+        done.add(a)
+        if a + 16 <= 0x10000 and not any(mem[a:a + 16]):
+            continue                                        # sixteen NOPs: empty memory, not code
+        n, falls, target, stores = _flow(mem, a)
+        out.update(range(a, min(0x10000, a + n)))
+        out.update(x & 0xFFFF for x in stores)
+        if target is not None:
+            todo.append(target)
+        if falls:
+            todo.append(a + n)
+    return out
+
+
+def reached_check():
+    """The planted menu path: code that ran branches past a span it did not take; the span is reached, a store there too, and the
+    plain build's search passes it over. -> list of failures"""
+    from .build import untouched_span
+    mem = bytearray(0x10000)
+    mem[0x8000:0x8006] = bytes((0xCA, 0x00, 0x60, 0xC3, 0x00, 0x80))                    # JP Z,0x6000 (never taken); JP 0x8000
+    mem[0x6000:0x6007] = bytes((0x3E, 0x01, 0x32, 0x00, 0x70, 0x18, 0xFE))              # LD A,1; LD (0x7000),A; JR $
+    mem[0x8100:0x8106] = bytes((0xC3, 0x00, 0x60, 0xC3, 0x00, 0x72))                    # a table: the first entry never ran
+    got = reached(mem, [0x8000, 0x8003])
+    if 0x6000 not in reached(mem, [0x8103]):
+        return ['tailplace: the other entry of a JP table is not followed']
+    bad = []
+    if not {0x6000, 0x6006, 0x7000} <= got or got & {0x6007, 0x7001, 0x9000}:
+        bad.append('tailplace: static flow from the code that ran is wrong (%s)' % sorted(got)[:12])
+    none = bytearray(0x10000)
+    free = untouched_span(none, none, lo=0x6000)
+    now = untouched_span(none, none, lo=0x6000, avoid=got)
+    if free != 0x6000 or now is None or got & set(range(now, now + 128)) or untouched_span(none, none, lo=0x6000, avoid=set()) != free:
+        bad.append('tailplace: the span search offers code a path not taken runs: %s / %s' % (free, now))
+    if reached(bytearray(0x10000), [0x8000]):
+        bad.append('tailplace: empty memory taken for code')
+    return bad
 
 
 def _length(p, s):
@@ -58,6 +113,7 @@ def place(p, s, keep_printer_buffer=False):
         return done
     n = _length(p, s)
     if getattr(p, 'tail_addr', None) is not None:
+        zt.choose_tail_addr(s, n, p.tail_addr)             # the converter's own limit, said here and not at the first build
         info = {'mode': 'engine', 'tail': p.tail_addr, 'length': n, 'restore': None,
                 'why': 'set by the engine (patch.tail_addr)'}
     else:
@@ -228,7 +284,7 @@ def selfcheck(work):
     -> list of failures (empty = OK)."""
     import copy
     import os
-    bad = rom128_check(work)
+    bad = rom128_check(work) + reached_check() + patch_reads_check()
     fill = lambda a: 0 if a < 0x5B00 else (a * 7 + (a >> 8) + 3) & 255
     for iff in (1, 0):
         z80, nex = os.path.join(work, 'tp_hard%d.z80' % iff), os.path.join(work, 'tp_hard%d.nex' % iff)
@@ -341,6 +397,17 @@ def selfcheck(work):
         bad.append('tailplace: a record with another word for the ROM was taken')
     except ValueError:
         pass
+
+    for at, ok in ((0x9F00, True), (0xC5B3, False)):       # an engine's own tail: the converter's limit is said here
+        class Own:
+            uses_printer_buffer, tail_addr, altrom, slot1 = False, at, None, None
+        try:
+            place(Own(), zt.Z80Snapshot(easy))
+            said = ''
+        except ValueError as e:
+            said = str(e)
+        if (not said) is not ok or said and '0xC000' not in said:
+            bad.append('tailplace: an engine\'s tail at 0x%04X: %r' % (at, said[:120]))
 
     class NoAlt:
         uses_printer_buffer, tail_addr, altrom, slot1 = False, None, None, None
