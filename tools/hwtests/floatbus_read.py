@@ -5,8 +5,9 @@
 
 Prints the text, then per capture: where the first picture byte came, and every T of two frames against the model once
 the two are laid over each other. How far they had to be moved is what the text's T value gives (14336 / 14360 = the model).
+A run at 60 Hz (the first picture byte below T 12000) is laid over a frame of LINES60 lines.
 FLOATB5 / 6: how long the ULA made an access wait, by the T it started at, against the published pattern (6,5,4,3,2,1,0,0 T in each 8
-of the picture's 128 T a line). A KS3 (core 3.03.03) has the first wait 3 T before the first picture byte, and so has the Next's model (floatbus.NEXT_WAITS).
+of the picture's 128 T a line). The boards measured (README.md) have the first wait 3 T before the first picture byte, and so has the Next's model (floatbus.NEXT_WAITS).
 """
 import collections
 import os
@@ -29,6 +30,7 @@ KINDS = (('LD A,(HL) bank 5, line 0', 272, 0, LD, 5), ('LD A,(HL) bank 5, last 2
          ('code in bank 5', 36, 0, ((1, 4), (1, 4), (1, 4), (1, 3), (1, 3)), 5)) + tuple(
              ('LD A,(HL) bank %d at D000' % b, 36, 0, LD, b) for b in (5, 7, 1, 4, 0)) + (('bank 5, switched off', 36, 0, LD, None),)
 SLOW = {'48K': (5,), '128K': (1, 3, 5, 7)}
+LINES60 = 264                   # lines a frame at 60 Hz, in 48K and 128K timing alike
 AFTER = 41                      # T from the end of the access to the first sample; then 25 T each
 
 
@@ -45,13 +47,13 @@ def unfold(b):
     return bytes(b[t % P * N + t // P] for t in range(P * N))
 
 
-def compare(bus, model):
-    """-> (T of the first picture byte, [(T from it, byte, the model's byte)])"""
+def compare(bus, model, frame=None):
+    """frame: T a frame, None: the model's -> (T of the first picture byte, the idle byte, [(T from it, byte, the model's byte)])"""
     idle = collections.Counter(bus).most_common(1)[0][0]
     first = next((t for t in range(2000, len(bus)) if bus[t] != idle), None)
     if first is None or model is None:
         return first, idle, []
-    d, frame = floatbus.FIRST[model] - first, floatbus.FRAME[model]
+    d, frame = floatbus.FIRST[model] - first, frame or floatbus.FRAME[model]
     want = [floatbus.value((t + d) % frame, picture, model) for t in range(len(bus))]
     return first, idle, [(t - first, a, w) for t, (a, w) in enumerate(zip(bus, want)) if a != w]
 
@@ -101,7 +103,7 @@ def waits(b, top, model, seen=None):
         return [(i, t, w, e) for i, t, cy, slow, w in rows for e in (expected(t, cy, first, model) if slow else 0,) if e != w]
     best = min(range(top - 12, top + 13), key=lambda f: len(off(f)))
     bad = off(best)
-    s = 'waits: %d accesses read, %d unclear; best fit: the first wait at T %d, %+d from the first picture byte (a KS3: -3); %d differ' % (
+    s = 'waits: %d accesses read, %d unclear; best fit: the first wait at T %d, %+d from the first picture byte (the boards: -3); %d differ' % (
         len(rows), len(odd), best, best - top, len(bad))
     for i, (name, *_) in enumerate(KINDS):
         mine, wrong = [r for r in rows if r[0] == i], [x for x in bad if x[0] == i]
@@ -112,11 +114,16 @@ def waits(b, top, model, seen=None):
     return s + ''.join('\n    unclear: %s T%+d %s' % (n, t - top, w) for n, t, w in odd[:6])
 
 
+def frame_of(first, model):
+    """T a frame, from the T of the first picture byte: at 60 Hz it comes 23 or 24 lines sooner (NextReg 5 can still read as the old rate)"""
+    return LINES60 * floatbus.LINE[model] if model and first is not None and first < 12000 else None
+
+
 def report(b, model):
     if len(b) != P * N:
         return '%d bytes, not %d: an unfinished file' % (len(b), P * N)
     bus = unfold(b)
-    first, idle, bad = compare(bus, model)
+    first, idle, bad = compare(bus, model, frame_of(compare(bus, None)[0], model))
     if first is None:
         return 'no picture byte: always %02X' % idle
     s = 'first picture byte at T %d (up to 3 T early: the start on the HALT grid), idle byte %02X\n    from there: %s' % (
@@ -140,6 +147,11 @@ def selfcheck():
             first, idle, diff = compare(unfold(b), model)
             if (first, idle, len(diff)) != (floatbus.FIRST[model] - BASE, 0xFF, hit):
                 bad.append('floatbus_read: %s %s' % (model, (first, idle, len(diff), hit)))
+    for model in SLOW:                      # a 60 Hz run: nothing differs with its own frame, much with the 50 Hz one
+        frame, up = frame_of(8963, model), (floatbus.FRAME[model] // floatbus.LINE[model] - LINES60) // 2 * floatbus.LINE[model]
+        bus = bytes(floatbus.value((t + BASE) % frame + up, picture, model) for t in range(P * N))
+        if frame_of(floatbus.FIRST[model], model) or compare(bus, model, frame)[2] or not compare(bus, model)[2]:
+            bad.append('floatbus_read: %s at 60 Hz' % model)
     for model in SLOW:                      # a board whose waits start at the bus's first byte + shift: the shift is found, nothing differs
         top = floatbus.FIRST[model] + 3
         for shift in (-1, 2):
