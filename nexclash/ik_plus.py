@@ -296,7 +296,7 @@ class Art:
                     for i in range(8):
                         if y < pic.shape[0] and 8 * byte + i < pic.shape[1] and pic[y, 8 * byte + i] and v[i]:
                             pic[y, 8 * byte + i] = v[i]
-            if lose and number == 0:        # a planted fault: one line dot of one picture left out
+            if lose and number == (BALLID if lose == 'ball' else 0):     # a planted fault: one line dot of one picture left out
                 y, x = next(zip(*(pic == LINE).nonzero()))
                 pic[y, x] = SKIN
             spots = pieces(pic)
@@ -626,6 +626,44 @@ def screen_box(area, dots, x, y):
         area[y0:y1, x0:x1][p != 0] = p[p != 0]
 
 
+def halo_layers(o, r, mask, data, role, x, y):
+    """One ball into two layers (0 untouched, 1 floor, 2 ink): o as the game blits it (its data shifted to x, the mask taken of each
+    shifted screen byte, so the halo moves with the shift), r as the ready picture shows it. y: the buffer's line."""
+    for row in range(10):                       # not-address: a ball is 10 rows of 3 bytes
+        v = int.from_bytes(bytes(data[3 * row:3 * row + 3]), 'big') >> (x & 7)
+        for i, byte in enumerate(v.to_bytes(3, 'big')):
+            body, ink = (~mask[byte] | byte) & 255, byte
+            for j in range(8):
+                if body >> (7 - j) & 1:
+                    at = (x & ~7) + 8 * i + j
+                    q, col = y + row + at // WIDE, at % WIDE
+                    if 0 <= q < LINES:
+                        o[q, col] = 2 if ink >> (7 - j) & 1 else 1
+    for dy, dx in zip(*role.nonzero()):         # the role has a dot's margin
+        at = x - 1 + int(dx)
+        q, col = y - 1 + int(dy) + (at >= WIDE), at % WIDE
+        if 0 <= q < LINES and role[dy, dx] != OUTLINE:
+            r[q, col] = 2 if role[dy, dx] == LINE else 1
+
+
+def ball_picture_fault(get, data, role, x):
+    """-> why the layers above could hide a real fault, or None: the ready picture must be the one of the game's own bytes, and the
+    shift may push no ink off the blit's three bytes"""
+    np = _np()
+    own = blit_picture(get, data, 10, 3)
+    if (np.where(role == OUTLINE, 0, role) != np.where(own == OUTLINE, 0, own)).any():
+        return 'a ball\'s ready picture is not the game\'s ball'
+    if any(int.from_bytes(bytes(data[3 * row:3 * row + 3]), 'big') & ((1 << (x & 7)) - 1) for row in range(10)):
+        return 'a ball loses ink in the shift'
+    return None
+
+
+def halo_explains(o, r, orig, shown):
+    """The dots at which the original and the build may differ: the two layers differ there and each picture holds what its own
+    layer puts there (an untouched layer leaves the dot to whatever lies below)."""
+    return (o != r) & ((o == 0) | (orig == (o == 2))) & ((r == 0) | (shown == (r == 2)))
+
+
 class Checker:
     """Original and build from one state at every patched place, over any source of states: a recording or made-up ones."""
 
@@ -654,6 +692,9 @@ class Checker:
     def reset_picture(self):
         np = _np()
         self.ball_e = None
+        self.ball_o = np.zeros((LINES, WIDE), np.uint8)     # the balls as the game blits them, and as the ready pictures show them
+        self.ball_r = np.zeros((LINES, WIDE), np.uint8)
+        self.wiped_dots = np.zeros((24, WIDE), np.uint8)    # not-address: the figures' dots the game cleared under them
         self.items = []                 # this picture's (kind, x, y, block, roles, loose)
         self.lost = np.zeros((LINES, WIDE), np.uint8)       # dots the build's buffer lacks
         self.loose = np.zeros((LINES, WIDE), np.uint8)      # dots not compared
@@ -835,6 +876,7 @@ class Checker:
             if mem[REF_FRAME] != mem[REF_LAST]:
                 self.wiped = True
                 if not self.patch.blink:
+                    self.wiped_dots |= self.lost[0:24]
                     self.lost[0:24] = 0
         elif pc == BALL_E:          # the game turns the byte over between this read and the ball's place
             self.ball_e = mem[(R[10] << 8 | R[11]) + 0x58]     # not-address: IY + the picture byte
@@ -843,7 +885,14 @@ class Checker:
             e, ph = self.ball_e, R[9] - (PHASES & 255)     # not-address: the byte as the game read it; IXl
             if e in (0, 30) and 0 <= ph < 16:
                 n = BALLID + 16 * (e // 30) + ph
-                self.items.append(('ball', mem[R[12] + 1], TOP + (hl >> 5), 3, art.roles[n], n))
+                x = mem[R[12] + 1]
+                self.items.append(('ball', x, TOP + (hl >> 5), 3, art.roles[n], n))
+                get = mem.__getitem__
+                data = ball_bytes(get, e, ph)
+                halo_layers(self.ball_o, self.ball_r, table(get, MASKPAGE), data, art.roles[n], x, hl >> 5)
+                why = ball_picture_fault(get, data, art.roles[n], x)
+                if why:
+                    self.fail(why, (n, x & 7))
             else:
                 self.c['draws of an unknown picture'] += 1
         elif pc == SHIELD:
@@ -894,31 +943,31 @@ class Checker:
         if (have[inbox] > 0).any():
             self.fail('a sprite over the referee or his balloon', (int((have[inbox] > 0).sum()),))
         loose = (self.loose > 0) & ~inbox
-        diff = (comp != orig) & ~loose
-        # a ball's halo is smeared inside each screen byte only, so it moves with the ball's shift; the ready picture has one halo
-        edge = np.isin(np.arange(WIDE) & 7, (0, 7))
-        diff &= ~((entry == RIM) & (block == 3) & (orig == 1) & edge[None, :])
-        for kind, x, y, _b, _role, _n in self.items:        # and its byte edges, where the screen's is missing a dot
-            if kind == 'ball':
-                for dx in (-1, 0, 7, 8, 15, 16, 23, 24):
-                    diff[max(0, y - TOP - 1):max(0, y - TOP + 11), (x + dx) & 255] &= comp[max(0, y - TOP - 1):max(0, y - TOP + 11), (x + dx) & 255] == 0
-        if self.wiped and not self.patch.blink:     # heads the original loses for this one picture
-            diff[0:24] &= ~((have[0:24] > 0) & (orig[0:24] == 0))
+        # a head the game cleared with the balloon's lines, shown by its sprite: the original's buffer held it
+        had = orig.copy()
+        if self.wiped and not self.patch.blink:
+            had[0:24] |= self.wiped_dots & (have[0:24] > 0)
+        halo = halo_explains(self.ball_o, self.ball_r, had, comp) & ~inbox
+        c['ball halo dots that differ'] += int((halo & (comp != had)).sum())
+        diff = (comp != had) & ~loose & ~halo
         want = np.zeros((LINES, WIDE), np.uint8)
         names, got = [], []
         blocks = {int(b) for b in np.unique(block[have > 0])}
+        owner = np.zeros((LINES, WIDE), np.uint8)       # the last figure drawn at each dot
         for k, (kind, x, y, blk, role, n) in enumerate(self.items):
             box = np.zeros((LINES, WIDE), np.uint8)
             for dx, dy in ((0, 0), (-WIDE, 0 if kind == 'fighter' else 1)):
                 screen_box(box, role, x + dx - 1, y + dy - 1)
-            box[inbox] = 0
-            box[80:] = 0
-            if box.any():
+                screen_box(want, role + 16 * blk * (role > 0), x + dx - 1, y + dy - 1)
+            owner[box > 0] = k + 1
+        owner[inbox] = 0
+        owner[80:] = 0
+        for k, (kind, x, y, blk, _role, _n) in enumerate(self.items):
+            mine = owner == k + 1               # none: the later ones hide all of it in the original too
+            if mine.any():
                 names.append((kind, x, y, k))
-                if ((box > 0) & (have > 0) & (block == blk)).any():
+                if (mine & (have > 0) & (block == blk)).any():
                     got.append((kind, x, y, k))
-                for dx, dy in ((0, 0), (-WIDE, 0 if kind == 'fighter' else 1)):
-                    screen_box(want, role + 16 * blk * (role > 0), x + dx - 1, y + dy - 1)
         want[inbox] = 0
         want[80:] = 0
         c['sprite dots compared'] += int((want != 0).sum())
@@ -943,10 +992,10 @@ class Checker:
         drawn = screen_cells(self.lost)
         c['visible cells checked'] += int(drawn.sum())
         c['visible cells held'] += 0
-        if c['copies'] % 4 == 1 and names:      # every fourth copy: the sprites' line dots against the original's own
+        if names:                               # every copy: the sprites' line dots against the original's own
             body = lambda q: set(zip(*(v.tolist() for v in np.nonzero(q))))
-            mine = ((have & 15) == LINE) & ~loose
-            self.own.add(self.frame, 'figures', body(mine), body(mine & (orig == 1)))
+            mine = ((have & 15) == LINE) & ~loose & ~halo
+            self.own.add(self.frame, 'figures', body(mine), body(mine & (had == 1)))
         c['unknown pictures (build)'] = int.from_bytes(bytes(nx.hook[self.patch.syms['v_unknown']:self.patch.syms['v_unknown'] + 2]), 'little')
         dropped = int.from_bytes(bytes(nx.hook[self.patch.syms['v_dropped']:self.patch.syms['v_dropped'] + 2]), 'little')
         if dropped:
@@ -1137,6 +1186,40 @@ def unit_tests(patch, states=(), enough=None):
                 break
             draw_scene([(poses[k % len(poses)], pages[k % 3], k, k & 1, 0)], lambda m, k=k: balls(m, k, 5 * k))
             chk.frame = n = n + 1
+        for shift in range(8):                          # balls over one another and over a figure, at every shift of the blit
+            if full():
+                break
+
+            def pile(m, shift=shift):
+                for i in range(6):
+                    x = 96 + shift + 7 * (i // 2) + 3 * (i % 2)
+                    base = BALL_STATE + i
+                    m[base + 0x08] = 66 + 4 * (i % 3)
+                    m[base + 0x28], m[base + 0x20] = x >> 1, (x & 1) << 7
+                    m[base + 0x58] = 30 * ((i + shift) & 1)
+                return call(chk, m, BALL_LOOP)
+            draw_scene([(poses[0], pages[shift % 3], 12, 0, 0), (poses[shift + 1], pages[(shift + 1) % 3], 14, 1, 1)], pile)
+            chk.frame = n = n + 1
+        for col in (0, 9, 22):                          # one figure wholly behind another of the same picture, and one a column off
+            if full():
+                break
+            draw_scene([(poses[0], pages[2], col, 0, 2), (poses[0], pages[1], col, 0, 1), (poses[9], pages[0], col + 1, 0, 0)])
+            chk.frame = n = n + 1
+            draw_scene([(poses[0], pages[2], col, 0, 2), (poses[0], pages[1], col + 1, 0, 1)])
+            chk.frame = n = n + 1
+        for col in (3, 12, 17):          # the balloon's lines cleared under the figures after they were drawn (a changed picture)
+            if full():
+                break
+
+            def wiped(m):
+                chk.wiped = True
+                chk.wiped_dots |= chk.lost[0:24]
+                chk.lost[0:24] = 0
+                m = bytearray(m)
+                m[BUFFER:BUFFER + 24 * ROWS_BYTES] = bytes(24 * ROWS_BYTES)     # not-address: the game's cleared lines
+                return m
+            draw_scene([(poses[2], pages[0], col, 0, 0), (poses[9], pages[1], col + 8, 1, 1)], wiped)
+            chk.frame = n = n + 1
         for off in (0, 21, 42):
             for col in (0, 9, 30, 31):
                 if full():
@@ -1200,6 +1283,7 @@ NEGATIVES = (('the fighters are not noted', dict(poke={'neg_fight': NOP * 3})),
              ('no second sprite over the right edge', dict(poke={'neg_wrap': b'\xc9\x00\x00'})),
              ('a hook loses IX', dict(poke={'neg_ix': b'\xdd\x21\x00\x00'})),
              ('one dot of one picture is left out', dict(lose=True)),
+             ('a ball\'s ready picture loses a dot', dict(lose='ball')),
              ('the ball\'s picture byte is not noted where the game reads it', dict(poke={'neg_e': NOP * 3})))
 
 
