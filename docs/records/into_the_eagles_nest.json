@@ -145,11 +145,11 @@
   },
   "enhanced": {
    "file": "into_the_eagles_nest_enhanced.nex",
-   "md5": "829c1eba9bf1a785cfb407bcb717d688"
+   "md5": "c523dea14657dbcfd4980d8a5a7f098e"
   },
   "enhanced_loading": {
    "file": "into_the_eagles_nest_enhanced_loading.nex",
-   "md5": "0f84e47244f250c84cfe4efb202e72f3"
+   "md5": "e574225bc8eee928d30a6436b89da3be"
   }
  },
  "repro": [],
@@ -322,6 +322,12 @@
     "evidence": {
      "reason": "no whole-recording replay on record"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "c523dea14657dbcfd4980d8a5a7f098e",
+    "note": "sprite see-through index (NextReg 0x4B = 0xE3) written at start"
    }
   ]
  }
