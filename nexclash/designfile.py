@@ -11,6 +11,7 @@ import copy
 import importlib.util
 import json
 import os
+import re
 import types
 
 import numpy as np
@@ -34,8 +35,29 @@ class Bad(ValueError):
     """The design file says something that cannot be read."""
 
 
+class Place(int):
+    """An address at 0xC000 or above with the bank its code stands in, "bank4:0xF0B5": a replay stops there only while that bank is paged in."""
+
+    def __new__(cls, a, bank):
+        q = super().__new__(cls, a)
+        q.bank = bank
+        return q
+
+    def __add__(self, n):
+        return Place(int(self) + n, self.bank)
+
+    def __sub__(self, n):
+        return Place(int(self) - n, self.bank)
+
+    def __reduce__(self):
+        return Place, (int(self), self.bank)
+
+
 def num(v):
-    return int(v, 0) if isinstance(v, str) else int(v)
+    m = re.fullmatch(r'bank([0-7]):(\w+)', v.strip()) if isinstance(v, str) else None
+    if m and int(m.group(2), 0) < 0xC000:
+        raise Bad('"%s": a bank is said only for an address at 0xC000 or above' % v)
+    return Place(int(m.group(2), 0), int(m.group(1))) if m else int(v, 0) if isinstance(v, str) else int(v)
 
 
 REGS = set(sim.NAMES) | set(sim.PAIRS)
@@ -401,6 +423,27 @@ class Window:
         return a
 
 
+def beside(ink, rows, own, dots, P):
+    """[(kind, does a quarter of the scenery's lit dots within 16 dots of the figure have the figure's commonest ink)] of one picture. Cells
+    any figure stands in say nothing: the game may have coloured them for it. No entry for a figure with nothing lit beside it."""
+    out, (h, w) = [], own.shape
+    up, across = P.top % 8, P.left % 8
+    cells = np.zeros(((h + 14) // 8 + 1, (w + 14) // 8 + 1), bool)
+    y, x = np.nonzero(own > 0)
+    cells[(y + up) // 8, (x + across) // 8] = True
+    free = (own == 0) & (dots == 1) & ~cells.repeat(8, 0).repeat(8, 1)[up:up + h, across:across + w]
+    for k, f in enumerate(rows):
+        y, x = np.nonzero(own == k + 1)
+        lit = ink[(own == k + 1) & (dots == 1)]
+        if not len(lit):
+            continue
+        near = slice(max(y.min() - 16, 0), y.max() + 17), slice(max(x.min() - 16, 0), x.max() + 17)
+        there = ink[near][free[near]]
+        if len(there):
+            out.append((f[0].kind, bool((there == np.bincount(lit).argmax()).mean() >= .25)))
+    return out
+
+
 class Design:
     """The design of one game. Upper-case names are the ones the steps read; None or absent: the design does not say."""
 
@@ -430,6 +473,9 @@ class Design:
         for k, why in self.EDGES_NEVER.items():
             if k not in ('x248', 'over', 'left', 'hidden') or not isinstance(why, str) or not why.strip() or k in self.EDGES:
                 raise Bad('edges never "%s": a side (x248, over, left, hidden) that is not in handled, with its reason' % k)
+        q = data.get('repaired')
+        self.REPAIRED = (num(q['by']), num(q['at'])) if q else None
+        self.LOADED = [(q['range'], expression(q['level'])) for q in data.get('loaded', [])]
         self.SPRITES = sprite_answer(data.get('sprites'))
         self.PICS = [(f.bank, a, f.w, f.h, len(f.planes)) for f in self.figures for a in f.at]
         self.KEYS = [k.split() for k in data.get('keys', [])]
@@ -442,7 +488,7 @@ class Design:
         self.timing = data.get('timing')
         if data.get('model'):
             self._model(os.path.join(folder, data['model']))
-        for g in self.FREE + self.ROMFREE + self.CONSTANT + self.PICTURE_MEMORY + ([self.TAIL] if self.TAIL else []):
+        for g in self.FREE + self.ROMFREE + self.CONSTANT + self.PICTURE_MEMORY + [g for g, _ in self.LOADED] + ([self.TAIL] if self.TAIL else []):
             try:
                 spans(g)
             except (ValueError, KeyError):
@@ -539,9 +585,12 @@ class Design:
     def kind_colours(self):
         """-> ({kind: Counter of the attributes under its lit dots}, the same under the scenery's)"""
         per, ground = collections.defaultdict(collections.Counter), collections.Counter()
+        self.beside = collections.defaultdict(collections.Counter)      # {kind: {True: pictures in which the scenery beside it has its colour too, False: not}}
 
         def use(n, m, rows, own, dots):
             at = self.window.attributes(m)
+            for kind, same in beside(at & 7, rows, own, dots, self.window):
+                self.beside[kind][same] += 1
             for c, q in [(ground, (own == 0) & (dots == 1))] + [(per[f[0].kind], (own == k + 1) & (dots == 1)) for k, f in enumerate(rows)]:
                 v, z = np.unique(at[q] & 71, return_counts=True)
                 for x, y in zip(v.tolist(), z.tolist()):
@@ -554,7 +603,8 @@ class Design:
         return per.get(self.player, collections.Counter()), ground
 
     def pictures(self):
-        """[(frame, RGB picture with the player's lit dots in the marker colour (1, 2, 3))], about 400 over the recording"""
+        """[(frame, RGB picture with the player's lit dots in the marker colour (1, 2, 3), (figure number of each lit dot or 0, [kind of figure 1,
+        2, ..]))], about 400 over the recording"""
         out, every = [], max(1, len(sim.recframes(self.RECS[0])) // 400)
 
         def use(n, m, rows, own, dots):
@@ -564,7 +614,7 @@ class Design:
             at, P = self.window.attributes(m), np.zeros(dots.shape + (3,), np.uint8)
             P[:] = PALETTE[np.where(dots == 1, at & 7, at >> 3 & 7) | at >> 3 & 8]
             P[mine] = (1, 2, 3)
-            out.append((n, P))
+            out.append((n, P, (np.where(dots == 1, own, 0).astype(np.uint8), [f[0].kind for f in rows])))
         self._seen(1, use)
         return out
 

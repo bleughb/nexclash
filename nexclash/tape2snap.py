@@ -18,7 +18,7 @@ tape still holds after this point (later levels, a second side) is not in it, an
             says what was done and what was not checked). A block it still cannot play ends the load there (the rest counts as tape
             left); at the very start it is UNSUPPORTED_BLOCK.
 - start     a program that measures the beam ONCE as it starts (reads of port 0xFF, the floating bus, by code in RAM, then none for
-            100 frames) keeps a wrong value here: the simulated machines have no floating bus. Its state is then taken at the
+            100 frames) keeps a simulated clock's value here, not the real machine's. Its state is then taken at the
             loader's own USR call, before the program's first instruction (usr_entry(): proven, or a WARNING and the later state).
             A program that goes on reading it as it runs is left as it is. Not seen: reads made while tape is still left.
 RUNNING is proven only by evidence: at most 30% of the last 100 frames in the ROM, no ROM menu or loader text on the screen,
@@ -36,7 +36,8 @@ or the load failed), UNSUPPORTED_BLOCK (a TZX block SkoolKit cannot play comes f
 The best outcome of the machines tried wins (RUNNING first), but a second machine only replaces the first machine's result for
 a reason, recorded as machine_reason in the sidecar: the first ended in a failure state (load error, loader stop, ROM menu,
 waiting for tape, nothing drawn), or the program wrote to the 128K paging port (0x7FFD). A 48K result that looks RUNNING but is
-a crash (hollow(): next to no program in RAM, or interrupts off, a still screen and no key read) is no result: the 128K machine
+a crash (hollow(): next to no program in RAM, or interrupts off, a still screen and no key read) is no result, and a 48K page
+waiting for a key that says 128K is a title, not the game (title_128()): the 128K machine
 is tried, and taken when it runs the game. Otherwise the first machine is kept.
 Output: OUT.z80 and the sidecar OUT.tape2snap.json (tool, machine and how it was chosen, outcome state, tape sha256, tape
 remaining and cut, keys pressed; proven_running is the measured state, complete is false while tape is left): a tape-derived
@@ -634,6 +635,21 @@ def hollow(att):
     return 'the 48K attempt hangs: interrupts off, a still screen, no key read' if att.get('dead') else None
 
 
+SAYS_128 = re.compile(r'(?<![\w.,])128 ?KB?\b', re.I)
+SAYS_48 = re.compile(r'(?<![\w.,])(16|48) ?K', re.I)
+
+
+def title_128(att):
+    """A 48K state that only waits for a key on a title page which says 128K and names no 48K (a 128K release whose first
+    page a 48K shows as well): the 128K is tried. -> why, or None."""
+    text = ' '.join(att.get('text') or [])
+    if att['machine'] != '48' or att['class'] != 'RUNNING' or 'waits for a key' not in att.get('detail', ''):
+        return None
+    if SAYS_128.search(text) and not SAYS_48.search(text):
+        return 'the 48K attempt waits at a page that says 128K'
+    return None
+
+
 def replaces(best, att):
     """Does `att` (a try on the same or another machine) replace the best so far? On the same machine (a key press retry)
     the higher rank wins. The other machine's result needs a reason from the first one: it ended in a failure state or its
@@ -641,6 +657,9 @@ def replaces(best, att):
     other machine's difference would be sampling luck. -> (bool, why)."""
     why = hollow(best)
     if why and att['machine'] != best['machine'] and att['class'] == 'RUNNING' and att.get('pieces', 0) >= HOLLOW and not att.get('dead'):
+        return True, why
+    why = title_128(best)
+    if why and att['machine'] == '128' and att['class'] == 'RUNNING' and not att.get('dead'):
         return True, why
     if RANK.get(att['class'], 0) <= RANK.get(best['class'], 0):
         return False, None
@@ -659,7 +678,7 @@ def beam_start(att, z1, tape_ended):
     """A one-time beam measurement was seen in the run-on (att['beam']): the state at the program's true start goes into att['entry'],
     and att['start'] says which state was taken and why."""
     what = 'the program measures the beam once as it starts (it reads the floating bus, port 0x..FF, from run-on frame %d on, then no more), ' \
-           'and the simulated machine has none' % att['beam']
+           'and the simulated machine\'s clock is not the Next\'s' % att['beam']
     got = usr_entry(z1, att['beam']) if tape_ended and not att['typed'] else None
     if got:
         att['entry'] = got[1]
@@ -779,7 +798,7 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S, entry=True)
                 idle = PATIENT_FRAMES             # no game runs and the tape was not read on: it may only have been slow
                 continue
             break
-        if capped or best[0]['class'] in GOOD and not hollow(best[0]):
+        if capped or best[0]['class'] in GOOD and not hollow(best[0]) and not title_128(best[0]):
             break
     for mch in order:
         p = os.path.join(tmpdir, '%s.p1_%s.z80' % (tag, mch))
@@ -1158,6 +1177,11 @@ def selfcheck():
         rules += [(replaces(empty, game128)[0], True), (replaces(dict(empty, data_read=3000), game128)[0], False), (replaces(dict(full, dead=True), game128)[0], True),
                   (replaces(full, game128)[0], False), (replaces(dict(full, dead=True), dict(game128, dead=True))[0], False),
                   (replaces(empty, dict(game128, pieces=3))[0], False)]
+        # a title page that says 128K gives way to the 128K; one that names both, or a game in play, stays on the first machine
+        title = {'class': 'RUNNING', 'machine': '48', 'detail': 'x, waits for a key', 'text': ['GAME  (128kB REMIX)']}
+        rules += [(replaces(title, game128)[0], True), (replaces(dict(title, text=['48K/128K']), game128)[0], False),
+                  (replaces(dict(title, detail='x, animated'), game128)[0], False), (replaces(dict(title, text=['1280 KM']), game128)[0], False),
+                  (replaces(title, dict(game128, dead=True))[0], False)]
         if any(got is not want for got, want in rules):
             bad.append('machine replacement rules: %s' % [g for g, w in rules])
         st = static_check(tzx)

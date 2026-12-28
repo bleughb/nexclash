@@ -57,6 +57,10 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   outputs         {plain|sprites: {file, md5}} the rebuild must reproduce
   repro           extra builds (old strategies) with their own outputs
   status          STATUS.md columns: title, engine_col, build, software, hardware, next
+  start_pc        "0xC101": the builds other than the plain one start there on purpose, not at the snapshot's PC (a
+                  start state inside a draw). Every boot of a finished build ends there, and the start-up tail must
+                  get there, at once or through code
+                  of its own below 0x4000 (nextboot.own_start); the original stays at the snapshot
   checks          quick per-game checks run with every rebuild (e.g. "asm2profile:<profile>")
   rework          opt-in reworks: [{name, version, args, env (e.g. NEXCLASH_REWORK), inputs (its own: missing ones
                   skip the rework, never the base), rebuild / verify (as the record's), outputs, proof (PRF1 line), note}]
@@ -121,7 +125,7 @@ DISPATCH_MODULES = ('detectors', 'identify', 'footprint')      # their function-
 # (selftest --tools: dependency_rule_check); a build or verify module that needs a piece of one moves it to a shared
 # module (recstore, ulaimg ...). records.py is here too: build code reads the records through recstore.py.
 DEV_ONLY = ('devcli', 'search', 'screentext', 'survey', 'surveypred', 'kb', 'gate', 'preview', 'snapinfo', 'memscan',
-            'isrinfo', 'drawcost', 'tape2snap', 'records', 'dma_check', 'hookprofile', 'sites', 'editions',
+            'isrinfo', 'drawcost', 'beamlog', 'tape2snap', 'records', 'dma_check', 'hookprofile', 'sites', 'editions',
             'discover', 'screenread', 'dmalint', 'formats', 'foreign', 'startstate', 'pulses', 'disks', 'diskboot')
 # Shared files whose change never replays a CANARY (every game is rebuilt only, as for any change): they run no
 # verification code, and any effect they can have on a game shows in its rebuilt MD5s. Keep this list short and
