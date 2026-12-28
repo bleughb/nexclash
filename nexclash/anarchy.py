@@ -438,11 +438,12 @@ def seen(m):
 
 
 def figure_at(m, iy):
-    """(x, y, picture) of a record, as the game's own arithmetic has it"""
+    """(x, y, picture, is it the player: record 0) of a record, as the game's own arithmetic has it"""
     s8 = lambda v: ((v + 128) & 255) - 128
     w = lambda a: m[a] | m[a + 1] << 8
     d = w(w(iy) + (m[iy + 9] & 14))
-    return (8 * s8(m[iy + 4] - 2 * m[P['scroll']]) + (m[iy + 3] >> 5), 8 * s8(m[iy + 6]) + (m[iy + 5] >> 5), w(d) + w(d + 2) * m[iy + 2])
+    return (8 * s8(m[iy + 4] - 2 * m[P['scroll']]) + (m[iy + 3] >> 5), 8 * s8(m[iy + 6]) + (m[iy + 5] >> 5), w(d) + w(d + 2) * m[iy + 2],
+            iy == P['records'])
 
 
 def speed_ok(speed):
@@ -680,12 +681,12 @@ class Pair:
         mix, stand = mix.copy(), np.zeros((192, 256), bool)
         cut = can.repeat(8, 0).repeat(8, 1)
         owner = np.zeros((192, 256), np.uint8)     # which figure (the list's place, from 1) each dot of `want` belongs to
-        for i, (x, y, p) in enumerate(self.shown, 1):
+        for i, (x, y, p, me) in enumerate(self.shown, 1):
             n = NUMBER.get(p)
             if n is None:
                 f.append(('a picture the build does not know', hex(p)))
                 continue
-            row = KINDS.index(PICS[n][1])
+            row = 0 if me else KINDS.index(PICS[n][1])        # record 0 is the player, whatever picture he gets
             ink, solid = dots_of(v, n)
             parts = look(ink, solid)
             if not self.patch.outline:
@@ -705,7 +706,7 @@ class Pair:
                     stand[z] |= solid[y_] & cut[z]
         have = layer(self.nx)
         # the figures the original shows, and those whose every dot in front is on the build's sprite layer
-        on = [i for i, (_x, _y, p) in enumerate(self.shown, 1) if p not in NUMBER or (owner == i).any()]
+        on = [i for i, (_x, _y, p, _me) in enumerate(self.shown, 1) if p not in NUMBER or (owner == i).any()]
         self.figures = on, [i for i in on if (owner == i).any() and (have[owner == i] == want[owner == i]).all()]
         if (have != want).any():
             y, x = (int(q[0]) for q in np.nonzero(have != want))
@@ -807,9 +808,10 @@ class Checker:
                 c[k] += int(q.t['build' in k])
             c['figures'] += len(q.pending)
             c['most figures'] = max(c['most figures'], len(q.pending))
-            for _x, _y, p in q.pending:
+            for _x, _y, p, me in q.pending:
                 if p in NUMBER:
-                    c['kind ' + PICS[NUMBER[p]][1]] += 1
+                    c['kind ' + ('player' if me else PICS[NUMBER[p]][1])] += 1
+                    c['the player in another kind\'s picture'] += me and PICS[NUMBER[p]][1] != 'player'
         elif kind not in ('bursts', 'plain column', 'new map'):
             c['pictures compared'] += 1
             c['figure dots compared'] += q.dots
@@ -1119,7 +1121,8 @@ def negative_patches():
             ('a block come back is not cut for', y('neg_settle', b'\xC9')),                              # not-address: RET
             ('made cells are not forgotten with the page', y('neg_off', bytes(6))),
             ('a figure does not hold a made cell', y('neg_mark', bytes(2))),
-            ('the player in another colour', y(('colours', 2), rgb9(6)))]
+            ('the player in another colour', y(('colours', 2), rgb9(6))),
+            ('the player takes the colour of another kind\'s picture', y('neg_me', bytes(2)))]                    # not-address: NOP NOP
 
 
 # ---- auto ----------------------------------------------------------------------------------------------------------------------

@@ -902,12 +902,15 @@ attrs:  ld a,(v_fig)
         srl a
         or 0xC0                 ; shown, with the fifth byte
         ld (v_pat),a
+        ld a,(v_fig)            ; record 0 is the player, whatever picture the game takes for him: with two ways held at once it
+        or a                    ; reads past his list and gets a hunter's
+.neg_me: jr z,.kind             ; his palette row is 0
         ld hl,kinds
         ld a,(ix+PIC)
         add a,l
         ld l,a
         ld a,(hl)
-        ld (v_kind),a
+.kind:  ld (v_kind),a
         ld l,(ix+YLO)
         ld h,(ix+YLO+1)
 .neg_y: ld de,32                ; not-address: the border
@@ -1167,6 +1170,7 @@ neg_half EQU choose.neg_half
 neg_block EQU cuts.neg_block
 neg_ink EQU cuts.neg_ink
 neg_y   EQU attrs.neg_y
+neg_me  EQU attrs.neg_me
 neg_hide EQU hide.neg_hide
 neg_recut EQU recut.neg_recut
 neg_b   EQU h_begin.neg_b

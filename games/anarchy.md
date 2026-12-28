@@ -41,6 +41,7 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 - Default 4: met: one fixed colour a kind: tank dark white, spinner bright cyan, hunter bright magenta, box bright green, shot bright yellow.
 - Default 5: met: see Hide.
 - Player colour: dark white: the tank has no colour of its own (it takes the floor's yellow on red, white on black, by the cell)
+- Figure colours: by type: a palette row by the picture's kind, but record 0 is always the player's: with two ways held at once (+9 is 3 or 12) the game reads past his list and draws him with a hunter's picture (0xBFD0), which made him flash magenta before 2026-12-28. The hunter is a tank of nearly his shape, in his own colour
 - Figure outline: mask: 1 pixel, black, above, below, left and right of the ink, on the outside. NXC option `No figure outlines`, off
 - Holes: the black the original's mask keeps stays black; the floor between a spinner's four squares stays floor.
 - Paint names: player, spinner, hunter, box, shot: body 1, inside 2, outline 3 of a palette row each, 4-15 free (12).

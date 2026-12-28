@@ -3,6 +3,11 @@
  "stages": [],
  "stops": [
   {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look fault, item f"
+  },
+  {
    "n": 1,
    "stage": "B1",
    "stop": "site names: site names LOCAL_COLUMN and LOCAL_COLUMN_FULL"
