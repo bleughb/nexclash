@@ -487,6 +487,42 @@
     }
    ]
   },
+  "96c77509e05030f71b126475feed5d65": {
+   "game": "Anarchy (128K machine)",
+   "doc": "anarchy.md",
+   "nex": {
+    "plain": "3d0d2eb7d60a5e8c805dba5a1c74101a",
+    "sprites": "780a9824ceb9b16d0bf87ac37b6edcb6"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "anarchy",
+     "game": "Anarchy (128K machine)",
+     "doc": "anarchy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "3d0d2eb7d60a5e8c805dba5a1c74101a",
+      "sprites": "780a9824ceb9b16d0bf87ac37b6edcb6"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-28"
+     }
+    }
+   ]
+  },
   "051e51044a5c7eb854e560159644d6d2": {
    "game": "Ant Attack (48K)",
    "doc": "ant_attack.md",
@@ -5696,6 +5732,44 @@
      "mark": "beta",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "0fa2eea6e423d5251c36386c9c919eae": {
+   "game": "Halls of the Things (48K)",
+   "doc": "halls_of_the_things.md",
+   "nex": {
+    "plain": "253b72a1e64aec86698c70c9066958c9",
+    "sprites": "1c176b11aa5474ade7baeec787bb2dea",
+    "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9969 of the original's speed",
+    "pace": 0.9969,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "halls_of_the_things",
+     "game": "Halls of the Things (48K)",
+     "doc": "halls_of_the_things.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "253b72a1e64aec86698c70c9066958c9",
+      "sprites": "1c176b11aa5474ade7baeec787bb2dea",
+      "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9969 of the original's speed",
+      "pace": 0.9969,
+      "date": "2026-12-28"
      }
     }
    ]
