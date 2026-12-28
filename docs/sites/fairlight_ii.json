@@ -1,0 +1,290 @@
+{
+ "game": "Fairlight II, main part (The Edge 1986, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.window.begin",
+   "addr": "0x8A98",
+   "bytes": "11d47be5dde1",
+   "note": "draws a record: HL its place; ends with the last loop's RET"
+  },
+  {
+   "name": "local.window.own",
+   "addr": "0x8AAA",
+   "bytes": "2100bacd058e",
+   "note": "LD HL,0xBA00: a figure's window begins; IX: its record"
+  },
+  {
+   "name": "local.page.own",
+   "kind": "value",
+   "value": "0xBA00",
+   "note": "mask of the figure's own dots"
+  },
+  {
+   "name": "local.page.front",
+   "kind": "value",
+   "value": "0xB900",
+   "note": "mask of what stands in front, a byte for 8 dots of the window"
+  },
+  {
+   "name": "local.window.behind",
+   "addr": "0x8C16",
+   "bytes": "3e04cd468c3e08cd",
+   "note": "a movable thing behind the figure, or anything in front of one: IX its record"
+  },
+  {
+   "name": "local.window.front",
+   "addr": "0x8B5F",
+   "bytes": "c2468c3aef7b",
+   "note": "JP NZ: a thing in front of the figure, IX its record"
+  },
+  {
+   "name": "local.mask.writer",
+   "addr": "0x8C46",
+   "bytes": "c5d54fdd7e02",
+   "note": "puts a record's mask or picture into a page"
+  },
+  {
+   "name": "local.window.start",
+   "addr": "0x8E1E",
+   "bytes": "2ad87baf57fd",
+   "note": "the last loop: cuts the window to the view first"
+  },
+  {
+   "name": "local.window.rows",
+   "addr": "0x8F01",
+   "bytes": "e106b9e53ac3",
+   "note": "POP HL; LD B,0xB9: the cuts are made, the loop over the lines begins; HL on the stack: its first screen address"
+  },
+  {
+   "name": "local.window.done",
+   "addr": "0x8FA7",
+   "bytes": "c87ce607c204",
+   "note": "RET Z behind the last line"
+  },
+  {
+   "name": "local.smc.shift",
+   "kind": "value",
+   "value": "0x8F1A",
+   "note": "operand: 7 less the dots the picture is shifted"
+  },
+  {
+   "name": "local.smc.behind",
+   "kind": "value",
+   "value": "0x8F37",
+   "note": "operand: 0 with things behind"
+  },
+  {
+   "name": "local.smc.left",
+   "kind": "value",
+   "value": "0x8F49",
+   "note": "operand: 0 when the window is cut on the left"
+  },
+  {
+   "name": "local.smc.right",
+   "kind": "value",
+   "value": "0x8F67",
+   "note": "operand: 0 when it is cut on the right"
+  },
+  {
+   "name": "local.room.rowend",
+   "addr": "0x6AC8",
+   "bytes": "c105c25d6ae1",
+   "note": "POP BC; DEC B; JP NZ: a row of cells is copied to the screen; DE: the next one there"
+  },
+  {
+   "name": "local.room.row",
+   "addr": "0x6A5D",
+   "bytes": "c53e08e5d508",
+   "note": "the next row of cells"
+  },
+  {
+   "name": "local.room.start",
+   "addr": "0x6A2F",
+   "bytes": "fd707e327dc0",
+   "note": "copies the clean room, or a box, to the screen"
+  },
+  {
+   "name": "local.room.wide",
+   "kind": "value",
+   "value": "0xC078",
+   "note": "cells a row"
+  },
+  {
+   "name": "local.interrupt.entry",
+   "addr": "0xBF01",
+   "bytes": "f53e13d3fdcd",
+   "note": "IM 2: PUSH AF; LD A,0x13"
+  },
+  {
+   "name": "local.interrupt.rest",
+   "addr": "0xBF04",
+   "bytes": "d3fdcd1dc03a",
+   "note": "OUT (0xFD),A: music in bank 3, then the game's bank again"
+  },
+  {
+   "name": "local.paging.isr",
+   "addr": "0xBF09",
+   "bytes": "3affbfd3fdfb",
+   "note": "the handler: LD A,(0xBFFF) / OUT (0xFD),A"
+  },
+  {
+   "name": "local.paging.music",
+   "addr": "0xBF26",
+   "bytes": "3e13d3fdc9cd",
+   "note": "LD A,0x13 / OUT (0xFD),A / RET"
+  },
+  {
+   "name": "local.paging.play",
+   "addr": "0xBF56",
+   "bytes": "32ffbfd3fd08",
+   "note": "LD (0xBFFF),A / OUT (0xFD),A, bank 4"
+  },
+  {
+   "name": "local.paging.bank",
+   "addr": "0xBF65",
+   "bytes": "32ffbfd3fdc9",
+   "note": "LD (0xBFFF),A / OUT (0xFD),A / RET"
+  },
+  {
+   "name": "local.paging.load",
+   "addr": "0xBF9B",
+   "bytes": "d3fddd210040",
+   "note": "OUT (0xFD),A / LD IX,0x4000: the loader"
+  },
+  {
+   "name": "local.pass.start",
+   "addr": "0x8A4E",
+   "bytes": "21909dfd3603",
+   "note": "the main loop: every record once"
+  },
+  {
+   "name": "local.pass.end",
+   "addr": "0x8A69",
+   "bytes": "3e7fdbfee603",
+   "note": "behind the last record"
+  },
+  {
+   "name": "local.draw.done",
+   "addr": "0x8A59",
+   "bytes": "e1111400193a",
+   "note": "behind a record's turn"
+  },
+  {
+   "name": "local.records",
+   "kind": "value",
+   "value": "0x9D90",
+   "note": "20 bytes each: x, y from below, width, height, picture, ..., type (+12), state (+16)"
+  },
+  {
+   "name": "local.var.number",
+   "kind": "value",
+   "value": "0x7B73",
+   "note": "the record at work, 7 is the first"
+  },
+  {
+   "name": "local.var.over",
+   "kind": "value",
+   "value": "0x7BC2",
+   "note": "bytes right of the view, and 1"
+  },
+  {
+   "name": "local.var.skip",
+   "kind": "value",
+   "value": "0x7BC3",
+   "note": "bytes left of the view, and 1"
+  },
+  {
+   "name": "local.var.left",
+   "kind": "value",
+   "value": "0x7BC4",
+   "note": "its count in a line"
+  },
+  {
+   "name": "local.var.top",
+   "kind": "value",
+   "value": "0x7BC1",
+   "note": "the window's first line, 191 less it"
+  },
+  {
+   "name": "local.var.lines",
+   "kind": "value",
+   "value": "0x7BD7",
+   "note": "the window's lines"
+  },
+  {
+   "name": "local.var.colour",
+   "kind": "value",
+   "value": "0xB962",
+   "note": "the clean room's buffer: the colour of the view's first cell, the room's colour, when the room is copied"
+  },
+  {
+   "name": "local.var.copy",
+   "kind": "value",
+   "value": "0xC07D",
+   "note": "how the copy at 0x6A2F runs; bit 0: from the buffer as it is"
+  },
+  {
+   "name": "local.var.wide",
+   "kind": "value",
+   "value": "0x7BE3",
+   "note": "bytes a line"
+  },
+  {
+   "name": "local.var.flags",
+   "kind": "value",
+   "value": "0x7BE1",
+   "note": "bit 0: in front, bit 1: something behind"
+  },
+  {
+   "name": "local.buffer.room",
+   "kind": "value",
+   "value": "0xA100",
+   "note": "the clean room, laid out like the screen"
+  },
+  {
+   "name": "local.limits",
+   "kind": "value",
+   "value": "0xC030",
+   "note": "the view: lowest line, last dot, first dot, top line"
+  },
+  {
+   "name": "local.turn.set",
+   "addr": "0x7C8E",
+   "bytes": "d9dd4603d941",
+   "note": "a whole set of pictures is turned left to right in place"
+  },
+  {
+   "name": "local.rom.pixel",
+   "addr": "0x6594",
+   "bytes": "d4b022c1c94f",
+   "note": "CALL NC,0x22B0: the ROM works out a screen address"
+  },
+  {
+   "name": "local.objects",
+   "kind": "value",
+   "value": "0x7775",
+   "note": "bank 5: width, lines and picture of every kind of thing"
+  },
+  {
+   "name": "local.paging.kept",
+   "kind": "value",
+   "value": "0xBFFF",
+   "note": "the bank the game keeps paged: the handler puts it back"
+  },
+  {
+   "name": "local.free.list",
+   "kind": "value",
+   "value": "0xE22C",
+   "note": "bank 1, 0xE22C-0xE4D6: zeros, never read, written or run"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x7AE9",
+   "note": "0x7AE9-0x7B6F: zeros, never read, written or run: the start-up tail stays here"
+  }
+ ]
+}
