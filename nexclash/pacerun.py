@@ -858,13 +858,14 @@ def where_note(sim, pcs):
     return said + ('; the screen reads "%s"' % text[:200] if text else '; no text readable on the screen')
 
 
-def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES, shots=None):
+def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES, shots=None, orig=None):
     """The pace inputs tried before any pace or picture check: the start keys, then the held keys (None: KEYS), on the
     original snapshot and, given one, on the build, in the simulator. The pass address (at, else the candidate the original
     ran most while at most once a frame) must run at least once every DRY_EVERY frames from its first pass on (a lead-in
     after the start keys, a demo or a level intro, is not held against it), and in the last quarter. A 128K original runs
     with its paging for the pass counts (original_sim allow128); refused there, the build alone is run.
     -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot without both.
+    orig: a .nex that stands for the original (a tape game's plain build, the notes' `Pace original`).
     A problem says where the run sat (where_note()); shots: a folder; it then saves and names the screen the run ended on."""
     from .simrun import parse_keys
     lines = []
@@ -884,8 +885,13 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         return ['no pass address: write `- Pace pass: 0xADDR` (code the game runs once a pass: its main loop or screen '
                 'copy)'], lines
     sched = schedule(text, held, after)
+    ost = None
     try:
-        osim, snap = original_sim(z80, allow128=True)
+        if orig and str(orig).endswith('.nex'):
+            snap = snapshot_of(z80)
+            osim, ost = converted_sim(orig, snap.pc)
+        else:
+            osim, snap = original_sim(z80, allow128=True)
     except Refused:
         if not nex or at is None:                        # 128K: only the build can run, and it needs the pass address
             raise
@@ -928,7 +934,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass 0x%04X; the original is '
                      '128K (not modelled): the build alone' % (text or 'none', ','.join(held) or 'none', after, frames, p))
     else:
-        oc, ofirst, omark, opcs = side(osim, None, snap.tstates)
+        oc, ofirst, omark, opcs = side(osim, ost, snap.tstates)
         p = at if at is not None else pick_pass(cands, oc, frames)
         lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass %s' % (
             text or 'none', ','.join(held) or 'none', after, frames, '0x%04X' % p if p is not None else 'none'))
