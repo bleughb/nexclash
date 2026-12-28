@@ -1,0 +1,289 @@
+{
+ "name": "saboteur",
+ "game": "Saboteur! (48K)",
+ "doc": "saboteur.md",
+ "engine": "saboteur",
+ "reference": "saboteur",
+ "inputs": {
+  "snapshot": {
+   "name": "saboteur.z80",
+   "md5": "6008d76f92a0b16d682ad1076fdf8050",
+   "path": "saboteur/saboteur.z80",
+   "note": "the user's snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "saboteur.rzx",
+    "md5": "8b9a55a53e0245b96705c4bd17451aab",
+    "path": "saboteur/saboteur.rzx",
+    "role": "verify: a whole mission (44,396 frames, from its own start snapshot)"
+   }
+  ]
+ },
+ "modules": [
+  "saboteur"
+ ],
+ "own_modules": [
+  "saboteur"
+ ],
+ "data": [
+  "asm/saboteur_hooks.asm",
+  "docs/profiles/saboteur.json",
+  "docs/sites/saboteur.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "saboteur.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 10,
+  "note": "auto: at every patched place the original against the build from the same state (registers, all RAM, bare scenery, CPU speed, time); the sprite layer dot for dot against the game's cell maps, and these against the original's own screen; no figure for a pass without its sprite, none left where the original's screen no longer shows it; outline and inside of covered parts off; unit cases for every picture both ways round; 18 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "saboteur.nex",
+   "md5": "be0b62dda550078acc2964c89dc4838f"
+  },
+  "sprites": {
+   "file": "saboteur_sprites.nex",
+   "md5": "046408a85fab6fee416ac3954009067a"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Saboteur! (48K)",
+  "engine_col": "saboteur (saboteur.md)",
+  "build": "saboteur_sprites.nex (the figures as sprites over the bare scenery; option: no outlines)",
+  "software": "Rebuilt 2026-12-27; the whole verify of this build is owed.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:saboteur"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/saboteur.md#pace"
+   ],
+   "coverage": "the recording, one pass in eight",
+   "result": "the main loop has no HALT; the patched places take 1.006 of the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/saboteur.md#build-rebuilt-2026-12-27"
+   ],
+   "coverage": "the compositor's two callers, the three figure layers, the screen clears",
+   "result": "nothing reads the figures back from the screen; the guard's shot XORs one line of scenery"
+  },
+  "decision": "the compositor draws the scenery alone, the figures are ready-made pictures",
+  "next_experiment": "hardware: walk, fight, change rooms"
+ },
+ "plain_rom": "sinclair",
+ "built_from": {
+  "sources": "81a8b66dc58c234b",
+  "outputs": {
+   "sprites": "046408a85fab6fee416ac3954009067a"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/saboteur_hooks.asm": "4b6e72c445de8a7e",
+   "docs/profiles/saboteur.json": "f58538910313afd9",
+   "docs/sites/saboteur.json": "cf477762fea02f8d",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "87e4e2d3a95e0feb",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/saboteur.py": "36ed4e52df15ce31",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "cf6bae4a94342063",
+   "proof": "bc6e689d8eadaac9",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "aab3c74a129f2a5b"
+  },
+  "date": "2026-12-28",
+  "accepted": "saboteur",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "046408a85fab6fee416ac3954009067a",
+  "pace": 1.0129,
+  "how": "the pace step of its B2 check (simulator; emulator 1.0158)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "046408a85fab6fee416ac3954009067a",
+   "date": "2026-12-28",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 645, (24, 76): look there)",
+    "player-colour": "4 of 4 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 645, (24, 76): look there)"
+   },
+   "pace": 1.0129,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "046408a85fab6fee416ac3954009067a",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/saboteur_hooks.asm": "4b6e72c445de8a7e",
+   "docs/profiles/saboteur.json": "f58538910313afd9",
+   "docs/sites/saboteur.json": "cf477762fea02f8d",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "a5dbec6b4339d4e4",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/saboteur.py": "36ed4e52df15ce31",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "cf6bae4a94342063",
+   "proof": "bc6e689d8eadaac9",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "aab3c74a129f2a5b"
+  },
+  "date": "2026-12-28",
+  "accepted": "saboteur",
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour cells a figure stands in: its dots or its colour in the screen memory, build against original",
+   "checked": 132607,
+   "figure": 0,
+   "original": 131083
+  }
+ }
+}

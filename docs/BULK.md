@@ -93,11 +93,11 @@ is no exception:
 
     - Build's own bytes: 0xDFB3-0xDFBA: written by 0xE05B-0xE441; read by 0xE05B-0xE441: the cell composer, figure graphics blanked
 
-The bytes stay out of the comparison and are watched instead, at every instruction of the original and the build: a read or a write
+Not compared, they are watched at every instruction of both: a read or write
 by code the line does not name is a counted fault with its address, and so is code run from them or the stack in them. A named
-reader whose value then changes anything else fails too. At most 64 bytes a build in all, a named routine at most 2,048 bytes, never
-the screen or the system variables. The line stands in DIVERGENCE.txt, in the stage report and in what `marks.py release` says
-the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists who reads and writes a range: read that code, then write the line.
+reader whose value then changes anything else fails too. At most 64 bytes a build, a named routine 2,048, never
+the screen or system variables. A profile's hook binary at `scratch.area` needs none, watched against the original and game code. The line is in DIVERGENCE.txt, the stage report and what `marks.py release` says
+the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists a range's readers and writers: read that code, write the line.
 
 A hook that runs a whole loop of the game itself (a melt, a wipe) leaves the loop's closing jump pointing into the hook's own bytes. The hook
 span test excuses a short loop by itself; a longer one needs its range, first byte = the hook, last = the closing jump's end:
@@ -191,7 +191,7 @@ in different games (over the run or a third of it, over a frame an update more t
 B2 stops, no attempt, no park and no pass, until a maintainer decides for that build (`- Pace drift decided:`); no words excuse a whole run that did not drift.
 A game with random numbers, or a pass that also runs before the figure's first step: `- Pace state: 0x8496, 0x8497` names bytes that follow play (the player's or a
 chaser's place). The meter then counts from their first change, compares only while they are equal in both runs and adds other keys' runs; too little of that is not measured.
-Then (random numbers from R or a clock) `- Pace constant: 0xAFFB: LD A,R: <what it feeds>` has copies of both files measured with that read made constant; what the real files must still show: `nexclash/pace.py`.
+With `- Pace constant: 0xAFFB: LD A,R: <what it feeds>` (random numbers from R or a clock) real files count only where `Pace state` holds one game, else copies with that read constant: `nexclash/pace.py`.
 Passes of a title or menu before the last start key are never counted. The simulator's figure alone under 1.15 is no pass in bulk mode: the emulator must
 measure. PACE.txt gives the figure with the read waits of 28 MHz (core 3.02, the emulator; it counts) and without (core 3.03). Another loop with its own HALT that the recording ran and that draws through a hook (a talking scene) is named and needs `- Pace loop: 0xHALT: 0.9871 <how>` or
 `- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). `python -m nexclash.looppace GAME ORIGINAL.z80 RECORDING.rzx` works them all out from the recording and prints the lines, for an engine with `hook_times(checker)` (its --help). Give the passes with figures on show: an average hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits

@@ -2,23 +2,16 @@
 
 ## Next session
 
-Frozen release source 239f429 passed selftest --verify --stamp on 2026-11-10. Work from
-release-20261108, not the historical attempt. Current main dace0cc is merged. The engine has
-the normal auto entry, editable PNG import, unit tests, continuous display-composition proof
-and evidence record. Source data stay external.
+1.1 repairs one fault of 1.0: wherever the game has bright-black paper, both builds showed bright magenta.
+The start-up chose see-through colour 1 and left the screen palette as found; a Next starts with entry 24
+in a see-through colour of its own, so the fallback colour showed. The start-up now writes all 32 entries
+(inks, bright inks, papers, bright papers) with the Next's own values. boot_check asks this of every build,
+with a planted fault (the loop stops before entry 24). Only the start-up changed.
 
-The unchanged C2EC dirty copier and C1F8..C216 room composer run inside shared hlib_pace
-windows. The original ISR, game logic and sound remain unchanged at the caller's speed.
-A private IM2 bridge allows interrupts during added work and restores the incoming speed/I.
-
-Latest fix: CAC0 marks game over; the following native display commit hides figures. Room/title
-entry clears the marker. Without it, stale descriptors left ghost figures after game over.
-Default native game-over captures now match the original pixel for pixel; Enhanced keeps its
-painted room. The hook's entry and unmapping exits are inside the hidden-ROM patch span.
-
-The final 1.0 package passed all seven real-loader modes on disposable 26.11 cards and is ready
-for packaging review. Preserve the documented randomized-key/global-R limitations. Do not
-claim natural completion or hardware testing. The run's packaging handoff names exact artifacts.
+The unchanged C2EC dirty copier and C1F8..C216 room composer run inside shared hlib_pace windows. The
+original ISR, game logic and sound remain unchanged at the caller's speed; a private IM2 bridge allows
+interrupts during added work. CAC0 marks game over, and the following display commit hides the figures.
+Preserve the documented randomized-key/global-R limitations. Do not claim natural completion.
 
 Build needs the checked archive plus colour-source.256, source-palette.pal and BRUCE.scr beside it.
 Set NEXCLASH_BRUCE_PAINTING to an optional folder of native editable PNGs. Existing sheets are
@@ -282,6 +275,10 @@ peak transfer estimates do not establish a whole-hook gain.
   colours explicitly, and reject partial alpha and the Layer2 transparency key. Sheet labels
   and padding are not game pixels; keep native image dimensions and frame identity stable.
 
+- [local: Bruce screen palette] failed: 1.0 chose a see-through colour and wrote no screen palette entry; every
+  picture proof compared screen bytes and layers, none the colour the machine gives them. Write all 32 and
+  check them from the start-up's register writes.
+
 ## Friction
 
 - reuse: [local: Bruce stage2] shared survey, recorder, nextboot, hooklib and pace tools used.
@@ -290,6 +287,9 @@ peak transfer estimates do not establish a whole-hook gain.
 - hand-rolled: [local: Bruce stage2] original-plot and packed-pixel oracles are game-specific.
 - scratch: [local: Bruce stage2] ABI, packed-pixel, lifecycle, PNG import and continuous composition promoted into the engine; private native/injection probes retained with evidence.
 - retries: [local: Bruce record integration] Generated checksum entry exceeded the historical verification-file budget. Consolidated only its generic introduction; kept all game evidence and generated hashes.
+
+## Lesson use
+- [none: no shared lesson read]
 
 ## Stage log
 
@@ -318,3 +318,4 @@ peak transfer estimates do not establish a whole-hook gain.
   pictures, 14 separately proven dead-byte observations, zero differences. The first
   frozen verification was stopped and is retained as a failure; it is superseded only
   when the next complete selftest passes. Build bytes did not change.
+- 2026-12-28: 1.1, all 32 screen palette entries written at start-up (bright-black paper showed magenta).
