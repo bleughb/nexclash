@@ -1,7 +1,7 @@
 ; floatbus.asm - hardware test: what does the floating bus give on a Next, and at which T-state?
 ; GPL-3.0-or-later, part of nexclash. Build: python tools/hwtests/build.py floatbus
 ;
-; Runs by itself (under a minute), writes FLOATBUS.TXT (the last screen) and FLOATB1.BIN .. FLOATB4.BIN beside the
+; Runs by itself (about 3 minutes), writes FLOATBUS.TXT (the last screen) and FLOATB1.BIN .. FLOATB6.BIN beside the
 ; .nex, shows the same text. Read the files on a PC with tools/hwtests/floatbus_read.py. README.md "floatbus".
 ;
 ; Method. The interrupt (IM 2, taken out of a HALT, so on the HALT's 4 T grid) starts a capture: a delay of k T,
@@ -19,6 +19,12 @@
 ; Picture while it captures: pixel bytes: line 0 = column, line 1 = $80 + column, others $C0 + column; colours:
 ; row 0 = $20 + column, others $60 + column. No byte is $FF, and each names its place.
 
+; The ULA's waits (FLOATB5.BIN 48K, FLOATB6.BIN 128K): one access at a chosen T, then 15 INs 25 T apart. The bytes tell the T
+; they were taken at, so how long the access waited (floatbus_read.py works it out). A wait would move the next capture
+; on the HALT's grid, so each comes after a frame that puts it back: an IN aimed at the first picture byte reads one of
+; the four bytes 00 20 01 21, by the grid's place, and the code after it runs 0-3 T longer. Then the access is at T =
+; 80 + 24 n + d after the interrupt. The accesses, where and how many: table waits_t.
+
         DEVICE ZXSPECTRUMNEXT
         OPT --zxnext
 
@@ -27,10 +33,14 @@ IVT     equ $A000               ; 257 x $A1
 IHAND   equ $A1A1               ; jp (ix)
 ENT     equ $A200               ; the captures: 8 bytes each
 DBUF    equ $A800               ; 44 delays of 32 bytes
+LUT     equ $AE00               ; the lock's byte -> the low address of its delay
+RB      equ $AF00               ; one record: the lock's byte, 15 INs
 TXT     equ $B000               ; the text, 0 at its end
 STK     equ $BFF0
 WIN     equ $C000               ; slot 6: the captures' pages
 PG      equ 40                  ; pages 40-61 set 0 (two captures a page), 62-70 sets 1-3 (16 a page)
+WPG     equ 71                  ; pages 71-72: the waits' records
+CTD     equ $5B80               ; contended, not in the picture
 P       equ 43                  ; T between two INs
 NCAP    equ 4*P+1
 BASET   equ 53
@@ -102,6 +112,7 @@ config: ld a,(hl) : ld (tim),a : inc hl
         pop hl : call puts
         ld a,(port+1) : call hex2 : ld a,(port) : call hex2
         call report
+        call waits
         call games
         call nl
         ld a,(extras) : or a : call nz,counts
@@ -319,6 +330,155 @@ diff:   ld a,'-' : jp c,putc
         call tnum : ld hl,(f0) : ex de,hl : or a : sbc hl,de : ld a,c : sbc a,0 : ld c,a : ex de,hl
         jp dec24
 
+; ---------------------------------------------------------------- the ULA's waits
+; stub, page of slot 6, NextReg 8 bit 6, start (0: 16 T before the first picture byte; 1: 8 T before the last line but one's: the
+; bytes after an access on the last line would be the border's), steps.
+; A stub: 10 T, then the access, then j_smp
+waits_t:
+        dw s_ldr : db 0,0,0 : dw 272    ; 0 LD A,(HL), bank 5: the first line and into the next
+        dw s_ldr : db 0,0,1 : dw 272    ; 1 the same, the last two lines
+        dw s_ldw : db 0,0,0 : dw 36     ; 2 LD (HL),A, bank 5
+        dw s_inc : db 0,0,0 : dw 36     ; 3 INC (HL), bank 5
+        dw s_ife : db 0,0,0 : dw 36     ; 4 IN A,(C), port $BFFE
+        dw s_ofe : db 0,0,0 : dw 36     ; 5 OUT (C),A, port $BFFE
+        dw s_i4f : db 0,0,0 : dw 36     ; 6 IN A,(C), port $40FF
+        dw s_i4e : db 0,0,0 : dw 36     ; 7 IN A,(C), port $40FE
+        dw s_run : db 0,0,0 : dw 36     ; 8 NOP : NOP : JP, code in bank 5
+        dw s_hi  : db 10,0,0 : dw 36    ; 9 LD A,(HL) at $D000: bank 5
+        dw s_hi  : db 14,0,0 : dw 36    ; 10 bank 7
+        dw s_hi  : db 2,0,0  : dw 36    ; 11 bank 1
+        dw s_hi  : db 8,0,0  : dw 36    ; 12 bank 4
+        dw s_hi  : db 0,0,0  : dw 36    ; 13 bank 0
+        dw s_ldr : db 0,$40,0 : dw 36   ; 14 LD A,(HL), bank 5, contention switched off
+        dw 0
+s_ldr:  ld hl,CTD : ld a,(hl) : jp smp
+s_ldw:  ld hl,CTD : ld (hl),a : jp smp
+s_inc:  ld hl,CTD : inc (hl) : jp smp
+s_ife:  ld bc,$BFFE : in a,(c) : jp smp
+s_ofe:  ld bc,$BFFE : out (c),a : jp smp
+s_i4f:  ld bc,$40FF : in a,(c) : jp smp
+s_i4e:  ld bc,$40FE : in a,(c) : jp smp
+s_hi:   ld hl,$D000 : ld a,(hl) : jp smp
+s_run:  jp CTD+16                       ; there: nop : nop : jp j_smp
+j_smp:  jp smp
+smp:    ld hl,RB+1 : ld bc,$FFFF        ; 10 10
+        DUP 15
+        in a,(c) : ld (hl),a : inc hl   ; 12 7 6
+        EDUP
+        ld sp,(csp) : ret
+
+; the interrupt's code: DE = n, IY = where to; there at T = 70 + 24 n + d
+aim:    dec de : ld a,d : or e : jp nz,aim      ; 6 4 4 10
+        ld ix,(mdly) : jp (ix)                  ; 20 8, the delay 15 + d
+mdly:   dw 0
+; the lock: reads the bus, evens the grid out, and starts the measured frame
+lkin:   in a,(c) : ld (RB),a : ld l,a : ld h,LUT>>8 : ld l,(hl) : ld h,DBUF>>8
+        ld iy,lk2 : jp (hl)
+lk2:    ld hl,(m_d) : ld (mdly),hl : ld de,(m_n) : ld iy,(m_stub) : ld ix,aim
+        ei : halt
+m_d:    dw 0
+m_n:    dw 0
+m_stub: dw 0
+l_d:    dw 0
+l_n:    dw 0
+; one lock frame and one measured frame -> RB
+shot:   ld (csp),sp
+        ld hl,(l_d) : ld (mdly),hl : ld de,(l_n) : ld iy,lkin : ld ix,aim : ld bc,$FFFF
+        ei : halt
+; HL = T - the frame's 80 or 70 -> DE = n, A = d
+split:  ld de,0
+.l:     ld bc,24 : or a : sbc hl,bc : jr c,.e
+        inc de : jr .l
+.e:     ld a,l : add a,24 : ret
+; the lock's table for a shift C: the byte of grid place p -> 32 * ((C - p) & 3)
+mklut:  ld hl,LUT : ld b,0
+.z:     ld (hl),0 : inc hl : djnz .z
+        ld ix,.by : ld h,LUT>>8 : ld b,4
+.p:     ld l,(ix+0) : inc ix : ld a,c : and 3 : rrca : rrca : rrca : ld (hl),a : dec c : djnz .p
+        ret
+.by:    db $00,$20,$01,$21
+s_chk:  in a,(c) : ld (RB+1),a : ld sp,(csp) : ret
+
+; for a capture set with a file of its own in a timing this test set: the lock tried, then every record
+waits:  ld a,(tim) : or a : ret z
+        ld a,(fdig) : or a : ret z
+        ld a,(tim) : cp 3 : ret nc
+        ld hl,(f0) : ld de,2000 : or a : sbc hl,de : ret c      ; no bus: nothing to read the T with
+        ld hl,(fmax) : ld de,BASET : add hl,de : ld (tfirst),hl
+        ld de,-81 : add hl,de : call split : ld (l_n),de : ld (m_n),de : call dcode : ld (l_d),de : ld (m_d),de
+        ld hl,s_chk : ld (m_stub),hl
+        nextreg $07,0
+        ld b,4 : call frames
+        xor a
+.a:     ld (.sh),a : ld c,a : call mklut
+        ld b,6
+.t:     push bc : call shot : pop bc : ld a,b : cp 6 : jr z,.tn
+        ld a,(RB+1) : or a : jr nz,.no
+.tn:    push bc : ld a,b : call wobble : pop bc
+        djnz .t
+        jr .go
+.no:    ld a,(.sh) : inc a : cp 4 : jr nz,.a
+        nextreg $07,3
+        ld hl,t_nolk : jp puts
+.sh:    db 0
+.go:    ld hl,CTD+16 : xor a : ld (hl),a : inc hl : ld (hl),a : inc hl
+        ld (hl),$C3 : inc hl : ld (hl),j_smp&$FF : inc hl : ld (hl),j_smp>>8
+        ld hl,0 : ld (recno),hl
+        ld hl,waits_t
+.w:     ld e,(hl) : inc hl : ld d,(hl) : inc hl : ld a,d : or e : jp z,.done
+        ld (m_stub),de
+        ld a,(hl) : ld (.pg),a : inc hl
+        ld c,(hl) : inc hl
+        ld a,(hl) : ld (.at),a : inc hl
+        ld e,(hl) : inc hl : ld d,(hl) : inc hl : ld (.cn),de
+        push hl
+        nr $08
+        and $BF : or c : nextreg $08,a
+        ld hl,(tfirst) : ld de,-16-80 : add hl,de
+        ld a,(.at) : or a : jr z,.st
+        ld de,8+190*224 : add hl,de
+        ld a,(tim) : dec a : jr z,.st
+        ld de,190*4 : add hl,de
+.st:    call split : ld (m_n),de : ld (.d),a
+        ld b,3 : call frames
+.s:     ld a,(.d) : call dcode : ld (m_d),de
+.pg     equ $+3
+        nextreg $56,0
+        call shot
+        call keep
+        ld a,(.d) : inc a : cp 24 : jr nz,.d1
+        ld hl,(m_n) : inc hl : ld (m_n),hl : xor a
+.d1:    ld (.d),a
+        ld hl,(.cn) : dec hl : ld (.cn),hl : ld a,h : or l : jr nz,.s
+        pop hl : jp .w
+.done:  nr $08
+        or $40 : ld c,a : ld a,(regs+15) : and $40 : jr nz,.o   ; bit 6 as the .nex was started
+        res 6,c
+.o:     ld a,c : nextreg $08,a
+        nextreg $07,3
+        ld a,(tim) : add a,'4' : ld (n_dig),a
+        ld hl,n_bin : ld b,$0E : call f_open : ret c
+        ld (fh),a
+        ld a,WPG : call .f : ld a,WPG+1 : call .f
+        ld hl,t_w : call puts
+        ld a,(fh) : jp f_close
+.f:     nextreg $56,a : ld ix,WIN : ld bc,8192 : ld a,(fh) : jp f_write
+.at:    db 0
+.d:     db 0
+.cn:    dw 0
+recno:  dw 0
+tfirst: dw 0
+; RB -> record (recno), 16 bytes
+keep:   ld hl,(recno) : ld a,h : srl a : add a,WPG : nextreg $56,a
+        ld a,h : and 1 : ld h,a
+        add hl,hl : add hl,hl : add hl,hl : add hl,hl : ld de,WIN : add hl,de : ex de,hl
+        ld hl,RB : ld bc,16 : ldir
+        ld hl,(recno) : inc hl : ld (recno),hl : ret
+; A T-states more or less, so that the lock is tried from every place of the grid
+wobble: and 3 : ld l,a : ld h,0 : add hl,hl : add hl,hl : add hl,hl : add hl,hl : add hl,hl
+        ld de,DBUF : add hl,de : ld iy,.b : jp (hl)
+.b:     ret
+
 ; ---------------------------------------------------------------- two games' own waits, 32 frames each
 ; Terra Cresta's (until a byte under 63; all pixels set, colours $38, so only a colour ends it) and Arkanoid's (until a
 ; byte that is not $FF; no pixel set): " T32A32" = every one ended before the next interrupt, 0 = the game would hang
@@ -409,9 +569,11 @@ dec24:  push hl : push bc : push ix
         pop ix : pop bc : pop hl : ret
 .pw:    db $A0,$86,$01, $10,$27,$00, $E8,$03,$00, $64,$00,$00, $0A,$00,$00, $01,$00,$00
 tpos:   dw TXT
-t_head: db "NEXCLASH FLOATING BUS TEST 1",13,10,0
+t_head: db "NEXCLASH FLOATING BUS TEST 2",13,10,0
 t_none: db " no bus: all FF",13,10,0
 t_same: db " SEE .BIN. IDLE=",0
+t_w:    db " W",0
+t_nolk: db " NO LOCK",0
 t_t:    db " T",0
 t_l:    db " L",0
 t_f:    db " F",0

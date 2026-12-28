@@ -50,10 +50,10 @@ table). Test 4 says whether a game handler that ends EI;RET needs the trampoline
 ## floatbus - what the floating bus gives, and when
 
     python tools/hwtests/build.py floatbus -o OUTDIR
-    python tools/hwtests/floatbus_read.py FOLDER        (the folder with FLOATBUS.TXT and FLOATB1-4.BIN)
+    python tools/hwtests/floatbus_read.py FOLDER        (the folder with FLOATBUS.TXT and FLOATB1-6.BIN)
 
 Question: does a Next answer an IN from port $FF with the byte the ULA is fetching, and at the T-state
-`nexclash/floatbus.py` says? No keys: about a minute, green border = saved, red = photograph the screen. It switches
+`nexclash/floatbus.py` says? No keys: about 3 minutes, green border = saved, red = photograph the screen. It switches
 the timing (NextReg $03): as started, 48K, 128K, +3 (port $0FFD), and puts it back; the picture may drop for a moment.
 Each .BIN holds the bus at every T of two frames. The screen, per timing and port:
 
@@ -79,6 +79,12 @@ On the board Terra Cresta's and Arkanoid's waits ended in 32 frames of 32, in bo
 28 MHz too, and with NextReg 8 bit 2 set it is not. Not measured: 60 Hz, another board or core.
 
 So CSpect ends a game's wait by chance and is no evidence for one.
+
+Version 2 adds the ULA's waits (FLOATB5 / 6.BIN, 48K / 128K): a memory access, port access or code in contended memory is placed at each T
+round the picture's first line and last two; the bus read straight after tells how long it waited. ` W` on the screen = measured,
+` NO LOCK` = not. The question: where do the waits start against the bus? floatbus.py and pacerun.py have the first wait 1 T before the
+first picture byte. OverSpec: 3 T before it, 1,010 of 1,012 accesses read, all as the published pattern; JNext 1.3.0: 3 T too, up to
+112 not read. Waiting banks: 5 in 48K timing, 1, 5 and 7 of 0, 1, 4, 5, 7 in 128K (both). Board: version 2 not run yet.
 
 ## z80ntest - every Z80N instruction against nexclash/z80n.py
 
