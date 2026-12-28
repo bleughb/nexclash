@@ -1,0 +1,33 @@
+{
+ "id": "lesson.compare-every-register-at-every-hook-exit",
+ "kind": "pitfall",
+ "claim": "A verify that compares only the registers its engine names passes a hook that loses one the game still needs. Compare hooklib.CMP_R at every exit; tools/deadcheck.py finds changed registers the game reads.",
+ "limit": "A register changed on purpose is read too: declare it. Sites the replay never reaches are not measured.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-28: a hook lost IX, which the game still used; the engine's verify compared SP only there and passed the whole recording.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "registers",
+  "IX",
+  "CMP",
+  "verify",
+  "hook exit",
+  "dead register"
+ ],
+ "enforced_by": [
+  "tools/deadcheck.py",
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

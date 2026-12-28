@@ -1,0 +1,32 @@
+{
+ "id": "lesson.pace-debt-fast-body",
+ "kind": "method",
+ "claim": "With no frame sync, count each hook's estimated time as a debt and run the game's own plotter body at 28 MHz while the debt is above 0, taking off the body's fitted saving; the body returns through an exit that restores the caller's speed.",
+ "limit": "The fit is about 30% off a call but near 0 summed over a recording; one very long hook still shows as a one-frame lump, and the fit needs remaking when the hooks change.",
+ "evidence": [
+  {
+   "game": "games/avalon.md",
+   "text": "Counting each hook's estimated time as a debt and running the game's own plotter body at 28 MHz while it is above 0 took the simulator pace from 0.849 to 1.002 with no pattern cache.",
+   "quote": "took the simulator pace from 0.849 to 1.002 with no pattern cache",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "card": "patch.pace-limiter",
+ "words": [
+  "pace",
+  "debt",
+  "repay",
+  "28 MHz",
+  "plotter body",
+  "estimate",
+  "no frame sync",
+  "exit"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "stage": [
+  "B2"
+ ]
+}

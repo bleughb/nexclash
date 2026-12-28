@@ -882,7 +882,8 @@ def raster(st, reg):
     return max(st.get('line', 0), 0) >> 8
 
 
-def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None, ports=None):
+def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None, ports=None,
+         dma=False):
     """Run the NEX from its entry point until PC == pc_stop. Returns the machine state dict.
     nexload: start with the printer buffer overwritten as NEXLOAD leaves it (NEXLOAD_PRINTER).
     sysrom: the system ROM3 (default Sinclair's: a check of the stub alone, as the engines' own boot
@@ -965,6 +966,8 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
         st['nrlog'].append((reg, val))         # every NEXTREG write in order (palette uploads)
         if 0x50 <= reg <= 0x57:
             st['mmu'][reg - 0x50] = val
+        elif reg == 0x69:                             # bit 6: the shown screen, one switch with 7FFD bit 3; no paging
+            st['shadow'] = bool(val & 0x40)
         elif reg == 0x08 and val & 0x80:
             st['p7ffd'] &= ~0x20
         elif reg == 0x8E and not val & 0x0C:          # the ROM only (bit 3 = 0: bank unchanged), lock or not
@@ -975,6 +978,9 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     # Every Next instruction, each with its real effect; any other ED code stops the boot with its address. (Only NEXTREG was
     # known here: OUTINB and the rest ran as nothing, and the look then judged a build whose patterns were never sent.)
     from . import z80n
+    if dma:                                                  # the zxnDMA runs (nexclash/dma.py): the simulator's runs ask for it,
+        from .dma import SimDMA                              # an engine verifier with its own model of it does not
+        st['zxndma'] = SimDMA(sim, st)
     sim.low_writes = True                                    # slots 0 and 1 can hold RAM: Mem decides what a write does
     z80n.install(sim, nextreg)
 
@@ -1106,6 +1112,8 @@ class NextPorts:
 
     def read_port(self, regs, port):
         st = self.st
+        if port & 0xFF in (0x6B, 0x0B) and st.get('zxndma') is not None:
+            return st['zxndma'].read(port)
         if port == 0x243B:
             return st['sel']
         if port != 0x253B:
@@ -1119,6 +1127,8 @@ class NextPorts:
     def write_port(self, regs, port, value, *x):
         st = self.st
         st['ports'][port] = value              # last value written to each port (e.g. 0x123B)
+        if port & 0xFF in (0x6B, 0x0B) and st.get('zxndma') is not None:
+            st['zxndma'].write(port, value)
         if port == 0x123B and value & 0x10:                     # bit 4: the bank offset, the switches keep their state
             st['l2_bank'] = value & 7
         elif port == 0x123B:
@@ -1135,6 +1145,8 @@ class NextPorts:
             to = paging_port(port)
             if to:
                 st[{0x7FFD: 'p7ffd', 0x1FFD: 'p1ffd', 0xDFFD: 'pdffd'}[to]] = value
+                if to == 0x7FFD:
+                    st['shadow'] = bool(value & 8)
                 map_paging(st)
 
 
@@ -1169,7 +1181,7 @@ def ports_selfcheck():
     io.write_port(None, 0x253B, 30)
     if st['mmu'][4] != 30:
         bad.append('MMU4 written 30 through 0x253B maps %r' % st['mmu'][4])
-    return bad + paging_selfcheck()
+    return bad + paging_selfcheck() + screen_selfcheck()
 
 
 def paging_selfcheck():
@@ -1264,7 +1276,7 @@ def automap_check(nex):
 START_STEPS = 300000         # instructions a set-up hook may take to hand over to the game
 
 
-def booted_sim(nex, pc, tail=True, sysrom=None, contended=False):
+def booted_sim(nex, pc, tail=True, sysrom=None, contended=False, dma=False):
     """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed. sysrom: the machine's 48K ROM.
     contended: in a simulator that notes the ULA's waits (sk.contended_simulator). -> (simulator, state)"""
     from . import sk, z80n
@@ -1282,7 +1294,7 @@ def booted_sim(nex, pc, tail=True, sysrom=None, contended=False):
     _rw_simulator = capture
     try:
         pc = own_start(nex, pc) if tail else pc
-        st = boot(nex, pc, sysrom=sysrom or system_rom3()[0], nexload=True, after=_tail_addr(nex) if tail else None)
+        st = boot(nex, pc, sysrom=sysrom or system_rom3()[0], nexload=True, after=_tail_addr(nex) if tail else None, dma=dma)
     finally:
         _rw_simulator = base
     sim = made[-1]
@@ -1604,6 +1616,41 @@ def selfcheck():
         if ('blank alternate ROM' in (said or '')) != (label == 'blank') or (label == 'filled' and said):
             bad.append('alternate ROM, %s: %r' % (label, said))
     return bad + regblock_selfcheck()
+
+
+def screen_selfcheck():
+    """The shown screen follows NextReg 0x69 bit 6 and port 0x7FFD bit 3, the last write winning (a made-up .nex whose bank 5
+    screen starts with 5 and bank 7's with 7, booted and read by bank128.shown_screen); 0x69 moves no paging. -> failures"""
+    import tempfile
+    from . import bank128
+    hdr = bytearray(512)
+    hdr[0:8] = b'NextV1.2'
+    hdr[12:16] = bytes((0xF0, 0xBF, 0x00, 0x80))             # SP 0xBFF0, PC 0x8000 (bank 2: 7FFD never moves it)
+    hdr[18 + 2] = hdr[18 + 5] = hdr[18 + 7] = 1
+    hdr[139] = 2
+    nr = lambda v: bytes((0xED, 0x91, 0x69, v))
+    port = lambda v: bytes((0x01, 0xFD, 0x7F, 0x3E, v, 0xED, 0x79))          # LD BC,0x7FFD / LD A,v / OUT (C),A
+    bad = []
+    for label, code, want in (('neither', b'', 5), ('NR 0x69 only', nr(0x40), 7), ('0x7FFD only', port(8), 7),
+                              ('NR 0x69 on, then 0x7FFD off', nr(0x40) + port(0), 5), ('0x7FFD on, then NR 0x69 off', port(8) + nr(0), 5),
+                              ('NR 0x69 off, then 0x7FFD on', nr(0) + port(8), 7), ('0x7FFD off, then NR 0x69 on', port(0) + nr(0x40), 7)):
+        data = bytes(hdr) + b''.join(bytes((b,)).ljust(16384, b'\0') for b in (5,)) + code.ljust(16384, b'\0') + \
+            b'\x07'.ljust(16384, b'\0')                        # the file's bank order: 5, 2, 7
+        fd, nex = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, data)
+        os.close(fd)
+        try:
+            st = boot(nex, 0x8000 + len(code), limit=100)
+            got = bank128.shown_screen(type('Sim', (), {'memory': st['mem']})(), st)[0]
+            if got != want:
+                bad.append('shown screen, %s: bank %d, want %d' % (label, got, want))
+            if label == 'NR 0x69 only' and (st['p7ffd'] or st['mmu'][6:8] != [4, 5]):
+                bad.append('shown screen: NR 0x69 moved the paging (7FFD %02X, slots 6-7 %r)' % (st['p7ffd'], st['mmu'][6:8]))
+        except Exception as e:                               # noqa: BLE001
+            bad.append('shown screen, %s: raised %r' % (label, e))
+        finally:
+            os.remove(nex)
+    return bad
 
 
 def regblock_selfcheck():
