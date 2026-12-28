@@ -1,0 +1,33 @@
+{
+ "id": "lesson.ready-made-pictures-are-the-standard",
+ "kind": "method",
+ "claim": "Make every figure's picture at build time and keep it in the .nex; in play only upload, cut or stack them. A picture that stands in the file can be painted later.",
+ "limit": "No proof of speed: engines that draw in play also reach 1.00. Figures put together from moving values or screen cells: say why in the design. Count figures without their picture: must be 0.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-28 avalon: figures drawn in the hooks took about 26,000 T each and the build ran at about 0.91 of the original in an emulator; with 213 ready-made pictures the speed test gave 1.028, its slowest third 1.006.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-28: code of 60 released engines read: 22 ready-made, 7 ready-made and cut in play, 30 drawn in play, 1 without figures; where a speed is measured each group's median is 1.00.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "ready-made picture",
+  "run time",
+  "build time",
+  "upload",
+  "pace",
+  "painting"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A1"
+ ]
+}

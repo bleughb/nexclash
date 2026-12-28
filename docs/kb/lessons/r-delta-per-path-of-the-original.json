@@ -8,6 +8,12 @@
    "game": "notes",
    "text": "2026-12-21 figure kit T8: the plotter's pose branch (JR taken or LD A,n run) gave R 1 lower at the return on pose-1 frames; a delta per pose (the hlib_r_add idea) matched R at every game point over 140 frames.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/ant_attack.md",
+   "text": "The cube hook's record path and full path differ by 3 M1s, each with its own constant (NEXTREG counts 2 M1s); a negative one M1 off is caught by the verify comparing R at every hook.",
+   "quote": "the R constant of each hook exit counted per path",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

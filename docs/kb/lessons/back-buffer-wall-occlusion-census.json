@@ -1,0 +1,29 @@
+{
+ "id": "lesson.back-buffer-wall-occlusion-census",
+ "kind": "method",
+ "claim": "When figures and scenery share one depth-ordered back buffer, count later writes in the same pass that change pixels inside each figure's mask before the design; a high count means a per-figure clip mask, not draw order only.",
+ "limit": "A later write that leaves a pixel at the value the figure wrote is not seen in the bytes; take covering shapes from the scenery drawer's constants and use the byte compare as a cross-check.",
+ "evidence": [
+  {
+   "game": "games/ant_attack.md",
+   "text": "Whole recording: 5621 of 14564 figure draws (39%) had mask pixels changed later in the same pass by the cube drawers or a later figure; 1 wholly hidden. Design: overlay sprites with a clip mask from the cubes drawn after each figure.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "back buffer",
+  "depth order",
+  "occlusion",
+  "clip mask",
+  "behind walls",
+  "isometric"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

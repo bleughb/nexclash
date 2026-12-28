@@ -1,0 +1,80 @@
+{
+ "game": "ant_attack",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-19",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 3,
+   "stage": "B2",
+   "stop": "SELFTEST FAILED: N problem"
+  },
+  {
+   "n": 2,
+   "stage": "B2",
+   "stop": "build: N ran only N times in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. # <game> . The title an"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: role \"figure plotter \" is not one of"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: role \"screen copier \" is not one of"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: the evidence says `LD ,A (after N AND , N OR ).` at N, the"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "the Patch plan needs a line per routine the design relies on"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "the verify FAILED"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item e"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "original: N never ran in N frames after the start keys"
+  }
+ ]
+}
