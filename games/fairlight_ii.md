@@ -7,14 +7,14 @@ Stage: B1 built, starts in JNext; next: the whole recording (engine's verify), p
 
 ## Snapshot and start (0b)
 - Snapshot code: 13 bytes differ from the file to process and none is a patch, keep: all are operands of instructions the game rewrites (JR distances and AND masks in the two shifted plot routines around 0x6997-0x69F6 and 0x8D8A-0x8F84).
-128K; PC 48897 (0xBF01); IM 2, DI, I = 0xBE; up to 26 bytes below the interrupted SP; border 0. Plain: fairlight_ii.nex: tail at 0x7AE9 (dead bytes); 0x5B00-0x5BFF kept (the game reads it); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
+128K; PC 48897 (0xBF01); IM 2, DI, I = 0xBE; up to 26 bytes below the interrupted SP; border 0. Plain: fairlight_ii.nex: tail at 0x7AE9 (dead bytes); 0x5B00-0x5BFF kept (the game reads it); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next.
 - Recording proof: 133/157 chunks of Fairlight II (1986)(Edge, The)(128K)[aka Fairlight - A Trail of Darkness].z80 in the recording's start RAM (85%; needs 64): proved, the recording holds the file to process
 - The snapshot waits on a title picture; 7FFD = 0x10 (ROM 1, bank 0), IM 2 with vector at 0xBEFF to 0xBF01 (table not uniform: the bus byte matters).
 - Start keys (tested in the simulator from this snapshot): `SPACE` (frames 100-110); the first room is up by frame 450 and a guard reaches the player (LIFE FORCE falls). O, P, Q, A, S change the figure; layout not mapped. The recording uses O, S, Q, B, J, X, Z and number keys.
 
 ## Suitability and coverage (stage 0)
 Moving figures: yes (the player and guards, spiders and other objects in isometric rooms drawn in one ink on one paper). GATE: CHECK (one CALL at 0x7455 not reached; first 15000 of 46487 frames). Clash NONE: the gain is figures in their own fixed colour as sprites and a smoother view.
-- Open call 29781 -> 29930 (0x7455 -> 0x74EA): none. A screen copier found by its signature (read), 2232 pixel / 0 attribute bytes; 266,294 frames explored from the snapshot and four recording places; nearest code run 17 bytes away at 29798 (0x7466). Disposition: fallback: the original look is drawn there: it rolls the row of carried things in the panel (read at A1), no figure is on it and nothing of it is patched
+- Open call 29781 -> 29930 (0x7455 -> 0x74EA): none. A screen copier found by its signature (read), 2232 pixel / 0 attribute bytes; 266,294 frames explored from the snapshot and four recording places; nearest code run 17 bytes away at 29798 (0x7466). Disposition: fallback: the original look is drawn there: it rolls the row of carried things in the panel, no figure on it, not patched
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
@@ -121,6 +121,7 @@ Moving figures: yes (the player and guards, spiders and other objects in isometr
 - Pace start: 100-110:SPACE
 - Pace keys: O
 - Pace pass: 0x8A69
+- Pace third: quiet 0.9454: drift: state equal to update 59, from update 61 records 4 and 5 stand elsewhere (x 138/134, 70/72): two games. Equal stretches, 6 seeds, 260 updates: quiet third build 0.96% faster.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## New features
@@ -154,17 +155,17 @@ A1: lines 24-175 emptied every round, whole recording: memory equal. The game re
 
 ## Lessons
 - [local: a 128K game paging through port xxFD, as in another game's case] failed: the start check looked only at the first instruction, so a build that never started passed; watch the ports for a few frames. Cost: one build
-- [local: same check behaviour as on another game of this batch] worked: listing the differing bytes against the self-modifying list showed all 13 are operands, so no second survey.
+- [local: same check behaviour as on another game of this batch] worked: all 13 differing bytes are self-modified operands, so no second survey.
 - [local: particular to a game whose logic is a script interpreter] failed: the obvious main loop is an interpreter run many times a frame; counting each CALL target found the pace pass.
 - [local: this game's own window pages, the card has the rule] worked: when a game keeps the clean room in a buffer and builds masks for each window, only its last loop has to go; the room on the ULA is then clean by itself and the masks tell every dot's owner.
-- [local: this game's windows of three dots of margin] failed: copying the windows one for one left coloured rests where a figure moved further than the margin. Cost: one build
-- [local: how this game stores its masks, 0 is the figure] failed: the masks were read the wrong way round at first; the picture sheet with mask colour showed it at once.
+- [local: this game's windows of three dots of margin] failed: copying windows left coloured rests after moves longer than the margin. Cost: one build
+- [local: how this game stores its masks, 0 is the figure] failed: masks read the wrong way round; a sheet in mask colour showed it.
 
 - [local: a hook place, the idea is general] worked: hooking after the game's own clipping code kept its time and R and left one closed formula for the loop. Cost: none
 - [local: the two mask pages this game makes per window] worked: ready coloured pictures and the front mask page were enough
 - [local: seen only by a count at the end of each pass] failed: old dots stayed where a thing had come in front since, though every window was right: also check at the end of a pass that a figure stands where its dots are. Cost: one build
-- [local: how this game draws its masks' rim] failed: side-touching dots only left corner dots in the body's colour; a flood ate the white coat through line gaps. Two steps plus lone specks, judged on a sheet of every picture, worked. Cost: one repair round
-- [local: the number of pictures of this game] failed: no factor puts 65 pictures on 256 places without a clash; stepping on to the next free place does. Cost: minutes
+- [local: how this game draws its masks' rim] failed: side-touching dots only left corner dots in the body's colour; a flood ate the white coat through line gaps. Two steps plus lone specks worked. Cost: one repair round
+- [local: the number of pictures of this game] failed: 65 pictures do not fit 256 places by one factor; step on to the next free place. Cost: minutes
 
 - [local: the colours of this game's figures] failed: bright yellow for a man the original draws white looked garish; an outline in the room's paper follows the game's own buffer colour, not the screen. Cost: one repair round
 
