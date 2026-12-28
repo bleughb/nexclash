@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the plots are returned from, the copy to the screen brings ready-made sprites)
 
 ## Next session
-Stage: B2 build made, unit cases and planted faults pass in the simulator; whole recording verified, 0.9947 of the original's speed in an emulator. Inputs: the_curse_of_sherwood.z80 sha256 310fcf87ef96, the_curse_of_sherwood.rzx sha256 6e5238fd0dea (40,802 frames).
+Stage: B2 build made, unit cases and planted faults pass in the simulator; whole recording verified, 0.9951 of the original's speed in an emulator. Inputs: the_curse_of_sherwood.z80 sha256 310fcf87ef96, the_curse_of_sherwood.rzx sha256 6e5238fd0dea (40,802 frames).
 
 ## Snapshot and start (0b)
 - Snapshot code: 0xF80A, 0xF891, 0xF994, 0xFAB2 are opcodes the game switches itself in play: not a patch, keep.
@@ -33,7 +33,7 @@ Stage: B2 build made, unit cases and planted faults pass in the simulator; whole
 - Chosen: none: own design (ready-made pictures as sprites, committed at the buffer copy 0xF458; the plots are left out and their time paid back). Rejected: patch.preserve-r (the game reads no R over the whole recording).
 - Render model: the main loop draws every figure far to near (0xF6B0) into a back buffer at 0xC400 (32 x 144, screen line 48 down) and copies it to the screen (0xF458). Figures: the player (composed at 0xC200: sunk, vanishing), creatures and small ones (the room's sets made by 0xFF9A / 0xF47A), arrows, things, the doorway.
 - Room table: 0x5B08 the room; records of 20 bytes at 0x6054 (16); the position of the player is in its record (0x6090).
-- Figure plotters: 0xF87B-0xF89E, 0xF97F-0xF9A1, 0xF9E0-0xFA01, 0xFAA3-0xFABF, 0xE971-0xE993
+- Figure plotters: none: 0xF87B, 0xF97F, 0xF9E0, 0xFAA3 and 0xE971 draw them into the buffer 0xC400, which 0xF458 copies to the screen
 - Drawn over figures: 0xF33B-0xF3AE: the GAME OVER line printed into the play area over the last figures; the sprites stay above it until the next copy.
 - Design: each draw is noted (CALL operands at 0xF773, 0xF8B3, 0xF8E3, 0xFAF5, 0xFA7E; 0xE92E), the plots are returned from (0xF87D, 0xF981, 0xF9E2, 0xFAAE, 0xE971, 0xE980: all other code of a draw runs; the first three behind the store of their own opcode, whose last value, 0xB6, is left as in the original: operands 0xF87C, 0xF980, 0xF9E1), the copy at 0xF458 is the game's own in the hook page with the sprites: patterns into the half of the pattern memory not on show, attributes written once behind line 44 while the raster is outside 41-191. Sprites off at 0xEE22 (on again at 0xEE41), 0x89CC and 0xEECC.
 - Design asks: outlines, items
