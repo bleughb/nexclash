@@ -193,6 +193,36 @@ def slowest(orig, conv):
     return min(got) if got else None
 
 
+def first_read(sim, st, phase, cap):
+    """The frame of a run's first keyboard read with no key held, None in `cap` frames."""
+    frame, seen = [0], []
+
+    def on_frame(f, _counts):
+        frame[0] = f
+        return bool(seen)
+    run(sim, cap, keys=[], st=st, phase=phase, on_key=lambda: seen or seen.append(frame[0]), on_frame=on_frame)
+    return seen[0] if seen else None
+
+
+def start_delay(orig, build, phase, start):
+    """Frames by which the start keys must come later in BOTH runs, because the build's long start-up swallows the first one:
+    it reads no key until the press is over, the original did. orig, build: functions -> (sim, st); start: schedule text.
+    -> (frames, the schedule text moved by them)."""
+    from .simrun import parse_keys
+    parsed = sorted(parse_keys(start), key=lambda p: p[0])
+    if not parsed:
+        return 0, start
+    end = parsed[0][1] if parsed[0][1] is not None else parsed[0][0]
+    late = first_read(*build(), phase, LEAD_CAP)
+    if late is None or late <= end:
+        return 0, start
+    early = first_read(*orig(), phase, late)
+    if early is None or early > end or early >= late:
+        return 0, start
+    d = late - early
+    return d, '; '.join('%d-%d:%s' % (a + d, (b if b is not None else a) + d, '+'.join(sorted(k))) for a, b, k in parsed)
+
+
 def key_ports(keys):
     """['SPACE', 'K:FIRE', ...] -> ({half-row port high byte: bits low}, Kempston byte). SHIFT = CAPS."""
     from .simrun import ROWS, KEMPSTON
@@ -216,8 +246,8 @@ class Ports:
     through 0x253B), the floating bus (nexclash/floatbus.py; mem: the machine's memory, None: no bus) and DMA use, over an inner
     tracer (the Next model's ports; None for the original). The bus follows this clock's 48K frame, for a 128K game too."""
 
-    def __init__(self, inner, keys, clock, st=None, mem=None):
-        self.inner, self.st, self.clock, self.mem = inner, st, clock, mem
+    def __init__(self, inner, keys, clock, st=None, mem=None, on_key=None):
+        self.inner, self.st, self.clock, self.mem, self.on_key = inner, st, clock, mem, on_key
         self.dma = 0
         self.hold(keys)
 
@@ -226,6 +256,8 @@ class Ports:
 
     def read_port(self, regs, port):
         if port & 0xFF == 0xFE:
+            if self.on_key is not None:
+                self.on_key()
             v, hi = 0xFF, port >> 8
             for row, bits in self.rows.items():
                 if not hi & (row ^ 0xFF):          # the row's one address bit is low: selected
@@ -443,7 +475,7 @@ def game_page(st):
     return own
 
 
-def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0, on_frame=None, read_waits=False, on_pc=None, on_int=None, times=None):
+def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0, on_frame=None, read_waits=False, on_pc=None, on_int=None, times=None, on_key=None):
     """Free-run sim for warm + `frames` interrupts; passes and time are counted after the first `warm` frames. keys: a
     schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted while their slot maps
     the game's own page (game_page: never a hook page's code at the same address). st: the Next model's state
@@ -461,7 +493,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     cyc = [phase % FRAME_T * 8]
     sched = keys if keys and isinstance(keys[0], tuple) else [(0, None, list(keys))]
     held = lambda f: sorted({k for a, b, ks in sched if a <= f and (b is None or f <= b) for k in ks})
-    ports = Ports(sim.tracer, held(0), lambda: cyc[0] // 8 % FRAME_T, st, mem)
+    ports = Ports(sim.tracer, held(0), lambda: cyc[0] // 8 % FRAME_T, st, mem, on_key)
     sim.set_tracer(ports)
     watch = set(watch)
     counts, hooks = collections.Counter(), {}
@@ -699,9 +731,11 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     cands = [at] if at is not None else [a for a, _ in found]
     start = start_keys(start)
     from .simrun import parse_keys
+    delay, start = start_delay(lambda: (original_sim(z80, contended=True)[0], None),
+                               lambda: converted_sim(nex, snap.pc, contended=True), phase, start)
     after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
     res = {'frames': frames, 'runs': [], 'sites': ['%s 0x%04X' % (n, a) for a, n in found], 'syms': syms or {},
-           'start': start}
+           'start': start, 'delay': delay}
     clocks = []                                                # per key set: the pass clocks of the original and the build
     for keys in keysets:
         keys = default_held(keys) if keys is None else held_keys(keys) or []
@@ -739,6 +773,9 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     if share > BURST:
         loops = len(to[p]) * (1 - share)
         res['burst'] = share, steadier(original_sim(z80, contended=waits)[0], frames, sched, phase, lead, loops, set(cands))
+    # no HALT in the original's pass and hooks at 28 MHz: time saved is given back by waits, and this model reads that too kindly
+    o, c = res['runs'][0]['orig'], res['runs'][0]['conv']
+    res['free28'] = o['idle'] * 50 < o['busy'] + o['idle'] and any(by[3] for _, _, by in c['hooks'].values())
     return res
 
 
@@ -999,6 +1036,13 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         if not nex or at is None:                        # 128K: only the build can run, and it needs the pass address
             raise
         osim, snap = None, snapshot_of(z80)
+    if nex and osim is not None and not str(orig).endswith('.nex'):
+        delay, text = start_delay(lambda: (original_sim(z80, allow128=True)[0], None),
+                                  lambda: converted_sim(nex, snap.pc), snap.tstates, text)
+        if delay:
+            after += delay
+            lines.append('  the start keys come %d frames later in both runs: the build\'s start-up reads no key before then and '
+                         'swallowed the first one' % delay)
     sched = schedule(text, held, after)
     last = after + frames - max(1, frames // 4)
     died = {}                                               # simulator object -> the first lives / game over page seen
@@ -1113,8 +1157,14 @@ def lines(res):
                    p, res['pass_name'], fr, ' from the original\'s first hooked pass (frame %s)' % '/'.join(map(str, lead))
                    if lead else '', ', start keys %s' % res['start'] if res.get('start') else '',
                    'with' if all(r.get('waits') for r in res['runs']) else 'WITHOUT the'))
+    if res.get('delay'):
+        out.append('  the start keys come %d frames later in both runs: the build\'s start-up reads no key before then and swallowed '
+                   'the first one' % res['delay'])
     if res.get('burst'):
         out.append('  ' + burst_words(p, *res['burst']))
+    if res.get('free28'):
+        out.append('  the pass has no HALT and hooks run at 28 MHz: time they give back is read too kindly here (seen: 1.00 in this '
+                   'model, 0.91 on the emulator): the emulator meter\'s figure judges this build')
     worst = best = None
     for r in res['runs']:
         for who, side in (('the original', r['orig']), ('the build', r['conv'])):
@@ -1570,7 +1620,7 @@ def selfcheck():
 
 def _meter_check():
     """Made-up 48K programs: opposite keys take turns; a bursty pass address is named with a steadier one, a steady one is not;
-    a lives page is read; the slowest stretch is found."""
+    a build whose start-up reads no key gets the start keys later; a lives page is read; the slowest stretch is found."""
     from skoolkit.simulator import Simulator
     bad = []
     got = schedule('5-9:0', ['O', 'P', 'SPACE'], 20)
@@ -1595,10 +1645,21 @@ def _meter_check():
     s = slowest(orig, conv)
     if not s or s[:3] != (0.5, 101, 111) or slowest(orig, orig)[0] != 1.0:
         bad.append('pacerun: the slowest stretch: %r' % (s,))
+    # a start-up: n HALTs with no key read, then the wait for SPACE
+    def startup(n):
+        m = [0] * 65536
+        m[0x38], m[0x39] = 0xFB, 0xC9
+        m[0x8000:0x8008] = [0x06, n or 1, 0xFB, 0x76, 0x10, 0xFC, 0x01, 0xFE]
+        m[0x8008:0x800F] = [0x7F, 0xED, 0x78, 0x1F, 0x38, 0xF7, 0xC9]
+        return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0}), None
+    d, moved = start_delay(lambda: startup(0), lambda: startup(120), 0, '5-9:SPACE; 40-44:ENTER')
+    same = start_delay(lambda: startup(0), lambda: startup(3), 0, '5-9:SPACE')
+    if not 110 <= d <= 130 or not moved.startswith('%d-%d:SPACE' % (5 + d, 9 + d)) or same != (0, '5-9:SPACE'):
+        bad.append('pacerun: a long start-up swallowed the first key: %r %r %r' % (d, moved, same))
     side = {'counts': {0x9000: 100}, 'busy': 800, 'idle': 0, 'hooks': {}, 'dma': 0}
-    said = '\n'.join(lines({'frames': 100, 'pass': 0x9000, 'pass_name': 'loop', 'syms': {}, 'burst': (0.6, 0x8000),
+    said = '\n'.join(lines({'frames': 100, 'pass': 0x9000, 'pass_name': 'loop', 'syms': {}, 'delay': 115, 'free28': True, 'burst': (0.6, 0x8000),
                             'runs': [{'keys': [], 'orig': side, 'conv': side, 'slowest': (0.5, 101, 111, 0)}]})[0])
-    if not all(w in said for w in ('comes in bursts', '0x8000', 'slowest stretch: passes 101-111')):
+    if not all(w in said for w in ('115 frames later', 'comes in bursts', '0x8000', 'too kindly', 'slowest stretch: passes 101-111')):
         bad.append('pacerun: the report does not say what the run found: %s' % said)
     if 'life was lost' not in life_note((300, 'LIVES 2')) or not LIVES.search('VIDAS: 2') or LIVES.search('ALIVE'):
         bad.append('pacerun: the lives page words')

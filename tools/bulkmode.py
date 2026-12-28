@@ -4071,11 +4071,23 @@ def worst_pace(rundir, *sim, notes=''):
 SIM_FAR = 1.20               # the simulator against the emulator on one build: 0.759 and 0.641 (The Way of the Exploding Fist)
 
 
-def emu_needed(pace, source):
+def sim_kind(rundir):
+    """Did the simulator's report say it reads this build too kindly (no HALT in the pass, hooks at 28 MHz)?"""
+    try:
+        return bool(json.load(open(os.path.join(rundir, 'pace', 'pace.json'), encoding='utf-8')).get('free28'))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def emu_needed(pace, source, kind=False):
     """Why the simulator's figure alone does not carry a build, or None: its fixed model of a 28 MHz hook has been 18 % off, so a figure
-    under PACE_MIN x SIM_FAR may stand for a build below the minimum. Needs the emulator meter."""
-    if source != 'simulator' or pace is None or not PACE_MIN <= pace < PACE_MIN * SIM_FAR:
+    under PACE_MIN x SIM_FAR may stand for a build below the minimum. Needs the emulator meter. kind (sim_kind()): a pass
+    without HALT whose hooks give time back at 28 MHz: any passing figure of the simulator's alone needs the meter."""
+    if source != 'simulator' or pace is None or pace < PACE_MIN or pace >= PACE_MIN * SIM_FAR and not kind:
         return None
+    if kind:
+        return ('pace %.4f is the simulator\'s alone, and it reads this build too kindly (no HALT in its pass, hooks at 28 MHz give the '
+                'time back): the emulator meter has to measure it%s' % (pace, ': ' + emu_missing() if emu_missing() else ''))
     return 'pace %.4f is the simulator\'s alone, too near the %.2f minimum for its model (%d %% off on one build): the emulator meter has to measure it%s' % (
         pace, PACE_MIN, round(100 * (SIM_FAR - 1)), ': ' + emu_missing() if emu_missing() else '')
 
@@ -6158,8 +6170,9 @@ def selfcheck():
          and pr['play_from'] == 94, 'emulator profile wrong: %r' % pr)
     pr = emu_profile('5-9:2', ['K:LEFT', 'K:RIGHT'], '0x8950', '8496, 0x8497')
     want(pr['state'] == pr['align'] == ['0x8496', '0x8497'] and pr['first'] == ['K:LEFT'], 'emulator pace, state bytes: %r' % pr)
-    near = [bool(emu_needed(*x_)) for x_ in ((0.97, 'simulator'), (1.10, 'simulator'), (1.17, 'simulator'), (0.90, 'simulator'), (0.97, 'simulator; emulator 0.9800'), (None, 'emulator'))]
-    want(near == [True, True, False, False, False, False], 'a simulator figure near the minimum: %r' % near)
+    near = [bool(emu_needed(*x_)) for x_ in ((0.97, 'simulator'), (1.10, 'simulator'), (1.17, 'simulator'), (0.90, 'simulator'), (0.97, 'simulator; emulator 0.9800'), (None, 'emulator'),
+                                             (1.17, 'simulator', True), (0.90, 'simulator', True), (1.0, 'simulator; emulator 0.9900', True))]
+    want(near == [True, True, False, False, False, False, True, False, False], 'a simulator figure near the minimum: %r' % near)
     want(emu_profile('5-9:2', ['O', 'P', 'SPACE'])['first'] == ['o', 'space'],
          'opposite directions held together before the first pass: %r' % emu_profile('5-9:2', ['O', 'P', 'SPACE'])['first'])
     pr = emu_profile('5-9:SYM+M; 20-21:CAPS', ['SYM'])          # A224: SYM / CAPS alone are JNext matrix keys, not `sym`

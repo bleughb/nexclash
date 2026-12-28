@@ -3268,8 +3268,9 @@ def _b2_pace(ctx, report=None):
                                    int(at, 0) if at else None, pacerun.FRAMES, keys,
                                    os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), start)
         used = res.get('pass') if isinstance(res, dict) else None
+        kind = bool(res.get('free28')) if isinstance(res, dict) else False
     except Exception as e:      # noqa: BLE001 - a report, never a stop
-        lines, worst, used = ['Pace: not measured: %s' % str(e)[:200]], None, None
+        lines, worst, used, kind = ['Pace: not measured: %s' % str(e)[:200]], None, None, False
     if any(l.startswith('Pace: not measured') for l in lines):
         lines = [l.replace('; give one with --at ADDR', '') for l in lines]          # the runner reads the notes line instead
         lines.append('  To measure: `- Pace pass: 0xADDR` in games/%s.md names code the game runs once a pass (its main loop or screen '
@@ -3278,7 +3279,7 @@ def _b2_pace(ctx, report=None):
     with open(out, 'w', encoding='utf-8') as f:
         f.write('\n'.join([head] + lines) + '\n')
     with open(os.path.join(os.path.dirname(out), 'pace.json'), 'w', encoding='utf-8') as f:
-        json.dump({'head': head, 'worst': worst, 'pass': used}, f)  # the bulk look: the ratio, and the pass its moments align on
+        json.dump({'head': head, 'worst': worst, 'pass': used, 'free28': kind}, f)  # the bulk look: the ratio, and the pass its moments align on
     ctx['pace_worst'] = worst
     print('\n'.join(lines))
     _speed_flag(ctx, worst, 'simulator')
@@ -3818,7 +3819,7 @@ def _b2_pace_fix(ctx):
         run['pace_fix'] = state
         save(ctx['rundir'], run)
     if verdict == 'ok':
-        need = bulkmode.emu_needed(pace, source)
+        need = bulkmode.emu_needed(pace, source, bulkmode.sim_kind(ctx['rundir']))
         if need and _bulk(ctx) is not None:
             return NotCounted(need)
         if need:
@@ -6660,7 +6661,7 @@ def cmd_precheck(a, stages):
         elif third and (pace is None or pace >= bulkmode.PACE_MIN):
             late.append('pace, thirds')
             put('pace, thirds', 'STOP', '%s (check stops on it, not counted)' % third)
-        need = bulkmode.emu_needed(pace, src) if bulk else None
+        need = bulkmode.emu_needed(pace, src, bulkmode.sim_kind(ctx['rundir'])) if bulk else None
         if need:
             late.append('pace, emulator needed')
             put('pace, emulator needed', 'STOP', '%s (check stops on it, not counted)' % need)
