@@ -20,8 +20,6 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Open call 47940 -> 56398 (0xBB44 -> 0xDC4E): the window clear, hooked at its entry. Disposition: entry: `0xBB44 CALL 0xDC4E`
 - Open call 53014 -> 58382 (0xCF16 -> 0xE40E): a delay, no drawing. Disposition: entry: `0xCF16 CALL 0xE40E`
 - Open call 60324 -> 56398 (0xEBA4 -> 0xDC4E): the window clear, hooked at its entry. Disposition: entry: `0xEBA4 CALL 0xDC4E`
-- Design asks: outlines, colour differs
-- Clean scenery: possible: the figures never enter the buffer (0xE16B copies it as built)
 
 ## Observations (basis; scope: this recording)
 - observed: big figures 24 x 32: 0xBB4F plain, 0xBD6C mirrored (L picture 0-63, C column 0-27, B line under 144); 64 pictures, a table of colour block and picture at 0x6078. Small street turtle 8 x 16: 0x95E1 (pose 3-10), at dot 144,80, its two cells turned green.
@@ -33,6 +31,8 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - unknown: levels 20 and above 23, the ending, game over (no recording); pictures 12, 18, 36, 57 are never drawn.
 
 ## Patch plan (STANDARD 4-5)
+- Design asks: outlines, colour differs
+- Clean scenery: possible: the figures never enter the buffer (0xE16B copies it as built)
 - Routine 0xBB4F: figure plotter. Evidence: 0xBBA2 LD (HL),A
 - Routine 0xBD6C: figure plotter. Evidence: 0xBDC2 LD (HL),A
 - Routine 0x95E1: figure plotter. Evidence: 0x95F6 LD (HL),A
