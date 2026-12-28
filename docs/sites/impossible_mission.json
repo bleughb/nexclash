@@ -252,7 +252,7 @@
    "note": "the pointer old place"
   },
   {
-   "name": "local.var.hand_buf_old",
+   "name": "local.var.hand_oldbuf",
    "kind": "value",
    "value": "0x7C1D",
    "note": "the pointer buffer of the picture on the screen"

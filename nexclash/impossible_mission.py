@@ -938,7 +938,7 @@ class Scene:
         self.poke2(S('var.hand_buf'), buf)
         place, old = self.last.get('hand', (0x2000, buf))
         self.poke2(S('var.hand_old'), place)
-        self.poke2(S('var.hand_buf_old'), old)
+        self.poke2(S('var.hand_oldbuf'), old)
         self.poke2(S('var.hand_new'), addr)
         self.step('hand.draw', t=t)
         self.last['hand'] = (addr, buf)
