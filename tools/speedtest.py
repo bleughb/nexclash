@@ -464,25 +464,28 @@ def first_profile(tries, orig, nex, work, frames, constant=''):
 STEP_JUMPS = 8              # --steps: the passes where most frames are lost that are listed
 
 
-def steps_script(keys, last, addrs):
-    """The step meter's JNext script. keys: "FRAME:KEY/HELD ..." (frames held); ValueError on another form."""
+def steps_script(keys, last, addrs, start=0):
+    """The step meter's JNext script. keys: "FRAME:KEY/HELD ..." (frames held); ValueError on another form. start: the emulator's
+    frame at which the file starts (frames given and reported count from there, as in the `Pace start` line)."""
     at = {}
     for e in keys.split():
         m = re.fullmatch(r'(\d+):([^/"]+)/(\d+)', e)
         if not m:
             raise ValueError('a key is FRAME:KEY/HELD, not %r' % e)
-        at.setdefault(int(m[1]), []).append('press "%s"' % m[2].lower())
-        at.setdefault(int(m[1]) + int(m[3]), []).append('release "%s"' % m[2].lower())
-    at.setdefault(last, []).append('exit 0')
+        at.setdefault(int(m[1]), []).append(J.down([m[2].upper()]))
+        at.setdefault(int(m[1]) + int(m[3]), []).append(J.up([m[2].upper()]))
+    at.setdefault(last, []).append('  exit 0\n')
+    at = {f + start: v for f, v in at.items()}
     s = ''.join('on execute %d do\n  log "S%04X ${FRAME} ${CYCLE}"\nend\n' % (a, a) for a in addrs)
-    return s + ''.join('on frame %d do\n%send\n' % (f, ''.join('  %s\n' % x for x in at[f])) for f in sorted(at))
+    return s + ''.join('on frame %d do\n%send\n' % (f, ''.join(at[f])) for f in sorted(at))
 
 
-def steps_passes(log):
-    """A step run's log -> {'ADDR': [[frame, cycle]]}."""
+def steps_passes(log, start=0):
+    """A step run's log -> {'ADDR': [[frame after start, cycle]]}."""
     got = {}
     for a, f, c in re.findall(r'S([0-9A-F]{4}) (\d+) (\d+)', log):
-        got.setdefault(a, []).append([int(f), int(c)])
+        if int(f) >= start:
+            got.setdefault(a, []).append([int(f) - start, int(c)])
     return got
 
 
@@ -511,16 +514,21 @@ def steps_lines(runs, names, addrs):
 def steps(keys, last, addrs, nexes, out):
     """--steps: run each file, keep OUT/steps.json, print the lines. Exit 0 measured, 2 not."""
     out = os.path.abspath(out)
-    script, card, jobs = steps_script(keys, last, addrs), J.card(), []
+    card, jobs = J.card(), []
     for i, x in enumerate(nexes):
         d = os.path.join(out, 't%d' % i)
         shutil.rmtree(d, ignore_errors=True)
-        jobs.append((os.path.abspath(x), script, d, last, card, None))
+        jobs.append((os.path.abspath(x), steps_script(keys, last, addrs, J.start_frame(x)), d, last, card, None))
     J.run_all(jobs, timeout=max(120, last // 10))
     runs = []
     for j in jobs:
         with open(os.path.join(j[2], 'run.log'), errors='replace') as f:
-            runs.append(steps_passes(f.read()))
+            log = f.read()
+        said = re.search(r'SCRIPT ERROR (.*)', log)
+        if said:                                    # a key the emulator does not know: nothing was measured
+            print('speedtest --steps: the emulator refused the script: ' + said[1][:200])
+            return 2
+        runs.append(steps_passes(log, J.start_frame(j[0])))
     with open(os.path.join(out, 'steps.json'), 'w', encoding='utf-8') as f:
         json.dump(dict(zip((os.path.basename(x) for x in nexes), runs)), f)
     lines, ok = steps_lines(runs, [os.path.basename(x) for x in nexes], addrs)
@@ -869,7 +877,11 @@ def selfcheck():
             bad.append('the figure of another build was written')
         except ValueError:
             pass
+    s = steps_script('10:SPACE/5', 100, [0x8000], 300)
+    want('on frame 310 do' in s and 'on frame 400 do' in s and steps_passes('S8000 305 1\nS8000 12 1', 300) == {'8000': [[5, 1]]},
+         'steps: frames are not counted from the file\'s start: %r' % s)
     s = steps_script('10:SPACE/5', 100, [0x8000])
+    want('joystick 1 16' in steps_script('10:K:FIRE/5', 100, [0x8000]), 'steps: a joystick key')
     want('press "space"' in s and 'on frame 15 do' in s and 'on execute 32768 do' in s and 'exit 0' in s, 'steps script: %r' % s)
     try:
         steps_script('10:SPACE', 100, [0x8000])
