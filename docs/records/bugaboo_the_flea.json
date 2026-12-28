@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "bugaboo_the_flea_sprites.nex",
-   "md5": "cda5bfa3829c455d0bbd9de1db9088d5"
+   "md5": "88c519c6ebdedcdb171912a432dfdecf"
   },
   "nooutline": {
    "file": "bugaboo_the_flea_nooutline.nex",
-   "md5": "fab12eb17414377248e90799961b57e7"
+   "md5": "830e64b9324ce5b37ac060cefcdd62f6"
   }
  },
  "repro": [],
@@ -99,22 +99,22 @@
   "next_experiment": "the emulator runs"
  },
  "built_from": {
-  "sources": "fdb3579b369b71e8",
+  "sources": "31127e7ced4024df",
   "outputs": {
-   "sprites": "cda5bfa3829c455d0bbd9de1db9088d5",
-   "nooutline": "fab12eb17414377248e90799961b57e7"
+   "sprites": "88c519c6ebdedcdb171912a432dfdecf",
+   "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
   }
  },
  "verified": {
   "deps": {
-   "asm/bugaboo_the_flea_hooks.asm": "16fd9c99bdf500be",
+   "asm/bugaboo_the_flea_hooks.asm": "21e5859f34612c19",
    "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/bugaboo_the_flea.json": "a4c0b2690b0377ed",
-   "docs/sites/bugaboo_the_flea.json": "793160ca09d65830",
+   "docs/profiles/bugaboo_the_flea.json": "89d7b92524d10592",
+   "docs/sites/bugaboo_the_flea.json": "b205bce3b4882f7b",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/bugaboo_the_flea.py": "7804e5346352233c",
+   "nexclash/bugaboo_the_flea.py": "19daedded8148614",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
    "nexclash/codescan.py": "bc08e40ae8817cec",
@@ -165,10 +165,10 @@
    "nexclash/z80tonex.py": "f098235c30e5b1b8",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "62b313fe4bd73b0e",
-   "proof": "9837013c17e8f31e",
+   "recipe": "f69b71e24ca3cf53",
+   "proof": "28ac0b2a6e3aab52",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "19c99a8aed6b3f5e"
+   "dispatch": "bcf15f8a760f16af"
   },
   "date": "2026-12-28",
   "accepted": "bugaboo_the_flea",
@@ -183,14 +183,14 @@
  },
  "checked": {
   "deps": {
-   "asm/bugaboo_the_flea_hooks.asm": "16fd9c99bdf500be",
+   "asm/bugaboo_the_flea_hooks.asm": "21e5859f34612c19",
    "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/bugaboo_the_flea.json": "a4c0b2690b0377ed",
-   "docs/sites/bugaboo_the_flea.json": "793160ca09d65830",
+   "docs/profiles/bugaboo_the_flea.json": "89d7b92524d10592",
+   "docs/sites/bugaboo_the_flea.json": "b205bce3b4882f7b",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/bugaboo_the_flea.py": "7804e5346352233c",
+   "nexclash/bugaboo_the_flea.py": "19daedded8148614",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
    "nexclash/codescan.py": "bc08e40ae8817cec",
@@ -241,10 +241,10 @@
    "nexclash/z80tonex.py": "f098235c30e5b1b8",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "62b313fe4bd73b0e",
-   "proof": "9837013c17e8f31e",
+   "recipe": "f69b71e24ca3cf53",
+   "proof": "28ac0b2a6e3aab52",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "19c99a8aed6b3f5e"
+   "dispatch": "bcf15f8a760f16af"
   },
   "date": "2026-12-28",
   "accepted": "bugaboo_the_flea",

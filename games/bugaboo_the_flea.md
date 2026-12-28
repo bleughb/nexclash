@@ -20,7 +20,7 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - Default 2: met: the cave and the text stay on the ULA screen.
 - Default 3: met: the game has no order between the two figures (whole cells over empty cave); the flea's sprites lie over the dragon's.
 - Default 4: met: each figure keeps the original's own yellow, black inside, and the outline.
-- Default 5: met: a figure shows as long as the original shows it (the dragon's erase before its own move excepted).
+- Default 5: met: a figure shows as long as the original shows it (an erase with the figure's next draw right behind it excepted: the sprite stays, so it no longer flickers).
 - Design asks: none
 - Routine 0xA02A: figure plotter. Evidence: 0xA03D LD (DE),A
 - Routine 0x9F7A: scroller. Evidence: 0x9FB6 LDIR
@@ -35,7 +35,8 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - Scroll time: the original's shift takes 145k T uncontended, 175k to 187k T with the ULA's waits (808 lines; JNext: 52 to 54 ms). The hook waits, starts the shift at raster line 176 (below the cave), moves the sprites (the shift ends 89 lines later at most), and returns on average 836 to 837 lines from the entry with a signed debt: the 28 lines over the shift make up for the callers' column and row, drawn without waits in the build. Carry set at 0x9F35 (no caller does it) runs the original.
 - New row and column: the caller draws them behind the return, about 290 raster lines for a row. Left and right: the column stays ahead of the beam. Down: the top row's cells after about the sixth show one frame late (that frame repeats the row below). Up: about the last seven cells of the new bottom row one frame late. Reasoned from measured times, not seen on a machine.
 - Flea and dragon time: the sprite work at 28 MHz is made up by running the first two (flea) or three (dragon) cells of the game's walk at 28 MHz; R is set to the original's.
-- Dragon erase: the erase at 0x6CE8, followed at once by the draw at 0x6D0E, leaves the sprite on (return address 0x6CEB); the draw hides it when the dragon has left the window. Every other erase hides.
+- Flea erase: three of its four erases (0x6ADF, 0x6E42, 0x6FEF) run straight into the next draw (1,793 to 16,519 T later, 2,282 of 2,282 in the recordings): the sprite stays, else the beam finds none for eight lines of a pass (seen in JNext, frame 4260). Only the erase of the caught flea (0x6D8B, return 0x6D8E) hides.
+- Dragon erase: the erase at 0x6CE8, followed at once by the draw at 0x6D0E, leaves the sprite on (return address 0x6CEB); the draw hides it when the dragon has left the window. Every other erase of the dragon hides.
 - Catch: the dragon takes the flea (0x6D5B): the flea's erase hides its sprite, pictures 0xA44A / 0xA50A go through the dragon's hook. Never recorded; unit cases and one simulator run with the flea put into the dragon's box (both pictures drawn, the original's 0x65BE set).
 - Pictures: 14 (flea 8, dragon 6) in 78 patterns, all uploaded at start; most sprites 14 in play (16 possible), 6 on a line. The margin of a dot is in every picture. Body 1, inside 2, outline 3; entries 4-15 free for painting (12) in each figure's sixteen.
 - Player colour: game ink 6, bright 0: every cell under a figure holds ink 6 on paper 0, not bright, in both recordings.
@@ -50,7 +51,7 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - Chosen: none: own design (whole-cell figures, own walk). Rejected: ready-made-picture cards of buffer games (no buffer here).
 - New feature: The cave moves in one step, not top to bottom
 - New feature: The flea and the dragon are solid sprites
-- New feature: The dragon no longer flickers as it moves
+- New feature: The flea and the dragon no longer flicker as they move
 - No option for the original scroll look: left out.
 - Joystick: none
 - Pace start: 2950-2990:G

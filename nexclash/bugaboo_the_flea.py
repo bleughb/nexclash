@@ -54,6 +54,7 @@ SIZE = {'flea': (2, 16), 'dragon': (6, 32)}     # cells wide, lines
 V = {n: S('local.var.' + n) for n in ('flea.x', 'flea.y', 'dragon.x', 'dragon.y', 'scroll.x', 'scroll.y', 'cur.col', 'cur.row', 'map.at',
                                       'tiles.lo', 'tiles.hi', 'in.play')}
 DRAGON_AFTER = S('local.dragon.after')
+FLEA_CAUGHT = S('local.flea.caught')
 
 BODY, INSIDE, OUTLINE = 1, 2, 3
 YELLOW = 0xB4                   # not-address: the computer's yellow, not bright: the figures' cells hold ink 6, bright 0
@@ -518,7 +519,7 @@ class Checker:
             at, step, count = PICS[kind]
             if BLANK <= hl < BLANK + 256:           # not-address: the blank cells
                 sp = R[12]
-                if kind == 'dragon' and mem[sp] | mem[sp + 1] << 8 == DRAGON_AFTER:
+                if (mem[sp] | mem[sp + 1] << 8 == DRAGON_AFTER) if kind == 'dragon' else (mem[sp] | mem[sp + 1] << 8 != FLEA_CAUGHT):
                     return                      # the draw behind it comes at once
                 self.on.pop(kind, None)
                 return
@@ -874,7 +875,10 @@ def unit_tests(patch, states=(), enough=None):
             for i, (col, row) in enumerate(FLEA_AT):
                 s = Scene(chk, ground, (n + i) % 4)
                 s.flea(n, col, row)
-                s.call(FLEA, BLANK)
+                if i % 2:
+                    s.call(FLEA, BLANK)                 # the erase before its move: the picture stays
+                    check(s)
+                s.call(FLEA, BLANK, ret=FLEA_CAUGHT)
                 check(s)
             if full():
                 break

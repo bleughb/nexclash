@@ -206,6 +206,13 @@
    "note": "zero in the release and the Spanish one, never read or written in the recordings"
   },
   {
+   "name": "local.flea.caught",
+   "kind": "code",
+   "addr": "0x6D8E",
+   "bytes": "d13e03ba214aa4fa",
+   "note": "the return of the erase of the flea the dragon has caught: the only one without a draw behind it"
+  },
+  {
    "name": "local.dragon.after",
    "kind": "code",
    "addr": "0x6CEB",

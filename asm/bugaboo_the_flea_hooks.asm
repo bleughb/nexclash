@@ -162,7 +162,17 @@ h_flea: HOOK
         ld (v_fon),a
 neg_flea: call show_flea
         jr f_x
-f_off:   xor a
+f_off:   ; the blank cells: the erase. The game draws the flea again at once behind three of its four erases: the picture stays, or the
+        ; beam finds none for eight lines of every pass. Only the erase of the caught flea has no draw behind it
+        ld hl,(v_sp)                            ; the game's SP: the return address of the entry's caller
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,SITE_LOCAL_FLEA_CAUGHT
+        and a
+        sbc hl,de
+        jr nz,f_x
+        xor a
         ld (v_fon),a
 neg_foff: call show_flea
 f_x:     UNHOOK D_FLEA
