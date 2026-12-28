@@ -86,6 +86,8 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - Design asks: effects, see-through
 - Approved: not yet (stage 0)
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 645, (24, 76): look there); 4 moments, pace 1.01 (simulator; emulator 1.0158); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.01 (simulator; emulator 1.0158); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [none: nothing failed at this stage] failed: none
