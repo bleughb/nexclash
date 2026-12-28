@@ -54,6 +54,7 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 - See-through effect: no: 0x7834 replaces the whole cell (0x785E LD (DE),A, eight rows), nothing shows through a figure in the original
 - Hide: the three screen clears (0x8C65, 0x61AE, 0x5CAE) and a plot of a non-figure code over the cell.
 - Hidden records: none: no figure code has ink and paper alike.
+- Design asks: effects, outlines, items
 - Clean scenery: not: one plotter writes each cell with its own colour byte, so the scenery has no colour clash to take away; the cell under a figure is empty
 - Sprites: 127 cells can hold one (most seen 21 in the recording); if none is left the game's own routine draws the figure on the screen.
 - Effects: none beyond the figures above.
