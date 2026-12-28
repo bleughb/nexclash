@@ -49,7 +49,7 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 - Figure outline: shape: 1 dot up, down, left, right, black, always in the patterns; NXC option `No figure outlines` (patterns only). It shows against the green walls, not on black paper. The player's two cells are outlined as one figure.
 - Figure colours: arrow 07 white, spark 47 bright white, fireball 42 red, player 07, thing 43 bright magenta, heap 06 yellow, flames 42, sword 07: the game's table bytes, one a kind, none read from the screen. Inside (gaps a drawing closes) black, open gaps see-through. Entries 4-15 of each sixteen are free for painting (12).
 - Figure plotters: 0x7834-0x7888: the one plotter puts every cell, scenery and figure alike; a window over a figure is a plot of its cell, which takes the sprite away
-- Drawn over figures: none: a cell holds one thing; a sprite's 1-dot outline covers one dot line of a neighbouring cell.
+- Over the figures: nothing: a cell holds one thing; a sprite's 1-dot outline covers one dot line of a neighbouring cell.
 - Player figure: frame 1500, 80,96-87,111: two stacked cells at the position bytes 0x710E (x 10, y 12); codes 0xA8 + 2 x direction (0x710D) and the next, moved by the keys
 - See-through effect: no: 0x7834 replaces the whole cell (0x785E LD (DE),A, eight rows), nothing shows through a figure in the original
 - Hide: the three screen clears (0x8C65, 0x61AE, 0x5CAE) and a plot of a non-figure code over the cell.
