@@ -16,7 +16,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - Decision: suitable
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0xBA12: figure plotter. Evidence: 0xBA22 LDIR
+- Routine 0xB572: figure plotter. Evidence: 0xBA22 LDIR
 - Routine 0xB7FF: screen copier. Evidence: 0xB839 LDIR
 - Routine 0xB845: screen copier. Evidence: 0xB85E LDIR
 - Routine 0xB627: attribute writer. Evidence: 0xB67A LD (HL),3
@@ -50,6 +50,7 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - Player figure: frame 1703, 72,16-87,55: the knight's own record (0xC401, 0xC400 = 72, 16), picture 0xAF5C of 40 lines
 - Figure colours: knight dark white; frog normal green (knight table 40-45); creature the ink of 0xC4B8 at each draw, not bright; torch, splash, candle, candle holder and biting plant the original's own ink dot by dot, their paper showing through
 - Figure outline: shape: 1 dot up, down, left, right, black; NXC option `No figure outlines`; none on the set pieces whose paper carries colour
+- Figure without outline: dark magenta biting plant: a set piece drawn with ink and paper in its own cells (magenta leaves, green stalk) on the cave's black floor, always at one place; a black ring would be black on black
 - Masks: the game's own compose blackens each line from one dot left of the figure to one dot right of it; the sprite holds the dots, enclosed places of up to 40 dots and the outline, the rest see-through (the game's black shows there)
 - See-through effect: no: 0xBB6F and 0xBBA4 (the survey's candidates) are the title's scrolling text, not figures
 - Hide: nothing: no colour byte has ink and paper alike; solid cells hide (see above)
@@ -60,6 +61,10 @@ starts play at about frame 50; an idle knight is killed and "VIDAS: n" waits for
 - New feature: Creatures no longer colour the scenery round them
 - New feature: Figures are solid sprites, each in one colour
 - Joystick: none
+- Look moment 1: the knight in mid-jump over the cave ledge: same place and pose as in the original, solid, dark white; the ledge and the red ground keep their colours.
+- Look moment 2: the knight lands on the ledge as in the original; the creature is the game's random one, so here another kind stands beside him, in one colour of its own.
+- Look moment 3: the next room: the knight falling at the left edge, the wasp, the biting plant with its green stalk and the bubble in the water stand where the original has them, in its colours.
+- Look moment 4: the page with the lives left: no sprite stays on it.
 - Pace start: 30-45:SPACE, 125-135:SPACE, 258-278:Q
 - Pace keys: Q
 - Pace pass: 0xD874
