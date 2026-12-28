@@ -18,7 +18,7 @@ import json
 import os
 import random
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck
 
 GAME = 'magnetron'
 T = sitetable.load(GAME)
@@ -563,6 +563,7 @@ class Truth:
         np = _np()
         self.c, self.cache, self.shell, self.unknown = collections.Counter(), {}, None, []
         self.sheet, self.on, self.flash = np.zeros((LINES, 256), np.uint8), False, None
+        self.who = None                                     # the figure (1..) on each dot of the last paint
 
     def begin(self):
         self.figs, self.unknown = [], []
@@ -613,18 +614,19 @@ class Truth:
         np = _np()
         h = len(clean)
         both, own = clean.copy(), np.zeros((h + 1, WIDE), np.uint8)
-        for _kind, pieces in self.figs:
+        who = self.who = np.zeros((h + 1, WIDE), np.int32)
+        for i, (_kind, pieces) in enumerate(self.figs):
             for x, y, kind, (_d, _s, line, _o) in pieces:                           # the lines first: they lie under every piece of it
                 for px, py in line:
                     if 0 <= x + px < WIDE and 0 <= y + py <= h:
-                        own[y + py, x + px] = ENTRY[kind, 'line']
+                        own[y + py, x + px], who[y + py, x + px] = ENTRY[kind, 'line'], i + 1
             for x, y, kind, (d, solid, _l, over) in pieces:
                 for (px, py), v in d.items():
                     if 0 <= x + px < WIDE and 0 <= y + py < h:
                         both[y + py, x + px] = v
                 for (px, py), v in solid.items():
                     if 0 <= x + px < WIDE and 0 <= y + py <= h:
-                        own[y + py, x + px] = v
+                        own[y + py, x + px], who[y + py, x + px] = v, i + 1
                 if kind in ('player', 'left_body'):
                     for px, py in over:
                         if 0 <= x + px < WIDE and 0 <= y + py <= h and own[y + py, x + px] not in (0, ENTRY[kind, 'line']):
@@ -657,7 +659,7 @@ class Pair:
     def __init__(self, patch, speed=0):
         self.patch, self.o, self.b, self.truth = patch, Machine(None, speed), Machine(patch, speed), Truth()
         self.o_all, self.b_all, self.lag, self.worst, self.n, self.last = 0.0, 0.0, 0.0, [9.0, 0.0], 0, (0, 0)
-        self.want = None
+        self.want, self.seen, self.frame = None, spritecheck.Passes(), 0
         code = S('plot.entry')
         self.scratch = range(code, code + 0x180)        # not-address: the plotter keeps its notes in its own code
 
@@ -708,6 +710,7 @@ class Pair:
             t.sheet[line:line + len(own), 8 * cell:8 * cell + WIDE] = own
             t.on = True
             self.want = own
+            self.figures_seen(b.view()[line:line + len(own), 8 * cell:8 * cell + WIDE], own)
             if b.data('v_miss')[0] != miss or t.unknown:
                 out.append('no picture: a figure shown without its picture (%s)' % ['%04X' % a for a in t.unknown[:4]])
         elif kind in ('page', 'room'):
@@ -733,6 +736,14 @@ class Pair:
             out.append('%s: memory (%d, %s)' % (kind, len(left), ['%04X' % a for a in left[:6]]))
         return out
 
+    def figures_seen(self, have, own):
+        """The window's figures with a dot on show (one without a known picture too), and those whose own dots Layer 2 holds."""
+        t = self.truth
+        who = t.who[:len(own)]
+        on = [i for i in range(len(t.figs)) if ((who == i + 1) & (own != 0)).any()]
+        full = [i for i in on if (have[(who == i + 1) & (own != 0)] == own[(who == i + 1) & (own != 0)]).all()]
+        self.seen.add(self.frame, on + ['%04X' % a for a in t.unknown], full)
+
     def allowed(self, kind, a, cell, line, lines):
         """What may differ behind an event: the hooked places, dead stack; behind a window the plotter's notes in its own code, the window's
         buffer and its place on the screen (compared as pictures)."""
@@ -757,7 +768,7 @@ def flat(mem):
     return [b for k in m[:4] for b in k] if m else mem
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, seen=None):
     """-> (Counter, examples, states of windows for the unit cases, the Pair)"""
     from .simrun import play_rzx
     c, ex, states = collections.Counter(), collections.defaultdict(list), []
@@ -802,11 +813,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if h.pair is None:
                 patch.make(mem.__getitem__)
                 h.pair = Pair(patch)
+                h.pair.seen = h.pair.seen if seen is None else seen
             c['%s events' % kind] += 1
             sp = h.R[RSP]
             if kind == 'window' and collect and len(states) < collect and c['window events'] % 61 == 9:        # not-address: a stride
                 states.append((list(h.R), bytes(mem)))
             h.pair.load(mem, h.R)
+            h.pair.frame = h.frame
             for w in h.pair.step(kind, goal, sp):
                 h.fail(w)
             if kind == 'window':
@@ -1086,11 +1099,12 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (figures on two Layer 2 pictures, in the game\'s own drawing order)' % GAME)
     ok, patch = build(z80, out, name, say)
+    seen = spritecheck.Passes()
     say('Colours   : %s; black inside and line; all in the flash\'s ink while the player is hit' % ', '.join('%s %s' % (k.replace('_', ' '), NAMES[COLOUR[k]]) for k in KINDS))
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         patch = Patch(cmap={})                              # the figures' own colours: what the original's pictures give
-        c, ex, states, pair = verify(patch, r, stop=quick, collect=8)
+        c, ex, states, pair = verify(patch, r, stop=quick, collect=8, seen=seen)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         if len(states) < 8:                                 # not-address: a short run: its unit cases need windows of the game
             states = verify(Patch(cmap={}), r, stop=STATE_FRAMES, collect=8)[2]
@@ -1126,5 +1140,8 @@ def auto(a, z80, name, out, say):
                 pair.o_all / pair.b_all, pair.n, 1 / pair.worst[1], 1 / pair.worst[0], c['lit dots the original does not show'], c['lit dots in views']))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
+    if a.rzx:
+        say('Sprites   : %s' % spritecheck.report(runchecks.RUN, seen))
+        ok = ok and runchecks.RUN[-1]['status'] != 'fail'
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
