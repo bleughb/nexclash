@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the plots are returned from, the copy to the screen brings ready-made sprites)
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: the_curse_of_sherwood.z80 sha256 310fcf87ef96, the_curse_of_sherwood.rzx sha256 6e5238fd0dea (40,802 frames).
+Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 - Snapshot code: 0xF80A, 0xF891, 0xF994, 0xFAB2 are opcodes the game switches itself in play: not a patch, keep.
@@ -98,3 +98,4 @@ Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inp
 - 2026-12-28 outline option and paint roles; 15 of 15 planted faults caught by unit cases; whole-recording verify still to run.
 - 2026-12-28 first whole run: hooks clean; the ROM read, the tail and the colour-cell count repaired; rom_paths passes over the whole recording.
 - 2026-12-28 JNext pace 0.9947 of the original (worst third 0.9971); quick 2,000-frame check passes; the whole-recording verify is still to run.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
