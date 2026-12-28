@@ -189,13 +189,14 @@ def choose_tid_strategy(snap, an, strategy=None):
 TAIL_SPAN = 128          # bytes looked for: the start-up tail is shorter (about 90), the rest is margin
 
 
-def untouched_span(rd, wr, rbw=None, length=TAIL_SPAN, lo=0x5B00, hi=0xC000):
+def untouched_span(rd, wr, rbw=None, length=TAIL_SPAN, lo=0x5B00, hi=0xC000, avoid=None):
     """The lowest address in lo..hi-length (the tail must end below 0xC000) of `length` bytes that the recording's access
     scan saw neither read nor written (128K: nor read before written), or None. The start-up tail overwrites them before the
-    game starts, so only bytes the game never touched are safe: the same proof a hand-picked `--tail ADDR` needs."""
+    game starts, so only bytes the game never touched are safe: the same proof a hand-picked `--tail ADDR` needs.
+    avoid: addresses passed over as well (tailplace.reached: code of paths the recording did not take)."""
     run = 0
     for a in range(lo, hi):
-        if rd[a] or wr[a] or (rbw is not None and rbw[a]):
+        if rd[a] or wr[a] or (rbw is not None and rbw[a]) or (avoid and a in avoid):
             run = 0
             continue
         run += 1
@@ -205,6 +206,18 @@ def untouched_span(rd, wr, rbw=None, length=TAIL_SPAN, lo=0x5B00, hi=0xC000):
 
 
 PLAIN_FACTS = ('pb_page_kept', 'untouched_tail')     # build decisions that plain() derives from the access scan
+
+
+def _span(an, rd, wr, rbw, lo=0x5B00):
+    """untouched_span, but first outside an['static'] (the survey sets it: tailplace.reached); a span only found inside it is
+    offered last and said to be unproven. -> (address or None, words to add)"""
+    avoid = an.get('static')
+    at = _plain_fact(an, 'untouched_tail', lambda: untouched_span(rd, wr, rbw, lo=lo, avoid=avoid)
+                     or untouched_span(rd, wr, rbw, lo=lo))
+    if at is None or not avoid or not any(a in avoid for a in range(at, at + TAIL_SPAN)):
+        return at, ''
+    from .tailplace import UNPROVEN
+    return at, ' - ' + UNPROVEN
 
 
 def _plain_fact(an, key, compute):
@@ -236,10 +249,10 @@ def _plain_keep(z80, out, s, an, rd, wr, rbw, live, keep):
         patch.keep_printer_buffer = True
         zt.convert(z80, out, None, True, quiet=True, patch=patch)
         return 'compact tail at 0x%04X (dead stack) + register block in RAM page at slot 1' % low + why
-    at = _plain_fact(an, 'untouched_tail', lambda: untouched_span(rd, wr, rbw, lo=0x5C00))
+    at, doubt = _span(an, rd, wr, rbw, lo=0x5C00)
     if at is not None:
         zt.convert(z80, out, at, True, quiet=True, keep_printer_buffer=True)
-        return 'tail at 0x%04X (%d bytes no instruction read or wrote in the frames analysed)' % (at, TAIL_SPAN) + why
+        return 'tail at 0x%04X (%d bytes no instruction read or wrote in the frames analysed)' % (at, TAIL_SPAN) + doubt + why
     zt.convert(z80, out, None, True, quiet=True, keep_printer_buffer=True)
     return 'WARNING: no proven-safe tail location; converter default used' + why
 
@@ -280,9 +293,9 @@ def plain(z80, out, an=None, log=print):
     if not an['rom_used'] and sp - low >= 54 and not live(low, sp):
         zt.convert(z80, out, None, True, quiet=True, patch=_PlainCompact(low, sp - low))
         return 'compact tail at 0x%04X (dead stack) + register block in RAM page at slot 1' % low
-    at = _plain_fact(an, 'untouched_tail', lambda: untouched_span(rd, wr, rbw))
+    at, doubt = _span(an, rd, wr, rbw)
     if at is not None:
         zt.convert(z80, out, at, True, quiet=True)
-        return 'tail at 0x%04X (%d bytes no instruction read or wrote in the frames analysed)' % (at, TAIL_SPAN)
+        return 'tail at 0x%04X (%d bytes no instruction read or wrote in the frames analysed)' % (at, TAIL_SPAN) + doubt
     zt.convert(z80, out, None, True, quiet=True)
     return 'WARNING: no proven-safe tail location; converter default used'

@@ -597,7 +597,7 @@ def launch(prog, script, d, frames, card_img, home=None, extra=()):
 
 
 def run_all(jobs, timeout=7200):
-    """jobs: [(prog, script, d, frames, card, home)] run one after the other -> [return codes]. Never at once: every
+    """jobs: [(prog, script, d, frames, card, home[, more arguments])] run one after the other -> [return codes]. Never at once: every
     run opens the SD card image, and JNext 1.4 refuses an image another jnext has open, even read-only, so a second
     run started beside the first never ran (the pace meter's build run)."""
     out = []

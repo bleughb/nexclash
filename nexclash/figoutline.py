@@ -15,7 +15,11 @@ sprite set, or an owner's word for that game), MENU_ON (off on every menu) gives
 Engines add the entry to NAME_outputs.json "toggles" and say it in the A1 notes as `- Figure outline: mask|shape:
 <evidence>` (or `none: <why>`). The bulk look (tools/bulkmode.missing_surround) still measures contrast: it fails a
 figure that does not stand out and has no surround.
+
+Covered parts (card patch.covered-outline): scenery, a figure in front or a window's edge takes body dots away; the outline
+and inside dots beside them must go with them. lone() says which, a verify counts them with Hidden and report().
 """
+from . import runchecks
 
 MENU = 'No figure outlines'      # the menu line (at most 25 characters): off on every menu, so the outline is the default
 WHAT = 'figures without the 1-pixel outline round them; the default build has it'
@@ -90,6 +94,87 @@ def setting(notes):
     return None, ''
 
 
+def lone(body, on_show, line):
+    """The outline and inside dots that must not show. body: every body dot of the figure's picture at its place; on_show: those
+    the build shows (the rest is covered: scenery, a figure in front, a window's edge); line: its outline and inside dots. A dot
+    beside (up, down, left, right) a covered body dot shows only when it also touches a body dot on show."""
+    body = set(body)
+    on_show = body & set(on_show)
+    covered = body - on_show
+    near = lambda p, dots: any((p[0] + dx, p[1] + dy) in dots for dx, dy in NEAR4)     # noqa: E731
+    return {p for p in line if near(p, covered) and not near(p, on_show)}
+
+
+HIDDEN = 'outline or inside beside a covered part'
+
+
+class Hidden:
+    """add() once a pass of the verify, for the dots the BUILD shows; report() once at the end."""
+
+    def __init__(self):
+        self.passes, self.covered, self.bad, self.dots, self.first = 0, 0, 0, 0, None
+
+    def add(self, frame, figures):
+        """figures: (body, body_on_show, line_on_show) each, screen places -> the dots left on show alone"""
+        left, cut = set(), False
+        for body, on_show, line in figures:
+            body, on_show = set(body), set(on_show)
+            cut = cut or bool(body - on_show)
+            left |= lone(body, on_show, line)
+        self.passes += 1
+        self.covered += cut
+        if left:
+            self.bad += 1
+            self.dots += len(left)
+            self.first = self.first or (frame, min(left))
+        return left
+
+
+def report(checks, seen, most=0, why=''):
+    """-> the line of the verify's output. A limit (a cure that costs too much speed) is declared as BOTH most (passes it may
+    happen in) and why; the count is printed whether it is within the limit or not."""
+    why = str(why or '').strip()
+    text = '%s: %d of %d passes (%d with a covered part)' % (HIDDEN, seen.bad, seen.passes, seen.covered)
+    if seen.bad:
+        text += ', %d dots, first at frame %s: %s' % ((seen.dots,) + seen.first)
+    if most or why:
+        text += '; declared limit %d passes: %s' % (most, why or 'NO REASON GIVEN')
+    if not seen.passes:
+        status, said = 'not measured', 'no pass was looked at'
+    else:
+        status = 'fail' if seen.bad and not (why and seen.bad <= most) else 'pass'
+        said = text if seen.bad or most else ''
+    runchecks.add(checks, HIDDEN, status, said, True, dict(passes=seen.passes, covered=seen.covered, bad=seen.bad, most=most))
+    return text
+
+
+def _t_hidden():
+    bad = []
+    body = {(x, y) for x in range(4, 10) for y in range(4, 12)}
+    line = outline(body)
+    wet = {p for p in body if p[1] < 9}                       # the legs stand behind something from line 9 on
+    scenery = {p for p in line if p[1] >= 9}                  # the line's own dots under it go with the scenery cut
+    cut = line - scenery
+    for what, on_show, shown_line, most, why, status in (
+            ('nothing covered', body, line, 0, '', 'pass'), ('outline left beside covered legs', wet, line, 0, '', 'fail'),
+            ('trimmed', wet, cut - lone(body, wet, cut), 0, '', 'pass'), ('within a declared limit', wet, line, 1, 'pace', 'pass'),
+            ('a limit with no reason', wet, line, 1, ' ', 'fail'), ('over the limit', wet, line, 0, 'pace', 'fail')):
+        seen, checks = Hidden(), []
+        seen.add(7, [(body, on_show, shown_line)])
+        text = report(checks, seen, most, why)
+        if checks[0]['status'] != status or HIDDEN not in text:
+            bad.append('hidden outline, %s: %s, %s' % (what, checks[0]['status'], text))
+    checks = []
+    report(checks, Hidden())
+    if checks[0]['status'] != 'not measured':
+        bad.append('hidden outline: no pass counted as proof')
+    hollow = {(x, y) for x in range(9) for y in range(9) if x in (0, 8) or y in (0, 8)}
+    inside = {(x, y) for x in range(1, 8) for y in range(1, 8)}
+    if lone(hollow, hollow, inside | outline(hollow)):
+        bad.append('hidden outline: an uncovered inside or outline dot taken off')
+    return bad
+
+
 def selfcheck():
     bad = []
     want = lambda ok, why: ok or bad.append(why)
@@ -120,7 +205,7 @@ def selfcheck():
                                                        'mask or shape: x')] == ['none', 'none', 'none', None, None], 'an old or unclear line read wrong')
     want(setting('- Figure outline: mask: the original clears a ring round each figure') == ('mask', 'the original clears a ring round each figure')
          and setting('x')[0] is None and setting('- Figure outline: maybe')[0] is None, 'setting read wrong')
-    return bad
+    return bad + _t_hidden()
 
 
 if __name__ == '__main__':

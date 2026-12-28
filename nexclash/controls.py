@@ -126,14 +126,52 @@ def _range(word):
     return list(row[row.index(a):row.index(b) + 1])
 
 
+def _body(line):
+    return re.sub(r'\([^)]*\)?', ' ', line)
+
+
+def _part(part, listed=True):
+    """One comma part of a Controls line -> (keys, function): a key word, chord or range first, then its use; else the key
+    ranges inside it ("letters A-Z"), use unknown."""
+    w = re.sub(r'\s*\+\s*', '+', part).split(None, 1)
+    if not w:
+        return [], 'unknown'
+    keys = _range(w[0]) or ([key_word(w[0])] if key_word(w[0]) else [])
+    fn = (w[1].strip().rstrip('.') if len(w) > 1 else 'unknown') or 'unknown'
+    if listed and re.search(r':\s|\.\s+\S', fn):                    # a sentence, not a key's use: "A new start has the keyboard: O left"
+        keys = []
+    if not keys:
+        keys, fn = [k for x in part.split() for k in (_range(x) or [])], 'unknown'
+    return keys, fn
+
+
+def key_list(body):
+    """A `Controls:` line's text is a key list: it starts with a key or a short range part. Prose ("not told. The training run
+    starts with 1, 1, ENTER") is not read at all: its stray words would become keys."""
+    first = re.split(r'[,;]', _body(body).strip())[0]
+    keys, fn = _part(first)
+    return bool(keys) and (fn != 'unknown' or len(first.split()) <= 2)
+
+
+def _last(text, start, listed=True):
+    """The last `Controls:` (`Controls start:`) line of the notes that is read (listed False: any line) -> (its text, the text of a later one that is
+    not a key list or '')."""
+    got, prose = '', ''
+    for line in (text or '').replace('\r\n', '\n').splitlines():
+        m = re.match(r'\s*(?:[-*]\s*)?Controls( start)?:\s*(.*)$', line)
+        if not m or bool(m.group(1)) != start:
+            continue
+        if start or not listed or key_list(m.group(2)):
+            got, prose = m.group(2), ''
+        else:
+            prose = m.group(2)
+    return got, prose
+
+
 def who_wrote(text, start=False):
     """Who the last `Controls:` (`Controls start:`) line of the notes rests on -> one of HOW. A person only with their dated words
     in the line; the notes are the assistant's own text otherwise, whatever it says of itself."""
-    last = ''
-    for line in (text or '').splitlines():
-        m = re.match(r'\s*(?:[-*]\s*)?Controls( start)?:\s*(.*)$', line)
-        if m and bool(m.group(1)) == start:
-            last = m.group(2)
+    last = _last(text, start)[0]
     if SAID.search(last):
         return PERSON
     if re.search(r'(?i)\b(?:simulator|emulator|replay|tested|measured|seen to)\b', last):
@@ -141,30 +179,18 @@ def who_wrote(text, start=False):
     return FROM_CODE if re.search(r'(?i)\b(?:code|routine|key table|reads?)\b|\b0x[0-9a-f]{4}\b', last) else ASSISTANT
 
 
-def person_lines(text):
-    """Notes text -> ({key: function}, [start keys]) from the last `Controls:` / `Controls start:` lines. Key names only:
-    each comma part counts when its first word is a key, a chord (CS+0) or a range (A-Z); words in brackets and parts that
-    start with prose ("letters", "typed words") give only their key ranges ("letters A-Z")."""
-    got, start = {}, []
-    for line in (text or '').replace('\r\n', '\n').splitlines():
-        m = re.match(r'\s*(?:[-*]\s*)?Controls( start)?:\s*(.*)$', line)
-        if not m:
-            continue
-        body = re.sub(r'\([^)]*\)?', ' ', m.group(2))
-        if m.group(1):
-            start = [k for k in (key_word(w) for w in re.split(r'\s+then\s+', body.strip()) if w.strip()) if k]
-        else:
-            got = {}
-            for part in re.split(r'[,;]', body):
-                w = re.sub(r'\s*\+\s*', '+', part).split(None, 1)
-                if not w:
-                    continue
-                keys = _range(w[0]) or ([key_word(w[0])] if key_word(w[0]) else [])
-                fn = (w[1].strip().rstrip('.') if len(w) > 1 else 'unknown') or 'unknown'
-                if not keys:                         # a part that starts with prose: only its key ranges count ("letters A-Z")
-                    keys, fn = [k for x in part.split() for k in (_range(x) or [])], 'unknown'
-                for k in keys:
-                    got[k] = fn
+def person_lines(text, listed=False):
+    """Notes text -> ({key: function}, [start keys]) from the last `Controls:` / `Controls start:` lines that are read. Key
+    names only: each comma part counts when its first word is a key, a chord (CS+0) or a range (A-Z); words in brackets and
+    parts that start with prose ("letters", "typed words") give only their key ranges ("letters A-Z"). listed: a line that
+    does not start with a key is prose and gives nothing (key_list): what the knowledge base records. Without it any line is
+    read, as packaging (nexclash/joyauto) always did, so no released build changes."""
+    got = {}
+    start = [k for k in (key_word(w) for w in re.split(r'\s+then\s+', _body(_last(text, True)[0]).strip()) if w.strip()) if k]
+    for part in re.split(r'[,;]', _body(_last(text, False, listed)[0])):
+        keys, fn = _part(part, listed)
+        for k in keys:
+            got[k] = fn
     return got, start
 
 
@@ -173,7 +199,7 @@ def from_discover(rep, notes=None):
     rep = rep or {}
     inputs = str(rep.get('inputs') or '')
     given = '(given)' in inputs
-    said, said_start = person_lines(notes)
+    said, said_start = person_lines(notes, True)
     wrote = who_wrote(notes)
     responded, tail = _keys_of(inputs)
     if 'none responded' in inputs or 'read by the code' in tail:
@@ -191,10 +217,13 @@ def from_discover(rep, notes=None):
     out = {'schema': SCHEMA,
            'input_types': [{'type': t, 'how': 'read from the code'} for t in types if t] or [{'type': 'unknown', 'how': 'unknown'}],
            'ports_read': list(rep.get('ports_read') or [])}
+    prose = _last(notes, False)[1]
+    if prose:
+        out['not_read'] = prose
     if said_start:
         out['start'] = {'sequence': said_start, 'how': who_wrote(notes, start=True)}
     else:
-        seq = [k for k in re.split(r'\s+then\s+', str(rep.get('start') or '')) if k and k != 'none detected']
+        seq = [k for k in re.split(r'\s+then\s+', str(rep.get('start') or '')) if k and k != 'none detected' and not k.startswith('wait ')]
         out['start'] = {'sequence': seq, 'how': 'seen to respond' if seq else 'unknown'}
     effects = {e.get('key'): e for e in rep.get('key_effects') or []}
     keys, order = {}, []
@@ -266,6 +295,8 @@ def lines(c):
         out.append('  read by the code only, effect unknown (a half-row was read: each may be one of five keys): %s' % ' '.join(read))
     if not c.get('keys'):
         out.append('  no key known')
+    if c.get('not_read'):
+        out.append('  NOT READ, no key list (write `- Controls: KEY use, KEY use`): - Controls: %s' % c['not_read'][:80])
     return out
 
 
@@ -312,6 +343,15 @@ def selfcheck():
         bad.append('controls: start / types %r %r' % (c['start'], c['input_types']))
     if problems(c) or not problems({'schema': 1, 'keys': [{'key': 'P'}]}) or '  P: right; seen to respond; ink moved right' not in '\n'.join(lines(c)):
         bad.append('controls: format %r %r' % (problems(c), lines(c)))
+    for prose in ('not told. The training run starts with 1, 1, ENTER (tested). Then holding Q, A in turn set the train moving',
+                  'menu 1 keyboard, 2 Kempston, 0 start', 'the game\'s own keys, Q jumps', 'A new start has the keyboard: O left, P right'):
+        said = from_discover(rep, '- Controls: %s\n' % prose)
+        if person_lines('- Controls: %s\n' % prose, True)[0] or said.get('not_read') != prose or 'NOT READ' not in lines(said)[-1]:
+            bad.append('controls: a prose line gave keys: %r' % prose)
+        if person_lines('- Controls: O left, Q jump\n- Controls: %s\n' % prose, True)[0] != {'O': 'left', 'Q': 'jump'}:
+            bad.append('controls: a later prose line hid the key list: %r' % prose)
+    if person_lines('- Controls: letters A-C, SPACE jumps; the menu\'s own keys stay.\n')[0] != {'A': 'unknown', 'B': 'unknown', 'C': 'unknown', 'SPACE': 'jumps'}:
+        bad.append('controls: ranges and a trailing remark %r' % (person_lines('- Controls: letters A-C, SPACE jumps; the menu\'s own keys stay.\n'),))
     many = from_discover({'inputs': 'P O I', 'inputs_read': 'keyboard: P O I U Y 1 2 3 4 5 Q W E R T'})
     ls = lines(many)            # field test: one line per key made 16 lines; now same facts share a line
     if (len(ls) != 4 or ls[2] != '  P O I: function unknown; seen to respond; not measured' or ': U Y 1 2 3 4 5 Q W E R T' not in ls[3]
