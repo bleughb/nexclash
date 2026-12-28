@@ -262,5 +262,63 @@
   "date": "2026-12-29",
   "accepted": "impossible_mission",
   "via": "registered"
+ },
+ "speed": {
+  "build": "2ba5118fe02f32eab65f6abc9293bd88",
+  "pace": 0.998,
+  "how": "the pace step of its B2 check (simulator; emulator 1.1074)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "2ba5118fe02f32eab65f6abc9293bd88",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "16 of 16 figures shown have it (ink 0, bright 1, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 1101 (build frame 1113) at (24, 25))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 1101 (build frame 1113) at (24, 25))"
+   },
+   "pace": 0.998,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "2ba5118fe02f32eab65f6abc9293bd88",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "214ff60f2c617464123950d6e0cc2d99"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
