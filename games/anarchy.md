@@ -22,6 +22,7 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 - Pictures: 26 of 16 x 16 dots, ink and mask bytes, 0xB210-0xDAD0; upright ones move up and down only, lying ones sideways by two dots.
 - Routine 0x8E4A: figure plotter. Evidence: 0x8EEF LD (DE),A
 - Routine 0x8DB2: cell copier. Evidence: 0x8DC7 LD (HL),C
+- Figure plotters: 0x8DB2-0x8DDF: the copy of the made cells (floor and figure together) to the screen; it draws a figure and, with a freed cell, takes it away. 0x8E4A only makes the cells in memory.
 - Hook memory: one RAM page always in slot 1 (code, records of its own, keys, stamps, palette); the pictures' page in slot 0 only while interrupts are off.
 - Hook 0x8F38: the pass begins: nobody waits any more.
 - Hook 0x8E4A: a figure's place, picture and cuts; its four patterns go into the half of its slots that is not on show, or none are sent when a half holds them already (picture, cuts, dots inside a cell as key). T and R of the cells the original would have drawn are worked out cell by cell and given back: a cell costs 859 T when it must be made first, 484 T when it is made, 105 T behind a block; `stamps` knows which cells the original would have made in this pass or the last.
