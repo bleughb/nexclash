@@ -16,7 +16,7 @@ import glob
 import os
 import re
 
-from . import looksbs, runchecks
+from . import pngpic, runchecks
 
 GREY, WHITE, RED, GREEN = (96, 96, 96), (255, 255, 255), (255, 64, 64), (64, 255, 64)
 
@@ -83,7 +83,7 @@ class Sheet:
         def put(x, y, c):
             out[(y * wide + x) * 3:(y * wide + x) * 3 + 3] = bytes(c)
         for n, ((_, _, screen, model, ink), (x0, y0, _, _)) in enumerate(zip(self.rows, boxes)):
-            orig, top = looksbs.ula_picture(screen), n * (h + margin)
+            orig, top = pngpic.ula_picture(screen), n * (h + margin)
             for j in range(h):
                 for i in range(w):
                     x, y = x0 + i, y0 + j
@@ -104,7 +104,7 @@ class Sheet:
         if got is None:
             return 'picture sheet: no figure to show'
         with open(path, 'wb') as f:
-            f.write(looksbs.png_bytes(*got))
+            f.write(pngpic.png_bytes(*got))
         return 'picture sheet %s: original | model | both white, original only red, model only green; rows: %s' % (
             path, ', '.join('%d %s frame %s' % (n + 1, r[1], r[0]) for n, r in enumerate(self.rows)))
 
@@ -246,7 +246,7 @@ def selfcheck():
         at = lambda x, y: tuple(big[(y * w + x) * 3:(y * w + x) * 3 + 3])          # noqa: E731
         # the window starts 4 dots left of and above the figure; only the second row (the differing figure) has added dots (green)
         wrong = not os.path.getsize(path) or len(seen.sheet.rows) != 2 or 'frame 3' not in text or GREEN not in {at(x, y) for x in range(w) for y in range(h // 2, h)}
-        wrong = wrong or GREEN in {at(x, y) for x in range(w) for y in range(h // 2)} or at(4, 4) != tuple(looksbs.ula_picture(bytes(screen).ljust(6912, b'\x38'))[(8 * 256 + 8) * 3:(8 * 256 + 8) * 3 + 3])
+        wrong = wrong or GREEN in {at(x, y) for x in range(w) for y in range(h // 2)} or at(4, 4) != tuple(pngpic.ula_picture(bytes(screen).ljust(6912, b'\x38'))[(8 * 256 + 8) * 3:(8 * 256 + 8) * 3 + 3])
     if wrong or Sheet().picture() is not None:
         bad.append('lookcheck sheet: the rows or their pictures are wrong')
     checks = []
