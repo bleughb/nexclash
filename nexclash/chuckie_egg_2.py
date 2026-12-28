@@ -491,6 +491,7 @@ class Checker:
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
         self.shows, self.skipped, self.inject = {}, {}, None
         self.looked, self.want = {}, None
+        self.room, self.changed = None, True
         self.sizes = {int(p, 16): (w, r) for p, w, r, _k in patch.prof['pictures']}
         self.patch_bytes = patch.sites_new() + [(AREA, patch.area)]
         self.start()
@@ -513,6 +514,7 @@ class Checker:
         for a in self.nx.attrs:
             a[3] = 0
         self.shows, self.skipped, self.want = {}, {}, None
+        self.room, self.changed = None, True
 
     def fail(self, k, info=()):
         self.c[k + '!'] += 1
@@ -561,7 +563,10 @@ class Checker:
         return (name, COLOUR[(ink & 7) + bright], x, y, dots, place), skip
 
     def layer(self, mem):
-        """What the sprite layer must hold: entry * 256 + colour at every dot, from the original's figures"""
+        """What the sprite layer must hold: entry * 256 + colour at every dot, from the original's figures. The room's colour counts
+        from the last change of the figures shown: the game sets the next room's a few frames before it takes the old figures off"""
+        if self.changed or self.room is None:
+            self.room, self.changed = paper(mem), False
         np = _np()
         want = np.zeros((LINES, WIDE), np.uint16)
         for rec in reversed(RECORDS):
@@ -570,7 +575,7 @@ class Checker:
                 pic = self.looked.get(f[5])
                 if pic is None:
                     pic = self.looked[f[5]] = look(np.pad(f[4], 1), f[0].startswith('bubble:'))
-                table = np.array([0, 256 * BODY + f[1], 256 * INSIDE + paper(mem), 256 * OUTLINE + paper(mem)], np.uint16)
+                table = np.array([0, 256 * BODY + f[1], 256 * INSIDE + self.room, 256 * OUTLINE + self.room], np.uint16)
                 lay(want, table[pic], f[2] - 1, f[3] - 1)
         return want
 
@@ -715,11 +720,11 @@ class Checker:
             self.cells = (R[6] << 8 | R[7], R[3], R[2], mem[iy + 9])
             f, cells = self.figure(mem, iy)
             if f:
-                self.shows[iy] = f
+                self.shows[iy], self.changed = f, True
                 c['draws of a figure'] += 1
                 c['colour cells under figures'] += len(cells)
             else:
-                self.shows.pop(iy, None)
+                self.changed |= bool(self.shows.pop(iy, None))
                 if iy in RECORDS:
                     c['draws of an unlisted or hidden figure'] += 1
                     if word(mem, iy) not in self.sizes:
@@ -742,10 +747,10 @@ class Checker:
                     for i in range(w):
                         self.skipped.pop(sa + 32 * row + i, None)
             if iy in RECORDS and caller not in FOLLOWED:
-                self.shows.pop(iy, None)
+                self.changed |= bool(self.shows.pop(iy, None))
                 sync = True
         elif pc in (CLS, WIPE_CALL, WIPE2_CALL):
-            self.shows, self.skipped, sync = {}, {}, True
+            self.shows, self.skipped, self.changed, sync = {}, {}, True, True
         else:
             sync = True
         # memory: the original's but for the cells left in the scenery's colour, the entries' own bytes and the dead stack
