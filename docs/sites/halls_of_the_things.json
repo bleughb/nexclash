@@ -1,0 +1,56 @@
+{
+ "game": "Halls of the Things (1983)(Crystal Computing)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x7834",
+   "bytes": "e5d5f5c5e5e526686f4e",
+   "mask": "ffffffffffffffffffff",
+   "note": "the one cell plotter: A = code, H = row, L = column; all callers. Patched: JP to the hooks (PUSH HL / PUSH DE / PUSH AF done there)"
+  },
+  {
+   "name": "local.clear.game",
+   "addr": "0x8C65",
+   "bytes": "210040110140",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x4000 ... LDIR: the screen cleared (new floor, map, death, game over). Patched: CALL h_clear, which ends with the LD HL"
+  },
+  {
+   "name": "local.clear.text",
+   "addr": "0x61AE",
+   "bytes": "210040110140",
+   "mask": "ffffffffffff",
+   "note": "the text module's own clear (the copy it runs). Patched as local.clear.game"
+  },
+  {
+   "name": "local.clear.image",
+   "addr": "0x5CAE",
+   "bytes": "210040110140",
+   "mask": "ffffffffffff",
+   "note": "the image the text module copies to 0x61AE. Patched the same, so a fresh copy keeps the hook"
+  },
+  {
+   "name": "local.var.white",
+   "kind": "value",
+   "value": "0x8F32",
+   "note": "not 0: every cell is put up white; live data, nothing compared"
+  },
+  {
+   "name": "local.table.attr",
+   "addr": "0x6800",
+   "bytes": "0000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "a byte per code: the cell's colour; static",
+   "kind": "data"
+  },
+  {
+   "name": "local.table.rows",
+   "kind": "value",
+   "value": "0x8F40",
+   "note": "the screen address of each row (24 words); live data, nothing compared"
+  }
+ ]
+}
