@@ -141,7 +141,7 @@
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
-   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "0d5408de60fb677a",
@@ -155,7 +155,7 @@
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/longrec.py": "0cc7972bebaaacbc",
    "nexclash/machine.py": "5e88d0aebdb39fe7",
-   "nexclash/nextboot.py": "c27a5737c9de8eca",
+   "nexclash/nextboot.py": "615da4d00dfcfc99",
    "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/nxcr.py": "1a492dd04d07bbd1",
@@ -185,9 +185,16 @@
    "rom": "e50ee485fb4a21d2",
    "dispatch": "ae01987335ea5539"
   },
-  "date": "2026-12-28",
+  "date": "2026-12-29",
   "accepted": "inside_outing",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "the bare room with Layer 2 over it against the original's screen, dot for dot",
+   "checked": 739981,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "every dot of every figure drawn is compared with its kind's own entry"
+  }
  },
  "verified": {
   "deps": {
@@ -208,7 +215,7 @@
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
-   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "0d5408de60fb677a",
@@ -222,7 +229,7 @@
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/longrec.py": "0cc7972bebaaacbc",
    "nexclash/machine.py": "5e88d0aebdb39fe7",
-   "nexclash/nextboot.py": "c27a5737c9de8eca",
+   "nexclash/nextboot.py": "615da4d00dfcfc99",
    "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/nxcr.py": "1a492dd04d07bbd1",
@@ -252,7 +259,7 @@
    "rom": "e50ee485fb4a21d2",
    "dispatch": "ae01987335ea5539"
   },
-  "date": "2026-12-28",
+  "date": "2026-12-29",
   "accepted": "inside_outing",
   "via": "registered",
   "visible_colour": {
