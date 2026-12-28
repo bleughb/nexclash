@@ -44,7 +44,7 @@ NAMES = {PLAIN: 'plain figures', MIRROR: 'mirrored figures', STREET: 'street tur
 ENTRIES = {PLAIN: 't_plain', MIRROR: 't_mirror', STREET: 't_small', COPY: 't_show', PASS: 't_new', CLEAR: 't_clear', MSG: 't_msg', END: 't_end'}
 
 BODY, INSIDE, OUTLINE = 1, 2, 3
-TURTLE_ENTRY, WALK_INK, WALK_PAPER, FIRST_OTHER = 4, 5, 6, 7        # not-address: the sixteens' places
+TURTLE_ENTRY, WALK_INK, WALK_PAPER = 4, 5, 6        # not-address: the sixteens' places
 TURTLES = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 40, 41)        # not-address: pictures of the chosen turtle
 TURN_A = (0, 1, 2, 3, 4, 5, 6, 7)       # not-address: cell 1's paper is the turtle's colour
 TURN_B = (8, 9, 40, 41)                 # not-address: cell 1's ink is it, its paper green
@@ -143,6 +143,42 @@ def pieces(pic):
     return out
 
 
+# Cells whose paper is the ground the picture always stands on (counted over the recording: the floor's paper under the cell was the
+# same in every draw): there the paper is scenery, and only the drawing is solid. The walkers: their white is the street's.
+EXEMPT = {39: (0, 1, 2), 51: (2, 5, 6, 7, 8), 52: (0, 2, 3, 5, 6, 7, 8), 53: (0, 2, 3, 5, 6, 7, 8), 54: (4,), 55: (4, 7), 56: (4, 7)}  # not-address: picture: cells
+BOXES = (30, 31, 32, 33, 34, 35, 36)    # not-address: the pick-ups: a framed box, its own edge: no outline
+
+
+def shape(n, dots, cells, turn, paper=True):
+    """-> (roles of the padded box: body / inside / outline, the dots solid for their cell's paper, the small gaps filled black).
+    A cell with a paper is opaque in the original: every dot of it is solid (unless that paper is the ground, EXEMPT). A gap that
+    holds no 2 x 2 of floor (a single dot, dither between lit dots) is a hole to the eye: solid black."""
+    np = _np()
+    paper_mask = np.zeros(dots.shape, bool)
+    for y in range(dots.shape[0]):
+        for x in range(dots.shape[1]):
+            cell = (y // 8, x // 8)
+            own = cell in turn and turn[cell][1] is not None
+            a = int(cells[cell])
+            if paper and not dots[y, x] and (own or a & 0x38) and 3 * cell[0] + cell[1] not in EXEMPT.get(n, ()):
+                paper_mask[y, x] = True
+    solid = np.pad(dots | paper_mask, ((1, 1), (8, 8)))
+    floor = np.pad(~solid, 2, constant_values=True)
+    square = floor[:-1, :-1] & floor[1:, :-1] & floor[:-1, 1:] & floor[1:, 1:]          # a 2 x 2 of floor starts here
+    wide = np.zeros(floor.shape, bool)
+    for dy in (0, 1):
+        for dx in (0, 1):
+            wide[dy:dy + square.shape[0], dx:dx + square.shape[1]] |= square
+    small = ~solid & ~wide[2:-2, 2:-2]
+    if n in BOXES:
+        small[:] = False                # inside its frame the floor shows, as in the original
+    look = fill(solid | small)
+    if n in BOXES:
+        look[look == OUTLINE] = 0
+    pm = np.pad(paper_mask, ((1, 1), (8, 8)))
+    return look, pm, small
+
+
 def turned(n, cells):
     """The cells whose colour changes with the turtle or the level: {(row, col): (ink code, paper code)} of palette places"""
     if n in TURN_A:
@@ -154,18 +190,23 @@ def turned(n, cells):
     return {}
 
 
+def free_of(turtle, walker):
+    """The places of a sixteen its own colours may take: not the turtle's colour in a turtle's, not the walkers' two in theirs"""
+    return [i for i in range(TURTLE_ENTRY, 16) if not (turtle and i == TURTLE_ENTRY or walker and i <= WALK_PAPER)]      # not-address: 16
+
+
 class Art:
     """Every picture's patterns, its sixteen, the palette and the hooks' picture table"""
 
-    def __init__(self, get, cmap=None, outline=True):
+    def __init__(self, get, cmap=None, outline=True, paper=True):
         np = _np()
         self.patterns, self.at, self.boxes, self.group, self.colours = [], {}, {}, {}, {}
         shared, keys = [], {}
         groups = [dict(main=(4, 0), others=shared) for _ in range(4)]     # the four turtles' sixteens share their places
         for n in range(PICS):
             dots, cells = picture(get, n)
-            look = boxed(dots)
             turn = turned(n, cells)
+            look, papered, small = shape(n, dots, cells, turn, paper)
             inks = collections.Counter()
             for y, x in zip(*np.nonzero(dots)):
                 a = int(cells[y // 8, x // 8])
@@ -184,13 +225,14 @@ class Art:
                     groups.append(dict(main=main, others=[]))
                 g = keys[key]
             others = groups[g]['others']
+            free = free_of(g < 4, n in WALKERS or n == 54)
 
             def place(colour):
                 if colour == groups[g]['main']:
                     return BODY
                 if colour not in others:
                     others.append(colour)
-                return FIRST_OTHER + others.index(colour)
+                return free[others.index(colour)]
 
             h, w = dots.shape
             for y in range(h):
@@ -200,11 +242,13 @@ class Art:
                         continue
                     a, cell = int(cells[y // 8, x // 8]), (y // 8, x // 8)
                     ink_code, paper_code = turn.get(cell, (None, None))
-                    if role == BODY:
+                    if role == BODY and dots[y, x]:
                         if ink_code is not None:
                             v = ink_code
                         else:                       # a turtle's cell of its own colour: the game writes green ink there, whatever it holds now
                             v = place((4, 0) if cell in turn else ink_of(a) if a else DOTTED.get(n, main))
+                    elif role == BODY and small[y + 1, x + 8] and not papered[y + 1, x + 8] and not (a & 0x38 or cell in turn and paper_code is not None):
+                        v = place((0, 0))
                     elif paper_code is not None:
                         v = place((4, 0)) if paper_code == 'green' else paper_code
                     elif a & 0x38:
@@ -220,7 +264,7 @@ class Art:
                     for i in range(8):
                         if look[y, 8 * b + i] and v[i]:
                             look[y, 8 * b + i] = v[i]
-            spots = pieces(look if outline else boxed(dots))
+            spots = pieces(shape(n, dots, cells, turn, paper)[0])
             big = np.pad(look, ((0, 16), (0, 16)))
             first = len(self.patterns)
             for x, y in spots:
@@ -229,10 +273,10 @@ class Art:
             self.at[name] = ('at', [(x, y, first + i) for i, (x, y) in enumerate(spots)])
             self.boxes[name] = look
             self.group[n] = TURTLE_GROUP if n in TURTLES or n >= SMALL else g
-        if len(groups) > 16 or any(FIRST_OTHER + len(g['others']) > 16 for g in groups):     # not-address: the palette's sizes
+        self.walk_group = next(g for k, g in keys.items() if k[1])
+        if len(groups) > 16 or any(len(g['others']) > len(free_of(i < 4, i == self.walk_group)) for i, g in enumerate(groups)):     # not-address: the palette's sizes
             raise ValueError('the pictures need more colours than the sixteens hold')
         self.groups = groups
-        self.walk_group = next(g for k, g in keys.items() if k[1])
         self.pictab = b''
         for n in range(PICS):
             spots = self.at[name_of(n)][1]
@@ -252,8 +296,8 @@ class Art:
                 row[TURTLE_ENTRY] = rgb(*turtle_colours[i])
             if i == self.walk_group:
                 row[WALK_INK], row[WALK_PAPER] = walk_colours(level)
-            for k, c in enumerate(g['others']):
-                row[FIRST_OTHER + k] = rgb(*c)
+            for at, c in zip(free_of(i < 4, i == self.walk_group), g['others']):
+                row[at] = rgb(*c)
             out[16 * i:16 * i + 16] = row
         return bytes(out)
 
@@ -301,10 +345,11 @@ class Patch:
     tail_addr = None
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside the game's memory
 
-    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), outline=True, pads=None):
+    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), outline=True, pads=None, paper=True):
         """poke: {label or (label, offset): bytes} for a broken build; unhook: places left as the game's."""
         from .build import rom48
         self.prof, self.cmap, self.poke, self.outline = prof or load_profile(), cmap, dict(poke or {}), outline
+        self.paper = paper
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code, self.code, self.setup = (bytes.fromhex(h[k]) for k in ('rom', 'code', 'setup'))
@@ -330,7 +375,7 @@ class Patch:
     def set_art(self, ram):
         y = self.syms
         get = lambda a: ram[a - RAM]                    # noqa: E731
-        self.art = art = Art(get, self.cmap, self.outline)
+        self.art = art = Art(get, self.cmap, self.outline, self.paper)
         page = bytearray(self.code)
         page[y['walkers']] = 16 * art.walk_group
         small, pads = self.pads['small'], self.pads['big']
@@ -384,7 +429,7 @@ class Patch:
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
 
 COLOURS = 'docs/profiles/teenage_mutant_hero_turtles_colours.json'     # a painted colour map; none yet: the colours above
-PATTERNS = 325                                  # not-address: patterns in the pages
+PATTERNS = 271                                  # not-address: patterns in the pages
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'roles': dict(banks=tuple(PAT_PAGE // 2 + i for i in range(PAT_BANKS)), count=PATTERNS, body=BODY, inside=INSIDE, outline=OUTLINE),
             'note': 'key = KIND:picture:line,byte of the picture\'s box (a line above, a byte to the left of it); eight values 1-15, 0 = the default'}
@@ -562,6 +607,7 @@ class Checker:
         self.nx = Next(self.sim, patch, self.rom_p, speed=speed, fast=FAST)
         self.c, self.ex = collections.Counter(), collections.defaultdict(list)
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
+        self.before = []
         self.list, self.frame, self.inject, self.states, self.collect = [], 0, None, [], 0
         self.kept = collections.Counter()
         self.passes, self.pass_at, self.pass_extra = [], None, 0
@@ -682,7 +728,7 @@ class Checker:
                 self.fail(k.rstrip('!'), (name, v))
                 nx.c[k] = 0
         if pc == PASS:
-            self.list = []
+            self.list, self.before = [], []
         elif pc == COPY:
             self.shown(mem)
         elif pc == CLEAR and nx.sprites():
@@ -710,11 +756,68 @@ class Checker:
             cells = cells.copy()
         colours = bytes(mo[COLS:COLS + 480])
         self.list.append((n, x, y, mirrored, dots, cells, colours, bytes(mo[BUF:BUF + 32 * 120]), mem[V_TURTLE] & 3, mem[V_LEVEL]))
+        self.before.append((bytes(mem[BUF:BUF + 32 * 120]), bytes(mem[COLS:COLS + 480])))
         w = self.waited
         t = (ro[25] - R[25])
         self.times[None if pc == STREET else (mirrored, col)].append((t, spent - w / 1.0))
         c['T original'] += t
         c['T build'] += round(spent)
+
+    def originals(self, mem):
+        """Every dot of a figure's cells that the ORIGINAL shows otherwise than the scenery beneath it (its buffer before and after the
+        drawing) must be a dot of that figure's own sprites, in that colour. Not asked for: a cell that kept the floor's paper where
+        no dot of the picture is lit (the halo wiping the scenery), the floor's own dots taking the figure's ink (clash), the cells of
+        EXEMPT, an unaligned figure's colours (the game colours by character row: presence only), and where a later figure lies over."""
+        np, nx, art, c = _np(), self.nx, self.patch.art, self.c
+        shown = nx.sprites()
+        k, layers = 0, []
+        for n, x, y, mirrored, *_r in self.list:
+            lay_ = np.full((LINES, WIDE), -1, np.int32)
+            for _spot in art.at[name_of(n)][1]:
+                if k < len(shown):
+                    sx, sy, place, group, mir, _i = shown[k]
+                    v = np.array([-1] + [nx.colour[16 * group + e] for e in range(1, 16)], np.int32)[nx.dots(place)]
+                    lay2(lay_, v[:, ::-1] if mir else v, sx, sy)
+                k += 1
+            layers.append(lay_)
+        above = np.zeros((LINES, WIDE), bool)
+        for (n, x, y, mirrored, dots, cells, colours, pixels, turtle, level), (pix0, col0), have in reversed(list(zip(self.list, self.before, layers))):
+            h, w = dots.shape
+            d = dots[:, ::-1] if mirrored else dots
+            y0, y1, x0, x1 = max(TOP, y), min(TOP + 120, y + h), max(LEFT, x), min(RIGHT, x + w)
+            if y0 >= y1 or x0 >= x1:
+                continue
+            py, px = np.mgrid[y0:y1, x0:x1]
+            row, line, bx = (py - TOP) // 8, py - TOP, px - LEFT
+
+            def screen(pixmap, colmap):
+                p = np.frombuffer(pixmap, np.uint8)[line * 32 + bx // 8] >> (7 - bx % 8) & 1
+                a = np.frombuffer(colmap, np.uint8)[row * 32 + bx // 8].astype(np.int32)
+                pal = np.array(NORMAL + BRIGHT, np.int32)
+                bright = (a >> 6 & 1) * 8
+                return p.astype(bool), a, np.where(p, pal[bright + (a & 7)], pal[bright + (a >> 3 & 7)])
+            lit, a1, after = screen(pixels, colours)
+            _lit0, a0, before = screen(pix0, col0)
+            mine = d[py - y, px - x]
+            cx = (px - x) // 8
+            if mirrored:
+                cx = 2 - cx
+            cell = 3 * ((py - y) // 8) + cx
+            own = (np.asarray(cells).ravel()[cell] & 0x38) != 0 if n < SMALL else cell < 0      # unlit: only a cell with a paper of its own
+            ask = (after != before) & np.where(lit, mine, own & ((a1 & 0x38) != (a0 & 0x38)))
+            ask &= ~np.isin(cell, EXEMPT.get(n, ()))
+            ask &= ~above[y0:y1, x0:x1]
+            got = have[y0:y1, x0:x1]
+            if n >= SMALL:                                # its cells keep the floor's bright; the sprite is the plain green
+                got = np.where(mine & (got == NORMAL[4]) & (after == BRIGHT[4]), after, got)
+            lost = ask & (got < 0)
+            wrong = ask & (got >= 0) & (got != after) if y % 8 == 0 else ask & False
+            wrong &= ~(lit & (a1 == a0))                  # an empty cell's dot: the floor's ink, a fixed colour here (DOTTED)
+            c['dots the original shows over the scenery'] += int(ask.sum())
+            if lost.any() or wrong.any():
+                self.fail('dots the original shows are lost or miscoloured, ' + name_of(n), (int(lost.sum()), int(wrong.sum()), x, y, level))
+                c['lost or miscoloured dots ' + name_of(n)] += int(lost.sum() + wrong.sum())
+            above[y0:y1, x0:x1] |= got >= 0
 
     def shown(self, mem):
         """The sprite layer against the pass's figures as the original drew them"""
@@ -725,8 +828,10 @@ class Checker:
         body = np.full((LINES, WIDE), -1, np.int32)
         expect = []
         ttab = turtle_colours(mem.__getitem__)
+        self.originals(mem)
         for n, x, y, mirrored, dots, cells, colours, pixels, turtle, _lv in self.list:
-            look = boxed(dots)
+            turn = turned(n, cells)
+            look, papered, small = shape(n, dots, cells, turn)
             if not self.patch.outline:
                 look[look == OUTLINE] = 0
             h, w = dots.shape
@@ -736,7 +841,7 @@ class Checker:
             val[look == INSIDE] = ground
             off = (x - LEFT, y - TOP)
             flip = (lambda xx: w - 1 - xx) if mirrored else (lambda xx: xx)
-            for yy, xx in zip(*np.nonzero(dots | (look[1:h + 1, 8:8 + w] == INSIDE))):
+            for yy, xx in zip(*np.nonzero((look[1:h + 1, 8:8 + w] == BODY) | (look[1:h + 1, 8:8 + w] == INSIDE))):
                 cy, cx = int(yy) // 8, int(xx) // 8
                 a = int(cells[cy, cx])
                 ink = dots[yy, xx]
@@ -746,7 +851,7 @@ class Checker:
                     # cells lie on its own picture rows
                     seen = colours[((py - TOP) // 8) * 32 + (px - LEFT) // 8]
                 if n >= SMALL:
-                    v = rgb(4, 0) if ink else ground
+                    v = rgb(4, 0) if ink else BLACK if small[yy + 1, xx + 8] else ground
                 elif ink:
                     if a == 0:
                         v = rgb(*DOTTED.get(n, (7, 0)))
@@ -756,6 +861,10 @@ class Checker:
                         v = rgb(*ink_of(a))
                         if seen is not None:                  # the original's own cell after this figure
                             v = rgb(*ink_of(seen))
+                elif small[yy + 1, xx + 8] and not papered[yy + 1, xx + 8] and not (a & 0x38 or turn.get((cy, cx), (None, None))[1] is not None):
+                    v = BLACK
+                elif turn.get((cy, cx), (None, None))[1] in ('green', TURTLE_ENTRY):
+                    v = rgb(4, 0) if turn[cy, cx][1] == 'green' else rgb(*ttab[turtle])
                 else:
                     v = rgb(*paper_of(a)) if a & 0x38 else ground
                     if a & 0x38 and seen is not None:
@@ -974,13 +1083,13 @@ def plants():
             'a shown pattern taken': ({'neg_held': b'\0\0'}, ()), 'wrong pattern': ({('neg_pat', 0): b'\x2c'}, ()),
             'no colours of the level': ({('neg_colour', 0): b'\0\0\0\0'}, ()), 'old sprites left': ({'neg_off': b'\xc9'}, ()),
             'clear keeps sprites': ({'neg_clear': b'\0\0\0'}, ()), 'message covered': ({('neg_msg', 0): b'\0\0\0\0'}, ()),
-            'end text covered': ({'neg_end': b'\0\0\0'}, ())}
+            'end text covered': ({'neg_end': b'\0\0\0'}, ()), 'paper dropped': ({}, ())}
 
 
 def negative(snap_ram, name, enough=1, run=None):
     """A broken build's unit cases -> the number of failures (more than none: caught)"""
     poke, unhook = plants()[name]
-    p = Patch(poke=poke, unhook=unhook)
+    p = Patch(poke=poke, unhook=unhook, paper=name != 'paper dropped')
     p.set_art(snap_ram[:])
     p.ram = bytes(snap_ram)
     if name == 'a shown pattern taken':         # more pictures in two passes than the memory holds: the right build leaves sprites out

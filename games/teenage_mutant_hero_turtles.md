@@ -49,7 +49,8 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Default 5: met: sprites off at a window clear and at the end text; the next list replaces the last
 - Player colour: game ink 4, bright 1: the turtle's blocks (0x8E00, cells 0x44) and the chosen turtle's mask band (0x910C).
 - Figure outline: shape: 1 dot up, down, left, right, black, in the patterns; NXC option `No figure outlines` (patterns only). It separates the figures from the blue walls.
-- Figure colours: each picture's own cells (ink, and paper where the cell has one); inside (gaps a drawing closes) the level's floor paper; the 8 dotted pictures' attribute-0 dots one fixed colour (11 green; 14 15 17 white; 28 29 59 yellow; 50 magenta).
+- Figure colours: each picture's own cells. A cell with a paper is opaque in the original, so every dot of it is solid in that paper; a gap with no 2 x 2 of floor (single dot, dither) is black; wider open gaps see-through, closed ones the floor's paper. The 8 dotted pictures' attribute-0 dots one fixed colour (11 green; 14 15 17 white; 28 29 59 yellow; 50 magenta).
+- Paper left see-through (22 picture cells and the walkers' 5): p39 cells 0 1 2 (the road round its roof), p51 cells 2 5 6 7 8, p52 and p53 cells 0 2 3 5 6 7 8 (road grey under them in every draw), p54 cell 4, p55 and p56 cells 4 7 (the walkers' white is the street's). Boxes p30-36: no outline, and the floor shows inside the frame.
 - Figure plotters: 0xBB4F, 0xBD6C, 0x95E1
 - Drawn over figures: the one-line message (lines 72-87: figures there go off until the next copy) and the end text (all off)
 - See-through effect: no: 0xBBA2 writes the figure into the buffer over the scenery, masked by the table 0xB300; nothing shows through it
@@ -79,7 +80,8 @@ Builds boot in the simulator; 6,000 frames of the recording and the unit cases s
 The figures are written into the view buffer and its colour cells alone; the next pass builds both again.
 
 ## Lessons
-- [local: at engine build; cost not measured; a cache by picture with a protected list: a shown pattern is never written] worked: 325 patterns through 128 places.
+- [local: at engine build; cost not measured; a cache by picture with a protected list: a shown pattern is never written] worked: 271 patterns through 128 places.
+- [local: at engine review; cost 1 run; flood-filling the gaps of the ink alone] failed: a cell with a paper is part of the figure; compare the sprite with every dot the original shows over the scenery.
 - [local: at engine verify; cost 2 runs; checking colours against the screen's colour cells] failed: the game colours by character row, so that only holds for a figure on an aligned line.
 - [local: at engine unit cases; cost 3 runs; paging patterns at slot 1 under the entry stubs] failed: the stubs stand in slot 1, so the ROM must be back there before the hook returns.
 
