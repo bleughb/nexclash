@@ -6,11 +6,10 @@ Techniques: `patch.scratch-redirect`, `patch.pace-limiter`, `patch.preserve-r`, 
 Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one recording of 217,855 frames, all 27 rooms.
 
 ## Snapshot and start (0b)
-48K program in a file saved on a 128K (the sites table therefore says 128K; a 48K file of the same bytes is built only when this engine is called by name); PC 57517 (0xE0AD); IM 2, DI, I = 0xA8; up to 12 bytes below the interrupted SP; border 0. Plain: Inside Outing (1988)(Edge, The).nex: tail at 0x64E3 (128 bytes nothing touched in the survey's 15,000 frames; NOT free over the whole recording, see Memory scan); 0x5B00-0x5BFF kept (243 bytes the game reads there, first 0x5B01); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
+48K program in a file saved on a 128K (so the sites table says 128K; a 48K file of these bytes: only with this engine named); PC 57517 (0xE0AD); IM 2, DI, I = 0xA8; up to 12 bytes below the interrupted SP; border 0. Plain: Inside Outing (1988)(Edge, The).nex: tail at 0x64E3 (128 bytes nothing touched in the survey's 15,000 frames; NOT free over the whole recording, see Memory scan); 0x5B00-0x5BFF kept (243 bytes the game reads there, first 0x5B01); simulated boot: OK (registers, RAM, ROM view, paging).
 - The build's tail: 0x64F1-0x657F, dead over the whole recording. The recording's start was saved on a 128K that ran the 48K program: the engine takes 48K and 128K snapshots of the same bytes.
 - Recording proof: 145/159 chunks of Inside Outing (1988)(Edge, The).z80 in the recording's start RAM (91%; needs 64): proved, the recording holds the file to process
 - Start keys (tried by the assistant in the simulator): 1 (Kempston), then fire; the man then walks with the Kempston directions.
-- Pace start: 100-130:2; 200-230:0; 400-459:8; 460-609:7
 
 ## Suitability and coverage (stage 0)
 - Moving figures: yes (the walking man and small household creatures in isometric rooms; preview.png).
@@ -38,7 +37,8 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 - Routine 0xB096: screen copier. Evidence: 0xB12C LD (DE),A
 - Routine 0xB08C: attribute writer. Evidence: 0xB091 LD (HL),A
 - Routine 0xD60F: character printer. Evidence: 0xD622 LDIR
-- Chosen: patch.scratch-redirect (render.target.back_buffer true: 0xB12C LD (DE),A copies the buffer 0xDDEE; plot.call_target_redirectable true: 0xB874 CALL 0xB16C is the only place that paints an object; screen.gameplay_reads_figure_pixels false: the trial below; here the figures' pictures are emptied, no call is changed); patch.scenery-edge-masks (what the game paints after a figure cuts it); patch.pace-limiter (hook.faster_than_original true: the copier at 0xB122 runs at 28 MHz, its time is waited out). Rejected: patch.xor-shadow (mask and ink, no XOR); optimise.pattern-cache (each figure owns its patterns, at most 83 on show); patch.preserve-r is a rule kept, no card (0xD234 LD A,R seeds the dice at each new game).
+- Figure plotters: none: drawn into the buffer 0xDDEE, which 0xB096 copies to the screen
+- Chosen: patch.scratch-redirect (render.target.back_buffer true: 0xB12C LD (DE),A copies the buffer 0xDDEE; plot.call_target_redirectable true: 0xB874 CALL 0xB16C is the only place that paints an object; the figures' pictures are emptied, no call is changed); patch.scenery-edge-masks (what the game paints after a figure cuts it); patch.pace-limiter (hook.faster_than_original true: the copier at 0xB122 runs at 28 MHz, its time is waited out). Rejected: patch.xor-shadow (no XOR); optimise.pattern-cache (each figure owns its patterns, at most 83 on show); patch.preserve-r is a rule kept, no card (0xD234 LD A,R seeds the dice at each new game).
 - Decision Layer 2, not sprites: at most 18 figures would need 123 of the 128 patterns with their margin, cut and sent anew for each box; on Layer 2 a box is put together from dots, no figure can lack a sprite, and the cuts by furniture are exact.
 - Design, start-up: the figures' bitmaps in the game's memory get ink 0 and mask 255 (4,632 bytes, 0x6991-0xA744): the painter runs the same instructions (time and fetches compared at every window) and every room comes out without figures.
 - Design, hooks as built: 0xBC85 and 0xBD5E (a window to the screen): the game's own copy at 28 MHz, then the noted objects from far to near on Layer 2: figures as coloured dots, furniture after the first figure as holes; one figure with nothing in front goes straight to Layer 2, all else is put together in a second picture and copied, so no half-made picture is ever seen.
@@ -49,7 +49,7 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 - Two pictures at once: the game changes a figure's number (0x5E80) and side (flag bit 7) first and places it (0x6580, flag bit 1, box: 0xB9C2) when its own window is drawn. A window of another object between the two takes the columns from the new number (0xB178) and the dots from the old picture (0xB27C): the original shows stray dots; the emptied pictures give stray dots in the bare room too, because the painter then reads past them. The build sees it (`placed`, `wider`) and paints that window once more with the game's painter, without its figures (`again`).
 - Pieces: 41 numbers have a figure's bitmap and a smaller descriptor (63: 1 byte, 5 lines, a small part on furniture); each has a row of its own in the table.
 - The file is saved inside the interrupt's first instructions (0xA903), which the build replaces: it starts at 0xA901 with what had run taken back.
-- replay proof: 93219 pictures (every copy to the screen: 86235 boxes, 6984 strips of new rooms), 138096 figures, 0 unexplained; changes 82452, early 0, late 0 by more than one frame (9371 with lines one frame late); scenes forced: 80 runs of random real play from 40 places, energy gone, game over, menu, second game, pause and go on, restart, all four controls (516,023 frames, 94,310 copies, 0 differ); not reached: none but a test switch; not understood: none
+- replay proof: 93219 pictures (86235 boxes, 6984 strips of new rooms), 138096 figures, 0 unexplained; changes 82452, early 0, late 0 by more than one frame (9371 with lines one frame late); scenes forced: 80 runs of random real play from 40 places, energy gone, game over, second game, pause, restart, all four controls (516,023 frames, 94,310 copies, 0 differ); not reached: a test switch
 - Proof of menu, pause, restart, end of the energy: figures and texts equal at every copy and every frame between.
 - Beam 0xBC85: the copy takes 678 to 58,749 T, 10,317 in the middle, at any place of the beam. The original changes line by line, the build at the end of the same copy: 8,401 of 78,417 changes have lines one frame late, none more, none early.
 - Beam 0xB042: strips: 970 of 4,035 changes have lines one frame late, none more, none early; no figure ever stands without its own strip of the room.
@@ -70,6 +70,10 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 - Player colour: game ink 6, bright 0: the room's one ink, no colour of his own (26 % yellow, 22 % cyan, 21 % bright cyan of his dots): dark white, the ink of no room, so he is found in all of them
 - Player figure: frame 5000, 137,84-151,126: object (0x679C), its box at 0x6280-0x6400, 8 pixels to the right
 - Figure outline: mask: the pictures carry their own black edge; where a lit pixel has none (cage, phone, glasses, mouse, flame, bird: 1 to 40 pixels a picture) the build adds a black one, 1 pixel, up, down, left and right. NXC option `No figure outlines`: the added dots go, the pictures' own edge stays
+- Game mask: hero a: picture 0x9AB7, mask 0x9AB8, 16x42, rows, clear, 2 pictures 0xAA apart, bytes 2 apart: 0xB16C draws it
+- Game mask: hero b: picture 0x9C0B, mask 0x9C0C, 24x42, rows, clear, 2 pictures 0xFE apart, bytes 2 apart: 0xB16C draws it
+- Game mask: hero c: picture 0x9E07, mask 0x9E08, 16x42, rows, clear, 2 pictures 0xAA apart, bytes 2 apart: 0xB16C draws it
+- Game mask: bird: picture 0xA5A7, mask 0xA5A8, 24x17, rows, clear, 4 pictures 0x68 apart, bytes 2 apart: 0xB16C draws it
 - Holes: mask 1, ink 0: open (between legs and arms, the cage)
 - See-through effect: no: mask and ink; the default (solid) stands
 - Attribute squares: none left: the game colours no cell for a figure
@@ -140,12 +144,12 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 
 ## Engine (as built)
 - Layer 2 entry = kind x 16 + 1 body, 2 inside, 3 outline (0: the outline put where nothing was, same colour); the other 12 of each kind are free for painting. Defaults are palette bytes (`BODY`), none read from the screen.
-- Ring: the line of dots round a window lies on objects that end where the window begins; the game's list for the window lacks them. Does a figure end there (the hook keeps a list of those drawn in the room), or does one come out from under the outline, the game's sort runs once more for the window with its ring (no painting, its bytes put back); a figure placed since then (a step on the spot is no new place) ends in the ring where its own window ended (12, 32, 34, 36 have dots beyond their box).
+- Ring: the line of dots round a window lies on objects that end where the window begins; the game's list for the window lacks them. Does a figure end there (the hook keeps a list of those drawn in the room), or does one come out from under the outline, the game's sort runs once more for the window with its ring (no painting, its bytes put back); a figure placed since then (not by a step on the spot) ends in the ring where its own window ended.
 - Paging: the code stands in the alternate ROM from 0x2300 and again, with variables, in a RAM page that is in slot 1 in the fast part only; there slot 0 holds Layer 2 or the second picture, slot 6 the pictures. The ROM is back before game code runs: the game stores to ROM addresses (0xCA06, 0xE0CA) and reads the letters.
 - R: the painter's hook leaves 6 fetches more for each object; the copy's hook, which always follows, takes them off before anything reads R (0xD234).
 
 ## Pacing measurement
-- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for memory waits), first 9,000 frames: a window takes 8,376 T in the original, 11,382 T in the build; the most one window was longer: 22,548 T. A turn waits for four interrupts: a usual turn has 111,000 T to spare for its 8,000 T more; turns longer than that run at 0.974 of the speed, all 1,499 turns together, with the game's own catching up through 0x67FA, at 0.984 (0.986 before the ring's second sort). Below 1.00: revisit; the game's depth sort (0xB6B5) at 28 MHz as an option would cover it, not built. An emulator's speed test is still to run.
+- measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz for memory waits), first 9,000 frames: a window takes 8,376 T in the original, 11,382 T in the build; the most one window was longer: 22,548 T. A turn waits for four interrupts: a usual turn has 111,000 T to spare for its 8,000 T more; turns longer than that run at 0.974 of the speed, all 1,499 turns together, with the game's own catching up through 0x67FA, at 0.984 (0.986 before the ring's second sort). Below 1.00: revisit (the depth sort 0xB6B5 at 28 MHz). JNext: 0.999.
 - What a window overran is taken from the waits of the next ones, up to 20,000 T.
 
 ## Dependency investigation

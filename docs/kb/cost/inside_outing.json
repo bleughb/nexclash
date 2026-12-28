@@ -5,6 +5,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "own bytes lines"
   },
   {
