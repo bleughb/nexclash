@@ -412,7 +412,7 @@ class KeyPorts:
     def __init__(self, side, keys, sched, inner=None):
         from . import pacerun
         self.side, self.sched = side, sched
-        self.keys = pacerun.Ports(inner, keys, lambda: side.cyc // 8 % FRAME_T)
+        self.keys = pacerun.Ports(inner, keys, lambda: side.cyc % FRAME_T, mem=side.mem)
         self.log = []
 
     def read_port(self, regs, port):
@@ -522,7 +522,8 @@ def build_side(nex, snap):
             return ports.write_port(self, regs, port, value, *x)
     nextboot._rw_simulator, nextboot.NextPorts = capture, SpritePorts
     try:
-        st = nextboot.boot(nex, snap.pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex))
+        st = nextboot.boot(nex, nextboot.own_start(nex, snap.pc), sysrom=nextboot.system_rom3()[0], nexload=True,
+                           after=nextboot._tail_addr(nex))
     finally:
         nextboot._rw_simulator, nextboot.NextPorts = base, ports
     sim = made[-1]
@@ -596,7 +597,7 @@ def meet(o, b, again=None, steps=MEET_STEPS, frames=MEET_FRAMES):
         raise RuntimeError('start not met: the build ran %d instructions from its hand-off 0x%04X, none in game memory'
                            % (steps, hand))
     start, every, held, key = MEET_TAP
-    ports = pacerun.Ports(getattr(o, 'inner', None), [], lambda: o.cyc // 8 % FRAME_T)
+    ports = pacerun.Ports(getattr(o, 'inner', None), [], lambda: o.cyc % FRAME_T, mem=o.mem)
     o.sim.set_tracer(ports)
     f0 = o.next_int
     same = lambda pc: pc in first and all(o.peek(pc + i) == first[pc][i] for i in range(4))   # noqa: E731

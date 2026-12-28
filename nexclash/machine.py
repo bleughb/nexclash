@@ -1,9 +1,9 @@
 """Fast 48K / 128K machine (SkoolKit C simulator) with keyboard + Kempston input and RZX-exact frames. A 128K snapshot
 gets SkoolKit's paged memory (skoolkit.pagingtracer.Memory): 7FFD writes page as on a 128K Spectrum (until bit 5
 locks it), the frame is 70908 T, and the AY registers are kept for the snapshot blocks a recording writes."""
-from . import sk as _sk
+from . import floatbus, sk as _sk
 import tempfile, os
-from skoolkit import CSimulator
+from skoolkit import CCMIOSimulator, CSimulator
 from skoolkit.simulator import Simulator
 from skoolkit.simutils import from_memory, from_snapshot, get_state, R, T, IFF, PC
 
@@ -391,12 +391,20 @@ def parse_inputs(text):
     return frozenset(out)
 
 
+WAITS = False              # Machine's default for waits: `record --waits` sets it for its whole process
+
+
 class Machine:
-    def __init__(self, snap):
+    """waits: the ULA's memory and port waits on the clock (SkoolKit's compiled contended simulator). Off, a frame holds more game work than a
+    Spectrum's. A game that keeps in step with the beam by a wait on the floating bus and a write to the screen (Arkanoid's main loop) runs
+    several passes a frame without them, one with them. A replay is right either way: it goes by instruction counts."""
+    def __init__(self, snap, waits=None):
+        self.waits = bool(WAITS if waits is None else waits) and CSimulator is not None
+        self.core = CCMIOSimulator if self.waits else CSimulator
         if isinstance(snap, str):
             snap = Snapshot.get(snap)
         # int_active=0: same as SkoolKit's rzxplay, so recordings replay identically
-        self.sim = from_snapshot(CSimulator or Simulator, snap, config={'int_active': 0})
+        self.sim = from_snapshot(self.core or Simulator, snap, config={'int_active': 0})
         self.border = [(0, snap.border)]
         self.outfe = snap.border
         self.held = frozenset()
@@ -445,6 +453,9 @@ class Machine:
                 v |= KEMPSTON.get(k, 0)
         elif self.is128 and port & 0xC002 == 0xC000:     # AY register read-back (0xFFFD)
             v = self.ay[self.outfffd] if self.outfffd < 16 else 0xFF
+        else:
+            bus = floatbus.read(registers, port, self.sim.memory, registers[T], '128K' if self.is128 else '48K')
+            v = 0xFF if bus is None else bus
         self.ins.append(v)
         return v
 
@@ -570,12 +581,12 @@ class Machine:
         if self.is128:
             banks, o7ffd, self.out7ffd, self.outfffd, ay = mem
             self.ay = list(ay)
-            if CSimulator is not None and isinstance(self.sim, CSimulator):
+            if self.core is not None and isinstance(self.sim, self.core):
                 # SkoolKit's C core keeps its own bank pointers and paging lock: a new core on the saved banks and 7FFD.
                 # Built directly, not through a .z80 (that format has no HALT state or MEMPTR and re-derives the
                 # T-states); every register is then set from the save below.
                 memory = Memory([list(d) for d in banks], o7ffd, self.sim.memory.machine)
-                self.sim = from_memory(CSimulator, memory, config={'int_active': 0})
+                self.sim = from_memory(self.core, memory, config={'int_active': 0})
                 self.sim.set_tracer(self)
             else:
                 m = self.sim.memory

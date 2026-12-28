@@ -1,17 +1,17 @@
 """Development-only commands of `nexclash.py`: record (the search recorder; --classic the first recorder), inspect, scan,
-isr, cost, preview, load (any file type -> a start state). They analyse a snapshot or write a recording or a start state; none makes
+isr, cost, beam, preview, load (any file type -> a start state). They analyse a snapshot or write a recording or a start state; none makes
 or verifies a .nex.
 
 Not a dependency of any game's evidence (records.py DEV_ONLY says so and selftest --tools checks it): a change here
 never makes a game due. The build and verify commands are in buildcore.py. Keep them apart: nothing in buildcore.py or
 in a game's import closure may import this file or the modules it calls (search, screentext, survey, kb, gate, preview,
-snapinfo, memscan, isrinfo, drawcost, tape2snap, startstate)."""
+snapinfo, memscan, isrinfo, drawcost, beamlog, tape2snap, startstate)."""
 import os
 import sys
 
 from nexclash import buildcore
 
-COMMANDS = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview', 'load')
+COMMANDS = ('record', 'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load')
 
 
 def is_search(argv):
@@ -29,6 +29,7 @@ def add_parser(sub, cmd):
     if cmd == 'record':
         p = sub.add_parser('record'); p.add_argument('z80'); p.add_argument('-o', '--output'); buildcore.rec_args(p)
         p.add_argument('--classic', action='store_true', help='the first recorder (see the module docstring)')
+        p.add_argument('--waits', action='store_true', help="count the ULA's waits (a game timed by the floating bus: Arkanoid)")
         return
     p = sub.add_parser(cmd); p.add_argument('z80')
     if cmd == 'inspect':
@@ -44,6 +45,9 @@ def add_parser(sub, cmd):
         p.add_argument('--range', action='append', help='LO-HI or bankN:0xC000-0xFFFF (repeatable)')
         p.add_argument('--after', type=lambda v: int(v, 0), help='count only once PC reaches this address')
         p.add_argument('--writers', action='store_true', help='per --range: the instructions that write / read it, with counts')
+    if cmd == 'beam':
+        from nexclash import beamlog
+        beamlog.add_args(p)
     if cmd == 'cost':
         p.add_argument('--at', type=lambda v: int(v, 0), required=True, help='routine entry address')
         p.add_argument('--group', choices=['A', 'BC', 'DE', 'HL', 'IX', 'IY'], help='break down by register at entry')
@@ -57,6 +61,8 @@ def add_parser(sub, cmd):
 
 def do_record(a, z80, out):
     """`record --classic`: the first recorder, as `auto` records (buildcore.do_record)."""
+    from nexclash import machine
+    machine.WAITS = a.waits
     return buildcore.do_record(a, z80, out)
 
 
@@ -81,6 +87,9 @@ def run(a):
     elif a.cmd == 'cost':
         from nexclash import drawcost
         print(drawcost.cost(a.z80, a.at, a.rzx, a.frames, a.keys, a.stop, a.group)[0])
+    elif a.cmd == 'beam':
+        from nexclash import beamlog
+        return beamlog.main(a)
     elif a.cmd == 'preview':
         from nexclash import preview
         buf = tuple(int(x, 0) for x in a.buffer.split(':')) if a.buffer else None

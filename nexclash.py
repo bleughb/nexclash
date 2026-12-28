@@ -27,6 +27,7 @@ Analysis (any game; PLAYBOOK 0b / 3 / 3b):
   python nexclash.py scan GAME.z80 [--rzx R] [--range LO-HI] [--after PC]   memory read/written/run
   python nexclash.py isr GAME.z80 [--rzx R]             interrupt handler: what hooks must keep intact
   python nexclash.py cost GAME.z80 --rzx R --at ADDR [--group IX]   a routine's cost per call / frame
+  python nexclash.py beam GAME.z80 [--nex BUILD] [--at A] [--write LO-HI] [--port P] [--ints]   where the beam is at each; reboots
   python nexclash.py preview GAME.z80 --rzx R [--at F,F] [--plot ADDR] [--buffer A:S:L] -o x.png   contact sheet
   (no --rzx: free run of the snapshot, --frames N --keys "5-14:SPACE; 30-:N"; --stop N frames)
 
@@ -64,10 +65,10 @@ except ImportError:
 # game's evidence (nexclash/records.py ALWAYS names nexclash/buildcore.py). Commands in the order --help lists them;
 # DEV is what runs from nexclash/devcli.py (development only), every other command from nexclash/buildcore.py.
 ORDER = ('auto', 'patch', 'new', 'contribute', 'identify', 'record', 'convert', 'verify', 'recolour', 'rzx',
-         'inspect', 'scan', 'isr', 'cost', 'preview', 'load')
+         'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load')
 # Flags the launcher itself accepts (tools/doccheck.py reads this table, so docs may name them).
 LAUNCHER_FLAGS = {'contribute': ('--knowledge-only', '--reference', '--journal')}
-DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview', 'load')
+DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load')
 # Commands that build or verify a game: a snapshot of a record marked "blocked" prints its WARN line every time.
 BUILDS = ('auto', 'patch', 'new', 'convert', 'verify')
 
