@@ -1,0 +1,65 @@
+{
+ "game": "way_of_the_exploding_fist",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-20",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B2",
+   "stop": "reach, simulator, GAME.nex"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "Default N: the runner cannot measure it. Write `- Default N"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "divergence: divergence"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "dry run: the notes need `- Pace start"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item h"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "the keys: unknown key 'M (HELD FROM FRAME N'"
+  }
+ ]
+}
