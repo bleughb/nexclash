@@ -898,8 +898,11 @@ def step_exits(d, plant):
             d.detail('exits', 'not known behind %s: %s' % (hx(a), why))
         said = '"unused_behind": {%s}' % ', '.join('"%s": "%s"' % ('bank%d:%s' % (a.bank, hx(a)) if hasattr(a, 'bank') else hx(a), v) for a, v in found.items() if v)
         d.detail('exits', 'proposal', said)
-        return cannot(d, 'exits', text + ': no "unused_behind" in the design ({} when the hooks keep every register and flag). By the code these are dead behind the hooks, '
-                      'copy what the hooks change: ' + said + ('; %s jump or return in the three bytes: say where the hook goes on' % ', '.join(map(hx, none)) if none else '')
+        empty = [a for a, v in found.items() if not v]
+        return cannot(d, 'exits', text + ': no "unused_behind" in the design ({} only when the hooks keep every register and flag)'
+                      + ('. By the code these are dead behind the hooks, copy what the hooks change: ' + said if any(found.values()) else '')
+                      + ('; no register is proved dead behind %s (%s)' % (', '.join(map(hx, empty)), unknown.get(empty[0], 'all are read')) if empty else '')
+                      + ('; %s jump or return in the three bytes: say where the hook goes on' % ', '.join(map(hx, none)) if none else '')
                       + ('; ' + '; '.join(open_) if open_ else ''))
     if open_:
         return cannot(d, 'exits', text + ', nothing changed in the recordings, but by the code: ' + '; '.join(open_))
