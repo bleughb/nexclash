@@ -246,7 +246,7 @@ class Patch:
         for a, e, _t, _n in HOOKS:
             if a in unhook:
                 continue
-            old = T.expected(SITE_NAMES[a])[:3]      # not-address: the instruction replaced; the site compares more
+            old = T.expected(SITE_NAMES[a])[:4 if a == SHOWN else 3]      # not-address: the instruction replaced; the site compares more
             to = y[e].to_bytes(2, 'little')
             new = b'\xc3' + to if a == DRAW else b'\xcd' + to + bytes(len(old) - 3)
             self.sites.append((a, old, new))
