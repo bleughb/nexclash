@@ -1700,7 +1700,7 @@ def _wrapped():
 
 def _offscreen(hook=()):
     """(original, build, spare) of a game that draws a figure on the screen at the end of a pass and takes it off and reads the place at the
-    start of the next one; its interrupt counts, the pass takes the count in B and waits most of a frame. The build draws and takes off elsewhere and waits in a
+    start of the next one; its interrupt counts, the pass takes the count in B and waits most of a frame. The build draws and takes off elsewhere and waits
     in a hook it is CALLed to, so its interrupts come at other places. hook: more instructions of the hook (a side effect)."""
     from skoolkit.simulator import Simulator
     from .sk import rw_simulator
