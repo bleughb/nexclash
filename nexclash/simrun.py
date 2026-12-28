@@ -258,12 +258,14 @@ def free_run(z80, frames, hooks, keys=None, stop_pc=None):
     from skoolkit.snapshot import Snapshot
     from skoolkit.simutils import from_snapshot, PC, T, IFF
     s = Snapshot.get(z80)
-    ft = FRAME_T['128K' if len(s.ram(-1)) == 0x20000 else '48K']
+    model = '128K' if len(s.ram(-1)) == 0x20000 else '48K'
+    ft = FRAME_T[model]
     sim = from_snapshot(_sim_class(hooks), s, config={'int_active': 0})
     mem, R, ops = sim.memory, sim.registers, sim.opcodes
     sched = parse_keys(keys) if isinstance(keys, str) else (keys or [])
     st = {'held': set()}
     from skoolkit.pagingtracer import Memory
+    from . import floatbus
 
     class Tr:
         border, outfe, outfffd, ay = s.border, s.border, 0, [0] * 16
@@ -279,7 +281,9 @@ def free_run(z80, frames, hooks, keys=None, stop_pc=None):
                         for i, k in enumerate(ks):
                             if k in st['held']:
                                 v &= ~(1 << i)
-            return v
+                return v
+            bus = floatbus.read(regs, port, mem, regs[T], model)
+            return v if bus is None else bus
 
         def write_port(self, regs, port, value, offset=0):
             if port & 1 == 0:

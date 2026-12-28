@@ -18,7 +18,7 @@ tape still holds after this point (later levels, a second side) is not in it, an
             says what was done and what was not checked). A block it still cannot play ends the load there (the rest counts as tape
             left); at the very start it is UNSUPPORTED_BLOCK.
 - start     a program that measures the beam ONCE as it starts (reads of port 0xFF, the floating bus, by code in RAM, then none for
-            100 frames) keeps a wrong value here: the simulated machines have no floating bus. Its state is then taken at the
+            100 frames) keeps a simulated clock's value here, not the real machine's. Its state is then taken at the
             loader's own USR call, before the program's first instruction (usr_entry(): proven, or a WARNING and the later state).
             A program that goes on reading it as it runs is left as it is. Not seen: reads made while tape is still left.
 RUNNING is proven only by evidence: at most 30% of the last 100 frames in the ROM, no ROM menu or loader text on the screen,
@@ -659,7 +659,7 @@ def beam_start(att, z1, tape_ended):
     """A one-time beam measurement was seen in the run-on (att['beam']): the state at the program's true start goes into att['entry'],
     and att['start'] says which state was taken and why."""
     what = 'the program measures the beam once as it starts (it reads the floating bus, port 0x..FF, from run-on frame %d on, then no more), ' \
-           'and the simulated machine has none' % att['beam']
+           'and the simulated machine\'s clock is not the Next\'s' % att['beam']
     got = usr_entry(z1, att['beam']) if tape_ended and not att['typed'] else None
     if got:
         att['entry'] = got[1]

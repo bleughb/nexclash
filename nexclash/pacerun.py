@@ -28,6 +28,8 @@ import os
 import re
 import sys
 
+from . import floatbus
+from .reboot import Reboot
 from .common import PACE_MIN     # below it the correction plan says to hand it on with the plan
 
 FRAME_T = 69888              # T a frame at 3.5 MHz (48K timing: 312 lines of 224 T)
@@ -96,10 +98,11 @@ def key_ports(keys):
 
 class Ports:
     """Keyboard (port 0xFE: every half-row whose address bit is low), Kempston (0x1F), the beam (NR 0x1E / 0x1F read
-    through 0x253B) and DMA use, over an inner tracer (the Next model's ports; None for the original)."""
+    through 0x253B), the floating bus (nexclash/floatbus.py; mem: the machine's memory, None: no bus) and DMA use, over an inner
+    tracer (the Next model's ports; None for the original). The bus follows this clock's 48K frame, for a 128K game too."""
 
-    def __init__(self, inner, keys, clock, st=None):
-        self.inner, self.st, self.clock = inner, st, clock
+    def __init__(self, inner, keys, clock, st=None, mem=None):
+        self.inner, self.st, self.clock, self.mem = inner, st, clock, mem
         self.dma = 0
         self.hold(keys)
 
@@ -118,6 +121,11 @@ class Ports:
             return (line >> 8) & 1 if self.st['sel'] == 0x1E else line & 0xFF
         if port & 0xFF == 0x1F:
             return self.kemp
+        if port & 1 and self.mem is not None:
+            bus = (floatbus.read(regs, port, self.mem, self.clock()) if self.st is None else
+                   floatbus.next_read(regs, port, self.mem, self.st, self.clock()))
+            if bus is not None:
+                return bus
         if self.inner is not None:
             return self.inner.read_port(regs, port)
         return 0xFF
@@ -309,7 +317,7 @@ def game_page(st):
     return own
 
 
-def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0, on_frame=None):
+def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0, on_frame=None, on_pc=None, on_int=None):
     """Free-run sim for warm + `frames` interrupts; passes and time are counted after the first `warm` frames. keys: a
     schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted while their slot maps
     the game's own page (game_page: never a hook page's code at the same address). st: the Next model's state
@@ -317,7 +325,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     mapped to RAM, or the build's bytes in the alt ROM); above it, code in any page that is not the game's own there (game_page) is hook
     code (Sir Fred's page at slot 6 ran as game code, its hook time counted nowhere). on_frame(frame, counts) at each frame's end (before its interrupt);
     True stops the run; it may append rows to a schedule list, read from the next frame on (the bulk look presses the start
-    keys again). -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames).
+    keys again). on_pc(pc, T since the interrupt) before each instruction, on_int(pc) at each interrupt taken (nexclash/beamlog.py).
+    -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames, trap: a reboot.Reboot).
     LD A,I / LD A,R read P/V = 0 (the IFF2 quirk) exactly when this loop takes an interrupt right after them, on this
     loop's clock: skoolkit's own test uses its T counter, which the Next model's speeds and the phase do not follow."""
     R, mem, ops = sim.registers, sim.memory, sim.opcodes
@@ -325,7 +334,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     cyc = [phase % FRAME_T * 8]
     sched = keys if keys and isinstance(keys[0], tuple) else [(0, None, list(keys))]
     held = lambda f: sorted({k for a, b, ks in sched if a <= f and (b is None or f <= b) for k in ks})
-    ports = Ports(sim.tracer, held(0), lambda: cyc[0] // 8 % FRAME_T, st)
+    ports = Ports(sim.tracer, held(0), lambda: cyc[0] // 8 % FRAME_T, st, mem)
     sim.set_tracer(ports)
     watch = set(watch)
     counts, hooks = collections.Counter(), {}
@@ -342,6 +351,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     cut = []                                                       # interrupts taken inside a hook: (return address, SP, the pages, where)
     frame, next_int, total = 0, frame_c, warm + frames
     nxt = [next_int]
+    trap = Reboot()
     eds = sim.after_ED
     kept = {k: eds[k] for k in (0x57, 0x5F)}
 
@@ -357,6 +367,14 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     try:
         while frame < total:
             pc = R[24]
+            if trap.last is None or not 0 < pc - trap.last <= 4:                # a jump
+                if pc == 0 and mmu is not None and mmu[0] != 0xFF:
+                    trap.last = None                                          # a page of the build's own in slot 0
+                trap.step(pc, R[12], mem.__getitem__, frame, st.get('p7ffd') if st is not None else getattr(mem, 'o7ffd', None))
+            else:
+                trap.last = pc
+            if on_pc is not None:
+                on_pc(pc, cyc[0] // 8 % FRAME_T)
             if cut and pc == cut[-1][0] and R[12] == cut[-1][1]:            # the interrupt that came inside a hook is over
                 _, _, before, at = cut.pop()
                 note_pages(st, at, before, mmu)
@@ -400,6 +418,10 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                     total = frame
                 if R[26] and in_hook and 'rom_writes' in st:
                     cut[:] = [c for c in cut if c[1] > R[12]] + [(R[24], R[12], list(mmu), R[24])]
+                if R[26]:
+                    trap.last = None
+                    if on_int is not None:
+                        on_int(R[24])
                 if R[26] and cyc[0] < start + INT_T * 8:
                     sim.accept_interrupt(R, mem, pc)
                     cyc[0] += (13 if R[27] != 2 else 19) * 8
@@ -407,7 +429,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                     sim.accept_interrupt(R, mem, pc)            # (fast_ldir runs a block move as one step)
     finally:
         eds[0x57], eds[0x5F] = kept[0x57], kept[0x5F]
-    return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': ports.dma, 'frames': frames}
+    return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': ports.dma, 'frames': frames, 'trap': trap}
 
 
 def first_use(sim, addrs, frames, keys=(), phase=0):
@@ -837,6 +859,9 @@ def lines(res):
                    'with' if all(r.get('waits') for r in res['runs']) else 'WITHOUT the'))
     worst = best = None
     for r in res['runs']:
+        for who, side in (('the original', r['orig']), ('the build', r['conv'])):
+            if side.get('trap') and side['trap'].found:
+                out += ['  %s, %s:' % (', '.join(r['keys']) or 'no keys', who)] + ['  ' + x for x in side['trap'].lines()]
         o, c = r['orig']['counts'].get(p, 0), r['conv']['counts'].get(p, 0)
         if c and r['conv']['dma']:
             out.append('  %s: the build used the DMA (%d port writes): its transfer time is not modelled, so this run is '

@@ -1,0 +1,25 @@
+{
+ "id": "lesson.depth-draw-order-move-to-top",
+ "kind": "pitfall",
+ "claim": "Fixed sprite numbers cannot keep 'drawn later is in front' when figures overlap in a changing order; give each draw the top numbers (the rest keep their order) and keep attributes in a shadow table.",
+ "evidence": [
+  {
+   "game": "games/jasons_gem.md",
+   "text": "Fixed numbers by figure type and calling site failed the depth check over the whole recording: the 16 x 16 and 32 x 16 figures are drawn in either order. Moving each drawn figure to the top hardware numbers (order table, shadow attributes) passed every overlap.",
+   "quote": "fixed sprite numbers failed the depth check in the first whole-recording run",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "depth",
+  "draw order",
+  "sprite number",
+  "front",
+  "overlap",
+  "shadow attributes"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.7"
+}
