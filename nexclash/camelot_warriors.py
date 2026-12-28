@@ -262,7 +262,7 @@ class Patch:
             at = k if isinstance(k, int) else y[k] if isinstance(k, str) else y[k[0]] + k[1]
             page[at:at + len(v)] = v
         page = page.ljust(PAGE, b'\0')
-        page[y['OV']:y['OV'] + 768] = b'\xff' * 768          # not-address: cells
+        page[y['OV']:y['OV'] + 768] = b'\xff' * 768          # not-address: colour cells
         recs = art.page()
         if len(page) > PAGE or len(recs) > PAGE:
             raise ValueError('the lists do not fit: %d, %d bytes' % (len(page), len(recs)))
