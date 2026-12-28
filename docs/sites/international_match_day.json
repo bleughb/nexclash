@@ -143,6 +143,30 @@
    "note": "rows of the image the draw shows (bits 6:0); bit 7 = clear the buffer after the draw"
   },
   {
+   "name": "local.draw.paint",
+   "kind": "value",
+   "value": "0x93A0",
+   "note": "not 0: the XOR draw paints the new image's colour cells (bit 7 then goes to IX+25, the old image painted); with IX+25 and the two places it sets the draw's time"
+  },
+  {
+   "name": "local.draw.edge",
+   "kind": "value",
+   "value": "0x93A2",
+   "note": "the cell paint's edge mark (1 or 3 near the view's edge): part of the draw's time"
+  },
+  {
+   "name": "local.draw.new",
+   "kind": "value",
+   "value": "0x93A5",
+   "note": "word: the screen address of the new image's bottom row (DE at the draw)"
+  },
+  {
+   "name": "local.draw.old",
+   "kind": "value",
+   "value": "0x93A7",
+   "note": "word: the screen address of the old image's bottom row (DE' at the draw)"
+  },
+  {
    "name": "local.pitch.ink",
    "kind": "value",
    "value": "0x93A3",

@@ -53,7 +53,9 @@ V_TOFF    EQU ST + 28                           ; 2 bytes: tiles in one team's l
 V_TBALL   EQU ST + 30                           ; 2 bytes: the ball's first tile (the build stores it)
 OKEY      EQU ST + 0xC0                         ; the depth order's keys
 ORDER     EQU OKEY + 32                         ; the depth order's entries (same page as OKEY)
-PTGT      EQU ST + 0x140                        ; 2 x 9 x 2 + 2 x 2 bytes: pace targets (draw by dispatch x clear bit, ball by shadow)
+PTGT      EQU ST + 0x140                        ; 2 x 2 bytes: the ball's pace targets (shadow not shown, shown)
+EDGEADD   EQU ST + 0x144                        ; 4 bytes by mode, added to a draw's target when local.draw.edge is 1
+TTAB      EQU ST + 0x1200                       ; 7 x 2 x 256 bytes: the draw's pace targets, 1/4 lines (to 0x1FFF)
 V_TGT     EQU ST + 0x1C0                        ; 2 bytes: the pace window's target (1/16 lines at 3.5 MHz)
 HLIB_V_PACE EQU ST + 0x1D0                      ; 26 bytes: the shared pace library's state, zero at start
 HLIB_PACE_NL EQU 311                            ; not-address: lines a frame, 128K timing
@@ -100,8 +102,9 @@ DELTA_X   EQU 120                               ; not-address: R correction e_ex
 ; ---- the XOR draw of one figure (IX = its record): its new image as the figure's patterns --------------------------
 ; A pace window (card patch.pace-limiter) from the entry to the return: the figure's patterns (an unchanged image:
 ; none) and the game's XOR draw (its stores NOPed: registers and memory only) both at 28 MHz, then a wait to the
-; original draw's time (PTGT: the mean over the recording by dispatch and clear bit), polled at 28 MHz (at 3.5 MHz
-; the window's own cost was about 1,200 T a call). Two R windows: R is set before the XOR draw and after it.
+; original draw's time for this draw's class (pace_target; TTAB, made at build time from the game's own routine),
+; polled at 28 MHz (at 3.5 MHz the window's own cost was about 1,200 T a call). Two R windows: R is set before the XOR
+; draw and after it.
 e_pl:   nextreg MMU3,STPAGE
         HLIB_R_IN
         push af
@@ -111,25 +114,7 @@ e_pl:   nextreg MMU3,STPAGE
         HLIB_SPEED_IN V_SPD
         call hlib_pace_open
         call figure
-        ld a,(SITE_LOCAL_DRAW_KEY)              ; dispatch 0-8 (old + new columns)
-        cp 9
-        jr c,.k
-        ld a,8
-.k:     add a,a
-        ld l,a
-        ld a,(SITE_LOCAL_DRAW_ROWS)
-        rlca
-        and 1
-        add a,l
-        add a,a
-        add a,low PTGT
-        ld l,a
-        ld h,high PTGT
-        ld a,(hl)
-        inc l
-        ld h,(hl)
-        ld l,a
-        ld (V_TGT),hl
+        call pace_target                        ; V_TGT: the original's time of this draw
         ld a,DELTA_P
         call hlib_r_set
         pop hl
@@ -159,6 +144,106 @@ e_pl:   nextreg MMU3,STPAGE
         nextreg MMU3,GAMEPAGE
         ret
 
+; ---- the original's time of the draw about to run (IX = its record) -> V_TGT. AF, BC, DE, HL lost --------------------
+; TTAB[(dispatch 1-6 or 7 = 5 with the narrower new image, clear bit, mode, rows, column, row in character)]; the draw's inputs, read before the game's draw
+; changes them. mode = 2 x old image painted (IX+25 bit 7) + new one paints; rows: new place's pixel row against the
+; old one's (same, one lower, one higher, further); column: another one (in mode 2 the old image is painted one column
+; to the left, so "same" means new = old - 1).
+pace_target:
+        ld de,(SITE_LOCAL_DRAW_NEW)
+        ld hl,(SITE_LOCAL_DRAW_OLD)
+        ld a,(SITE_LOCAL_DRAW_PAINT)
+        rlca
+        and 1
+        bit 7,(ix+25)
+        jr z,.s
+        or 2
+.s:     ld c,a                                  ; C = mode
+        ld a,e
+        and 31
+        ld b,a
+        ld a,c
+        cp 2
+        jr nz,.x
+        inc b
+.x:     ld a,l
+        and 31
+        cp b
+        ld b,0
+        jr z,.y
+        ld b,8
+.y:     ld a,d
+        and 7
+        or b
+        ld b,a
+        ld a,c
+        rrca
+        rrca
+        or b
+        ld c,a                                  ; C = mode x 64 + column x 8 + row in character
+        call ybot                               ; A = the new row
+        ex de,hl                                ; DE = old place
+        ld h,a
+        call ybot
+        ld b,a
+        ld a,h
+        sub b                                   ; rows: new - old
+        jr z,.dy
+        ld b,16
+        cp 1
+        jr z,.a
+        ld b,32
+        cp 255
+        jr z,.a
+        ld b,48
+.a:     ld a,c
+        or b
+        ld c,a
+.dy:    ld a,(SITE_LOCAL_DRAW_KEY)              ; dispatch (old + new columns), held to 1-6
+        or a
+        jr nz,.k1
+        inc a
+.k1:    cp 7
+        jr c,.k2
+        ld a,6
+.k2:    cp 5
+        jr nz,.k3
+        ld b,a
+        ld a,(ix+2)                             ; new columns: 2 of the 5 = the narrower new image
+        cp 3
+        ld a,b
+        jr nc,.k3
+        ld a,7
+.k3:    dec a
+        add a,a
+        ld b,a
+        ld a,(SITE_LOCAL_DRAW_ROWS)
+        rlca
+        and 1
+        add a,b
+        add a,high TTAB
+        ld h,a
+        ld l,c
+        ld l,(hl)
+        ld a,(SITE_LOCAL_DRAW_EDGE)
+        dec a
+        jr nz,.t
+        ld a,c
+        rlca
+        rlca
+        and 3
+        add a,low EDGEADD
+        ld e,a
+        ld d,high EDGEADD
+        ld a,(de)
+        add a,l
+        ld l,a
+.t:     ld h,0
+        add hl,hl
+        add hl,hl                               ; 1/4 lines -> 1/16 lines
+        ld (V_TGT),hl
+        ret
+
 ; ---- ball and shadow: the game's draw, then their patterns -----------------------------------------------------------
 ; A pace window too: the game's ball draw (stores NOPed) and the patterns at 28 MHz, then a wait to its time.
 e_ball: nextreg MMU3,STPAGE
@@ -174,7 +259,7 @@ e_ball: nextreg MMU3,STPAGE
         sub 0x20                                ; not-address: 0x2000 = the shadow not shown
         jr z,.k
         ld a,2
-.k:     add a,low PTGT + 36
+.k:     add a,low PTGT
         ld l,a
         ld h,high PTGT
         ld a,(hl)

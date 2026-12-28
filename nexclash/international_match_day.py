@@ -34,6 +34,8 @@ B_SCR, S_SCR = S('local.ball.screen'), S('local.shadow.screen')
 B_GFX, S_GFX = S('local.ball.gfx'), S('local.shadow.gfx')
 PICS, ARMS, BALL_IMG, SCROLL = S('local.picture.table'), S('local.arms.table'), S('local.ball.image'), S('local.scroll')
 TAIL = S('start.tail')
+PAINT, EDGE, KEY = S('local.draw.paint'), S('local.draw.edge'), S('local.draw.key')
+NEW, OLD = S('local.draw.new'), S('local.draw.old')
 PITCH_INK = S('local.pitch.ink')         # the pitch's own ink, set from the team menu's choice
 VIEW_ROWS = range(4, 23)                # not-address: colour rows of the playing view between the crowd and the score line
 STACK_TOP = S('local.stack')            # the match loop's stack: what lies below it is dead at the commit
@@ -48,6 +50,9 @@ FIG, ENT, NENT, NFIG = 0x400, 32, 19, 17        # not-address: entry table offse
 BALL_E, SHAD_E = 17, 18                 # not-address: ball and shadow entries
 E_SHOWN, V_BAD, V_TOFF, V_TBALL = 3, 22, 28, 30  # not-address: entry field, hook RAM offsets (asm)
 PTGT, KIDX, BIDX, ROWK, ULA8, KBASE = 0x140, 0x200, 0x300, 0x380, 0x390, 0x3A0   # not-address: tables in the page (asm)
+EDGEADD, TTAB = 0x144, 0x1200           # not-address: the draw's pace targets in the page (asm)
+PACE_DEBT = 0x1D0 + 4                   # not-address: the pace library's debt in the page (asm HLIB_V_PACE + 4)
+FRAME_T = 70908                         # not-address: T a 128K frame
 DESC, DLEN = 0x800, 12                  # not-address: picture descriptions in the page (asm DESC)
 LIB_PAGE = 28                           # not-address: the picture library's first page (asm LIBPAGE)
 NPIC, NLEGS, NARMS, NROWS = 116, 72, 18, 12      # not-address: whole pictures, legs, raised arms, palette rows (asm)
@@ -59,12 +64,10 @@ INK8 = (0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)      # not-address: the 
 LINE8 = (0xFF, 0, 0, 0, 0, 0, 0, 0)     # not-address: strip ink -> colour of inside and outline: black, white in a black strip
 FREE11 = (0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF, 0x92, 0x02, 0x88, 0xFA)      # not-address: entries 5-15, for painting
 T_LINE = 228                            # not-address: T a video line, 128K timing
-# The original's time of the XOR draw (local.xor.dispatch to its return) and of the ball draw, T at 3.5 MHz: the mean over
-# the recording's first 9000 frames (19,861 draws, 3,450 ball draws, interrupts inside them included), by dispatch
-# (local.draw.key) and the clear bit (local.draw.rows bit 7); dispatches the recording never used take dispatch 6's.
-DRAW_T = {(1, 0): 2844, (1, 1): 3133, (2, 0): 5143, (2, 1): 5786, (3, 0): 6595, (3, 1): 7144, (4, 0): 5741,
-          (4, 1): 6682, (5, 0): 7349, (5, 1): 9068, (6, 0): 6900, (6, 1): 7969}
-BALL_T = (1968, 2056)                   # shadow not shown, shown
+# The original's time of the ball draw, T at 3.5 MHz, shadow not shown / shown: the mean over the recording's first 9000
+# frames (3,450 draws, interrupts inside them included). The XOR draw's time is worked out at build time (draw_times).
+BALL_T = (1968, 2056)
+ISR_T = 2043                            # not-address: T the game's interrupt handler takes (median of 1,984 draws it fell into)
 WINDOW_T = 650                          # not-address: T a pace window's entry, exit and last poll take outside it (measured)
 REC = 27                                # not-address: bytes a figure record
 BANK_N = hwaddr.BANK_SIZE
@@ -226,25 +229,113 @@ def library(peek):
     return _LIBRARY[key]
 
 
-def targets():
-    """The pace targets as the hooks read them (PTGT): draw (dispatch 0-8) x clear bit, then the ball; 1/16 lines."""
-    from .hooklib import lines16
-    out = []
-    for d in range(9):
-        for c in (0, 1):
-            out.append(lines16(DRAW_T.get((d, c), DRAW_T[(6, c)]) - WINDOW_T, T_LINE))
-    out += [lines16(t - WINDOW_T, T_LINE) for t in BALL_T]
+def _screen(y, x):
+    """Screen address of pixel row y, column x."""
+    return hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x
+
+
+_DRAWS = {}
+
+
+def set_draw(o, R, d, clr, mode, dy, dx, rn, edge):
+    """Make the memory o and the registers R the inputs of one XOR draw of class (d, clr, mode, rn, edge) at
+    local.draw.call for the record in IX: the new place in a middle column, the old one dy rows up and dx columns left."""
+    ix = R[8] << 8 | R[9]
+    y, rows = 152 + rn, 32 if clr else 28       # not-address: a place in the view, clear of its edges
+    new, old = _screen(y, 14), _screen(y - dy, 14 - dx)         # not-address: a middle column
+    first, second = (old, new) if d == 7 else (new, old)        # not-address: DE, DE'
+    o[PAINT:PAINT + 12] = bytes((255 * (mode & 1), 2, edge, 7, 0, new & 255, new >> 8, old & 255, old >> 8, 0,
+                                 5 if d == 7 else d, rows | clr << 7))
+    o[ix + 7], o[ix + 25] = y - 40 & 255, (mode >> 1) << 7
+    R[2], R[3], R[4], R[5], R[6], R[7] = rows, 0, first >> 8, first & 255, 0xB7, 3      # not-address: an image buffer
+    R[18], R[19], R[20], R[21], R[22], R[23] = 0, 0, second >> 8, second & 255, 0xB6, 0xA3      # not-address: the other
+
+
+def draw_times(flat):
+    """The original's time of the XOR draw (the CALL at local.draw.call to its return, interrupts left out), measured by
+    running the dump's own routine once for every class that sets it: -> {(d, clr, mode, rows, col, rn, edge): T}.
+    d 1-6 the dispatch (local.draw.key: old + new columns), 7 dispatch 5 with the new image the narrower one (IX+2 < 3:
+    the game then hands the draw the two places the other way round, DE the old one); clr the clear bit of local.draw.rows (32 rows, else 28); mode = 2 x the old image
+    painted (IX+25 bit 7) + the new one paints (local.draw.paint bit 7); rows 0 same pixel row as the old place, 1 one
+    lower, 2 one higher, 3 further; col 0 / 1 the same / another column (mode 2 paints the old image one column to the
+    left: there the same column means new = old - 1); rn the new place's row in its character; edge: local.draw.edge 1.
+    The image bytes are not read for timing, so no recording is needed."""
+    from .simpool import machine
+    key = hashlib.md5(bytes(flat)).digest()
+    if key in _DRAWS:
+        return _DRAWS[key]
+    Sim = _rw()
+    base = bytearray(hwaddr.SCREEN) + bytearray(flat)
+    ix, sp = RECS, STACK_TOP - 2                # not-address: a return address below the match loop's stack
+    out = {}
+
+    def run(d, clr, mode, dy, dx, rn, edge):
+        o = bytearray(base)
+        R = list(Sim(bytearray(0x10000), {}).registers)
+        R[8], R[9], R[12] = ix >> 8, ix & 255, sp
+        set_draw(o, R, d, clr, mode, dy, dx, rn, edge)
+        R[24], R[25], R[26] = DRAW, 0, 0
+        so = machine(Sim, o, list(R), 'o', copy=True)
+        if not _run(so, lambda r: r[24] == DRAW + 3 and r[12] == sp, 200000):     # not-address: instruction budget
+            raise ValueError('the XOR draw did not return')
+        return so.registers[25]
+    for d in range(1, 8):
+        for clr in (0, 1):
+            for mode in range(4):
+                for rows, dys in enumerate(((0,), (1,), (-1,), (9, -9))):
+                    for col, dx in enumerate((-1, 0) if mode == 2 else (0, 1)):
+                        for rn in range(8):
+                            t = [run(d, clr, mode, dy, dx, rn, 0) for dy in dys]
+                            out[d, clr, mode, rows, col, rn, 0] = sum(t) / len(t)
+    for mode in range(4):
+        out[6, 0, mode, 0, 0, 7, 1] = run(6, 0, mode, 0, -1 if mode == 2 else 0, 7, 1)
+    _DRAWS[key] = out
     return out
 
 
-def state_page(lib, lost=()):
+def draw_class(mem, ix):
+    """The class of the draw about to run for record IX, as the hook reads it: (d, clr, mode, rows, col, rn, edge)."""
+    new, old = mem[NEW] | mem[NEW + 1] << 8, mem[OLD] | mem[OLD + 1] << 8
+    mode = (mem[ix + 25] >> 7) * 2 + (mem[PAINT] >> 7)
+    rows = {0: 0, 1: 1, -1: 2}.get(_y_of(new) - _y_of(old), 3)
+    col = int((new & 31) + (mode == 2) != old & 31)
+    d = min(max(mem[KEY], 1), 6)
+    if d == 5 and mem[ix + 2] < 3:              # not-address: the new image's columns
+        d = 7
+    return (d, mem[ROWS] >> 7, mode, rows, col, new >> 8 & 7, int(mem[EDGE] == 1))
+
+
+def target(t):
+    """A draw's time -> its pace target byte: (the time with the interrupts that fall into it - WINDOW_T) in 1/4 lines."""
+    from .hooklib import lines16
+    return min(255, max(0, (lines16(round(t * (1 + ISR_T / FRAME_T)) - WINDOW_T, T_LINE) + 2) // 4))   # not-address: a byte
+
+
+def draw_table(flat):
+    """-> (the hooks' table TTAB: a byte for (d, clr, mode, rows, col, rn); the 4 bytes by mode added for the edge mark)."""
+    t = draw_times(flat)
+    tab = bytes(target(t[d, clr, mode, rows, col, rn, 0]) for d in range(1, 8) for clr in (0, 1) for mode in range(4)
+                for rows in range(4) for col in range(2) for rn in range(8))
+    edge = bytes(target(t[6, 0, m, 0, 0, 7, 1]) - target(t[6, 0, m, 0, 0, 7, 0]) & 255 for m in range(4))
+    return tab, edge
+
+
+def ball_targets():
+    """The ball's two pace targets (PTGT: shadow not shown, shown), 1/16 lines."""
+    from .hooklib import lines16
+    return [lines16(t - WINDOW_T, T_LINE) for t in BALL_T]
+
+
+def state_page(lib, flat, lost=()):
     """The hook RAM page as the build loads it: entries hidden, tables, pace targets, the library's descriptions."""
     p = bytearray(ST_N)
     for k in range(NENT):
         p[FIG + k * ENT + E_SHOWN] = 0xFF
     p[V_TOFF:V_TOFF + 2], p[V_TBALL:V_TBALL + 2] = lib.count.to_bytes(2, 'little'), (2 * lib.count).to_bytes(2, 'little')
-    for i, v in enumerate(targets()):
+    for i, v in enumerate(ball_targets()):
         p[PTGT + 2 * i:PTGT + 2 * i + 2] = v.to_bytes(2, 'little')
+    tab, p[EDGEADD:EDGEADD + 4] = draw_table(flat)
+    p[TTAB:TTAB + len(tab)] = tab
     p[KIDX:KIDX + 256] = b'\xFF' * 256
     for k in range(NFIG):
         p[KIDX + (REC * k & 255)] = 0xFF if k in lost else k
@@ -254,6 +345,8 @@ def state_page(lib, lost=()):
     p[ROWK:ROWK + NROWS] = b'\xFF' * NROWS
     p[ULA8:ULA8 + 16] = bytes(INK8) + bytes(LINE8)
     p[KBASE:KBASE + 22] = bytes(FREE11) * 2
+    if DESC + len(lib.desc) > TTAB:
+        raise ValueError('the picture descriptions reach the draw targets')
     p[DESC:DESC + len(lib.desc)] = lib.desc
     return bytes(p)
 
@@ -300,6 +393,7 @@ class Patch:
 
     def apply(self, snap):
         ram = bytearray(flat_of(snap))
+        clean = bytes(ram)
         bad = T.check(_View(ram))
         if bad:
             raise ValueError('not the International Match Day dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
@@ -312,7 +406,7 @@ class Patch:
             snap.banks[2] = bytes(ram[BANK_N:2 * BANK_N])
             top = snap.banks[0]
             self.lib = library(lambda a: top[a - 0xC000] if a >= 0xC000 else ram[a - hwaddr.SCREEN])     # not-address: bank 0's place
-            self.page0 = state_page(self.lib, self.lost)
+            self.page0 = state_page(self.lib, clean, self.lost)
             self.extra_banks[ST_BANK] = self.page0 + bytes(ST_N)
             self.tiles = bytearray(self.lib.tiles)
             if self.spoil:                              # a negative control's damage
@@ -672,6 +766,8 @@ class Checker:
         self.cells = {a for a in patch.stores if CELL_LO <= a < CELL_HI}    # the original's cell stores, watched in its run
         self.paint = {}                         # square outside the view -> (what its last cell paint left, what it covered)
         self.drawn = set()                      # figures drawn since the last commit
+        self.times = collections.deque(maxlen=PACE_PASSES + 1)     # (hooks' T, original's) at every pass
+        self.drift = 0                          # the worst T a pass over PACE_PASSES passes
 
     def fail(self, k, info=()):
         self.c[k + '!'] += 1
@@ -724,6 +820,7 @@ class Checker:
         elif kind == 'c':
             self.drawn.clear()
             c['passes'] += 1
+            self.paced()
             if not c['passes'] % MARK_EVERY:
                 self.marks.append(settled(self.patch, mem) + (dict(self.paint),))
             bare = bare_figures(model, ns)
@@ -751,6 +848,18 @@ class Checker:
         for k in fl:
             self.fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
 
+    def paced(self):
+        """Over every PACE_PASSES passes the draw, ball and commit hooks take the original's time (interrupts' share
+        added to its draws and balls)."""
+        p = self.ns.pace
+        self.times.append((p['p'] + p['b'] + p['c'], (p['po'] + p['bo']) * (1 + ISR_T / FRAME_T) + p['co']))
+        if len(self.times) > PACE_PASSES:
+            (b0, o0), (b1, o1) = self.times[0], self.times[-1]
+            d = abs((b1 - b0) - (o1 - o0)) / PACE_PASSES
+            self.drift = max(self.drift, d)
+            if d > PACE_BOUND:
+                self.fail('c: the hooks\' time drifts from the original\'s', (int((b1 - b0) - (o1 - o0)) // PACE_PASSES,))
+
     def frame_end(self, sim):
         self.frame += 1
         for k in ('T', 'p', 'c'):
@@ -759,6 +868,8 @@ class Checker:
 
 
 MARK_EVERY = 10                         # not-address: passes
+PACE_PASSES, PACE_BOUND = 60, 1500      # not-address: passes; T a pass (of about 87,500) the hooks may differ over them
+DRAW_BOUND = 300                        # not-address: T a draw hook may differ from the original's in the unit cases
 
 
 def stores_of(patch):
@@ -860,6 +971,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, enough=0):
     if not enough and k.marks:
         c.update(squares(patch, rzx_path, k.marks, stop=stop))
     c['frames'] = fc
+    c['worst drift T a pass, 60 passes'] = int(k.drift)
     c['hooks never run'] = sum(1 for a in KINDS if not hits[a])
     c['pattern sets short'] = ns.page[V_BAD]
     for n in 'pbcxs':
@@ -897,10 +1009,54 @@ def unit_tests(patch, states, neg=None):
                 c['%s at speed %d: %s!' % (kind, speed, k[0] if isinstance(k, tuple) else k)] += 1
     crowd_cases(c)
     dive_cases(c)
+    time_cases(patch, states, c, alt, Sim)
     draws, shows = ([v for v in states if v[0] == kind] for kind in 'pc')
     if draws and shows:
         picture_cases(patch, draws[-1], shows[-1], c, alt, Sim)
     return c
+
+
+def time_cases(patch, states, c, alt, Sim):
+    """The draw hook's time against the original's (the interrupts' share added), class by class: the same place and a moved
+    one, painting or not; and the planted fault the cases must catch, one mean target for a dispatch and clear bit."""
+    draws = [v for v in states if v[0] == 'p']
+    if not draws:
+        return
+    _, pc, R0, mem0, ns0, _ = draws[-1]
+    means = bytearray(patch.page0[TTAB:TTAB + 7 * 512])     # not-address: 7 dispatches of 512 classes
+    for a in range(0, len(means), 256):                     # not-address: a dispatch and clear bit
+        means[a:a + 256] = bytes([sum(means[a:a + 256]) // 256]) * 256
+    for planted in (False, True):
+        off = []
+        for d in (2, 5, 6, 7):
+            for clr in (0, 1):
+                for mode in range(4):
+                    for dy in (0, 1, -1):
+                        for dx in ((-1, 0) if mode == 2 else (0, 1)):
+                            R, m = list(R0), bytearray(mem0)
+                            set_draw(m, R, d, clr, mode, dy, dx, (d + mode + dy) % 8, 0)
+                            ix = R[8] << 8 | R[9]
+                            m[ix + 2] = 2 if d == 7 else 3      # not-address: the new image's columns
+                            ns = ns0.copy()
+                            ns.page[PACE_DEBT:PACE_DEBT + 2] = b'\0\0'
+                            if planted:
+                                ns.page[TTAB:TTAB + len(means)] = means
+                            fl = hook_event(patch, 'p', pc, m, R, ns, alt, Sim)[0]
+                            off.append(abs(ns.pace['p'] - ns.pace['po'] * (1 + ISR_T / FRAME_T)))
+                            if not planted:
+                                c['cases'] += 1
+                                c['time cases'] += 1
+                                for k in fl:
+                                    c['time: %s!' % (k[0] if isinstance(k, tuple) else k)] += 1
+        bad = sum(1 for v in off if v > DRAW_BOUND)
+        if planted:
+            c['cases'] += 1
+            if not bad:
+                c['time: the planted mean targets not caught!'] += 1
+        else:
+            c['time cases, worst T off the original'] = int(max(off))
+            if bad:
+                c['time: a draw\'s time off the original\'s!'] += bad
 
 
 def dive_cases(c):

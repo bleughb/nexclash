@@ -62,7 +62,7 @@
   },
   "sprites": {
    "file": "international_match_day_sprites.nex",
-   "md5": "77fe20965b977bac02a174aff6c7e8a3"
+   "md5": "323bb0306a9951f48c3a36b3e9af6102"
   }
  },
  "repro": [],
@@ -82,7 +82,7 @@
    "application": "international_match_day.pace",
    "id": "patch.pace-limiter",
    "revision": 4,
-   "target": "the draw and ball hooks wait to the original draw's mean time by dispatch; the commit's time is a debt the draws repay",
+   "target": "the draw hook waits to the original's time for the draw's class (the game's routine run over every class at build time), the ball hook to its mean time; the commit's time is a debt the draws repay",
    "phases": []
   },
   {
