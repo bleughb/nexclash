@@ -99,7 +99,7 @@
   "next_experiment": "the emulator runs"
  },
  "built_from": {
-  "sources": "131ec1c1a9874ef4",
+  "sources": "4756844eee2105a9",
   "outputs": {
    "sprites": "cda5bfa3829c455d0bbd9de1db9088d5",
    "nooutline": "fab12eb17414377248e90799961b57e7"
@@ -114,7 +114,7 @@
    "docs/sites/bugaboo_the_flea.json": "793160ca09d65830",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/bugaboo_the_flea.py": "42669ee920680455",
+   "nexclash/bugaboo_the_flea.py": "f592f8cb5ed23c43",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
    "nexclash/codescan.py": "bc08e40ae8817cec",
@@ -190,7 +190,7 @@
    "docs/sites/bugaboo_the_flea.json": "793160ca09d65830",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/bugaboo_the_flea.py": "42669ee920680455",
+   "nexclash/bugaboo_the_flea.py": "f592f8cb5ed23c43",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
    "nexclash/codescan.py": "bc08e40ae8817cec",

@@ -777,7 +777,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
 def hook_times(checker):
     """The patched places' total 3.5 MHz T: (the original's, the build's)."""
-    return checker.c['T original'], checker.c['T build']
+    return checker.chk.c['T original'], checker.chk.c['T build']
 
 
 # ---- unit cases and broken builds ----------------------------------------------------------------------------------------
