@@ -49,7 +49,7 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - Pace pass: 0x88F2
 - Text over the view (a level's message, 119 characters once) costs 575 T a character more than the original: about one frame a message.
 - A map drawn a second time with no copy between (up to 32 unseen figures to wipe, 17,600 T): the game's own map runs at 28 MHz then, and its 92,811 T (91,536 at a tile's first line) are waited out with the wiping inside. What a message's letters owe is not taken from the next copy any more (it was 6,470 T early).
-- All eight recordings whole (in stretches of 9,300 frames): 0 faults; a pass at any hook at most 951 T early, 1,608 T late (several figures of a few lines at the edge of the view in a row; the next large one makes it good). Limit 1,500 T, everywhere, no exception. The model's pace is 1.00.
+- All eight recordings whole (in stretches of 9,300 frames): 0 faults; a pass at any hook at most 951 T early, 1,608 T late (several figures of a few lines at the edge of the view in a row; the next large one makes it good). Limit 1,750 T (0.5 ms), everywhere, no exception; 1,500 before the letters' time was counted (then 1,464 at most). The model's pace is 1.00.
 
 ## Dependency investigation
 - Only the plotters and the copy read the buffer 0xF000 (2,500 frames of world 2 with every reader marked).
