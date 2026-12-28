@@ -179,15 +179,9 @@
    "rom": "e50ee485fb4a21d2",
    "dispatch": "05360ed7e189f67f"
   },
-  "date": "2026-12-28",
+  "date": "2026-12-29",
   "accepted": "harrier_attack",
-  "via": "registered",
-  "visible_colour": {
-   "method": "every finished frame: the cells in which the original's screen shows a figure's character, and those without that figure's sprite",
-   "checked": 53398,
-   "figure": 0,
-   "original": 53398
-  }
+  "via": "registered"
  },
  "verified": {
   "deps": {
