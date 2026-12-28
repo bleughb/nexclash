@@ -501,7 +501,8 @@
    "patch": "Bruce Lee (1985)(U.S. Gold)/Bruce Lee (1985)(U.S. Gold).nxc",
    "version": "1.2",
    "nex_md5": "a1fedc58046f2e6c2bbf405e75ae7528",
-   "patch_md5": "6e07b91993c8f0cd3f2071fa07da2ecb"
+   "patch_md5": "6e07b91993c8f0cd3f2071fa07da2ecb",
+   "known": "shipped 1.2 is on the 1.0 build (2026-12-28: main is 1.1, screen palette, until the next patch release)"
   },
   {
    "patch": "Exolon (1987)(Hewson Consultants)(128K)/Exolon (1987)(Hewson Consultants)(128K).nxc",

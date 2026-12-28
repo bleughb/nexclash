@@ -82,23 +82,23 @@
  "outputs": {
   "plain": {
    "file": "bruce_lee.nex",
-   "md5": "7906d5691b504f78c040a28ef6690437"
+   "md5": "715b739b8199369469d8f0bdac8a05b8"
   },
   "sprites": {
    "file": "bruce_lee_sprites.nex",
-   "md5": "1b9e3d4474d480877908817e651cc006"
+   "md5": "8bcef8198b19547299c8ae648a60743f"
   },
   "enhanced": {
    "file": "bruce_lee_enhanced.nex",
-   "md5": "45d870293a6c0b3fb4feb682c27242de"
+   "md5": "f83e6139b4038145d29641969b8291d1"
   },
   "loading": {
    "file": "bruce_lee_sprites_loading.nex",
-   "md5": "a1fedc58046f2e6c2bbf405e75ae7528"
+   "md5": "5812dc78a1969e22fcfec4df5677a719"
   },
   "enhanced_loading": {
    "file": "bruce_lee_enhanced_loading.nex",
-   "md5": "d3fcb6b84ac571b605e770a9a5418567"
+   "md5": "7021ee1d27bb1c39a7dc815cca5a1cb0"
   }
  },
  "repro": [],
@@ -135,50 +135,53 @@
  },
  "checked": {
   "deps": {
-   "asm/bruce_lee_hooks.asm": "ac50a7580eca6196",
+   "asm/bruce_lee_hooks.asm": "5a3b5d6970bd71c1",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/bruce_lee.json": "8768a50f8a637c56",
+   "docs/profiles/bruce_lee.json": "bf4e91f6a5301cbc",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/bruce_lee.py": "be20b5028b3da1bf",
+   "nexclash/bruce_lee.py": "bcee0aa719728cfb",
    "nexclash/build.py": "44f7890e3c16fd7f",
-   "nexclash/buildcore.py": "d743e17d853f8078",
-   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
-   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nextboot.py": "a5dbec6b4339d4e4",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
    "nexclash/nxc.py": "93c11233f8be4f6f",
-   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recolour.py": "982b91f047ba1217",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "9184ae00fe371f50",
    "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "88767168a349f976",
-   "nexclash/sitetable.py": "eaec55d910c6096e",
-   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "398743b1a733aab8",
    "nexclash/tid128.py": "79ab2984db563644",
@@ -186,17 +189,16 @@
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/wholescan.py": "ce80a9d68b51d91f",
-   "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "67c36ee1a6702121",
-   "proof": "963b4c2d8ad5f84b",
+   "recipe": "4b0ee365460354d4",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "779494e6ff529bd3"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-28",
   "accepted": "bruce_lee",
   "via": "row"
  },
@@ -289,6 +291,12 @@
      "machine": "KS3",
      "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "8bcef8198b19547299c8ae648a60743f",
+    "note": "bright-black paper no longer shows magenta: the whole screen palette is written at the start"
    }
   ]
  }
