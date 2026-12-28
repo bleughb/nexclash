@@ -21,7 +21,7 @@ PG_HOOK, PG_ART = 24, 26                        # not-address: Next pages
 TAIL, TAIL_ROOM = S('local.spare.bytes'), 128   # not-address: a length
 JP, CALL = 0xC3, 0xCD                           # not-address: instructions
 HOOKS = (('local.compose.begin', 'h_begin', JP), ('local.figure.latch', 'h_latch', JP), ('local.sprite.upload', 'h_show', CALL),
-         ('local.curtain.first', 'h_first', CALL), ('local.settle.call', 'h_settle', CALL),
+         ('local.curtain.first', 'h_first', CALL), ('local.settlecall', 'h_settle', CALL),
          ('local.wipe.start', 'h_wipe', CALL), ('local.wipe.column', 'h_column', CALL),
          ('local.wipe.colour', 'h_colour', CALL), ('local.curtain.open', 'h_open', CALL), ('local.curtain.close', 'h_close', CALL),
          ('local.level.end', 'h_end', CALL), ('local.level.flash', 'h_flash', CALL), ('local.page.clear', 'h_clear', JP))

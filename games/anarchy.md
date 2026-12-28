@@ -17,6 +17,8 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 ## Patch plan (STANDARD 4-5)
 - First questions: clash: yes, everybody has the floor's red and yellow. BASIC: no. Edition: one load. In play: yes.
 - Records: ten of 15 bytes from 0xE472: +0/1 list of pictures by way of looking (+9), +2 frame, +3/4 x (eighths, cells), +5/6 y, +8 bit 7 in use. The later record stands in front.
+- Open call 42374 -> 34738 (0xA586 -> 0x87B2): none. the survey reads rectangle filler from a code signature, 86016 pixel / 10752 attribute bytes; machine search: 795238 frames from 8 starts, nearest code run 4 bytes away at 42378 (0xA58A). Disposition: entry: `0xA583 CALL 0x853A` then `0xA586 CALL 0x87B2`, the screen clear, no arguments; the routine every caller runs is hooked at 0x87B5 (after its first CALL): no figures.
+- Open call 42572 -> 34738 (0xA64C -> 0x87B2): none. the survey reads rectangle filler from a code signature, 86016 pixel / 10752 attribute bytes; machine search: 795238 frames from 8 starts, nearest code run 1 byte away at 42571 (0xA64B). Disposition: entry: `0xA64C CALL 0x87B2`, the same screen clear with no arguments, hooked at 0x87B5: no figures.
 - Pictures: 26 of 16 x 16 dots, ink and mask bytes, 0xB210-0xDAD0; upright ones move up and down only, lying ones sideways by two dots.
 - Routine 0x8E4A: figure plotter. Evidence: 0x8EEF LD (DE),A
 - Routine 0x8DB2: cell copier. Evidence: 0x8DC7 LD (HL),C
@@ -31,6 +33,7 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 - Interrupts: hooks that run with interrupts on do one figure at a time with them off, and begin none from line 222 to 249: the interrupt comes at line 248.
 - Sprite memory: 10 figures x 4 patterns of 16 x 16, 4 bits, in two halves: 80 of 128 patterns, 40 sprites; 18 x 18 dots of them used, so the outline's dot is there all round.
 - R: given back exactly at 0x8E4A and 0x8F38. The copies of figure cells the original makes in 0x8DB2 and 0x8D63 are not made: about 320 T a cell, which pays for h_show; T and R of these are not given back.
+- Blitter evaluation: not used: patterns go by the CPU (OUTINB) into the half of their slots not on show, only when picture, cut or dot place changes; the figures' passes take 1.03 and the whole handler 1.006 of the original's time (simulator)
 - Default 1: met: nobody is drawn into cells.
 - Default 2: met: floor, blocks, bursts, panel, curtain stay on the ULA.
 - Default 3: met: the records' order.
@@ -41,6 +44,9 @@ Stage: B1 written (engine, hooks, verifier, unit cases, planted faults, the thre
 - Holes: the black the original's mask keeps stays black; the floor between a spinner's four squares stays floor.
 - Paint names: player, spinner, hunter, box, shot: body 1, inside 2, outline 3 of a palette row each, 4-15 free (12).
 - Hide 0x9359: figures go as the new part of the room begins; the next pass (at most two frames) shows them again.
+- Pace start: 200-212:0; 400-412:ENTER; 600-612:SPACE; 800-812:0
+- Pace keys: 7,8,5,6
+- Pace pass: 0x8F38
 - New feature: machines and tank keep their colours while the floor flashes
 - The six one-HALT loops (0x930E and 0x93F9 wait at 0x93BD and 0x93D3, 0x92B7 and 0x9401 at 0x87DC), worked out over frames 1 to 3,300 only: no wait ends a frame late; the curtain that opens has 39,524 T to spare with one tank on show.
   - Pace loop: 0x93BD: 1.0000 worked out over 3,300 frames: 12 waits, 12 with hook work, 0 end a frame late
