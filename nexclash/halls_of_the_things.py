@@ -163,13 +163,22 @@ def hook_data(get, syms, cap=127):
             syms['TAB4']: bytes(t4), syms['FREE']: free}
 
 
-class Patch(tailplace.PlainAltrom):
+class Plain(tailplace.PlainAltrom):
+    """The plain build. The game reads ROM bytes up to 0x3AFF to build its mazes, so the converter's register block and the kept
+    tail bytes stand high in the ROM's free end, not at its start"""
+    ORG = 0x3C80        # not-address: a place in the ROM's 0xFF block, above every byte the game reads
+
+    def __init__(self):
+        tailplace.PlainAltrom.__init__(self, keep_printer_buffer=True)
+
+
+class Patch(Plain):
     """The build: the plain build's Sinclair ROM (the game reads it), the hooks and their tables in free game memory, the patterns"""
     name = 'Halls of the Things figures -> hardware sprites (ready-made pictures; the cell under each left black)'
 
     def __init__(self, prof=None, cmap=None, poke=None, unhook=(), cap=127):
         """poke: {label or (label, offset): bytes} for a broken build; unhook: places left as the game's; cap: sprites free"""
-        tailplace.PlainAltrom.__init__(self)
+        Plain.__init__(self)
         self.prof, self.cmap, self.poke, self.cap = prof or load_profile(), cmap, dict(poke or {}), cap
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -282,10 +291,10 @@ def build(z80, out, name, say=print):
     import copy
     from . import z80tonex as zt
     good, patch = True, None
-    for label, tail, patch in (('Plain', '', tailplace.PlainAltrom()), ('Sprites', '_sprites', Patch(cmap=colour_map()))):
+    for label, tail, patch in (('Plain', '', Plain()), ('Sprites', '_sprites', Patch(cmap=colour_map()))):
         patch.sinclair_rom = True
         path = os.path.join(out, name + tail + '.nex')
-        zt.convert(z80, path, None, True, quiet=True, patch=patch)
+        zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         bad = tailplace.boot_check(path, z80, copy.deepcopy(patch)) + tailplace.boot_check(path, z80, copy.deepcopy(patch), nexload=True)
         with open(path, 'rb') as f:
             md5 = hashlib.md5(f.read()).hexdigest()
