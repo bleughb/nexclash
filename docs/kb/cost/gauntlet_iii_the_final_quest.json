@@ -3,6 +3,16 @@
  "stages": [],
  "stops": [
   {
+   "n": 2,
+   "stage": "B1",
+   "stop": "reach, simulator, original"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item f"
+  },
+  {
    "n": 1,
    "stage": "B1",
    "stop": "notes figure lines"
@@ -10,7 +20,7 @@
   {
    "n": 1,
    "stage": "B1",
-   "stop": "reach, simulator, original"
+   "stop": "verify: selftest --verify --quick N"
   }
  ]
 }

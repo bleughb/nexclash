@@ -51,6 +51,10 @@ Stage: B1 (built, uncounted checks). Inputs: gauntlet_iii_start.z80 (start state
 - gauntlet_iii_start.nex is the original game with only the delivery of the tape's blocks from memory (both loaders, the disk prompt skip): its own drawing, screen and pace; no drawing, copy, figure, wiping or timing hook, no start-up. In the game's block only the world loader's CALL, the disk prompt and the 15 bytes of the loader's piece differ from the tape. Loading takes no tape time.
 - Comparisons take this file as the original: the .z80 has no worlds and waits in the ROM's tape loader (0x05E9) on a black screen.
 - Pace original: plain: the .z80 waits for its world in the ROM tape loader at 0x05E9
+- Look moment 1: forest path: the warrior is light grey with a black edge on the bridge, the jar cyan at the bushes, no railing through his legs.
+- Look moment 2: the same place: wood, path and trees dot for dot the original's, nothing left behind a figure.
+- Look moment 3: the same: the lives count and the panel run as in the original.
+- Look moment 4: the same: figures stand at the original's places, solid, no holes, no colour squares.
 - Controls: 6 left, 7 right, 8 down, 9 up, 0 fire (the game's menu, 2 Define Controls, 4 Interface 2 right; also offered: keyboard, Kempston, Interface 2 left, cursor)
 
 ## Pacing measurement
