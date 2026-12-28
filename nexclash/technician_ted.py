@@ -612,7 +612,11 @@ class Checker:
         area = np.zeros((LINES, WIDE), np.uint8)
         lay(area, pic, (at & 31) * 8 - 1, (at >> 11) * 64 + (at >> 5 & 7) * 8 + (at >> 8 & 7) - 1)
         paper = ground(self.common(mem))
-        first = WHITE if pc in PLOT_P else ink(mem[(R[8] << 8 | R[9]) + 9])
+        own = WHITE if pc in PLOT_P else mem[(R[8] << 8 | R[9]) + 9]
+        first = WHITE if pc in PLOT_P else ink(own)
+        if pc not in PLOT_P and (own ^ own >> 3) & 7 == 0:       # ink and paper alike: the game hides it (black on black at the end)
+            area[:] = 0
+            self.c['objects the game hides'] += 1
         self.c['Ted' if pc in PLOT_P else 'an object'] += 1
         return ('Ted' if pc in PLOT_P else R[9], '%04X' % de), (first, paper, paper), area
 
@@ -766,6 +770,8 @@ class Checker:
                       [n for n, _c, area in self.plots if any((b[area == BODY] == BODY).all() for b in bodies.values())])
         if c['pictures shown'] % 8 == 1:            # every eighth update, dot by dot: the sprites of a figure's own colours against its picture data
             for (n, de), _c, area in self.plots:
+                if not area.any():
+                    continue
                 block = 0 if n == 'Ted' else 16 * ((n - (OBJECTS & 255)) // RECORD + 1)         # not-address: a figure's sixteen colours
                 self.own.add(self.frame, 'Ted' if n == 'Ted' else 'an object', zip(*(v.tolist() for v in np.nonzero(bodies[block] == BODY))),
                              zip(*(v.tolist() for v in np.nonzero(area == BODY))))
@@ -816,9 +822,10 @@ def hook_times(checker):
 UNIT_EX = {}
 
 
-def scene(chk, ram, room, picks, prize=False, inject=None, speed=0):
+def scene(chk, ram, room, picks, prize=False, inject=None, speed=0, own=None):
     """A made-up update: the room set up, then the pictures `picks` [(object 0-4 or -1 for Ted, place in the buffer, picture)] plotted by
-    the game's own plotter, then its copy to the screen; at every patched place the original against the build."""
+    the game's own plotter, then its copy to the screen; at every patched place the original against the build.
+    own: a colour byte for every object."""
     from .build import rom48
     ram = bytearray(ram)
     ram[V_ROOM - RAM] = room
@@ -839,6 +846,8 @@ def scene(chk, ram, room, picks, prize=False, inject=None, speed=0):
     chk.step(ROOM, list(R), mem, speed)
     m = bytearray(set_up(ram, room))
     m[V_ROOM] = room
+    for i in range(5 if own is not None else 0):
+        m[OBJECTS + RECORD * i + 9] = own
     m[AWORK:AWORK + CELLS] = bytes([m[OBJECTS + 9] ^ 1]) * CELLS        # the objects' colours lie in the work colours
     for x, _v in chk.wanted_belts(m).items():           # the belts as the game draws them: into the work buffer alone
         if x < AWORK:
@@ -892,6 +901,8 @@ def unit_tests(patch, states=(), enough=None):
                 scene(chk, patch.ram, TITLE, [(-1, place(k), (TITLE_PICS + 32 * k, 0xFF >> k, 2, 16))], prize=prize)
         for at in (WORK, WORK + 29, WORK + 2048 + 192 + 1024, WORK + 2048 + 192 + 28):          # not-address: the play area's corners
             scene(chk, patch.ram, 0, [(-1, at, teds[0]), (0, at, tuple(rooms[0][0]))])
+        for k, own in enumerate((0x00, 0x40, 0x12)):    # not-address: colour bytes: the game hides an object, and Ted stays
+            scene(chk, patch.ram, 1, [(-1, place(k), teds[k]), (0, place(k + 9), tuple(rooms[1][0]))], own=own)
         for k in range(0, 1500, 23):                    # an interrupt at the k-th instruction of every hook
             if not full():
                 scene(chk, patch.ram, 1, [(-1, place(k), teds[k % TEDS]), (0, place(k + 1), tuple(rooms[1][0]))], inject=k)
@@ -919,6 +930,7 @@ NEGATIVES = (('sprites stay on in a new room', dict(poke={'neg_room': b'\0\0\0'}
              ('sprites stay on on the title page', dict(poke={'neg_title': b'\0\0\0'})),
              ('the belts are not in the clean copy', dict(poke={'neg_ext': b'\0'})),
              ('the belts\' colours are not in the clean copy', dict(poke={'neg_exc': b'\0'})),
+             ('an object the game hides is shown', dict(poke={'neg_dark': b'\0\0\0'})),
              ('the margin above a picture forgotten', dict(poke={'neg_y': b'\x78'})),
              ('sprites of the update before stay', dict(poke={('neg_off', 3): b'\0\0\0\0'})),
              ('the room\'s pictures over Ted\'s', dict(poke={'v_first': b'\0'})),

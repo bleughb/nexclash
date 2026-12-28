@@ -309,6 +309,13 @@ h_player: HOOK
         xor a                                   ; Ted's colours are the first sixteen
         jr plot
 h_object: HOOK
+        ld a,(ix+9)                             ; its colour byte: ink and paper alike = the game hides it (the end: the bell
+        rrca                                    ; still to come, the note Ted has taken)
+        rrca
+        rrca
+        xor (ix+9)
+        and 7
+neg_dark: jp z,plot_x
         push ix
         pop bc
         ld a,c                                  ; the record's number, from its place

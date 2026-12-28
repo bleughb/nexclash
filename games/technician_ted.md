@@ -36,6 +36,7 @@ Stage: engine rebuilt 2026-12-28 (ready-made pictures over the bare scenery). St
 - Roles: body 1, inside 2, outline 3; entries 4-15 of each figure's sixteen are free for painting (12).
 - Player colour: game ink 7, bright 0: the ground of 48 of the 49 rooms has white ink, not bright; Ted has no colour of his own and takes the cell's
 - Objects' colours: each keeps the ink of its own colour byte (record +9); the paper box it dragged along is gone.
+- Hidden objects: an object whose colour byte has ink and paper alike is hidden by the game (the end, frames 128,245 on: the bell before its turn, the note once Ted has it): no sprite.
 - New feature: Figures keep their own colours over the scenery
 - Interrupts: on in every hook; an interrupt inside one runs the ROM's routine from the hooks' page and R gets its fetches (hlib_r_isr).
 - Joystick: none: the game reads Kempston itself (0xAB8B IN D,(C) with BC = 0x001F in a loop, bit 5 set in 0xA45B when it is there)
@@ -62,3 +63,13 @@ Stage: engine rebuilt 2026-12-28 (ready-made pictures over the bare scenery). St
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 first engine (sprites converted at run time over the original's figures); 2026-12-22 its speed.
 - 2026-12-28 engine rebuilt: bare scenery on the screen, ready-made pictures, paintable.
+
+## Friction
+- reuse: [local: FILL IN]
+- retries: [local: FILL IN]
+- environment: [local: FILL IN]
+- hand-rolled: [none: FILL IN]
+- scratch: [none: FILL IN]
+
+## Lesson use
+- [none: FILL IN, or per lesson read: lesson.<id>: used | helped | no help: why]
