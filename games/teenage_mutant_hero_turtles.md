@@ -3,7 +3,7 @@
 Techniques: patch.tail-restore, patch.preserve-r
 
 ## Next session
-Stage: whole recording verified, speed test, JNext and OverSpec pictures looked at, 2026-12-29. Open: a test on a board; levels 20 and above 23, the ending and game over are in no recording.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Levels 20 and above 23, the ending and game over are in no recording.
 
 ## Snapshot and start (0b)
 48K; the recording's start snapshot (title screen), interrupts off for good, stack 0x5C5A/0x5C5C. The recording has 73,514 frames. No range of the game's memory is proven free: the start-up tail stands in the printer buffer and its bytes are put back from the alt ROM before the game starts.
@@ -120,3 +120,4 @@ The figures are written into the view buffer and its colour cells alone; the nex
 - 2026-12-28 repair: the drawing hooks keep the game's IX; a planted fault and the register check cover it.
 - 2026-12-29 the whole verify failed at 12 views copied twice (frames 46564-46611): the checker now feeds the second copy the view the build holds; the fault "figures left in the view" now takes out the restore itself.
 - 2026-12-29 repair: every hook leaves R and the registers as the original; seven planted "R off by one" faults; the drawers run the original's code and the view is restored before the copy (the divergence check found F differing).
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
