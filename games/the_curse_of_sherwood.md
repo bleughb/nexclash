@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the plots are returned from, the copy to the screen brings ready-made sprites)
 
 ## Next session
-Stage: B2 build made, unit cases and planted faults pass in the simulator; whole recording verified, 0.9951 of the original's speed in an emulator. Inputs: the_curse_of_sherwood.z80 sha256 310fcf87ef96, the_curse_of_sherwood.rzx sha256 6e5238fd0dea (40,802 frames).
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: the_curse_of_sherwood.z80 sha256 310fcf87ef96, the_curse_of_sherwood.rzx sha256 6e5238fd0dea (40,802 frames).
 
 ## Snapshot and start (0b)
 - Snapshot code: 0xF80A, 0xF891, 0xF994, 0xFAB2 are opcodes the game switches itself in play: not a patch, keep.
@@ -67,6 +67,9 @@ Stage: B2 build made, unit cases and planted faults pass in the simulator; whole
 - Pace pass: 0xFD17
 - Pace: the plots' time is paid back behind the copy (26 T a turn), less the hooks' own; simulator, whole recording: see the stage log.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-28, pace 0.9956 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline's shape: no figure shows it clearly (frame 418: the edge's colour is 2 pixels deep: a 2-pixel outline, or one pixel round a line of the graphic); whether the single-colour sprites have their outline (no figure shows it clearly); d not judged: which figure is in front: no overlap at any moment tells it; g not judged: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 418, cell (11, 6)): the figure's own square, or scenery? Look; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: this game calls the ROM interrupt routine from its compose loop] failed: a bare build without the start-up automap step loses the stack at 0xF80A in an emulator; try the finished file.

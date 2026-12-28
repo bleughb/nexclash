@@ -247,5 +247,64 @@
   "date": "2026-12-28",
   "accepted": "the_curse_of_sherwood",
   "via": "registered"
+ },
+ "speed": {
+  "build": "5f21ce3a9e133679d825bc76ee6a255b",
+  "pace": 0.9955,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "5f21ce3a9e133679d825bc76ee6a255b",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "8 of 8 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline's shape: no figure shows it clearly (frame 418: the edge's colour is 2 pixels deep: a 2-pixel outline, or one pixel round a line of the graphic); whether the single-colour sprites have their outline (no figure shows it clearly)",
+    "items-no-attr-squares": "look item g: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 418, cell (11, 6)): the figure's own square, or scenery? Look"
+   },
+   "look_open": {
+    "c": "the outline's shape: no figure shows it clearly (frame 418: the edge's colour is 2 pixels deep: a 2-pixel outline, or one pixel round a line of the graphic); wh",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "g": "1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 418, cell (11, 6)): the figure's own square, or s"
+   },
+   "pace": 0.9955,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "5f21ce3a9e133679d825bc76ee6a255b",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "7b547dff9dd11e0cfb5e2614dafd17cc"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
