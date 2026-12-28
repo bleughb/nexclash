@@ -1,7 +1,7 @@
 # saboteur (48K, ninja infiltrates a warehouse, platform action)
 
 ## Next session
-Stage: B2 rebuilt on 2026-12-27 to the painting contract (no counted check used). Inputs: saboteur.z80 (md5 6008d76f92a0b16d682ad1076fdf8050), saboteur.rzx (md5 8b9a55a53e0245b96705c4bd17451aab, 44,396 frames, a whole mission), aim.rzx (machine). Start with: the whole verify, looppace, precheck --verify, emulator pictures, then the B2 check.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Speed 1.016; the timing for core 3.03 (8.25 times) is untried on a board.
 
 Techniques: none (A1: no eligible card; the compositor leaves the figure layers out)
 
@@ -126,3 +126,4 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - 2026-12-27 rebuilt on the current rules: ready-made paintable pictures, foreground cut, outline as data, time given back; 16 planted faults.
 - 2026-12-28 outline and inside of covered parts off (look fault at the start, in the water); 17 planted faults.
 - 2026-12-28 speed: compositor at 28 MHz with its time counted by video lines, overrun carried; 18 planted faults.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
