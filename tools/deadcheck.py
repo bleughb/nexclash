@@ -791,11 +791,16 @@ def run(z80, nex, rzx=None, start='', keys=None, frames=None, samples=SAMPLES, s
     def count(pc, sim_):
         ran[bank_at(sim_.memory, pc, is128), pc] += 1
     n, err = replay(frozenset(watch), count)
+    unread = ''
+    if rzx and not n:                   # a recording the simulator cannot replay at all: the start state instead, said
+        unread, rzx, frames = str(err), None, FREE_FRAMES
+        ran.clear()
+        n, err = replay(frozenset(watch), count)
     retargets = []
     sites = entries(runs, ran, ram, {b: build.bank(b) for b in ram}, retargets)
     if len(sites) > MAX_ENTRIES:
         sites = dict(sorted(sites.items(), key=lambda kv: -ran[kv[0]])[:MAX_ENTRIES])
-    res = {'retargets': retargets, 'is128': is128, 'frames': n, 'desync': err, 'source': 'recording' if rzx else 'snapshot (no recording)'}
+    res = {'retargets': retargets, 'is128': is128, 'frames': n, 'desync': err, 'source': 'recording' if rzx else 'snapshot (%s)' % ('the recording cannot be replayed: %s' % unread if unread else 'no recording')}
     m = Measure(build, is128, sites, ran, samples)
     if sites:
         t0, ticks = time.time(), [0]
