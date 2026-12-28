@@ -31,6 +31,55 @@ def short(items, n):
     return '; '.join(items[:n]) + (' (+%d)' % (len(items) - n) if len(items) > n else '')
 
 
+# --- the pictures the draws give against the pictures listed ----------------------------------------------------------------------
+def drawn_values(d):
+    """{picture value of a draw: [where and when first, the design's shape() knows it]} over the recordings (made once, shared)"""
+    if d._values is None:
+        d._values = {}
+        for r in d.recs:
+            def hit(n, m, r=r):
+                for q in d.conf.draw_at.get(m.reg('pc'), ()):
+                    if not q.when(m):
+                        continue
+                    v = q.picture(m)
+                    if v not in d._values:
+                        try:
+                            known = d.conf.shape(m, v) is not None
+                        except (KeyError, IndexError, ValueError, TypeError):
+                            known = False
+                        d._values[v] = ['%s frame %d, draw at %s' % (os.path.basename(r), n, hx(m.reg('pc'))), known]
+            sim.walk(r, list(d.conf.draw_at), hit)
+    return d._values
+
+
+def unlisted_drawn(d, have=None, values=None):
+    """-> (faults, unsure): drawn picture values that are no listed picture. A listed address no draw ever gives that lies in the
+    drawn one's bytes is a wrong address (2 bytes off). With a model that replaces "check" and no "shape", a value need not be an
+    address: unsure, never an OK. have / values: for a planted fault."""
+    values = drawn_values(d) if values is None else values
+    L = listed(d)
+    plain = have is None
+    have = {a for _, a, *_ in L} if plain else have
+    size = {a: w * h * n for _, a, w, h, n in L}
+    own_model = 'check' in vars(d.conf) and 'shape' not in vars(d.conf)
+    faults, unsure = [], []
+    for v, (where, known) in sorted(values.items()):
+        if v in have or (known and plain):
+            continue
+        near = sorted((abs(v - a), a) for a in have if a not in values and abs(v - a) < size.get(a, size.get(v, 0)))
+        if near:
+            faults.append('%04X is drawn (%s) and not listed; %04X is listed and never drawn: the address is %d byte(s) off' % (
+                v, where, near[0][1], near[0][0]))
+        else:
+            (unsure if own_model else faults).append('%04X is drawn (%s) and not listed' % (v, where))
+    return faults, unsure
+
+
+def a_drawn_listed(d):
+    """A listed picture that is drawn, for a planted fault, or None"""
+    return next((a for _, a, *_ in listed(d) if a in drawn_values(d)), None)
+
+
 # --- the list of figures against the recording -------------------------------------------------------------------------------------
 def replayed(d, fault, rec=None, last=None):
     k = d.conf.check(fault)
@@ -65,6 +114,12 @@ def step_proof(d, plant):
             n, total, ' ' + e if e else '', S['p'], S['fig'], S['un'],
             'changes %d: %d lines, %d one frame early, %d one frame late, %d two or more (computed)' % tuple(c[x] for x in ('changes', 'lines', 'early', 'late', 'two'))
             if c else 'no "timing": early and late lines not computed'))
+    if 'check' in vars(d.conf) and d.conf.draw_at and listed(d):         # a model's own proof need not read the draws: they are read here
+        faults, unsure = unlisted_drawn(d)
+        if faults:
+            d.say(False, 'proof', 'the draws give pictures that are not listed: ' + short(faults, 4))
+        elif unsure:
+            cannot(d, 'proof', 'the model has no "shape" for what the draws give, so the draws are not proven: ' + short(unsure, 3))
     if most and len(most) == len(d.recs[:len(d.conf.RECS)]):
         d.sprites = max(most) + (proven,)
         if len(spanned) == len(most):
@@ -487,13 +542,18 @@ def step_neighbours(d, plant):
         return cannot(d, 'neighbours', 'the design has no figures')
     mem = sim.openstart(d.recs[0]).mem[:0x20000].copy()
     if plant:
+        gone = a_drawn_listed(d) if d.conf.draw_at else None
+        if gone is not None:
+            f, u = unlisted_drawn(d, {a for _, a, *_ in L} - {gone})
+            found = any(x.startswith('%04X is drawn' % gone) for x in f + u)
+            return planted(d, 'neighbours', found, 'drawn picture %04X taken off the list -> %s' % (gone, 'found again' if found else 'not found'))
         have = {(b, a) for b, a, *_ in L}
         v = next((q for q in sorted(L, key=lambda q: (q[0] or 0, q[1])) if (q[0], q[1] - q[2] * q[3] * q[4]) in have), None)
         if v is None:
             return cannot(d, 'neighbours', 'no two listed pictures stand side by side to plant with')
         found = v[:2] in beside(d, [q for q in L if q != v], mem)
         return planted(d, 'neighbours', found, 'picture %04X taken off the list -> %s' % (v[1], 'found again' if found else 'not found'))
-    unlisted, note = [], ' (no "place" in draws: pictures the game puts in its tables in play are NOT checked)'
+    unlisted, note = [], ' (no draws: pictures the game puts in its tables in play are NOT checked)'
     if P:
         seen = drawn(d)
         if not seen:
@@ -503,6 +563,16 @@ def step_neighbours(d, plant):
             d.detail('neighbours', 'PLACE', where, [('%04X' % a, f) for a, f in v.items()])
             unlisted += ['%04X via %04X (%s)%s' % (a, where, f, ', place also held other pictures' if len(v) > 1 else '') for a, f in v.items() if a not in have]
         note = '; %d places, %d (place, picture) pairs' % (len(seen), sum(map(len, seen.values()))) + (', NOT LISTED: ' + short(unlisted, 5) if unlisted else ', all listed')
+    unsure = []
+    if d.conf.draw_at:
+        faults, unsure = unlisted_drawn(d)
+        said = {x[:4] for x in unlisted}
+        more = [x for x in faults if x[:4] not in said]
+        unlisted += more
+        if not P:
+            note = '; every picture a draw gave is listed' if not more and not unsure else ''
+        if more:
+            note += ', NOT LISTED: ' + short(more, 4)
     cand, ims, labels = beside(d, L, mem), [], []
     for (b, a), (w, h, n, why) in sorted(cand.items(), key=lambda q: (q[0][0] or 0, q[0][1])):
         labels.append(('' if b is None else 'bank%d:' % b) + '%04X' % a)
@@ -511,6 +581,8 @@ def step_neighbours(d, plant):
         bits = np.unpackbits(v[:len(v) // q * q].reshape(-1, q), axis=1) * 255
         ims.append(Image.fromarray(np.kron(bits, np.ones((3, 3), np.uint8)).astype(np.uint8)).convert('RGB'))
     d.sheet(ims[:96], 12, 'neighbours.png', labels[:96])
+    if unsure and not cand and not unlisted:
+        return cannot(d, 'neighbours', 'the model has no "shape" for what the draws give: ' + short(unsure, 3))
     return d.say(not cand and not unlisted, 'neighbours', '%d listed pictures; %d unlisted beside them%s' % (
         len(L), len(cand), ': ' + ' '.join(labels[:12]) + ' -> LOOK at neighbours.png; add them or name them in not_pictures' if cand else ' in memory or pointer tables') + note)
 
@@ -753,14 +825,12 @@ def step_exits(d, plant):
     if plant:
         ex, calls = {a: ALL[:12] for a in ex or [min(c_.HOOKS) + 3]}, {}
     always = {'f' if x in FLAGS else x for v in ex.values() for x in v}
-    bad, note, passes = [], [], 0
+    bad, note, passes, ran, passed = [], [], 0, set(), set()
     for r in d.recs:
         name = os.path.basename(r)
         flat, _, _, seen, e = exits_run(d, r, ex, {}, None, None, always)
         passes += sum(seen.values())
-        never = [a for a in ex if not seen.get(a)]
-        if never:
-            note.append('%s: places never passed: %s' % (name, ', '.join(map(hx, never))))
+        passed |= {a for a in ex if seen.get(a)}
         if e:
             bad.append('%s plain run: %s' % (name, e))
             continue
@@ -784,11 +854,15 @@ def step_exits(d, plant):
             plain = exits_run(d, r, {}, {a: t}, None, None, always)[0]
             _, df, count, _, _ = exits_run(d, r, {}, {a: t}, {}, plain, always)
             if not count[0]:
-                note.append('CALL at %s never ran' % hx(a))
-            elif df:
+                continue
+            ran.add(a)
+            if df:
                 bad.append('the CALL at %s: routine %s uses its return address (%s; %d calls)' % (hx(a), hx(t), df, count[0]))
             else:
                 note.append('CALL %s -> %s: %d calls, return address not used' % (hx(a), hx(t), count[0]))
+    never = ['CALL at %s never ran' % hx(a) for a in calls if a not in ran]        # in none of the recordings
+    never += ['places never passed: %s' % ', '.join(map(hx, q))] if (q := [a for a in ex if a not in passed]) else []
+    note += never
     if plant:
         a = None if bad else writer(d)                   # no register is read behind the design's places: a claim there is no fault
         if a is not None:
@@ -800,11 +874,27 @@ def step_exits(d, plant):
     text = '%d places, %d passes, claimed unused: %s; %d displaced CALLs' % (len(ex), passes, ' | '.join('%s %s' % (hx(a), ' '.join(v)) for a, v in ex.items()) or '-', len(calls))
     if bad:
         return d.say(False, 'exits', text + ' -> ' + '; '.join(bad))
-    if any('never passed' in x or 'never ran' in x for x in note):
-        return cannot(d, 'exits', '; '.join(note))
+    if never:
+        return cannot(d, 'exits', 'in no recording: ' + '; '.join(never))
+    if not ex and 'unused_behind' not in c_.data:
+        return cannot(d, 'exits', text + ': no register was looked at; fill in "unused_behind" ({} when the hooks keep every register and flag)')
     if not ex:
-        return cannot(d, 'exits', text + ': no register was looked at; fill in "unused_behind"')
+        return d.say(True, 'exits', text + ': the design says the hooks keep every register and flag' + ('; ' + '; '.join(note) if note else ''))
     return d.say(True, 'exits', text + ': nothing changed' + ('; ' + '; '.join(note) if note else ''))
+
+
+def r_reads(d):
+    """-> ([addresses of an LD A,R the recordings run], why a replay was short or None)"""
+    out, cut = set(), None
+    for r in d.recs:
+        c, m, n, e = d.cover(r)
+        if e or n < len(sim.recframes(r)) - 1:
+            cut = '%s at frame %d %s' % (os.path.basename(r), n, e or '')
+        start = sim.openstart(r)
+        for x in (start, m):                             # code loaded or written later is in the end state
+            v = x.view()
+            out |= {a for a in np.nonzero((v[:-1] == 0xED) & (v[1:] == 0x5F))[0].tolist() if a >= 0x4000 and c.ex[x.ph(a)]}
+    return sorted(out), cut
 
 
 def measured(d, q):
@@ -842,7 +932,15 @@ def measured(d, q):
 def step_rcount(d, plant):
     """T-states and opcode fetches (the R register) of each drawer are what the design's formula says."""
     if not d.conf.DRAWERS:
-        return cannot(d, 'rcount', 'the design has no drawers (no formula to test)')
+        if plant:
+            return cannot(d, 'rcount', 'the design has no drawers: no formula to plant a fault in')
+        reads, cut = r_reads(d)
+        if reads:
+            return cannot(d, 'rcount', 'the design has no drawers and the program reads R (LD A,R at %s): give "drawers" with the formula '
+                                       'for every routine the build does not run as the original' % ', '.join(map(hx, reads[:6])))
+        if cut:
+            return cannot(d, 'rcount', 'the design has no drawers, and the replay broke off: ' + cut)
+        return d.say(True, 'rcount', 'no formula claimed and none needed for R: no LD A,R runs in %d recording(s) (T-states: the step proof and the pace)' % len(d.recs))
     out, bad, never = [], [], []
     for q in d.conf.DRAWERS:
         if plant:
@@ -1135,9 +1233,19 @@ def step_sheet(d, plant):
         labels.append(label)
         if not (np.asarray(ink) == 1).any() and label not in black:
             empty.append(label)
+    faults, unsure = unlisted_drawn(d) if d.conf.draw_at and listed(d) else ([], [])
     if plant:
-        return planted(d, 'sheet', it[k][0] in empty, 'picture %s emptied' % it[k][0])
+        a = a_drawn_listed(d) if d.conf.draw_at and listed(d) else None
+        off = a is None or any('%04X is drawn' % a in x for x in unlisted_drawn(d, {q for _, q, *_ in listed(d)} - {a} | {a + 2})[0])
+        return planted(d, 'sheet', it[k][0] in empty and off, 'picture %s emptied%s' % (
+            it[k][0], '' if a is None else '; address %04X listed 2 bytes off' % a))
     d.sheet(ims, 8, 'identity.png', labels, least=150)
+    if faults:
+        d.detail('sheet', faults)
+        return d.say(False, 'sheet', '%d pictures; %d drawn ones wrong: %s' % (len(it), len(faults), short(faults, 4)))
+    if unsure:
+        d.detail('sheet', unsure)
+        return cannot(d, 'sheet', '%d pictures -> identity.png; the model has no "shape" for what the draws give: %s' % (len(it), short(unsure, 3)))
     if empty:
         return cannot(d, 'sheet', '%d pictures; no lit dot in %s: a wrong address or format, or made in play -> identity.png' % (len(it), short(empty, 6)))
     return d.say(True, 'sheet', '%d pictures -> identity.png (LOOK at it)' % len(it))

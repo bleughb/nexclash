@@ -78,19 +78,19 @@ No step proves these. Answer each in the notes before building (yes with the add
 | Step | Proves | Quick |
 |---|---|---|
 | names | no site name begins another one | yes |
-| sheet | every picture decodes to something: identity.png | yes |
+| sheet | every picture decodes to something: identity.png. Every picture a draw gives is listed: a listed address never drawn inside a drawn one is a wrong address. With a `model` that has `check` but no `shape`, an unlisted value: CANNOT SAY | yes |
 | paint | a 1-dot paint margin fits the 128 sprites: `most_figures` x the largest picture's tiles; over that, the most one picture of the replay asked for (needs proof in the same run, else CANNOT SAY) | yes |
 | free | free memory is never read, written or run | yes |
 | rom | every ROM read, entry and write is declared | yes |
 | constant | pictures, hook sites and tables never change; names the pictures no recording draws | yes |
-| neighbours | no unlisted picture beside the listed ones, in tables or in `place` | yes |
+| neighbours | no unlisted picture beside the listed ones, in tables or given by any draw | yes |
 | proof | scenery + listed figures = the shown picture, dot for dot | |
 | faults | six faults in the list; the proof sees each | |
-| edges, exits, rcount | figures at the sides; registers behind the hooks; T and R formulas | |
+| edges, exits, rcount | figures at the sides; registers behind the hooks (`"unused_behind": {}`: the hooks keep every register; a place or CALL counts as run when any recording runs it); T and R formulas (no `drawers`: OK only when no LD A,R runs) | |
 | changes | pictures of each large screen change, to be looked at | |
 | colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT. A kind whose `colour` is lost on what it stands on in over a quarter of its pictures: CANNOT SAY with a clearer one, unless it is the original's own or the entry gives its reason, `colour_why` | |
 | keys | every key and half row from states in play | |
-| list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. A design that takes figures at the draws has no `list`: say so in the notes. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
+| list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. Without `list` the draws are the list: each figure standing at `proof.shown` (or `loop`) was drawn in that pass, else CANNOT SAY. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
 | hidden | every place that takes a shown figure off the screen is in `hidden`. A figure drawn again close by moved and is not counted, so a hiding in the very frames of a move goes unseen; an end the recording never reaches is not covered | |
 | loops | every loop that waits by HALT and draws is known, so that its time is thought of before the build; a wait without HALT is not seen | |
 | ready | the figures' pictures are ready-made, or the reason is written down; names the room they take. That the list is complete is for proof and neighbours, and for the build's count of figures without their picture | |

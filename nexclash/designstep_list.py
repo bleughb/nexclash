@@ -1,7 +1,8 @@
 """Design check step "list": a design that takes its figures from a list the game holds must find every figure in it. A list may hold
 only what CHANGES: a figure that stands still then has no entry, and sprites made from that list alone lose it.
 
-The optional design.json field "list" (without it: CANNOT SAY):
+Without the field, a design with "draws" and a "proof" (or "loop") takes the draws as its list: every figure standing on the shown
+screen must have been drawn in that pass, else CANNOT SAY. The optional design.json field "list":
     "at": "0x9000"                          where the design reads the list
     "first": "0xA001", "size": 5, "count": "peek(0xA000)"      the entries; in every field below ix is the entry's address
     "x": "peek(ix + 3)", "y": "peek(ix + 2)"                   the figure's screen dot, top left
@@ -64,6 +65,14 @@ def half_inside(held, box):
     return 2 * a * b >= held[2] * held[3]
 
 
+class Draws:
+    """No "list": the figures drawn since the last read are the entries; the read is where the picture is shown."""
+    kept, near = None, 0
+
+    def __init__(self, at):
+        self.at = at
+
+
 class Entries:
     """What the design has after a read: the entries of that read, or with "kept" all the figures it still holds."""
 
@@ -93,19 +102,20 @@ class Entries:
 
 def run(d, plant):
     q = d.conf.data.get('list')
-    if not q:
-        return d.say(None, 'list', 'the design has no "list" (where it reads the game\'s list of figures); a design that takes its figures '
-                                   'at the game\'s own draws says so in the notes')
+    shown = d.conf.window.shown if d.conf.window else {num(d.conf.data['loop'])} if 'loop' in d.conf.data else set()
+    if not q and not (d.conf.draw_at and shown):
+        return d.say(None, 'list', 'the design has no "list", and no "draws" with a "proof" or "loop" to take the draws as the list')
     if not d.recs:
         return d.say(None, 'list', 'no recording')
-    reader = Reader(q)
+    reader = Reader(q) if q else Draws(min(shown))
     last, words = fig.window(d)
     in_play = getattr(d.conf, 'in_play', None)
     total = reads = under = 0
     of = collections.Counter()                           # kind -> its figures asked about
     seen = {}                                            # kind -> [times, where first, screen]
     planted_miss = 0
-    stops = sorted(set(d.conf.draw_at) | {reader.at})
+    at = {reader.at} if q else shown
+    stops = sorted(set(d.conf.draw_at) | at)
     for r in d.recs:
         real, broken = Entries(reader, False), Entries(reader, True) if plant else None
         live, new = {}, {}                               # (x, y, picture) -> [Figure, read it was last seen at, read it was drawn before]
@@ -114,12 +124,16 @@ def run(d, plant):
             nonlocal total, reads, planted_miss, under
             if m.reg('pc') in d.conf.draw_at:
                 new.update(fig.drawn(d, m))
-            if m.reg('pc') != reader.at:
+            if m.reg('pc') not in at:
                 return
             for k, f in new.items():
                 live[k] = [f, reads, reads]
+            rows = reader.read(m) if q else [((f.x, f.y), None) for f in new.values()]
             new.clear()
-            rows = reader.read(m)
+            if not q:                                    # the draws of this picture, against this picture
+                real.take(rows)
+                if broken:
+                    broken.take(rows)
             if real.have is not None and live and (not in_play or in_play(m)):
                 scr, stand = fig.Screen(m), []
                 for k, v in list(live.items()):
@@ -149,9 +163,10 @@ def run(d, plant):
                             d.recs.index(r) + 1, n, f.x, f.y, len(real.have)), fig.picture(d, m, f)])
                         e[0] += 1
             reads += 1
-            real.take(rows)
-            if broken:
-                broken.take(rows)
+            if q:
+                real.take(rows)
+                if broken:
+                    broken.take(rows)
         _, _, e = sim.walk(r, stops, hit, last=last)
         if e:
             return d.say(None, 'list', 'the replay broke off: %s' % e)
@@ -165,8 +180,13 @@ def run(d, plant):
             'CAUGHT' if ok else 'MISSED', planted_miss, missed))
     for k, v in seen.items():
         d.detail('list', k, v[0], v[1])
-    how = 'kept from the list' if reader.kept else 'in the read before'
+    how = ('kept from the list' if reader.kept else 'in the read before') if q else 'drawn in the pass it stands in (no "list": the draws are it)'
     words += ', %d older pictures under newer ones left out' % under if under else ''
+    if missed and not q:
+        d.sheet([v[2] for v in seen.values()][:12], 4, 'list.png', list(seen)[:12])
+        return d.say(None, 'list', '%d of %d figures standing on the screen were not drawn in that pass (%d reads, %s): %s -> list.png. Say in "list" '
+                                   'where the game holds them (with "kept" if the sprite stays up)' % (
+                                       missed, total, reads, words, '; '.join('%s %d times, first %s' % (k, v[0], v[1]) for k, v in list(seen.items())[:4])))
     if missed:
         rare = all(v[0] * RARE <= of[k] for k, v in seen.items())
         d.sheet([v[2] for v in seen.values()][:12], 4, 'list.png', list(seen)[:12])
