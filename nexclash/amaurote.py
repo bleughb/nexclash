@@ -747,12 +747,12 @@ class Checker:
         if nx.slots != {0: 0xFF, 1: 0xFF}:
             self.fail('the ROM is not back', (name,))
         c['longest part without interrupts, T'] = max(c['longest part without interrupts, T'], int(longest))
-        if nx.nr[7] & 3 != (3 if name in ('plot.entry', 'front') else self.speed):
+        if nx.nr[7] & 3 != (3 if name in ('plot.entry', 'front.entry') else self.speed):
             self.fail('the speed is not back', (name,))
         for a in self.own:
             self.own[a] = bytes(m[a:a + len(self.own[a])])
         a, b = list(r), want_r
-        if name in ('plot.entry', 'front'):
+        if name in ('plot.entry', 'front.entry'):
             self.extra = a[RR] - b[RR] & 127                                    # not-address: made good behind the rows
             skip = {0, 1, 4, 5, RR}             # A, F, DE: loaded anew by the first line
         else:
@@ -766,7 +766,7 @@ class Checker:
         for a_, b_ in self.own.items():
             have[a_ - RAM:a_ - RAM + len(b_)] = want[a_ - RAM:a_ - RAM + len(b_)]
         end = a[RSP]
-        top = min(low, end) if name not in ('plot.entry', 'front') else None
+        top = min(low, end) if name not in ('plot.entry', 'front.entry') else None
         if top:
             have[top - BELOW - RAM:top - RAM] = want[top - BELOW - RAM:top - RAM]
         if name == 'spark.draw':
@@ -1008,7 +1008,7 @@ class Checker:
         return self.c, dict(self.ex)
 
 
-NAMES = {**{S(n): n for n in CALLS + ('plot.entry', 'plot.done', 'front.done')}, S('front.entry'): 'front'}
+NAMES = {S(n): n for n in CALLS + ('plot.entry', 'plot.done', 'front.entry', 'front.done')}
 STOPS = sorted(set(NAMES) | {P[k] for k in ('frame_done', 'loop', 'plot', 'front', 'restored', 'copies', 'wide', 'narrow', 'full', 'full_go', 'full_end',
                                             'dissolve', 'dissolve_step', 'dissolve_end', 'pass_end', 'sparks', 'spark_erase', 'spark_dots', 'sparks_end', 'rows')}
                | {P['pass.begin'], P['wide'] + 1, P['narrow'] + 1})
