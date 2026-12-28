@@ -287,12 +287,6 @@
   },
   "date": "2026-12-29",
   "accepted": "teenage_mutant_hero_turtles",
-  "via": "registered",
-  "visible_colour": {
-   "method": "every sprite against the pattern of the picture the game drew, and every sprite dot against the original drawing, each pass",
-   "checked": 221958,
-   "figure": 0,
-   "original": 221958
-  }
+  "via": "registered"
  }
 }
