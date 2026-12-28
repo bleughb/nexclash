@@ -377,13 +377,16 @@ def manifest(out, name, since=None):
     decl = os.path.join(out, name + '_outputs.json')
     if os.path.exists(decl) and os.path.getmtime(decl) >= since:
         d = json.load(open(decl))
+        if d.get('toggles') and not isinstance(d['toggles'], dict):
+            raise ValueError('%s: "toggles" is a list; it is {menu name: {logic, what, default ...}}, or {} for none'
+                             % os.path.basename(decl))
         m.update({k: d.get(k) for k in ('default', 'loading', 'plain')})
         m['colours'] = {k: {'default': v.get('default'), 'loading': v.get('loading')} for k, v in d.get('colours', {}).items()}
         m['toggles'] = {k: {'logic': bool(v.get('logic')), 'what': v.get('what') or '', 'default': v.get('default'),
                             'loading': v.get('loading'),
                             'colours': {c: {'default': x.get('default'), 'loading': x.get('loading')}
                                         for c, x in (v.get('colours') or {}).items()}}
-                        for k, v in d.get('toggles', {}).items()}
+                        for k, v in (d.get('toggles') or {}).items()}
         m['needs'] = [[str(x), str(y)] for x, y in d.get('needs', [])]
     else:
         for f in fresh:
@@ -1216,6 +1219,16 @@ def selfcheck():
         bad.append(('proof from a run', p))
     if proof('Game      : x\n', 'no-such-md5', 'no-such-md5') != {'replay': 'not verified'}:
         bad.append('proof without a verification')
+    with tempfile.TemporaryDirectory() as d:                 # outputs.json "toggles": {} or [] mean none, a list is refused
+        for toggles, ok in (([], True), ({}, True), ({'Trainer': {'default': 'g.nex'}}, True), (['Trainer'], False)):
+            with open(os.path.join(d, 'g_outputs.json'), 'w') as f:
+                json.dump({'default': 'g_sprites.nex', 'toggles': toggles}, f)
+            try:
+                got = sorted(manifest(d, 'g', since=0)['toggles'])
+            except ValueError as e:
+                got = 'toggles' in str(e) and 'refused'
+            if got != (sorted(toggles) if ok else 'refused'):
+                bad.append(('outputs.json toggles', toggles, got))
     bad += proof_selfcheck()
     bad += clash_selfcheck()
     bad += version_selfcheck()

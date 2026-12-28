@@ -144,10 +144,19 @@ def unreached(kind, data, plus3):
         pages = F.z80_walk(data)['pages']
     for page, ram in sorted(pages.items()):
         for p in pats:
-            if p in ram:
-                return ['memory holds code for %s (bank %d, offset 0x%04X) and no recording shows it is not used' % (
-                    'port 0x1FFD' if plus3 else 'the TR-DOS disk system', page - 3, ram.index(p))]
+            at = ram.find(p)
+            while at >= 0:
+                if not (plus3 and page == 8 and _rom_stub(ram, at)):
+                    return ['memory holds code for %s (bank %d, offset 0x%04X) and no recording shows it is not used' % (
+                        'port 0x1FFD' if plus3 else 'the TR-DOS disk system', page - 3, at)]
+                at = ram.find(p, at + 1)
     return []
+
+
+def _rom_stub(ram, at):
+    """The +2A / +3 ROM's own paging routine, left at 0x5B00-0x5BFF (bank 5, offset 0x1B00) of a game that never calls it: there
+    LD BC,0x1FFD is followed by LD A,(0x5B67), the ROM's own copy of that port. A call would be a port write, which the run sees."""
+    return 0x1B00 <= at < 0x1C00 and ram[at + 3:at + 6] == b'\x3A\x67\x5B'
 
 
 def _free(path, watch, frames):
@@ -222,6 +231,13 @@ def selfcheck():
     trdos = bytes.fromhex('F3 0E05 CD133D 18FE'.replace(' ', ''))
     big = bytes.fromhex('F3 01FD7F 3E53 ED79 18FE'.replace(' ', ''))
     rom = bytes.fromhex('F3 CDA509 18FE'.replace(' ', ''))
+    stub = bytes.fromhex('01FD1F 3A675B EE04 32675B ED79 C9'.replace(' ', ''))     # the ROM's routine, at 0x5B10
+    for where, want in ((0x5B10, None), (0x6000, 'no recording shows')):     # the stub where the ROM leaves it, and elsewhere
+        d = F.made_z80(loop, 7, 0x10, 4)
+        at = d.index(b'\xff\xff\x08') + 3 + where - 0x4000
+        got = unreached('z80', d[:at] + stub + d[at + len(stub):], True)
+        if bool(got) is (want is None):
+            bad.append('+3 ROM paging stub at 0x%04X: %s' % (where, got))
     cases = [('+3 plain', F.made_z80(loop, 7, 0x10, 4), None), ('Pentagon plain', F.made_z80(loop, 9), None),
              ('+3 1FFD write', F.made_z80(p1ffd, 7, 0x10, 4), '0x1FFD'), ('+3 all-RAM', F.made_z80(loop, 7, 0x10, 5), 'all-RAM'),
              ('+3 differing ROM', F.made_z80(rom, 7, 0x10, 4), 'ROMs differ'), ('Pentagon TR-DOS', F.made_z80(trdos, 9), 'TR-DOS'),
