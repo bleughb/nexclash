@@ -88,6 +88,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Everyone's a Wally (1985)(Mikro-Gen) (updated) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Everyone%27s%20a%20Wally%20%281985%29%28Mikro-Gen%29/Everyone%27s%20a%20Wally%20%281985%29%28Mikro-Gen%29.nxc) | Bronze | Oct 2026 |
 | Exolon (1987)(Hewson Consultants)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Exolon%20%281987%29%28Hewson%20Consultants%29%28128K%29/Exolon%20%281987%29%28Hewson%20Consultants%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | Fairlight (1985)(The Edge)(128K) | not yet | Bronze | Nov 2026 |
+| Fairlight II (128K) | not yet | Beta | Dec 2026 |
 | Fantastic Voyage (1984)(Quicksilva) | not yet | Bronze | Dec 2026 |
 | Finders Keepers (1985)(Mastertronic) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Finders%20Keepers%20%281985%29%28Mastertronic%29%5BMagic%20Knight%201%5D/Finders%20Keepers%20%281985%29%28Mastertronic%29%5BMagic%20Knight%201%5D.nxc) | Bronze | Nov 2026 |
 | Firelord (1986)(Hewson Consultants) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Firelord%20%281986%29%28Hewson%20Consultants%29/Firelord%20%281986%29%28Hewson%20Consultants%29.nxc) | Bronze | Nov 2026 |
@@ -214,6 +215,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Rocky Horror Show, The (1985)(CRL Group) | not yet | Beta | Dec 2026 |
 | Rod-Land (1991)(Storm) | not yet | Beta | Dec 2026 |
 | Ruff and Reddy in the Space Adventure (1990)(Hi-Tec)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29.nxc) | Beta | Nov 2026 |
+| Saboteur! (48K) | not yet | Beta | Dec 2026 |
 | Sabre Wulf (1984)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29.nxc) | Beta | Nov 2026 |
 | Sacred Armour of Antiriad, The (1986)(Palace Software) | not yet | Bronze | Dec 2026 |
 | Sai Combat (1986)(Mirrorsoft) | not yet | Beta | Dec 2026 |

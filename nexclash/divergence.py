@@ -92,12 +92,14 @@ import argparse
 import array
 import collections
 import copy
+import glob
 import hashlib
 import itertools
 import json
 import os
 import re
 import sys
+import tempfile
 
 from . import pacerun, valueflow
 
@@ -123,6 +125,7 @@ STACK_OPS = frozenset(range(0xC1, 0x100, 16)) | frozenset(range(0xC5, 0x100, 16)
 OWN_CAP = 64                  # bytes one build may declare in all: a cell or a line buffer fits, a game's data does not
 ROUTINE_CAP = 0x800           # bytes one named routine may span: a routine, not the whole program
 SYSVARS = range(0x5C00, 0x5CB6)          # the 48K ROM's system variables
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TIMING, FAULT, UNKNOWN = 'timing', 'hook side effect', 'unknown'
 
 
@@ -262,24 +265,57 @@ class OwnBytes(set):
         set.difference_update(self, set(xs) - self.keep)
 
 
+def own_ram(cm, root=ROOT):
+    """The build's own RAM, from the build itself: a hook binary of a profile (docs/profiles, `hooks`) that lies at that game's
+    `scratch.area` (docs/sites) in the build's memory at boot, in nine of ten of its non-zero bytes (tables and colours are filled
+    in by the build). -> (first, last, source), the longest, or None. check() leaves it out of the comparison only while it watches
+    it: Watch.ram()."""
+    view, best = cm.view(), None
+    for path in sorted(glob.glob(os.path.join(root, 'docs', 'profiles', '*.json'))):
+        stem = os.path.basename(path)[:-5]
+        try:
+            with open(path, encoding='utf-8') as f:
+                js = json.load(f)
+            with open(os.path.join(root, 'docs', 'sites', stem + '.json'), encoding='utf-8') as f:
+                site = next(x for x in json.load(f)['sites'] if x['name'] == 'scratch.area')
+            lo, hooks = int(site.get('value') or site['addr'], 16), dict(js['hooks'])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration):
+            continue
+        for name, text in hooks.items():
+            try:
+                blob = bytes.fromhex(text)
+            except (TypeError, ValueError):
+                continue
+            live = [i for i, v in enumerate(blob) if v]
+            hi = lo + len(blob) - 1
+            if len(live) < 16 or lo < SCREEN_END or hi > 0xFFFF or best and hi <= best[1]:      # not-address: too few bytes to tell
+                continue
+            if 10 * sum(view[lo - GAME + i] == blob[i] for i in live) >= 9 * len(live):
+                best = lo, hi, 'the hook binary `%s` of docs/profiles/%s.json at scratch.area' % (name, stem)
+    return best
+
+
 class Watch:
     """Every access to the declared bytes in one machine, for the whole run. Machine.go sets pc and sp (the stack pointer
-    before the instruction). faults: {(what, pc, range): text}, each once."""
+    before the instruction). faults: {(what, pc, range): text}, each once. region: (first, last) of the build's own RAM
+    (own_ram()); used: the build's accesses to it."""
 
-    def __init__(self, m, ranges, side):
+    def __init__(self, m, ranges, side, region=None):
         self.pc, self.sp, self.side, self.faults, self.m, self.ranges = 0, 0, side, {}, m, ranges
-        of = {a: r for r in ranges for a in r.cells()}
+        self.region, self.used = region, 0
+        of = dict.fromkeys(range(region[0], region[1] + 1)) if region else {}        # None: the region's
+        of.update((a, r) for r in ranges for a in r.cells())
         cls, w = type(m.mem), self
         base_get, base_set = cls.__getitem__, cls.__setitem__
 
         def get(s, a):
             if a.__class__ is int and a in of:
-                w.access('read', a, of[a])
+                w.access('read', a, of[a]) if of[a] else w.ram('read', a)
             return base_get(s, a)
 
         def put(s, a, v):
             if a.__class__ is int and a in of:
-                w.access('write', a, of[a])
+                w.access('write', a, of[a]) if of[a] else w.ram('write', a)
             base_set(s, a, v)
         cls.__getitem__, cls.__setitem__ = get, put
         m.watch = self
@@ -302,6 +338,23 @@ class Watch:
         if not self.may(r, kind, pc):
             self.fault(kind, r, 'the code at 0x%04X %s 0x%04X and the notes line does not name it' % (
                 pc, 'reads' if kind == 'read' else 'writes', a))
+
+    def ram(self, kind, a):
+        """An access to the build's own RAM. The original: none at all. The build: its hooks; game code only by the stack pointer
+        (it got there on a hook's stack: SP is compared at the passes, and the original's own stack there is a fault) or the
+        read of an IM 2 vector."""
+        m, pc = self.m, self.pc
+        if not m.own(a):
+            return
+        if self.side != 'original':
+            R = m.R
+            if m.hook(pc) or (self.sp - 1 - a if kind == 'write' else a - self.sp) & 0xFFFF < 2 or (
+                    kind == 'read' and R[27] == 2 and (a - (R[14] * 256 + 255)) & 0xFFFF < 2):
+                self.used += 1
+                return
+        done = 'runs' if kind == 'read' and 0 <= a - pc < 4 else kind + 's'
+        self.faults.setdefault(('ram ' + self.side, kind, self.region[0]), "the build's own RAM 0x%04X-0x%04X: the %s at 0x%04X %s 0x%04X" % (
+            self.region + ('original\'s code' if self.side == 'original' else 'build\'s game code (no hook)', pc, done, a)))
 
     def may(self, r, kind, pc):
         """The code at pc is named for this access; a figure buffer is the build's hooks' to use as well."""
@@ -424,6 +477,7 @@ class Machine:
         self.ports = pacerun.Ports(sim.tracer, self.held(0), lambda: self.cyc // 8 % pacerun.FRAME_T, st, self.mem)
         sim.set_tracer(self.ports)
         self.watch = self.flow = None                # the declared bytes' Watch; what is read from a figure buffer, followed
+        self.region = None                           # the build's own RAM (own_ram()), the build's machine only
         self.trace, self.build_code = None, frozenset()   # build_code: the build's own bytes in game memory, run as hook code
         self.r_read = None                           # where the game's own code ran LD A,R
         self.wait = sim if hasattr(sim, 'waits') else None        # a sk.contended_simulator(): the ULA's waits go on the clock
@@ -451,7 +505,7 @@ class Machine:
         mapped at a game slot."""
         if pc < GAME:
             return self.hook_code is not None and bool(self.hook_code(pc, self.st))
-        return pc in self.build_code or not self.own(pc)
+        return pc in self.build_code or not self.own(pc) or self.region is not None and self.region[0] <= pc <= self.region[1]
 
     def away(self, pc):
         """True when pc is hook code outside the game's memory: a ROM hook or the build's own page at a game slot."""
@@ -632,6 +686,8 @@ class Machine:
                     site = not in_hook and self.site(pc)
                     in_hook = in_hook or site
                     if not in_hook and inside is not None and ran:      # game code right after the hook's
+                        if w is not None:
+                            w.pc = prev                     # the reads here are of the hook that ran, not of the game's code
                         called = _calls(inside[2], mem[(prev + 1) % 65536])
                         if R[12] < inside[1] and not called and _comes_back(mem, R[12], self.away):
                             lent = True                 # no CALL, but the return address on the stack is the hook's: no exit yet
@@ -650,6 +706,8 @@ class Machine:
                                 x[3] = key
                             trace.deferred, trace.timed, inside = [], [], None
                             r_read, taken = False, []
+                        if w is not None:
+                            w.pc = pc
                 if pc == at and n and self.own(pc):
                     passes -= 1
                     if not passes:
@@ -1120,19 +1178,23 @@ def own_bytes(om, cm, extra=(), gap=4):
     return out
 
 
-def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8, screen=False, r_free=None, recorded=None):
+def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8, screen=False, r_free=None, recorded=None, region=None):
     """Both machines from their start (equal game state but the build's own bytes) to `frames` of the original counted from its
     first pass, which may take LEAD_CAP frames (the start keys, an intro; seen: a 1934-frame start against a window of 1500 gave
     0 passes and PASS). The strict-window pace leaves out the stretch before that pass. r_free: why a difference in R alone is
-    advisory (r_unread()). recorded: recording_reads(), judged with the figure buffers. -> report dict; 0 passes: UNMEASURED."""
+    advisory (r_unread()). recorded: recording_reads(), judged with the figure buffers. region: own_ram(). -> report dict; 0 passes:
+    UNMEASURED."""
     keep = frozenset(a for r in ranges for a in r.cells())
+    if region:
+        keep |= frozenset(range(region[0], region[1] + 1))
+    cm.region = region and region[:2]
     own = own_bytes(om, cm, keep)
     own.keep, own.screen, own.r_free, own.figure = keep, screen, bool(r_free), any(r.figure for r in ranges)
     ov0, cv0 = om.view(), cm.view()
     own.pairs = {(cv0[b - GAME] | cv0[b + 1 - GAME] << 8, ov0[b - GAME] | ov0[b + 1 - GAME] << 8) for a in own if SCREEN_END <= a for b in (a - 1, a)
                  if GAME < b < 0xFFFF and cv0[b - GAME:b + 2 - GAME] != ov0[b - GAME:b + 2 - GAME]
                  and cv0[b - 1 - GAME] == ov0[b - 1 - GAME] in JUMPS | {0x01, 0x11, 0x21}}            # an operand: LD BC / DE / HL / IX / IY,nn, a jump
-    watches = [Watch(m, ranges, side) for m, side in ((om, 'original'), (cm, 'build'))] if ranges else []
+    watches = [Watch(m, ranges, side, region and region[:2]) for m, side in ((om, 'original'), (cm, 'build'))] if ranges or region else []
     flow = follow(om, ranges)
     cm.build_code = set(own) - keep                 # run as hook code while the build's: game writes and equal values end it
     same0 = {a for a in own if ov0[a - GAME] == cv0[a - GAME]}     # gap bytes equal at boot: only a game write ends them
@@ -1269,6 +1331,9 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
         res['divergences'].append(d)
         switched(resync(om, cm, own, rm if got['cls'] == TIMING or 'evidence' in got else None))
     paced()
+    if region:
+        res['region'] = {'lo': region[0], 'hi': region[1], 'source': region[2], 'build': watches[1].used,
+                         'touched': any(k[0].startswith('ram ') for w in watches for k in w.faults)}
     d = {'pass': res['passes'], 'frame': om.frame, 'frame_build': cm.frame}
     lost = pacerun.rom_writes_text(cm.lost)
     if lost:
@@ -1315,6 +1380,11 @@ def lines(res, horizon=None):
     if res.get('joined'):
         out.append('  %d passes inside a hook call: compared at the next pass outside one; %d passes so left out of the pace' % (
             res['joined'], res['unpaced']))
+    own_ram_ = res.get('region')
+    if own_ram_:
+        out.append("  BUILD'S OWN RAM 0x%04X-0x%04X (%s): not compared, watched in both machines: %s (the build's accesses %d)" % (
+            own_ram_['lo'], own_ram_['hi'], own_ram_['source'], 'TOUCHED BY OTHERS, see the fault below' if own_ram_['touched'] else
+            'the original never read, wrote or ran a byte of it, nor the build\'s game code', own_ram_['build']))
     for r in res.get('declared') or ():
         used = '; '.join('%s %d times by %s' % (word, sum(r.seen[k].values()), ', '.join('0x%04X' % pc for pc in sorted(r.seen[k])[:12]) +
                          (' and %d more' % (len(r.seen[k]) - 12) if len(r.seen[k]) > 12 else '') or 'no code')
@@ -1421,7 +1491,8 @@ def run(z80, nex, at, start='', keys=None, frames=pacerun.FRAMES, ranges=(), pro
     rec = recording_reads(rzx, ranges, cache=cache) if rzx else None
     for why in (r_free, None):
         om, cm, rm = machines(z80, nex, start, keys)
-        res = check(om, cm, at, frames, ranges, spare=rm, progress=progress, screen=screen, r_free=why, recorded=rec)
+        region = own_ram(cm)
+        res = check(om, cm, at, frames, ranges, spare=rm, progress=progress, screen=screen, r_free=why, recorded=rec, region=region)
         if why is None or res['r_read'] is None:
             break
         for r, s in zip(ranges, seen):
@@ -1432,7 +1503,8 @@ def run(z80, nex, at, start='', keys=None, frames=pacerun.FRAMES, ranges=(), pro
         if progress:
             progress("divergence: once more with the ULA's waits, for the pace")
         om, cm, rm = machines(z80, nex, start, keys, ula=True)
-        real_pace(res, check(om, cm, at, frames, copy.deepcopy(ranges), spare=rm, progress=progress, screen=screen, r_free=why, recorded=rec))
+        real_pace(res, check(om, cm, at, frames, copy.deepcopy(ranges), spare=rm, progress=progress, screen=screen, r_free=why, recorded=rec,
+                             region=region))
     return res
 
 
@@ -1607,7 +1679,7 @@ def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=Fals
     return mem
 
 
-def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=False, mark=False, pre=0, left=False):
+def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=False, mark=False, pre=0, left=False, into=0):
     """The hook at 0x3900: PUSH AF : LD A,R : LD (0x3A00),A : POP AF, work's two loads, a wait (B kept), [faults], then
     R = saved + rfix (bit 7 kept) with A, F, B kept, RET. long: a wait of that many 3,300 T more (over a frame: interrupts come
     inside the call). borrow: work itself runs, the hook's own address pushed and a jump. mark: it writes the game's byte 0x5820.
@@ -1620,6 +1692,8 @@ def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=F
         h += [0xF5, 0xC5, 0x0E, long, 0x06, 0x00, 0x10, 0xFE, 0x0D, 0x20, 0xF9, 0xC1, 0xF1]
     if mark:
         h += [0xF5, 0x3E, 0x77, 0x32, 0x20, 0x58, 0xF1]           # LD A,0x77 : LD (0x5820),A
+    if into:
+        h += [0xF5, 0x3E, 0x77, 0x32, into & 0xFF, into >> 8, 0xF1]        # LD A,0x77 : LD (into),A
     if clobber:
         h += [0x0E, 0x55]                                         # LD C,0x55: a register the game uses
     if left:
@@ -1661,7 +1735,7 @@ def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=
             mem[0x8181:0x8183] = [0x00, 0x39]
         else:
             mem[0x8001:0x8003] = [0x00, 0x39]
-        h = _hook(hk.get('delay', 40), rfix, hk.get('clobber'), hk.get('stray'), hk.get('paint'), hk.get('long', 0), hk.get('borrow'), hk.get('mark'), hk.get('pre', 0), hk.get('left'))
+        h = _hook(hk.get('delay', 40), rfix, hk.get('clobber'), hk.get('stray'), hk.get('paint'), hk.get('long', 0), hk.get('borrow'), hk.get('mark'), hk.get('pre', 0), hk.get('left'), hk.get('into', 0))
         if vector:
             h[0:0] = [0x21, 0x00, 0x81]                              # LD HL,0x8100: HL as the original's at the return
         mem[0x3900:0x3900 + len(h)] = h
@@ -2087,7 +2161,7 @@ def selfcheck():
             bad.append('divergence selfcheck: a byte at 0x%04X with SP 0 and 0x%04X: %s, want %s' % (a, sp_c, state_diff(ms[0], ms[1], own)[0], want))
     if not screen_too('- Notes\n%s the ULA stays the game\'s own\n' % SCREEN_KEY) or screen_too('- the screen compared: no line\n'):
         bad.append('divergence selfcheck: the notes\' screen line is read wrong')
-    return bad + _selfcheck_r() + _selfcheck_own() + _selfcheck_figure() + _selfcheck_offscreen() + valueflow.selfcheck()
+    return bad + _selfcheck_r() + _selfcheck_own() + _selfcheck_own_ram() + _selfcheck_figure() + _selfcheck_offscreen() + valueflow.selfcheck()
 
 
 def _selfcheck_early():
@@ -2231,6 +2305,50 @@ def _selfcheck_own():
     res = check(om, cm, 0x8000, 12, [own_range('0x9320-0x9327', bare=True)], spare=rm)
     if res['verdict'] != 'PASS' or 'no proof for B2' not in '\n'.join(lines(res)) or 'written' not in '\n'.join(lines(res)):
         say('--own A-B', lines(res))
+    return bad
+
+
+def _selfcheck_own_ram():
+    """The build's own RAM, both ways: at rest it passes (and without it the same hook's write is a fault); the original that
+    writes or reads it, the hook one byte beyond it and game code of the build fail. own_ram() finds it from a hook binary."""
+    bad = []
+    say = lambda what, got: bad.append('divergence selfcheck, own RAM: %s: %s' % (what, got))
+    free = (0xB000, 0xB00F, 'planted')
+    cases = [('a hook keeps its bytes in it', free, 0xB000, 'PASS', 'never read, wrote or ran'),
+             ('the same, no region', None, 0xB000, 'FAULT', '0xB000'),
+             ('the original writes into it', (0x9303, 0x9303, 'planted'), 0xB000, 'FAULT', "original's code at"),
+             ('the original reads it', (0x9302, 0x9302, 'planted'), 0, 'FAULT', 'reads 0x9302'),
+             ('the hook writes one byte beyond it', free, 0xB010, 'FAULT', '0xB010')]
+    for name, region, into, want, words in cases:
+        om, cm, rm = _pair(into=into)
+        res = check(om, cm, 0x8000, 12, spare=rm, region=region)
+        said = '\n'.join(lines(res)) + str([d.get('evidence') for d in res['divergences'] if d['cls'] != TIMING][:2])
+        if res['verdict'] != want or res['passes'] < 8 or words not in said:
+            say(name, '%s, want %s with %r: %s' % (res['verdict'], want, words, said))
+    for name, pc, a, sp, kind, want in (('game code of the build reads it', 0x8000, 0xB000, 0xFF00, 'read', 1),
+                                        ('its hook does', 0x3900, 0xB000, 0xFF00, 'read', 0),
+                                        ('code in it does', 0xB005, 0xB000, 0xFF00, 'write', 0),
+                                        ('game code on a hook\'s stack there', 0x8000, 0xB008, 0xB00A, 'write', 0)):
+        om, cm, rm = _pair()
+        cm.region = free[:2]
+        w = Watch(cm, [], 'build', free[:2])
+        w.pc, w.sp = pc, sp
+        w.ram(kind, a)
+        if len(w.faults) != want:
+            say(name, w.faults)
+    blob = bytes(range(1, 33))
+    view = bytearray(0x10000 - GAME)
+    view[0x9000 - GAME:0x9000 - GAME + len(blob)] = blob
+    with tempfile.TemporaryDirectory() as tmp:
+        for folder, js in (('profiles', {'game': 'A title (1983)', 'hooks': {'ram': blob.hex(), 'syms': {}}}),
+                           ('sites', {'sites': [{'name': 'scratch.area', 'value': '0x9000'}]})):
+            os.makedirs(os.path.join(tmp, 'docs', folder))
+            with open(os.path.join(tmp, 'docs', folder, 'planted.json'), 'w', encoding='utf-8') as f:
+                json.dump(js, f)
+        for name, data, want in (('the binary where the site says', view, (0x9000, 0x901F)), ('not there', bytes(len(view)), None)):
+            got = own_ram(type('M', (), {'view': lambda self: data})(), tmp)
+            if (got and got[:2]) != want:
+                say('own_ram(): ' + name, got)
     return bad
 
 
