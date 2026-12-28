@@ -51,7 +51,7 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Figure outline: shape: 1 dot up, down, left, right, black, in the patterns; NXC option `No figure outlines` (patterns only). It separates the figures from the blue walls.
 - Figure colours: each picture's own cells. A cell with a paper is opaque in the original, so every dot of it is solid in that paper; a gap with no 2 x 2 of floor (single dot, dither) is black; wider open gaps see-through, closed ones the floor's paper. The 8 dotted pictures' attribute-0 dots one fixed colour (11 green; 14 15 17 white; 28 29 59 yellow; 50 magenta).
 - Paper left see-through (22 picture cells and the walkers' 5): p39 cells 0 1 2 (the road round its roof), p51 cells 2 5 6 7 8, p52 and p53 cells 0 2 3 5 6 7 8 (road grey under them in every draw), p54 cell 4, p55 and p56 cells 4 7 (the walkers' white is the street's). Boxes p30-36: the floor shows inside the frame; outline as every figure (the option takes it off).
-- Figure plotters: 0xBB4F, 0xBD6C, 0x95E1
+- Figure plotters: 0xBB4F-0xBD6B, 0xBD6C-0xBFBB, 0x95E1-0x95F7: the plain and mirrored 24 x 32 figures, the street turtle 8 x 16
 - Drawn over figures: the one-line message (lines 72-87: figures there go off until the next copy) and the end text (all off)
 - See-through effect: no: 0xBBA2 writes the figure into the buffer over the scenery, masked by the table 0xB300; nothing shows through it
 - Player figure: frame 1501, 136,72-159,103: picture 5 at column 14, line 72, as the drawer 0xBB4F/0xBD6C is called
@@ -69,13 +69,15 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Pace keys: O, P, A, M
 - Pace pass: 0x923C
 - Pace: each hook waits the time the drawing took (by column and mirror) less its own; simulator over 6,000 frames: 0.996 of the original, worst third 0.995 (1.00 = the original).
+- Kept over a drawing: IX and IY as the original leaves them; the object loop (from 0xCCFE) walks its table with IX over the calls of the drawers.
+- Pace in the emulator (speed test, headless JNext, the same keys): 0.997, worst third 0.997, both builds showing the same play.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## results
 Builds boot in the simulator; 6,000 frames of the recording and the unit cases show no difference.
 
 ## pacing measurement
-0.996 of the original over 6,000 frames, worst third 0.995 (simulator).
+0.996 of the original over 6,000 frames, worst third 0.995 (simulator). Speed test in JNext after the IX repair: 0.997, worst third 0.997 (557 updates in 2,045 frames).
 
 ## dependency investigation
 The figures are written into the view buffer and its colour cells alone; the next pass builds both again.
@@ -85,10 +87,11 @@ The figures are written into the view buffer and its colour cells alone; the nex
 - [local: at engine review; cost 1 run; flood-filling the gaps of the ink alone] failed: a cell with a paper is part of the figure; compare the sprite with every dot the original shows over the scenery.
 - [local: at engine verify; cost 2 runs; checking colours against the screen's colour cells] failed: the game colours by character row, so that only holds for a figure on an aligned line.
 - [local: at engine unit cases; cost 3 runs; paging patterns at slot 1 under the entry stubs] failed: the stubs stand in slot 1, so the ROM must be back there before the hook returns.
+- [local: at the speed test; cost 1 run; comparing only SP at a drawer's exit, its registers taken as dead] failed: the object loop keeps its place in IX over the draw; with IX lost it walked ROM bytes (22 entries a pass for 8), 0.949 in the emulator, the simulator blind to it. Compare the index registers at the exit of every replaced routine.
 
 ## Friction
 - reuse: [none: the earlier sprite engines gave the shapes used]
-- retries: [local: figure parts in paper] the first build lost every figure part drawn in the cell's paper colour (eye ring, windows, frames), seen only in the picture sheet: compare whole cells; the design stage stopped on start keys and on the wording of two notes lines; no run lost
+- retries: [local: at picture sheet; cost 1 run; figure parts in paper] the first build lost every figure part drawn in the cell's paper colour (eye ring, windows, frames), seen only in the picture sheet: compare whole cells; the design stage stopped on start keys and on the wording of two notes lines; no run lost
 - environment: [none: no harness or git workaround needed]
 - hand-rolled: [local: at pace and colour design; cost 1 run; a replay listing every draw call with its colour cells]
 - scratch: [none: kept outside the checkout]
@@ -101,3 +104,4 @@ The figures are written into the view buffer and its colour cells alone; the nex
 
 ## Stage log
 - 2026-12-28 engine built from the checked design (sprites, ready-made pictures, paintable, outline option).
+- 2026-12-28 repair: the drawing hooks keep the game's IX; a planted fault and the register check cover it.

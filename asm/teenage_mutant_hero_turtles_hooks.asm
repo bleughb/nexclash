@@ -127,7 +127,7 @@ h_draw: ld (v_mir),a
         ld (v_x),hl
         ld a,(v_line)
         ld (v_y),a
-        call figure
+        call drawn
         HLIB_SPEED_OUT v_speed
         ; the drawing's time, less the hook's: by column, mirrored or not
         ld a,(v_col)
@@ -164,10 +164,17 @@ h_small: ld a,l
         ld (v_x),hl
         ld a,80                                 ; not-address: its line
         ld (v_y),a
-        call figure
+        call drawn
         HLIB_SPEED_OUT v_speed
         ld hl,padsmall
         jr wait
+
+; ---- the game's IX stays: its object loop (0xCCFE) keeps its place in IX across the drawing --------------------- # not-address: the game's loop, in words
+drawn:  push ix
+        call figure
+!neg_ix:
+        pop ix
+        ret
 
 ; ---- v_pic at v_x, v_y: its sprites join the list ------------------------------------------------------------------
 figure: ld a,(v_pic)

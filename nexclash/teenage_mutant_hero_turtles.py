@@ -505,6 +505,7 @@ def build(z80, out, name, say=print):
 
 FAST = 6.75                     # 28 MHz over 3.5 with the memory's waits
 CMP = hooklib.CMP
+INDEX = [8, 9, 10, 11]          # not-address: IXh, IXl, IYh, IYl in the simulator's registers
 STACK_MAX = 48                  # not-address: bytes below the game's SP nothing lives in
 FRAME_T = 69888                 # not-address: a 48K frame
 # what only the figure drawing writes and nothing reads: the view buffer, its colour cells, the drawers' own operands, the two green cells
@@ -696,7 +697,9 @@ class Checker:
         c['stack, most bytes'] = max(c['stack, most bytes'], self.depth)
         if self.depth > STACK_MAX:
             self.fail('too much stack', (name, self.depth))
-        same = [12] if pc in (PLAIN, MIRROR, STREET) else CMP       # a drawer's registers are dead: SP; the added hooks keep every one
+        # a drawer: SP and the index registers as the original leaves them (the game's object loop counts on IX over the call); the added hooks
+        # keep every one
+        same = INDEX + [12] if pc in (PLAIN, MIRROR, STREET) else CMP
         d = [(i, ro[i], r[i]) for i in same if ro[i] != r[i]]
         if d:
             self.fail('registers differ', (name, d))
@@ -979,7 +982,8 @@ def pace(chk):
 
 def hook_times(checker):
     """The patched places' total 3.5 MHz T: (the original's, the build's)."""
-    return checker.c['T original'], checker.c['T build']
+    c = getattr(checker, 'chk', checker).c        # looppace hands over verify()'s own variables, `chk` among them
+    return c["T original"], c["T build"]
 
 
 # ---- unit cases and broken builds ----------------------------------------------------------------------------------------
@@ -1081,7 +1085,8 @@ def plants():
             'a shown pattern taken': ({'neg_held': b'\0\0'}, ()), 'wrong pattern': ({('neg_pat', 0): b'\x2c'}, ()),
             'no colours of the level': ({('neg_colour', 0): b'\0\0\0\0'}, ()), 'old sprites left': ({'neg_off': b'\xc9'}, ()),
             'clear keeps sprites': ({'neg_clear': b'\0\0\0'}, ()), 'message covered': ({('neg_msg', 0): b'\0\0\0\0'}, ()),
-            'end text covered': ({'neg_end': b'\0\0\0'}, ()), 'paper dropped': ({}, ())}
+            'end text covered': ({'neg_end': b'\0\0\0'}, ()), 'paper dropped': ({}, ()),
+            'the game\'s IX lost': ({'neg_ix': b'\xe1\0'}, ())}
 
 
 def negative(snap_ram, name, enough=1, run=None):
