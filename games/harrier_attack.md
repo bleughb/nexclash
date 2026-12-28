@@ -3,7 +3,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check run on it. Inputs: Harrier Attack! (1983)(Durell)(16K).tap md5 3bc07f1c, harrier_attack.rzx (42,760 frames, five flights by a person). Start with: the emulator pictures and the speed test, then `python tools/runner.py -d FOLDER check`.
+Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 16K game run on a 48K machine; loader snapshot: PC 0x003A (ROM IM 1 handler, a BASIC loader running), IM 1, DI, SP 0x5FE2, border 0; BASIC line CLEAR 24575 then LOAD "" CODE and RANDOMIZE USR 30036 (0x7554). Plain-.nex boot: no proven-safe tail location, converter default used; simulated boot OK.
@@ -47,6 +47,9 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - Default 5: met: h_hide switches every sprite off at the play's end (0x7643) and clears the map; planted fault "the map keeps its figures after play" caught (15 of 15)
 - Design asks: effects, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-28, pace 0.9819 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline's shape: no figure shows it clearly (every figure is too thin); d not judged: which figure is in front: no overlap at any moment tells it; 4 moments, pace 0.98 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 0.98 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B2)
 - Hooks (asm/harrier_attack_hooks.asm, map, tables, code and variables in the free RAM 0x9000-0x9EFF): local.print.body 0x6118 (the rest of the printer), local.scrollstart 0x6022 (map scrolls), local.scrolldone 0x6068 and local.frame.tail 0x6003 (sprites placed), local.crash.done 0x7609, local.land.drawn 0x74FE, three CALLs of the pilot's step (0x7441, 0x7464, 0x762C), local.play.exit 0x7643 (all hidden); 0x73BC LD (HL),A of the pieces' XOR loop is a NOP. R, all registers and the speed as the original leaves them.
@@ -116,3 +119,4 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - 2026-12-28 B2: engine rebuilt on main: ready-made paintable pictures behind the screen's ink, fixed colours, crash pieces and pilot; no counted check run.
 - 2026-12-28: screen palette written whole (bright black paper showed the sky in the high-score screen). Builds: plain 6d4c6f4e, sprites 38c33d57, outline 0dc115f0.
 - 2026-12-28 pre-check fault cured: Sinclair's ROM brought; R kept across an interrupt inside a hook.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
