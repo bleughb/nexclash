@@ -142,7 +142,7 @@
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/longrec.py": "0cc7972bebaaacbc",
    "nexclash/machine.py": "5e88d0aebdb39fe7",
-   "nexclash/nextboot.py": "87e4e2d3a95e0feb",
+   "nexclash/nextboot.py": "c27a5737c9de8eca",
    "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/nxcr.py": "1a492dd04d07bbd1",
@@ -175,13 +175,7 @@
   },
   "date": "2026-12-28",
   "accepted": "wheelie",
-  "via": "registered",
-  "visible_colour": {
-   "method": "at the end of every pass: the cells the original lists as covered, lit on its screen, and those where a lit dot has no sprite dot",
-   "checked": 1224376,
-   "figure": 0,
-   "original": 1196155
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "d14c09813be00e72872d4f71219a3e26",
