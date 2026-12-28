@@ -412,7 +412,7 @@ class KeyPorts:
     def __init__(self, side, keys, sched, inner=None):
         from . import pacerun
         self.side, self.sched = side, sched
-        self.keys = pacerun.Ports(inner, keys, lambda: side.cyc // 8 % FRAME_T)
+        self.keys = pacerun.Ports(inner, keys, lambda: side.cyc % FRAME_T, mem=side.mem)
         self.log = []
 
     def read_port(self, regs, port):
@@ -597,7 +597,7 @@ def meet(o, b, again=None, steps=MEET_STEPS, frames=MEET_FRAMES):
         raise RuntimeError('start not met: the build ran %d instructions from its hand-off 0x%04X, none in game memory'
                            % (steps, hand))
     start, every, held, key = MEET_TAP
-    ports = pacerun.Ports(getattr(o, 'inner', None), [], lambda: o.cyc // 8 % FRAME_T)
+    ports = pacerun.Ports(getattr(o, 'inner', None), [], lambda: o.cyc % FRAME_T, mem=o.mem)
     o.sim.set_tracer(ports)
     f0 = o.next_int
     same = lambda pc: pc in first and all(o.peek(pc + i) == first[pc][i] for i in range(4))   # noqa: E731
@@ -1097,6 +1097,43 @@ def box(g):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+SHAPED = 2.5                 # ink under a figure this many times as dense as just round it has the figure's shape
+
+
+def still_drawn(gs, opx):
+    """A sprite figure gs over pixels the two screens agree in: is the original's figure there (opx: the original's ink), and not
+    background under a box or a figure the game no longer draws? Ink under it, and either a clean ring round its box, or ink that
+    follows its shape: much denser inside than in the 2 pixels round its edge (scenery beside a figure inks the ring round the box;
+    background under a ghost runs on across the sprite's edge, so it is as dense outside as in)."""
+    x0, y0, x1, y1 = box(gs)
+    inside = sum(1 for p in gs if p in opx) / len(gs)
+    if inside < 0.15:
+        return False
+    ring = [(x, y) for x in range(x0 - 4, x1 + 5) for y in range(y0 - 4, y1 + 5)
+            if (x, y) not in gs and 0 <= x < 256 and 0 <= y < 192 and not (x0 <= x <= x1 and y0 <= y <= y1)]
+    if sum(1 for p in ring if p in opx) <= 0.2 * max(len(ring), 1):
+        return True
+    band = {(x + i, y + j) for x, y in gs for i in range(-2, 3) for j in range(-2, 3)}
+    band = [(x, y) for x, y in band - set(gs) if 0 <= x < 256 and 0 <= y < 192]
+    return inside >= SHAPED * sum(1 for p in band if p in opx) / max(len(band), 1)
+
+
+def ghost_check():
+    """Planted both ways, a 16 x 16 figure: kept - its shape on the ULA alone, and beside a wall of rock; a ghost - over nothing,
+    over a solid box, over dense texture, over a checker and over sparse lines. -> list of failures"""
+    shape = {(x, y) for y in range(96, 112) for x in range(100, 116) if abs(x - 107.5) + abs(y - 103.5) <= 9}
+    figure = {p for p in shape if abs(p[0] - 107.5) + abs(p[1] - 103.5) <= 8}
+    area = [(x, y) for y in range(80, 128) for x in range(84, 132)]
+    wall = {(x, y) for x, y in area if (x >= 116 or y < 94) and (x + 2 * y) % 5 < 3}      # rock to the right and above
+    cases = (('alone', figure, True), ('beside a wall', figure | wall, True), ('nothing under it', set(), False),
+             ('a wall beside, no figure', wall, False), ('a solid box', set(area), False),
+             ('dense texture', {p for p in area if (p[0] + 2 * p[1]) % 5 < 2}, False),
+             ('a checker', {p for p in area if not (p[0] + p[1]) & 1}, False),
+             ('sparse lines', {p for p in area if not p[1] % 4}, False))
+    return ['hookdiff ghost: %s, taken for %s' % (what, 'a ghost' if want else 'a figure still drawn')
+            for what, ink_, want in cases if still_drawn(shape, ink_) is not want]
+
+
 def compare(o_scr, b_scr, layer):
     """The two-way figure presence test of one frame. layer: {(x, y): sprite} (opaque sprite pixels). -> [finding dict]"""
     oi, bi = ink(o_scr), ink(b_scr)
@@ -1130,12 +1167,7 @@ def compare(o_scr, b_scr, layer):
             if not hit:
                 if opx is None:
                     opx = pixels(oi)
-                inside = sum(1 for p in gs if p in opx)
-                ring = [(x, y) for x in range(x0 - 4, x1 + 5) for y in range(y0 - 4, y1 + 5)
-                        if (x, y) not in gs and 0 <= x < 256 and 0 <= y < 192 and not (x0 <= x <= x1 and y0 <= y <= y1)]
-                rin = sum(1 for p in ring if p in opx)
-                kept = inside >= 0.15 * len(gs) and rin <= 0.2 * max(len(ring), 1)
-                if not kept:
+                if not still_drawn(gs, opx):
                     out.append({'kind': 'ghost', 'px': len(g), 'box': (x0, y0, x1, y1), 'major': True})
                 continue
             under = [p for p in diff if x0 <= p[0] <= x1 and y0 <= p[1] <= y1]
@@ -1951,7 +1983,7 @@ def selfcheck(frames=240):
     the room routine (never run in play) found as the writer's driver and its table writer reported UNPROVEN.
     -> [problem]"""
     game = made_up_game()
-    bad = []
+    bad = ghost_check()
     runs = {}
     b = flat_build(list(game))                                # agrees with the original in everything, but a ROM swallowed a hook's write
     b.R[24], b.rom_writes = 0x8000, {(0x2802, 0x2810): (0x5A, 0)}

@@ -205,6 +205,12 @@ def paint_figures(nex):
     return out
 
 
+def figure_blocks(nex):
+    """The 16-colour block of each picture (nxcrassets): the kind it is, in KINDS' order."""
+    kinds = dict(POD=1, SHIELD=2, SHOT=3, ENEMY=4, ABOVE=4, BELOW=4)
+    return {name: kinds.get(name, 0) for name in FIGURES}
+
+
 def graphics(peek):
     """The bytes the pictures come from, for the identity of a colour map."""
     out = bytearray(peek(SHIPS + k) for k in range(2 * ANGLES))

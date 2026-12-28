@@ -113,6 +113,11 @@ def selfcheck_states():
         got = warns(0x8000, 0x7000, iff=iff, lines=lines, poke=poke)
         if ('interrupts off while BASIC' in got) is not want:
             bad.append('snapinfo: DI %d with BASIC %d line(s), return %d: %r' % (not iff, len(lines), bool(poke), got))
+    deeper = [(0x700C, 0x76), (0x700D, 0x1B)]                     # STMT-RET seven words down, an expression under way
+    for pc, iff, want in ((0x3369, 0, True), (0x3369, 1, False), (0x03D6, 0, False), (0x8000, 0, False)):
+        got = warns(pc, 0x7000, iff=iff, lines=[say], poke=deeper)
+        if ('interrupts off while BASIC' in got) is not want:
+            bad.append('snapinfo: DI %d at 0x%04X, STMT-RET deep: %r' % (not iff, pc, got))
     rom_table = [(0x8000 + k, 0x10) for k in range(257)]         # a built table that does point into the ROM
     for iff, i, poke, want in ((0, 0x3F, [], False), (0, 0x90, [], False), (1, 0x90, [], True), (0, 0x80, rom_table, True),
                                (1, 0x80, rom_table, True)):
@@ -218,7 +223,11 @@ def inspect(path):
                         w for w in (_w(m, (s.sp + 2 * k) & 0xFFFF) for k in range(4)) if w in BASIC_RETURNS)))
     # BASIC runs with interrupts on. Off, with its statement return still on the stack and the program in memory, a return
     # to BASIC (or a HALT) never gets another interrupt: PAUSE hangs. (At the IM 1 entry interrupts are off by nature.)
-    if basic and basic_stack and not s.iff1 and pc != 0x0038:
+    # Deeper too when the PC stands in the ROM inside an expression (Football Director: STMT-RET seven words down); the
+    # BEEPER and the tape routines run with interrupts off by nature.
+    deep = (pc < 0x4000 and not (0x03B5 <= pc < 0x03F8 or 0x04C2 <= pc < 0x0608) and s.sp >= 0x4000
+            and any(_w(m, (s.sp + 2 * k) & 0xFFFF) in BASIC_RETURNS for k in range(16)))
+    if basic and (basic_stack or deep) and not s.iff1 and pc != 0x0038:
         warn.append('interrupts off while BASIC is running (DI, its statement return on the stack): a HALT or PAUSE from here '
                     'never ends. Check that the game starts from this state, or take the snapshot with interrupts on')
     if in_rom and is128:

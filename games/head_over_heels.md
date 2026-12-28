@@ -207,7 +207,7 @@ and the full hidden-ROM startup on the actual target. No board result is recorde
   YOUR HEROISM'. the static reach got there through CALL C216 at 9684 decoded in the snapshot's bank 0 (7FFD 0x10),
   where the game pages bank 1 first (967F), then fell through data. Proven harmless, not moved: the crown pickup 8895
   sets the fifth bit of 866B and 8D9E prints string CA; original and Enhanced read all 61 string bytes as data, run no
-  PC in the table or 820E-8210, and end with equal screens and registers (docs/loop_open.json hookspan_harmless).
+  PC in the table or 820E-8210, and end with equal screens and registers (loopcheck now reads the paged bank).
 - [tool tools/asm2profile.py] failed: on Windows it rewrote this LF profile as CRLF (text-mode write),
   so the whole file showed as changed. It now keeps the file's own line ending.
 

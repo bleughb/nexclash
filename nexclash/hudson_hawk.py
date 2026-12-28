@@ -782,6 +782,16 @@ def paint_figures(nex):
     return out
 
 
+def figure_blocks(nex):
+    """The 16-colour block of each picture (nxcrassets): its figure type's one colour."""
+    from . import recolour as rc
+    b, out, seen = rc.banks(nex), {}, {}
+    for im in art.images(b[5] + b[2] + b[0], b):
+        k = seen[im.type] = seen.get(im.type, -1) + 1
+        out['%s:%d' % (im.type, k)] = im.colour
+    return out
+
+
 def recolour(nex, cmap):
     """A sprite build with another paint map: only the pattern banks and the image records (alt ROM source) change; the game
     never reads either."""
