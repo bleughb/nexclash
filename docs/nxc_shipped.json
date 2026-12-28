@@ -652,6 +652,7 @@
    "version": "1.2",
    "nex_md5": "a1fedc58046f2e6c2bbf405e75ae7528",
    "patch_md5": "6e07b91993c8f0cd3f2071fa07da2ecb",
+   "known": "shipped 1.2 is on the 1.0 build (2026-12-28: main is 1.1, screen palette, until the next patch release)",
    "trainers": "7eba4ec6e212",
    "packaging": "c80a99caf572"
   },
