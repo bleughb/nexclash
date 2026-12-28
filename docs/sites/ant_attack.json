@@ -1,0 +1,97 @@
+{
+ "game": "Ant Attack (Quicksilva, 1983, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x80A0",
+   "bytes": "c54b42dd7e00",
+   "mask": "ffffffffffff",
+   "note": "the figure plotter: IX = the figure record ((IX+0) the graphic: 64 bytes at 0x8000 + graphic x 64, 16 rows of mask, data, mask, data), HL = its map cell; 0x8130 gives the back-buffer place; 16 rows of 2 bytes, AND mask / OR data, row stride 32. The jump target of e_fig. Not patched"
+  },
+  {
+   "name": "local.plotter.call",
+   "addr": "0x8532",
+   "bytes": "cda080e1cd5085",
+   "mask": "ffffffffffffff",
+   "note": "the scan's one call of the figure plotter (CALL 0x80A0 / POP HL / CALL 0x8550). Patched: CALL 0x80A0 -> CALL e_fig (the figure, its cell and the cube count recorded, then JP plotter.entry)"
+  },
+  {
+   "name": "local.cube.jump",
+   "addr": "0x8528",
+   "bytes": "fde900e10818",
+   "mask": "ffffffffffff",
+   "note": "the scan's cube draw: JP (IY) / NOP, IY = local.cube.a or local.cube.b by the view (0x8570); the cube routine comes back at local.cube.return. Patched: JP (IY) / NOP -> JP e_cube (the cube's cell recorded, then JP (IY))"
+  },
+  {
+   "name": "local.cube.return",
+   "addr": "0x852B",
+   "bytes": "e10818ec",
+   "mask": "ffffffff",
+   "note": "where both cube routines come back (JP here): POP HL / EX AF,AF' / JR. Not patched"
+  },
+  {
+   "name": "local.cube.a",
+   "addr": "0x8203",
+   "bytes": "cd30817ef601",
+   "mask": "ffffffffffff",
+   "note": "cube drawer of view 0: CALL 0x8130 then fixed AND / OR constants over 16 rows of 2 bytes (the silhouette the hooks clip figures with). Not patched"
+  },
+  {
+   "name": "local.cube.b",
+   "addr": "0x8703",
+   "bytes": "cd30817ee6fe",
+   "mask": "ffffffffffff",
+   "note": "cube drawer of view 1: the same silhouette, other constants. Not patched"
+  },
+  {
+   "name": "local.cell.address",
+   "addr": "0x8130",
+   "bytes": "7d17cb1417cb1417cb14",
+   "mask": "ffffffffffffffffffff",
+   "note": "map cell in HL -> back-buffer address in HL (A, F, H, L used only); the hooks call it for figures and cubes. Not patched"
+  },
+  {
+   "name": "local.pass.entry",
+   "addr": "0x8500",
+   "bytes": "dd2150b4cd5085",
+   "mask": "ffffffffffffff",
+   "note": "the compose pass: LD IX,0xB450 / CALL 0x8550, the map scan by height layer (CPIR), cubes and figures in scan order. Not patched"
+  },
+  {
+   "name": "local.copier.call",
+   "addr": "0x84C4",
+   "bytes": "cd0081c9",
+   "mask": "ffffffff",
+   "note": "the pass's call of the screen copier (CALL 0x8100 / RET). Patched: CALL 0x8100 -> CALL e_copy (the copier, then the sprites of the pass)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x8100",
+   "bytes": "2180a1112144",
+   "mask": "ffffffffffff",
+   "note": "copies back buffer rows 12-127, bytes 1-30 (0xA181..) to the same screen rows and bytes. Not patched"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x8B00",
+   "bytes": "212158060f77",
+   "mask": "ffffffffffff",
+   "note": "fills the play-area attributes with one value (caller 0x8E6F). Not patched"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xA000",
+   "note": "the back buffer: row y at 0xA000 + 32 y (screen rows 12-127 copied), the same bytes as the screen row"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "figure graphics: graphic g at 0x8000 + (64 g & 0x3FFF)"
+  }
+ ]
+}
