@@ -1051,7 +1051,7 @@ def scene(chk, ram, level, turtle, figs, speed=0, ends=(COPY,), spoil=False):
             m = bytearray(quick_run(m, R, pc, S('local.pass.shown'))[0])
     for i, pc in enumerate(ends):
         if spoil and i:             # the game writes a byte of the view between two copies
-            m[BUFS + 0x300] ^= 0xFF
+            m[BUFS + 768] ^= 0xFF             # not-address: a byte inside the view
         chk.step(pc, regs(m, pc, 0x8000), bytes(m))                     # not-address: any return
 
 
