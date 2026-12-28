@@ -1397,7 +1397,7 @@ _SPRITES_RE = re.compile(r'0x303B|\$303B|HW_PORT_SPRITE|\b(?:ld\s+bc\s*,\s*0x005
                          r'\bhlib_(?:pc_upload|commit_frame|dma_sprite)\b', re.I)
 _TRANSP_RE = re.compile(r'\bnextreg\s+(?:0x4B|\$4B|75|4Bh)\s*,|\b(?:nr|nextreg)\w*\s*[(,]\s*0x4B\s*,|\(\s*0x4B\s*,|\\xED\\x91\\x4B|'
                         r'0xED\s*,\s*0x91\s*,\s*0x4B|\bED ?91 ?4B', re.I)
-_R_OFF_RE = re.compile(r';.*\bR: (?:interrupts off|own interrupt routine):\s*\S')
+_R_OFF_RE = re.compile(r';.*\bR: (?:interrupts off|own interrupt routine):[ \t]*[^\s;]')
 
 
 def _code(text):
