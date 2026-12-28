@@ -62,6 +62,7 @@ Stage: B2 build made, unit cases and planted faults pass in the simulator; whole
 - Pace keys: O, P, Q, A, SPACE
 - Pace pass: 0xFD17
 - Pace: the plots' time is paid back behind the copy (26 T a turn), less the hooks' own; simulator, whole recording: see the stage log.
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: this game calls the ROM interrupt routine from its compose loop] failed: a bare build without the start-up automap step loses the stack at 0xF80A in an emulator; try the finished file.

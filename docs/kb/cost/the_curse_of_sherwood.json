@@ -1,0 +1,11 @@
+{
+ "game": "the_curse_of_sherwood",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "the Patch plan needs a `Chosen:` line"
+  }
+ ]
+}
