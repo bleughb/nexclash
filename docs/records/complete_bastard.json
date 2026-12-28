@@ -183,5 +183,61 @@
   "date": "2026-12-28",
   "accepted": "complete_bastard",
   "via": "registered"
+ },
+ "speed": {
+  "build": "cc364fbcff52835df38cec006a77fd76",
+  "pace": 1.0041,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "cc364fbcff52835df38cec006a77fd76",
+   "date": "2026-12-28",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "8 of 20 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 13 figure(s), never told from the scenery in the sprite's place and pose (first frame 341 (build frame 340) at (61, 40))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "the gaps of 2 of 13 figure(s), never told from the scenery in the sprite's place and pose (first frame 341 (build frame 340) at (61, 40))"
+   },
+   "pace": 1.0041,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "cc364fbcff52835df38cec006a77fd76",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

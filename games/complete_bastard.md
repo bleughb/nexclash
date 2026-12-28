@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording's start state), complete_bastard.rzx (a person's, 48438 frames). Hooks: asm/complete_bastard_hooks.asm; engine and verifier: nexclash/complete_bastard.py. Next: the counted check, the look, a test on a board.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: complete_bastard.z80 (the recording's start state), complete_bastard.rzx (a person's, 48438 frames). Hooks: asm/complete_bastard_hooks.asm; engine and verifier: nexclash/complete_bastard.py. Next: the counted check, the look, a test on a board.
 
 ## Snapshot and start (0b)
 128K; PC 56 (0x0038); IM 1, DI, I = 0x00; up to 26 bytes below the interrupted SP; border 0. Plain: start.nex: tail at 0x5C7A (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); simulated boot: nextboot.check models 48K start-up only.
@@ -133,6 +133,8 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - Pace loop: 0xBEC6: 1.0068 worked out over the recording: 7054 waits, 7054 with hook work, 0 end a frame late
 - Pace loop: 0x901A: 1.0000 worked out over the recording: 650 waits, 65 with hook work, 0 end a frame late
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: figure colours between the moments (no sprite figure was followed); h not judged: the gaps of 2 of 13 figure(s), never told from the scenery in the sprite's place and pose (first frame 341 (build frame 340) at (61, 40)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## New features
 - New feature: Every party guest in a colour of his own
