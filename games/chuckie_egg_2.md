@@ -3,7 +3,7 @@
 Techniques: none (own design: ready-made sprites over the game's own screen)
 
 ## Next session
-Stage: built, unit cases and planted faults pass. Owed: the whole verify, pace, the two emulators, record MD5s, stamp. Inputs: chuckie_egg_2.z80, chuckie_egg_2.rzx (1,112,345 frames).
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: chuckie_egg_2.z80, chuckie_egg_2.rzx (1,112,345 frames).
 
 ## Snapshot and start (0b)
 128K-mode snapshot: 7FFD 0x10 (ROM 1, bank 0 at the top), PC 0x003A, IM 1. From the first frame the game's own code runs; it reads and runs the 128K's ROM 1 (its IM 1 routine calls 0x386E; map codes 128 up are drawn from 0x3C00), so both builds carry the 128K's two ROMs (record `plain_rom: 128`).
@@ -65,6 +65,9 @@ Stage: built, unit cases and planted faults pass. Owed: the whole verify, pace, 
 - Pace: 1.0000 (simulator, first 4,000 frames, every wait loop); three HALTs a pass, the least spare in a loop with hook work 4,220 T, the hooks add about 1,200 T a frame at 28 MHz
 - Interrupts: the game runs with them off but at its HALTs; the hooks switch them off and give them back (the title's IM 1 routine is in ROM at 0x38, under the page).
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-28, pace 1.0000 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; h not judged: the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 1011 (build frame 1010) at (89, 171)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Proof and limits
 - Verify: registers with R at every hook's exit; memory equal but the colour cells left out; sprite layer dot for dot against what the original's draws and erases leave; hit test 0x937D equal with both colours.

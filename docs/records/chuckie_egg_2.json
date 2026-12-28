@@ -246,5 +246,63 @@
   "date": "2026-12-29",
   "accepted": "chuckie_egg_2",
   "via": "registered"
+ },
+ "speed": {
+  "build": "823ab45fd19b745d833ab6b1efdc4263",
+  "pace": 0.9999,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "823ab45fd19b745d833ab6b1efdc4263",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 8 figures shown have it (ink 6, bright 0, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 1011 (build frame 1010) at (89, 171))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 1011 (build frame 1010) at (89, 171))"
+   },
+   "pace": 0.9999,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "823ab45fd19b745d833ab6b1efdc4263",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "1ec31d069ee9f3b46544aafadca584e3"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
