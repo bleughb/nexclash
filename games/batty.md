@@ -29,7 +29,7 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 - Routine 0xB8E6: pixel plotter. Evidence: 0xB91D LD (DE),A
 - Render model: each pass saves the background under the records (0x97DE), draws the 11 records of 22 bytes at 0x9AD0 into the buffer as (screen or mask) xor dark, copies each record's changed rectangle to the screen (0x9C25) and puts the background back (0x989A). A pass waits at the HALT 0xBB37 only when not busy.
 - Chosen: none: own design (ready-made pictures, the draw left out, its time given back). Rejected: blitting at run time (the pictures are all known).
-- Figure plotters: 0x9992
+- Figure plotters: 0x9992-0x9ACF: the masked draw of every record's picture into the buffer at 0xDA00 (the build leaves it out)
 - Design: CALL at 0x9992 notes the figure's ready-made picture and leaves the draw out, waiting and counting R for what it took (formula by width, lines, shift, clipping and the page carry); CALL at 0x9C2F (a record's rectangle copy) writes that record's sprites; the lights (0xB8E6) are two one-dot sprites in front; records gone lose their sprites at the pass hooks (0xBB54, 0xBBC3, 0xBD13, 0xBC55); the two screen clears (0x97B4, 0x97C3) and the full copy (0xBDCF) turn every sprite off.
 - Pictures: 61 and the light dot in 107 patterns of 128 (one bank, uploaded at start); the header 0x891C is listed twice (12 lines: capsule; 27: the rocket pack).
 - Depth: record order, later records in front (4 sprites a record), lights in front of all.
@@ -46,17 +46,18 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 - Figure outline: mask: the art's own black line (black dots beside a lit dot) as outline dots; NXC option `No figure outlines`; the black shadow dots are inside dots and stay.
 - Figure colours: one fixed colour a kind; body 1, inside 2, outline 3; entries 4-15 free for painting (12).
 - Masks: the pictures' own mask planes
-- Drawn over figures: the running lights only (own sprites)
+- Drawn over figures: 0xB8E6-0xB967: the two running lights on the bat; the build shows each as a one-dot sprite of its own in front
 - Clean scenery: possible: the buffer 0xDA00 holds floor, bricks and shadows alone once the figures' draws are left out, one colour byte a cell as in the original
 - Hide: screen clears and the whole-buffer copy; records of type 0
 - Edges: no clip at x 248 (the dots go over the right wall as in the original); sprites end at x 255 and line 192
 - New feature: Figures keep their own colours over the bricks
 - Interrupts: off in every hook
-- Joystick: not looked at
-- Pace start: 61-70:0
+- Joystick: none: the game reads Kempston itself (0xA1EC IN A,(0x1F), when 0xB7EF is 1: its own menu)
+- Pace start: 45-50:3; 61-70:0
 - Pace keys: D, F, SPACE
 - Pace pass: 0xBB54
 - Pace: 15 % of the passes skip the HALT; simulator, first 5,000 frames: a main-loop pass takes, original over build, 1.0009 (worst third 1.0004), passes without HALT 1.004.
+- Pace loop: 0xBBBE: 1.0000 worked out over the recording: 536 waits, 536 with hook work, 0 end a frame late
 - Sprite timing: sprites change where their rectangle is copied; first 6,000 frames: 14,750 copies, in 289 (2 %) the beam was in the figure during the copy (at most 6,477 T): there those lines may show the sprite one frame ahead of where the original's figure changes.
 - Left better than the original: a hard brick's glint is drawn over a small falling piece and wipes it for about 12 frames (frame 8180); the sprite stays whole.
 - Two players: simulator run from the menu (key 3, then 0): 515 passes with both bats and both pairs of lights, no failure; not in the recording.
@@ -71,7 +72,7 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 
 ## Friction
 - reuse: [local: scaffolding of the technician_ted engine]
-- retries: [none: no whole run yet]
+- retries: [local: the start keys and the snapshot's 128K paging took four starts; the recording was dropped once; the evidence line had words after its instruction]
 - environment: [none: nothing stood in the way]
 - hand-rolled: [local: a boot check for a 128K build without an alt ROM] bootcheck.boot_check needs patch.altrom
 - scratch: [none: no script is needed again]
