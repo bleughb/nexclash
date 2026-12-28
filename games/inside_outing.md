@@ -116,6 +116,7 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 - Pace start: 100-130:2; 200-230:0; 400-459:8; 460-609:7
 - Pace keys: K:RIGHT, K:LEFT, K:UP, K:DOWN
 - Pace pass: 0xAA18
+- Pace loop: 0xC9FD: not measured: 0xAF99: four pictures of one thing, 3 whole interrupts after each, the game stands still; a window is at most 0.32 frame longer
 - Standing answers used: defaults of 2026-12-19
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
