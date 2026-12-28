@@ -6,7 +6,7 @@ Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-li
 Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording's start state), complete_bastard.rzx (a person's, 48438 frames). Hooks: asm/complete_bastard_hooks.asm; engine and verifier: nexclash/complete_bastard.py. Next: the counted check, the look, a test on a board.
 
 ## Snapshot and start (0b)
-128K; PC 56 (0x0038); IM 1, DI, I = 0x00; up to 26 bytes below the interrupted SP; border 0. Plain: start.nex: tail at 0x5C7A (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
+128K; PC 56 (0x0038); IM 1, DI, I = 0x00; up to 26 bytes below the interrupted SP; border 0. Plain: start.nex: tail at 0x5C7A (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); simulated boot: nextboot.check models 48K start-up only.
 - Recording proof: 215/221 chunks of How to be a Complete Bastard Game (1987)(Virgin Games)(128K).z80 in the recording's start RAM (97%; needs 95): proved, the recording holds the file to process
 
 ## Suitability and coverage (stage 0)
