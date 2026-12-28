@@ -1,0 +1,235 @@
+{
+ "game": "anarchy",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.compose.begin",
+   "addr": "0x8F38",
+   "bytes": "fd2172e4",
+   "note": "LD IY,0xE472: the pass over the ten records of figures begins"
+  },
+  {
+   "name": "local.figure.latch",
+   "addr": "0x8E4A",
+   "bytes": "fd7e0507",
+   "note": "LD A,(IY+5): a figure that is not wholly over an edge; its cells are drawn from here"
+  },
+  {
+   "name": "local.sprite.upload",
+   "addr": "0x871B",
+   "bytes": "cdb28dcd",
+   "note": "CALL 0x8DB2: the pass that puts the made cells on the screen, right after an interrupt"
+  },
+  {
+   "name": "local.settlecall",
+   "addr": "0x871E",
+   "bytes": "cd638dcd",
+   "note": "CALL 0x8D63 behind the copy: made cells nobody stands in go back to the room"
+  },
+  {
+   "name": "local.wipe.start",
+   "addr": "0x9359",
+   "bytes": "cdb28dcd",
+   "note": "CALL 0x8DB2: another part of the room comes in, column by column"
+  },
+  {
+   "name": "local.wipe.column",
+   "addr": "0x9383",
+   "bytes": "cd3a96c1",
+   "note": "CALL 0x963A: a column has its colours, its cells follow"
+  },
+  {
+   "name": "local.wipe.colour",
+   "addr": "0x938B",
+   "bytes": "cd049737",
+   "note": "CALL 0x9704: the last column gets its colours"
+  },
+  {
+   "name": "local.curtain.first",
+   "addr": "0x930E",
+   "bytes": "cdb993c9",
+   "note": "CALL 0x93B9: a new room stands behind black colours, the curtain opens"
+  },
+  {
+   "name": "local.curtain.open",
+   "addr": "0x93C5",
+   "bytes": "cdd796ed",
+   "note": "CALL 0x96D7: the second of the two rows that open in a frame"
+  },
+  {
+   "name": "local.curtain.close",
+   "addr": "0x93DB",
+   "bytes": "cd9096ed",
+   "note": "CALL 0x9690: the second of the two rows that close in a frame"
+  },
+  {
+   "name": "local.level.end",
+   "addr": "0xA6EA",
+   "bytes": "cd9093cd",
+   "note": "CALL 0x9390: the room has its own colours back"
+  },
+  {
+   "name": "local.level.flash",
+   "addr": "0x97CF",
+   "bytes": "cdd397c9",
+   "note": "CALL 0x97D3: the floor has flashed"
+  },
+  {
+   "name": "local.page.clear",
+   "addr": "0x87B5",
+   "bytes": "21005811",
+   "note": "LD HL,0x5800: the page is cleared"
+  },
+  {
+   "name": "local.blit",
+   "addr": "0x8DB2",
+   "kind": "data",
+   "bytes": "3ab080a7c8472ab1",
+   "note": "puts the made cells on the screen"
+  },
+  {
+   "name": "local.settle",
+   "addr": "0x8D63",
+   "kind": "data",
+   "bytes": "3ab080a7c8ed73af",
+   "note": "made cells no figure stood in go back to the room"
+  },
+  {
+   "name": "local.figure.draw",
+   "addr": "0x8DE0",
+   "kind": "data",
+   "bytes": "ed73358ffdcb08b6",
+   "note": "a figure into the cells it stands in"
+  },
+  {
+   "name": "local.figure.sp",
+   "kind": "value",
+   "note": "operand of LD SP: the stack while a figure is drawn",
+   "value": "0x8F35"
+  },
+  {
+   "name": "local.figure.done",
+   "addr": "0x8F46",
+   "kind": "data",
+   "bytes": "c1110f00",
+   "note": "behind the CALL of the figure routine"
+  },
+  {
+   "name": "local.column",
+   "addr": "0x963A",
+   "kind": "data",
+   "bytes": "fe20d0f526406f01",
+   "note": "a column of the room to the screen"
+  },
+  {
+   "name": "local.columnfull",
+   "addr": "0x9704",
+   "kind": "data",
+   "bytes": "fe20d0f55f1658fd",
+   "note": "a column gets its colours"
+  },
+  {
+   "name": "local.row.open",
+   "addr": "0x96D7",
+   "kind": "data",
+   "bytes": "fe18d0f50f0f0f57",
+   "note": "a row gets its colours"
+  },
+  {
+   "name": "local.row.close",
+   "addr": "0x9690",
+   "kind": "data",
+   "bytes": "fe18d0f50f0f0f57",
+   "note": "a row loses its colours"
+  },
+  {
+   "name": "local.panel",
+   "addr": "0x9390",
+   "kind": "data",
+   "bytes": "cd8287cdcf89dd2a",
+   "note": "the panel, before a wipe and at a level end"
+  },
+  {
+   "name": "local.open",
+   "addr": "0x93B9",
+   "kind": "data",
+   "bytes": "3e0b0e7f76cdd796",
+   "note": "the curtain opens"
+  },
+  {
+   "name": "local.flash.next",
+   "addr": "0x97D3",
+   "kind": "data",
+   "bytes": "218a8035cc4d97c9",
+   "note": "the next step of the flash"
+  },
+  {
+   "name": "local.handler",
+   "addr": "0x8567",
+   "kind": "data",
+   "bytes": "f5e5d5c508d9f5e5",
+   "note": "the interrupt handler in play: figures are made and shown in turn"
+  },
+  {
+   "name": "local.handlerend",
+   "addr": "0x859A",
+   "kind": "data",
+   "bytes": "fbc9f5e5",
+   "note": "EI: RET"
+  },
+  {
+   "name": "local.new.map",
+   "addr": "0x8D17",
+   "kind": "data",
+   "bytes": "af32b08021faf622",
+   "note": "the made cells are all free"
+  },
+  {
+   "name": "local.made.count",
+   "kind": "value",
+   "note": "how many made cells there are, then two list heads",
+   "value": "0x80B0"
+  },
+  {
+   "name": "local.bursts",
+   "addr": "0x9058",
+   "kind": "data",
+   "bytes": "fd21b2790620c5fd",
+   "note": "the bursts of blocks, drawn into made cells before the figures"
+  },
+  {
+   "name": "local.scroll",
+   "kind": "value",
+   "note": "the part of the room that is shown, in steps of two cells",
+   "value": "0x80B5"
+  },
+  {
+   "name": "local.records",
+   "kind": "value",
+   "note": "ten records of 15 bytes: the figures",
+   "value": "0xE472"
+  },
+  {
+   "name": "local.map",
+   "kind": "value",
+   "note": "32 x 24 cell codes",
+   "value": "0xFA00"
+  },
+  {
+   "name": "local.pictures",
+   "addr": "0xB210",
+   "kind": "data",
+   "bytes": "00fc010c61006100",
+   "note": "the figures' pictures, ink and mask bytes in turn"
+  },
+  {
+   "name": "local.spare.bytes",
+   "addr": "0x60E0",
+   "kind": "data",
+   "bytes": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "note": "bytes the game never reads or writes: the start-up tail"
+  }
+ ]
+}

@@ -1,0 +1,242 @@
+{
+ "game": "international_match_day",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x8B43",
+   "bytes": "3e1c32ab93",
+   "mask": "ffffffffff",
+   "note": "the player draw (IX = the figure's 27-byte record; callers 0x8243 / 0x827A loops over 16 records, 0x8290, 0xA3BD / 0xA3D7 for the spare record): LD A,28 / LD (rows),A, then 0x8B8E rebuilds the image into one of the record's two buffers. Not patched"
+  },
+  {
+   "name": "local.draw.call",
+   "addr": "0x8B5A",
+   "bytes": "cdcc8e3aa093",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x8ECC (the XOR draw of old and new image in one pass) / LD A,(0x93A0). Patched: the CALL becomes CALL e_pl (the new image as the figure's sprite patterns, then JP 0x8ECC)"
+  },
+  {
+   "name": "local.xor.dispatch",
+   "addr": "0x8ECC",
+   "bytes": "3aaa93e5",
+   "mask": "ffffffff",
+   "note": "the XOR draw: LD A,(0x93AA) (old + new column counts) / PUSH HL, dispatch through the table at 0x8EDF. Not patched (e_pl goes on here)"
+  },
+  {
+   "name": "local.xor.loops",
+   "addr": "0x8EF0",
+   "bytes": "d91ad9ae",
+   "mask": "ffffffff",
+   "note": "first of the unrolled XOR loops (EXX / LD A,(DE) / EXX / XOR (HL)): every LD (DE),A from here to local.xor.end is a screen store; patched: NOP (32 stores)"
+  },
+  {
+   "name": "local.xor.end",
+   "addr": "0x9166",
+   "bytes": "ed5ba793",
+   "mask": "ffffffff",
+   "note": "end of the XOR loops (the cell paint dispatch follows)"
+  },
+  {
+   "name": "local.cell.paint",
+   "addr": "0x934C",
+   "bytes": "11e2ff7e",
+   "mask": "ffffffff",
+   "note": "the cell paints (three entries 0x934C / 0x9367 / 0x937B): every LD (HL),A from here to local.cell.end paints a figure colour cell; patched: NOP (6 stores)"
+  },
+  {
+   "name": "local.cell.end",
+   "addr": "0x9388",
+   "bytes": "a77c1f37",
+   "mask": "ffffffff",
+   "note": "the screen address routine (H = row + 40, L = x -> DE), end of the cell paints. Not patched"
+  },
+  {
+   "name": "local.ball.call",
+   "addr": "0x9D34",
+   "bytes": "cdeb9fcd459d",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x9FEB (ball and shadow) / CALL 0x9D45. Patched: the first CALL becomes CALL e_ball (runs 0x9FEB, then the ball and shadow sprites)"
+  },
+  {
+   "name": "local.ball.draw",
+   "addr": "0x9FEB",
+   "bytes": "ed5bdea0",
+   "mask": "ffffffff",
+   "note": "ball and shadow: LD DE,(0xA0DE) ...; shadow (1 row) then ball (5 rows) through the XOR loop local.ball.loop, old and new in one pass. Not patched"
+  },
+  {
+   "name": "local.ball.loop",
+   "addr": "0xA062",
+   "bytes": "1aae122b",
+   "mask": "ffffffff",
+   "note": "the ball XOR loop (LD A,(DE) / XOR (HL) / LD (DE),A): every LD (DE),A from here to local.ball.end is a screen store; patched: NOP (4 stores)"
+  },
+  {
+   "name": "local.ball.end",
+   "addr": "0xA089",
+   "bytes": "7bd6205f",
+   "mask": "ffffffff",
+   "note": "the loop's row-crossing helper (CALL Z from 0xA070), end of the ball stores"
+  },
+  {
+   "name": "local.match.commit",
+   "addr": "0x81B5",
+   "bytes": "3ab7a8a728e2",
+   "mask": "ffffffffffff",
+   "note": "the match loop after the figure draws (CALL 0x821E at 0x81B2): LD A,(0xA8B7) / AND A / JR Z,loop. Patched: the LD becomes CALL e_commit (sprites shown in depth order, then the LD)"
+  },
+  {
+   "name": "local.match.exit",
+   "addr": "0x81BB",
+   "bytes": "f33e0032b7a8",
+   "mask": "ffffffffffff",
+   "note": "the match loop's exit: DI / LD A,0 / LD (0xA8B7),A, then JP 0x89F7. Patched: DI / LD A,0 become CALL e_exit (every sprite hidden)"
+  },
+  {
+   "name": "local.scene.start",
+   "addr": "0x8143",
+   "bytes": "afd3fe3ae2a0",
+   "mask": "ffffffffffff",
+   "note": "the full-screen scene (goal and half-time crowd, 0x8154 CALL 0xFCC0 -> the copier at 0xFD69) entered at 0x813F DI / LD SP,0x89F7 straight from the match: XOR A / OUT (254),A, then LD A,(0xA0E2). Patched (the first 3 bytes): CALL e_scene (sprites off until the match loop's next commit, then the XOR / OUT). Over the recording: 4 scenes (frames 8905, 13029, 17329, 20204), the match loop resumes about 290 frames later"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x8A56",
+   "bytes": "f5e5c5d5",
+   "mask": "ffffffff",
+   "note": "IM 2 handler (vector 0xFFFF -> JR -> 0xFFF4 JP 0x8A56): PUSH AF / HL / BC / DE, pages bank 3 (7FFD = 0x13), CALL 0xC00F, pages bank 0 (0x10): ROM 1 both times; never reads or writes 0x6000-0x7FFF (5000 frames). Not patched"
+  },
+  {
+   "name": "local.r.read",
+   "addr": "0x8466",
+   "bytes": "ed5fe60f",
+   "mask": "ffffffff",
+   "note": "LD A,R / AND 15: the game reads R (the hooks hand R back as the original leaves it). Not patched"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x5E57",
+   "kind": "data",
+   "bytes": "0000000000000000",
+   "mask": "ffffffffffffffff",
+   "note": "the start-up tail's place: 60 zero bytes the game writes before any read, both in the recording (26000 frames) and in a key-driven free run through another menu path (4000 frames); B1's 0x62E1 is game code that menu path runs"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0xB3A9",
+   "note": "17 figure records of 27 bytes (0-7 team 1, 8-15 team 2, 16 the second half of a diving keeper): +0 flags (bit 0 = raised arms, bit 5 = which buffer holds the new image, bit 6 bottom-edge path), +2 visible columns, +3 picture, +5/6 x, +7 bottom row, +8/9 new screen address (bottom row, right byte), +14 strip colour, +15 socks colour, +16 raised arms, +20/21 and +22/23 the two image buffers' last bytes"
+  },
+  {
+   "name": "local.draw.key",
+   "kind": "value",
+   "value": "0x93AA",
+   "note": "the XOR draw's dispatch (old + new column counts, local.xor.dispatch reads it): with the clear bit of local.draw.rows it picks the draw's pace target"
+  },
+  {
+   "name": "local.draw.rows",
+   "kind": "value",
+   "value": "0x93AB",
+   "note": "rows of the image the draw shows (bits 6:0); bit 7 = clear the buffer after the draw"
+  },
+  {
+   "name": "local.draw.paint",
+   "kind": "value",
+   "value": "0x93A0",
+   "note": "not 0: the XOR draw paints the new image's colour cells (bit 7 then goes to IX+25, the old image painted); with IX+25 and the two places it sets the draw's time"
+  },
+  {
+   "name": "local.draw.edge",
+   "kind": "value",
+   "value": "0x93A2",
+   "note": "the cell paint's edge mark (1 or 3 near the view's edge): part of the draw's time"
+  },
+  {
+   "name": "local.draw.new",
+   "kind": "value",
+   "value": "0x93A5",
+   "note": "word: the screen address of the new image's bottom row (DE at the draw)"
+  },
+  {
+   "name": "local.draw.old",
+   "kind": "value",
+   "value": "0x93A7",
+   "note": "word: the screen address of the old image's bottom row (DE' at the draw)"
+  },
+  {
+   "name": "local.pitch.ink",
+   "kind": "value",
+   "value": "0x93A3",
+   "note": "the pitch's own ink (0x81DC stores (0x80FA) AND 7 before a match): the colour every line square keeps in the build"
+  },
+  {
+   "name": "local.stack",
+   "kind": "value",
+   "value": "0x89F7",
+   "note": "SP at the match loop's commit (0x8140 LD SP,0x89F7): bytes below it are dead there"
+  },
+  {
+   "name": "local.scroll",
+   "kind": "value",
+   "value": "0xE60B",
+   "note": "the view's scroll in pixels: a picture's left column on screen = (IX+5/6 - 8 - scroll) without bit 0 (20,267 of 20,267 draws); its bottom row = IX+7 + 40"
+  },
+  {
+   "name": "local.ball.screen",
+   "kind": "value",
+   "value": "0xA0DC",
+   "note": "the ball's new screen address (bottom row, right byte; 2 bytes a row, 5 rows)"
+  },
+  {
+   "name": "local.shadow.screen",
+   "kind": "value",
+   "value": "0xA0DE",
+   "note": "the shadow's new screen address (0x2000 = not shown)"
+  },
+  {
+   "name": "local.ball.image",
+   "kind": "value",
+   "value": "0xA12D",
+   "note": "last byte of the ball's image at shift 0; 14 bytes a shift: 5 rows of 2 bytes, then the two smaller shadows (2 bytes each); the large shadow is the ball's own bottom row"
+  },
+  {
+   "name": "local.picture.table",
+   "kind": "value",
+   "value": "0xC460",
+   "note": "bank 0: 116 pictures of 28 rows x 2 bytes, by IX+3: 0-71 players, 72-115 the keepers' dives, an even number and the next one the two halves of one picture 32 pixels wide (records 0 / 8 and the 17th)"
+  },
+  {
+   "name": "local.arms.table",
+   "kind": "value",
+   "value": "0xDDC0",
+   "note": "bank 0: 18 pictures of 18 rows x 2 bytes, by IX+16: head and raised arms (the cheer after a goal), over the last 14 rows of the picture IX+3 when bit 0 of IX+0 is set (32 rows)"
+  },
+  {
+   "name": "local.ball.gfx",
+   "kind": "value",
+   "value": "0xA0ED",
+   "note": "the ball image's last byte (pre-shifted, read backwards)"
+  },
+  {
+   "name": "local.shadow.gfx",
+   "kind": "value",
+   "value": "0xA0EF",
+   "note": "the shadow image's last byte (1 row of 2 bytes)"
+  },
+  {
+   "name": "local.match.flag",
+   "kind": "value",
+   "value": "0xA8B7",
+   "note": "the match loop's end flag (nonzero = leave the loop); e_commit runs the LD A,(flag) it replaces"
+  },
+  {
+   "name": "local.isr.vector",
+   "kind": "value",
+   "value": "0xFFFF",
+   "note": "where IM 2 goes (I = 0xC3, table of 0xFF): JR to 0xFFF4, JP to the handler now set, 0x8A56 in the menus (stored by 0x89F7), 0x8A26 in a match (0x8A1F); hlib_r_isr CALLs it for an interrupt inside a hook window"
+  }
+ ]
+}
