@@ -9,7 +9,7 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - Recording (verify): rec.rzx, MD5 b45c45111d3cf9d2ada08c6321b8d049, 2805 frames, replayed from its own start state (MD5 4d5c5e56b9311cd153dd2100bd4768a5) with the build's patches. Its state differs from the release: byte 0x6D5F holds RET (a cheat: the dragon never catches) and byte 0x7225 differs. The build never carries the cheat. It proves nothing about the catch.
 - 0x6CCF changes while the game runs (the game's own self-modified INC/DEC, the dragon's direction).
 - Second witness: the Spanish La Pulga .sna (MD5 997d2f3adf6f949708b4d0a884f6f4b1) with rec19.rzx (no cheat); every place verified the same, 148 figures against the original's dots, none wrong.
-- Start: from the release's own start the menu takes about 2,700 frames to reach play with G tapped every 200 frames; 1 and 0 move, A stops, 5 6 7 8 look round.
+- Start: the release shows its space flight for about 2,850 frames (57 s, no key skips it), then its menu (G game, 1 and 0 jump, 5 6 7 8 look round, A stops); G from frame 2,950 on starts play.
 
 ## Suitability and coverage (stage 0)
 - Moving figures: yes: the flea and the dragon; the cave scrolls a whole cell at a time under them.
@@ -53,7 +53,7 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - New feature: The dragon no longer flickers as it moves
 - No option for the original scroll look: left out.
 - Joystick: none
-- Pace start: 100-130:G
+- Pace start: 2950-2990:G
 - Pace keys: 1, 0, A
 - Pace pass: 0x6D5B
 - Pace: the hooked places take 1.00 to 1.04 of the original's uncontended time in the simulator; the scroll is set to the original's contended time. Not measured in an emulator.
