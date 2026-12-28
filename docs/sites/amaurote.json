@@ -1,0 +1,404 @@
+{
+ "game": "Amaurote (Mastertronic 1987, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.plot.entry",
+   "addr": "0x89CB",
+   "bytes": "0100bcd9d9",
+   "note": "LD BC,0xBC00: the rows of a figure begin; SP reads the picture"
+  },
+  {
+   "name": "local.plot.done",
+   "addr": "0x89E2",
+   "bytes": "ed7bed86c9",
+   "note": "LD SP,(nn) / RET: the rows are done"
+  },
+  {
+   "name": "local.plot.call",
+   "addr": "0xACE6",
+   "bytes": "cdcf88dde1",
+   "note": "CALL: a pass draws a thing; IX its record is on the stack"
+  },
+  {
+   "name": "local.front.done",
+   "addr": "0x82F9",
+   "bytes": "ed7bed86c9",
+   "note": "LD SP,(nn) / RET: a piece of scenery is drawn over the buffer; IX its entry"
+  },
+  {
+   "name": "local.erase.figure",
+   "addr": "0x88A3",
+   "bytes": "d947d9fd5e",
+   "note": "EXX / LD B,A / EXX: the background under a figure is put back; A lines, IY where it was kept"
+  },
+  {
+   "name": "local.thing.find",
+   "addr": "0xA921",
+   "bytes": "5f16002137a11922",
+   "note": "a thing's record from its place in the order: the operand at +16 is the table of the fifteen records' addresses; a record holds the columns, lines and flag its screen rectangle is made from (0x98CA, 0x99B0)"
+  },
+  {
+   "name": "local.pass.copy",
+   "addr": "0xA8CB",
+   "bytes": "cdcb83060f",
+   "note": "CALL the frame: a pass copies its rectangles next"
+  },
+  {
+   "name": "local.frame.draw",
+   "addr": "0x83CB",
+   "bytes": "3abd90b728",
+   "note": "draws the frame of hexagons round the view"
+  },
+  {
+   "name": "local.full.begin",
+   "addr": "0x84C6",
+   "bytes": "1142402100",
+   "note": "LD DE,0x4042: the whole view is copied; HALT and a delay follow"
+  },
+  {
+   "name": "local.full.copy",
+   "addr": "0x84CD",
+   "bytes": "060010fe",
+   "note": "LD B,0 / DJNZ $: the first of the six delays behind the HALT"
+  },
+  {
+   "name": "local.view.dissolve",
+   "addr": "0x83F6",
+   "bytes": "11006c2142",
+   "note": "LD DE,0x6C00: one of eight steps in which the view appears"
+  },
+  {
+   "name": "local.view.clear",
+   "addr": "0x845D",
+   "bytes": "21006c1101",
+   "note": "LD HL,0x6C00: the buffer is emptied"
+  },
+  {
+   "name": "local.view.fill",
+   "addr": "0x846B",
+   "bytes": "8721aa87",
+   "note": "ADD A,A / LD HL,nn: the buffer is filled with a pattern"
+  },
+  {
+   "name": "local.spark.draw",
+   "addr": "0xB4EB",
+   "bytes": "77dd7e00",
+   "note": "LD (HL),A / LD A,(IX+0): a spark goes to the screen; the count of sparks is on the stack"
+  },
+  {
+   "name": "local.spark.low",
+   "addr": "0xB471",
+   "bytes": "dd360800",
+   "note": "LD (IX+8),0: a spark is over, below the view"
+  },
+  {
+   "name": "local.spark.side",
+   "addr": "0xB49B",
+   "bytes": "dd360800",
+   "note": "LD (IX+8),0: a spark is over"
+  },
+  {
+   "name": "local.store.reset",
+   "addr": "0x8AB7",
+   "bytes": "367710fbed",
+   "note": "LD (HL),0x77: the plotter's eight stores switched on again"
+  },
+  {
+   "name": "local.store.table",
+   "addr": "0x8AD6",
+   "bytes": "7777777700777777000077770000007700000000",
+   "note": "LD (HL),A or NOP for the four columns of a cut figure"
+  },
+  {
+   "name": "local.store.drawn",
+   "addr": "0x89F0",
+   "bytes": "7723d17efd",
+   "note": "LD (HL),A: a column of the picture as drawn; three more, 11 bytes apart"
+  },
+  {
+   "name": "local.store.turned",
+   "addr": "0x8A23",
+   "bytes": "772bd17efd",
+   "note": "LD (HL),A: a column of the picture turned round; three more, 13 bytes apart"
+  },
+  {
+   "name": "local.sp.kept",
+   "kind": "value",
+   "value": "0x86ED",
+   "note": "the caller's stack while SP reads data"
+  },
+  {
+   "name": "local.pictures",
+   "kind": "value",
+   "value": "0x8AEA",
+   "note": "table of pictures, three bytes each: address, lines; the machine's 8, then 21 from 0x8B02"
+  },
+  {
+   "name": "local.plot.column",
+   "kind": "value",
+   "value": "0x88CC",
+   "note": "column + 4 of the figure drawn"
+  },
+  {
+   "name": "local.plot.line",
+   "kind": "value",
+   "value": "0x88CD",
+   "note": "its lowest line drawn"
+  },
+  {
+   "name": "local.plot.skip",
+   "kind": "value",
+   "value": "0x88C8",
+   "note": "lines cut off below"
+  },
+  {
+   "name": "local.plot.below",
+   "kind": "value",
+   "value": "0x88C9",
+   "note": "lines cut off above"
+  },
+  {
+   "name": "local.plot.way",
+   "kind": "value",
+   "value": "0x89D4",
+   "note": "operand of the JP to one of the two loops"
+  },
+  {
+   "name": "local.plot.turned",
+   "kind": "value",
+   "value": "0x8A15",
+   "note": "the loop for a picture turned round"
+  },
+  {
+   "name": "local.front.column",
+   "kind": "value",
+   "value": "0x81D4",
+   "note": "column + 4 of the piece drawn"
+  },
+  {
+   "name": "local.front.row",
+   "kind": "value",
+   "value": "0x81D5",
+   "note": "its lowest row of cells"
+  },
+  {
+   "name": "local.front.below",
+   "kind": "value",
+   "value": "0x81D0",
+   "note": "rows cut off below"
+  },
+  {
+   "name": "local.front.above",
+   "kind": "value",
+   "value": "0x81D1",
+   "note": "rows cut off above"
+  },
+  {
+   "name": "local.fill.table",
+   "kind": "value",
+   "value": "0x87AA",
+   "note": "the address the fill loads"
+  },
+  {
+   "name": "local.view.base",
+   "kind": "value",
+   "value": "0x6C00",
+   "note": "the buffer: 128 lines of 28 bytes"
+  },
+  {
+   "name": "local.spark.dots",
+   "kind": "value",
+   "value": "0xB505",
+   "note": "eight bytes with one to four dots"
+  },
+  {
+   "name": "local.frame.data",
+   "kind": "value",
+   "value": "0xC000",
+   "note": "bank 0: masks and dots of the frame"
+  },
+  {
+   "name": "local.spark.list",
+   "kind": "value",
+   "value": "0xB50D",
+   "note": "50 records of 11 bytes"
+  },
+  {
+   "name": "local.pass.begin",
+   "kind": "value",
+   "value": "0xA84A",
+   "note": "a pass starts to draw its things"
+  },
+  {
+   "name": "local.free.code",
+   "kind": "value",
+   "value": "0x6B9A",
+   "note": "98 bytes never read, written or run: the code of the hooks that must stay in view of the interrupts"
+  },
+  {
+   "name": "local.loop",
+   "kind": "value",
+   "value": "0x9141",
+   "note": "a pass of play begins"
+  },
+  {
+   "name": "local.plot.figure",
+   "kind": "value",
+   "value": "0x88CF",
+   "note": "plots a figure: IX its record of place and picture on the way in"
+  },
+  {
+   "name": "local.plot.rows",
+   "kind": "value",
+   "value": "0x89CE",
+   "note": "behind plot.entry: the loop over the rows"
+  },
+  {
+   "name": "local.front.entry",
+   "addr": "0x82D1",
+   "bytes": "2b2b2b2b",
+   "note": "DEC HL four times: a piece of scenery in front goes into the buffer: HL behind its lowest line, SP its data, B lines"
+  },
+  {
+   "name": "local.buffer.filled",
+   "kind": "value",
+   "value": "0x84C2",
+   "note": "RET: the buffer holds a new pattern"
+  },
+  {
+   "name": "local.frame.done",
+   "kind": "value",
+   "value": "0x8604",
+   "note": "RET: the frame of hexagons is drawn"
+  },
+  {
+   "name": "local.copies",
+   "kind": "value",
+   "value": "0xA8BC",
+   "note": "a pass begins its copies"
+  },
+  {
+   "name": "local.copy.wide",
+   "kind": "value",
+   "value": "0x98F8",
+   "note": "copies a rectangle five bytes wide"
+  },
+  {
+   "name": "local.copy.narrow",
+   "kind": "value",
+   "value": "0x9966",
+   "note": "... four bytes wide"
+  },
+  {
+   "name": "local.full.start",
+   "kind": "value",
+   "value": "0x84C3",
+   "note": "copies the whole view"
+  },
+  {
+   "name": "local.full.go",
+   "kind": "value",
+   "value": "0x84DB",
+   "note": "behind the delays: the copy begins"
+  },
+  {
+   "name": "local.full.end",
+   "kind": "value",
+   "value": "0x857F",
+   "note": "RET: the whole view is copied"
+  },
+  {
+   "name": "local.dissolve.begin",
+   "kind": "value",
+   "value": "0x83C4",
+   "note": "one of the eight steps: C which dots"
+  },
+  {
+   "name": "local.dissolve.step",
+   "kind": "value",
+   "value": "0x83C7",
+   "note": "the step is done"
+  },
+  {
+   "name": "local.dissolve.end",
+   "kind": "value",
+   "value": "0x83CA",
+   "note": "RET: the view is whole"
+  },
+  {
+   "name": "local.pass.end",
+   "kind": "value",
+   "value": "0xA898",
+   "note": "puts the backgrounds back, the last figure first"
+  },
+  {
+   "name": "local.sparks.start",
+   "kind": "value",
+   "value": "0xB412",
+   "note": "moves and draws up to 50 sparks"
+  },
+  {
+   "name": "local.spark.erase",
+   "kind": "value",
+   "value": "0xB452",
+   "note": "LDI: a spark is taken off the screen, from the buffer"
+  },
+  {
+   "name": "local.spark.lit",
+   "kind": "value",
+   "value": "0xB4E0",
+   "note": "BIT 3,(IX+1): a spark sets its dots or clears them"
+  },
+  {
+   "name": "local.sparks.end",
+   "kind": "value",
+   "value": "0xB504",
+   "note": "RET"
+  },
+  {
+   "name": "local.isr.first",
+   "addr": "0x8061",
+   "bytes": "cd8d803a80",
+   "note": "CALL: the handler has saved the registers; it puts right two bytes under SP next"
+  },
+  {
+   "name": "local.isr.end",
+   "addr": "0x8071",
+   "bytes": "cdab81f108",
+   "note": "CALL: the last thing the handler does before the registers come back"
+  },
+  {
+   "name": "local.isr.repair",
+   "kind": "value",
+   "value": "0x808D",
+   "note": "puts back two bytes of the pictures the interrupt's own PUSH may have spoiled"
+  },
+  {
+   "name": "local.isr.last",
+   "kind": "value",
+   "value": "0x81AB",
+   "note": "the handler's last routine"
+  },
+  {
+   "name": "local.isr.start",
+   "kind": "value",
+   "value": "0x8044",
+   "note": "the interrupt handler"
+  },
+  {
+   "name": "local.scenery.table",
+   "kind": "value",
+   "value": "0x8336",
+   "note": "pieces of scenery, three bytes each: address, rows of cells; 1 the first"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0xBF1E",
+   "note": "0xBF1E-0xBF82: zeros, never read, written or run: the start-up tail stays here"
+  }
+ ]
+}
