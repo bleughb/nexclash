@@ -62,6 +62,7 @@ Stage: B2 next. Engine nexclash/batty.py builds; a short run (1,500 frames with 
 - Two players: simulator run from the menu (key 3, then 0): 515 passes with both bats and both pairs of lights, no failure; not in the recording.
 - Original flaw not copied: a figure whose bytes pass the line's end is drawn by the original into wrong lines of the buffer; the sprite shows the whole figure.
 - Not proven: name entry and the end of the game (no run reached them); the whole recording; any emulator; hardware.
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: give back a left-out draw's time by formula] worked: the plotter's T and R are exact functions of width, lines, shift, clipping and the buffer's page carry; fitted from 6,000 frames, compared at every draw.
