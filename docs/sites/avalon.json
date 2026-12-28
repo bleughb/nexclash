@@ -1,0 +1,317 @@
+{
+ "game": "avalon",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xDB98",
+   "bytes": "5e2356eb3e00",
+   "mask": "ffffffffffff",
+   "note": "the multi-part plotter: HL points at the graphic's address; draws its parts (x offset, y offset, rows of one byte shifted into two) at (local.plot.x, local.plot.y) straight on the screen, OR when local.plot.mode = 1, AND NOT otherwise (erase). Patched: LD E,(HL) / INC HL / LD D,(HL) -> JP e_db"
+  },
+  {
+   "name": "local.plotter.body",
+   "addr": "0xDB9B",
+   "bytes": "eb3e0032d5ea",
+   "mask": "ffffffffffff",
+   "note": "the plotter after its first three instructions (EX DE,HL / LD A,0 / LD (nn),A): e_db continues here with the displaced instructions done. Not patched"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xDC4C",
+   "bytes": "7ab677237bb677",
+   "mask": "ffffffffffffff",
+   "note": "the OR stores of a two-byte row (LD A,D / OR (HL) / LD (HL),A / INC HL / LD A,E). Not patched"
+  },
+  {
+   "name": "local.plotter.erase",
+   "addr": "0xDC41",
+   "bytes": "7a2fa677237b2f",
+   "mask": "ffffffffffffff",
+   "note": "the AND NOT stores (LD A,D / CPL / AND (HL) / LD (HL),A ...): the erase also clears scenery pixels under the figure. Not patched"
+  },
+  {
+   "name": "local.block.entry",
+   "addr": "0xDDA1",
+   "bytes": "3e0032d5ea2acdea",
+   "mask": "ffffffffffffffff",
+   "note": "the byte-aligned plotter of the moving room things (graphic address at local.graphic, parts of one byte wide rows): overwrite when local.plot.mode = 1, cleared to 0 otherwise. Patched: LD A,0 / LD (nn),A -> JP e_dd / NOP / NOP"
+  },
+  {
+   "name": "local.block.body",
+   "addr": "0xDDA6",
+   "bytes": "2acdea7e23",
+   "mask": "ffffffffff",
+   "note": "the block plotter after LD A,0 / LD (nn),A (LD HL,(nn) / LD A,(HL) / INC HL): e_dd continues here. Not patched"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xE25B",
+   "bytes": "3e0e32c7ea114240",
+   "mask": "ffffffffffffffff",
+   "note": "clears the play area (rows of 28 bytes from 0x4042) at each room change. Patched: LD A,14 / LD (nn),A -> JP e_clr / NOP / NOP"
+  },
+  {
+   "name": "local.clear.body",
+   "addr": "0xE260",
+   "bytes": "1142400e08",
+   "mask": "ffffffffff",
+   "note": "the play-area clear after LD A,14 / LD (nn),A: e_clr continues here. Not patched"
+  },
+  {
+   "name": "local.call.title.draw",
+   "addr": "0xC054",
+   "bytes": "cd98db3e",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: the title Maroc; the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.title.erase",
+   "addr": "0xC070",
+   "bytes": "cd98db3a",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: the title Maroc; the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.room.erase",
+   "addr": "0xD28F",
+   "bytes": "cd98db3a",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: the room objects of the list (figure when its graphic is in the profile's figure list); the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.room.draw",
+   "addr": "0xD315",
+   "bytes": "cd98db3a",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: the room objects of the list (figure when its graphic is in the profile's figure list); the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.hero.erase",
+   "addr": "0xD45E",
+   "bytes": "cd98db3a",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: Maroc (always x 116); the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.hero.draw",
+   "addr": "0xD476",
+   "bytes": "cd98db3a",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: Maroc (always x 116); the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.hero.shadow",
+   "addr": "0xD4BA",
+   "bytes": "cd98db3a",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: Maroc (always x 116); the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.effect.draw",
+   "addr": "0xD4EE",
+   "bytes": "cd98db3e",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: the effect pair at Maroc's place (stays as the original, not a figure); the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.effect.erase",
+   "addr": "0xD4F9",
+   "bytes": "cd98db3a",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: the effect pair at Maroc's place (stays as the original, not a figure); the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.end.draw",
+   "addr": "0xDA82",
+   "bytes": "cd98dbc3",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: one object at 112,64 before JP 0xC0A3 (not reached; figure when its graphic is in the figure list); the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.rise.erase",
+   "addr": "0xE4A5",
+   "bytes": "cd98db3a",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: Maroc rising around the border flash (not reached in the recording); the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.rise.draw",
+   "addr": "0xE4DC",
+   "bytes": "cd98db3a",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: Maroc rising around the border flash (not reached in the recording); the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.extra.erase",
+   "addr": "0xE9C0",
+   "bytes": "cd98db3a",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: the extra figure through local.extra; the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.extra.draw",
+   "addr": "0xE9DA",
+   "bytes": "cd98db3a",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: the extra figure through local.extra; the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.extra.erase2",
+   "addr": "0xEA18",
+   "bytes": "cd98db18",
+   "mask": "ffffffff",
+   "note": "CALL plotter.entry: the extra figure through local.extra; the hook tells its callers apart by the return address (this + 3)"
+  },
+  {
+   "name": "local.call.block.erase",
+   "addr": "0xD58B",
+   "bytes": "cda1dd3a",
+   "mask": "ffffffff",
+   "note": "CALL local.block.entry, erase (mode 0) of a room thing"
+  },
+  {
+   "name": "local.call.block.draw",
+   "addr": "0xD5B0",
+   "bytes": "cda1dd2a",
+   "mask": "ffffffff",
+   "note": "CALL local.block.entry, draw (mode 1) of a room thing"
+  },
+  {
+   "name": "local.plot.mode",
+   "kind": "value",
+   "value": "0xEACF",
+   "note": "1 = draw (OR / overwrite), else erase"
+  },
+  {
+   "name": "local.plot.y",
+   "kind": "value",
+   "value": "0xEAD2",
+   "note": "the graphic's y (play area: screen row y + 16; 112-255 above the top)"
+  },
+  {
+   "name": "local.plot.x",
+   "kind": "value",
+   "value": "0xEAD3",
+   "note": "the graphic's x word (screen pixel x + 8)"
+  },
+  {
+   "name": "local.graphic",
+   "kind": "value",
+   "value": "0xEACD",
+   "note": "the graphic address the block plotter draws (and the hero's pointer)"
+  },
+  {
+   "name": "local.extra",
+   "kind": "value",
+   "value": "0xEC94",
+   "note": "the extra figure's graphic pointer"
+  },
+  {
+   "name": "local.plot.shown",
+   "kind": "value",
+   "value": "0xEAD5",
+   "note": "set by both plotters when anything showed (the displaced LD (nn),A of local.block.entry)"
+  },
+  {
+   "name": "local.clear.flag",
+   "kind": "value",
+   "value": "0xEAC7",
+   "note": "set to 14 by the play-area clear (the displaced LD (nn),A of screen.clear)"
+  },
+  {
+   "name": "attr.hero.ink",
+   "addr": "0xE24C",
+   "bytes": "b1190e06",
+   "mask": "ffffffff",
+   "note": "the hero's 3 x 6 colour cells: OR C (his ink over the room's colour) -> LD A,C: the cells keep the room's colour, his sprite has his own"
+  },
+  {
+   "name": "attr.figure.ink",
+   "addr": "0xE458",
+   "bytes": "3aa8ea77",
+   "mask": "ffffffff",
+   "note": "a room figure's colour cells: LD A,(local.object.colour) -> LD A,(local.room.colour): the scenery round a figure keeps its colour"
+  },
+  {
+   "name": "local.object.colour",
+   "kind": "value",
+   "value": "0xEAA8",
+   "note": "the colour byte of the room object in work (0: none of its own)"
+  },
+  {
+   "name": "local.room.colour",
+   "kind": "value",
+   "value": "0xEAA9",
+   "note": "the room's colour byte"
+  },
+  {
+   "name": "gfx.hero",
+   "kind": "value",
+   "value": "0x9950",
+   "note": "the hero's 8 graphics"
+  },
+  {
+   "name": "gfx.hero.end",
+   "kind": "value",
+   "value": "0x9CD0",
+   "note": "the byte after them"
+  },
+  {
+   "name": "gfx.extra.0",
+   "kind": "value",
+   "value": "0xA0DC",
+   "note": "a graphic of the summoned thing"
+  },
+  {
+   "name": "gfx.extra.1",
+   "kind": "value",
+   "value": "0xA0F0",
+   "note": "a graphic of the summoned thing"
+  },
+  {
+   "name": "gfx.extra.2",
+   "kind": "value",
+   "value": "0xA105",
+   "note": "a graphic of the summoned thing"
+  },
+  {
+   "name": "gfx.extra.3",
+   "kind": "value",
+   "value": "0xA128",
+   "note": "a graphic of the summoned thing"
+  },
+  {
+   "name": "gfx.demon.0",
+   "kind": "value",
+   "value": "0xA6CF",
+   "note": "a graphic of the demon"
+  },
+  {
+   "name": "gfx.demon.1",
+   "kind": "value",
+   "value": "0xA748",
+   "note": "a graphic of the demon"
+  },
+  {
+   "name": "gfx.demon.2",
+   "kind": "value",
+   "value": "0xA7C6",
+   "note": "a graphic of the demon"
+  },
+  {
+   "name": "gfx.made",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "the buffer of the pictures the game turns round"
+  },
+  {
+   "name": "gfx.made.end",
+   "kind": "value",
+   "value": "0x8400",
+   "note": "its end"
+  }
+ ]
+}
