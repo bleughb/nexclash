@@ -18,7 +18,7 @@ Stage: built, unit cases and planted faults pass. Owed: the whole verify, pace, 
 - Routine 0x807A: attribute writer. Evidence: 0x8082 LD (HL),A
 - Routine 0x7FC9: erase. Evidence: 0x804C LD (HL),A
 - Routine 0x7DE1: rectangle filler. Evidence: 0x7DEC LDIR
-- Routine 0x7E71: character printer. Evidence: 0x7EB5 LD (HL),A
+- Routine 0x7E71: character printer. Evidence: 0x7EB5 LD (DE),A
 - Routine 0x7F4F: other. Evidence: 0x7F7C LD (HL),A
 - Render model: interrupt 0x7ED9-0x7F00 (IM 2) erases (0x7FC9) and OR-draws (0x8063) each record of the list at 0xA41C that changed, then the lying item (record 0xA402); straight to the screen, no buffer. A record not redrawn stays on the screen. Erase and draw are also called outside the interrupt (0x9183/0x9186, 0x97E1/0x97E4, 0x8D9B, 0x8DAD, 0x946B, 0x9567, 0x95E7, 0x9670, 0x9930, 0x994F).
 - Records (IY): +0 picture, +2 colour-cell address, +4 screen address, +6 rows, +7 width, +9 ink; 0xA451 Harry, 0xA490 + 26k creatures (k 0-6), 0xA546 the falling item.
