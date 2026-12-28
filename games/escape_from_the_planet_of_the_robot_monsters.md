@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. 
 
 ## Snapshot and start (0b)
 128K; PC 0x7D93; IM 2, DI, I = 0xFE, vector 0xFEFF -> 0xFDFD JP 0x7D91; 7FFD 0x10: bank 0, the 48K ROM, always. Start-up tail at 0x7B7E: prompts of the tape version (read at 0x9155 only when 0xF3A6 is 0, a 48K).
@@ -134,6 +134,7 @@ Behind the cleaning of the buffer (0xF0BB) all memory but the hidden columns of 
 - 2026-12-28 the wait keeps interrupts off (true speed below the replay's figure: more interrupts taken); unit check and planted fault.
 - 2026-12-28 look moments judged; pace keys start with 9.
 - 2026-12-28 registers after the copy given back (B'C' differed on passes with nothing to clean).
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 
 ## Lesson use
 - lesson.layer2-room-things-cut-figures: used: the room's things stay in the ULA picture and cut the figures on Layer 2
