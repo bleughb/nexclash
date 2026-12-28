@@ -737,6 +737,7 @@ def missing_surround(after_scr, layer, std=None, before_scr=None):
     step another figure, or none, stands there, and such an edge is not counted.
     A black strip (strip()) on black paper, where the original shows black at every dot too, is a picture's own dark dots
     beside its body, not a figure: .strips, no fault; a whole figure in the paper's colour stays one, and so does a light line on light paper.
+    So is a black piece of any size, black in the original too, that the lit dots round it show (dark_seen(): a shadow on a floor drawn in ink).
     -> [(x, y) of each figure]; .why: {(x, y): 'lost' | 'blend' | 'hidden'}; .apart: [(x, y)] figures the original shows elsewhere."""
     out = _Found()
     out.apart, out.strips = [], []
@@ -749,7 +750,8 @@ def missing_surround(after_scr, layer, std=None, before_scr=None):
         col = {p: colour_class(tuple(layer[p]), std) for p in on}
         ink = {p for p in on if col[p] != _paper(after_scr, p[0], p[1], std)}
         if len(ink) < STAND_OUT * len(on):
-            if before_scr is not None and strip(on) and all(max(layer[p][:3]) == 0 and col[p] == _shown(before_scr, p[0], p[1], std) for p in on):
+            if (before_scr is not None and all(max(layer[p][:3]) == 0 and col[p] == _shown(before_scr, p[0], p[1], std) for p in on)
+                    and (strip(on) or dark_seen(after_scr, layer, on, std))):
                 out.strips.append(min(on))
                 continue
             out.append(min(on))
@@ -789,6 +791,14 @@ def strip(on):
     """The dots of a piece lie in at most STRIP columns or rows"""
     xs, ys = {p[0] for p in on}, {p[1] for p in on}
     return min(max(xs) - min(xs), max(ys) - min(ys)) < STRIP
+
+
+def dark_seen(scr, layer, on, std=None):
+    """A black piece meets a lit colour along at least half of its edge, as the build shows it: it is seen"""
+    mine, black = set(on), colour_class((0, 0, 0), std)
+    edge = [q for x, y in on for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)) if _on(q) and q not in mine]
+    lit = [q for q in edge if (colour_class(tuple(layer[q]), std) if q in layer else _shown(scr, q[0], q[1], std)) != black]
+    return 2 * len(lit) >= len(edge) > 0
 
 
 class _Found(list):
@@ -2491,7 +2501,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
             notes.append('frame %d%s: %d figure(s) stand elsewhere in the original (first at %s): whether a surround was lost there is not judged at this moment'
                          % (s['frame'], at, len(m.apart), m.apart[0]))
         if getattr(m, 'strips', None):
-            notes.append('frame %d%s: %d strip(s) of a picture\'s dark dots in the colour of the paper, as in the original (first at %s)'
+            notes.append('frame %d%s: %d dark strip(s) or shadow(s) of a picture in the colour of the paper, as in the original (first at %s)'
                          % (s['frame'], at, len(m.strips), m.strips[0]))
         if m:
             items['c'].append('frame %d%s: %d figure(s) that do not stand out with no surround (first at %s: %s): an outline or the '
@@ -4544,6 +4554,17 @@ def selfcheck():
     want(dark_ == [] and dark_.strips == [(20, 20)] and missing_surround(on_black, thin) == [(20, 20)]
          and missing_surround(on_black, thin, before_scr=on_yellow) == [(20, 20)] and missing_surround(on_black, dark, before_scr=on_black) == [(20, 20)],
          'black strips where the original is black: %r %r' % (dark_, dark_.strips))
+    # a shadow, 6 x 6 black dots, on a floor drawn in ink (yellow ink, black paper): seen; not on a floor with no ink, nor where the original has the floor
+    floor_ = bytes([255] * 6144 + [6] * 768)
+    under_ = bytearray(floor_)
+    for y in range(20, 26):
+        for x in range(20, 26):
+            under_[((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3)] &= ~(128 >> (x & 7)) & 255
+    shade_ = {(x, y): (0, 0, 0) for x in range(20, 26) for y in range(20, 26)}
+    seen_, lost_ = missing_surround(floor_, shade_, before_scr=bytes(under_)), missing_surround(floor_, shade_, before_scr=floor_)
+    none_ = missing_surround(bytes([0] * 6144 + [6] * 768), shade_, before_scr=bytes([0] * 6144 + [6] * 768))
+    want(seen_ == [] and seen_.strips == [(20, 20)] and lost_ == [(20, 20)] and none_ == [(20, 20)] and missing_surround(floor_, shade_) == [(20, 20)],
+         'a black shadow on a floor of ink: %r %r, original without it %r, no floor %r' % (seen_, seen_.strips, lost_, none_))
     want(lost == [(20, 20)] and lost.why[(20, 20)] == 'lost' and missing_surround(scen, ring, before_scr=cleared) == []
          and missing_surround(scen, dark, before_scr=scen) == [] and missing_surround(scen, dark) == [(20, 20)],
          'a surround the original clears and the build lost: %r; with the ring %r; the original touching too %r'
