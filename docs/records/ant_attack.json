@@ -162,5 +162,58 @@
   "date": "2026-12-28",
   "accepted": "ant_attack",
   "via": "registered"
+ },
+ "speed": {
+  "build": "67c60c7d1f7811ef643daf820b644d06",
+  "pace": 0.978,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "67c60c7d1f7811ef643daf820b644d06",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 1479, (8, -1): look there)",
+    "player-colour": "11 of 11 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 732 (build frame 726) at (113, 64))",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 1479, (8, -1): look there)",
+    "h": "the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 732 (build frame 726) at (113, 64))"
+   },
+   "pace": 0.978,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "67c60c7d1f7811ef643daf820b644d06",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
