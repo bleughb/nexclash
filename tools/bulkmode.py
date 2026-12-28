@@ -1276,7 +1276,8 @@ def own_lines(shots):
     """The figures (figlog.art()) whose edge line is the game's own at any moment: at another one the background may hide it.
     -> {art: True, or 'mask': seen only where it could be the original's mask surround as well}; .parts: [(pixels, the same)]
     of those figures, for one the clip window cuts (_cut_own()); .drawn: the outline colours the original draws itself (_drawn_edges())
-    where it shows the figure at the same place, for the moments at which it stands elsewhere."""
+    where it shows the figure at the same place, for the moments at which it stands elsewhere; .corners: (corner dots the original shows too, those
+    its masks blank, those it does not show) of the figures standing at the same place."""
     from nexclash import figlog, figsplit
     out = _Own()
     out.parts = []
@@ -1284,6 +1285,10 @@ def own_lines(shots):
         for part in _whole_parts(s.get('layer') or {}):
             sp = figsplit.split(part)
             out.drawn |= _drawn_edges(s, part, sp) if len(sp.colours) > 1 else frozenset()
+            if sp.diagonal and not sp.thick and s.get('before_pic') and original_ink(s, part):
+                same, blanks = _blanked(s, part, sp)
+                left = sp.diagonal - same - _game_edges(part, (s.get('game_masks') or {}).get('pics', ()))
+                out.corners = tuple(map(sum, zip(out.corners, (len(same), blanks, len(left)))))
             is_ = sp.kind in ('outline', 'unsure') and _own_line(s, part, sp)
             if is_:
                 out[figlog.art(part)] = True if is_ is True else out.get(figlog.art(part), is_)
@@ -1293,7 +1298,7 @@ def own_lines(shots):
 
 class _Own(dict):
     """own_lines(): {art: True or 'mask'}; .parts; .drawn."""
-    parts, drawn = (), frozenset()
+    parts, drawn, corners = (), frozenset(), (0, 0, 0)
 
 
 def _cut_own(part, clip, own):
@@ -1347,7 +1352,7 @@ def outline_problems(layer, shot=None, own=None):
     from nexclash import figlog, figsplit
     own = own_lines([shot] if shot else ()) if own is None else own
     out, found, who = {}, _Found(), getattr(layer, 'who', {})
-    found.splits, found.game = [], {}
+    found.splits, found.game, corners, ends = [], {}, [], []
     for part in _whole_parts(layer):
         ink = original_ink(shot, [p for p in part if layer.get(p) == part[p]]) if shot and comparable(shot) else None
         if ink is not None:
@@ -1369,6 +1374,15 @@ def outline_problems(layer, shot=None, own=None):
                 rest = [part[p] for p in s.line or () if p not in its[1]]
                 s.colours = frozenset(c for c in s.colours or () if rest.count(c) >= figsplit.PART * sum(k == 1 for k in figsplit.depth(part).values()))
             found.game[its[0]] = max(found.game.get(its[0], 0), n - len(s.diagonal) - len(s.thick))
+        if s.kind == 'outline' and s.diagonal and not s.thick and shot:     # a line two pixels thick stays a fault, whoever drew it
+            edge = _game_edges(part, (shot.get('game_masks') or {}).get('pics', ()))     # corners the game's artwork has: its mask's own dots
+            s.diagonal = s.diagonal - edge
+            same, blanks = _blanked(shot, part, s)
+            if ink is not None or s.diagonal <= same:
+                corners.append((s, same, blanks))
+            elif ink is None and getattr(own, 'corners', (0, 0, 0))[1] >= INK_LEAST and own.corners[2] <= STRAY * own.corners[0]:
+                s.kind, s.diagonal = 'unsure', set()
+                s.why = 'corner dots on its line, the original shows no such figure here; at other moments the game\'s own drawing has them'
         is_ = (own.get(figlog.art(part)) or _cut_own(part, getattr(layer, 'clip', None), own)) if s.kind in ('outline', 'unsure') else None
         if is_ == 'mask' and s.kind == 'outline' and s.depth == 1 and (s.diagonal or s.thick):
             s = figsplit.Split('unsure', part, 'a line with corners that the original has too: drawn by the game, or its mask\'s surround (then up, down, left, right only)')
@@ -1378,7 +1392,7 @@ def outline_problems(layer, shot=None, own=None):
             s = figsplit.Split('own', part, 'the original shows the whole line here, corner dots and all')
         # a figure built of sprites half a box apart (batman's door frame) is several figures to figures(): at the seam its line goes on in the
         # next one, and the cut looks like a corner. A corner with nothing beside it still counts
-        seam = lambda p: any(q in layer and q not in part for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)))
+        seam = lambda p, part=part: any(q in layer and q not in part for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)))
         if len(s.colours) > 1:                                     # what the original draws there itself is no second outline; one colour stays
             s.colours = s.colours - _drawn_edges(shot, part, s) - (getattr(own, 'drawn', frozenset()) if ink is None else frozenset()) or s.colours
         if len(s.colours) > 1:                                     # nor is the inside where the figure's next piece goes on (the neck between two sprites)
@@ -1387,6 +1401,15 @@ def outline_problems(layer, shot=None, own=None):
         if len(s.colours) > 1 and (each and not any(len(c) > 1 for c in each) or _own_rims(part, s)):       # one colour a sprite: two figures side by side?
             s.kind, s.why, s.colours = 'unsure', 'the outline has another colour in each sprite: one figure, or two side by side', frozenset()
         found.splits.append((min(part), s, part))
+        ends.append((s, seam))
+    # proven at INK_LEAST corner dots of this moment that the original's own masks blank the scenery there: corners it shows itself are its own;
+    # one it does not show was added by the build
+    if sum(n for _, _, n in corners) >= INK_LEAST:
+        for s, same, _ in corners:
+            left = s.diagonal - same
+            same = same | left if len(left) <= max(1, STRAY * len(same)) else same
+            s.diagonal = s.diagonal - same
+    for s, seam in ends:
         for kind, pts in (('diagonal', [p for p in s.diagonal if not seam(p)]), ('thick', s.thick), ('colours', s.line if len(s.colours) > 1 else ())):
             if pts:
                 first, n = out.get(kind, (min(pts), 0))
@@ -1985,6 +2008,49 @@ def _game_ink(part, pics, clip=None):
                         if all(d[p] == 1 for p in has - own):
                             best = name, own
     return best
+
+
+def _blanked(shot, part, sp):
+    """Corner dots of a figure's line that the original shows too, in the line's colour -> (those, how many of them the original's own mask
+    blanks: scenery ink on the build's bare screen, none in the original)."""
+    pic = shot.get('before_pic') if comparable(shot) else None
+    if pic is None:
+        return set(), 0
+    std, b, a = _std(), shot['before_scr'], shot['after_scr']
+    at = lambda p: colour_class(tuple(pic[(p[1] * 256 + p[0]) * 3:(p[1] * 256 + p[0]) * 3 + 3]), std)        # noqa: E731
+    same = {p for p in sp.diagonal if _on(p) and at(p) == colour_class(tuple(part[p]), std)}
+    return same, sum(_bit(a, *p) and not _bit(b, *p) for p in same)
+
+
+STRAY = 1 / 6                # of the corner dots the original has itself: as many may be left over beside scenery that hides the dot they stood at
+
+
+def _game_edges(part, pics):
+    """The dots round a sprite figure's ink that the game's own artwork has: of every named picture with a mask (game_masks()) that stands in the
+    figure, straight or turned round, the mask's dots that are not its ink. A figure in front may hide some of it (SHOWN of its ink at least
+    shows, in one colour; the rest lies under dots of the part): two figures that touch are one part here. -> set of pixels"""
+    by, out = {}, set()
+    for p, c in part.items():
+        by.setdefault(c, set()).add(p)
+    for _, _, _, straight, mask, read in pics:
+        for turn in (1, -1) if read and mask and len(straight) >= INK_LEAST else ():
+            ink, own = ({(turn * x, y) for x, y in s} for s in (straight, mask))
+            ends = [q for q in ink if (q[0] - 1, q[1]) not in ink or (q[0] + 1, q[1]) not in ink]
+            for has in (h for h in by.values() if len(h) >= SHOWN * len(ink)):
+                votes = {}                                           # the shift that most ends of the picture's rows agree on
+                for x, y in has:
+                    if (x - 1, y) not in has or (x + 1, y) not in has:
+                        for i, j in ends:
+                            votes[x - i, y - j] = votes.get((x - i, y - j), 0) + 1
+                for dx, dy in sorted(votes, key=votes.get, reverse=True)[:3]:
+                    at = {(x + dx, y + dy) for x, y in ink}
+                    if len(at & has) >= SHOWN * len(at) and at <= part.keys():
+                        out |= {(x + dx, y + dy) for x, y in own} - at
+                        break
+    return out & part.keys()
+
+
+SHOWN = 0.7                  # of a picture's ink that must show for its mask's dots to be known as the game's own
 
 
 CUT_LEAST = 1 / 3            # of a picture's ink that must lie inside the clip window for a cut figure to be known by it
@@ -4264,6 +4330,35 @@ def _inked(scr, cx0, cy0, cx1, cy1):
     return bytes(b)
 
 
+def _corner_cases(want):
+    """selfcheck(): corner dots on a figure's line, the original's own or the build's"""
+    from nexclash import looksbs
+    # a drawing with a black edge of its own, corner dots too, over scenery: the original blanks it at the same dots; the same
+    # corners where the original leaves the scenery were added by the build; elsewhere in the original: known from the first moment, not judged
+    body_ = {(x_, y_) for x_ in range(100, 116) for y_ in range(100, 124) if (y_ - 100) // 4 % 2 == 0 or 104 <= x_ < 112}      # bands: 12 corners
+    ring_ = {(x_ + i, y_ + j) for x_, y_ in body_ for i in (-1, 0, 1) for j in (-1, 0, 1)} - body_
+    lay_ = Layer({**{q_: (205, 205, 205) for q_ in body_}, **{q_: (0, 0, 0) for q_ in ring_}})
+    def scene(fig_, gone_, dx_=0):
+        s_ = bytearray(bytes(6144) + bytes([0x06]) * 768)
+        for x_ in range(256):
+            for y_ in range(192):
+                q_ = (x_ - dx_, y_)
+                if q_ in fig_ or q_ not in gone_ and x_ % 16:
+                    s_[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] |= 0x80 >> (x_ & 7)
+        return bytes(s_)
+    bare_ = scene((), ())
+    edge_s = lambda b_: {'frame': 300, 'before_scr': b_, 'after_scr': bare_, 'before_pic': looksbs.ula_picture(b_), 'after_pic': looksbs.ula_picture(bare_),  # noqa: E731
+                         'layer': lay_, 'comparable': True}
+    own_s, added_s, away_s = edge_s(scene(body_, body_ | ring_)), edge_s(scene(body_, body_)), edge_s(scene(body_, body_ | ring_, 100))
+    got = [[k_ for k_, _, _ in outline_problems(lay_, x_, own_lines(o_))] for x_, o_ in ((own_s, [own_s]), (added_s, [added_s]), (away_s, [own_s, away_s]), (away_s, [away_s]))]
+    want([('diagonal' in g_) for g_ in got] == [False, True, False, True], 'corner dots of the original\'s own drawing: %r' % got)
+    # two drawings that touch, each known by its bytes (game_masks()): the corner dots of both masks are the game's; without the lines a fault
+    pics_ = [('man', 18, 26, body_, body_ | ring_, True)]
+    twin_ = Layer({**{(x_ + 17, y_): (205, 0, 0) if c_ != (0, 0, 0) else c_ for (x_, y_), c_ in lay_.items()}, **lay_})
+    got = [len(_game_edges(twin_, pics_) & ring_), len(_game_edges(twin_, pics_)), len(_game_edges(lay_, [('man', 18, 26, body_, None, True)]))]
+    want(got[0] == len(ring_) and got[1] > len(ring_) and got[2] == 0, 'the edge dots of two drawings that touch: %r of %d' % (got, len(ring_)))
+
+
 def selfcheck():
     """Pure checks on planted text and pictures. -> failures."""
     import tempfile
@@ -4728,6 +4823,7 @@ def selfcheck():
     finally:
         globals()['_whole_parts'] = _whole_parts_
     want('colours' not in got[0] and 'colours' in got[1], 'the cut between two pieces of a figure: %r' % got)
+    _corner_cases(want)
     # the notes settle a gap: body, so its fill is right and leaving it open is "not judged"; a line for another place or size settles nothing
     line_ = lambda box_, kind_: '- Figure mask: hero frame all %d,%d-%d,%d %s: the game fills it\n' % (box_ + (kind_,))
     def say(f_, text):
