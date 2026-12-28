@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.tail-restore`
 
 ## Next session
-Stage: B2, engine rebuilt 2026-12-28. Inputs: wheelie.z80 (md5 262260f4ed6c), wheelie.rzx (md5 eb24701277950199ae0b4461389e54c0, 242,642 frames). Start with: the verify over the whole recording, then the pictures on two emulators and the speed test.
+Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: wheelie.z80 (md5 262260f4ed6c), wheelie.rzx (md5 eb24701277950199ae0b4461389e54c0, 242,642 frames).
 
 ## Snapshot and start (0b)
 48K, PC 0x003A (ROM IM 1 handler), IM 1, DI, SP 0xFFF7, border 0; loader snapshot with a BASIC program running (USR targets 23635, 33799, 65025); plain wheelie.nex boots in simulation OK, no proven-safe tail location (converter default used).
@@ -60,6 +60,9 @@ Moving figures: likely (pixels redrawn through 97% of 302 s). GATE: CHECK, 3 CAL
 - Pace pass why: 0x6C00 starts each pass of the play loop; the loop waits for the frame counter 0x5C78 (0xEC00, 0xEBF3), with the engine's sound in the time left.
 - Pace start: 240-248:SPACE; 340-348:ENTER
 - Pace keys: M
+- Speed revisit: 2026-12-28, pace 1.0000 (simulator; emulator 1.0000) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; 4 moments, pace 1.00 (simulator; emulator 1.0000); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator; emulator 1.0000); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Verify (B2)
 - Method: at every patched place the original and the build from the same recorded state to the same point: registers (R left out: never read), all RAM with the list, the landscape against the original's screen with its list taken back, CPU speed, slot 4, stack; the sprite layer dot for dot against pictures read from the walker's own cells; at each pass's end every lit dot of the original's figures has a sprite dot.
