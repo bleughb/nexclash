@@ -8,6 +8,7 @@ Stage: B1 passed, B2 open: the whole recording (161,557 frames) has not been ver
 ## Snapshot and start (0b)
 - Snapshot code: keep the recording: its 7 differing bytes are run-time state, not a patch (operands of LD B,n the game writes: 0xB300, 0xB406, 0xB6B4, 0xB6D2, 0xB6D6, 0xB721, 0xB73D).
 - 128K, ROM 1 and bank 0; IM 1 with DI (every patched place runs with interrupts off), SP 0x60D0. Plain .nex: the 128K's own ROMs as its alternate ROM; 0x5B00-0x5BFF is read by the game and kept.
+- Hook entries: 82 bytes in the zeros behind ROM 1's keypad code (0x3C97), the start-up register block moved to 0x3CEC (inside the keypad code is not free, rom_paths shows it).
 - Recording proof: 141 of 160 chunks of the file to process (Roller Coaster (1986)(Elite Systems).z80) are in the recording's start RAM.
 - Recorded machine: the game reads ROM bytes as pictures (moving lines, 0x07D0-0x0BCF and 0x3A98-0x3B0F). ROM 1 of the 128K differs from the 48K ROM at 0x3A98-0x3B0F: on a 48K those lines are solid bars. This build shows and plays the 128K's.
 

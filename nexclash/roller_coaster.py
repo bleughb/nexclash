@@ -31,7 +31,7 @@ FLASH_A, FLASH_B, OVER, BLACK, LOOP, SPLASH = (S('local.' + n) for n in ('flash.
 SPLASH_PICS = (S('local.pics.death.first'), S('local.pics.death.end'))
 ROM_BYTES = 0x4000              # not-address: pictures below this are the 128K's ROM 1
 HOOKS = ((FIG, 'fig.entry', 's_fig', 'figure calls'), (PAINT, 'fig.paint', 's_paint', 'figure paints'),
-         (CPAINT, 'cart.paint', 's_direct', 'cart paints'), (BAG, 'bag.take', 's_bag', 'bags'), (CART, 'cart.plot', 's_cart', 'cart plots'),
+         (CPAINT, 'cart.paint', 's_paint', 'cart paints'), (BAG, 'bag.take', 's_bag', 'bags'), (CART, 'cart.plot', 's_cart', 'cart plots'),
          (FLASH_A, 'flash.a', 's_flash', 'flashes'), (FLASH_B, 'flash.b', 's_flash', 'flashes ended'), (OVER, 'over.fill', 's_over', 'games over'),
          (BLACK, 'room.black', 's_clear', 'rooms cleared'), (LOOP, 'loop.pass', 's_loop', 'passes'), (SPLASH, 'splash.plot', 's_splash', 'splashes'))
 NAMES = {a: n for a, _s, _e, n in HOOKS}
@@ -182,14 +182,14 @@ class Patch:
         self.prof, self.cmap, self.poke = prof or load_profile(), cmap, dict(poke or {})
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
-        self.rom_code, self.rom_exit, self.code, self.setup = (bytes.fromhex(h[k]) for k in ('rom', 'rom2', 'code', 'setup'))
+        self.rom_code, self.code, self.setup = (bytes.fromhex(h[k]) for k in ('rom', 'code', 'setup'))
         self.extra_banks = {}
-        tailplace.bring_rom128(self, ROM_PAGE)
+        tailplace.bring_rom128(self, ROM_PAGE, y['REGS_AT'])
         page, low = bytearray(self.page), rom1()
-        for at, part in ((y['ROM_ORG'], self.rom_code), (y['ROM2_ORG'], self.rom_exit)):
-            if any(low[at:at + len(part)]):
-                raise ValueError('the hooks\' range at %04X is not free in the ROM' % at)
-            page[at - PAGE:at - PAGE + len(part)] = part
+        at, part = y['ROM_ORG'], self.rom_code
+        if any(low[at:at + len(part)]):
+            raise ValueError('the hooks\' range at %04X is not free in the ROM' % at)
+        page[at - PAGE:at - PAGE + len(part)] = part
         self.page = bytes(page)
         self.stub_extra = self.setup
         self.sites = []
@@ -331,8 +331,9 @@ def boot_check(nex, z80, patch=None, tail=None):
     if st['nr'].get(0x8C, 0) != 0x80:
         bad.append(('$8C', st['nr'].get(0x8C)))
     low = rom1()
+    regs = patch.syms['REGS_AT'] if patch is not None else 0x3CA0      # not-address: the plain build's register block
     off = [a for a in range(BANK) if st['alt'][1][a] != (patch.page[a - PAGE] if patch is not None and a >= PAGE and a < 0x3D00 else low[a])   # not-address
-           and not 0x3CA0 <= a < 0x3CB4]        # not-address: the start-up's registers in ROM 1
+           and not regs <= a < regs + 20]        # the start-up's registers in ROM 1
     if off:
         bad.append(('alternate ROM image 1 is not the 128K\'s ROM 1', len(off), off[:4]))
     if patch is not None and (0x15, 0x01) not in st['nrlog']:

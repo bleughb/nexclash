@@ -12,8 +12,8 @@ PG_ROMHI EQU 24                                 ; not-address: page of the ROM's
 PG_ROMLO EQU 25                                 ; not-address: its lower half
 PG_B7   EQU 14                                  ; not-address: the second screen's page, at slot 1
 SLOT1   EQU 0x2000                              ; not-address: where a page of slot 1 stands
-ROM_ORG EQU 0x3CB4                              ; not-address: free zero bytes of the 128K's ROM 1, behind the start-up's block
-ROM2_ORG EQU 0x3BE1                             ; not-address: 30 more free zero bytes of it
+ROM_ORG EQU 0x3C97                              ; not-address: free zeros of the 128K's ROM 1 behind its keypad code
+REGS_AT EQU 0x3CEC                              ; not-address: the start-up's register block (20 bytes)
 SETUP_ORG EQU 0xD000                            ; not-address: the loader stub's setup origin
 REC     EQU 0xAFC8                              ; not-address: the record of the figure call
 V_WIDTH EQU SITE_LOCAL_VAR_WIDTH
@@ -45,7 +45,6 @@ D_OVER  EQU 0x75                                ; not-address: R
         ORG ROM_ORG
 s_fig:    STUB h_fig
 s_paint:  STUB h_paint
-s_direct: STUB h_direct
 s_bag:    STUB h_bag
 s_cart:   STUB h_cart
 s_flash:  STUB h_flash
@@ -53,16 +52,12 @@ s_over:   STUB h_over
 s_clear:  STUB h_clear
 s_loop:   STUB h_loop
 s_splash: STUB h_splash
-rom_end:
-        ASSERT rom_end <= 0x3D00                ; not-address: the font begins
-        ORG ROM2_ORG
 x_ret:    nextreg 0x50,0xFF
           ret
 s_pdone:  STUB h_pdone
-s_fdone:  STUB h_fdone
 s_gdone:  STUB h_gdone
-rom2_end:
-        ASSERT rom2_end <= 0x3BFF               ; not-address: the free bytes' end
+rom_end:
+        ASSERT rom_end <= REGS_AT               ; not-address: the register block follows
 
 ; =============================== the hooks' page ===============================
         ORG 0x0000                              ; not-address: slot 0
@@ -829,7 +824,13 @@ h_paint: HOOK
         ld a,(state)
         cp 2
         jr nz,h_paint_no
+        ld hl,(v_sp)
+        ld a,(hl)                               ; the site: a cart left or in a room paints as standing
+        cp (SITE_LOCAL_CART_PAINT + 3) & 255
+        ld a,0
+        jr z,h_paint_standing
         ld a,(v_fp)
+h_paint_standing:
         call marks_in
 h_paint_no:    ld hl,s_pdone
         ld de,SITE_LOCAL_PAINT_ROUTINE
@@ -869,16 +870,18 @@ h_pdone: HLIB_R_IN
         push hl
         push ix
         push iy
-        ld a,D_PDONE
-        jp exit
-
-h_direct: HOOK
+        ld hl,v_flash
+        ld a,(hl)
+        ld (hl),0
+        or a
+        jr z,h_pdone_on
         ld a,(state)
         cp 2
-        ld a,0
-        call z,marks_in
-        ld hl,SITE_LOCAL_PAINT_ROUTINE
-        jp go
+        call z,sync
+        call flush
+h_pdone_on:
+        ld a,D_PDONE
+        jp exit
 
 ; HL = screen address, E = colour, A = shift
 marks:  ld (v_shift),a
@@ -1141,7 +1144,9 @@ go_a:
 
 ; ---- the colour flash: the second screen's colours behind it -------------------------------------------------------
 h_flash: HOOK
-        ld hl,s_fdone
+        ld a,1
+        ld (v_flash),a
+        ld hl,s_pdone
         ld de,SITE_LOCAL_FLASH_SWAP
         call push2
         ld a,D_CALL
@@ -1150,14 +1155,6 @@ h_flash: HOOK
         HLIB_SPEED_OUT v_speed
         HLIB_R_OUT
         jp x_ret
-h_fdone: HOOK
-        ld a,(state)
-        cp 2
-        call z,sync
-        call flush
-        ld a,D_PDONE
-        jp exit
-
 ; ---- game over: no sprite, the game's own screen ----------------------------------------------------------------------
 h_over: HOOK
         call gone
@@ -1241,6 +1238,7 @@ v_dirty: db 0
 v_caller: dw 0
 v_fspeed: db 0
 v_third: db 0
+v_flash: db 0
 v_stood: db 0
 state:   db 0                                   ; 0 nothing, 1 a room is being drawn, 2 it stands: the second screen is shown
 v_fp:    db 0
@@ -1334,6 +1332,5 @@ inks:   ds 16                                   ; stored by the build
 free:   ds 12
 setup_end:
         SAVEBIN "roll_rom.bin",ROM_ORG,rom_end-ROM_ORG
-        SAVEBIN "roll_rom2.bin",ROM2_ORG,rom2_end-ROM2_ORG
-        SAVEBIN "roll_code.bin",code,code_end-code
+                SAVEBIN "roll_code.bin",code,code_end-code
         SAVEBIN "roll_setup.bin",SETUP_ORG,setup_end-SETUP_ORG
