@@ -17,6 +17,16 @@
  ],
  "stops": [
   {
+   "n": 2,
+   "stage": "B2",
+   "stop": "build: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 2,
+   "stage": "B2",
+   "stop": "divergence: divergence"
+  },
+  {
    "n": 1,
    "stage": "A0",
    "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
@@ -30,11 +40,6 @@
    "n": 1,
    "stage": "B1",
    "stop": "original: N never ran in N frames after the start keys"
-  },
-  {
-   "n": 1,
-   "stage": "B2",
-   "stop": "divergence: divergence"
   },
   {
    "n": 1,
