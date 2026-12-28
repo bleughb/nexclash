@@ -1181,7 +1181,7 @@ def ports_selfcheck():
     io.write_port(None, 0x253B, 30)
     if st['mmu'][4] != 30:
         bad.append('MMU4 written 30 through 0x253B maps %r' % st['mmu'][4])
-    return bad + paging_selfcheck()
+    return bad + paging_selfcheck() + screen_selfcheck()
 
 
 def paging_selfcheck():
@@ -1526,7 +1526,6 @@ def selfcheck():
     os.write(fd, bytes(hdr) + code + bytes(16384 - len(code)))
     os.close(fd)
     bad += start_selfcheck()
-    bad += screen_selfcheck()
     try:
         try:
             boot(nex, 0x9999, limit=2000)
