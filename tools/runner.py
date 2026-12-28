@@ -1675,7 +1675,8 @@ def _b1_files(ctx):
     try:
         with open(os.path.join(ROOT, 'docs/sites/%s.json' % s), encoding='utf-8') as f:
             table = json.load(f)
-            clash = site_name_clash([x.get('name', '') for x in table.get('sites', [])])
+            clash = site_name_clash([x.get('name', '') for x in table.get('sites', [])],
+                                    os.path.exists(os.path.join(ROOT, 'docs', 'records', s + '.json')))
             if clash:
                 return ('site names %s and %s: one is the start of the other, which breaks the assembler defines; rename one: '
                         '`python -m nexclash.sites unclash %s`' % (clash + (s,)))
@@ -1812,11 +1813,11 @@ def _b1_own(ctx):
 NOT_DONE = re.compile(r'not (evaluated|yet|taken|measured)', re.I)
 
 
-def site_name_clash(names):
+def site_name_clash(names, finished=False):
     """nexclash/sitetable.name_clash: one rule, also run by `python -m nexclash.sites check`."""
     sys.path.insert(0, ROOT)
     from nexclash import sitetable
-    return sitetable.name_clash(names)
+    return sitetable.name_clash(names, finished)
 
 
 def own_rule_lines(text, slug):

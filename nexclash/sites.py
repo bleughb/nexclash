@@ -853,6 +853,7 @@ def selfcheck():
               and 'SITE_LOCAL_GO_ON\n call SITE_LOCAL_GO_OFF' in read('asm/zed_hooks.asm')
               and "s('local.go.on')" in read('nexclash/zed.py') and 'local.go.off' in read('nexclash/zed.py')
               and "s('local.go.on')" in read('nexclash/zed_x.py') and read('nexclash/zed_ii.py') == files['nexclash/zed_ii.py'])
+        ok = ok and ST.name_clash(['local.go', 'local.go0', 'local.go.off'], neighbours=True) is None   # finished games: as before
         if not ok:
             bad.append('sites unclash: %r %r %r' % (clashed, first, again))
     # ---- 7: the template for new engines (tools/templates/named_sites) stays valid and literal-free

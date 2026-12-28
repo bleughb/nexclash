@@ -248,10 +248,13 @@ def load(game, directory=DIR):
         return Table(json.load(f), directory)
 
 
-def name_clash(names):
+def name_clash(names, neighbours=False):
     """The first pair where one site name is the start of another: the assembler's defines would substitute the short one inside
-    the long one."""
+    the long one. neighbours: only pairs next to each other in order, the test finished games were built under (not made to
+    fail afterwards)."""
     keys = sorted(_upper(n) for n in names)
+    if neighbours:
+        return next(((a, b) for a, b in zip(keys, keys[1:]) if b.startswith(a + '_')), None)
     for a in keys:                                      # every pair: `X`, `X0`, `X_B` puts a name between the two
         for b in keys:
             if b.startswith(a + '_'):
