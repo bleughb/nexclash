@@ -12,12 +12,12 @@ REQUIRED (doccheck):
 |---|---|
 | `is_<engine>(snap)` | True only for this game: machine + the profile's `signature` bytes, or its sites table (SITES.md) |
 | `load_profile()` | profile json |
-| `auto(a, z80, name, out, say)` | plain + sprite build with boot checks, autosaves stripped, verify each `a.rzx` (`a.quick` frames), unit tests + negative control, `say()` lines `Plain`, `Sprites`, `Verify`, `Unit`, `Result : PASSED / FAILED`; True = PASS |
+| `auto(a, z80, name, out, say)` | plain + sprite build with boot checks, autosaves stripped, verify each `a.rzx` (`a.quick` = frames), unit tests + negative control, `say()` lines `Plain`, `Sprites`, `Verify`, `Unit`, `Result : PASSED / FAILED`; True = PASS |
 | `verify(patch, rzx_path, stop=None, collect=0, progress=None)` | `(Counter, examples[, states])`; failure keys end in `!`; `collect=N`: N states a site kind for unit tests. Free-run (no RZX): `(patch, z80, rzx=None, frames, keys, ...)` |
 | `unit_tests(patch, states, neg...)` | cases the RZX misses, negative control -> Counter |
 | `CMP` | `hooklib.CMP_R` (all but T, MEMPTR); exceptions above |
 
-REQUIRED to paint (older: paint_legacy.json; `NO_SPRITES = True`: only `scenery_map`):
+REQUIRED, painting (older: paint_legacy.json; `NO_SPRITES = True`: only `scenery_map`):
 
 | Name | Contract |
 |---|---|
@@ -44,8 +44,9 @@ OPTIONAL:
 
 Outputs: `NAME_sprites[_loading].nex`, sets `NAME_SET[_loading].nex`, `NAME.nex` plain; others, toggles: `NAME_outputs.json`. Tape sets: snapshot = start state, `a.tape` ->
 nexclash/tapeset.py `load`, blocks by content; record `inputs.tapes`.
-## Patch object (read by z80tonex.convert, nextboot.check)
-`name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call`, `hook_page_data`,
+
+## The patch object (read by z80tonex.convert, nextboot.check)
+`name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call` (stub setup), `hook_page_data`,
 `extra_banks` {bank: bytes}, `uses_printer_buffer`, `tail_addr` (below 0xC000; else patch.tail-restore); alt-ROM hooks:
 `altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
 ROM routine): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
@@ -55,15 +56,16 @@ altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with alt ROM
 
 Loader prefixes replaced: `nextboot.rom_paths(..., start_pc=ENTRY)` needs exact
 boot register/R/RAM proof with and without NEXLOAD; it reports the first entry frame (missing: incomplete). Decoded: full audit. Never waive loader addresses (`rom_paths_known`).
-## Hook library (new engines)
-asm/lib/hlib_*.asm, nexclash/hooklib.py: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
+
+## Hook library (new engines; old ones keep theirs)
+asm/lib/hlib_*.asm + nexclash/hooklib.py: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
 (interrupts on: HLIB_R_ISR), HLIB_IFF_DI/_EI; pace: hlib_pace_wait, seconds: hlib_long_wait; sprites: write NextReg 0x4B, hlib_commit. unit_tests: `hooklib.every_site` (`windows=`), `hide_cases`. Record: `hooklib.FILES` in `shared_data`.
 ENGINE_TEMPLATES.
+
 ## Verify loop
 At each site run original and patched code from a copy to return (`simpool.machine`),
-compare memory, sprite pixels; keep 5 failures per key. At EVERY hook / replaced-routine exit compare
-`hooklib.CMP_R`; a register left out: the notes name the overwriting instruction's address
-(tools/deadcheck.py, which names the notes line for a change on purpose). Count site writes and jumps into
+compare memory, sprite pixels; keep 5 failures per key. At EVERY hook exit compare `hooklib.CMP_R`; a register left out: the notes
+name the address that overwrites it (tools/deadcheck.py). Count site writes and jumps into
 INTERIORS (1-byte first instruction: count the next bytes against its count, SEQUELS). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
 Fail if a hook writes the alternate ROM (lost)
 A hook round a routine meets the original at its CALLER return; skip nested sites (`span`).
@@ -80,4 +82,5 @@ Shortcut: patched path N calls, then trampoline + original.
 
 A "none" value is never the empty dot; outside a window check what was WRITTEN (`lookcheck.written_outside`).
 
-Record fields: nexclash/records.py.
+## Record (docs/records/<record>.json)
+nexclash/records.py.
