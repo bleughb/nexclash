@@ -87,10 +87,8 @@ Stage: whole recording, unit cases, emulators and pace passed on the picture-lib
 - [local: bottom-edge image from HL] worked: when the game rebuilds a clipped image into another buffer, read the register the draw uses (HL at 0x8B5A) rather than modelling the rebuild.
 - [local: full-screen scene without the exit] worked: tracing where the match loop stops without its exit found the scene entry (0x813F) that needed its own sprites-off site.
 - [deferred Open: reconsider when the survey 128K slice fix lands] failed: the A0 survey crashed after 15000 frames in survey.tile_layer_maps on this 128K recording (TypeError: slice on SkoolKit's paged Memory through simrun's wrapper, simrun.py:94); evidence run logs A0-a1-s1.log; cost one 15-minute survey re-run; earlier warning sign: any 128K snapshot (pagingtracer.Memory has no slices). Local uncommitted workaround in survey.py, logged as a toolkit fault.
-- [none: stage 0 only ran the survey] worked: not yet (stage 0)
 - [local: geometry by replay probe before any hook code] worked: one probe comparing the screen change at the draw with old XOR new image placements proved buffer, rows and address on 13,000+ draws before writing asm; the first verify passed with no failures; cost 3 probe runs (~10 min)
 - [local: ISR slot scan picks the hook RAM slot] worked: tracing the IM 2 handler's reads and writes by slot showed 0x6000-0x7FFF untouched, so the hook RAM page sits at MMU3 with interrupts on (the A1 plan said interrupts off, which would drop frame interrupts on a long hook)
-- [deferred Open: reconsider when the survey 128K slice fix lands] process: a 128K survey or scan needs the slice workaround (PYTHONPATH preload); logged as a toolkit fault by H5
 - [local: pictures by number from the game's record, as in match_day_2's atlas] worked: the picture table by number replaced a run-time pattern build: a draw fell from 7,100 T to 1,500-2,700 T, and margin, outline, see-through gaps and paintable parts came with it.
 - [local: a pace window's own entry, exit and last poll lie outside the time it measures] worked: with ample time left in every window the pace was still 0.95, because each window ran 600 T over its target; taking that constant off the targets gave 0.997. Look at the time over the target first when a hook has time to spare.
 - [local: one mean pace target a kind of draw] failed: the original's time for a kind varies with the draw's place and paint flags, so a mean target ran one stretch of the recording (frames 4070-4750) at 0.94 while the whole looked right; the emulator meter's third found it; targets by class, from the game's own routine run over every class, hold every 60 passes.
@@ -102,7 +100,6 @@ Stage: whole recording, unit cases, emulators and pace passed on the picture-lib
 - Not checked over the whole recording since the class targets: verify ran the first 4,000 frames, the pace measure the first 4,760.
 - Pace of the build before the class targets on an emulator (2026-12-28): 1.0312 over the pace step (busy third 1.0373, quiet third 1.0087); the speed test 0.9903 (worst third 1.0013).
 - The bulk look's item d (depth) failed on the build before at moment 4 (kick-off, frame 4102): the ball in front of the centre player covers the white halfway line, and the vote counted those line pixels as a reversed order; the vote has changed since; not run on this build.
-- The emulator pace step gave the build before no ratio (key names SYM / CAPS; the toolkit's key table has changed since); not run on this build.
 - Reconsider when the survey 128K slice fix lands: drop the PYTHONPATH preload workaround from this game's runs.
 
 ## Friction
