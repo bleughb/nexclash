@@ -80,8 +80,8 @@ pixels) placed on the cell grid, never at pixel positions.
 - Routine 0x9B96: character printer. Evidence: 0x9BA8 LD (DE),A
 - Routine 0xEF9C: other. Evidence: 0xEFB4 LD (HL),A
 - Look moment 1: the glider comes in at the left, the heroine black with a grey line; moon, panel, timer the same.
-- Look moment 2: glider half out at the right edge, 8 dots apart by one pass; cut clean.
-- Look moment 3: glider whole, ropes seen against the sky; same row, one pass apart.
+- Look moment 2: glider half out at the right edge, one pass apart; cut clean.
+- Look moment 3: glider whole; same row, one pass apart.
 - Look moment 4: as moment 3.
 - Figure plotters: none: one renderer composes scenery and figures of a cell in its own 8 bytes
 - 0x9BD3 role: play-area renderer; per cell flagged in 0x620C it builds 8 pixel bytes + 1 attribute in 0x9E44 from scenery 0x644C (tiles 0xDB8E, 9 bytes), guard layers 0x6B0C and 0x6D4C (tiles 0xD39D, generated mask via 0x700C, mirror via table 0x5B80 in 0x9E24), player layer 0x68CC (tiles 0xF361) and foreground layer 0x668C (mask+data tiles at 0x9E4E, drawn last), then writes the cell to 0x4000 and the attribute at 0x9DAF LD (DE),A. Figure ink goes into the scenery attribute (AND 248 then OR colour; guards 0 unless tiles 164-166 take the flash colour 0x9B5C, player colour from 0x9D34).
