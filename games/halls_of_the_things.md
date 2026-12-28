@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: one plotter, one sprite a cell; R kept as patch.preserve-r says)
 
 ## Next session
-Stage: engine built (sprites by cell at the one plotter), 2026-12-28. Start with: the whole verify (bulk record / verify), the pace and emulator runs.
+Stage: B1 next: engine built (sprites by cell at the one plotter), whole recording and free checks passed 2026-12-28. Start with: the counted check.
 
 ## Snapshot and start (0b)
 48K; PC 25081 (0x61F9, a key wait); IM 1, DI (the game runs with interrupts off); SP 0xFFF4; border 0. Plain .nex: tail at 0x5B01; simulated boot OK. Keys in the recording: SPACE (frame 84) from the start state, then Z, N, K, M, O, X, P, F, CAPS SHIFT, 1, H in play (read from replayed port reads).
@@ -61,12 +61,18 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 - New feature: Figures are solid, with an outline, over the walls
 - R: the game reads R for its random numbers; every path of the hooks leaves R as the original does (98 fetches a plot, 99 in the white mode; 1 for a clear's LD HL).
 - ROM: the game reads 48K ROM bytes: 0x7326 (CP (IY+0), a coin flip the maze building takes by carry; 104 addresses 0x0906-0x3AFF in the recording), 0x8289 (0x001A), 0x82F7/0x82F9 and 0x8432/0x8434 (0x0100-0x0102). The Next's own ROM3 differs in 5,131 bytes of 0x0906-0x3AFF and at 0x001A, so both builds carry Sinclair's whole ROM as alt ROM; the only bytes of their own (register block, kept tail) stand at 0x3C80-0x3CEF, above every address read. Proof owed: the rom_paths line of the whole verify.
+- Build's own bytes: 0xEFF1-0xEFF1: written by 0xEE00-0xEFF0; read by 0xEE00-0xEFF0: the hook's own variable (the code it draws) behind its code, in memory the game never writes
+- Look moment 1: player at the left wall, head and both legs as the original; walls, doors, ladders the same.
+- Look moment 2: the original is half through drawing him (legs only), the build shows him whole at the same place.
+- Look moment 3: as moment 1, the same.
+- Look moment 4: as moment 1, the same.
 - Memory: hooks 0xEE00-0xEFDD, tables and map 0xF000-0xF77F: zeros at the start and never written by the game in the recording.
 - Routine lines: none: no routine of another game is used.
 - Joystick: none: not looked at.
 - Pace start: 83:SPACE; 456-472:Z; 481-498:N; 623-627:N; 663:N; 771-776:Z; 811:SPACE; 875-881:Z; 945-950:K; 1058-1077:M; 1179-1188:O; 1227:SPACE; 1271-1276:M; 1283-1299:Z
 - Pace keys: Z, N, K, M
 - Pace pass: 0x8BFD
+- Pace third: quiet 0.8968: drift: from the first update on the two runs are in different games (the creatures go by random numbers): passes of 25154, 17815, 17400 T against 13426, 17808, 20815; the same kind of pass costs the same in both (9546, 13204, 13461, 23401 T); from equal states 1.035
 - Pace: no frame wait, so the hooks' time is the game's: by instruction list at 3.5 MHz a plain cell -5 T of 748, a new figure +147, a kept one +85, a freed one +124. The busy case is the scroll (768 plain plots).
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
@@ -78,7 +84,7 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 
 ## Friction
 - reuse: [none: survey, dis and refs were enough]
-- retries: [none: no attempt lost]
+- retries: [local: the design stage's form] five stops for the wording of notes lines (evidence must be the writing instruction, three plan lines missing, the branch name with underscores); no run lost
 - environment: [none: no git or harness workaround]
 - hand-rolled: [local: a short outside script listed the keys the recording presses]
 - scratch: [none: the key lister was dropped and stays outside the checkout]
@@ -92,4 +98,4 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
-- 2026-12-28 engine built from the checked design (sprites by cell, ready-made pictures, paintable).
+- 2026-12-28 engine built from the checked design (sprites by cell, ready-made pictures, paintable); whole recording (198,131 frames) identical at the first run.
