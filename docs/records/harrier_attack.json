@@ -69,9 +69,9 @@
   "title": "Harrier Attack! (48K)",
   "engine_col": "harrier_attack (harrier_attack.md)",
   "build": "harrier_attack_sprites.nex (planes, shots, flak, explosions and the pilot as sprites behind clouds and ground)",
-  "software": "Rebuilt 2026-12-28 and replayed over the whole recording in the simulator; the toolkit's own verify run and emulator pictures are owed.",
+  "software": "Whole recording verified in the simulator 2026-12-28; JNext and OverSpec pictures beside the plain build looked at.",
   "hardware": "Not tested.",
-  "next": "Emulator pictures and the speed test, then a hardware round."
+  "next": "A hardware round."
  },
  "checks": [
   "asm2profile:harrier_attack"
