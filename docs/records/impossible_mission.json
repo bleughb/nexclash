@@ -80,6 +80,14 @@
  "checks": [
   "asm2profile:impossible_mission"
  ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x386E",
+   "to": "0x3CFF",
+   "why": "read by the agent's own draw only (0x9337 and 0x933D: LD A,(DE), XOR (HL), LD (DE),A): where his picture reaches over the top of the screen its lines have ROM addresses; the byte read goes back to the same ROM address, where a write changes nothing, so no picture and no decision of the game depends on it"
+  }
+ ],
  "techniques": [],
  "feasibility": {
   "pacing": {

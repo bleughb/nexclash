@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the game's screen stays its own, ready-made sprites lie over its XOR figures).
 
 ## Next session
-Stage: B1 (builds made), B2 open: the whole recording has not been verified; no speed, JNext or OverSpec run yet. Inputs: impossible_mission.z80, impossible_mission.rzx.
+Stage: B1 (builds made), B2 open. JNext and OverSpec pictures looked at, speed test 0.9999. Inputs: impossible_mission.z80, impossible_mission.rzx.
 
 ## Snapshot and start (0b)
 - 48K; the game installs IM 2 itself (I = 0x84, handler 0x6565). Plain and sprite builds carry Sinclair's 48K ROM as their alternate ROM: 0x7B88 and 0x9E00 are CALL 0x006F, a JP (HL) byte that the Next's own ROM does not hold.
@@ -48,9 +48,9 @@ Stage: B1 (builds made), B2 open: the whole recording has not been verified; no 
 - Joystick: the game's own menu offers Kempston and Interface 2.
 - Pace start: 50-60:0, 400-800:Z
 - Pace keys: Z, CAPS
-- Pace pass: 0x8E5A
+- Pace pass: 0x8E52
 - Pace loop: 0x922B: not measured: one HALT, then the robots are taken off (0xAF32), 0xA20F runs and they are put on again (0xAF4E); no figure moves there
-- Pace: JNext, frame of each step of a held run right (374 steps over 590 frames, two rooms and the lift): 1.002 of the original (first rooms 0.998, robots' room 1.005), never more than 2 frames apart; with 48 lines for a robot it was 0.983, in the robots' room 0.954
+- Pace: 0x8E52 is the robots' round, once every 2 frames in both builds (JNext, 1,310 frames: 537 passes plain, 542 sprites). JNext, frame of each step of a held run right (374 steps over 590 frames, two rooms and the lift): 1.002 of the original (first rooms 0.998, robots' room 1.005), never more than 2 frames apart; with 48 lines for a robot it was 0.983, in the robots' room 0.954
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Observations (basis; scope: this recording)
