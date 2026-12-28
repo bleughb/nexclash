@@ -514,6 +514,9 @@ def build(z80, out, name, say=print):
         good = good and not bad
         if tail == '_sprites':
             kept = patch
+            same, told = startpics.line(path)
+            say(told)
+            good = good and same
     return good, kept
 
 

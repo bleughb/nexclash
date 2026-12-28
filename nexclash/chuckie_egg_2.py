@@ -409,6 +409,10 @@ def build(z80, out, name, say=print):
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
         good = good and not bad
+        if label == 'Sprites':
+            same, told = startpics.line(path)
+            say(told)
+            good = good and same
     return good, patch
 
 

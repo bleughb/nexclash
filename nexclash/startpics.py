@@ -11,7 +11,7 @@ An engine that makes its patterns on the PC says the same in steps and hands the
     r.dest(bank, offset); r.cut([(0, 0), (16, 0)])      # 16 x 16 patterns of 4 bits, one behind the other
     patch.start_pictures = r                # patch.extra_banks keeps the pictures as the PC makes them: what the recipe must give
 
-z80tonex.convert does the rest (install): it runs the recipe on the very banks that go into the .nex, compares every byte with the
+z80tonex.convert does the rest (install, checked): it runs the recipe on the very banks that go into the .nex, compares every byte with the
 engine's own pictures (a difference stops the build), leaves the made bytes empty, and adds one bank with asm/startpics.asm and
 the recipe. The loader stub calls it before the engine's setup, at 28 MHz with interrupts off: play, its timing and the start
 state are those of a build with the pictures inside.
@@ -482,6 +482,21 @@ def install(recipe, banks):
     return {**left, **more}, page
 
 
+def checked(banks, page):
+    """The maker's Z80 code run on the banks of a finished build against the twin. -> seconds at 28 MHz; ValueError when a byte differs or
+    it takes over MOST"""
+    wrote = {}
+    want = run_page(_pages(banks), page, wrote)
+    got, t = z80_run(banks, page)
+    bad = [n for n in wrote if got[n] != want[n]]
+    game = [n for n in _pages(banks) if n not in wrote and n // 2 not in maker_banks(banks) and got[n] != want[n]]
+    if bad or game:
+        raise ValueError('startpics: the Z80 code gives other bytes in pages %s' % (bad + game))
+    if t / SPEED > MOST:
+        raise ValueError('startpics: the pictures take %.2f s, over %.0f: fewer steps, or fewer pictures' % (t / SPEED, MOST))
+    return t / SPEED
+
+
 def stub_call(page):
     """The loader stub's lines: slot 1 = the maker, call it, the ROM back"""
     return bytes([0xED, 0x91, 0x51, page, 0xCD]) + w16(CODE) + bytes([0xED, 0x91, 0x51, 0xFF])          # not-address: NEXTREG n,n
@@ -594,8 +609,8 @@ def prove(nex, stop=None):
 def line(nex):
     """prove() as an engine's build says it. -> (ok, text)"""
     bad, seconds = prove(nex)
-    return not bad, 'made at start-up in %.2f s%s -> %s' % (seconds, '' if seconds <= AIM else ' (over the aim of %.0f s)' % AIM,
-                                                           'the same bytes' if not bad else 'WRONG: ' + '; '.join(bad[:3]))
+    return not bad, 'Start     : pictures made in %.2f s at 28 MHz%s -> %s' % (
+        seconds, '' if seconds <= AIM else ' (over the aim of %.0f s)' % AIM, 'the same bytes, the same start' if not bad else 'WRONG: ' + '; '.join(bad[:3]))
 
 
 # ---- self-check ------------------------------------------------------------------------------------------------------------------

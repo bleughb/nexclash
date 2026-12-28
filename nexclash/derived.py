@@ -12,6 +12,7 @@ The proof is the content alone: no name, no declaration of the engine. A pattern
 apart ("beside": in the same bank as proven ones). The computer's own ROMs are named, not counted. Nothing here fails a build.
 """
 import json
+import re
 
 BANK = 16384                            # not-address: bytes of a bank
 RUN = 16                                # bytes of a copy that counts
@@ -251,24 +252,34 @@ def carried_of(nex, game):
     return out, game
 
 
+def _measured(nex, game):
+    from . import nxc, startpics
+    out = measure(*carried_of(nex, game))
+    out['maker'] = bool(startpics.maker_banks(nxc.nex_banks(nex)))
+    return out
+
+
 def of_nex(nex, game_path, loaded=None):
     from . import nxc
     with open(nex, 'rb') as f:
         data = f.read()
-    return measure(*carried_of(data, loaded or nxc.snapshot_banks(game_path)))
+    return _measured(data, loaded or nxc.snapshot_banks(game_path))
 
 
 def of_nxc(patch, game_path):
     """A patch, opened with a game file it accepts. A tape target's bytes of the start that are not on the tape are not looked at."""
-    from . import nxc
     with open(patch, 'rb') as f:
         p = f.read()
     with open(game_path, 'rb') as f:
-        game = f.read()
+        return of_patch(p, f.read())
+
+
+def of_patch(p, game):
+    from . import nxc
     info = {}
     nex = nxc.apply(p, game=game, info=info)
     banks = {b: bytes(v) for b, v in nxc.game_snapshot(info['opened'], game).banks.items()}
-    out = measure(*carried_of(nex, banks))
+    out = _measured(nex, banks)
     out['patch'] = len(p)
     out['streams'] = {b: len(s) for b, s in info['streams'].items()}
     return out
@@ -286,11 +297,39 @@ def text(m):
     return '\n'.join(lines)
 
 
+TOLD = re.compile(r" ?(Pictures: made from your own copy of the game when it starts\.|Carries \d+ bytes made from the game's (?:pictures|bytes)\.)")
+
+
 def notice(m):
-    """The line a record and the NXC text carry while a build holds pictures of the game: '' when it holds none"""
-    if not m['derived']:
-        return ''
-    return 'This patch carries %d bytes made from the game\'s own pictures.' % m['derived']
+    """The line a report and the NXC text have: what the patch carries of the game, or that its pictures come from the player's copy"""
+    own = 'Pictures: made from your own copy of the game when it starts.' if m.get('maker') else ''
+    if m['pictures']:
+        return (own + ' Carries %d bytes made from the game\'s pictures.' % (m['pictures'] + m['beside'])).strip()
+    return own
+
+
+def told_in(path, media, say):
+    """nxcout.package's step: the finished patch measured, the number in the report, the notice in its notes. Nothing here stops a patch"""
+    from . import newfeat, nxc
+    try:
+        with open(path, 'rb') as f:
+            patch = f.read()
+        game = newfeat.media(media)
+        m = of_patch(patch, game)
+        for x in text(m).split('\n'):
+            say('Carried   : ' + x)
+        old = nxc.text_fields(patch, b'INF1').get('notes', '')
+        new = (TOLD.sub('', old) + ' ' + notice(m)).strip()
+        if new == old:
+            return
+        if len(new) > nxc.NOTE_MAX:
+            say('Carried   : no room in the patch\'s notes for the notice')
+            return
+        patch = nxc.set_field(patch, game, 'notes', new)
+        with open(path, 'wb') as f:
+            f.write(patch)
+    except (ValueError, KeyError, OSError, ImportError) as e:
+        say('Carried   : not measured (%s)' % str(e)[:120])
 
 
 def selfcheck():

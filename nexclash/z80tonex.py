@@ -985,6 +985,8 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
         banks[ROM128_0_BANK] = rom128_0()
     banks[STUB_BANK] = bytes(bank10)
     size = write_nex(dst, snap, banks)
+    if maker is not None:                           # the Z80 code itself, once a build: the same bytes, and how long
+        recipe.seconds = startpics.checked(banks, maker)
 
     if not quiet:
         kind = '128K' if snap.is128 else '48K'
