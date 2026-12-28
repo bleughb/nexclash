@@ -3,14 +3,14 @@
  "stages": [],
  "stops": [
   {
-   "n": 2,
-   "stage": "A0",
-   "stop": "notes form: games/GAME.md"
+   "n": 3,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
   },
   {
    "n": 2,
-   "stage": "B1",
-   "stop": "look: look fault, item c"
+   "stage": "A0",
+   "stop": "notes form: games/GAME.md"
   },
   {
    "n": 1,
