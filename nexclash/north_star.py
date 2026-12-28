@@ -24,7 +24,18 @@ NATIVE_BLOCKS = (
     (0xBBC0, 0xBBD1, "8d0b5eb368b203c25b9bd6bd621a61643bbb9c4fb9d85a0b231e5f4c07303b39"),
     (0xC42F, 0xC43F, "095f53773b25bbd4ef78cfd6744b93193b366f64784d822be8ded05610e579c3"),
     (0xFC5B, 0xFCF1, "b2f4ccfc98bc450a41aa55b9af69b715c33252b5ea5bb6aa24dd1f5f6a5b529e"),
+    (0xC93F, 0xC953, "93eea85887300a757e554ac437c7272b2227b741e9e205a4f05ecc9f0eb47f8a"),
+    (0xC285, 0xC289, "c1b94d7d367b463dd36c75c7be5d0475d4be5117e684c4489095f8fca77a2220"),
 )
+
+# 1.1: the two clears outside play that left the figures on the screen. 0xC93F clears the whole screen for
+# every menu page; 0xC286 clears the viewport when a game is left (CALL $C42F, as 0xC32C: the same gate).
+CLEAR_SITES = (
+    (0xC93F, "210040", 0xC3, "g_clear"),
+    (0xC286, "cd2fc4", 0xCD, "g_final"),
+)
+# (site, where both machines must agree again): the whole clear up to its LDIR's end, and the call's return
+CLEAR_CASES = ((0xC93F, 0xC951), (0xC286, 0xC289))
 
 
 def word(value):
@@ -85,7 +96,7 @@ class NorthStarPatch:
             13: work_page(bytes.fromhex(hooks["work"])) + strip_commands(),
         }
         self.sites = [
-            (a, bytes.fromhex(old), bytes([op]) + word(self.syms[sym])) for a, old, op, sym in SITES
+            (a, bytes.fromhex(old), bytes([op]) + word(self.syms[sym])) for a, old, op, sym in SITES + CLEAR_SITES
         ]
 
         if native:
@@ -199,6 +210,72 @@ def unit_tests(patch, states):
     )
 
 
+def clear_case(patch, source, site, end):
+    """One clear run from SITE to END on the game as dumped and on the patched game -> the differences in
+    registers, T-states and memory, plus what the hook had to set and did not."""
+    from skoolkit.simulator import Simulator
+    from skoolkit.simutils import R, T
+    from . import z80n
+
+    runs = []
+    for hooked in (False, True):
+        snap = z80tonex.Z80Snapshot(str(source))
+        if hooked:
+            patch.apply(snap)
+        mem = list(z80tonex.rom48()) + list(snap.banks[5] + snap.banks[2] + snap.banks[0])
+        if hooked:
+            mem[8192:16384] = patch.page
+        # a pattern on the screen, so that a byte the clear leaves shows
+        mem[0x4000:0x5B00] = [(i * 7 + 1) & 255 for i in range(6912)]
+        regs = {"A": 0x45, "F": 0x3D, "BC": 0x1234, "DE": 0x5678, "HL": 0x9ABC, "SP": 0xFF00, "R": 0xF5,
+                "^A": 0x11, "^F": 0x22, "IX": 0x2233, "IY": 0x5C3A, "PC": site}
+        sim = Simulator(mem, registers=regs, state={"iff": 0})
+        wrote = {}
+        z80n.install(sim, wrote.__setitem__)
+        for _ in range(100000):
+            sim.run()
+            if sim.registers[24] == end:
+                break
+        else:
+            return ["%04X: never reached %04X" % (site, end)], {}
+        runs.append((list(sim.registers[:28]), sim.memory[0x4000:0x10000], wrote))
+    (r0, m0, _), (r1, m1, wrote) = runs
+    faults = ["register %d: %X / %X" % (i, a, b) for i, (a, b) in enumerate(zip(r0, r1)) if a != b]
+    sp = r0[12]
+    hooked_bytes = {a + k for a, old, _ in patch.sites for k in range(len(old))}
+    stray = [i + 0x4000 for i in range(len(m0))
+             if m0[i] != m1[i] and i + 0x4000 not in hooked_bytes and not sp - 16 <= i + 0x4000 < sp]
+    if stray:
+        faults.append("memory differs at %s" % [hex(x) for x in stray[:4]])
+    if wrote.get(0x15) != 0:
+        faults.append("sprites not turned off")
+    return faults, wrote
+
+
+def clear_cases(patch, source):
+    """The two clear hooks against the original, then two planted faults that must be caught: the R
+    correction off by one, and the clear hook leaving the sprites on. -> (faults, lines)."""
+    faults, lines = [], []
+    for site, end in CLEAR_CASES:
+        found, _ = clear_case(patch, source, site, end)
+        faults += ["%04X: %s" % (site, f) for f in found]
+        lines.append("Clear %04X: registers, T-states, memory and sprites off: %s" % (site, "PASSED" if not found else found))
+    rom = bytes(patch.page)
+    for label, old, new in (("R off by one", b"\xd6\x0a", b"\xd6\x0b"),
+                            ("sprites left on", b"\xed\x91\x15\x00\xed\x91\x7f\x00\xf5",
+                             b"\xed\x91\x15\x01\xed\x91\x7f\x00\xf5")):
+        if rom.count(old) != 1:
+            faults.append("planted fault %s: no place for it" % label)
+            continue
+        patch.page = rom.replace(old, new)
+        found, _ = clear_case(patch, source, *CLEAR_CASES[0])
+        patch.page = rom
+        if not found:
+            faults.append("planted fault not caught: " + label)
+        lines.append("Planted   : %s: %s" % (label, "caught" if found else "NOT CAUGHT"))
+    return faults, lines
+
+
 def auto(a, z80, name, out, say):
     from . import nextboot, runchecks
 
@@ -218,6 +295,12 @@ def auto(a, z80, name, out, say):
             if faults:
                 raise ValueError(f"boot failed: {faults[:3]}")
         say(f"{label:<10}: {filename}  {hashlib.md5(path.read_bytes()).hexdigest()}  boot OK")
+    faults, lines = clear_cases(NorthStarPatch(), src)
+    for line in lines:
+        say(line)
+    runchecks.measured(runchecks.RUN, "clear_hooks", len(CLEAR_CASES) + 2, len(faults), why=str(faults))
+    if faults:
+        raise ValueError(f"clear hooks: {faults[:3]}")
     picture = src.parent / "north_star.scr"
     tape = src.with_suffix(".tap")
     if picture.is_file() or tape.is_file():
