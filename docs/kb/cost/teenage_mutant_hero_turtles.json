@@ -3,6 +3,11 @@
  "stages": [],
  "stops": [
   {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look not reached"
+  },
+  {
    "n": 1,
    "stage": "A0",
    "stop": "original: N never ran in N frames after the start keys"

@@ -64,7 +64,7 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - New feature: Figures are solid, with an outline
 - Memory: none of the game's: entries at 0x386E-0x3CFF of the 48K ROM (alt ROM image), code and tables in page 26, patterns in pages 28-33. Slots 0 and 1 are ROM outside the hooks.
 - Routine lines: none
-- Joystick: none: not looked at.
+- Joystick: none: the game reads Kempston itself (0xDDAE, 0xDDCD, 0xDDEC, 0xDE0B, 0xE13C IN A,(0x1F), when 0xED5D is set by its menu)
 - Pace start: 92:3; 174:ENTER; 218:O; 222-225:O; 261-264:P; 268-271:P; 277:M; 290:M; 306:M; 313:A; 317:A; 321:A; 341:M
 - Pace keys: O, P, A, M
 - Pace pass: 0x923C
