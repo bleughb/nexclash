@@ -35,7 +35,7 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 ## Patch plan (STANDARD 4-5)
 - Routine 0x7834: figure plotter. Evidence: 0x785E LD (DE),A
 - Routine 0x8C65: other. Evidence: 0x8C70 LDIR
-- Routine 0x61AE: other. Evidence: 0x61AE LD HL,0x4000
+- Routine 0x61AE: other. Evidence: 0x61B9 LDIR
 - Draws: 0x7834 (A = code, H = row 0-23, L = column 0-31) puts up every cell, straight on the screen, no buffer, no frame wait, interrupts off: 8 bytes of the code's picture (0x6800 + 8 x code) replace the cell; the colour is the code's byte at 0x6800 + code, or 7 when 0x8F32 is not 0 (the game's white mode). A scroll (0x7BE9) replots all 768 cells.
 - Design: 0x7834 jumps to the same routine in free memory (0xEE00, its rows unrolled). A figure code leaves its cell's eight bytes empty, writes the colour as the game does, and shows a ready-made 16 x 16 picture. Sprites belong to cells: a map of 768 bytes holds each cell's sprite number; a plot of something else over it frees it. The three screen clears are CALLs that hide every sprite first.
 - Chosen: none: own design (no card: one plotter, one cell a figure). Rejected: a copy of the screen (every T counts: the game has no frame wait).
