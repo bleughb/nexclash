@@ -1397,7 +1397,7 @@ _SPRITES_RE = re.compile(r'0x303B|\$303B|HW_PORT_SPRITE|\b(?:ld\s+bc\s*,\s*0x005
                          r'\bhlib_(?:pc_upload|commit_frame|dma_sprite)\b', re.I)
 _TRANSP_RE = re.compile(r'\bnextreg\s+(?:0x4B|\$4B|75|4Bh)\s*,|\b(?:nr|nextreg)\w*\s*[(,]\s*0x4B\s*,|\(\s*0x4B\s*,|\\xED\\x91\\x4B|'
                         r'0xED\s*,\s*0x91\s*,\s*0x4B|\bED ?91 ?4B', re.I)
-_R_OFF_RE = re.compile(r';.*\bR: interrupts off:\s*\S')
+_R_OFF_RE = re.compile(r';.*\bR: (?:interrupts off|own interrupt routine):\s*\S')
 
 
 def _code(text):
@@ -1430,7 +1430,7 @@ def new_engine_problems(sources, root=ROOT):
     if (re.search(r'^\s*(?:[\w.]+:)?\s*HLIB_R_IN\b', code, re.M) and not re.search(r'\bDEFINE\s+HLIB_R_ISR\b', code)
             and not _R_OFF_RE.search(whole)):
         out.append('%s: HLIB_R_IN without DEFINE HLIB_R_ISR (an interrupt inside a hook loses its counts) and without the '
-                   'reason "; R: interrupts off: ..." (hlib_r.asm)' % ', '.join(sorted(asm)))
+                   'reason "; R: interrupts off: ..." or "; R: own interrupt routine: ..." (hlib_r.asm)' % ', '.join(sorted(asm)))
     py = '\n'.join(t for p, t in sources.items() if p.endswith('.py'))
     if _SPRITES_RE.search(code) and not _TRANSP_RE.search(code) and not _TRANSP_RE.search(py):
         out.append('%s: shows sprites and never writes NextReg 0x4B, the see-through index (a program before may have '
@@ -1449,6 +1449,8 @@ _NEW_CASES = (          # (what, {path: text}, faults): each rule with its cure
     ('R kept, interrupts not said', {'asm/x_hooks.asm': ' HLIB_R_IN\n'}, 1),
     ('R kept through interrupts', {'asm/x_hooks.asm': ' DEFINE HLIB_R_ISR 0x38\n HLIB_R_IN\n'}, 0),
     ('R with interrupts off, said', {'asm/x_hooks.asm': '; R: interrupts off: the game runs DI\n HLIB_R_IN\n'}, 0),
+    ('R counted by the build\'s own interrupt routine, said', {'asm/x_hooks.asm': '; R: own interrupt routine: irq adds them\n HLIB_R_IN\n'}, 0),
+    ('an own interrupt routine without a word on it', {'asm/x_hooks.asm': '; R: own interrupt routine:\n HLIB_R_IN\n'}, 1),
     ('sprites, the index left', {'asm/x_hooks.asm': ' ld bc,0x303B\n'}, 1),
     ('the index written', {'asm/x_hooks.asm': ' ld bc,0x303B\n nextreg 0x4B,0\n'}, 0),
     ('the index written at the start', {'asm/x_hooks.asm': ' ld bc,0x303B\n', 'nexclash/x.py': 'nr(0x4B, 0xE3)\n'}, 0),
