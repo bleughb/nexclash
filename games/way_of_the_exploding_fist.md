@@ -53,12 +53,14 @@ Techniques: none (cards used: see Technique use)
 - Pace start: 90-110:1
 - Pace keys: D,E,X,W
 - Pace pass: 0xC007
+- Pace third: quiet 0.8574: drift: for the first 60 updates both runs show the same fight (1.033); then the game's random choices part and two different fights are compared. The whole run is 1.0509, and each run's thirds sorted alone are 1.109, 1.035 and 1.026; from equal states (4,200 frames, below) the worst pass is 1.010.
 - No frame sync, no interrupts: the game's speed is its code's time. The draw takes 50 to 959 lines (mean 423) by picture, side and shift: measured from the game's routine at build time (profile `draw`: `measure()`), waited out on the video line, less what the copy's hook used. 4,200 frames: 1.003 of the original's time, the worst pass 1.010.
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0xC3E4: screen copier. Evidence: 0xC3F0 LDIR
 - Routine 0xC234: back buffer writer. Evidence: 0xC264 LDIR
 - Routine 0x8803: figure plotter. Evidence: 0x88D4 LD (DE),A
+- Figure plotters: none: the game draws the fighters into its window buffer in RAM, which 0xC3E4 copies to the screen
 - Chosen: patch.preserve-r (the game reads R). patch.pace-limiter (no frame sync: the draw's time is waited out).
 - Rejected: patch.xor-overlay-keep-ula (no XOR in the fighter path). Rejected: patch.scratch-redirect (the window buffer is re-filled from the clean copy every frame, so redirecting it gains nothing; the hooks read it instead). Rejected: patch.attribute-shadow (no attribute writes in play).
 - Blitter evaluation: not used: a new picture is at most 13 tiles (1,664 bytes) by OTIR at 28 MHz, about 20 lines of the 423 the draw left free.
