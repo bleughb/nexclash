@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, scenerypaint, sitetable
+from . import enginekit, figoutline, hooklib, hwaddr, scenerypaint, sitetable, spritecheck
 from .thanatos_pictures import TABLE
 
 GAME = 'thanatos'
@@ -547,6 +547,7 @@ class Truth:
 
     def paint(self, mem, calls, c):
         out, self.cut = bytearray(WIDE * LINES), bytearray(WIDE * LINES)           # cut: the game's wider mask took what was there
+        self.owner = [0] * (WIDE * LINES)                                          # the figure (1..) on each dot
         n, on = 0, False                        # on: a figure has reached the screen
         for hl, b, cc, a, flags, colour, limit in calls:
             cutter = colour == SCENERY and hl in CUTS
@@ -577,6 +578,7 @@ class Truth:
                 for i in range(max(0, -x), min(p.w, WIDE - x)):
                     if row[i]:
                         out[at + x + i], self.cut[at + x + i] = row[i], 0
+                        self.owner[at + x + i] = 0 if cutter else n
                     elif wide[i] and not flags & 32 and not cutter:            # not-address: the flag "without its mask"
                         self.cut[at + x + i] = 1
         c['pictures drawn'] += n
@@ -654,6 +656,7 @@ class Checker:
         self.ink_of = {ENTRY[k, 'body']: q for (_n, q), k in zip(_kinds(), KINDS)}
         self.lines_ = frozenset(ENTRY[k, 'line'] for k in KINDS)
         self.last, self.times = None, []
+        self.seen = spritecheck.Passes()
 
     cases = 5                                   # first cases of each kind kept for the report: frame first
 
@@ -709,6 +712,7 @@ class Checker:
         want, got = self.truth.paint(mem, calls, c), nx.l2[nx.nr[0x12]]
         for q in self.truth.missed:
             self.note('a figure for a pass without its picture', frame, '%04X colour %d at line %d cell %d+%d flags %02X limit %d' % q)
+        self.figures_seen(frame, want, got if nx.port & 2 else None)
         if want != got:
             w = [i for i in range(len(want)) if want[i] != got[i]]
             self.bad('the shown picture differs', frame, len(w), divmod(w[0], WIDE), want[w[0]], got[w[0]])
@@ -756,6 +760,16 @@ class Checker:
                           self.truth.who(mem, calls, dot))
         self.last = (so.memory, sp.memory, want) if look else None
 
+    def figures_seen(self, frame, want, got):
+        """The original's figures with a dot on show (one without a known picture too), and those whose own dots the shown screen holds."""
+        on, lost = set(), set()
+        for i, q in enumerate(self.truth.owner):
+            if q:
+                on.add(q)
+                if got is None or got[i] != want[i]:
+                    lost.add(q)
+        self.seen.add(frame, list(on) + ['%04X' % q[0] for q in self.truth.missed], on - lost)
+
     def landscape(self, mem, regs, calls, rs, b, frame):
         """The build's own screen: the game's landscape without figures, less the dots of dark ground patches under a figure's mask."""
         c = self.c
@@ -789,10 +803,11 @@ def flat(sim):
     return b''.join(bytes(m.memory[i]) for i in range(4)) if hasattr(m, 'memory') else bytes(m)
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, seen=None):
     """Replay the original; every pass is run again from its first state, original and build."""
     from . import rzx as RZ
     k = Checker(patch)
+    k.seen = k.seen if seen is None else seen
     st, states = {'n': 0}, []
 
     def on_pc(pc, sim):
@@ -1224,8 +1239,9 @@ def auto(a, z80, name, out, say):
     ok, _p = build(z80, out, name, say)
     patch = applied(Patch(), z80)
     say('Pictures  : %d in %d kinds, %d pages' % (len(PICTURES), len(KINDS), len(patch.art)))
+    seen = spritecheck.Passes()
     for i, r in enumerate(list(a.rzx or [])):
-        c, ex, states = verify(patch, r, stop=getattr(a, 'quick', None), collect=3)
+        c, ex, states = verify(patch, r, stop=getattr(a, 'quick', None), collect=3, seen=seen)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         pace = c['T build'] / max(1, c['T original'])
         if not c['pictures drawn'] or not PACE[0] <= pace <= PACE[1]:
@@ -1257,6 +1273,9 @@ def auto(a, z80, name, out, say):
             ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis).get('status') != 'fail' and ok
             say('Visible   : cells a figure stands in %d; with the figure\'s colour in the build\'s cells %d; original %d' % tuple(vis))
         ok = ok and not fails
+    if a.rzx:
+        say('Sprites   : %s' % spritecheck.report(runchecks.RUN, seen))
+        ok = ok and runchecks.RUN[-1]['status'] != 'fail'
     if not a.rzx:
         say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
