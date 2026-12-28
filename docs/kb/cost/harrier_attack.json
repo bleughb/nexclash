@@ -44,6 +44,11 @@
   {
    "n": 1,
    "stage": "B2",
+   "stop": "look: look fault, item a"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
    "stop": "look: look fault, item e"
   },
   {

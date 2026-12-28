@@ -62,8 +62,8 @@ Stage: B2 (pace and look). Engine rebuilt 2026-12-28 on main; no counted check r
 - New feature: The Harrier no longer flickers as the land scrolls
 - New feature: Crash pieces keep their own pictures as they fall
 - Controls: 7 up, 6 down, 5 slower, 8 faster, 0 rocket, 9 bomb, SPACE eject
-- Pace start: 287-296:1; 478-507:7; 509-510:B
-- Comparison moments: B is no key of the game: it moves the picture check two frames on, off the frames where the original has wiped its planes and not yet drawn them again
+- Pace start: 287-296:1; 478-490:6
+- Comparison moments: nobody steers in this flight and the foes come by chance; after a climb the build's plane was shot down before pass 154 in some runs and the original's in others (15 starts tried), after a short dive both fly on past the last moment
 - Pace keys: 7
 - Pace pass: 0x6003
 - Tail: 79 bytes at 0xB000 (free RAM, set by the engine). ROM: Sinclair's, untouched.
