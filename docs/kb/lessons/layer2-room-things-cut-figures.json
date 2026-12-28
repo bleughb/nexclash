@@ -1,0 +1,30 @@
+{
+ "id": "lesson.layer2-room-things-cut-figures",
+ "kind": "method",
+ "claim": "Things that belong to the room can stay in the ULA picture in the cells' own colours although figures pass behind them: draw them with the game's own code and clear their solid dots from the Layer 2 figures drawn before them.",
+ "limit": "The game must draw figures and things through one list, far to near, into a buffer that it shows whole.",
+ "evidence": [
+  {
+   "game": "games/escape_from_the_planet_of_the_robot_monsters.md",
+   "text": "Desks, crates, doors and fences stay the game's own drawing; ready pictures of holes are copied over the hidden Layer 2 picture where one of them stands in front of a figure.",
+   "quote": "draw them with the game's own code and take their solid dots off the Layer 2 figures drawn before",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "facts": {
+  "draw": "back-buffer"
+ },
+ "card": "patch.display-atomic-switch",
+ "words": [
+  "Layer 2",
+  "furniture",
+  "depth order",
+  "cell colours",
+  "holes",
+  "isometric"
+ ],
+ "review": "source-checked",
+ "as_of": "1.5.0"
+}
