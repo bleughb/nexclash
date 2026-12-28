@@ -571,8 +571,10 @@ class Checker:
         self.model(pc, R, mem, state)
         if pc in (BLACK, OVER) and nx.sprites():
             self.fail('sprites on show in a new room or at game over', (name, len(nx.sprites())))
-        if pc == LOOP and self.sym('state') == 2 and (self.every == 1 or c[name] % self.every == 1):
-            self.picture(mem)
+        if pc == LOOP and self.sym('state') == 2:
+            if self.every == 1 or c[name] % self.every == 1:
+                self.picture(mem)
+            self.painted_over(mem)
         for k, v in list(nx.c.items()):
             if v and k.endswith('!'):
                 self.fail(k.rstrip('!'), (name, v))
@@ -632,6 +634,11 @@ class Checker:
                         if i not in self.mine or self.mine[i] != mem[cell]:
                             self.under[i] = mem[cell]
                         self.mine[i] = e
+
+    def painted_over(self, mem):
+        """At every pass, compared or not, as the build does it: a cell the game has given another colour since is no figure's any more"""
+        for i in [i for i in self.mine if self.mine[i] != mem[0x5800 + i]]:                # not-address: the colours
+            del self.mine[i]
 
     def listed(self, hook):
         """[(address low, high, shift, picture low, high, width, lines, colour, depth, force)] of the build's list"""
@@ -702,8 +709,6 @@ class Checker:
             self.fail('dots of the original in neither the second screen nor the list', (len(off), ['%04X' % (hwaddr.SCREEN + i) for i in off[:4]]))
         colours = [(i, self.under[i] if i in self.mine and self.mine[i] == real[hwaddr.SCREEN_SIZE + i] else real[hwaddr.SCREEN_SIZE + i]) for i in range(hwaddr.ATTR_SIZE)]     # not-address
         off = [(i, v, scr[6144 + i]) for i, v in colours if scr[6144 + i] != v]        # not-address: the colours
-        for i in [i for i in self.mine if self.mine[i] != real[6144 + i]]:               # not-address: the colours
-            del self.mine[i]
         if off:
             self.fail('colours of the second screen are wrong', (len(off), off[:3]))
         c['visible cells checked'] += 576                                          # not-address: the play area's cells
