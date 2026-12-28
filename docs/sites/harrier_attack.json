@@ -1,0 +1,245 @@
+{
+ "game": "harrier_attack",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.state.place",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "the stage of the flight"
+  },
+  {
+   "name": "local.state.rocket",
+   "kind": "value",
+   "value": "0x5B01",
+   "note": "the player's rocket: 1 = in flight; 0x5B02 its column and row; 0x5B04 its steps (drawn from 3 on)"
+  },
+  {
+   "name": "local.state.plane",
+   "kind": "value",
+   "value": "0x5B20",
+   "note": "the Harrier's column and row"
+  },
+  {
+   "name": "local.state.stage",
+   "kind": "value",
+   "value": "0x5B21",
+   "note": "the Harrier's row (0x5B20: its column)"
+  },
+  {
+   "name": "local.state.dead",
+   "kind": "value",
+   "value": "0x5B22",
+   "note": "0 flying, 1 hit in this frame, 2 pieces falling, 3 over"
+  },
+  {
+   "name": "local.state.enemy",
+   "kind": "value",
+   "value": "0x5B23",
+   "note": "the enemy plane: 1, 2 flying, 3 hit, 4 wreck"
+  },
+  {
+   "name": "local.state.landing",
+   "kind": "value",
+   "value": "0x5B46",
+   "note": "the landing: not 0 = crashed"
+  },
+  {
+   "name": "local.frame.entry",
+   "addr": "0x6000",
+   "bytes": "cd0760cd",
+   "mask": "ffffffff",
+   "note": "the frame: CALL 0x6007 (scroll, player, enemies, new column) then local.frame.tail. Not patched"
+  },
+  {
+   "name": "local.frame.tail",
+   "addr": "0x6003",
+   "bytes": "cd776cc9",
+   "mask": "ffffffff",
+   "note": "the frame's last call and return: CALL 0x6C77 (keys, sound and the speed delay) / RET. Patched: CALL to the hook that shows the finished frame's figures and then jumps to 0x6C77"
+  },
+  {
+   "name": "local.scroll",
+   "addr": "0x6007",
+   "bytes": "211f58111f00060f",
+   "mask": "ffffffffffffffff",
+   "note": "the in-place one-byte left scroll of the play area (rows 0-15, pixels and attributes, split by the player's third) with the player draw 0x6D09 between: LD HL,0x581F / LD DE,31 / LD B,15. Not patched"
+  },
+  {
+   "name": "local.scrollstart",
+   "addr": "0x6022",
+   "bytes": "3a215bcb5f",
+   "mask": "ffffffffff",
+   "note": "after the bomb is taken off, before the scroll: LD A,(0x5B21) / BIT 3,A. Patched: CALL to the hook that scrolls the figure map, then loads A"
+  },
+  {
+   "name": "local.scrolldone",
+   "addr": "0x6068",
+   "bytes": "cd0e6e06",
+   "mask": "ffffffff",
+   "note": "the scroll's end: CALL 0x6E0E (the bomb) / LD B. Patched: CALL to the hook that shows the scrolled figures, then jumps to 0x6E0E"
+  },
+  {
+   "name": "local.char.copy",
+   "addr": "0x6109",
+   "bytes": "696006081a77241310fac9",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the 8-byte cell copy, overwrites the cell, no mask. Not patched, no longer reached: the print hook does its work"
+  },
+  {
+   "name": "local.figure.print",
+   "addr": "0x6114",
+   "bytes": "47cdf6601afe2f",
+   "mask": "ffffffffffffff",
+   "note": "the cell printer (A = character, C = attribute, H = row, L = column): the attribute, then the 8 bytes of character 0x6580 + 8*A; a cell of attribute 47 (cloud) is left alone. Every figure is one such cell. Not patched itself: local.print.body is"
+  },
+  {
+   "name": "local.print.body",
+   "addr": "0x6118",
+   "bytes": "1afe2f0000c879",
+   "mask": "ffffffffffffff",
+   "note": "the printer from its cloud test on: LD A,(DE) / CP 47 / NOP / NOP / RET Z. Patched: JP to the print hook, which does the rest of the printer (attribute, 8 bytes, the same registers) and leaves a figure's 8 bytes 0: the figure is a sprite"
+  },
+  {
+   "name": "local.charbase",
+   "kind": "value",
+   "value": "0x6580",
+   "note": "the character set: 8 bytes a code"
+  },
+  {
+   "name": "local.chars",
+   "addr": "0x6840",
+   "kind": "data",
+   "bytes": "00013fff0100000033f7fffffc7e0e00",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the enemy plane's codes 88 and 89 in the character set at 0x6580"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x68B0",
+   "kind": "data",
+   "bytes": "0647677f3f270600",
+   "mask": "ffffffffffffffff",
+   "note": "the Harrier's code 0x66 in the character set (8 bytes a code, local.chars). The pictures are made from the set at build time"
+  },
+  {
+   "name": "keys.read",
+   "addr": "0x6C77",
+   "bytes": "3a345bb72007",
+   "mask": "ffffffffffff",
+   "note": "the frame's key, fire and speed step (LD A,(0x5B34) / OR A / JR NZ), the target of local.frame.tail's CALL. Not patched"
+  },
+  {
+   "name": "frame.wait",
+   "addr": "0x6DD0",
+   "bytes": "21785c7ebe28fd",
+   "mask": "ffffffffffffff",
+   "note": "waits for the frame counter to change (LD HL,FRAMES / LD A,(HL) / CP (HL) / JR Z), then writes the player's shot attributes; called once per frame from the scroll and from the never-reached open call 0x706A. Not patched"
+  },
+  {
+   "name": "local.bomb.step",
+   "addr": "0x6E0E",
+   "bytes": "3a335bb72035",
+   "mask": "ffffffffffff",
+   "note": "the bomb's step, the target of local.scrolldone's CALL. Not patched"
+  },
+  {
+   "name": "local.open.call",
+   "addr": "0x706A",
+   "bytes": "cdd06d3e",
+   "mask": "ffffffff",
+   "note": "the call never reached by any recording or machine search (CALL frame.wait / LD A,3): the enemy plane flies into the Harrier. Not patched: it runs the original frame.wait, which draws no pixel"
+  },
+  {
+   "name": "local.pilot.step",
+   "addr": "0x70A8",
+   "bytes": "3a065bb7",
+   "mask": "ffffffff",
+   "note": "the ejected pilot's step. Not patched"
+  },
+  {
+   "name": "local.wreck.next",
+   "addr": "0x7356",
+   "bytes": "dd3402dd7e02fe4b20053e48dd77",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "a crash piece's next picture: its code plus 1, 75 becomes 72. The codes past 78 are other pictures (a parachute, tanks): the hook turns them round among 76-78. Not patched"
+  },
+  {
+   "name": "local.wreck.dot",
+   "addr": "0x73BA",
+   "bytes": "1aae77132410f9",
+   "mask": "ffffffffffffff",
+   "note": "the crash pieces are XORed into the cell: LD A,(DE) / XOR (HL) / LD (HL),A / INC DE / INC H / DJNZ. Patched: LD (HL),A becomes NOP, the pieces are sprites; their attribute stays as the original's"
+  },
+  {
+   "name": "local.pieces",
+   "kind": "value",
+   "value": "0x7401",
+   "note": "the three crash pieces, 7 bytes each: column, row, code, row step, column step, bit 0 = falls, steps left"
+  },
+  {
+   "name": "local.land.pilot",
+   "addr": "0x7441",
+   "bytes": "cda8703a",
+   "mask": "ffffffff",
+   "note": "CALL 0x70A8, the pilot's step in the landing loop, and LD A. Patched: CALL to the hook that calls it and shows the figures"
+  },
+  {
+   "name": "local.land.again_pilot",
+   "addr": "0x7464",
+   "bytes": "cda870e1",
+   "mask": "ffffffff",
+   "note": "CALL 0x70A8, the second one, and POP HL. Patched the same way"
+  },
+  {
+   "name": "local.land.drawn",
+   "addr": "0x74FE",
+   "bytes": "e13a465bb720",
+   "mask": "ffffffffffff",
+   "note": "the landing Harrier's two cells are printed: POP HL / LD A,(0x5B46) / OR A / JR NZ. Patched: JP to the hook that shows it"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x7603",
+   "bytes": "cd0060cdca72",
+   "mask": "ffffffffffff",
+   "note": "the play loop: CALL frame (local.frame.entry) / CALL 0x72CA (crash and landing steps), then the state tests at 0x7609-0x7617 loop back here; one pass per frame (the frame waits in frame.wait). Not patched"
+  },
+  {
+   "name": "local.crash.done",
+   "addr": "0x7609",
+   "bytes": "3a005bfe0d",
+   "mask": "ffffffffff",
+   "note": "the play loop after the crash step: LD A,(0x5B00) / CP 13. Patched: CALL to the hook that shows the wreck's pieces, then loads A"
+  },
+  {
+   "name": "local.land.after_pilot",
+   "addr": "0x762C",
+   "bytes": "cda87021",
+   "mask": "ffffffff",
+   "note": "CALL 0x70A8 after the landing, till the pilot is down, and LD HL. Patched the same way"
+  },
+  {
+   "name": "local.play.exit",
+   "addr": "0x7643",
+   "bytes": "cdc176c37975",
+   "mask": "ffffffffffff",
+   "note": "where every way out of play meets (crash, landing, game over: 0x7617, 0x7626, 0x762A all reach 0x763A, a one-second wait, then here): CALL 0x76C1 / JP 0x7579 (the title and next game). Patched: CALL to the hide hook, which hides every figure and jumps to 0x76C1"
+  },
+  {
+   "name": "local.play.end",
+   "addr": "0x76C1",
+   "bytes": "dd22475b",
+   "mask": "ffffffff",
+   "note": "the target of local.play.exit's CALL (after play ends). Not patched"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0x9000",
+   "note": "free RAM above the 16K game (0x8000-0xFFFF: no reader or writer in the whole recording; all 0 in the snapshot): the figure map, tables, hook code and variables live at 0x9000-0x9BFF"
+  }
+ ]
+}
