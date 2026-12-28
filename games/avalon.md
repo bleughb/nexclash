@@ -74,9 +74,9 @@ Moving figures likely (pixels redrawn in 92% of 307 s). GATE: CHECK, 3 CALL site
 - [kb lesson.cache-sizing-reuse: a hit-rate probe before building one] failed (B2): a probe over 20000 frames found 2770 distinct (graphic, shift, papers) keys for 6179 new figures; an LRU of 128 hit only 40%, so the cache alone could not reach the pace target and was set aside for the debt.
 - [kb lesson.every-path-to-the-plotter] worked (A1): the whole-recording census of every plotter call (15 sites, 1018842 calls) found the 0xEC94 figure, the effect pair A0 had as unreached, and that most plotter records are scenery seen through a scrolling camera
 
-- [local: Avalon's pictures ready made instead of drawn at run time] worked: a picture depends on its graphic alone once its colour is fixed, so 213 pictures fit 12 pages; the hook only looks up and uploads
-- [local: a table walk whose "more" flag was tested the wrong way round] failed then worked: every graphic behind the first of its low byte was scenery; the comparison with the model showed no sprite at all
-- [local: an erase held until the next plotter call] worked: the game erases and draws a figure in two calls, so the draw takes the erased one's sprites over and no other figure is repainted
+- [local: at B2 design; cost 1 rebuild; pictures ready made instead of drawn at run time] worked: a picture depends on its graphic alone once its colour is fixed, so 213 pictures fit 12 pages; the hook only looks up and uploads
+- [local: at B1 hook build; cost not measured; a table walk tested its "more" flag the wrong way round] failed then worked: every graphic behind the first of its low byte was scenery; the comparison with the model showed no sprite at all
+- [local: at B1 design; cost not measured; an erase held until the next plotter call] worked: the game erases and draws a figure in two calls, so the draw takes the erased one's sprites over and no other figure is repainted
 
 ## Friction
 - reuse: [none: new engine]
