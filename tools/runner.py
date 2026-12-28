@@ -3302,11 +3302,55 @@ def checks_tag(look=False):
     check had learnt since)."""
     if look not in _TAG:
         h, root = hashlib.md5(), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for f in ['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'valueflow', 'nextboot', 'simrun')] + ['tools/bulkmode.py'] * look:
+        for f in (['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'valueflow', 'nextboot', 'simrun')]
+                  + ['tools/bulkmode.py', 'nexclash/looksbs.py', 'nexclash/pngpic.py'] * look):
             with open(os.path.join(root, f), 'rb') as fh:
                 h.update(fh.read().replace(b'\r\n', b'\n'))
         _TAG[look] = 'checks ' + h.hexdigest()[:8]
     return _TAG[look]
+
+
+LOOK_STAMP = 'checks.txt'       # FOLDER/look: the checks_tag(True) its pictures were made with
+LOOK_FILES = ('bulk_m*.png', 'bulk_m*.gif', '*_flip.gif', '*_before.png', '*_after.png')
+
+
+def _look_files(out):
+    return sorted({p for x in LOOK_FILES for p in glob.glob(os.path.join(glob.escape(out), x))})
+
+
+def look_outdated(out):
+    """True when FOLDER/look holds pictures that an earlier version of the checks made (or that carry none)."""
+    try:
+        with open(os.path.join(out, LOOK_STAMP), encoding='utf-8') as f:
+            was = f.read().strip()
+    except OSError:
+        was = None
+    return bool(_look_files(out)) and was != checks_tag(True)
+
+
+def drop_old_look(out):
+    """Pictures of an earlier version of the checks are taken away, to be made again -> how many."""
+    old = _look_files(out) if look_outdated(out) else []
+    for p in old:
+        os.remove(p)
+    return len(old)
+
+
+def stamp_look(out):
+    if os.path.isdir(out):
+        with open(os.path.join(out, LOOK_STAMP), 'w', encoding='utf-8') as f:
+            f.write(checks_tag(True) + '\n')
+
+
+def void_lines(folder, run):
+    """What a toolkit update has made void in this run folder, for `next` and `status` -> [line]."""
+    out, stage, pre = [], run.get('stage'), run.get('precheck')
+    if pre and stage in ('B1', 'B2') and pre.get('checks') != checks_tag(True):
+        out.append('PRECHECK VOID: the checks changed since it ran (a toolkit update): run `precheck` again before `check`')
+    if stage != 'DONE' and look_outdated(os.path.join(folder, 'look')):
+        out.append('LOOK PICTURES are from an earlier version of the checks: %s makes them again' % (
+            '`precheck` (or `check`)' if stage in ('B1', 'B2') else 'the next `check` of a look step'))
+    return out
 
 
 def _b2_divergence(ctx, check=None):
@@ -3455,6 +3499,7 @@ def _b2_look(ctx, make=None):
                     'verify makes the new build) and `check` asks them to look again. Leave their line as it is until then' % said)
         old = (' Their failing answer was about an earlier build: when they have looked at this one, replace the line `- Look: %s` with '
                'their new words' % said)
+    drop_old_look(out)                               # made by an earlier version of the checks
     pics = glob.glob(os.path.join(out, '*_flip.gif')) + glob.glob(os.path.join(out, '*_before.png'))
     if pics and nexes and min(os.path.getmtime(p) for p in pics) < os.path.getmtime(nexes[0]):
         for p in glob.glob(os.path.join(out, '*_flip.gif')) + glob.glob(os.path.join(out, '*_before.png')) + \
@@ -3470,6 +3515,7 @@ def _b2_look(ctx, make=None):
             res = make(build_snapshot(ctx), [run['rzx']], out, build=nexes[0] if nexes else None, moments=1, say=lambda *a: None)
         except Exception as e:      # noqa: BLE001 - the pictures are help for the user's look, not a test
             res = {'emulator': 'not used: %s' % str(e)[:100], 'pairs': []}
+        stamp_look(out)
         pairs = sorted(glob.glob(os.path.join(out, '*_flip.gif')))
         why = res.get('emulator') or ''
     else:
@@ -3801,7 +3847,9 @@ def _b2_look_bulk(ctx, capture=None):
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), before[0] if before else None, sprites[0], start,
                                               _held(keys), at=at, mask_lines=masks, **played)
+        drop_old_look(out)
         bulkmode.write_pictures(shots, out)
+        stamp_look(out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
         return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])
     ctx['look_shots'] = shots
@@ -5154,6 +5202,8 @@ def cmd_next(a, stages):
         print('Start key: %s (RUN.json `start_key`: the machine player presses it first; pace and the look use it when the notes '
               'have no `Pace start`)' % (run.get('start_key') or 'none (cleared)'))
     stoplog.write(a.dir, run['game'], ROOT)
+    for line in void_lines(a.dir, run):
+        print(line)
     if run.pop('await_next', None) is not None and not run['parked']:
         print('Starting stage %s (the stage before it passed).' % run['stage'])
     save(a.dir, run)
@@ -6438,6 +6488,9 @@ def cmd_precheck(a, stages):
             put(step, verdict, '%s (%s)' % (why, who))
     def stopped():
         return stopped_(rows, a)
+    gone = drop_old_look(os.path.join(ctx['rundir'], 'look'))
+    if gone:
+        print('PRECHECK: %d look picture(s) of an earlier version of the checks removed: the look makes them again' % gone)
     _static_rows(ctx, put)
     if stage == 'B2' and not a.nex and not stopped_(rows, a):       # minutes at most, and before every long step
         got, why = full_build(ctx)
@@ -6728,6 +6781,8 @@ def cmd_status(a, stages):
                 run['game'], run['path'], run['stage'], ','.join('%s:%s' % kv for kv in run['attempts'].items()), state,
                 run['started'], rel))
             print('  ' + where_line(run, 'STATUS'))
+            for line in void_lines(d, run):
+                print('  ' + line)
             sr, rf = run.get('speed_revisit'), run.get('runs_fast')
             if sr:
                 print('  speed revisit: pace %.2f (%s, %s) below 1.00 of the original: make the hooks faster' % (
@@ -8194,6 +8249,20 @@ def selfcheck_precheck():
         want(code == 1 and 'PRECHECK FAIL build' in out and 'reach,' not in out, 'precheck judged a stale build in out/: ' + out[-600:])
         open(nex_, 'wb').write(b'sprites')
         want(go('precheck')[0] == 0, 'precheck after the stale case does not pass again')
+        # a toolkit update: next and status say the precheck and the look pictures are void, precheck takes the old pictures away
+        lookd = os.path.join(rd, 'look')
+        old_ = os.path.join(lookd, 'bulk_m9_flip.gif')
+        want('VOID' not in go('status')[1] and not look_outdated(lookd), 'a current precheck and look read as void')
+        open(old_, 'wb').write(b'old')
+        stamp_look(lookd)
+        open(os.path.join(lookd, LOOK_STAMP), 'w').write('checks 00000000')
+        save(rd, dict(load(rd), precheck=dict(load(rd)['precheck'], checks='checks 00000000')))
+        out = go('status')[1]                                # `next` prints the same lines (it needs the stage pages, not made here)
+        want('PRECHECK VOID' in out and 'LOOK PICTURES' in out and len(void_lines(rd, load(rd))) == 2,
+             'status is silent after a toolkit update: %s' % out[-600:])
+        code, out = go('precheck')
+        want(code == 0 and 'earlier version of the checks removed' in out and not os.path.exists(old_) and not look_outdated(lookd)
+             and 'VOID' not in go('status')[1], 'precheck kept an old look picture: %s %s' % (code, out[-600:]))
         code, out = go('static')
         want(code == 0 and 'STATIC PASS' in out, 'static on notes and files with nothing open: %s %s' % (code, out[-900:]))
         open(notes, 'w', encoding='utf-8').write(text0.replace('- Blitter evaluation: CPU: 100 bytes a frame\n', ''))
