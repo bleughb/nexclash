@@ -9,6 +9,9 @@ Stage: engine rebuilt 2026-12-28 (Layer 2 pictures; R kept; ground patches cut);
 128K file, bank 0 at 0xC000, 7FFD never written in play. IM 2: the vector's JR reads 0x0000 (0xF3 in the ROM and in every page the hooks map there). 
 - Pace start: 90-100:ENTER; 142-152:ENTER; 200-210:ENTER; 259-269:2; 370-380:N; 574-584:Z; 600-610:Q; 614-624:A; 657-667:O; 675-685:P; 717-727:SPACE; 788-798:4
 - Pace pass: 0x849D
+- Figure mask: dragon frame all 4,2-70,26 body: the shading dots under tail, wing and belly: a chequer inside the dragon's drawn body; on the black sky they read as dark skin, over the sea the original lets it through
+- Figure mask: dragon frame all 4,2-70,29 body: the same shading, another pose
+- Figure mask: dragon frame all 14,6-66,28 body: the same shading, another pose
 - Look moment 1: bright green dragon with a black line round it, before the same village and tower; wing half raised and tail tip up in both, the head's jaw closed, open in the original; the dark patch on the ground runs whole up to the dragon's leg; in the original its top rows and right half are missing (colour clash); the shading dots under the body are black, blue in the original.
 - Look moment 2: bright green dragon with a black line round it, before the same village and tower; wing folded, tail and head alike in both; the dark patch on the ground runs whole up to the dragon's leg; in the original its top rows and right half are missing (colour clash); the shading dots under the body are black, blue in the original.
 - Look moment 3: bright green dragon with a black line round it, before the same village and tower; wing half raised, folded in the original, tail near its pose: the two runs are 29 frames apart and the poses are drawn by chance; the dark patch on the ground runs whole up to the dragon's leg; in the original its top rows and right half are missing (colour clash); the shading dots under the body are black, blue in the original.
