@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: one plotter, one sprite a cell; R kept as patch.preserve-r says)
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: halls_of_the_things.z80 and its recording.
 
 ## Snapshot and start (0b)
 48K; PC 25081 (0x61F9, a key wait); IM 1, DI (the game runs with interrupts off); SP 0xFFF4; border 0. Plain .nex: tail at 0x5B01; simulated boot OK. Keys in the recording: SPACE (frame 84) from the start state, then Z, N, K, M, O, X, P, F, CAPS SHIFT, 1, H in play (read from replayed port reads).
@@ -101,3 +101,4 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-28 engine built from the checked design (sprites by cell, ready-made pictures, paintable); whole recording (198,131 frames) identical at the first run.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
