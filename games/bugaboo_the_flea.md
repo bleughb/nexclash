@@ -16,7 +16,7 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - Decision: suitable
 
 ## Patch plan (STANDARD 4-5)
-- Default 1: met: each figure a solid sprite, pictures ready-made in the .nex, both figure routines hooked.
+- Default 1: not covered: the call at 0xA06D (its entry 0xA05C has no caller and draws no figure: no CALL, JP, JR or table word to 0xA05C in the release's RAM, not run in the recordings or the survey's search); every figure draw is hooked: solid sprites, pictures ready-made in the .nex.
 - Default 2: met: the cave and the text stay on the ULA screen.
 - Default 3: met: the game has no order between the two figures (whole cells over empty cave); the flea's sprites lie over the dragon's.
 - Default 4: met: each figure keeps the original's own yellow, black inside, and the outline.
@@ -28,11 +28,11 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - Routine 0x9F04: scroller. Evidence: 0xB41C LDIR
 - Routine 0x9F35: scroller. Evidence: 0xB49B LDIR
 - Render model: figures are written straight to the screen as whole cells (opaque, no buffer, no mask) over empty cave cells and erased with the blank cells at 0x5B00. Flea 16 x 16 (cell 0x6590/0x6591, 8 pictures 0x7D80, quadrants clockwise); dragon 48 x 32 (cave place 0x65A9/0x65AA less the window's 0x6595/0x6596, 6 pictures 0xA14A). The cave: map at (0x6593), 96 wide, window 22 rows.
-- Design: JP at 0xA044 and 0x6DAA into the hooks, which place the sprites and then walk the game's own cell loop with the screen write made a read (same instructions, so registers, R, flags, memory and time stay); JP at 0x9F7A, 0x9FD2, 0x9F04, 0x9F35: the whole move made by the hook below the beam; 0xB1D0, 0xB229, 0x71DE: figures off.
-- Figure plotters: 0xA02A
+- Design: JP at 0xA044 and 0x6DAA into the hooks, which place the sprites and then walk the game's own cell loop with the screen write made a read (same instructions, so registers, R, flags, memory and time stay); JP at 0x9F7A, 0x9FD2, 0x9F04, 0x9F35: the whole move made by the hook below the beam; the CALLs at 0x69D6 (the cave draw's only caller), 0xB229, 0x71DE: figures off.
+- Figure plotters: 0xA02A-0xA043: one 8x8 cell of the flea, the dragon or the cave written to the screen
 - Open call 41069 -> 41002 (0xA06D -> 0xA02A): a whole-cave draw from the tile set at 0x7D00 whose entry 0xA05C has no caller; it draws no figure and is not patched. Disposition: fallback: the original draws it
-- Drawn over figures: none: the cave's own writes are new rows and columns where no figure is; scroll (moves the sprites with it)
-- Scroll time: the original takes 145k T uncontended, 147.7k to 148.5k T contended (about 2.4 frames, pixels moving row by row). The hook waits, starts the shift at raster line 176 (below the cave), moves the sprites (the shift ends 89 lines later at most), and returns at 659 to 663 lines from the entry with a signed debt, so the mean is the original's. Line counts assume 312 lines a frame (50 Hz). Carry set at 0x9F35 (no caller does it) runs the original.
+- Over the figures: nothing: the cave's own writes are new rows and columns where no figure is; scroll (moves the sprites with it)
+- Scroll time: the original's shift takes 145k T uncontended, 175k to 187k T with the ULA's waits (808 lines; JNext: 52 to 54 ms). The hook waits, starts the shift at raster line 176 (below the cave), moves the sprites (the shift ends 89 lines later at most), and returns on average 836 to 837 lines from the entry with a signed debt: the 28 lines over the shift make up for the callers' column and row, drawn without waits in the build. Carry set at 0x9F35 (no caller does it) runs the original.
 - New row and column: the caller draws them behind the return, about 290 raster lines for a row. Left and right: the column stays ahead of the beam. Down: the top row's cells after about the sixth show one frame late (that frame repeats the row below). Up: about the last seven cells of the new bottom row one frame late. Reasoned from measured times, not seen on a machine.
 - Flea and dragon time: the sprite work at 28 MHz is made up by running the first two (flea) or three (dragon) cells of the game's walk at 28 MHz; R is set to the original's.
 - Dragon erase: the erase at 0x6CE8, followed at once by the draw at 0x6D0E, leaves the sprite on (return address 0x6CEB); the draw hides it when the dragon has left the window. Every other erase hides.
@@ -56,13 +56,20 @@ Stage: engine built 2026-12-28 from the checked design (flea and dragon as ready
 - Pace start: 2950-2990:G
 - Pace keys: 1, 0, A
 - Pace pass: 0x6D5B
-- Pace: the hooked places take 1.00 to 1.04 of the original's uncontended time in the simulator; the scroll is set to the original's contended time. Not measured in an emulator.
+- Pace: hooked places 1.00 to 1.04 of the original's uncontended time (simulator). The scroll is set to the original's contended time.
+- Look moment 1: start of play, status line still being drawn; the flea sits at the same place, the cave is the same.
+- Look moment 2: clock 00:02 in both; the flea at the same place in the same yellow; black outline shows only where it crosses the green floor's top edge; cave, plants and spiders the same.
+- Look moment 3: clock 00:08 in both; as moment 2.
+- Look moment 4: clock 00:14 in both; as moment 2.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: walking the game's own cell loop with the screen write made a read] worked: registers, flags, R and time stay without a model of them; a LD E,(HL) where LD (DE),A stood costs the same T and one fetch.
 - [local: enclosed dots filled with the figure's colour] failed: the flea's face and the dragon's wing lines vanished; they are the cells' paper and are black. Sign: the contact sheet shows a blob; cost: one rebuild.
 - [local: LDI with the row counter in C] failed: each LDI counts BC down; the right shift moved the wrong rows; cost: one run.
+- [local: a JP over a routine's first instructions that its own loop jumps back to] failed: the JP at 0xB1D0 took the LD E,0 at 0xB1D2, the cave draw's row loop target; rows ran on for 256 columns, 48 frames more at the start of play. Sign: R differs at the first flea draw in the divergence check; verify and unit cases stopped where the hook ends; cost: one precheck.
+- [local: the CALL of such a routine hooked instead, and a unit case that runs it to its RET] worked: planted fault caught.
+- [local: scroll time from the simulator without its waits counted] failed: 147.7k T for a shift that takes 181k T on a 48K; the build scrolled 1.17 times as fast in JNext. Count the ULA's waits, or time it in JNext.
 - [local: a recording with the catch switched off] failed: the flea stands inside the dragon's box for long stretches and one cell writer makes the later figure cut the earlier: compare those cells apart, and use a second recording without the cheat.
 
 ## Technique use

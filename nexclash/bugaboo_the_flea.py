@@ -41,7 +41,7 @@ HOOKS = ((FLEA, 't_flea', 'flea draws'), (DRAGON, 't_dragon', 'dragon draws'), (
          (UP, 't_up', 'scrolls up'), (DOWN, 't_down', 'scrolls down'), (ROOM, 't_room', 'cave draws'), (CLS_MENU, 't_cls', 'menu clears'),
          (CLS_END, 't_cls', 'end clears'))
 NAMES = {a: n for a, _e, n in HOOKS}
-CALLS = (CLS_MENU, CLS_END)     # CALLs; the others are JPs at a routine's first instruction
+CALLS = (ROOM, CLS_MENU, CLS_END)     # CALLs; the others are JPs at a routine's first instruction
 PLACES = {FLEA: 'local.flea.draw', DRAGON: 'local.dragon.draw', LEFT: 'local.scroll.left', RIGHT: 'local.scroll.right', UP: 'local.scroll.up',
           DOWN: 'local.scroll.down', ROOM: 'local.room.draw', CLS_MENU: 'local.cls.menu', CLS_END: 'local.cls.end'}
 TAIL = S('local.tail')           # zero bytes of the game the recordings never touch: the loader's start-up tail
@@ -464,7 +464,7 @@ class Checker:
             if p == stop and (n or pc in CALLS):
                 self.depth = R[12] - low
                 return None
-            if pc in CALLS and nx.slots[0] == 0xFF and r[24] < RAM and p < self.patch.syms['ROM_ORG']:     # the ROM's own CLS
+            if pc in (CLS_MENU, CLS_END) and nx.slots[0] == 0xFF and r[24] < RAM and p < self.patch.syms['ROM_ORG']:     # the ROM's own CLS
                 m2, r2 = quick_run(m, r, p, stop)
                 m[:], r[:] = m2, r2
                 continue
@@ -655,7 +655,7 @@ class Checker:
             nx.set_speed(speed)
         was = nx.nr[7] & 3
         sp = R[12]
-        stop = pc + 3 if pc in CALLS else S('local.room.go') if pc == ROOM else mem[sp] | mem[sp + 1] << 8
+        stop = S('local.room.go') if pc == ROOM else pc + 3 if pc in CALLS else mem[sp] | mem[sp + 1] << 8
         nx.real = nx.now()
         nx.t_last = R[25]
         t0 = nx.real
@@ -824,7 +824,7 @@ class Scene:
         chk.inject = inject
         chk.step(pc, R, bytes(self.m), self.speed)
         chk.inject = None
-        stop = pc + 3 if pc in CALLS else S('local.room.go') if pc == ROOM else ret
+        stop = S('local.room.go') if pc == ROOM else pc + 3 if pc in CALLS else ret
         if pc not in CALLS:
             self.m = bytearray(quick_run(self.m, R, pc, stop)[0])
 
@@ -895,6 +895,7 @@ def unit_tests(patch, states=(), enough=None):
                 s.flea(k, 3 + k, 4)
                 s.dragon(k, 12, 10)
                 s.call(pc)
+        cave_to_the_end(chk, ground)
         for k in range(0, 260, 7):                      # an interrupt at the k-th instruction of every hook
             if full():
                 break
@@ -917,6 +918,27 @@ def unit_tests(patch, states=(), enough=None):
     return u
 
 
+def cave_to_the_end(chk, ground):
+    """The whole cave draw, from its CALL to its return, as the original's: the game's own loop jumps into its first instructions, which a hook
+    of the routine alone would not show"""
+    m = bytearray(ground)
+    for a in range(hwaddr.SCREEN, hwaddr.SCREEN + 0x1800):      # not-address: the bitmap
+        m[a] = 0
+    R = regs(m[V['map.at']] | m[V['map.at'] + 1] << 8, 0x7000, 0, m)       # not-address: a made-up return place
+    sp, stop = R[12], ROOM + 3
+    want, rw = quick_run(m, R, ROOM, stop)
+    err = chk.patched(ROOM, R, bytes(m), stop)
+    have, rh = chk.sim.memory, chk.sim.registers
+    skip = set(range(sp - 64, sp))                              # not-address: dead stack
+    for a, _old, new in chk.patch.sites:
+        skip.update(range(a, a + len(new)))
+    bad = [a for a in range(RAM, 0x10000) if a not in skip and have[a] != want[a]]       # not-address: 64K
+    regs_bad = [i for i in (*range(13), 15, 24) if rh[i] != rw[i]]
+    chk.c['cave draws run to the end'] += 1
+    if err or bad or regs_bad:
+        chk.fail('the cave draw does not run as the original\'s', (err, ['%04X' % a for a in bad[:4]], regs_bad))
+
+
 def _nops(n=3):
     return bytes(n)
 
@@ -934,7 +956,8 @@ NEGATIVES = (('the flea has no sprite', dict(poke={'neg_flea': _nops()})),
              ('the cave\'s top row not moved right', dict(poke={'neg_right': b'\x0e\x01'})),
              ('the cave\'s top row not moved up', dict(poke={'neg_up': b'\x0e\x01'})),
              ('the cave\'s bottom row not moved down', dict(poke={'neg_down': b'\x0e\x13'})),
-             ('an interrupt in a hook loses its R', dict(poke={ISR_AT: 'isr'})))
+             ('an interrupt in a hook loses its R', dict(poke={ISR_AT: 'isr'})),
+             ('the cave draw\'s rows do not start at their first column', dict(row_start=True)))
 
 
 def applied(patch, z80):
@@ -947,10 +970,14 @@ def negative_patches(z80):
     out = []
     for n, k in NEGATIVES:
         k = dict(k)
+        row_start = k.pop('row_start', False)
         if k.get('poke', {}).get(ISR_AT) == 'isr':
             at = int(load_profile()['hooks']['syms']['isr'], 16)
             k['poke'] = {ISR_AT: b'\xc3' + at.to_bytes(2, 'little')}
-        out.append((n, applied(Patch(**k), z80)))
+        p = applied(Patch(**k), z80)
+        if row_start:                           # the LD E,0 the row loop jumps to is gone, as under a JP at the routine's start
+            p.sites.append((S('local.room.go') + 2, b'\x1e\x00', bytes(2)))
+        out.append((n, p))
     return out
 
 

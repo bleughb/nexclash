@@ -48,10 +48,10 @@
   },
   {
    "name": "local.room.draw",
-   "addr": "0xB1D0",
-   "bytes": "16001e007ee6",
+   "addr": "0x69D6",
+   "bytes": "cdd0b121807d",
    "mask": "ffffffffffff",
-   "note": "the whole cave is drawn: LD D,0 / LD E,0. Patched: JP t_room: figures off"
+   "note": "CALL of the whole cave's draw, its only caller. Patched: CALL t_room: figures off. The draw itself stays: its row loop jumps into its first instructions"
   },
   {
    "name": "local.cls.menu",
@@ -194,9 +194,9 @@
   {
    "name": "local.room.go",
    "kind": "code",
-   "addr": "0xB1D4",
-   "bytes": "7ee6f00f06004fcb",
-   "note": "the cave draw goes on here"
+   "addr": "0xB1D0",
+   "bytes": "16001e007ee6f00f",
+   "note": "the whole cave's draw, which the hook goes on to"
   },
   {
    "name": "local.tail",

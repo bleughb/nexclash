@@ -17,10 +17,10 @@ CLS     EQU 0x0DAF                              ; not-address: the ROM's CLS
 LOW_LINE EQU 176                                ; not-address: the first raster line below the cave
 FRAMEL  EQU 312                                 ; not-address: raster lines a frame (50 Hz)
 SHIFTL  EQU 76                                  ; not-address: lines the shift takes, about
-T_LEFT  EQU 659                                 ; not-address: the original's time in lines, contended (147.7k T)
-T_RIGHT EQU 659                                 ; not-address: the same
-T_UP    EQU 661                                 ; not-address: (148.0k T)
-T_DOWN  EQU 663                                 ; not-address: (148.5k T)
+T_LEFT  EQU 836                                 ; not-address: the original's time in lines of 224 T with the ULA's waits (181k T, 808 lines) and the callers' share, contended
+T_RIGHT EQU 836                                 ; not-address: the same
+T_UP    EQU 837                                 ; not-address: the same
+T_DOWN  EQU 837                                 ; not-address: the same
 DRAGONS EQU 12                                  ; not-address: the dragon's sprites, the first; the flea's four lie over them
 FLEAS   EQU 4                                   ; not-address: the flea's sprites
 ENTRY   EQU 1 + 3 * DRAGONS                     ; not-address: bytes of a picture's sprite list
@@ -33,7 +33,7 @@ D_LEFT  EQU 0x23                                ; not-address: R register delta
 D_RIGHT EQU 0x23                                ; not-address: R register delta
 D_UP    EQU 0x75                                ; not-address: R register delta
 D_DOWN  EQU 0x18                                ; not-address: R register delta
-D_ROOM  EQU 0x6F                                ; not-address: R register delta
+D_ROOM  EQU 0x70                                ; not-address: R register delta
 D_CLS   EQU 0x70                                ; not-address: R register delta
 
 ; =============================== entries, in the alt ROM image ===============================
@@ -77,9 +77,7 @@ t_dorig: ld hl,0x5AA0                           ; not-address: the first instruc
 t_room: ENTER
         call h_room
         LEAVE
-        ld d,0
-        ld e,0
-        jp SITE_LOCAL_ROOM_GO
+        jp SITE_LOCAL_ROOM_GO                   ; the draw itself, unpatched: its row loop jumps into its first instructions
 t_cls:  ENTER
         call h_cls
         LEAVE
