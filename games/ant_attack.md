@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe; the game's own engine, R kept as patch.preserve-r says, pace repaid in the copier)
 
 ## Next session
-Stage: B2 (bulk, standing answers): pace debt repaid by the game's copier, R kept, sprites off at BASIC returns; 2026-12-27 fixed figure colours, 4-neighbour outline, paint data. Inputs: ant_attack.z80 (md5 051e5104), ant_attack.rzx (md5 f7b4e383, 46487 frames, whole recording censused at A1). Start with: B3 (the owner's look owed).
+Stage: B2 passed, beta 1.0. Next: a test on a board. 
 
 - Controls: the game's own keys, read from the code (no person confirmed them): C and V act on the figure (0x8063), SYMBOL SHIFT and M turn (0x807B), S D F G throw a grenade (0x8D0E), 0 P ENTER SPACE choose one of 4 views (0x8400), 1 gives up (0x8009); no Kempston port read was found.
 - Joystick: none: the game reads more keys of its own than a joystick has (turns, throws, views) and no joystick port; a `keys:` mapping waits for a test on a real Next.
@@ -128,3 +128,4 @@ moving figures yes (likely: pixel memory redrawn through 83% of frames). GATE: O
 - 2026-12-27 B2 (brought forward to current main): figure colours fixed (black, white details, white outline), no screen cells read, outline up/down/left/right only, a palette and outline byte a kind for paint files.
 - 2026-12-28 pace and speck repair: the copy's work cut (pattern cache, shorter clip scan, hiding only slots shown); outline trimmed to visible pixels (the look's frame 1632 speck was outline bits of figures wholly behind walls, 35 of them in 6000 recording frames).
 - 2026-12-27 looks, sprite build 03359f9af544d1361b15956605643f7b: JNext beside the plain build (keys b at frame 550, space at 900): the black boy with his white outline stands clear of the dotted wall where the original's black figure merges into it; a throwaway paint file changed body, inside and outline colours. OverSpec: plays.
+- 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
