@@ -112,7 +112,7 @@ Next: whole recording, pre-check, counted check. Inputs: inside_outing.z80, one 
 - Not understood: none. Not reached: the shortcut CAPS SHIFT and SPACE with (0x67FB) set (0xAA78 RST 0, a test switch no code sets in play).
 - Biggest risk: the hook's time in boxes with many figures and much furniture.
 - Design check list: none: the figures are taken from the object arrays and the order the painter is called in, not from a list read by one place.
-- Look moment 1: hall: hero in the doorway, white, solid, cut by its frame as before; phone, candle, vase yellow.
+- Look moment 1: hall: hero in the doorway, white, solid, cut by its frame; phone, vase yellow.
 - Look moment 2: the same: no hole, no square.
 - Look moment 3: the same: digits, energy as before.
 - Look moment 4: the same: nothing left.
