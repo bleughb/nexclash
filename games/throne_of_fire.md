@@ -78,6 +78,7 @@ Moving figures: yes (two room views in the upper half, each with the player and 
   from each, passes at 0x9862 with the two persons' records equal throughout (79-99 passes): 1.014, 1.000, 0.996, 1.000 to
   1.002; before the repayment 0.975, 0.969, 0.984, 0.982. A new game draws its second view's room from R, so two builds from
   the start are not the same play.
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Checked (2026-12-29)
 - Replay windows 0-4800, 7000-7600, 11000-11600, 15300-17081: at every hook the original and the build from the same state;
