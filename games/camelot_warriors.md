@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: sprites over the game's own dots; the paint and the collision read share a copy of the cells)
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: camelot_warriors.z80, camelot_warriors.rzx (45,421 frames).
+Stage: B2 passed, beta 1.0. Next: a test on a board. Knight, frog, creatures and set pieces as solid sprites.
 
 ## Snapshot and start (0b)
 48K, PC 0x0039 (ROM IM 1 handler), IM 1, DI, SP 0xEB98; border black. Plain-.nex boot: simulated boot OK with the start-up tail at 0x5CBD (the game
@@ -112,3 +112,4 @@ The whole recording (45,421 frames): every pass of the patched places compared d
 - 2026-12-29 design and independent check (six repairs named).
 - 2026-12-29 engine built: all six repairs, checker and planted faults, emulator looks.
 - 2026-12-29 speed: copy of the cells read narrowed to the rectangle; paint, collision read and draw copy at 28 MHz; dragon without outline.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
