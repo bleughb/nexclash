@@ -76,7 +76,7 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Registers: at every return every register, R and IFF included, is compared with the original's (hooklib.CMP_R). One exception, the big drawers 0xBB4F and 0xBD6C: A and the flags but carry. After the call at 0xCD4B/0xCD51, A is overwritten by 0xCCFE LD A,(IX+0) or 0xCD70 XOR A (after the last object the routine returns to 0x9361's caller and 0xDD4F LD A,($5F51) is the first use), the flags by 0xCD6A BIT 5 and carry by 0xCD7B ADD IX,DE; after 0x954A by 0x9556 LD A,(IX+0) and 0x9559 CP 6; after 0x95A4 by 0x95A7 LD A,$FE and 0x95AB BIT 0,A, which keeps carry (it is compared).
 - R: each way out sets R from its value at the hook's start (card patch.preserve-r, asm/lib/hlib_r.asm). The big drawers' count goes by way, column and the drawn colour bytes (0 empty, 4 with a paper, 7 without), from a table measured on the original at build time; the street turtle's is fixed; the others add the difference of the patched place. The big drawers are patched at 0xBB57 and 0xBD74, behind their early returns, which run as the original's. Interrupts are off throughout (the verifier fails a hook step with them on).
 - Kept over a drawing: IX and IY as the original leaves them; the object loop (from 0xCCFE) walks its table with IX over the calls of the drawers.
-- Pace in the emulator (speed test, headless JNext, the same keys): 0.997, worst third 0.997, both builds showing the same play.
+- Pace in the emulator (speed test, headless JNext, the same keys): 0.995, worst third 0.996, both builds showing the same play.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## results
