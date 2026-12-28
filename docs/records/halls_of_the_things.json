@@ -166,13 +166,7 @@
   },
   "date": "2026-12-28",
   "accepted": "halls_of_the_things",
-  "via": "registered",
-  "visible_colour": {
-   "method": "figure cells at every 64th frame: dots of the figure on the ULA screen of the build, the original beside it",
-   "checked": 714497,
-   "figure": 0,
-   "original": 714497
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "1c176b11aa5474ade7baeec787bb2dea",
