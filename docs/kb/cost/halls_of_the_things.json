@@ -1,0 +1,41 @@
+{
+ "game": "halls_of_the_things",
+ "stages": [],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "divergence: divergence"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: `LD HL,N` at N touches no memory"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: the evidence says `LD HL,N ` at N, the snapshot holds `LD H"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "`- See-through effect:` line needed in the Patch plan"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "bulk mode: the Patch plan needs `- Design asks"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "not on branch add-GAME"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own bytes lines"
+  }
+ ]
+}

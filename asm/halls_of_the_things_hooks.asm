@@ -323,3 +323,4 @@ setup_end:
 
         SAVEBIN "halls_code.bin",CODE_ORG,code_end-CODE_ORG
         SAVEBIN "halls_setup.bin",SETUP_ORG,setup_end-SETUP_ORG
+        SAVEBIN "halls_area.bin",CODE_ORG,FREE + 128 - CODE_ORG ; the whole work area at scratch.area: the divergence check watches it

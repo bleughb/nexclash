@@ -51,6 +51,12 @@
    "kind": "value",
    "value": "0x8F40",
    "note": "the screen address of each row (24 words); live data, nothing compared"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0xEE00",
+   "note": "the build's work memory 0xEE00-0xF77F (hooks, tables, the cells' sprite map, the free list): zeros at the start, never written by the game in the recording"
   }
  ]
 }

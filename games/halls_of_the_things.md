@@ -61,9 +61,6 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 - New feature: Figures are solid, with an outline, over the walls
 - R: the game reads R for its random numbers; every path of the hooks leaves R as the original does (98 fetches a plot, 99 in the white mode; 1 for a clear's LD HL).
 - ROM: the game reads 48K ROM bytes: 0x7326 (CP (IY+0), a coin flip the maze building takes by carry; 104 addresses 0x0906-0x3AFF in the recording), 0x8289 (0x001A), 0x82F7/0x82F9 and 0x8432/0x8434 (0x0100-0x0102). The Next's own ROM3 differs in 5,131 bytes of 0x0906-0x3AFF and at 0x001A, so both builds carry Sinclair's whole ROM as alt ROM; the only bytes of their own (register block, kept tail) stand at 0x3C80-0x3CEF, above every address read. Proof owed: the rom_paths line of the whole verify.
-- Build's own bytes: 0xEFF1-0xEFF1: written by 0xEE00-0xEFF0; read by 0xEE00-0xEFF0: the hook's own variable (the code it draws) behind its code, in memory the game never writes
-- Build's own bytes: 0xF000-0xF2FF: written by 0xEE00-0xEFF0; read by 0xEE00-0xEFF0: the map of the cells' sprite numbers, in memory the game never writes
-- Build's own bytes: 0xF700-0xF77F: written by 0xEE00-0xEFF0; read by 0xEE00-0xEFF0: the list of the free sprites, in memory the game never writes
 - Look moment 1: player at the left wall, head and both legs as the original; walls, doors, ladders the same.
 - Look moment 2: the original is half through drawing him (legs only), the build shows him whole at the same place.
 - Look moment 3: as moment 1, the same.
