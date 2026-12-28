@@ -6,7 +6,7 @@
 Prints the text, then per capture: where the first picture byte came, and every T of two frames against the model once
 the two are laid over each other. How far they had to be moved is what the text's T value gives (14336 / 14360 = the model).
 FLOATB5 / 6: how long the ULA made an access wait, by the T it started at, against the published pattern (6,5,4,3,2,1,0,0 T in each 8
-of the picture's 128 T a line). NexClash's model has the first wait 1 T before the first picture byte: is that so here too?
+of the picture's 128 T a line). A KS3 (core 3.03.03) has the first wait 3 T before the first picture byte, and so has the Next's model (floatbus.NEXT_WAITS).
 """
 import collections
 import os
@@ -101,7 +101,7 @@ def waits(b, top, model, seen=None):
         return [(i, t, w, e) for i, t, cy, slow, w in rows for e in (expected(t, cy, first, model) if slow else 0,) if e != w]
     best = min(range(top - 12, top + 13), key=lambda f: len(off(f)))
     bad = off(best)
-    s = 'waits: %d accesses read, %d unclear; best fit: the first wait at T %d, %+d from the first picture byte (the model: -1); %d differ' % (
+    s = 'waits: %d accesses read, %d unclear; best fit: the first wait at T %d, %+d from the first picture byte (a KS3: -3); %d differ' % (
         len(rows), len(odd), best, best - top, len(bad))
     for i, (name, *_) in enumerate(KINDS):
         mine, wrong = [r for r in rows if r[0] == i], [x for x in bad if x[0] == i]

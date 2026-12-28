@@ -392,7 +392,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     counts, hooks = collections.Counter(), {}
     nr = st['nr'] if st is not None else {}
     mmu = st['mmu'] if st is not None else None
-    late = floatbus.FIRST['Next'] - floatbus.FIRST['48K'] if st is not None else 0     # the waits move with the bus (floatbus.py)
+    late = floatbus.NEXT_WAITS - 14335 if st is not None else 0     # sk.contended_simulator's first wait is the 48K's, at 14335
     ula = sim if hasattr(sim, 'waits') else None                   # sk.contended_simulator: the ULA's waits go on the clock
     if ula is not None:
         ula.mmu = mmu

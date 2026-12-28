@@ -82,9 +82,11 @@ So CSpect ends a game's wait by chance and is no evidence for one.
 
 Version 2 adds the ULA's waits (FLOATB5 / 6.BIN, 48K / 128K): a memory access, port access or code in contended memory is placed at each T
 round the picture's first line and last two; the bus read straight after tells how long it waited. ` W` on the screen = measured,
-` NO LOCK` = not. The question: where do the waits start against the bus? floatbus.py and pacerun.py have the first wait 1 T before the
-first picture byte. OverSpec: 3 T before it, 1,010 of 1,012 accesses read, all as the published pattern; JNext 1.3.0: 3 T too, up to
-112 not read. Waiting banks: 5 in 48K timing, 1, 5 and 7 of 0, 1, 4, 5, 7 in 128K (both). Board: version 2 not run yet.
+` NO LOCK` = not. **KS3, core 3.03.03, 50 Hz, 2026-12-28:** the waits are the published pattern (6,5,4,3,2,1,0,0 T in each 8 of 128 T a
+line) at all 1,010 of 1,012 accesses read, in both timings, but the first is at 14336 T (128K 14362), 3 T before the first picture byte;
+floatbus.NEXT_WAITS and pacerun.py have it so. Waiting banks: 5 in 48K timing, 1, 5 and 7 of 0, 1, 4, 5, 7 in 128K; none with NextReg 8
+bit 6 set. OverSpec: the same, all 1 T later. JNext 1.3.0: 3 T before the byte too, up to 112 accesses not read. The original
+machines' model has the first wait 1 T before the first byte, as the published emulator it is from; not measured here.
 
 ## z80ntest - every Z80N instruction against nexclash/z80n.py
 
