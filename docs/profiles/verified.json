@@ -2130,11 +2130,11 @@
    "game": "Bruce Lee",
    "doc": "bruce_lee.md",
    "nex": {
-    "plain": "7906d5691b504f78c040a28ef6690437",
-    "sprites": "1b9e3d4474d480877908817e651cc006",
-    "enhanced": "45d870293a6c0b3fb4feb682c27242de",
-    "loading": "a1fedc58046f2e6c2bbf405e75ae7528",
-    "enhanced_loading": "d3fcb6b84ac571b605e770a9a5418567"
+    "plain": "715b739b8199369469d8f0bdac8a05b8",
+    "sprites": "8bcef8198b19547299c8ae648a60743f",
+    "enhanced": "f83e6139b4038145d29641969b8291d1",
+    "loading": "5812dc78a1969e22fcfec4df5677a719",
+    "enhanced_loading": "7021ee1d27bb1c39a7dc815cca5a1cb0"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2152,11 +2152,11 @@
      ],
      "proof": "differential",
      "nex": {
-      "plain": "7906d5691b504f78c040a28ef6690437",
-      "sprites": "1b9e3d4474d480877908817e651cc006",
-      "enhanced": "45d870293a6c0b3fb4feb682c27242de",
-      "loading": "a1fedc58046f2e6c2bbf405e75ae7528",
-      "enhanced_loading": "d3fcb6b84ac571b605e770a9a5418567"
+      "plain": "715b739b8199369469d8f0bdac8a05b8",
+      "sprites": "8bcef8198b19547299c8ae648a60743f",
+      "enhanced": "f83e6139b4038145d29641969b8291d1",
+      "loading": "5812dc78a1969e22fcfec4df5677a719",
+      "enhanced_loading": "7021ee1d27bb1c39a7dc815cca5a1cb0"
      },
      "grade": "human-played",
      "mark": "bronze",
@@ -10386,6 +10386,42 @@
      "mark": "beta",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "6008d76f92a0b16d682ad1076fdf8050": {
+   "game": "Saboteur! (48K)",
+   "doc": "saboteur.md",
+   "nex": {
+    "plain": "be0b62dda550078acc2964c89dc4838f",
+    "sprites": "046408a85fab6fee416ac3954009067a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0129,
+    "date": "2026-12-28"
+   },
+   "variants": [
+    {
+     "record": "saboteur",
+     "game": "Saboteur! (48K)",
+     "doc": "saboteur.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "be0b62dda550078acc2964c89dc4838f",
+      "sprites": "046408a85fab6fee416ac3954009067a"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0129,
+      "date": "2026-12-28"
      }
     }
    ]
