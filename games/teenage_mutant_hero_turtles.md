@@ -57,6 +57,10 @@ Moving figures: yes. Each pass builds the view in a buffer (0xF000 pixels, 0xEE0
 - Player figure: frame 1501, 136,72-159,103: picture 5 at column 14, line 72, as the drawer 0xBB4F/0xBD6C is called
 - List emptied at 0x9769 (the level opening copies twice); the list goes on show at 0xE16B
 - Hide: 0xDC4E, 0xCEEA, 0xCF10, and a figure not drawn in a pass
+- Look moment 1: street from above: the red and green van stands solid with a black edge, street tiles and bush keep their colours.
+- Look moment 2: the street without figures: scenery, panel and energy bar as the original's.
+- Look moment 3: the van drives the other way, the turtle comes in blue at the window's top edge, cut there as in the original.
+- Look moment 4: the turtle walks on the tiles, blue with a black edge, no colour square under it, nothing left of the van.
 - Hidden records: none: no figure is hidden by a colour byte; the hurt flicker is a pass without the draw call
 - Sprites: at most 84 at once (14 figures); at most 73 in the unit cases; 128 patterns
 - Effects: none beyond the figures above.
