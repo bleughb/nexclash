@@ -23,7 +23,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - observed: 0xBEDF and 0xBEF0 block copy the room strips to the screen (1655 calls, 1344 bytes a call); 0x932A fills the lower strip; 0x9435 prints text (small buffer 0x9300-0x937F); attribute writers 0x7F3A and 0x92D4.
 - observed: IM 1, 10805 interrupts accepted in 15001 frames, up to 26 bytes below the interrupted SP, frame wait; SP used as a data pointer (lowest 0x4024); 48 operand bytes of running code rewritten (0x83B2 onwards).
 - observed: bank 5 on show throughout; no 7FFD write paged a bank at 0xC000 in these frames.
-- observed: 3 bytes of the printer buffer are read before written (first 0x5B66): a build needs keep_printer_buffer and another tail; hook page slot not free (survey predicate false).
+- observed: 3 bytes of the printer buffer are read before written (first 0x5B66): keep_printer_buffer, another tail; hook page slot not free (survey).
 - observed: start menu 1 keyboard, 2 Kempston, 3 Sinclair, 4 cursor, 6 start game; 6 starts play (tested in the toolkit's model from the recording's start state).
 - observed: every person is black like the furniture, on one paper a room (cyan, white, green, yellow; green and red with the 3D specks on), and the 16 guests share two bodies and eight heads, so each head belongs to two people.
 - observed: the whole recording (48,438 frames) read at A1: 7,054 passes, one every 3 to 5 frames, 13 of the 14 rooms, all 16 guests, at most 5 guests and the player in a room, each shown twice (the lower half is the room seen from the other side).
@@ -43,6 +43,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 - Routine 0xB26E: attribute writer. Evidence: 0xB279 LD (DE),A
 - Routine 0xBB93: attribute writer. Evidence: 0xBB96 LD (HL),A
 - Routine 0x9435: character printer. Evidence: 0x9497 LD (HL),A
+- Figure plotters: none: drawn into the buffers 0xC350 and 0xC900, which 0xBEDF copies to the screen
 - Chosen: patch.restore-speed (hooks run at 28 MHz and give the caller's speed back); patch.display-atomic-switch (the figure picture is made on a hidden page and shown after the copy: 0xBED1 CALL 0xBEDF). Rejected: patch.preserve-r (LD A,R only at 0x7D00 and 0x7D05, start-up code before the snapshot); optimise.pattern-cache, patch.figure-glide (no sprites); patch.xor-overlay-keep-ula (no XOR); patch.scratch-redirect (the buffer keeps its place).
 - Decision Layer 2, not sprites: things and the near doorway stand in front of figures and figures in front of each other in most passes, up to 12 figures at once; sprites would need newly cut patterns nearly every pass, a picture made in the game's order needs none. Two Layer 2 pages (256 x 192, 8 bits), clear but for the figures, over the ULA.
 - Design, a pass: at 0xBF6A and 0xBFCC the type in 0xC1A8 decides. Type 0-16: the person's ready coloured picture (34 rows x 26 dots, line round him in it) goes on the hidden page at the same place, the buffer gets nothing. Type 17 up: the game's own plotter runs at 28 MHz, and where people of this picture lie under it the solid dots of the thing are cleared from the hidden page. Same for the near doorway (0x85D8). After the copy (0xBED1) the pages change places, and the page now hidden is cleared where its people stood.
@@ -145,7 +146,7 @@ Stage: B1 (built, uncounted checks). Inputs: complete_bastard.z80 (the recording
 
 ## Engine (as built)
 - Pictures: 136, each 26 x 34 dots with room for the line; body, light dots and line are entries of their own for each person, so options and a paint file's "figures" change the palette only.
-- A guest's head: his pose alone tells which of his four heads the game takes (all 8 pairs seen, no other); an unknown pair would be drawn by the game's own plotter.
+- A guest's head: his pose alone tells which of his four heads the game takes (all 8 pairs seen); an unknown pair: the game's own plotter.
 - Things: the game's plotter at 28 MHz draws them, then the mask and ink bytes are read again and their solid dots come off the hidden picture, only when somebody drawn before stands near.
 - Time: booked in rounds of 26 T; constants measured in the simulator, for memory that waits at 28 MHz; the start-up measures the board (290,000 T against the picture lines) and counts 0.8 of it where memory does not wait.
 - R is not kept: read at 0x7D00 and 0x7D05 only, before the start state.
