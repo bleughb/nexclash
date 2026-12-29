@@ -30,8 +30,8 @@ GAME48 = {0x4000: 5, 0x8000: 2, 0xC000: 0}      # not-address: the banks a 48K g
 PRINTER = (5, 0x1B00, 0x1C00)                   # not-address: NEXLOAD writes here; the stub puts it back only after the pictures
 SPEED = 23.6e6                                  # T a second at 28 MHz with the memory's waits, the slower core's
 AIM, MOST = 1.0, 3.0                            # seconds; a key pressed and let go meanwhile is lost: as short as can be
-END, SIZE, READ, MAP, NEAR, FLOOD, PLACES, LIMIT, CELLS, DEST, CUT, COPY, PUT, CALL, PACK, KEEP, FILL = range(17)
-FIXED = (0, 2, 21, 3, 3, 3, 7, 4, 12, 3, 2, 11, 2, 2, 13, 5, 4)       # bytes behind an op
+END, SIZE, READ, MAP, NEAR, FLOOD, PLACES, LIMIT, CELLS, DEST, CUT, COPY, PUT, CALL, PACK, KEEP, FILL, TURN = range(18)
+FIXED = (0, 2, 21, 3, 3, 3, 7, 4, 12, 3, 2, 11, 2, 2, 13, 5, 4, 1)       # bytes behind an op
 
 
 def _np():
@@ -65,7 +65,7 @@ class Recipe:
         stub puts the game's bytes back there before the maker runs, too (the build needs keep_printer_buffer)"""
         self.view, self.bank, self.printer = dict(view or GAME48), bank, printer
         self.out, self.pieces, self.calls, self.lines, self.w, self.h = bytearray(), {}, [], 0, 0, 0
-        self.target = None
+        self.target, self.sizes = None, []
 
     # ---- places
     def place(self, a):
@@ -100,6 +100,7 @@ class Recipe:
             raise ValueError('startpics: a canvas of %d x %d dots' % (w, h))
         self.w, self.h = w, h
         self.lines = max(self.lines, h + 2)
+        self.sizes.append(len(self.out))
         self._op(SIZE, bytes([w, h]))
 
     def read(self, bits, a, wide, lines, byte=1, line=None, x=0, y=0, turn='', flip=False, invert=False):
@@ -252,13 +253,30 @@ class Recipe:
 
     def bytes_at(self, origin):
         """The finished recipe, for a place in slot 0"""
-        out, at = bytearray(self.out) + bytes([END]), {}
+        return self._part(origin, 0, len(self.out), bytes([END]))
+
+    def _part(self, origin, lo, hi, last):
+        out, at = bytearray(self.out[lo:hi]) + last, {}
         for name, data in self.pieces.items():
             at[name] = origin + len(out)
             out += data
         for where, name in self.calls:
-            out[where:where + 2] = w16(at[name])
+            if lo <= where < hi:
+                out[where - lo:where - lo + 2] = w16(at[name])
         return bytes(out)
+
+    def parts(self, page):
+        """A recipe longer than a page, cut before a size(): [bytes of a page], the first at `page`, the others from page + 3 on. A page's
+        last byte names the page behind it (0: none)"""
+        room, out, lo = PAGE - 3 - sum(len(d) for d in self.pieces.values()), [], 0          # not-address: the TURN and that byte
+        while len(self.out) - lo > room:
+            cut = max((x for x in self.sizes if lo < x <= lo + room), default=None)
+            if cut is None:
+                raise ValueError('startpics: one picture takes more than a page')
+            behind = page + 3 + len(out)
+            out.append(self._part(0, lo, cut, bytes([TURN, behind])).ljust(PAGE - 1, b'\0') + bytes([behind]))
+            lo = cut
+        return out + [self._part(0, lo, len(self.out), bytes([END])).ljust(PAGE, b'\0')]
 
 
 # ---- the twin: the same bytes read by Python ----------------------------------------------------------------------------------
@@ -291,6 +309,8 @@ def run(recipe, origin, pages, wrote=None):
             if not back:
                 return pages
             rp, back = back, 0
+        elif op == TURN:
+            recipe, rp = bytes(pages[p[0]]), 0
         elif op == CALL:
             rp, back = word(0), rp
         elif op == SIZE:
@@ -412,8 +432,8 @@ def layout(recipe, bank):
     canvas = (page + 2, page + 3) if tall or long else (page + 1, page + 1)
     if long:
         data = recipe.bytes_at(0)
-        if len(data) > PAGE:
-            raise ValueError('startpics: the recipe takes %d bytes, a page holds %d' % (len(data), PAGE))
+        more = recipe.parts(page + 1) if len(data) >= PAGE else [data]
+        data = more.pop(0)
     head = bytearray(code)
     for name, value in (('v_recipe', w16(0 if long else len(code))), ('v_rpage', bytes([page + bool(long)])), ('v_canvas', bytes(canvas))):
         head[syms[name] - CODE:syms[name] - CODE + len(value)] = value
@@ -421,6 +441,10 @@ def layout(recipe, bank):
     out = {bank: first}
     if tall or long:
         out[bank + 1] = bytes(BANK)
+    if long and more:                           # page + 1 is followed by the canvas's two
+        rest = b''.join(more)
+        for i in range(0, len(rest), BANK):
+            out[bank + 2 + i // BANK] = rest[i:i + BANK].ljust(BANK, b'\0')
     return out, page
 
 
@@ -536,7 +560,12 @@ def maker_banks(banks):
     if n is None:
         return ()
     at = MAGIC_AT + len(MAGIC)
-    return tuple(sorted({n // 2} | {c // 2 for c in banks[n // 2][PAGE * (n & 1) + at + 2:PAGE * (n & 1) + at + 5]}))
+    own = {n // 2} | {c // 2 for c in banks[n // 2][PAGE * (n & 1) + at + 2:PAGE * (n & 1) + at + 5]}
+    q = banks[n // 2][PAGE * (n & 1) + at + 2]
+    while q != n:                               # a recipe of several pages: each names the next
+        q = banks[q // 2][PAGE * (q & 1) + PAGE - 1] or n
+        own.add(q // 2)
+    return tuple(sorted(own))
 
 
 def respell(nex, recipe):
@@ -676,6 +705,14 @@ def _sample():
     r.cut([(0, 0)], bits=8)
     r.copy(0xBF80, 0x100, 14, 0x3000)
     r.copy(0xC000, 0x40, 14, 0x3200, mirror=True)
+    r.dest(14, 0x2000)                                          # a recipe over two pages: steps enough, the last pictures from the second
+    for i in range(44):
+        r.size(20, 20)
+        r.read(1, 0x9000 + i, 2, 16)
+        r.paint([(8, y % 12, (1 + y % 15,) * 8) for y in range(24)])
+        if i % 6 == 5:
+            r.piece('colours', None)
+            r.cut([(0, 0)])
     return ram, r
 
 

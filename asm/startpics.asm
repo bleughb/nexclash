@@ -98,6 +98,7 @@ op_table:
         db 4 : dw o_fill                        ; 16 and, equal, set, count; list
 op_table_end:
         ASSERT op_table_end - op_table == 3 * (OPS + 1)
+        db 1 : dw o_turn                        ; 17 the page the recipe goes on in, from its start
 
 ; ---- 0: the end, or the end of a shared piece
 o_end:  ld hl,(back)
@@ -129,6 +130,13 @@ o_end:  ld hl,(back)
         nextreg 0x07,a
         ld sp,(oldsp)
         ret
+
+; ---- 17: a recipe longer than a page: the next one at slot 0
+o_turn: ld a,(par)
+        nextreg 0x50,a
+        ld hl,0
+        ld (rp),hl
+        NEXTOP
 
 ; ---- 13: a shared piece of the recipe, one level deep
 o_call: ld hl,(rp)
