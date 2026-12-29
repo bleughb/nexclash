@@ -185,8 +185,8 @@
   "deps": {
    "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/roller_coaster_hooks.asm": "fa10980f6113f394",
-   "docs/profiles/roller_coaster.json": "181319ead5c9896a",
+   "asm/roller_coaster_hooks.asm": "b59f1fad08c7c3a4",
+   "docs/profiles/roller_coaster.json": "d25ea14f134393c1",
    "docs/sites/roller_coaster.json": "5132193d6cf2cf8e",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -243,8 +243,7 @@
    "nexclash/z80tonex.py": "4437ede9097803da",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "f7a0deca08f510ca",
-   "proof": "4542ac79d731431b",
+   "recipe": "8675049f0f6d8b1d",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "40d50e8140ea85ba"
   },
