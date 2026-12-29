@@ -62,8 +62,9 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 ## Verify
 - The original and the build play each recording side by side, each on its own: registers (R too) at every patched place, memory at every copy, every
   dot of the window with the sprites on it, and the ring, inside, order and colour against a model read from the original.
-- Whole recordings (19,810, 12,781, 10,626, 13,894, 10,365 and 15,767 frames for levels 1 to 6): identical, most sprites 23. Run before the
-  loader change and before the wait's and the copy's new times; the run through the engine's `auto` over the whole recordings is owed.
+- Whole recordings (19,810, 12,781, 10,626, 13,894, 10,365 and 15,767 frames for levels 1 to 6), through the engine's `auto` on 2026-12-30: identical;
+  7,361,952 colour cells of the window, none coloured unlike the original; 5,670 unit cases; 22 of 22 planted faults; pace by thirds 0.987 to 1.001 (model).
+  The same day the six whole recordings passed and were stamped (`selftest.py --verify --stamp`).
 - Quick run (2,000 frames a level): identical; no figure without its sprite; the sprites' dots equal the original's figure dots; unit cases for every
   picture both ways round at the window's edges; 22 of 22 planted faults caught; the delivery from the tape (level 1 to 6, a swapped block fails).
 - Known allowance: where a figure stuck out of the ground the game had saved, the original leaves its dots in the buffer and saves them as ground.

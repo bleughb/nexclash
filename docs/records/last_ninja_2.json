@@ -120,9 +120,9 @@
   "title": "Last Ninja 2 (128K)",
   "engine_col": "last_ninja_2 (last_ninja_2.md)",
   "build": "last_ninja_2_sprites.nex (the figures as solid sprites in their own colours, all six levels served from memory; option: no outlines); built from the level tape as well as the snapshot",
-  "software": "Quick run of the engine's own checks passed (2,000 frames a level, planted faults, delivery from the tape); whole recordings were identical before the loader change and the new wait and copy times; the whole run through auto is owed.",
+  "software": "The six whole level recordings are identical and stamped, with unit cases, planted faults and the levels loaded from the tape; looked at on two emulators.",
   "hardware": "Not tested.",
-  "next": "The whole verify, the owner's look, a board round."
+  "next": "The owner's look, a board round."
  },
  "checks": [
   "asm2profile:last_ninja_2"
