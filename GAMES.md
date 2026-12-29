@@ -53,6 +53,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Cauldron (1985)(Palace) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cauldron%20%281985%29%28Palace%29/Cauldron%20%281985%29%28Palace%29.nxc) | Silver | Oct 2026 |
 | Cauldron II - The Pumpkin Strikes Back (1986)(Palace Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cauldron%20II%20-%20The%20Pumpkin%20Strikes%20Back%20%281986%29%28Palace%20Software%29/Cauldron%20II%20-%20The%20Pumpkin%20Strikes%20Back%20%281986%29%28Palace%20Software%29.nxc) | Bronze | Nov 2026 |
 | Chase H.Q. (1989)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Chase%20H.Q.%20%281989%29%28Ocean%29%28128K%29/Chase%20H.Q.%20%281989%29%28Ocean%29%28128K%29.nxc) | Bronze | Nov 2026 |
+| Chronos (48K) | not yet | Beta | Dec 2026 |
 | Chuckie Egg (1983)(A'n'F) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Chuckie%20Egg%20%281983%29%28A%27n%27F%29/Chuckie%20Egg%20%281983%29%28A%27n%27F%29%5Ba3%5D%5Ba3%5D.nxc) | Bronze | Oct 2026 |
 | Chuckie Egg 2 (48K) | not yet | Beta | Dec 2026 |
 | Cisco Heat (1991)(Image Works)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cisco%20Heat%20%281991%29%28Image%20Works%29%28128K%29/Cisco%20Heat%20%281991%29%28Image%20Works%29%28128K%29.nxc) | Bronze | Nov 2026 |

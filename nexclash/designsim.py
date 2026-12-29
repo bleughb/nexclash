@@ -378,6 +378,7 @@ class Cov:
         self.rom_reads, self.rom_entries, self.rom_writes = {}, {}, {}      # {address of the instruction: {place in the ROM, for writes CPU address}}
         self.watch, self.passed, self.waits, self.after, self.woke = frozenset(), set(), {}, {}, (None, 0)       # woken()
         self.cache, self.code, self.pend, self.outside = {}, bytearray(SIZE), [], None
+        self.hot, self.readers, self.wrote_off = None, set(), set()        # hot: a mark for each byte that can hold figure dots (step readers)
 
     def settle(self, block):
         """The bytes the last instruction wrote: did their value change?"""
@@ -436,6 +437,7 @@ class Cov:
         R, block, cache, pend, code = m.R, m.block, self.cache, self.pend, self.code
         ex, rd, wr, wpc, rpc, settle = self._ex, self._rd, self._wr, self.wpc, self.rpc, self.settle
         watch, passed = self.watch, self.passed
+        hot, readers, wrote_off = self.hot, self.readers, self.wrote_off
         banks = {int(a): a.bank * 0x4000 for a in watch if hasattr(a, 'bank')}
 
         def f(pc):
@@ -469,6 +471,8 @@ class Cov:
                         for _ in range(v[1]):
                             k = slots[a >> 14] + (a & 0x3FFF)
                             rd[k], rpc[k] = 1, pc
+                            if hot is not None and hot[k]:
+                                readers.add(p)
                             if a < 0x4000 and pc >= 0x4000:
                                 self.rom_reads.setdefault(pc, set()).add(k - 0x20000)
                             a = a + 1 & 0xFFFF
@@ -480,6 +484,8 @@ class Cov:
                             if a >= 0x4000:
                                 k = slots[a >> 14] + (a & 0x3FFF)
                                 wr[k], wpc[k] = 1, pc
+                                if hot is not None and not hot[k]:
+                                    wrote_off.add(p)
                                 pend.append((k, block[k]))
                             elif pc >= 0x4000:
                                 self.rom_writes.setdefault(pc, set()).add(a)
