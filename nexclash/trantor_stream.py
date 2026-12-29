@@ -83,7 +83,8 @@ void tr_end(void) { fclose(inputs);fclose(irqs);fclose(rng);fclose(pixels); }
 
 
 def ending(sprites, recording, source, probes):
-    with tempfile.TemporaryDirectory(prefix='trantor_ending_') as work:
+    # (Windows cannot delete the compiled core while it is loaded: that is no failed check)
+    with tempfile.TemporaryDirectory(prefix='trantor_ending_', ignore_cleanup_errors=True) as work:
         folder = Path(work)
         state,ports,irqs,rng,pixels,frames = classic_trace(source,recording,folder)
         nx = (source/'nx.c').read_text()
