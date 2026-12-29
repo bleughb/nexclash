@@ -149,7 +149,12 @@ s_fig:  pop hl                  ; displaced: LD B,24 : POP HL
         ld b,24
         nextreg 0x50,PG_CODE
         jp h_fig
-s_rest: nextreg 0x50,PG_CODE
+s_rest: xor a                   ; displaced, up to the copy itself: a write to port 0x7FFD puts the ROM back in slots 0 and 1
+        ld (SITE_LOCAL_VIEW_CHANGED),a
+        ld de,SITE_LOCAL_BUFFER
+        ld hl,SITE_LOCAL_CLEAN_VIEW
+        call SITE_LOCAL_PAGE_VIEW
+        nextreg 0x50,PG_CODE
         jp h_rest
 s_wide: nextreg 0x50,PG_CODE
         jp h_wide
@@ -181,7 +186,7 @@ name:   nextreg 0x50,0xFF
         WAY_OUT x_wide,SITE_LOCAL_EXIT_COPY_WIDE
         WAY_OUT x_small,SITE_LOCAL_EXIT_COPY_SMALL
         WAY_OUT x_off,SITE_LOCAL_LAYER2_OFF + 3
-        WAY_OUT x_scan,SITE_LOCAL_SCAN_CELL
+        WAY_OUT x_scan,SITE_LOCAL_SCAN_START + 3
         WAY_OUT x_pause,SITE_LOCAL_PAGE_VIEW
         WAY_OUT x_leave,SITE_LOCAL_BOX_CLEAR
         WAY_OUT x_curs,SITE_LOCAL_CURSOR_DRAW + 3
@@ -710,11 +715,6 @@ remember:
 
 ; ---- the clean view comes back: a new pass begins ---------------------------------------------------------------------------
 h_rest: ENTER
-        xor a
-        ld (SITE_LOCAL_VIEW_CHANGED),a
-        ld de,SITE_LOCAL_BUFFER
-        ld hl,SITE_LOCAL_CLEAN_VIEW
-        call SITE_LOCAL_PAGE_VIEW
         ld bc,0x1000            ; not-address: bytes of the view
         ldir
         push af
@@ -772,8 +772,8 @@ h_rest: ENTER
         pop bc
         pop af
         LEAVE x_rest
-; the original's fetches from 0x8D8A to 0x8D9C: XOR, LD, LD, LD, CALL; 0x6920 LD LD LD AND OR JR, 0x691A LD, OUT 2, RET; LD, LDIR 2 x 4096
-R_REST  EQU 5 + 10 + 1 + 2 * 4096
+; the original's fetches from the copy on: LD BC, 4096 times LDIR
+R_REST  EQU 1 + 2 * 4096
 
 ; ---- the copies of the view: C character rows from HL to DE -----------------------------------------------------------------
 h_wide: ENTER
@@ -1377,27 +1377,19 @@ h_off:  ENTER
 h_pause: HIDE x_pause,1
 h_leave: HIDE x_leave,1
 
-; ---- a cell of the scan map, D = row, E = column: the figures' dots go ------------------------------------------------------
+; ---- the scan map is painted over the whole view, cell by cell: Layer 2 goes off before the first ----------------------------
 h_scan: ENTER
+        ld (SITE_LOCAL_SCAN_PLACE),hl       ; displaced
         push af
         push bc
-        push de
-        push hl
         ld a,(1 + RFIX) & 127
         call hlib_r_set
-        ld a,d
-        cp 24
-        jr nc,.no
-        call shown_cell
-        call wipe_cell
-.no:    call game_pages
-        ld de,(c_cell)
-        call credit
-        pop hl
-        pop de
+        xor a
+        call layer2
         pop bc
         pop af
         LEAVE x_scan
+
 ; D = row, E = column -> HL = that cell of the shown Layer 2 picture
 shown_cell:
         ld a,d
@@ -1539,20 +1531,17 @@ code_end:
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory
 SETUP_WINDOW EQU 0xA000         ; not-address: the MMU slot 5 window
 setup:  nextreg 0x07,3          ; speed: start-up
-        ld a,PG_L2
-        ld b,12                 ; not-address: pages of the two pictures
+        ld a,PG_L2              ; no stack while slot 5 is changed: the game's own may lie there
 .p:     nextreg 0x55,a
-        push af
-        push bc
         ld hl,SETUP_WINDOW
         ld de,SETUP_WINDOW + 1
         ld bc,0x1FFF
         ld (hl),CLEAR
         ldir
-        pop bc
-        pop af
         inc a
-        djnz .p
+        cp PG_L2 + 12           ; not-address: pages of the two pictures
+        jr nz,.p
+        nextreg 0x55,5          ; the game's own page
 ; how fast is memory at 28 MHz? 290,000 T from picture line 0 on: 160 lines, or 190 when it waits
         ld bc,HW_PORT_NEXT_REG_SELECT
 .sync:  ld a,0x1E

@@ -217,10 +217,10 @@
    "note": "the other screen is shown. Patched"
   },
   {
-   "name": "local.scan.paint",
-   "addr": "0xA4A6",
-   "bytes": "cd9062",
-   "note": "a cell of the scan map over the view. Patched"
+   "name": "local.scan.start",
+   "addr": "0xA47D",
+   "bytes": "22f86d",
+   "note": "the scan map begins: 28 x 16 cells over the whole view. Patched"
   },
   {
    "name": "local.box.pause",
@@ -343,10 +343,10 @@
    "note": "the same, at a change of the view's size"
   },
   {
-   "name": "local.scan.cell",
+   "name": "local.scan.place",
    "kind": "value",
-   "value": "0x6290",
-   "note": "prints one cell"
+   "value": "0x6DF8",
+   "note": "the map's first place"
   },
   {
    "name": "local.box.clear",
