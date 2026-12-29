@@ -4136,6 +4136,44 @@
     }
    ]
   },
+  "c74d0d965e71a90153bec32509d4da6c": {
+   "game": "Draconus (48K)",
+   "doc": "draconus.md",
+   "nex": {
+    "plain": "577854bec52bddcaeb543cca8e95e3ac",
+    "sprites": "ce1a51e402fb25c6f0572b2ba5e26dcb",
+    "nooutline": "8e66bb2b4bdf11401cea8c439a9f648e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9757 of the original's speed",
+    "pace": 0.9757,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "draconus",
+     "game": "Draconus (48K)",
+     "doc": "draconus.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "577854bec52bddcaeb543cca8e95e3ac",
+      "sprites": "ce1a51e402fb25c6f0572b2ba5e26dcb",
+      "nooutline": "8e66bb2b4bdf11401cea8c439a9f648e"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9757 of the original's speed",
+      "pace": 0.9757,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "f0f66518b12716265212f51a899ff8ba": {
    "game": "Dragontorc",
    "doc": "dragontorc.md",
