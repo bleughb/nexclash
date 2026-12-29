@@ -1499,8 +1499,8 @@
    "doc": "batty.md",
    "nex": {
     "plain": "5abc726e263fae780395ad975d796e98",
-    "sprites": "ff3b66ed118fdd12eb2f66e07e854cb2",
-    "nooutline": "00ed2b4b6e10837adbec4e9b409cc94b"
+    "sprites": "30dc88bf6072f9df76f1f90a13284894",
+    "nooutline": "657de2fc318ecd275564f5f0b19c8200"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1519,8 +1519,8 @@
      "proof": "differential",
      "nex": {
       "plain": "5abc726e263fae780395ad975d796e98",
-      "sprites": "ff3b66ed118fdd12eb2f66e07e854cb2",
-      "nooutline": "00ed2b4b6e10837adbec4e9b409cc94b"
+      "sprites": "30dc88bf6072f9df76f1f90a13284894",
+      "nooutline": "657de2fc318ecd275564f5f0b19c8200"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -2213,7 +2213,7 @@
    "doc": "bounty_bob_strikes_back.md",
    "nex": {
     "plain": "f09e49318044cd4f9ebf6297a4f32190",
-    "sprites": "988a88e30b123944140002fe639d5033"
+    "sprites": "7c374d4c110bf49cbe527a04b34f7ee5"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2232,7 +2232,7 @@
      "proof": "differential",
      "nex": {
       "plain": "f09e49318044cd4f9ebf6297a4f32190",
-      "sprites": "988a88e30b123944140002fe639d5033"
+      "sprites": "7c374d4c110bf49cbe527a04b34f7ee5"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -2477,8 +2477,8 @@
    "doc": "bugaboo_the_flea.md",
    "nex": {
     "plain": "7952881560899b4e4779fee564c95954",
-    "sprites": "88c519c6ebdedcdb171912a432dfdecf",
-    "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+    "sprites": "18b21f574de9f75f30943e67a9e038ad",
+    "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2497,8 +2497,8 @@
      "proof": "differential",
      "nex": {
       "plain": "7952881560899b4e4779fee564c95954",
-      "sprites": "88c519c6ebdedcdb171912a432dfdecf",
-      "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+      "sprites": "18b21f574de9f75f30943e67a9e038ad",
+      "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -6035,8 +6035,8 @@
    "doc": "halls_of_the_things.md",
    "nex": {
     "plain": "253b72a1e64aec86698c70c9066958c9",
-    "sprites": "1c176b11aa5474ade7baeec787bb2dea",
-    "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+    "sprites": "03c284f60edb8d338fdc8fdafa0cea7b",
+    "nooutline": "ff4d4aeeb07fdc036c8d0b3079e9038b"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6055,8 +6055,8 @@
      "proof": "differential",
      "nex": {
       "plain": "253b72a1e64aec86698c70c9066958c9",
-      "sprites": "1c176b11aa5474ade7baeec787bb2dea",
-      "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+      "sprites": "03c284f60edb8d338fdc8fdafa0cea7b",
+      "nooutline": "ff4d4aeeb07fdc036c8d0b3079e9038b"
      },
      "grade": "human-played",
      "mark": "beta",
