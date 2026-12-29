@@ -44,92 +44,97 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Figure outline: none: the original draws its own black lines round each figure on a light floor, so an added outline would only thicken them; where a white suit's edge has a gap nothing is invented. Option `Figure outlines` paints the ring in black.
 - Figure colours: by the table page that draws the fighter (the record drawn): white suit bright white, grey suit dark red, black suit dark blue; skin dark white and lines black as the original draws; balls and shield black.
 - Masks: fighters: the game's own mask (page 0x66), its rim kept as floor colour; faces, hands and bellies that lines and suit close in are solid.
-- Figure mask: suit frame all 0,10-13,50 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 0,11-13,46 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 0,27-11,50 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 0,27-28,41 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 1,2-37,22 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 1,18-10,30 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 1,18-14,49 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 1,30-4,39 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 1,32-6,50 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 2,3-53,30 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 2,15-12,23 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 2,17-34,46 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 2,23-17,47 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 2,25-21,51 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 2,56-9,66 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 3,0-50,13 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 3,1-44,21 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 3,4-28,26 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 3,13-44,48 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 3,15-5,23 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 3,16-7,20 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 3,30-9,37 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 4,9-35,48 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 4,30-32,46 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 4,31-24,48 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 4,37-13,49 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 5,10-52,36 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 5,12-38,36 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 5,33-21,48 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 5,37-24,48 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 6,36-29,47 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 7,29-23,47 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 7,34-11,40 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 8,7-14,17 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 9,21-48,50 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 9,30-18,48 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 10,5-28,12 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 11,25-31,46 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 12,13-24,23 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 12,16-30,30 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 12,19-25,28 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 12,19-42,50 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 12,28-21,42 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 13,1-41,26 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 13,17-31,37 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 13,17-35,29 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 13,44-16,48 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 14,6-55,44 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 14,42-21,49 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 15,2-22,7 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 15,22-37,34 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 15,28-28,48 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 15,28-30,41 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 16,21-28,46 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 16,24-25,44 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 16,26-35,44 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 17,11-37,47 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 18,8-25,16 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 21,32-33,48 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 22,2-29,6 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 23,13-37,19 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 23,20-46,46 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 24,11-45,26 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 25,10-38,24 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 25,11-44,47 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 25,32-41,44 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 26,4-31,8 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 26,14-37,31 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 26,14-52,21 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 26,26-44,49 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 28,16-44,49 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 29,9-44,52 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 29,20-45,50 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 30,21-45,47 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 31,12-47,50 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 31,35-49,51 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 32,18-47,47 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 33,3-66,23 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 35,20-68,30 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 35,22-42,44 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 36,10-45,19 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 37,17-61,37 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 38,7-63,47 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 39,3-57,14 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 39,13-44,19 body: suit dots, masked at 0x6B29
-- Figure mask: suit frame all 43,9-46,24 body: suit dots, masked at 0x6B29
+- Figure mask: f frame all 0,10-13,50 body: suit, masked at 0x6B29
+- Figure mask: f frame all 0,11-13,46 body: suit, masked at 0x6B29
+- Figure mask: f frame all 0,27-11,50 body: suit, masked at 0x6B29
+- Figure mask: f frame all 0,27-28,41 body: suit, masked at 0x6B29
+- Figure mask: f frame all 1,18-10,30 body: suit, masked at 0x6B29
+- Figure mask: f frame all 1,18-14,49 body: suit, masked at 0x6B29
+- Figure mask: f frame all 1,30-4,39 body: suit, masked at 0x6B29
+- Figure mask: f frame all 1,32-6,50 body: suit, masked at 0x6B29
+- Figure mask: f frame all 2,3-53,30 body: suit, masked at 0x6B29
+- Figure mask: f frame all 2,17-34,46 body: suit, masked at 0x6B29
+- Figure mask: f frame all 2,23-17,47 body: suit, masked at 0x6B29
+- Figure mask: f frame all 2,25-21,51 body: suit, masked at 0x6B29
+- Figure mask: f frame all 2,56-9,66 body: suit, masked at 0x6B29
+- Figure mask: f frame all 3,0-50,13 body: suit, masked at 0x6B29
+- Figure mask: f frame all 3,1-44,21 body: suit, masked at 0x6B29
+- Figure mask: f frame all 4,9-35,48 body: suit, masked at 0x6B29
+- Figure mask: f frame all 4,30-32,46 body: suit, masked at 0x6B29
+- Figure mask: f frame all 4,31-24,48 body: suit, masked at 0x6B29
+- Figure mask: f frame all 4,37-13,51 body: suit, masked at 0x6B29
+- Figure mask: f frame all 5,10-52,36 body: suit, masked at 0x6B29
+- Figure mask: f frame all 5,12-38,36 body: suit, masked at 0x6B29
+- Figure mask: f frame all 5,28-7,34 body: suit, masked at 0x6B29
+- Figure mask: f frame all 5,33-21,48 body: suit, masked at 0x6B29
+- Figure mask: f frame all 5,37-24,48 body: suit, masked at 0x6B29
+- Figure mask: f frame all 6,36-29,47 body: suit, masked at 0x6B29
+- Figure mask: f frame all 7,29-23,47 body: suit, masked at 0x6B29
+- Figure mask: f frame all 9,21-48,50 body: suit, masked at 0x6B29
+- Figure mask: f frame all 9,30-18,48 body: suit, masked at 0x6B29
+- Figure mask: f frame all 10,7-14,14 body: suit, masked at 0x6B29
+- Figure mask: f frame all 11,25-31,46 body: suit, masked at 0x6B29
+- Figure mask: f frame all 12,13-24,23 body: suit, masked at 0x6B29
+- Figure mask: f frame all 12,16-30,30 body: suit, masked at 0x6B29
+- Figure mask: f frame all 12,19-42,50 body: suit, masked at 0x6B29
+- Figure mask: f frame all 12,44-20,51 body: suit, masked at 0x6B29
+- Figure mask: f frame all 13,1-41,26 body: suit, masked at 0x6B29
+- Figure mask: f frame all 13,17-31,37 body: suit, masked at 0x6B29
+- Figure mask: f frame all 13,17-35,29 body: suit, masked at 0x6B29
+- Figure mask: f frame all 14,6-55,44 body: suit, masked at 0x6B29
+- Figure mask: f frame all 15,22-37,34 body: suit, masked at 0x6B29
+- Figure mask: f frame all 15,28-28,48 body: suit, masked at 0x6B29
+- Figure mask: f frame all 15,28-30,41 body: suit, masked at 0x6B29
+- Figure mask: f frame all 16,17-24,24 body: suit, masked at 0x6B29
+- Figure mask: f frame all 16,21-28,46 body: suit, masked at 0x6B29
+- Figure mask: f frame all 16,24-25,44 body: suit, masked at 0x6B29
+- Figure mask: f frame all 16,26-35,44 body: suit, masked at 0x6B29
+- Figure mask: f frame all 17,11-37,47 body: suit, masked at 0x6B29
+- Figure mask: f frame all 18,8-25,16 body: suit, masked at 0x6B29
+- Figure mask: f frame all 21,32-33,48 body: suit, masked at 0x6B29
+- Figure mask: f frame all 23,20-46,46 body: suit, masked at 0x6B29
+- Figure mask: f frame all 24,11-45,26 body: suit, masked at 0x6B29
+- Figure mask: f frame all 25,32-41,44 body: suit, masked at 0x6B29
+- Figure mask: f frame all 26,14-37,31 body: suit, masked at 0x6B29
+- Figure mask: f frame all 26,26-44,49 body: suit, masked at 0x6B29
+- Figure mask: f frame all 29,20-45,50 body: suit, masked at 0x6B29
+- Figure mask: f frame all 31,12-47,50 body: suit, masked at 0x6B29
+- Figure mask: f frame all 31,35-49,51 body: suit, masked at 0x6B29
+- Figure mask: f frame all 32,18-47,47 body: suit, masked at 0x6B29
+- Figure mask: f frame all 33,3-66,23 body: suit, masked at 0x6B29
+- Figure mask: f frame all 35,20-68,30 body: suit, masked at 0x6B29
+- Figure mask: f frame all 35,22-42,44 body: suit, masked at 0x6B29
+- Figure mask: f frame all 37,17-61,37 body: suit, masked at 0x6B29
+- Figure mask: f frame all 38,7-63,47 body: suit, masked at 0x6B29
+- Figure mask: f frame all 43,9-46,24 body: suit, masked at 0x6B29
+- Figure mask: f frame all 65,20-68,23 body: suit, masked at 0x6B29
+- Figure mask: f frame all 0,10-12,18 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 1,0-49,21 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 2,0-55,14 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 5,40-9,45 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 9,26-16,30 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 10,16-20,21 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 11,10-21,19 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 11,47-18,50 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 12,19-21,33 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 12,29-19,32 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 15,18-28,29 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 15,34-20,38 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 16,9-31,25 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 16,13-30,19 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 16,49-20,52 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 17,7-25,18 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 18,12-36,23 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 19,14-45,21 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 20,6-26,20 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 21,11-33,18 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 21,31-32,36 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 22,14-27,18 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 24,16-34,20 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 25,9-31,19 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 26,3-38,17 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 36,31-42,38 body: skin: the floor shows as skin in the original
+- Figure mask: f frame all 39,46-43,49 body: skin: the floor shows as skin in the original
 - Default 1: not covered: 0xAC7F has no hook of its own: it is the store loop of the ball routine, whose figures are noted before it, at 0xAC1B and 0xAC50 (balls) and 0xABE7 (shield): each of them is a sprite, as are the three fighters; poses 50-52, 63 and 64 (drawn whole by the original) stay its own.
 - Default 2: met: floor, reflections, texts, referee, balloon, panel and water stay the game's own on the screen.
 - Default 3: met: the game's draw order, later in front; the referee and balloon in front of all.

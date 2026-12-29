@@ -68,6 +68,10 @@ LINE, SKIN, LIT, UNLIT, RIM, OUTLINE = 1, 2, 3, 4, 5, 6      # the patterns' ent
 CHANGING = {39: range(7), 43: range(7), 47: range(7), 40: (2, 3, 4, 7, 8, 9), 41: range(8), 42: range(11)}
 KEPT = tuple(sorted(CHANGING))
 NONE_POSES = (50, 51, 52, 63, 64)       # signs, not fighters: left to the screen
+# enclosed places that are background, not skin, seen by eye: {pose: (row, column of one of its dots)}
+OPEN_PLACES = {38: (63, 31),            # between the crooked arm and the knee
+               56: (67, 33),            # the same
+               67: (29, 11)}            # between the left arm and the leg (pose 68 has it open)
 # the Next's colours
 BLACK, FLOOR, WHITE, DKRED, DKBLUE = 0x00, 0xB6, 0xFF, 0xA0, 0x02       # not-address: colours
 FREE = (0x14, 0x1C, 0x16, 0x1F, 0xE0, 0xE3, 0xFC, 0x03, 0x02)     # not-address: entries 7-15, free for painting
@@ -192,6 +196,10 @@ def fighter_picture(get, pose):
             break
         out = n
     whole = (wall | ~out)[1:-1, 1:-1]           # with faces, hands and bellies the lines and the suit close in
+    if pose in OPEN_PLACES:                     # ... but for the background places named above
+        place = next(c for c in components(whole & ~line & ~mask) if OPEN_PLACES[pose] in c)
+        for p in place:
+            whole[p] = False
     if not whole.any():
         return None
     su = suit & ~line & whole
