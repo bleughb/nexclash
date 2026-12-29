@@ -163,7 +163,7 @@ leave:                                          ; -> v_r+1 set, speed and IX bac
         nextreg 0x52,10
         jp exit
         ENDM
-        MACRO OUT_ON exit                       ; IYl = 0 and A = 0, F = 0x44 as the drawer leaves them (0xC7B6's caller reads F)
+        MACRO OUT_ON exit                       ; IYl = 0 and F as the drawer's last DEC IYl leaves them (0xC7B6's caller reads F)
         call settle
         ld a,(v_iff)
         or a
@@ -177,8 +177,9 @@ leave:                                          ; -> v_r+1 set, speed and IX bac
         ld r,a
         ld sp,(v_sp)
         nextreg 0x52,10
-        ld iyl,0
+        ld iyl,1
         xor a
+        dec iyl
         ei
         jp exit
 .off:   ld a,(v_rsum)
@@ -188,8 +189,9 @@ leave:                                          ; -> v_r+1 set, speed and IX bac
         ld r,a
         ld sp,(v_sp)
         nextreg 0x52,10
-        ld iyl,0
+        ld iyl,1
         xor a
+        dec iyl
         nop
         jp exit
 .late:  ld a,(v_rsum)
@@ -199,24 +201,25 @@ leave:                                          ; -> v_r+1 set, speed and IX bac
         ld r,a
         ld sp,(v_sp)
         nextreg 0x52,10
-        ld iyl,0
         ld hl,exit
         push hl
+        ld iyl,1
         xor a
+        dec iyl
         jp hlib_late_take
         ENDM
-R_OFF   EQU 25                                  ; not-address: M1 cycles from the site in and out again
-R_ON    EQU 41                                  ; not-address: the same, interrupts on when called
-R_LATE  EQU 45                                  ; not-address: the same, an interrupt taken late
+R_OFF   EQU 14                                  ; not-address: M1 cycles from the site in and out again
+R_ON    EQU 27                                  ; not-address: the same, interrupts on when called
+R_LATE  EQU 43                                  ; not-address: the same, an interrupt taken late
 
 ; an unlisted picture is the game's to draw: everything as it came, the three bytes under the JP done here, on behind them
-        MACRO GIVE_BACK
+        MACRO GIVE_BACK fetched
         ld hl,v_unk
         inc (hl)
         xor a
         ld (v_rsum),a
         call settle_only
-        ld a,-R_BACK & 127
+        ld a,-(fetched) & 127
         call leave
         ld hl,(v_hl)
         ld de,(v_de)
@@ -229,7 +232,46 @@ R_LATE  EQU 45                                  ; not-address: the same, an inte
         ld sp,(v_sp)
         nextreg 0x52,10
         ENDM
-R_BACK  EQU 40                                  ; not-address: M1 cycles of a drawer given back
+R_BACK  EQU 16                                  ; not-address: M1 cycles of a drawer given back
+R_BACKM EQU 43                                  ; not-address: the same, a man of parts 3 to 5
+R_BACKI EQU 26                                  ; not-address: the same, facing left
+        MACRO GIVE_MAN entry,exit,hook          ; its line loop comes back into the three bytes: they are the game's own while it runs
+        GIVE_BACK R_BACKM
+        push af
+        push hl
+        ld hl,0x7DEB                            ; not-address: EX DE,HL / LD A,L
+        ld (entry),hl
+        ld a,0xC6                               ; not-address: ADD A,n
+        ld (entry+2),a
+        pop hl
+        pop af
+        jr z,.off
+        ei
+        jr .di
+.off:   nop
+        nop
+.di:    call entry
+        push af
+        push hl
+        ld a,0xC3                               ; not-address: JP
+        ld (entry),a
+        ld hl,hook
+        ld (entry+1),hl
+        pop hl
+        pop af
+        jp exit
+        ENDM
+        MACRO GIVE_MIRROR entry,page
+        GIVE_BACK R_BACKI
+        jr z,.off
+        ei
+        jr .di
+.off:   nop
+        nop
+.di:    ex de,hl
+        ld b,page
+        jp entry+3
+        ENDM
 
 ; ================= the time =================
 beam:                                           ; HL = the beam's line, AF and BC lost
@@ -418,16 +460,21 @@ owe:                                            ; HL = T: owed, halved
         srl h
         rr l
         ld de,(v_owed)
-        add hl,de
+        or a
+        adc hl,de
         jp pe,.big
         ld de,-OVER/2
-        add hl,de
+        ld a,(v_iff)
+        or a
+        jr z,.off
+        ld de,-(OVER+300)/2                     ; not-address: T of the longer way in and out
+.off:   add hl,de
         ld (v_owed),hl
         ret
 .big:   ld hl,0x7F00                            ; not-address: the most that is ever owed
         ld (v_owed),hl
         ret
-OVER    EQU 300                                 ; not-address: T of a hook outside the beam's two looks
+OVER    EQU 420                                 ; not-address: T of a hook outside the beam's two looks
 
 ;            line byte fixed char third | R fixed, line, byte, char, third
 c_rec2: DB   71, 36,   2, 40, 25,           0, 11,  6,  7, 4
@@ -482,7 +529,9 @@ figure:                                         ; B = lines the view has been sh
         dec a
         jr nz,.real
         dec c
-        ret z                                   ; one line of one byte: the game's own "nothing" (NC)
+        jr nz,.real
+        or a
+        ret                                     ; one line of one byte: the game's own "nothing" (NC)
 .real:  push bc
         ld hl,(v_base)
         ld ix,t_pics+4
@@ -995,7 +1044,7 @@ h2_man: IN_OFF 2
         ld ix,c_rec2
         call cost
         OUT_OFF SITE_LOCAL_P2_MAN_EXIT
-.game:  GIVE_BACK
+.game:  GIVE_BACK R_BACK
         ld sp,hl
         ex de,hl
         ld a,(SITE_LOCAL_P2_MAN_ROWS)
@@ -1052,7 +1101,7 @@ h2_flash:
         ld ix,c_two2
         call cost
         OUT_OFF SITE_LOCAL_P2_FLASH_EXIT
-.game:  GIVE_BACK
+.game:  GIVE_BACK R_BACK
         or a
         jp z,SITE_LOCAL_P2_FLASH_ONE
         pop de
@@ -1127,13 +1176,7 @@ h3_man: IN_ON 3
         ld ix,c_plain
         call cost
         OUT_ON SITE_LOCAL_P3_MAN_EXIT
-.game:  GIVE_BACK
-        jr z,.di
-        ei
-.di:    ex de,hl
-        ld a,(SITE_LOCAL_P3_MAN_SKIP)
-        add a,l
-        jp SITE_LOCAL_P3_MAN_ENTRY+4
+.game:  GIVE_MAN SITE_LOCAL_P3_MAN_ENTRY,SITE_LOCAL_P3_MAN_EXIT,h3_man
 h3_mirror:
         IN_ON 3
         ld (v_ptr),hl
@@ -1145,13 +1188,7 @@ h3_mirror:
         ld ix,c_mirr
         call cost
         OUT_ON SITE_LOCAL_P3_MIRROR_EXIT
-.game:  GIVE_BACK
-        jr z,.di
-        ei
-.di:    ex de,hl
-        ld a,(SITE_LOCAL_P3_MIRROR_PAGE)
-        ld b,a
-        jp SITE_LOCAL_P3_MIRROR_ENTRY+3
+.game:  GIVE_MIRROR SITE_LOCAL_P3_MIRROR_ENTRY,0xA9               ; not-address: the page of its mirror table
 h3_flash:
         IN_OFF 3
         ld a,(v_de+1)
@@ -1201,13 +1238,7 @@ h4_man: IN_ON 4
         ld ix,c_plain4
         call cost
         OUT_ON SITE_LOCAL_P4_MAN_EXIT
-.game:  GIVE_BACK
-        jr z,.di
-        ei
-.di:    ex de,hl
-        ld a,(SITE_LOCAL_P4_MAN_SKIP)
-        add a,l
-        jp SITE_LOCAL_P4_MAN_ENTRY+4
+.game:  GIVE_MAN SITE_LOCAL_P4_MAN_ENTRY,SITE_LOCAL_P4_MAN_EXIT,h4_man
 h4_mirror:
         IN_ON 4
         ld (v_ptr),hl
@@ -1221,13 +1252,7 @@ h4_mirror:
         ld ix,c_mirr4
         call cost
         OUT_ON SITE_LOCAL_P4_MIRROR_EXIT
-.game:  GIVE_BACK
-        jr z,.di
-        ei
-.di:    ex de,hl
-        ld a,(SITE_LOCAL_P4_MIRROR_PAGE)
-        ld b,a
-        jp SITE_LOCAL_P4_MIRROR_ENTRY+3
+.game:  GIVE_MIRROR SITE_LOCAL_P4_MIRROR_ENTRY,0xA2               ; not-address: the page of its mirror table
 h4_shot:
         IN_OFF 4
         ld (v_buf),hl
@@ -1254,13 +1279,7 @@ h5_man: IN_ON 5
         ld ix,c_plain
         call cost
         OUT_ON SITE_LOCAL_P5_MAN_EXIT
-.game:  GIVE_BACK
-        jr z,.di
-        ei
-.di:    ex de,hl
-        ld a,(SITE_LOCAL_P5_MAN_SKIP)
-        add a,l
-        jp SITE_LOCAL_P5_MAN_ENTRY+4
+.game:  GIVE_MAN SITE_LOCAL_P5_MAN_ENTRY,SITE_LOCAL_P5_MAN_EXIT,h5_man
 h5_mirror:
         IN_ON 5
         ld (v_ptr),hl
@@ -1272,13 +1291,7 @@ h5_mirror:
         ld ix,c_mirr
         call cost
         OUT_ON SITE_LOCAL_P5_MIRROR_EXIT
-.game:  GIVE_BACK
-        jr z,.di
-        ei
-.di:    ex de,hl
-        ld a,(SITE_LOCAL_P5_MIRROR_PAGE)
-        ld b,a
-        jp SITE_LOCAL_P5_MIRROR_ENTRY+3
+.game:  GIVE_MIRROR SITE_LOCAL_P5_MIRROR_ENTRY,0xAE               ; not-address: the page of its mirror table
 h5_flash:
         IN_OFF 5
         ld a,(v_a)
@@ -1320,7 +1333,7 @@ h2_commit: COMMIT 2,SITE_LOCAL_P2_SCREEN
 h3_commit: COMMIT 3,SITE_LOCAL_P3_SCREEN
 h4_commit: COMMIT 4,SITE_LOCAL_P2_SCREEN
 h5_commit: COMMIT 5,SITE_LOCAL_P3_SCREEN
-R_SHOW  EQU 23                                  ; not-address: M1 cycles of the site in and out again
+R_SHOW  EQU 16                                  ; not-address: M1 cycles of the site in and out again
 
 show:   HLIB_SPEED_IN_ABC v_spd
         call beam

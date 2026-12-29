@@ -511,6 +511,12 @@
    "note": "its five sets of upper lines, 0x100 apart"
   },
   {
+   "name": "local.p2.leaning",
+   "kind": "value",
+   "value": "0xB185",
+   "note": "the portrait is drawn over the view when it is not 0"
+  },
+  {
    "name": "local.p2.side",
    "kind": "value",
    "value": "0xB957",
