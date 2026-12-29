@@ -52,10 +52,10 @@ CONTENTION = 0.9                        # not-address: T more a screen byte writ
 # The figure kinds: (name, paint key, picture numbers, RRRGGGBB). One fixed colour a kind, the palette row is its place here; the
 # same bytes as asm figpal. Change both after a board test (agent-chosen but the player's, provisional).
 _r = lambda a, b: tuple(range(a, b + 1))
-KINDS = (('the person the player drives', 'player', (), 0xB6), ('other men', 'man', _r(0x30, 0x3F), 0x1C),
-         ('other women', 'woman', _r(0x40, 0x47), 0xE3), ('Nosferatu', 'nosferatu', _r(0x48, 0x53), 0xE0),
-         ('dog', 'dog', _r(0x54, 0x5A), 0xE0), ('rat', 'rat', _r(0x28, 0x2B), 0x1F), ('bat', 'bat', _r(0x5C, 0x5F), 0x1F),
-         ('spider', 'spider', _r(0x2C, 0x2F), 0xE3), ('things', 'thing', _r(0x1A, 0x1F) + _r(0x21, 0x27) + _r(0x60, 0x63), 0xFC))
+KINDS = (('the person the player drives', 'player', (), 0xB6), ('other men', 'man', _r(0x30, 0x3F), 0x14),
+         ('other women', 'woman', _r(0x40, 0x47), 0xA2), ('Nosferatu', 'nosferatu', _r(0x48, 0x53), 0xA0),
+         ('dog', 'dog', _r(0x54, 0x5A), 0x8C), ('rat', 'rat', _r(0x28, 0x2B), 0x92), ('bat', 'bat', _r(0x5C, 0x5F), 0x6F),
+         ('spider', 'spider', _r(0x2C, 0x2F), 0x12), ('things', 'thing', _r(0x1A, 0x1F) + _r(0x21, 0x27) + _r(0x60, 0x63), 0xB4))
 THINGS = 8                              # not-address: the things' place in KINDS
 KIND_OF = {p: i for i, k in enumerate(KINDS) for p in k[2]}
 BLACK_RGB = 0x00                        # not-address: outline and folds

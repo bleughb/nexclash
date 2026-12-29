@@ -64,7 +64,7 @@
   },
   "sprites": {
    "file": "nosferatu_the_vampyre_sprites.nex",
-   "md5": "780101c8d65298f2a9acc59a7bef8dba"
+   "md5": "13eda9b796893c1ed0bd86fa2acb21e9"
   }
  },
  "repro": [],
@@ -130,7 +130,7 @@
  "built_from": {
   "sources": "ca2d97220c844f6e",
   "outputs": {
-   "sprites": "780101c8d65298f2a9acc59a7bef8dba"
+   "sprites": "13eda9b796893c1ed0bd86fa2acb21e9"
   }
  },
  "results": [
@@ -140,7 +140,7 @@
    "scope": "both recordings",
    "evidence": "games/nosferatu_the_vampyre.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "780101c8"
+   "build": "13eda9b7"
   }
  ],
  "mark": {

@@ -48,11 +48,11 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Room build: 0x8205: colours to black (0x8213), 32 strips of 32 x 48 (0x9DE1, through 0xA03C), colours on (0x8226). Hook 1 notes the figures; the sprites are made after the last strip and shown at 0x8226.
 - Hook memory: alt ROM image 1 at 0x2800, state page 21, data pages 40-55. 0xFA00-0xFBFF is the game's buffer.
 - Reads its own picture: no: both recordings run whole a second time with every figure picture zeroed: memory from 0x5B00 up equal but the pictures, the buffer (0xF8FC-0xFB9D) and dead stack bytes.
-- Build's own bytes: none of code; the buffer 0xFA00-0xFBFF holds rooms without figures (written by 0xA4F5-0xA7CA, 0xA7FA, 0xB0CB; read by 0xA976).
+- Figure buffer: 0xFA00-0xFBFF: drawn by 0xA4F5-0xA7CA, 0xA7FA-0xA7FA, 0xB0CB-0xB0CB; copied by 0xA976-0xA976: rooms are composed without figures
 - Default 1: met: people, beasts and things are sprites, solid, cut by what stands in front of them.
 - Default 2: met: rooms, furniture, candlesticks, frame, texts, panel with its icons stay on the ULA.
 - Default 3: met: the game's own drawing order and its own pictures as masks.
-- Default 4: met: one fixed colour a kind from a table in the build: the driven person dark white; other men bright green, other women bright magenta, Nosferatu bright red, dog red, rat and bat bright cyan, spider bright magenta, things bright yellow. No screen cell is read. Provisional.
+- Default 4: met: one fixed calm colour a kind (RRRGGGBB, table in the build), black outline: driven person dark white B6; men green 14, women magenta A2, Nosferatu dark red A0, dog brown 8C, rat grey 92, bat slate blue 6F, spider teal 12, things old gold B4. Rooms are bright ink on black. Provisional.
 - Default 5: met: figures stay as long as the original shows them, see Hide and Event.
 - Hide 0x8213: the original keeps its figures +0 frames (recording, both parts, 80 visits): the colours turn black next; the sprites go in that writing (0x8167), not here.
 - Hide 0x7F8A: the original keeps its figures +0 frames (recording): the wipe itself; the sprites go with it.
@@ -65,11 +65,12 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Figure colours: by type: one shape, two kinds: the driven woman or man (node at (0x5B42)) and others with the same pictures; the person the player drives is dark white; in part 2 the keys 1, 2, 3 change the driven person (Jonathan, Lucy, Van Helsing), and white goes with him at the next box
 - Attribute squares: none left: the game colours no cell for a figure
 - See-through effect: no: mask and picture (0xA55F AND (HL), 0xA560 OR E); the default (solid) stands
-- Player colour: dark white
+- Player colour: dark white: the original gives him none of its own: every figure takes the room's one ink
+- New feature: people, beasts and things each have their own colour
 - Player figure: frame 10052, 72,98-92,134: node 0x5B44, the driven person ((0x5B42)); the box is his picture at the node's place
 - Figure outline: mask: the pictures carry their own black outline, 1 pixel, kept as it is; where a lit pixel has none (spider legs, stake, gun) the build adds it, up, down, left, right; black pixels inside (hair, folds) stay. NXC option `No figure outlines`, off
 - Holes: both halves 0: open (between legs and arms)
-- Items: the things are sprites in one colour; the key (picture 0x1D) is all black in the original and yellow here, with an outline; in the hand they are icons on the panel, as in the original
+- Items: the things are sprites in one colour; the key (picture 0x1D) is all black in the original and old gold here, with an outline; in the hand they are icons on the panel, as in the original
 - Paint names from the start: RECOLOUR (jonathan, lucy, man, woman, nosferatu, dog, rat, bat, spider, thing), COLOURS, colour_identity, scenery_map (furniture pictures 0x00-0x18 by number, floor 0x7B-0x7E, walls 0x64-0x79).
 - Controls: N up, M down, Z left, X right, SYMBOL SHIFT takes, drops and fights; keys can be chosen in the menu, a joystick too (port 0x1F read at 0x950A): kept.
 - Rooms: not forced: two whole recordings, 83 entries. Pictures never seen as a node: 0x21, 0x25, 0x48, 0x4E, 0x5A, 0x61.
@@ -116,18 +117,19 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - [card patch.scenery-edge-masks §Probe and stop] worked: in a back to front composer the scenery nodes AFTER a figure are its mask: their solid pixels, one bit each, ready in four shifts, cut the figure's patterns at the end of each box. After every one of 24,723 boxes the converted screen under its sprites was compared with the original's screen: no pixel differs, but where the original's own picture is torn.
 - [kb lesson.tail-place-needs-no-reader-either] failed: the survey proposed a start-up tail at 0x6411 that no instruction touched in one recording: level data of rooms never entered, and the tape block of part 2 (0x5B00-0x75EF) is loaded over it. Warning: it lies between the room tables. Cost: none, a scan of both parts and of the loader showed it.
 - [card patch.scratch-redirect §Use / do not use] failed: planned a hook at every node to give the plotter an empty source; zeros in the picture data need none. Cost: none.
-- [local: the game's own copier was timed too low at the design stage] failed: 6,300-10,900 T for a box's copy in the design, 14,000-24,000 T for a figure's usual box. Warning: the mean of a few boxes, small beasts among them. Cost: none.
+- [local: the game's own copier was timed too low at the design stage] failed: 6,300-10,900 T for a box's copy in the design, 14,000-24,000 T for a figure's usual box. Warning: a mean of few boxes.
 
 - [kb lesson.pace-clock-race] failed: a wait that polls the video line kept two numbers (last line, lines gone); an interrupt between the two writes made the wait count 57 lines twice, once in 64 cases. Fixed: interrupts off for the two writes alone (70 T at 28 MHz). Warning: a counter that says "an interrupt came" is read before the writes it guards. Cost: 50 minutes.
 
-- [local: the unit cases of this engine after its switch was moved] failed: the first counted check of the repaired build failed on the test's own cases, not on the build: one asked for the sprite switch at the hook's return, one drew a picture whose bytes another picture had just turned round. Warning: verify code changed after the last run by hand over 2,000 frames. Cost: one counted attempt.
-- [local: this game writes a room's colours from the top while the beam runs] failed: sprites switched on and off at the call showed figures over a dark room for a frame at 14 of 53 room changes and took them off a frame early at a page, found by an independent frame-by-frame test. Now switched where the writing passes the beam. Warning: a check that ends at the hook's return never sees the beam. Cost: 1.5 hours.
+- [local: the unit cases of this engine after its switch was moved] failed: the first counted check of the repaired build failed on the test's own cases, not on the build: one asked for the sprite switch at the hook's return, one drew a picture whose bytes another picture had just turned round. Warning: rerun changed verify code by hand first.
+- [local: this game writes a room's colours from the top while the beam runs] failed: sprites switched on and off at the call showed figures over a dark room for a frame at 14 of 53 room changes and took them off a frame early at a page, found by an independent frame-by-frame test. Now switched where the writing passes the beam. Warning: a check at the hook's return never sees the beam.
+- [local: room colours written while the beam runs] failed: two repairs of a late black (figures a picture over dark cells in 1,389 of 18,582 swept starts, 0 of 83 recorded) cured it only by taking figures off early at recorded starts; not kept.
 
 ## Friction
 - reuse: [none: no missing piece noticed]
-- retries: [none: no counted attempt was lost]
+- retries: one counted check lost to faults of the unit cases, repaired
 - environment: [none: no workaround used]
-- hand-rolled: [none: a small screen sheet of a keyed free run was written in scratch]
+- hand-rolled: [none: the toolkit had what each step needed]
 - scratch: [none: scratch scripts dropped]
 
 ## Technique use

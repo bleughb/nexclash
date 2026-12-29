@@ -2223,14 +2223,14 @@ BLACK     EQU 0x00                              ; not-address
         ENDM
 figpal:
         FIGSET 0xB6                             ; not-address: 0 the person the player drives: dark white
-        FIGSET 0x1C                             ; not-address: 1 other men: bright green
-        FIGSET 0xE3                             ; not-address: 2 other women: bright magenta
-        FIGSET 0xE0                             ; not-address: 3 Nosferatu: bright red
-        FIGSET 0xE0                             ; not-address: 4 dog: bright red
-        FIGSET 0x1F                             ; not-address: 5 rat: bright cyan
-        FIGSET 0x1F                             ; not-address: 6 bat: bright cyan
-        FIGSET 0xE3                             ; not-address: 7 spider: bright magenta
-        FIGSET 0xFC                             ; not-address: 8 things: bright yellow
+        FIGSET 0x14                             ; not-address: 1 other men: darker green
+        FIGSET 0xA2                             ; not-address: 2 other women: darker magenta
+        FIGSET 0xA0                             ; not-address: 3 Nosferatu: dark red
+        FIGSET 0x8C                             ; not-address: 4 dog: brown
+        FIGSET 0x92                             ; not-address: 5 rat: grey
+        FIGSET 0x6F                             ; not-address: 6 bat: slate blue
+        FIGSET 0x12                             ; not-address: 7 spider: teal
+        FIGSET 0xB4                             ; not-address: 8 things: old gold
         DS 7 * 16,0
 setup_end:
 
