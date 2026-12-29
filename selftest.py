@@ -2403,6 +2403,14 @@ def tools_check(src, ci=False):
           'part is made anew, the random sections follow the builds, episodes are played whole%s' % (
               'OK' if not lrbad else 'FAIL', '' if not lrbad else ' (%s)' % str(lrbad)[:200]))
     cbad += len(lrbad)
+    from nexclash import designsim, playstate
+    psbad = side.call(playstate.selfcheck)
+    print('%-4s tools: a state in play goes into finished builds on made-up 48K and 128K games - registers and RAM as in the state, a wrong byte and a '
+          'hook the state has not are told, a line without evidence is refused%s' % ('OK' if not psbad else 'FAIL', '' if not psbad else ' (%s)' % str(psbad)[:200]))
+    dsbad = side.call(designsim.selfcheck)
+    print('%-4s tools: the replay walker asks once at a stop, also when a frame ends inside an instruction of two fetches%s' % (
+        'OK' if not dsbad else 'FAIL', '' if not dsbad else ' (%s)' % str(dsbad)[:200]))
+    cbad += len(psbad) + len(dsbad)
     from nexclash import finproof
     fpbad = finproof.selfcheck()
     print('%-4s tools: finish proof (nexclash/finproof.py) on a made-up game: sites from a build, keys decoded from a '

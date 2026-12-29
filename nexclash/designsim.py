@@ -227,7 +227,7 @@ class M:
 
         def trace(fc, pc, t0):                           # after an instruction = before the next one
             self.last = pc
-            if fc > 0:
+            if 0 < fc <= n:                              # a last instruction of two fetches with one left wraps the count: the next frame asks
                 pc = R[PC]
                 if step or stops is None or pc in stops:
                     self.left = fc
@@ -664,3 +664,18 @@ def cpu(p):
     if p >= 0x20000:
         return p & 0x3FFF
     return {5: 0x4000, 2: 0x8000}.get(p >> 14, 0xC000) + (p & 0x3FFF)
+
+
+def selfcheck():
+    """run() asks once at a stop, also when the frame's last instruction needs one fetch more than is left. -> [problem]"""
+    bad = []
+    for n, want in ((1, ['8004']), (2, ['8004', '8005']), (3, ['8004', '8005', '8006'])):
+        m, got = M(bytearray(0x28000), [0] * 28, 0, False), []
+        m.poke(0x8000, 0xDD, 0x21, 0, 0)                 # LD IX,nn: two fetches; NOPs behind it
+        m.reg('pc', 0x8000)
+        m.keys_idle()
+        for _ in range(2):
+            m.run(n, {0x8004, 0x8005, 0x8006}, lambda _m, pc: got.append('%04X' % pc))
+        if got != want:
+            bad.append('two frames of %d fetches: asked at %s, want %s' % (n, got, want))
+    return bad

@@ -46,7 +46,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Bruce Lee (1985)(U.S. Gold) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Bruce%20Lee%20%281985%29%28U.S.%20Gold%29/Bruce%20Lee%20%281985%29%28U.S.%20Gold%29.nxc) | Bronze | Nov 2026 |
 | Bubble Bobble (1987)(Firebird Software)(48-128K) | [NXC 48-128K](https://github.com/jattree/nxc/blob/main/patches/Bubble%20Bobble%20%281987%29%28Firebird%20Software%29%5B48-128K%5D/Bubble%20Bobble%20%281987%29%28Firebird%20Software%29%5B48-128K%5D.nxc), [NXC 48-128K](https://github.com/jattree/nxc/blob/main/patches/Bubble%20Bobble%20%281987%29%28Firebird%20Software%29%5B48-128K%5D/Bubble%20Bobble%20%281987%29%28Firebird%20Software%29%5B48-128K%5D.nxc) | Beta | Nov 2026 |
 | Bubbler (1987)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Bubbler%20%281987%29%28Ultimate%20Play%20The%20Game%29/Bubbler%20%281987%29%28Ultimate%20Play%20The%20Game%29.nxc) | Bronze | Nov 2026 |
-| Bugaboo the Flea (48K) | not yet | Beta | Dec 2026 |
+| Bugaboo the Flea (1983)(Quicksilva) | not yet | Beta | Dec 2026 |
 | Cabal (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cabal%20%281988%29%28Ocean%29%5B128K%5D/Cabal%20%281988%29%28Ocean%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
 | Camelot Warriors (48K) | not yet | Beta | Dec 2026 |
 | Carlos Sainz - Campeonato del Mundo de Rallies (1990)(Zigurat)(48K-128K)(ES) | not yet | Beta | Dec 2026 |
@@ -71,7 +71,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Cyberun (1985)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cyberun%20%281985%29%28Ultimate%20Play%20The%20Game%29/Cyberun%20%281985%29%28Ultimate%20Play%20The%20Game%29%5Ba%5D.nxc) | Bronze | Nov 2026 |
 | Cyclone (1985)(Vortex) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cyclone%20%281985%29%28Vortex%29/Cyclone%20%281985%29%28Vortex%29%5Ba%5D%5Ba%5D.nxc) | Bronze | Oct 2026 |
 | Dan Dare - Pilot of the Future (1986)(Virgin Games) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dan%20Dare%20-%20Pilot%20of%20the%20Future%20%281986%29%28Virgin%20Games%29/Dan%20Dare%20-%20Pilot%20of%20the%20Future%20%281986%29%28Virgin%20Games%29.nxc) | Beta | Dec 2026 |
-| Dan Dare II: Mekon's Revenge (48K) | not yet | Beta | Dec 2026 |
+| Dan Dare II - Mekon's Revenge (1988)(Virgin Games) | not yet | Beta | Dec 2026 |
 | Darkman (1991)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Darkman%20%281991%29%28Ocean%29%5B128K%5D/Darkman%20%281991%29%28Ocean%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
 | Deathchase (1983)(Micromega) | not yet | Silver | Dec 2026 |
 | Denizen (128K) | not yet | Beta | Dec 2026 |
@@ -127,7 +127,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Gyroscope (1985)(Melbourne House) | not yet | Beta | Dec 2026 |
 | H.A.T.E. (1989)(Gremlin Graphics) | not yet | Beta | Dec 2026 |
 | H.E.R.O. (1984)(Activision) | not yet | Beta | Dec 2026 |
-| Halls of the Things (48K) | not yet | Beta | Dec 2026 |
+| Halls of the Things (1983)(Crystal Computing) | not yet | Beta | Dec 2026 |
 | Hard Drivin' (1989)(Domark)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Hard%20Drivin%27%20%281989%29%28Domark%29%28128K%29/Hard%20Drivin%27%20%281989%29%28Domark%29%28128K%29.nxc) | Silver | Nov 2026 |
 | Harrier Attack! (48K) | not yet | Beta | Dec 2026 |
 | Head over Heels (1987)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Head%20over%20Heels%20%281987%29%28Ocean%29%28128K%29/Head%20over%20Heels%20%281987%29%28Ocean%29%28128K%29%5Baka%20Foot%20and%20Mouth%5D.nxc) | Bronze | Nov 2026 |
@@ -191,6 +191,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Moley Christmas (1987)(Gremlin Graphics Software - Your Sinclair) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Moley%20Christmas%20%281987%29%28Gremlin%20Graphics%20Software%20-%20Your%20Sinclair%29/Moley%20Christmas%20%281987%29%28Gremlin%20Graphics%20Software%20-%20Your%20Sinclair%29.nxc) | Beta | Nov 2026 |
 | Monty is Innocent (1985)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Monty%20is%20Innocent%20%281985%29%28Gremlin%20Graphics%20Software%29/Monty%20is%20Innocent%20%281985%29%28Gremlin%20Graphics%20Software%29.nxc) | Silver | Nov 2026 |
 | Monty on the Run (1985)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Monty%20on%20the%20Run%20%281985%29%28Gremlin%20Graphics%20Software%29/Monty%20on%20the%20Run%20%281985%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
+| Motos (128K) | not yet | Beta | Dec 2026 |
 | Ms. Pac-Man (1984)(Atarisoft)(128K) | not yet | Bronze | Dec 2026 |
 | Navy Moves (1988)(Dinamic Software)(Part 1) | not yet | Beta | Dec 2026 |
 | Navy SEALs (1991)(Ocean)(128K) | not yet | Beta | Dec 2026 |
@@ -241,7 +242,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Rod-Land (1991)(Storm) | not yet | Beta | Dec 2026 |
 | Ruff and Reddy in the Space Adventure (1990)(Hi-Tec)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Saboteur II (48K) | not yet | Beta | Dec 2026 |
-| Saboteur! (48K) | not yet | Beta | Dec 2026 |
+| Saboteur! (1985)(Durell) | not yet | Beta | Dec 2026 |
 | Sabre Wulf (1984)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29.nxc) | Beta | Nov 2026 |
 | Sacred Armour of Antiriad, The (1986)(Palace Software) | not yet | Bronze | Dec 2026 |
 | Sai Combat (1986)(Mirrorsoft) | not yet | Beta | Dec 2026 |
@@ -304,7 +305,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Video Pool (1985)(Oxford Computer Publishing) | not yet | Beta | Dec 2026 |
 | Wanted! Monty Mole (1984)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Wanted%21%20Monty%20Mole%20%281984%29%28Gremlin%20Graphics%20Software%29/Wanted%21%20Monty%20Mole%20%281984%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
 | Way of the Tiger (1986)(Kixx) | not yet | Beta | Dec 2026 |
-| Wheelie (48K) | not yet | Beta | Dec 2026 |
+| Wheelie (1983)(Microsphere) | not yet | Beta | Dec 2026 |
 | Where Time Stood Still (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Where%20Time%20Stood%20Still%20%281988%29%28Ocean%29/Where%20Time%20Stood%20Still.nxc) | Silver | Dec 2026 |
 | Who Dares Wins II (1986)(Alligata Software) | not yet | Beta | Dec 2026 |
 | Winter Sports (1985)(Electric Dreams Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Winter%20Sports%20%281985%29%28Electric%20Dreams%20Software%29/Winter%20Sports%20%281985%29%28Electric%20Dreams%20Software%29.nxc) | Beta | Nov 2026 |
