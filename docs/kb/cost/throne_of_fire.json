@@ -1,0 +1,11 @@
+{
+ "game": "throne_of_fire",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, GAME.nex"
+  }
+ ]
+}
