@@ -76,7 +76,7 @@ def walk(mem, entry, limit=400, span=0x1000):
             t = _jump(mem, a, op)
             if t is not None:
                 todo.append(t)
-            if op in (0xC9, 0x18, 0xC3, 0xE9) or (op == 0xED and b[1] in (0x45, 0x4D)) or (op in (0xDD, 0xFD) and b[1] == 0xE9):
+            if op in (0xC9, 0x18, 0xC3, 0xE9) or (op == 0xED and b[1] in (0x45, 0x4D)) or (op in (0xDD, 0xFD) and b[1:2] == b'\xe9'):
                 break                                  # RET, JR, JP, JP (HL), RETN / RETI, JP (IX)
             a = (a + n) & 0xFFFF
     return sorted(out.items())
@@ -500,6 +500,14 @@ def selfcheck():
         mem[at:at + len(code)] = list(code)
         return mem
     want = lambda c, w: bad.append(w) if not c else None
+    # a prefix that does nothing (DD DD, FD FD: 1 byte), in the middle and as the last byte of memory
+    for at, code in ((0x8000, b'\xdd\xdd\xc9'), (0xFFFF, b'\xfd')):
+        mem = m(code, at)
+        mem[0] = 0xFD
+        try:
+            walk(mem, at)
+        except IndexError:
+            bad.append('codescan: walk over a prefix that does nothing at 0x%04X' % at)
     # lengths
     mem = m(bytes.fromhex('ed5b0080dd7e05fdcb0346dd210000310000220080ed7300803a0080'))
     got, a = [], 0x8000

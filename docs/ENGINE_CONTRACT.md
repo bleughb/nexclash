@@ -52,6 +52,7 @@ player's copy; no .nex or patch carries them (`python -m nexclash.derived`).
 
 ## Traps
 - A view may be copied twice with nothing drawn between: the second copy shows the same list; only a write between fails.
+- No DI in a hook: it loses frame interrupts (BULK.md, `hlib_late`).
 - A hook page at 0x0000-0x3FFF: ROM back round every CALL of a game routine that writes there
   (`python -m nexclash.hookpage ENGINE --rzx R`).
 - Every fixed list: maximum measured over the whole recording; overflow fails by name.

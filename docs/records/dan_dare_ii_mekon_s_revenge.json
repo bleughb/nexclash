@@ -1,0 +1,353 @@
+{
+ "name": "dan_dare_ii_mekon_s_revenge",
+ "game": "Dan Dare II: Mekon's Revenge (48K)",
+ "doc": "dan_dare_ii_mekon_s_revenge.md",
+ "engine": "dan_dare_ii_mekon_s_revenge",
+ "reference": "dan_dare_ii_mekon_s_revenge",
+ "inputs": {
+  "snapshot": {
+   "name": "dan_dare_ii_mekon_s_revenge.z80",
+   "md5": "052e0ef428372f160f980b933030e1b6",
+   "path": "dan_dare_ii_mekon_s_revenge/dan_dare_ii_mekon_s_revenge.z80",
+   "note": "the state at the end of the start tape"
+  },
+  "recordings": [
+   {
+    "name": "dan_dare_ii_mekon_s_revenge.rzx",
+    "md5": "fda45ede4861600194a540486a569808",
+    "path": "dan_dare_ii_mekon_s_revenge/dan_dare_ii_mekon_s_revenge.rzx",
+    "role": "verify: a person's play, 41,032 frames"
+   }
+  ]
+ },
+ "modules": [
+  "dan_dare_ii_mekon_s_revenge"
+ ],
+ "own_modules": [
+  "dan_dare_ii_mekon_s_revenge"
+ ],
+ "data": [
+  "asm/dan_dare_ii_mekon_s_revenge_hooks.asm",
+  "docs/profiles/dan_dare_ii_mekon_s_revenge.json",
+  "docs/sites/dan_dare_ii_mekon_s_revenge.json",
+  "nexclash/dan_dare_ii_mekon_s_revenge_check.py"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/startpics.asm",
+  "docs/profiles/startpics.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "dan_dare_ii_mekon_s_revenge.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "at every patched place the original against the build from the same state (registers with R, all RAM, CPU speed) and the sprite layer against a model from the records, picture bytes and cell map; no figure dot outside its sprite at frame ends; unit cases for all 62 pictures; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "dan_dare_ii_mekon_s_revenge.nex",
+   "md5": "96195aa2c04bee1fe3c693ac9538f7a1"
+  },
+  "sprites": {
+   "file": "dan_dare_ii_mekon_s_revenge_sprites.nex",
+   "md5": "0b0e48d860dd049bd78d37015ac20746"
+  },
+  "nooutline": {
+   "file": "dan_dare_ii_mekon_s_revenge_nooutline.nex",
+   "md5": "f4d22c89901e9e10fd7c7ecd8065e0b1"
+  },
+  "shotcut": {
+   "file": "dan_dare_ii_mekon_s_revenge_shotcut.nex",
+   "md5": "0febe688ff08df6d657e4c5732b857dc"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Dan Dare II: Mekon's Revenge (48K)",
+  "engine_col": "dan_dare_ii_mekon_s_revenge (dan_dare_ii_mekon_s_revenge.md)",
+  "build": "dan_dare_ii_mekon_s_revenge_sprites.nex (every figure a solid sprite; option: no outlines)",
+  "software": "Built 2026-12-29.",
+  "hardware": "Not tested.",
+  "next": "A test on a board."
+ },
+ "checks": [
+  "asm2profile:dan_dare_ii_mekon_s_revenge"
+ ],
+ "techniques": [
+  {
+   "application": "dan_dare_ii_mekon_s_revenge.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 1,
+   "target": "the figure routine left as it is, a sprite over each figure",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/dan_dare_ii_mekon_s_revenge.md#results"
+   ],
+   "coverage": "the draws, the shot call, hides",
+   "result": "each draw follows its own HALT; the hooks fit in the frame"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/dan_dare_ii_mekon_s_revenge.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the draw, the shot scan's screen reads, wipes and flashes",
+   "result": "the game finds figures by screen dots: its drawing stays"
+  },
+  "decision": "hardware sprites over the game's own drawing",
+  "next_experiment": "hardware: move, shoot, change rooms, play as the Mekon"
+ },
+ "built_from": {
+  "sources": "0500e1ca9a539534",
+  "outputs": {
+   "sprites": "0b0e48d860dd049bd78d37015ac20746",
+   "nooutline": "f4d22c89901e9e10fd7c7ecd8065e0b1",
+   "shotcut": "0febe688ff08df6d657e4c5732b857dc"
+  }
+ },
+ "results": [
+  {
+   "application": "dan_dare_ii_mekon_s_revenge.figures",
+   "check": "the sprite layer against the model at every patched place",
+   "scope": "the recording",
+   "evidence": "games/dan_dare_ii_mekon_s_revenge.md#results",
+   "status": "pass",
+   "build": "0febe688"
+  }
+ ],
+ "speed": {
+  "build": "0b0e48d860dd049bd78d37015ac20746",
+  "pace": 1.0,
+  "worst": 1.0,
+  "how": "emulator (JNext), start + speed test against dan_dare_ii_mekon_s_revenge.nex",
+  "frames": 1194,
+  "updates": 399,
+  "date": "2026-12-29"
+ },
+ "verified": {
+  "deps": {
+   "asm/dan_dare_ii_mekon_s_revenge_hooks.asm": "e13966cecccb7981",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/startpics.asm": "0afd16bf48f170f4",
+   "docs/profiles/dan_dare_ii_mekon_s_revenge.json": "b4f8e96f96de8589",
+   "docs/profiles/startpics.json": "0ed55b317b88ee0f",
+   "docs/sites/dan_dare_ii_mekon_s_revenge.json": "f13453eccdc2dcf7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/dan_dare_ii_mekon_s_revenge.py": "b7bf5f87fc8a6dec",
+   "nexclash/dan_dare_ii_mekon_s_revenge_check.py": "558ea3f233e09b98",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "9c8f628776b24333",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "9ea236483abe62ad",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "f058d57bc3634985",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "ed23e2c073a15259",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "01dbd3082f781699",
+   "proof": "0190016626132842",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "67d4aec04ff9541e"
+  },
+  "date": "2026-12-29",
+  "accepted": "dan_dare_ii_mekon_s_revenge",
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour bytes at every patched place: the build writes none",
+   "checked": 32832000,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the figure routine writes no colour byte: the game paints no cells for a figure"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/dan_dare_ii_mekon_s_revenge_hooks.asm": "e13966cecccb7981",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/startpics.asm": "0afd16bf48f170f4",
+   "docs/profiles/dan_dare_ii_mekon_s_revenge.json": "b4f8e96f96de8589",
+   "docs/profiles/startpics.json": "0ed55b317b88ee0f",
+   "docs/sites/dan_dare_ii_mekon_s_revenge.json": "f13453eccdc2dcf7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/dan_dare_ii_mekon_s_revenge.py": "b7bf5f87fc8a6dec",
+   "nexclash/dan_dare_ii_mekon_s_revenge_check.py": "558ea3f233e09b98",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "9c8f628776b24333",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "9ea236483abe62ad",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "f058d57bc3634985",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "ed23e2c073a15259",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "01dbd3082f781699",
+   "proof": "0190016626132842",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "67d4aec04ff9541e"
+  },
+  "date": "2026-12-29",
+  "accepted": "dan_dare_ii_mekon_s_revenge",
+  "via": "registered"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "0b0e48d860dd049bd78d37015ac20746",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 721 (build frame 720): 3 open pixel(s) at (142, 57))",
+    "player-colour": "6 of 9 figures shown have it (ink 7, bright 1, the game's own), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: 2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1021, cell (19, 6)): the figure's own square, or scenery? Look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 721 (build frame 720): 3 open pixel(s) at (142, 57))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 619, (110, 30): look there)",
+    "g": "2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1021, cell (19, 6)): the figure's own square, or ",
+    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 0.9999,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "0b0e48d860dd049bd78d37015ac20746",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "f4d22c89901e9e10fd7c7ecd8065e0b1",
+     "shotcut": "0febe688ff08df6d657e4c5732b857dc"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

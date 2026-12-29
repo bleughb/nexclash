@@ -71,6 +71,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Cyberun (1985)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cyberun%20%281985%29%28Ultimate%20Play%20The%20Game%29/Cyberun%20%281985%29%28Ultimate%20Play%20The%20Game%29%5Ba%5D.nxc) | Bronze | Nov 2026 |
 | Cyclone (1985)(Vortex) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cyclone%20%281985%29%28Vortex%29/Cyclone%20%281985%29%28Vortex%29%5Ba%5D%5Ba%5D.nxc) | Bronze | Oct 2026 |
 | Dan Dare - Pilot of the Future (1986)(Virgin Games) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dan%20Dare%20-%20Pilot%20of%20the%20Future%20%281986%29%28Virgin%20Games%29/Dan%20Dare%20-%20Pilot%20of%20the%20Future%20%281986%29%28Virgin%20Games%29.nxc) | Beta | Dec 2026 |
+| Dan Dare II: Mekon's Revenge (48K) | not yet | Beta | Dec 2026 |
 | Darkman (1991)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Darkman%20%281991%29%28Ocean%29%5B128K%5D/Darkman%20%281991%29%28Ocean%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
 | Deathchase (1983)(Micromega) | not yet | Silver | Dec 2026 |
 | Denizen (128K) | not yet | Beta | Dec 2026 |
