@@ -44,7 +44,7 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Figure outline: none: the original draws its own black lines round each figure on a light floor, so an added outline would only thicken them; where a white suit's edge has a gap nothing is invented. Option `Figure outlines` paints the ring in black.
 - Figure colours: by the table page that draws the fighter (the record drawn): white suit bright white, grey suit dark red, black suit dark blue; skin dark white and lines black as the original draws; balls and shield black.
 - Masks: fighters: the game's own mask (page 0x66), its rim kept as floor colour; faces, hands and bellies that lines and suit close in are solid.
-- Default 1: met: three fighters, balls and shield are ready-made sprites, solid.
+- Default 1: not covered: 0xAC7F has no hook of its own: it is the store loop of the ball routine, whose figures are noted before it, at 0xAC1B and 0xAC50 (balls) and 0xABE7 (shield): each of them is a sprite, as are the three fighters; poses 50-52, 63 and 64 (drawn whole by the original) stay its own.
 - Default 2: met: floor, reflections, texts, referee, balloon, panel and water stay the game's own on the screen.
 - Default 3: met: the game's draw order, later in front; the referee and balloon in front of all.
 - Default 4: met: fixed colours, none read from the screen; a margin of one dot round every picture.
@@ -69,12 +69,9 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Event menu: the referee asks for player 2; no figures, so no sprites at that copy.
 - Event level end: points, belts, then the ball round: figures until the next copy.
 - Event game over: the demo again, figures by the copy.
-- Look moment 1: three fighters in both; the build's are white, red and blue for the white, dotted and black suits, all solid. The two runs are at different points of the bout (time 25 and 22): the positions differ.
-- Look moment 2: not the same scene: the original shows the white and dotted fighters locked together beside a fallen black one, the build the blue fighter solid in front of the fallen white one and the red one kicking.
-- Look moment 3: the referee and his balloon in both, the same ruling (black wins, grey stays: blue and red in the build); the fighters stand elsewhere and none is under the referee or the balloon.
-- Look moment 4: MATCH OVER in both, the fighters as at moment 3. No moment shows the ball round or a figure under the referee: those are checked by the verify and the emulator pictures, not by the look moments.
-- Pace start: 20-40:0; 200-220:0; 400-420:N; 600-620:0
+- Pace start: 20-40:0; 200-220:0; 400-420:N
 - Pace keys: 6
+- Pace scene: the start keys end in the game's demo, not in a bout with a player: there both runs fight the same bout blow for blow (JNext, some 600 frames), while in a player's bout the game's random numbers soon part them.
 - Pace pass: 0x81DF
 - Pace: the play loop waits for nothing: its speed is its drawing time, so the build waits out what its 28 MHz copy saves less what its hooks take. The game's only waits are delays between bouts and in scenes (HALT at 0x83C4, E frames; one HALT at 0xA6EC). The emulator (JNext), build against plain: a game started by keys 0.9926 by the speed test (worst third 0.9641; 275 updates), three fighters from a state of the recording 0.9962 (57 passes of equal state), the ball round 0.99 to 1.01 in each ten of its first 170 passes of equal state. With interrupts off in the hooks the same measures read 1.0008, 0.9989 and 0.9973.
 - Pace loop: 0x83C4: not measured: looppace charges a wait with all hook time since the HALT before, here a whole bout of play (the play loop has no HALT; most extra 18,303,521 T on one wait), so its 0.9566 over 18 such waits of the first 30,000 frames (15 counted late) is not the delay's pace.

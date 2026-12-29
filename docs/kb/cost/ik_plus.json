@@ -1,0 +1,26 @@
+{
+ "game": "ik_plus",
+ "stages": [],
+ "stops": [
+  {
+   "n": 3,
+   "stage": "A0",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "`- Figure outline:` line needed in the Patch plan"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "`- Player colour:` line needed in the Patch plan"
+  }
+ ]
+}
