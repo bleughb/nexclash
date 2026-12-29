@@ -1,0 +1,23 @@
+{
+ "id": "lesson.emptied-pictures-need-no-scratch-redirect",
+ "kind": "method",
+ "claim": "Emptied figure pictures leave the composed buffer clean, so no scratch redirect is needed.",
+ "evidence": [
+  {
+   "game": "games/nosferatu_the_vampyre.md",
+   "text": "Nosferatu the Vampyre: the figures' pictures are zeros, so the game's own composer draws the clean room into its buffer.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "card": "patch.scratch-redirect",
+ "words": [
+  "scratch",
+  "buffer",
+  "composer",
+  "emptied pictures"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}
