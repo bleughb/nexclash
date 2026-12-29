@@ -328,7 +328,7 @@ class Checker:
         if box:                                 # the left-out figure's own dots
             n, x, y, w, h = _np().arange(6144), box[0] >> 3, box[1], box[2], box[3]         # not-address: bytes of dots
             line = n >> 5 & 0xC0 | n >> 2 & 0x38 | n >> 8 & 7                               # not-address: the screen's lines
-            d[RAM:RAM + 6144][((n & 31) >= x) & ((n & 31) < x + w) & (line >= y) & (line < y + h)] = False                   # not-address
+            d[RAM:RAM + hwaddr.SCREEN_SIZE][((n & 31) >= x) & ((n & 31) < x + w) & (line >= y) & (line < y + h)] = False                   # not-address
         if d.any():
             self.fail('%s: memory' % name, [hex(int(x)) for x in np.nonzero(d)[0][:6]])
         if self.stack > 40:                     # not-address: bytes of the game's stack a hook may take
