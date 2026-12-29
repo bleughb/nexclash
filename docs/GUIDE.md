@@ -108,7 +108,7 @@ Recordings made by nexclash are normal RZX files: they replay in SkoolKit's
 rzxplay and in Fuse (frame boundaries are defined by instruction counts). Credits: CREDITS.md.
 
 ## Supported games and engines
-The short table is [GAMES.md](../GAMES.md). STATUS.md lists every supported game, its engine, what the sprite build does and how far it is
+The short table is [GAMES.md](../GAMES.md). STATUS.md leads to a page per letter that lists every supported game, its engine, what the sprite build does and how far it is
 proven (generated from the evidence records, so it is always complete). Games whose engine is
 generic (the Codemasters TID engine: Fantasy World Dizzy, Magicland Dizzy and relocated copies;
 Dizzy V) are recognised automatically; anything else gets a plain `.nex` plus a report to guide
@@ -145,7 +145,7 @@ Dedicated engines (below) never auto-record: they only use the recordings you pa
 `auto` writes GAME.nxc like `patch`; the .nex files named below need `--nex`.
 ### Everyone's a Wally (128K snapshot)
     python nexclash.py auto wally.z80 --rzx my_play.rzx
-Outputs wally.nex (plain) and wally_sprites.nex (gang members and masked objects as sprites).
+Outputs wally.nex (plain) and wally_sprites.nex (every figure on Layer 2, in one colour, outlined).
 
 ### Chuckie Egg
     python nexclash.py auto Chuckie_Egg.z80 --rzx Chuckie_Egg.rzx --no-record

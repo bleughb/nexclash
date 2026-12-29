@@ -8,6 +8,10 @@ Checks: `auto` with the six recordings: V1/V2 on every 25th race update, unit te
 Pending: the v1.3 hardware checklist (the car solid); NXC 1.2 (rewrite of 1.1, owner's test copy) on a Next; NXC 1.3 (stage loader in the start) on a Next, fix on and off.
 Start with: the owner's KS3 result for NXC 1.2.
 
+## New features
+- New feature: Smoother race, up to 50 pictures a second
+- New feature: No tape loading between the stages
+
 ## Facts
 - 128K, IM 2 (I = 0x7E, vector 0x7EFF -> 0x7D7D: JP 0x9D6E). The handler pages with 7FFD, flips the screen (0x5B8B shown, 0x5B8C requested), counts frames (0x5B8E), steers, reads keys, runs the timer and the AY music.
 - Race loop 0x8BD4: one update a pass, CALL 0x8AFE at 0x8BDE = logic + rendering into the linear back buffer 0x6000-0x7AFF, then the present (0x8827 -> 0x882A: copy 0x8854 to the hidden screen, flip at the next interrupt). Forward motion is per update (step 0x5BB3 = speed / 8; road stripes 0x5BA6, advanced after the present).
@@ -105,6 +109,7 @@ v1.3 to check: the car solid in every stage (nothing through it, the road's colo
 - DDMA review (docs/DDMA.md): the W save uses the plain zxnDMA.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [doc docs/NEXT_REGISTERS.md §Ports] A 7FFD write inside w_go (paging bank 1 for a W range) put ROM back into MMU slot 0, so the save went to ROM and the restore read ROM: bank 1's message text was garbled (51 characters printed for 18) and each update ran 3 frames long. NextMem in the verifier models the reset now.
 - [card patch.iff-safe-read §Use / do not use] `now` under DI took longer than the INT pulse at 28 MHz: every interrupt in a hook wait was lost. Lock-free read, again if the clock moved.
 - [local: line clock] The interrupt lands on the same video line, so lines since the last read are 0 mod 311 at each interrupt: add a frame when under half of one.
@@ -144,3 +149,6 @@ v1.3 to check: the car solid in every stage (nothing through it, the road's colo
 - 2026-11-22: NXC patch 1.0 (tape target, three display toggles, Infinite Time); Patch.hold and Patch.car; boot_frames in the hook page.
 - 2026-11-27 v1.3: the car solid (car_clear on the shown screen after the copy; KS3 play test); t_clear and its negative; NXC 1.2 test patch (rewrite of 1.1: hook page and stub length).
 - 2026-12-01, tape start (NXC 1.3), one session: our own stage loader in the start (trampoline at 0x8361, loader in bank 6), delivery_tests in auto, package and selftest, JNext fix-off run to the stage 2 load. Checkout origin/main 2c199d47.
+
+## Lesson use
+- [none: only "New feature" lines were added]

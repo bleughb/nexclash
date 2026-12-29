@@ -66,11 +66,11 @@ jobs:
       - name: Install
         run: pip install -r requirements.txt ruff==0.16.8
       - name: Lint (syntax errors, undefined names, definitions shadowed before use; no style rules)
-        # The three Rainbow Islands modules are frozen / excluded from the automatic checks (docs/MAINTAIN.md):
+        # The two Rainbow Islands modules are frozen / excluded from the automatic checks (docs/MAINTAIN.md):
         # their second ink_index stays as verified.
         run: >
           ruff check --isolated --select E9,F63,F7,F82,F811
-          --per-file-ignores "nexclash/rainbow.py:F811,nexclash/rainbow_z80n.py:F811,nexclash/rainbow_z80n_sky.py:F811" .
+          --per-file-ignores "nexclash/rainbow_z80n.py:F811,nexclash/rainbow_z80n_sky.py:F811" .
       - name: Is this one game's own files only? (then its group's pull request runs the checks of the tools, not this one)
         id: scope
         run: python tools/ownfiles.py --one-game | tee -a "$GITHUB_OUTPUT"
@@ -81,7 +81,7 @@ jobs:
       - name: poolcheck (no game imports another game's module; shared code lives in the pool)
         run: python tools/poolcheck.py
       - name: rulecheck (no forced fork, direct assembler binary or by-name temp file; imports and calls fit; nxc.py signatures pinned)
-        run: python tools/rulecheck.py --selfcheck && python tools/rulecheck.py
+        run: python nexclash/factcache.py && python tools/rulecheck.py --selfcheck && python tools/rulecheck.py
       - name: Dependency rule (no record depends on the launcher or a development-only module; no game data)
         run: python selftest.py --rules
       - name: Tool checks that need no game data (the reference-dependent ones are listed as SKIPPED; audits in docs/audit_open.json are known open)

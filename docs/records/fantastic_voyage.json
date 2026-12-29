@@ -72,7 +72,7 @@
   "engine_col": "fantastic_voyage (fantastic_voyage.md)",
   "build": "fantastic_voyage_sprites.nex (explorer, ship, creatures, items, cells, worm, craft parts and puffs as sprites in fixed colours with a 1-pixel outline)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
+  "hardware": "KS3: 1.1 (7719a819) played by the owner 2026-12-26, plays ok",
   "next": "A hardware round, then B3."
  },
  "checks": [
@@ -195,12 +195,16 @@
   "via": "registered"
  },
  "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
+  "mark": "bronze",
+  "version": "1.1",
+  "date": "2026-12-26",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-26",
+   "machine": "KS3",
+   "build": "7719a819ecefc7c4ed853e6c9b0a4f85",
+   "output": "sprites"
   },
   "rules": {
    "ids": [
@@ -227,6 +231,22 @@
    "pace": 1.0063,
    "b2": "2026-12-23"
   },
+  "board": [
+   {
+    "build": "7719a819ecefc7c4ed853e6c9b0a4f85",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "7719a819ecefc7c4ed853e6c9b0a4f85",
+     "sprites_nooutline": "fe34db5a186467b55a95faf41a7582ce"
+    },
+    "sources": "d8049a52d7fbf1ad",
+    "note": "\"the other four on the card play ok\""
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -264,7 +284,20 @@
     "version": "1.1",
     "date": null,
     "build": "7719a819ecefc7c4ed853e6c9b0a4f85",
-    "note": "explorer and ship bright white as in the original; the option for it is gone"
+    "note": "explorer and ship bright white as in the original; the option for it is gone",
+    "builds": {
+     "sprites_nooutline": "fe34db5a186467b55a95faf41a7582ce"
+    },
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "7719a819ecefc7c4ed853e6c9b0a4f85",
+     "output": "sprites"
+    }
    }
   ]
  }

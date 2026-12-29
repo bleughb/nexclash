@@ -231,6 +231,17 @@ class Script:
         return ''.join(self.vars) + ''.join(self.rules)
 
 
+# The game's interrupt routine, as the CPU takes it: the IM 1 vector or the word at the IM 2 vector (bus 0xFF), its JR / JP steps
+# followed; logged when it changes (irqcause.handlers() reads it back). Its executions are counted by entry_rules(), so that a hook that
+# takes a held-off interrupt later, by entering the routine itself, shows.
+_HOP = ('  if mem[h] == 0x18 then\n    set h = (h + 2 + mem[(h + 1) & 0xFFFF] - ((mem[(h + 1) & 0xFFFF] >> 7) << 8)) & 0xFFFF\n  end\n'
+        '  if mem[h] == 0xC3 then\n    set h = mem[(h + 1) & 0xFFFF] | (mem[(h + 2) & 0xFFFF] << 8)\n  end\n')
+VECTOR = ('var nh = 0\nvar h = 0\nvar hv = -1\n'
+          'on interrupt do\n  set h = 56\n  if IM == 2 then\n    set h = mem[(I << 8) | 255] | (mem[((I << 8) + 256) & 0xFFFF] << 8)\n  end\n'
+          + _HOP + _HOP + '  if h != hv then\n    set hv = h\n    log "VEC V=${hv}"\n  end\nend\n')
+SCENE_AT = tuple(0x5800 + (131 * i + 5) % 768 for i in range(48)) + tuple(0x4000 + (977 * i + 33) % 6144 for i in range(48))
+SCENE = ''.join(' G%d=${mem[%d]}' % (i, a) for i, a in enumerate(SCENE_AT))     # screen bytes: are two runs in one scene?
+
 COUNTERS = ('var nint = 0\nvar nay = 0\nvar nbp = 0\nvar t28 = 0\nvar ts = 0\nvar ndi = 0\nvar li = 0\nvar mg = 0\n'
             'on interrupt do\n  set nint = nint + 1\n  if li != 0 and CYCLE - li > mg then\n    set mg = CYCLE - li\n  end\n'
             '  set li = CYCLE\nend\n'
@@ -245,13 +256,18 @@ def counters(di_lines=()):
     with NR 7 non-zero (hook time: every engine switches to 28 MHz on hook entry), samples of IFF1 = 0
     at the given scanlines (time with interrupts held off) and the longest gap between two interrupts taken
     (MG, master cycles; a caller resets mg to window it)."""
-    s = COUNTERS
+    s = VECTOR + COUNTERS
     for ln in di_lines:
         s += 'on scanline %d do\n  if IFF1 == 0 then\n    set ndi = ndi + 1\n  end\nend\n' % ln
     return s
 
 
-CNT = 'INT=${nint} AY=${nay} BP=${nbp} T28=${t28} DI=${ndi} MG=${mg}'
+CNT = 'INT=${nint} NH=${nh} AY=${nay} BP=${nbp} T28=${t28} DI=${ndi} MG=${mg}'
+
+
+def entry_rules(addrs):
+    """Count the executions of these interrupt routines in `nh` (one in the ROM: only while the ROM is paged)."""
+    return ''.join('on execute %d%s do\n  set nh = nh + 1\nend\n' % (a, ' when mmu[0] == 0xFF' if a < 0x4000 else '') for a in addrs)
 
 
 # ---- running -----------------------------------------------------------------------------------------------
@@ -597,7 +613,7 @@ def launch(prog, script, d, frames, card_img, home=None, extra=()):
 
 
 def run_all(jobs, timeout=7200):
-    """jobs: [(prog, script, d, frames, card, home)] run one after the other -> [return codes]. Never at once: every
+    """jobs: [(prog, script, d, frames, card, home[, more arguments])] run one after the other -> [return codes]. Never at once: every
     run opens the SD card image, and JNext 1.4 refuses an image another jnext has open, even read-only, so a second
     run started beside the first never ran (the pace meter's build run)."""
     out = []

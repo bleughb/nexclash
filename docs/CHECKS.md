@@ -4,7 +4,7 @@ Four checks a patch author runs on a BUILD in headless JNext, with the original 
 what the differential verifiers cannot see: a freeze after minutes of play, a slower game, a picture that
 is wrong between two frame ends, figures that look wrong. Each one warns and never refuses, and prints a
 result block (`<out>/RESULT.txt`) that games/<game>.md and the proof record quote. They are for going
-forward (owner, 2026-11-04): run them on new builds; published games are not re-checked unless the owner
+forward: run them on new builds; published games are not re-checked unless the owner
 picks one. Game facts come in as arguments and a profile; nothing in them knows a game.
 
 ## Setup
@@ -31,10 +31,7 @@ still picture for 20 s while the input changed (`--static`): a FREEZE when the o
 picture still, a wait (a menu or message the profile never answered) when it did; a LOOP when every PC
 sample for 20 s sits in one 64-byte span that is not a profile wait or a span the original sat in; a crash
 (JNext exit, the run ending early, errors). Keeps the last pictures before each finding; sheet.png shows
-both runs once a minute: look at it, the input must reach play.
-Three Weeks 25eab33d against the .z80 original, 15 min, seed 1: no freeze, loop or crash; 1593 and 1544
-distinct pictures of 1801; one still period in the build and two in the original, all the control menu
-waiting for its key; the sheet shows play in a dozen rooms and game overs in both.
+both runs once a minute: the input must reach play.
 
 ## pace: the penalty meter (plan 10)
 `python -m nexclash.pace BUILD.nex --original PLAIN.nex --profile P.json [--probe ADDR] --updates 600`
@@ -44,14 +41,13 @@ time for the same updates, all / quiet third / busy third (by the original's tim
 window, penalty %; per second AY data writes (music tempo), port 0xFE writes, interrupts taken, hook time
 (NR 7 non-zero: every engine's hooks run at 28 MHz; pace waits count too), time with interrupts off (IFF1
 on 20 lines a frame), the longest gap between interrupts taken (a held-off music interrupt). With `state`
-addresses: lockstep checked at every update. No probe: the detector plays the original with JNext's
+addresses: lockstep checked at every update, more seeds if they part early. Counting opens at the last
+start key (`align`: at the first change of those bytes). No probe: the detector plays the original with JNext's
 profiler and picks the commonest once-per-update count (slower, ~1 min). Warns beyond +-`--limit` (2%: a
-build faster than the original misses the ORIGINAL target too) and on interrupts held off over 5 ms longer
-than in the original. ORIGINAL is the default pace target: a negative penalty means a hook needs the pace
+build faster than the original misses the ORIGINAL target too), on a gap 5 ms over the original's, and on
+lost interrupts (BULK.md). ORIGINAL is the default pace target: a negative penalty means a hook needs the pace
 limiter (card patch.pace-limiter; new engines have it in asm/lib).
-Three Weeks, plain .nex control, probe 0xA8ED, 600 updates in lockstep: d386a699 **+11.38%** (busy third
-+11.30%, hook 9.1 ms an update), 25eab33d **+0.05%** (the approved hook-speed build; the pilot's own
-route measured +9.8% and +0.15%). Automatic probe (0x8B5D): d386a699 +10.94%.
+Three Weeks, plain .nex control: slow hooks **+11.38%**, the approved build **+0.05%**.
 
 ## flicker: every video frame (plan 11)
 `python -m nexclash.flicker BUILD.nex --original PLAIN.nex --profile P.json --from F --frames 300`
@@ -65,9 +61,17 @@ NOT MEASURED / INCOMPLETE. Figures on Layer 2 (since 1.5.0; such a game's earlie
 10 frames and back; give `--original` and the probe: what the original does at the same game progress is left out.
 "0 figures seen: this check proves nothing" (looksheet too): move the window. Page and the Curse of the Pharaoh
 (6763c47a, frames 230-349): 4 figures, clean; the overlay off for one frame, or ten alternate ones: each named.
-Nightshade walk (frames 400-699, probe 0xE200, plain .nex control at 1.12 changes an update): a94ebbb5
-(the round-2 blink build) **6 out of step, 2 vanished, 2.62 changes an update**; 1cf6b276 (the fix)
-**0, 0, 1.00** (3 at the frame edge only, before the play area: counted, not flagged).
+Nightshade walk (plain .nex at 1.12 changes an update): the blink build **6 out of step, 2 vanished, 2.62**; the fix **0, 0, 1.00**.
+
+## windowcheck: figures at windows, both ways (simulator)
+`python -m nexclash.windowcheck GAME.z80 BUILD.nex --rzx REC.rzx --notes games/<game>.md --out DIR`: at a window over a figure,
+what the original overwrote must not show, what it left must. The notes line `- Figure plotters:` and the limits: the
+module's head. NOT REACHED is no pass: record each window opened. `--gate` (B1; `--released`: warns) also fails on code
+that draws over a standing figure until `- Drawn over figures:` names it.
+
+## beamcheck: what the television shows (advisory)
+`python -m nexclash.beamcheck` (arguments as windowcheck's): figures shown half moved, halves apart, late, or left on a new
+room, on five short windows; the original's own flaws are left out.
 
 ## looksheet: look sheet with flags (plan 13)
 `python -m nexclash.looksheet BUILD.nex --at 600,900,1200 --profile P.json` (or `--jns FILES`, or
@@ -77,12 +81,9 @@ figures, or `--scenery`), beside a copy with the flags drawn. CUT: two colours m
 column for 3+ pixels with a flat area on each side (parts should follow the drawn lines: plan 19). VANISH:
 a non-black colour with a contrast ratio to black under 1.6. RIM: a white outline round an inside that is
 not white (plan 21). looksheet.json lists each figure's colours and flags.
-Nightshade Enhanced, walk frames 420-690: the earlier part maps (8983d5d7) flag every back view with the hood
-cut straight at row 12 into the tunic; the
-drawn-region maps (b8c3754c, 37f97001) no longer have that cut. Small cuts: judge them on the sheet.
-The painter (`python -m nexclash.paint paint`, docs/COLOURS.md PAINTER) runs the look sheet on every
-painted sheet and merges away any colour boundary that would be a CUT. Its samples (2026-11-04): 119
-figures of three games, CUT 0, VANISH 0, RIM 0.
+Nightshade Enhanced: the earlier part maps (8983d5d7) flag every back view, the hood cut straight into the tunic; the
+drawn-region maps (b8c3754c) do not. Small cuts: judge them on the sheet. The painter (docs/COLOURS.md PAINTER) runs it on
+every painted sheet and merges away any colour boundary that would be a CUT.
 
 ## Coverage: recordings and soak profiles that visit everything (plan 9)
 A recording or a soak that only plays the first screen proves only that. Cover, besides play

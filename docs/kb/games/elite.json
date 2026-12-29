@@ -27,7 +27,7 @@
   "tail": "FAILED: could not find a place for the start-up tail; use --tail ADDR",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/elite.json)",
  "routines": [
   {
    "routine": 32702,

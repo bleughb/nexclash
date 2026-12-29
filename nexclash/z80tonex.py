@@ -592,8 +592,9 @@ def altrom_fill(org, page, lo, hi, low=None, whole=False, img0=None, img1_last=F
 
 
 def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=None, regs=None, altrom=None,
-               printer=None, altrom_low=None, altrom_whole=False, altrom0=None, tail_rom=False):
-    """tail_rom (tail_in_rom): tail_addr is in alt ROM image 1 (0x2000-0x3FFF, inside the patch page's altrom
+               printer=None, altrom_low=None, altrom_whole=False, altrom0=None, tail_rom=False, maker=None, early_printer=False):
+    """maker: the page of the start-up picture maker (startpics.py), called once before the setup.
+    tail_rom (tail_in_rom): tail_addr is in alt ROM image 1 (0x2000-0x3FFF, inside the patch page's altrom
     range): the tail is copied into the page with the register block, before the alt ROM is filled, and the stub
     ends LD E,A / NEXTREG $8C,$80 / JP tail."""
     code = bytearray()
@@ -625,6 +626,14 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
             code += out_port(0xFFFD, reg)
             code += out_port(0xBFFD, val)
         code += out_port(0xFFFD, snap.ay_last)
+
+    early_fix = None
+    if maker is not None:
+        from . import startpics
+        if printer is not None and early_printer:     # pictures in the printer buffer: the game's bytes first
+            early_fix = len(code) + 1
+            code += b'\x21\x00\x00\x11' + w16(0x5B00) + b'\x01' + w16(len(printer)) + b'\xED\xB0'
+        code += startpics.stub_call(maker)
 
     # optional patch setup routine (e.g. sprite pattern upload), in the stub bank
     if setup_call is not None:
@@ -689,6 +698,8 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
         if printer is not None:
             code[prn_fix:prn_fix + 2] = w16(STUB_ORG + len(code))
             code += printer
+            if early_fix is not None:
+                code[early_fix:early_fix + 2] = w16(STUB_ORG + len(code) - len(printer))
         return bytes(code)
     # copy tail into place, then patch the $08 value
     src_label_fix = len(code) + 1
@@ -708,6 +719,8 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
     if printer is not None:
         code[prn_fix:prn_fix + 2] = w16(STUB_ORG + len(code))
         code += printer
+        if early_fix is not None:
+            code[early_fix:early_fix + 2] = w16(STUB_ORG + len(code) - len(printer))
     return bytes(code)
 
 
@@ -764,6 +777,18 @@ _TAIL_HINT = ('use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads b
 # --------------------------------------------------------------------------
 
 BANK_FILE_ORDER = [5, 2, 0, 1, 3, 4, 6, 7] + list(range(8, 112))
+
+
+def sp_problem(data):
+    """The .nex header's SP (bytes 12-13) is the loader's stack while it loads: ROM or divMMC space resets a real Next. SP 0
+    (the top of memory) and anything with two writable bytes under it from 0x4000 on pass; a file with PC 0 does not start.
+    -> the fault, or None."""
+    if len(data) < 16 or data[:4] != b'Next' or not (data[14] | data[15]):
+        return None
+    sp = data[12] | data[13] << 8
+    if sp == 0 or sp >= 0x4002:
+        return None
+    return 'the header\'s stack pointer 0x%04X is below 0x4002: it must be in RAM while the file loads' % sp
 
 
 def write_nex(path, snap, banks):
@@ -876,17 +901,24 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
          setup_call          address to CALL from the stub (or None)
          hook_page_data      bytes for the stub bank's upper 8K page (or b'')
          extra_banks         {bank: bytes}
+         start_pictures      (optional) startpics.Recipe: these pictures are made at start-up, not carried
          uses_printer_buffer True if the tail must not go at 0x5B00
          keep_printer_buffer (optional) True: the stub restores the snapshot's 0x5B00-0x5BFF after
                              NEXLOAD (games that keep data or their stack there; 48K and 128K;
                              build_stub `printer`)
     """
     force50 = force50 and not ALLOW_60HZ
-    snap = Z80Snapshot(src)
+    snap = load_snapshot(src)                       # .z80, or a .szx / .sna start state
     if patch is None:
         patch = plain_patch(snap, tail_req, keep_printer_buffer)
     if patch is not None:
         patch.apply(snap)
+        from .patchreads import patch_reads_problem
+        found = patch_reads_problem(patch)
+        if found and found[0]:
+            raise ValueError(found[1])
+        if found:
+            print('WARNING: ' + found[1])
     avoid = bool(patch is not None and patch.uses_printer_buffer) or keep_printer_buffer
     slot1 = getattr(patch, 'slot1', None) if patch is not None else None
     altrom = getattr(patch, 'altrom', None) if patch is not None else None
@@ -894,8 +926,14 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
     if tail_req is None and patch is not None and getattr(patch, 'tail_addr', None) is not None:
         tail_req = patch.tail_addr
     tail_rom = False
+    wanted = getattr(patch, 'tail_in_rom', None) if patch is not None else None
+    if tail_req is not None and tail_req == wanted and tail_req < 0x4000 and altrom is not None and slot1 is not None \
+            and rom3_at_start(snap) and not getattr(patch, 'ram_slot1_after_alt', False):
+        tail_addr, tail_rom = tail_req, True      # an engine that asks for it: every byte of RAM may be read before it is written
+        why = 'alt ROM image 1, as the engine asks; nothing written to the game\'s memory'
     try:
-        tail_addr, why = choose_tail_addr(snap, len(probe), tail_req, avoid)
+        if not tail_rom:
+            tail_addr, why = choose_tail_addr(snap, len(probe), tail_req, avoid)
     except ValueError:
         trom = getattr(patch, 'tail_in_rom', None) if patch is not None else None
         rom0_ret = getattr(patch, 'tail_in_rom0', None)
@@ -929,10 +967,17 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
     printer = None
     if keep_printer_buffer or getattr(patch, 'keep_printer_buffer', False):
         printer = bytes(snap.banks[5][0x1B00:0x1C00])   # bank 5 is at 0x4000 on 128K too: the same bytes back
+    recipe, maker = getattr(patch, 'start_pictures', None), None
+    if recipe is not None:                          # the pictures are made at start-up (startpics.py): the banks as they go out
+        from . import startpics
+        _check_patch_data(patch)
+        if callable(getattr(recipe, 'worked', None)):               # by the finder (startauto.py), from the banks as they go out
+            recipe = recipe.worked(snap.banks, patch.extra_banks)
+        made, maker = startpics.install(recipe, {**snap.banks, **patch.extra_banks})
     stub = build_stub(snap, tail, tail_addr, p3_off, force50,
                       patch.setup_call if patch is not None else None, slot1, regs, altrom, printer,
                       getattr(patch, 'altrom_low', (None,))[0] if patch is not None and getattr(patch, 'altrom_low', None) else None,
-                      altrom_whole(patch), altrom0(patch), tail_rom)
+                      altrom_whole(patch), altrom0(patch), tail_rom, maker, bool(recipe and recipe.printer))
     if len(stub) > 0x1000:
         raise ValueError('stub too long')
 
@@ -943,7 +988,7 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
         _check_patch_data(patch)
         bank10[0x1000:0x1000 + len(patch.stub_extra)] = patch.stub_extra
         bank10[0x2000:0x2000 + len(patch.hook_page_data)] = patch.hook_page_data
-        banks.update(patch.extra_banks)
+        banks.update(patch.extra_banks if recipe is None else made)
     if altrom_whole(patch):
         if ROM48_BANK in banks:
             raise ValueError('bank %d holds the whole alt ROM image source (z80tonex.ROM48_BANK); the build uses it'
@@ -956,10 +1001,12 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
         banks[ROM128_0_BANK] = rom128_0()
     banks[STUB_BANK] = bytes(bank10)
     size = write_nex(dst, snap, banks)
+    if maker is not None:                           # the Z80 code itself, once a build: the same bytes, and how long
+        recipe.seconds = startpics.checked(banks, maker)
 
     if not quiet:
         kind = '128K' if snap.is128 else '48K'
-        print('Snapshot : %s (version %d, %s)' % (os.path.basename(src), snap.version, kind))
+        print('Snapshot : %s (version %s, %s)' % (os.path.basename(src), snap.version, kind))
         print('  PC=%04X SP=%04X  IM %d  interrupts %s  border %d' % (
             snap.pc, snap.sp, snap.im, 'enabled' if snap.iff1 else 'disabled', snap.border))
         if snap.iff1 != snap.iff2:

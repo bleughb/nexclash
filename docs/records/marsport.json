@@ -60,18 +60,18 @@
   },
   "sprites": {
    "file": "marsport_sprites.nex",
-   "md5": "5b974017172b495355d691e2336d4c9c"
+   "md5": "2ba0920827cb24c1348dd848b3a08e9c"
   },
   "nooutline": {
    "file": "marsport_nooutline.nex",
-   "md5": "d35c7b494319054ead6956297ae086f9"
+   "md5": "0c0bd5232cf0f439305f22056850b841"
   }
  },
  "repro": [],
  "status": {
   "title": "Marsport (48K)",
   "engine_col": "marsport (marsport.md)",
-  "build": "marsport_sprites.nex 1.1 (the figures as solid sprites, one fixed colour a figure, the player dark white, 1-pixel black outline (NXC option without) over the unchanged screen)",
+  "build": "marsport_sprites.nex 1.2 (the figures as solid sprites, black as in the original, the 1-pixel outline and the gaps inside in the room's own colour (NXC option without the outline) over the unchanged screen)",
   "software": "Verified against the recording",
   "hardware": "Not tested.",
   "next": "a play on a board"
@@ -127,9 +127,9 @@
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/marsport_hooks.asm": "e4e294b121564626",
-   "docs/profiles/marsport.json": "c043c88fbdbc7a46",
-   "docs/sites/marsport.json": "84704a00a5ad73c5",
+   "asm/marsport_hooks.asm": "9042d722ce4d3674",
+   "docs/profiles/marsport.json": "8c505cb5ddad737e",
+   "docs/sites/marsport.json": "c75065a1bfcf95b7",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
@@ -145,13 +145,13 @@
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/marsport.py": "d086daa7373195ce",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/marsport.py": "9215bcdcf65ba74d",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -169,12 +169,11 @@
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
-   "recipe": "eb235bfb24889d2e",
-   "proof": "0753796b9e72ab2d",
+   "recipe": "baf048454da0036c",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "3a647bcae12be6c3"
+   "dispatch": "e15c0d6da86e27eb"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "accepted": "marsport",
   "via": "registered"
  },
@@ -241,13 +240,13 @@
   }
  },
  "speed": {
-  "build": "5b974017172b495355d691e2336d4c9c",
+  "build": "2ba0920827cb24c1348dd848b3a08e9c",
   "pace": 1.0055,
   "worst": 1.0,
   "how": "emulator (JNext), start + speed test against marsport.nex",
   "frames": 1445,
   "updates": 353,
-  "date": "2026-12-25"
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "beta",
@@ -299,6 +298,12 @@
      "date": "2026-12-24",
      "reason": "whole recording verified with the Next's ROM; started cold and played on two emulators"
     }
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "2ba0920827cb24c1348dd848b3a08e9c",
+    "note": "figures black as in the original, outline in the room's own colour"
    }
   ]
  }

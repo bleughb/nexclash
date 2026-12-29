@@ -304,6 +304,7 @@ class PlainPatch:
         self.extra_banks = {12: self.page + bytes(8192)}
 
     def apply(self, snap):
+        self.keep_printer_buffer = any(snap.read(a) for a in range(0x5B00, 0x5C00))    # the loader leaves its own bytes there
         if START_STUB:
             apply_start(snap)
 
@@ -344,6 +345,7 @@ class CobraPatch:
         self.cinfo = {}
 
     def apply(self, snap):
+        self.keep_printer_buffer = any(snap.read(a) for a in range(0x5B00, 0x5C00))    # the loader leaves its own bytes there
         if snap.is128:
             raise ValueError('Cobra patch expects the 48K snapshot')
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])

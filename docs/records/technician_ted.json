@@ -1,0 +1,380 @@
+{
+ "name": "technician_ted",
+ "game": "Technician Ted (48K)",
+ "doc": "technician_ted.md",
+ "engine": "technician_ted",
+ "reference": "technician_ted",
+ "inputs": {
+  "snapshot": {
+   "name": "technician_ted.z80",
+   "md5": "b46a6d01103a897e2ded009ddca820c0",
+   "path": "technician_ted/technician_ted.z80",
+   "note": "the recording's start snapshot (159 of 163 chunks of the file to process; 17 game-variable bytes differ)"
+  },
+  "recordings": [
+   {
+    "name": "technician_ted.rzx",
+    "md5": "38d2a70457eac823d44a2afc9a562ce3",
+    "path": "technician_ted/technician_ted.rzx",
+    "role": "verify: a person's play, 130,755 frames"
+   }
+  ]
+ },
+ "modules": [
+  "technician_ted"
+ ],
+ "own_modules": [
+  "technician_ted"
+ ],
+ "data": [
+  "asm/technician_ted_hooks.asm",
+  "docs/profiles/technician_ted.json",
+  "docs/sites/technician_ted.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "technician_ted.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, all RAM, CPU speed); the bare room on the screen at every update; the sprite layer dot for dot against what the original plots; no figure without its sprite; unit cases for every picture of every room at four speeds, over the edges, with interrupts inside the hooks; 12 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "technician_ted.nex",
+   "md5": "5a8b34814ed43a835a652a877800e815"
+  },
+  "sprites": {
+   "file": "technician_ted_sprites.nex",
+   "md5": "f1abd282676f3dc0e801f45b5cd68de7"
+  },
+  "nooutline": {
+   "file": "technician_ted_nooutline.nex",
+   "md5": "7c26ce87c13ad4191c7c5c416baa308b"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Technician Ted (48K)",
+  "engine_col": "technician_ted (technician_ted.md)",
+  "build": "1.1: technician_ted_sprites.nex (the figures as ready-made sprites, their pictures made at start-up from the game, over the bare scenery; option: no outlines)",
+  "software": "1.1, pictures made at start-up from the game: the whole verify passed in the simulator, JNext and OverSpec pictures of this build taken beside the 1.0 one.",
+  "hardware": "Not tested.",
+  "next": "The emulator runs, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:technician_ted"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/technician_ted.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the first 4,000 frames of the recording",
+   "result": "the hooks take about 4,500 T of an update of two frames; the game counts frames and makes up what is left over"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/technician_ted.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the four callers of the plotter, the copy to the screen, the belts, room set-up and title page",
+   "result": "the game finds its hits in the work buffer, which stays the original's; nothing reads the figures back from the screen"
+  },
+  "decision": "the copy to the screen takes the clean room, the figures are ready-made pictures",
+  "next_experiment": "hardware: walk, jump, ride a belt, change rooms, lose a life"
+ },
+ "built_from": {
+  "sources": "02987a04469c9c25",
+  "outputs": {
+   "sprites": "f1abd282676f3dc0e801f45b5cd68de7",
+   "nooutline": "7c26ce87c13ad4191c7c5c416baa308b"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/technician_ted_hooks.asm": "9fbe0d3d68f28c1c",
+   "docs/profiles/technician_ted.json": "d3124c76c1cbf4a6",
+   "docs/sites/technician_ted.json": "d7d45f41b9d21766",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcout.py": "0e5a39735c31645e",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdsave.py": "11c114511a7aaaa4",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startauto.py": "cff520ecef97a9d9",
+   "nexclash/startfind.py": "016d8344f7345675",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/startrule.py": "e96bd0b24963ec58",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/technician_ted.py": "fa2f4fc296e14b7a",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4b75b997c38369c1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "dc8429668fb6f2e6",
+   "proof": "d2bec85749cbb0ec",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "569121dac61f7e09"
+  },
+  "date": "2026-12-29",
+  "accepted": "technician_ted",
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour cells of the play area at every update: the screen memory of the build against the bare room, the original beside it",
+   "checked": 33010688,
+   "figure": 0,
+   "original": 3781000
+  }
+ },
+ "speed": {
+  "build": "f1abd282676f3dc0e801f45b5cd68de7",
+  "pace": 1.0001,
+  "how": "the pace step of its B2 check (simulator; emulator 1.0006)",
+  "date": "2026-12-28"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/technician_ted_hooks.asm": "9fbe0d3d68f28c1c",
+   "docs/profiles/technician_ted.json": "d3124c76c1cbf4a6",
+   "docs/sites/technician_ted.json": "d7d45f41b9d21766",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcout.py": "0e5a39735c31645e",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdsave.py": "11c114511a7aaaa4",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startauto.py": "cff520ecef97a9d9",
+   "nexclash/startfind.py": "016d8344f7345675",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/startrule.py": "e96bd0b24963ec58",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/technician_ted.py": "fa2f4fc296e14b7a",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4b75b997c38369c1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "dc8429668fb6f2e6",
+   "proof": "d2bec85749cbb0ec",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "569121dac61f7e09"
+  },
+  "date": "2026-12-29",
+  "accepted": "technician_ted",
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour cells of the play area at every update: the screen memory of the build against the bare room, the original beside it",
+   "checked": 33010688,
+   "figure": 0,
+   "original": 3781000
+  }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "f1abd282676f3dc0e801f45b5cd68de7",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 420, (29, 103): look there)",
+    "player-colour": "4 of 12 figures shown have it (dark white, the game's own), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: whether the build or the original changed the colour of cells a figure has left: 4 in frame 518 (build frame 519) (first cell 25, 3); 10 in frame 818 (build frame 820) (first cell 25, 1)",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 818 (build frame 820) at (98, 101))",
+    "outline-default-on": "the notes have no `- Figure outline:` line",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 420, (29, 103): look there)",
+    "g": "whether the build or the original changed the colour of cells a figure has left: 4 in frame 518 (build frame 519) (first cell 25, 3); 10 in frame 818 (build fra",
+    "h": "the gaps of 3 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 818 (build frame 820) at (98, 101))"
+   },
+   "pace": 1.0001,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "6581023a6d46386fd0fb2f16695a41fc",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "64ad7085b99904b015cf38e9c37f8252"
+    },
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "f1abd282676f3dc0e801f45b5cd68de7",
+    "note": "the sprite pictures are made at start-up from the game",
+    "builds": {
+     "nooutline": "7c26ce87c13ad4191c7c5c416baa308b"
+    }
+   }
+  ]
+ },
+ "carried": {
+  "build": "f1abd282676f3dc0e801f45b5cd68de7",
+  "pictures": 0,
+  "copies": 100,
+  "notice": "Pictures: made from your own copy of the game when it starts."
+ }
+}

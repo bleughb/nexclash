@@ -83,6 +83,9 @@ N_TABLE = 40                            # not-address: pictures in the table
 
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', ENGINE + '_colours.json')
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            # count: the items' patterns come last and are opaque copies of their cells in the cells' colours, no figures
+            'roles': dict(banks=tuple(range(PIC_BANK, PIC_BANK + 4)), count=64 * PIC_PAGES + P_ITEM - P_STAT, body=1, inside=2,
+                          outline=3, bare={'door': 'an opaque copy of the door frame: ink and paper, drawn over the figures'}),
             'note': 'one fixed colour a figure kind (RRRGGGBB for all eight pixels): %s' % ', '.join(k[1] for k in KINDS)}
 PAINT_KEYS = {k[1]: 16 * i + 1 for i, k in enumerate(KINDS)}        # not-address: places in FIGPAL
 STUB_BANK, SETUP_AT = 10, 0x1000        # not-address: the loader stub's bank, the setup code's place in it
@@ -117,6 +120,25 @@ def colour_identity(peek):
             d.update(bytes(peek(S(k) + i) for i in range(len(T.expected(k)))))
     return {'schema': 1, 'game': ENGINE, 'engine': ENGINE, 'keys': 'figure kind, one RRRGGGBB colour (1)',
             'inputs': d.hexdigest(), 'geometry': None}
+
+
+def paint_figures(nex):
+    """The pictures of a build (figpaint): the table of the state page, the batarang, the ground figures and the door frame."""
+    page = rc.banks(nex)[STUB_BANK][hwaddr.BANK_SIZE // 2:]
+    stat, out = 64 * PIC_PAGES, {}                  # not-address: the last page's first pattern
+    for i in range(1, ID_SM + 8):
+        e = IMG + IMG_SIZE * i
+        if not page[e]:
+            continue
+        if i < ID_BAT:                              # a picture: its 8K page and its place in it
+            first = (page[e + 1] - 2 * PIC_BANK) * 64 + (page[e + 2] | page[e + 3] << 8) // 128
+        else:                                       # batarang, ground figure: its pattern half
+            first = stat + page[e + 5] - P_STAT
+        out['%s:%d' % (KINDS[page[e + 4] >> 4][1], i)] = ('at', [(page[e + 16 + 2 * k] - 16, (page[e + 17 + 2 * k] + 128 & 255) - 128,
+                                                                   first + k) for k in range(page[e])])
+    for k in range(6):                              # not-address: the frame's six pieces
+        out['door:%d' % k] = ('at', [(0, 0, stat + P_DOOR - P_STAT + k)])
+    return out
 
 
 def recolour(nex, cmap):
@@ -1600,7 +1622,7 @@ def auto(a, z80, name, out, say):
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     ok = not bad and not bad2
     toggles, options = {}, []
-    for mod, suffix, kw in ((figoutline, 'nooutline', {'outline': False}), (seethrough, 'original', {'original': True})):
+    for mod, suffix, kw in ((seethrough, 'original', {'original': True}),):
         f = os.path.join(out, '%s_%s.nex' % (name, suffix))
         p = Patch(**kw)
         zt.convert(z80, f, None, True, quiet=True, patch=p)

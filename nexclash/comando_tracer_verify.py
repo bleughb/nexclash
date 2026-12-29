@@ -92,7 +92,8 @@ def extract_core(folder, recording):
 
 def check(recording, image, patch, stop=None):
     recording = Path(recording)
-    with TemporaryDirectory(prefix='comando_replay_') as tmp:
+    # (Windows cannot delete the compiled core while it is loaded: that is no failed check)
+    with TemporaryDirectory(prefix='comando_replay_', ignore_cleanup_errors=True) as tmp:
         folder = Path(tmp)
         extract_core(folder,recording)
         original, checker = cores(folder,patch.symbols['g_hide'])

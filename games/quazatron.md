@@ -13,6 +13,11 @@ b2, c1, s3/d1, u2, u3, s8/t5, r6, r7, r8) as quazatron-<run>.rzx. Proofs: pilot 
 Techniques: `detect.buffer-layout-producer`, `detect.drawing-parameters`, `verify.model-reconstruction`,
 `verify.paint-follows-drawing`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
+## New features
+- New feature: Smooth scrolling (option)
+- New feature: Centred view, your droid stays mid-screen (option)
+- New feature: Space also fires (option)
+
 ## Inputs
 Snapshot at the game's own CONTROL SELECTION screen (IM 2, I = 0x9C, ISR 0xE6E6 -> 0xBD2D beeper); not mid-game,
 no pokes (the .pok's original bytes match). 48K only: no 128K release in the archive, no .256. Tape: no standard
@@ -74,6 +79,7 @@ ends. Neither asks for a value.
   recipe; its recordings are the proof matrix's, kept for the port.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: the record's target (2026-11-30)] The .nxc's nex_md5 named the 1.3 base after the 1.4 and 1.5 patch rewrites; the target is what applying the patch gives, and an engine whose auto returned False never got nexclash.py's automap-off finish.
 - [local: this engine's history] A branch published from an older main is upstreamed by checking that main's copy of
   the engine equals the branch's base, then taking the branch's files and judging each main-only fix against them
@@ -95,6 +101,7 @@ ends. Neither asks for a value.
 - [card patch.pace-limiter §Failure lookup] observed: a window ticked only at each interrupt, its reading left standing before the ISR's hold, is read again a whole frame later: one wrap is allowed, so that frame is lost (Centred view +10% slow); after the resume the window must go on from now.
 - [card patch.pace-limiter §Failure lookup] observed: an ISR that ticks an open window while a nested hook is open counts the hook's time so far in the window, scaled by K (colour 1-1.5% slower); the ISR must leave the window alone inside a nest.
 - [local: this engine's pace] observed: the library's readings sit before its own sums, so a nested hook's measuring work falls outside both readings; with about 100 nested hooks in a scroll strip it adds 2% unless counted as a constant (C_LIB).
+- [local: patterns relying on a reset value] worked: the start-up block writes NextReg 0x4B with the index the patterns use (here 0xE3, not 0); the picture at the same moment is unchanged.
 
 ## Friction
 - reuse: [local: the colour model (pilot work/cmodel.py) is this game's verifier reference, not shared code]
@@ -133,6 +140,7 @@ ends. Neither asks for a value.
 - 2026-11-07 shared engine refactor: the IFF read in qline / mvtick made safe (goal 1); 0 user rounds.
 - 2026-11-07 shared engine refactor session 3: v1.2 upstreamed (builds = the published .nxc, proof matrix rerun); 0 user rounds.
 - 2026-11-30 record quazatron: opt-in dropped, auto passes on boot checks (automap finish); main rebuilds all 16 nxc 1.5 selections byte for byte; checked stamp.
+- 2026-12-29 1.6: start-up writes NextReg 0x4B = 0xE3, the see-through index the sprite patterns use (it relied on the reset value, which a program run before can change). No other change; emulator only, so beta.
 ## Session 4 (2026-11-06): v1.1, Centred view (opt-in toggle; changes the game logic)
 - Trigger: the edge bursts (E1AF: 8 steps past x 9 / 247, y 24 / 151) never start (E1B3 -> JP E1EC). Before each update
   (E0DC: CALL c_pre, was CALL D5BB) c_pre, pure Z80 at 0x3CAC in the alt ROM image, takes ONE scroll step (the game's
@@ -258,3 +266,6 @@ ends. Neither asks for a value.
 - Proofs (v1.2's matrix, pilot s5/qz runall): 43 replays and 16 negatives equal to v1.2's logs line for line
   (175,717 frames, 8,664 clock cases; 16/16 detected): the picture is unchanged. Review build: pilot
   runs/quazatron/rebuild-20261108 (not published).
+
+## Lesson use
+- [none: only "New feature" lines were added]

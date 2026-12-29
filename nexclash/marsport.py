@@ -34,7 +34,7 @@ BUF_END = BUF + S('buffer.size')
 LINEB, LINES = 34, 80                            # not-address: buffer bytes a pixel line, pixel lines in the play area
 RAM = hwaddr.BANK_SIZE
 OUTLINE_TOGGLE = 'Outline off'                           # the NXC menu name (at most 25 characters); ON = the outline gone
-OUTLINE_WHAT = 'the black outline round each figure removed: the figures solid inside their own shape only'
+OUTLINE_WHAT = "the outline round each figure (in the room's own colour) removed: the figures solid inside their own shape only"
 HPAGE, GPAGE, PPAGE = 24, 1, 28                  # not-address: 8K pages: the hooks (asm HPAGE), the game's in slot 7, the first pattern page
 RPAGE = 26                                       # not-address: the upper half of Sinclair's ROM, for the alternate ROM
 ROM_REGS = 0x386E                                # not-address: the ROM's unused bytes: the start-up's register block
@@ -46,7 +46,8 @@ CREATURE, BALL, BELL, SHOT, HIT = tuple(range(49, 55)), tuple(range(61, 67)), tu
 PALETTES = {**{g: 1 for g in CREATURE}, **{g: 2 for g in BALL}, **{g: 3 for g in BELL}, SHOT: 4, **{g: 4 for g in HIT}}
 FIGURES = WALK + tuple((g, None) for g in CREATURE) + tuple((g, 42) for g in BALL) + tuple((g, 43) for g in BELL) + \
     ((SHOT, None),) + tuple((g, None) for g in HIT)      # (graphic, mask): None = drawn over the scenery with no mask of its own
-COLOURS = [(0xB6, 1), (0x1F, 1), (0xFC, 0), (0x1C, 0), (0xFC, 0)]      # RRRGGGBB, last blue bit: asm pal
+COLOURS = [(0, 0)] * 5                           # RRRGGGBB, last blue bit: asm pal: every figure black, as in the original
+ROOM, PAPERS = S('local.room.colour'), (0, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # asm papers: the outline and gaps
 SPRITE_CLIP = (0, 255, 0, LINES - 1)
 CMP = list(hooklib.CMP)                          # every register but R: the game does not read R (A1, survey)
 FAST = 6.5                                       # 28 MHz's real factor with the read wait states (hooklib.NextModel)
@@ -66,8 +67,7 @@ LOOPS = {P0 + 0x16A: P0 + 0x199, P0 + 0x19C: P0 + 0x214, P0 + 0x217: P0 + 0x236,
 MASKED = tuple(LOOPS)[:2]
 SHOW_RET = SHOW + 0x33                           # the show routine's RET, whole or shutter
 INTERIORS = {a + k: a for a, (_k, r) in SITES.items() for k in range(1, 3)}
-COLOUR_NOTE = ('one fixed colour a figure, from the table in the build: the player dark white in every pose, the walking creature bright '
-               'cyan, the ball and the shot with its hit bright yellow, the bell bright green; black inside and round them')
+COLOUR_NOTE = ('every figure black, as in the original; inside and round them the colour of the room')
 
 
 def load_profile():
@@ -236,6 +236,7 @@ class State:
         self.code, self.stub = bytearray(patch.page), {}
         self.nr = {7: 0, 0x51: 255, 0x57: GPAGE, 0x15: 1}
         self.attrs, self.pattern = [[0] * 5 for _ in range(128)], bytearray(16384)               # not-address: the pattern memory's size
+        self.pal = {16 * k + 2: 0 for k in range(len(COLOURS))}       # the outline's entries: black from the start-up, then what the hooks write
 
     def shown(self):
         return [s for s in range(128) if self.attrs[s][3] & 0x80]
@@ -262,6 +263,16 @@ class State:
         x0, x1, y0, y1 = SPRITE_CLIP
         out[:y0], out[y1 + 1:], out[:, :x0], out[:, x1 + 1:] = 0, 0, 0, 0
         return out
+
+
+class _Model(hooklib.NextModel):
+    """Notes what the hooks write into the sprite palette (a method of its own: the Z80N instructions are bound when it is made)."""
+    pal = None
+
+    def nextreg(self, reg, v):
+        if reg == 0x41 and self.pal is not None:
+            self.pal[self.nr.get(0x40)] = v
+        super().nextreg(reg, v)
 
 
 class _Ov:
@@ -374,8 +385,9 @@ def event(patch, pc, get, R, st, whole=True, speed=0):
         t_o = so.registers[25] - R[25]
     p = _OvP(get, patch, st)
     sp = machine(Sim, p, list(R), 'mp-p')
-    nm = hooklib.NextModel(sp, speed=speed, fast=FAST)
+    nm = _Model(sp, speed=speed, fast=FAST)
     nm.pattern, nm.attrs = st.pattern, st.attrs
+    nm.pal = st.pal
     st.nr[7] = speed
     nm.nr = st.nr
     p.nm = nm
@@ -657,7 +669,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, sample=97):
                 fail('show: ' + nm, (int(q.sum()), int(xs[0]), int(ys[0])))
         c['visible: cells checked'] += int(np.count_nonzero(np.add.reduceat(np.add.reduceat(lay > 0, np.arange(0, LINES, 8), 0), np.arange(0, 256, 8), 1)))
         n = [d[0] for d in v['draws'] if d[0] is not None]
-        c['pictures with the player, dark white'] += 0 in n
+        c['pictures with the player'] += 0 in n
+        if n:
+            c['pictures with the outline in the room\'s colour'] += 1
+            if [st.pal.get(16 * k + 2) for k in range(len(COLOURS))] != [PAPERS[get(ROOM) >> 3 & 15]] * len(COLOURS):
+                fail('show: the outline has not the colour of the room')
 
     pcs = set(SITES) | set(INTERIORS) | set(LOOPS) | {SHOW_RET}
     n, err = RZ.trace(rzx_path, pcs, on_pc, stop=stop, on_frame_end=on_frame_end)
@@ -775,6 +791,7 @@ def negative_patches(patch, mem):
     return [('sprites one pixel right', _broken(patch, 'fig.neg_x', b'\x21', 1)),
             ('outline missing', _redrawn(patch, mem, outline=False, judge_outline=True)),
             ('holes inside a figure', _redrawn(patch, mem, inner=0)),
+            ('the outline does not follow the room\'s colour', _broken(patch, 'room', b'\xC9')),
             ('one pose of the creature in another colour', _broken(patch, 'v_pal', b'\x30', CREATURE[2])),
             ('the player in the creature\'s colour', _broken(patch, 'figd.neg', b'\xF6\x10\x00', -4)),
             ('figures mirrored the wrong way', _broken(patch, 'figd.neg', b'\x00', -1)),

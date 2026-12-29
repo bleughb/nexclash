@@ -1,0 +1,147 @@
+{
+ "game": "paperboy",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xEAC4",
+   "bytes": "11506819e578cb38cb38cb38",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the 24 x 24 masked plotter: B = x, C = the lowest row, HL = the picture's offset from gfx.table (72 bytes ink, 72 mask, lowest row first); draws rows 25-143 only; ten callers; patched: JP e_plot"
+  },
+  {
+   "name": "local.paper.plotter",
+   "addr": "0xEC02",
+   "bytes": "11b2e919e578cb38cb",
+   "mask": "ff0000ffffffffffff",
+   "note": "the 8 x 8 masked plotter of the papers and street patches (its next bytes are rewritten by the game: 0xEC03); not patched, its three CALLs are"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xED05",
+   "bytes": "ed73ffed31d7570678211580",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "copies 22 bytes x 120 rows of the back buffer to the window, the lowest row first, with PUSH; patched: JP e_copy, which does the whole copy"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0xBB72",
+   "bytes": "cddabbcd8cbc",
+   "mask": "ffffffffffff",
+   "note": "one pass of the play: old figures out, moves, scroll, new figures, copy (0xBBB3), round again"
+  },
+  {
+   "name": "local.paper.call",
+   "addr": "0xC021",
+   "bytes": "cd02ece1c93e",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xEC02 for a paper in the air; patched: CALL e_paper"
+  },
+  {
+   "name": "local.land.call",
+   "addr": "0xC13D",
+   "bytes": "cd02ecc1e13a",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xEC02 for a paper that landed: drawn into the street for good; patched: CALL e_land"
+  },
+  {
+   "name": "local.patch.call",
+   "addr": "0xC826",
+   "bytes": "cd02ec11b2e9",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xEC02 for a piece of the street drawn new (broken window, letter box); patched: CALL e_patch"
+  },
+  {
+   "name": "local.hit.call",
+   "addr": "0xC3D6",
+   "bytes": "cdc4eadde111",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xEAC4 for a figure that was hit: drawn into the street for good; not patched (e_plot knows its return address)"
+  },
+  {
+   "name": "local.sign.a.call",
+   "addr": "0xC729",
+   "bytes": "cdc4ea016400",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xEAC4 for a 250 sign: street; not patched (known by its return address)"
+  },
+  {
+   "name": "local.sign.b.call",
+   "addr": "0xC7CB",
+   "bytes": "cdc4ea2aa7cc",
+   "mask": "ffffffffffff",
+   "note": "the same, second place"
+  },
+  {
+   "name": "local.sign.c.call",
+   "addr": "0xC9C2",
+   "bytes": "cdc4ea010502",
+   "mask": "ffffffffffff",
+   "note": "the same, third place"
+  },
+  {
+   "name": "local.scroll.done",
+   "addr": "0xBE8F",
+   "bytes": "3aa0ccfe08ca",
+   "mask": "ffffffffffff",
+   "note": "LD A,(0xCCA0) after the buffer was moved by (0xCCA1) dots left and down; patched: CALL e_move"
+  },
+  {
+   "name": "local.buffer.clear",
+   "addr": "0xBBCC",
+   "bytes": "21008011018001800c",
+   "mask": "ffffffffffffffffff",
+   "note": "LD HL,0x8000: clears the back buffer (a new day, a game's end); patched: CALL e_clear"
+  },
+  {
+   "name": "gfx.table",
+   "note": "the pictures: 24 x 24 dots, ink then mask, 0x90 bytes each",
+   "kind": "value",
+   "value": "0x6850"
+  },
+  {
+   "name": "local.paper.gfx",
+   "note": "the four pictures of a paper: 8 bytes ink, 8 mask",
+   "kind": "value",
+   "value": "0xE9B2"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "the back buffer: 25 bytes x 128 rows, row 0 is the lowest; 22 x 120 are shown"
+  },
+  {
+   "name": "local.step",
+   "kind": "value",
+   "value": "0xCCA1",
+   "note": "dots the street moves in this pass: 1, 2 or 4"
+  },
+  {
+   "name": "local.scrolled",
+   "kind": "value",
+   "value": "0xCCA0",
+   "note": "dots moved since the last new tiles, 0-8"
+  },
+  {
+   "name": "local.saved.sp",
+   "kind": "value",
+   "value": "0xEDFF",
+   "note": "the copier keeps the stack pointer here"
+  },
+  {
+   "name": "local.window.top",
+   "kind": "value",
+   "value": "0x4801",
+   "note": "the window's first byte on the screen: x 8, y 64"
+  },
+  {
+   "name": "local.boy.x",
+   "kind": "value",
+   "value": "0xCC6A",
+   "note": "the boy: x, row (0xCC6B), picture (0xCC6D)"
+  }
+ ]
+}

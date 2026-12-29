@@ -56,7 +56,7 @@
   "tail": "tail at 0x5B00 (converter default, checked safe)",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/hop_n_chop.json)",
  "routines": [
   {
    "routine": 63709,

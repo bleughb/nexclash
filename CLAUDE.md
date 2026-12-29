@@ -90,7 +90,7 @@ version; tools/sjasmplus/README.md). Maintainers: docs/MAINTAIN.md.
   Next session block. `python -m nexclash.kb add <survey dir> --game <game>` (docs/kb;
   skipped games too). docs/VERIFICATION.md is not appended to: results live in games/<game>.md and the record.
 - At stage 2-3: the evidence record docs/records/<game>.json (PLAYBOOK 7), then `python -m
-  nexclash.records views` (writes STATUS.md's table, VERIFICATION.md's checksum list, verified.json:
+  nexclash.records views` (writes GAMES.md, STATUS.md, docs/status/, docs/checksums/, verified.json:
   never by hand, never committed on a game's branch).
 - Learning loop (docs/LEARNING.md, LEARNING_CAPTURE.md; a stage is not complete without it): every finding a line in
   games/<game>.md "## Lessons" with its disposition tag (card / doc / tool / backlog / probe / kb / local
@@ -107,7 +107,7 @@ version; tools/sjasmplus/README.md). Maintainers: docs/MAINTAIN.md.
 ## Layout
 | Path | What |
 |---|---|
-| nexclash.py | CLI launcher: users patch / new / contribute; builds in nexclash/buildcore.py; record / inspect / scan / isr / cost / preview in devcli.py |
+| nexclash.py | CLI launcher: users patch / new / contribute; builds in nexclash/buildcore.py; record / inspect / scan / isr / cost / preview / dis / cut in devcli.py |
 | selftest.py | acceptance test, driven by docs/records (needs the reference files) |
 | nexclash/ | toolkit modules + engines (one module per engine: nexclash/engines.py; games: STATUS.md; build.py = TID generic); simpool.py = reusable verify simulators; userflow.py = patch/new/contribute; survey (`python -m nexclash.survey`) + simrun + snapinfo/memscan/isrinfo/drawcost = the analysis commands |
 | asm/ | hook sources (Setup); dizzy5_hooks.asm: dizzy5.py emits the bytes, selftest compares them |

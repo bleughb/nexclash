@@ -48,6 +48,9 @@ A new engine runs `selftest.py --rules` before its full verification: it also ho
 and a fix it asks for changes the hook bytes (Where Time Stood Still: a single LD A,I and 42 literals, found after the
 full run had started).
 
+`python -m nexclash.pokecheck GAME.z80 --rzx PLAY.rzx --sites GAME` replays and names each code site that is not the first byte of an
+instruction that ran (exit 1: inside one; `never ran` and a JP / CALL target are listed, not failed). A report, not a gate.
+
 ## The rule (enforced)
 For a game with a table, nexclash/<engine>.py, <engine>_verify.py and asm/<engine>_hooks.asm (plus the table's `files`)
 hold no integer 0x4000-0xFFFF (hex, binary, octal, decimal) nor a hwaddr value (ports, sizes from 0x100): take them from
@@ -69,5 +72,6 @@ that address (not a proof of identity); windows are at most 32 bytes, operands m
 found in no table outside its sibling group (generation, with the folder: twins = same snapshot or profile game id; siblings = tables sharing >= 8 non-generic compared bytes and >= 15% of each table's, an existing group kept down to 10%; a run found in 4+ games is generic and counts as neither). The groups are committed as `siblings` and are authoritative: the CI selfcheck never regroups, it checks each stored group (symmetric, held together by shared bytes) and that no two tables of different groups collide (each keeps >= 16 compared bytes the other cannot supply, same run anywhere or same byte at the same address), so a new table fails itself or the one it collides with, naming both; a table new or changed against the merge base (CI fails if it cannot be read; locally `--changed ENGINE...`) must also keep 16 bytes outside all tables of other groups together, and links at 15% on non-generic bytes. Twins are linked by record data (same profile game id or snapshot md5) without byte evidence. `gen_sites.py --regroup` rewrites only the lists. `sites check` says a match means this game or a sibling in the group. Reference data for `sites list|check|equ` (`equ` can emit
 equates from one): not in `records.deps`, the engine stays grandfathered. Never edit by hand. Without `--reference` the generator
 writes nothing; `--check` needs the folder, `--selfcheck` (run by `selftest.py --tools`) works without it (masks, kb fingerprints,
-groups, collisions) and also regenerates with it.
+groups, collisions) and also regenerates with it. Tables whose snapshot the folder lacks (an old checkout) are represented by
+their committed file, and each check says how many it could compare: before release, use a current reference folder.
 **Sharing between games**: a routine hook is shared only on byte proof (byte-identical with addresses masked).

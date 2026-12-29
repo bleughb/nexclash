@@ -1,0 +1,405 @@
+{
+ "name": "gauntlet_iii_the_final_quest",
+ "game": "Gauntlet III: The Final Quest (128K)",
+ "doc": "gauntlet_iii_the_final_quest.md",
+ "engine": "gauntlet_iii_the_final_quest",
+ "reference": "gauntlet_iii_the_final_quest",
+ "inputs": {
+  "snapshot": {
+   "name": "gauntlet_iii_start.z80",
+   "md5": "1d106a1ec2aab9be2aad82157e98d8eb",
+   "path": "gauntlet_iii_the_final_quest/gauntlet_iii_start.z80",
+   "note": "start state of the introduction's recording: the title, front end in memory, no world loaded"
+  },
+  "recordings": [
+   {
+    "name": "gauntlet_iii_world_1.rzx",
+    "md5": "cc5a8adb450464c8908d00bd44bec0db",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_1.rzx",
+    "role": "verify: machine-played, world 1"
+   },
+   {
+    "name": "gauntlet_iii_world_2.rzx",
+    "md5": "de31fd47373d15edbe8f05d23d026ac1",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_2.rzx",
+    "role": "verify: machine-played, world 2"
+   },
+   {
+    "name": "gauntlet_iii_world_3.rzx",
+    "md5": "eaa105f1d73028b72d02f39de4c03ff7",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_3.rzx",
+    "role": "verify: machine-played, world 3"
+   },
+   {
+    "name": "gauntlet_iii_world_4.rzx",
+    "md5": "b44251164028f96931a377ba2325d2ba",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_4.rzx",
+    "role": "verify: machine-played, world 4"
+   },
+   {
+    "name": "gauntlet_iii_world_5.rzx",
+    "md5": "a7be21241dbfd82c5c111f791d6d6fcc",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_5.rzx",
+    "role": "verify: machine-played, world 5"
+   },
+   {
+    "name": "gauntlet_iii_world_6.rzx",
+    "md5": "8d050b6ddf56c7901bb02bab3186c73d",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_6.rzx",
+    "role": "verify: machine-played, world 6"
+   },
+   {
+    "name": "gauntlet_iii_world_7.rzx",
+    "md5": "23b238530a799006b3e498a50d2de9cd",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_7.rzx",
+    "role": "verify: machine-played, world 7"
+   },
+   {
+    "name": "gauntlet_iii_world_8.rzx",
+    "md5": "c326b77dea91362b8030efa4f13db7a5",
+    "path": "gauntlet_iii_the_final_quest/gauntlet_iii_world_8.rzx",
+    "role": "verify: machine-played, world 8"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "us_gold",
+    "files": [
+     {
+      "name": "Gauntlet III - The Final Quest (1991)(U.S. Gold)(128K).tap",
+      "md5": "3d75480d421c7d30ae3dc26ce89aae12",
+      "path": "gauntlet_iii_the_final_quest/Gauntlet III - The Final Quest (1991)(U.S. Gold)(128K).tap"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "gauntlet_iii_the_final_quest"
+ ],
+ "own_modules": [
+  "gauntlet_iii_the_final_quest"
+ ],
+ "data": [
+  "asm/gauntlet_iii_the_final_quest_hooks.asm",
+  "docs/profiles/gauntlet_iii_the_final_quest.json",
+  "docs/sites/gauntlet_iii_the_final_quest.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/dzx0.inc",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "gauntlet_iii_world_1.rzx",
+   "gauntlet_iii_world_2.rzx",
+   "gauntlet_iii_world_3.rzx",
+   "gauntlet_iii_world_4.rzx",
+   "gauntlet_iii_world_5.rzx",
+   "gauntlet_iii_world_6.rzx",
+   "gauntlet_iii_world_7.rzx",
+   "gauntlet_iii_world_8.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: every hooked routine on original and build, screen, buffer and Layer 2 against a model of the original's own order and masks; unit cases; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "gauntlet_iii_start.nex",
+   "md5": "f404220b37464ab15e26741f361b14fa"
+  },
+  "sprites": {
+   "file": "gauntlet_iii_start_sprites.nex",
+   "md5": "7f3eddc2d3a8ab277ff1e7c0ffa574d5"
+  }
+ },
+ "repro": [],
+ "rom_paths_known": [
+  {
+   "image": "rom0",
+   "from": "0x0028",
+   "to": "0x0036",
+   "why": "after the final \"Game over\" of the world 8 recording (frame 35030 of 35566) the game jumps to 0x6F00 (from 0xD5EB). The game's own map marking (0x8454 / 0x845E) and 0xD955 had written over that routine during earlier worlds, so it runs into data, into the 128K's ROM 0, and stays in a loop at 0x5C83: the original does not come back either. Intact, the routine runs no ROM. Not part of play, so the build does not bring ROM 0"
+  },
+  {
+   "image": "rom0",
+   "from": "0x005C",
+   "to": "0x006A",
+   "why": "after the final \"Game over\" of the world 8 recording (frame 35030 of 35566) the game jumps to 0x6F00 (from 0xD5EB). The game's own map marking (0x8454 / 0x845E) and 0xD955 had written over that routine during earlier worlds, so it runs into data, into the 128K's ROM 0, and stays in a loop at 0x5C83: the original does not come back either. Intact, the routine runs no ROM. Not part of play, so the build does not bring ROM 0"
+  },
+  {
+   "image": "rom0",
+   "from": "0x2191",
+   "to": "0x2193",
+   "why": "after the final \"Game over\" of the world 8 recording (frame 35030 of 35566) the game jumps to 0x6F00 (from 0xD5EB). The game's own map marking (0x8454 / 0x845E) and 0xD955 had written over that routine during earlier worlds, so it runs into data, into the 128K's ROM 0, and stays in a loop at 0x5C83: the original does not come back either. Intact, the routine runs no ROM. Not part of play, so the build does not bring ROM 0"
+  }
+ ],
+ "status": {
+  "title": "Gauntlet III: The Final Quest (128K)",
+  "engine_col": "gauntlet_iii_the_final_quest (gauntlet_iii_the_final_quest.md)",
+  "build": "gauntlet_iii_start_sprites.nex (figures on Layer 2, all worlds from memory)",
+  "software": "Built; the counted check is still to run",
+  "hardware": "Not tested.",
+  "next": "The counted check, then both emulators."
+ },
+ "checks": [
+  "asm2profile:gauntlet_iii_the_final_quest"
+ ],
+ "techniques": [
+  {
+   "application": "gauntlet_iii_the_final_quest.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "two Layer 2 pictures change places with the game's own copy",
+   "phases": []
+  },
+  {
+   "application": "gauntlet_iii_the_final_quest.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "hooks run at 28 MHz and give the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "gauntlet_iii_the_final_quest.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time the hooks win is waited out before the game goes on",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/gauntlet_iii_the_final_quest.md#pacing-measurement"
+   ],
+   "coverage": "1,001 frames of world 2",
+   "result": "see Pacing measurement"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/gauntlet_iii_the_final_quest.md#dependency-investigation"
+   ],
+   "coverage": "2,500 frames of world 2, every reader of the buffer marked",
+   "result": "only the plotters and the copy read the view buffer"
+  },
+  "decision": "figures on Layer 2 over the bare map, in the game's own drawing order",
+  "next_experiment": "the counted check, then emulators from the title through a world change"
+ },
+ "results": [],
+ "checked": {
+  "deps": {
+   "asm/gauntlet_iii_the_final_quest_hooks.asm": "4c94964a194344f3",
+   "asm/lib/dzx0.inc": "3456462b66281fa8",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/gauntlet_iii_the_final_quest.json": "747728975d9461cf",
+   "docs/sites/gauntlet_iii_the_final_quest.json": "419f78397ddd5e7f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/gauntlet_iii_the_final_quest.py": "b77bff7659376750",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "a998ce90c258f945",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "8beb6108b4cf7195",
+   "proof": "d6409a0183cb6680",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "46fe6239f880ab8e"
+  },
+  "date": "2026-12-29",
+  "accepted": "gauntlet_iii_the_final_quest",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "7f3eddc2d3a8ab277ff1e7c0ffa574d5",
+  "pace": 1.0185,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "7f3eddc2d3a8ab277ff1e7c0ffa574d5",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "no figure shown to look at",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (no comparable moment with a sprite): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "no figure of the original could be told from its scenery at any moment (no comparable moment with a sprite): look for filled gaps in the pictures"
+   },
+   "pace": 1.0185,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "7f3eddc2d3a8ab277ff1e7c0ffa574d5",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/gauntlet_iii_the_final_quest_hooks.asm": "4c94964a194344f3",
+   "asm/lib/dzx0.inc": "3456462b66281fa8",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/gauntlet_iii_the_final_quest.json": "747728975d9461cf",
+   "docs/sites/gauntlet_iii_the_final_quest.json": "419f78397ddd5e7f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "524be2490905cccb",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/gauntlet_iii_the_final_quest.py": "b77bff7659376750",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "a998ce90c258f945",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "8beb6108b4cf7195",
+   "proof": "d6409a0183cb6680",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "46fe6239f880ab8e"
+  },
+  "date": "2026-12-29",
+  "accepted": "gauntlet_iii_the_final_quest",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the original's order and masks",
+   "checked": 10614814,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "every dot of every shown picture is compared with its figure's own colour"
+  }
+ }
+}

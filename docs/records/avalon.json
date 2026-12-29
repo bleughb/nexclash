@@ -1,0 +1,408 @@
+{
+ "name": "avalon",
+ "game": "The Legend of Avalon (48K)",
+ "doc": "avalon.md",
+ "engine": "avalon",
+ "reference": "avalon",
+ "inputs": {
+  "snapshot": {
+   "name": "avalon.z80",
+   "md5": "3996f67625a37b22acd69db1216c8f18",
+   "path": "avalon/avalon.z80",
+   "note": "the user's snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "avalon.rzx",
+    "md5": "56fb69e9d794626752aeffda562d92b4",
+    "path": "avalon/avalon.rzx",
+    "role": "verify: a person's play, 256631 frames"
+   }
+  ]
+ },
+ "modules": [
+  "avalon"
+ ],
+ "own_modules": [
+  "avalon"
+ ],
+ "data": [
+  "asm/avalon_hooks.asm",
+  "docs/profiles/avalon.json",
+  "docs/sites/avalon.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "avalon.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: the replay with registers and RAM at every hook run; the sprite layer against the plotter model; the visible colour cells; units at 4 speeds and the negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "avalon.nex",
+   "md5": "93ef514a35ea97a967a9c99fcabcd53e"
+  },
+  "sprites": {
+   "file": "avalon_sprites.nex",
+   "md5": "2949e025da7c296b60bd77e48a9b1f6e"
+  },
+  "nooutline": {
+   "file": "avalon_nooutline.nex",
+   "md5": "621cfb888b6befccf1cfdcdb173ecf4e"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "The Legend of Avalon (48K)",
+  "engine_col": "avalon (avalon.md)",
+  "build": "1.1: avalon_sprites.nex (the figures as solid sprites, their pictures made at start-up from the game, with a black outline, ready-made and paintable pictures; the screen under them as the original draws it)",
+  "software": "1.1, pictures made at start-up from the game: the whole verify passed in the simulator, JNext and OverSpec pictures of this build taken beside the 1.0 one.",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:avalon"
+ ],
+ "techniques": [
+  {
+   "application": "avalon.figures",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "the one figure plotter: each figure a ready-made picture as a solid sprite over the game's own pixels",
+   "phases": []
+  },
+  {
+   "application": "avalon.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, the caller's speed back (also after a fast body)",
+   "phases": []
+  },
+  {
+   "application": "avalon.repay",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the hooks' estimated time is a debt repaid by running the plotter's own body at 28 MHz while the debt is above 0 (estimated saving off)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/avalon.md"
+   ],
+   "coverage": "the recording in an emulator, and 1,400 frames of play in the simulator",
+   "result": "hooks at 28 MHz, their time repaid by the plotter's own body at 28 MHz: 1.0276 of the original in an emulator, slowest third 1.0061"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/avalon.md"
+   ],
+   "coverage": "every plotter caller",
+   "result": "the screen bytes are as the original writes them; two colour writes put the room's colour in place of the figure's, and only 0xE610, which swaps two inks in place, reads those cells"
+  },
+  "decision": "sprites over the unchanged screen",
+  "next_experiment": "hardware: the figures show, the play-area clear hides them, pace by eye against the original"
+ },
+ "built_from": {
+  "sources": "b8b8fe131f0a66cd",
+  "outputs": {
+   "sprites": "2949e025da7c296b60bd77e48a9b1f6e",
+   "nooutline": "621cfb888b6befccf1cfdcdb173ecf4e"
+  }
+ },
+ "results": [
+  {
+   "application": "avalon.figures",
+   "check": "the sprite layer against the plotter model at every plot, erase and play-area clear",
+   "scope": "the whole recording",
+   "evidence": "games/avalon.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "059866b2"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/avalon_hooks.asm": "9ea82ee9c3aeecf3",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/avalon.json": "bd40a0b8e131c56e",
+   "docs/sites/avalon.json": "b6d51d651f37e03c",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/avalon.py": "1d6bf8e9914cf78b",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcout.py": "0e5a39735c31645e",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdsave.py": "11c114511a7aaaa4",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startauto.py": "cff520ecef97a9d9",
+   "nexclash/startfind.py": "016d8344f7345675",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/startrule.py": "e96bd0b24963ec58",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4b75b997c38369c1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "bc378fddd164ce33",
+   "proof": "979f8f4672a3d72d",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "a29e3a23f747e4da"
+  },
+  "date": "2026-12-30",
+  "accepted": "avalon",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every hook exit, the colour cells under each shown figure's pixels in the play area: lit on the ULA in the original, and lit with no opaque sprite pixel over them in the build",
+   "checked": 21304280,
+   "figure": 0,
+   "original": 20860713
+  }
+ },
+ "speed": {
+  "build": "2949e025da7c296b60bd77e48a9b1f6e",
+  "pace": 1.0034,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "verified": {
+  "deps": {
+   "asm/avalon_hooks.asm": "9ea82ee9c3aeecf3",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/avalon.json": "bd40a0b8e131c56e",
+   "docs/sites/avalon.json": "b6d51d651f37e03c",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/avalon.py": "1d6bf8e9914cf78b",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcout.py": "0e5a39735c31645e",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdsave.py": "11c114511a7aaaa4",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startauto.py": "cff520ecef97a9d9",
+   "nexclash/startfind.py": "016d8344f7345675",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/startrule.py": "e96bd0b24963ec58",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4b75b997c38369c1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "bc378fddd164ce33",
+   "proof": "979f8f4672a3d72d",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "a29e3a23f747e4da"
+  },
+  "date": "2026-12-30",
+  "accepted": "avalon",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every hook exit, the colour cells under each shown figure's pixels in the play area: lit on the ULA in the original, and lit with no opaque sprite pixel over them in the build",
+   "checked": 21304280,
+   "figure": 0,
+   "original": 20860713
+  }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "2949e025da7c296b60bd77e48a9b1f6e",
+   "date": "2026-12-29",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "no figure shown has it (dark white, the default), and which one is the player is not known: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0034,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "059866b26da39b0d8866d2bbb479791a",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "eb31a76414276860b7fae3fce88f4acf"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "2949e025da7c296b60bd77e48a9b1f6e",
+    "note": "the sprite pictures are made at start-up from the game",
+    "builds": {
+     "nooutline": "621cfb888b6befccf1cfdcdb173ecf4e"
+    }
+   }
+  ]
+ },
+ "carried": {
+  "build": "2949e025da7c296b60bd77e48a9b1f6e",
+  "pictures": 0,
+  "copies": 0,
+  "notice": "Pictures: made from your own copy of the game when it starts."
+ }
+}

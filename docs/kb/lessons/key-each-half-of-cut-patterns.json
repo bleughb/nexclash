@@ -1,0 +1,36 @@
+{
+ "id": "lesson.key-each-half-of-cut-patterns",
+ "kind": "method",
+ "claim": "Sprites cut by the scenery: keep for each half of a figure's patterns what they were made of (picture, cut cells, dots inside a cell) and send none when a half already holds it: standing and uncut figures then cost no upload.",
+ "limit": "A figure that moves along a wall is cut anew at every step; only its cost falls, not the need.",
+ "evidence": [
+  {
+   "game": "games/anarchy.md",
+   "text": "Cutting and sending 512 bytes a figure took 7,000 T at 3.5 MHz, more than the original's drawing; with a key for each half most figures cost 1,400 T, a cut one 4,400 T.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "facts": {
+  "machine": "128K",
+  "interrupts": "on",
+  "draw": "cell-copier"
+ },
+ "next_check": "A machine cannot tell it from the bytes; the time of the latch hook in the engine's own report shows it.",
+ "stage": [
+  "A1",
+  "B1"
+ ],
+ "words": [
+  "sprite",
+  "pattern",
+  "upload",
+  "cut",
+  "cache",
+  "key",
+  "half"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}

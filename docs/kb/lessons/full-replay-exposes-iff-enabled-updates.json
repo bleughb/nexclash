@@ -4,7 +4,7 @@
  "claim": "A full replay shows which sprite updates run with interrupts enabled; those need the entry interrupt state saved and restored explicitly by the hook.",
  "evidence": [
   {
-   "game": "games/incredible_shrinking_fireman-add-GPT6_ASTRA.md",
+   "game": "games/incredible_shrinking_fireman-add-OPUS.md",
    "text": "Full replay exposed 19 IFF-enabled sprite updates: the entry state is explicitly saved and restored (observed, RZX).",
    "quote": "Full replay exposed 19 IFF-enabled sprite updates: the entry state is explicitly saved and restored",
    "shown_on": "simulator"

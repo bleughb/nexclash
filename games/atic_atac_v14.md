@@ -1,5 +1,9 @@
 # Atic Atac reworks (opt-in): v1.3 at the end, v1.4 the pace limiter, v1.6 the room window and catch-up, v1.8 the pocket icons' colour
 
+## New features
+- New feature: QAOP + Space keys (option)
+- New feature: Second fire button picks up, Kempston (option)
+
 ## Rework (opt-in): Atic Atac .nxc v1.4, the pace limiter (engine atic_atac_v14, `NEXCLASH_REWORK=atic_atac_v14`)
 Jon Attree, 2026-11-06: the published v1.3 ran slightly FAST (JNext 1.2.0 sweep, the published method: busy -2.79%); his
 rule is within 2% and never faster. v1.4 = v1.3 (atic_atac_v13, untouched: a copy as atic_atac_v14.py,
@@ -129,3 +133,11 @@ rom3) are untouched and stay the default.
   detected. Replay negatives on t detected. Dean's verify skipped: AticAtac.rzx missing (record "missing").
 - Hardware: none. Checklist: below + no red flash by doors, no menu icons left, QAOP+Space.
 
+## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
+
+## Technique use
+- [none: only "New feature" lines were added]
+
+## Lesson use
+- [none: only "New feature" lines were added]

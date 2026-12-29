@@ -1,0 +1,27 @@
+{
+ "id": "lesson.picture-pointer-may-change-in-play",
+ "kind": "method",
+ "claim": "A game may change the picture pointer of a record in play: at the design check, list every (record place, picture address) pair over the whole recording.",
+ "limit": "Covers what the recording ran. Check planned hook sites for writes over the same whole recording.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-27 rod_land: design check: list every (record place, picture address) pair over the recording; the game may change a picture pointer in play.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "picture pointer",
+  "record",
+  "picture address",
+  "design check",
+  "figure list"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A1"
+ ]
+}

@@ -61,19 +61,19 @@
   },
   "sprites": {
    "file": "pippo_sprites.nex",
-   "md5": "448979fb68a61c6aafbee9be79f1d751"
+   "md5": "0034dc967164c633bf97b4fad5cbfbb9"
   },
   "sprites_nooutline": {
    "file": "pippo_nooutline.nex",
-   "md5": "7f7a0f7b79f4b549b670605d6e0dd572"
+   "md5": "58f46f7ba9488c5df0d92fb5c79909ad"
   },
   "sprites_original": {
    "file": "pippo_original.nex",
-   "md5": "8e53d840478329e695c0410fad6d0982"
+   "md5": "e99f8eaefe4e4202b2f49dc8ab5b09cb"
   },
   "sprites_steps": {
    "file": "pippo_steps.nex",
-   "md5": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+   "md5": "1bc6e9b3d26aba9bae1cde7131f82bb4"
   }
  },
  "repro": [],
@@ -149,10 +149,73 @@
   }
  ],
  "speed": {
-  "build": "448979fb68a61c6aafbee9be79f1d751",
-  "pace": 0.9954,
-  "how": "the pace step of its B2 check",
+  "build": "0034dc967164c633bf97b4fad5cbfbb9",
+  "pace": 1.0034,
+  "how": "JNext pace meter over 240 updates, game state equal up to update 252; longest interrupt gap in play 1.86 s against 1.88 s in the original; after play ends the game holds interrupts off itself, no hook runs there",
   "date": "2026-12-23"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/pippo_hooks.asm": "693810285376f1b1",
+   "docs/profiles/pippo.json": "4919f2bb982824c1",
+   "docs/sites/pippo.json": "4e27d3137bbb03df",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/pippo.py": "92894c9118a3a962",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "0a1fbaa42acf9557",
+   "proof": "2595fdadc865fabc",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "f9baebfa2614b0bc"
+  },
+  "date": "2026-12-26",
+  "accepted": "pippo",
+  "via": "registered"
  },
  "mark": {
   "mark": "beta",
@@ -254,70 +317,13 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "0034dc967164c633bf97b4fad5cbfbb9",
+    "note": "the player in the board's own ink and paper, as in the original"
    }
   ]
- },
- "checked": {
-  "deps": {
-   "asm/lib/hlib_iff.asm": "b63b400926847660",
-   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
-   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/pippo_hooks.asm": "6f0ad62343ba142c",
-   "docs/profiles/pippo.json": "c1c0191486227f85",
-   "docs/sites/pippo.json": "cbfddcc80b427283",
-   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/build.py": "44f7890e3c16fd7f",
-   "nexclash/buildcore.py": "d743e17d853f8078",
-   "nexclash/codescan.py": "cf8b5411c5c0e595",
-   "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "73e6e848a797eaa3",
-   "nexclash/dizzy5.py": "f004783ae34cc3c5",
-   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
-   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "7f251827037ae729",
-   "nexclash/dma.py": "d2269fe29b927362",
-   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "4ff89be0268cb35a",
-   "nexclash/figmask.py": "0948d2cca8e63653",
-   "nexclash/figoutline.py": "380483662d9234dd",
-   "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
-   "nexclash/hwaddr.py": "95579e46f2916186",
-   "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/joystick.py": "897011e72387cb3b",
-   "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
-   "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/pippo.py": "d5ec165623086527",
-   "nexclash/recolour.py": "868e8f96699d6e9a",
-   "nexclash/recorder.py": "f88c159d655911f7",
-   "nexclash/recstore.py": "2fd2e2d058933a42",
-   "nexclash/runchecks.py": "9184ae00fe371f50",
-   "nexclash/rzx.py": "40a794421a9c9ac8",
-   "nexclash/scenerypaint.py": "43b09c6b48a42026",
-   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
-   "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "88767168a349f976",
-   "nexclash/sitetable.py": "eaec55d910c6096e",
-   "nexclash/sk.py": "9ea6afb7e6841592",
-   "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/tailplace.py": "398743b1a733aab8",
-   "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
-   "nexclash/wholescan.py": "ce80a9d68b51d91f",
-   "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "850db77ec3c0ba84",
-   "skoolkit": "10.2",
-   "pillow": "13.0.0",
-   "recipe": "18f902af2eb60f39",
-   "proof": "a9a257e2c5fa0061",
-   "rom": "e50ee485fb4a21d2",
-   "dispatch": "8701588f7e5d4b0a"
-  },
-  "date": "2026-12-25",
-  "accepted": "pippo",
-  "via": "registered"
  }
 }

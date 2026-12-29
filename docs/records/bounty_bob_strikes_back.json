@@ -1,0 +1,329 @@
+{
+ "name": "bounty_bob_strikes_back",
+ "game": "Bounty Bob Strikes Back! (U.S. Gold, 1985, 48K)",
+ "doc": "bounty_bob_strikes_back.md",
+ "engine": "bounty_bob_strikes_back",
+ "reference": "bounty_bob_strikes_back",
+ "inputs": {
+  "snapshot": {
+   "name": "bounty_bob_strikes_back.z80",
+   "md5": "3c080f4c435acb4cf2486eb5de3fc288",
+   "path": "bounty_bob_strikes_back/bounty_bob_strikes_back.z80",
+   "note": "the recording's own starting snapshot (bulk batch_005; md5 743bae88)"
+  },
+  "recordings": [
+   {
+    "name": "bounty_bob_strikes_back.rzx",
+    "md5": "62973158e668b7a84f4565910130af74",
+    "path": "bounty_bob_strikes_back/bounty_bob_strikes_back.rzx",
+    "role": "verify: a play through the mine levels (149018 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "bounty_bob_strikes_back"
+ ],
+ "own_modules": [
+  "bounty_bob_strikes_back"
+ ],
+ "data": [
+  "asm/bounty_bob_strikes_back_hooks.asm",
+  "docs/profiles/bounty_bob_strikes_back.json",
+  "docs/sites/bounty_bob_strikes_back.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "bounty_bob_strikes_back.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, all RAM, the bare scenery, CPU speed, slots, time); the sprite layer dot for dot against pictures made from the bytes the original's plotter was given; no figure without its sprite, none left behind; unit cases at four speeds and planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "bounty_bob_strikes_back.nex",
+   "md5": "f09e49318044cd4f9ebf6297a4f32190"
+  },
+  "sprites": {
+   "file": "bounty_bob_strikes_back_sprites.nex",
+   "md5": "7c374d4c110bf49cbe527a04b34f7ee5"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Bounty Bob Strikes Back! (48K)",
+  "engine_col": "bounty_bob_strikes_back (bounty_bob_strikes_back.md)",
+  "build": "1.1: bounty_bob_strikes_back_sprites.nex (Bob, mutants, lifts, hoist cage and cannon as ready-made sprites, their pictures made at start-up from the game, over the bare scenery)",
+  "software": "1.1, pictures made at start-up from the game: the whole verify passed in the simulator, JNext and OverSpec pictures of this build beside the 1.0 one.",
+  "hardware": "Not tested.",
+  "next": "The whole-recording verify, emulator pictures, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:bounty_bob_strikes_back"
+ ],
+ "techniques": [
+  {
+   "application": "bounty_bob_strikes_back.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the XOR body at 28 MHz in one window a plot, waited to the original body's T; the other hooks in debt windows",
+   "phases": []
+  },
+  {
+   "application": "bounty_bob_strikes_back.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original's instructions leave it, at the body's start and at its caller's return",
+   "phases": []
+  },
+  {
+   "application": "bounty_bob_strikes_back.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back last",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/bounty_bob_strikes_back.md#verify-b2"
+   ],
+   "coverage": "the pace report: same keys, original against converted",
+   "result": "see games/bounty_bob_strikes_back.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/bounty_bob_strikes_back.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every caller of the shared plotter's XOR and masked bodies, the screen clear and the level scroll",
+   "result": "the game's pixels stay on the ULA byte for byte; the game never sees the sprites"
+  },
+  "decision": "figures as sprites over the kept pixels",
+  "next_experiment": "hardware: the figures show solid over the mine at the game's speed"
+ },
+ "results": [],
+ "checked": {
+  "deps": {
+   "asm/bounty_bob_strikes_back_hooks.asm": "a785b454e872a272",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "docs/profiles/bounty_bob_strikes_back.json": "d4681db839d80960",
+   "docs/sites/bounty_bob_strikes_back.json": "f25643854a1b16c6",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/bounty_bob_strikes_back.py": "974f42aaf755846a",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4b75b997c38369c1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "aa6c0d48676b4777",
+   "proof": "9c867816000929f2",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "2f0d904c06666b1d"
+  },
+  "date": "2026-12-30",
+  "accepted": "bounty_bob_strikes_back",
+  "via": "registered",
+  "visible_colour": {
+   "method": "after every patched place: colour cells with a body dot of a figure, and those where no sprite dot covers it",
+   "checked": 27777852,
+   "figure": 0,
+   "original": 26006268
+  }
+ },
+ "speed": {
+  "build": "7c374d4c110bf49cbe527a04b34f7ee5",
+  "pace": 1.0109,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required"
+   ],
+   "build": "7c374d4c110bf49cbe527a04b34f7ee5",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 546, (193, 177): look there)",
+    "player-colour": "4 of 64 figures shown have it (dark white, the game's own), not confirmed as the player: look",
+    "outline-default-on": "the notes have no `- Figure outline:` line",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 546, (193, 177): look there)"
+   },
+   "pace": 1.0109,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "988a88e30b123944140002fe639d5033",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "7c374d4c110bf49cbe527a04b34f7ee5",
+    "note": "the sprite pictures are made at start-up from the game"
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/bounty_bob_strikes_back_hooks.asm": "a785b454e872a272",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "docs/profiles/bounty_bob_strikes_back.json": "d4681db839d80960",
+   "docs/sites/bounty_bob_strikes_back.json": "f25643854a1b16c6",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/bounty_bob_strikes_back.py": "974f42aaf755846a",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4b75b997c38369c1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "aa6c0d48676b4777",
+   "proof": "9c867816000929f2",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "2f0d904c06666b1d"
+  },
+  "date": "2026-12-30",
+  "accepted": "bounty_bob_strikes_back",
+  "via": "registered",
+  "visible_colour": {
+   "method": "after every patched place: colour cells with a body dot of a figure, and those where no sprite dot covers it",
+   "checked": 27777852,
+   "figure": 0,
+   "original": 26006268
+  }
+ },
+ "carried": {
+  "build": "7c374d4c110bf49cbe527a04b34f7ee5",
+  "pictures": 0,
+  "copies": 40,
+  "notice": "Pictures: made from your own copy of the game when it starts."
+ }
+}

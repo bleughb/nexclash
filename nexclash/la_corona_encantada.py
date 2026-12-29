@@ -348,12 +348,11 @@ def colour_map():
 
 
 def build(z80, out, name, say=print):
-    """The plain, the sprite and the no-outline build with their boot checks. -> (ok, patch)"""
+    """The plain and the sprite build with their boot checks. -> (ok, patch)"""
     cmap = colour_map()
     patch = Patch(cmap=cmap)
     ok = _convert(z80, os.path.join(out, name + '.nex'), say, 'Plain')
     ok = _convert(z80, os.path.join(out, name + '_sprites.nex'), say, 'Sprites', patch) and ok
-    ok = _convert(z80, os.path.join(out, name + '_no_outline.nex'), say, 'No outline', Patch(outline=False, cmap=cmap)) and ok
     return ok, patch
 
 
@@ -361,6 +360,7 @@ def build(z80, out, name, say=print):
 
 COLOURS = 'docs/profiles/la_corona_encantada_colours.json'      # a painted colour map; none yet: the colours above
 RECOLOUR = {'game': RECORD_NAME, 'output': 'sprites', 'colours': COLOURS, 'clear': True, 'figures': FIGURES,
+            'roles': dict(banks=(PAGES // 2, PAGES // 2 + 1), body=INK, inside=INSIDE, outline=RING),
             'note': 'key = FIGURE:picture:line,byte of its 32 x 32 field (the picture at 1,1); value 1 ink, 2 black inside, '
                     '3 outline, 4-15 the paint colours; check = the made values of the 8 pixels'}
 scenery_map = scenerypaint.ula_map
@@ -372,6 +372,16 @@ def colour_identity(peek):
     data = bytes(peek(a) for r in ((PLAYER, PLAYER + 4 * PLINES * NPLAYER), (COINS, COINS + 48 * NCOINS), (first, last)) for a in range(*r))
     return {'schema': 1, 'game': RECORD_NAME, 'engine': ENGINE, 'keys': 'corona-1: FIGURE:picture:line,byte',
             'inputs': hashlib.md5(data).hexdigest(), 'geometry': None}
+
+
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint), laid out as make_pages() lays them: 2 x 2 each."""
+    out, at = {}, 0
+    for name, n in [('PLAYER', NPLAYER), ('COIN', NCOINS)] + [('CREATURE%d' % t, NPICS) for t in range(NTYPES)]:
+        for k in range(n):
+            out['%s:%d' % (name, k)] = (2, list(range(at, at + 4)))
+            at += 4
+    return out
 
 
 def recolour(nex, cmap):
@@ -1368,7 +1378,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (figures and coin as sprites, shown at each box copy)' % ENGINE)
     ok, patch = build(z80, out, name, say)
-    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_no_outline.nex')}
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}     # the outline's on/off option: figpaint
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     recs = list(a.rzx or [])
     if recs:

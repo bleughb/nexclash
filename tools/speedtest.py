@@ -3,7 +3,13 @@
 conversion of the same snapshot? Run before every release (docs/BULK.md "Start + speed test"); needs the emulator (docs/CHECKS.md).
 
     python tools/speedtest.py GAME [GAME ...] | --all [--reference DIR] [--builds DIR] [--out DIR] [-j N] [--frames 1000] [--write]
+    python tools/speedtest.py --pair PLAIN.nex SPRITES.nex --notes games/GAME.md [--out DIR] [--frames 1000]
+                                                      two finished files of a game without a record, before its long replays
     python tools/speedtest.py --report [--out DIR]    the results so far, slowest first, then what was not reached
+    python tools/speedtest.py --steps "FRAME:KEY/HELD ..." LAST ADDR[,ADDR] NEX [NEX ...] [--out DIR]
+                                                      the step meter: the frame of every pass of the addresses in each file, keys
+                                                      by frame up to frame LAST; against the first file it names WHERE time is lost
+                                                      (pass numbers), also where --pair says `not measured`
     python tools/speedtest.py --selfcheck             made-up runs, no emulator and no game data
 
 For each game (docs/records): the plain and the default build, taken from --builds by their MD5 or rebuilt from the reference
@@ -18,6 +24,12 @@ pass`, a play profile in docs/profiles, the record's recording, generic keys. A 
     game whose every update takes the same number of frames in both runs is counted whole: its pace hangs on no figure.
 Else the result is `not reached` or `not measured`, with the reason: no figure is guessed. A build that does not start is a
 `fault`. Results go to OUT/results.jsonl by the build's MD5: a stopped run goes on where it was (--again measures anew).
+--pair needs no record, no reference folder and no recording: the notes' keys only (`Pace start`, `Pace keys`, `Pace pass`; none: the pass
+is found by itself), a few minutes. Exit 0: at least the minimum pace (0.96); 4: measured, below it: make the hooks faster before the
+long replays; 1 and 2 as below. It is an early figure of this very file, not the check's.
+A game that plays two different games (random numbers from R or a clock) and so is not measured: the notes' `- Pace constant:` line
+(nexclash/pace.py) has copies of both files measured instead; the result says so. The real files must start, play and show their
+figures all the same, and must not need more hook time an update than the copies.
 --write puts the figure into the record field `speed` (nexclash/speedtag.py); then `python -m nexclash.records views`.
 Exit 0: every game measured; 1: a fault; 2: something not reached or not measured. A slow game is no failure.
 -j N runs N games at once, each with its own emulator; --lock FILE (once per worker) keeps the emulator lock of other work.
@@ -82,11 +94,17 @@ def profiles_of_recording(text, length):
     return out
 
 
-def profiles(rec, ref, root=ROOT):
+def notes_constant(text):
+    import bulkmode
+    return bulkmode.field(text, 'Pace constant')
+
+
+def profiles(rec, ref, root=ROOT, text=None):
     """[(where from, a function that gives the JNext input profile)], in the order to try."""
     import bulkmode
     out, notes = [], os.path.join(root, 'games', rec.get('doc') or '-')
-    text = open(notes, encoding='utf-8').read() if os.path.isfile(notes) else ''
+    if text is None:
+        text = open(notes, encoding='utf-8').read() if os.path.isfile(notes) else ''
     start, keys, at = (bulkmode.field(text, 'Pace ' + k) for k in ('start', 'keys', 'pass'))
     if start or at:
         out.append(('the notes', lambda: bulkmode.emu_profile(start, keys or None, at)))
@@ -139,9 +157,29 @@ def builds(rec, ref, dirs, work, run=subprocess.run):
             raise ValueError('not rebuilt: %s' % (why or ['no build with MD5 %s' % default[:8]])[0][:200])
     snap = os.path.join(ref or '', rec['inputs']['snapshot'].get('path') or '-')
     orig = got.get(plain) or (snap if os.path.isfile(snap) else None)
+    if os.path.isfile(snap):
+        tape_original(rec, snap, got.get(plain))
     if not orig or md5(orig) == default:
         raise ValueError('nothing to compare with: ' + ('no plain build and no snapshot' if not orig else 'the default build is the plain one'))
     return orig, got[default]
+
+
+def tape_original(rec, snap, plain, root=ROOT):
+    """A record's comparison when the .z80 may wait for a tape: the notes' `- Pace original: plain:` line is held to what the
+    .z80 does (bulkmode.pace_original()); without a plain build such a .z80 is no original. ValueError says which."""
+    import bulkmode
+    doc = os.path.join(root, 'games', rec.get('doc') or '-')
+    text = open(doc, encoding='utf-8').read() if os.path.isfile(doc) else ''
+    start, at, line = (bulkmode.field(text, k) for k in ('Pace start', 'Pace pass', bulkmode.PACE_ORIGINAL))
+    if line:
+        why = bulkmode.pace_original(os.path.dirname(plain) if plain else '-', text, snap, start, at)[1] if plain else \
+            '`- %s:` names a plain build and the record has none' % bulkmode.PACE_ORIGINAL
+        if why:
+            raise ValueError(why)
+    elif not plain:
+        hint = bulkmode.pace_original_hint(snap, start, at)
+        if hint:
+            raise ValueError('the record has no plain build%s' % hint)
 
 
 # --- the runs --------------------------------------------------------------------------------------------------------
@@ -302,12 +340,15 @@ def judge(runs, frames=FRAMES):
     if len(apart) > len(ws) // 5:
         return no(NOT_MEASURED, 'the two runs are not in the same game: %d of %d stretches differ by more than the hooks can cost' % (
             len(apart), len(ws)), frames=n, updates=len(uo))
-    res = dict(phases=P.phases([w for i, w in enumerate(ws) if i not in apart]))
+    kept = [w for i, w in enumerate(ws) if i not in apart]
+    res = dict(phases=P.phases(kept))
     drift = bulkmode.emu_drift(res)
     if drift:
         return no(NOT_MEASURED, 'the two runs are not in the same game: ' + '; '.join(drift.values()), frames=n, updates=len(uo))
     r = bulkmode.emu_phases(res)
-    return dict(result=OK, why='', pace=speedtag.cut(r['all']), worst=speedtag.cut(min(r['quiet'], r['busy'])), frames=n, updates=len(uo), runs=len(runs), apart=len(apart))
+    low = min((w for w in kept if w[3]), key=lambda w: w[2] / w[3])            # one stretch, where the means hide it
+    return dict(result=OK, why='', pace=speedtag.cut(r['all']), worst=speedtag.cut(min(r['quiet'], r['busy'])), frames=n, updates=len(uo), runs=len(runs), apart=len(apart),
+                slowest=[speedtag.cut(low[2] / low[3]), low[0], low[1] - 1])
 
 
 def changing(nex, prof, probe, d, end, card):
@@ -318,6 +359,13 @@ def changing(nex, prof, probe, d, end, card):
     J.launch(nex, text, d, end, card).wait(timeout=900)
     seen = [scene(p) for p in sorted(glob.glob(os.path.join(d, 'a*.png')))]
     return sum(a != b for a, b in zip(seen, seen[1:])) >= 3
+
+
+def hook_ms(runs):
+    """Hook time an update of the build over all runs, the updates that do not count included."""
+    rows = [r['build'] for r in runs if len(r['build']) > 1]
+    n = sum(len(r) - 1 for r in rows)
+    return round(sum(r[-1]['T28'] - r[0]['T28'] for r in rows) / P.MHZ28 * 1000 / n, 3) if n else 0.0
 
 
 def attempt(orig, nex, prof, out, frames=FRAMES):
@@ -334,7 +382,10 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
         d = os.path.join(out, tag)
         shutil.rmtree(d, ignore_errors=True)
         J.launch(prog, shots(P.script(prog, p, probe, most, seed, False, end), probe, at, jns), d, end, card).wait(timeout=900)
-        return P.load(d) if os.path.isfile(os.path.join(d, 'run.log')) else ([], [])
+        if not os.path.isfile(os.path.join(d, 'run.log')):
+            return [], []
+        rows, cnt = P.load(d)
+        return P.undouble(rows)[0], cnt
     whole, prof = prof, {k: v for k, v in prof.items() if k not in ('start_orig', 'play_from_orig', 'probe_rearm', 'state', 'reach')}
     others = None
     while True:
@@ -369,9 +420,148 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
         for f in glob.glob(os.path.join(out, 'build', '*.jns')):
             os.remove(f)
         got = judge(runs, frames)
-        if got['result'] != NOT_MEASURED:
+        if got['result'] != NOT_MEASURED or got.get('burst'):  # an address that runs once per figure does so with other keys too
             break
-    return dict(got, probe='0x%04X' % probe, moved=max(r['moved'] for r in runs), same=[[round(s, 2) for _, s in r['same']] for r in runs])
+    return dict(got, probe='0x%04X' % probe, hook_ms=hook_ms(runs), moved=max(r['moved'] for r in runs), same=[[round(s, 2) for _, s in r['same']] for r in runs])
+
+
+PART = ('the two runs show the same play for', 'the two runs are not in the same game')     # judge()'s words for runs that part
+HINT = (' (`- Pace state:` in the notes, bytes that tell the room or position, starts both counts at the game\'s own first step '
+        'and stops them where the runs part)')
+
+
+def with_constant(got, line, orig, nex, prof, work, frames, again=None):
+    """attempt()'s result of the real files when their runs part and the notes name the read that makes them (`Pace constant`) -> the result of
+    copies with that read made constant (key `copies`), or `got` with the reason added. Any other result of the real files stands."""
+    if got['result'] != NOT_MEASURED or not got['why'].startswith(PART):
+        return got
+    no = lambda why: dict(got, why='%s; with a constant: %s' % (got['why'], why))
+    try:
+        o, b, words = P.constant_pair(orig, nex, P.constant_place(line), work)
+    except ValueError as e:
+        return no(str(e))
+    new = (again or attempt)(o, b, prof, os.path.join(work, 'run'), frames)
+    if new['result'] != OK:
+        return no(new['why'])
+    easier = P.copies_easier(got.get('hook_ms') or 0, new.get('hook_ms') or 0)
+    return no(easier) if easier else dict(new, copies=words)
+
+
+def first_profile(tries, orig, nex, work, frames, constant=''):
+    """The inputs in their order until one is measured -> its result (key `keys`: where from), else the best there is with every reason."""
+    tried, best = [], None
+    for where, make in tries:
+        try:
+            prof = make()
+            if prof is None:
+                continue
+            here = os.path.join(work, 'try%d' % len(tried))
+            got = attempt(orig, nex, prof, here, frames)
+            if constant and where.startswith('the notes'):
+                got = with_constant(got, constant, orig, nex, prof, here + '_constant', frames)
+        except Exception as e:                             # noqa: BLE001 - one input's trouble; the next may do, and the row says it
+            got = {'result': NOT_MEASURED, 'why': '%s: %s' % (type(e).__name__, str(e)[:200])}
+        got['keys'] = where
+        tried.append('%s: %s' % (where, got['why'] or OK))
+        if got['result'] == OK:
+            return dict(got, why='')
+        best = max([x for x in (best, got) if x], key=lambda x: (x['result'] == NOT_MEASURED, x.get('frames') or 0))
+    parted = any(part in t for t in tried for part in PART)
+    return dict(best, why=' | '.join(tried) + (HINT if parted else ''))
+
+
+STEP_JUMPS = 8              # --steps: the passes where most frames are lost that are listed
+
+
+def steps_script(keys, last, addrs, start=0):
+    """The step meter's JNext script. keys: "FRAME:KEY/HELD ..." (frames held); ValueError on another form. start: the emulator's
+    frame at which the file starts (frames given and reported count from there, as in the `Pace start` line)."""
+    at = {}
+    for e in keys.split():
+        m = re.fullmatch(r'(\d+):([^/"]+)/(\d+)', e)
+        if not m:
+            raise ValueError('a key is FRAME:KEY/HELD, not %r' % e)
+        at.setdefault(int(m[1]), []).append(J.down([m[2].upper()]))
+        at.setdefault(int(m[1]) + int(m[3]), []).append(J.up([m[2].upper()]))
+    at.setdefault(last, []).append('  exit 0\n')
+    at = {f + start: v for f, v in at.items()}
+    s = ''.join('on execute %d do\n  log "S%04X ${FRAME} ${CYCLE}"\nend\n' % (a, a) for a in addrs)
+    return s + ''.join('on frame %d do\n%send\n' % (f, ''.join(at[f])) for f in sorted(at))
+
+
+def steps_passes(log, start=0):
+    """A step run's log -> {'ADDR': [[frame after start, cycle]]}."""
+    got = {}
+    for a, f, c in re.findall(r'S([0-9A-F]{4}) (\d+) (\d+)', log):
+        if int(f) >= start:
+            got.setdefault(a, []).append([int(f) - start, int(c)])
+    return got
+
+
+def steps_lines(runs, names, addrs):
+    """runs: steps_passes() of each file -> (report lines, every file ran every address)."""
+    out, ok = [], True
+    for a in ('%04X' % x for x in addrs):
+        base = runs[0].get(a, [])
+        for n, (name, r) in enumerate(zip(names, runs)):
+            v = r.get(a, [])
+            if len(v) < 2:
+                out.append('%s 0x%s: %d pass(es): nothing measured' % (name, a, len(v)))
+                ok = False
+                continue
+            out.append('%s 0x%s: %d passes, frames %d-%d, %.3f frames a pass' % (name, a, len(v), v[0][0], v[-1][0],
+                                                                                 (v[-1][0] - v[0][0]) / (len(v) - 1)))
+            if not n or len(base) < 2:
+                continue
+            lag = [(v[i][0] - v[0][0]) - (base[i][0] - base[0][0]) for i in range(min(len(v), len(base)))]
+            jumps = sorted(((lag[i] - lag[i - 1], i) for i in range(1, len(lag)) if lag[i] > lag[i - 1]), key=lambda x: (-x[0], x[1]))
+            out.append('  against %s: %+d frames over %d passes%s' % (names[0], lag[-1], len(lag), ''.join(
+                '; pass %d (frame %d) +%d' % (i, v[i][0], d) for d, i in jumps[:STEP_JUMPS])))
+    return out, ok
+
+
+def steps(keys, last, addrs, nexes, out):
+    """--steps: run each file, keep OUT/steps.json, print the lines. Exit 0 measured, 2 not."""
+    out = os.path.abspath(out)
+    card, jobs = J.card(), []
+    for i, x in enumerate(nexes):
+        d = os.path.join(out, 't%d' % i)
+        shutil.rmtree(d, ignore_errors=True)
+        jobs.append((os.path.abspath(x), steps_script(keys, last, addrs, J.start_frame(x)), d, last, card, None))
+    J.run_all(jobs, timeout=max(120, last // 10))
+    runs = []
+    for j in jobs:
+        with open(os.path.join(j[2], 'run.log'), errors='replace') as f:
+            log = f.read()
+        said = re.search(r'SCRIPT ERROR (.*)', log)
+        if said:                                    # a key the emulator does not know: nothing was measured
+            print('speedtest --steps: the emulator refused the script: ' + said[1][:200])
+            return 2
+        runs.append(steps_passes(log, J.start_frame(j[0])))
+    with open(os.path.join(out, 'steps.json'), 'w', encoding='utf-8') as f:
+        json.dump(dict(zip((os.path.basename(x) for x in nexes), runs)), f)
+    lines, ok = steps_lines(runs, [os.path.basename(x) for x in nexes], addrs)
+    print('\n'.join(lines))
+    return 0 if ok else 2
+
+
+def pair(plain, nex, notes, out, frames=FRAMES):
+    """Two finished files and the game's notes -> the result row; no record, reference or recording."""
+    name = os.path.splitext(os.path.basename(notes))[0]
+    row = {'game': name, 'build': md5(nex), 'version': VERSION, 'asked': frames, 'against': os.path.basename(plain)}
+    if md5(plain) == row['build']:
+        return dict(row, result=NOT_MEASURED, why='both files are the same')
+    text = open(notes, encoding='utf-8').read()
+    tries = [t for t in profiles({'name': '-', 'inputs': {}}, None, text=text) if t[0].startswith('the notes')]
+    if not tries:
+        return dict(row, result=NOT_MEASURED, why='%s has no `Pace start` and no `Pace pass`' % os.path.basename(notes))
+    work = os.path.join(os.path.abspath(out), name)
+    os.makedirs(work, exist_ok=True)
+    return dict(row, **first_profile(tries, plain, nex, work, frames, notes_constant(text)))
+
+
+def pair_code(r):
+    return {FAULT: 1, OK: 0 if (r.get('pace') or 0) >= common.PACE_MIN else 4}.get(r['result'], 2)
 
 
 def one(name, a):
@@ -384,22 +574,9 @@ def one(name, a):
         orig, nex = builds(rec, a.reference, a.builds or [], work)
     except (ValueError, OSError) as e:
         return dict(row, result=NOT_MEASURED, why=str(e)[:300])
-    tried, best = [], None
-    for where, make in profiles(rec, a.reference):
-        try:
-            prof = make()
-            if prof is None:
-                continue
-            got = attempt(orig, nex, prof, os.path.join(work, 'try%d' % len(tried)), a.frames)
-        except Exception as e:                             # noqa: BLE001 - one input's trouble; the next may do, and the row says it
-            got = {'result': NOT_MEASURED, 'why': '%s: %s' % (type(e).__name__, str(e)[:200])}
-        got['keys'] = where
-        tried.append('%s: %s' % (where, got['why'] or OK))
-        if got['result'] == OK:
-            best = got
-            break
-        best = max([x for x in (best, got) if x], key=lambda x: (x['result'] == NOT_MEASURED, x.get('frames') or 0))
-    return dict(row, against=os.path.basename(orig), **dict(best, why='' if best['result'] == OK else ' | '.join(tried)))
+    doc = os.path.join(ROOT, 'games', rec.get('doc') or '-')
+    constant = notes_constant(open(doc, encoding='utf-8').read()) if os.path.isfile(doc) else ''
+    return dict(row, against=os.path.basename(orig), **first_profile(profiles(rec, a.reference), orig, nex, work, a.frames, constant))
 
 
 # --- the list --------------------------------------------------------------------------------------------------------
@@ -421,7 +598,9 @@ def say(r):
     if r['result'] != OK:
         return '%-40s %s: %s' % (r['game'], r['result'].upper(), r['why'])
     return '%-40s %s (pace %.4f, worst third %.4f, %d updates in %d frames of play, %d %% of the picture moved, keys from %s)' % (
-        r['game'], speedtag.say(r['pace']), r['pace'], r['worst'], r['updates'], r['frames'], round(100 * (r.get('moved') or 0)), r['keys'])
+        r['game'], speedtag.say(r['pace']), r['pace'], r['worst'], r['updates'], r['frames'], round(100 * (r.get('moved') or 0)), r['keys']) + (
+            '; from copies of both files, %s' % r['copies'] if r.get('copies') else '') + (
+            '; slowest stretch %.4f (updates %d to %d)' % tuple(r['slowest']) if r.get('slowest') else '')
 
 
 def write(r, when, root=ROOT):
@@ -429,7 +608,8 @@ def write(r, when, root=ROOT):
     import marks
     rec = marks.load(r['game'], root)
     was = speedtag.of(rec) or {}
-    speedtag.put(rec, r['pace'], 'emulator (JNext), start + speed test against %s' % r['against'], when, worst=r['worst'], frames=r['frames'],
+    speedtag.put(rec, r['pace'], 'emulator (JNext), start + speed test against %s%s' % (
+        r['against'], '; copies of both files, ' + r['copies'] if r.get('copies') else ''), when, worst=r['worst'], frames=r['frames'],
                  updates=r['updates'], build=r['build'], reason=was.get('reason') if r['pace'] < 1 else None)
     marks.save(rec, root)
 
@@ -486,6 +666,9 @@ def main(argv=None):
     ap.add_argument('--write', action='store_true', help='write the figures into the records')
     ap.add_argument('--again', action='store_true')
     ap.add_argument('--report', action='store_true')
+    ap.add_argument('--pair', nargs=2, metavar=('PLAIN', 'SPRITES'), help='two finished .nex files of a game without a record (with --notes)')
+    ap.add_argument('--steps', nargs='+', metavar='ARG', help='KEYS LAST ADDR[,ADDR] NEX [NEX ...]: the step meter')
+    ap.add_argument('--notes', help='the notes of the --pair game: its `Pace` lines')
     ap.add_argument('--one', help=argparse.SUPPRESS)
     ap.add_argument('--selfcheck', action='store_true')
     a = ap.parse_args(argv)
@@ -496,9 +679,36 @@ def main(argv=None):
     if a.one:                                              # a worker's child: one game, its row as the last line
         print('ROW ' + json.dumps(one(a.one, a)))
         return 0
+    if a.steps:
+        import bulkmode
+        why = bulkmode.emu_missing() or ('wants KEYS LAST ADDR[,ADDR] NEX [NEX ...]' if len(a.steps) < 4 else
+                                         ', '.join('no file ' + f for f in a.steps[3:] if not os.path.isfile(f)))
+        if not why:
+            try:
+                return steps(a.steps[0], int(a.steps[1]), [int(x, 16) for x in a.steps[2].split(',')], a.steps[3:], a.out)
+            except ValueError as e:
+                why = str(e)
+        print('speedtest --steps: ' + why)
+        return 2
     if a.report:
         return report(list(results(a.out).values()))
     import bulkmode
+    if a.pair or a.notes:
+        why = 'wants PLAIN.nex SPRITES.nex and --notes' if not (a.pair and a.notes) else ', '.join(
+            'no file ' + f for f in a.pair + [a.notes] if not os.path.isfile(f)) or bulkmode.emu_missing() or (
+                '--frames is at least %d' % FRAMES if a.frames < FRAMES else '')
+        if why:
+            print('speedtest --pair: ' + why)
+            return 2
+        os.makedirs(a.out, exist_ok=True)
+        r = pair(a.pair[0], a.pair[1], a.notes, a.out, a.frames)
+        with open(os.path.join(a.out, 'pair.json'), 'w', encoding='utf-8') as f:
+            json.dump(r, f, indent=1)
+        print(say(r))
+        code = pair_code(r)
+        if code == 4:
+            print('speedtest: below the minimum of %.2f: faster hooks before the long replays' % common.PACE_MIN)
+        return code
     import marks
     recs = {r['name']: r for r in marks.all_records() if boardmark.outputs_of(r.get('outputs'))}
     names = sorted(recs) if a.all else a.games
@@ -572,6 +782,8 @@ def selfcheck():
     dear = [dict(r, C=r['C'] + max(0, min(i - 100, 40)) * 2 * c, T28=r['T28'] + max(0, min(i - 100, 40)) * 2 * c) for i, r in enumerate(rows(300, 4))]
     got = judge(run(build=dear))
     want(got['result'] == OK and got['apart'] == 0 and got['pace'] < 0.95, 'a scene the hooks slow down was left out: %s' % got)
+    want(got['slowest'][0] < 0.7 < got['pace'] and 90 <= got['slowest'][1] <= 140 and 'slowest stretch' in say(dict(got, game='g', keys='k')),
+         'the slowest stretch hid behind the mean: %s' % got)
     want(judge(run(build=rows(300, 4)))['pace'] == 1.0, 'the same pace is not 1')
     want(judge(run(figures=[None] * 12, equal=12))['result'] == OK, 'figures drawn on the ULA picture as the original\'s are no figures')
     for what, k, kind, word in (
@@ -605,6 +817,48 @@ def selfcheck():
     p = profiles_of_recording('100-101:1; 105:1; 300-315:ENTER; 700-720:O; 900-910:SPACE; 1700-1710:O; 1800-1805:P; 1900-1902:O; 2000-2010:O; 2100:P; 2200:P', 4500)
     want(p == [{'start': [[99, '1', 8], [299, 'enter', 17]], 'play_from': 366, 'dirs': ['o', 'p']}, {'start': [[99, '1', 8], [299, 'enter', 17], [699, 'o', 22], [
         899, 'space', 12]], 'play_from': 961, 'dirs': ['o', 'p']}], 'a recording\'s start and play keys: %s' % p)
+    with tempfile.TemporaryDirectory() as t:              # the notes' `Pace constant`, and two files without a record
+        nexs = []
+        for n, more in (('plain', b''), ('sprites', b'\xC9')):
+            d = bytearray(512 + 3 * 0x4000)
+            d[:4], d[18 + 5], d[18 + 2], d[18] = b'Next', 1, 1, 1
+            d[512 + 0x4100:512 + 0x4102 + len(more)] = b'\xED\x5F' + more                  # LD A,R at 0x8100
+            nexs.append(os.path.join(t, n + '.nex'))
+            open(nexs[-1], 'wb').write(d)
+        part = {'result': NOT_MEASURED, 'why': PART[0] + ' 80 frames only', 'hook_ms': 3.0}
+        done, line = {'result': OK, 'why': '', 'pace': 0.9, 'worst': 0.9, 'frames': 1000, 'updates': 9, 'hook_ms': 3.0}, '0x8100: LD A,R: feeds the dice'
+        asked = []
+
+        def second(o, b, prof, out, frames, r=done):
+            asked.append((o, b))
+            return r
+        take = lambda got, line=line, r=done: with_constant(dict(got), line, nexs[0], nexs[1], {}, os.path.join(t, 'c'), FRAMES,    # noqa: E731
+                                                            lambda *x: second(*x, r=r))
+        got = take(part)
+        want(got['result'] == OK and got['pace'] == 0.9 and '0x8100' in got['copies'] and 'from copies' in say(dict(got, game='g', keys='k')), 'copies with a constant: %s' % got)
+        want(asked and all(open(f, 'rb').read()[512 + 0x4100:512 + 0x4102] == bytes([0x3E, P.CONSTANT]) for f in asked[0]), 'the copies do not hold the constant')
+        n = len(asked)
+        for what, stays in (('a fault', dict(part, result=FAULT)), ('a real figure', done), ('no play', dict(part, result=NOT_REACHED)),
+                            ('no figure for another reason', dict(part, why='the address counted runs 9 times'))):
+            want(take(stays) == stays and len(asked) == n, 'copies were measured although the real files gave ' + what)
+        for what, r in (('hides hook work', take(part, r=dict(done, hook_ms=1.0))), ('is no read', take(part, '0x8000: LD A,R: feeds the dice')), ('says nothing', take(part, '0x8100')),
+                        ('parts too', take(part, r=part))):
+            want(r['result'] == NOT_MEASURED and 'with a constant: ' in r['why'], 'a constant that %s was taken: %s' % (what, r))
+        want([pair_code(x) for x in (done, dict(done, pace=0.96), dict(done, pace=0.9599), part, dict(part, result=NOT_REACHED), dict(part, result=FAULT))] == [4, 0, 4, 2, 2, 1],
+             'the exit code of --pair')
+        notes = os.path.join(t, 'new_game.md')
+        open(notes, 'w').write('# x\n')
+        r = pair(nexs[0], nexs[1], notes, t)
+        want(r['game'] == 'new_game' and r['build'] == md5(nexs[1]) and 'no `Pace start`' in r['why'] and 'the same' in pair(nexs[0], nexs[0], notes, t)['why'],
+             'two files without a record: %s' % r)
+        real, seen_ = globals()['attempt'], []
+        globals()['attempt'] = lambda o, b, prof, out, frames: seen_.append((o, b, prof)) or dict(done)
+        try:
+            open(notes, 'w').write('- Pace start: 5-9:SPACE\n- Pace keys: O, P\n- Pace pass: 0x8123\n- Pace constant: %s\n' % line)
+            r = pair(nexs[0], nexs[1], notes, t)
+        finally:
+            globals()['attempt'] = real
+        want(r['result'] == OK and seen_ and seen_[0][:2] == tuple(nexs) and seen_[0][2].get('probe') == '0x8123' and seen_[0][2]['dirs'] == ['o', 'p'], 'the notes of two files: %s' % r)
     with tempfile.TemporaryDirectory() as t:
         now = {g: g * 32 for g in 'abc'}
         calls = []
@@ -635,6 +889,22 @@ def selfcheck():
             bad.append('the figure of another build was written')
         except ValueError:
             pass
+    s = steps_script('10:SPACE/5', 100, [0x8000], 300)
+    want('on frame 310 do' in s and 'on frame 400 do' in s and steps_passes('S8000 305 1\nS8000 12 1', 300) == {'8000': [[5, 1]]},
+         'steps: frames are not counted from the file\'s start: %r' % s)
+    s = steps_script('10:SPACE/5', 100, [0x8000])
+    want('joystick 1 16' in steps_script('10:K:FIRE/5', 100, [0x8000]), 'steps: a joystick key')
+    want('press "space"' in s and 'on frame 15 do' in s and 'on execute 32768 do' in s and 'exit 0' in s, 'steps script: %r' % s)
+    try:
+        steps_script('10:SPACE', 100, [0x8000])
+        bad.append('steps: a key without its frames was taken')
+    except ValueError:
+        pass
+    log = ''.join('x S8000 %d 7\n' % f for f in (10, 12, 14, 16, 18))
+    slow = ''.join('x S8000 %d 7\n' % f for f in (10, 12, 17, 19, 21))       # planted: 3 frames lost at pass 2
+    lines, ok = steps_lines([steps_passes(log), steps_passes(slow)], ['a', 'b'], [0x8000])
+    want(ok and '  against a: +3 frames over 5 passes; pass 2 (frame 17) +3' in lines, 'steps did not name the lost pass: %s' % lines)
+    want(not steps_lines([steps_passes(log), {}], ['a', 'b'], [0x8000])[1], 'steps: a file that never ran the address passed')
     return bad
 
 

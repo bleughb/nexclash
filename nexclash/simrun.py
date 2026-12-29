@@ -13,6 +13,7 @@ Hooks object (any attribute may be missing):
     on_write(addr, value, pc, mem)       the opcode fetch); mem: the memory object (128K: .o7ffd)
     on_interrupt(sim, prev_pc)       just before an interrupt is accepted
     on_frame(n)                      at the end of frame n (1-based)
+    on_out(pc, port, value, mem)     every OUT (pc = the OUT instruction; before the port takes it)
     on_desync(f, message)            the replay lost sync in frame f, 1-based (SkoolKit's "Port readings exhausted"
                                      / "port reading(s) left"): frames 1..f-1 ran in sync; without it a WARNING
 Memory hooks slow the run down ~2x; only installed when on_read / on_write exist.
@@ -162,6 +163,15 @@ def _sim_class(hooks):
             if hasattr(hooks, 'on_sim'):
                 hooks.on_sim(self)
 
+        def set_tracer(self, *args, **kwargs):
+            super().set_tracer(*args, **kwargs)
+            told, send, mem = getattr(hooks, 'on_out', None), self.out_tracer, self.memory
+            if told and send:
+                def out(registers, port, value, *x):
+                    told(registers[24], port, value, mem)
+                    return send(registers, port, value, *x)
+                self.out_tracer = out
+
         def accept_interrupt(self, registers, memory, prev_pc):
             if hasattr(hooks, 'on_interrupt'):
                 hooks.on_interrupt(self, prev_pc)
@@ -258,12 +268,14 @@ def free_run(z80, frames, hooks, keys=None, stop_pc=None):
     from skoolkit.snapshot import Snapshot
     from skoolkit.simutils import from_snapshot, PC, T, IFF
     s = Snapshot.get(z80)
-    ft = FRAME_T['128K' if len(s.ram(-1)) == 0x20000 else '48K']
+    model = '128K' if len(s.ram(-1)) == 0x20000 else '48K'
+    ft = FRAME_T[model]
     sim = from_snapshot(_sim_class(hooks), s, config={'int_active': 0})
     mem, R, ops = sim.memory, sim.registers, sim.opcodes
     sched = parse_keys(keys) if isinstance(keys, str) else (keys or [])
     st = {'held': set()}
     from skoolkit.pagingtracer import Memory
+    from . import floatbus
 
     class Tr:
         border, outfe, outfffd, ay = s.border, s.border, 0, [0] * 16
@@ -279,7 +291,9 @@ def free_run(z80, frames, hooks, keys=None, stop_pc=None):
                         for i, k in enumerate(ks):
                             if k in st['held']:
                                 v &= ~(1 << i)
-            return v
+                return v
+            bus = floatbus.read(regs, port, mem, regs[T], model)
+            return v if bus is None else bus
 
         def write_port(self, regs, port, value, offset=0):
             if port & 1 == 0:

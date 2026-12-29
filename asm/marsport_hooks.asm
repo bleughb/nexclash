@@ -14,7 +14,7 @@
 ; The show routine's shutter (flag bit 4: the picture rolled in or out by whole rows) moves the sprites with the picture; the sprite
 ; clip window keeps them inside the play area.
 ; The patterns are made from the game's own graphics when the build is made (nexclash/marsport.py): pixel 1 the figure's colour,
-; pixel 2 black (the holes inside its mask and the outline). Colours: the table PAL below, by the kind of figure.
+; pixel 2 the room's (the holes inside its mask and the outline). Colours: the table PAL below, by the kind of figure.
 ; Each site jumps to a 3-byte entry in the stub block (scratch.area, RAM the game never uses); the common stub maps HPAGE at slot 1
 ; and runs the body with the caller's interrupts as they are: the IM 1 routine lies in slot 0 and, in Sinclair's ROM (which the
 ; build brings), calls nothing in slot 1.
@@ -347,6 +347,7 @@ do_sh:  ld hl,SITE_LOCAL_VAR_SHOW
 .negd:  ld (v_dy),a
 .go:    call build
 .show:  call beam
+        call room
         call flip
         ld a,3
         ld (v_spd),a            ; the stub leaves the CPU at 28 MHz: the game's own copy runs fast
@@ -761,6 +762,35 @@ cut1:   inc hl
         ret
 
 ; ---- the sprites change over: v_cnt attributes from v_atb, the rest of the last picture's hidden
+; the outline and the gaps inside the figures have the colour of the room, as the original shows them: the paper of the game's own
+; colours for the next picture; written when it changes, with the picture
+room:   ld a,(SITE_LOCAL_ROOM_COLOUR)
+        and 0x78                ; its paper and bright
+        ld hl,v_room
+        cp (hl)
+        ret z
+        ld (hl),a
+        rrca
+        rrca
+        rrca
+        ld e,a
+        ld d,0
+        ld hl,papers
+        add hl,de
+        ld c,(hl)
+        ld a,2                  ; not-address: pixel 2 of each palette
+        ld b,NPAL
+.k:     nextreg 0x40,a
+        ld e,a
+        ld a,c
+        nextreg 0x41,a
+        ld a,e
+        add a,16
+        djnz .k
+        ret
+papers: db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6      ; the Spectrum's papers, RRRGGGBB, then the bright ones
+        db 0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
+
 flip:   ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
@@ -815,6 +845,7 @@ v_last: dw 0
 v_el:   dw 0
 v_wt:   dw 0
 v_calls: db 0
+v_room: db 0                    ; the room's colour the outline has now
 ; the original's time of the show routine in video lines, by the shutter's step; 23: the whole picture with its colours
 v_time: dw 203,222,236,251,266,280,295,309,324,339,353,353,353,339,324,310,295,281,266,252,237,223,203,209
         ASSERT $ <= 0x2700
@@ -850,7 +881,7 @@ setup:  nextreg 0x4B,0          ; 4-bit pixel 0 is transparent
         inc hl
         nextreg 0x44,a
         xor a
-        nextreg 0x44,a          ; pixel 2: black
+        nextreg 0x44,a          ; pixel 2: black until the first picture (room)
         nextreg 0x44,a
         ld a,c
         add a,16
@@ -869,13 +900,13 @@ setup:  nextreg 0x4B,0          ; 4-bit pixel 0 is transparent
         nextreg 0x19,PLINES-1
         nextreg 0x15,0x01       ; sprites on, in front of the screen, clipped to it
         ret
-; the figures' colours, 9 bits each (RRRGGGBB, the last blue bit): the player dark white in every pose, the walking creature,
-; the ball, the bell, shot and hit
-pal:    db 0xB6,1
-        db 0x1F,1
-        db 0xFC,0
-        db 0x1C,0
-        db 0xFC,0
+; the figures' colours, 9 bits each (RRRGGGBB, the last blue bit): the player, the walking creature, the ball, the bell, shot and
+; hit: all black, as in the original
+pal:    db 0,0
+        db 0,0
+        db 0,0
+        db 0,0
+        db 0,0
 NPAL    EQU ($-pal)/2
 setup_end:
 

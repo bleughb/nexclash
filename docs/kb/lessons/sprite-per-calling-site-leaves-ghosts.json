@@ -1,0 +1,27 @@
+{
+ "id": "lesson.sprite-per-calling-site-leaves-ghosts",
+ "kind": "pitfall",
+ "claim": "One sprite slot per routine that calls the plotter shows a figure twice: another routine draws it, the first slot stays at the old place. Key the slots by the game's own record, and ask the original's screen if the ink is still there.",
+ "evidence": [
+  {
+   "game": "games/jasons_gem.md",
+   "text": "One man, ten callers. Asking at the frames' ends whether each shown figure's ink was still on the original's screen found old men beside him in every room, and the lander over the bonus text (two clears unhooked). A model with the same slot rule had passed.",
+   "quote": "a model with the same slot rule passes",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "ghost",
+  "stale sprite",
+  "slot",
+  "calling site",
+  "return address",
+  "record",
+  "screen clear",
+  "model shares the fault"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.7"
+}

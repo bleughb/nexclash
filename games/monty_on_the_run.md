@@ -19,6 +19,7 @@ stamped (sprite build 7fdb25d9). Open: reference files to specnext; republish th
 the speed fix) after the owner's quick test; owner play.
 
 ## Observed engine (static reading, motr_start.z80)
+- Figure plotters: 0xB4F5-0xB59A, 0xF6DC-0xF72F: the XOR plotters
 - Enemy figures: 46207 (0xB47F) draws up to 4 slots. New positions at 46963 (x, y per slot), old at 46971, records at
   46987 (8 bytes each; IX+4 = the figure's colour). Graphics: two buffers whose pointers (47019 / 47021) swap each
   frame; 46325 (0xB4F5) XORs the previous image at the old position and the current one at the new, 16 rows x 3
@@ -61,6 +62,7 @@ the speed fix) after the owner's quick test; owner play.
 - Tang board (hov2-p1r2, automap on, leftover sprites): loads, reaches the menu.
 
 ## Lessons
+- [local: windowcheck] worked, but NOT REACHED: no window stands over a figure for 10 frames in 4,000 frames of the recording.
 - [local: a snapshot check] a TOSEC snapshot can be damaged where the original game still runs (Monty's top of RAM
   shifted one bit); compare its live areas with the tape release before blaming the engine.
 - [local: the card already covers it] every hook left NR 7 at 3.5 MHz; HK_IN keeps the caller's speed on the stack
@@ -80,3 +82,6 @@ the speed fix) after the owner's quick test; owner play.
 - patch.xor-overlay-keep-ula: used: both XOR plotters kept, two sprites per figure.
 - patch.whole-altrom-image: used: hooks at 0x386E in the 48K ROM image.
 - patch.restore-speed: used: the caller's NR 7 kept and put back.
+
+## Lesson use
+- [none: the window check read no shared lesson for this game]

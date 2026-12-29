@@ -53,7 +53,8 @@ CONFIG_EXT = ('.yml', '.yaml', '.toml', '.cfg', '.ini')             # text, but 
 GIT_CONTROL = ('.git', '.gitattributes', '.gitmodules', '.gitconfig')
 BARE_NAMES = ('VERSION', 'LICENSE', 'THIRD-PARTY-NOTICES', '.gitignore')
 REPORT_EXT = ('.txt', '.md', '.json', '.log')
-VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md')       # generated: expected in a bundle
+VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md') + tuple(
+    'docs/%s/%s.md' % (d, c) for d in ('status', 'checksums') for c in ('0-9',) + tuple('abcdefghijklmnopqrstuvwxyz'))       # generated: expected in a bundle
 WIN_RESERVED = {'con', 'prn', 'aux', 'nul'} | {'com%d' % i for i in range(1, 10)} | {'lpt%d' % i for i in range(1, 10)}
 BINARY_MAGIC = (b'MZ', b'\x7fELF', b'\xca\xfe\xba\xbe', b'\xcf\xfa\xed\xfe', b'\xfe\xed\xfa', b'PK\x03\x04', b'\x1f\x8b',
                 b'7z\xbc\xaf', b'Rar!')

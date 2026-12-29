@@ -48,6 +48,8 @@ import os
 import sys
 import time
 
+from . import bank128
+
 GAME, ATTR, SCREEN_END = 0x4000, 0x5800, 0x5B00
 FRAME_T = 69888
 INT_T = 32
@@ -60,6 +62,7 @@ MIN_BLOB = 6                 # differing pixels in one 8-connected group before 
 MIN_MAJOR = 12               # a difference at least 4 x 4 pixels and this many is a figure-sized fault (else minor: a line, dots)
 MIN_FIGURE = 16              # opaque pixels of a sprite figure before it can be a ghost
 FORK_FRAMES = 3
+FAR_SP = 0x800               # a stack goes no deeper than this inside one routine (left())
 TABLE_RUN = 8
 TABLE_REACH = 384          # a table the routine indexes runs past the entries one run read: a pointer this near is into it
 SCRAMBLE = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) + tuple(range(16, 24))   # registers a driver must not take input from
@@ -257,7 +260,7 @@ class Side:
             return bytes(self.mem.banks[b][0:6912])
         if self.build and not self.flat:
             st = self.st
-            pg = 14 if (st.get('p7ffd', 0) & 8 or st['nr'].get(0x69, 0) & 0x40) else 10
+            pg = 14 if bank128.next_shadow(st) else 10
             return bytes(st['pages'].get(pg, bytes(8192))[0:6912])
         return bytes(list.__getitem__(self.mem, slice(GAME, SCREEN_END)))
 
@@ -411,7 +414,7 @@ class KeyPorts:
     def __init__(self, side, keys, sched, inner=None):
         from . import pacerun
         self.side, self.sched = side, sched
-        self.keys = pacerun.Ports(inner, keys, lambda: side.cyc // 8 % FRAME_T)
+        self.keys = pacerun.Ports(inner, keys, lambda: side.cyc % FRAME_T, mem=side.mem)
         self.log = []
 
     def read_port(self, regs, port):
@@ -521,7 +524,8 @@ def build_side(nex, snap):
             return ports.write_port(self, regs, port, value, *x)
     nextboot._rw_simulator, nextboot.NextPorts = capture, SpritePorts
     try:
-        st = nextboot.boot(nex, snap.pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex))
+        st = nextboot.boot(nex, nextboot.own_start(nex, snap.pc), sysrom=nextboot.system_rom3()[0], nexload=True,
+                           after=nextboot._tail_addr(nex))
     finally:
         nextboot._rw_simulator, nextboot.NextPorts = base, ports
     sim = made[-1]
@@ -595,7 +599,7 @@ def meet(o, b, again=None, steps=MEET_STEPS, frames=MEET_FRAMES):
         raise RuntimeError('start not met: the build ran %d instructions from its hand-off 0x%04X, none in game memory'
                            % (steps, hand))
     start, every, held, key = MEET_TAP
-    ports = pacerun.Ports(getattr(o, 'inner', None), [], lambda: o.cyc // 8 % FRAME_T)
+    ports = pacerun.Ports(getattr(o, 'inner', None), [], lambda: o.cyc % FRAME_T, mem=o.mem)
     o.sim.set_tracer(ports)
     f0 = o.next_int
     same = lambda pc: pc in first and all(o.peek(pc + i) == first[pc][i] for i in range(4))   # noqa: E731
@@ -689,27 +693,38 @@ def flat_build(mem):
 
 
 def own_bytes(o, b, gap=4):
-    """The build's own bytes in game memory: those that differ at the start. -> (set below 0xC000, {bank: set of 0xC000+})"""
+    """The build's own bytes in game memory: those that differ at the start, and the CALL or JP opcode in front of a changed
+    address (a hook put in a CALL's place keeps the opcode byte: without it the site is never seen as one).
+    -> (set below 0xC000, {bank: set of 0xC000+})"""
     lo, hi = set(), collections.defaultdict(set)
 
-    def fill(diff, out):
+    def fill(diff, out, op):
+        for a in diff:
+            if a - 1 not in out and op(a - 1) in (0xCD, 0xC3):
+                out.add(a - 1)
         for a, c in zip(diff, diff[1:] + [None]):
             out.add(a)
             if c is not None and c - a <= gap:
                 out.update(range(a, c))
     top = 0xC000 if (o.is128 and not b.flat) else 0x10000
-    fill([a for a in range(SCREEN_END, top) if o.peek(a) != b.peek(a)], lo)
+    fill([a for a in range(SCREEN_END, top) if o.peek(a) != b.peek(a)], lo, o.peek)
     if top == 0xC000:
         pages = b.st['pages']
         for k in range(8):
             ob = o.mem.banks[k]
             p0, p1 = pages.get(2 * k, bytes(8192)), pages.get(2 * k + 1, bytes(8192))
             d = [i for i in range(16384) if ob[i] != (p0[i] if i < 8192 else p1[i - 8192])]
-            fill([0xC000 + i for i in d], hi[k])
+            fill([0xC000 + i for i in d], hi[k], lambda a: ob[a - 0xC000] if a >= 0xC000 else None)
     return lo, dict(hi)
 
 
 # ------------------------------------------------------------------ the lockstep
+
+def left(sp0, sp):
+    """The routine entered with SP = sp0 is over: SP above it (its caller's return), or far below: sp0 was no stack but a graphics
+    pointer (a plotter that POPs its picture), and the game's own stack is back."""
+    return sp > sp0 or sp0 - sp > FAR_SP
+
 
 def _skey(k):
     """Sort key of a site (bank or None, address): 48K and 128K-high sites mix."""
@@ -757,6 +772,10 @@ class Run:
 
     def site(self, side, pc):
         return self.own(side, pc) and (side.bank() if pc >= 0xC000 and self.own_hi else None, pc) in self.sites
+
+    def over(self, span, R):
+        """The build's hooked routine (span: site, SP at it, count) is over."""
+        return left(span[1], R[12])
 
     def game_b(self, pc):
         b = self.b
@@ -847,14 +866,14 @@ class Run:
             n += 1
             win_n += 1
             prev = pc
-            if spans and (R[12] > spans[-1][1] or n - spans[-1][2] > SPAN_LIMIT):
+            if spans and (left(spans[-1][1], R[12]) or n - spans[-1][2] > SPAN_LIMIT):
                 key, sp0, n0 = spans.pop()
                 o.span = False
-                if R[12] <= sp0:
+                if not left(sp0, R[12]):
                     wcut = True
                 a = self.audit[key]
                 if audit:
-                    a['returns' if R[12] > sp0 else 'no_return'] += 1
+                    a['returns' if left(sp0, R[12]) else 'no_return'] += 1
                 if audit and o.reading is not None:
                     rd = {x for x in o.reading if x >= SCREEN_END and not sp0 - 64 <= x < sp0 + 16}
                     a['reads'] |= rd
@@ -912,6 +931,7 @@ class Run:
             b.R[28] = 0
             if o7 is not None and not b.flat:
                 b.st['p7ffd'] = o7
+                b.st['shadow'] = bool(o7 & 8)      # the original's 7FFD bit 3 decides the shown screen
                 bk = o7 & 7
                 b.st['mmu'][6:8] = [2 * bk, 2 * bk + 1]
         sp = R[12]
@@ -1021,7 +1041,7 @@ class Run:
             w += 1
             if game:
                 gn += 1
-            if spans and (R[12] > spans[-1][1] or gn - spans[-1][2] > SPAN_LIMIT):
+            if spans and (self.over(spans[-1], R) or gn - spans[-1][2] > SPAN_LIMIT):
                 spans.pop()
                 b.span = False
             if bp.bad:
@@ -1080,6 +1100,43 @@ def box(g):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+SHAPED = 2.5                 # ink under a figure this many times as dense as just round it has the figure's shape
+
+
+def still_drawn(gs, opx):
+    """A sprite figure gs over pixels the two screens agree in: is the original's figure there (opx: the original's ink), and not
+    background under a box or a figure the game no longer draws? Ink under it, and either a clean ring round its box, or ink that
+    follows its shape: much denser inside than in the 2 pixels round its edge (scenery beside a figure inks the ring round the box;
+    background under a ghost runs on across the sprite's edge, so it is as dense outside as in)."""
+    x0, y0, x1, y1 = box(gs)
+    inside = sum(1 for p in gs if p in opx) / len(gs)
+    if inside < 0.15:
+        return False
+    ring = [(x, y) for x in range(x0 - 4, x1 + 5) for y in range(y0 - 4, y1 + 5)
+            if (x, y) not in gs and 0 <= x < 256 and 0 <= y < 192 and not (x0 <= x <= x1 and y0 <= y <= y1)]
+    if sum(1 for p in ring if p in opx) <= 0.2 * max(len(ring), 1):
+        return True
+    band = {(x + i, y + j) for x, y in gs for i in range(-2, 3) for j in range(-2, 3)}
+    band = [(x, y) for x, y in band - set(gs) if 0 <= x < 256 and 0 <= y < 192]
+    return inside >= SHAPED * sum(1 for p in band if p in opx) / max(len(band), 1)
+
+
+def ghost_check():
+    """Planted both ways, a 16 x 16 figure: kept - its shape on the ULA alone, and beside a wall of rock; a ghost - over nothing,
+    over a solid box, over dense texture, over a checker and over sparse lines. -> list of failures"""
+    shape = {(x, y) for y in range(96, 112) for x in range(100, 116) if abs(x - 107.5) + abs(y - 103.5) <= 9}
+    figure = {p for p in shape if abs(p[0] - 107.5) + abs(p[1] - 103.5) <= 8}
+    area = [(x, y) for y in range(80, 128) for x in range(84, 132)]
+    wall = {(x, y) for x, y in area if (x >= 116 or y < 94) and (x + 2 * y) % 5 < 3}      # rock to the right and above
+    cases = (('alone', figure, True), ('beside a wall', figure | wall, True), ('nothing under it', set(), False),
+             ('a wall beside, no figure', wall, False), ('a solid box', set(area), False),
+             ('dense texture', {p for p in area if (p[0] + 2 * p[1]) % 5 < 2}, False),
+             ('a checker', {p for p in area if not (p[0] + p[1]) & 1}, False),
+             ('sparse lines', {p for p in area if not p[1] % 4}, False))
+    return ['hookdiff ghost: %s, taken for %s' % (what, 'a ghost' if want else 'a figure still drawn')
+            for what, ink_, want in cases if still_drawn(shape, ink_) is not want]
+
+
 def compare(o_scr, b_scr, layer):
     """The two-way figure presence test of one frame. layer: {(x, y): sprite} (opaque sprite pixels). -> [finding dict]"""
     oi, bi = ink(o_scr), ink(b_scr)
@@ -1113,12 +1170,7 @@ def compare(o_scr, b_scr, layer):
             if not hit:
                 if opx is None:
                     opx = pixels(oi)
-                inside = sum(1 for p in gs if p in opx)
-                ring = [(x, y) for x in range(x0 - 4, x1 + 5) for y in range(y0 - 4, y1 + 5)
-                        if (x, y) not in gs and 0 <= x < 256 and 0 <= y < 192 and not (x0 <= x <= x1 and y0 <= y <= y1)]
-                rin = sum(1 for p in ring if p in opx)
-                kept = inside >= 0.15 * len(gs) and rin <= 0.2 * max(len(ring), 1)
-                if not kept:
+                if not still_drawn(gs, opx):
                     out.append({'kind': 'ghost', 'px': len(g), 'box': (x0, y0, x1, y1), 'major': True})
                 continue
             under = [p for p in diff if x0 <= p[0] <= x1 and y0 <= p[1] <= y1]
@@ -1934,7 +1986,7 @@ def selfcheck(frames=240):
     the room routine (never run in play) found as the writer's driver and its table writer reported UNPROVEN.
     -> [problem]"""
     game = made_up_game()
-    bad = []
+    bad = ghost_check()
     runs = {}
     b = flat_build(list(game))                                # agrees with the original in everything, but a ROM swallowed a hook's write
     b.R[24], b.rom_writes = 0x8000, {(0x2802, 0x2810): (0x5A, 0)}

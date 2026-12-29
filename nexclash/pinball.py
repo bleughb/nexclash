@@ -34,7 +34,8 @@ RIM = ((4, 2), (4, 3), (3, 4), (2, 4), (1, 4), (0, 3), (0, 2), (0, 1), (1, 0), (
 DISC = {(x, y) for x in range(5) for y in range(5)} - {(0, 0), (4, 0), (0, 4), (4, 4)}
 POSES = ('gfx.table', 'local.gfx.left_rest', 'local.gfx.right_raised', 'local.gfx.right_rest')     # as the hooks number them
 
-# One fixed colour a figure (owner default): ball and flippers dark white, their lines black. Pattern values are RRRGGGBB.
+# One fixed colour a figure, as in the original: the ball black (its outline white), the flippers white with black lines. Pattern values
+# are RRRGGGBB.
 WHITE, BLACK, CLEAR = 0xB6, 0x00, 0xE3
 NEXT8 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)   # ink + 8 x bright
 
@@ -107,13 +108,13 @@ def flipper_values(peek, pose, cmap=()):
     return out
 
 
-def ball_values(cmap=(), ring=True, dark=False):
-    """The ball in its box of 7 x 7: the game's 21 pixels and the outline, up, down, left and right of them. dark: black in a
-    white outline, the ink the original gives it on most of the table (NXC option)."""
-    out = {(x + 1, y + 1): BLACK if dark else WHITE for x, y in DISC}
+def ball_values(cmap=(), ring=True):
+    """The ball in its box of 7 x 7: the game's 21 pixels and the outline, up, down, left and right of them: black in a white
+    outline, seen on every paper of the table and beside its black letters."""
+    out = {(x + 1, y + 1): BLACK for x, y in DISC}
     for x, y in list(out) if ring else ():
         for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            out.setdefault(q, WHITE if dark else BLACK)
+            out.setdefault(q, WHITE)
     for x, y in out if cmap else ():
         e = cmap.get('BALL%d' % (y - 1))
         if e and 1 <= x <= 5 and e[2][x - 1]:
@@ -121,9 +122,9 @@ def ball_values(cmap=(), ring=True, dark=False):
     return out
 
 
-def tables(peek, cmap=(), ring=True, dark=False):
+def tables(peek, cmap=(), ring=True):
     """The build's tables at 0x8200: 9 patterns, then x, y of the 16 flipper sprites (pose, flipper, half)."""
-    pats, places = [ball_values(cmap, ring, dark)], bytearray()
+    pats, places = [ball_values(cmap, ring)], bytearray()
     for pose in range(4):
         x0, y0, w, h, _ = flipper(peek, pose, 0)
         v = flipper_values(peek, pose, cmap)
@@ -177,8 +178,7 @@ def recolour(nex, cmap):
     bank = bytearray(banks[2])
     lo = PATTERNS - 2 * RAM
     ring = bytes(bank[lo:lo + 256]) != tables(peek, {}, False)[:256]            # not-address: the ball's pattern
-    dark = bytes(bank[lo:lo + 256]) == tables(peek, {}, True, True)[:256]       # not-address: the ball's pattern
-    new = tables(peek, cmap, ring, dark)
+    new = tables(peek, cmap, ring)
     bank[lo:lo + len(new)] = new
     out, changed = rc.splice(nex, {2: bytes(bank)})
     return out, {'banks changed': changed, 'graphic bytes painted': len(cmap)}
@@ -192,7 +192,7 @@ def sheets(peek, stem, colours=None):
     def add(name, w, h, px, entries):
         comps.append({'group': name, 'count': 1, 'parts': [{'id': name, 'size': 8, 'w': w, 'h': h, 'dx': 0, 'dy': 0, 'dmir': 0,
                                                             'pixels': px, 'entries': entries}]})
-    add('ball', 5, 5, [(x, y, 'BALL%d' % y, x, 1, 7) for x, y in sorted(DISC)], {'BALL%d' % y: [0, 0] for y in range(5)})
+    add('ball', 5, 5, [(x, y, 'BALL%d' % y, x, 1, 0) for x, y in sorted(DISC)], {'BALL%d' % y: [0, 0] for y in range(5)})
     for pose, name in enumerate(('left raised', 'left rest', 'right raised', 'right rest')):
         _, _, w, h, px = flipper(peek, pose, 0)
         add(name, 8 * w, 8 * h, [(x, y, '%04X' % a, b, on, 0) for (x, y), (a, b, on) in sorted(px.items())],
@@ -206,14 +206,14 @@ def sheets(peek, stem, colours=None):
 class Patch:
     name = 'Pinball Wizard: ball and flippers -> hardware sprites over the game\'s own (hooks in RAM a 16K game never uses)'
 
-    def __init__(self, ring=True, cmap=None, skip=(), ram_code=None, ball=True, delay=None, dark=False):
+    def __init__(self, ring=True, cmap=None, skip=(), ram_code=None, ball=True, delay=None):
         h = load_profile()['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         code = bytearray(ram_code or bytes.fromhex(h['ram']))
         if not ball:                                     # the original's see-through look: the ball's sprite never shown
             k = code.index(b'\xED\x91\x38\x80')
             code[k + 3] = 0
-        self.ram_code, self.ring, self.cmap, self.skip, self.dark = bytes(code), ring, cmap, skip, dark
+        self.ram_code, self.ring, self.cmap, self.skip = bytes(code), ring, cmap, skip
         self.stub_extra, self.setup_call = bytes.fromhex(h['setup']), self.syms['setup']
         self.uses_printer_buffer, self.keep_printer_buffer, self.tail_addr = False, True, TAIL
         self.hook_page_data, self.extra_banks = b'', {}
@@ -244,7 +244,7 @@ class Patch:
             raise ValueError('the hooks\' place is not empty')
         cmap = load_colours() if self.cmap is None else self.cmap
         check_colours(peek, cmap)
-        self.tables = tables(peek, cmap, self.ring, self.dark)
+        self.tables = tables(peek, cmap, self.ring)
         self.own = [(a, bytes(new)) for a, _, new in self.sites]
         for a, old, new in self.sites + [(CODE, bytes(len(self.ram_code)), self.ram_code), (PATTERNS, bytes(len(self.tables)), self.tables)]:
             if orig[a:a + len(old)] != old:
@@ -673,9 +673,6 @@ def _verify_rec(patch, r, quick, say, first):
     u = unit_tests(patch, states)
     fails.update({k: v for k, v in u.items() if k.endswith('!')})
     say('Unit      : %s' % ', '.join('%s %d' % kv for kv in sorted(u.items())))
-    d = Patch(dark=True)
-    _applied(d)
-    fails.update({'%s: %s' % (DARK_BALL, k): v for k, v in step_unit(d, states).items() if k.endswith('!')} if states else {})
     outcome = {}
     for name, q in negative_patches(patch):
         _applied(q)
@@ -702,7 +699,6 @@ def _applied(p):
 
 
 SEE_THROUGH = 'Original see-through'
-DARK_BALL = 'Black ball, white edge'
 
 
 def auto(a, z80, name, out, say):
@@ -714,12 +710,9 @@ def auto(a, z80, name, out, say):
     ok = build(z80, out, name + '_sprites', say, patch)[1] and ok
     ok = build(z80, out, name + '_nooutline', say, Patch(ring=False), 'Toggle')[1] and ok
     ok = build(z80, out, name + '_seethrough', say, Patch(ball=False), 'Toggle')[1] and ok
-    ok = build(z80, out, name + '_blackball', say, Patch(dark=True), 'Toggle')[1] and ok
     toggles = figoutline.toggle(name + '_nooutline.nex')
     toggles[SEE_THROUGH] = {'logic': False, 'what': 'the ball as the game draws it, in the colours of the table', 'default': name + '_seethrough.nex',
                             'loading': None, 'colours': {}}
-    toggles[DARK_BALL] = {'logic': False, 'what': 'the ball black with a 1-pixel white edge, best seen on the white and yellow cells', 'default': name + '_blackball.nex',
-                          'loading': None, 'colours': {}}
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
     rz = list(a.rzx or [])

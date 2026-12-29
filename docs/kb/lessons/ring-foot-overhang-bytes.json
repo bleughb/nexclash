@@ -1,0 +1,29 @@
+{
+ "id": "lesson.ring-foot-overhang-bytes",
+ "kind": "pitfall",
+ "claim": "At a ring buffer's foot the original's own figure can write a few bytes past the end, into the first lines of the other half, not on show. A memory compare must explain them from the game's own figure list, not ignore the area.",
+ "limit": "One game, whose build draws no figure into the ring and so has no such bytes. Accept only places that a figure of the list can reach.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-27 h_a_t_e: a figure hanging over the ring's last line comes out at the first lines of the other half and the put-back leaves a byte of it there; the verifier works out those places from the game's figure list.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "ring buffer",
+  "memory compare",
+  "figure list",
+  "put-back",
+  "overhang",
+  "allowed difference"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

@@ -43,7 +43,6 @@ KNOWN = {
     'tid128_colour': {'tid128_v11'},
     'tid128_v11': {'tid128', 'tid128_colour'},
     'tid_layer2': {'tid128_colour'},
-    'wally': {'rainbow'},                       # boot_check (frozen engine, kept unchanged)
     'yolk128': {'dizzy6'},
 }
 

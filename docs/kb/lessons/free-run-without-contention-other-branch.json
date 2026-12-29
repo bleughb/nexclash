@@ -1,0 +1,41 @@
+{
+ "id": "lesson.free-run-without-contention-other-branch",
+ "kind": "pitfall",
+ "claim": "A program that times a loop to learn its machine takes the clone branch in a free run without memory contention: the survey then describes code a real Spectrum never runs. When it says MEASURES THE MACHINE, run it with --contended.",
+ "limit": "One 128K title screen, simulator only. The probe covers the first 120 frames; a tape start made without the delays can hold the wrong branch already.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-29: a 128K game built from source, byte-identical to its release. The plain free run showed a simple title; a cycle-exact 128K showed the one with new colours every second line.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "notes",
+   "text": "Share of late instructions the other run never executed: that title 30% and 78%; two games that only run slower: under 1% both ways.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "contention",
+  "free run",
+  "timing",
+  "title",
+  "multicolour",
+  "beam",
+  "clone"
+ ],
+ "enforced_by": [
+  "nexclash/contended.py",
+  "nexclash/survey.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A0"
+ ]
+}

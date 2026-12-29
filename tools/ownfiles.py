@@ -25,7 +25,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 LABEL = 'shared-files'
-VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md')   # nexclash/records.py VIEW_FILES (selfcheck: the same)
+VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md') + tuple(
+    'docs/%s/%s.md' % (d, c) for d in ('status', 'checksums') for c in ('0-9',) + tuple('abcdefghijklmnopqrstuvwxyz'))   # nexclash/records.py VIEW_FILES (selfcheck: the same)
 GENERATED = VIEWS + ('docs/techniques/index.json',)                                # all a group's own commit may write
 GAME_LINE = re.compile(r'(?m)^Game: ([a-z0-9_]+)$')
 SHARED_TREES = ('tools/', '.github/', '.claude/')
@@ -221,9 +222,14 @@ def branch_name(root):
 
 def leaves_views(root):
     """True when this checkout is one game's branch that leaves the generated views as main has them, as it should: they are then
-    not out of date, tools/group_merge.py writes them. False on main, on a group, a toolkit branch, or when the branch touched one."""
+    not out of date, tools/group_merge.py writes them. False on main, on a group, a toolkit branch, or when the branch touched one.
+    CI's run on main right after such a branch was merged: true as well (the next toolkit or group merge writes them), so that a
+    red main means a fault."""
     try:
         head = 'HEAD'
+        if os.environ.get('GITHUB_EVENT_NAME') == 'push' and os.environ.get('GITHUB_REF') == 'refs/heads/main':
+            what, slug, wrong = judge(root, 'HEAD^1', head)
+            return what == 'game' and bool(slug) and not wrong and not set(changed(root, 'HEAD^1', head)) & set(VIEWS)
         parents = text(root, 'log', '-1', '--format=%P', 'HEAD').split()
         if os.environ.get('GITHUB_EVENT_NAME') == 'pull_request' and len(parents) == 2 and is_ancestor(root, parents[0], 'origin/main'):
             head = parents[1]                               # CI checks out main with the pull request merged in
@@ -289,7 +295,7 @@ def report(what, holds, bad, allowed):
 def selfcheck():
     from unittest import mock
     with mock.patch.dict(os.environ):                       # GitHub names the pull request's own branch here, not the made-up ones
-        for k in ('GITHUB_HEAD_REF', 'GITHUB_EVENT_NAME'):
+        for k in ('GITHUB_HEAD_REF', 'GITHUB_EVENT_NAME', 'GITHUB_REF'):
             os.environ.pop(k, None)
         return _selfcheck()
 
@@ -363,6 +369,15 @@ def _selfcheck():
             git(t, *ME, 'merge', '-q', '--no-ff', '-m', 'Merge pull request', pr)
             if one_game(t, branch=pr) != yes:
                 bad.append('one_game as CI sees it: %s' % name)
+        # CI on main after the merge (squashed, as merged here): a game alone leaves the views, anything else must have written them
+        from unittest import mock
+        for name, files, yes in (('own', own, True), ('shared', dict(own, **{'tools/x.py': 'z\n'}), False), ('toolkit', {'tools/x.py': 'z\n'}, False),
+                                 ('view', dict(own, **{'STATUS.md': 't\n'}), False)):
+            git(t, 'switch', '-q', '--detach', 'origin/main')
+            put(files)
+            with mock.patch.dict(os.environ, GITHUB_EVENT_NAME='push', GITHUB_REF='refs/heads/main'):
+                if leaves_views(t) != yes:
+                    bad.append('the views on main after a merge: %s' % name)
         got = [report('game', 'g', ['tools/x.py: not a file of this game'], a) for a in (False, True)]
         if [x[0] for x in got] != [1, 0] or LABEL not in got[0][1][-1] or 'ALLOWED' not in got[1][1][0]:
             bad.append('the report: %r' % got)

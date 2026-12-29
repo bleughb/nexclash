@@ -1,0 +1,324 @@
+{
+ "name": "impossible_mission",
+ "game": "Impossible Mission (48K)",
+ "doc": "impossible_mission.md",
+ "engine": "impossible_mission",
+ "reference": "impossible_mission",
+ "inputs": {
+  "snapshot": {
+   "name": "impossible_mission.z80",
+   "md5": "79698d8ebad544f91d16e611d2f73ec0",
+   "path": "impossible_mission/impossible_mission.z80",
+   "note": "the recording's start snapshot"
+  },
+  "recordings": [
+   {
+    "name": "impossible_mission.rzx",
+    "md5": "e53ca301323e9033c65c2cb18a458822",
+    "path": "impossible_mission/impossible_mission.rzx",
+    "role": "verify: a person's play"
+   }
+  ]
+ },
+ "modules": [
+  "impossible_mission"
+ ],
+ "own_modules": [
+  "impossible_mission"
+ ],
+ "data": [
+  "asm/impossible_mission_hooks.asm",
+  "docs/profiles/impossible_mission.json",
+  "docs/sites/impossible_mission.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "impossible_mission.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 40,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, RAM, CPU speed); the sprites against the figures the game's own XORs have on the screen; unit cases for every picture; 12 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "impossible_mission.nex",
+   "md5": "902e7a48ecca50c19650c93424c38e95"
+  },
+  "sprites": {
+   "file": "impossible_mission_sprites.nex",
+   "md5": "2ba5118fe02f32eab65f6abc9293bd88"
+  },
+  "nooutline": {
+   "file": "impossible_mission_nooutline.nex",
+   "md5": "214ff60f2c617464123950d6e0cc2d99"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Impossible Mission (48K)",
+  "engine_col": "impossible_mission (impossible_mission.md)",
+  "build": "impossible_mission_sprites.nex (the agent, robots, electricity and pointer hand as ready-made sprites over the game's own screen; option: no figure outlines)",
+  "software": "Built; unit cases and broken builds pass; hooks checked in windows of the recording, the whole recording not run",
+  "hardware": "Not tested.",
+  "next": "The whole verify, the emulator runs, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:impossible_mission"
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x386E",
+   "to": "0x3CFF",
+   "why": "read by the agent's own draw only (0x9337 and 0x933D: LD A,(DE), XOR (HL), LD (DE),A): where his picture reaches over the top of the screen its lines have ROM addresses; the byte read goes back to the same ROM address, where a write changes nothing, so no picture and no decision of the game depends on it"
+  }
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/impossible_mission.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the first 3,000 frames of the recording",
+   "result": "not measured in a timed emulator; the hooks add about 2,500 T of 3.5 MHz time a frame"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/impossible_mission.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "windows of the recording and the start-up",
+   "result": "the game calls a byte of the 48K ROM: the builds carry that ROM"
+  },
+  "decision": "built: ready-made sprites over the game's own screen, no store of the game changed",
+  "next_experiment": "the whole recording, speed in JNext, OverSpec pictures, then a board"
+ },
+ "built_from": {
+  "sources": "c1a15f1afd026fde",
+  "outputs": {
+   "sprites": "2ba5118fe02f32eab65f6abc9293bd88",
+   "nooutline": "214ff60f2c617464123950d6e0cc2d99"
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/impossible_mission_hooks.asm": "1b9efba03779ac15",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/impossible_mission.json": "82156b7e1bf65043",
+   "docs/sites/impossible_mission.json": "0f706ae13a4b3a8b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5df21d113d384cc3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/impossible_mission.py": "ac6f6ed660bdf9af",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "65bad4efd4a251fa",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "a998ce90c258f945",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "e521bd911c0f079d",
+   "proof": "64da512ead114d1d",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "7291c61533514940"
+  },
+  "date": "2026-12-29",
+  "accepted": "impossible_mission",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen's colour cells after every patched place: the build writes none of them (RAM compare), so no cell takes a figure colour",
+   "checked": 219310080,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the game colours no cell for a figure: its figures are XORed dots in the room's own cells"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/impossible_mission_hooks.asm": "1b9efba03779ac15",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/impossible_mission.json": "82156b7e1bf65043",
+   "docs/sites/impossible_mission.json": "0f706ae13a4b3a8b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/impossible_mission.py": "ac6f6ed660bdf9af",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "65bad4efd4a251fa",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "a998ce90c258f945",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "e521bd911c0f079d",
+   "proof": "64da512ead114d1d",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "7291c61533514940"
+  },
+  "date": "2026-12-29",
+  "accepted": "impossible_mission",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "2ba5118fe02f32eab65f6abc9293bd88",
+  "pace": 0.998,
+  "how": "the pace step of its B2 check (simulator; emulator 1.1074)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "2ba5118fe02f32eab65f6abc9293bd88",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "16 of 16 figures shown have it (ink 0, bright 1, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 1101 (build frame 1113) at (24, 25))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 1101 (build frame 1113) at (24, 25))"
+   },
+   "pace": 0.998,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "2ba5118fe02f32eab65f6abc9293bd88",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "214ff60f2c617464123950d6e0cc2d99"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

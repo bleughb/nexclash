@@ -1,18 +1,19 @@
-"""The player colour option, an NXC menu option any engine can expose (shared plumbing, no game in it).
+"""The main player's colour (shared plumbing, no game in it).
 
-The standing design (owner, 2026-12-22: "sprite should stay 1 colour only, for the main player, this should be the dark
-white colour") gives the main player's body dark white: Spectrum white, not bright. A game that gives its player a fixed
-colour of its own offers that colour as the option: the menu line MENU, off on every menu, gives the build with the
-game's own player colour (toggle()). The default build stays dark white unless the person making it picks another colour
-(owner, 2026-12-22: "the dark white player should be an option shown when creating a nexclash....the default is chosen if no
-other preference is provided"). Engines add the entry to NAME_outputs.json
-"toggles" and say it in the A1 notes: `- Player colour: dark white`, `- Player colour: game ink <0-7>, bright <0/1>:
-<evidence>` (the game's own fixed colour for its player, offered as the option), `- Player colour: chosen ink <0-7>, bright <0/1>:
-<who>, YYYY-MM-DD, "<their words>"` (the default build has the player in it) or `- Player colour: none: <why no player figure>`.
-Two players: each its own fixed colour, player 1 in the chosen one (the toolkit's default, not words of the owner).
-"""
+The rule (owner, 2026-12-26: "not every game should have a white character - Through The Trap Door - The character was
+originally BLUE - he should stay blue"): a player with a colour of its own in the original, black included, keeps it. Only a
+player the original gives no colour (it takes the colour of whatever cell it stands on) gets the fixed dark white: Spectrum
+white, not bright (owner, 2026-12-22: "sprite should stay 1 colour only, for the main player, this should be the dark
+white colour"). Either way one fixed colour, never read from the screen at run time, and the person making the build may
+pick another. The A1 notes say which:
+`- Player colour: game ink <0-7>, bright <0/1>: <evidence>` (the original's own: the default build has the player in it),
+`- Player colour: game by level: <evidence>` (the game sets the player's colour level by level, or state by state: the build takes
+it from the game's own data for that, never from a cell), `- Player colour: dark white: <evidence that the original gives none>`,
+`- Player colour: chosen ink <0-7>, bright <0/1>: <who>, YYYY-MM-DD, "<their words>"` or `- Player colour: none: <why no player
+figure>`. Two players: each its own. Builds from before 2026-12-26 are dark white and may offer the game's colour as the
+option MENU (toggle()); a new build does not."""
 
-MENU = 'Player in game colour'   # the menu line (at most 25 characters): off on every menu, so dark white is the default
+MENU = 'Player in game colour'   # the menu line (at most 25 characters) of a build from before 2026-12-26
 WHAT = "the player in the game's own fixed colour; the default build has the player dark white"
 NOTE_KEY = '- Player colour:'
 DARK_WHITE = 7                   # Spectrum ink 7 with BRIGHT off
@@ -27,13 +28,16 @@ def toggle(game_colour, loading=None, colours=None):
 
 
 def setting(notes):
-    """The A1 notes' player colour line -> ('dark white' | (ink, bright): the game's own, an option | ('chosen', ink, bright)
+    """The A1 notes' player colour line -> ('dark white' | (ink, bright): the game's own | 'by level': the game's own, set level by level | ('chosen', ink, bright)
     | 'none': no player figure, evidence or problem); (None, '') with no line."""
     import datetime
     import re
     for line in (notes or '').splitlines():
         if line.startswith(NOTE_KEY):
             v = line[len(NOTE_KEY):].strip()
+            m = re.match(r'(?i)game\s+by\s+level\s*:\s*(.+)$', v)
+            if m and len(m.group(1).split()) >= 3:
+                return 'by level', m.group(1).strip()
             if re.match(r'(?i)dark white\b', v):
                 return 'dark white', v[10:].strip(' :')
             m = re.match(r'(?i)game\s+ink\s+([0-7])\s*,?\s*bright\s+([01])\s*:\s*(.+)$', v)
@@ -49,7 +53,7 @@ def setting(notes):
             m = re.match(r'(?i)none\s*:\s*(.+)$', v)
             if m and len(m.group(1).split()) >= 3:
                 return 'none', m.group(1).strip()
-            return None, ('the player colour line names none of `dark white`, `game ink N, bright B: <evidence>`, `chosen ink N, '
+            return None, ('the player colour line names none of `game ink N, bright B: <evidence>`, `game by level: <evidence>`, `dark white: <evidence>`, `chosen ink N, '
                           'bright B: <who>, YYYY-MM-DD, "<their words>"`, `none: <why the game has no player figure>`: %s' % v)
     return None, ''
 
@@ -139,20 +143,27 @@ def unclear(answer, offered=()):
 
 
 def wanted(got):
-    """got: setting()'s first value. -> the (ink, bright) the default build's player must be in: the colour chosen for this game,
-    else dark white, also where the notes give the game's own colour (the option MENU). None: no player figure."""
-    if isinstance(got, tuple) and got[0] == 'chosen':
-        return got[1:]
-    return None if got == 'none' else (DARK_WHITE, 0)
+    """got: setting()'s first value. -> the (ink, bright) the default build's player must be in: the colour chosen for this game or the
+    original's own, else dark white. None: no player figure, or a colour that changes by level."""
+    if isinstance(got, tuple):
+        return got[1:] if got[0] == 'chosen' else got
+    return None if got in ('none', 'by level') else (DARK_WHITE, 0)
+
+
+def reason_problem(notes):
+    """A new design's `dark white` says why: the original gives the player no colour of its own. -> a problem, or None."""
+    got, why = setting(notes)
+    if got == 'dark white' and len(why.split()) < 3:
+        return ('`%s dark white` needs `: <evidence that the original gives the player no colour of its own>`: a player with its own colour, '
+                'black included, keeps it (`game ink N, bright B: <evidence>`)' % NOTE_KEY)
+    return None
 
 
 def option_problem(notes, menu_lines):
-    """`- Player colour: game ink ...` needs the NXC option (not where that colour is dark white): -> a problem, or None.
-    menu_lines: the build's toggle names."""
+    """The original's own colour is the default build's, so no option for it: -> a problem, or None. menu_lines: the build's toggle names."""
     got = setting(notes)[0]
-    if isinstance(got, tuple) and got[0] != 'chosen' and got != (DARK_WHITE, 0) and MENU not in (menu_lines or ()):
-        return ('`%s game ink %d, bright %d` but the build has no `%s` option: the default player is dark white, the game\'s own colour an NXC '
-                'option (nexclash/playercolour.toggle)' % ((NOTE_KEY,) + got + (MENU,)))
+    if (got == 'by level' or isinstance(got, tuple) and got[0] != 'chosen') and MENU in (menu_lines or ()):
+        return '`%s game ...`, but the build has the option `%s`: the player\'s own colour is the default build\'s, no option' % (NOTE_KEY, MENU)
     return None
 
 
@@ -175,11 +186,14 @@ def selfcheck():
     want(all(setting(pick % x)[0] is None for x in ((8, 'owner, 2026-01-02, "yes"'), (6, 'owner, "yes"'), (6, 'owner, 2026-13-02, "yes"'),
                                                     (6, 'owner, 2026-01-02, yes'), (6, ''))), 'a choice with no colour, date or words was read')
     want([wanted(setting(x)[0]) for x in ('', '- Player colour: dark white', pick % (6, 'owner, 2026-01-02, "yes"'), '- Player colour: none: a cursor is no figure',
-                              '- Player colour: game ink 5, bright 1: the hero record at 0x9000')] == [(7, 0), (7, 0), (6, 1), None, (7, 0)],
+                              '- Player colour: game ink 5, bright 1: the hero record at 0x9000',
+                              '- Player colour: game by level: the table at 0x9000 holds it')] == [(7, 0), (7, 0), (6, 1), None, (5, 1), None],
          'the wanted colour wrong')
     own = '- Player colour: game ink %d, bright 0: the hero record at 0x9000'
-    want([bool(option_problem(n, m)) for n, m in ((own % 5, ()), (own % 5, (MENU,)), (own % 7, ()), ('- Player colour: dark white', ()), (pick % (6, 'owner, 2026-01-02, "yes"'), ()))]
+    want([bool(option_problem(n, m)) for n, m in ((own % 5, (MENU,)), (own % 5, ()), (own % 0, ()), ('- Player colour: dark white', (MENU,)), (pick % (6, 'owner, 2026-01-02, "yes"'), ()))]
          == [True] + [False] * 4, 'the option for the game\'s own colour')
+    want([bool(reason_problem('- Player colour: ' + n)) for n in ('dark white', 'dark white: yes', 'dark white: he takes each cell\'s ink', 'game ink 0, bright 0: black at every plot')]
+         == [True, True, False, False], 'dark white with no reason passed, or was refused with one')
     sheet = [{'n': 1, 'ink': 7, 'bright': 0}, {'n': 2, 'ink': 6, 'bright': 1}, {'n': 3, 'ink': 2, 'bright': 1}]
     want([asked(t, sheet) for t in ('defaults', 'defaults, player colour 3', 'defaults, change 3 to red', 'player: bright yellow', 'make the player yellow',
                                     'the player in dark red please', 'player colour 9', 'player not red', 'player red or yellow', 'player ink 5, bright 0')] ==

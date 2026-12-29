@@ -31,6 +31,8 @@ LINES = .25                  # of a black-drawn figure: more paper than this shu
 OTHERS = 4                   # colours offered beside dark white and the game's own
 LIGHTER = 45                 # least brightness difference (0-255) from what is right round the player
 APART = 110                  # least RGB distance from the scene's colours for a colour that stands out
+PATTERN = .25                # of the box's neighbour pairs differ in the scenery behind it: a patterned (dithered) field
+SPECKS = .25                 # single pixels and single-pixel holes to each pixel found: on such a field half the figure matches by chance
 PLAY = 2600                  # frames of play when the keys stand in for a recording
 EARLY = 15000                # the frames to point at come from the recording's first five minutes
 CROP, ZOOM, COLS = (112, 80), 4, 3
@@ -189,6 +191,20 @@ def _shut_in(mine, box):
     return sealed
 
 
+def _mixed(scenery, mine, box):
+    """The figure found is mixed with a patterned field: the scenery changes from pixel to pixel and what differs from it is
+    full of single pixels and holes. A dithered figure on a plain ground, or a plain one on bricks, is not."""
+    x0, y0, x1, y1 = box
+    busy = sum(scenery((x, y)) != scenery((x + 1, y)) for x in range(x0, x1) for y in range(y0, y1 + 1))
+    if busy < PATTERN * (x1 - x0) * (y1 - y0 + 1):
+        return False
+    near = lambda x, y: ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))                       # noqa: E731
+    specks = sum(1 for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)
+                 if ((x, y) in mine and not any(q in mine for q in near(x, y)))
+                 or ((x, y) not in mine and all(q in mine for q in near(x, y))))
+    return specks >= SPECKS * len(mine)
+
+
 def figure(scr, others, box):
     """The player's pixels at this moment: what differs, inside the box, from the scenery (the same place at other moments of the
     room; with none, one plain background round the box; or the same scenery scrolled elsewhere: scrolled()). -> (body pixels, its light pixels, None) or (None, None, why not): a part
@@ -198,7 +214,7 @@ def figure(scr, others, box):
     rim = [(x, y) for x in range(max(0, x0 - 2), min(256, x1 + 3)) for y in range(max(0, y0 - 2), min(192, y1 + 3))
            if not (x0 <= x <= x1 and y0 <= y <= y1)]
     room = [o for o in _room(scr, others) if sum(_bit(o, *p) == _bit(scr, *p) for p in rim) >= .9 * len(rim)]
-    tries, loose, merged = [], None, False
+    tries, loose, merged, mixed = [], None, False, False
     if len({_bit(scr, *p) for p in rim}) == 1:
         plain = _bit(scr, *rim[0])
         tries.append(lambda p: plain)
@@ -225,6 +241,9 @@ def figure(scr, others, box):
             if sum(_bit(scr, *p) == ink for p in near & set(pts) - mine) > MERGED * len(mine):
                 merged = True
                 continue
+        if _mixed(scenery, mine, box):
+            mixed = True
+            continue
         w, h = x1 - x0 + 1, y1 - y0 + 1
         body = {(x + x0, y + y0) for x, y in figmask.body_masks([(w, h, {(x - x0, y - y0) for x, y in mine})])[0].body}
         shown = lambda p: _rgb(_pair(scr, *p)[1 - _bit(scr, *p)])                             # noqa: E731
@@ -243,6 +262,9 @@ def figure(scr, others, box):
         if len(light) < .15 * len(body):                         # a dark silhouette: its body takes the colour
             light = body - light
         return body, light, None
+    if mixed:
+        return None, None, ('the player mixes with the patterned field behind him there (the picture would be specks): give a frame where a plainer '
+                            'part is behind him')
     if merged:
         return None, None, ('the scenery behind the player there has his own ink against his edge: give a frame where a plainer part of the '
                             'view is behind him')
@@ -357,9 +379,10 @@ def choices(scr, box, own=None, now=None):
     apart = lambda c, seen: min([far(_rgb(c), s) for s in seen] or [999])                     # noqa: E731
     seen_well = lambda c: all(abs(_lum(_rgb(c)) - _lum(s)) >= LIGHTER for s in near)          # noqa: E731
     clear = lambda c: apart(c, scene) >= APART and seen_well(c)                               # noqa: E731
-    out = [((playercolour.DARK_WHITE, 0), 'the default' + (', as in the original here' if now == (playercolour.DARK_WHITE, 0) else ''))]
-    if own and own != out[0][0]:
-        out.append((own, "the game's own colour"))
+    white = (playercolour.DARK_WHITE, 0)
+    out = [(white, 'the default' + (', as in the original here' if now == white else ''))]
+    if own and own != white:                                        # the original's own colour is the default (owner, 2026-12-26)
+        out = [(own, "the default, the game's own colour"), (white, 'as a player with no colour of its own')]
     elif now and now != out[0][0]:
         out.append((now, 'as in the original here'))
     left, most = [(i, b) for b in (1, 0) for i in range(1, 8)], len(out) + OTHERS
@@ -572,11 +595,11 @@ def selfcheck():
     seen = choices(night, box, None, drawn_in(night, l2))
     want(drawn_in(night, l2) == (5, 1) and seen[1]['name'] == 'bright cyan' and seen[1]['why'].startswith('as in the original here')
          and not any('blue' in x['name'] for x in seen) and all(x['why'] == 'stands out here' for x in seen[2:]), 'cyan on black: %r' % seen)
-    want('as in the original' not in str(choices(scr, box, None, drawn_in(scr, light))) and choices(night, box, (1, 0))[1]['why'].endswith('hard to see here'),
+    want('as in the original' not in str(choices(scr, box, None, drawn_in(scr, light))) and choices(night, box, (1, 0))[0]['why'].endswith('hard to see here'),
          'a black figure given the paper\'s colour, or dark blue on black not said to be hard to see')
     want('as in the original' in choices(room((80, 98), 7), box, None, (7, 0))[0]['why'] and 'hard to see' in choices(room((80, 98), 0x38), box)[0]['why']
          and 'hard' not in choices(room((80, 98), 7), box)[0]['why'], 'dark white on black or on white labelled wrong')
-    want([x['why'] for x in choices(scr, box, (6, 1))[:2]] == ['the default', "the game's own colour"], 'the game\'s own colour is not second')
+    want([x['why'] for x in choices(scr, box, (6, 1))[:2]] == ["the default, the game's own colour", 'as a player with no colour of its own'], 'the game\'s own colour is not first')
     pic = picture(scr, body, light, (6, 1))
     at = lambda x, y: tuple(pic[(y * 256 + x) * 3:(y * 256 + x) * 3 + 3])                     # noqa: E731
     want(at(85, 100) == (255, 255, 0) and at(79, 100) == (0, 0, 0) and at(86, 116) != (255, 255, 0) and at(5, 5) == (0, 205, 205),
@@ -606,6 +629,14 @@ def selfcheck():
     want([outline_colour(figoutline.NOTE_KEY + ' ' + v) for v in ('mask: trimmed to 1 pixel, up, down, left and right only, one fixed colour, dark white',
          'shape: 1 pixel, 4 neighbours, dark white for every figure', 'shape: black, 1 pixel, the soldier on a white wall', 'shape: no mask', 'none: black figures')]
          == [(205, 205, 205), (205, 205, 205), (0, 0, 0), (0, 0, 0), None], 'the outline\'s colour in the notes read wrong')
+    # a masked figure over a dithered field: half of it matches by chance, so it is refused; the same on plain paper is taken
+    check = {(x, y) for x in range(256) for y in range(192) if (x + y) % 2}
+    block = {(x + 80, y + 60) for x in range(24) for y in range(12)}
+    shut = {(x, y) for x, y in block if x in (80, 103) or y in (60, 71) or (x // 2 + y // 2) % 3 == 0}
+    mixed = drawing(check - block | shut, 0x38, (0, 0))
+    got = figure(mixed, [drawing(check, 0x38, (0, 0))] * 4, (80, 60, 103, 71))
+    want(got[0] is None and 'patterned field' in got[2], 'a figure mixed with a dithered field passed: %r' % (got[2],))
+    want(figure(drawing({p for p in check if p in block}, 0x38, (0, 0)), [], (80, 60, 103, 71))[2] is None, 'a dithered figure on plain paper was refused')
     # a player who stays in the middle while the world scrolls under him
     import random
     rnd = random.Random(2)
@@ -657,7 +688,7 @@ def selfcheck():
             globals()['_font'] = real
     with tempfile.TemporaryDirectory() as tmp:
         p, why = make(note + '- Player colour: game ink 6, bright 1: the record at 0x9000\n', 'z', lambda k: ('r', None), tmp, lambda *a: (scr, others))
-        want(why is None and os.path.getsize(p) > 500 and [x['name'] for x in offered(tmp)][:2] == ['dark white', 'bright yellow'], 'no sheet: %s' % why)
+        want(why is None and os.path.getsize(p) > 500 and [x['name'] for x in offered(tmp)][:2] == ['bright yellow', 'dark white'], 'no sheet: %s' % why)
         want(make('', 'z', lambda k: ('r', None), tmp, lambda *a: 1 / 0)[0] is None and offered(os.path.join(tmp, 'none')) == [], 'a sheet with no player named')
     return bad
 

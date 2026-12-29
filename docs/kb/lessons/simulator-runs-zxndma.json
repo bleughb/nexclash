@@ -1,0 +1,29 @@
+{
+ "id": "lesson.simulator-runs-zxndma",
+ "kind": "fact",
+ "claim": "The pace run, look sprite tap and divergence check run ordinary zxnDMA transfers: at reset timing 6 T a byte; 2-cycle ports 4 (5 at 28 MHz). DDMA commands, auto-restart and a prescaler leave the run unmeasured.",
+ "limit": "A model of the time and data only: an interrupt under a transfer is taken after it, not lost; no contention or arbitration. JNext 1.1.104 is slower at reset timing.",
+ "evidence": [
+  {
+   "game": "hardware",
+   "record": "docs/kb/hardware/n-go-3.03.00.json",
+   "test": "D02",
+   "text": "N-Go board (Issue 2-compatible clone), core 3.03.00 (nxsuite D02): a byte took 5.92 clocks at reset timing and 4.96 with 2-cycle ports at 28 MHz; 6 T and 4 T at 3.5 MHz.",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "DMA",
+  "zxnDMA",
+  "simulator",
+  "pace",
+  "look",
+  "divergence",
+  "sprite upload",
+  "unmeasured"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7"
+}

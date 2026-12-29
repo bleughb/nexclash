@@ -1,0 +1,382 @@
+{
+ "name": "the_curse_of_sherwood",
+ "game": "Curse of Sherwood, The (48K)",
+ "doc": "the_curse_of_sherwood.md",
+ "engine": "the_curse_of_sherwood",
+ "reference": "the_curse_of_sherwood",
+ "inputs": {
+  "snapshot": {
+   "name": "the_curse_of_sherwood.z80",
+   "md5": "9fb29cae9b0aef3b22071b92cc445076",
+   "path": "the_curse_of_sherwood/the_curse_of_sherwood.z80",
+   "note": "the file to process (130 of 161 chunks in the recording's start memory)"
+  },
+  "recordings": [
+   {
+    "name": "the_curse_of_sherwood.rzx",
+    "md5": "d02fea862f476096efd07487456ce1ff",
+    "path": "the_curse_of_sherwood/the_curse_of_sherwood.rzx",
+    "role": "verify: one play, 40,802 frames"
+   }
+  ]
+ },
+ "modules": [
+  "the_curse_of_sherwood"
+ ],
+ "own_modules": [
+  "the_curse_of_sherwood"
+ ],
+ "data": [
+  "asm/the_curse_of_sherwood_hooks.asm",
+  "docs/profiles/the_curse_of_sherwood.json",
+  "docs/sites/the_curse_of_sherwood.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "the_curse_of_sherwood.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: original and build from the same state at every patched place (registers with R, memory); at every copy the sprites over the scenery against the original's buffer with its figures; unit cases for every picture at every edge; 15 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "the_curse_of_sherwood.nex",
+   "md5": "f1efbfe648d0877ab83f3d1d28f58d20"
+  },
+  "sprites": {
+   "file": "the_curse_of_sherwood_sprites.nex",
+   "md5": "0a95028e86611ec0b0da4fda427d3fea"
+  },
+  "nooutline": {
+   "file": "the_curse_of_sherwood_nooutline.nex",
+   "md5": "d10e37b07e37b6a37c070c24a422f6a7"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Curse of Sherwood, The (48K)",
+  "engine_col": "the_curse_of_sherwood (the_curse_of_sherwood.md)",
+  "build": "1.1: the_curse_of_sherwood_sprites.nex (the figures as ready-made sprites, their pictures made at start-up from the game, over the bare scenery; option: no outlines)",
+  "software": "1.1, pictures made at start-up from the game: the whole verify passed in the simulator, JNext and OverSpec pictures of this build taken beside the 1.0 one.",
+  "hardware": "Not tested.",
+  "next": "The emulator runs, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:the_curse_of_sherwood"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/the_curse_of_sherwood.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording's first frames",
+   "result": "the left-out plots' time is given back behind the copy"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/the_curse_of_sherwood.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the plotters, the copy, the text screens, the clears",
+   "result": "nothing reads the figures back from the screen"
+  },
+  "decision": "the plots are returned from, the figures are ready-made pictures",
+  "next_experiment": "hardware: walk, fight, change rooms, lose a life"
+ },
+ "built_from": {
+  "sources": "9264db0a19d45dee",
+  "outputs": {
+   "sprites": "0a95028e86611ec0b0da4fda427d3fea",
+   "nooutline": "d10e37b07e37b6a37c070c24a422f6a7"
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/the_curse_of_sherwood_hooks.asm": "306ab7ba2f61ab1b",
+   "docs/profiles/the_curse_of_sherwood.json": "0ce9eb376042301c",
+   "docs/sites/the_curse_of_sherwood.json": "9c3913c02899aa38",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcout.py": "0e5a39735c31645e",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdsave.py": "11c114511a7aaaa4",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startauto.py": "cff520ecef97a9d9",
+   "nexclash/startfind.py": "016d8344f7345675",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/startrule.py": "e96bd0b24963ec58",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/the_curse_of_sherwood.py": "449831024e1bf2b3",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4b75b997c38369c1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "e31442c9003db515",
+   "proof": "5a8d672648507bbf",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "75ea2f0743977a4a"
+  },
+  "date": "2026-12-29",
+  "accepted": "the_curse_of_sherwood",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every copy: the screen and colour cells of the build against the original copying the scenery alone",
+   "checked": 165167,
+   "figure": 0,
+   "original": 165167
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/the_curse_of_sherwood_hooks.asm": "306ab7ba2f61ab1b",
+   "docs/profiles/the_curse_of_sherwood.json": "0ce9eb376042301c",
+   "docs/sites/the_curse_of_sherwood.json": "9c3913c02899aa38",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcout.py": "0e5a39735c31645e",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdsave.py": "11c114511a7aaaa4",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startauto.py": "cff520ecef97a9d9",
+   "nexclash/startfind.py": "016d8344f7345675",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/startrule.py": "e96bd0b24963ec58",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/the_curse_of_sherwood.py": "449831024e1bf2b3",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4b75b997c38369c1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "e31442c9003db515",
+   "proof": "5a8d672648507bbf",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "75ea2f0743977a4a"
+  },
+  "date": "2026-12-29",
+  "accepted": "the_curse_of_sherwood",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every copy: the screen and colour cells of the build against the original copying the scenery alone",
+   "checked": 165167,
+   "figure": 0,
+   "original": 165167
+  }
+ },
+ "speed": {
+  "build": "0a95028e86611ec0b0da4fda427d3fea",
+  "pace": 0.9955,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "0a95028e86611ec0b0da4fda427d3fea",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "8 of 8 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline's shape: no figure shows it clearly (frame 418: the edge's colour is 2 pixels deep: a 2-pixel outline, or one pixel round a line of the graphic); whether the single-colour sprites have their outline (no figure shows it clearly)",
+    "items-no-attr-squares": "look item g: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 418, cell (11, 6)): the figure's own square, or scenery? Look"
+   },
+   "look_open": {
+    "c": "the outline's shape: no figure shows it clearly (frame 418: the edge's colour is 2 pixels deep: a 2-pixel outline, or one pixel round a line of the graphic); wh",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "g": "1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 418, cell (11, 6)): the figure's own square, or s"
+   },
+   "pace": 0.9955,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "5f21ce3a9e133679d825bc76ee6a255b",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "7b547dff9dd11e0cfb5e2614dafd17cc"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "0a95028e86611ec0b0da4fda427d3fea",
+    "note": "the sprite pictures are made at start-up from the game",
+    "builds": {
+     "nooutline": "d10e37b07e37b6a37c070c24a422f6a7"
+    }
+   }
+  ]
+ },
+ "carried": {
+  "build": "0a95028e86611ec0b0da4fda427d3fea",
+  "pictures": 896,
+  "copies": 1167,
+  "notice": "Pictures: made from your own copy of the game when it starts. Carries 2063 bytes made from the game."
+ }
+}

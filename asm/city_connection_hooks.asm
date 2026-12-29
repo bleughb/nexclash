@@ -907,7 +907,7 @@ rom_end:
 ; ---- start-up, called once by the stub ----
         ORG SETUP_ORG
 setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
-        nextreg 0x40,1          ; indices 1-15: the Spectrum colours (bit 3 bright, 8 = black)
+        nextreg 0x40,1          ; entries 1-15: PALETTE of the engine
         ld hl,colours
         ld b,15
 .c:     ld a,(hl)
@@ -946,8 +946,11 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         dec d
         jr nz,.up
         ret
-colours:                        ; RRRGGGBB, indices 1-15: the ULA's own Spectrum colours
-        db 0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
+colours:                        ; RRRGGGBB, entries 1-15
+        db 0x00,0xB6,0xB6       ; the car: body, windows, outline
+        db 0x00,0x00            ; the others: details, outline
+        db 0xE0,0xFF,0xFC,0xA0  ; their bodies: vans and spikes; cat; balloon and oil; cans
+        db 0x02,0x03,0x14,0x1C,0x1F,0xE7        ; free, for painting
 setup_end:
 
         SAVEBIN "city_rom.bin",0x3920,rom_end-0x3920

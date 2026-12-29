@@ -264,14 +264,21 @@ figure: ld d,a                  ; D = y
         add a,a
         add a,a
         ld d,a
+        jr z,.hero
         cp 0x20
         jr c,.pal
         jr nz,.thing
         ld a,ixl                ; a sword is its owner's: record 1 the hero's, record 3 the guard's
         sub low (SITE_FIGURE_TABLE+RECN)
-        ld d,0
-        jr z,.pal
+        jr z,.hero
         ld d,0x10
+        jr .pal
+.hero:  ld d,0                  ; black, but blue where the game gives his record blue ink: in the caves
+        ld a,(ix+9)
+        and 7
+        dec a
+        jr nz,.pal
+        ld d,0x70
         jr .pal
 .thing: ld a,(ix+9)             ; a thing has the ink of its record
         and 7
@@ -752,13 +759,14 @@ setup:  nextreg 0x15,0          ; sprites off while they are set up
         db 0,lines,body,edge,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0xE0,0x1C,0x1F,0xFC,0xFF
         ENDM
 palette:
-        KIND 0xB6,0x00,0x00          ; the hero and his sword: dark white
+        KIND 0x00,0x00,0xB6          ; the hero and his sword: black, the outline as the light walls
         KIND 0xA0,0x00,0x00          ; the guard and his sword: dark red
         KIND 0x00,0x00,0xB6          ; things with the game's ink 0: black
         KIND 0xA2,0x00,0x00          ; ink 3: dark magenta
         KIND 0xB4,0x00,0x00          ; ink 6: dark yellow
         KIND 0x03,0x00,0x00          ; ink 1: bright blue
         KIND 0x00,0xB6,0xB6          ; the poster: black on dark white
+        KIND 0x03,0x00,0x00          ; the hero and his sword in the caves: bright blue
 palette_end:
 setup_end:
 

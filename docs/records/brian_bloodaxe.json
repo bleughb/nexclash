@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "brian_bloodaxe_sprites.nex",
-   "md5": "dd60355ae5cacebe36690778d84aa296"
+   "md5": "8f1973b110a87c2314da12beee810629"
   }
  },
  "repro": [],
@@ -68,8 +68,8 @@
   "engine_col": "brian_bloodaxe (brian_bloodaxe.md)",
   "build": "brian_bloodaxe_sprites.nex (Brian, the creatures and the items as solid sprites over the game's own pixels)",
   "software": "Passed the checks of stage B2; the whole recording was not replayed",
-  "hardware": "Not tested.",
-  "next": "A hardware round, then stage B3."
+  "hardware": "1.1 was played on a KS3 (2026-12-26, with remarks); 1.2 and 1.3 are not tested.",
+  "next": "1.3 on the board, then stage B3."
  },
  "checks": [
   "asm2profile:brian_bloodaxe"
@@ -126,13 +126,13 @@
  ],
  "checked": {
   "deps": {
-   "asm/brian_bloodaxe_hooks.asm": "d1281a332775f45c",
+   "asm/brian_bloodaxe_hooks.asm": "3b909c58fc009e03",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/brian_bloodaxe.json": "ff5f522fbc43fbc7",
-   "docs/sites/brian_bloodaxe.json": "2e5c89978864d62e",
+   "docs/profiles/brian_bloodaxe.json": "fddb6b8e92d738b0",
+   "docs/sites/brian_bloodaxe.json": "039aba1815b36e8d",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/brian_bloodaxe.py": "9b02cf328b5ecef1",
+   "nexclash/brian_bloodaxe.py": "868b9cfb644dd7c1",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
    "nexclash/codescan.py": "cf8b5411c5c0e595",
@@ -176,18 +176,24 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "5b73041a399fd913",
-   "proof": "6d86c21b42dfc440",
+   "recipe": "79523bb3b34aafbf",
+   "proof": "07e659abd6ce875c",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "47e632c7f63d41e0"
+   "dispatch": "69f0ddc0f84457f1"
   },
   "date": "2026-12-26",
   "accepted": "brian_bloodaxe",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "at each draw, the cells where the figure's ink is drawn: a cell still holds the clash when a pixel of that ink is not under the figure's own sprite pixels (sea cells left out: the original shows nothing there); original: the cells whose colour is not the figure's own",
+   "checked": 1174917,
+   "figure": 0,
+   "original": 63296
+  }
  },
  "speed": {
-  "build": "dd60355ae5cacebe36690778d84aa296",
-  "pace": 0.9889,
+  "build": "8f1973b110a87c2314da12beee810629",
+  "pace": 0.9888,
   "how": "emulator (JNext), start + speed test against brian_bloodaxe.nex; worst third 0.9728",
   "date": "2026-12-26"
  },
@@ -226,6 +232,22 @@
    "pace": 1.0015,
    "b2": "2026-12-23"
   },
+  "board": [
+   {
+    "build": "dd60355ae5cacebe36690778d84aa296",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "fail",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "dd60355ae5cacebe36690778d84aa296"
+    },
+    "sources": "da40c95a6f000597",
+    "sources_from": "source at the build not recorded",
+    "note": "1.1, playable, with remarks: \"main character never seems to appear, screen does switch between multiple rooms . doesn't seem to start proerply, until it does. Al;so when brian dies, his hat drops to the floor but the sprite that killed him half dissapears note for brian bloodaxe next revision - allow any key to skip the lengtthy wordy screen...\" Found for 1.2: both are the original's own ways (demo rooms without Brian; the death clears his box); the skip is in 1.2"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -244,7 +266,86 @@
     "date": null,
     "build": "dd60355ae5cacebe36690778d84aa296",
     "note": "Brian bright white as in the original; the option for it is gone"
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "d1e9adcb65a920d11d0e36891a88c05e",
+    "note": "any key or joystick fire skips the long text screen; the start and the death compared with the original: both its own way"
+   },
+   {
+    "version": "1.3",
+    "date": null,
+    "build": "8f1973b110a87c2314da12beee810629",
+    "note": "a figure Brian's box cuts at a death stays whole until the room is redrawn; option Original cut killer"
    }
   ]
+ },
+ "verified": {
+  "deps": {
+   "asm/brian_bloodaxe_hooks.asm": "3b909c58fc009e03",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/brian_bloodaxe.json": "fddb6b8e92d738b0",
+   "docs/sites/brian_bloodaxe.json": "039aba1815b36e8d",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/brian_bloodaxe.py": "868b9cfb644dd7c1",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "79523bb3b34aafbf",
+   "proof": "07e659abd6ce875c",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "69f0ddc0f84457f1"
+  },
+  "date": "2026-12-26",
+  "accepted": "brian_bloodaxe",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at each draw, the cells where the figure's ink is drawn: a cell still holds the clash when a pixel of that ink is not under the figure's own sprite pixels (sea cells left out: the original shows nothing there); original: the cells whose colour is not the figure's own",
+   "checked": 1174917,
+   "figure": 0,
+   "original": 63296
+  }
  }
 }

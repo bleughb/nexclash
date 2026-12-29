@@ -8,6 +8,7 @@ Copyright (C) 2026 the nexclash contributors. GPL-3.0-or-later (see LICENSE).
   python nexclash.py contribute NAME --knowledge-only   text-only zip of what a stopped game taught
   python nexclash.py contribute NAME --reference [--journal F]   also a second, private zip of the game files; the run journal
   python nexclash.py auto GAME.z80 [--rzx MY.rzx ...]   everything: GAME.nxc (+ .nex with --nex) + report
+      a game built from its TR-DOS disk: auto GAME.trd (or .scl), or auto GAME.z80 --disk GAME.trd
       --strategy altrom|printer|slot1   patch memory (default: altrom where proven; old builds: printer/slot1)
       --allow-60hz                      keep the Next's video rate (default: 50 Hz forced, as verified)
       --altrom-fill whole|rom3          alt ROM fill (default whole; existing games: rom3 via their record pin)
@@ -27,7 +28,10 @@ Analysis (any game; PLAYBOOK 0b / 3 / 3b):
   python nexclash.py scan GAME.z80 [--rzx R] [--range LO-HI] [--after PC]   memory read/written/run
   python nexclash.py isr GAME.z80 [--rzx R]             interrupt handler: what hooks must keep intact
   python nexclash.py cost GAME.z80 --rzx R --at ADDR [--group IX]   a routine's cost per call / frame
+  python nexclash.py beam GAME.z80 [--nex BUILD] [--at A] [--write LO-HI] [--port P] [--ints]   where the beam is at each; reboots
   python nexclash.py preview GAME.z80 --rzx R [--at F,F] [--plot ADDR] [--buffer A:S:L] -o x.png   contact sheet
+  python nexclash.py dis GAME.z80 0x8000 [-n 24] [--rzx R --stop N]     the instructions there (also LO-HI, bank3:0xC000)
+  python nexclash.py cut REC.rzx A-B -o SHORT.rzx       frames A to B as a recording of their own (first try of a long check)
   (no --rzx: free run of the snapshot, --frames N --keys "5-14:SPACE; 30-:N"; --stop N frames)
 
 Recording options (record and auto):
@@ -64,10 +68,10 @@ except ImportError:
 # game's evidence (nexclash/records.py ALWAYS names nexclash/buildcore.py). Commands in the order --help lists them;
 # DEV is what runs from nexclash/devcli.py (development only), every other command from nexclash/buildcore.py.
 ORDER = ('auto', 'patch', 'new', 'contribute', 'identify', 'record', 'convert', 'verify', 'recolour', 'rzx',
-         'inspect', 'scan', 'isr', 'cost', 'preview', 'load')
+         'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load', 'dis', 'cut')
 # Flags the launcher itself accepts (tools/doccheck.py reads this table, so docs may name them).
-LAUNCHER_FLAGS = {'contribute': ('--knowledge-only', '--reference', '--journal')}
-DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview', 'load')
+LAUNCHER_FLAGS = {'contribute': ('--knowledge-only', '--reference', '--journal'), 'auto': ('--disk',)}
+DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load', 'dis', 'cut')
 # Commands that build or verify a game: a snapshot of a record marked "blocked" prints its WARN line every time.
 BUILDS = ('auto', 'patch', 'new', 'convert', 'verify')
 
@@ -90,10 +94,18 @@ def main():
         cp.add_argument('--journal')
         cf, rest = cp.parse_known_args(rest)
         a.knowledge_only, a.reference, a.journal = cf.knowledge_only, cf.reference, cf.journal
+    if a.cmd == 'auto':                       # a disk as the input (nexclash/diskset.py): here for the same reason
+        dp = argparse.ArgumentParser(prog='nexclash.py auto', add_help=False)
+        dp.add_argument('--disk', action='append')
+        df, rest = dp.parse_known_args(rest)
+        a.disk = df.disk or []
     if rest:
         ap.error('unrecognized arguments: ' + ' '.join(rest))
     buildcore.configure(a)
-    if a.cmd != 'load' and isinstance(getattr(a, 'z80', None), str):     # a tape, a disk, an archive ...: one line, not a traceback
+    if a.cmd == 'auto' and (a.disk or a.z80.lower().endswith(('.trd', '.scl'))):
+        from nexclash import diskboot
+        diskboot.disk_input(a)
+    if a.cmd not in ('load', 'cut') and isinstance(getattr(a, 'z80', None), str):     # a tape, a disk, an archive ...: one line, not a traceback
         from nexclash.formats import advice
         other = advice(a.z80)
         if other:

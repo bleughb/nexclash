@@ -1,15 +1,6 @@
 {
- "note": "2026-12-08: known defects awaiting byte-changing fixes (rebuild, replay, re-stamp), not exemptions. IFF: a single LD A,I whose P/V is trusted. Speed: a fixed NEXTREG 7 write in a hook. Shrink-only: no file may be added, no count may rise, and a count that falls must be lowered here (selftest.py --rules). hooklib.selfcheck (selftest.py --tools) still fails on every entry. Of the IFF entries, tid_layer2 and wanted_monty_mole_hooks (1 each) are known false positives (I read as a value) awaiting an audit rule change.",
- "iff": {
-  "cabal_hooks.asm": 2,
-  "comando_tracer_hooks.asm": 1,
-  "hysteria_enhanced.asm": 1,
-  "hysteria_hooks.asm": 1,
-  "tid_layer2.asm": 1,
-  "trantor_owners.asm": 1,
-  "trantor_pace.asm": 1,
-  "wanted_monty_mole_hooks.asm": 1
- },
+ "note": "2026-12-08: known defects awaiting byte-changing fixes (rebuild, replay, re-stamp), not exemptions. IFF: a single LD A,I whose P/V is trusted (none left since 2026-12-29). Speed: a fixed NEXTREG 7 write in a hook. Shrink-only: no file may be added, no count may rise, and a count that falls must be lowered here (selftest.py --rules). hooklib.selfcheck (selftest.py --tools) still fails on every entry.",
+ "iff": {},
  "speed": {
   "batman_hooks.asm": 12,
   "bravestarr_figures.asm": 1,
@@ -31,5 +22,7 @@
   "r_type_l2scroll.asm": 2,
   "road_runner_hooks.asm": 2,
   "space_harrier_renderer.asm": 1
- }
+ },
+ "own_note": "Engines under way before the rule that a verify compares the figures with the original's own dots (nexclash/lookcheck.py own; 2026-12-28): a warning, own() comes with their next version. Shrink-only: no engine may be added; one that calls own() leaves the list.",
+ "own": ["anarchy", "ant_attack", "complete_bastard", "escape_from_the_planet_of_the_robot_monsters", "fairlight_ii", "gauntlet_iii_the_final_quest", "harrier_attack", "inside_outing", "international_match_day", "magnetron", "saboteur", "saboteur_ii", "thanatos", "way_of_the_exploding_fist", "wheelie"]
 }

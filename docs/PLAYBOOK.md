@@ -51,26 +51,26 @@ preserve the handoff. - A session may cover one or more stages or hardware round
 
 ## Survey (one command)
 `python -m nexclash.survey GAME.z80 --rzx R [--rzx R2]` (~1 min per 3,000 frames; over 20,000 frames: the first 15,000, all with `--whole-recording`; mass: `--no-plain --no-preview`) runs
-the snapshot check (0b), the plain conversion with its boot check (1; 48K only), engine identification (2) and one analysis pass (3: screen writers, callers, T per call,
-ISR, free memory), a preview pass; also under PyPy; writes `<game>_survey/`: survey.md (one page + lessons, ~3K tokens), survey.json, preview.png, the plain .nex.
+the snapshot check (0b), the plain conversion with its boot check (1; 48K), engine identification (2) and one pass (3: screen writers, callers, T per call,
+ISR, free memory), a preview; writes `<game>_survey/`: survey.md (page + lessons, ~3K tokens), survey.json, screens*.png (real colours), preview.png (tinted), the plain .nex.
+Long replays: PyPy, same result. Several parts: the one with play is surveyed (`--part N`).
+Picture lines: ALL pictures of a list, drawn or not. `nexclash.py cut REC.rzx A-B -o SHORT.rzx`; `dis GAME.z80 ADDR`.
 A KNOWN engine: recognition-only report; use `auto`, no stage 1-2.
-`survey --full` analyses a known game; recognition is not verification. Read survey.md first; single commands below
-only for what it leaves open. Its routine attribution is a shadow call stack (BRIEFING C4): a game
-that drops return addresses or blits with SP can blur it: check a surprising row with `cost --at`.
-Coverage gate (survey.md GATE line): CALL sites near executed code; JP sites are listed but not
-tracked; unseen code can have further callers. An unreached CALL is REPORTED (an `Open call` line in the notes;
-B1 gives its disposition), not a stop; a recording that reaches it is stronger evidence.
+`survey --full` analyses a known game. Read survey.md first; commands below only for what it leaves
+open. Routines come from a shadow call stack (BRIEFING C4): check a surprising row with `cost --at`.
+Coverage gate (GATE line): CALL sites near executed code; JP sites are listed, not tracked. An unreached
+CALL is REPORTED (an `Open call` line in the notes; B1 disposes of it), no stop; a recording of it is stronger.
 Suitability: survey.md "Moving figures" WARNING / unclear -> look at the preview and the game; no figure moves
 in play (text adventure, stills) -> no sprites; the smoothness route (any game is improved).
 survey.md "Clash:" NONE never drops a game: name the smoothness route (original pace, smooth view).
-First filter, seconds: `python -m nexclash.gate GAME.z80 --rzx R` (first 5000 frames: the survey's GATE line decides).
-Exit check: GATE line, open calls named, `python tools/stage_close.py GAME --stage 0 --note ".." --survey DIR` PASS (`--dry-run GAME` first).
+First filter: `python -m nexclash.gate GAME.z80 --rzx R` (first 5000 frames: the survey's GATE line decides).
+Exit: GATE line, open calls named, `python tools/stage_close.py GAME --stage 0 --note ".." --survey DIR` PASS (`--dry-run GAME` first).
 
 ## 0. Inputs (ask once, up front)
 - `.z80` snapshot, 48K or 128K, at the title or in game, keyboard controls (not joystick mode:
   Fantasy World Dizzy's Kempston byte caused phantom input). A loader snapshot needs extra steps (0b).
 - RZX recording made per RECORDING_CHECKLIST.md, from that same snapshot.
-- A tape multiload: the start state after loading + every tape file (`auto --tape`).
+- Multiload: the loaded start state + its tapes (`auto --tape`) or disk (`--disk`).
 - Menus and windows: ask whether the game opens a pause, menus or message windows over the play
   area (and screens without play: end of a part, codes). They are drawn in the ULA, so Layer 2
   and the sprites cover them (step 4). Else offer to find them in the code:
@@ -150,9 +150,9 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
   1. Every figure a sprite, from every caller of each plotter.
   2. Scenery, HUD, score, text: ULA (option: card patch.clean-scenery).
   3. Depth: the game's own rule (behind what the original draws in front).
-  4. Colours: one fixed colour per figure type, never read from the screen; player dark white; items
-     in their own shape, no attribute squares; outline 1 px, 4-neighbour, one colour (BULK.md).
-  5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up (step 4).
+  4. Colours: one fixed colour per figure type, never read from the screen; player its own colour, else dark white; items
+     in their own shape, no attribute squares; outline 1 px, 4-neighbour, one colour, on/off (BULK.md).
+  5. Menus, pause, windows: a figure shows exactly as long as the original shows it (step 4).
   ALWAYS ASK, no default yet (list what the preview shows): bullets, explosions, particles, beams and other
   effects (the PR lists what was done with each); anything the hooks cannot convert.
   A new standing answer from the user -> add it here with the date.
@@ -203,7 +203,7 @@ Before analysis and hook code: docs/LEARNING_CAPTURE.md 7 (gate, whole-recording
 | Hooks page memory in slot 0 | DI around paging; read IFF with LD A,I twice (NMOS quirk) |
 | Interrupts on at the hook sites | hooks never write IX/IY/I or IFF and keep SP on a stack with room, at EVERY instruction (the game's ISR may read them: Commando IY+7) |
 | Figure moves (redraw) | never hide at entry and show at exit (flicker): build the new image in other pattern memory, switch the attributes last |
-| Menu, pause or message window drawn in the ULA over the play area | wrap its routine: Layer 2 and sprites off (NEXTREG $69 / $15) while it is up, on at its return; NEXTREG keeps every register and flag (Trueno e_mnu). Switching them off also hides whatever the hooks removed from the ULA: plan what the user sees there |
+| Menu, pause or message window drawn in the ULA over the play area | wrap its routine: where it covers figures, Layer 2 and sprites off ($69 / $15), on at return; NEXTREG keeps every register and flag (Trueno e_mnu). Switching them off also hides whatever the hooks removed from the ULA: plan what the user sees there |
 | A screen shown without the normal screen build (end of a part, a special or clear mode) | clear or hide Layer 2 and the sprites on that path, or the old screen's layers stay over it (Trueno: access code screen, the dragon's screen) |
 | Code reaches the plotter past the hooked entry | search every CALL/JP to every plotter address: such figures bypass the hook and keep the original drawing path (Trueno: the dragon's energy bar via 0x82E4, its colours lost with the clean-attribute copy) |
 | Snapshot taken with the title or menu already on screen | a patch to drawing code does not show the first time: patch the snapshot's screen memory too (Trueno: a menu item removed) |

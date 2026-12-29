@@ -1,0 +1,246 @@
+{
+ "game": "Hero Quest (1991)(Gremlin Graphics)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.record.draw",
+   "addr": "0xA568",
+   "bytes": "dd6e062600cb",
+   "mask": "ffffffffffff",
+   "note": "one record of the depth list is drawn into the buffer: LD L,(IX+6). Patched: CALL t_rec: a figure is noted and left out, furniture noted and drawn"
+  },
+  {
+   "name": "local.list.begin",
+   "addr": "0xA53F",
+   "bytes": "2100fd065a3e",
+   "mask": "ffffffffffff",
+   "note": "the depth list is drawn from here: LD HL,0xFD00. Patched: CALL t_begin"
+  },
+  {
+   "name": "local.pointer.draw",
+   "addr": "0xA584",
+   "bytes": "dd216daadd7e",
+   "mask": "ffffffffffff",
+   "note": "the pointer is drawn into the buffer: LD IX,0xAA6D. Patched: CALL t_cur, NOP"
+  },
+  {
+   "name": "local.view.copy",
+   "addr": "0x8D2B",
+   "bytes": "dd21f6aa2100e7010016",
+   "mask": "ffffffffffffffffffff",
+   "note": "the buffer goes to the screen: LD IX,0xAAF6; LD HL,0xE700; LD BC,0x1600. Patched: CALL t_show, NOPs: the figures' patterns, the wait, the sprites, the first lines when the hooks owe time"
+  },
+  {
+   "name": "local.record.restore",
+   "addr": "0xA8E9",
+   "bytes": "dd218e6a060e",
+   "mask": "ffffffffffff",
+   "note": "the background under every record comes back: LD IX,0x6A8E. Patched: CALL t_rest, NOP"
+  },
+  {
+   "name": "local.pointer.restore",
+   "addr": "0xA900",
+   "bytes": "dd216daadd5e",
+   "mask": "ffffffffffff",
+   "note": "the same for the pointer: LD IX,0xAA6D. Patched: CALL t_curo, NOP"
+  },
+  {
+   "name": "local.attr.blank",
+   "addr": "0x9C46",
+   "bytes": "210058110158",
+   "mask": "ffffffffffff",
+   "note": "one colour over the whole screen: LD HL,0x5800. Patched: CALL t_attr: ink = paper hides the figures"
+  },
+  {
+   "name": "local.screen.clear",
+   "addr": "0x9C53",
+   "bytes": "210040110140",
+   "mask": "ffffffffffff",
+   "note": "the screen's dots are cleared: LD HL,0x4000. Patched: CALL t_clrs"
+  },
+  {
+   "name": "local.buffer.clear",
+   "addr": "0x9C61",
+   "bytes": "2100e71101e7",
+   "mask": "ffffffffffff",
+   "note": "the buffer is cleared: LD HL,0xE700. Patched: CALL t_clrb"
+  },
+  {
+   "name": "local.buffer.fill",
+   "addr": "0x9C8B",
+   "bytes": "dd21c1a43e16",
+   "mask": "ffffffffffff",
+   "note": "windows of the buffer are cleared: LD IX,0xA4C1. Patched: CALL t_fill, NOP"
+  },
+  {
+   "name": "local.picture.whole",
+   "addr": "0x9C16",
+   "bytes": "cde29c2100c0",
+   "mask": "ffffffffffff",
+   "note": "a whole picture to screen and buffer: CALL 0x9CE2. Patched: CALL t_whole"
+  },
+  {
+   "name": "local.menu.load",
+   "addr": "0x9CB7",
+   "bytes": "cde29c01ee11",
+   "mask": "ffffffffffff",
+   "note": "the menu's program comes back: CALL 0x9CE2. Patched: CALL t_menu"
+  },
+  {
+   "name": "local.box.draw",
+   "addr": "0x8DF9",
+   "bytes": "d90668dd6e00",
+   "mask": "ffffffffffff",
+   "note": "a box is drawn over the room, IX = its description: EXX / LD B,0x68. Patched: CALL t_box"
+  },
+  {
+   "name": "local.panel.draw",
+   "addr": "0x9AAD",
+   "bytes": "cdba9acd218c",
+   "mask": "ffffffffffff",
+   "note": "a picture panel is copied into the buffer: CALL 0x9ABA. Patched: CALL t_panel"
+  },
+  {
+   "name": "local.attr.back1",
+   "addr": "0x8030",
+   "bytes": "21005b110058",
+   "mask": "ffffffffffff",
+   "note": "the room's colours go to the screen: LD HL,0x5B00. Patched: CALL t_back"
+  },
+  {
+   "name": "local.attr.back2",
+   "addr": "0x9D3E",
+   "bytes": "21005b110058",
+   "mask": "ffffffffffff",
+   "note": "the same after a quest's start. Patched: CALL t_back"
+  },
+  {
+   "name": "local.floor.fill",
+   "addr": "0x8BFC",
+   "bytes": "dd212ac5321a",
+   "mask": "ffffffffffff",
+   "note": "the room's cells on the screen get the floor's colour: LD IX,0xC52A. Patched: CALL t_floor, NOP"
+  },
+  {
+   "name": "local.page.in",
+   "addr": "0x9CE2",
+   "bytes": "3e16f301fd7f",
+   "mask": "ffffffffffff",
+   "note": "pages bank 6 in, interrupts off"
+  },
+  {
+   "name": "local.panel.copy",
+   "addr": "0x9ABA",
+   "bytes": "3e4008011000",
+   "mask": "ffffffffffff",
+   "note": "copies 64 lines of 16 bytes"
+  },
+  {
+   "name": "local.record.loop",
+   "addr": "0xA55F",
+   "bytes": "cd68a5c1e13e",
+   "mask": "ffffffffffff",
+   "note": "the loop's CALL of the record drawer and what stands behind it"
+  },
+  {
+   "name": "local.main.loop",
+   "addr": "0x6E50",
+   "bytes": "fb76cd3b71cd",
+   "mask": "ffffffffffff",
+   "note": "the main loop: EI / HALT"
+  },
+  {
+   "name": "local.copy.end",
+   "addr": "0x8D7F",
+   "bytes": "ea358dc9",
+   "mask": "ffffffff",
+   "note": "end of the copy: JP PE / RET"
+  },
+  {
+   "name": "local.order.table",
+   "kind": "value",
+   "value": "0xFD00",
+   "note": "record numbers by depth"
+  },
+  {
+   "name": "local.pointer.record",
+   "kind": "value",
+   "value": "0xAA6D",
+   "note": "the pointer's record, laid out as the others"
+  },
+  {
+   "name": "local.line.table",
+   "kind": "value",
+   "value": "0xAAF6",
+   "note": "the screen address of each line of the view"
+  },
+  {
+   "name": "local.records",
+   "kind": "value",
+   "value": "0x6A8E",
+   "note": "14 records of 18 bytes"
+  },
+  {
+   "name": "local.viewbuf",
+   "kind": "value",
+   "value": "0xE700",
+   "note": "the view: 32 bytes x 176 lines"
+  },
+  {
+   "name": "local.fill.table",
+   "kind": "value",
+   "value": "0xA4C1",
+   "note": "windows of the buffer"
+  },
+  {
+   "name": "local.attr.store",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "the room's colours made ready"
+  },
+  {
+   "name": "local.room.colour",
+   "kind": "value",
+   "value": "0xA98B",
+   "note": "the room's floor colour as an attribute byte"
+  },
+  {
+   "name": "local.mask.table",
+   "kind": "value",
+   "value": "0x6800",
+   "note": "by a byte of dots: the dots further than 2 from any of them; made when a quest starts"
+  },
+  {
+   "name": "local.pointer.picture",
+   "kind": "value",
+   "value": "0xC55D",
+   "note": "the pointer at two shifts, 24 bytes each; 48 bytes on its mask"
+  },
+  {
+   "name": "local.list.frozen",
+   "kind": "value",
+   "value": "0xA98F",
+   "note": "1: the list is not drawn or put back"
+  },
+  {
+   "name": "local.room.cell",
+   "kind": "value",
+   "value": "0x5970",
+   "note": "the colour of a cell in the middle of every room"
+  },
+  {
+   "name": "local.floor.windows",
+   "kind": "value",
+   "value": "0xC52A",
+   "note": "17 rows of cells: place, length"
+  },
+  {
+   "name": "local.picture.length",
+   "kind": "value",
+   "value": "0x9C20",
+   "note": "bytes of a whole picture: 6144, or 6912 with its colours"
+  }
+ ]
+}

@@ -13,7 +13,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, playercolour, recolour as rc, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, recolour as rc, runchecks, scenerypaint, sitetable, visiblecheck
 
 ENGINE = 'video_pool'
 T = sitetable.load(ENGINE)
@@ -37,8 +37,8 @@ BANK_N = hwaddr.BANK_SIZE
 FRAME, LINE_T, LINES_N, TOP_T = 69888, 224, 312, 14336      # not-address: 48K: T a frame, a line, lines, the interrupt to the first picture line
 
 # The figures: (name, paint key, RRRGGGBB). One fixed colour each, the palette row is its place here; the same bytes as asm figpal.
-# Agent-chosen but the cue ball's, provisional.
-KINDS = (('the cue ball', 'cue_ball', 0xB6), ('ball 1', 'ball_1', 0x02), ('ball 2', 'ball_2', 0xA0), ('ball 3', 'ball_3', 0x02),
+# The cue ball's (black) and the cross's are the game's own, the numbered balls' agent-chosen, provisional.
+KINDS = (('the cue ball', 'cue_ball', 0x00), ('ball 1', 'ball_1', 0x02), ('ball 2', 'ball_2', 0xA0), ('ball 3', 'ball_3', 0x02),
          ('ball 4', 'ball_4', 0xA0), ('ball 5', 'ball_5', 0x02), ('ball 6', 'ball_6', 0xA0), ('the aim cross', 'cross', 0x1C))
 OUTLINE = 0x00                          # not-address: black
 _row = lambda c: bytes([0, c, 0, OUTLINE]) + bytes(12)
@@ -49,7 +49,6 @@ RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': Fa
 PAINT_KEYS = {k[1]: 16 * i + 1 for i, k in enumerate(KINDS)}        # not-address: places in FIGPAL
 STUB_BANK, SETUP_AT = 10, 0x1000        # not-address: the loader stub's bank, the setup code's place in it
 scenery_map = scenerypaint.ula_map      # the table stays on the screen as the game draws it: its cells are its map
-GAME_COLOUR = 0x00                      # not-address: black, the cue ball's ink on the table
 
 
 def figpal(cmap=None):
@@ -164,7 +163,7 @@ def patterns(m, outline=True, solidf=solid):
 class Patch:
     name = 'Video Pool: balls and aim cross -> hardware sprites, switched as the game\'s XOR draws switch them'
 
-    def __init__(self, hooks=True, code=None, outline=True, cmap=None, leave=(), solidf=solid, stores=False, game_colour=False):
+    def __init__(self, hooks=True, code=None, outline=True, cmap=None, leave=(), solidf=solid, stores=False):
         self.hooks, self.outline, self.leave, self.solidf, self.stores = hooks, outline, leave, solidf, stores
         self.uses_printer_buffer, self.keep_printer_buffer = False, False
         self.tail_addr, self.hook_page_data, self.extra_banks, self.sites = TAIL, b'', {}, []
@@ -174,10 +173,7 @@ class Patch:
         prof = load_profile()['hooks']
         self.syms = {k: int(v, 16) for k, v in prof['syms'].items()}
         self.code = code or bytes.fromhex(prof['hooks'])
-        pal = bytearray(figpal(load_colours() if cmap is None else cmap))
-        if game_colour:
-            pal[1] = GAME_COLOUR
-        self.pal = bytes(pal)
+        self.pal = figpal(load_colours() if cmap is None else cmap)
         setup = bytes.fromhex(prof['setup'])
         o = self.syms['figpal'] - self.syms['setup']
         if setup[o:o + len(FIGPAL)] != FIGPAL:
@@ -878,7 +874,7 @@ def auto(a, z80, name, out, say):
     toggles, options = {}, []
     todo = [('Plain     ', plain, pp, None), ('Sprites   ', spr, patch, None)]
     todo += [('Toggle    ', os.path.join(out, '%s_%s.nex' % (name, x)), Patch(**kw), mod)
-             for mod, x, kw in ((figoutline, 'nooutline', {'outline': False}), (playercolour, 'gamecolour', {'game_colour': True}))]
+             for mod, x, kw in ((figoutline, 'nooutline', {'outline': False}),)]
     for label, path, p, mod in todo:
         _convert(z80, path, p)
         bad = boot_check(path, z80, p)

@@ -175,7 +175,7 @@ class CommandoPatch:
         self.uses_printer_buffer = True
         self.tail_addr = TAIL_ADDR
         self.max_tail = 80
-        self.scratch = bytes(8192)              # (rainbow.NextState wants one; unused here)
+        self.scratch = bytes(8192)              # (nextmodel.NextState wants one; unused here)
         self.regblock = ROM2_ORG + len(self.rom2_code)
         if self.regblock + 20 > 0x4000 or ROM_ORG + len(self.rom_code) > TRAP_LO:
             raise ValueError('ROM hooks too long')

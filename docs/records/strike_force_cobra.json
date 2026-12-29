@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "strike_force_cobra_sprites.nex",
-   "md5": "f264a7256f4f0966711718c6c0a67760"
+   "md5": "07162c37c33f5557b8bd153c2b1195ac"
   },
   "nooutline": {
    "file": "strike_force_cobra_sprites_nooutline.nex",
-   "md5": "f70eb566796951bb1238bea128b7c8d1"
+   "md5": "87a5bb9f68ab248886d09bfece1e4ec9"
   }
  },
  "repro": [],
@@ -148,8 +148,8 @@
   "deps": {
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/strike_force_cobra_hooks.asm": "3c70d81461f1bd84",
-   "docs/profiles/strike_force_cobra.json": "1813c46486f1dd73",
+   "asm/strike_force_cobra_hooks.asm": "091114c5ef3af3d3",
+   "docs/profiles/strike_force_cobra.json": "e2387b754d7dd516",
    "docs/sites/strike_force_cobra.json": "96b870b5664f4f69",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -169,14 +169,14 @@
    "nexclash/figmask.py": "0948d2cca8e63653",
    "nexclash/figoutline.py": "380483662d9234dd",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/playercolour.py": "81e3bce554b9ae79",
+   "nexclash/playercolour.py": "8f2df4acf1f31c38",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -188,7 +188,7 @@
    "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/strike_force_cobra.py": "5d3ae71b3350b43f",
+   "nexclash/strike_force_cobra.py": "21233a4bfcddd3ca",
    "nexclash/tailplace.py": "398743b1a733aab8",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
@@ -197,23 +197,23 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "4e4255e9274c89f7",
-   "proof": "cf56fd9255e28a29",
+   "recipe": "74e5f5525e0320c7",
+   "proof": "00b47ad8ddea12e7",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "b27ae057c7f6539e"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "accepted": "strike_force_cobra",
   "via": "registered"
  },
  "speed": {
-  "build": "f264a7256f4f0966711718c6c0a67760",
-  "pace": 1.0,
-  "worst": 1.0,
+  "build": "07162c37c33f5557b8bd153c2b1195ac",
+  "pace": 1.0048,
+  "worst": 1.0036,
   "how": "emulator (JNext), start + speed test against strike_force_cobra.nex",
-  "frames": 1447,
-  "updates": 1253,
-  "date": "2026-12-25"
+  "frames": 2887,
+  "updates": 1085,
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "beta",
@@ -265,6 +265,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "07162c37c33f5557b8bd153c2b1195ac",
+    "note": "the soldiers black, as in the original, with dark white inside and a dark white line"
    }
   ]
  }

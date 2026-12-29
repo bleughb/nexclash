@@ -832,7 +832,7 @@ def _synthetic_cases():
     cases = {}
     cases['a pass with no ink'] = ({}, [], {})
     cases['the right edge, the last row'] = ({0: (224, 114, 5, 0)}, [(0, 95, 31, 0xFF)], full((95, 31)))
-    cases['an object is yellow, a character white'] = (
+    cases['an object is yellow, a character cyan'] = (
         {0: ch, 4: (128, 64, 50, 0)}, [(0, 40, 8, 0xF0), (4, 41, 16, 0x0F)], full((40, 8), (41, 16)))
     cases['ink a later figure cleared'] = ({0: ch}, [(0, 45, 9, 0xFF)], {(45, 9): 0x0F})
     cases['an object drawn over a character'] = ({0: ch, 4: ob}, [(0, 45, 9, 0xFF), (4, 45, 9, 0xFF)], full((45, 9)))
@@ -1039,7 +1039,7 @@ NEGATIVES = (
     # name: (pattern in the code page, offset of the byte(s) changed, new bytes)
     ('a later figure\'s clearing ignored', (b'\xFD\x6E\x00\xFD\x66\x01\xA6\xE1\xB6\x77', 6, b'\x00')),
     ('the fifth attribute byte never written', (b'\x01\x57\x05\xED\xB3', 2, b'\x04')),
-    ('objects drawn white', (b'\x0E\x10\xFD\x71\x02', 1, b'\x00')),
+    ('objects drawn as characters', (b'\x0E\x10\xFD\x71\x02', 1, b'\x00')),
     ('characters drawn yellow', (b'\x0E\x00\xDD\x7E\x03\xB7', 1, b'\x10')),
     ('the caller\'s speed not restored', (('v_speed', b'\xF5\x3A', b'\xED\x92\x07\xF1'), 4, b'\x00\x00\x00')),
     ('a colour cell written by a store hook', (('v_nsh', b'\x23\x22', b'\xDD\x7E\x00'), 0, b'\x32\x00\x58\x00')),   # INC HL / LD (v_nsh),HL
@@ -1115,7 +1115,7 @@ def auto(a, z80, name, out, say):
     md5 = lambda f: hashlib.md5(Path(f).read_bytes()).hexdigest()
     say('Game      : Thunderbirds (Grandslam, 1989, 128K), Mission 1')
     say('Engine    : thunderbirds; the original plot runs unchanged, the figures\' ink noted at the plotter\'s three stores '
-        'and shown as 4-bit hardware sprites (dark white characters, yellow objects) over the ULA screen; the figure pass in a '
+        'and shown as 4-bit hardware sprites (bright cyan characters, yellow objects) over the ULA screen; the figure pass in a '
         '28 MHz pace window')
     ok = True
     plain = out / (name + '.nex')

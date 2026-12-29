@@ -58,7 +58,8 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - See-through effect: yes: the figures (0xA65B) are masked shapes that take the ink of the cells behind them (attribute). kept as an NXC option (`Original see-through`, off on every menu); the default build stays solid
 - Player colour: dark white
 - Player figure: frame 8193, 129,56-153,102: Batman; the first record (0x9044) is filled from his object at 0x9013, whose x follows the keys, 132,56 on the screen at that frame
-- Figure outline: shape: the game's masks clear the body only, with no surround (0xA7AE AND E); 1 pixel is added outside the body, up, down, left and right neighbours only, one fixed colour, black
+- Figure outline: shape: the game's masks clear the body only, with no surround (0xA7AE AND E); 1 pixel is added outside the body, up, down, left and right neighbours only, one fixed colour, black: pattern data alone (figpaint)
+- Paintable: figures ink 1, inside 2, outline 3, 4-15 free; door (bare) 1, 2; item cells not figures.
 - Body and holes: the game's own mask planes (0xA7AE AND E with the mask byte): clear bits are the body, set bits (between the legs, under the arms) stay open
 - Colours: set bits (ink) of a body get the figure's fixed colour, clear bits inside the mask black, as drawn. Batman dark white, batarang bright white; man in striped trousers (pictures 32 to 35) bright yellow, man with the balloon (36 to 39) bright cyan; small ground figures bright green. Table by picture number, one entry a type, for painting. All are colours the game shows in its panels and status screen.
 - Items: up to four in a panel (table 0x902C), drawn by 0xAABD at the end of every pass (1,548 times in the recording; A1 said "in the status screen only"): 16 x 8 pixels stored whole over the figures, with their two cells' colours, the paper black and red by turns (0x900B bit 1), the game's sign for "take me". They stay on the ULA as the game draws them, and the same picture is shown as one sprite in front of the figures, so the order is the original's.
@@ -101,6 +102,7 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - [kb lesson.tail-place-needs-no-reader-either] failed: beta 1.0 (8364ad31, and its plain build) had its start-up tail at 0x5C00, "never read or written" in a survey of 15,000 of 64,808 frames. The bytes are 53 colours of scenery blocks: 17 panels from the fair on were shown with code for colours (green, magenta and white patches in the night sky, the big wheel's girders in a chequer of colours; in the plain build the figures there too). The 20,000-frame verify ended before the first of them, and the engine's own boot check left out the very bytes the tail lay on. Now the tail is in the alternate ROM, the boot check leaves out nothing, and a planted tail at 0x5C00 must fail it: no recording needed.
 - [local: the time limit of this game's own fade check] failed: the verify over the whole recording ends FAILED on 4 of 1,008 fade rounds (frames 36,206 and 43,739 to 43,741): 3,001 to 3,684 T shorter than the original's, limit 3,000. The build merged as beta 1.0 gives the same four with the same numbers. Nothing shows it: every round ends in the original's frame and the next one waits for the interrupt. The limit is left as it is: B3 has to ask for the frame a round ends in, not for a number of T.
 - [local: this game's rooms shown in one colour] worked: reading the routine that fills a room's cells (0xA9EF) showed the rooms where ink equals paper hides every figure; the sprites stay off there, as the original means it.
+- [local: the outline option as a second build] worked: figpaint makes the old second build byte for byte.
 
 ## Friction
 - reuse: [none: survey, dis, refs and dryrun as shipped were enough]
@@ -114,6 +116,7 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - patch.display-atomic-switch: used (every sprite in one burst at 0xB58E, new pictures in the hidden half)
 
 ## Lesson use
+- lesson.outline-is-paint-not-code: used
 - lesson.nop-stores-keep-timing: no help: the drawing is skipped whole and its time spent in a wait
 
 ## Stage log
@@ -123,3 +126,4 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - 2026-12-23 stage B2 (record, verify, look: beta 1.0).
 - 2026-12-23 stage B2 (second build: sprites leave with the original's figures): 1 retry (verifier-mistake).
 - 2026-12-23 stage B2 (beta 1.1: start-up tail out of the scenery colours, hooks unchanged): 1 retry (verifier-mistake).
+- 2026-12-27: outline and colours are paint; default build as before.

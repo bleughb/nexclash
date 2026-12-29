@@ -50,8 +50,8 @@
    "dun_darach.rzx"
   ],
   "auto_record": false,
-  "minutes": 20,
-  "note": "auto: every hero, street figure and window copy (both copier entries) replayed against the original: registers, memory, the sprites' ink and mask-surround (paper) pixels against the original's figure drawn over 0x00 and 0xFF buffers, the shown sprites in draw order against the copied screen, ink and paper colours against the cells the original shows; deferred-interrupt unit cases; 15 negative controls"
+  "minutes": 40,
+  "note": "auto: every hero, street figure, window copy (both copier entries), shift of the street and frame interrupt replayed against the original: registers, memory, the sprites' ink and mask-surround (paper) pixels against the original's figure drawn over 0x00 and 0xFF buffers, the shown sprites in draw order against the copied screen, colours against the cells the original shows, the street's offset (Copper list) and each person's against the original's own places, figures kept after an area change; the option's build over the first 4,000 frames; deferred-interrupt unit cases; 24 negative controls"
  },
  "outputs": {
   "plain": {
@@ -60,17 +60,29 @@
   },
   "sprites": {
    "file": "dun_darach_sprites.nex",
-   "md5": "d4a5917b599dee26ae5d9115a4ca1c48"
+   "md5": "dc3121d55e8c0b90b3bac945a5475c99"
+  },
+  "steps": {
+   "file": "dun_darach_steps.nex",
+   "md5": "5a4950e7bed2d8ebc498b4a33e2e2c46"
   }
  },
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0038",
+   "to": "0x003A",
+   "why": "Intentional three-byte jump from the ROM's IM 1 handler to the street's tick (e_isr), which does what the three bytes did and goes on at 0x003D; every frame interrupt of the check is run through it against the original. In the first 40,000 frames of the recording the three bytes are only run, never read as data."
+  }
+ ],
  "repro": [],
  "status": {
   "title": "Dun Darach (48K)",
   "engine_col": "dun_darach (dun_darach.md)",
-  "build": "dun_darach_sprites.nex (the hero and the street people as solid sprites, inside the game's own mask with an outline in the street's paper colour, over the game's own scrolling window)",
-  "software": "Passed the checks of stage B2; the whole recording was not replayed",
-  "hardware": "Not tested.",
-  "next": "Beta release; B3 (full replay, silver) optional after the owner's look."
+  "build": "dun_darach_sprites.nex (the street scrolls every frame in half pixels between the game's own steps; the hero and the street people as solid sprites, inside the game's own mask with an outline in the street's paper colour); dun_darach_steps.nex: the same with the game's own scroll steps (NXC option)",
+  "software": "Passed the checks of stage B2 and of the smooth street (4,000 frames); the whole recording was not replayed",
+  "hardware": "The trial build of the same scrolling passed on a KS3 (owner, 2026-12-26); the final 1.1 build not tested.",
+  "next": "A KS3 round of the final build; B3 (full replay, silver) optional."
  },
  "checks": [
   "asm2profile:dun_darach"
@@ -82,6 +94,16 @@
    "revision": 3,
    "target": "the hooks keep interrupts on; one taken with the state page in runs the ROM handler at the hook's end",
    "phases": []
+  },
+  {
+   "application": "dun_darach.street",
+   "id": "patch.figure-glide",
+   "revision": 1,
+   "target": "the street people's sprites glide between their 4-pixel steps, one tick a frame",
+   "phases": [
+    "commit",
+    "isr"
+   ]
   }
  ],
  "feasibility": {
@@ -89,8 +111,8 @@
    "evidence": [
     "games/dun_darach.md#b2-verify-colour-pace"
    ],
-   "coverage": "1500 simulator frames, Z held; 20000 replay frames per hook",
-   "result": "pace 0.99 of the original (simulator), hooks at 28 MHz"
+   "coverage": "start + speed test in JNext, 312 updates in 1554 frames",
+   "result": "0.9999 of the original; hooks, shift loops and window copy at 28 MHz"
   },
   "dependencies": {
    "evidence": [
@@ -100,25 +122,33 @@
    "result": "no gameplay reads the figure pixels"
   },
   "decision": "sprites over the game's own scrolling window",
-  "next_experiment": "hardware: the hero and street people show black with an outline in the street's colour, later figures in front, exit 0"
+  "next_experiment": "hardware: the final build glides as the trial build did; text and compass stand still; the hero stays after an area change"
  },
  "results": [
   {
    "application": "dun_darach.figures",
    "check": "the sprite layer against the original's figure pixels, mask surround, draw order and colours at every draw and window copy",
-   "scope": "the recording, frames 1-20000",
+   "scope": "the recording, frames 1-4000 (1.0: 1-20000)",
    "evidence": "games/dun_darach.md#b2-verify-colour-pace",
    "status": "pass",
-   "build": "d4a5917b"
+   "build": "dc3121d5"
+  },
+  {
+   "application": "dun_darach.street",
+   "check": "the street's and each person's offset at every window copy and frame interrupt, the figures after an area change",
+   "scope": "the recording, frames 1-4000",
+   "evidence": "games/dun_darach.md#smooth-street-11",
+   "status": "pass",
+   "build": "dc3121d5"
   }
  ],
  "checked": {
   "deps": {
-   "asm/dun_darach_hooks.asm": "d93134b291ff1b99",
+   "asm/dun_darach_hooks.asm": "9c65a075c6502930",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/dun_darach.json": "ae5cdb3b14693aff",
-   "docs/sites/dun_darach.json": "4de56a96ab2cbc5c",
+   "docs/profiles/dun_darach.json": "8ed026f1525429cf",
+   "docs/sites/dun_darach.json": "a703a5372f4b54ed",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
@@ -131,16 +161,16 @@
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
-   "nexclash/dun_darach.py": "3e724e20248ee6f6",
+   "nexclash/dun_darach.py": "3b0b543fb3dd484f",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -158,23 +188,23 @@
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
-   "recipe": "136efaa4ce48eaf7",
-   "proof": "b5fa6de804a88541",
+   "recipe": "f46cb829653e11a1",
+   "proof": "8289204b3d1c535a",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "8ab043494bf15269"
+   "dispatch": "7c1cc219f0ef9653"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "accepted": "dun_darach",
   "via": "registered"
  },
  "speed": {
-  "build": "d4a5917b599dee26ae5d9115a4ca1c48",
-  "pace": 0.9829,
-  "worst": 0.9642,
+  "build": "dc3121d55e8c0b90b3bac945a5475c99",
+  "pace": 0.9999,
+  "worst": 0.9999,
   "how": "emulator (JNext), start + speed test against dun_darach.nex",
-  "frames": 2260,
-  "updates": 448,
-  "date": "2026-12-25"
+  "frames": 1554,
+  "updates": 312,
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "beta",
@@ -184,6 +214,16 @@
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
   },
+  "board": [
+   {
+    "build": "bc1bd0280bcf77c505d4fc393ea39efc",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "note": "the trial build of the same scrolling, before it was joined into the 1.1 engine; the final 1.1 build was not on the board. Owner: \"dun darach scrolls smoothly on the KS3\""
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -196,6 +236,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "dc3121d55e8c0b90b3bac945a5475c99",
+    "note": "the street scrolls smoothly; figures stay after an area change"
    }
   ]
  }

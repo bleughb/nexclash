@@ -7,20 +7,39 @@
 | jetpac.py | 16K game, run-time graphics buffers, no RZX (free runs with a key schedule) |
 | loderunner.py | XOR plotter, hooks in RAM (the game reads the alt ROM), figures printed as tiles |
 | dizzy1.py | pure XOR to the screen: 1-bit shadow screen + Layer 2, outlines, plots at 28 MHz |
-| wally.py / wally2.py | back-buffer composer, interrupts off / every figure on a double-buffered Layer 2 (wally.py frozen: superseded by everyones_a_wally_updated; do not copy it) |
+| wally2.py | back-buffer composer, interrupts off, every figure on a double-buffered Layer 2 |
 | midres.py | interrupts on, all RAM used: hook page at slot 5, CALL-target redirect into a scratch buffer, pattern-slot cache, per-pixel colour map |
 | smashtv.py | the game's own plotters into a scratch buffer at slot 7, no frame sync, see-through outline |
 | commando.py | 128K BASIC loader, front end, depth from walk boxes, cached solid sprites |
 | renegade.py | alt ROM images 0 + 1, loading-screen front end |
-| rainbow.py | full redraw / tile composer, 128K (deprecated: superseded by rainbow_z80n, excluded from automatic checks; do not copy it) |
+| rainbow_z80n.py | full redraw / tile composer, 128K, frame limiter (excluded from the automatic checks: slow) |
 | finders_keepers.py | stateless alt-ROM hooks over an XOR plotter, the 2026-11-22 checklist below applied (speed kept on the stack, auto runs units + negatives + desync, hide-hook unit cases) |
 
 Graphics read from the game each frame: `hlib_draw16` (asm/lib/hlib_draw.asm) sends a 16 x 16 1-bit image through a ready table,
 30 to 42 T a pattern byte; shifting pixel by pixel costs 90 to 190. Its macros serve other strides. Find a free sprite
 with `hlib_slot_free`, and stop at the highest one used.
 
+Smooth scrolling between a game's coarse steps: `asm/lib/glide.asm` (macros: `glide_setup.asm`), checked by `nexclash/glidecheck.py`.
+One Copper list holds the sprites and every frame of the glide, so it runs with interrupts on or off.
+- Give it: where a step begins (`gl_step`, C = pixels, + = the picture goes left) and where its new figures become a list (`gl_begin`
+  ... `gl_tail`); each event with another picture and no step (`gl_cut`); the view's lines, the frames of a step (measured), the pixels
+  the edge can hide; whose figure is the hero and where he stands. The head of the file lists every value and macro.
+  Smallest user: `asm/lib/glide_selftest.asm`; a game: `asm/fist_ii_smooth.asm`.
+- First: every moving picture a sprite, and proof that the columns beside the view are neither shown nor read.
+- Check it: the engine's screen model derives from `glidecheck.Copper`, a `glidecheck.View` holds the game's facts, `Reckoner` and
+  `follow` compare every frame shown; plant `glidecheck.FAULTS` with `with_fault`. Test left and right: a wrong sign can be right one way.
+- The player's option for the old steps is the byte `gl_on` = 0. Record: both asm files in `shared_data`.
+- Options, assembled only if defined: `GL_HALF` (offsets in half pixels: 4 in 5 frames), `GL_OWN` (figures that walk glide by their own
+  way, `gl_own`; about 30 lines more a list at 28 MHz). Plant `OPTION_FAULTS` too. Steps in 2 to 11 frames. Only across: not up or down.
+- The design notes state, so that `python -m nexclash.glidecheck --fits "LINE"` can say fits, fits with an option, or needs own work:
+  `- Smooth scrolling facts: axis across; step 4; frames 5; bands 1; edge hidden; figures sprites; ways own; walkers 8; sprites 30; room yes`
+  (words: `FACTS` there; `?` = not known).
+
 ## New engine checklist (2026-11-22: the six faults one review round found in six engines)
-1. Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
+1. New-engine source rules (doccheck, `hooklib.new_engine_problems`): IFF by `HLIB_IFF_DI`, never one `LD A,I`; no
+   fixed speed; `HLIB_R_IN` needs `DEFINE HLIB_R_ISR <the game's ISR>` (jump to `hlib_r_isr` for interrupts inside a hook)
+   or `; R: interrupts off: <why>` or `; R: own interrupt routine: <what adds the counts>`; sprites need NextReg 0x4B written. A hold of seconds: `hlib_long.asm` (hlib_pace
+   holds 13 frames). A hook that must hold interrupts off takes the frame interrupt it held off at its exit: `hlib_late.asm`. Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
    (asm/lib/hlib_speed.asm); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
    --tools) refuses one; the verifier enters unit cases at all four speeds, a negative control leaves 28 MHz.
    The game's own test model answers the latch's ports with `hooklib.SpeedPorts` (a stray 0x243B / 0x253B fails a sound build).
@@ -58,6 +77,16 @@ with `hlib_slot_free`, and stop at the highest one used.
    refuses every dump: take the is128 + `T.check` form of the detectors in nexclash/detectors.py (Soldier of Fortune). Footprint of another dump: `python -m nexclash.sites check <engine> X.z80`.
 Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it whole (its docstring has the spec; PLAYBOOK 7).
 
+## A game on a TR-DOS disk, and hooks that page
+
+- The disk is an input known by the sectors the build uses: `"disks"` in the engine's sites table (nexclash/diskset.py; `python -m
+  nexclash.diskset FILE FIRST-COUNT` prints the entry). In `auto`: `diskset.load(a.disk, T.data['disks'])`. A record names the file in a set
+  of `inputs.tapes`. With `"start"` (machine, keys, pc) `auto GAME.trd` makes the start state from the disk by itself.
+- What the game reads while it is played: `diskset.reader` in the place of its sector routine; the proof beside the game's own routine is
+  `betadisk.run` on a `betadisk.Drive`. What it saves: `sdsave.EngineTape`, with `add_to_engine(..., tape=False)`.
+- A hook that stands in slot 0 or 1, or calls a routine of the game that pages: `bankednext.BankedNext`, not the flat `hooklib.NextModel`.
+  An unlocked write to 0x7FFD puts the ROM back in slots 0 and 1: such a call goes on in the ROM, and the flat model does not show it.
+
 ## Colour map
 (Moved from PLAYBOOK 5-6, 2026-11-08.)
 Colour map (every game, docs/COLOURS.md): the sprite builder applies `<record>_colours.json` per pixel -
@@ -72,3 +101,26 @@ Colour map: the expected sprite layer uses the map too (midres.expected_layer / 
 cases with a synthetic map per figure, a wrong check byte (must be ignored) and a negative control
 (the map left out of the build, informative cases only); once the user's colours file exists, the
 full RZX run uses it.
+
+## The patch object (z80tonex.convert, nextboot.check; the contract: ENGINE_CONTRACT.md)
+`name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call` (stub setup), `hook_page_data`,
+`extra_banks` {bank: bytes}, `start_pictures` (a `startpics.Recipe`: these pictures are made at start-up, not carried), `uses_printer_buffer`, `tail_addr` (below 0xC000; else patch.tail-restore); alt-ROM hooks:
+
+Start-up pictures: one call, `self.start_pictures = startauto.auto(self.art.at, RECOLOUR['roles'], keep=__name__.split('.')[-1])` (figures as
+`paint_figures()` gives them; `rects=` for pictures of 8 bits a dot). The build then finds each picture's drawing in the game by content
+(startfind.py: lines from above or below, columns, cells, a mask beside, turned, mirrored, shifted), the rule for the other dots (startrule.py:
+known ones first, then a search), writes the steps, and compares every byte as for a recipe by hand (halls_of_the_things, batty: still by hand).
+build() ends each file with `good = startpics.told(path, patch, say) and good`: dots of our own (at most 6, or one in 24 drawn dots, a picture) and the pictures NOT SOLVED, which
+stay in the file as before: name them in the notes. Working a recipe out takes 1 to 100 s, and a better search later would write other steps, so
+a finished game's recipe is KEPT in docs/profiles/NAME_pictures.json (steps and addresses, no byte of the game): build once with
+NEXCLASH_KEEP_PICTURES=1 after any change to the pictures; other pictures or another game never use it (its key), they are worked out anew.
+Paint files, colour maps and the "No figure outlines" twin need nothing: `recolour.splice` puts what differs behind the recipe, as colours
+(`startpics.restate`), never as pictures; an engine with a recipe by hand calls `startpics.no_outline`. A long recipe takes a second bank.
+`altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
+ROM routine): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
+(0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;
+altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with alt ROM on: `altrom0 = (lo, hi)` (ROM 0 + those bytes, altrom0); older strategies `slot1`,
+`keep_printer_buffer`, `max_tail`. Verifier alt ROM: nextboot.alt_image.
+
+Loader prefixes replaced: `nextboot.rom_paths(..., start_pc=ENTRY)` needs exact
+boot register/R/RAM proof with and without NEXLOAD; it reports the first entry frame (missing: incomplete). Decoded: full audit. Never waive loader addresses (`rom_paths_known`).

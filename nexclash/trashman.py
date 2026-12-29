@@ -54,10 +54,11 @@ TEXT = range(64, 128)                   # not-address: the lines the game clears
 VREC, NVEH, NMOVE = 13, 15, 7           # not-address: bytes a vehicle record, records (the last eight parked), moving ones
 CROP = 7                                # not-address: a vehicle picture's lines above the image's line 0
 
-# One fixed colour a figure (owner default), as palette offsets ink + 8 * bright. The dustman: dark white, which is also
-# the game's own ink for him (record byte 18), and so is the dog's. Each vehicle: the ink of its own block, bright as the
-# game shows it. The accident's flash is the game's own effect on the same byte.
-DUSTMAN_COL, DOG_COL = 7, 7
+# One fixed colour a figure (owner default), as palette offsets ink + 8 * bright. The dustman and the dog: bright white,
+# the game's ink for them (record byte 18, white) on the street's bright cells, where they mostly are (notes). Each
+# vehicle: the ink of its own block, bright as the game shows it. The accident's flash is the game's own effect on the
+# same byte.
+DUSTMAN_COL, DOG_COL = 15, 15
 CARS = [S('local.vehicle.block0') + 30 * k for k in range(8)]       # not-address: 30 bytes a block; the 8th is the lorry
 CYCLISTS = S('local.cyclist.blocks')    # the five blocks (word table below: their distance from the first)
 CYC_AT = (0, 0x78, 0xF8, 0x138, 0x1B8)  # not-address: the blocks' distances from the first
@@ -72,6 +73,8 @@ DOG_AT = tuple(range(0, 0x40, 8))                      # not-address: the dog's
 # colour, 2 black, 3 the outline's black, 4-15 PAINT_COLS (the same for every figure).
 COLOURS = 'docs/profiles/trashman_colours.json'
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            # count: 108 vehicle patterns (to 127 empty), 42 people pictures of 4; the kept bytes behind them are no patterns
+            'roles': dict(banks=(VBANK,) + PBANKS, count=128 + 4 * 42, body=1, inside=2, outline=3),
             'note': 'Trashman: graphic byte -> 8 pattern values (0 = the default); values 1-15 as on the sheet'}
 PAINT_COLS = (2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15)      # the colours (ink + 8 * bright) of values 4-15 (asm paints)
 NEXT8 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)   # asm colours
@@ -213,6 +216,22 @@ def patterns(px, w, h):
             for y in range(ty, ty + 16):
                 out += bytes(px.get((x, y), 0) << 4 | px.get((x + 1, y), 0) for x in range(tx, tx + 16, 2))
     return bytes(out)
+
+
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint), laid out as image_banks() lays them: the vehicles (32 x 48),
+    then the two people (32 x 32) from the second bank."""
+    from .recolour import nex_peek
+    peek, out, at = nex_peek(nex), {}, 0
+    for k, a in enumerate(CARS + CYCLE):
+        for n in range(2 if a in CYCLE else 1):
+            out['%s:%d' % ('cyclist' if a in CYCLE else 'vehicle', 2 * k + n)] = (2, list(range(at, at + NPAT)))
+            at += NPAT
+    dust = sum(3 if peek(T_DUST + d + 1) == 2 else 1 for d in DUST_AT)
+    for k in range(len(pictures(peek))):
+        first = hwaddr.BANK_SIZE // 128 + 4 * k
+        out['%s:%d' % ('dustman' if k < dust else 'dog', k)] = (2, list(range(first, first + 4)))
+    return out
 
 
 def image_banks(peek, cmap=(), ring=True):
@@ -1372,9 +1391,8 @@ def auto(a, z80, name, out, say):
     ok = build(z80, out, name, say)[1]
     patch = Patch()
     ok = build(z80, out, name + '_sprites', say, patch)[1] and ok
-    ok = build(z80, out, name + '_nooutline', say, Patch(ring=False))[1] and ok
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}, f, indent=1)
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}, f, indent=1)
     rz = list(a.rzx or [])
     if not rz:
         say('Verify    : no recording: build only, nothing verified')

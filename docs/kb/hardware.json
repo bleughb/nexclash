@@ -62,7 +62,7 @@
   {"port": "1FFD", "name": "+2A/+3 paging", "what": "OUT: bit 0 special paging, bit 2 ROM high bit, bit 3 disk motor"},
   {"port": "FFFD", "name": "AY register select", "what": "OUT: register number 0-15; IN: read the selected register", "status": "hw"},
   {"port": "BFFD", "name": "AY data", "what": "OUT: value for the selected register", "status": "hw"},
-  {"port": "FF", "name": "floating bus", "what": "IN from an unattached port returns the byte the ULA is fetching (attribute or pixel) or 0xFF in the border: games use it to sync to the beam (Arkanoid, Cobra, Sidewize). The Next's floating bus differs by timing mode: check BRIEFING A1 before relying on it"},
+  {"port": "FF", "name": "floating bus", "what": "IN from an unattached port returns the byte the ULA is fetching (attribute or pixel) or 0xFF in the border: games use it to sync to the beam (Arkanoid, Cobra, Sidewize). The Next gives it on port 0x..FF in 48K and 128K timing, as those machines (a KS3, core 3.03.03, and two N-Gos, core 3.03.00, 2026-12-28 / 29: first byte 14339 / 14365 T after the interrupt at 50 Hz, 8963 / 9121 at 60 Hz; tools/hwtests floatbus), not in +3 timing, the one a .nex starts in"},
   {"port": "243B", "name": "Next register select", "what": "OUT: NextReg number; then port 253B reads / writes it. Hooks use the NEXTREG instruction instead", "status": "hw"},
   {"port": "253B", "name": "Next register data", "what": "IN / OUT the selected NextReg", "status": "hw"},
   {"port": "303B", "name": "Next sprite slot / flags", "what": "OUT: sprite slot for attribute and pattern upload; IN: bit 0 collision, bit 1 over 12 sprites on a line", "status": "hw"},
@@ -74,7 +74,7 @@
   {"name": "48K frame", "what": "69888 T = 312 lines x 224 T at 3.5 MHz, 50.08 Hz; interrupt at T 0, first display pixel at T 14336 (line 64)"},
   {"name": "128K frame", "what": "70908 T = 311 lines x 228 T at 3.5469 MHz; first display pixel at T 14362"},
   {"name": "interrupt length", "what": "INT is held 32 T (48K) / 36 T (128K): a handler shorter than that with EI re-enters; IM 2 reads the vector from I x 256 + bus value (usually 0xFF): games fill a 257-byte table with one byte"},
-  {"name": "contention", "what": "the ULA delays the CPU when it touches 0x4000-0x7FFF (128K: also banks 1, 3, 5, 7) or does I/O with a contended address during the display: 6,5,4,3,2,1,0,0 T by position in each 8 T. RZX replay is frame-exact, T counts in survey / cost do not model it"},
+  {"name": "contention", "what": "the ULA delays the CPU when it touches 0x4000-0x7FFF (128K: also banks 1, 3, 5, 7) or does I/O with a contended address during the display: 6,5,4,3,2,1,0,0 T by position in each 8 T. RZX replay is frame-exact, T counts in survey / cost / the plain pace replay do not model it, the divergence check does. Next: only at 3.5 MHz with NextReg 8 bit 6 = 0; 48K timing: pages 10 and 11 at any slot, and the ULA's ports"},
   {"name": "R register", "what": "bits 0-6 count M1 cycles (2 for prefixed opcodes), bit 7 keeps what LD R,A wrote; games read it as a random number: hooks change it unless they preserve R (card patch.preserve-r)"},
   {"name": "HALT", "what": "waits for the next interrupt = the usual frame sync; a game with interrupts off has none and runs as fast as its code allows"}
  ],

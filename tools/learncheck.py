@@ -46,7 +46,7 @@ def shared_name(text):
     """The shared module a lesson's text names, or None."""
     m = SHARED.search(text)
     return next(g for g in m.groups() if g) if m else None
-TAG = re.compile(r'\[(card|doc|tool|backlog|probe|kb|local|deferred|none)\b([^\]]*)\]')
+TAG = re.compile(r'\[(card|doc|tool|backlog|probe|kb|local|deferred|repair|none)\b([^\]]*)\]')
 KB = os.path.join(ROOT, 'docs', 'kb', 'lessons')       # one file per shared lesson
 ALIKE = 0.5         # a new [local] lesson holding this share of a shared lesson's words gets a notice (not a failure:
 #                     measured 2026-11-23 on 347 retagged and 384 local bullets: 26% of the first, 3% of the second)
@@ -112,6 +112,11 @@ def game_rules(rel, t, cs, cost=None, kb=None, check_kb=False, verified=True):
         for c in causes:
             if c not in pool:
                 bad.append('%s: cost cause "%s" appears in no Friction "retries" line or "failed:" lesson' % (rel, c))
+    held = (cost or {}).get('stops', [])
+    if held and 'retries' in fr and fr['retries'].startswith('[none'):
+        import stoplog
+        bad.append('%s: Friction "retries" is [none], but the run was stopped %d time(s): %s. Say which were the game\'s own ("[local: ...]") and '
+                   'which the toolkit caused or should have said sooner ("[repair: <what to fix>]")' % (rel, sum(x['n'] for x in held), stoplog.words(held)))
     if {'design-change', 'wrong-hook-site'} & set(causes) and not _section(t, 'Design changes'):
         bad.append('%s: the cost log records %s: add "## Design changes" (what changed, why, the earlier warning sign)'
                    % (rel, ' / '.join(sorted({'design-change', 'wrong-hook-site'} & set(causes)))))
@@ -302,6 +307,8 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
         arg = arg.split(':')[0].strip()                     # [kb lesson.<id>: what this game adds]
         if not (arg in ids if ids is not None else re.fullmatch(r'lesson\.[a-z0-9-]+', arg)
                 and os.path.exists(os.path.join(KB, arg[7:] + '.json'))):
+            if not arg.startswith('lesson.'):
+                return 'a shared lesson is tagged with its whole id: [kb lesson.%s], not [kb %s]' % (arg, arg)
             return 'no shared lesson "%s" in docs/kb/lessons/ (add the file in the same change)' % arg
     elif kind == 'none':
         if not re.match(r':\s*\S.{6,}', arg):
@@ -309,6 +316,9 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
     elif kind == 'local':
         if not re.match(r':\s*\S.{6,}', arg):
             return 'local tag needs a reason "[local: <reason>]"'
+    elif kind == 'repair':
+        if len(arg.lstrip(': ').split()) < 4:
+            return 'repair tag says what the toolkit should do better, 4 words or more: "[repair: <what to fix>]"'
     elif kind == 'deferred':
         m = re.match(r'(C2 #(\d+)|Open)\s*:\s*reconsider when\s+\S.{4,}$', arg)
         if not m:
@@ -355,6 +365,38 @@ def check_friction(rel, t, cs, ps, ctx, required):
                 bad.append('%s: lesson %d is [local] but names shared code (%s): tag it tool / doc / backlog / kb '
                            '(docs/LEARNING.md 2b)' % (rel, i, shared_name(item)))
     return bad
+
+
+def trouble_lines(t):
+    """-> [(what, key, line)] of the lines that report trouble: Friction retries / environment / hand-rolled, "failed:" lessons."""
+    import knowledge
+    out = [('friction ' + m.group(1), m.group(1), m.group(2)) for m in (re.match(r'([\w-]+):\s*(\[.*)', x)
+           for x in _section(t, 'Friction') or []) if m and m.group(1) in knowledge.TROUBLE_KEYS]
+    return out + [('lesson %d' % i, '', x) for i, x in enumerate(_section(t, 'Lessons') or [], 1) if lesson_kind(x) == 'failed']
+
+
+def fact_problems(rel, t):
+    """docs/LEARNING_CAPTURE.md §2b, a new game's notes: a trouble line tagged local or repair states where and what it
+    cost, "[local: at STEP; cost N attempts; reason]" (the reviewer judges from that). -> problems."""
+    import knowledge
+    return ['%s: %s: state the step or tool and the cost inside the tag: "[%s: at <tool or stage step>; cost <runs | attempts | '
+            'minutes | not measured>; <what went wrong>]"' % (rel, what, m.group(1))
+            for what, _, line in trouble_lines(t) for m in [TAG.match(line)]
+            if m and m.group(1) in ('local', 'repair') and not knowledge.FACTS_TAG.match(line)]
+
+
+def tool_warnings(rel, t, vocab=None):
+    """A new game's retries / environment line that names a toolkit tool and is tagged local -> warnings (never a fail)."""
+    import knowledge
+    vocab = vocab or knowledge.tool_names()
+    out = []
+    for what, key, line in trouble_lines(t):
+        if key in ('retries', 'environment') and line.startswith('[local'):
+            tool = knowledge.fault_tool(line, vocab, True)
+            if tool:
+                out.append('%s: %s is [local] and names %s: a reviewer decides it before the release '
+                           '(python tools/knowledge.py review)' % (rel, what, tool))
+    return out
 
 
 def check_lesson_use(rel, t, required, ids):
@@ -494,7 +536,7 @@ def tag_targets(kind, arg):
     """The repo files a [card]/[tool]/[kb]/[doc] tag names (one of them must change with the lesson). -> list of paths."""
     arg = arg.strip()
     if kind == 'kb' or (kind == 'card' and arg.startswith('lesson.')):
-        return ['docs/kb/lessons/%s.json' % arg.split(':')[0].strip()[7:]]
+        return ['docs/kb/lessons/%s.json' % re.sub(r'^lesson\.', '', arg.split(':')[0].strip())]
     if kind == 'card':
         return ['docs/techniques/%s.md' % arg.split()[0]] if arg else []
     if kind == 'doc':
@@ -561,7 +603,8 @@ def unreached_items(rel, old, new, changed, read=_text_here):
                          else 'change it in a toolkit PR, or on a game branch, which may not change shared code or docs, tag '
                               'it [backlog ...] / [deferred ...]'))
             bad.append(('%s: lesson %d is tagged [%s%s] but %s is not changed in this diff: %s '
-                        '(or tag it [local: why] / [deferred ...]): %s' % (rel, i, kind, arg, ' or '.join(ts), where, item[:60]),
+                        '(or tag it [local: why] / [deferred ...]; one that names shared code cannot be [local]: '
+                        '[deferred Open: reconsider when ...] and a "## Open" section): %s' % (rel, i, kind, arg, ' or '.join(ts), where, item[:60]),
                         kind, ts))
     return bad
 
@@ -590,6 +633,25 @@ def changed_files(base):
     except (OSError, subprocess.CalledProcessError):
         return None
     return {f for f in out if f}
+
+
+def lesson_data_problems(paths):
+    """The lesson files of this diff against the knowledge store's own limits (claim and evidence length, quotes copied
+    exactly): doccheck and CI check them, so the stage does too. -> problems."""
+    import knowledge
+    mine = {p for p in paths if lesson_file(p) and os.path.exists(os.path.join(ROOT, p))}
+    if not mine:
+        return []
+    return [x for x in knowledge.check_lessons(knowledge.cards(), knowledge.predicates()) if x.split(': ', 1)[0] in mine]
+
+
+def change_problems(rel, old, new, paths, added=(), read=_text_here):
+    """What the full check would fail on for this change of one game's notes, beyond their format: a tagged lesson that
+    reaches no shared target in the diff, and the diff's lesson files (limits; `added`: the new ones, which must also say
+    their machine). old: the notes at the merge base; paths: every changed repo path. -> problems."""
+    bad = unreached(rel, old, new, paths, read) if rel in paths else []
+    bad += lesson_data_problems(paths)
+    return bad + [x for x in (machine_problem(p, read(p)) for p in sorted(added) if read(p) is not None) if x]
 
 
 def record_docs():
@@ -713,6 +775,9 @@ def check(ctx=None):
         if re.search(r'^## Lesson candidates', t, re.M):
             bad.append('%s: both "## Lessons" and "## Lesson candidates"' % rel)
         bad += notes_problems(rel, t, lessons, stray, revisited, cs, ps, ctx, lesson_ids)
+        if base and changed is not None and rel in changed and not _at_base(base, rel):   # a new game's notes only
+            for w in fact_problems(rel, t) + tool_warnings(rel, t):
+                print('learncheck: WARNING ' + w)
         if changed is not None and rel in changed:
             import notesfill
             bad += [x for x in [notesfill.problem(rel, t)] if x]
@@ -734,6 +799,7 @@ def check(ctx=None):
     for rel in sorted(changed or ()):
         if base and os.path.exists(os.path.join(ROOT, rel)):
             bad += unreached(rel, _at_base(base, rel), open(os.path.join(ROOT, rel), encoding='utf-8').read(), paths)
+    bad += lesson_data_problems(paths)
     for rel in sorted(p for p in paths if fnmatch.fnmatch(p, 'docs/kb/lessons/*.json') and not _at_base(base, p)):
         if os.path.exists(os.path.join(ROOT, rel)):
             bad += [x for x in [machine_problem(rel, open(os.path.join(ROOT, rel), encoding='utf-8').read())] if x]
@@ -824,6 +890,9 @@ def selfcheck():
     for kind, arg, ok in (('card', 'lesson.a', True), ('card', 'lesson.a: here too', True), ('card', 'lesson.b', False)):
         if (_check_tag(kind, arg, '', {}, {}, {'kb': {'lesson.a'}}) is None) != ok:
             bad.append('a shared lesson tagged as a card: %r' % arg)
+    if tag_targets('kb', 'a-r-means-x') != ['docs/kb/lessons/a-r-means-x.json'] \
+            or '[kb lesson.a-r-means-x]' not in (_check_tag('kb', 'a-r-means-x', '', {}, {}, {'kb': set()}) or ''):
+        bad.append('a [kb] tag without "lesson.": the file name is cut or the form is not said')
     if 'needs a name' not in (_check_tag('tool', ' ', '', {}, {}, {}) or ''):
         bad.append('a bare [tool] tag: no plain message')
     for arg, ok in (('lesson.a', True), (' lesson.a: seen here too', True), ('lesson.b', False), ('', False)):
@@ -890,6 +959,8 @@ def selfcheck():
         if (machine_problem('l.json', json.dumps(e)) is None) != ok:
             bad.append('machine decision %r' % e)
     bad += capture_selfcheck()
+    bad += facts_selfcheck()
+    bad += lesson_limits_selfcheck()
     return bad
 
 
@@ -941,6 +1012,39 @@ def lesson_files_selfcheck():
     return bad
 
 
+def lesson_limits_selfcheck():
+    """A lesson file of the diff that the knowledge store refuses fails here too, and at stage close (change_problems)."""
+    import knowledge
+    one = sorted(glob.glob(os.path.join(KB, '*.json')))[0]
+    rel = os.path.relpath(one, ROOT).replace(os.sep, '/')
+    keep = knowledge.check_lessons
+    knowledge.check_lessons = lambda cs, preds: ['%s: claim over the limit' % rel, 'docs/kb/lessons/not-in-diff.json: x']
+    try:
+        got = change_problems('games/g.md', '', '', {rel})
+        none = change_problems('games/g.md', '', '', {'games/h.md'})
+    finally:
+        knowledge.check_lessons = keep
+    return [] if got == ['%s: claim over the limit' % rel] and not none else ['lesson limits of the diff: %r %r' % (got, none)]
+
+
+def facts_selfcheck():
+    """fact_problems / tool_warnings: the bare tag is named, the facts form passes, a released-style line stays valid."""
+    bad = []
+    vocab = ({'codescan', 'verify'}, set())
+    old = '## Friction\n- retries: [local: codescan stopped the run twice]\n## Lessons\n- [local: the box is 3 px wide here] failed: x\n'
+    new = old.replace('[local: ', '[local: at A0 codescan; cost 2 stops; ')
+    if len(fact_problems('g.md', old)) != 2 or fact_problems('g.md', new):
+        bad.append('facts form: %s / %s' % (fact_problems('g.md', old), fact_problems('g.md', new)))
+    if fact_problems('g.md', '## Friction\n- retries: [none: nothing]\n## Lessons\n- [kb lesson.x] failed: y\n'):
+        bad.append('facts form asked of a [none] or [kb] line')
+    for x in (old, new):
+        if len(tool_warnings('g.md', x, vocab)) != 1 or _check_tag('local', x.split('[local')[1].split(']')[0], x, {}, {}, {}):
+            bad.append('tool warning or grammar: %s' % x)
+    if tool_warnings('g.md', old.replace('[local: codescan', '[repair: codescan'), vocab):
+        bad.append('a repair line warns')
+    return bad
+
+
 def capture_selfcheck():
     """One failing and one passing case per rule of game_rules (docs/LEARNING_CAPTURE.md)."""
     bad = []
@@ -963,6 +1067,10 @@ def capture_selfcheck():
          {'stages': [{'retries': 2, 'causes': ['verifier-mistake']}]}, None, False),
         ('retries linked', lesson('- [local: the verifier missed a dead path] failed: x\n' + W) + '\n## Friction\n- retries: [local: two reruns, verifier-mistake]\n',
          {'stages': [{'retries': 2, 'causes': ['verifier-mistake']}]}, None, True),
+        ('retries [none], the run was stopped', lesson(F + W) + '\n## Friction\n- retries: [none: nothing went wrong]\n',
+         {'stages': [], 'stops': [dict(stage='B1', stop='look: item c', n=2)]}, None, False),
+        ('retries say what stopped the run', lesson(F + W) + '\n## Friction\n- retries: [repair: ask for the look lines in precheck] two stops\n',
+         {'stages': [], 'stops': [dict(stage='B1', stop='look: item c', n=2)]}, None, True),
         ('design change, no section', lesson(F + W) + '\n## Friction\n- retries: [local: reruns, design-change found late]\n',
          {'stages': [{'retries': 1, 'causes': ['design-change']}]}, None, False),
         ('technique corrected, no failed card lesson', lesson(F + W) + '\n## Technique use\n- c.one: corrected: the offset\n', None, None, False),

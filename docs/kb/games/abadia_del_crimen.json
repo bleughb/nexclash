@@ -28,7 +28,7 @@
   "tail": "compact tail at 0xBF60 (dead stack) + register block in RAM page at slot 1",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/abadia_del_crimen.json)",
  "routines": [
   {
    "routine": 35496,

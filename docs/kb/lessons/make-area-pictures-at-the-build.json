@@ -1,0 +1,35 @@
+{
+ "id": "lesson.make-area-pictures-at-the-build",
+ "kind": "method",
+ "claim": "A game that makes its pictures afresh for each level: run that routine in the simulator at the build, for every level, and store finished 4-bit patterns by level and address. The hook only copies and every dot can be painted.",
+ "limit": "Needs every level's data at the build (here two tape blocks), and pictures that stay as made while the level is played: compare them over a recording.",
+ "evidence": [
+  {
+   "game": "games/swiv.md",
+   "text": "128K: bank 3 is filled anew for each of four areas. The game's own picture maker, run at the build, gave byte for byte the pictures of both recordings; 398 places are 115 images, 375 patterns, once the dot places inside a byte fall together.",
+   "quote": "are made by the game's own routine 0x6EFF in a simulator at the build",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "pictures",
+  "level start",
+  "shifted",
+  "pre-shift",
+  "patterns",
+  "paint",
+  "128K",
+  "build"
+ ],
+ "stage": [
+  "A1",
+  "B1"
+ ],
+ "review": "source-checked",
+ "as_of": "1.5.0"
+}

@@ -43,6 +43,8 @@ import importlib
 import json
 import os
 
+from . import figpaint
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -63,13 +65,27 @@ def nex_offsets(d):
 
 
 def banks(nex):
-    """.nex bytes -> {bank: 16384 bytes}."""
-    return {b: bytes(nex[o:o + 16384]) for b, o in nex_offsets(nex).items()}
+    """.nex bytes -> {bank: 16384 bytes}, pictures made at start-up (startpics.py) as they stand when the game starts."""
+    from . import startpics
+    return startpics.opened({b: bytes(nex[o:o + 16384]) for b, o in nex_offsets(nex).items()})
 
 
 def splice(nex, new_banks):
     """.nex bytes + {bank: 16384 bytes} -> (new .nex bytes, sorted list of banks that changed).
     Only banks the file already has; anything else is a ValueError."""
+    from . import startpics
+    have = banks(nex)
+    if all(b in have and bytes(have[b]) == bytes(data) for b, data in new_banks.items()):
+        return bytes(nex), []
+    if startpics.maker_banks({b: bytes(nex[o:o + 16384]) for b, o in nex_offsets(nex).items()}):
+        for b, data in new_banks.items():
+            if b not in have or len(data) != 16384:
+                raise ValueError('bank %d is not in this .nex, or not whole' % b)
+        out = startpics.restate(nex, new_banks)     # pictures made at start-up stay so: what differs goes behind the recipe
+        got = banks(out)
+        if any(got[b] != bytes(data) for b, data in new_banks.items()):
+            raise ValueError('the recipe does not give the new pictures')
+        return out, sorted(b for b in new_banks if have[b] != got[b])
     d = bytearray(nex)
     off = nex_offsets(d)
     changed = []
@@ -127,12 +143,26 @@ def load_map(path, mod):
         pal = json.load(open(path)).get('palette')
         if pal is not None:
             m['palette'] = pal
+    if os.path.exists(path):
+        rules = json.load(open(path)).get(figpaint.SECTION)
+        if rules:
+            m[figpaint.SECTION] = figpaint.check_rules(rules)
     return m
 
 
 def entries(m):
-    """The map's colour entries, without its palette (what the sheet code and merge take)."""
-    return {k: v for k, v in m.items() if k != 'palette'}
+    """The map's colour entries, without its palette and figure parts (what the sheet code and merge take)."""
+    return {k: v for k, v in m.items() if k not in ('palette', figpaint.SECTION)}
+
+
+def repaint(mod, nex, cmap):
+    """The engine's recolour, then the paint file's "figures" section (figpaint: body, inside, outline) on the patterns."""
+    rules = cmap.get(figpaint.SECTION)
+    out, info = mod.recolour(nex, {k: v for k, v in cmap.items() if k != figpaint.SECTION})
+    if rules:
+        out, changed = figpaint.dress(out, mod, rules)
+        info = dict(info, **{'figure parts': ', '.join(sorted(rules)), 'banks changed': sorted(set(info.get('banks changed') or []) | set(changed))})
+    return out, info
 
 
 def shown_palette(m, mod, layout=None):
@@ -151,15 +181,16 @@ def save_map(m, path, note):
     import json
     from . import coloursheet as cs
     cs.save(entries(m), path, note)
-    if 'palette' in m:
+    more = [k for k in ('palette', figpaint.SECTION) if k in m]
+    if more:
         d = json.load(open(path))
-        d['palette'] = m['palette']
+        d.update((k, m[k]) for k in more)
         json.dump(d, open(path, 'w'), indent=0)
 
 
-def pick(nex, game=None):
+def pick(nex, game=None, eng=None):
     """-> (name, module) for the engine that accepts this .nex; ValueError with every reason if none."""
-    eng = engines()
+    eng = engines() if eng is None else eng
     if game:
         if game not in eng:
             raise ValueError('%s has no recolour (engines with recolour: %s)' % (game, ', '.join(sorted(eng)) or 'none'))
@@ -167,10 +198,14 @@ def pick(nex, game=None):
     why = []
     for name, mod in sorted(eng.items()):
         try:
-            mod.recolour(nex, build_map(mod))   # its checks; the result is thrown away
+            repaint(mod, nex, build_map(mod))   # its checks; the result is thrown away
             return name, mod
         except ValueError as e:
             why.append('%s: %s' % (name, e))
+        except LookupError as e:                # another game's bytes: its tables hold no such entry (not this engine's .nex)
+            if game:
+                raise
+            why.append('%s: not its build (%s %s)' % (name, type(e).__name__, e))
         except OSError as e:                    # an engine that needs a file to check (Ghosts 'n Goblins' game) is
             if game:                            # not this .nex's: the others are still tried (2026-11-30)
                 raise
@@ -250,7 +285,7 @@ def current_map(nex, mod, nex_path, onto=None):
     it explicitly. None when nothing reproduces the build (the caller refuses)."""
     if onto:
         m = load_map(onto, mod)
-        same = mod.recolour(nex, m)[0] == nex
+        same = repaint(mod, nex, m)[0] == nex
         return m, '--onto %s%s' % (onto, '' if same else ' (NOTE: it does not reproduce this build\'s colours)')
     side = os.path.splitext(nex_path)[0] + '_colours.json'
     default = 'the build default'
@@ -259,7 +294,7 @@ def current_map(nex, mod, nex_path, onto=None):
     for where, m in (('sidecar %s' % os.path.basename(side), load_map(side, mod) if os.path.exists(side) else None),
                      (default, build_map(mod, nex)),
                      ('the empty map (unpainted build)', {})):
-        if m is not None and mod.recolour(nex, m)[0] == nex:
+        if m is not None and repaint(mod, nex, m)[0] == nex:
             return m, where
     return None, None
 
@@ -318,8 +353,7 @@ def run(nex_path, colours, layout=None, game=None, output=None, say=print, onto=
                                      os.path.basename(nex_path))[0]))
         say('current map: %s (%d entries)' % (where, len(entries(cur))))
         merged, mconf = cs.merge(base, chg, meta, entries(cur))
-        if 'palette' in cur:
-            merged['palette'] = cur['palette']        # the build's palette stays; the sheet changes entries only
+        merged.update((k, cur[k]) for k in ('palette', figpaint.SECTION) if k in cur)     # stay; the sheet changes entries only
         sheet = cs.load_layout(lay)
         if replace and mod.RECOLOUR.get('palette') and 'build_palette' in sheet:
             merged['palette'] = sheet['build_palette']
@@ -349,7 +383,7 @@ def run(nex_path, colours, layout=None, game=None, output=None, say=print, onto=
         note = mod.map_note(merged) if hasattr(mod, 'map_note') else mod.RECOLOUR.get('note', '')
         save_map(merged, tj, note)
         merged = load_map(tj, mod)
-        out, info = mod.recolour(nex, merged)
+        out, info = repaint(mod, nex, merged)
         from .z80tonex import automap_off
         out = automap_off(out)                        # an older build given: its start gets automap off too
         files[cj] = tj
@@ -415,8 +449,8 @@ def guard(nex, blank, mod):
     -> (ok, info)."""
     cmap = build_map(mod, nex)
     try:
-        down, _ = mod.recolour(nex, {})
-        up, _ = mod.recolour(blank, cmap)
+        down, _ = repaint(mod, nex, {})
+        up, _ = repaint(mod, blank, cmap)
     except ValueError as e:
         return False, 'refused its own build: %s' % e
     nb = banks(nex)
@@ -435,8 +469,8 @@ def guard_rework(nex, mod):
     reproduces it, and the build recoloured to every pixel's default comes back with that map. -> (ok, info)."""
     try:
         cmap = mod.default_map_for_nex(nex)
-        same = mod.recolour(nex, cmap)[0]
-        up = mod.recolour(mod.recolour(nex, {})[0], cmap)[0]
+        same = repaint(mod, nex, cmap)[0]
+        up = repaint(mod, repaint(mod, nex, {})[0], cmap)[0]
     except ValueError as e:
         return False, 'refused its own build: %s' % e
     if same != nex or up != nex:
@@ -472,6 +506,20 @@ def selfcheck():
     import json
     import tempfile
     import types
+    def lost(n, m):
+        return {}['graphics']
+    mine = types.SimpleNamespace(RECOLOUR={}, build_map=None)
+    real = globals()['repaint'], globals()['build_map']
+    globals()['repaint'], globals()['build_map'] = (lambda mod, n, m: mod.check(n, m)), (lambda mod, n=None: {})
+    try:                                        # an engine that stops on another game's .nex with its own KeyError is passed over
+        mine.check = lambda n, m: None
+        other = types.SimpleNamespace(check=lost)
+        if pick(nex, None, {'a_other': other, 'b_mine': mine})[0] != 'b_mine':
+            bad.append('pick: not the engine that accepts it')
+    except LookupError as e:
+        bad.append('pick: another engine\'s %r ended the search' % e)
+    finally:
+        globals()['repaint'], globals()['build_map'] = real
     work = tempfile.mkdtemp(prefix='nexclash_ident_')
     ident = {'schema': 1, 'game': 'g', 'engine': 'e', 'keys': 'k-1', 'inputs': 'a' * 32, 'geometry': None}
     eng = types.SimpleNamespace(colour_identity=lambda peek: dict(ident, inputs='a' * 31 + chr(97 + peek(0x4000) % 2)),
@@ -503,7 +551,8 @@ def selfcheck():
         bad.append('spliced a bank the .nex lacks')
     except ValueError:
         pass
-    return bad
+    from . import nxcrassets
+    return bad + figpaint.selfcheck() + nxcrassets.selfcheck()
 
 
 def _main(argv=None):

@@ -9,6 +9,9 @@
 ;   only a puff or the drop taken off waits for its next draw, which follows, so it does not blink;
 ; - e_piece: an object laid in the panel is drawn by the game's own plotter: the stores are put back for that one draw;
 ; - e_wipe: the sprites' clip window closes with the wipe after a death; e_room, e_ending, e_title: every sprite off.
+; - e_flash: at a death the game turns every cell of the room bright green: at the death's first sound, right behind it, the
+;   sprites change to the second sprite palette (every colour bright green, black stays; row 15 as in the first, for the
+;   white puffs that follow). hide_sprites (new room, title, the end of the wipe) switches the first palette back.
 ; Each figure has five sprites: its shape in black one pixel up, down, left and right (the outline), then the figure.
 ; Code in the alt ROM image; list, variables and stack in a page of the Next's own at slot 3 while a hook runs, so the game's
 ; memory stays as the original's. Interrupts stay on: the game's handler (0xEEEE up, ROM routines) needs nothing in slot 3.
@@ -51,8 +54,9 @@ G_OBJ   EQU 23
 G_OBJ_END EQU 33
 G_NUM   EQU 104
 G_POINT EQU 104
-ROW_WHITE EQU 0x70              ; not-address: palette rows: 1-7 the Spectrum inks, 9-15 bright, 8 black, 0 an object's own colours
+ROW_WHITE EQU 0xF0              ; not-address: palette rows: 1-7 the Spectrum inks, 9-15 bright, 8 black, 0 an object's own colours
 ROW_BLACK EQU 0x80              ; not-address
+ROW_PLAYER EQU 0x00             ; not-address: row 0, index 1 (no object's quarter is dim blue): white, green in the flash
 OP_STORE EQU 0x77               ; LD (HL),A
 OP_QUIET EQU 0xBE               ; CP (HL)
 
@@ -63,6 +67,9 @@ D_PIECE EQU 109         ; not-address
 D_ROOM  EQU 103         ; not-address
 D_CLEAR EQU 103         ; not-address
 D_WIPE  EQU 103         ; not-address
+FLASH_M1 EQU 5          ; not-address: M1s from e_flash's CALL to its LD A,R, both counted
+PAL_ONE EQU 0x20        ; not-address: NR 0x43: the first sprite palette shown
+PAL_TWO EQU 0x28        ; not-address: NR 0x43: the second sprite palette shown
 
         INCLUDE "lib/hlib_speed.asm"
 
@@ -203,6 +210,15 @@ e_title:
         ld hl,HW_ATTR
         jp SITE_LOCAL_TITLE_CLEAR + 3
 
+; CALL in place of the death's first sound (the room is green by now). The sound begins DI, ... XOR A: A and F are free
+e_flash:
+        nextreg 0x43,PAL_TWO
+        ld a,r                  ; R as the original's one CALL leaves it (bit 7 of R is never set)
+        sub FLASH_M1
+        and 0x7F
+        ld r,a
+        jp SITE_LOCAL_SOUND_ENTRY
+
 e_wipe: ENTER
         ld hl,(V_SP)
         inc hl
@@ -312,9 +328,7 @@ h_show: ld hl,LIST
         ld l,0xC0
 .even:  or 0xC0
         ld h,a
-.opt:
-        jr .edges               ; the build without outlines: to .none
-.edges: dec b
+.edges: dec b                   ; the build without outlines: the moves are NOPs, the copies lie under the figure
         call h_edge
         inc b
         inc b
@@ -338,14 +352,8 @@ h_show: ld hl,LIST
         ld a,l
         add a,8
         ld l,a
-        cp NPLACE * 8
-        jr nz,.l
+        jp p,.l                 ; NPLACE * 8 is 128
         ret
-.none:  ld c,4
-.n:     nextreg 0x78,0
-        dec c
-        jr nz,.n
-        jr .body
 
 ; one black copy at DE, B: H = attribute 3, L = attribute 4
 h_edge: ld a,d
@@ -403,7 +411,7 @@ h_switch:
         cp G_SHOT
         jr nc,.n1
 .white:
-        ld e,ROW_WHITE          ; the player: one colour in every state
+        ld e,ROW_PLAYER         ; the player: one colour, white; green with the room at a death
         ld l,P_PLAY * 8
         ld a,2
         jr .find
@@ -412,17 +420,20 @@ h_switch:
         jr c,.four
         cp G_POINT
         jr z,.four
-        cp G_OBJ
-        jr c,.cre
-        cp G_OBJ_END
+        sub G_OBJ
+        cp G_OBJ_END - G_OBJ
         jr nc,.cre
         ld e,0                  ; an object: its quarters' colours are in the picture
-        ld l,P_OBJ * 8
+        ld l,e                  ; P_OBJ * 8 = 0
         ld a,2
         jr .find
 .four:  ld a,4
         jr .find
-.cre:   ld l,P_CRE * 8
+.cre:   ld a,e                  ; bright white takes row 0 (white as well, green in the flash): row 15 stays the white puffs'
+        add a,0x10
+        jr nz,.c1
+        ld e,a
+.c1:    ld l,P_CRE * 8
         ld a,8
 .find:  push ix
         ld ixl,a                ; places to look at
@@ -459,8 +470,7 @@ h_switch:
         dec ixl
         jr nz,.s
         pop hl
-        ld a,ixh
-        ld ixl,a
+        ld ixl,ixh
 .f:     bit 0,(hl)
         jr z,.free
         ld a,l
@@ -483,8 +493,7 @@ h_switch:
         ld (hl),d
         inc l
         ld (hl),e
-        ld a,1
-        or a
+        or 1
         ret
 
 ; ---- the beam: HL = its line, 0-311. A, B, C lost. Read again when it moved on meanwhile (311 to 0 would read as 55)
@@ -600,7 +609,6 @@ hide_sprites:
         ld hl,LIST
         ld b,NPLACE
 .l:     ld a,(hl)
-        and 1
         add a,a
         or (hl)                 ; changed, if it was on
         and 2
@@ -611,6 +619,8 @@ hide_sprites:
         djnz .l
 neg_clear:
         call h_show
+neg_unflash:
+        nextreg 0x43,PAL_ONE
         ld b,0
         jr neg_wipe
 
@@ -621,13 +631,13 @@ rom_end:
 setup:  nextreg 0x07,3          ; 28 MHz: at 3.5 the patterns alone take five frames
         nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg 0x40,0
-        ld d,0                  ; 16 rows: index 1 the row's colour (row 0: blue), 2-15 the colours themselves; row 8 all black
+        ld d,0                  ; 16 rows: index 1 the row's colour (row 0: the player's white), 2-15 the colours themselves; row 8 all black
 .row:   xor a
         nextreg 0x41,a
         ld a,d
         or a
         jr nz,.own
-        inc a
+        ld a,15                 ; row 0: the player's white
 .own:   ld hl,colours
         add hl,a
         ld a,(hl)
@@ -645,6 +655,39 @@ setup:  nextreg 0x07,3          ; 28 MHz: at 3.5 the patterns alone take five fr
         inc d
         bit 4,d
         jr z,.row
+        nextreg 0x43,0x60       ; the second sprite palette, the death flash's
+        nextreg 0x40,0
+        ld d,0                  ; D = row
+.g:     ld e,0                  ; E = index
+.gi:    ld a,e
+        or a
+        jr z,.gb
+        cp 8
+        jr z,.gb
+        ld a,d
+        cp 8
+        jr z,.gb
+        cp 15                   ; row 15, the puffs that follow: as in the first palette
+        ld a,(colours + 12)
+        jr nz,.gw
+        ld a,e
+        cp 2
+        ld a,(colours + 15)
+        jr c,.gw
+        ld a,e
+        ld hl,colours
+        add hl,a
+        ld a,(hl)
+        jr .gw
+.gb:    xor a
+.gw:    nextreg 0x41,a
+        inc e
+        bit 4,e
+        jr z,.gi
+        inc d
+        bit 4,d
+        jr z,.g
+        nextreg 0x43,PAL_ONE
         nextreg 0x4B,0          ; 4-bit index 0 see-through
         xor a
 .h:     nextreg 0x34,a

@@ -689,7 +689,7 @@ OUTLINE   EQU 0x00                              ; not-address: black
         MACRO FIGSET ink
         DB 0, ink, 0, OUTLINE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         ENDM
-figpal: FIGSET 0xB6                             ; not-address: 0 the cue ball: dark white (the owner's player colour)
+figpal: FIGSET 0x00                             ; not-address: 0 the cue ball: black, as in the original
         FIGSET 0x02                             ; not-address: 1 blue
         FIGSET 0xA0                             ; not-address: 2 red
         FIGSET 0x02                             ; not-address: 3 blue

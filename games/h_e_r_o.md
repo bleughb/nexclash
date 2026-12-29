@@ -14,6 +14,7 @@ Open: see Not covered.
 Moving figures: yes. Survey basis: pixel memory redrawn through 89% of the 100 seconds; preview shows the hero, creatures and lasers moving over coloured cave walls on a black-paper play area. Human recording, 5001 frames, no desync WARNING. GATE: CHECK, 5 CALL sites never reached, all to 0xD330 (0xB05A, 0xB23C, 0xB274, 0xC74D, 0xCE35) plus one to 0xD160 (a number/text printer at y 168 in the status line, note only). 0xD330 draws small 3-byte pieces at 88-183 x 72-87 and may be a figure plotter (enemies, lasers or dynamite), so its unreached callers are a recording gap. Exit met: no (a possible figure plotter has unreached callers); ask for a recording that reaches more creature kinds before stage 2.
 
 ## Observations (basis; scope: this recording)
+- Figure plotters: 0xD330-0xD36F, 0xCFCA-0xD059, 0xB298-0xB317: the XOR plotters
 - observed: 0xCFCA is the hero-sized XOR plotter (XOR (HL) at 0xCFFA/0xD025, three bytes per row, 24 rows x 2 images, runtime shift by a SRL/RR loop); one caller at 0xD516, 3054 calls, 12475 T median. 0xD516 first paints attribute cells under the hero to value 5 where the cell is below 8 (0xD53A), then calls 0xCFCA.
 - observed: 0xC52D / 0xC549 draw fixed bands at y 128-135 (scenery strip / status) from 0xC557 and 0xC598; 0xD849 is a 16K whole-area clear/fill (4 calls in play, 12 more from 0xC4D6); 0xD160 prints 8-row digit glyphs from a font at 0x3D80 (score, y 168).
 - observed: interrupts 4966 of 5001 frames, handler at 0xA9A9 saves IX and uses the alternate set; stack up to 40 bytes below; slots 0, 4, 7 never touched by the handler.
@@ -42,6 +43,7 @@ Also: recording gaps: later levels with more creature kinds, TNT and laser use, 
 Attach: preview.png, game.nex (plain, hardware test).
 
 ## Lessons
+- [local: windowcheck] worked, but NOT REACHED: no window stands over the hero for 10 frames in 4,000 frames of the recording.
 - [local: XOR hero with game-set attribute cells; seen in this game only] The hero is XOR-plotted after the game paints the cells under it; sprite colour must be chosen, since the figure has none of its own.
 
 ## Conversion (stage 2-3)

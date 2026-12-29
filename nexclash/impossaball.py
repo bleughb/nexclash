@@ -35,7 +35,7 @@ BLACK, WHITE = 8, 7                     # palette values: 1-7 the Spectrum inks,
 # yellow wall, one a red one: the cylinders stand clear of all eight
 KINDS = (('cylinder', range(0, 5), 12), ('spikes', (5,), 11), ('plate', (6, 7), 13), ('pole', (8,), 13), ('flame', (9, 10, 11), 10),
          ('ring', (12,), 12))
-BALL_COLOUR, LADDER_COLOUR = WHITE, 15
+BALL_COLOUR, LADDER_COLOUR = 15, 15     # both bright white; the ball as level 1 shows it (notes: `Player colour`)
 NREC, NALT, NBALL, NLADDER = 64, 16, 18, 2
 OBJ_OWN = 275                           # T a hook in place of a plotter spends outside its window
 LINE = 33                               # bytes a line of the buffer

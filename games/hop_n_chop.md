@@ -5,6 +5,9 @@ Techniques: `patch.display-atomic-switch`, `patch.whole-altrom-image`, `patch.pa
 ## Next session
 Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 is optional. Inputs: rec_snapshot_48k.z80 sha256 f40a6ed459e9, rec.rzx sha256 40ebf3e606e9, 6000 frames replayed. Run snapshot is run/rec_snapshot_48k.z80 (48K, at the menu). The only human recording in the game folder starts from a +3 snapshot, which the toolkit cannot replay; the recording used is machine-played (kept local).
 
+## New features
+- New feature: Joystick plays the game's keys (option)
+
 ## Snapshot and start (0b)
 48K; PC 58389 (0xE415); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: rec_snapshot_48k.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 - Recording proof: 154/202 chunks of Hop 'n' Chop v1 (1995)(Redwood Designs)(48K-128K).tzx in the recording's start RAM (76%; needs 64): proved, the recording holds the file to process
@@ -118,6 +121,7 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - The original leaves a figure's top line on the screen when it drops by 2 pixels at a cell's edge (seen once in room 4); the build does not.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: compiled BASIC reads well once turned back into statements] worked: a 100-line decompiler gave the whole program: the ending, the unknown effect, the missing characters and two ways out of an object's turn
 - [local: sprites over a game that draws in colour cells] failed: the first build passed 6,000 compared frames and showed the player in front of the water he sinks into: cells with ink = paper hide the original's figure, and pixel bytes do not tell. Cost: one round. Warning sign: a colour with equal ink and paper in a room
 - [local: patterns counted against the wrong size] failed: the design planned 155 patterns of 4 bits, the sprite memory holds 128; mirrored pairs brought 136 to 72. Warning sign: a number of patterns with no memory size beside it

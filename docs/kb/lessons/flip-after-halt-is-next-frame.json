@@ -1,0 +1,29 @@
+{
+ "id": "lesson.flip-after-halt-is-next-frame",
+ "kind": "pitfall",
+ "claim": "A display flip that waits in HALT belongs to the next frame: a check or capture takes its picture after the HALT.",
+ "limit": "Met once; it concerns a flip whose wait is a HALT.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-27 rod_land: a flip that waits in HALT belongs to the next frame: take the picture after the HALT.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "flip",
+  "HALT",
+  "capture",
+  "picture",
+  "next frame",
+  "display switch"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

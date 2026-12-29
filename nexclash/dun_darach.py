@@ -12,10 +12,18 @@ The hero hook takes the graphic as the ink plane and writes mask OR graphic into
 hook runs the shared plotter's copy (in the hook page, its buffer base and save list moved) into the clean scratch
 buffer (the ink plane, saved) and again over the same rectangle filled with 0xFF (mask OR graphic). The sprites are
 shown by the hook after the next window copy, later-drawn figures on higher sprite numbers (in front).
+
+The street scrolls in half pixels every frame between the game's own 4-pixel steps (a cycle: 5 frames): after each window
+copy the ULA scroll registers put the new picture back by the step, on the street's lines only (Copper), and take the
+offset away over the cycle; the street people's sprites glide by their own step. The window copy and the two shift loops
+run at 28 MHz. The game's logic, buffer and screen bytes stay the original's. Patch(smooth=False) is the NXC option with
+the game's own steps: three data bytes. The checks reckon by themselves (from the original's code) where the street and
+each person stood in the cycle before and compare the Copper list and the sprites at every copy and frame interrupt.
 """
 import collections
 import json
 import os
+from fractions import Fraction
 
 from . import hwaddr, runchecks, sitetable
 
@@ -23,6 +31,7 @@ T = sitetable.load('dun_darach')
 S = T.site
 
 ROM_ORG = 0x386E                # not-address: free bytes of the 48K ROM, alt ROM image 1
+ROM_FONT = 0x3D00               # not-address: the ROM's character set, right after its free bytes
 ALT_PAGE = 24                   # not-address: the alt ROM image's source page (bank 12)
 STATE = 21                      # not-address: z80tonex.STUB_PAGE_HI, mapped at slot 0 inside the hooks
 RAM = hwaddr.BANK_SIZE
@@ -45,15 +54,28 @@ VISIBLE_METHOD = ('per figure draw, the window colour cells under its pixels: a 
                   'sprite colour against the ink the original shows under its pixels (most common ink when it spans '
                   'cells of different ink; ink = paper = black cells ignored), its paper pixels against the paper there')
 
+LOW_PAGE = ALT_PAGE + 1         # not-address: source page of the alt ROM's 0x0000-0x1FFF
+ISR = 0x0038                    # not-address: the ROM's IM 1 handler
+STEP, CYCLE, EDGE = 8, 5, 4     # half pixels the street moves a cycle, frames a cycle, pixels hidden at both sides
+V_REM0, V_REM, V_PREV, V_EARLY = 0x0BB2, 0x0BB3, 0x0BB4, 0x0BB8     # not-address: state page offsets (asm)
+COP_X, COP_H, COP_EDGE = 3, 5, (9, 11)      # bytes of the Copper list: the street's scroll, its half pixel, its ULA clip
+STEPS_MENU = 'Original scroll steps'        # the NXC option: Patch(smooth=False)
+STEPS_FRAMES = 4000                         # the option's build: frames of the recording its own replay covers
+STEPS_WHAT = 'the street moves in the game\'s own 4-pixel steps instead of gliding'
+
 COP_CALL, COP_ENTRY, COP_JUMP = S('local.copier.call'), S('local.copier.entry'), S('local.copier.jump')
 HERO_DRAW, HERO_DONE, HERO_NEXT = S('local.hero.draw'), S('local.hero.done'), S('local.hero.next')
 FIG_CALL, PLOT = S('local.street.call'), S('local.street.plotter')
+LEFT, LEFT_DONE = S('local.scroll.left'), S('local.scroll.left.done')
+RIGHT, RIGHT_DONE = S('local.scroll.right'), S('local.scroll.right.done')
+FLAGS, VIEW_EW, VIEW_NS = S('local.depth.flags'), S('local.view.ew'), S('local.view.ns')
 PLOT_END = PLOT + len(T.expected('local.street.plotter'))
 BUF, SLIST_GAME = S('local.window.buffer'), S('local.save.list')
 BUF_END = BUF + STRIDE * LINES
 STORES = {S('local.hero.store'): 0x77, S('local.street.store0'): 0x77, S('local.street.store1'): 0x12,
           S('local.street.store2'): 0x12}
-SITES = {COP_CALL: ('e_commit', 0xCD), HERO_DONE: ('e_hero', 0xC3), FIG_CALL: ('e_fig', 0xCD), COP_JUMP: ('e_commit', 0xC3)}
+SITES = {COP_CALL: ('e_commit', 0xCD), HERO_DONE: ('e_hero', 0xC3), FIG_CALL: ('e_fig', 0xCD), COP_JUMP: ('e_cut', 0xC3),
+         LEFT: ('e_left', 0xC3), RIGHT: ('e_right', 0xC3)}
 INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
 from .hooklib import CMP        # noqa: E402  all but R (the game reads no R: A1 notes), T, MEMPTR
 
@@ -132,12 +154,16 @@ def is_dun_darach(snap):
 class Patch:
     name = 'Dun Darach hero and street people -> hardware sprites (altrom + state page; figure stores off)'
 
-    def __init__(self, prof=None, colours=None, page_override=None, papers=None, depth_byte=None):
+    def __init__(self, prof=None, colours=None, page_override=None, papers=None, depth_byte=None, smooth=True):
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code = bytes.fromhex(h['rom'])
         self.page_code = bytes.fromhex(page_override or h['page'])
+        self.smooth = smooth
+        if not smooth:                                  # the option: the page's `smooth` 0, the sprite clip full width
+            i = self.syms['smooth']
+            self.page_code = self.page_code[:i] + b'\x00' + self.page_code[i + 1:]
         if len(self.page_code) > GSAVE:
             raise ValueError('state page code reaches the ink plane')
         setup = bytearray(bytes.fromhex(h['setup']))
@@ -147,6 +173,9 @@ class Patch:
         setup[o:o + 8] = bytes(v for pair in zip(cols, paps) for v in pair)
         if depth_byte is not None:                      # NEXTREG 0x15,n: n at +3
             setup[self.syms['neg_depth'] - SETUP_ORG + 3] = depth_byte
+        if not smooth:                                  # NEXTREG 0x19,EDGE / NEXTREG 0x19,255-EDGE: the values at +3, +7
+            o = self.syms['clip_x'] - SETUP_ORG
+            setup[o + 3], setup[o + 7] = 0, 255
         self.colours, self.papers = list(cols), list(paps)
         self.stub_extra = bytes(setup)
         self.setup_call = SETUP_ORG
@@ -158,11 +187,16 @@ class Patch:
         self.altrom = (ROM_ORG, self.regblock + 20)
         from .build import rom48
         rom = rom48()
-        if any(b != 0xFF for b in rom[ROM_ORG:self.regblock + 20 + 95]):
+        if any(b != 0xFF for b in rom[ROM_ORG:min(self.regblock + 20 + 95, ROM_FONT)]):
             raise ValueError('alt ROM hook range is not free ($FF) in the 48K ROM')
         altpage = bytearray(rom[0x2000:RAM])
         altpage[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(altpage)
+        low = bytearray(rom[:0x2000])
+        if bytes(low[ISR:ISR + 5]) != b'\xF5\xE5\x2A\x78\x5C':         # PUSH AF / PUSH HL / LD HL,(FRAMES)
+            raise ValueError("not Sinclair's 48K ROM")
+        low[ISR:ISR + 3] = b'\xC3' + self.syms['e_isr'].to_bytes(2, 'little')
+        self.altrom_low = (LOW_PAGE, bytes(low))
         self.sites = []
         for a, (sym, op) in SITES.items():
             self.sites.append((a, None, bytes([op]) + self.syms[sym].to_bytes(2, 'little')))
@@ -196,7 +230,7 @@ class Patch:
         snap.banks[0] = bytes(ram[2 * RAM:])
         from . import tailplace
         self.tail_info = tailplace.place(self, snap, keep_printer_buffer=True)
-        self.extra_banks = {12: self.page + bytes(8192)}
+        self.extra_banks = {12: self.page + self.altrom_low[1]}
 
 
 def build(z80, out, name, say=print, colours=None):
@@ -216,7 +250,17 @@ def build(z80, out, name, say=print, colours=None):
     say(tailplace.line(patch.tail_info))
     bad2 = tailplace.boot_check(spr, z80, patch) + tailplace.boot_check(spr, z80, patch, nexload=True)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
-    return not bad and not bad2, patch
+    steps = os.path.join(out, name + '_steps.nex')
+    p3 = Patch(colours=colours, smooth=False)
+    zt.convert(z80, steps, None, True, quiet=True, patch=p3, keep_printer_buffer=True)
+    bad3 = tailplace.boot_check(steps, z80, p3)
+    a, b = open(spr, 'rb').read(), open(steps, 'rb').read()
+    diff = sum(x != y for x, y in zip(a, b)) if len(a) == len(b) else -1
+    if diff != 3:
+        bad3.append('the option changes %d bytes, 3 expected' % diff)
+    say('Steps     : %s  %s  boot %s (option "%s": %d bytes)' % (
+        os.path.basename(steps), md5(steps), 'OK' if not bad3 else 'MISMATCH %s' % str(bad3[:3])[:200], STEPS_MENU, diff))
+    return not bad and not bad2 and not bad3, patch
 
 
 # ---------------------------------------------------------------------------------------------
@@ -268,17 +312,20 @@ class _OvP(_Ov):
 def _alt(patch):
     from .build import rom48
     alt = bytearray(rom48())
+    alt[:0x2000] = patch.altrom_low[1]
     alt[0x2000:RAM] = patch.page
     return alt
 
 
 def _nm(speed=0):
-    """The Next model, with the first sprite palette's writes kept in nm.pal (index -> RRRGGGBB)."""
+    """The Next model, with the first sprite palette's writes kept in nm.pal (index -> RRRGGGBB), the Copper list in
+    nm.cop, its mode in nm.cop_mode and the sprite clip window's writes in nm.clip."""
     from .hooklib import NextModel
     from skoolkit.simulator import Simulator
     nm = NextModel(Simulator(bytearray(65536), {}), speed=speed)
     nm.nr[0x50] = 0xFF
     nm.pal, inner, at = {}, nm.nextreg, [0]
+    nm.cop, nm.cop_mode, nm.clip, cop_at = bytearray(2048), 0, [], [0]
 
     def nextreg(reg, v):
         if reg == 0x40:
@@ -287,6 +334,16 @@ def _nm(speed=0):
             nm.pal[at[0]] = v
             if not nm.nr[0x43] & 0x80:
                 at[0] = (at[0] + 1) & 255
+        elif reg == 0x60:
+            nm.cop[cop_at[0]] = v
+            cop_at[0] = (cop_at[0] + 1) & 2047
+        elif reg == 0x61:
+            cop_at[0] = cop_at[0] & 0x700 | v
+        elif reg == 0x62:
+            cop_at[0] = cop_at[0] & 0xFF | (v & 7) << 8
+            nm.cop_mode = v >> 6
+        elif reg == 0x19:
+            nm.clip.append(v)
         inner(reg, v)
     nm.nextreg = nextreg
     return nm
@@ -308,6 +365,15 @@ class _NoPorts:
 
     def write_port(self, regs, port, value, *x):
         pass
+
+
+def s8(v):
+    return v - 256 if v > 127 else v
+
+
+def s16(v):
+    v &= 0xFFFF
+    return v - 65536 if v > 32767 else v      # not-address: the sign of a 16-bit count
 
 
 def _dead(a, top):
@@ -342,7 +408,82 @@ class Rig:
         self.nm = _nm()
         self.figs = []                          # (first staged, end, pixels) of each figure since the last copy
         self.cost, self.frame_t, self.frame_b = {}, collections.Counter(), collections.Counter()
+        self.pd = 0                             # half pixels the street went left since the last copy
+        self.want0, self.k = Fraction(0), CYCLE
+        self.glide = {}                         # sprite number -> (its place at rest, half pixels to go at the copy)
+        self.fresh = []                         # (first, end, half pixels) of the figures drawn since the last copy
+        self.last, self.now_at = {}, {}         # record -> its place on the screen in the last cycle, in this one
+        self.was, self.kept = None, False       # the figures of the last copy after an area change; this copy keeps them
         self._setup(mem)
+
+    def shift(self):
+        """Half pixels the Copper list moves the street to the right."""
+        return -(2 * s8(self.nm.cop[COP_X]) + (self.nm.cop[COP_H] >> 2 & 1))
+
+    def figure(self, get, R, n0, n1):
+        """A street figure drawn: how far its place on the screen moved since the last cycle (else: with the street)."""
+        ix = R[8] << 8 | R[9]
+        w = lambda a: get(a) | get(a + 1) << 8
+        f = get(FLAGS)
+        a, b = (w(ix + 5), w(VIEW_EW)) if f & 1 else (w(ix + 7), w(VIEW_NS))
+        at, old = s16(b - a) if f & 2 else s16(a - b), self.last.get(ix)
+        self.now_at[ix] = at
+        self.fresh.append((n0, n1, self.pd if old is None or abs(old - at) > 2 else 8 * (old - at)))
+
+    def offsets(self, fl, c):
+        """The offsets of this moment: the street's within half a half pixel of the straight line and 0 at the end,
+        every gliding sprite's the same way in whole pixels. The option's build: none at any time, the Copper off."""
+        if not self.patch.smooth:
+            if self.shift() or self.nm.cop_mode:
+                fl.append('the street has an offset in the build with the game\'s own steps')
+            c['copies and interrupts with no offset'] += 1
+        else:
+            left, got = self.want0 * (CYCLE - self.k) / CYCLE, self.shift()
+            if abs(got - left) > Fraction(1, 2) or (self.k == CYCLE and got):
+                fl.append('street %d half pixels off its place, %s expected' % (got, float(left)))
+            c['street offset %d' % got] += 1
+        for n, (x, g) in self.glide.items():
+            a = self.nm.attrs[n]
+            d = a[0] + 256 * (a[2] & 1) - x
+            want = Fraction(g * (CYCLE - self.k), CYCLE * 2)
+            if abs(d - want) > Fraction(3, 4) or (self.k == CYCLE and d):
+                fl.append('sprite %d: %d pixels off its place, %s expected' % (n, d, float(want)))
+            c['people offsets checked'] += 1
+
+    def commit(self, cut, before, fl, c):
+        """A window copy: the new offsets. before: the half pixels shown in the frame before, set for this one."""
+        smooth = self.patch.smooth
+        if self.kept:                           # the same buffer again after an area change: nothing new, all at rest
+            c['copies that keep an area change\'s figures'] += 1
+            self.offsets(fl, c)
+            return
+        early = self.state[V_EARLY]
+        self.last = {} if cut else self.now_at
+        if cut or not smooth:
+            self.want0, self.k = Fraction(0), early
+        else:
+            carried = before[0 if early else 1]
+            self.want0, self.k = Fraction(self.pd + carried), early
+            c['copies %s' % ('before the street is drawn' if early else 'after it was drawn')] += 1
+            c['copies with an offset carried on'] += bool(carried)
+        if smooth and s8(self.state[V_REM0]) != self.want0:
+            fl.append('half pixels to go %d, %s expected' % (s8(self.state[V_REM0]), self.want0))
+        self.glide = {}
+        for n0, n1, g in self.fresh:
+            for n in range(n0, n1):
+                e = self.state[STAGE + 5 * n:STAGE + 5 * n + 5]
+                self.glide[n] = (e[0] + 256 * (e[2] & 1), 0 if cut or not smooth else g)
+        self.now_at, self.pd, self.fresh = {}, 0, []
+        if smooth and self.nm.cop_mode != 3:
+            fl.append('the Copper is off')
+        if early:
+            self.offsets(fl, c)
+
+    def rest(self):
+        """The gliding sprites at their places at rest, for the comparison with the copied screen."""
+        for n, (x, g) in self.glide.items():
+            a = self.nm.attrs[n]
+            a[0], a[2] = x & 255, a[2] & 0xFE | x >> 8
 
     def _setup(self, mem):
         m = bytearray(mem)
@@ -545,11 +686,21 @@ def cost(rig, c, kind, extra, n0):
 
 def event(rig, pc, get, R, c, ex, pend, kind, speed=None):
     """One hook event from the live state: original and patched to the meeting point, compared."""
-    stop = {FIG_CALL: FIG_CALL + 3, HERO_DRAW: HERO_NEXT, HERO_DONE: HERO_NEXT, COP_CALL: COP_CALL + 3}.get(pc)
+    if kind == 'scroll':
+        stop = LEFT_DONE if pc == LEFT else RIGHT_DONE
+    elif kind == 'interrupt':
+        stop = get(R[12]) | get((R[12] + 1) & 0xFFFF) << 8
+    else:
+        stop = {FIG_CALL: FIG_CALL + 3, HERO_DRAW: HERO_NEXT, HERO_DONE: HERO_NEXT, COP_CALL: COP_CALL + 3}.get(pc)
     if pc == COP_JUMP:                          # a tail jump: the meeting point is the return address on the stack
         stop = get(R[12]) | get((R[12] + 1) & 0xFFFF) << 8
     n0 = rig.state[V_N]
-    shown0 = rig.state[V_SHOWN]
+    if kind == 'commit':
+        rig.kept = bool(rig.was) and not pend and pc == COP_CALL
+        if rig.kept:                            # the original's buffer still holds the figures of the area change
+            pend.update(rig.was)
+        rig.was = dict(pend) if pc == COP_JUMP else None
+    before, ev0 = (s8(rig.state[V_PREV]), s8(rig.state[V_REM])), len(rig.nm.events)
     ok1, o, so = _orig(get, R, pc, stop)
     ok2, p, sp = rig.run(get, R, pc, stop, speed)
     cost(rig, c, kind, rig.last_t - (so.registers[25] - R[25]), n0)
@@ -598,9 +749,17 @@ def event(rig, pc, get, R, c, ex, pend, kind, speed=None):
         c[kind + 's checked'] += 1
         pend.update(sp_px)
         rig.figs.append((n0, n1, sp_px))
+        if kind == 'figure':
+            rig.figure(get, R, n0, n1)
+        else:
+            rig.fresh.append((n0, n1, 0))       # the hero stands still on the screen
         c['max staged'] = max(c['max staged'], n1)
         c['max figure bytes a line'] = max(c['max figure bytes a line'], rig.state[V_W])
     elif kind == 'commit':
+        if not rig.nm.burst_ok(ev0):
+            fl.append('attributes not in one burst')
+        rig.commit(pc == COP_JUMP, before, fl, c)
+        rig.rest()
         vis = shown_pixels(rig.nm)
         if vis != pend:
             fl.append('shown sprites differ: %d shown, %d expected' % (len(vis), len(pend)))
@@ -614,14 +773,19 @@ def event(rig, pc, get, R, c, ex, pend, kind, speed=None):
             fl.append('shown sprite pixels differ from the copied screen %d (depth or colour plane)' % bad)
         fl += colour_check(rig, o, c)
         rig.figs = []
-        if not rig.nm.burst_ok():
-            fl.append('attributes not in one burst')
         rig.nm.events[:] = []
         c['commits checked'] += 1
         if pc == COP_JUMP:
             c['area-change commits checked'] += 1
         c['max sprites shown'] = max(c['max sprites shown'], rig.state[V_SHOWN])
         pend.clear()
+    elif kind == 'scroll':
+        rig.pd += STEP if pc == LEFT else -STEP
+        c['scroll steps checked'] += 1
+    elif kind == 'interrupt':
+        rig.k = min(rig.k + 1, CYCLE)
+        rig.offsets(fl, c)
+        c['interrupts checked'] += 1
     else:
         c[kind + ' checked'] += 1
     if rig.nm.c.get('upload into a shown pattern!'):
@@ -641,7 +805,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, abort=False):
     states = collections.defaultdict(list)
     st = {'sim': None, 'rig': None, 'span': False}
     pend = {}
-    kinds = {FIG_CALL: 'figure', HERO_DRAW: 'hero', HERO_DONE: 'no-hero', COP_CALL: 'commit', COP_JUMP: 'commit'}
+    kinds = {FIG_CALL: 'figure', HERO_DRAW: 'hero', HERO_DONE: 'no-hero', COP_CALL: 'commit', COP_JUMP: 'commit',
+             LEFT: 'scroll', RIGHT: 'scroll', ISR: 'interrupt'}
 
     class H:
         def on_sim(self, sim):
@@ -661,7 +826,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, abort=False):
             sim = st['sim']
             m = sim.memory
             if st['rig'] is None:
-                st['rig'] = Rig(patch, bytes(m[a] for a in range(65536)))
+                rig = st['rig'] = Rig(patch, bytes(m[a] for a in range(65536)))
+                edge = [rig.nm.cop[i] for i in COP_EDGE]
+                if edge != [EDGE, 255 - EDGE] or rig.nm.clip != (edge if patch.smooth else [0, 255]) + [0, 191]:
+                    c['the street and the sprites are not clipped alike!'] += 1
             kind = kinds[pc]
             if pc == HERO_DRAW:
                 st['span'] = True
@@ -706,6 +874,7 @@ def unit_tests(patch, states, neg=None):
     the caller's speed back."""
     u = collections.Counter()
     cases = []
+    states = {k: v for k, v in states.items() if k != 'interrupt'}
     for kind, lst in states.items():
         for pc, R, mem in lst:
             cases.append((kind, pc, R, mem))
@@ -848,6 +1017,19 @@ def _broken(patch, what):
         q = bytearray(bytes.fromhex(h['page']))
         q[syms['neg_isr']:syms['neg_isr'] + 3] = b'\x00\x00\x00'        # isr: LD (V_PEND),A -> NOPs
         page = q.hex()
+    elif what.startswith('figures gone after an area change'):   # version 1.0: the loop's next copy hides them for a cycle
+        q = bytearray(bytes.fromhex(h['page']))
+        i = syms['commit'] + 3                          # LD HL,V_WAS / LD A,(HL) -> XOR A
+        assert q[i:i + 3] == bytes([0x7E, 0x36, 0x00])
+        q[i] = 0xAF
+        page = q.hex()
+    elif what in SMOOTH_FAULTS:
+        k, d, old, new = SMOOTH_FAULTS[what]
+        i = syms[k] + d
+        b = bytes.fromhex(h['rom'])[i - ROM_ORG:]
+        i += b.index(old)
+        assert i <= syms[k] + d + 64
+        put(i, new)
     cols, paps, depth = patch.colours, patch.papers, None
     if what == 'wrong colour':
         cols = [c ^ 0x02 for c in cols]                                 # every class one blue step off
@@ -858,7 +1040,7 @@ def _broken(patch, what):
         page = q.hex()
     if what == 'depth reversed':
         depth = 0x41                                                    # NEXTREG 0x15: sprite 0 on top
-    p = Patch(prof=prof, colours=cols, page_override=page, papers=paps, depth_byte=depth)
+    p = Patch(prof=prof, colours=cols, page_override=page, papers=paps, depth_byte=depth, smooth=what not in STEPS_FAULTS)      # the two faults of the option's build
     if what == 'paper index see-through':               # NEXTREG 0x4B,2: the paper pixels see-through, index 0 shown
         st = bytearray(p.stub_extra)
         i = st.find(bytes([0xED, 0x91, 0x4B, 0x00]))
@@ -870,13 +1052,26 @@ def _broken(patch, what):
         p.sites = [s for s in p.sites if s[0] != COP_JUMP]
     if what == 'hero store left on':
         p.sites = [s for s in p.sites if s[0] != S('local.hero.store')]
+    if what == "the option's street still glides":
+        i = p.syms['smooth']
+        p.page_code = p.page_code[:i] + b'\x01' + p.page_code[i + 1:]
     return p
 
 
+# the glide's planted faults in the ROM code: symbol, offset, the bytes found there, what replaces them
+SMOOTH_FAULTS = {
+    'offset to the wrong side': ('neg_sign', 0, b'\xED\x44', b'\x00\x00'),                 # NEG -> nothing
+    'half pixel left out': ('neg_half', 0, b'\xED\x92\x60', b'\xED\x92\x7F'),              # NEXTREG 0x60 -> 0x7F
+    'people glide with the street, not by their own step': ('neg_own', 0, b'\x32', b'\x3A'),   # LD (V_G),A -> LD A,(V_G)
+    'no step at the interrupt': ('neg_tick', 0, b'\xC4', b'\x00\x00\x00'),                     # CALL NZ,tick -> nothing
+    'the shift not counted': ('neg_pend', 0, b'\x86\x77', b'\x00\x00'),                      # ADD A,(HL) / LD (HL),A
+    'the shift loop a byte short': ('e_left', 0, bytes([0x06, 170]), bytes([0x06, 169]))}
+STEPS_FAULTS = ("the option's street still glides", 'figures gone after an area change (option)')
 NEGATIVES = ('hero not made', 'figures not made', 'commit shows nothing', 'scratch not cleared',
              'street stores left on', 'hero store left on', 'interrupt not deferred', 'wrong colour',
              'area-change commit left out', 'outline missing, body see-through', 'paper index see-through',
-             'hero mask ignored', 'street figure mask not drawn', 'wrong paper colour', 'depth reversed')
+             'hero mask ignored', 'street figure mask not drawn', 'wrong paper colour', 'depth reversed',
+             'figures gone after an area change', *SMOOTH_FAULTS, *STEPS_FAULTS)
 
 
 def negative_patches(patch):
@@ -886,6 +1081,18 @@ def negative_patches(patch):
 # ---------------------------------------------------------------------------------------------
 # auto
 # ---------------------------------------------------------------------------------------------
+
+def _verify_steps(patch, r, quick, say):
+    """The option's build (the game's own steps) over the recording's start: the same checks, no offset at any time."""
+    c, ex, _ = verify(Patch(prof=patch.prof, smooth=False), r, stop=min(quick or STEPS_FRAMES, STEPS_FRAMES))
+    fails = {k: v for k, v in c.items() if k.endswith('!')}
+    if not c['commits checked'] or not c['scroll steps checked'] or not c['copies and interrupts with no offset']:
+        fails['nothing verified'] = 1
+    say('Option    : "%s": %d frames, %d window copies (%d after an area change), %d copies and interrupts with no offset -> %s' % (
+        STEPS_MENU, c['frames'], c['commits checked'], c['area-change commits checked'],
+        c['copies and interrupts with no offset'], 'IDENTICAL' if not fails else 'FAILED %s %s' % (fails, str(dict(ex))[:400])))
+    return not fails
+
 
 def _verify_rec(patch, r, quick, say, first):
     c, ex, states = verify(patch, r, stop=quick, collect=4)
@@ -901,6 +1108,11 @@ def _verify_rec(patch, r, quick, say, first):
     if quick is None or quick > 3000:
         if not c['area-change commits checked']:
             fails['no area-change commit reached'] = 1
+        if not c["copies that keep an area change's figures"]:
+            fails['no copy right after an area change reached'] = 1
+    for k in ('scroll steps checked', 'interrupts checked', 'people offsets checked', 'copies with an offset carried on'):
+        if not c[k]:
+            fails['none: ' + k] = 1
     if not c['colour moments checked']:
         fails['no figure colour checked'] = 1
     missed, outcome = [], {}
@@ -934,19 +1146,24 @@ def _verify_rec(patch, r, quick, say, first):
             c['figure pixels compared'], c['mask pixels'], c['commits checked'], c['area-change commits checked'],
             c['max sprites shown'], c['drops'],
             'IDENTICAL' if not fails else 'FAILED %s' % fails))
+    say('Street    : %d scroll steps, %d interrupts; %s' % (c['scroll steps checked'], c['interrupts checked'], ', '.join(
+        '%s %d' % (k, v) for k, v in sorted(c.items()) if 'offset' in k or k.startswith('copies'))))
     say('Colour    : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(c.items()) if k.startswith(('colour', 'paper colour'))))
     for line in pace:
         say('Pace      : %s' % line)
     for k, v in ex.items():
         say('            %s: %s' % (k, str(v)[:300]))
+    if first:
+        return _verify_steps(patch, r, quick, say) and not fails
     return not fails
 
 
 def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
-    say('Engine    : dun_darach (hero and street people as sprites made after each draw, shown after the window copy)')
+    say('Engine    : dun_darach (hero and street people as sprites, the street scrolled in half pixels every frame)')
     ok, patch = build(z80, out, name, say)
-    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {STEPS_MENU: {
+        'logic': False, 'what': STEPS_WHAT, 'default': name + '_steps.nex', 'loading': None, 'colours': {}}}}
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     rz = list(a.rzx or [])
     if not rz:                                  # a rebuild (records, mkrecord): the build and its boot checks only

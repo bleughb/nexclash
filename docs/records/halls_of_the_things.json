@@ -1,0 +1,326 @@
+{
+ "name": "halls_of_the_things",
+ "game": "Halls of the Things (48K)",
+ "doc": "halls_of_the_things.md",
+ "engine": "halls_of_the_things",
+ "reference": "halls_of_the_things",
+ "inputs": {
+  "snapshot": {
+   "name": "halls_of_the_things.z80",
+   "md5": "0fa2eea6e423d5251c36386c9c919eae",
+   "path": "halls_of_the_things/halls_of_the_things.z80",
+   "note": "the recording's start snapshot"
+  },
+  "recordings": [
+   {
+    "name": "halls_of_the_things.rzx",
+    "md5": "59f68d826d27c9c6cc339836533589bf",
+    "path": "halls_of_the_things/halls_of_the_things.rzx",
+    "role": "verify: a person's play, 198,131 frames"
+   }
+  ]
+ },
+ "modules": [
+  "halls_of_the_things"
+ ],
+ "own_modules": [
+  "halls_of_the_things"
+ ],
+ "data": [
+  "asm/halls_of_the_things_hooks.asm",
+  "docs/profiles/halls_of_the_things.json",
+  "docs/sites/halls_of_the_things.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "halls_of_the_things.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: the hooks on their own machine at every plot and clear (registers with R); at every frame end the build's screen plus the sprites' body dots against the original's screen; a sample of the calls compared byte for byte over all RAM; unit cases for every picture at every edge, plain and white; 14 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "halls_of_the_things.nex",
+   "md5": "253b72a1e64aec86698c70c9066958c9"
+  },
+  "sprites": {
+   "file": "halls_of_the_things_sprites.nex",
+   "md5": "03c284f60edb8d338fdc8fdafa0cea7b"
+  },
+  "nooutline": {
+   "file": "halls_of_the_things_nooutline.nex",
+   "md5": "bfb9277a2ad884cf5da2e3fc9562cc2d"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Halls of the Things (48K)",
+  "engine_col": "halls_of_the_things (halls_of_the_things.md)",
+  "build": "1.1: halls_of_the_things_sprites.nex (the figures as ready-made sprites, their pictures made at start-up from the game; option: no outlines)",
+  "software": "1.1, pictures made at start-up from the game: the whole verify passed in the simulator, JNext and OverSpec pictures of this build beside the 1.0 one.",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:halls_of_the_things"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/halls_of_the_things.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "instruction list and the first 3,000 frames of the recording",
+   "result": "the game has no frame wait, so the hook's time is the game's: a few percent more on plots of figures, 5 T less on a plain cell"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/halls_of_the_things.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the one plotter and the three screen clears",
+   "result": "every cell goes through the plotter; a cell under a figure is empty; the game reads R, which the hooks keep"
+  },
+  "decision": "the plotter leaves a figure's cell empty and shows a ready-made picture",
+  "next_experiment": "hardware: walk, shoot, scroll, change floors, die"
+ },
+ "plain_rom": "sinclair",
+ "built_from": {
+  "sources": "0d83c42d9c2a0f6d",
+  "outputs": {
+   "sprites": "03c284f60edb8d338fdc8fdafa0cea7b",
+   "nooutline": "bfb9277a2ad884cf5da2e3fc9562cc2d"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/halls_of_the_things_hooks.asm": "b969b29175dd8817",
+   "docs/profiles/halls_of_the_things.json": "70c87387aa5e67a5",
+   "docs/sites/halls_of_the_things.json": "1a70797e5021b739",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/halls_of_the_things.py": "14f252a5f86f5748",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4b75b997c38369c1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "d4c46fe171b82629",
+   "proof": "c8d4d0a6a92758c6",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "2498048f6b2b9dff"
+  },
+  "date": "2026-12-30",
+  "accepted": "halls_of_the_things",
+  "via": "registered",
+  "visible_colour": {
+   "method": "figure cells at every 64th frame: dots of the figure on the ULA screen of the build, the original beside it",
+   "checked": 714497,
+   "figure": 0,
+   "original": 714497
+  }
+ },
+ "speed": {
+  "build": "03c284f60edb8d338fdc8fdafa0cea7b",
+  "pace": 0.9969,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "03c284f60edb8d338fdc8fdafa0cea7b",
+   "date": "2026-12-28",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 1300, (15, 151): look there)",
+    "player-colour": "8 of 8 figures shown have it (dark white, the game's own), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 1300, (15, 151): look there)"
+   },
+   "pace": 0.9969,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "1c176b11aa5474ade7baeec787bb2dea",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+    },
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "03c284f60edb8d338fdc8fdafa0cea7b",
+    "note": "the sprite pictures are made at start-up from the game",
+    "builds": {
+     "nooutline": "bfb9277a2ad884cf5da2e3fc9562cc2d"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/halls_of_the_things_hooks.asm": "b969b29175dd8817",
+   "docs/profiles/halls_of_the_things.json": "70c87387aa5e67a5",
+   "docs/sites/halls_of_the_things.json": "1a70797e5021b739",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/halls_of_the_things.py": "14f252a5f86f5748",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4b75b997c38369c1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "d4c46fe171b82629",
+   "proof": "c8d4d0a6a92758c6",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "2498048f6b2b9dff"
+  },
+  "date": "2026-12-30",
+  "accepted": "halls_of_the_things",
+  "via": "registered",
+  "visible_colour": {
+   "method": "figure cells at every 64th frame: dots of the figure on the ULA screen of the build, the original beside it",
+   "checked": 714497,
+   "figure": 0,
+   "original": 714497
+  }
+ },
+ "carried": {
+  "build": "03c284f60edb8d338fdc8fdafa0cea7b",
+  "pictures": 0,
+  "copies": 412,
+  "notice": "Pictures: made from your own copy of the game when it starts."
+ }
+}

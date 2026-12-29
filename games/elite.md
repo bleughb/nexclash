@@ -16,6 +16,9 @@ Inputs from SARD (eliteRZX.txt): Elite.tap + 5 Fuse RZX (Docking, PoliceAnarchy,
 "Russian 128k Hack" with a "Mamba MkII" and a new "PuffAdder" ship. No .z80 was sent; each RZX's first
 snapshot is the start state (`rzx extract`). Files live in specnext/reference/elite/ only.
 
+## New features
+- New feature: Space view redrawn 50 times a second
+
 ## Recordings (checked 2026-11-22 against the full-length survey previews)
 Order of play (cash): Docking ends docked at Lave (7186.3 Cr); Havoc, PoliceAnarchy and Reidquat start from that status
 page (Lave). Havoc ends docked at Tionisla (7252.3 Cr); PoliceAnarchy ends at Riedquat (7342.8 Cr, rating Competent);
@@ -195,8 +198,10 @@ None yet (no build).
 2026-11-22  stage 0 (intake, all five recordings)  ~2 h  ~60 calls  0 user rounds
 2026-11-23  stage 2 M4 (pages, stars, HUD light sprite, colour sheet + recolour)  2 user rounds
 2026-11-23  stage 2 M5 (verifier, 5 recordings exact, record)  0 user rounds
+2026-12-29 1.1: start-up writes NextReg 0x4B = 0xE3, the see-through index the sprite patterns use (it relied on the reset value, which a program run before can change). No other change; emulator only, so beta.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [deferred Open: reconsider when a second engine counts frames on the Next with long DI stretches] Counting frames with DI code: interrupts alone lose frames, raster polls alone lose them when polls fall a frame apart at the same line, and a HALT wait polls only at the interrupt line (never sees the raster go round). Count each interrupt and let polls inside DI stretches add only the frames whose interrupt was lost (phase from the interrupt's own line, a flag so neither counts the same frame twice).
 - [tool nexclash.survey] survey preview.png tints each plot routine's output in its own colour; read the game's colours from a plain `preview` (no --plot), not from the survey sheet (Elite: a mono viewport was reported as coloured). survey.md's Preview heading now says so.
 - [deferred Open: reconsider when stage 1 feasibility shows whether a tail can be placed (--tail + scan --range)] A 128K snapshot with the 48K ROM locked in: `convert` found no place for the start-up tail and nextboot.check models 48K start-up only. (2026-11-23: --tail 0x4800, viewport rows the copy writes first, works in CSpect.)
@@ -213,6 +218,7 @@ None yet (no build).
 - [local: CSpect latches INT] verify interrupt windows against a 32 T pulse: at 28 MHz renders with long DI left almost no interrupt in the EI window and the game ISR rarely ran; CSpect hid it.
 - [local: Elite verifier] assert a table's size from the table, not a copied expression (NIN 100 against a 103-byte intab drew every ship from a shifted slot); and an ISR must keep the interrupted code's MMU mapping, not assume ROM.
 - [none: local paths reworded only]
+- [local: patterns relying on a reset value] worked: the start-up block writes NextReg 0x4B with the index the patterns use (here 0xE3, not 0); the picture at the same moment is unchanged.
 
 ## Technique use
 - detect.routine-removal: no help: not run; the probe read call paths from the stack instead (2026-11-22)

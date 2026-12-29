@@ -1,0 +1,373 @@
+{
+ "game": "Enigma Force (Beyond 1985, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.random.read",
+   "addr": "0x86E2",
+   "bytes": "7ee1c9872109",
+   "note": "LD A,(HL); POP HL; RET: a random number is the next byte of 0x8000-0xBFFF"
+  },
+  {
+   "name": "local.main.wait",
+   "addr": "0x826E",
+   "bytes": "cdc992cdb295",
+   "note": "the main loop waits here for the copy"
+  },
+  {
+   "name": "local.main.drawn",
+   "addr": "0x82A3",
+   "bytes": "216fe17ef610",
+   "note": "behind the drawing of a pass"
+  },
+  {
+   "name": "local.view.ink.begin",
+   "addr": "0x8DA0",
+   "bytes": "212258061c73",
+   "note": "LD HL,0x5822: the ink of the view, 8 cell rows of 28, E = the colour"
+  },
+  {
+   "name": "local.view.ink.row",
+   "addr": "0x8DA3",
+   "bytes": "061c732c10fc",
+   "note": "a cell row"
+  },
+  {
+   "name": "local.view.ink.done",
+   "addr": "0x8DB0",
+   "bytes": "c90100010001",
+   "note": "its RET"
+  },
+  {
+   "name": "local.view.clear.begin",
+   "addr": "0xA29E",
+   "bytes": "2122400e40e5",
+   "note": "LD HL,0x4022: clears the 64 lines of the view"
+  },
+  {
+   "name": "local.view.clear.rest",
+   "addr": "0xA2A1",
+   "bytes": "0e40e5af061c",
+   "note": "LD C,64 behind it"
+  },
+  {
+   "name": "local.view.clear.done",
+   "addr": "0xA2C1",
+   "bytes": "c90040280000",
+   "note": "its RET"
+  },
+  {
+   "name": "local.copy.start",
+   "addr": "0xA426",
+   "bytes": "ed73c8a23e40",
+   "note": "LD (0xA2C8),SP: the buffer to the screen, called by the interrupt handler"
+  },
+  {
+   "name": "local.copy.end",
+   "addr": "0xA473",
+   "bytes": "ed7bc8a2216f",
+   "note": "LD SP,(0xA2C8): the copy is done"
+  },
+  {
+   "name": "local.copy.flags",
+   "addr": "0xA47A",
+   "bytes": "7ee6cf77c921",
+   "note": "LD A,(HL); AND 0xCF behind LD HL,0xE16F"
+  },
+  {
+   "name": "local.plot.entry",
+   "addr": "0xA636",
+   "bytes": "3a03a6875f87",
+   "note": "LD A,(0xA603): the plotter of people and blasts"
+  },
+  {
+   "name": "local.plot.rest",
+   "addr": "0xA639",
+   "bytes": "875f87832a01",
+   "note": "the plotter behind it"
+  },
+  {
+   "name": "local.plot.list.back",
+   "addr": "0xA8F8",
+   "bytes": "18a73a718721",
+   "note": "its return address in the list of people"
+  },
+  {
+   "name": "local.pass.begin",
+   "addr": "0xA89E",
+   "bytes": "32d6b3af1119",
+   "note": "LD (0xB3D6),A: a pass draws people and shots from far to near"
+  },
+  {
+   "name": "local.pass.loop",
+   "addr": "0xA8A1",
+   "bytes": "af1119002112",
+   "note": "the next one of them"
+  },
+  {
+   "name": "local.beam.down.loop",
+   "addr": "0xB6E8",
+   "bytes": "7eb177cb01cb",
+   "note": "the loop of a falling beam: LD A,(HL); OR C; LD (HL),A"
+  },
+  {
+   "name": "local.beam.down.end",
+   "addr": "0xB6F5",
+   "bytes": "ebe171237323",
+   "note": "behind that loop"
+  },
+  {
+   "name": "local.beam.up.loop",
+   "addr": "0xB737",
+   "bytes": "1ab112cb09cb",
+   "note": "the loop of a level beam: LD A,(DE); OR C; LD (DE),A"
+  },
+  {
+   "name": "local.beam.up.end",
+   "addr": "0xB743",
+   "bytes": "e1e5cd81b7e1",
+   "note": "behind that loop"
+  },
+  {
+   "name": "local.interrupt.entry",
+   "addr": "0xE0E0",
+   "bank": 0,
+   "bytes": "f5c5d5e5d908",
+   "note": "PUSH AF, BC, DE, HL: the IM 2 handler"
+  },
+  {
+   "name": "local.interrupt.rest",
+   "addr": "0xE0E3",
+   "bank": 0,
+   "bytes": "e5d908f5c5d5",
+   "note": "PUSH HL behind them"
+  },
+  {
+   "name": "local.ending.begin",
+   "addr": "0xF232",
+   "bank": 0,
+   "bytes": "06041130ed21",
+   "note": "LD B,4; LD DE,0xED30: the saved heroes of the ending picture"
+  },
+  {
+   "name": "local.ending.rest",
+   "addr": "0xF237",
+   "bank": 0,
+   "bytes": "21cef2c5d5e5",
+   "note": "LD HL behind it"
+  },
+  {
+   "name": "local.ending.drawn",
+   "addr": "0xF262",
+   "bank": 0,
+   "bytes": "2130ed06047e",
+   "note": "behind the last of them"
+  },
+  {
+   "name": "local.var.depth",
+   "kind": "value",
+   "value": "0xB3D6",
+   "note": "depth of the last thing drawn"
+  },
+  {
+   "name": "local.var.stack",
+   "kind": "value",
+   "value": "0xA2C8",
+   "note": "the stack pointer during the copy"
+  },
+  {
+   "name": "local.var.flags",
+   "kind": "value",
+   "value": "0xE16F",
+   "note": "bit 4: a picture is ready for the copy"
+  },
+  {
+   "name": "local.var.table",
+   "kind": "value",
+   "value": "0xA601",
+   "note": "plotter: picture table"
+  },
+  {
+   "name": "local.var.picture",
+   "kind": "value",
+   "value": "0xA603",
+   "note": "plotter: picture, bit 7 turned round"
+  },
+  {
+   "name": "local.var.shift",
+   "kind": "value",
+   "value": "0xA604",
+   "note": "plotter: x, low three bits"
+  },
+  {
+   "name": "local.var.place",
+   "kind": "value",
+   "value": "0xA606",
+   "note": "plotter: address in the buffer, moves on"
+  },
+  {
+   "name": "local.var.steered",
+   "kind": "value",
+   "value": "0x876F",
+   "note": "the hero the player moves"
+  },
+  {
+   "name": "local.ending.list",
+   "kind": "value",
+   "value": "0xED30",
+   "note": "the heroes of the ending picture"
+  },
+  {
+   "name": "local.people",
+   "kind": "value",
+   "value": "0x8101",
+   "note": "6 records of 25 bytes: who, ..., +0x11 bit 7 to draw"
+  },
+  {
+   "name": "local.smc.wide.left.a",
+   "kind": "value",
+   "value": "0xA6A8",
+   "note": "shift written by the plotter"
+  },
+  {
+   "name": "local.smc.wide.left.b",
+   "kind": "value",
+   "value": "0xA68D",
+   "note": "shift"
+  },
+  {
+   "name": "local.smc.wide.right.a",
+   "kind": "value",
+   "value": "0xA744",
+   "note": "shift"
+  },
+  {
+   "name": "local.smc.wide.right.b",
+   "kind": "value",
+   "value": "0xA722",
+   "note": "shift"
+  },
+  {
+   "name": "local.smc.slim.left.a",
+   "kind": "value",
+   "value": "0xA7D8",
+   "note": "shift"
+  },
+  {
+   "name": "local.smc.slim.left.b",
+   "kind": "value",
+   "value": "0xA7EE",
+   "note": "shift"
+  },
+  {
+   "name": "local.smc.slim.right.a",
+   "kind": "value",
+   "value": "0xA84A",
+   "note": "shift"
+  },
+  {
+   "name": "local.smc.slim.right.b",
+   "kind": "value",
+   "value": "0xA866",
+   "note": "shift"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0xF600",
+   "note": "the view, 64 lines of 32 bytes, 28 shown"
+  },
+  {
+   "name": "local.figures.red",
+   "addr": "0xBAAE",
+   "kind": "data",
+   "bytes": "79df66bb51a6d9dfc6bba3a779df06bc",
+   "note": "picture table of the red hero: ink, mask, routine"
+  },
+  {
+   "name": "local.figures.cyan",
+   "addr": "0xC499",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "79df51c651a6d9df11c6a3a779dfb1c5",
+   "note": "the cyan hero"
+  },
+  {
+   "name": "local.figures.green",
+   "addr": "0xC295",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "b9c219c351a6b9c279c351a6b9c2d9c3",
+   "note": "the green hero"
+  },
+  {
+   "name": "local.figures.yellow",
+   "addr": "0xCB71",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "79dfe9cb51a6d9df49cca3a779df89cc",
+   "note": "the yellow hero"
+  },
+  {
+   "name": "local.figures.zoff",
+   "addr": "0xD249",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "79df01d351a6d9df61d3a3a779dfa1d3",
+   "note": "Zoff"
+  },
+  {
+   "name": "local.figures.enemies",
+   "addr": "0xD801",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "79dff9d851a6d9df59d9a3a779df99d9",
+   "note": "the enemies"
+  },
+  {
+   "name": "local.figures.blasts",
+   "addr": "0xC187",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "74c2cfc18fa774c211c28fa774c2f0c1",
+   "note": "the ends of a beam"
+  },
+  {
+   "name": "local.size.wide",
+   "addr": "0xA651",
+   "kind": "data",
+   "bytes": "3a04a6e607fe",
+   "note": "routine for 24 x 32 dots"
+  },
+  {
+   "name": "local.size.slim",
+   "addr": "0xA7A3",
+   "kind": "data",
+   "bytes": "3a04a6e607fe",
+   "note": "routine for 16 x 32"
+  },
+  {
+   "name": "local.size.small",
+   "addr": "0xA78F",
+   "kind": "data",
+   "bytes": "3e1032c2a732",
+   "note": "routine for 16 x 16"
+  },
+  {
+   "name": "local.view.inks",
+   "addr": "0x9A78",
+   "kind": "data",
+   "bytes": "42050406",
+   "note": "the view's colour for each steered hero: red, cyan, green, yellow (read at 0xA21D)"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x71B7",
+   "kind": "data",
+   "bytes": "1c087700837677009676a47700837677",
+   "note": "the start-up tail stands here; 128 bytes, put back at the first interrupt"
+  }
+ ]
+}

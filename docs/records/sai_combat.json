@@ -1,0 +1,344 @@
+{
+ "name": "sai_combat",
+ "game": "Sai Combat (48K)",
+ "doc": "sai_combat.md",
+ "engine": "sai_combat",
+ "reference": "sai_combat",
+ "inputs": {
+  "snapshot": {
+   "name": "sai_combat.z80",
+   "md5": "bb0f8df09099c11a97ba48600894e1a1",
+   "path": "sai_combat/sai_combat.z80",
+   "note": "the file to process (the recording holds the same program)"
+  },
+  "recordings": [
+   {
+    "name": "sai_combat.rzx",
+    "md5": "1e1e3788ed8201a5846490eed4b74c87",
+    "path": "sai_combat/sai_combat.rzx",
+    "role": "verify: a recorded game (45387 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "sai_combat"
+ ],
+ "own_modules": [
+  "sai_combat"
+ ],
+ "data": [
+  "asm/sai_combat_hooks.asm",
+  "docs/profiles/sai_combat.json",
+  "docs/sites/sai_combat.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "sai_combat.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: the replay with registers, memory and the picture at every hook run; every fighter picture at every column a fighter can stand in as unit cases; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "sai_combat.nex",
+   "md5": "999dc3cca513ce910614c39212de9fe3"
+  },
+  "sprites": {
+   "file": "sai_combat_sprites.nex",
+   "md5": "ac8b0fad77f8a7f0c38e31c7e65c8f0a"
+  },
+  "nooutline": {
+   "file": "sai_combat_nooutline.nex",
+   "md5": "c71273b56ca51e0cdddd281eb2d6c275"
+  },
+  "coloured": {
+   "file": "sai_combat_coloured.nex",
+   "md5": "b3feba9120f57d72feb98aa392e4af51"
+  },
+  "coloured_nooutline": {
+   "file": "sai_combat_coloured_nooutline.nex",
+   "md5": "3402ca9c5514a15a3330c6a62a9bc988"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Sai Combat (48K)",
+  "engine_col": "sai_combat (sai_combat.md)",
+  "build": "sai_combat_sprites.nex (the fighters, the throwing star and the hit mark as sprites over the clean scene)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:sai_combat"
+ ],
+ "techniques": [
+  {
+   "application": "sai_combat.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the clean scene and the sprites change in one stretch below line 128 or above line 40",
+   "phases": []
+  },
+  {
+   "application": "sai_combat.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the original copy's time waited out by the line it started at",
+   "phases": []
+  },
+  {
+   "application": "sai_combat.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook gives R back as the original leaves it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/sai_combat.md"
+   ],
+   "coverage": "the whole recording and the speed test",
+   "result": "0.965 of the original: the original copy's time is waited out"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/sai_combat.md"
+   ],
+   "coverage": "the whole recording with the fighters taken out of the work page and the screen at every pass",
+   "result": "the game does not read its own picture back"
+  },
+  "decision": "sprites over the clean scene, the plotters run unchanged",
+  "next_experiment": "hardware: the figures show, exit 0"
+ },
+ "built_from": {
+  "sources": "749b976814f916e1",
+  "outputs": {
+   "sprites": "ac8b0fad77f8a7f0c38e31c7e65c8f0a",
+   "nooutline": "c71273b56ca51e0cdddd281eb2d6c275",
+   "coloured": "b3feba9120f57d72feb98aa392e4af51",
+   "coloured_nooutline": "3402ca9c5514a15a3330c6a62a9bc988"
+  }
+ },
+ "results": [
+  {
+   "application": "sai_combat.commit",
+   "check": "the screen with the sprites over it against the original screen, bit for bit, with registers and memory",
+   "scope": "the whole recording, 45,387 frames",
+   "evidence": "games/sai_combat.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "ac8b0fad"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/sai_combat_hooks.asm": "889bb4d33010b4e4",
+   "docs/profiles/sai_combat.json": "62249c462cfe93d4",
+   "docs/sites/sai_combat.json": "6a33ad5057396d69",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "e69e7fc3ea135e27",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "4d672310e0acb360",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/sai_combat.py": "2ee8fd31d500fe34",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "3315107c0d869f40",
+   "proof": "300c3fc67aa9d156",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "c1b82fb38338fe05"
+  },
+  "date": "2026-12-27",
+  "accepted": "sai_combat",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at each event where the original colours a square for a figure (the hit mark, the star's hit), that colour cell after the original's code and after the build's, each against the cell before the event",
+   "checked": 233,
+   "figure": 0,
+   "original": 233
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/sai_combat_hooks.asm": "889bb4d33010b4e4",
+   "docs/profiles/sai_combat.json": "62249c462cfe93d4",
+   "docs/sites/sai_combat.json": "6a33ad5057396d69",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "e69e7fc3ea135e27",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "4d672310e0acb360",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/sai_combat.py": "2ee8fd31d500fe34",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "3315107c0d869f40",
+   "proof": "300c3fc67aa9d156",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "c1b82fb38338fe05"
+  },
+  "date": "2026-12-27",
+  "accepted": "sai_combat",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at each event where the original colours a square for a figure (the hit mark, the star's hit), that colour cell after the original's code and after the build's, each against the cell before the event",
+   "checked": 233,
+   "figure": 0,
+   "original": 233
+  }
+ },
+ "speed": {
+  "build": "ac8b0fad77f8a7f0c38e31c7e65c8f0a",
+  "pace": 0.9961,
+  "how": "the pace step of its B2 check (simulator; emulator 0.9968)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "ac8b0fad77f8a7f0c38e31c7e65c8f0a",
+   "date": "2026-12-27",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "player-colour": "9 of 9 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: 4 figure(s) with a closed plain region, body or hole? Look (frame 1121 (build frame 1122): the figure at (131, 90), 11,37-20,46 in it: `- Figure mask: NAME frame all 11,37-20,46 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "h": "4 figure(s) with a closed plain region, body or hole? Look (frame 1121 (build frame 1122): the figure at (131, 90), 11,37-20,46 in it: `- Figure mask: NAME fram"
+   },
+   "pace": 0.9961,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "ac8b0fad77f8a7f0c38e31c7e65c8f0a",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "c71273b56ca51e0cdddd281eb2d6c275",
+     "coloured": "b3feba9120f57d72feb98aa392e4af51",
+     "coloured_nooutline": "3402ca9c5514a15a3330c6a62a9bc988"
+    },
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

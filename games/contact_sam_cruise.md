@@ -50,7 +50,7 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - Default 1: every figure of 0xE8F8 (its three calls 0xE79A, 0xE7CB, 0xE7D0; no other caller) is shown solid in its own colour, on Layer 2 in place of hardware sprites, for the reason above. The small Sam in the panel (0xF9B1-0xF9BB) and the panel's items are drawn by others and stay.
 - Default 2: met: scenery, windows and their lights, panel and texts stay on the ULA: the screen holds every cell as the game makes it without its figures (each cell of the recording compared)
 - Default 3: met: the original's order, because the picture is made in the game's own order: figures behind, scenery in front, the middle and front figures; inside a layer the higher object is in front (each figure cell compared)
-- Default 4: met: one fixed colour per picture type, from a table made at build time: Sam in all his clothes and in his roll dark white; lines black. Light clothes: body colour, black lines (0x20 / 0x28 green, 0x30 magenta, 0x38 cyan, 0x40 yellow, 0x48 red, 0x50 bright cyan, 0x58 bright magenta, 0x36 bright yellow). Dark clothes, where the black area is the figure: the area in colour, skin dark white (0x10 / 0x18 blue, 0x60 red, 0x68 magenta, 0x70 green). Cat, bird and rolling thing black and dark white
+- Default 4: met: one fixed colour per picture type, from a table made at build time: Sam in all his clothes and in his roll dark white; lines black. Light clothes: body colour, black lines (0x20 / 0x28 green, 0x30 magenta, 0x38 cyan, 0x40 yellow, 0x48 red, 0x50 bright cyan, 0x58 bright magenta, 0x36 bright yellow). Dark clothes, where the black area is the figure: the area in colour, skin dark white (0x10 / 0x18 blue, 0x60 red, 0x68 man in a suit black, 0x70 green). Cat, bird and rolling thing black and dark white
 - Default 5: figures stay as long as the original shows them: they are changed only where the game itself makes or hides the cell.
 - Hide 0xFC57: the original keeps its figures +0 frames (recording): ink = paper in the whole window, 0.4 frames from the bottom up, at any line of the picture; the hook does it at once, below the window
 - Hide 0xE819: the original keeps its figures +2 frames (recording): the view moves and the figures with it; a cell that leaves the window goes in the same picture as the screen's
@@ -124,13 +124,13 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - Look moment 4: further along the street (the game's random flow drifted): Sam, a policeman in blue under the lamp and the cat, all whole.
 
 ## Lessons
+- [local: dark clothes each given a colour] failed: the black man in a suit was magenta.
 - [local: this game's start path only] worked: the way out of the house was read from Sam's position in the recording, so the pace and look moments stand in the street with him, not at a window
 
 - [local: the design was modelled before a card was chosen] worked: a model of the cell composer on eight frames gave the look sheet and the 43 % that decided Layer 2 against sprites
 - [local: tiles were taken as the unit of a figure's outline] failed: 97 tiles have another outline from picture to picture, so the colour cells are kept per picture and place; cost minutes
-- [kb lesson.composer-last-loop-registers] worked: the sister game's place for the clean cell (background fill) holds here too, but scenery in front must be laid over both columns
+- [kb lesson.composer-last-loop-registers] worked: the sister game's place for the clean cell (background fill) holds here too, but scenery in front must be laid over both columns; right picture on the first build
 - [local: this game makes lying figures at run time from the standing picture] failed: the design took their tiles from the file, where they are empty; comparing the colour cells with every picture of the recording found it in a minute, before the first build
-- [kb lesson.composer-last-loop-registers] worked: the same three places as in the sister game (clean tile, object cell, last copy) gave a right picture on the first build
 - [local: the shadow registers are in use in this composer] failed: the first object hook used EX AF,AF' as a scratch; the register comparison named it at once. Cost: one run
 - [local: the card back-buffer-copy-and-sprite-commit-timing is full] worked: a screen scrolled by copying can be moved whole in the lower border at 28 MHz together with the Layer 2 scroll register, and the new column drawn by the game's own loop before the beam returns
 - [local: the lesson card 7ffd-write-maps-rom-over-slot-1 is full, this adds the DivMMC case] failed: the long hooks' stack stood in the slot-1 page; a conversion with DivMMC's automatic paging on stopped for good at the second story screen on one emulator, not on another nor in the simulator. Early sign: any stack in 0x2000-0x3FFF with interrupts on
@@ -152,6 +152,7 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - lesson.bulk-look-layer2-overlay: helped (the look reads a Layer 2 picture of 256 x 192 with its scroll and clip window)
 
 ## Stage log
+- 2026-12-26 1.1: the man in a suit black, as in the original.
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: figures on a Layer 2 ring, made where the game makes its cell).
 - 2026-12-23 stage B1 (hooks, engine).

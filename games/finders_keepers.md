@@ -3,6 +3,7 @@
 Techniques: `detect.gameplay-screen-readers`, `patch.xor-overlay-keep-ula`, `patch.whole-altrom-image`, `patch.restore-speed`
 
 ## Facts
+- Figure plotters: 0x9A05-0x9CD8: the one XOR plotter, draw and erase
 - Snapshot: Finders Keepers (1985)(Mastertronic)[Magic Knight 1].z80 (TOSEC), in game at the menu (8 = play), IM 1.
 - One plotter 0x9A05 for the five figures (0 the Knight, 1-4 the room's creatures; the enemy loop at 0x75C7 plots
   5 - B). Table 43632, 8 bytes: x, y, frame, ., dx, dy, colour, mask. A call XORs the old image (entry frame at the
@@ -45,6 +46,7 @@ too. The hook at 0x84F0 hides all five; the game draws them again when the windo
 ## Lessons
 - [local: a wipe of the play area with no hook] failed (1.0, 1.1): the replays compared the figures at the loop head only, when a window is already
   closed. Look for every routine that clears the area the sprites stand on, and open every window once in the picture check.
+- [kb lesson.window-check-both-ways: nexclash.windowcheck on a recording that opens the windows] worked: 1.1 fails (the Knight left over the GET window), 1.2 passes.
 - [kb lesson.pattern-upload-cost: a table of 4 pixels -> 2 pattern bytes] worked (1.1): no cache and no RAM needed, pace 0.945 -> 0.998.
 - [local: negative controls] the room set-up and erase-all controls were caught only when a recording reached them
   after a sprite was shown; unit cases from captured states (every sprite shown, the hook run) now catch them always.

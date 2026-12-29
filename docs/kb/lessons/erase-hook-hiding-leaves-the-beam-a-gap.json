@@ -1,0 +1,30 @@
+{
+ "id": "lesson.erase-hook-hiding-leaves-the-beam-a-gap",
+ "kind": "pitfall",
+ "claim": "Hiding a figure's sprite at the original's erase and showing it at the next draw leaves a gap the beam can fall in: the figure tears or flickers. Keep the sprite on when the next draw follows at once; hide only true removals.",
+ "limit": "Needs the erases told apart (by return address) over the recording; an erase with no draw within a frame still hides.",
+ "evidence": [
+  {
+   "game": "games/bugaboo_the_flea.md",
+   "text": "Three erases ran into the next draw 1,793 to 16,519 T later; hidden there, the flea was torn (8 lines a pass).",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "erase hook",
+  "hide sprite",
+  "flicker",
+  "torn",
+  "beam",
+  "redraw"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "next_check": "Over the recording, the time from each hide of a sprite to its next show; under one frame, keep it on."
+}

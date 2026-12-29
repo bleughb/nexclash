@@ -792,6 +792,7 @@ setup:
         ld e,0x20
         call pal
         nextreg 0x43,0
+        nextreg 0x4B,0xE3               ; sprite see-through index (8-bit patterns): another program may have left another
         ; patterns, then attributes, from the sprite pages (slot 4, 5)
         nextreg 0x54,PG_SPRITES
         nextreg 0x55,PG_SPRITES+1

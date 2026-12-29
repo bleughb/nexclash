@@ -9,7 +9,7 @@
    "shown_on": "unknown"
   },
   {
-   "game": "games/rainbow_islands.md",
+   "game": "games/rainbow_z80n_design.md",
    "text": "Known non-game case: a 6-wide piece at column 27 or more wraps on the ULA.",
    "shown_on": "unknown"
   }

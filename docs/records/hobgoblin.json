@@ -61,11 +61,11 @@
   },
   "sprites": {
    "file": "hobgoblin_sprites.nex",
-   "md5": "cfe1a6306acf8df225c0a41edd64536a"
+   "md5": "80dd1f0129e57862d3b18ba6f75554a1"
   },
   "nooutline": {
    "file": "hobgoblin_nooutline.nex",
-   "md5": "f2d53ac8db8dcde6f0e9870cd909d193"
+   "md5": "83039cd5a1928b96b89dc10d5b1fa5ac"
   }
  },
  "repro": [],
@@ -146,13 +146,81 @@
   }
  ],
  "speed": {
-  "build": "cfe1a6306acf8df225c0a41edd64536a",
+  "build": "80dd1f0129e57862d3b18ba6f75554a1",
   "pace": 0.9999,
   "worst": 0.9998,
   "how": "emulator (JNext), start + speed test against hobgoblin.nex",
   "frames": 1471,
   "updates": 698,
-  "date": "2026-12-25"
+  "date": "2026-12-26"
+ },
+ "checked": {
+  "deps": {
+   "asm/hobgoblin_hooks.asm": "2150abb82109141d",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/hobgoblin.json": "b886aef9b46ae1fc",
+   "docs/sites/hobgoblin.json": "0fe1ea54c6275296",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hobgoblin.py": "ca37da7b3e386162",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "c4ec1da83dbd98a1",
+   "proof": "a92cd8626b1c82c4",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "8a2a2d526bda92ed"
+  },
+  "date": "2026-12-26",
+  "accepted": "hobgoblin",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen attribute and pixels of every cell the game put a figure into, after each picture, build against original",
+   "checked": 101769,
+   "figure": 0,
+   "original": 101769,
+   "original_zero_reason": "no figure in the run"
+  }
  },
  "mark": {
   "mark": "beta",
@@ -203,10 +271,16 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "80dd1f0129e57862d3b18ba6f75554a1",
+    "note": "the hero bright cyan, as the original writes him"
    }
   ]
  },
- "checked": {
+ "verified": {
   "deps": {
    "asm/hobgoblin_hooks.asm": "2150abb82109141d",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
@@ -231,13 +305,13 @@
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/figoutline.py": "380483662d9234dd",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hobgoblin.py": "f6dc718921ffeca4",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hobgoblin.py": "ca37da7b3e386162",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
@@ -258,13 +332,20 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "c83283bdfa1b04d9",
-   "proof": "0b2db791f7a75fcc",
+   "recipe": "c4ec1da83dbd98a1",
+   "proof": "a92cd8626b1c82c4",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "8a2a2d526bda92ed"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "accepted": "hobgoblin",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen attribute and pixels of every cell the game put a figure into, after each picture, build against original",
+   "checked": 101769,
+   "figure": 0,
+   "original": 101769,
+   "original_zero_reason": "no figure in the run"
+  }
  }
 }
