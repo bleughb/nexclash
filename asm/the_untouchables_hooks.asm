@@ -1536,7 +1536,7 @@ t_parts:
         SITE SITE_LOCAL_P4_MAN_ENTRY,h4_man
         SITE SITE_LOCAL_P4_MIRROR_ENTRY,h4_mirror
         SITE SITE_LOCAL_P4_SHOT_ENTRY,h4_shot
-        SITEC SITE_LOCAL_P4_COMMIT,h4_commit
+        SITEC SITE_LOCAL_P4_COMMIT_MAIN,h4_commit
         SITEC SITE_LOCAL_P4_COMMIT_B,h4_commit
         DW 0
         DB PG_PART+3
@@ -1546,7 +1546,7 @@ t_parts:
         SITE SITE_LOCAL_P5_MIRROR_ENTRY,h5_mirror
         SITE SITE_LOCAL_P5_FLASH_ENTRY,h5_flash
         SITE SITE_LOCAL_P5_SHOT_ENTRY,h5_shot
-        SITEC SITE_LOCAL_P5_COMMIT,h5_commit
+        SITEC SITE_LOCAL_P5_COMMIT_MAIN,h5_commit
         SITEC SITE_LOCAL_P5_COMMIT_B,h5_commit
         DW 0
         DB 0

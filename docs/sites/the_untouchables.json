@@ -433,7 +433,7 @@
    "note": "between the two halves of the copy from the buffer to the screen: LD HL. Patched: CALL"
   },
   {
-   "name": "local.p4.commit",
+   "name": "local.p4.commit.main",
    "kind": "value",
    "value": "0xA5ED",
    "note": "between the two halves of the copy from the buffer to the screen: LD HL. Patched: CALL"
@@ -445,7 +445,7 @@
    "note": "between the two halves of the copy from the buffer to the screen: LD HL. Patched: CALL"
   },
   {
-   "name": "local.p5.commit",
+   "name": "local.p5.commit.main",
    "kind": "value",
    "value": "0xB14C",
    "note": "between the two halves of the copy from the buffer to the screen: LD HL. Patched: CALL"
