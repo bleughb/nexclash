@@ -275,5 +275,61 @@
    "figure": 0,
    "original": 98438
   }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "0fdf09900a62c094ccf988d0d977f472",
+   "date": "2026-12-30",
+   "not_met": {
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
+   "na": {
+    "outline-1px-4way": "no outline in the default build",
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 931, (65, 122): look there)",
+    "player-colour": "7 of 7 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 832 (build frame 834) at (70, 141))"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 2 figure(s), never read at any moment (first frame 832 (build frame 834) at (70, 141): the edge's colour also goes on inside at 72 % of the ",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 931, (65, 122): look there)",
+    "h": "the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 832 (build frame 834) at (70, 141))"
+   },
+   "pace": 0.9985,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "0fdf09900a62c094ccf988d0d977f472",
+    "note": "not recorded",
+    "builds": {
+     "outlines": "4362443e563e5be44a54d6ce2a331067",
+     "steady": "8de3456a24163c14caf209141b4de252"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

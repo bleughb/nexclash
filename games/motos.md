@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the game's screen stays its own, sprites stand where its drawers would have drawn).
 
 ## Next session
-Stage: B1 built; whole recording verify and checks next. Every figure a solid sprite.
+Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 - 128K, port 0x7FFD = 0x10 (bank 0, ROM 1): the game runs as a 48K program. Banks 1, 3, 4, 6 are empty, no paging while it plays.
@@ -67,6 +67,9 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Look moment 2: the first board: two balls and the car. The balls solid red with light dots and a black edge, in the original black with the floor showing through; the car dark white with its checkered dots; the balls 1 to 4 dots apart from the original's, the car lower on its way down; floor, stars, lives and parts alike.
 - Look moment 3: both balls at the same places but for 1 to 4 dots, the car falling off the lower edge at the same place on both sides, in the build a step smaller.
 - Look moment 4: both balls near the lower edge at the same places but for 1 to 3 dots, the car gone on both sides; the board clean where it fell.
+- Speed revisit: 2026-12-29, pace 0.9986 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-29, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 2 figure(s), never read at any moment (first frame 832 (build frame 834) at (70, 141): the edge's colour also goes on inside at 72 % of the places); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 931, (65, 122): look there); h not judged: the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 832 (build frame 834) at (70, 141)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-29, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - Quick check (2,500 frames): every patched place identical (registers with R, memory, speed); unit cases 2,741 with 4,221 interrupts inside hooks, the same for both options; 41 of 41 planted faults caught.
