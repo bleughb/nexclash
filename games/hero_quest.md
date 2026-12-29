@@ -68,7 +68,7 @@ Moving figures: yes. Heroes, monsters and a pointer in one isometric room at a t
 - Figure outline: shape: 1 dot up, down, left, right, in the room's paper colour, stored in the patterns; NXC option `No figure outlines` (patterns only)
 - Look moment 1: the first room on both sides, the hero in the far corner: in the original black lines on the white wall, in the build the same lines with a violet body and sword; walls, floor, frame and panel alike (the panel's dice number differs: 4 and 5).
 - Look moment 2: the same room and hero, violet and whole, the open gap between the legs shows the floor on both sides.
-- Look moment 3: the hero a step of his blinking on, same place on both sides, no dot of the old picture left on the wall.
+- Look moment 3: the same scene again, the hero at the same place on both sides, one figure, nothing left on the wall beside him.
 - Look moment 4: as moment 3; no second hero, no coloured square around him, frame and panel the game's own.
 - Figure colours: by type: one fixed colour a kind for the body, the drawing's lines black, a halo beyond the ring see-through. RGB: Sigmar 146,109,219; Grugni 109,146,255; Ladril 219,73,73; Zoltan 73,182,73; monsters 0-7 146,182,109; 182,109,73; 182,109,73; 73,109,182; 219,182,146; 146,146,182; 182,146,109; 146,146,182 (numbered by picture table entry; names not proven).
 - Body and gaps: what a 3 x 3 square reaches from outside without crossing the drawing is outside; see-through patches of the game's mask of 6 dots or more, 2 lines or more, in the lower part (between legs) stay open. Two slits under a shield (pictures 0xD3DB, 0xD4FB) are body by hand. Thresholds set by eye on these pictures.
