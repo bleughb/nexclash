@@ -13,7 +13,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, startauto, startpics, tailplace, visiblecheck
 
 GAME = 'hyper_sports'
 T = sitetable.load(GAME)
@@ -328,6 +328,14 @@ class Patch:
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(PAGE)}
         for p in range(TAB_PAGE, max(self.pages) + 1, 2):
             self.extra_banks[p // 2] = self.pages[p] + self.pages.get(p + 1, bytes(PAGE))
+        self.start_pictures = None if self.look else startauto.auto(
+            self.art.at, RECOLOUR['roles'], keep=GAME, plain=self.cmap and (lambda: self.unpainted(bytes(ram))))
+
+    def unpainted(self, ram):
+        """{bank: bytes} of the pictures without the colour map (startauto.py)"""
+        p = Patch(cmap={})
+        p.set_art(lambda a: ram[a - RAM])
+        return {b: p.pages.get(2 * b, bytes(PAGE)) + p.pages.get(2 * b + 1, bytes(PAGE)) for b in BANKS}
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ----------------------------------------------------------------------
@@ -402,7 +410,8 @@ def build(z80, out, name, say=print):
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={}, toggles={}, other=[]),
                   f, indent=1)
-    return not bad and not bad2, patch
+    same = startpics.told(spr, patch, say)
+    return not bad and not bad2 and same, patch
 
 
 # ---- the build's Next side, as the verifier models it --------------------------------------------------------------------------

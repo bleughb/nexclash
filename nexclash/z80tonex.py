@@ -971,6 +971,8 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
     if recipe is not None:                          # the pictures are made at start-up (startpics.py): the banks as they go out
         from . import startpics
         _check_patch_data(patch)
+        if callable(getattr(recipe, 'worked', None)):               # by the finder (startauto.py), from the banks as they go out
+            recipe = recipe.worked(snap.banks, patch.extra_banks)
         made, maker = startpics.install(recipe, {**snap.banks, **patch.extra_banks})
     stub = build_stub(snap, tail, tail_addr, p3_off, force50,
                       patch.setup_call if patch is not None else None, slot1, regs, altrom, printer,

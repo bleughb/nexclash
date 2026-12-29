@@ -80,17 +80,21 @@ stays the better judge of the final picture.
 
 ## Lost interrupts
 
-A hook with interrupts off loses the frame interrupt that comes inside it, and the game's clock and music run behind, at a pace of 1.00 and past
+A hook that holds interrupts off loses the frame interrupt that comes then, and the game's clock and music run behind, at a pace of 1.00 and past
 the verify (IK+: 13 to 31 of 2,900). The emulator meter counts both its runs (FOLDER/pace/emulator.json `irq`, a line of RESULT.txt): the
-interrupts the CPU accepted and, where a hook takes a held-off one itself, the entries of the game's interrupt routine (its address as the
-original's run takes it: 0x0038 or the IM 2 vector); a loss is what neither shows. Only stretches of 50 frames in which both runs show the
-same scene count (screen bytes at the same game update; with `- Pace state:` bytes the first difference ends it); under 500 frames: CANNOT SAY.
-A build that misses more than the original's own share by over 2 (and a tenth of that share) is a FAULT at B2 and in `precheck` when that is
-0.5 % of the frames or more, below it a warning; a released build: a warning. Fix: no DI in a hook (an interrupt inside one goes to the game's
-routine, `hlib_r_isr`, asm/lib/hlib_r.asm), or take the held-off one at the exit (asm/lib/hlib_late.asm). Only a game that does not count them
-may answer: `- Interrupts not counted: 0xADDR <what the handler does there and how you know no clock, music or wait hangs on it>`. Without an
-emulator nothing is judged; PACE.txt's simulator count of interrupts found off (48K) is the early warning. A build with interrupts of its own
-(more taken than frames) cannot be judged: WARN.
+interrupts accepted and the entries of the game's routine (so one a hook takes at its exit is not lost). Only stretches in which both runs show one
+scene are compared (`- Pace state:` bytes and the screen samples that change at all; else it says "not compared"). When the build loses more
+(or any where nothing can be compared), more than 2 come while a hook holds interrupts off, or the game's routine runs too often, too seldom or with
+other pages mapped, both runs are played once more for the cause (nexclash/irqcause.py), which judges. A game that switches interrupts off itself
+loses them by phase (an original delayed by 57 us: 3 % became 24 %), so:
+- a fault: lost in a hook's own DI; lost because a hook made the game's own stretch longer than the original's; lost with interrupts on (a DMA
+  copy); taken without a run of the game's routine, a run too many, or a run in a hook that met another page than the game's;
+- no fault: lost in the game's own stretches, as long as the original's; NOT JUDGED (and said): a stretch the original's run gives no measure for.
+Over 2 at fault: FAULT at B2 and in `precheck` from 0.5 % of the frames on, below it a warning; a released build: a warning; more than that not
+judged: CANNOT SAY, a warning. Fix: no DI in a hook (an interrupt inside one goes to the game's routine, `hlib_r_isr`, asm/lib/hlib_r.asm), or take
+the held-off one at the exit (asm/lib/hlib_late.asm). Only a game that does not count them may answer: `- Interrupts not counted: 0xADDR <what the
+handler does there and how you know no clock, music or wait hangs on it>`. Without an emulator nothing is judged; PACE.txt's simulator count of
+interrupts found off (48K) is the early warning. A build with interrupts of its own (more than one a frame) cannot be judged: WARN.
 
 ## The pace in the divergence check
 
