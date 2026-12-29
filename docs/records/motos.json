@@ -1,0 +1,335 @@
+{
+ "name": "motos",
+ "game": "Motos (128K)",
+ "doc": "motos.md",
+ "engine": "motos",
+ "reference": "motos",
+ "inputs": {
+  "snapshot": {
+   "name": "motos.z80",
+   "md5": "8663478921f900c93ed0ea762d5525ec",
+   "path": "motos/motos.z80",
+   "note": "the program's snapshot: stands in the ROM's PAUSE, the game begins behind it"
+  },
+  "recordings": [
+   {
+    "name": "motos.rzx",
+    "md5": "bb2589cffeb8385178360caab70ecabd",
+    "path": "motos/motos.rzx",
+    "role": "verify: 177,401 frames of play"
+   }
+  ]
+ },
+ "modules": [
+  "motos"
+ ],
+ "own_modules": [
+  "motos"
+ ],
+ "data": [
+  "asm/motos_hooks.asm",
+  "docs/profiles/motos.json",
+  "docs/sites/motos.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/startpics.asm",
+  "docs/profiles/startpics.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "motos.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, RAM, CPU speed); the drawers leave the buffer as it was; the sprites against the figures the buffer would hold, the drawers on an empty buffer against the pictures; unit cases with interrupts inside the hooks; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "motos.nex",
+   "md5": "cc8f41a097040891701bc823abf24d82"
+  },
+  "sprites": {
+   "file": "motos_sprites.nex",
+   "md5": "0fdf09900a62c094ccf988d0d977f472"
+  },
+  "outlines": {
+   "file": "motos_outlines.nex",
+   "md5": "4362443e563e5be44a54d6ce2a331067"
+  },
+  "steady": {
+   "file": "motos_steady.nex",
+   "md5": "8de3456a24163c14caf209141b4de252"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Motos (128K)",
+  "engine_col": "motos (motos.md)",
+  "build": "motos_sprites.nex (every figure a solid sprite in one colour; pictures made at start-up; options: figure outlines, busy-screen slowdown fix)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A test on a board."
+ },
+ "checks": [
+  "asm2profile:motos"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/motos.md#pacing-measurement"
+   ],
+   "coverage": "1,409 frames of play in the emulator",
+   "result": "0.9985 of the original, worst third 0.9984; over the recording 0.9820 in play, 0.9626 on the parts screen"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/motos.md#dependency-investigation"
+   ],
+   "coverage": "every draw of the recording",
+   "result": "the save areas hold scenery alone and are written back unchanged"
+  },
+  "decision": "sprites over the game's own screen, its drawers less their stores",
+  "next_experiment": "a test on a board"
+ },
+ "built_from": {
+  "sources": "e965f9dd2eec90d9",
+  "outputs": {
+   "sprites": "0fdf09900a62c094ccf988d0d977f472",
+   "outlines": "4362443e563e5be44a54d6ce2a331067",
+   "steady": "8de3456a24163c14caf209141b4de252"
+  }
+ },
+ "carried": {
+  "build": "0fdf09900a62c094ccf988d0d977f472",
+  "pictures": 0,
+  "copies": 962,
+  "notice": "Pictures: made from your own copy of the game when it starts."
+ },
+ "speed": {
+  "build": "0fdf09900a62c094ccf988d0d977f472",
+  "pace": 0.9985,
+  "how": "tools/speedtest.py (emulator, 1,409 frames of play), worst third 0.9984",
+  "date": "2026-12-29"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/motos_hooks.asm": "4388edf8ca14175c",
+   "asm/startpics.asm": "7e71fce20dbe08fb",
+   "docs/profiles/motos.json": "73fe6c26b35e684c",
+   "docs/profiles/startpics.json": "0ed55b317b88ee0f",
+   "docs/sites/motos.json": "9f6582f7d245068d",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/motos.py": "552b919016f6ae25",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "108a465a1bf8a273",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "498c9d7295c60700",
+   "proof": "d5535044045c0cd0",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "75a63e2580516783"
+  },
+  "date": "2026-12-30",
+  "accepted": "motos",
+  "via": "registered"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/motos_hooks.asm": "4388edf8ca14175c",
+   "asm/startpics.asm": "0afd16bf48f170f4",
+   "docs/profiles/motos.json": "73fe6c26b35e684c",
+   "docs/profiles/startpics.json": "0ed55b317b88ee0f",
+   "docs/sites/motos.json": "9f6582f7d245068d",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/motos.py": "552b919016f6ae25",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "9ea236483abe62ad",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "f058d57bc3634985",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "db8096765efbcb01",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "498c9d7295c60700",
+   "proof": "d5535044045c0cd0",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "75a63e2580516783"
+  },
+  "date": "2026-12-30",
+  "accepted": "motos",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every drawer on an empty buffer against the picture the build shows; the build's buffer unchanged at every draw",
+   "checked": 98438,
+   "figure": 0,
+   "original": 98438
+  }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "0fdf09900a62c094ccf988d0d977f472",
+   "date": "2026-12-30",
+   "not_met": {
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
+   "na": {
+    "outline-1px-4way": "no outline in the default build",
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 931, (65, 122): look there)",
+    "player-colour": "7 of 7 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 832 (build frame 834) at (70, 141))"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 2 figure(s), never read at any moment (first frame 832 (build frame 834) at (70, 141): the edge's colour also goes on inside at 72 % of the ",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 931, (65, 122): look there)",
+    "h": "the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 832 (build frame 834) at (70, 141))"
+   },
+   "pace": 0.9985,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "0fdf09900a62c094ccf988d0d977f472",
+    "note": "not recorded",
+    "builds": {
+     "outlines": "4362443e563e5be44a54d6ce2a331067",
+     "steady": "8de3456a24163c14caf209141b4de252"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
