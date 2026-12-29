@@ -3,7 +3,7 @@
 Techniques: `patch.pixel-ownership`, `patch.restore-speed`, `patch.pace-limiter`
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 48K, PC 0x80BB (RAM), IM 1, DI, SP 0xFF50, border 0, RAMTOP 0xFF57; plain .nex boot: tail at 0x5B00, simulated boot OK.
@@ -71,6 +71,7 @@ Moving figures likely (pixels redrawn in 92% of 307 s). GATE: CHECK, 3 CALL site
 - The flaw the original has (its erase clears scenery under a figure) is left as it is.
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: all 213 pictures worked out with no dot of our own, 1.2 s at start-up; many are drawings and their mirror image, made on one canvas.
 - [none: stage 0 only ran the survey, no approach failed] failed: none
 - [deferred Open: reconsider when another game meets lesson savebin-after-overlapping-org] failed (B1): the page code SAVEBIN at the end of the source saved the setup's bytes over 0xD000-0xD06F; moved each SAVEBIN under its block.
 - [none: nothing new beyond the toolkit's own survey] worked: none
