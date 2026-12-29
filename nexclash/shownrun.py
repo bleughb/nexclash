@@ -43,6 +43,8 @@ class Side:
         self.raw.append(scr)
 
     def done(self):
+        if self.raw is None:
+            return self
         self.frame, self.passes = np.array(self.frame, int), np.array(self.passes, int)
         self.screens = np.frombuffer(b''.join(self.raw), np.uint8).reshape(len(self.raw), 6912)
         self.raw = self.over = None

@@ -3516,7 +3516,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     """The look's moments (_capture). With a person's recording they are taken along the player's route; a run that does not
     follow it takes today's held keys instead. Every shot says which in 'keys'.
     colours_from: a recording of any kind (a machine's too) whose colours item f may look in; default: recording."""
-    why = None
+    why, route_seen = None, None
     if recording:
         way, why = look_route(recording, start, at)
         if way:
@@ -3529,9 +3529,12 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 for s in got:
                     s['keys'] = 'the player\'s, along the recording'
                 return add_recorded(got, colours_from or recording, at)
+            route_seen = got[0].get('seen') if got else None      # its rooms are paired by their pictures, not by the moment: still read
             why = 'the run does not follow the recording at moment %s' % ', '.join(map(str, off)) if off else \
                 'along it the two pictures show the figures in different places at moment %s' % ', '.join(map(str, apart))
     got = _capture(snapshot, plain, sprites, start, keys, frames, moments, at, controls, restart, mask_lines)
+    if got and route_seen:
+        got[0]['seen'] = dict(got[0]['seen'], route=route_seen)
     for s in got:
         s.pop('follows', None)
         s['keys'] = 'the held keys' + (' (not the recording\'s: %s)' % why if why else '')
@@ -3802,7 +3805,13 @@ def shown_results(shots):
     if 'got' not in seen:
         from nexclash import hiddendots, roomshown
         orig, made = seen[True].done(), seen[False].done()
-        seen['got'] = (roomshown.judge(orig, made),) + hiddendots.compare(hiddendots.moments_of(made), orig)
+        rooms, seen['rooms_of'] = roomshown.judge(orig, made), seen
+        route = seen.get('route')
+        if route and len(route) >= 2:            # the player's route, which the moments left: it reaches more rooms than held keys
+            more = roomshown.judge(route[True].done(), route[False].done())
+            if more['faults'] or (more['changes'] and not rooms['faults']):
+                rooms, seen['rooms_of'] = more, route
+        seen['got'] = (rooms,) + hiddendots.compare(hiddendots.moments_of(made), orig)
     return seen['got']
 
 
@@ -3814,7 +3823,7 @@ def shown_pictures(shots, out):
         if os.path.exists(os.path.join(out, name)):
             os.remove(os.path.join(out, name))
     if got and got[0]['cases']:
-        roomshown.picture(shots[0]['seen'][True], shots[0]['seen'][False], got[0]['cases'][:6], os.path.join(out, 'room_change.png'))
+        roomshown.picture(shots[0]['seen']['rooms_of'][True], shots[0]['seen']['rooms_of'][False], got[0]['cases'][:6], os.path.join(out, 'room_change.png'))
     if got and got[2]:
         hiddendots.picture(got[2], os.path.join(out, 'front_scenery.png'))
 
