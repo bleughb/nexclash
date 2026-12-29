@@ -57,25 +57,26 @@ Stage: engine, unit cases, planted faults, 3,000 frames and seven cuts of the re
 
 ## Results
 - Simulator, first 3,000 frames: 1,209 passes, every register, memory, R and the sprite layer the same; pace 1.000, worst third 0.999.
+- looppace cannot say: the game waits for the interrupt, not at a HALT. The verify counts the frames of every pass instead (a pass begins at an interrupt) and prints the pace over all and of the worst third.
 - Seven cuts of 300 to 650 frames (bosses, texts, platforms, the ending): the same, no difference. Each starts with an empty store, so its first passes make all pictures anew: 0.967 to 1.000, thirds down to 0.916.
 - Unit cases: 445, with interrupts inside the hook that has them on; 14 of 14 planted faults caught.
 - JNext, walking: 48 successive shown frames, 23 changes of the picture: the lit dots of figures and ground together are the plain build's in every frame but for up to 6 dots, where the outline covers tips of grass. Speed (tools/speedtest.py): 0.9992, worst third 0.9983, slowest stretch 0.971 (first pictures of a new enemy).
 
 ## Lessons
-- [local: found by eye in pictures of successive frames in JNext, after a clean verify] failed: a hook of 340 T at each letter made a line of text lose its race with the beam: it flickered. The register and memory check cannot see that; look at successive frames wherever the game writes behind the figures.
-- [local: at the pace step] worked: when hooks owe time, run a routine of the game's own logic at 28 MHz for that pass and pay in what it saves. Conditions: no sound, no wait, no other way out, measured over the whole recording.
-- [local: at the sheets of all kinds] worked: a table of which types draw the same picture, over the whole recording, shows at once where a colour by type would flip (hit figures, platforms in another state).
-- [local: at the unit cases] worked: sizes on odd lines, which no cut showed, brought up that the game corrects its own record.
+- [local: at the JNext pictures of successive frames; cost 2 runs; a line of text over the figures flickered after a clean verify] failed: a hook of 340 T at each letter made a line of text lose its race with the beam: it flickered. The register and memory check cannot see that; look at successive frames wherever the game writes behind the figures.
+- [local: at the pace step; cost 3 runs; figure lists with platforms or letters ended up to 30,000 T late] worked: when hooks owe time, run a routine of the game's own logic at 28 MHz for that pass and pay in what it saves. Conditions: no sound, no wait, no other way out, measured over the whole recording.
+- [local: at the sheets of all kinds; cost 2 runs; a hit enemy, half a dog and two platforms changed colour] worked: a table of which types draw the same picture, over the whole recording, shows at once where a colour by type would flip (hit figures, platforms in another state).
+- [local: at the unit cases; cost 3 runs; broad figures on odd lines left the record's line as it was] worked: sizes on odd lines, which no cut showed, brought up that the game corrects its own record.
 
 ## Friction
 - reuse: [local: hook scheme and check of hero_quest] taken over; picture store, cutter and logic payback are new.
-- retries: [local: at the check; cost 4 runs] a trial of the game's rest of a pass never ended where the game changes banks: the flat memory of the trial cannot follow.
+- retries: [local: at the cut from frame 52,700; cost 4 runs; the check never ended] a trial of the game's rest of a pass never ended where the game changes banks: the flat memory of the trial cannot follow.
 - environment: [none: nothing of the machine or the tools' set-up stood in the way]
-- hand-rolled: [local: frame-by-frame comparison of lit dots between two JNext runs] would help every scroller.
-- scratch: [local: a list of pictures shared between types] would help every game with typed records.
+- hand-rolled: [local: at the scroll-step proof; cost 1 script; two JNext runs compared by lit dots in every shown frame] would help every scroller.
+- scratch: [local: at the colour sheets; cost 1 script; a list of pictures shared between record types] would help every game with typed records.
 
 ## Technique use
-- patch.preserve-r: R set to the original's count behind every hook
+- patch.preserve-r: helped: R set to the original's count behind every hook
 
 ## Lesson use
 - [none: no shared lesson read]

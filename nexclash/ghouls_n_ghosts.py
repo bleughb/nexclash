@@ -9,12 +9,13 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hwaddr, nextboot, scenerypaint, sitetable, tailplace
+from . import enginekit, figoutline, hooklib, hwaddr, nextboot, scenerypaint, sitetable, tailplace
 
 GAME = 'ghouls_n_ghosts'
 T = sitetable.load(GAME)
 S = T.site
 
+CMP = hooklib.CMP_R             # every register at every hook's exit
 RAM = hwaddr.BANK_SIZE
 PAGE = 0x2000                   # not-address: a Next memory page
 ALT_PAGE, HOOK_PAGE = 24, 26    # not-address: Next pages (the asm's)
@@ -248,7 +249,7 @@ def colour_identity(peek):
 
 
 def figure_rules():
-    p = os.path.join(enginekit.ROOT, COLOURS) if hasattr(enginekit, 'ROOT') else COLOURS
+    p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), COLOURS)
     if not os.path.exists(p):
         return None
     with open(p) as f:
@@ -282,6 +283,22 @@ def build(z80, out, name, say=print):
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': dict(figoutline.toggle(name + '_nooutline.nex'))}, f, indent=1)
     return good, main
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    """Replay the original, the build's hooks beside it from the same state (ghouls_n_ghosts_check)"""
+    from . import ghouls_n_ghosts_check
+    return ghouls_n_ghosts_check.verify(patch, rzx_path, stop, collect, progress)
+
+
+def unit_tests(patch, states=(), enough=None):
+    from . import ghouls_n_ghosts_check
+    return ghouls_n_ghosts_check.unit_tests(patch, states, enough)
+
+
+def hook_times(checker):
+    from . import ghouls_n_ghosts_check
+    return ghouls_n_ghosts_check.hook_times(checker)
 
 
 def auto(a, z80, name, out, say):
