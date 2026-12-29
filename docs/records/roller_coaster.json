@@ -241,7 +241,7 @@
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
    "nexclash/z80n.py": "662fedf4fa6a2e4d",
-   "nexclash/z80tonex.py": "ed23e2c073a15259",
+   "nexclash/z80tonex.py": "db8096765efbcb01",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
    "recipe": "0c1bbfe490651a5a",
