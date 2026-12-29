@@ -42,6 +42,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Pace start: 100-110:SPACE
 - Pace keys: Z, X
 - Pace pass: 0xF023
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
 - 1,500 frames: 401 copies, 1,735 draws, sprites as the original's figures (552,846 dots); unit cases 1,479 with 1,082 interrupts inside hooks; 13 planted faults.
