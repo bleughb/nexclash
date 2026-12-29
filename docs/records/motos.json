@@ -91,8 +91,8 @@
    "evidence": [
     "games/motos.md#pacing-measurement"
    ],
-   "coverage": "play in the emulator",
-   "result": "measured, see the notes"
+   "coverage": "1,409 frames of play in the emulator",
+   "result": "1.0000 of the original, worst third 1.0000"
   },
   "dependencies": {
    "evidence": [
@@ -112,20 +112,16 @@
    "steady": "c5483a53b4521fc95b8f0402e5bdffdb"
   }
  },
- "results": [
-  {
-   "application": "motos.figures",
-   "check": "the sprite layer against the figures the buffer would hold at every copy",
-   "scope": "the recording",
-   "evidence": "games/motos.md#results",
-   "status": "pass",
-   "build": "dfd2a903"
-  }
- ],
  "carried": {
   "build": "dfd2a903c2262e0254efa4a6844aacf9",
   "pictures": 0,
   "copies": 962,
   "notice": "Pictures: made from your own copy of the game when it starts."
+ },
+ "speed": {
+  "build": "dfd2a903c2262e0254efa4a6844aacf9",
+  "pace": 1.0,
+  "how": "tools/speedtest.py (emulator, 1,409 frames of play), worst third 1.0000",
+  "date": "2026-12-29"
  }
 }

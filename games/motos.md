@@ -75,8 +75,8 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 ## Friction
 - reuse: [local: the draconus entry, interrupt and recipe scheme] taken over.
 - retries: [local: at the hooks; cost 3 rounds; a routine set between a branch and its target]
-- environment: [local: waiting for a place in heavy.py]
-- hand-rolled: [local: at the verify; the buffer ring and the printed cells in the checker]
+- environment: [local: at the checks; cost not measured; waiting for a free place on a busy PC]
+- hand-rolled: [local: at the verify; cost not measured; the buffer ring and the printed cells in the checker]
 - scratch: [none: scratch scripts stay out of the repo]
 
 ## Technique use
