@@ -14,5 +14,47 @@
    "units_total": null,
    "until": null
   }
+ ],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "site names LOCAL_BOX and LOCAL_BOX_COPY"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "SELFTEST FAILED: N problem"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "build: part1_start.nex f66b9f28, part1_start_nooutline.nex 6a94ed57, p"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item h"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: the measured checklist passed (LOOK CHECKLIST"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "own bytes lines"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "paintable engine: nexclash/GAME.py figure parts"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "verify: selftest --verify --quick N"
+  }
  ]
 }

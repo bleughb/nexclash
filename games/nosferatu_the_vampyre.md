@@ -14,8 +14,8 @@ Moving figures: yes: Jonathan and other people and creatures walk about isometri
 - Controls: N up, M down, Z left, X right
 Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M, Z, X moved Jonathan in the simulator; 1 2 3 are read always; 6 7 8 9 0 and 5 8 7 6 0 are the joystick tables; Kempston port 0x1F is read too (0x950A). SYM is fire in the key table (0x955D), read in code only, not seen to act. Keys can be redefined from the menu.
 - Open call 30646 -> 32530 (0x77B6 -> 0x7F12): code-only. the survey reads rectangle filler from a code signature (read the code), 71496 pixel / 8937 attribute bytes; machine search: 272589 frames explored from 7 start(s); nearest code run: 19 bytes away at 30665 (0x77C9); prompts answered: 28. The delete path of the typed-text routine (0x7759-0x77C9), read in code. Disposition: fallback - 0x7F12 is the character printer, here deleting a letter of a file name on the save and load pages: no figure is on show there (0x7F8A, hooked, took them off); not hooked, NOPped or moved; disassembly: 0x77B6, 0x77BE, 0x77C3 CALL 0x7F12 with a control code in A
-- Open call 30654 -> 32530 (0x77BE -> 0x7F12): code-only, searched as above. Disposition: fallback - as 30646 above
-- Open call 30659 -> 32530 (0x77C3 -> 0x7F12): code-only, searched as above. Disposition: fallback - as 30646 above
+- Open call 30654 -> 32530 (0x77BE -> 0x7F12): code-only, searched as above. Disposition: fallback - 0x7F12 only deletes a typed letter here, not hooked (see 30646)
+- Open call 30659 -> 32530 (0x77C3 -> 0x7F12): code-only, searched as above. Disposition: fallback - 0x7F12 only deletes a typed letter here, not hooked (see 30646)
 - Machine-played calls: 3 (recording: aim.rzx, played_by machine; listed in survey/open_calls.json; a person's recording upgrades them)
 - Decision: suitable
 
