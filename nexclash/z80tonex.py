@@ -111,8 +111,8 @@ class Z80Snapshot:
             self.version = 2 if ext_len == 23 else 3
             self.pc = ext[0] | ext[1] << 8
             hw = ext[2]
-            if self.version == 2:
-                self.is128 = hw in (3, 4)
+            if self.version == 2:                       # 3, 4 as the format says; Pentagon, +3, +2 and +2A as in version 3
+                self.is128 = hw in (3, 4, 7, 9, 12, 13)
             else:
                 self.is128 = hw in (4, 5, 6, 7, 9, 12, 13)
             if hw in (7, 12, 13) and self.version == 3 and ext_len >= 55:
