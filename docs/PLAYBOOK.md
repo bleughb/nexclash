@@ -51,20 +51,21 @@ preserve the handoff. - A session may cover one or more stages or hardware round
 
 ## Survey (one command)
 `python -m nexclash.survey GAME.z80 --rzx R [--rzx R2]` (~1 min per 3,000 frames; over 20,000 frames: the first 15,000, all with `--whole-recording`; mass: `--no-plain --no-preview`) runs
-the snapshot check (0b), the plain conversion with its boot check (1; 48K only), engine identification (2) and one analysis pass (3: screen writers, callers, T per call,
-ISR, free memory), a preview pass; also under PyPy; writes `<game>_survey/`: survey.md (one page + lessons, ~3K tokens), survey.json, preview.png, the plain .nex.
+the snapshot check (0b), the plain conversion with its boot check (1; 48K), engine identification (2) and one pass (3: screen writers, callers, T per call,
+ISR, free memory), a preview; writes `<game>_survey/`: survey.md (page + lessons, ~3K tokens), survey.json, screens*.png (real colours), preview.png (tinted), the plain .nex.
+Long replays: PyPy, same result, much faster.
 A KNOWN engine: recognition-only report; use `auto`, no stage 1-2.
-`survey --full` analyses a known game; recognition is not verification. Read survey.md first; single commands below
-only for what it leaves open. Its routine attribution is a shadow call stack (BRIEFING C4): a game
+`survey --full` analyses a known game; recognition is no verification. Read survey.md first; commands below
+only for what it leaves open. Routine attribution is a shadow call stack (BRIEFING C4): a game
 that drops return addresses or blits with SP can blur it: check a surprising row with `cost --at`.
 Coverage gate (survey.md GATE line): CALL sites near executed code; JP sites are listed but not
-tracked; unseen code can have further callers. An unreached CALL is REPORTED (an `Open call` line in the notes;
-B1 gives its disposition), not a stop; a recording that reaches it is stronger evidence.
+tracked; unseen code may call too. An unreached CALL is REPORTED (an `Open call` line in the notes;
+B1 gives its disposition), not a stop; a recording reaching it is stronger evidence.
 Suitability: survey.md "Moving figures" WARNING / unclear -> look at the preview and the game; no figure moves
 in play (text adventure, stills) -> no sprites; the smoothness route (any game is improved).
 survey.md "Clash:" NONE never drops a game: name the smoothness route (original pace, smooth view).
-First filter, seconds: `python -m nexclash.gate GAME.z80 --rzx R` (first 5000 frames: the survey's GATE line decides).
-Exit check: GATE line, open calls named, `python tools/stage_close.py GAME --stage 0 --note ".." --survey DIR` PASS (`--dry-run GAME` first).
+First filter: `python -m nexclash.gate GAME.z80 --rzx R` (first 5000 frames: the survey's GATE line decides).
+Exit: GATE line, open calls named, `python tools/stage_close.py GAME --stage 0 --note ".." --survey DIR` PASS (`--dry-run GAME` first).
 
 ## 0. Inputs (ask once, up front)
 - `.z80` snapshot, 48K or 128K, at the title or in game, keyboard controls (not joystick mode:
