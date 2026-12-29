@@ -1,24 +1,26 @@
 """A disk game started without a disk system: its own BASIC loader runs in the simulator and the files it asks for are handed to it.
 `start(disk, name)` -> a start state of the running game, or the reason there is none (nexclash/startstate.py calls it).
 
-No disk drive, controller or disk ROM is modelled, and no system ROM is needed. Four doors are served from nexclash/disks.py's files:
+No disk drive, controller or disk ROM is modelled, and no system ROM is needed. Five doors are served from nexclash/disks.py's files:
 - the 48 BASIC ROM's tape routine (0x0556)   LOAD / MERGE / VERIFY in BASIC ask it for a header by name, then for the data
 - TR-DOS from BASIC (0x3D03)                 RANDOMIZE USR 15619: REM: LOAD / RUN / MERGE "name" [CODE [address]]
 - TR-DOS from machine code (0x3D13)          read sectors, find and load a file, the small calls that go with them
 - the words other systems add to LOAD         LOAD *"m";1;"name", LOAD d1"name", LOAD p5: blanked in a program as it is loaded, so that the
                                              ROM's own LOAD runs (the same length: no address moves)
-Anything else a loader does with a disk ends the run with its name: a call into the disk ROM's insides (0x3D2F and the like: the game's own
-sector code), +3DOS paged in through port 0x1FFD, a second drive, a save, a file that is not there. Copy-protected and
+- a loader's own sector code (0x3D2F)         the disk ROM's routines it goes through, on the controller of nexclash/betadisk.py
+Anything else a loader does with a disk ends the run with its name: a call into the disk ROM's insides that is not known, +3DOS paged in through port 0x1FFD, a second drive, a save, a file that is not there. Copy-protected and
 sector-loading disks are refused that way, never half loaded.
 
 Where it stops: once the doors have been quiet for QUIET frames and the state classifies as RUNNING (nexclash/tape2snap.py's evidence), keys
 are pressed for PROBE frames to see whether that was the game or a title in front of more loading. More loading: go on from there.
 After ROUNDS of it the game loads as it is played (levels): the state is of its first part and `later` names what it asked for."""
 import os
+import re
 import tempfile
 import time
 import types
 
+from . import betadisk, diskset
 from . import formats as F
 from . import sk as _sk
 from .disks import BASIC, CODE
@@ -127,6 +129,7 @@ class Doors(Machine):
         self.frames, self.last_door, self.asked = 0, 0, []
         self.trdos = disk.system == 'TR-DOS'
         self.paged, self.dos_rom, self.sectors = False, False, dict(disk.sectors or {})
+        self.drive = betadisk.Drive(self.sectors)
 
     # ---- memory and registers
     def put(self, a, data):
@@ -366,6 +369,17 @@ class Doors(Machine):
         elif pc in (0x3D2F, 0x3D30) and self.word(self.sim.registers[SP]) >= 0x4000:
             self.last_door = self.frames                # a bare return through the disk ROM, to the game's own code: it only pages the ROM
             self.sim.registers[PC] = self.pop()
+        elif pc in (0x3D2F, 0x3D30):                    # the loader's own sector code: one routine of the disk ROM at a time
+            n = len(self.drive.log)
+            try:
+                self.drive.rom(self.sim)
+            except betadisk.DiskError as e:
+                raise DiskStop('its own sector code: %s' % e)
+            self.last_door = self.frames
+            for how, k in self.drive.log[n:]:
+                if k in self.disk.damaged:
+                    raise DiskStop('it reads track %d sector %d, which is damaged' % (k // 16, k % 16 + 1))
+                self.used('sectors %s by its own code' % ('written' if how == 'write' else 'read'))
         else:
             raise DiskStop('it enters the TR-DOS command line' if pc in (0x3D00, 0x3D01) else 'it calls into the disk ROM (0x%04X, for 0x%04X): its own '
                            'sector code, which these doors do not serve' % (pc, self.word(self.sim.registers[SP])))
@@ -563,6 +577,93 @@ def start(disk, name=None, machine='auto'):
 
 
 # ------------------------------------------------------------------------------------------- self check (made-up disks)
+
+def at_address(disk, spec):
+    """The start state a sites table asks for (nexclash/diskset.py "start"): the disk's own loader with the keys given, to the first time the game
+    runs `pc` once the last of them is down -> .z80 bytes. The same disk and spec give the same bytes. DiskStop when it does not get there.
+    spec: machine 48 / 128, program (the file to start; left out: the one the disk starts), keys "FRAME:KEY/HELD ..." counted from the
+    ENTER behind LOAD "", pc, frames (at most, from there)."""
+    first, how = pick(disk, spec.get('program'))
+    if how is None:
+        raise DiskStop('the disk holds several programs: %s' % ', '.join(first))
+    first.line = first.line or 0
+    m, pc, keys = Doors(disk, first, spec['machine'] == '128'), int(str(spec['pc']), 0), []
+    for k in str(spec.get('keys', '')).split():
+        at, key, held = re.fullmatch(r'(\d+):([^/]+)/(\d+)', k).groups()
+        keys.append((int(at), int(at) + int(held), key))
+    m.to_basic()
+    for f in range(60):                                         # the editor still sounds its key click: it would miss an ENTER
+        m.frame()
+    if not m.asked:
+        for f in range(5):
+            m.frame(frozenset(['ENTER']))
+    after = max([k[0] for k in keys] or [0])
+    for f in range(int(spec.get('frames', 3000)) + after):
+        held = frozenset(x for a, b, k in keys if a <= f < b for x in k.split('+'))
+        was = m.save(), m.frames, m.last_door, list(m.asked), dict(m.sectors)
+        m.frame(held)
+        if f >= after and pc in m.cov:
+            m.load(was[0])
+            m.frames, m.last_door, m.asked[:] = was[1], was[2], was[3]
+            m.sectors.clear()
+            m.sectors.update(was[4])
+            m.held = held
+            while m.sim.registers[PC] != pc:
+                m.sim.exec_frame(1, None, None)
+            return m.z80_bytes()
+    raise DiskStop('the game does not come to 0x%04X in %d frames; it asked for: %s' % (pc, f + 1, ', '.join(m.asked) or 'nothing'))
+
+
+def prepare(path, out_dir, known=None):
+    """`python nexclash.py auto FILE.trd`: the engine that builds from this disk, by its sectors, and the start state the disk's own loader
+    gives -> (path of the .z80 written, engine). ValueError with the reason otherwise."""
+    from . import disks
+    image = diskset.Disk(path)
+    engine, want = diskset.engine_of(image, known)
+    if not want.get('start'):
+        raise ValueError('%s: the engine %s builds from this disk and a start state: python nexclash.py auto GAME.z80 --disk %s' % (
+            os.path.basename(path), engine, os.path.basename(path)))
+    with open(path, 'rb') as f:
+        data = f.read()
+    try:
+        state = at_address(disks.read(F.identify(data, path), data), want['start'])
+    except (DiskStop, F.FormatError) as e:
+        raise ValueError('%s: no start state from this disk: %s' % (os.path.basename(path), e))
+    os.makedirs(out_dir, exist_ok=True)
+    z80 = os.path.join(out_dir, engine + '.z80')
+    with open(z80, 'wb') as f:
+        f.write(state)
+    return z80, engine
+
+
+def disk_input(a):
+    """`auto FILE.trd`: the start state from the disk's own loader; `auto GAME.z80 --disk FILE.trd`: the disk beside a start state. The disk is
+    known by its sectors; one that no engine builds from, or that belongs to another game than the start state, ends here with the reason."""
+    try:
+        if diskset.is_disk(a.z80):
+            if a.disk:
+                raise ValueError('give the disk as the game file or with --disk, not both')
+            path, a.disk = os.path.abspath(a.z80), [a.z80]
+            a.out = a.out or os.path.splitext(path)[0] + '_nexclash'
+            a.z80, name = prepare(path, a.out)
+            print('Disk      : %s, for the engine %s; start state made by its own loader: %s' % (os.path.basename(path), name, os.path.basename(a.z80)))
+        elif a.disk:
+            for p in a.disk:
+                if not os.path.isfile(p):
+                    raise ValueError('disk %s not found' % p)
+            name, want = diskset.engine_of(diskset.Disk(a.disk[0]))
+            from .buildcore import Snapshot
+            from .engines import find
+            got = find(Snapshot.get(a.z80), a)
+            if got is None or got.__name__.split('.')[-1] != name:
+                raise ValueError('%s belongs to the engine %s, %s does not' % (os.path.basename(a.disk[0]), name, os.path.basename(a.z80)))
+            print('Disk      : %s: %s' % (os.path.basename(a.disk[0]), want['name']))
+        if a.disk and not a.no_nxc:
+            a.no_nxc = True
+            print('.nxc      : not made for a build from a disk (the format takes tapes and snapshots)')
+    except (ValueError, OSError) as e:
+        raise SystemExit('nexclash: %s' % e)
+
 
 def _num(n):
     return b'%d' % n + b'\x0e\0\0' + n.to_bytes(2, 'little') + b'\0'
@@ -767,6 +868,28 @@ def selfcheck():
     r, _ = start(disks.scl(made_scl([made_loader(), ('game', b'C', 0x8000, later)])), machine='48')
     if r['state'] != 'RUNNING' or not r['later'] and not any('sectors' in x for x in r['asked']):
         bad.append('levels from disk: %s %s %s %s' % (r['state'], r['asked'], r['later'], r['stop']))
+    # a loader that fetches the game with its own sector code, then waits for S; the start state by a sites table's "disks" entry
+    body, _w = betadisk.made_reader(0x8040)
+    boot = bytes.fromhex('F32100901600' '1E00') + b'\x06\x03\xCD\x40\x80\xFB\x3E\xFD\xDB\xFE\xE6\x02\x20\xF8\xC3\x00\x90'
+    files = [made_loader(), ('game', b'C', 0x8000, boot.ljust(0x40, b'\0') + body), ('part', b'C', 0x9000, code)]
+    n = disks.scl(made_scl(files)).files[2].sector
+    files[1] = ('game', b'C', 0x8000, (boot[:5] + bytes([n // 16, 0x1E, n % 16 + 1]) + boot[8:]).ljust(0x40, b'\0') + body)
+    image, spec = made_scl(files), {'machine': '48', 'pc': '0x9000', 'keys': '100:S/9'}
+    digest = diskset.Disk('made.scl', image).digest([[n, 3]])
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        p = os.path.join(tmp, 'made.scl')
+        with open(p, 'wb') as f:
+            f.write(image)
+        for what, w, text in (('right', spec, None), ('no key', dict(spec, keys='', frames=200), 'does not come to 0x9000'), ('no start', None, '--disk')):
+            entry = {'name': 'made', 'parts': [[n, 3]], 'md5': digest, 'start': w}
+            try:
+                z = prepare(p, tmp, {'zed': [entry]})[0]
+                s = Snapshot.get(z)
+                if text or s.pc != 0x9000 or s.ram(-1)[0x5000:0x5000 + 700] != list(code):
+                    bad.append('start state from a disk, %s: PC %04X' % (what, s.pc))
+            except ValueError as e:
+                if not text or text not in str(e):
+                    bad.append('start state from a disk, %s: %s' % (what, e))
     _, ask = start(disks.scl(made_scl([made_loader('one'), made_loader('two')])))
     if ask != ['one', 'two']:
         bad.append('two programs: %s' % ask)

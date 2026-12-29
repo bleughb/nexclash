@@ -935,6 +935,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
                 h.fail('%s: %s' % (kind, k))
 
     hk = H()
+    hk.counts = c                                        # hook_times reads the times here
     play_rzx(rzx_path, hk, stop=stop)
     m = getattr(hk, 'model', None)
     c['figures beyond the sprite set'] = getattr(m, 'overflow', 0)
@@ -1000,7 +1001,7 @@ def negative_patches(patch):
 
 def hook_times(checker):
     """The hooked calls' T at 3.5 MHz: (the original's, the build's)."""
-    c = getattr(checker, 'counts', None) or checker.c
+    c = checker.counts                                   # empty at the start: not to be tested with `or`
     return c['T original'], c['T build']
 
 
