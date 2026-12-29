@@ -52,7 +52,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - New feature: Figure outlines (option)
 - New feature: NXC option: no slowdown in busy scenes, which gets harder
 - Busy-screen slowdown fix (option, off): drawers and restores run at 28 MHz and give the speed back behind their RET; the default keeps the original's time (the drawing is left in).
-- Pace start: 434-445:0
+- Pace start: 700-711:0
 - Pace keys: Q, A, O, P
 - Pace pass: 0xA71D
 - Known limit: under a spike block a figure can show on a few dots the block clears outside its middle cells.
