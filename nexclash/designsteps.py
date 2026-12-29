@@ -283,6 +283,12 @@ def step_free(d, plant):
     if c_.TAIL and spans(c_.TAIL)[1] >= 0xC000:
         bad = True
         out.append(c_.TAIL + ' CANNOT hold the start-up tail: it must end below 0xC000')
+    from . import pictables                              # a WARNING: pictures of moves no recording holds are never touched either
+    m, claims = runs[0][2], [spans(g)[:2] + (g,) for g in claim if spans(g)[0] >= 0x4000]
+    for b in sorted({p >> 14 for g in claim for p in [spans(g)[2]] if p < 0x20000 and p >> 14 not in (5, 2)} or {None}, key=str):
+        view = bytes(m.view()) if b is None else bytes(m.view())[:0xC000] + bytes(m.mem[b << 14:(b + 1) << 14])
+        here = [(lo, hi) for lo, hi, g in claims if lo < 0xC000 or b is None or spans(g)[2] >> 14 == b]
+        out += [x for x in ('WARNING ' + w for w in pictables.warn(view, here)) if x not in out]
     return d.say(not bad, 'free', '; '.join(out) + ' | %d frames of %d recording(s): %s' % (frames, len(runs), ', '.join(n for n, _, _ in runs))
                  + (' | NOT WHOLE: ' + '; '.join(cut) if cut else ''))
 
