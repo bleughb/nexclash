@@ -3,7 +3,7 @@
 Techniques: patch.tail-restore, patch.preserve-r, patch.restore-speed
 
 ## Next session
-Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Chronos: hand-in
 
 ## Snapshot and start (0b)
 48K; the recording's start snapshot is the menu, interrupts off in play. The start-up tail stands in the printer buffer for the start alone and is put back from the alt ROM image.
@@ -99,6 +99,7 @@ JNext, snapshots of the recording's passes, plain over sprite build, same passes
 
 ## Stage log
 - 2026-12-29 B1: built from the checked design and its independent check; unit cases, planted faults, windows of the recording, JNext pictures and pace.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 
 ## dependency investigation
 All in memory: the only tape call (0xFDCA) is in code never reached. The one screen-buffer read is the collision sum of the ship plot (0xDFCA), which stays. The game runs no ROM byte that the entries stand on, takes no number from R and writes port 0xFE only.
