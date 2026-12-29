@@ -40,17 +40,17 @@ OPEN = {  # not-address: pictures and dots
         0xCB9B: [(17, 3), (12, 24)], 0xCC13: [(17, 4), (12, 30)], 0xCC8B: [(17, 3)], 0xCD03: [(6, 3), (11, 24)],  # not-address: pictures, dots
         0xCD7B: [(6, 4), (11, 30)], 0xCDF3: [(6, 3)], 0xCE6B: [(11, 26)], 0xCEE3: [(11, 26)],  # not-address: pictures, dots
         0xCF5B: [], 0xCFD3: [(11, 26)], 0xD04B: [(12, 26)], 0xD0C3: [],  # not-address: pictures, dots
-        0xD13B: [(12, 21)], 0xD19B: [(10, 22), (14, 23)], 0xD1FB: [], 0xD25B: [(8, 21)],  # not-address: pictures, dots
-        0xD2BB: [(12, 22), (9, 23)], 0xD31B: [], 0xD37B: [(19, 20)], 0xD3DB: [(20, 21), (13, 24)],  # not-address: pictures, dots
+        0xD13B: [(12, 21)], 0xD19B: [(14, 23)], 0xD1FB: [], 0xD25B: [(8, 21)],  # not-address: pictures, dots
+        0xD2BB: [(9, 23)], 0xD31B: [], 0xD37B: [(19, 20)], 0xD3DB: [(20, 21), (13, 24)],  # not-address: pictures, dots
         0xD43B: [(13, 21), (20, 20)], 0xD49B: [(3, 20)], 0xD4FB: [(3, 21), (9, 24)], 0xD55B: [(10, 21), (3, 20)],  # not-address: pictures, dots
-        0xD5BB: [(18, 5), (12, 22)], 0xD630: [(19, 5), (12, 29)], 0xD6A5: [(18, 5)], 0xD71A: [(16, 3), (11, 22)],  # not-address: pictures, dots
+        0xD5BB: [(18, 5), (12, 22), (5, 16)], 0xD630: [(19, 5), (12, 29), (6, 17)], 0xD6A5: [(18, 5), (5, 17)], 0xD71A: [(16, 3), (11, 22)],  # not-address: pictures, dots
         0xD78F: [(15, 3), (11, 29)], 0xD804: [(16, 3)], 0xD879: [(11, 22)], 0xD8EB: [(11, 23)],  # not-address: pictures, dots
         0xD95D: [], 0xD9CF: [(11, 22)], 0xDA41: [(12, 23)], 0xDAB3: [],  # not-address: pictures, dots
         0xDB25: [(8, 28), (19, 16)], 0xDB9A: [], 0xDEBE: [], 0xDC0F: [],  # not-address: pictures, dots
-        0xDC87: [(8, 25), (17, 12)], 0xDCF9: [(16, 12)], 0xDD6B: [(16, 12)], 0xDE4C: [(8, 30)],  # not-address: pictures, dots
-        0xDF33: [(9, 28), (6, 15), (7, 20)], 0xDFA5: [(13, 30), (6, 15)], 0xE017: [(6, 15)], 0xDDDD: [(14, 27)],  # not-address: pictures, dots
+        0xDC87: [(8, 25), (17, 12)], 0xDCF9: [(16, 12)], 0xDD6B: [(16, 12)], 0xDE4C: [(8, 30), (11, 29), (6, 30)],  # not-address: pictures, dots
+        0xDF33: [(9, 28), (6, 15), (7, 20)], 0xDFA5: [(13, 30), (6, 15), (12, 29), (17, 30)], 0xE017: [(6, 15)], 0xDDDD: [(14, 27)],  # not-address: pictures, dots
         0xE089: [(9, 23)], 0xE0E9: [(9, 29), (15, 5)], 0xE15B: [(8, 22)], 0xE1D3: [(18, 28)],  # not-address: pictures, dots
-        0xE24B: [(9, 27), (17, 4)], 0xE2C3: [(11, 25), (12, 31)], 0xE33B: [(11, 22), (3, 20)], 0xE3B3: [],  # not-address: pictures, dots
+        0xE24B: [(9, 27), (17, 4)], 0xE2C3: [(11, 25), (12, 31)], 0xE33B: [(11, 22), (3, 20), (13, 21)], 0xE3B3: [],  # not-address: pictures, dots
 }
 POINTER = S('local.pointer.picture')
 POINTER_LINES, POINTER_MASK = 8, 48     # not-address: lines; from its drawing to its mask
@@ -119,8 +119,8 @@ def outside(ink):
 
 
 def gaps(get, a, lines):
-    """The dots of a picture the scenery shows through, with a margin of 4 dots: the places OPEN names, and a single body dot that
-    touches one of them by a corner (left loose at its edge). A dot of the table that is drawn or outside the figure is a fault"""
+    """The dots of a picture the scenery shows through, with a margin of 4 dots: the places OPEN names, no other.
+    A dot of the table that is drawn or outside the figure is a fault"""
     np = _np()
     if a not in OPEN:
         raise ValueError('picture %04X is not in the table of open places' % a)
@@ -133,12 +133,7 @@ def gaps(get, a, lines):
         seed = np.zeros(ink.shape, bool)
         seed[y + 4, x + 4] = True
         got |= flood(seed, inside)
-    single = inside & ~got
-    single &= ~(np.roll(single, 1, 0) | np.roll(single, -1, 0) | np.roll(single, 1, 1) | np.roll(single, -1, 1))
-    corner = np.zeros(ink.shape, bool)
-    for down, right in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
-        corner |= np.roll(got, (down, right), (0, 1))
-    return got | single & corner
+    return got
 
 
 def look(get, a, lines, outline=True):
