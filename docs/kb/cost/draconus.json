@@ -1,0 +1,11 @@
+{
+ "game": "draconus",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own files only"
+  }
+ ]
+}

@@ -512,6 +512,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     if hook_code is None:
         hook_code = default_hook_code()
     busy = idle = reads28 = 0
+    lost = [0, 0]                                                  # interrupts that found interrupts off; of those, in a hook
     inside, was_hook, was_ret = None, False, False                 # [entry, sp at entry]; the last instruction was hook code
     cut = []                                                       # interrupts taken inside a hook: (return address, SP, the pages, where)
     frame, next_int, total = 0, frame_c, warm + frames
@@ -545,6 +546,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 note_pages(st, at, before, mmu)
             if frame == warm and warm:
                 counts.clear(); hooks.clear(); busy = idle = reads28 = 0
+                lost[:] = 0, 0
                 ports.polls = 0
                 if times is not None:
                     times.clear()
@@ -597,6 +599,9 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 ports.hold(held(frame))
                 if on_frame is not None and on_frame(frame, counts):
                     total = frame
+                if not R[26]:                                  # IFF off as it comes: lost (the pulse's 32 T are not waited for)
+                    lost[0] += 1
+                    lost[1] += bool(in_hook)
                 if R[26] and in_hook and 'rom_writes' in st:
                     cut[:] = [c for c in cut if c[1] > R[12]] + [(R[24], R[12], list(mmu), R[24])]
                 if R[26]:
@@ -614,7 +619,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     d = st.get('zxndma') if st is not None else None
     return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': (ports.dma or 1) if why else 0, 'dma_why': why,
             'dma_run': (d.jobs, d.bytes, d.t) if d is not None and d.jobs else None, 'frames': frames, 'reads28': reads28, 'trap': trap,
-            'polls': ports.polls}
+            'polls': ports.polls, 'lost': tuple(lost)}
 
 
 def first_use(sim, addrs, frames, keys=(), phase=0):
@@ -1156,6 +1161,18 @@ def techniques(hooks_t, slow=True):
         'a pace limiter only after that, never to hide a deficit (`python tools/knowledge.py lessons pace`)']
 
 
+def lost_lines(res):
+    """The early warning for lost interrupts: a run where the build misses more than the original. The emulator meter judges (pace.irq_judge)."""
+    out = []
+    for r in res['runs']:
+        o, c = r['orig'].get('lost', (0, 0)), r['conv'].get('lost', (0, 0))
+        if c[0] - o[0] > 2 + o[0] // 10:
+            out.append('  WARNING: %s: the build finds interrupts off at %d of %d frame interrupts (%d of them in a hook), the original at %d: a game '
+                       'that counts them runs behind. No DI in the hooks (hlib_r_isr, asm/lib/hlib_r.asm)' % (
+                           ', '.join(r['keys']) or 'no keys', c[0], res['frames'], c[1], o[0]))
+    return out
+
+
 def lines(res):
     """The report's lines; the plan with a deficit."""
     out, fr, p = [], res['frames'], res['pass']
@@ -1206,6 +1223,7 @@ def lines(res):
         if r['conv'].get('dma_run'):
             out.append('  %-22s DMA (modelled, its time in the counts): %d transfers, %d bytes, %d T since the start' % (
                 ('', ) + r['conv']['dma_run']))
+    out += lost_lines(res)
     if worst is None:
         out.append('Pace: not measured (no passes in the original, or the DMA ran)')
         return out, None
@@ -1627,7 +1645,7 @@ def selfcheck():
     bad += _meter_check()
     bad += _hook_page_check()
     bad += _read_waits_check()
-    bad += _rom_writes_check() + _pages_check() + _loops_check() + _waits_check()
+    bad += _rom_writes_check() + _pages_check() + _loops_check() + _waits_check() + _lost_check()
     return bad
 
 
@@ -1751,6 +1769,22 @@ def _read_waits_check():
     if [reads_matter(fast, x, [0x8000]) for x in (slow, fast, n[0, True])] != [True, True, False] or reads_matter(fast, dict(fast, reads28=fast['busy'] // 100), [0x8000]):
         bad.append('pacerun: when the run without read waits is made')
     return bad
+
+
+def _lost_check():
+    """run(): a loop with interrupts off loses every one of 10 frames' interrupts, a waiting loop none; lost_lines() warns for the build only."""
+    from skoolkit.simulator import Simulator
+
+    def lost(code, iff):
+        mem = [0] * 65536
+        mem[0x8000:0x8000 + len(code)] = code
+        mem[0x38:0x3A] = [0xFB, 0xC9]
+        s = Simulator(mem, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': iff})
+        return run(s, 10, hook_code=lambda pc, st: False)['lost']
+    held, taken = lost([0x18, 0xFE], 0), lost([0xFB, 0x76, 0x18, 0xFD], 1)
+    of = lambda o, c: lost_lines({'frames': 10, 'runs': [{'keys': [], 'orig': {'lost': o}, 'conv': {'lost': c}}]})
+    good = held == (10, 0) and taken == (0, 0) and of((0, 0), held) and not of(held, held) and not of((0, 0), (2, 2))
+    return [] if good else [('lost interrupts', held, taken)]
 
 
 def _waits_check():

@@ -39,7 +39,7 @@ One Copper list holds the sprites and every frame of the glide, so it runs with 
 1. New-engine source rules (doccheck, `hooklib.new_engine_problems`): IFF by `HLIB_IFF_DI`, never one `LD A,I`; no
    fixed speed; `HLIB_R_IN` needs `DEFINE HLIB_R_ISR <the game's ISR>` (jump to `hlib_r_isr` for interrupts inside a hook)
    or `; R: interrupts off: <why>` or `; R: own interrupt routine: <what adds the counts>`; sprites need NextReg 0x4B written. A hold of seconds: `hlib_long.asm` (hlib_pace
-   holds 13 frames). Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
+   holds 13 frames). A hook that must hold interrupts off takes the frame interrupt it held off at its exit: `hlib_late.asm`. Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
    (asm/lib/hlib_speed.asm); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
    --tools) refuses one; the verifier enters unit cases at all four speeds, a negative control leaves 28 MHz.
    The game's own test model answers the latch's ports with `hooklib.SpeedPorts` (a stray 0x243B / 0x253B fails a sound build).
@@ -76,6 +76,16 @@ One Copper list holds the sprites and every frame of the glide, so it runs with 
    SkoolKit snapshot's `.machine`; the converter hands `apply()` a z80tonex snapshot with only `.is128`, where it
    refuses every dump: take the is128 + `T.check` form of the detectors in nexclash/detectors.py (Soldier of Fortune). Footprint of another dump: `python -m nexclash.sites check <engine> X.z80`.
 Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it whole (its docstring has the spec; PLAYBOOK 7).
+
+## A game on a TR-DOS disk, and hooks that page
+
+- The disk is an input known by the sectors the build uses: `"disks"` in the engine's sites table (nexclash/diskset.py; `python -m
+  nexclash.diskset FILE FIRST-COUNT` prints the entry). In `auto`: `diskset.load(a.disk, T.data['disks'])`. A record names the file in a set
+  of `inputs.tapes`. With `"start"` (machine, keys, pc) `auto GAME.trd` makes the start state from the disk by itself.
+- What the game reads while it is played: `diskset.reader` in the place of its sector routine; the proof beside the game's own routine is
+  `betadisk.run` on a `betadisk.Drive`. What it saves: `sdsave.EngineTape`, with `add_to_engine(..., tape=False)`.
+- A hook that stands in slot 0 or 1, or calls a routine of the game that pages: `bankednext.BankedNext`, not the flat `hooklib.NextModel`.
+  An unlocked write to 0x7FFD puts the ROM back in slots 0 and 1: such a call goes on in the ROM, and the flat model does not show it.
 
 ## Colour map
 (Moved from PLAYBOOK 5-6, 2026-11-08.)

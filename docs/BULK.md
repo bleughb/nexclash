@@ -7,6 +7,7 @@ design stops.
 |---|---|---|
 | A1 design | the user's `- Approved: YYYY-MM-DD, <words>` line for this game | the owner's standing answers file; anything it does not cover parks the game |
 | B2 pace | below the 0.96 minimum: the run makes the hooks faster itself (pace fix step); still below after two builds: parked | the same |
+| B2 interrupts | the build takes the frame interrupts the original takes (emulator meter; below): a lost one is a counted fault | the same |
 | B2 look | the user's `- Look: YYYY-MM-DD, pass: <words>` line; `fail: <words>` is a fix, and the new build is asked about again | judged by the agent (checklist a-h); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
 | B3 (hand-in or stamp) | as before | B3 waits (exit 5) for the owner's own `- Look:` line; `fail:` sends the run back to B2 |
 | merge of the beta (after B2; it does not wait for B3 or a board) | the exact default build passes on at least two emulators (owner, 2026-12-23: "TESTS ON 2 or 3 emulators is good enough for merge") | the same |
@@ -76,6 +77,20 @@ that reads the tables; (4) compare the hidden picture with the screen, pixel by 
 read back at the end. It worked on three games that keep clean tables in memory; a game that draws by code without tables is not proven.
 Weak: the names of figures (use the sheet), waiting times, real speed, the order of events on the screen. Where there is a recording it
 stays the better judge of the final picture.
+
+## Lost interrupts
+
+A hook with interrupts off loses the frame interrupt that comes inside it, and the game's clock and music run behind, at a pace of 1.00 and past
+the verify (IK+: 13 to 31 of 2,900). The emulator meter counts both its runs (FOLDER/pace/emulator.json `irq`, a line of RESULT.txt): the
+interrupts the CPU accepted and, where a hook takes a held-off one itself, the entries of the game's interrupt routine (its address as the
+original's run takes it: 0x0038 or the IM 2 vector); a loss is what neither shows. Only stretches of 50 frames in which both runs show the
+same scene count (screen bytes at the same game update; with `- Pace state:` bytes the first difference ends it); under 500 frames: CANNOT SAY.
+A build that misses more than the original's own share by over 2 (and a tenth of that share) is a FAULT at B2 and in `precheck` when that is
+0.5 % of the frames or more, below it a warning; a released build: a warning. Fix: no DI in a hook (an interrupt inside one goes to the game's
+routine, `hlib_r_isr`, asm/lib/hlib_r.asm), or take the held-off one at the exit (asm/lib/hlib_late.asm). Only a game that does not count them
+may answer: `- Interrupts not counted: 0xADDR <what the handler does there and how you know no clock, music or wait hangs on it>`. Without an
+emulator nothing is judged; PACE.txt's simulator count of interrupts found off (48K) is the early warning. A build with interrupts of its own
+(more taken than frames) cannot be judged: WARN.
 
 ## The pace in the divergence check
 
@@ -201,7 +216,7 @@ chaser's place). The meter then counts from their first change, compares only wh
 With `- Pace constant: 0xAFFB: LD A,R: <what it feeds>` (random numbers from R or a clock) real files count only where `Pace state` holds one game, else copies with that read constant: `nexclash/pace.py`.
 Passes of a title or menu before the last start key are never counted. The simulator's figure alone under 1.15 is no pass in bulk mode: the emulator must
 measure. PACE.txt gives the figure with the read waits of 28 MHz (core 3.02, the emulator; it counts) and without (core 3.03). Another loop with its own HALT that the recording ran and that draws through a hook (a talking scene) is named and needs `- Pace loop: 0xHALT: 0.9871 <how>` or
-`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). `python -m nexclash.looppace GAME ORIGINAL.z80 RECORDING.rzx` works them all out from the recording and prints the lines, for an engine with `hook_times(checker)` (its --help). Give the passes with figures on show: an average hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
+`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). `python -m nexclash.looppace GAME ORIGINAL.z80 RECORDING.rzx` works them all out from the recording and prints the lines, for an engine with `hook_times(checker)` (its --help; precheck calls it once). Give the passes with figures on show: an average hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
 (all 128K games, contended pages): 1,106 lines on the replay, 1,333 to 1,347 on the machine (Laser Squad): size it with
 `python -m nexclash.pacerun ORIGINAL.z80 --time 0xROUTINE --start KEYS` (T with and without waits, 48K and 128K). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
@@ -246,10 +261,17 @@ never reaches a moment's game progress (twice the frames); neither the simulator
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
 a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first. Where item e would fail, it also runs with its R register turned: a control run whose figures stand where the build's do judges the moment; in a game whose figures go by its timing, a moment with the two pictures in different states is "not comparable" for e (never a pass), and a sprite that stands through two moments still fails.
+Between the moments the look reads its two runs frame by frame, second screen and Layer 2 as shown. Item b also fails on a room change shown
+wrong for two frames or more (one room's dots in the other's colours, a figure of the old room left in the new: `nexclash/roomshown.py`,
+look/room_change.png; `- Room change: kept: <reason>`). Item d is not judged while the original hides part of a figure behind scenery and our
+sprite shows it (`nexclash/hiddendots.py`, look/front_scenery.png): cut it, or `- Front scenery: <figure, place: why it is right>`. Neither sees
+a room the two runs do not both reach, or a screen that scrolls; a `LOOK NOTE` says so.
 Each moment is aligned by game progress (the `Pace pass` count, then the nearest screen within a 20th of the frames; without
 passes, the nearest screen either side of the frame) and a `LOOK ALIGN` line says how. A moment whose build picture still shows
 another room is "not comparable" (only the build's own checks there); with no comparable moment the look is not comparable: not a
 pass and not a counted fault (fix the `Pace pass` or the start keys).
+Random numbers that go by the timing part the two sides after some seconds: `- Look frames: N: <why, with the address of the seed>`
+takes the moments within the first N frames of play (200 or more), only when the usual ones show the figures in different places.
 The emulator meter runs again for another build, start keys, held keys or `Pace pass`; a run without the emulator is not kept. When the checklist passes, the
 agent looks at each moment's pictures and writes `- Look moment K: <what it sees>` (K = 1..4; "fault: ..." is a fault; the
 lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-h passed ...; defer-to-owner`
@@ -312,7 +334,7 @@ under each figure at run time, so figures flickered colour as they moved:
 Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the screen (`bulkmode.default4_problem`); the bulk
 look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour, in one figure
 or over the run, on a single-colour figure with no outline at any moment and no `- Figure outline: none: <evidence>`, and on a declared outline no figure shows (`outline_problems`; the outline is the ring reached from outside the figure, `nexclash/figsplit.py`, so the
-graphic's own lines in that colour are none, nor is an edge line the original's picture shows itself (its mask's surround is no line); two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
+graphic's own lines in that colour are none, nor is an edge line the original's picture shows itself (its mask's surround is no line; on plain ground its corner dots are not judged where the notes say `none`); two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
 square left behind (`attribute_squares`; only where the scenery round the figure stands the same at both moments: a room that scrolled is no evidence; left behind: only where the build's own colour changed since a figure came, `left_cells`: the original's trail is not the build's. Where a figure stands from the room's first frame on, who coloured the original's cell tells: its room drawer, then the build's other colour is a square left; the figure's own code, then a build with the room's colour is clean and any other is not judged). A hook's write that a ROM swallows (`pacerun.watch_rom`: hook variables beside alternate-ROM code never change on the machine) fails the look, the divergence check and hookdiff. The player's colour is no part of item f: the look cannot tell which figure is the
 player, so the checklist line and bulk_look.json `player_colour` say how many figures shown have the chosen colour, `not confirmed`; the rule `player-colour` is met only by the owner's look at that build; items the notes keep on the ULA leave item g not judged. Not judged, with how many and where the first is: a figure whose outline (c) or gaps (h) were read at no moment in any pose, a black figure beside outlined ones (c), or whose colours were not read in most of its frames, or that only crossed cells of its own colour (f); d with no overlap in the four moments; a figure that is always on cells of another colour than those round it, as in the original (g).
 The word list behind the `- Default 4:` test is an early warning only; item f judges what the build shows: `nexclash/figlog.py`
@@ -388,7 +410,7 @@ that play goes on and the figures show, and counts the same game updates in both
     python tools/playtest.py BUILD.nex --plain PLAIN.nex --start "150:space 220:1"  (starts and plays? OverSpec, $NEXCLASH_OVERSPEC; no JNext or CSpect needed)
     python tools/speedtest.py --report --out DIR                                  (the results so far, slowest first)
 
-The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else a recording, else common
+The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else a recording, else common Precheck presses each start key a few frames earlier and later and warns when play begins elsewhere (startshift.py).
 ones. Only updates in which both runs show the same moment count, less the last stretch before they part; where a clock-driven random number
 makes them drift apart, up to six runs with other keys are added together. The address counted must run once per game loop: one that comes in
 bursts (once per figure) is changed for one that does not, or refused. A stretch in which the runs differ by more than the hooks can cost is another event,
@@ -441,3 +463,6 @@ yes or no). The default build stays solid; a `yes` keeps the original's look as 
 box, is read by no code of the game in the run, or the original shows scenery inside it. The picture's own ink is never counted as the build's outline (item c), also
 at a moment the original shows another pose, when the game draws the picture mirror-wise, and when the play area's edge cuts it (a third of its ink must show).
 `rows to and fro`: every second row runs from right to left. A mask that has the ink's bits set too (AND it, then OR the picture) is refused as a body: give such a picture `mask none`; item c knows it by its ink.
+An engine that puts its figures together at build time (tiles, several masks) names them itself: `look_pictures(snapshot)` -> [(name, ink, body,
+line, mask)], sets of pixels, one a pose, all from the game's bytes: the original's ink, the body, the build's dots in the line's colour, the game's own mask.
+The look believes a body only where the original's screen shows that picture and no scenery inside it (item h); the mask's corner dots are the game's (item c).
