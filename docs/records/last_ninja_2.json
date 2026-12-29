@@ -162,7 +162,7 @@
   "next_experiment": "hardware: play level 1 to its end, level 2 starts, figures at their places"
  },
  "built_from": {
-  "sources": "9a147237e42bc613",
+  "sources": "029ef67e6c05c75a",
   "outputs": {
    "sprites": "8a2374459c995f33ef90cd46c4106b58",
    "nooutline": "fed824176053e95345d0ffd126b04402"

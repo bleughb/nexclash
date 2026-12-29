@@ -74,6 +74,13 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - Known allowance: where a figure stuck out of the ground the game had saved, the original leaves its dots in the buffer and saves them as ground.
   No figure is in the build's buffer, so those bytes differ; the check predicts each of them from the two buffers.
 
+## Emulators
+- JNext (headless): levels 2 to 6 from moments of their recordings, original beside ours: a guard each (dark red), level 2's rider (dark blue), level 3's bats
+  (dark magenta), level 4's cart (dark yellow, cut by the scenery), level 5's helicopter (dark blue), level 6's boss (dark magenta); ninja black throughout.
+  Level 1 ended from the start file's snapshot: level 2 loads from the build's pages and plays. Panther and crocodile were not looked at.
+- OverSpec: level 1 plays with its keys.
+- JNext speed test on level 1: 1.070 against the plain build (worst third 1.070): the build is faster there, where the simulator says 0.999. Not explained.
+
 ## Not proven
 - No board test. Moves no recording shows (water effects of level 1, keys Q and a few others) have not been drawn.
 - Level changes 1 to 6 are proven in the simulator from a level sent to its end, not by playing a level through.
