@@ -1186,6 +1186,25 @@ def selfcheck_pictures(t):
         mo.on_frame(n)
     if not (60 <= len(mo.kept) < P.KEEP and set(mo.kept[0][1]) == {7} and mo.kept[-1][0] > 2900):
         bad.append('moments: %d kept, last %r' % (len(mo.kept), mo.kept[-1:] and mo.kept[-1][0]))
+    strip = [0x3C if x % 7 == 0 else 0 for x in range(0x1810)]
+    # a picture drawn cell by cell over 700 frames is shown again 100 frames later; a scroll of a full screen is not
+    from types import SimpleNamespace
+    for scrolls, want in ((False, True), (True, False)):
+        mo = P.Moments()
+        mem = [0] * 0x10000
+        mo.on_sim(SimpleNamespace(memory=mem))
+        for f in range(1, 700):
+            if scrolls:
+                mem[0x4000:0x5800] = strip[f % 7:f % 7 + 0x1800]
+            else:
+                c = f * 768 // 700
+                for line in range(8):
+                    mem[0x4000 + (c >> 8 << 11) + (line << 8) + (c & 255)] = 0x18 + line
+            mo.on_frame(f)
+        shown = [q[0] for q in P.pick_moments(mo.kept)]
+        got = P.later_sheet(mo, os.path.join(t, 'later.png'), shown)
+        if bool(got) != want or got and got != [f + P.LATER for f in shown if f in mo.later]:
+            bad.append('screens_later, scroll %s: %r of %r' % (scrolls, got, shown))
     return bad
 
 
