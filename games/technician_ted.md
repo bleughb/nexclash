@@ -61,6 +61,7 @@ Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole ver
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator; emulator 1.0006); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: 193 of 194 pictures worked out with no dot of our own, 1.0 s at start-up. Not solved: the prize, which the game joins from two tables by XOR; its picture is carried.
 - [local: a start key pressed before the title looks] failed: a build that "never starts" in the emulator was only slower to boot than the key was held;
   cost: one lost attempt. Sign: the plain build plays, interrupts stay 0, the game's title waits with interrupts off: measure the boot in frames first.
 - [local: a clean copy beside the work buffer] worked: a game that composes in a work buffer beside a clean copy needs no hook on its copy to

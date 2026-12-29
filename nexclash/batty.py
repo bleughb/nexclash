@@ -410,7 +410,7 @@ def build(z80, out, name, say=print):
             same, told = startpics.line(path)
             say(told)
             good = good and same
-            startpics.no_outline(out, name, path, recipe(patch.art, lambda a: patch.ram[a - 0x4000], patch.cmap, False), say)
+            startpics.no_outline(out, name, path, recipe(patch.art, lambda a: patch.ram[a - RAM], patch.cmap, False), say)
     return good, patch
 
 

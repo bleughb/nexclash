@@ -1,8 +1,8 @@
 {
  "id": "lesson.start-up-recipe-worked-out-by-content",
  "kind": "method",
- "claim": "Finished sprite pictures can be turned into start-up steps by a program: find the drawing's bytes in the game by content, try the few known rules for the other dots, write the rest as counted single dots; compare every byte.",
- "limit": "Drawings put together at run time (two tables XORed) or our own art are not in memory: named as not solved, and carried as before",
+ "claim": "A program can turn finished sprite pictures into start-up steps: find the drawing in the game by content, try the known rules for the other dots, count what is left, compare every byte.",
+ "limit": "Not solved, named, carried as before: drawings joined at run time, our own art, looks with a rule of their own. Large pictures with a stored mask can pass the 3 s allowed.",
  "evidence": [
   {
    "game": "games/saboteur.md",
@@ -13,12 +13,26 @@
    "game": "games/jasons_gem.md",
    "text": "37 pictures worked out in 3 s with no dot of our own, made in 0.54 s at start-up",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/denizen.md",
+   "text": "Of the hand-written recipe's pictures the program solved 13 in 196 s; the player's look has a rule of its own and stayed unsolved: the recipe by hand stays",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
  "area": "toolkit",
- "enforced_by": ["nexclash.startauto.selfcheck"],
- "words": ["recipe", "start-up", "pictures", "content", "mask", "rule"],
+ "enforced_by": [
+  "nexclash.startauto.selfcheck"
+ ],
+ "words": [
+  "recipe",
+  "start-up",
+  "pictures",
+  "content",
+  "mask",
+  "rule"
+ ],
  "review": "extracted",
  "as_of": "1.5.0"
 }
