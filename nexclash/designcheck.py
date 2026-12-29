@@ -1112,6 +1112,9 @@ def _hooks_check(folder, design, rec):
     _wanted(bad, 'hooks, that place said to need none', _ask(folder, dict(named, no_hook={'0x8120': 'scenery only'}), two, 'hooks'), True)
     _wanted(bad, 'hooks, a hook in the routine', _ask(folder, dict(named, hidden={'0x8102': 'sprites off'}), two, 'hooks'), True)
     _wanted(bad, 'hooks, its text names a hook', _ask(folder, dict(named, hidden={'0x8120': 'off at 0x8100'}), two, 'hooks'), True)
+    told_ = dict(named, hidden={}, changes={'0x8120': 'the other routine'})
+    _wanted(bad, 'hooks, a change only described', _ask(folder, told_, two, 'hooks'), True)
+    _wanted(bad, 'hooks, a change said to be work', _ask(folder, dict(told_, changes={'0x8120': {'work': 'sprites off'}}), two, 'hooks'), False, 'changes 0x8120')
     left = dict(base, hooks=design['hooks'] + [0x8200])
     _wanted(bad, 'hooks, a draw left out with no times', _ask(folder, left, rec, 'hooks'), None, '"pace": {"0x8200": {"2x16": ')
     _wanted(bad, 'hooks, the times given', _ask(folder, dict(left, pace={'0x8200': {'2x16': 1}}), rec, 'hooks'), True)
@@ -1133,9 +1136,12 @@ def _menu_check(folder, design):
     _wanted(bad, 'start, "in_play" false in the menus', _ask(folder, q, cleared, 'start'), True)
     _wanted(bad, 'start, "in_play" true in the first menu', _ask(folder, dict(q, in_play='1'), cleared, 'start'), False, 'no game played', 'no key')
     _wanted(bad, 'start, "in_play" true in the menu after a game', _ask(folder, q, stays, 'start'), False, 'menu screen is back')
-    rom = _made(folder, 'rom', program(True), 200, keys, ('pc=82', 'sp=60000', 'iy=23610'), [(60000, [0, 0x80])])           # 0x0052: RET
-    _wanted(bad, 'start, a snapshot in the ROM', _ask(folder, q, rom, 'start'), False, 'PC 0x0052', '1 ROM addresses', '0x8000', 'rom_start')
-    _wanted(bad, 'start, the ROM answered', _ask(folder, dict(q, rom_start='the build starts at 0x8000'), rom, 'start'), True, 'PC 0x0052')
+    back = [(60000, [0, 0x80])]                          # the return address on the stack
+    rom = _made(folder, 'rom', program(True), 200, keys, ('pc=7997', 'bc=5', 'sp=60000', 'iy=23610'), back)                   # 0x1F3D: PAUSE
+    brief = _made(folder, 'brief', program(True), 200, keys, ('pc=82', 'sp=60000', 'iy=23610'), back)                         # 0x0052: RET
+    _wanted(bad, 'start, a ROM call that returns at once', _ask(folder, q, brief, 'start'), True)
+    _wanted(bad, 'start, a snapshot in the ROM', _ask(folder, q, rom, 'start'), False, 'PC 0x1F3D', 'ROM addresses', '0x8000', 'rom_start')
+    _wanted(bad, 'start, the ROM answered', _ask(folder, dict(q, rom_start='the build starts at 0x8000'), rom, 'start'), True, 'PC 0x1F3D')
     return bad
 
 

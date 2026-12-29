@@ -5,7 +5,8 @@
    behind a hook, from where a write or a CALL can still be reached without passing the hook), counted in the replay; and by the replay
    alone (the RET behind a hook passed with no hook before it: a jump the flow does not show). The design answers each:
    "other_ways": {"0x86F1": "what the build does there"} (by the address it comes from), or hooks it.
-2. A place in "hidden", "changes" or "readers" that no hook reaches: the words may promise an action nothing does. A place is reached by
+2. A place in "hidden" that no hook reaches: the words may promise an action nothing does. Entries of "changes" and "readers" describe
+   what the game does there: they are asked only as {"work": "what the build does"}, else just listed in hooks.txt. A place is reached by
    a hook inside it, by a hook earlier in the same routine (or on the CALL of its routine), or when its text names a hook's address.
    Else: "no_hook": {"0x9675": "why nothing is needed there"} (the same key).
 3. A hook at a draw leaves the drawing out: without "timing", "drawers" or "pace" the build cannot keep the original's speed. The step
@@ -227,10 +228,10 @@ def second_ways(d, prog, answers):
 
 
 def unreached(d, prog, data):
-    """-> the findings of question 2: [words]"""
+    """-> the findings of question 2: ([to answer: words], [descriptions of "changes" and "readers" no hook reaches: words])"""
     hooks = {int(h) for h in d.conf.HOOKS}
     covered = set().union(*(reach(prog, p) for h in d.conf.HOOKS for p in prog.resolve(h)))
-    said, out = data.get('no_hook', {}), []
+    said, out, noted = data.get('no_hook', {}), [], []
     for field in ('hidden', 'changes', 'readers'):
         for key, text in (data.get(field) or {}).items():
             if key == 'ink' or isinstance(text, dict) and 'kept' in text or str(said.get(key, '')).strip():
@@ -240,8 +241,9 @@ def unreached(d, prog, data):
                 continue
             if any(int(a, 16) in hooks for a in re.findall(r'0x[0-9A-Fa-f]{4}', str(text))):
                 continue
-            out.append('%s %s ("%s")' % (field, key, str(text)[:60]))
-    return out
+            asked = field == 'hidden' or isinstance(text, dict) and 'work' in text
+            (out if asked else noted).append('%s %s ("%s")' % (field, key, str(text)[:60]))
+    return out, noted
 
 
 def left_out(d):
@@ -287,10 +289,12 @@ def run(d, plant):
         if spare is None:
             return d.say(None, 'hooks', 'every instruction lies behind a hook: nothing to plant with')
         key = '0x%04X' % spare
-        ok = any(key in x for x in unreached(d, prog, dict(data, hidden={key: 'planted'}, changes={}, readers={})))
+        ok = any(key in x for x in unreached(d, prog, dict(data, hidden={key: 'planted'}, changes={}, readers={}))[0])
         return d.say(ok, 'hooks', 'planted fault %s: a place %s no hook reaches' % ('CAUGHT' if ok else 'MISSED', key))
     ways = second_ways(d, prog, data.get('other_ways', {}))
-    lost = unreached(d, prog, data)
+    lost, noted = unreached(d, prog, data)
+    for x in noted:
+        d.detail('hooks', 'described, and no hook reaches it (not asked):', x)
     drawn = sorted(int(a) for a in d.conf.draw_at if int(a) in {int(h) for h in d.conf.HOOKS})
     timed = data.get('timing') or data.get('drawers') or data.get('pace')
     parts, verdict = [], True
