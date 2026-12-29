@@ -9,7 +9,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hwaddr, nextboot, scenerypaint, sitetable, tailplace
+from . import enginekit, figoutline, hwaddr, nextboot, scenerypaint, sitetable, tailplace
 
 GAME = 'ghouls_n_ghosts'
 T = sitetable.load(GAME)
@@ -268,7 +268,8 @@ def build(z80, out, name, say=print):
     """The plain build (the 128K's ROMs), the sprite build and the one without outlines, with their boot checks -> (ok, the sprite patch)"""
     from . import z80tonex as zt
     good, main = True, None
-    for label, ending, patch in (('Plain', '', Plain()), ('Sprites', '_sprites', Patch(rules=figure_rules()))):
+    for label, ending, patch in (('Plain', '', Plain()), ('Sprites', '_sprites', Patch(rules=figure_rules())),
+                                 ('No outline', '_nooutline', Patch(rules=figure_rules(), outline=False))):
         path = os.path.join(out, name + ending + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         tail = conv[1], conv[1] + len(conv[2])                  # in the stack's dead bytes: below the start's SP, nothing of the game's
@@ -277,7 +278,9 @@ def build(z80, out, name, say=print):
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
         good = good and not bad
-        main = patch
+        main = patch if ending == '_sprites' else main
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': dict(figoutline.toggle(name + '_nooutline.nex'))}, f, indent=1)
     return good, main
 
 

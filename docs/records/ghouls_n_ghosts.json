@@ -1,0 +1,142 @@
+{
+ "name": "ghouls_n_ghosts",
+ "game": "Ghouls'n'Ghosts (128K)",
+ "doc": "ghouls_n_ghosts.md",
+ "engine": "ghouls_n_ghosts",
+ "reference": "ghouls_n_ghosts",
+ "inputs": {
+  "snapshot": {
+   "name": "ghouls_n_ghosts.z80",
+   "md5": "8c8276c2799b49faf1d44209a8c24b2d",
+   "path": "ghouls_n_ghosts/ghouls_n_ghosts.z80",
+   "note": "the recording's own start state"
+  },
+  "recordings": [
+   {
+    "name": "ghouls_n_ghosts.rzx",
+    "md5": "199c8e5adb4374450e5d686761dfb9dc",
+    "path": "ghouls_n_ghosts/ghouls_n_ghosts.rzx",
+    "role": "verify: the whole game, 80,802 frames"
+   }
+  ]
+ },
+ "modules": [
+  "ghouls_n_ghosts"
+ ],
+ "own_modules": [
+  "ghouls_n_ghosts"
+ ],
+ "data": [
+  "asm/ghouls_n_ghosts_hooks.asm",
+  "docs/profiles/ghouls_n_ghosts.json",
+  "docs/sites/ghouls_n_ghosts.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_late.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "ghouls_n_ghosts.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, memory, speed); the sprite layer dot for dot against the game's own list; unit cases with interrupts inside the hooks; 14 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "ghouls_n_ghosts.nex",
+   "md5": "d8496293de9f357f09c4f581d773ca8e"
+  },
+  "sprites": {
+   "file": "ghouls_n_ghosts_sprites.nex",
+   "md5": "ab813660a2766d9f905ac50f6c2d91b9"
+  },
+  "nooutline": {
+   "file": "ghouls_n_ghosts_nooutline.nex",
+   "md5": "afbd305f803386d86d0084d3d5797735"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Ghouls'n'Ghosts (128K)",
+  "engine_col": "ghouls_n_ghosts (ghouls_n_ghosts.md)",
+  "build": "ghouls_n_ghosts_sprites.nex (every figure as solid sprites in one colour each over the game's own scenery; option: no figure outlines)",
+  "software": "Built; checked on the first 3,000 frames, seven cuts and unit cases; the whole recording not yet run",
+  "hardware": "Not tested",
+  "next": "The whole recording, then a test on a board."
+ },
+ "checks": [
+  "asm2profile:ghouls_n_ghosts"
+ ],
+ "techniques": [
+  {
+   "application": "ghouls_n_ghosts.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R set to the original's count behind every hook",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/ghouls_n_ghosts.md#results"
+   ],
+   "coverage": "3,000 frames in the simulator, 1,350 frames of play in JNext",
+   "result": "1.000 (simulator), 0.999 (JNext)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/ghouls_n_ghosts.md#observations-basis-scope-this-recording"
+   ],
+   "coverage": "the recording",
+   "result": "no figure dot is read back; R is read and kept"
+  },
+  "decision": "sprites made from the game's own pictures at their first draw, over its own scenery",
+  "next_experiment": "the whole recording"
+ },
+ "built_from": {
+  "sources": "6b2bc62268deae44",
+  "outputs": {
+   "sprites": "ab813660a2766d9f905ac50f6c2d91b9",
+   "nooutline": "afbd305f803386d86d0084d3d5797735"
+  }
+ },
+ "results": [
+  {
+   "application": "ghouls_n_ghosts.r",
+   "check": "registers with R and memory at every patched place",
+   "scope": "3,000 frames and seven cuts of the recording",
+   "evidence": "games/ghouls_n_ghosts.md#results",
+   "status": "pass",
+   "build": "ab813660"
+  }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x004B",
+   "to": "0x004C",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x8A5C copies them to nowhere as a delay and 0xB9CD reads them as random numbers; the build holds the 128K ROM 1's own bytes here, as the recorded machine did"
+  },
+  {
+   "image": 1,
+   "from": "0x0B52",
+   "to": "0x0B55",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x8A5C copies them to nowhere as a delay; the build holds the 128K ROM 1's own bytes here, as the recorded machine did"
+  }
+ ]
+}

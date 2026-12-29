@@ -215,6 +215,7 @@ class Checker:
         self.drawn, self.crossed = [], False
         self.text, self.before, self.ahead, self.trial = [], [], False, None
         self.fast, self.logic, self.paid, self.store, self.earned = None, 0, False, 0, 0
+        self.moved, self.state = False, 0
         self.start()
 
     def start(self):
@@ -391,6 +392,8 @@ class Checker:
                 self.logic = self.time + 27                 # not-address: T
             t.shown = t.draw()
             self.text = []
+            state = mem[S('local.state')]       # the screen's state changed: the hook does not count on the old text for one pass
+            self.moved, self.state = state != self.state, state
             self.ahead = self.var('v_owe', 2) > 0           # letters of the last pass are cut out already: compared when they are written
             if self.ahead:
                 self.c['passes with letters cut out ahead'] += 1
@@ -434,7 +437,7 @@ class Checker:
             if self.text or self.ahead:
                 same = (nx := self.nx).layer()
                 if (same != clipped(t.shown)).any():
-                    if self.text != self.before:
+                    if self.text != self.before or self.moved:
                         self.c['passes a new text waits for'] += 1
                     else:
                         self.fail('dots of the sprite layer behind the letters', int((same != clipped(t.shown)).sum()), len(nx.sprites()))
