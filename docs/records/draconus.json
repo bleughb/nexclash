@@ -263,12 +263,6 @@
   },
   "date": "2026-12-29",
   "accepted": "draconus",
-  "via": "registered",
-  "visible_colour": {
-   "method": "figure dots in the game's back buffer at every draw: how many the build leaves there, the original beside it",
-   "checked": 44463,
-   "figure": 0,
-   "original": 44463
-  }
+  "via": "registered"
  }
 }
