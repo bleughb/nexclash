@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the copy to the screen takes its rows from the game's own clean copy; ready-made sprites)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: technician_ted.z80, technician_ted.rzx (130,755 frames).
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. Inputs: technician_ted.z80, technician_ted.rzx (130,755 frames).
 
 ## Snapshot and start (0b)
 48K, PC 0xC062 (RAM), IM 1, DI, SP 0x5BFB (printer buffer), border 1; BASIC line RANDOMIZE USR 24114. Plain-.nex boot: simulated boot OK (tail 0x5B00, converter default); SP in the printer buffer so the 0x5B00 strategy is unavailable.
