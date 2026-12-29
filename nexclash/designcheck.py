@@ -50,7 +50,9 @@ class Run:
     openstart, recframes, stop_at = staticmethod(sim.openstart), staticmethod(sim.recframes), staticmethod(sim.stop_at)
     phys, palette = staticmethod(designfile.spans), designfile.PALETTE
 
-    def __init__(self, design, out, tell=told):
+    def __init__(self, design, out, tell=told, snapshot=None):
+        named = design.data.get('snapshot')              # the file a player starts from, when it is not the recording's own state
+        self.start_file = snapshot or (os.path.join(design.folder, named) if named else None)
         self.conf, self.game, self.OUT, self.tell = design, design.GAME, os.path.join(out, ''), tell
         self.recs, self.results, self._cover, self._kinds, self.played = list(design.RECS), [], {}, None, {}
         self._values = None
@@ -156,7 +158,7 @@ def names_of(text):
     return out
 
 
-def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told):
+def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told, snapshot=None):
     """-> (verdict 'OK' / 'FAULT' / 'CANNOT SAY' / 'NOT READY', [(step, True / False / None, text)], [missing facts])"""
     design = designfile.read(path, recordings)
     names = names_of(steps)
@@ -168,7 +170,9 @@ def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told):
     if 'proof' in names and 'paint' in names:            # paint reads what proof measured
         names.remove('paint')
         names.insert(names.index('proof') + 1, 'paint')
-    d = Run(design, out or os.path.join(design.folder, 'check'), tell)
+    d = Run(design, out or os.path.join(design.folder, 'check'), tell, snapshot)
+    if d.start_file and not os.path.isfile(d.start_file):
+        raise designfile.Bad('no such snapshot: ' + d.start_file)
     if design.missing:
         tell('NOT READY  the design lacks: ' + '; '.join(design.missing))
     for s in names:
@@ -202,7 +206,7 @@ def answered(notes, step):
     return m.group(1).strip() if m and not re.match(r'<.*>$', m.group(1).strip()) else ''
 
 
-def stage(folder, notes, recordings, tell):
+def stage(folder, notes, recordings, tell, snapshot=None):
     """Stage A1: FOLDER/design/design.json through the steps of STAGE and those in files of their own -> None, or why the stage stops. The result is kept: the same
     design, recordings and code are not run twice."""
     path = os.path.join(folder, 'design', 'design.json')
@@ -222,7 +226,7 @@ def stage(folder, notes, recordings, tell):
         return None if answered(notes, 'recording') else 'no recording, so nothing was checked: write `- %s recording: <how you proved it>` in the notes' % NOTE
     key = hashlib.sha256()
     here = os.path.dirname(os.path.abspath(__file__))
-    for f in [path] + sorted(glob.glob(os.path.join(folder, 'design', '*.py'))) + list(recordings) + sorted(glob.glob(os.path.join(here, 'design*.py'))) + [os.path.join(here, 'liveness.py')]:
+    for f in [path] + sorted(glob.glob(os.path.join(folder, 'design', '*.py'))) + list(recordings) + ([snapshot] if snapshot else []) + sorted(glob.glob(os.path.join(here, 'design*.py'))) + [os.path.join(here, 'liveness.py')]:
         with open(f, 'rb') as g:
             key.update(hashlib.sha256(g.read()).digest())
     kept = os.path.join(folder, 'design', 'check.json')
@@ -233,7 +237,7 @@ def stage(folder, notes, recordings, tell):
         was = {}
     if was.get('key') != key.hexdigest():
         try:
-            verdict, rows, missing = check(path, recordings, 'stage', tell=lambda s: None)
+            verdict, rows, missing = check(path, recordings, 'stage', tell=lambda s: None, snapshot=snapshot)
         except designfile.Bad as e:
             return 'the design cannot be read: %s' % e
         was = {'key': key.hexdigest(), 'verdict': verdict, 'rows': rows, 'missing': missing}
@@ -1159,6 +1163,7 @@ def main(argv=None):
     p.add_argument('--steps', default='quick')
     p.add_argument('--plant', action='store_true')
     p.add_argument('--out')
+    p.add_argument('--snapshot', help='the file a player starts from (default: the design\'s "snapshot", else the recording\'s own state)')
     p.add_argument('--selfcheck', action='store_true')
     a = p.parse_args(argv)
     if a.selfcheck:
@@ -1168,7 +1173,7 @@ def main(argv=None):
     if not a.design:
         p.error('give the design file')
     try:
-        verdict, rows, _ = check(a.design, a.rzx, a.steps, a.plant, a.out)
+        verdict, rows, _ = check(a.design, a.rzx, a.steps, a.plant, a.out, snapshot=a.snapshot)
     except designfile.Bad as e:
         print('NOT READY  %s' % e)
         return CODES['NOT READY']

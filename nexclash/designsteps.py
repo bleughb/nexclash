@@ -167,7 +167,11 @@ def order_search(d):
         box[0] = d.conf.check(Fault(), sink)
         if not hasattr(box[0], 'compose'):
             return None, 0, 0, 'the model draws by no "compose", so no pair can be drawn both ways'
-        _, _, e = sim.walk(r, d.conf.stops(), box[0].hit, each=getattr(box[0], 'frame', None))
+        frame = getattr(box[0], 'frame', None)
+
+        def each(n, m):                                  # found, or wrong: the replay ends there
+            return found[0] is not None or box[0].S['un'] > 0 or bool(frame and frame(n, m))
+        _, _, e = sim.walk(r, d.conf.stops(), box[0].hit, each=each)
         if found[0]:
             break
         if e or box[0].S['un']:

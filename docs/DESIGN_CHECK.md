@@ -58,7 +58,7 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | `other_ways` `{"0x86F1": "what the build does there"}`: code that enters a hooked routine past its hook, by the address it comes from | hooks |
 | `no_hook` `{"0x9675": "why nothing is needed there"}` (the key as in `hidden`, `changes` or `readers`): a named place no hook reaches | hooks |
 | `pace` `{"0x9275": {"3x16": 4690}}` (T-states the hook leaves out; the step measures and prints it) or `"why no wait is needed"`: for hooked draws, unless `timing` or `drawers` | hooks |
-| `rom_start` `"how the build starts"`: the snapshot stands in the ROM | start |
+| `snapshot` (the file a player starts from, beside the design; also `--snapshot`, the runner's own), `rom_start` `"how the build starts"`: it stands in the ROM | start |
 | `figure_frames`: frames of each recording the two steps above replay (20000; 0: all) | list, hidden |
 | `loop`: the address every pass of the main loop reaches once; `routines` `{"0x9000": "sound: the engine noise"}` (`drawing`, `sound`, `waiting` or `game`) overrules the step's guess for a routine and all it calls; `in_play` | slowdown |
 

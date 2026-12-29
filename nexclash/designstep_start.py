@@ -13,7 +13,8 @@ Two more questions, a FAULT whatever the keys do:
 - "in_play" true when no game is played: in a free run from the snapshot with no key (the menu), or in a frame of the recording that
   shows one of that run's menu screens again (after a game). Asked only when the start needs a key.
 - a snapshot that stands in the ROM (a PAUSE, a key wait): ROM code runs before the game does. The design says how the build starts:
-  "rom_start": "..".
+  "rom_start": "..". The snapshot is the one a player starts from ("snapshot" in the design, --snapshot, the runner's own), else the
+recording's.
 """
 from . import designsim as sim
 from .designfile import num
@@ -96,11 +97,16 @@ def own_keys(path, stop):
     return rzx.key_schedule(sorted(per.items()))
 
 
+def start_state(d):
+    """The state a player starts from: the design's or the runner's snapshot, else the recording's own"""
+    return sim.openstart(d.start_file or d.recs[0]).copy()
+
+
 def menu_run(d):
     """MENU frames of the original with no key -> (frames "in_play" held, the first, screens seen)"""
     in_play = d.conf.in_play
     true, screens = [], []
-    m = sim.openstart(d.recs[0]).copy()
+    m = start_state(d)
 
     def each(n, q):
         if in_play(q):
@@ -135,12 +141,16 @@ def menu_play(d, rows):
 
 
 def in_rom(d, rows):
-    """-> (PC of the snapshot, ROM addresses run before the game, where it begins or None), or None for a snapshot in the game"""
-    m = sim.openstart(d.recs[0]).copy()
+    """-> (PC of the snapshot, ROM addresses run before the game, where it begins or None), or None for a snapshot in the game, or one
+    taken in an interrupt or a ROM call that returns by itself within a frame"""
+    m = start_state(d)
     pc0 = m.reg('pc')
     if pc0 >= 0x4000:
         return None
-    seen, begins = set(), []
+    seen, begins, back = set(), [], []
+    sim.play(m.copy(), 1, range(0x4000, 0x10000), lambda f, q: back.append(1) or True)
+    if back:
+        return None
 
     def hit(f, q):
         pc = q.reg('pc')

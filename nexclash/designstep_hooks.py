@@ -23,7 +23,7 @@ from . import designfigures as fig, designflow as flow, designsim as sim
 from .designfile import Place, num
 
 SPAN = 0x400                                             # bytes a routine is followed behind a hook
-SAMPLE = 6000                                            # frames marked for the code, when no step has marked the whole recording
+SAMPLE = 3000                                            # frames marked for the code, when no step has marked the whole recording
 CAP, FIRST = 4000, 20000                                 # calls of one size measured; frames replayed for them when the window is all
 
 

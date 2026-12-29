@@ -1415,7 +1415,8 @@ def _design_check(ctx):
         say('DESIGN CHECK: not asked for: %s' % ('this route converts no figure' if ctx['run'].get('design_file') else 'the run began before the step'))
         return None
     from nexclash import designcheck
-    why = designcheck.stage(ctx['rundir'], _notes(ctx) or '', [r for r in [ctx['run'].get('rzx')] if r], lambda t: say('DESIGN CHECK: ' + t))
+    why = designcheck.stage(ctx['rundir'], _notes(ctx) or '', [r for r in [ctx['run'].get('rzx')] if r], lambda t: say('DESIGN CHECK: ' + t),
+                            ctx['run'].get('snapshot'))
     if why:
         raise Need('design check: ' + why)
     return None
