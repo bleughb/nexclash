@@ -69,9 +69,9 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Event menu: the referee asks for player 2; no figures, so no sprites at that copy.
 - Event level end: points, belts, then the ball round: figures until the next copy.
 - Event game over: the demo again, figures by the copy.
-- Pace start: 20-40:0; 200-220:0; 400-420:N
+- Pace start: 20-40:0; 60-80:0; 100-120:N
 - Pace keys: 6
-- Pace scene: the start keys end in the game's demo, not in a bout with a player: there both runs fight the same bout blow for blow (JNext, some 600 frames), while in a player's bout the game's random numbers soon part them.
+- Pace scene: the start keys end in the game's demo, not in a bout with a player: there both runs fight the same bout blow for blow (JNext, looked at over 750 frames), while in a player's bout the game's random numbers soon part them.
 - Pace pass: 0x81DF
 - Pace: the play loop waits for nothing: its speed is its drawing time, so the build waits out what its 28 MHz copy saves less what its hooks take. The game's only waits are delays between bouts and in scenes (HALT at 0x83C4, E frames; one HALT at 0xA6EC). The emulator (JNext), build against plain: a game started by keys 0.9926 by the speed test (worst third 0.9641; 275 updates), three fighters from a state of the recording 0.9962 (57 passes of equal state), the ball round 0.99 to 1.01 in each ten of its first 170 passes of equal state. With interrupts off in the hooks the same measures read 1.0008, 0.9989 and 0.9973.
 - Pace loop: 0x83C4: not measured: looppace charges a wait with all hook time since the HALT before, here a whole bout of play (the play loop has no HALT; most extra 18,303,521 T on one wait), so its 0.9566 over 18 such waits of the first 30,000 frames (15 counted late) is not the delay's pace.

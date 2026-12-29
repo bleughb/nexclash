@@ -6846,6 +6846,42 @@
     }
    ]
   },
+  "8f6a4022b8f749321827080443224b0d": {
+   "game": "IK+ (48K)",
+   "doc": "ik_plus.md",
+   "nex": {
+    "plain": "820b5b877be7c9fabe3ca688a9e46567",
+    "sprites": "7213bffcf26a42c91986efb1991a57f3",
+    "outline": "ac2954c7fd7c9a90dd475ed8ef94d1dd",
+    "suits": "22e05e0ca3c2ebace65aafef932cbf43",
+    "blink": "9f3b938172ce1e5f3d980c405b46c862"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "speed": {
+    "text": "speed not measured"
+   },
+   "variants": [
+    {
+     "record": "ik_plus",
+     "game": "IK+ (48K)",
+     "doc": "ik_plus.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "820b5b877be7c9fabe3ca688a9e46567",
+      "sprites": "7213bffcf26a42c91986efb1991a57f3",
+      "outline": "ac2954c7fd7c9a90dd475ed8ef94d1dd",
+      "suits": "22e05e0ca3c2ebace65aafef932cbf43",
+      "blink": "9f3b938172ce1e5f3d980c405b46c862"
+     },
+     "grade": "human-played",
+     "speed": {
+      "text": "speed not measured"
+     }
+    }
+   ]
+  },
   "54ad66af6678df22a9d4443e3d04aadb": {
    "game": "Ikari Warriors (48K form)",
    "doc": "ikari_warriors.md",
