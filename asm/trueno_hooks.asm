@@ -135,6 +135,7 @@ FDIR    EQU 0x1A00              ; per frame (220 x 2): page, first of its hit-fl
 BLINK   EQU 0x1C00              ; per frame: 1 = the hit flash blinks (normal / silhouette)
 STK2    EQU 0x2000              ; ISR hook stack (0x1D00-0x1FFF)
 V_MHZ   EQU 0x0037              ; CPU speed (NextReg 0x07) of the main code, found by an ISR hook
+        INCLUDE "lib/hlib_iff.asm"   ; macros only: the interrupt state read
         IFNDEF TITLE_MHZ        ; CPU speed after the title: 1 = 7 MHz (the menu); -DTITLE_MHZ=0 for a test
                                 ; build from a snapshot in the game (make_nex.py --snap)
 TITLE_MHZ EQU 1
@@ -332,18 +333,20 @@ e_por:  nextreg 0x50,PAGE_S     ; the panel's three portraits (0x95C3)
 x_por:  nextreg 0x50,0xFF
         ret
 e_men:  call 0x5FFD            ; title menu printed: 7 MHz while it waits for a key (contributor; the
-        nextreg 0x07,1         ; game itself is timed by the CPU and stays at 3.5 MHz)
+        ld a,TITLE_MHZ         ; game itself is timed by the CPU and stays at 3.5 MHz). A: the game's next
+        nextreg 0x07,a         ; instruction, 0x5FCD LD A,1, sets it anew
         jp 0x5FCD
 e_go:   nextreg 0x50,PAGE_S     ; the game starts from the menu: 3.5 MHz (fast game: 28). A is set by the
         ld a,GAME_MHZ           ; game at 0x982A before use
         ld (V_SPD),a
         nextreg 0x50,0xFF
-        nextreg 0x07,GAME_MHZ
+        nextreg 0x07,a         ; A: still GAME_MHZ, the speed just noted in V_SPD
         call 0x981F
         jp 0x6082
         IF GAME_MHZ
 e_lim:  push af                 ; fast game, 0x89FA (render ready next): at least LIM frames since the
-        ld a,i                  ; last render, so the game keeps the original's pace. P/V = IFF2: no
+        HLIB_IFF_DI             ; last render, so the game keeps the original's pace. P/V = IFF2: no
+        HLIB_IFF_EI
         jp po,.go               ; waiting with interrupts off. Slot 0 = page S while waiting (the ISR
         nextreg 0x50,PAGE_S     ; hooks keep the page they find)
 .w:     ld a,(V_FRM)
@@ -364,7 +367,7 @@ e_dly:  push bc                 ; fast game, 0xA18F: a delay loop timed by the C
         ld c,a
         cp 3
         jr nz,.l
-        nextreg 0x07,0
+        nextreg 0x07,0          ; speed: inside the hook: a CPU-timed delay; the exit writes V_SPD back
 .l:     dec de                  ; the original loop
         ld a,d
         or e
@@ -381,7 +384,7 @@ e_sfx:  ld c,a                  ; a sound effect (0xA43D, A = effect; all of the
         nextreg 0x50,0xFF       ; speed again (per note switching was heard as noise)
         ld l,a
         push hl
-        nextreg 0x07,0
+        nextreg 0x07,0          ; speed: inside the hook: a CPU-timed effect; the exit writes V_SPD back
         ld a,c                  ; the original LD C,A / ADD A,A / ADD A,A
         add a,a
         add a,a
@@ -1886,11 +1889,12 @@ s_end:  call cnoop
         nextreg 0x18,136
         nextreg 0x18,191
         IF GAME_MHZ
-        nextreg 0x07,0          ; fast game: 0x5E0E (the picture shifted out, timed by the CPU) at 3.5
-        ENDIF                   ; MHz: as in the original it gives time to let go of the keys before
-        call 0x5E0E             ; the code text, which any key leaves at once (0x5DE3; host)
+        nextreg 0x07,0          ; speed: inside the hook: V_SPD back below (fast game: 3.5 MHz)
+        ENDIF                   ; 0x5E0E shifts the picture out, timed by the CPU: as in the original it gives
+        call 0x5E0E             ; time to let go of the keys before the code text, which any key leaves (0x5DE3)
         IF GAME_MHZ
-        nextreg 0x07,GAME_MHZ
+        ld a,(V_SPD)            ; the main code's speed again
+        nextreg 0x07,a
         ENDIF
         jp x_end
 
@@ -2222,7 +2226,7 @@ title:  ld bc,0x243B            ; machine ID (NextReg 0x00): 0 only in the toolk
         ld a,(T_ART)            ; a build without the title picture: straight into the menu, 7 MHz
         or a
         jr nz,.pic
-        nextreg 0x07,TITLE_MHZ
+        nextreg 0x07,TITLE_MHZ  ; speed: start-up
         ret
 .pic:   push ix
         ld bc,0x2F3B            ; MAME's nextfaststart plugin: 0 = normal speed (contributor); not a Next port
@@ -2355,7 +2359,7 @@ title:  ld bc,0x243B            ; machine ID (NextReg 0x00): 0 only in the toolk
         djnz .pl
         pop bc
         djnz .pc
-.show:  nextreg 0x07,0
+.show:  nextreg 0x07,0          ; speed: start-up
         nextreg 0x53,TITLE_D*2
         xor a
         out (0xFE),a            ; black border while the title is up (contributor)
@@ -2411,7 +2415,7 @@ title:  ld bc,0x243B            ; machine ID (NextReg 0x00): 0 only in the toolk
         ld a,(T_S1)
         nextreg 0x51,a
         nextreg 0x53,11
-        nextreg 0x07,TITLE_MHZ  ; 7 MHz: the game goes on in its menu, now on the screen (contributor)
+        nextreg 0x07,TITLE_MHZ  ; speed: start-up. 7 MHz: the game goes on in its menu, now on the screen (contributor)
         pop ix
         ret
 
