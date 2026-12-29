@@ -326,7 +326,9 @@ toggle: ld de,(lv_ink)
         jr .t
 
 ; ---------------------------------------------------------------- the notes
-h_or:   call note
+h_or:   ld a,1
+        ld (v_planes),a
+        call note
         ld hl,(v_sp)                            ; the site was a JP: no return address stays
         inc hl
         inc hl
@@ -342,6 +344,8 @@ h_mask: ld hl,(v_sp)                            ; the game's SP: behind the two 
         ld (hl),e
         inc hl
         ld (hl),d
+        ld a,2                                  ; ink and mask
+        ld (v_planes),a
         call note
         ld a,D_MASK
         jp back
@@ -365,7 +369,7 @@ newent: ld a,(v_nent)
 note:   call newent
         ret z
         ld hl,(r_hl)
-        call lookup                             ; HL = its entry in the list of pictures, DE = bytes into the picture
+        call lookup                             ; HL = its entry in the list of pictures, A = its lines left out above
         jr nc,.ok
         ld a,1
         ld (v_miss),a
@@ -376,27 +380,11 @@ note:   call newent
 .ok:    ld (ix+0),1
         ld (ix+1),l
         ld (ix+2),h
+        ld (ix+4),a
         inc hl
         inc hl
-        ld b,(hl)                               ; bytes wide
-        ld a,b
+        ld a,(hl)                               ; bytes wide
         ld (v_w),a
-        inc hl
-        inc hl
-        ld c,(hl)                               ; planes
-        dec c
-        jr z,.one
-        sla b
-.one:   ld c,0                                  ; rows left out = bytes / bytes a row
-        ex de,hl
-        ld d,0
-        ld e,b
-.div:   or a
-        sbc hl,de
-        jr c,.dd
-        inc c
-        jr .div
-.dd:    ld (ix+4),c
         ld hl,(v_hdr)
         ld a,(hl)                               ; the game's own mark: turned
         rlca
@@ -516,7 +504,9 @@ note:   call newent
         ld (v_over),a
         jp .drop
 
-; HL = the picture address the plotter got -> HL = its entry (slot 1 shows the list), DE = bytes into it, v_hdr; C = none
+; HL = the picture address the plotter got -> HL = its entry (slot 1 shows the list), A = lines left out above, v_hdr; C = none.
+; Pictures lie inside others: the last one that begins before the address counts only if the planes fit and the address begins a line of
+; it, else the one before it
 lookup: ld (v_want),hl
         ld a,(v_ipage)
         nextreg 0x51,a
@@ -543,15 +533,16 @@ lookup: ld (v_want),hl
         jr .l
 .lo:    ld b,d
         jr .l
-.f:     ld a,c
+.f:     ld b,4                                  ; tries
+.t:     push bc
+        ld a,c
         call entry
-        push hl
+        ld (.ent+1),hl
         ld e,(hl)
         inc hl
         ld d,(hl)
         inc hl
         ex de,hl
-        ld (v_hdr),hl
         ld bc,(v_want)
         ld a,c
         sub l
@@ -559,33 +550,45 @@ lookup: ld (v_want),hl
         ld a,b
         sbc a,h
         ld b,a                                  ; BC = bytes into it
-        jr c,.no
+        jr c,.bad
         dec hl
         dec hl
         ld (v_hdr),hl
         ex de,hl
-        ld e,(hl)                               ; w * h * planes against BC
+        ld e,(hl)
         inc hl
         ld d,(hl)
-        mul d,e
         inc hl
-        ld a,(hl)
+        ld a,(v_planes)
+        cp (hl)
+        jr nz,.bad
         dec a
-        jr z,.p1
-        ex de,hl
-        add hl,hl
-        ex de,hl
-.p1:    ld h,b
+        jr z,.one
+        sla e
+.one:   ld h,b
         ld l,c
+        ld b,d
+        ld d,0
+        ld c,d
+.div:   ld a,h
+        or l
+        jr z,.ok
+        sbc hl,de                               ; C = 0
+        jr c,.bad
+        inc c
+        djnz .div
+.bad:   pop bc
+        ld a,c
+        dec c
         or a
-        sbc hl,de
-        ccf
-        ld d,b
-        ld e,c
-        pop hl
+        jr z,.no
+        djnz .t
+.no:    scf
         ret
-.no:    pop hl
-        scf
+.ok:    ld a,c
+        pop bc
+.ent:   ld hl,0
+        or a
         ret
 ; A = number -> HL = entry; A kept, BC lost
 entry:  ld l,a
@@ -2131,6 +2134,7 @@ v_segn: dw 0
 v_want: dw 0
 v_hdr:  dw 0
 v_w:    db 0
+v_planes: db 0
 v_page: db 0
 v_rows: db 0
 v_left: db 0

@@ -168,7 +168,6 @@ class Model:
         self.at, self.sorts = patch.level.at, patch.level.sorts()
         self.figures, self.known, self.off, self.shown = [], {}, True, 0          # shown: figures drawn before the last copy
         self.outlined, self.pictures = patch.outline, patch.level.pictures
-        self.cuts = np.zeros(ROOM, bool)        # lines behind a cut
         self.strange = []
         self.drawn = np.zeros((H, W), bool)     # where a figure stood since the buffer was last alike in both
 
@@ -176,7 +175,6 @@ class Model:
         for f in self.figures:
             self.drawn |= f['solid'][PAD:PAD + H, PAD:PAD + W]
         self.figures, self.off, self.shown = [], False, 0
-        self.cuts[:] = False
 
     def part(self, m, masked):
         get, ix = m.view(), m.reg('ix')
@@ -197,22 +195,44 @@ class Model:
         y, x = y - 64 + PAD, 8 * (x - 4) + 4 * shift + PAD                # not-address: the buffer's hidden lines and columns
         f = next((q for q in self.figures[self.shown:] if q['record'] == ix), None)
         if f is None:
-            f = dict(record=ix, sort=self.sorts[int(get[ix + 6]) & 15], ink=np.zeros(ROOM, bool), solid=np.zeros(ROOM, bool), cut=np.zeros(ROOM, bool))
+            f = dict(record=ix, sort=self.sorts[int(get[ix + 6]) & 15], ink=np.zeros(ROOM, bool), solid=np.zeros(ROOM, bool), cut=np.zeros(ROOM, bool), ring=np.zeros(ROOM, bool))
             self.figures.append(f)
+        self.ringed(f, solid, y, x, get, a, wide, lines, planes)
         if y < 0:
             ink, solid, y = ink[-y:], solid[-y:], 0
         area = f['ink'][y:y + ink.shape[0], x:x + ink.shape[1]]
         ink, solid = ink[:area.shape[0], :area.shape[1]], solid[:area.shape[0], :area.shape[1]]
         area[solid] = ink[solid]                # a part's mask clears what lies under it
         f['solid'][y:y + ink.shape[0], x:x + ink.shape[1]] |= solid
-        # drawn with fewer lines than the picture has: the figure is cut there on purpose, the build gives the cut no outline
+
+    def ringed(self, f, solid, y, x, get, a, wide, lines, planes):
+        """The ring round one part. Drawn with fewer lines than the picture has, it ends there as if it went on: no outline beyond the cut, and
+        on its last line the outline of the picture's next row, which the plotter does not get"""
+        skip, below = 0, 0
         for pa, w, h, k, _kind in self.pictures:
-            if w == wide and k == planes and 0 <= a - pa < w * h * k:
+            if w == wide and k == planes and 0 <= a - pa < w * h * k and not (a - pa) % (w * k):
                 skip = (a - pa) // (w * k)
-                if skip:
-                    self.cuts[max(y - 1, 0), x:x + 8 * w] = True
-                if skip + lines < h:
-                    self.cuts[min(y + lines, ROOM[0] - 1), x:x + 8 * w] = True
+                below = h - skip - lines
+        n = wide * planes
+        row = lambda at: np.unpackbits(np.asarray(get[at:at + n], np.uint8).reshape(1, wide, planes).transpose(0, 2, 1), axis=2)[0].any(0)          # noqa: E731
+        big = np.zeros((lines + 2, solid.shape[1] + 2), bool)
+        big[1:-1, 1:-1] = solid
+        ring = np.zeros_like(big)
+        ring[1:] |= big[:-1]
+        ring[:-1] |= big[1:]
+        ring[:, 1:] |= big[:, :-1]
+        ring[:, :-1] |= big[:, 1:]
+        if skip:
+            ring[0] = False
+            ring[1, 1:-1] |= row(a - n)
+        if below > 0:
+            ring[-1] = False
+            ring[-2, 1:-1] |= row(a + n * lines)
+        top, left = y - 1, x - 1
+        up, by = max(-top, 0), max(-left, 0)
+        ring = ring[up:, by:]
+        area = f['ring'][top + up:, left + by:][:ring.shape[0], :ring.shape[1]]
+        area |= ring[:area.shape[0], :area.shape[1]]
 
     def cover(self, dots):
         for f in self.figures:
@@ -262,13 +282,7 @@ class Model:
         self.shown = len(self.figures)
 
     def ring(self, f):
-        s, ring = f['solid'], np.zeros(ROOM, bool)
-        if self.outlined and list(ln.SORTS)[f['sort']] not in ln.BARE:
-            ring[1:] |= s[:-1]
-            ring[:-1] |= s[1:]
-            ring[:, 1:] |= s[:, :-1]
-            ring[:, :-1] |= s[:, 1:]
-        return ring & ~s
+        return f['ring'] & ~f['solid'] & (self.outlined and list(ln.SORTS)[f['sort']] not in ln.BARE)
 
     def text(self, m):
         dots, y, x = np.zeros(ROOM, bool), m.reg('b') - 64 + PAD, 8 * (m.reg('c') - 4) + PAD          # not-address: as in part()
@@ -371,6 +385,7 @@ class Checker:
             self.copied(n, m)
             self.model.copied()
         elif name == 'dissolved':
+            self.late = b.nx.c['sprites changed while the beam is in the window']         # the dissolve goes through the window at its own speed
             self.compare(m)
         self.before = name
 
@@ -430,7 +445,7 @@ class Checker:
         if A[live:0x10000 - H * 28] != B[live:0x10000 - H * 28]:                              # not-address: the buffer's window lines
             self.fail('stack')
         k = b.nx.c['sprites changed while the beam is in the window']
-        if self.late != k and self.before != 'dissolved':
+        if self.late != k:
             self.fail('sprites changed while the beam is in the window')
         self.late = k
         self.compare(m)
@@ -454,13 +469,6 @@ class Checker:
         if not self.model.off:                  # ring, inside, order and colour too
             must, sort = self.model.layer()
             other = (must != layer) | (sort != kind) & (must > 0)
-            cut = (must == ln.OUTLINE) & (layer == 0) & self.model.cuts[PAD:PAD + H, PAD:PAD + W]
-            self.c['no outline at a figure cut short'] += int(cut.sum())
-            other &= ~cut
-            for y in (0, H - 1):                # a figure cut off there: the build knows the row beyond, the original's plotter never got it
-                edge = (must[y] == 0) & (layer[y] == ln.OUTLINE)
-                self.c['outline dots beside a row beyond the window'] += int(edge.sum())
-                other[y] &= ~edge
             self.c['copies held against the model'] += 1
             self.c['ring dots compared'] += int((must == ln.OUTLINE).sum())
             if other.any():
@@ -637,6 +645,16 @@ def unit_tests(patch, path, sample=1, enough=None, fast=8.0, rounds=1, moved=Fal
             chk.hit(c['unit cases'], a)
             if c['stopped!'] or c[name] > n:
                 return
+
+    def out():
+        """The routine runs to its RET, which goes to the copy: stop there"""
+        for q in whole:
+            n = 0
+            while q.registers[24] != at['copies'][0] and n < 40000:
+                q.opcodes[q.memory[q.registers[24]]]()
+                n += 1
+            if n == 40000:
+                chk.fail('the plotter does not return')
     for case in cases:
         keep = [bytes(q.memory[RAM:0x10000]) for q in whole]                              # not-address: 64K
         for q in whole:
@@ -674,17 +692,17 @@ def unit_tests(patch, path, sample=1, enough=None, fast=8.0, rounds=1, moved=Fal
                 go(at[name], name)
                 if c['stopped!']:
                     break
-                # the plotter runs to its RET, which goes to the copy: stop there, the next picture first
-                for q in whole:
-                    n = 0
-                    while q.registers[24] != at['copies'][0] and n < 40000:
-                        q.opcodes[q.memory[q.registers[24]]]()
-                        n += 1
-                    if n == 40000:
-                        chk.fail('the plotter does not return')
+                out()
                 if bytes(b.machine.memory[0x10000 - len(ground):0x10000]) != ground:          # not-address: 64K
                     chk.fail('a figure is drawn into the buffer too', '%04X' % pa)
                 c['unit pictures'] += 1
+            if rounds == 1 and c['unit cases'] & 1 and not c['stopped!']:                  # a letter over a figure
+                for q in whole:
+                    q.memory[rec + 48] = 0xC1                                             # not-address: a letter, the last of its text
+                    r = q.registers
+                    r[2], r[3], (r[6], r[7]) = 64 + 24, 4 + 12, divmod(rec + 48, 256)     # not-address: line, column, HL
+                go(at['text'] - 2, 'text')      # not-address: its two PUSHes
+                out()
             if not c['stopped!']:
                 go(at['copies'][0], 'copies')
             if c['stopped!']:
@@ -708,9 +726,10 @@ def negatives(tape):
     at = lambda name, n=0: (name, n)                                                      # noqa: E731
     first = ln.Patch(tape).levels[0]
     out = [('%s: the game\'s own code there' % n, P(drop=(n,)), how) for n, how in (
-        ('note_or', 'unit'), ('note_mask', 'unit'), ('piece', 'play'), ('begin', 'play'), ('clear', 'play'), ('text', 'play'),
+        ('note_or', 'unit'), ('note_mask', 'unit'), ('piece', 'play'), ('begin', 'play'), ('clear', 'unit'), ('text', 'unit'),
         ('copies', 'play'), ('dissolve', 'death'), ('lives', 'death'))]
-    out += [('one of the 36 changed bytes left', P(old=(first.changes[k],)), 'unit') for k in (0, -1)]
+    # the first of a line's width is never run: no picture of one plane is wider than three bytes
+    out += [('one of the 36 changed bytes left (%s)' % n, P(old=(first.changes[k],)), 'unit') for k, n in ((1, 'ink'), (4, 'ink, half a cell on'), (-1, 'mask'))]
     out += [('nothing is cut by the scenery', P(poke={at('figure.p_cov'): bytes(3)}), 'play'),
             ('a list drawn again stays twice', P(poke={at('h_copy'): bytes(3)}), 'again'),
             ('a turned picture drawn as it was', P(poke={at('part.p_turn'): bytes(3)}), 'unit'),
