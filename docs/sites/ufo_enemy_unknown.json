@@ -39,7 +39,7 @@
   {
    "name": "local.load.home",
    "addr": "0xAEDA",
-   "bytes": "cd72af",
+   "bytes": "cd72af210040",
    "note": "CALL 0xAF72: the drive to track 0. Patched: nothing"
   },
   {
@@ -81,7 +81,7 @@
   {
    "name": "local.disk2.prompt",
    "addr": "0xACDB",
-   "bytes": "cd84bd",
+   "bytes": "cd84bdcda9bf",
    "note": "CALL 0xBD84: the box \"insert disk 2\", waits for ENTER. Patched: CALL 0x69B3, with which it ends"
   },
   {
@@ -165,7 +165,7 @@
   {
    "name": "local.figure.plot",
    "addr": "0x8A88",
-   "bytes": "0618e1",
+   "bytes": "0618e1cd133d",
    "note": "a figure of 16 x 24 dots, mask and picture byte by turns, from DE; its place is on the stack. Patched"
   },
   {
@@ -219,31 +219,31 @@
   {
    "name": "local.scan.start",
    "addr": "0xA47D",
-   "bytes": "22f86d",
+   "bytes": "22f86dfd2141",
    "note": "the scan map begins: 28 x 16 cells over the whole view. Patched"
   },
   {
    "name": "local.box.pause",
    "addr": "0xA52A",
-   "bytes": "cd2069",
+   "bytes": "cd2069cd6b6d",
    "note": "the pause box over the view. Patched"
   },
   {
    "name": "local.box.leave",
    "addr": "0xA55B",
-   "bytes": "cd6b6d",
+   "bytes": "cd6b6d3e2fcd",
    "note": "the box that asks to leave the battle. Patched"
   },
   {
    "name": "local.cursor.draw",
    "addr": "0x8718",
-   "bytes": "117886",
+   "bytes": "117886018186",
    "note": "the cursor over the view; HL = its cell. Patched"
   },
   {
    "name": "local.cursor.rest",
    "addr": "0x8697",
-   "bytes": "117886",
+   "bytes": "11788606081a",
    "note": "what stood under it comes back. Patched"
   },
   {
