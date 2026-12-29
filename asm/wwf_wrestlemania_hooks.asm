@@ -8,8 +8,8 @@
 ; Entries: bytes of the 128K's ROM 1 no 48K program has (alt ROM image). The rest: a page at slot 0 with its own stack.
         DEVICE ZXSPECTRUMNEXT
 PG_HOOK EQU 26                                  ; not-address: 8K page of the hooks, at slot 0
-PG_PAINT EQU 28                                 ; not-address: the painted dots, two pages, at slots 6 and 7
-PG_TAPE EQU 30                                  ; not-address: the tape's blocks
+PG_PAINT EQU 84                                 ; not-address: the painted dots, eight pages, two at a time at slots 6 and 7
+PG_TAPE EQU 28                                  ; not-address: the tape's blocks
 PG_PIC  EQU 56                                  ; not-address: the pictures, seven pages a bank of the game
 ROM_ORG EQU 0x3B00                              ; not-address: in the 128K ROM 1's keypad code
 SETUP_ORG EQU 0xD000                            ; not-address: the loader stub's setup origin
@@ -1580,7 +1580,6 @@ settab: rrca                                    ; 128 bytes each
 
 ; painted dots of this picture, if any: the paint pages (figure and picture -> place; there: count, then line, byte, eight dots; 0 = as made)
 paint:  nextreg 0x56,PG_PAINT
-        nextreg 0x57,PG_PAINT + 1
         ld a,(v_fig)
         ld d,a
         ld e,224                                ; not-address: 112 words a figure
@@ -1596,8 +1595,20 @@ paint:  nextreg 0x56,PG_PAINT
         ld a,d
         or e
         jp z,.e
-        ld hl,G_PICTURES
-        add hl,de
+        ld a,d                                  ; the page it lies in; the next one too, it may run over
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,PG_PAINT
+        nextreg 0x56,a
+        inc a
+        nextreg 0x57,a
+        ld a,d
+        and 0x1F
+        or G_PICTURES >> 8                      ; slot 6
+        ld d,a
+        ex de,hl
         ld b,(hl)
         inc hl
 .l:     push bc

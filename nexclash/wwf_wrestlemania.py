@@ -21,7 +21,8 @@ S = T.site
 
 RAM = hwaddr.BANK_SIZE
 PAGE = 0x2000                   # not-address: a Next memory page
-ALT_PAGE, HOOK_PAGE, PAINT_PAGE, TAPE_PAGE, PIC_PAGE = 24, 26, 28, 30, 56       # not-address: Next pages (the asm's)
+PAINT_ROOM = 8 * PAGE           # the colour map's bytes: 8 pages
+ALT_PAGE, HOOK_PAGE, TAPE_PAGE, PIC_PAGE, PAINT_PAGE = 24, 26, 28, 56, 84       # not-address: Next pages (the asm's)
 TAIL_ROM, REGS_ROM = 0x3C98, 0x3CCD     # not-address: the start-up tail (53 bytes) and its registers (20): zeros of the 128K's ROM 1
 KEYPAD = 0x386E                 # not-address: from here to those zeros the 128K's ROM 1 has its keypad code; empty in the 48K's ROM
 BLOCKS, FIRST = 50, 13          # data blocks served (25 files, each a header and its data) and the tape's blocks before them (the boot)
@@ -105,7 +106,7 @@ def palettes():
 
 
 def paint_pages(cmap):
-    """{(wrestler, picture, line, byte): eight entries} -> the hooks' two paint pages: a word for each picture, then its painted bytes"""
+    """{(wrestler, picture, line, byte): eight entries} -> the hooks' paint pages, by banks: a word for each picture, then its painted bytes"""
     out, by = bytearray(len(KINDS) * 224), {}                   # not-address: 112 words a wrestler
     for (k, n, y, b), v in sorted(cmap.items()):
         if any(v):
@@ -114,9 +115,9 @@ def paint_pages(cmap):
         at = KINDS.index(k) * 224 + 2 * (n if n < 92 else n - 14)               # not-address: as the hooks count
         out[at:at + 2] = len(out).to_bytes(2, 'little')
         out += bytes([len(rows)]) + b''.join(rows)
-    if len(out) > 2 * PAGE:
-        raise ValueError('a colour map of %d bytes: the paint pages hold %d' % (len(out), 2 * PAGE))
-    return bytes(out).ljust(2 * PAGE, b'\0')
+        if len(out) > PAINT_ROOM - 1:
+            raise ValueError('a colour map of more than %d bytes: the paint pages hold no more' % PAINT_ROOM)
+    return [bytes(out[i:i + RAM]).ljust(RAM, b'\0') for i in range(0, PAINT_ROOM, RAM)]
 
 
 class Patch:
@@ -172,10 +173,11 @@ class Patch:
         for name, data in self.poke.items():
             put(name, data)
         tape = b''.join(self.tape)
-        self.banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: bytes(page) + bytes(PAGE), PAINT_PAGE // 2: paint_pages(self.cmap)}
+        self.banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: bytes(page) + bytes(PAGE)}
         self.banks.update({TAPE_PAGE // 2 + i // RAM: tape[i:i + RAM].ljust(RAM, b'\0') for i in range(0, len(tape), RAM)})
         if max(self.banks) >= PIC_PAGE // 2:
             raise ValueError('the tape runs into the pictures\' pages')
+        self.banks.update({PAINT_PAGE // 2 + i: d for i, d in enumerate(paint_pages(self.cmap))})
         setup, at = bytearray(self.setup), y['colours'] - y['SETUP_ORG']
         setup[at:at + 512] = palettes()         # not-address: 256 colours
         self.stub_extra = bytes(setup)
@@ -244,7 +246,7 @@ def colour_identity(peek):
 def recolour(nex, cmap):
     """This engine's sprite .nex + a colour map -> (new .nex, info): the paint pages are written anew"""
     from . import recolour as rc
-    new, changed = rc.splice(nex, {PAINT_PAGE // 2: paint_pages(keyed(cmap))})
+    new, changed = rc.splice(nex, {PAINT_PAGE // 2 + i: d for i, d in enumerate(paint_pages(keyed(cmap)))})
     return new, {'banks changed': changed, 'map entries': len(cmap)}
 
 

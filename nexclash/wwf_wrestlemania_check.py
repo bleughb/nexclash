@@ -199,9 +199,10 @@ class Model:
         first = S('local.choice.opponent' if bank in (4, 6) else 'local.choice.player')
         name = w.KINDS[m.peek(first) >> 2]
         data = bytes(m.mem[bank * RAM + w.SIZE * n:bank * RAM + w.SIZE * n + w.SIZE])
-        if (name, data) not in self.known:
-            self.known[name, data] = expect(self.patch, data, 0, name)
-        self.parts.append((4 * m.peek(ix + 1) - 128, m.peek(ix) - 61, self.known[name, data], name))        # not-address: the box's corner
+        key = name, data, n, bank
+        if key not in self.known:
+            self.known[key] = expect(self.patch, data, n, name, bank in (1, 6))
+        self.parts.append((4 * m.peek(ix + 1) - 128, m.peek(ix) - 61, self.known[key], name))        # not-address: the box's corner
 
     def covered(self, dots):
         """What the original has drawn now lies over every part so far"""
@@ -410,7 +411,7 @@ class Checker:
 
 
 # places the recordings seldom take a wrestler to: (across, depth) of the player and of the opponent; depth is the line his feet stand on, less the ring's
-PLACES = (((33, 22), (80, 22)), ((36, 30), (76, 30)), ((56, 20), (60, 26)), ((40, 110), (70, 104)), ((30, 150), (84, 150)), ((34, 128), (82, 136)),
+PLACES = (((33, 22), (80, 22)), ((36, 28), (77, 28)), ((36, 30), (76, 30)), ((56, 20), (60, 26)), ((40, 110), (70, 104)), ((30, 150), (84, 150)), ((34, 128), (82, 136)),
           ((24, 60), (92, 60)), ((31, 114), (88, 112)))
 
 
@@ -434,7 +435,8 @@ def moved(patch, path, enough=40, tally=None, passes=2):
             k.hit(n, q)
             if k.resume.get(q.reg('pc')) == 'draw':
                 for a, (x, depth) in zip(records, at):
-                    for i, v in ((0, x), (1, depth), (2, 0)):
+                    down = () if at not in PLACES[:2] else ((0x28, 0x32), (0x1B, 1))         # not-address: the record's state: his corner box is drawn last
+                    for i, v in ((0, x), (1, depth), (2, 0)) + down:
                         q.poke(a + i, v)
                         k.build.machine.memory[a + i] = v
                 if k.c['flip'] > HOLD:
@@ -468,16 +470,24 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, enough=40, tall
 
 # ---- every picture of a match, reckoned from the game's own bytes --------------------------------------------------------------
 
-def expect(patch, bank, n, who):
-    """Picture n of a bank as the box of 32 x 32 entries it must become"""
-    d = np.frombuffer(bank[w.SIZE * n:w.SIZE * n + w.SIZE], np.uint8).reshape(w.HIGH, 6)              # not-address: bytes a line
+def expect(patch, data, n, who, turned):
+    """Picture n, its 126 bytes -> the box of 32 x 32 entries it must become. turned: the bank with the other facing (a colour map goes by the first)"""
+    d = np.frombuffer(data, np.uint8).reshape(w.HIGH, 6)              # not-address: bytes a line
     ink, clear = np.unpackbits(d[:, :3], axis=1) > 0, np.unpackbits(d[:, 3:], axis=1) == 0
     shape = clear | ink
     p = np.pad(shape, 1)
     inner = shape & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
     body, inside, outline = patch.parts[who]
     out = np.zeros((32, 32), np.uint8)
-    out[1:22, 2:26] = np.where(ink, body, np.where(inner, inside, np.where(shape, outline, 0)))          # not-address: the box
+    look = np.where(ink, body, np.where(inner, inside, np.where(shape, outline, 0))).astype(np.uint8)
+    if patch.cmap:
+        paint = np.zeros((w.HIGH, 24), np.uint8)                # not-address: dots
+        for (k, i, y, x), v in patch.cmap.items():
+            if (k, i) == (who, n):
+                paint[y, 8 * x:8 * x + 8] = v
+        paint = paint[:, ::-1] if turned else paint
+        look = np.where((look > 0) & (paint > 0), paint, look)
+    out[1:22, 2:26] = look                      # not-address: the box
     return out
 
 
@@ -501,7 +511,7 @@ def pictures(b, c):
     for kind, bank in enumerate((3, 1, 4, 6)):
         src = b.nx.bank(bank)
         for n in w.PICTURES:
-            good = (made(b, kind, n) == expect(b.patch, src, n, names[kind >> 1])).all()
+            good = (made(b, kind, n) == expect(b.patch, src[w.SIZE * n:w.SIZE * (n + 1)], n, names[kind >> 1], kind & 1)).all()
             c['pictures' if good else 'a picture is not as its bytes say!'] += 1
 
 
@@ -655,7 +665,7 @@ def unit_tests(patch, path, rounds=6, enough=None, **_k):
     call('convert')
     pictures(b, c)
     names, banks = who(b), {k: b.nx.bank(k) for k in (3, 1, 4, 6)}
-    box = {(k, n): expect(patch, banks[k], n, names[k in (4, 6)]) for k in banks for n in w.PICTURES}
+    box = {(k, n): expect(patch, banks[k][w.SIZE * n:w.SIZE * (n + 1)], n, names[k in (4, 6)], k in (1, 6)) for k in banks for n in w.PICTURES}
     masks = S('local.wipe.masks')
     post, digits = S('local.posts'), S('local.digits')
     covers = [('ropes', bytes((3, 0, 0, 0, 0)), ROPES | pairs(m, post, 0, 107, 35) | pairs(m, post + 70, 31, 107, 35))]          # not-address: lines
@@ -805,3 +815,18 @@ def planted(tape, path, start, say=print, only=None):
 
 
 MOMENTS = {'play': (735, 330), 'wipe': (5380, 330)}      # frames of the first match: a hold with its bars, and the wipe at the end
+
+
+def painted(tape, path):
+    """A colour map with every kind of place in it (both facings, all bytes of a picture, a wrestler of each side) and one that is too big"""
+    rng = np.random.default_rng(3)
+    cmap = {(k, n, y, x): [int(v) for v in rng.integers(0, 16, 8)] for k in ('warrior', 'opponent1') for n in (0, 15, 16, 91, 110, 119)
+            for y in range(w.HIGH) for x in range(w.WIDE)}
+    c = unit_tests(w.Patch(tape, cmap=cmap), path, rounds=1)
+    c['painted bytes'] = len(cmap)
+    try:
+        w.paint_pages({(k, n, y, x): [5] * 8 for k in w.KINDS for n in w.PICTURES for y in range(w.HIGH) for x in range(w.WIDE)})
+        c['a colour map beyond its room was taken!'] += 1
+    except ValueError:
+        c['a colour map beyond its room is refused'] += 1
+    return c
