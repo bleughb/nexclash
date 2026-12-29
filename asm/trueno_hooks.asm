@@ -146,7 +146,7 @@ GAME_MHZ EQU 3                  ; experiment (28 MHz, frame limiter e_lim, delay
         IFNDEF LIM
 LIM     EQU 4                   ; fast game: at least this many frames per render (the original's usual)
         ENDIF
-FASTH   EQU 60                  ; fast game: under this sum of the figures' heights the original
+FASTH   EQU 80                  ; fast game: under this sum of the figures' heights the original
                                 ; renders in LIM-1 frames (recording: 98 % of its 3-frame renders)
 V_FRM   EQU 0x0038              ; fast game: interrupts counted by e_tk
 V_LAST  EQU 0x0039              ; fast game: V_FRM at the last render
