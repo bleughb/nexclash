@@ -25,6 +25,7 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - Routine 0x9333: screen copier. Evidence: 0x934B LD (HL),E
 - Routine 0x65EB: attribute writer. Evidence: 0x65F2 LD (HL),A
 - Routine 0x86E9: erase. Evidence: 0x86F7 PUSH DE
+- Chosen: patch.clean-scenery, patch.display-atomic-switch
 - Render model: each pass restores the ground in the buffer, draws the figure parts, then the pieces in front of them, and copies the window to the screen.
 - Figure plotters: 0x9806-0x98EA, 0x98EB-0x997F
 - Drawn over figures: 0x952C-0x9805: front scenery pieces; the build takes their dots off the sprites
@@ -32,12 +33,13 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
   scenery; CALLs at the plotters, the pieces, the text, the list's begin and clear note what is drawn; at the copy the figures are put together, one for
   each record, cut, ringed and shown as sprites. Level changes: the ROM's tape routine is answered from the build's own pages.
 - Design asks: outlines, colour none, items
-- Clean scenery: done: the 36 changed bytes leave the buffer as the ground alone.
+- Clean scenery: possible: scenery pieces drawn into a buffer; done, the 36 changed bytes leave the buffer as the ground alone.
 - Smooth redesign: not: the window does not scroll, and figures move at the game's own pass rate.
 - See-through effect: no: every part goes through its own mask or OR; the dissolve at a death (0x7B53) is followed by the sprites.
 - Figure outline: mask: 1 dot up, down, left, right round the whole figure (never round a single part), dark white; none on the swarm (loose dots).
 - Masks: the game's own: a masked part's mask clears what lies under it; an ink part has no mask.
-- Player colour: black: the game's own ink. The ninja keeps it; the ring makes him stand out on dark ground.
+- Player colour: game ink 0, bright 0: the window is filled with attribute 0x38 (0x66A6 LD A,0x38, CALL 0x65EB) and the ninja is drawn in its ink; the ring makes him stand out on dark ground.
+- Player figure: frame 4612, 65,74-78,111: the only standing figure on the screen of level 1's recording there (the other lies beside the square)
 - Figure colours: by the record's kind, not by the picture (guards and the ninja share pictures): ninja, weapons, swarm, panther black; guard dark red; boss,
   juggler, bat dark magenta; boat, cart dark yellow; crocodile dark green; item (level 2's rider), helicopter dark blue; spray dark cyan. The original
   draws them all in black: the colours are chosen, and `SORTS` in the engine is the one place to change them.
