@@ -30,6 +30,8 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Design asks: outlines
 - See-through effect: no: the mask at 0xC312 clears only the dots beside the ink, the room shows through open gaps as here
 - Clean scenery: not: the game composes its own buffer and it is kept
+- Open call 51576 -> 52775 (0xC978 -> 0xCE27): the copy of the back buffer to the screen, from a screen the recording and the search never show (0xC96D, reached by 0xC91D JP Z). Disposition: entry: `0xC978 CALL 0xCE27` lands on the jump table's `0xCE27 JP 0xD05A`, whose operand is the hook's (local.copy.jp): the same hook as at every other copy, nothing noted means no sprites.
+- Open call 51585 -> 52793 (0xC981 -> 0xCE39): a writer of colours only (36,300 attribute bytes, no dot, in the survey), on that same screen. Disposition: fallback: original look drawn, no figure is drawn by it and no hook stands in it.
 - Player figure: not told: read from the game's own place bytes 0x63BC
 - Figure outline: shape: 1 pixel up, down, left, right in black; option No figure outlines; none on fading dot pictures
 - Player colour: game ink 4, bright 1: the original shows him green in all of the recording (the rooms' empty cells are green), and its panel's picture of him is bright green; bright, to stand out from the darker green walls.
@@ -39,6 +41,10 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - New feature: Solid figures in one colour each
 - New feature: Thin figure outlines (option: No figure outlines)
 - Joystick: the game's own menu offers Kempston.
+- Look moment 1: the same room: the kneeling player with his fist out at the same place, green in the original, bright green here; the three bubbles at the same places, green (white and green at the left wall) in the original, one cyan here.
+- Look moment 2: the same room: the player falling, bright green and whole; the bubbles a few steps apart from the original's, cyan; rocks, walls and panel the same.
+- Look moment 3: not the same scene: the original shows GAME OVER with its stars, the build is in the next game already: the player in front of a cyan bubble, three lives.
+- Look moment 4: the same room in both, a new game: the original's player drops in at the top, the build's kneels at the bottom; bubbles cyan, a green rock seen through one as in the original.
 - Pace start: 100-110:SPACE
 - Pace keys: Z, X
 - Pace pass: 0xF023
