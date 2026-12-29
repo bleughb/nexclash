@@ -1,7 +1,7 @@
 # saboteur (48K, ninja infiltrates a warehouse, platform action)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. Speed 1.016; the timing for core 3.03 (8.25 times) is untried on a board.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. Speed 1.016; the timing for core 3.03 (8.25 times) is untried on a board.
 
 Techniques: none (A1: no eligible card; the compositor leaves the figure layers out)
 
@@ -90,6 +90,7 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.01 (simulator; emulator 1.0158); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: all 108 pictures worked out, 8 dots of our own, 2.9 s at start-up (just under the 3 allowed); mask cells without a drawn dot are found by the dots that must be inside.
 - [none: nothing failed at this stage] failed: none
 - [card lesson.grid-blocks-no-plot-hooks] worked: the survey called 0xB148 a buffer copier; dis showed a cell compositor over five 510-byte layer maps and `scan --writers` on 0x6590-0x7183 found the figure writers (0xB914, 0xA738, 0x9D4A) in under 20 calls.
 - [none: nothing new worked beyond the runner's standard path] worked: none
