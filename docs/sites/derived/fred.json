@@ -1,0 +1,42 @@
+{
+ "game": "Fred (Indescomp, 1983, 48K, Spanish tape)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/fred.json signature, docs/kb/games/fred.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_60d3",
+   "addr": "0x60D3",
+   "bytes": "06061ad5cb27cb27cb27e52a7b5cc6185f160019ebe1e5d5ebcd1060d10e08c5",
+   "mask": "ff00ffffffffffffffffffff0000ff00ffff00ffffffffffffff0000ffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_6391",
+   "addr": "0x6391",
+   "bytes": "2a8f631101080e16d5e50618c5d55e235623af0603cb23cb12cb1710f8e5",
+   "mask": "ff0000ff0000ff00ffffff00ffffffffffffffff00ffffffffffffff00ff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_6442",
+   "addr": "0x6442",
+   "bytes": "f57ce618cb2fcb2fcb2fc65867f1f64077c9",
+   "mask": "ffffff00ffffffffffffff00ffffff00ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_7c19",
+   "addr": "0x7C19",
+   "bytes": "cde17dcd3b60c3647616090910071100534520414341424f20",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.attribute_writer_8e02",
+   "addr": "0x8E02",
+   "bytes": "060321ba591e000e05e53abf8cbb38062804361718023627231c0d20ede1d5",
+   "mask": "ff00ff0000ff00ff00ffff0000ffff00ff00ff00ff00ff00ffffffff00ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}
