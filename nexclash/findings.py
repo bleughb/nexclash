@@ -19,7 +19,6 @@ A check that is not reliable yet is a WARNING and stops nothing; it becomes a st
 "good": good designs or games it was run on, "false": false alarms among them, "strict_from": the day a warning is decided on again}.
 The overview counts a class whose checks are all warnings as not closed, and names each warning past its day.
 """
-import collections
 import datetime
 import glob
 import json
