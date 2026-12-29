@@ -27,6 +27,7 @@ and splits the differences: bytes the game itself writes (a self-modified operan
 RAM) and code the file holds at another place (not yet moved to where it runs) are its state, not a patch; what is left is a patch (a trainer, a POKE) or another edition. probe() runs the first
 frames of the recording for it, so another edition is known before the survey.
 """
+import gc
 import os
 import sys
 import tempfile
@@ -226,8 +227,28 @@ def start_file(rzx_path, folder, index=0):
     """The recording's snapshot block `index` written into folder, with its extension -> path."""
     from . import rzx as rzxmod
     out, ext = rzxmod.extract(rzx_path, os.path.join(folder, 'start%d' % index), index)
+    gc.collect()                                  # PyPy closes (and writes out) a dropped file only here; Windows moves no open file
     os.replace(out, out + '.' + ext)
     return out + '.' + ext
+
+
+def start_z80(rzx_path, out):
+    """The recording's start state as a .z80, whatever kind of snapshot it holds -> out (rzx.extract_z80, for every interpreter)."""
+    from types import SimpleNamespace
+    from skoolkit.simulator import Simulator
+    from skoolkit.simutils import from_snapshot, get_state
+    from skoolkit.snapshot import Snapshot, write_snapshot
+    with tempfile.TemporaryDirectory() as td:
+        got = start_file(rzx_path, td)
+        if got.endswith('.z80'):
+            with open(got, 'rb') as f, open(out, 'wb') as g:
+                g.write(f.read())
+            return out
+        s = Snapshot.get(got)
+        sim = from_snapshot(Simulator, s)
+        sim.set_tracer(SimpleNamespace(border=s.border, outfe=s.border, ay=s.ay or [0] * 16, outfffd=s.outfffd or 0))
+        write_snapshot(out, *get_state(sim))
+    return out
 
 
 def recording_ram(rzx_path, index=0):
@@ -256,12 +277,51 @@ def _sim_ram(m):
     return bytes(m[a] for a in range(0x4000, 0x10000)) + (b''.join(map(bytes, banks)) if banks and banks[0] is not None else b'')
 
 
-def _replayed(rzx_path, frames):
-    """{frames played: RAM} of a recording; where it loses sync, those before it."""
+class Moving:
+    """How much of a stretch of a recording looks like play, from its shown screen every STEP frames: `score` = the looks at which
+    something small changed (a figure moves; not a still menu, not a picture being drawn), `cells` = the character cells where it did
+    (a cursor or a flashing line stays in a few)."""
+    STEP, SMALL, LARGE = 4, 3, 1200              # frames; bitmap bytes that changed since the last look
+
+    def __init__(self, stop=None):
+        self.stop, self.last, self.score, self.looks, self.cells = stop, None, 0, 0, set()
+
+    def __call__(self, n, m):
+        if n % self.STEP or self.stop and n >= self.stop:
+            return
+        banks = getattr(m, 'banks', None)
+        now = bytes(banks[7 if getattr(m, 'o7ffd', 0) & 8 else 5][:6144]) if banks and banks[5] is not None else bytes(m[0x4000:0x5800])
+        if self.last is not None:
+            self.looks += 1
+            if now != self.last:
+                diff, was = [], self.last
+                for r in range(0, 6144, 32):              # row by row: most rows are alike, and this runs thousands of times
+                    if now[r:r + 32] != was[r:r + 32]:
+                        diff += [i for i in range(r, r + 32) if now[i] != was[i]]
+                        if len(diff) > self.LARGE:
+                            break
+                if self.SMALL <= len(diff) <= self.LARGE:
+                    self.score += 1
+                    self.cells.update(i & 0x18FF for i in diff)
+        self.last = now
+
+    def play(self):
+        """The score, 0 when what moved stayed in under PLACES cells or moved in under a fifth of the looks."""
+        return self.score if len(self.cells) >= PLACES and self.score * 5 >= self.looks else 0
+
+
+PLACES = 60                 # character cells (of 768) in which something must have moved before a part counts as play
+CLEARLY = 1.5               # a later part is taken for the survey when its play is this many times the first part's
+
+
+def _replayed(rzx_path, frames, watch=None):
+    """{frames played: RAM} of a recording; where it loses sync, those before it. watch(frame, memory): called at every frame."""
     from . import rzx as rzxmod
     out, last = {}, max(frames)
 
     def look(n, m):                               # rzx.scan counts from 0
+        if watch:
+            watch(n, m)
         if n + 1 in frames:
             out[n + 1] = _sim_ram(m)
         return n + 1 >= last
@@ -272,10 +332,11 @@ def _replayed(rzx_path, frames):
     return out
 
 
-def parts(rzx_path):
+def parts(rzx_path, watch=None):
     """[(first block, the block after its last, frames)]: the stretches of a recording that replay without a break. A later snapshot
     block is an emulator's autosave when its RAM is what the replay holds there; else (a tape loaded in between) it is a new start,
-    and a replay that strips it loses sync there. The toolkit's own recorder starts every episode anew: one part."""
+    and a replay that strips it loses sync there. The toolkit's own recorder starts every episode anew: one part.
+    watch(block): a frame watcher for that block's replay, or None (play_parts())."""
     from . import rzx as rzxmod
     head, segs = _segments(rzx_path)
     out = []
@@ -292,7 +353,7 @@ def parts(rzx_path):
             if k:
                 with open(one, 'wb') as f:
                     f.write(head + segs[k - 1])
-                end = _replayed(one, (counts[k - 1],)).get(counts[k - 1])
+                end = _replayed(one, (counts[k - 1],), watch and watch(k - 1)).get(counts[k - 1])
                 try:
                     ram = recording_ram(rzx_path, k)
                 except Exception:      # noqa: BLE001 - an unreadable block starts nothing
@@ -303,6 +364,42 @@ def parts(rzx_path):
             else:
                 out.append((k, k + 1, counts[k]))
     return out
+
+
+def play_parts(rzx_path, stop=None):
+    """[{'segment', 'frames', 'moving', 'cells', 'play'}] for each part of a recording (parts()), measured over at most `stop` frames of
+    it, from the replay parts() makes anyway; the last block, which that never replays, is replayed when it could still win."""
+    seen = {}
+    pieces = parts(rzx_path, lambda k: seen.setdefault(k, Moving(stop)))
+    if len(pieces) < 2:
+        return []
+    head, segs = _segments(rzx_path)
+    k = len(segs) - 1
+    best = max((m.play() for m in seen.values()), default=0)
+    if k not in seen and min(pieces[-1][2], stop or pieces[-1][2]) // Moving.STEP > best * PREFER:
+        with tempfile.TemporaryDirectory() as td:
+            one = os.path.join(td, 'one.rzx')
+            with open(one, 'wb') as f:
+                f.write(head + segs[k])
+            _replayed(one, (min(stop or 1 << 30, pieces[-1][2]),), seen.setdefault(k, Moving(stop)))
+    out = []
+    for a, b, n in pieces:
+        ms = [seen[j] for j in range(a, b) if j in seen]
+        out.append({'segment': a, 'frames': n, 'moving': sum(m.score for m in ms) * Moving.STEP,
+                    'cells': len(set().union(*(m.cells for m in ms))) if ms else 0, 'play': sum(m.play() for m in ms) * Moving.STEP})
+    return out
+
+
+PREFER = 0.8                # of the parts with this share of the most play, the first is taken
+LEAST = 1000                # frames of play (20 s) a later part needs: less can be an intro or an ending
+
+
+def best_part(measured):
+    """The index in play_parts() of the part to survey: the first one unless a later one holds clearly more play."""
+    most = max(p['play'] for p in measured)
+    if most < LEAST or most <= CLEARLY * measured[0]['play']:
+        return 0
+    return next(i for i, p in enumerate(measured) if p['play'] >= PREFER * most)
 
 
 def part(rzx_path, out, segment=0, frame=0):

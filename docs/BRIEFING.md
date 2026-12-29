@@ -471,8 +471,8 @@ Designs not built yet (use when a game needs them)
 Logic must be exact at both levels; visuals "good enough" where Dean agreed (games/ list them).
 
 ### C4. Shared analysis commands (any game; Dean 2026-10-12: harness stays per engine)
-`nexclash.py inspect | scan | isr | cost | beam | preview` (modules snapinfo, memscan, isrinfo, drawcost, beamlog, preview on the
-runner simrun.py) and `python -m nexclash.survey` (stage 0: all of them in one pass + plain build,
+`nexclash.py inspect | scan | isr | cost | beam | preview | dis | cut` (snapinfo, memscan, isrinfo, drawcost, beamlog, preview,
+quicklook; simrun.py) and `python -m nexclash.survey` (stage 0: all of them in one pass + plain build,
 boot, engine, plot routines, coverage; a module, not a subcommand; records.DEV_ONLY: never a
 dependency). Game-independent: game facts come in
 as arguments (addresses, ranges, keys).

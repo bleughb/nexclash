@@ -191,8 +191,20 @@ def table_for(engine, prof, kb, snap=None):
     return (None, 'invalid: ' + '; '.join(probs)) if probs else (t, '')
 
 
+def _stand_in(root, engine):
+    """The committed table of an engine, without `siblings` (they are decided anew); None when it has none."""
+    try:
+        t = json.load(open(os.path.join(root, 'docs', 'sites', OUT, engine + '.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    t.pop('siblings', None)
+    return t
+
+
 def generate(root=ROOT, ref=None):
-    """-> ({engine: table}, {engine: reason skipped}) for every engine of nexclash/engines.py."""
+    """-> ({engine: table}, {engine: reason skipped}) for every engine of nexclash/engines.py.
+    Groups and uniqueness compare every table with every other one, so with a folder that lacks a snapshot (an old checkout)
+    the committed table of that engine stands in: left out, the games that are there got wrong groups and a table too many."""
     from nexclash import enginerows
     engines = enginerows.names(root)
     gf = json.load(open(os.path.join(root, 'docs', 'sites', 'grandfathered.json'), encoding='utf-8'))['engines']
@@ -212,7 +224,8 @@ def generate(root=ROOT, ref=None):
         snap, _ = load_reference_snapshot(root, ref, e)
         if snap is not None and snap.machine not in ('48K', '128K'):
             snap = None
-        t, why = table_for(e, prof, kb, snap)
+        t = _stand_in(root, e) if ref and snap is None else None
+        t, why = (t, '') if t else table_for(e, prof, kb, snap)
         if t:
             made[e] = t
         else:
@@ -749,7 +762,12 @@ def selfcheck(root=ROOT, ref=None, changed=None):
         changed = changed or []
     bad += committed_problems(tabs, root, changed, base_sibs)
     bad += negative_cases(tabs, root)
-    if ref:                         # the games whose snapshot the folder holds (a partial folder checks fewer)
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix='nexclash_gen_sites_') as none:     # a folder without any snapshot
+        part = generate(root, none)[0]
+    bad += ['gen_sites: %s: a reference folder without its snapshot changes its table' % e for e in have
+            if tabs.get(e) and (e not in part or text(part[e]) != text(tabs[e]))]
+    if ref:                         # the games whose snapshot the folder holds (a partial folder checks fewer: see coverage())
         full = generate(root, ref)
         for e in sorted(set(have) | set(full[0])):
             if load_reference_snapshot(root, ref, e)[0] is None:
@@ -769,6 +787,15 @@ def selfcheck(root=ROOT, ref=None, changed=None):
     bad += ['gen_sites: derived table %s is a dependency of %s' % (f, r['name']) for r in R.all_records()
             for f in R.deps(r) if f.startswith('docs/sites/derived')]
     return bad
+
+
+def coverage(root=ROOT, ref=None):
+    """-> how many of the committed tables this reference folder can regenerate, in words (said with every OK)."""
+    d = os.path.join(root, 'docs', 'sites', OUT)
+    have = [f[:-5] for f in sorted(os.listdir(d))] if os.path.isdir(d) else []
+    n = sum(load_reference_snapshot(root, ref, e)[0] is not None for e in have) if ref else 0
+    return '%d of %d tables compared with their snapshot%s' % (
+        n, len(have), '' if n == len(have) else '; the others: snapshot not in the reference folder' if ref else '; no reference folder')
 
 
 def regroup(root=ROOT, check=False):
@@ -803,7 +830,7 @@ def main(argv=None):
         del a[i:i + 2]
     if a[:1] == ['--selfcheck']:
         bad = selfcheck(ROOT, ref, a[2:] if a[1:2] == ['--changed'] else None)
-        print(chr(10).join(bad) or 'gen_sites selfcheck: OK')
+        print(chr(10).join(bad) or 'gen_sites selfcheck: OK' + (' (%s)' % coverage(ROOT, ref)))
         return 3 if bad else 0
     if a == ['--regroup', '--check'] or a == ['--regroup']:
         return regroup(ROOT, check=a[-1] == '--check')
@@ -811,11 +838,10 @@ def main(argv=None):
     a = [x for x in a if x != '--profile-only']
     d = os.path.join(ROOT, 'docs', 'sites', OUT)
     if ref and os.path.isdir(d):
-        gone = [f[:-5] for f in sorted(os.listdir(d)) if 'kb routine' in open(os.path.join(d, f), encoding='utf-8').read()
-                and load_reference_snapshot(ROOT, ref, f[:-5])[0] is None]
+        gone = [f[:-5] for f in sorted(os.listdir(d)) if load_reference_snapshot(ROOT, ref, f[:-5])[0] is None]
         if gone and a != ['--check']:
-            print('gen_sites: the reference folder lacks the snapshot of %d committed table(s) (%s ...): regenerating would '
-                  'downgrade them; nothing written' % (len(gone), ', '.join(gone[:3])))
+            print('gen_sites: the reference folder lacks the snapshot of %d committed table(s) (%s ...): they cannot be '
+                  'regenerated; nothing written' % (len(gone), ', '.join(gone[:3])))
             return 1
     made, skipped = generate(ROOT, ref)
     if not ref:
@@ -841,6 +867,7 @@ def main(argv=None):
     if a == ['--check']:
         extra and print('not generated any more: ' + ', '.join(extra))
         stale and print('stale: ' + ', '.join(stale))
+        print('gen_sites --check: ' + coverage(ROOT, ref))
         return 3 if stale or extra else 0
     for f in extra:
         print('dropped table:', f[:-5], '-', skipped.get(f[:-5], 'no longer generated'))

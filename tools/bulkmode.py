@@ -1884,7 +1884,8 @@ def attribute_squares(shots):
             stayed = lambda of: sorted(c for g in _cell_groups(of) if _stayed(s['after_scr'], t['after_scr'], g, skip) for c in g)
             for c in stayed(cells[k] - cells[j]):
                 free = t['before_scr'][6144 + c]
-                if t['after_scr'][6144 + c] == free and s['after_scr'][6144 + c] != free and c not in shown:
+                if (t['after_scr'][6144 + c] == free and s['after_scr'][6144 + c] != free and c not in shown
+                        and _cell_seen(s['after_scr'], c % 32, c // 32)[1] != _cell_seen(t['after_scr'], c % 32, c // 32)[1]):
                     shown.append(c)
             for c in stayed(cells[j] - cells[k]):
                 if s['after_scr'][6144 + c] != s['before_scr'][6144 + c] and c not in behind:
@@ -2861,6 +2862,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     r = room_problem([(s['frame'], s['before_scr'], s['after_scr'], figure_cells(s['layer'])) for s in cmp_]) if cmp_ else None
     if r:
         items['b'].append(r)
+    shown_checks(shots, notes_text, items, notes)
     want = max((answers or {}).get('pace', PACE_DEFAULT), PACE_MIN)     # an older recorded answer below the minimum
     if pace is None and (pace_why or '').startswith(DRIFTED):         # a maintainer has decided it before the look (drift_open)
         lines.append('LOOK NOTE: pace %s' % pace_why)
@@ -3515,7 +3517,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     """The look's moments (_capture). With a person's recording they are taken along the player's route; a run that does not
     follow it takes today's held keys instead. Every shot says which in 'keys'.
     colours_from: a recording of any kind (a machine's too) whose colours item f may look in; default: recording."""
-    why = None
+    why, route_seen = None, None
     if recording:
         way, why = look_route(recording, start, at)
         if way:
@@ -3528,9 +3530,12 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 for s in got:
                     s['keys'] = 'the player\'s, along the recording'
                 return add_recorded(got, colours_from or recording, at)
+            route_seen = got[0].get('seen') if got else None      # its rooms are paired by their pictures, not by the moment: still read
             why = 'the run does not follow the recording at moment %s' % ', '.join(map(str, off)) if off else \
                 'along it the two pictures show the figures in different places at moment %s' % ', '.join(map(str, apart))
     got = _capture(snapshot, plain, sprites, start, keys, frames, moments, at, controls, restart, mask_lines)
+    if got and route_seen:
+        got[0]['seen'] = dict(got[0]['seen'], route=route_seen)
     for s in got:
         s.pop('follows', None)
         s['keys'] = 'the held keys' + (' (not the recording\'s: %s)' % why if why else '')
@@ -3588,7 +3593,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
     window = max(1, frames // WINDOW)
     frames += after                              # the run: the start schedule, then the play frames the moments share
     controls = CONTROLS if controls is None else controls
-    from nexclash import figlog, setupcheck
+    from nexclash import figlog, setupcheck, shownrun
     from nexclash import figmask
     tap_ = ReadTap({a: d['bank'] for d in mask_lines for k in range(d['n']) for base in (d['picture'], d['mask']) if base is not None
                     for a, _, _ in figmask._plane(d, base + k * d['step'])}) if mask_lines else None
@@ -3598,6 +3603,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
     play_from = after                            # (`after` is the sprite build's shots below)
     screens = {}                                 # item g: the original's screens in play, each once: {frame: screen}
     gaps = []                                    # item g: at each moment of the build, the screen colours it left as the machine has them (setupcheck.py)
+    seen_ = {}                                   # what is shown at every frame of the two sides (shown_checks()): {is it the original's side: shownrun.Side}
     ends = {}                                    # item e: the first screen after play ended, {'before' / 'after': (frame, screen, layer)}
 
     def side(nex, want, shift=0, ref=None, horizon=None, turn=0):
@@ -3633,7 +3639,13 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
         def ended(f):                                # the build's side runs on to its own end of play when the original's ended
             return want is None or 'before' not in ends or 'after' in ends or f >= shots[-1][0] + 3 * RESTART
 
+        watch = shownrun.Side() if horizon is None and not shift and not turn else None
+        if watch:
+            seen_[own] = watch
+
         def take(f, counts):
+            if watch and f >= play_from - 50:
+                watch.add(f, counts.get(at, 0), sim, st, None if own else tap)
             if played:
                 keys_now[:] = played.rows(f, counts.get(at, 0), opens)
             if dyes:
@@ -3777,8 +3789,70 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
         if mask_lines:
             shot['game_masks'] = masks
         shot['comparable'] = comparable(shot)
+        shot['seen'] = seen_
         out.append(shot)
     return out
+
+
+# --- what is shown at every frame of the look's two runs (nexclash/roomshown.py, nexclash/hiddendots.py) ------------------------
+ROOM_LINE, FRONT_SCENERY = 'Room change', 'Front scenery'
+
+
+def shown_results(shots):
+    """The look's own two runs read frame by frame, once -> (roomshown.judge(), hiddendots.compare(), its picture rows) or None."""
+    seen = shots[0].get('seen') if shots and isinstance(shots[0], dict) else None
+    if not seen or len(seen) < 2:
+        return None
+    if 'got' not in seen:
+        from nexclash import hiddendots, roomshown
+        orig, made = seen[True].done(), seen[False].done()
+        rooms, seen['rooms_of'] = roomshown.judge(orig, made), seen
+        route = seen.get('route')
+        if route and len(route) >= 2:            # the player's route, which the moments left: it reaches more rooms than held keys
+            more = roomshown.judge(route[True].done(), route[False].done())
+            if more['faults'] or (more['changes'] and not rooms['faults']):
+                rooms, seen['rooms_of'] = more, route
+        seen['got'] = (rooms,) + hiddendots.compare(hiddendots.moments_of(made), orig)
+    return seen['got']
+
+
+def shown_pictures(shots, out):
+    """OUT/room_change.png (the original's new room | the build at the frame) and front_scenery.png (original | build | its hidden dots red)"""
+    from nexclash import hiddendots, roomshown
+    got = shown_results(shots)
+    for name in ('room_change.png', 'front_scenery.png'):
+        if os.path.exists(os.path.join(out, name)):
+            os.remove(os.path.join(out, name))
+    if got and got[0]['cases']:
+        roomshown.picture(shots[0]['seen']['rooms_of'][True], shots[0]['seen']['rooms_of'][False], got[0]['cases'][:6], os.path.join(out, 'room_change.png'))
+    if got and got[2]:
+        hiddendots.picture(got[2], os.path.join(out, 'front_scenery.png'))
+
+
+def shown_setting(notes):
+    """-> (is a wrong room change kept with a reason, what is wrong with that line, is there a line on scenery in front)"""
+    kept, why = _declared(notes, ROOM_LINE, 'kept')
+    return kept and not why, why, len((field(notes or '', FRONT_SCENERY) or '').split()) >= 3
+
+
+def shown_checks(shots, notes, items, lines):
+    """Item b: a room change shown half done or with a figure of the old room (`- Room change: kept: <reason>` keeps it). Item d, not
+    judged: figures the original hides behind scenery, until `- Front scenery: <figure, place: why it is right>` says so."""
+    got = shown_results(shots)
+    if got is None:
+        return
+    from nexclash import hiddendots
+    rooms, front, _ = got
+    kept, why, settled = shown_setting(notes)
+    if rooms['faults'] and not kept:
+        items['b'] += ['room change shown wrong (look/room_change.png): %s' % t for t in rooms['faults'][:3]] + ([why] if why else [])
+    for word, texts in (('', rooms['told']), ('kept by the notes: ', rooms['faults'] if kept else []), ('not judged: ', rooms['unsure'])):
+        lines += ['room change: %s%s' % (word, t) for t in texts[:3]]
+    text = hiddendots.lines(front)
+    if text and not settled:
+        items.add('d', '%s: look at look/front_scenery.png; cut the figure there, or `- %s: <figure, place: why it is right>`' % (text, FRONT_SCENERY))
+    elif text or front['unsure']:
+        lines.append('scenery in front: %s' % (text or 'not judged: ' + front['unsure']))
 
 
 # --- pace in the emulator: whenever it is configured; the only figure for 128K snapshots and a build whose DMA is not modelled --
@@ -4240,6 +4314,7 @@ def write_pictures(shots, out):
     """Before / after PNGs and a flip GIF per moment in out (bulk_mN_*), for the owner's later batch look."""
     from nexclash import looksbs
     os.makedirs(out, exist_ok=True)
+    shown_pictures(shots, out)
     return [looksbs.write_pair(out, 'bulk_m%d' % (k + 1), s['before_pic'], s['after_pic']) for k, s in enumerate(shots)
             if s.get('after_pic') is not None]
 
@@ -4736,6 +4811,27 @@ def _look_window_cases(want):
     del asked[:]
     got = within(300, take(True), recording='r', colours_from='r')
     want(asked[1:] == [{'colours_from': 'r', 'frames': 300}] and 'first 300 frames' in got[0]['keys'], 'moments apart: %r' % (asked,))
+
+
+def _shown_cases(want):
+    """shown_checks(): a fault is item b's until the notes keep it; hidden figures leave item d open until the notes have a line."""
+    front = dict(places=[dict(kind='bare', room=0, x=32, y=64, moments=5, share=0.4, frame=90, original=91)], unsure=None)
+    rooms = dict(faults=['frame 9: late'], told=[], unsure=[], changes=1, cases=[])
+
+    def go(notes, r=rooms, f=front):
+        items, lines = Items((k, []) for k, _ in LOOK_ITEMS), []
+        shown_checks([{'seen': {True: 0, False: 0, 'got': (r, f, [])}}], notes, items, lines)
+        return items, ' '.join(lines)
+    i, _ = go('')
+    want(i['b'] and 'room_change.png' in i['b'][0] and FRONT_SCENERY in i.unsure.get('d', ''), 'a wrong room change or a hidden figure passes')
+    i, t = go('- Room change: kept: the original fades it so\n- Front scenery: the hippo, in the water: shown whole by design\n')
+    want(not i['b'] and 'd' not in i.unsure and 'kept by the notes' in t and 'scenery in front' in t, 'the notes\' two lines do not settle it')
+    want(go('- Room change: kept: so\n')[0]['b'], 'a reason of one word keeps a wrong room change')
+    i, t = go('', dict(rooms, faults=[], unsure=['no change of room']), dict(places=[], unsure='no sprite on show'))
+    want(not i['b'] and not i.unsure and t.count('not judged') == 2, 'nothing seen is not said, or is held against the build')
+    i, t = Items((k, []) for k, _ in LOOK_ITEMS), []
+    shown_checks([{'frame': 1}], '', i, t)
+    want(not t and not i.unsure, 'shots without the two runs are judged')
 
 
 def _pace_original_cases(want, folder):
@@ -6005,6 +6101,13 @@ def selfcheck():
     sq = attribute_squares(kept)
     want(attribute_squares(clean) == [] and any('as attribute squares' in x for x in sq) and any('behind' in x for x in sq),
          'attribute squares: clean %r, kept %r' % (attribute_squares(clean), sq))
+    # an ink colour in an empty black cell under the figure shows nothing (roller_coaster: 0x46 against 0x40); with one dot in the cell it does
+    def inked_(dot):
+        bits_ = bytes(1 if dot and i < 256 else 0 for i in range(6144))
+        room_, ink_ = bits_ + bytes([0x40]) * 768, bits_ + bytes(0x46 if i in figure_cells(good) else 0x40 for i in range(768))
+        return attribute_squares([dict(m1, before_scr=ink_, after_scr=ink_), {'frame': 200, 'layer': far, 'before_scr': room_, 'after_scr': room_}])
+    want(min(figure_cells(good)) < 256 and inked_(False) == [] and any('as attribute squares' in x for x in inked_(True)),
+         'item g, ink in an empty black cell: %r, in one with a dot: %r' % (inked_(False), inked_(True)))
     # whose square it is: the build's own frames tell (underground). The original's trail alone passes; one cell the build leaves fails, beside
     # a trail elsewhere too; with no frames, or a sprite there from the start in a cell both changed, it is not judged
     under_ = sorted(figure_cells(good) - figure_cells(far))
@@ -6563,6 +6666,7 @@ def selfcheck():
     want(gallery_html([], t).startswith('<!DOCTYPE html>') and report_text([]).startswith('# Batch report'), 'empty report or gallery')
     import shutil
     _pace_original_cases(want, t)
+    _shown_cases(want)
     _look_window_cases(want)
     _irq_cases(want, t)
     shutil.rmtree(t, ignore_errors=True)

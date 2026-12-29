@@ -1,0 +1,38 @@
+{
+ "id": "lesson.picture-lists-prove-themselves-by-size",
+ "kind": "method",
+ "claim": "Find all of a game's pictures by size: header + size = the next header, or w, h, address records one picture apart. A dozen in a row is no chance. Never-touched memory on such a list is not free.",
+ "limit": "Finds lists with plain width and height bytes only; a list the game builds in play or packs as one block is not seen. Read the plotter before using it.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-29: a 128 bytes tail chosen from never-touched memory lay on seven figure pictures of moves the recording did not hold.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "notes",
+   "text": "A game with a table of 165 pictures (w, h, address): the recording drew a part of them, the table gives all, masks included.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "picture table",
+  "sprite list",
+  "header",
+  "free memory",
+  "tail",
+  "figures"
+ ],
+ "enforced_by": [
+  "nexclash/pictables.py",
+  "nexclash/survey.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A0",
+  "A1"
+ ]
+}
