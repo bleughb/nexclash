@@ -317,6 +317,13 @@ class Patch:
         setup[at:at + 256] = palettes()
         self.stub_extra = bytes(setup)
 
+    def tape_loader(self, ram):
+        """A file made from a tape with its own fast loader reads the next level from the tape itself, and waits for a key first. Where level 1's
+        snapshot differs from the accepted tapes' block in the loader, the tapes' bytes are taken: it then loads through the ROM's routine.
+        ram: 0x4000 up, as the start state holds it"""
+        for a, size in num(self.prof['levels']['1'].get('loader', [])) if self.level.n == 1 else []:
+            ram[a - RAM:a - RAM + size] = self.level.get(a, size)
+
     def apply(self, snap):
         if not snap.is128 or not snap.port7ffd & 0x10 or snap.port7ffd & 7:
             raise ValueError('Last Ninja 2 patch expects the 128K snapshot with ROM 1 and bank 0 paged')
@@ -332,6 +339,7 @@ class Patch:
             raise ValueError('not the Last Ninja 2 dump: %s' % (bad[:1] or 'a level without a table'))
         self.stand_at(n[0])
         self.set_art()
+        self.tape_loader(ram)
         for a, old, new in self.sites:
             if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
                 raise ValueError('unexpected code at %04X' % a)
@@ -435,3 +443,197 @@ def build(z80, out, name, tape, say=print):
             main = patch
             good = startpics.told(path, patch, say) and good
     return good, main
+
+
+# ---- proof --------------------------------------------------------------------------------------------------------------------
+
+PACE_FLOOR = 0.96               # every third of every recording
+VIS_METHOD = 'colour cells of the window at every copy: the build\'s screen memory against the original\'s, the two side by side'
+VIS_REASON = 'the window has one colour (black ink on white paper): the game never colours a cell for a figure'
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    from . import last_ninja_2_check as ck
+    return ck.verify(patch, rzx_path, stop, collect, progress)
+
+
+def unit_tests(patch, path, **k):
+    from . import last_ninja_2_check as ck
+    return ck.unit_tests(patch, path, **k)
+
+
+def hook_times(checker):
+    """(original, build): 3.5 MHz T from the first copy to the screen to the last, everything the hooks are charged for included"""
+    t = checker.times
+    return (round(t[-1][1] - t[0][1]), round(t[-1][2] - t[0][2])) if len(t) > 1 else (0, 0)
+
+
+def thirds(times):
+    """The pace of each third of a run: the original's time over the build's"""
+    n = len(times) - 1
+    if n < 3:
+        return []
+    cut = [times[i * n // 3] for i in range(4)]
+    return [(b[1] - a[1]) / (b[2] - a[2]) for a, b in zip(cut, cut[1:])]
+
+
+def level_of(path):
+    """The level a recording starts in"""
+    from . import designsim
+    at = S('local.start') + 3
+    name = bytes(designsim.openstart(path).view()[at:at + 5])
+    if name[:4] != b'LOAD' or not 1 <= name[4] - 48 <= LEVELS:
+        raise ValueError('%s does not start in a level of the game' % os.path.basename(path))
+    return name[4] - 48
+
+
+def fit(patch, path):
+    """The patch as built from the state a recording (or snapshot) starts in"""
+    import tempfile
+    from . import rzx, z80tonex as zt
+    with tempfile.TemporaryDirectory() as tmp:
+        z = path
+        if path.lower().endswith('.rzx'):
+            z = os.path.join(tmp, 's.z80')
+            rzx.extract_z80(path, z)
+        patch.apply(zt.load_snapshot(z))
+    return patch
+
+
+def _other_order(patch, a, b):
+    """A broken build: levels a and b lie in each other's places"""
+    have = b''.join(patch.extra_banks[TAPE_PAGE // 2 + i] for i in range(15))          # not-address: the level blocks' banks
+    parts = [have[5 * PAGE * i:5 * PAGE * (i + 1)] for i in range(LEVELS)]
+    parts[a - 1], parts[b - 1] = parts[b - 1], parts[a - 1]
+    have = b''.join(parts)
+    patch.extra_banks.update({TAPE_PAGE // 2 + i // RAM: have[i:i + RAM] for i in range(0, len(have), RAM)})
+
+
+def delivery_tests(start, tapes, neg=True):
+    """The level blocks from the player's tapes: the build goes from level 1 to 6 on its own, each block arriving as the tape holds it, patched,
+    with no sprite of the level before; figures are drawn in each. Negative controls: a swapped block must fail, a tape with two blocks in each
+    other's places must be refused. start: the level 1 snapshot. -> Counter, ! = failure"""
+    import collections
+    from . import last_ninja_2_check as ck, designsim
+    heads, parts = blocks(tapes)
+
+    def run(patch, levels):
+        c = collections.Counter()
+        b = ck.Build(patch, designsim.openstart(start), b'')
+        b.nx.keys = lambda port: 0xFF
+        ck.play(patch, b, 1, 10, c)                         # level 1 begun: the start state waits for a key
+        for n in levels:
+            was = c['copies with figures']
+            ck.level_step(patch, b, n, parts, passes=40, c=c)
+            c['level changes'] += 1
+            if c['copies with figures'] == was:
+                c['a level without a figure!'] += 1
+            if any(k.endswith('!') and c[k] for k in c):
+                break
+        return c
+    patch = fit(Patch((heads, parts)), start)
+    c = run(patch, range(1, LEVELS))
+    if neg:
+        bad = fit(Patch((heads, parts)), start)
+        _other_order(bad, 2, 3)
+        found = [k for k, v in run(bad, (1,)).items() if k.endswith('!') and v]
+        c['negative: a swapped block is noticed' if found else 'negative: a swapped block passed!'] += 1
+        try:
+            pick(type('Swapped', (), {'blocks': [_swap(blocks_of(tapes), 2, 3)]}))
+            c['negative: a tape in another order was taken!'] += 1
+        except ValueError:
+            c['negative: a tape in another order is refused'] += 1
+    return +c
+
+
+def blocks_of(tapes):
+    ts, _which = tapeset.load(tapes, SETS)
+    return [b for file in ts.blocks for b in file]
+
+
+def _swap(data, a, b):
+    """Every data block of a tape, level blocks a and b in each other's places"""
+    at = [i for i, q in enumerate(data) if len(q) == LENGTH + 2]
+    data = list(data)
+    data[at[a - 1]], data[at[b - 1]] = data[at[b - 1]], data[at[a - 1]]
+    return data
+
+
+def auto(a, z80, name, out, say):
+    import collections
+    import time
+    from . import last_ninja_2_check as ck, lookcheck, runchecks, spritecheck, visiblecheck
+    quick, rzxs = getattr(a, 'quick', None), list(a.rzx or [])
+    tapes = list(getattr(a, 'tape', None) or [])
+    tape = blocks(tapes)
+    say('Game      : %s' % name)
+    say('Engine    : %s (the figures put together from their parts as solid sprites; the six levels served from memory)' % GAME)
+    ok, patch = build(z80, out, name, tape, say)
+    say('Pictures  : %d, %d of them different, in %d pages of patterns' % (patch.art.count, len(patch.art.made), len(patch.art.pages)))
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}, f, indent=1)
+    say('Outline   : NXC option "%s" (%s_nooutline.nex)' % (figoutline.MENU, name))
+
+    t = time.time()
+    c = delivery_tests(z80, tapes)
+    bad = [k for k in c if k.endswith('!')]
+    ok = ok and not bad
+    say('Delivery  : %s -> %s (%.0f s)' % (', '.join('%s %d' % kv for kv in sorted(c.items())), 'FAILED' if bad else 'PASSED', time.time() - t))
+
+    levels = [level_of(r) for r in rzxs]
+    tally = lookcheck.Own(), spritecheck.Passes()
+    cells, drawn = [0, 0], collections.Counter()
+    for n, r in zip(levels, rzxs):
+        t = time.time()
+        c, ex = ck.verify(fit(Patch(tape), r), r, stop=quick, tally=tally)
+        k = ck.verify.last
+        fails = {q: v for q, v in c.items() if q.endswith('!') and v}
+        pace = thirds(k.times)
+        if not c['copies held against the model'] or not c['copies with figures']:
+            fails['nothing checked'] = 1
+        if not pace or min(pace) < PACE_FLOOR:
+            fails['pace below %.2f' % PACE_FLOOR] = 1
+        cells = [cells[0] + k.cells[0], cells[1] + k.cells[1]]
+        drawn.update(k.figures)
+        say('Verify    : %s (level %d) %d frames; %d copies, %d with figures; %d sprite dots; most sprites %d; pace by thirds %s -> %s (%.0f s)' % (
+            os.path.basename(r), n, c['frames'], c['copies compared'], c['copies with figures'], c['sprite dots compared'], c['most sprites'],
+            ', '.join('%.4f' % v for v in pace), 'FAILED %s' % fails if fails else 'IDENTICAL', time.time() - t))
+        for q, v in ex.items():
+            say('            %s: %s' % (q, str(v[:3])[:220]))
+        ok = ok and not fails
+    if rzxs:
+        say('            sorts of figures drawn: %s' % ', '.join(sorted(list(SORTS)[v] for v in drawn)))
+        say('            ' + spritecheck.report(runchecks.RUN, tally[1]))
+        say('            ' + lookcheck.own(runchecks.RUN, tally[0], source='screen'))
+        ok = ok and not tally[0].wrong and bool(tally[0].figures) and not tally[1].without
+        vis = visiblecheck.report(runchecks.RUN, VIS_METHOD, cells[0], cells[1], 0, VIS_REASON)
+        ok = ok and vis['status'] != 'fail'
+        say('Visible   : %d colour cells of the window; coloured unlike the original: %d' % tuple(cells))
+
+        t = time.time()
+        total = collections.Counter()
+        for n, r in zip(levels, rzxs):
+            runs = [dict(sample=5 if quick else 1)] + ([] if quick else [dict(sample=5, rounds=3), dict(sample=5, rounds=2, moved=True)])
+            for kw in runs:
+                u = ck.unit_tests(fit(Patch(tape), r), r, **kw)
+                total.update(u)
+                for q, v in ck.UNIT_EX.items():
+                    say('            level %d %s: %s' % (n, q, str(v[:3])[:220]))
+        bad = [k for k in total if k.endswith('!')]
+        ok = ok and not bad and total['unit cases'] > 0
+        say('Unit      : %d cases, %d pictures of levels %s both ways round, over the edges -> %s (%.0f s)' % (
+            total['unit cases'], total['unit pictures'], ', '.join(map(str, levels)), 'FAILED %s' % bad if bad else 'PASSED', time.time() - t))
+
+        first = [r for n, r in zip(levels, rzxs) if n == 1]
+        if first:
+            t = time.time()
+            outcomes = ck.planted(tape, first[0], lambda p: fit(p, first[0]), say=lambda line: say('Negative  :' + line))
+            runchecks.negatives(runchecks.RUN, outcomes)
+            ok = ok and all(outcomes.values())
+            say('Negative  : %d of %d planted faults caught (%.0f s)' % (sum(outcomes.values()), len(outcomes), time.time() - t))
+        else:
+            say('Negative  : not run: they need a recording of level 1')
+    else:
+        say('Verify    : no recording: build and delivery only')
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

@@ -12,10 +12,13 @@
    "figure.p_cov": "0x09BB",
    "figure.p_seam": "0x09B4",
    "h_copy": "0x05AF",
+   "h_copy.p_show": "0x05E4",
    "h_dis": "0x0664",
    "h_dis.p_dis": "0x067D",
    "h_or.p_r": "0x027C",
    "headers": "0x10C2",
+   "lookup.bad": "0x0464",
+   "lookup.ok": "0x046E",
    "notes": "0x1440",
    "off_ink": "0x01FB",
    "off_msk": "0x0223",
@@ -1603,6 +1606,21 @@
      1,
      "weapon"
     ]
+   ],
+   "end": "0xA392",
+   "loader": [
+    [
+     "0xA3F4",
+     1
+    ],
+    [
+     "0xA3FD",
+     1
+    ],
+    [
+     "0xEEBC",
+     105
+    ]
    ]
   },
   "2": {
@@ -3018,7 +3036,8 @@
      1,
      "weapon"
     ]
-   ]
+   ],
+   "end": "0x9EAB"
   },
   "3": {
    "note_or": "0x97DE",
@@ -4559,7 +4578,8 @@
      1,
      "weapon"
     ]
-   ]
+   ],
+   "end": "0xA5F4"
   },
   "4": {
    "note_or": "0x97C4",
@@ -6072,7 +6092,8 @@
      1,
      "weapon"
     ]
-   ]
+   ],
+   "end": "0xA449"
   },
   "5": {
    "note_or": "0x96EA",
@@ -7536,7 +7557,8 @@
      1,
      "weapon"
     ]
-   ]
+   ],
+   "end": "0xA167"
   },
   "6": {
    "note_or": "0x9B1A",
@@ -9038,7 +9060,8 @@
      1,
      "weapon"
     ]
-   ]
+   ],
+   "end": "0xA665"
   }
  }
 }
