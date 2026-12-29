@@ -3828,6 +3828,12 @@ def shown_pictures(shots, out):
         hiddendots.picture(got[2], os.path.join(out, 'front_scenery.png'))
 
 
+def shown_setting(notes):
+    """-> (is a wrong room change kept with a reason, what is wrong with that line, is there a line on scenery in front)"""
+    kept, why = _declared(notes, ROOM_LINE, 'kept')
+    return kept and not why, why, len((field(notes or '', FRONT_SCENERY) or '').split()) >= 3
+
+
 def shown_checks(shots, notes, items, lines):
     """Item b: a room change shown half done or with a figure of the old room (`- Room change: kept: <reason>` keeps it). Item d, not
     judged: figures the original hides behind scenery, until `- Front scenery: <figure, place: why it is right>` says so."""
@@ -3836,13 +3842,13 @@ def shown_checks(shots, notes, items, lines):
         return
     from nexclash import hiddendots
     rooms, front, _ = got
-    kept, why = _declared(notes, ROOM_LINE, 'kept')
-    if rooms['faults'] and not (kept and not why):
+    kept, why, settled = shown_setting(notes)
+    if rooms['faults'] and not kept:
         items['b'] += ['room change shown wrong (look/room_change.png): %s' % t for t in rooms['faults'][:3]] + ([why] if why else [])
-    for word, texts in (('', rooms['told']), ('kept by the notes: ', rooms['faults'] if kept and not why else []), ('not judged: ', rooms['unsure'])):
+    for word, texts in (('', rooms['told']), ('kept by the notes: ', rooms['faults'] if kept else []), ('not judged: ', rooms['unsure'])):
         lines += ['room change: %s%s' % (word, t) for t in texts[:3]]
     text = hiddendots.lines(front)
-    if text and len((field(notes or '', FRONT_SCENERY) or '').split()) < 3:
+    if text and not settled:
         items.add('d', '%s: look at look/front_scenery.png; cut the figure there, or `- %s: <figure, place: why it is right>`' % (text, FRONT_SCENERY))
     elif text or front['unsure']:
         lines.append('scenery in front: %s' % (text or 'not judged: ' + front['unsure']))
