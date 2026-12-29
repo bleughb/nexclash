@@ -393,20 +393,34 @@ def colour_identity(peek):
     return {'%04X' % a: hashlib.md5(bytes(peek(a + i) for i in range(3 * h))).hexdigest()[:8] for a, _k, h in pictures(load_profile())}
 
 
-def _build_of(nex, cmap=None, outline=True):
+def outlined(have, get):
+    """Which variant a build is, by its own pictures: does a dot show that the pictures without an outline leave empty. A paint file's
+    entries never fill an empty dot, so a painted build answers the same."""
+    np = _np()
+    for b, bare in Art(get, pictures(load_profile()), False).banks().items():
+        x, y = (np.frombuffer(d, np.uint8) for d in (have[b], bare))
+        if any(((x & m != 0) & (y & m == 0)).any() for m in (0x0F, 0xF0)):
+            return True
+    return False
+
+
+def _build_of(nex, cmap=None, variant=outlined):
+    """The patch a sprite .nex was built by: with or without the outline, as its own bytes say"""
     from .recolour import banks
     have = banks(nex)
     ram = bytearray(have[5] + have[2] + have[0])
-    p = Patch(cmap=cmap, outline=outline)
+    get = lambda a, m=bytes(ram): m[a - RAM]                    # noqa: E731
+    p = Patch(cmap=cmap)
     if HOOK_PAGE // 2 not in have or bytes(have[HOOK_PAGE // 2][:64]) != p.code[:64]:
         raise ValueError('not a Hero Quest sprite build of this version')
-    p.set_art(lambda a, m=bytes(ram): m[a - RAM])
+    p.outline = variant(have, get)
+    p.set_art(get)
     return p
 
 
-def recolour(nex, cmap):
+def recolour(nex, cmap, variant=outlined):
     """This engine's sprite .nex + a colour map -> (new .nex, info): the pictures made again; anything else is refused."""
-    p = _build_of(nex, {map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()})
+    p = _build_of(nex, {map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()}, variant)
     out, changed = startpics.repaint(nex, p, {b: p.extra_banks[b] for b in PIC_BANKS})
     return out, {'banks changed': changed, 'map entries': len(cmap)}
 
@@ -425,6 +439,34 @@ class Plain(tailplace.Plain128):
     def __init__(self):
         tailplace.PlainAltrom.__init__(self, keep_printer_buffer=True)
         tailplace.bring_rom128(self, self.PAGE, REGS_ROM)
+
+
+def paint_cases(nexes, variant=outlined):
+    """The finished sprite builds repainted: an empty map gives each back byte for byte; one row of one picture in another entry
+    changes those dots and nothing of the game, the hooks or the ROMs. -> faults"""
+    from .recolour import banks
+    np, bad = _np(), []
+    a, _k, lines = pictures(load_profile())[0]
+    for nex in nexes:
+        old = banks(nex)
+        get = lambda q, m=old[5] + old[2] + old[0]: m[q - RAM]  # noqa: B023, E731
+        pic = look(get, a, lines, outlined(old, get))
+        row = next(y for y in range(HIGH) if (pic[y, 8:16] == INK).any())
+        try:
+            if recolour(nex, {}, variant)[0] != nex:
+                bad.append('an empty map does not give the build back')
+            new = banks(recolour(nex, {'%04X:%d,1' % (a, row): [9] * 8}, variant)[0])
+        except ValueError as e:
+            return bad + [str(e)]
+        dots = lambda h: np.concatenate([np.dstack((np.frombuffer(h[b], np.uint8) >> 4, np.frombuffer(h[b], np.uint8) & 15)).ravel()     # noqa: B023, E731
+                                         for b in PIC_BANKS])
+        was, now = dots(old), dots(new)
+        changed = was != now
+        if not changed.any() or set(now[changed]) != {9} or not was[changed].all():
+            bad.append('one colour changes other dots than its own')
+        if any(old[b] != new.get(b) for b in list(range(8)) + [ALT_PAGE // 2, HOOK_PAGE // 2]):
+            bad.append('one colour changes the game, the hooks or the ROMs')
+    return bad
 
 
 def build(z80, out, name, say=print):
@@ -469,6 +511,13 @@ def auto(a, z80, name, out, say):
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': dict(figoutline.toggle(name + '_nooutline.nex'))}, f, indent=1)
     quick = getattr(a, 'quick', None)
+    nexes = []
+    for ending in ('_sprites', '_nooutline'):
+        with open(os.path.join(out, name + ending + '.nex'), 'rb') as f:
+            nexes.append(f.read())
+    painted_bad = paint_cases(nexes)
+    say('Unit      : paint: both sprite builds repainted -> %s' % ('PASS' if not painted_bad else 'FAIL %s' % painted_bad))
+    ok = ok and not painted_bad
     for i, r in enumerate(list(a.rzx or [])):
         c, ex, states = ck.verify(patch, r, stop=quick, collect=2)
         chk = ck.verify.last
@@ -499,6 +548,8 @@ def auto(a, z80, name, out, say):
                 bad = sorted(k for k in ck.unit_tests(p, states, enough=1) if k.endswith('!'))
                 outcomes[n] = bool(bad)
                 say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-1] if bad else 'MISSED'))
+            outcomes['a repaint forgets that the outline is off'] = bool(paint_cases(nexes, lambda _have, _get: True))
+            say('Negative  : a repaint forgets that the outline is off -> %s' % ('caught' if outcomes['a repaint forgets that the outline is off'] else 'MISSED'))
             runchecks.negatives(runchecks.RUN, outcomes)
             say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
             ok = ok and all(outcomes.values())

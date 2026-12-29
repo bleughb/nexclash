@@ -2,26 +2,6 @@
  "name": "hero_quest",
  "game": "Hero Quest (128K)",
  "doc": "hero_quest.md",
- "rom_paths_known": [
-  {
-   "image": 1,
-   "from": "0x1349",
-   "to": "0x134C",
-   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
-  },
-  {
-   "image": 1,
-   "from": "0x1B7D",
-   "to": "0x1B80",
-   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
-  },
-  {
-   "image": 1,
-   "from": "0x1BF4",
-   "to": "0x1BF6",
-   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
-  }
- ],
  "engine": "hero_quest",
  "reference": "hero_quest",
  "inputs": {
@@ -137,8 +117,28 @@
   "decision": "sprites of ready pictures over the game's own room, the figures left out of its buffer",
   "next_experiment": "a test on a board"
  },
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x1349",
+   "to": "0x134C",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
+  },
+  {
+   "image": 1,
+   "from": "0x1B7D",
+   "to": "0x1B80",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
+  },
+  {
+   "image": 1,
+   "from": "0x1BF4",
+   "to": "0x1BF6",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
+  }
+ ],
  "built_from": {
-  "sources": "c0f54e34440834a1",
+  "sources": "0a82560373801ff1",
   "outputs": {
    "sprites": "81d7e64b757822e47cdcef99d3165101",
    "nooutline": "8dff2524c470424ca47c448e167ff68b"

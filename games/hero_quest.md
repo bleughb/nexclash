@@ -71,11 +71,11 @@ Moving figures: yes. Heroes, monsters and a pointer in one isometric room at a t
 - Memory: entries and the wait in the 128K's ROM 1 keypad code (alt ROM image, 0x3900-0x3CE0), the start-up tail in that ROM's zeros, hooks in Next page 26, pictures from page 28; of the game's memory only 17 patched places and dead stack bytes.
 - Pace: each hook counts its own time and the time of the drawing left out; the copy waits out what is left, and when the hooks owe time it copies the screen copy's first lines itself at 28 MHz (at most 120 lines).
 - Registers: R is the original's behind every hook. After a record's drawing is left out, A, F, DE, IX and the alternate set differ; the code loads them before reading them (the loop at 0xA550 and 0xA553; 0x6E6A goes to 0xA584). 265 times over the recording those registers were filled with other values: the game's code gave the same memory and the same time up to the end of the copy.
-- Painting: a paint file alone (no assembling) gave Sigmar other body, line and outline entries, took every other outline away and coloured single rows of dots; the file size and all game banks stayed. `recolour` of the no-outline build gives the outlined one back: the option is made from the sprite build.
+- Painting: a paint file alone (no assembling) gave Sigmar other body, line and outline entries, took every other outline away and coloured single rows of dots; the file size and all game banks stayed. `recolour` tells the two builds apart by their own pictures and gives each back; unit case and planted fault.
 - Start-up: 56 pictures, 337 patterns, made in 2.46 s at 28 MHz (limit 3, aim 1; no cheap saving found in the recipe).
 
 ## results
-Whole recording (34,032 frames) against the original from the same states: PASSED; 6,529 sprite layers dot for dot; 9,873 figures against the original's own dots; no black dot the original lacks; 568 unit cases; 18 of 18 planted faults caught; all three builds boot in the simulator.
+Whole recording (34,032 frames) against the original from the same states: PASSED; 6,529 sprite layers dot for dot; 9,873 figures against the original's own dots; no black dot the original lacks; 568 unit cases; 19 of 19 planted faults caught; all three builds boot in the simulator.
 
 ## pacing measurement
 1.001 of the original over 4,044 passes, worst third 1.001 (simulator, whole recording). Loop by loop (each waiting place on its own, hook passes only) the lowest is 0x9D7B with 0.997, then 0x8D9B with 0.999. Speed test in JNext, the notes' keys: 1.0000, worst third 0.9999 (484 updates in 1,468 frames of play; the hero stands and the pointer moves).
