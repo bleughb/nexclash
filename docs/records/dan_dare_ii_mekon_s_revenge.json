@@ -293,14 +293,7 @@
   },
   "date": "2026-12-29",
   "accepted": "dan_dare_ii_mekon_s_revenge",
-  "via": "registered",
-  "visible_colour": {
-   "method": "colour bytes at every patched place: the build writes none",
-   "checked": 32832000,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "the figure routine writes no colour byte: the game paints no cells for a figure"
-  }
+  "via": "registered"
  },
  "mark": {
   "mark": "beta",
