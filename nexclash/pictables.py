@@ -82,7 +82,10 @@ def chains(mem, lo=LOW, hi=0x10000, code=None):
             mine.append({'sure': sure, 'kind': 'chain', 'lo': pics[0][0], 'hi': pics[-1][2], 'header': _words(kind), 'pictures': pics})
         if any(t['sure'] for t in mine):
             found += [{k: v for k, v in t.items() if k != 'sure'} for t in mine]
-    return _apart(found)
+    forms = {}                                             # a game has one or two header forms: a far smaller third is noise
+    for t in found:
+        forms[t['header']] = forms.get(t['header'], 0) + len(t['pictures'])
+    return _apart([t for t in found if forms[t['header']] * 4 >= max(forms.values())])
 
 
 def _plausible(mem, kind, pics):
@@ -208,8 +211,9 @@ def lines(tables, bank=None):
     for t in tables:
         d = [p[1] for p in t['pictures']]
         e = max(p[2] for p in t['pictures'])
-        out.append('- Picture %s: 0x%04X-0x%04X%s, %d pictures at 0x%04X-0x%04X, header %s%s. All of them are the game\'s figures or tiles, '
-                   'drawn in this run or not: list them (survey.json picture_tables), and place nothing on them. A lead: read the plotter.'
+        out.append('- Picture %s: 0x%04X-0x%04X%s, %d pictures at 0x%04X-0x%04X, header %s%s. A lead from the sizes alone: read the '
+                   'plotter; if it uses this form, ALL of them are figures or tiles, drawn in this run or not (survey.json picture_tables): list '
+                   'them, and place nothing on them.'
                    % ('table' if t['kind'] == 'records' else 'chain (end to end)', t['lo'], t['hi'] - 1,
                       ' (bank %d)' % t['bank'] if t.get('bank') is not None else '', len(d), min(d), e - 1, t['header'],
                       '; the run read %d' % t['read'] if 'read' in t else ''))
