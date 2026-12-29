@@ -14,19 +14,21 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, lookcheck, runchecks, spritecheck, startpics, visiblecheck
+from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, sitetable, spritecheck, startpics, visiblecheck
+
+S = sitetable.load('trueno').site
 
 GAME = 'el_capitan_trueno'
 RAM, PAGE = 0x4000, 0x2000                      # not-address: the ROM's size, a Next page
 ALT_PAGE, HOOK_PAGE, PAT_PAGE = 24, 26, 28      # not-address: as in the asm
 L2_PAGE, SCENERY_PAGE, TITLE_PAGE, PORTRAIT_PAGE, STORE_PAGE, COLOUR_PAGE = 54, 60, 74, 76, 77, 78      # not-address: as in the asm
-TAIL_ADDR = 0xA6C9                              # written before it is read over the whole recording
+TAIL_ADDR = S('local.build.tail')                              # written before it is read over the whole recording
 LISTS, LISTS_END, FULL_MAP, ROM_END = 0x3AFC, 0x3CC8, 0x3CC8, 0x3D00       # not-address: alt ROM: menu lists and glyphs, the all-ones map
 SDIR, FDIR, BLINK, FRAMES = 0x1200, 0x1A00, 0x1C00, 220                    # not-address: as in the asm
 ST_STW, ST_LANG = 0x1200, 0x1210                # not-address: as in the asm
 CMP = hooklib.CMP_R
-TABLE, FONT, BUFFER, ATTRS, CLEAN, MAP = 0xE290, 0x5C65, 0xF2E0, 0xF13C, 0xEF98, 0xEF60
-ENTRY, FLAGS, MODE = 0x82DF, 0xE608, 0xE60B
+TABLE, FONT, BUFFER, ATTRS, CLEAN, MAP = S('local.fig.table'), S('local.text.font'), S('local.fg.work_pixels'), S('local.fg.work_attrs'), S('local.fg.clean_attrs'), S('local.fg.cell_map')
+ENTRY, FLAGS, MODE = S('local.fig.plot.main'), S('local.copy.flags'), S('local.screen.mode')
 
 # the figures' frames (the notes, whole recording, and the frames beside them in the same poses)
 SHOWN = tuple(range(126)) + (156, 157, 161, 162, 192, 209)
@@ -36,15 +38,15 @@ SMALL = 40                                      # not-address: dots of an enclos
 COLOURS16 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)       # not-address: RGB332
 GREYS = (0x24, 0x01, 0x49, 0x00)                # not-address: two greys of the hidden portraits, 9 bits each
 
-JP = {0x82DF: ('ddcb03', 'e_fig'), 0x88A2: ('2108e6', 'e_cm'), 0x8865: ('3a08e6', 'e_tk'), 0x887D: ('3f1f32', 'e_shk'),
-      0x6410: ('2160ef', 'e_scr'), 0xA207: ('210058', 'e_cls'), 0x889B: ('213cf1', 'e_att'), 0x5DCD: ('cd0e5e', 'e_end'),
-      0x5FCA: ('cdfd5f', 'e_men'), 0x607F: ('cd1f98', 'e_go'), 0xA43D: ('4f8787', 'e_sfx'), 0xA2C2: ('26006f', 'e_glyph'),
-      0x5FFD: ('cdf05f', 'e_mprt'), 0xA621: ('cd1fe9', 'e_swd'), 0x984D: ('cd335e', 'e_fade'), 0x95C3: ('dd21e9', 'e_por'),
-      0x89FA: ('2108e6', 'e_lim'), 0xA18F: ('1b7ab3', 'e_dly')}
-DATA = {0xA376: ('01a5', 'e_mnu'),              # the pause: the operand of its JP
-        0x87BE: ('60ef', FULL_MAP), 0x604C: ('985f', 0x618D), 0x5FFA: ('d15e', LISTS), 0xD615: ('a2', b'\xA0')}
-CHEATS = {'immortal': {0x7A1F: ('77', b'\0')},
-          'sword': {a: ('3a34e6', b'\x3E\x03\0') for a in (0x9A12, 0x9A2C, 0x9A73, 0x9A9B)}}
+JP = {S('local.fig.plot.main'): ('ddcb03', 'e_fig'), S('local.copy.commit.main'): ('2108e6', 'e_cm'), S('local.copy.task.main'): ('3a08e6', 'e_tk'), S('local.copy.shake.main'): ('3f1f32', 'e_shk'),
+      S('local.screen.new.main'): ('2160ef', 'e_scr'), S('local.screen.clear.main'): ('210058', 'e_cls'), S('local.copy.attr_source'): ('213cf1', 'e_att'), S('local.screen.code.main'): ('cd0e5e', 'e_end'),
+      S('local.menu.show'): ('cdfd5f', 'e_men'), S('local.game.start.main'): ('cd1f98', 'e_go'), S('local.sound.effect'): ('4f8787', 'e_sfx'), S('local.text.glyph.main'): ('26006f', 'e_glyph'),
+      S('local.menu.print'): ('cdf05f', 'e_mprt'), S('local.pause.item.main'): ('cd1fe9', 'e_swd'), S('local.screen.fade.main'): ('cd335e', 'e_fade'), S('local.panel.portraits'): ('dd21e9', 'e_por'),
+      S('local.render.ready.main'): ('2108e6', 'e_lim'), S('local.wait.delay'): ('1b7ab3', 'e_dly')}
+DATA = {S('local.pause.jump_operand'): ('01a5', 'e_mnu'),              # the pause: the operand of its JP
+        S('local.plot.map_operand.main'): ('60ef', FULL_MAP), S('local.menu.handler_table_operand'): ('985f', S('local.menu.handlers')), S('local.menu.text_pointer'): ('d15e', LISTS), S('local.menu.colour_byte'): ('a2', b'\xA0')}
+CHEATS = {'immortal': {S('local.cheat.lives'): ('77', b'\0')},
+          'sword': {a: ('3a34e6', b'\x3E\x03\0') for a in (S('local.cheat.sword_1'), S('local.cheat.sword_2'), S('local.cheat.sword_3'), S('local.cheat.sword_4'))}}
 
 FILES = {       # name: (what it is, what is missing without it, [(page or 'screen', offset, bytes)])
     'figures.bin': ('his figures (heroes, creatures, coins, bursts), normal and hit', 'the game\'s own figures', [(28, 0, 26 * PAGE)]),
@@ -57,7 +59,7 @@ FILES = {       # name: (what it is, what is missing without it, [(page or 'scre
     'portraits.bin': ('the three portraits of the panel, in colour and grey', 'the game\'s portraits, one at a time', [(76, 0, PAGE)]),
     'sword.bin': ('the sword of the pause window', 'the game\'s sword glyphs', [(26, 'swpat', 128)]),
     'texts.bin': ('menu lists in three languages and the Cyrillic glyphs', 'the third language',
-                  [(24, LISTS - PAGE, LISTS_END - LISTS), (77, ST_STW, PAGE - ST_STW), ('game', 0x5ED1, 38)])}
+                  [(24, LISTS - PAGE, LISTS_END - LISTS), (77, ST_STW, PAGE - ST_STW), ('game', S('local.menu.blank_item'), 38)])}
 RELEASE_SWPAT = 0x0D05                          # not-address: the sword's place in his release's hook page
 
 # English words for the game's own (codes: A-Z 0-25, 0-9 26-35, 0x25 copyright, 0x26 space, 0x27 N with a tilde, 0xFF end)
@@ -66,7 +68,7 @@ ENGLISH = {'menu': ['1 KEYBOARD', '2 KEMPSTON', '3 SINCLAIR', '4 REDEFINE'],
            'keys': ['UP', 'DOWN', 'LEFT', 'RIGHT', 'FIRE', 'CAPTAIN', 'CRISPIN', 'GOLIATH', 'PAUSE', 'ABORT'],
            'code': (0x58, 'ACCESS CODE'), 'continue': 'CONTINUE',
            'credits': {'PROGRAMA': 'CODE', 'GRAFICOS': 'GRAPHICS', ' Y ': ' AND '}}
-CODE_LIST, CREDIT_LIST, KEY_TABLE, CONTINUE = 0x5DF3, 0x5E58, 0x5F13, 0xE904
+CODE_LIST, CREDIT_LIST, KEY_TABLE, CONTINUE = S('local.text.code_list'), S('local.text.credit_list'), S('local.text.key_table'), S('local.text.continue_word')
 SWITCH = ('5 IDIOMA ESPA~OL', '5 LANGUAGE ENGLISH')
 
 
@@ -244,7 +246,7 @@ def items(m, a, n):
 
 def texts(m):
     """The menus of a build without the contributor's texts: (alt ROM bytes, store page from ST_STW, game bytes [(address, bytes)])"""
-    menu, _ = items(m, 0x5ED1, 4)
+    menu, _ = items(m, S('local.menu.blank_item'), 4)
     spanish = b''.join(item(*i) for i in menu) + item(MENU_X, MENU_Y + 64, SWITCH[0])       # not-address: the fifth line
     english = b''.join(item(MENU_X, MENU_Y + 16 * i, t) for i, t in enumerate(ENGLISH['menu'])) + item(MENU_X, MENU_Y + 64, SWITCH[1])  # not-address: the fifth line
     code, code_end = items(m, CODE_LIST, 2)
@@ -273,18 +275,18 @@ def texts(m):
     for (a, o), (_a, n) in zip(old, new):
         if len(n) > len(o):
             raise ValueError('the English text at %04X is longer than the game\'s' % a)
-    old.append((0x5FFA, LISTS.to_bytes(2, 'little')))
-    new.append((0x5FFA, (LISTS + len(spanish)).to_bytes(2, 'little')))
+    old.append((S('local.menu.text_pointer'), LISTS.to_bytes(2, 'little')))
+    new.append((S('local.menu.text_pointer'), (LISTS + len(spanish)).to_bytes(2, 'little')))
     store = bytearray(PAGE - ST_STW)
     for i in range(6):
-        store[2 * i:2 * i + 2] = (0x5ED1).to_bytes(2, 'little')            # an item without a letter: this build has no colour choice
+        store[2 * i:2 * i + 2] = (S('local.menu.blank_item')).to_bytes(2, 'little')            # an item without a letter: this build has no colour choice
     at = ST_LANG + 6
     for i, records in enumerate((old, new)):
         store[ST_LANG - ST_STW + 2 * i:ST_LANG - ST_STW + 2 * i + 2] = (PAGE + at).to_bytes(2, 'little')
         data = b''.join(a.to_bytes(2, 'little') + bytes([len(b)]) + b for a, b in records) + b'\0\0'
         store[at - ST_STW:at - ST_STW + len(data)] = data
         at += len(data)
-    return spanish + english, bytes(store), [(0x5ED1, bytes([MENU_X, MENU_Y, 0xFF]))]
+    return spanish + english, bytes(store), [(S('local.menu.blank_item'), bytes([MENU_X, MENU_Y, 0xFF]))]
 
 
 # ---- the patch -------------------------------------------------------------------------------------------------------------------
@@ -340,7 +342,7 @@ class Patch:
             hook[y['swpat']:y['swpat'] + 128] = f['sword.bin']
             n = LISTS_END - LISTS
             alt[LISTS - PAGE:LISTS_END - PAGE], store[ST_STW:] = f['texts.bin'][:n], f['texts.bin'][n:n + PAGE - ST_STW]
-            more = [(0x5ED1, f['texts.bin'][n + PAGE - ST_STW:])]
+            more = [(S('local.menu.blank_item'), f['texts.bin'][n + PAGE - ST_STW:])]
             pal, col, langs = i[0xB00 + 0x900 + 0x8C0:][:16], 1, 3                      # not-address: the store's layout, COLOR ON
         else:
             self.art = a = Art(m[RAM:])
@@ -377,11 +379,11 @@ class Patch:
             table.append((a, bytes.fromhex(o), e if isinstance(e, bytes) else e.to_bytes(2, 'little')))
         for c in self.cheats:
             table += [(a, bytes.fromhex(o), b) for a, (o, b) in CHEATS[c].items()]
-        handlers = b''.join(m[0x5F98 + 2 * i:0x5F9A + 2 * i] for i in range(4))
+        handlers = b''.join(m[S('local.menu.key_handlers.main') + 2 * i:S('local.menu.key_handlers_high') + 2 * i] for i in range(4))
         handlers += b''.join(y[e].to_bytes(2, 'little') for e in (('e_col', 'e_lang') if self.files else ('e_lang',)))
-        table.append((0x618D, bytes.fromhex('3aa361ee2032a36121')[:9], handlers))
+        table.append((S('local.menu.handlers'), bytes.fromhex('3aa361ee2032a36121')[:9], handlers))
         if self.files:
-            table.append((0x5FF1, b'\x05', b'\x06'))           # six menu items
+            table.append((S('local.menu.item_count'), b'\x05', b'\x06'))           # six menu items
         self.sites = []
         for a, old, new in table:
             if m[a:a + len(old)] != old:

@@ -3,27 +3,27 @@ of the game's memory. The sprite layer after every copy against what the game's 
 colours); Layer 2 against the game's foreground map; interrupts inside the hooks; planted faults. Used by nexclash/trueno.py."""
 import collections
 
-from . import hooklib, lookcheck, spritecheck
-from .trueno import (ATTRS, BUFFER, CLEAN, CMP, ENTRY, FLAGS, HOOK_PAGE, L2_PAGE, MAP, MODE, PAGE, PORTRAIT_PAGE, RAM, TABLE, Art, word)
+from . import hooklib, hwaddr, lookcheck, spritecheck
+from .trueno import (ATTRS, BUFFER, CLEAN, CMP, ENTRY, FLAGS, HOOK_PAGE, L2_PAGE, MAP, MODE, PAGE, PORTRAIT_PAGE, RAM, S, TABLE, Art, word)
 
-COPY, SCREEN = 0x8865, 0x6410
+COPY, SCREEN = S('local.copy.task.main'), S('local.screen.new.main')
 # place: (addresses it goes on at, None = its caller, routines that return at once in both, what it is)
-PLACES = {ENTRY: (0x82E3, (), 'figure'), COPY: (None, (), 'interrupt task'), SCREEN: (0x6413, (), 'new screen'),
-          0xA207: (0xA20A, (), 'screen clear'), 0xA375: (None, (0xA501,), 'pause'), 0x5DCD: (0x5DD0, (0x5E0E,), 'code screen'),
-          0x984D: (0x9850, (0x5E33,), 'fade'), 0x95C3: (None, (), 'portraits'), 0x89FA: (0x89FD, (), 'render ready'),
-          0xA18F: (None, (), 'delay'), 0xA43D: (None, (0xA440,), 'sound'), 0xA2C2: (0xA2CC, (), 'letter'),
-          0x5FCA: (0x5FCD, (0x5FFD,), 'menu'), 0x607F: (0x6082, (0x981F,), 'game start'), 0x5FFD: (None, (0x5FF0, 0x6008), 'menu lines'),
-          0xA621: (None, (0xA30C,), 'pause item')}
+PLACES = {ENTRY: (S('local.fig.plot_next'), (), 'figure'), COPY: (None, (), 'interrupt task'), SCREEN: (S('local.screen.new_next'), (), 'new screen'),
+          S('local.screen.clear.main'): (S('local.screen.clear_next'), (), 'screen clear'), S('local.pause.begin'): (None, (S('local.pause.window'),), 'pause'), S('local.screen.code.main'): (S('local.screen.code_next'), (S('local.screen.shift_out'),), 'code screen'),
+          S('local.screen.fade.main'): (S('local.screen.fade_next'), (S('local.screen.fade_attrs'),), 'fade'), S('local.panel.portraits'): (None, (), 'portraits'), S('local.render.ready.main'): (S('local.render.ready_next'), (), 'render ready'),
+          S('local.wait.delay'): (None, (), 'delay'), S('local.sound.effect'): (None, (S('local.sound.play'),), 'sound'), S('local.text.glyph.main'): (S('local.text.glyph_next'), (), 'letter'),
+          S('local.menu.show'): (S('local.menu.loop'), (S('local.menu.print'),), 'menu'), S('local.game.start.main'): (S('local.game.start_next'), (S('local.game.init'),), 'game start'), S('local.menu.print'): (None, (S('local.menu.first_item'), S('local.menu.next_item')), 'menu lines'),
+          S('local.pause.item.main'): (None, (S('local.text.print'),), 'pause item')}
 # registers the game sets again before it reads them (tools/deadcheck.py over the recording; by number: A F B C D E H L IX)
 # 0x5FFD (menu lines): A, H, L. The one CALL (0x5FCA) goes on with LD A,1, a delay that keeps HL, then 0x6019, which reads no HL
 # before it is set again (key read 0xA378, LD HL at 0x603E, 0x5FF0); the other way in is JP 0x5FFD (0x61A0, a tail call). In play
 # both builds print through 0xA30C to its CP 0xFF; the build with a state word prints one record more, so only HL can differ
 # there. The checker skips the printer, so the hook's own last values show here.
-DEAD = {0x5FFD: (0, 6, 7), COPY: (0, 1, 2, 3, 4, 5, 6, 7), 0x95C3: (0, 1, 2, 3, 4, 5, 6, 7), 0xA43D: (7,), 0x607F: (0, 1), 'plotter': (4, 5, 8, 9)}
+DEAD = {S('local.menu.print'): (0, 6, 7), COPY: (0, 1, 2, 3, 4, 5, 6, 7), S('local.panel.portraits'): (0, 1, 2, 3, 4, 5, 6, 7), S('local.sound.effect'): (7,), S('local.game.start.main'): (0, 1), 'plotter': (4, 5, 8, 9)}
 PAUSE_ITEM, ATTRS_END = 0xA621, 0x5B00         # not-address: the pause window's item 4; the screen's end
 R_REG = 15                                      # R: the game takes it for chance only (three LD A,R); the build's own instructions move it
 WINDOW = (8, 16, 248, 128)                      # not-address: the play window on the screen
-ALLOWED = ((0x85FA, 0x864D),)                   # the plotter's row code, made anew before each row: shorter for skipped cells
+ALLOWED = ((S('local.plot.row_code.main'), S('local.plot.row_code_end')),)                   # the plotter's row code, made anew before each row: shorter for skipped cells
 FAST = 6.75                                     # 28 MHz over 3.5 with the memory's waits, the slower core's
 
 
@@ -173,14 +173,14 @@ class Checker:
         if self.kept[pc] < self.collect or (pc == COPY and mem[FLAGS] & 1 and self.kept['copy'] < self.collect):
             self.kept[pc if not (pc == COPY and mem[FLAGS] & 1) else 'copy'] += 1
             self.states.append((pc, list(R), mem, bytes(hook), list(self.figs)))
-        if pc == 0xA18F:
+        if pc == S('local.wait.delay'):
             R = list(R)
             R[4] = 0                                           # not-address: D: the delay's loop, shortened alike in both
-        if pc == 0x89FA:
+        if pc == S('local.render.ready.main'):
             hook[y['V_LAST']] = hook[y['V_FRM']] - 4 & 255     # the wait itself: unit case
         if pc == ENTRY and mem[(R[8] << 8 | R[9]) + 3 & 0xFFFF] & 1:
             self.figure(R, mem)
-        if pc == 0xA375 and mem[FLAGS] & 1:
+        if pc == S('local.pause.begin') and mem[FLAGS] & 1:
             self.fail('a render waits when the pause begins')
         if pc == COPY and mem[FLAGS] & 1:
             o = quick(self.rom + mem[RAM:], R, pc, word(mem, R[12]))
@@ -215,7 +215,7 @@ class Checker:
             clean = mem[ATTRS:ATTRS + 420] if mem[MODE] == 34 else mem[CLEAN:CLEAN + 420]            # not-address: 30 x 14 cells
             down = 1 if self.nx.lib[HOOK_PAGE][self.patch.syms['V_SHK']] else 0
             for row in range(14):
-                at = 0x5841 - RAM + 32 * row
+                at = S('local.screen.window_attrs') - RAM + 32 * row
                 m1[at:at + 30] = m2[at:at + 30]
                 if row + down < 14 and bytes(m2[at + 32 * down:at + 32 * down + 30]) != clean[30 * row:30 * row + 30]:
                     self.fail('the window\'s colours are not the scenery\'s', (row,))
@@ -233,7 +233,7 @@ class Checker:
         if key not in self.shapes:
             m = bytearray(self.rom + mem[RAM:])
             m[0xE600:0xE604] = bytes([f, 40, 76, flags & 0xC5 | 5])                  # not-address: a figure in the window's middle
-            m[0xE604:0xE606], m[MODE], m[0x87BE:0x87C0] = b'\xC9\xA6', 1, b'\x60\xEF'
+            m[S('local.fig.spare_place'):S('local.fig.spare_end')], m[MODE], m[S('local.plot.map_operand.main'):S('local.plot.map_operand_end')] = b'\xC9\xA6', 1, b'\x60\xEF'
             m[MAP:MAP + 56], m[ATTRS:ATTRS + 420], sp = bytes(56), bytes(420), 0xEEC0                 # not-address: 14 x 4, 14 x 30, a free stack
             m[sp:sp + 2] = b'\x00\x50'
             R = [0] * 29
@@ -334,7 +334,7 @@ class Checker:
         """The game's plotter, original and with the all-ones map: the same registers, no dot drawn, memory the same but what it saves"""
         back, two = word(mem, R[12]), bytearray(self.build_rom + mem[RAM:])
         for a, _o, new in self.patch.sites:
-            if a == 0x87BE:
+            if a == S('local.plot.map_operand.main'):
                 two[a:a + 2] = new
         (m1, r1), (m2, r2) = quick(self.rom + mem[RAM:], R, ENTRY, back), quick(two, R, ENTRY, back)
         self.c['plots compared'] += 1
@@ -343,7 +343,7 @@ class Checker:
             self.fail('the plotter leaves other registers', ([(i, r1[i], r2[i]) for i in keep if r1[i] != r2[i]],))
         if bytes(m2[ATTRS:0x10000]) != bytes(mem[ATTRS:0x10000]):
             self.fail('the plotter still draws')
-        d = [a for a in range(RAM, ATTRS) if m1[a] != m2[a] and not (0x87BE <= a < 0x87C0 or R[12] - 80 <= a < R[12]
+        d = [a for a in range(RAM, ATTRS) if m1[a] != m2[a] and not (S('local.plot.map_operand.main') <= a < S('local.plot.map_operand_end') or R[12] - 80 <= a < R[12]
              or any(lo <= a < hi for lo, hi in ALLOWED))]
         if d:
             self.fail('the plotter leaves other memory', (len(d), ['%04X' % a for a in d[:4]]))
@@ -387,7 +387,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 def replay(patch, states, inject=None):
     chk = Checker(patch)
     for pc, R, mem, hook, figs in states:
-        if inject is not None and (pc == COPY or not R[26] or pc in (0xA18F, 0x5DCD, 0x607F)):
+        if inject is not None and (pc == COPY or not R[26] or pc in (S('local.wait.delay'), S('local.screen.code.main'), S('local.game.start.main'))):
             continue
         page = bytearray(hook)                                 # the state's variables with this patch's code and tables
         for lo, hi in ((0x100, 0xF00), (0x1200, 0x1900), (0x1A00, 0x1D00)):          # not-address: code; sizes; hit pictures
@@ -404,7 +404,7 @@ def limiter(patch, states):
     chk, y = Checker(patch), patch.syms
     c = chk.c
     for pc, R, mem, hook, _figs in states:
-        if pc != 0x89FA:
+        if pc != S('local.render.ready.main'):
             continue
         page = chk.nx.lib[HOOK_PAGE]
         page[:] = hook
@@ -453,8 +453,8 @@ def unit_tests(patch, states, neg=None, enough=None):
 def made_up(states):
     """The pause, its item, the code screen, the fade and a letter from states of play, the dragon's record over the pause window's list"""
     out = list(states)
-    for pc, R, mem, hook, figs in [s for s in states if s[0] == 0x89FA][:1]:
-        for at in (0xA375, 0xA621, 0x5DCD, 0x984D, 0xA2C2, SCREEN, 0xA207):
+    for pc, R, mem, hook, figs in [s for s in states if s[0] == S('local.render.ready.main')][:1]:
+        for at in (S('local.pause.begin'), S('local.pause.item.main'), S('local.screen.code.main'), S('local.screen.fade.main'), S('local.text.glyph.main'), SCREEN, S('local.screen.clear.main')):
             m = bytearray(mem)
             m[0xE8B2:0xE8CA] = bytes(range(1, 25))             # not-address: 24 bytes of the record
             out.append((at, list(R), bytes(m), hook, []))
@@ -471,8 +471,8 @@ def negatives(make):
     moved.pages[HOOK_PAGE] = bytes(page)
     return [
         ('the figure hook loses the flags', make(poke={('x_fig', 4): b'\xB7\0\0\0'})),
-        ('the plotter still draws', make(leave=(0x87BE,))),
-        ('the copy takes the figures\' colours', make(leave=(0x889B,))),
+        ('the plotter still draws', make(leave=(S('local.plot.map_operand.main'),))),
+        ('the copy takes the figures\' colours', make(leave=(S('local.copy.attr_source'),))),
         ('sprites one dot to the right' if shift == 1 else 'sprites %d dots to the right' % shift, moved),
         ('a figure is not noted', make(leave=(ENTRY,))),
         ('a new screen keeps the old foreground', make(leave=(SCREEN,))),

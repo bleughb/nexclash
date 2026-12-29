@@ -69,11 +69,11 @@ PORTPG  EQU 76                 ; the contributor's portraits (build/portraits.bi
 L2NP    EQU 32                 ; the same colours without priority (wall ropes, under the sprites)
 L2GREY  EQU 48                  ; grey 36 and grey 73 (the hidden portraits, contributor 2026-11-01)
 
-G_FLAGS EQU 0xE608              ; bit 0 = render ready (the ISR copies it)
-G_MODE  EQU 0xE60B              ; 34 = clear mode (blank buffer)
-G_MAP   EQU 0xEF60              ; foreground cell map: 4 bytes per cell row, 14 rows, bit 7 = column 0
-G_ATTR  EQU 0xEF98              ; window attributes without figures, 30 x 14
-G_BUF   EQU 0xF2E0              ; window pixels, 30 bytes x 112 lines (screen x 8, y 16)
+G_FLAGS EQU SITE_LOCAL_COPY_FLAGS              ; bit 0 = render ready (the ISR copies it)
+G_MODE  EQU SITE_LOCAL_SCREEN_MODE              ; 34 = clear mode (blank buffer)
+G_MAP   EQU SITE_LOCAL_FG_CELL_MAP              ; foreground cell map: 4 bytes per cell row, 14 rows, bit 7 = column 0
+G_ATTR  EQU SITE_LOCAL_FG_CLEAN_ATTRS              ; window attributes without figures, 30 x 14
+G_BUF   EQU SITE_LOCAL_FG_WORK_PIXELS              ; window pixels, 30 bytes x 112 lines (screen x 8, y 16)
 
 ; ---- hook page layout ----
 V_SP    EQU 0x0000              ; game SP in the figure hook
@@ -167,7 +167,7 @@ V_SWT   EQU 0x0041              ; 1 = the build has the sword's own picture; 0 =
 V_LANGS EQU 0x0042              ; languages of this build: 3, or 2 without the Cyrillic glyphs
 SW_X    EQU 148                 ; multi: the sword's 16x16 box on the screen (build/pause_sword.py)
 SW_Y    EQU 92
-PLIST   EQU 0xE8B2              ; multi: the pause window's draw list, its first PLEN bytes (s_pwin)
+PLIST   EQU SITE_LOCAL_PAUSE_DRAW_LIST              ; multi: the pause window's draw list, its first PLEN bytes (s_pwin)
 PLEN    EQU 24
 STOREPG EQU 77                  ; multi: both colourings and the texts (make_nex), at slot 1 when used:
 ST_COL  EQU 0x0900              ;   COLOR OFF block at 0, ON block here: SDIR copy, FDIR copy at +0x700,
@@ -182,8 +182,8 @@ e_fig:  nextreg 0x50,PAGE_S
         jp s_fig
 x_fig:  nextreg 0x50,0xFF
         bit 0,(ix+3)
-        jp 0x82E3
-e_cm:   ld bc,0x243B            ; AF BC DE HL are dead here (all set before use by 0x88A5 on)
+        jp SITE_LOCAL_FIG_PLOT_NEXT
+e_cm:   ld bc,HW_PORT_NEXT_REG_SELECT            ; AF BC DE HL are dead here (all set before use by 0x88A5 on)
         ld a,0x50
         out (c),a
         inc b
@@ -193,10 +193,10 @@ e_cm:   ld bc,0x243B            ; AF BC DE HL are dead here (all set before use 
         jp s_cm
 x_cm:   nextreg 0x50,a
         ld hl,G_FLAGS
-        jp 0x88A5
+        jp SITE_LOCAL_COPY_COMMIT_NEXT
 e_tk:
         IF GAME_MHZ
-        ld bc,0x243B            ; fast game: count the interrupts (V_FRM, for the frame limiter e_lim)
+        ld bc,HW_PORT_NEXT_REG_SELECT            ; fast game: count the interrupts (V_FRM, for the frame limiter e_lim)
         ld a,0x50
         out (c),a
         inc b
@@ -211,7 +211,7 @@ e_tk:
         jr c,e_tkp
 x_tkp:  nextreg 0x50,a
         ENDIF
-        ld bc,0x243B            ; AF BC DE HL are dead here (task entry: LD A,(nn) / RRA / RET NC ...)
+        ld bc,HW_PORT_NEXT_REG_SELECT            ; AF BC DE HL are dead here (task entry: LD A,(nn) / RRA / RET NC ...)
         ld a,0x7F
         out (c),a
         inc b
@@ -219,7 +219,7 @@ x_tkp:  nextreg 0x50,a
         rla
         jr c,e_tkc
 x_tk:   ld a,(G_FLAGS)
-        jp 0x8868
+        jp SITE_LOCAL_COPY_TASK_NEXT
 e_tkc:  dec b
         ld a,0x50
         out (c),a
@@ -235,14 +235,14 @@ x_tk2:  nextreg 0x50,a
 e_shk:  ccf                     ; the original three instructions
         rra
         ld (G_FLAGS),a
-        ld bc,0x243B            ; BC A F are dead here (LD BC / LD DE / XOR A follow): flag bit 6
+        ld bc,HW_PORT_NEXT_REG_SELECT            ; BC A F are dead here (LD BC / LD DE / XOR A follow): flag bit 6
         ld a,0x7F
         out (c),a
         inc b
         in a,(c)
         or 0x40
         out (c),a
-        jp 0x8882
+        jp SITE_LOCAL_COPY_SHAKE_NEXT
 e_scr:  nextreg 0x7F,1          ; new screen: rebuild Layer 2 at the next commit (drops a pending clear:
                                 ; the rebuild clears every cell that is not foreground any more)
         nextreg 0x69,0x80       ; Layer 2 on (off if the pause menu was left without its RET)
@@ -253,19 +253,19 @@ e_scr:  nextreg 0x7F,1          ; new screen: rebuild Layer 2 at the next commit
         nextreg 0x15,0x00       ; sprites off until the next commit: the copy takes most of a frame,
                                 ; the old sprites flashed over the new screen meanwhile
         ld hl,G_MAP
-        jp 0x6413
+        jp SITE_LOCAL_SCREEN_NEW_NEXT
 e_cls:  nextreg 0x7F,0x81       ; clear Layer 2 and the sprites, then rebuild at the next commit
-        ld hl,0x5800
-        jp 0xA20A
+        ld hl,HW_ATTR
+        jp SITE_LOCAL_SCREEN_CLEAR_NEXT
 e_end:  nextreg 0x50,PAGE_S     ; the access code screen (s_end)
         jp s_end
 x_end:  nextreg 0x50,0xFF
-        jp 0x5DD0
+        jp SITE_LOCAL_SCREEN_CODE_NEXT
 e_fade: call cnoop             ; 0x984D: the screen fades out (death, end of part 1; 0x5E33 fades the
         nextreg 0x15,0x00       ; ULA attributes only): sprites and Layer 2 off first, they stayed bright
         nextreg 0x69,0x00       ; over it until the menu (contributor, 2026-10-18). On again by the game: the
-        call 0x5E33             ; commit (sprites), a new screen (e_scr: Layer 2)
-        jp 0x9850
+        call SITE_LOCAL_SCREEN_FADE_ATTRS             ; commit (sprites), a new screen (e_scr: Layer 2)
+        jp SITE_LOCAL_SCREEN_FADE_NEXT
 e_glyph:                        ; 0xA2C2 (make_nex --ru): the glyph of code A: 0x5C65 + 8 * A as the
         ld h,0                  ; original, or a Cyrillic glyph (code 0x2D on, texts_ru.py) at RUFONT +
         ld l,a                  ; 8 * (A - 0x2D) in this alt ROM. DE is set again after 0xA2CC
@@ -276,13 +276,13 @@ e_glyph:                        ; 0xA2C2 (make_nex --ru): the glyph of code A: 0
         cp 0x2D
         jr nc,.ru
         pop af
-        ld de,0x5C65
+        ld de,SITE_LOCAL_TEXT_FONT
         add hl,de
-        jp 0xA2CC
+        jp SITE_LOCAL_TEXT_GLYPH_NEXT
 .ru:    pop af
         ld de,RUFONT - 8 * 0x2D
         add hl,de
-        jp 0xA2CC
+        jp SITE_LOCAL_TEXT_GLYPH_NEXT
 cnoop:  nextreg 0x61,2         ; copper: no shake or pause instructions (clist, NOOP = 0x0000), they
         nextreg 0x62,0xC0       ; would turn Layer 2 on again. NEXTREG keeps every register
         nextreg 0x63,0
@@ -297,13 +297,13 @@ cnoop:  nextreg 0x61,2         ; copper: no shake or pause instructions (clist, 
         nextreg 0x63,0
         ret
 e_att:  push af                 ; the copy's attribute source (HL', set before CALL 0x8915)
-        ld hl,0xEF98
-        ld a,(0xE60B)
+        ld hl,SITE_LOCAL_FG_CLEAN_ATTRS
+        ld a,(SITE_LOCAL_SCREEN_MODE)
         cp 34
         jr nz,.a
-        ld hl,0xF13C
+        ld hl,SITE_LOCAL_FG_WORK_ATTRS
 .a:     pop af
-        jp 0x889E
+        jp SITE_LOCAL_COPY_ATTR_NEXT
 e_mnu:  nextreg 0x15,0x00       ; pause menu (0xA36C tail-jumps to it; it returns with RET NC/C):
         nextreg 0x61,2          ; its window is drawn in the ULA, so hide the sprites, and the copper
         nextreg 0x62,0xC0       ; turns Layer 2 off for lines 16-135 only (clist): the top frame line
@@ -320,7 +320,7 @@ e_mnu:  nextreg 0x15,0x00       ; pause menu (0xA36C tail-jumps to it; it return
         IF MULTI
         call e_pwin             ; the window's own draw list (the dragon's record may lie over it)
         ENDIF
-        call 0xA501
+        call SITE_LOCAL_PAUSE_WINDOW
         IF MULTI
         call e_swx              ; the sword sprite away, the clip, the palette and the record back
         ENDIF
@@ -332,17 +332,17 @@ e_por:  nextreg 0x50,PAGE_S     ; the panel's three portraits (0x95C3)
         jp s_por
 x_por:  nextreg 0x50,0xFF
         ret
-e_men:  call 0x5FFD            ; title menu printed: 7 MHz while it waits for a key (contributor; the
+e_men:  call SITE_LOCAL_MENU_PRINT            ; title menu printed: 7 MHz while it waits for a key (contributor; the
         ld a,TITLE_MHZ         ; game itself is timed by the CPU and stays at 3.5 MHz). A: the game's next
         nextreg 0x07,a         ; instruction, 0x5FCD LD A,1, sets it anew
-        jp 0x5FCD
+        jp SITE_LOCAL_MENU_LOOP
 e_go:   nextreg 0x50,PAGE_S     ; the game starts from the menu: 3.5 MHz (fast game: 28). A is set by the
         ld a,GAME_MHZ           ; game at 0x982A before use
         ld (V_SPD),a
         nextreg 0x50,0xFF
         nextreg 0x07,a         ; A: still GAME_MHZ, the speed just noted in V_SPD
-        call 0x981F
-        jp 0x6082
+        call SITE_LOCAL_GAME_INIT
+        jp SITE_LOCAL_GAME_START_NEXT
         IF GAME_MHZ
 e_lim:  push af                 ; fast game, 0x89FA (render ready next): at least LIM frames since the
         HLIB_IFF_DI             ; last render, so the game keeps the original's pace. P/V = IFF2: no
@@ -358,8 +358,8 @@ e_lim:  push af                 ; fast game, 0x89FA (render ready next): at leas
         ld (V_LAST),a
         nextreg 0x50,0xFF
 .go:    pop af
-        ld hl,0xE608
-        jp 0x89FD
+        ld hl,SITE_LOCAL_COPY_FLAGS
+        jp SITE_LOCAL_RENDER_READY_NEXT
 e_dly:  push bc                 ; fast game, 0xA18F: a delay loop timed by the CPU (the pause menu, the
         nextreg 0x50,PAGE_S     ; access code screen, ...): at 3.5 MHz when the game runs at 28, then
         ld a,(V_SPD)            ; the speed again; the menu's 7 MHz stays (the contributor liked its pace)
@@ -388,7 +388,7 @@ e_sfx:  ld c,a                  ; a sound effect (0xA43D, A = effect; all of the
         ld a,c                  ; the original LD C,A / ADD A,A / ADD A,A
         add a,a
         add a,a
-        call 0xA440
+        call SITE_LOCAL_SOUND_PLAY
         ex (sp),hl              ; L = the speed; the effect's registers and flags go back as
         push af                 ; it left them
         ld a,l
@@ -408,7 +408,7 @@ e_lang: nextreg 0x50,PAGE_S     ; menu item 6: the next language
 e_swd:  nextreg 0x50,PAGE_S     ; pause window, item 4 (0xA621): the sword as a sprite
         jp s_swd
 x_swg:  nextreg 0x50,0xFF
-        jp 0xA624
+        jp SITE_LOCAL_PAUSE_ITEM_NEXT
 e_swx:  nextreg 0x50,PAGE_S     ; the pause is over: the sword sprite away
         jp s_swx
 e_pwin: nextreg 0x50,PAGE_S     ; the pause begins: its window's draw list
@@ -457,7 +457,7 @@ s_cm:   ld (V_SP2),sp
         call mhz
         ld hl,V_BLK
         inc (hl)
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x7F
         out (c),a
         inc b
@@ -544,8 +544,8 @@ s_tk:   ld (V_SP2),sp
 ; are drawn. Slot 3 goes back to page 11; slot 1 is set again by the ISR exit.
 ports:  push ix
         nextreg 0x53,PORTPG
-        ld ix,0x6001
-        ld a,(0x6000)
+        ld ix,0x6001  ; not-address: slot 3 plus one
+        ld a,(0x6000)  ; not-address: slot 3 where pages map
         ld b,a
         or a                    ; a build without the contributor's portraits: the game's own stay
         jr z,.none
@@ -622,29 +622,29 @@ pnext:  ld de,29
         ret
 
 ; main code (e_por; the game routine leaves slot 0 and the ROM alone)
-s_por:  ld a,(0x96FA)            ; the panel's three portraits (0x95C3; table 0x96E9/F1/F9, +1 bit 0 =
+s_por:  ld a,(SITE_LOCAL_PANEL_RECORD_3_STATE)            ; the panel's three portraits (0x95C3; table 0x96E9/F1/F9, +1 bit 0 =
         ld h,a                  ; hidden): the game swaps their attributes in and out; when one was
-        ld a,(0x96F2)           ; swapped, the contributor's cells are set at once, not at the next commit
+        ld a,(SITE_LOCAL_PANEL_RECORD_2_STATE)           ; swapped, the contributor's cells are set at once, not at the next commit
         ld l,a                  ; (contributor: the old hero's cells stayed for a moment). The callers
         push hl                 ; (0x89FF, 0x983F) set every register again afterwards
-        ld a,(0x96EA)
+        ld a,(SITE_LOCAL_PANEL_RECORD_1_STATE)
         push af
-        ld ix,0x96E9
-        call 0x97E1
-        ld ix,0x96F1
-        call 0x97E1
-        ld ix,0x96F9
-        call 0x97E1
+        ld ix,SITE_LOCAL_PANEL_RECORD_1_MAIN
+        call SITE_LOCAL_PANEL_DRAW_ONE
+        ld ix,SITE_LOCAL_PANEL_RECORD_2_MAIN
+        call SITE_LOCAL_PANEL_DRAW_ONE
+        ld ix,SITE_LOCAL_PANEL_RECORD_3_MAIN
+        call SITE_LOCAL_PANEL_DRAW_ONE
         pop af
-        ld hl,0x96EA
+        ld hl,SITE_LOCAL_PANEL_RECORD_1_STATE
         xor (hl)
         ld b,a
         pop hl
-        ld a,(0x96F2)
+        ld a,(SITE_LOCAL_PANEL_RECORD_2_STATE)
         xor l
         or b
         ld b,a
-        ld a,(0x96FA)
+        ld a,(SITE_LOCAL_PANEL_RECORD_3_STATE)
         xor h
         or b
         and 1
@@ -670,8 +670,8 @@ s_tkp:  ld (V_SP2),sp
 portsoff:
         push ix
         nextreg 0x53,PORTPG
-        ld ix,0x6001
-        ld a,(0x6000)
+        ld ix,0x6001  ; not-address: slot 3 plus one
+        ld a,(0x6000)  ; not-address: slot 3 where pages map
         ld b,a
         or a
         jr z,.none
@@ -808,7 +808,7 @@ cshake: nextreg 0x61,14
         nextreg 0x63,0
         ret
 
-mhz:    ld bc,0x243B            ; remember the main code's CPU speed, then 28 MHz for the hook
+mhz:    ld bc,HW_PORT_NEXT_REG_SELECT            ; remember the main code's CPU speed, then 28 MHz for the hook
         ld a,0x07
         out (c),a
         inc b
@@ -960,7 +960,7 @@ ensure: ld a,(de)
         jr nc,.e
         or 0x80
 .e:     push bc
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         pop bc
         ld a,b
@@ -975,7 +975,7 @@ ensure: ld a,(de)
         ld h,a
         ld b,c
 .u:     push bc
-        ld bc,0x805B            ; 128 bytes to the pattern port
+        ld bc,0x805B  ; not-address: count and port. 128 bytes to the pattern port
         otir
         pop bc
         djnz .u
@@ -1360,7 +1360,7 @@ l2map:  ld (V_NEW),hl
         nextreg 0x53,a          ; windows made screens 2 and 3 longer than a page; restored below)
         ld a,1
         ld (V_BW),a
-        ld hl,0x4000
+        ld hl,HW_SCREEN
         add hl,de
         ld b,(hl)
         inc hl
@@ -1891,10 +1891,12 @@ s_end:  call cnoop
         IF GAME_MHZ
         nextreg 0x07,0          ; speed: inside the hook: V_SPD back below (fast game: 3.5 MHz)
         ENDIF                   ; 0x5E0E shifts the picture out, timed by the CPU: as in the original it gives
-        call 0x5E0E             ; time to let go of the keys before the code text, which any key leaves (0x5DE3)
+        call SITE_LOCAL_SCREEN_SHIFT_OUT             ; time to let go of the keys before the code text, which any key leaves (0x5DE3)
         IF GAME_MHZ
+        push af                 ; A and F as 0x5E0E left them
         ld a,(V_SPD)            ; the main code's speed again
         nextreg 0x07,a
+        pop af
         ENDIF
         jp x_end
 
@@ -1909,13 +1911,13 @@ s_end:  call cnoop
 ; the lists and the glyphs are in the alt ROM's upper half (slot 1)
 s_mprt: ld a,TITLE_MHZ
         ld (V_SPD),a
-        call 0x5FF0
+        call SITE_LOCAL_MENU_FIRST_ITEM
 .l:     push bc
-        call 0x6008
+        call SITE_LOCAL_MENU_NEXT_ITEM
         pop bc
         djnz .l
         ld hl,(V_STW)
-        call 0x6008
+        call SITE_LOCAL_MENU_NEXT_ITEM
         jp x_mprt
 
 ; item 5: COLOR ON <-> OFF: that colouring's shape directories and sprite palette, nothing resident
@@ -1941,7 +1943,7 @@ s_lang: nextreg 0x53,STOREPG
         add a,a
         ld l,a
         ld h,0
-        ld de,0x6000+ST_LANG
+        ld de,0x6000+ST_LANG  ; not-address: slot 3 where pages map
         add hl,de
         ld a,(hl)
         inc hl
@@ -1962,20 +1964,20 @@ s_lang: nextreg 0x53,STOREPG
         jr .r
 .end:   call setstw
         nextreg 0x53,11
-        ld hl,0x4000            ; the title screen holds text only: wipe its pixels (not the
-        ld de,0x4001            ; attributes) and print it again in the new language
+        ld hl,HW_SCREEN            ; the title screen holds text only: wipe its pixels (not the
+        ld de,0x4001  ; not-address: second screen byte. attributes) and print it again in the new language
         ld bc,0x17FF
         ld (hl),l
         ldir
-        call 0x5FE9             ; credits and the title line
+        call SITE_LOCAL_MENU_CREDITS             ; credits and the title line
         jp s_mprt
 
 ; the shape directories and the sprite palette of V_COL (STOREPG at slot 3); no shape resident
-setcol: ld hl,0x6000
+setcol: ld hl,0x6000  ; not-address: slot 3 where pages map
         ld a,(V_COL)
         or a
         jr z,.c
-        ld hl,0x6000+ST_COL
+        ld hl,0x6000+ST_COL  ; not-address: slot 3 where pages map
 .c:     push hl
         ld de,SDIR
         ld bc,220*8
@@ -2008,7 +2010,7 @@ setstw: ld a,(V_LANG)
         add a,a
         ld l,a
         ld h,0
-        ld de,0x6000+ST_STW
+        ld de,0x6000+ST_STW  ; not-address: slot 3 where pages map
         add hl,de
         ld a,(hl)
         inc hl
@@ -2027,13 +2029,13 @@ setstw: ld a,(V_LANG)
 s_swd:  ld a,(V_SWT)
         or a
         jr nz,.own
-        call 0xE91F             ; no picture of our own: as the game, its glyphs and the price
+        call SITE_LOCAL_SWORD_COUNT             ; no picture of our own: as the game, its glyphs and the price
         jp x_swg
-.own:   call 0xE91F             ; C: the item is shown
+.own:   call SITE_LOCAL_SWORD_COUNT             ; C: the item is shown
         jr nc,.no
         call swon
-        ld hl,0xE92B            ; the price only
-        call 0xA30C
+        ld hl,SITE_LOCAL_SWORD_PRICE_LIST            ; the price only
+        call SITE_LOCAL_TEXT_PRINT
         jp x_mprt
 .no:    push af                 ; NC and the other flags as the original's RET NC leaves them
         call swoff              ; (the window drawn again without the item)
@@ -2091,11 +2093,11 @@ swon:   ld a,1                  ; no render waits while the pause window is up (
         nextreg 0x41,0x44
         nextreg 0x43,0x00
         call flush              ; pattern 127 is the sword's now: no shape resident
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         ld a,0x80+63            ; 4-bit pattern 127 = slot 63, its second half
         out (c),a
         ld hl,swpat
-        ld bc,0x805B            ; 128 bytes to the pattern port
+        ld bc,0x805B  ; not-address: count and port. 128 bytes to the pattern port
         otir
         nextreg 0x34,0
         nextreg 0x35,32+SW_X
@@ -2147,7 +2149,7 @@ swpat:  DS 128                  ; the sword's pattern (make_nex.py, from the con
 code_end:
 
 ; ---- setup (stub bank, 0xD000): palettes, transparency, sprites hidden, clip, Layer 2 on ----
-        ORG 0xD000
+        ORG 0xD000  ; not-address: setup stub origin
 setup:  call title              ; the start-up title (contributor, 2026-10-17)
         nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg 0x40,0
@@ -2180,9 +2182,9 @@ setup:  call title              ; the start-up title (contributor, 2026-10-17)
         nextreg 0x19,127
         ld a,L2PAGE             ; Layer 2 transparent (not stored in the .nex: 48K of one byte)
 .l2:    nextreg 0x52,a
-        ld hl,0x4000
+        ld hl,HW_SCREEN
         ld (hl),TRANSP
-        ld de,0x4001
+        ld de,0x4001  ; not-address: second screen byte
         ld bc,8191
         ldir
         inc a
@@ -2201,7 +2203,7 @@ setup:  call title              ; the start-up title (contributor, 2026-10-17)
         nextreg 0x62,0xC0
         nextreg 0x12,L2BANK
         nextreg 0x7F,0
-        ld bc,0x123B
+        ld bc,HW_PORT_LAYER2
         ld a,2                  ; Layer 2 visible
         out (c),a
         nextreg 0x15,0x01       ; sprites on, order S L U
@@ -2216,7 +2218,7 @@ setup:  call title              ; the start-up title (contributor, 2026-10-17)
 ; Called with DI and the stack in the stub page; slots 0, 1 and 3 are borrowed and given back.
 TITLE_L2 EQU 34                 ; banks 34-36 = pages 68-73 (title.py TPAGE)
 TITLE_D  EQU 37                 ; page 74: menu screen at 0x6000, fade at 0x7B00; page 75: patches
-title:  ld bc,0x243B            ; machine ID (NextReg 0x00): 0 only in the toolkit's boot simulation,
+title:  ld bc,HW_PORT_NEXT_REG_SELECT            ; machine ID (NextReg 0x00): 0 only in the toolkit's boot simulation,
         xor a                   ; which has no raster or keyboard to leave the title with: no title
         out (c),a
         inc b
@@ -2232,10 +2234,10 @@ title:  ld bc,0x243B            ; machine ID (NextReg 0x00): 0 only in the toolk
         ld bc,0x2F3B            ; MAME's nextfaststart plugin: 0 = normal speed (contributor); not a Next port
         xor a
         out (c),a
-        ld bc,0x123B            ; Layer 2 hidden while it is built: only the ULA picture is seen (contributor)
+        ld bc,HW_PORT_LAYER2            ; Layer 2 hidden while it is built: only the ULA picture is seen (contributor)
         xor a
         out (c),a
-        ld bc,0x243B            ; slots 0 and 1 as they are (ROM)
+        ld bc,HW_PORT_NEXT_REG_SELECT            ; slots 0 and 1 as they are (ROM)
         ld a,0x50
         out (c),a
         inc b
@@ -2291,7 +2293,7 @@ title:  ld bc,0x243B            ; machine ID (NextReg 0x00): 0 only in the toolk
         add hl,hl
         add hl,hl
         add hl,hl
-        ld bc,0x7C40
+        ld bc,0x7C40  ; not-address: title picture attributes
         add hl,bc
         push hl
         pop ix
@@ -2337,7 +2339,7 @@ title:  ld bc,0x243B            ; machine ID (NextReg 0x00): 0 only in the toolk
         cp 192
         jp nz,.line
         nextreg 0x53,TITLE_D*2+1 ; the patches: count, then per line: page, address, 8 pixels
-        ld hl,0x6000
+        ld hl,0x6000  ; not-address: slot 3 where pages map
         ld a,(hl)
         inc hl
         or a
@@ -2363,7 +2365,7 @@ title:  ld bc,0x243B            ; machine ID (NextReg 0x00): 0 only in the toolk
         nextreg 0x53,TITLE_D*2
         xor a
         out (0xFE),a            ; black border while the title is up (contributor)
-        ld hl,0x7B00            ; full colours
+        ld hl,0x7B00  ; not-address: colour start pair. full colours
         call tpal
         nextreg 0x12,TITLE_L2
         nextreg 0x70,0          ; 256x192, no scroll, the whole clip window
@@ -2376,7 +2378,7 @@ title:  ld bc,0x243B            ; machine ID (NextReg 0x00): 0 only in the toolk
         nextreg 0x18,0
         nextreg 0x18,191
         call vsync              ; switch below the picture: the whole frame changes at once
-        ld bc,0x123B
+        ld bc,HW_PORT_LAYER2
         ld a,2
         out (c),a               ; Layer 2 on (opaque over the ULA)
         ld de,500               ; 10 s at 50 Hz, the quiet wait below included
@@ -2392,7 +2394,7 @@ title:  ld bc,0x243B            ; machine ID (NextReg 0x00): 0 only in the toolk
         call keyq
         jr z,.wait
         djnz .w1
-.go:    ld hl,0x7B00            ; fade: 9 steps (full .. black), 3 frames each
+.go:    ld hl,0x7B00  ; not-address: colour start pair. fade: 9 steps (full .. black), 3 frames each
         ld b,9
 .f:     push bc
         call tpal
@@ -2401,11 +2403,11 @@ title:  ld bc,0x243B            ; machine ID (NextReg 0x00): 0 only in the toolk
         djnz .fw
         pop bc
         djnz .f
-        ld hl,0x6000            ; the game's menu screen back into bank 5 (Layer 2 still covers it)
-        ld de,0x4000
+        ld hl,0x6000  ; not-address: slot 3 where pages map. the game's menu screen back into bank 5 (Layer 2 still covers it)
+        ld de,HW_SCREEN
         ld bc,6912
         ldir
-        ld bc,0x123B
+        ld bc,HW_PORT_LAYER2
         xor a
         out (c),a               ; Layer 2 off; the setup puts the game's Layer 2 and palette 1 back
 .rel2:  call keyq               ; the key must not reach the game's menu
@@ -2451,7 +2453,7 @@ keyq:   push bc                 ; NZ if a key or the Kempston joystick is down
         ret
 
 vsync:  push bc                 ; wait for raster line 192 (NextReg 0x1F = line LSB)
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1F
         out (c),a
         inc b
@@ -2492,4 +2494,4 @@ lpal    EQU spal+256
 
         SAVEBIN "tr_rom.bin",0x386E,rom_end-0x386E
         SAVEBIN "tr_page.bin",0x0100,code_end-0x0100
-        SAVEBIN "tr_setup.bin",0xD000,spal-0xD000
+        SAVEBIN "tr_setup.bin",0xD000,spal-0xD000  ; not-address: setup stub origin
