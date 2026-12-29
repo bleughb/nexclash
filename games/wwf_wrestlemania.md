@@ -1,0 +1,106 @@
+# wwf_wrestlemania (128K, Ocean, 1991): one-on-one wrestling, five opponents loaded one at a time
+
+Techniques: patch.clean-scenery (the part drawer is replaced: the ring is drawn without wrestlers), patch.display-atomic-switch (sprites change at the game's own flip)
+
+## Next session
+Stage: B2 work built; a board test and the owner's look are owed.
+Inputs: the tape (turbo release) and the state it leaves when it has loaded; five recordings of a person's play, one a match, cut from one game.
+Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; checks nexclash/wwf_wrestlemania_check.py.
+
+## The game
+- Two programs that load each other: the front end (from 0xA098) and the match program (from 0x81E2). A new game loads the match program again (0xBA22), a
+  lost game goes back to the front end (0xD20D, then 0xBA4F). Each opponent is loaded before his match; W51 is the ending, not an opponent.
+- Two wrestlers, records 0x8BFE (player) and 0x8C5C (opponent). A wrestler is up to six parts of 24 x 21 dots: a table of (dy, dx, picture) lists.
+- Pictures: 126 bytes, three bytes ink and three bytes mask a line, at 0xC000 of bank 3 and 1 (player, the two facings) and 4 and 6 (opponent). Numbers 0 to
+  91 are shared by all; 110 to 119 are other pictures in every match.
+- Two screens, banks 5 and 7. A pass is three frames; the flip at 0x8301 waits for the interrupt. Interrupts are off in play (IM 2).
+- A set dot is white, a cleared one black: a wrestler is white with his drawing in black and a black ring of his own mask.
+
+## Patch plan (STANDARD 4-5)
+- Routine 0x8AAF: figure plotter. Evidence: 0x8B53 LD (HL),A
+- Routine 0x901F: other. Draws the front ropes and the near posts.
+- Routine 0xAFC2: character printer. Evidence: 0xB037 LD (DE),A
+- Routine 0x91E1: screen copier. Evidence: 0x91FC LDI
+- Routine 0x99E7: attribute writer. Evidence: 0x9A03 LD (DE),A
+- Render model: each pass restores the ring in the hidden screen, draws the parts by depth with the ropes between or in front, then clock, boxes and panel, and flips.
+- Figure plotters: 0x8AAF-0x8BFD
+- Drawn over figures: 0x901F-0x9154: front ropes and near posts, cut out of the sprites below them
+- Drawn over figures: 0x91E1-0x92CE: portraits and bars at the bottom, cut out of the sprites
+- Drawn over figures: 0xAFC2-0xB03B: digits of the clock and the pin count, cut out dot by dot
+- Drawn over figures: 0x9C88-0x9D26: the two bars of a hold, cut out of the sprites
+- Design: the part drawer is replaced by a note; everything the game draws later over a wrestler is noted too. At the flip each part's picture goes into
+  sprite patterns, cut by the notes behind it, and the finished half is shown when the interrupt comes. The ring's screen memory holds no wrestler.
+- Design asks: effects, outlines, colour differs, items
+- Clean scenery: done: the drawer's hook draws nothing, the ring is restored by the game itself.
+- Smooth redesign: not: the ring stands still, and the wrestlers move at the game's own pass rate.
+- See-through effect: no: every part has a mask (0x8B50 AND D), nothing is mixed with the ring.
+- Player figure: not told: the player's record is 0x8BFE; the keys move it in every match of the recording.
+- Figure outline: mask: the game's own ring, one dot up, down, left, right, black; option `No figure outlines`.
+- Masks: the game's own; gaps between arms and legs stay open as in the original.
+- Player colour: tan: chosen for every wrestler the player can be; the original has one white for all (0x47).
+- Figure colours: player tan with a brown shade, opponent pale blue with a dark blue shade; the black drawn inside a wrestler takes the shade, so trunks and
+  boots that are black in the original are dark blue. One colour a wrestler, taken from the bank he is drawn from, never from the screen.
+- One picture with two bodies: a rare hold is drawn by the game as one picture of the player's set. Both bodies are tan there (14 passes in match 3).
+- Depth: draw order; ropes in front of or behind a wrestler as the game decides (depth 0x74).
+- Wipe: at the end of a match the ring goes black cell by cell (0x99E7, table 0x9D27); the sprites are cut by the same table.
+- Default 1: met: every part of both wrestlers is in a sprite, cut and ordered as the original
+- Default 2: met: the screen is the game's own ring without wrestlers; no colour cell differs
+- Default 3: met: draw order kept; ropes, posts, clock, count, boxes, bars and portraits cover them as in the original
+- Default 4: met: one fixed colour a wrestler
+- Default 5: met: a wrestler is on show as long as the game draws him
+- Blitter evaluation: not used: a part is cut by up to a dozen rectangles and masks a pass; the work fits (at most 209,000 of 212,724 T a pass, waits included).
+- New feature: The opponents come from memory: no tape to start, stop or rewind
+- New feature: The wrestlers in colours of their own
+- Pace start: 800:enter 1100:1 2000:space 2500:space 3000:enter
+- Pace keys: o, p, q, a, space
+- Pace pass: 0x8301
+- Registers left out of the comparison, with the instruction that overwrites each before it is read. Behind the part drawer: A and F by 0x8A98 and 0x8A9B
+  (next part) or 0x81BC and 0x81BF (end); B and C by 0x81BA and 0x81C0; H and L by 0x8AB3 and 0x8AB6, 0x9023 or 0x830D; D and E by 0x8AB8, 0x9026 or 0x91EB;
+  A' and F' by 0x8AF9 with 0x8AFB. Behind a digit: F by 0xAFC7. Behind a wipe step: F by 0x9A02.
+
+## Build and pictures
+- The tape's blocks lie in Next pages; the loader's block routine (0xBBA0) is answered from them. The hooks go in again after every load of the match program.
+- The pictures of a match (four banks) are made by the hooks when the opponent has loaded: 62 frames of black screen, once a match.
+- Not shown any more: press play, stop the tape, rewind.
+- Palette: a wrestler's sixteen entries are body, inside, outline; 12 are free for painting. Painting: a colour map over the pictures' bytes, 64K of it.
+- The 128K's own ROM 1 stands in the alternate ROM; the hooks lie in its keypad code, the start-up tail in its zeros at 0x3C98.
+
+## Verify
+- Original and build play each match side by side, each on its own: registers and memory at every patched place, every dot and colour cell at every flip and
+  every step of the wipe, and the sprites against a model made from the original's own part calls.
+- Unit cases: every picture of all four banks at places over every edge, under every covering, and in the wipe. Planted faults: 22, one for every hook and for
+  the drawing steps. Delivery: from the tape through all five matches, the ending, a lost game and the next one, with each of the three wrestlers.
+- Places no recording holds: the wrestlers set under ropes, posts, clock, bars, boxes and portraits.
+- Sprites: at most 35 at once (128 allowed), at most 16 on a line.
+- Pace is counted in interrupts: three a pass in both. The simulated T of the original must not be used: it lacks the 128K's contention and gives 0.96.
+
+## Emulators
+- JNext: from the start through menu, talk, match: original beside ours, holds and boxes included.
+- OverSpec: both builds start, take the keys and play a match.
+
+## Not proven
+- No board test. The two-player game was looked at in the simulator only for its first seconds. A step of the wipe can show a new letter one frame late in column 31.
+
+## Lessons
+- [local: at the look sheet; cost 1 repair; several pieces cut from recordings into one file name in one program] failed: all five rows of the sheet showed the
+  first match, because the replay keeps a recording by its path. Cure: a file name of its own for every piece.
+- [local: at the look sheet; cost 1 look; a picture taken at the flip] failed: the sheet drew the screen on show before the flip, not the one that was compared.
+- [local: at the pace figure; cost not measured; a 128K game that waits for the interrupt] failed: the original's simulated T gave 0.96. Cure: count interrupts.
+- [kb lesson.negative-control-must-reach-path] worked: hooks the recording does not reach (ropes, boxes, clear) were only caught with the wrestlers set there.
+
+## Technique use
+- patch.clean-scenery: used
+- patch.display-atomic-switch: used
+
+## Stage log
+- 2026-12-30 engine, checks, delivery from the tape, sheet of five opponents looked at; both emulators looked at.
+
+## Friction
+- reuse: [local: the model of the parts serves dots, order, colour and ownership checks] nothing to add
+- retries: [local: at the look sheet; cost 2 repairs] both faults were the sheet's, not the build's
+- environment: [none: nothing of the machine stood in the way]
+- hand-rolled: [none: unit cases and planted faults are in the engine's check module]
+- scratch: [none: no script is needed again]
+
+## Lesson use
+- lesson.negative-control-must-reach-path: used
