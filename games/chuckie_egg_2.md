@@ -3,7 +3,7 @@
 Techniques: none (own design: ready-made sprites over the game's own screen)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified as a sample; pictures looked at on JNext and OverSpec.
+Stage: B2 passed, beta 1.1 (pictures made at start-up). Next: a test on a board. A1, B1 and B2 passed; whole recording verified as a sample; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 128K-mode snapshot: 7FFD 0x10 (ROM 1, bank 0 at the top), PC 0x003A, IM 1. From the first frame the game's own code runs; it reads and runs the 128K's ROM 1 (its IM 1 routine calls 0x386E; map codes 128 up are drawn from 0x3C00), so both builds carry the 128K's two ROMs (record `plain_rom: 128`).

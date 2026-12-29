@@ -70,8 +70,8 @@
  "status": {
   "title": "Harrier Attack! (48K)",
   "engine_col": "harrier_attack (harrier_attack.md)",
-  "build": "harrier_attack_sprites.nex (planes, shots, flak, explosions and the pilot as sprites behind clouds and ground)",
-  "software": "Whole recording verified in the simulator 2026-12-28; JNext and OverSpec pictures beside the plain build looked at.",
+  "build": "1.1: harrier_attack_sprites.nex (planes, shots, flak, explosions and the pilot as sprites behind clouds and ground, their pictures made at start-up from the game)",
+  "software": "Whole recording verified in the simulator 2026-12-29; JNext and OverSpec pictures of this build looked at.",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },

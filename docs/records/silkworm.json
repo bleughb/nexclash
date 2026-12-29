@@ -181,7 +181,7 @@
  "status": {
   "title": "Silkworm",
   "engine_col": "silkworm (silkworm.md)",
-  "build": "v1.0; silkworm_loading.nex 6ae12fd6 and silkworm_enhanced_loading.nex 2058f2e5 equal the published .nxc 1.0 bare builds, default and Enhanced (without the screen 36a148b5, d5d3a92c); default: the original game, start-up fixes only, no clash to remove and none claimed; Enhanced, off by default: the Spec256 set's colours on a double-buffered Layer 2; top bank 47, fits a 1MB Next",
+  "build": "v1.1 (2026-12-29: start-up also sets the sprite see-through index, looked at on JNext, OverSpec and MAME). As v1.0 otherwise: silkworm_loading.nex 6ae12fd6 and silkworm_enhanced_loading.nex 2058f2e5 equal the published .nxc 1.0 bare builds, default and Enhanced (without the screen 36a148b5, d5d3a92c); default: the original game, start-up fixes only, no clash to remove and none claimed; Enhanced, off by default: the Spec256 set's colours on a double-buffered Layer 2; top bank 47, fits a 1MB Next",
   "software": "Enhanced: 7 recordings, whole, 57,146 frames, 584,134 hooks with R and 48K RAM, 12,922 back-buffer pictures against a model that reads the set afresh, the game's own buffer bit by bit; 1,088 ABI cases, 12 of 12 broken builds; ROM paths complete; default: no hooks, boot exact; review run: pace in JNext on lockstep test copies, whole runs -2.80% to -0.47% (beyond -2% only on wave 6, where the original lags), slowest 20 updates under 2% in 8 runs of 9, +15.65% at the end of GAME OVER, cause not found; 15-minute soaks, flicker, real loader on private cards",
   "hardware": "untested",
   "next": "hardware checklist; natural play to the end and the two-player case; the GAME OVER +15% stretch"

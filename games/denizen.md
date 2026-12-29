@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the figure plotters are left out, ready-made sprites go up behind the game's own copy)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
+Stage: B2 passed, beta 1.1 (pictures made at start-up). Next: a test on a board. B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 128K snapshot waiting in BASIC (PC 0x1F3D, ROM PAUSE, all loading done); 7FFD 0x10; SP 0x5FAC; IM 1 with the ROM handler; IY kept for it.

@@ -74,10 +74,10 @@
  "status": {
   "title": "Denizen (128K)",
   "engine_col": "denizen (denizen.md)",
-  "build": "denizen_sprites.nex (the figures as ready-made sprites over the bare rooms; option: no outlines)",
-  "software": "Built 2026-12-29; checks in the simulator, pictures on JNext and OverSpec.",
+  "build": "1.1: denizen_sprites.nex (the figures as ready-made sprites over the bare rooms, their pictures made at start-up from the game; option: no outlines)",
+  "software": "Whole recording verified in the simulator 2026-12-29; JNext and OverSpec pictures of this build looked at.",
   "hardware": "Not tested.",
-  "next": "The whole verify, then a hardware round."
+  "next": "A hardware round."
  },
  "checks": [
   "asm2profile:denizen"

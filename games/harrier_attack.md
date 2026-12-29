@@ -3,7 +3,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
+Stage: B2 passed, beta 1.1 (pictures made at start-up). Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 16K game run on a 48K machine; loader snapshot: PC 0x003A (ROM IM 1 handler, a BASIC loader running), IM 1, DI, SP 0x5FE2, border 0; BASIC line CLEAR 24575 then LOAD "" CODE and RANDOMIZE USR 30036 (0x7554). Plain-.nex boot: no proven-safe tail location, converter default used; simulated boot OK.
