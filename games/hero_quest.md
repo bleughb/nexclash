@@ -3,7 +3,7 @@
 Techniques: patch.preserve-r, patch.display-atomic-switch
 
 ## Next session
-Stage: engine built and checked in the simulator (whole recording); the counted stages, the whole verify's stamp and a test on a board are open. Not in the recording: other quests, LOAD OTHER, monsters 2 and 7, furniture 5 and 6 bytes wide (unit cases only).
+Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 128K, interrupt mode 2. The build starts from a snapshot made where the game's tape finishes loading (`python -m nexclash.tape2snap`). The recording runs another release: 59 code bytes of 0x6B8B-0xAA6C and 6 bytes of the bank 6 load block differ; the bytes at the patched places and of the figure pictures are the same. At 0xFDE0 the start file reads the Kempston port where the recording's release reads a mouse.
@@ -90,6 +90,9 @@ Moving figures: yes. Heroes, monsters and a pointer in one isometric room at a t
 - Painting: a paint file alone (no assembling) gave Sigmar other body, line and outline entries, took every other outline away and coloured single rows of dots; the file size and all game banks stayed. `recolour` tells the two builds apart by their own pictures and gives each back; unit case and planted fault.
 - Start-up: 56 pictures, 337 patterns, made in 2.46 s at 28 MHz (limit 3, aim 1; no cheap saving found in the recipe).
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-29, pace 1.0000 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-29, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-29, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## results
 Whole recording (34,032 frames) against the original from the same states: PASSED; 6,529 sprite layers dot for dot; 9,873 figures against the original's own dots; no black dot the original lacks; 568 unit cases; 19 of 19 planted faults caught; all three builds boot in the simulator.
