@@ -86,6 +86,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 - Tail: the plain tail at 0x5B00 (printer buffer untouched in all 32,418 frames).
 
 ## Dependencies
+- Load and save blocks: the makers' own tape saver at 0xDE22-0xDE3B was left in memory; no call, jump or address word leads to it, so nothing can be saved or loaded in play.
 - Readers of the screen and attributes in the whole recording: the plotters' own read-modify-write only (0xD5A9-0xD5B1, 0xD5DF-0xD5ED, 0xD5FB..., 0xD663.., 0xD69C.., 0xD6BF.., 0xCA6F/CA73 for the dot). So skipping their stores changes no game state except the screen, the attributes and the plotter's scratch operand at 0xD665.
 - Open (proved only on this recording): later outposts, bosses and weapons may call the plotters with other figure numbers (table numbers 0-82 are all handled by the hook).
 

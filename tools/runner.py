@@ -6529,6 +6529,71 @@ def stopped_(rows, a):
     return not getattr(a, 'anyway', False) and any(r[1] == 'FAIL' for r in rows)
 
 
+def _save_blocks(ctx, nexes):
+    """precheck's step: (verdict, text) - nothing of a build in a block the game loads or saves itself (nexclash/saveblocks.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import saveblocks
+    try:
+        faults, said = saveblocks.check(ctx['run']['snapshot'], *nexes)
+    except (OSError, ValueError, KeyError, IndexError) as e:
+        return 'SKIP', 'not run: %s' % e
+    if faults and re.search(r'(?m)^\s*[-*]\s*Load and save blocks:\s*(\S+\s+){4,}', _notes(ctx) or ''):
+        return 'WARN', 'declared in the notes: %s' % '; '.join(faults[:3])
+    if faults:
+        return 'FAIL', '%s. Shown not to matter: `- Load and save blocks: <why>` in the notes. Load a save made by the original in the build to see it' % '; '.join(faults[:3])
+    return 'PASS', 'nothing of the build in: %s' % '; '.join(said[:4]) if said else 'the code shows no load or save'
+
+
+def _rom48_reads(ctx, nexes):
+    """precheck's step: (verdict, text) - a 48K run reads none of the ROM bytes the build holds (nexclash/rom48.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import rom48
+    try:
+        faults = rom48.check(ctx['run']['snapshot'], *nexes)
+    except Exception as e:                               # a .nex the simulator cannot start
+        return 'SKIP', 'not run: %s' % str(e)[:200]
+    if faults:
+        return 'FAIL', '%s. See it: the build on a 48K, or the game\'s own machine test' % '; '.join(faults[:3])
+    return 'PASS', 'none read (a 128K that does not stand as a 48K is not asked)'
+
+
+def _hook_times_tried(ctx):
+    """precheck's step: (verdict, text) or None - the engine's hook_times() is called once (nexclash/looppace.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import looppace, z80tonex
+    engine, run = _engine_of(ctx['slug']), ctx['run']
+    try:
+        module = importlib.import_module('nexclash.' + engine) if engine else None
+        if not hasattr(module, 'hook_times') or not run.get('rzx') or not run.get('snapshot'):
+            return None
+        patch = module.Patch()
+        patch.apply(z80tonex.Z80Snapshot(run['snapshot']))
+        said = looppace.tried(module, patch, run['rzx'])
+    except Exception as e:
+        said = 'cannot say: %s: %s' % (type(e).__name__, str(e)[:200])
+    if said is None:
+        return 'PASS', 'called over the recording\'s start'
+    return 'SKIP' if said.startswith('cannot say') else 'FAIL', '%s (nexclash/%s.py)' % (said, engine)
+
+
+def _start_shifts(ctx):
+    """precheck's step: (verdict, text) or None - each `Pace start` press a few frames earlier and later (nexclash/startshift.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import designsim, startshift
+    from skoolkit.snapshot import Snapshot
+    try:
+        start, _, at = _pace_inputs(ctx)
+        if not start or not ctx['run'].get('snapshot'):
+            return None
+        passed = int(at, 0) if at and re.fullmatch(r'0x[0-9A-Fa-f]+', at.strip()) else None
+        lines = startshift.check(designsim.load(Snapshot.get(ctx['run']['snapshot'])), start, passed)
+    except Exception as e:                               # keys this check cannot press
+        return 'SKIP', 'not run: %s' % str(e)[:200]
+    if lines:
+        return 'WARN', '%s. Look at both screens; move the press or drop it (`- Pace start:`)' % '; '.join(lines[:3])
+    return 'PASS', 'the same screen with each press %d frames earlier and later' % startshift.SHIFT
+
+
 def cmd_precheck(a, stages):
     """Free, never counted: the steps of B2's `check` that judge the build, on FOLDER/out's build with the same inputs: the
     dry runs (the pace inputs reach play in the simulator), a short JNext reach probe of every .nex (did play start with the
@@ -6597,6 +6662,13 @@ def cmd_precheck(a, stages):
         if diff and stage == 'B2' and not (a.verify or a.nex):   # FOLDER/out left from an older build: judge nothing else
             print('  the other build steps were not run: their lines would read as this build\'s')
             nexes, sprites = [], []
+    if sprites and (said := _hook_times_tried(ctx)):
+        put('hook_times', *said)
+    if sprites and (said := _start_shifts(ctx)):
+        put('start keys shifted', *said)
+    if sprites and run.get('snapshot'):
+        put('load and save blocks', *_save_blocks(ctx, nexes))
+        put('ROM read by a 48K', *_rom48_reads(ctx, sprites))
     if sprites:
         early('figure lines', _figure_lines_built, 'FAIL', NOT_BY_CHECK)
         if ctx.get('verify_folder'):                         # B2's tests of the verify run's own reports
