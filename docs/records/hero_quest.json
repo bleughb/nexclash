@@ -195,7 +195,7 @@
    "nexclash/figpaint.py": "dd5ad293b1d3da5e",
    "nexclash/floatbus.py": "5850b09ae934f7ef",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hero_quest.py": "9695bb0b36e3befb",
+   "nexclash/hero_quest.py": "8d8e1b046327e521",
    "nexclash/hero_quest_check.py": "3f3332db38277cb3",
    "nexclash/hooklib.py": "95cb65f6d6885650",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -231,8 +231,8 @@
    "nexclash/z80tonex.py": "108a465a1bf8a273",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "f126f29940932416",
-   "proof": "e2fc3923161d0d7a",
+   "recipe": "806016838506f071",
+   "proof": "a4a88fb1fb247eb8",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "d2d0b781a4d97b45"
   },
@@ -279,7 +279,7 @@
    "nexclash/figpaint.py": "dd5ad293b1d3da5e",
    "nexclash/floatbus.py": "5850b09ae934f7ef",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hero_quest.py": "9695bb0b36e3befb",
+   "nexclash/hero_quest.py": "8d8e1b046327e521",
    "nexclash/hero_quest_check.py": "3f3332db38277cb3",
    "nexclash/hooklib.py": "95cb65f6d6885650",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -315,14 +315,21 @@
    "nexclash/z80tonex.py": "108a465a1bf8a273",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "f126f29940932416",
-   "proof": "e2fc3923161d0d7a",
+   "recipe": "806016838506f071",
+   "proof": "a4a88fb1fb247eb8",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "d2d0b781a4d97b45"
   },
   "date": "2026-12-30",
   "accepted": "hero_quest",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour bytes at every patched place: the build writes none",
+   "checked": 5014272,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "a room has one colour: the figure routines write no colour byte"
+  }
  },
  "mark": {
   "mark": "beta",
@@ -372,6 +379,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "56d7d3c97dd414c451b216407ca7525d",
+    "note": "open places of all 56 pictures by table"
    }
   ]
  }

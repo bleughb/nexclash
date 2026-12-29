@@ -141,3 +141,4 @@ The figures are written into the view buffer alone and the next pass builds it a
 - 2026-12-29 design checked on the recording (depth order, cuts, look).
 - 2026-12-30 engine built: hooks, pictures made at start-up, outline option, verify, unit cases, planted faults, painting.
 - 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-30 version 1.1: figures drawn again from the table; whole recording verified; JNext and OverSpec looked at.
