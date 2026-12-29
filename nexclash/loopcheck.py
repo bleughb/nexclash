@@ -214,7 +214,7 @@ def _banks_after(view, t, bank, regs, memo, deep=6):
     return memo[k]
 
 
-def reach(mem, seeds, flags, limit=REACH_LIMIT, top=None, ran=None):
+def reach(mem, seeds, flags, limit=REACH_LIMIT, top=None, ran=None, data=None, stopped=None):
     """Static reach over RAM from seeds: fall-through and every branch / call target, up to RET / JP / JR / JP (HL).
     -> (seen {instruction address: source that reached it (None: a seed)}, targets {target: [sources]} of every branch seen,
     maybe {target: [sources]}, other {(bank, address): source}).
@@ -222,7 +222,9 @@ def reach(mem, seeds, flags, limit=REACH_LIMIT, top=None, ran=None):
     routines it calls too, and code at 0xC000+ is read in the bank then paged (mem.banks, Ram). Seen, targets: what is in mem's
     view. Other: code of the other banks (source False: the bank's bytes are not at hand, not followed). Maybe: branches
     whose bank is not known (paged from a variable), read in mem's own bank and never a proof. ran {(bank, address)}
-    (_ran_banks): where the runs show the other banks, and not mem's own, at a target, those are followed."""
+    (_ran_banks): where the runs show the other banks, and not mem's own, at a target, those are followed.
+    data(bank, address): the runs used that byte as data and never as code (a table, a texture, the screen). A path that comes to
+    one is no code path (a jump whose bank or target was misread): it ends there, and stopped (a set) gets the address."""
     seen, targets, maybe, other, memo = {}, {}, {}, {}, {}
     banks = getattr(mem, 'banks', None)
     views = {None: mem, top: mem}
@@ -247,6 +249,10 @@ def reach(mem, seeds, flags, limit=REACH_LIMIT, top=None, ran=None):
                     break
                 done.add(key)
                 m = view(bank if high else None)
+                if data is not None and data(bank if high and bank is not None else top, a):
+                    if stopped is not None:
+                        stopped.add((bank if high else None, a))
+                    break
                 if high and bank not in (None, top):
                     other[bank, a] = src if m is not None else False
                     if m is None:
@@ -298,15 +304,33 @@ def writer_entries(js_list):
     return out
 
 
-def coverage(mem, executed_lists, is128=False, top=0, writers=(), pc=None, labels=()):
+def coverage(mem, executed_lists, is128=False, top=0, writers=(), pc=None, labels=(), starts=None, data=None):
     """Check 2. The union of the runs, the static reach from them, and the screen writers in that reach no run executed.
-    -> {'runs', 'executed', 'reach_unrun', 'unproven': [{'at', 'kind', 'text'}], 'status'}."""
-    flags = ran_flags(executed_lists, is128, top)
+    -> {'runs', 'executed', 'reach_unrun', 'unproven': [{'at', 'kind', 'text'}], 'status'}.
+    starts: the addresses (in mem's view) where an instruction ran and has not been written since (a survey's own pass
+    knows them: memscan.Scanner EXEC and not stale). With them nothing is decoded from a guess: the executed ranges of
+    survey.json are filled over operand gaps and still flag code that ran once and is data now (start-up code under a
+    table, the other program of an overlay), and decoding those bytes sends the reach into data.
+    data: reach()'s test for bytes the runs used as data; where it ended a path is counted in the status, never dropped unsaid."""
+    if starts is None:
+        flags = ran_flags(executed_lists, is128, top)
+        first = _starts(mem, flags)
+    else:
+        first = sorted(a for a in starts if 0x4000 <= a < 0x10000)
+        flags = bytearray(0x10000)
+        for a in first:
+            for k in range(_length(mem, a)):
+                flags[(a + k) & 0xFFFF] = 1
     executed = sum(flags[0x4000:])
+    ran = _ran_banks(executed_lists) if is128 else set()
+    stopped = set()
+    elsewhere = {t for _, t in ran}         # 0xC000+: ran in some bank. flags has the view's bank alone
     seeds = []
-    for a in _starts(mem, flags):
+    for a in first:
         t, _, kind = branch(mem, a)
-        if t is not None and t >= 0x4000 and not flags[t]:
+        if t is not None and t >= 0x4000 and not flags[t] and not (a < 0xC000 and t in elsewhere):
+            # (a CALL from fixed memory into 0xC000+ that ran with another bank paged is run code there, not unrun
+            # code in the view's bank: followed here, the reach decoded that bank's tables as instructions)
             seeds.append(t)
         if kind == 'call' or (t is not None and not branch(mem, a)[1]):
             n = (a + _length(mem, a)) & 0xFFFF
@@ -314,8 +338,7 @@ def coverage(mem, executed_lists, is128=False, top=0, writers=(), pc=None, label
                 seeds.append(n)
     if not executed and pc is not None and pc >= 0x4000:
         seeds.append(pc)                    # no run at all: the start PC is the only fact
-    ran = _ran_banks(executed_lists) if is128 else set()
-    seen, _, _, other = reach(mem, seeds, flags, top=top if is128 else None, ran=ran)
+    seen, _, _, other = reach(mem, seeds, flags, top=top if is128 else None, ran=ran, data=data, stopped=stopped)
     unrun = [(None, a) for a in sorted(seen) if not flags[a]] + sorted(k for k in other if k not in ran)
     writers = set(writers)
     out, unread, last = [], 0, None
@@ -345,6 +368,9 @@ def coverage(mem, executed_lists, is128=False, top=0, writers=(), pc=None, label
                   'code outside that reach is not analysed)' % len(unrun))
     if unread:
         status += '; %d call(s) into a bank paged there and not read' % unread
+    if stopped:
+        status += '; %d path(s) ended at bytes the runs used as data (first %s)' % (len(stopped), ', '.join(
+            '0x%04X%s' % (a, '' if b is None else ' in bank %d' % b) for b, a in sorted(stopped, key=str)[:3]))
     return {'runs': list(labels) or ['%d run(s)' % len(executed_lists)], 'executed': executed, 'reach_unrun': len(unrun),
             'unproven': out, 'status': status}
 
