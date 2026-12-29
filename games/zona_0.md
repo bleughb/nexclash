@@ -56,6 +56,8 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Register changed on purpose: 0x9A82 A: the line count 72 of 0x9A94, half the original's 144; 0x9ADD counts it down, twice
 - Register changed on purpose: 0x9A8F A: the same count, 72 for 144, run twice by the hook at 0x9AE1
 - Time: draws within 355 T of the original's, copies within 106 T over the recording.
+- Design check edges: x 248-255 lies right of the window and is clipped; the recording never shows it, the unit cases draw every picture there. Ink = paper: only before a zone's first copy, sprites are off then.
+- Design check slowdown: none seen: a busy pass takes 1.02 of the usual, at most 3 figures drawn a pass in the recording.
 - Design asks: effects, outlines, colour differs
 - See-through effect: no: every figure is masked over the field (0x9496 AND (HL), 0x9498 OR (HL))
 - Clean scenery: possible: the buffer behind 0x9AEC holds the field alone; not needed, the drawer is left out.

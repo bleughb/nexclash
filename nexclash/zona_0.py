@@ -386,6 +386,10 @@ def _build_of(nex, cmap=None):
     from .recolour import banks
     have = startpics.opened(banks(nex))
     ram = bytearray(have[5] + have[2] + have[0])
+
+    def held(data):                 # a painted file's dots stand where the build's stand, in other colours
+        q = _np().frombuffer(bytes(data), _np().uint8)
+        return bytes((q > 15) * 2 + (q % 16 > 0))
     for p in (Patch(cmap=cmap), Patch(cmap=cmap, outline=False)):
         r = bytearray(ram)
         for a, old, new in p.sites:
@@ -393,7 +397,7 @@ def _build_of(nex, cmap=None):
                 raise ValueError('not a Zona 0 sprite build of this version')
             r[a - RAM:a - RAM + len(old)] = old
         p.set_art(bytes(r))
-        if bytes(have.get(PAT_BANK, b'')) == p.unpainted()[PAT_BANK] or p.outline and PAT_BANK not in have:
+        if have.get(ALT_PAGE // 2, b'')[:PAGE] == p.page and held(have.get(PAT_BANK, b'')) == held(p.unpainted()[PAT_BANK]):
             return p
     raise ValueError('not a Zona 0 sprite build of this version')
 
