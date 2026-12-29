@@ -1061,6 +1061,9 @@ figure: nextreg 0x56,PG_CANV
         sbc hl,de
         pop hl
         jr c,.p
+        ld a,(v_nrec)
+        dec a
+.p_seam: call nz,seams
         ld a,(v_fill)
         or a
 .p_cov:  call nz,cover
@@ -1087,8 +1090,8 @@ canbyte: sub (iy+3)
         add a,a
         ret
 
-; IX = a part: its picture onto the canvas
-part:   ld a,(v_ipage)
+; IX = a part -> its picture: slot 1, v_src, v_w, v_strip; B = its lines
+picof:  ld a,(v_ipage)
         nextreg 0x51,a
         ld l,(ix+1)
         ld h,(ix+2)
@@ -1118,6 +1121,9 @@ part:   ld a,(v_ipage)
         add hl,hl
         add hl,hl
         ld (v_strip),hl
+        ret
+; IX = a part: its picture onto the canvas
+part:   call picof
         ld a,(ix+4)                             ; first line of the picture: its upper outline only when nothing is left out
         or a
         jr z,.top
@@ -1287,6 +1293,186 @@ merge:  push hl
         pop bc
         pop hl
         ret
+
+; a record wider than the canvas is several figures: the outline of one goes where a part of its neighbour is solid
+seams:  push iy
+        pop hl
+        ld de,0 - F_LEN
+        add hl,de
+        ld a,l
+        cp (figs - F_LEN) & 255
+        call nz,.one
+        ld a,iyl
+        ld hl,v_rec
+        cp (hl)
+        ret z                                   ; the last one
+        push iy
+        pop hl
+        ld de,F_LEN
+        add hl,de
+.one:   ld a,(hl)
+        cp (iy+0)
+        ret nz
+        inc hl
+        ld a,(hl)
+        cp (iy+1)
+        ret nz
+        ld de,7                                 ; not-address: to +8
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push de
+        pop ix                                  ; its first note
+        ld e,(hl)
+        inc hl
+        ld d,(hl)                               ; behind its last part
+.n:     push de
+        ld a,(ix+0)
+        dec a
+        call z,seam
+        pop de
+        ld bc,ENT
+        add ix,bc
+        push ix
+        pop hl
+        or a
+        sbc hl,de
+        jr c,.n
+        ret
+; IX = a part of the neighbour
+seam:   ld a,(iy+7)                             ; lines both have, the outline's with them: C = first, B = count
+        inc a
+        sub (ix+7)
+        ret c
+        ret z
+        cp (ix+5)
+        jr c,.b
+        ld a,(ix+5)
+.b:     ld b,a
+        ld a,(iy+6)
+        dec a
+        sub (ix+7)
+        jr nc,.c
+        xor a
+.c:     ld c,a
+        ld a,b
+        sub c
+        ret c
+        ret z
+        ld b,a
+        push bc
+        call picof
+        ld a,(ix+6)                             ; canvas bytes both have, 128 more: E = first, D = behind the last
+        call canbyte
+        add a,0x80                              ; not-address: signed
+        ld (.q+1),a
+        ld c,a
+        ld a,(v_w)
+        add a,a
+        add a,a
+        ld (.w+1),a
+        add a,c
+        ld d,a
+        ld a,(iy+4)
+        call canbyte
+        add a,0x7F                              ; not-address: signed, less 1
+        cp c
+        jr nc,.e
+        ld a,c
+.e:     ld e,a
+        ld a,(iy+5)
+        call canbyte
+        add a,0x81                              ; not-address: signed, and 1
+        cp d
+        jr nc,.d
+        ld d,a
+.d:     pop bc
+.col:   ld a,e
+        cp d
+        ret nc
+        push de
+        push bc
+.q:     sub 0                                   ; the byte in its line ...
+        bit 0,(ix+3)
+        ld hl,0                                 ; two NOPs
+        jr z,.up
+        ld l,a
+.w:     ld a,0
+        sub l
+        ld hl,0x23ED                            ; not-address: swapnib
+        dec a
+.up:    inc a                                   ; ... behind the margin's; from the other end when turned
+        ld (.sw),hl
+        ld c,a
+        and 7
+        ld l,a
+        ld h,0
+        ld de,(v_src)
+        add hl,de
+        ld de,(v_strip)
+        srl c
+        srl c
+        srl c
+        jr z,.s1
+.s:     add hl,de
+        dec c
+        jr nz,.s
+.s1:    pop bc
+        push bc
+        ld a,(ix+4)                             ; its first line there, behind the outline's
+        inc a
+        add a,c
+        ld e,a
+        ld d,0
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,de
+        ex de,hl                                ; DE = the picture's byte
+        ld a,(ix+7)
+        add a,c
+        call canline
+        pop bc
+        ex (sp),hl
+        ld a,l
+        ex (sp),hl
+        sub 0x80                                ; not-address: signed
+        add a,l
+        ld l,a
+        push bc
+.r:     push bc
+        ld a,(de)
+.sw:    nop
+        nop
+        ld c,a
+        ld b,solid >> 8
+        ld a,(bc)
+        or a
+        jr z,.k
+        push de
+        ld e,a
+        ld a,(hl)
+        ld c,a
+        ld a,(bc)
+        cpl
+        and e
+        cpl
+        and c
+        ld (hl),a
+        pop de
+.k:     ld a,32                                 ; not-address: a canvas line
+        add hl,a
+        ld a,8
+        add de,a
+        pop bc
+        djnz .r
+        pop bc
+        pop de
+        inc e
+        jr .col
 
 ; what the pieces cover, and what the dissolve leaves out, off the canvas
 cover:  nextreg 0x57,PG_ZERO

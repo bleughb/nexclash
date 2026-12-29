@@ -16,6 +16,8 @@ W, H, LINES = 192, 136, 311                     # not-address: the window; the 1
 REGS = ('a', 'f', 'b', 'c', 'd', 'e', 'h', 'l', 'ixh', 'ixl', 'iyh', 'iyl', 'sp', None, 'i', 'r', None, None, '^b', '^c', '^d', '^e', '^h', '^l', 'pc')
 ROWS = np.array([[RAM + ((y & 0xC0) << 5) + ((y & 7) << 8) + ((y & 0x38) << 2) + x for x in range(W // 8)] for y in range(H)])
 BUFFER = 0xEA20                                 # not-address: the restored buffer; the stack stands above it
+PAD = 64                                        # dots kept round the window
+ROOM = H + 2 * PAD, W + 2 * PAD
 
 
 # AF' is left out: the plotters' last CP result where the original has its last OR; the next plotter's first EX AF,AF' makes it AF, and
@@ -149,6 +151,105 @@ def window(mem):
     return np.unpackbits(d[ROWS], axis=1)
 
 
+class Model:
+    """What the sprites must show, dot by dot, read from the original alone: the parts as its plotters get them (registers, picture bytes),
+    the ring round each figure, and what its scenery pieces and letters drawn after a figure's first part cover."""
+    WIDTHS = {'ink': ((0x2C, 11), (-6, 5)), 'mask': ((0x48, 18), (-6, 8))}              # not-address: the JR into the unrolled lines: base, a byte
+
+    def __init__(self, patch):
+        self.at, self.sorts = patch.level.at, patch.level.sorts()
+        self.figures, self.known, self.off = [], {}, True
+        self.most, self.outlined = 0, patch.outline
+
+    def clear(self):
+        self.figures, self.off = [], False
+
+    def part(self, m, masked):
+        get, ix = m.view(), m.reg('ix')
+        shift = int(get[ix + 4]) >> 2 & 1
+        jr = int(get[self.at['note_mask'] + 0x3C if masked else self.at['note_or'] + 0x2A])           # not-address: the JR's operand
+        base, step = self.WIDTHS['mask' if masked else 'ink'][0 if shift else 1]
+        wide, over = divmod(base - (jr - 256 if jr > 127 else jr), step)
+        at, lines, a = m.reg('bc') - BUFFER, m.reg('a'), m.reg('hl')
+        if over or not 0 < wide < 8 or at < 0:
+            raise ValueError('a part of no known width: operand %02X' % jr)
+        planes = 2 if masked else 1
+        d = np.unpackbits(np.asarray(get[a:a + wide * lines * planes], np.uint8).reshape(lines, wide, planes), axis=1).reshape(lines, 8 * wide, planes) \
+            if planes == 1 else np.stack([np.unpackbits(np.asarray(get[a:a + wide * lines * 2], np.uint8).reshape(lines, wide, 2)[:, :, k], axis=1) for k in (0, 1)], 2)
+        ink, solid = d[:, :, 0] > 0, d.any(2)
+        y, x = divmod(at, 28)                   # not-address: bytes a buffer line
+        y, x = y - 64 + PAD, 8 * (x - 4) + 4 * shift + PAD                # not-address: the buffer's hidden lines and columns
+        f = next((q for q in self.figures if q['record'] == ix), None)
+        if f is None:
+            f = dict(record=ix, sort=self.sorts[int(get[ix + 6]) & 15], ink=np.zeros(ROOM, bool), solid=np.zeros(ROOM, bool), cut=np.zeros(ROOM, bool))
+            self.figures.append(f)
+        if y < 0:
+            ink, solid, y = ink[-y:], solid[-y:], 0
+        area = f['ink'][y:y + ink.shape[0], x:x + ink.shape[1]]
+        ink, solid = ink[:area.shape[0], :area.shape[1]], solid[:area.shape[0], :area.shape[1]]
+        area[solid] = ink[solid]                # a part's mask clears what lies under it
+        f['solid'][y:y + ink.shape[0], x:x + ink.shape[1]] |= solid
+
+    def cover(self, dots):
+        for f in self.figures:
+            f['cut'] |= dots
+
+    def piece(self, m):
+        """The game's own piece plotter over an empty and over a full buffer: the dots equal both times are the piece's"""
+        if not self.figures:
+            return
+        from . import simpool
+        from .sk import _rw_simulator
+        mem, cell = m.view(), self.at['cell']
+        key = tuple(m.reg(k) for k in ('a', 'bc', 'de', 'hl', 'ix', 'iy')) + (int(mem[cell]), int(mem[cell + 1]))
+        if key not in self.known:
+            got, stop, sp = [], RAM, RAM + 512          # not-address: a return address and a stack in the screen's memory
+            for fill in (0, 0xFF):
+                copy = bytearray(bytes(mem))
+                shown = BUFFER + 64 * 28                    # not-address: the window's lines; level data lies in the hidden ones
+                copy[shown:] = bytes([fill]) * (0x10000 - shown)                       # not-address: 64K
+                copy[sp:sp + 2] = stop.to_bytes(2, 'little')
+                regs = [0 if v is None else v for v in registers(m)] + [0] * 4
+                regs[12], regs[24], regs[25] = sp, int.from_bytes(copy[self.at['piece'] + 1:self.at['piece'] + 3], 'little'), 0
+                q = simpool.machine(_rw_simulator(), copy, None, 'piece', copy=True)
+                for i in range(25):
+                    q.registers[i] = regs[i]
+                n = 0
+                while q.registers[24] != stop and n < 60000:
+                    q.opcodes[q.memory[q.registers[24]]]()
+                    n += 1
+                if n == 60000:
+                    raise ValueError('the piece plotter does not return')
+                got.append(np.frombuffer(bytes(q.memory[BUFFER + 64 * 28:0x10000]), np.uint8).reshape(H, 28)[:, 4:])         # not-address: the window
+            dots = np.zeros(ROOM, bool)
+            dots[PAD:PAD + H, PAD:PAD + W] = np.unpackbits(~(got[0] ^ got[1]), axis=1) > 0
+            self.known[key] = dots
+        self.cover(self.known[key])
+
+    def text(self, m):
+        dots, y, x = np.zeros(ROOM, bool), m.reg('b') - 64 + PAD, 8 * (m.reg('c') - 4) + PAD          # not-address: as in part()
+        dots[max(y, 0):y + 8, x:x + 8] = True
+        self.cover(dots)
+
+    def layer(self):
+        """(entries, sorts) of the window"""
+        out, kind = np.zeros(ROOM, np.uint8), np.zeros(ROOM, np.uint8)
+        for f in self.figures:
+            s, look = f['solid'], np.zeros(ROOM, np.uint8)
+            look[s] = np.where(f['ink'][s], ln.BODY, ln.INSIDE)
+            if self.outlined and list(ln.SORTS)[f['sort']] not in ln.BARE:
+                ring = np.zeros(ROOM, bool)
+                ring[1:] |= s[:-1]
+                ring[:-1] |= s[1:]
+                ring[:, 1:] |= s[:, :-1]
+                ring[:, :-1] |= s[:, 1:]
+                look[ring & ~s] = ln.OUTLINE
+            look[f['cut']] = 0
+            out[look > 0], kind[look > 0] = look[look > 0], f['sort']
+        w = np.s_[PAD:PAD + H, PAD:PAD + W]
+        return out[w], kind[w]
+
+
 class Checker:
     def __init__(self, patch, path, fast=8.0, keep=None):
         self.patch, self.c, self.ex = patch, collections.Counter(), collections.defaultdict(list)
@@ -165,6 +266,7 @@ class Checker:
         self.resume[at['dissolve'] - 13] = 'dissolved'          # behind the CALL of one step, the same distance in every level
         self.deeper = 0                         # the page with the lives: its men are drawn with one return address more on the stack
         self.stops = set(self.resume)
+        self.model, self.alone = Model(patch), {at['piece']: 'piece', at['text']: 'text'}          # stops of the original alone: before the CALL
         self.skip = [(a, a + len(new)) for a, _o, new in patch.sites]
         self.before = None
         self.build, self.fast, self.pass_at, self.keep = None, fast, None, keep
@@ -177,6 +279,9 @@ class Checker:
 
     def hit(self, n, m):
         self.frame, pc = n, m.reg('pc')
+        if pc in self.alone:
+            getattr(self.model, self.alone[pc])(m)
+            return
         if pc == self.ink[1] and not self.entered:
             return                              # the ink plotter's own loop
         self.entered = pc == self.ink[0]
@@ -188,6 +293,12 @@ class Checker:
             got = b.to(self.stops)
         name = self.resume[pc]
         self.c[name] += 1
+        if name in ('ink plotter', 'note_mask') and not self.deeper:
+            self.model.part(m, name == 'note_mask')
+        elif name in ('begin', 'clear', 'lives page'):
+            self.model.clear()
+        elif name == 'dissolve':
+            self.model.off = True
         if got != pc:
             self.fail('stopped', 'original at %04X, build at %s' % (pc, got and '%04X' % got))
             return
@@ -235,6 +346,19 @@ class Checker:
         if wrong.any():
             y, x = np.nonzero(wrong)
             self.fail('dots', int(wrong.sum()), 'x %d-%d y %d-%d' % (x.min(), x.max(), y.min(), y.max()))
+        if not self.model.off:                  # ring, inside, order and colour too
+            must, sort = self.model.layer()
+            other = (must != layer) | (sort != kind) & (must > 0)
+            # a figure cut off by the window's top: the build knows the row above, the original's plotter never got it
+            top = (must[0] == 0) & (layer[0] == ln.OUTLINE) & any(f['solid'][PAD].any() for f in self.model.figures)
+            self.c['outline dots under a row above the window'] += int(top.sum())
+            other[0] &= ~top
+            self.c['copies held against the model'] += 1
+            self.c['ring dots compared'] += int((must == ln.OUTLINE).sum())
+            if other.any():
+                y, x = np.nonzero(other)
+                self.fail('sprite dots unlike the model', int(other.sum()), 'x %d-%d y %d-%d' % (x.min(), x.max(), y.min(), y.max()),
+                          'must %d of sort %d, is %d of %d' % (must[y[0], x[0]], sort[y[0], x[0]], layer[y[0], x[0]], kind[y[0], x[0]]))
         bodies = int((layer == ln.BODY).sum())
         self.c['copies compared'] += 1
         self.c['sprite dots compared'] += int((layer > 0).sum())
@@ -267,7 +391,7 @@ def verify(patch, path, stop=None, collect=0, progress=None, fast=8.0, keep=None
     verify.last = chk
     chk.frame = 0
     each = (lambda n, m: progress(n, chk.c) if not n % 2000 else None) if progress else None            # not-address: frames
-    _m, n, err = sim.walk(path, chk.stops, chk.hit, each=each, last=stop)
+    _m, n, err = sim.walk(path, chk.stops | set(chk.alone), chk.hit, each=each, last=stop)
     chk.c['frames'] = n
     if err:
         chk.fail('replay stopped', err)
@@ -323,7 +447,7 @@ def forced(patch, path, copies, values, more=60, keep=None):
     b = chk.build = Build(patch, sim.openstart(path), chk.ports)
     end = copies + more
     while chk.c['copies'] < end and not chk.c['stopped!']:
-        if a.to(chk.stops) is None:
+        if a.to(chk.stops | set(chk.alone)) is None:
             chk.c['the original stands still (it waits for a key)'] += 1
             break
         chk.hit(chk.c['copies'], a)
