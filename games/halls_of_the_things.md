@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: one plotter, one sprite a cell; R kept as patch.preserve-r says)
 
 ## Next session
-Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. Inputs: halls_of_the_things.z80 and its recording.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. Inputs: halls_of_the_things.z80 and its recording.
 
 1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 

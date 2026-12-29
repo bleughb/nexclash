@@ -37,6 +37,6 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Bounder (48K) (bounder): `bounder.nex` e7af58f50e5f9aeb0f39c6219cd7e5ee, `bounder_sprites.nex` f87b664033e63d4ac7b1585c6e9395c0, `bounder_nooutline.nex` 527a027a882a7b194dcb1dc1c0f6d3e5; verified never
 - Bounty Bob Strikes Back! (U.S. Gold, 1985, 48K) (bounty_bob_strikes_back): `bounty_bob_strikes_back.nex` f09e49318044cd4f9ebf6297a4f32190, `bounty_bob_strikes_back_sprites.nex` 7c374d4c110bf49cbe527a04b34f7ee5; verified 2026-12-28
 - Brian Bloodaxe (The Edge, 1985, 48K) (brian_bloodaxe): `brian_bloodaxe.nex` bcc164ffc00ed6421872988f3bcc9ab7, `brian_bloodaxe_sprites.nex` 8f1973b110a87c2314da12beee810629; verified 2026-12-26
-- Bugaboo the Flea (48K) (bugaboo_the_flea): `bugaboo_the_flea.nex` 7952881560899b4e4779fee564c95954, `bugaboo_the_flea_sprites.nex` 18b21f574de9f75f30943e67a9e038ad, `bugaboo_the_flea_nooutline.nex` e70e32e43cb66c21d0b12bd8b7a23e1d; verified 2026-12-29
+- Bugaboo the Flea (48K) (bugaboo_the_flea): `bugaboo_the_flea.nex` 7952881560899b4e4779fee564c95954, `bugaboo_the_flea_sprites.nex` 18b21f574de9f75f30943e67a9e038ad, `bugaboo_the_flea_nooutline.nex` 47b6b98decaebf1d4d4fd32a863d6292; verified 2026-12-30
 - Battlecar Marauder (128K) (marauder): `marauder.nex` e70743399fd007ef02c47d44e66541ca, `marauder_sprites.nex` 500db8c7461a33aeafa184af0cf7e686; verified never
 <!-- end generated -->
