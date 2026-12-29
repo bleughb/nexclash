@@ -6,7 +6,7 @@
 
 For a hook's return address each register and flag gets one of three answers:
     DEAD      every path from there writes it before anything reads it
-    LIVE      a path reads it first: the address of the read, and the way there
+    LIVE      a path of the code reads it first: the address of the read, and the way there (maybe one that play never takes)
     UNKNOWN   a path leaves what can be followed: the address, and why. In doubt it is always this.
 
 How: the value in the register at the address is followed, one place at a time, through every branch. EX, EXX and EX AF,AF' move it; PUSH leaves a
@@ -23,7 +23,8 @@ An interrupt can come anywhere: what its handler reads without having written it
 The memory followed: the bytes the recording ran, as they were when it first ran them, else the start state's. What a recording shows can make a
 register LIVE, never DEAD.
 Not covered: a computed jump that could go, by a target no recording showed, into a routine that also has callers (its RET would go on somewhere
-else); code written through a register, or later than the recordings go; a register a handler keeps in memory and others read there by a pointer.
+else); code written through a register, or later than the recordings go; a register a handler keeps in memory and others read there by a pointer;
+a word read again from below the stack pointer after it was taken off.
 """
 import collections
 import os
@@ -59,6 +60,11 @@ def held(stk, sav):
     return any(type(x) is tuple for x in stk) or bool(sav) and any(type(x) is tuple for x in sav[1])
 
 
+def _lent(stk):
+    """The words of a caller's stack for a routine that took its return address off: which of them it takes next depends on how often its loops run"""
+    return tuple(('T', x[1], 1) if type(x) is tuple else x for x in stk)
+
+
 def cpu(k):
     return k & 0xFFFF
 
@@ -74,11 +80,11 @@ def _indexed(o):
 
 
 class Ins:
-    """One instruction: n bytes, rd and wr (places read and written), kind and what the kind needs."""
-    __slots__ = ('n', 'rd', 'wr', 'kind', 'arg', 'cond', 'pair', 'store', 'load', 'gives')
+    """One instruction: n bytes, rd and wr (places read and written), kind and what the kind needs; also: {place: others it goes on in as well}."""
+    __slots__ = ('n', 'rd', 'wr', 'kind', 'arg', 'cond', 'pair', 'store', 'load', 'gives', 'also')
 
     def __init__(self, b):
-        self.kind, self.arg, self.cond, self.pair = 'plain', None, False, None
+        self.kind, self.arg, self.cond, self.pair, self.also = 'plain', None, False, None, {}
         self.store = self.load = self.gives = None       # LD (nn),r / LD r,(nn): (nn, places, the low one first); LD r,n: (places, their bytes)
         if b[0] in (0xDD, 0xFD) and b[1] != 0xCB and not _indexed(b[1]):
             self.n, self.rd, self.wr = 1, frozenset(), frozenset()       # a prefix that does nothing
@@ -105,15 +111,17 @@ class Ins:
             self.gives = ('A',), (nn >> 8,)
         elif o == 0xAF and not ix:
             self.gives = ('A',), (0,)
-        if 'Fh' in wr:
-            wr.add('Fx')                                 # every instruction that sets H sets the two undocumented bits
+        if o in (0x37, 0x3F) and not ix or b[0] == 0xED and b[1] in (0xA0, 0xA8, 0xB0, 0xB8):
+            self.also = {'A': ('Fx',)}                   # SCF, CCF, LDI..: the two undocumented bits come from A
+        if 'Fh' in wr and o not in (0x37, 0x3F):
+            wr.add('Fx')                                 # every other instruction that sets H sets them
         if o == 0xCB:
             pass
         elif o == 0xED and not ix:
             e = b[1]
             if e >> 5 == 5 and e & 7 < 2 and e < 0xC0:   # LDI, CPI: BC is counted down, and P tells whether it got to 0
                 if e < 0xB0:                             # once: a BC that means nothing stays so, and with it P
-                    self.kind = 'count'
+                    self.also = {**self.also, 'C': ('Fp', 'B'), 'B': ('Fp',)}
                 else:
                     rd |= {'B', 'C'}
                     wr |= {'B', 'C'}
@@ -459,7 +467,7 @@ class Code:
     # --- one step -----------------------------------------------------------------------------------------------------------------------
     def flow(self, k, place, stk, sav):
         """What can follow. place: where the value is (None: on the stack, or not followed); stk: the routine's own words on the stack, the last
-        on top: '?', a key, ('T', half) the value, 'F' = the stack pointer is somewhere else. sav: (address, stk) where SP was kept.
+        on top: '?', a key, ('T', half) the value (a third word: _lent), 'F' = the stack pointer is somewhere else. sav: (address, stk) where SP was kept.
         -> [('go', k, place, stk, sav) | ('call', target, back, place, stk, sav) | ('ret', place) | ('under', k, place, push) | ('live' | 'unk', why)]"""
         forms, why, more = self.ins(k)
         if why:
@@ -520,11 +528,13 @@ class Code:
         def pull():
             """The top word -> (word, the rest); (None, ..) the return address"""
             return (stk[-1], stk if stk[-1] == 'F' else stk[:-1]) if stk else (None, stk)
+
+        def wrong(w, what):
+            """The value on the stack is taken for something else: a read, or a stack that is not followed right"""
+            return ('unk', what + ', behind a routine that took its return address off the stack') if len(w) > 2 else ('live', what)
         if kind == 'plain':
             go(nxt)
-        elif kind == 'count':
-            go(nxt)
-            for x in ('Fp', 'B') if place == 'C' else ('Fp',) if place == 'B' else ():
+            for x in i.also.get(place, ()):
                 go(nxt, x)
         elif kind == 'exx':
             go(nxt, _swapped(place, SWAP_X) if place else place)
@@ -562,7 +572,7 @@ class Code:
             elif w == 'F':
                 anywhere('a RET with the stack pointer set elsewhere')
             elif type(w) is tuple:
-                out.append(('live', 'jumped to by RET'))
+                out.append(wrong(w, 'jumped to by RET'))
             elif w == '?':
                 anywhere('a RET to a computed address', rest)
             else:
@@ -572,8 +582,8 @@ class Code:
             half = None
             if place is not None:
                 half = 'h' if place == hi else 'l' if place == lo else place if lo == 'F' and place in FL else None
-            if len(stk) >= DEEP and not half and not held(stk, None):
-                go(nxt, st=('F',))                       # as after a picture written by PUSH: its words are not kept
+            if (len(stk) >= DEEP or sav and stk[:1] == ('F',)) and not half and not held(stk, None):
+                go(nxt, st=('F',))                       # a picture written by PUSH while SP is kept elsewhere: its words are of no use
             elif len(stk) >= DEEP:
                 out.append(('unk', 'more than %d words on the stack' % DEEP))
             else:
@@ -598,7 +608,7 @@ class Code:
                 h = w[1]
                 new = hi if h == 'h' else lo if h == 'l' and lo != 'F' else h if h in FL and lo == 'F' else None
                 if new is None:
-                    out.append(('live', 'a flag brought back as a number, or a number as flags, by POP'))
+                    out.append(wrong(w, 'a flag brought back as a number, or a number as flags, by POP'))
                 else:
                     go(nxt, new, rest)
             else:
@@ -611,7 +621,7 @@ class Code:
             new = None if half else place
             if type(w) is tuple:
                 if w[1] not in ('h', 'l'):
-                    return [('live', 'flags brought back as a number by EX (SP)')]
+                    return [wrong(w, 'flags brought back as a number by EX (SP)')]
                 new = hi if w[1] == 'h' else lo
             if w is None:
                 out.append(('under', nxt, new, push))
@@ -667,8 +677,10 @@ class Code:
             else:
                 out.append(('unk', 'half a word taken off the stack'))
         elif kind == 'decsp':
-            if stk[-1:] == ('F',):
-                go(nxt)
+            if stk[:1] == ('F',):
+                if held(stk, None):
+                    return [('live', 'written by PUSH to where the stack pointer was set')]
+                go(nxt, st=('F',))
             else:
                 out.append(('unk', 'the stack pointer moved over what lies below it'))
         return out
@@ -708,7 +720,7 @@ class Code:
         k, got, push = u
         _, place, stk, sav = fact
         if k is not None:
-            self._add(p, (k, got if place is not None else None, stk + ((push,) if push else ()), sav))
+            self._add(p, (k, got if place is not None else None, _lent(stk) + ((push,) if push else ()), sav))
 
     def _run(self):
         while self.work:
@@ -1130,7 +1142,7 @@ class Code:
                                 todo.append(((e, back, g, st, sv), node))
                         for k2, g, push in q.unders:
                             if k2 is not None and (p2 is None or g is not None or type(push) is tuple):
-                                todo.append(((e, k2, g if p2 is not None else None, st + ((push,) if push else ()), sv), node))
+                                todo.append(((e, k2, g if p2 is not None else None, _lent(st) + ((push,) if push else ()), sv), node))
                 else:                                    # the end of the routine itself: behind every CALL of it
                     if (e, o, k in self.seen.succ and k) in ended:
                         continue
@@ -1150,7 +1162,7 @@ class Code:
                         _, k2, g, push = o
                         for c, _, st, sv in sites:
                             if k2 is not None:
-                                todo.append(((c, k2, g, st + ((push,) if push else ()), sv), node))
+                                todo.append(((c, k2, g, _lent(st) + ((push,) if push else ()), sv), node))
         if unk:
             return 'UNKNOWN', [(k, why, way(n)) for (k, why), n in unk.items()]
         return 'DEAD', []
@@ -1329,20 +1341,12 @@ def used(rows):
                 elif q in live:
                     live.discard(q)
                     mem[a] = {'*'}
-        elif kind == 'count':
-            was = live
-            live = live - i.wr | i.rd - {'IFF'} | ({'B', 'C'} if was & {'Fp', 'B'} else set())
-            for x, y in ((w, None), (r, {'*'})):
-                if x and y:
-                    mem[x[0]] = y
-                elif x:
-                    mem.pop(x[0], None)
         elif kind in ('exx', 'exaf'):
             live = {_swapped(x, SWAP_X if kind == 'exx' else SWAP_A) for x in live}
         elif kind == 'exdehl':
             live = {{'D': 'H', 'E': 'L', 'H': 'D', 'L': 'E'}.get(x, x) for x in live}
         else:
-            live = live - i.wr | i.rd - {'IFF', 'I', 'R'}
+            live = live - i.wr | i.rd - {'IFF', 'I', 'R'} | {x for x, to in i.also.items() if live & set(to)}
             if w:
                 for x in range(w[1]):
                     mem.pop(w[0] + x & 0xFFFF, None)
@@ -1413,12 +1417,11 @@ def _instructions(tries=2):
                 to = _swapped(x, moves[i.kind])
             elif i.kind == 'exdehl':
                 to = {'D': 'H', 'E': 'L', 'H': 'D', 'L': 'E'}.get(x, x)
-            also = {'B': ('Fp',), 'C': ('B', 'Fp')}.get(x, ()) if i.kind == 'count' else ()
-            wrong = [y for y in index if y != to and y not in also and value(got, y) != value(base, y)]
+            wrong = [y for y in index if y != to and y not in i.also.get(x, ()) and value(got, y) != value(base, y)]
             wrong += [n for n, r in (('SP', 12), ('PC', 24)) if got[r] != base[r]] + (['memory'] if writes != wrote else [])
             if x in i.wr:
                 wrong += [x + ' as written'] if value(got, x) != value(base, x) else []
-            elif value(got, to) != value(now, x) and not (i.kind == 'count' and x in 'BC'):
+            elif value(got, to) != value(now, x) and not (x in 'BC' and x in i.also):
                 wrong.append(x + ' passing through')
             if wrong:
                 bad.append('%s, %s altered: %s' % (bytes(op).hex(), x, ', '.join(wrong)))
@@ -1524,6 +1527,8 @@ def selfcheck():
     leak = {0x8000: call + ['LD B,1', 'PUSH HL', 'LD A,(36864)', 'OR A', 'JR Z,32768', 'LD C,1', 'JP 32768']}
     ask('a loop that leaves a word on the stack each time', leak, {'b': D, 'a': D, 'c': D, 'h': (U, 0x8006)})
     ask('the same, with a RET', {0x8000: leak[0x8000][:-2] + ['RET']}, {'b': D, 'a': D, 'c': (U, 0x800C)})
+    loops = {0x8000: call + ['PUSH DE', 'CALL 33536', 'POP DE', 'LD DE,0', 'LD HL,0', 'JP 32768'], 0x8300: ['LD B,3', 'PUSH HL', 'DJNZ 33538', 'LD B,3', 'POP HL', 'DJNZ 33543', 'RET']}
+    ask('a loop of PUSH and one of POP', loops, {'d': (U, 0x830A), 'b': D})
     ask('a caller that pushed', {0x8000: ['CALL 33536', 'JP 32768'], 0x8300: ['PUSH BC', 'CALL 33280', 'POP BC', 'LD A,C', 'RET'], 0x8200: call + ['RET']},
         {'c': D, 'b': D, 'd': D}, at=0x8203)
     ask('an inline text', {0x8000: call + ['LD B,1', 'CALL 33536', b'AB', 'LD A,C', 'LD BC,0', 'JP 32768'], 0x8300: ['POP HL', 'INC HL', 'INC HL', 'JP (HL)']},
@@ -1532,6 +1537,9 @@ def selfcheck():
     ask('a copy through the stack pointer', {0x8000: ['CALL 33280', 'LD A,C', 'LD BC,0', 'JP 32768'], 0x8200: call + copy}, {'c': (LV, 0x8003), 'b': D, 'h': D, 'd': D}, at=0x8203)
     lost = copy[:3] + ['LD HL,(36882)', 'LD (36880),HL'] + copy[3:]
     ask('the same, and the word SP was kept in is written', {0x8000: ['CALL 33280', 'LD A,C', 'LD BC,0', 'JP 32768'], 0x8200: call + lost}, {'c': (U, 0x8218), 'd': D}, at=0x8203)
+    fill = ['LD (36880),SP', 'LD SP,22528', 'LD B,20'] + ['PUSH HL'] * 15 + ['DEC SP', 'DEC SP', 'DJNZ 33290', 'LD SP,(36880)', 'RET']
+    ask('a picture filled by PUSH, with gaps', {0x8000: ['CALL 33280', 'LD A,C', 'LD BC,0', 'JP 32768'], 0x8200: call + fill}, {'c': (LV, 0x8003), 'b': D, 'h': (LV, 0x821B)},
+        at=0x8203)
     ask('PUSH onto the screen', {0x8000: call + ['LD SP,22528', 'PUSH BC', 'LD SP,0', 'LD BC,0', 'JP 32768']}, {'b': (LV, 0x8007)})
     ask('memory filled later', {0x8000: call + ['LD B,1', 'CALL 33536', 'LD C,1', 'JP 32768'], 0x8300: ['RET']}, {'c': (U, 0x8300), 'b': D}, later=(0x8300,))
     ask('bytes that look like a CALL', {0x8000: ['CALL 33280', 'LD BC,0', 'JP 32768'], 0x8200: call + ['LD D,1', 'RET'], 0xA000: ['CALL 33280', 'LD A,B']},
