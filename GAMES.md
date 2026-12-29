@@ -143,6 +143,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Hydrofool (1987)(Faster Than Light) | not yet | Beta | Dec 2026 |
 | Hyper Sports (1985)(Imagine) | not yet | Beta | Dec 2026 |
 | Hysteria (1987)(Software Projects) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Hysteria%20%281987%29%28Software%20Projects%29/Hysteria%20%281987%29%28Software%20Projects%29.nxc) | Beta | Nov 2026 |
+| IK+ (48K) | not yet | Beta | Dec 2026 |
 | Ikari Warriors (1988)(Elite Systems)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
 | Impossaball (1987)(Hewson Consultants)(48K-128K) | not yet | Beta | Dec 2026 |
 | Impossamole (1990)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |

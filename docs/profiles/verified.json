@@ -6992,6 +6992,48 @@
     }
    ]
   },
+  "8f6a4022b8f749321827080443224b0d": {
+   "game": "IK+ (48K)",
+   "doc": "ik_plus.md",
+   "nex": {
+    "plain": "820b5b877be7c9fabe3ca688a9e46567",
+    "sprites": "272598c098cbc10f44aebf8a3c0fc561",
+    "outline": "e99da287f689e305cb734fbb01f8fc7d",
+    "suits": "d7d4f3b80e3b78b9219e28a299f09504",
+    "blink": "cd2ed02c9c2040e4d06b4f14571c63f6"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9991 of the original's speed",
+    "pace": 0.9991,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "ik_plus",
+     "game": "IK+ (48K)",
+     "doc": "ik_plus.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "820b5b877be7c9fabe3ca688a9e46567",
+      "sprites": "272598c098cbc10f44aebf8a3c0fc561",
+      "outline": "e99da287f689e305cb734fbb01f8fc7d",
+      "suits": "d7d4f3b80e3b78b9219e28a299f09504",
+      "blink": "cd2ed02c9c2040e4d06b4f14571c63f6"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9991 of the original's speed",
+      "pace": 0.9991,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "54ad66af6678df22a9d4443e3d04aadb": {
    "game": "Ikari Warriors (48K form)",
    "doc": "ikari_warriors.md",
