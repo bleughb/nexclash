@@ -103,10 +103,10 @@ seconds allowed.
 4. Part 5: the fall at the end. Then a new game: part 2 comes again.
 
 ## Lessons
-- [local: the game's own 0x7FFD writes] failed: hooks planned in a page at slot 1 would have been thrown out by the sound call of every pass; the alternate ROM image holds.
-- [local: exact time formulas] worked: lines, columns and steps between characters give a drawer's T with no error, so each hook can pay it back itself.
-- [local: a man given back to the game] failed at first: three drawers jump back into their own first bytes, so the patched jump must be taken out while they run.
-- [local: the portrait's side] failed in the checker: the game moves its variable after drawing; the place must be read when the portrait is drawn.
+- [kb lesson.7ffd-write-maps-rom-over-slot-1: the sound call of every pass] failed: hooks planned in a page at slot 1 would have been thrown out by the sound call of every pass; the alternate ROM image holds.
+- [kb lesson.drawer-time-as-a-formula: fifteen drawers of four parts] worked: lines, columns and steps between characters give a drawer's T with no error, so each hook can pay it back itself.
+- [kb lesson.displaced-loop-entries: an unlisted man given back to the game] failed at first: three drawers jump back into their own first bytes, so the patched jump must be taken out while they run.
+- [local: the portrait's side in part 2 is a variable the game moves on after drawing] failed in the checker: the game moves its variable after drawing; the place must be read when the portrait is drawn.
 
 ## Friction
 - reuse: [local: tape_place, startpics, hlib_late and the unit case scaffolding were taken as they are]
