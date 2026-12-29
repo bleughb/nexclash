@@ -116,11 +116,11 @@
  },
  "verified": {
   "deps": {
-   "asm/impossible_mission_hooks.asm": "e28cfc3845d6a8a5",
+   "asm/impossible_mission_hooks.asm": "1b9efba03779ac15",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/impossible_mission.json": "565406435be4016e",
+   "docs/profiles/impossible_mission.json": "82156b7e1bf65043",
    "docs/sites/impossible_mission.json": "0f706ae13a4b3a8b",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -130,7 +130,7 @@
    "nexclash/codescan.py": "bc08e40ae8817cec",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
@@ -261,7 +261,14 @@
   },
   "date": "2026-12-29",
   "accepted": "impossible_mission",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen's colour cells after every patched place: the build writes none of them (RAM compare), so no cell takes a figure colour",
+   "checked": 219310080,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the game colours no cell for a figure: its figures are XORed dots in the room's own cells"
+  }
  },
  "speed": {
   "build": "2ba5118fe02f32eab65f6abc9293bd88",
