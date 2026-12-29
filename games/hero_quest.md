@@ -71,7 +71,7 @@ Moving figures: yes. Heroes, monsters and a pointer in one isometric room at a t
 - Look moment 3: the same scene again, the hero at the same place on both sides, one figure, nothing left on the wall beside him.
 - Look moment 4: as moment 3; no second hero, no coloured square around him, frame and panel the game's own.
 - Figure colours: by type: one fixed colour a kind for the body, the drawing's lines black, a halo beyond the ring see-through. RGB: Sigmar 146,109,219; Grugni 109,146,255; Ladril 219,73,73; Zoltan 73,182,73; monsters 0-7 146,182,109; 182,109,73; 182,109,73; 73,109,182; 219,182,146; 146,146,182; 182,146,109; 146,146,182 (numbered by picture table entry; names not proven).
-- Body and gaps: what a 3 x 3 square reaches from outside without crossing the drawing is outside; see-through patches of the game's mask of 6 dots or more, 2 lines or more, in the lower part (between legs) stay open. Two slits under a shield (pictures 0xD3DB, 0xD4FB) are body by hand. Thresholds set by eye on these pictures.
+- Body and gaps: what a 3 x 3 square reaches from outside without crossing the drawing is outside. What the room shows through inside the lines is a table picture by picture (all 56, judged by eye): air between limbs, between head and sword, staff and robe, under a crest; a leg, a blade and a staff (two lines with body between) stay body. A single body dot touching an open place by a corner opens with it. No outline dot lies in an open place. The game's mask says nothing here: it covers narrow places whole. Two slits under a shield (pictures 0xD3DB, 0xD4FB) stay body.
 - Palettes: body, lines and outline are entries of their own per kind (12 of 16 free for paint files); the hooks write only the outline entry (the room's colour), switched off by a data byte.
 - See-through effect: no: 0xA6AD writes the figure into the buffer over the room through the game's mask; nothing is drawn to show the room through a figure
 - Player figure: frame 1304, 172,91-195,130: record 0 at 0x6A8E (picture 0xCEE3, 40 lines), a hero standing in the room
@@ -116,6 +116,8 @@ The figures are written into the view buffer alone and the next pass builds it a
 - [local: at the unit cases and the dot check; cost not measured; pictures alone, without the game's mask] failed: a rear figure's lines stood in a front figure's mask ring; only the composed pass showed them.
 - [local: at the pace work; cost not measured; no room left to wait] worked: the copy's first lines, done by the hook at 28 MHz, pay the time the hooks owe.
 
+- [local: at the pictures; cost not measured; the game's mask and a size rule decided what is see-through] failed: narrow slots beside weapons and between legs stayed filled and bent thighs opened; judge every closed place of every picture enlarged and keep the answers as a table.
+
 ## Friction
 - reuse: [none: the shared loader, recipe and hook library served]
 - retries: [local: at engine build; cost not measured; the sprites' timing and the pace constants each needed a second round]
@@ -130,6 +132,9 @@ The figures are written into the view buffer alone and the next pass builds it a
 ## Lesson use
 - lesson.copper-sprite-list-without-interrupts: used: the list and its done number; here the game's interrupts are on and the list is one WAIT below the picture
 - lesson.pace-averages-hide-scene-types: used: every waiting loop measured on its own
+
+## 1.1 (2026-12-30): the open places of every figure
+1.0 opened only see-through patches of the game's mask of 6 dots or more in the lower part: slots beside weapons and between shins stayed filled, and some bent legs were see-through (owner). Art only: the hooks, the memory use and the pace are 1.0's; the pictures made at start-up follow the table.
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
