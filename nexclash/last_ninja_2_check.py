@@ -75,7 +75,8 @@ class Build:
             if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
                 raise ValueError('unexpected code at %04X' % a)
             ram[a - RAM:a - RAM + len(new)] = new
-        ram[ln.TAIL - RAM:ln.TAIL - RAM + ln.TAILLEN] = b'\xa5' * ln.TAILLEN            # the start-up's own bytes lie there
+        if patch.level.n == 1:
+            ram[ln.TAIL - RAM:ln.TAIL - RAM + ln.TAILLEN] = b'\xa5' * ln.TAILLEN        # a player's build starts here: its own bytes lie there
         q.memory[0:0x10000] = bytes(rom) + bytes(ram)                                   # not-address: 64K
         pages = {'rom0': rom[:PAGE], 'rom1': rom[PAGE:]}
         for b, data in patch.extra_banks.items():

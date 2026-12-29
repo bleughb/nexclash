@@ -32,7 +32,8 @@ MOSTREC EQU 10                                  ; not-address: figures a pass
 MOSTENT EQU 160                                 ; not-address: notes a pass
 ENT     EQU 12                                  ; not-address: bytes of a note
 NSPR    EQU 64                                  ; not-address: sprites, and patterns of one half
-HOOKT   EQU 392                                 ; not-address: T a hook takes outside its marks (the check measures the pace)
+FASTT   EQU 192                                 ; not-address: the same for the hooks that come many times a pass
+HOOKT   EQU 350                                 ; not-address: T a hook takes outside its marks (the check measures the pace)
 RING    EQU 3                                   ; not-address: the outline's entry
 ; a note: +0 kind of note (1 part, 2 piece, 3 text cell)
 ; part: +1 index entry, +3 turned, +4 rows left out, +5 rows, +6 half columns (4 dots), +7 line
@@ -42,20 +43,21 @@ F_LEN   EQU 12                                  ; not-address: bytes a figure
         INCLUDE "lib/hlib_speed.asm"
 
 ; what the original's R gets from a site to where the game goes on, less the hook's fetches (measured by the verify)
-D_OR    EQU 0x74 ; not-address: R
-D_MASK  EQU 0x74 ; not-address: R
-D_TAIL  EQU 0x74 ; not-address: R
-D_CLEAR EQU 0x74 ; not-address: R
-D_COPY  EQU 0x58 ; not-address: R
-D_WAIT  EQU 0x76 ; not-address: R
-D_DIS   EQU 0x75 ; not-address: R
-D_LIVE2 EQU 0x74 ; not-address: R
+D_OR    EQU 0x6D ; not-address: R
+D_MASK  EQU 0x6D ; not-address: R
+D_PIECE EQU 0x6D ; not-address: R
+D_TAIL  EQU 0x6F ; not-address: R
+D_CLEAR EQU 0x6F ; not-address: R
+D_COPY  EQU 0x53 ; not-address: R
+D_WAIT  EQU 0x71 ; not-address: R
+D_DIS   EQU 0x70 ; not-address: R
+D_LIVE2 EQU 0x6F ; not-address: R
 
         ORG ROM_ORG
 ; a site CALLs its line; the line's own return address says which one it was
-t_or:   call enter
-t_mask: call enter
-t_piece: call enter
+t_or:   call fast
+t_mask: call fast
+t_piece: call fast
 t_begin: call enter
 t_clear: call enter
 t_text: call enter
@@ -65,6 +67,9 @@ t_dis:  call enter
 t_lives: call enter
 t_live2: call enter
 enter:  nextreg 0x50,PG_HOOK
+        jp slow
+fast:   nextreg 0x07,3                          ; many a pass: the speed to go back to was latched by the pass's other hooks
+        nextreg 0x50,PG_HOOK
         jp disp
 leave:  nextreg 0x50,0xFF
         ret
@@ -76,10 +81,20 @@ code:
         db 0xF3,0xAF,0x11,0xFF                  ; the ROM's first bytes: the copy's last POPs reach them
         INCLUDE "lib/hlib_r.asm"
 
-disp:   HLIB_R_IN
+slow:   HLIB_R_IN
         HLIB_SPEED_IN v_speed
         ld (v_sp),sp
         ld sp,HSTACK
+        push af
+        ld a,HOOKT >> 1
+        jr disp.in
+disp:   HLIB_R_IN
+        ld (v_sp),sp
+        ld sp,HSTACK
+        push af
+        ld a,FASTT >> 1
+.in:    ld (v_took),a
+        pop af
         push af
         push bc
         push de
@@ -128,8 +143,12 @@ tail:   ld hl,(v_sp)
         ld (hl),d
 fin:    call hlib_r_set
         call mark
+        ld a,(v_took)
+        ld l,a
+        ld h,0
+        add hl,hl
+        ex de,hl
         ld hl,(v_part)                          ; what a hook takes outside its two marks, at the game's speed, in T
-        ld de,HOOKT
         add hl,de
         ld de,228                               ; not-address: T of a line
 .whole: or a
@@ -148,8 +167,8 @@ fin:    call hlib_r_set
         pop bc
         pop af
         ld sp,(v_sp)
-        HLIB_SPEED_OUT v_speed
         HLIB_R_OUT
+        HLIB_SPEED_OUT v_speed
         jp leave
 
 ; HL = the video line
@@ -614,7 +633,7 @@ h_piece: ld a,(v_nrec)
         inc hl
         ld a,(hl)
         ld (ix+3),a
-.x:     ld a,D_TAIL
+.x:     ld a,D_PIECE
         ld de,(lv_piece)
         jp tail
 h_text: ld a,(v_nrec)
@@ -1683,6 +1702,7 @@ v_speed: db 0
 v_line: dw 0
 v_lines: dw 0                                   ; lines a frame, measured by the set-up
 v_debt: dw 0
+v_took: db 0                                    ; half the T this hook takes outside its marks
 v_part: dw 0                                    ; T of less than a line
 v_ret:  dw 0
 v_nrec: db 0
