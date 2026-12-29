@@ -32,11 +32,11 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Barbarian II: The Dungeon of Drax (128K) (barbarian_ii_the_dungeon_of_drax): `barbarian_ii_the_dungeon_of_drax.nex` 9517583aacb8e59245df65ce94ddb696, `barbarian_ii_the_dungeon_of_drax_sprites.nex` c0a8af990aa43e483e792e6654468e20; verified 2026-12-28
 - Batman: The Caped Crusader, A Fete Worse than Death (128K) (batman_the_caped_crusader): `batman_the_caped_crusader.nex` a402a72e1df3828714a1e33c48c2ed65, `batman_the_caped_crusader_sprites.nex` ee4106a7bb194d9372526f2ee1a9cd2b; verified never
 - Batman: The Movie (128K) (batman_the_movie): `batman_the_movie.nex` 553ebfd19d575ba5b79e63dbe0640c14, `batman_the_movie_sprites.nex` 3b03caded104a70176c8b12113798cc1; verified 2026-12-26
-- Batty (128K) (batty): `batty.nex` 5abc726e263fae780395ad975d796e98, `batty_sprites.nex` ff3b66ed118fdd12eb2f66e07e854cb2, `batty_nooutline.nex` 00ed2b4b6e10837adbec4e9b409cc94b; verified 2026-12-28
+- Batty (128K) (batty): `batty.nex` 5abc726e263fae780395ad975d796e98, `batty_sprites.nex` 30dc88bf6072f9df76f1f90a13284894, `batty_nooutline.nex` 1b361a78b0224e3acd5962e2c455010c; verified 2026-12-30
 - Bobby Bearing (48K) (bobby_bearing): `bobby_bearing.nex` 28c1bce1b0acec50e7b23d25be10a50e, `bobby_bearing_sprites.nex` a3d75fbb2eb289c0aa3f5192478e95dc; verified 2026-12-29
 - Bounder (48K) (bounder): `bounder.nex` e7af58f50e5f9aeb0f39c6219cd7e5ee, `bounder_sprites.nex` f87b664033e63d4ac7b1585c6e9395c0, `bounder_nooutline.nex` 527a027a882a7b194dcb1dc1c0f6d3e5; verified never
-- Bounty Bob Strikes Back! (U.S. Gold, 1985, 48K) (bounty_bob_strikes_back): `bounty_bob_strikes_back.nex` f09e49318044cd4f9ebf6297a4f32190, `bounty_bob_strikes_back_sprites.nex` 988a88e30b123944140002fe639d5033; verified 2026-12-28
+- Bounty Bob Strikes Back! (U.S. Gold, 1985, 48K) (bounty_bob_strikes_back): `bounty_bob_strikes_back.nex` f09e49318044cd4f9ebf6297a4f32190, `bounty_bob_strikes_back_sprites.nex` 7c374d4c110bf49cbe527a04b34f7ee5; verified 2026-12-30
 - Brian Bloodaxe (The Edge, 1985, 48K) (brian_bloodaxe): `brian_bloodaxe.nex` bcc164ffc00ed6421872988f3bcc9ab7, `brian_bloodaxe_sprites.nex` 8f1973b110a87c2314da12beee810629; verified 2026-12-26
-- Bugaboo the Flea (48K) (bugaboo_the_flea): `bugaboo_the_flea.nex` 7952881560899b4e4779fee564c95954, `bugaboo_the_flea_sprites.nex` 88c519c6ebdedcdb171912a432dfdecf, `bugaboo_the_flea_nooutline.nex` 830e64b9324ce5b37ac060cefcdd62f6; verified 2026-12-29
+- Bugaboo the Flea (48K) (bugaboo_the_flea): `bugaboo_the_flea.nex` 7952881560899b4e4779fee564c95954, `bugaboo_the_flea_sprites.nex` 18b21f574de9f75f30943e67a9e038ad, `bugaboo_the_flea_nooutline.nex` 47b6b98decaebf1d4d4fd32a863d6292; verified 2026-12-30
 - Battlecar Marauder (128K) (marauder): `marauder.nex` e70743399fd007ef02c47d44e66541ca, `marauder_sprites.nex` 500db8c7461a33aeafa184af0cf7e686; verified never
 <!-- end generated -->
