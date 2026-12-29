@@ -9,7 +9,7 @@ them before anything is built.
 One line a step. OK: proved over the whole recording. FAULT: the design is wrong there. CANNOT SAY: the design lacks what the step
 needs, or the recording never showed it; this is never an OK. NOT READY: a required fact is missing (named). Exit 0, 1, 3, 4.
 Details and pictures: `check/STEP.txt`, `check/*.png` beside the design (`--out DIR`). LOOK at identity.png.
-Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, list, loops, ready, slowdown and start: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
+Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, list, loops, readers, ready, slowdown and start: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
 `- Design check STEP: <what you found yourself, with the address>`. A run begun before this step, and a route that converts no figure, are not asked.
 
 ## How to fill it in
@@ -54,6 +54,7 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | `model`: a Python file beside the design | below |
 | `list` (one entry for each thing in the game's own list of figures): `at` (where the design reads it), `first`, `size`, `count`; `x`, `y` (screen dot, top left) and `when` (it gives a sprite), with ix the entry's address; `near` (8); `kept` `{"x", "y", "width", "lines", "when"}` for a design that keeps a figure until the game writes its place again: the dots each entry writes | list |
 | `hidden` `{"0x8414": "what the design does there", "0x9100-0x91FF": "..", "ink": ".."}`: the places (the instruction that writes the screen; `ink`: ink = paper) that take a shown figure off; `{}` says there is none | hidden |
+| `readers` `{"0xDB3B": "what it is for and how it stays right"}` (or a range): every instruction that reads screen or buffer bytes holding figure dots and uses the value; `{"kept": "why"}`: the figures' dots stay in the screen and buffer, not concerned | readers |
 | `figure_frames`: frames of each recording the two steps above replay (20000; 0: all) | list, hidden |
 | `loop`: the address every pass of the main loop reaches once; `routines` `{"0x9000": "sound: the engine noise"}` (`drawing`, `sound`, `waiting` or `game`) overrules the step's guess for a routine and all it calls; `in_play` | slowdown |
 
@@ -93,6 +94,7 @@ No step proves these. Answer each in the notes before building (yes with the add
 | list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. Without `list` the draws are the list: each figure standing at `proof.shown` (or `loop`) was drawn in that pass, else CANNOT SAY. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
 | hidden | every place that takes a shown figure off the screen is in `hidden`. A figure drawn again close by moved and is not counted, so a hiding in the very frames of a move goes unseen; an end the recording never reaches is not covered | |
 | loops | every loop that waits by HALT and draws is known, so that its time is thought of before the build; a wait without HALT is not seen | |
+| readers | every hit test, way test, saved background or spark that reads figure dots is answered: with the dots gone the game would play differently. A value counts unless it only goes back into the screen or buffer, or is written over, on every way the code can take (nexclash/designflow.py; in doubt it counts). Figures that are in no `draws` and what the recording never reaches are not covered. readers.txt lists them | |
 | ready | the figures' pictures are ready-made, or the reason is written down; names the room they take. That the list is complete is for proof and neighbours, and for the build's count of figures without their picture | |
 | start | the start keys lead into play in a free run of the original. Without the field it tries the recording's own and prints them | |
 | find | not a check: unused stretches of memory (only when named) | |
