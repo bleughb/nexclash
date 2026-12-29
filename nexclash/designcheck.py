@@ -885,7 +885,7 @@ def _waits_check(folder, design):
             ('another declared', 'loops', False, dict(loop=loop, loops={'0x9000': 'one two three'}), False, '1 loops'),
             ('no reason given', 'loops', False, dict(loop=loop, loops={hex(fade): 'ok'}), False, '1 loops'),
             ('not answered', 'ready', False, dict(ready=None), False, 'not answered'),
-            ('ready-made', 'ready', False, dict(ready=True), True, 'ready-made pictures'),
+            ('ready-made', 'ready', False, dict(ready=True), True, 'ready before play'),
             ('drawn in play, no reason', 'ready', False, dict(ready={'run_time': 'it is easier'}), False, 'under 6 words'),
             ('drawn in play, its reason', 'ready', False, dict(ready={'run_time': 'the game turns the body by a table of angles, 4,096 pictures'}), True, 'table of angles'),
             ('made at the level load', 'ready', False, dict(ready={'before_play': 'all pictures of a level, at its load'}), True, 'before play'),
