@@ -277,7 +277,7 @@ def look_pictures(snapshot):
     sets of pixels. Ink and mask: the game's; body: what the build's picture covers without its rim; line: the build's line dots."""
     from skoolkit.snapshot import Snapshot
     np, ram, out = _np(), Snapshot.get(snapshot).ram(-1), []
-    get = lambda a: ram[a - 0x4000]       # noqa: E731
+    get = lambda a: ram[a - RAM]       # noqa: E731
     dots = lambda m: frozenset((int(x), int(y)) for y, x in zip(*m.nonzero()))       # noqa: E731
     for pose, (name, role, _, _) in sorted(pictures(get).items()):
         if name.startswith('fighter'):
