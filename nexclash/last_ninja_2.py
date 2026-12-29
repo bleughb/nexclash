@@ -1,0 +1,338 @@
+"""Last Ninja 2 (System 3 1988, 128K snapshot): ninja, guards and weapons as solid hardware sprites, all levels from memory.
+Facts and design: games/last_ninja_2.md; hooks: asm/last_ninja_2_hooks.asm; the game's places: docs/sites/last_ninja_2.json (level 1)
+and the levels' tables in docs/profiles/last_ninja_2.json (no game address stands in this module).
+
+The six levels are six programs with one engine at other addresses. Each level's 37,778 tape bytes lie in Next pages; the ROM's tape
+routine is answered from them, and the hooks and the level's table are put in as it is loaded. A level without a table yet plays in the
+original's look. The pictures (4 bits a dot: 1 body, 2 what the picture's own mask clears, 3 outline, 4-15 free for painting) are made at
+start-up from the level blocks (startpics); a figure is put together from its parts by the hooks at every copy.
+
+Verify (nexclash/last_ninja_2_check.py): original and build play the recording side by side, each on its own; registers and memory are
+compared at every patched place, the shown window dot by dot at every copy.
+"""
+import hashlib
+import json
+import os
+
+from . import enginekit, figoutline, hooklib, hwaddr, scenerypaint, sitetable, startpics, tailplace, tapeset
+
+GAME = 'last_ninja_2'
+T = sitetable.load(GAME)
+S = T.site
+
+RAM = hwaddr.BANK_SIZE
+PAGE = 0x2000                   # not-address: a Next memory page
+ALT_PAGE, HOOK_PAGE, IDX_PAGE, TAB_PAGE = 24, 26, 27, 28        # not-address: Next pages (the asm's)
+TAPE_PAGE, PIC_PAGE = 34, 64    # not-address: level blocks, five pages each; the pictures
+LEVELS = 6                      # not-address: levels on the tape
+START, LENGTH = 0x5E00, 37778   # not-address: where a level block goes, its bytes
+TAIL, TAILLEN = 0x64F5, 128     # not-address: the start-up tail lies on pictures; the first hook puts them back
+ROM_LOAD = 0x0556               # not-address: the ROM's tape routine
+BODY, INSIDE, OUTLINE = 1, 2, 3         # entries of a kind's sixteen
+INK, OUT, LINE = 1, 2, 4                # bits of the start-up canvas
+SETS = [['505bf33336a3ddf237be23898fa70698']]           # the accepted tapes (MD5)
+# colour by the record's kind (its low four bits): body (RGB332); what the mask clears and the outline are the paper's white
+BLACK, WHITE, RED, MAGENTA, YELLOW, BLUE, GREEN, CYAN = 0x00, 0xB6, 0xA0, 0xA2, 0xB4, 0x02, 0x14, 0x16        # not-address: RGB332
+COLOURS_OF = {0: BLACK, 1: RED, 2: MAGENTA, 3: RED, 4: MAGENTA, 5: YELLOW, 6: BLUE, 7: YELLOW, 8: MAGENTA, 9: BLACK, 10: GREEN,
+              11: BLACK, 12: BLUE, 14: BLACK, 15: CYAN}
+BARE = ('swarm',)               # loose dots: no outline
+FREE = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x03, 0xE0, 0x1C, 0xFF)        # not-address: colours of entries 4-15
+# note: the asm's line for each site: (site, bytes replaced, where the game goes on: None = behind the site, 'call' = the CALL's own place)
+SITES = (('note_or', 't_or', 3), ('note_mask', 't_mask', 4), ('piece', 't_piece', 3), ('begin', 't_begin', 3), ('clear', 't_clear', 3),
+         ('text', 't_text', 3), ('copies', 't_copy', 3), ('waits', 't_wait', 3), ('dissolve', 't_dis', 3), ('lives', 't_lives', 3))
+CMP = hooklib.CMP_R             # all registers but T, MEMPTR; R too
+
+
+def load_profile():
+    return enginekit.load_profile(GAME)
+
+
+def is_last_ninja_2(snap):
+    return T.accepts(snap)
+
+
+def num(v):
+    return [num(x) for x in v] if isinstance(v, list) else int(v, 16) if isinstance(v, str) else v
+
+
+class Level:
+    """One level: its tape block, its table (None: not designed yet)"""
+
+    def __init__(self, n, block, prof):
+        self.n, self.block = n, block
+        tab = prof['levels'].get(str(n))
+        self.at = {k: num(v) for k, v in tab.items() if k != 'pictures'} if tab else None
+        self.pictures = [(num(a), w, h, planes, kind) for a, w, h, planes, kind in tab['pictures']] if tab else []
+        ch = prof['changes']
+        self.changes = [self.at['note_or'] + d for d in ch['ink']] + [self.at['note_mask'] + d for d in ch['mask']] if tab else []
+
+    def get(self, a, n=1):
+        return self.block[a - START:a - START + n]
+
+    def word(self, a):
+        return int.from_bytes(self.get(a, 2), 'little')
+
+    def sites(self, syms):
+        """[(address, the game's bytes, the build's)]"""
+        out = []
+        for name, sym, n in SITES if self.at else ():
+            for a in self.at[name] if isinstance(self.at[name], list) else [self.at[name]]:
+                out.append((a, self.get(a, n), (b'\xcd' + syms[sym].to_bytes(2, 'little')).ljust(n, b'\0')))
+        return out + [(a, self.get(a), bytes([self.get(a)[0] ^ 8])) for a in self.changes]
+
+    def table(self):
+        """The asm's lv: has, pictures, words"""
+        if not self.at:
+            return bytes(2)
+        q = self.at
+        called = lambda k: self.word(q[k][0] + 1 if isinstance(q[k], list) else q[k] + 1)         # noqa: E731
+        words = (called('note_or'), called('piece'), called('begin'), called('text'), called('copies'), called('lives'), q['sps'], q['cell'],
+                 self.word(called('piece') + 4), q['note_or'], q['note_mask'], q['dissolve'] + 4)
+        return bytes((1, len(self.pictures))) + b''.join(w.to_bytes(2, 'little') for w in words)
+
+    def patch_list(self, syms):
+        """For the hooks page's level table: the sites as address, count, bytes; the 36 changes are the asm's"""
+        out = b''
+        for a, _old, new in self.sites(syms):
+            if len(new) > 1:
+                out += a.to_bytes(2, 'little') + bytes([len(new)]) + new
+        return out + bytes(2)
+
+
+def dots(level, pic):
+    """A picture's (ink, body) as sets of (x, y), as it lies when it is not turned"""
+    a, w, h, planes, _kind = pic
+    data, turned = level.get(a, w * h * planes), level.get(a - 2)[0] & 0x80
+    ink, body = set(), set()
+    for y in range(h):
+        for b in range(w):
+            i, m = data[(y * w + b) * planes], data[(y * w + b) * planes + 1] if planes == 2 else 0
+            for k in range(8):
+                x = 8 * b + k
+                x = 8 * w - 1 - x if turned else x
+                if i >> 7 - k & 1:
+                    ink.add((x, y))
+                if (i | m) >> 7 - k & 1:
+                    body.add((x, y))
+    return ink, body
+
+
+def spots(w, h):
+    """Corners of a picture's 16 x 16 patterns: strips from left to right, each from the top"""
+    return [(x, y) for x in range(0, 8 * w + 4, 16) for y in range(0, h + 2, 16)]
+
+
+def look(level, pic, outline=True, cmap=None):
+    """{(x, y) of the box: entry}: the picture two dots from the left, one from the top, with its outline"""
+    ink, body = dots(level, pic)
+    out = {(x + 2, y + 1): BODY if (x, y) in ink else INSIDE for x, y in body}
+    for (n, a, y, b), v in (cmap or {}).items():
+        if n == level.n and a == pic[0]:
+            for i in range(8):
+                p = 8 * b + i + 2, y + 1
+                if p in out and v[i]:
+                    out[p] = v[i]
+    if outline and pic[4] not in BARE:
+        for x, y in body:
+            for p in ((x + 3, y + 1), (x + 1, y + 1), (x + 2, y + 2), (x + 2, y)):
+                if (p[0] - 2, p[1] - 1) not in body:
+                    out[p] = OUTLINE
+    return out
+
+
+def pattern(box, x, y):
+    return bytes(box.get((x + c, y + r), 0) << 4 | box.get((x + c + 1, y + r), 0) for r in range(16) for c in range(0, 16, 2))
+
+
+class Art:
+    """The pictures of every level as patterns; equal ones are kept once. where: {(level, address): (page, place in it)}"""
+
+    def __init__(self, levels, outline=True, cmap=None):
+        self.where, self.pages, self.made, self.count = {}, [], [], 0
+        have = {}
+        for lv in levels:
+            for pic in lv.pictures:
+                box = look(lv, pic, outline, cmap)
+                data = b''.join(pattern(box, x, y) for x, y in spots(pic[1], pic[2]))
+                self.count += 1
+                if data not in have:
+                    if not self.pages or len(self.pages[-1]) + len(data) > PAGE:
+                        self.pages.append(bytearray())
+                    have[data] = PIC_PAGE + len(self.pages) - 1, len(self.pages[-1])
+                    self.pages[-1] += data
+                    self.made.append((lv, pic, have[data]))
+                self.where[lv.n, pic[0]] = have[data]
+
+    def banks(self):
+        pages = [bytes(p).ljust(PAGE, b'\0') for p in self.pages]
+        pages += [bytes(PAGE)] * (len(pages) & 1)
+        return {PIC_PAGE // 2 + i // 2: pages[i] + pages[i + 1] for i in range(0, len(pages), 2)}
+
+
+def recipe(art, outline=True, cmap=None):
+    """The same patterns as steps for the start-up (startpics.py), from the level blocks in their pages"""
+    def rule(ring):
+        def steps(q):
+            if ring:
+                q.near(INK | OUT, INK | OUT, LINE)
+            q.map({INK: BODY, INK | OUT: BODY, OUT: INSIDE, LINE: OUTLINE})
+        return steps
+    r = startpics.Recipe()
+    for lv, (a, w, h, planes, kind), (page, off) in art.made:
+        turned = bool(lv.get(a - 2)[0] & 0x80)
+        r.size(16 * ((8 * w + 19) // 16), 16 * ((h + 17) // 16))
+        at, wide = TAPE_PAGE // 2 * RAM + (lv.n - 1) * 5 * PAGE + a - START, w * planes
+
+        def read(bits, first, y, b, wide_, lines):
+            r.read(bits, divmod(first + y * wide + b * planes, RAM), wide_, lines, byte=planes, line=wide,
+                   x=2 + 8 * ((w - b - wide_) if turned else b), y=1 + y, turn='X' if turned else '')
+        for plane, bits in ((0, INK), (1, OUT))[:planes]:
+            first = at + plane
+            if (at // RAM) == (at + wide * h - 1) // RAM:
+                read(bits, first, 0, 0, w, h)
+            else:                               # over the end of a bank: line by line, byte by byte
+                for y in range(h):
+                    for b in range(w):
+                        read(bits, first, y, b, 1, 1)
+        ring = outline and kind not in BARE
+        r.piece('ring' if ring else 'bare', rule(ring))
+        rows = [(2 + 8 * b, 1 + y, v) for (n, q, y, b), v in (cmap or {}).items() if n == lv.n and q == a and any(v)]
+        if rows:
+            r.paint(rows)
+        r.dest(page // 2, PAGE * (page & 1) + off)
+        r.cut(spots(w, h))
+    return r
+
+
+def palettes():
+    """The sprites' 256 colours: sixteen a kind"""
+    return b''.join(bytes((0, COLOURS_OF.get(k, BLACK), WHITE, WHITE)) + bytes(FREE) for k in range(16))
+
+
+def merge_tables():
+    """The asm's tables: which half bytes are solid, which hold anything, four covered dots as two bytes to keep"""
+    half = lambda v, test: (0xF0 if test(v >> 4) else 0) | (0x0F if test(v & 15) else 0)          # noqa: E731
+    solid = bytes(half(v, lambda x: x not in (0, OUTLINE)) for v in range(256))
+    some = bytes(half(v, bool) for v in range(256))
+    wide = bytes(sum((0 if n >> 3 - k & 1 else 0xF0 >> 4 * (k & 1)) for k in (i, i + 1)) for n in range(16) for i in (0, 2))
+    return {'solid': solid, 'some': some, 'wide': wide}
+
+
+def steps(places, base):
+    """Distances from one place to the next, for the asm's toggle"""
+    out, at = bytearray(), base
+    for a in sorted(places):
+        out.append(a - at)
+        at = a
+    return bytes(out) + b'\0'
+
+
+def blocks(paths):
+    """The six level blocks of a tape -> ([headers], [blocks])"""
+    ts, _which = tapeset.load(paths, SETS)
+    return pick(ts)
+
+
+def pick(ts):
+    data = [b for file in ts.blocks for b in file]
+    heads = [bytes(b[1:18]) for b, c in zip(data, data[1:]) if len(b) == 19 and len(c) == LENGTH + 2]
+    parts = [bytes(b[1:-1]) for b in data if len(b) == LENGTH + 2]
+    names = [bytes(b[T.site('local.start') + 3 - START:][:5]) for b in parts]
+    if names != [b'LOAD%d' % n for n in range(1, LEVELS + 1)] or len(heads) != LEVELS:
+        raise ValueError('the tape does not hold the six level blocks: %s' % names)
+    return heads, parts
+
+
+class Patch:
+    name = 'Last Ninja 2 figures -> hardware sprites; the levels served from memory'
+    uses_printer_buffer = False
+    keep_printer_buffer = True
+    hook_page_data = b''
+    setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside the game's memory
+    tail_addr = TAIL
+
+    def __init__(self, tape, prof=None, cmap=None, poke=None, outline=True, drop=(), old=()):
+        """tape: (headers, blocks). poke: {label or (label, offset): bytes}, drop: site names left out, old: changes left out (planted faults)"""
+        self.prof, self.cmap, self.poke, self.outline = prof or load_profile(), cmap or {}, dict(poke or {}), outline
+        h = self.prof['hooks']
+        self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
+        self.rom_code, self.code, self.setup = (bytes.fromhex(h[k]) for k in ('rom', 'code', 'setup'))
+        self.heads, self.levels = tape[0], [Level(n + 1, b, self.prof) for n, b in enumerate(tape[1])]
+        self.extra_banks, self.art, self.start_pictures = {}, None, None
+        tailplace.bring_rom128(self, ALT_PAGE)
+        y, low, high = self.syms, bytearray(self.altrom_low[1]), bytearray(self.page)
+        at = y['ROM_ORG'] - PAGE
+        if any(high[at:at + len(self.rom_code)]):
+            raise ValueError('the hooks\' range is not free (0) in the 128K\'s ROM 1')
+        high[at:at + len(self.rom_code)] = self.rom_code
+        low[ROM_LOAD:ROM_LOAD + 4] = bytes((0xED, 0x91, 0x50, HOOK_PAGE))         # not-address: NEXTREG 0x50: the hooks' page goes on
+        self.page, self.altrom_low = bytes(high), (ALT_PAGE + 1, bytes(low))
+        self.drop, self.old = drop, old
+        self.stand_at(1)
+
+    def stand_at(self, n):
+        """The level the start state stands in: 1 for a player's build; the checks start in every level"""
+        self.level = self.levels[n - 1]
+        skip = {a for name in self.drop for a in (lambda v: v if isinstance(v, list) else [v])(self.level.at[name])} | set(self.old)
+        self.sites = [s for s in self.level.sites(self.syms) if s[0] not in skip]
+
+    def set_art(self):
+        y = self.syms
+        self.art = Art(self.levels, self.outline, self.cmap)
+        page = bytearray(self.code).ljust(PAGE, b'\0')
+
+        def put(name, data):
+            at = y[name] if isinstance(name, str) else y[name[0]] + name[1]
+            page[at:at + len(data)] = data
+        first = self.levels[0]
+        n = len(self.prof['changes']['ink'])
+        tables = dict(merge_tables(), off_ink=steps(first.changes[:n], first.at['note_or']), off_msk=steps(first.changes[n:], first.at['note_mask']),
+                      headers=b''.join(self.heads), v_level=bytes([self.level.n]),
+                      t_next=bytes([self.level.n % LEVELS + 1]), tailat=TAIL.to_bytes(2, 'little') + TAILLEN.to_bytes(2, 'little'), v_tail=b'\1')
+        for name, data in list(tables.items()) + list(self.poke.items()):
+            put(name, data)
+        index, tabs = bytearray(6 * 0x800), bytearray()                # not-address: 2K a level
+        for lv in self.levels:
+            rows = b''.join(a.to_bytes(2, 'little') + bytes((w, h, planes)) + bytes([self.art.where[lv.n, a][0]])
+                            + (PAGE + self.art.where[lv.n, a][1]).to_bytes(2, 'little') for a, w, h, planes, _k in lv.pictures)
+            if len(lv.pictures) > 255:
+                raise ValueError('level %d: %d pictures' % (lv.n, len(lv.pictures)))
+            index[(lv.n - 1) * 0x800:(lv.n - 1) * 0x800 + len(rows)] = rows
+            tab = lv.table().ljust(y['LVLEN'], b'\0') + lv.patch_list(y)
+            tabs += tab.ljust(256, b'\0')
+        rest = bytes(index[PAGE:]) + bytes(tabs)
+        rest = rest.ljust(0x1800, b'\0') + self.level.get(TAIL, TAILLEN)                          # not-address: place in the page
+        tape = b''.join(lv.block.ljust(5 * PAGE, b'\0') for lv in self.levels)
+        self.banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: bytes(page) + bytes(index[:PAGE]),
+                      TAB_PAGE // 2: rest.ljust(RAM, b'\0')}
+        self.banks.update({TAPE_PAGE // 2 + i // RAM: tape[i:i + RAM] for i in range(0, len(tape), RAM)})
+        setup = bytearray(self.setup)
+        at = y['colours'] - y['SETUP_ORG']
+        setup[at:at + 256] = palettes()
+        self.stub_extra = bytes(setup)
+
+    def apply(self, snap):
+        if not snap.is128 or not snap.port7ffd & 0x10 or snap.port7ffd & 7:
+            raise ValueError('Last Ninja 2 patch expects the 128K snapshot with ROM 1 and bank 0 paged')
+        ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+
+        class View:                     # the converter's snapshot has no machine field: the table reads this
+            machine = '128K'
+            memory = bytes(RAM) + bytes(ram)
+        name = S('local.start') - RAM + 3
+        n = [k for k in range(1, LEVELS + 1) if ram[name:name + 5] == b'LOAD%d' % k]
+        bad = T.check(View) if n in ([], [1]) else []
+        if bad or not self.levels[n[0] - 1].at:
+            raise ValueError('not the Last Ninja 2 dump: %s' % (bad[:1] or 'a level without a table'))
+        self.stand_at(n[0])
+        if ram[TAIL - RAM:TAIL - RAM + TAILLEN] != self.level.get(TAIL, TAILLEN):
+            raise ValueError('the bytes under the start-up tail are not the tape\'s')
+        self.set_art()
+        for a, old, new in self.sites:
+            if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
+                raise ValueError('unexpected code at %04X' % a)
+            ram[a - RAM:a - RAM + len(new)] = new
+        snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:RAM]), bytes(ram[RAM:2 * RAM]), bytes(ram[2 * RAM:])
+        self.extra_banks = dict(self.banks)
+        self.extra_banks.update(self.art.banks())
+        self.start_pictures = recipe(self.art, self.outline, self.cmap)

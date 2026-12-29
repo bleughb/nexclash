@@ -1,0 +1,247 @@
+"""Last Ninja 2: the proof of the build. Original (the replay's machine) and build (a model of the Next) play the recording side by side,
+each on its own from the first frame to the last: the build gets nothing from the original but the recording's port readings. The game
+never has interrupts on, so its course hangs on nothing else. Compared: every register, R included, and the order of events at each
+patched place; the game's memory at every copy; every dot of the window with the sprites on it."""
+import collections
+
+import numpy as np
+
+from . import designsim as sim
+from . import hooklib, hwaddr, lookcheck, spritecheck
+from . import last_ninja_2 as ln
+
+PAGE, RAM = ln.PAGE, ln.RAM
+GAME_PAGES = (10, 11, 4, 5, 0, 1)               # not-address: Next pages of slots 2 to 7
+W, H, LINES = 192, 136, 311                     # not-address: the window; the 128K's video lines
+REGS = ('a', 'f', 'b', 'c', 'd', 'e', 'h', 'l', 'ixh', 'ixl', 'iyh', 'iyl', 'sp', None, 'i', 'r', None, None, '^b', '^c', '^d', '^e', '^h', '^l', 'pc')
+ROWS = np.array([[RAM + ((y & 0xC0) << 5) + ((y & 7) << 8) + ((y & 0x38) << 2) + x for x in range(W // 8)] for y in range(H)])
+BUFFER = 0xEA20                                 # not-address: the restored buffer; the stack stands above it
+
+
+# AF' is left out: the plotters' last CP result where the original has its last OR; the next plotter's first EX AF,AF' makes it AF, and
+# the LD A,(BC) / LD A,(DE) behind that (level 1: 0x991F, 0x982E, 0x9566) and the OR or AND after it overwrite both
+
+
+class Next(hooklib.NextModel):
+    """hooklib's Next with all eight slots, the recording's port readings and quick waits"""
+
+    def __init__(self, machine, pages, ports, **k):
+        self.pages, self.slots, self.ports, self.pos, self.same = pages, [0xFF, 0xFF] + list(GAME_PAGES), ports, 0, [0, 0]
+        hooklib.NextModel.__init__(self, machine, **k)
+
+    def page(self, v, s):
+        return self.pages['rom%d' % s] if v == 0xFF else self.pages.setdefault(v, bytearray(PAGE))
+
+    def nextreg(self, reg, v):
+        hooklib.NextModel.nextreg(self, reg, v)
+        if 0x50 <= reg <= 0x57:                 # not-address: NextReg numbers
+            s, mem = reg - 0x50, self.sim.memory                # not-address: NextReg number
+            old, at = self.slots[s], s * PAGE
+            if old != v:
+                was = self.page(old, s)
+                if old == 0xFF and bytes(mem[at:at + PAGE]) != was:
+                    self.c['the ROM was written'] += 1          # lost, as on the original
+                elif old != 0xFF:
+                    was[:] = bytes(mem[at:at + PAGE])
+                mem[at:at + PAGE] = self.page(v, s)
+                self.slots[s] = v
+
+    def read_port(self, regs, port):
+        if port in (0x243B, 0x253B):            # not-address: ports
+            if port == 0x253B and self.sel == 0x1F:             # not-address: port, NextReg number
+                n = self.line()                 # a wait for the next line: there at once, the time counted
+                self.same = [n, self.same[1] + 1 if n == self.same[0] else 0]
+                if self.same[1] > 3:
+                    self.real += self.t_line - self.now() % self.t_line + 1
+            return hooklib.NextModel.read_port(self, regs, port)
+        v = self.ports[self.pos] if self.pos < len(self.ports) else 0xFF
+        self.pos += 1
+        return v
+
+
+class Build:
+    """The build's machine, from the state a recording starts in"""
+
+    def __init__(self, patch, m, ports, fast=8.0):
+        from .sk import _rw_simulator
+        rom = patch.altrom_low[1] + patch.page
+        self.machine = q = _rw_simulator()(bytearray(0x10000), {}, config={'int_active': 0})       # not-address: 64K
+        ram = bytearray(bytes(m.view())[RAM:])
+        for a, old, new in patch.sites:
+            if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
+                raise ValueError('unexpected code at %04X' % a)
+            ram[a - RAM:a - RAM + len(new)] = new
+        ram[ln.TAIL - RAM:ln.TAIL - RAM + ln.TAILLEN] = b'\xa5' * ln.TAILLEN            # the start-up's own bytes lie there
+        q.memory[0:0x10000] = bytes(rom) + bytes(ram)                                   # not-address: 64K
+        pages = {'rom0': rom[:PAGE], 'rom1': rom[PAGE:]}
+        for b, data in patch.extra_banks.items():
+            pages[2 * b], pages[2 * b + 1] = bytearray(data[:PAGE]), bytearray(data[PAGE:])
+        self.nx = Next(q, pages, ports, t_line=228, lines=LINES, fast=fast)             # not-address: the 128K's line
+        at, r = patch.syms['SETUP_ORG'], q.registers
+        keep = bytes(q.memory[at:at + len(patch.stub_extra)])
+        q.memory[at:at + len(patch.stub_extra)] = patch.stub_extra
+        back, sp = at - 2, at - 2               # not-address: a stack for the set-up
+        low = bytes(q.memory[sp - 16:sp + 2])
+        q.memory[sp:sp + 2] = back.to_bytes(2, 'little')
+        r[12], r[24] = sp, at
+        while r[24] != back:
+            q.opcodes[q.memory[r[24]]]()
+        q.memory[at:at + len(keep)] = keep
+        q.memory[sp - 16:sp + 2] = low
+        for i, v in enumerate(registers(m)):
+            if v is not None:
+                r[i] = v
+        r[26] = 0
+        self.nx.pos = 0
+
+    def to(self, stops):
+        """Run to one of the addresses; the instruction there has not run"""
+        q = self.machine
+        r, mem, op, last = q.registers, q.memory, q.opcodes, q.registers[25] + 40000000              # not-address: T
+        op[mem[r[24]]]()
+        while r[24] not in stops:
+            op[mem[r[24]]]()
+            if r[25] > last:
+                return None
+        return r[24]
+
+    def layer(self):
+        """The window's sprite dots: (entry, colour block), 0 = none"""
+        out, pal = np.zeros((H + 64, W + 64), np.uint8), np.zeros((H + 64, W + 64), np.uint8)            # not-address: a margin
+        pat = np.frombuffer(bytes(self.nx.pattern), np.uint8)
+        for a in self.nx.attrs:
+            if a[3] & 0x80:
+                n = (a[3] & 63) * 2 + (a[4] >> 6 & 1)
+                d = pat[128 * n:128 * n + 128].reshape(16, 8)
+                d = np.stack([d >> 4, d & 15], 2).reshape(16, 16)
+                x, y = a[0] + 256 * (a[2] & 1), a[1]
+                q, p = out[y:y + 16, x:x + 16], pal[y:y + 16, x:x + 16]
+                d = d[:q.shape[0], :q.shape[1]]
+                q[d > 0], p[d > 0] = d[d > 0], a[2] >> 4
+        self.outside = int((out[:32] > 0).sum() + (out[:, :32] > 0).sum() + (out[32 + H:] > 0).sum() + (out[:, 32 + W:] > 0).sum())
+        return out[32:32 + H, 32:32 + W], pal[32:32 + H, 32:32 + W]
+
+
+def registers(m):
+    out = []
+    for k in REGS:
+        out.append(None if k is None else m.reg(k))
+    return out
+
+
+def window(mem):
+    d = np.frombuffer(bytes(mem), np.uint8)
+    return np.unpackbits(d[ROWS], axis=1)
+
+
+class Checker:
+    def __init__(self, patch, path, fast=8.0, keep=None):
+        self.patch, self.c, self.ex = patch, collections.Counter(), collections.defaultdict(list)
+        self.ports = b''.join(bytes(v) for _f, v in sim.recframes(path))
+        at = patch.level.at
+        self.resume = {}
+        for name, _sym, n in ln.SITES:
+            for a in at[name] if isinstance(at[name], list) else [at[name]]:
+                to = patch.level.word(a + 1) if name == 'note_or' else a + n
+                self.resume[to] = name
+        self.ink, self.entered = (at['note_or'], patch.level.word(at['note_or'] + 1)), False
+        self.resume[self.ink[0]] = 'ink plotter'
+        self.stops = set(self.resume)
+        self.skip = [(a, a + len(new)) for a, _o, new in patch.sites]
+        self.build, self.fast, self.pass_at, self.keep = None, fast, None, keep
+        self.own, self.times, self.figures = lookcheck.Own(), [], collections.Counter()
+
+    def fail(self, k, *info):
+        self.c[k + '!'] += 1
+        if len(self.ex[k]) < 5:
+            self.ex[k].append((self.frame,) + info)
+
+    def hit(self, n, m):
+        self.frame, pc = n, m.reg('pc')
+        if pc == self.ink[1] and not self.entered:
+            return                              # the ink plotter's own loop
+        self.entered = pc == self.ink[0]
+        if self.c['stopped!']:
+            raise sim._Stop
+        b = self.build
+        got = b.to(self.stops)
+        while got == self.ink[1] != pc:
+            got = b.to(self.stops)
+        name = self.resume[pc]
+        self.c[name] += 1
+        if got != pc:
+            self.fail('stopped', 'original at %04X, build at %s' % (pc, got and '%04X' % got))
+            return
+        want, have = registers(m), b.machine.registers
+        bad = ['%s %X for %X' % (k, have[i], v) for i, (k, v) in enumerate(zip(REGS, want)) if v is not None and have[i] != v]
+        if bad:
+            self.fail('registers behind ' + name, ', '.join(bad))
+            for i, v in enumerate(want):
+                if v is not None:
+                    have[i] = v                 # go on from the original's, so that one fault is one fault
+        if name == 'copies':
+            self.copied(n, m)
+
+    def copied(self, n, m):
+        b = self.build
+        A, B = bytes(m.view()), bytes(b.machine.memory[0:0x10000])                        # not-address: 64K
+        a, q = np.frombuffer(A, np.uint8), np.frombuffer(B, np.uint8)
+        d = np.nonzero(a[RAM + 6912:BUFFER] != q[RAM + 6912:BUFFER])[0] + RAM + 6912          # not-address: behind the screen
+        d = [int(x) for x in d if not any(lo <= x < hi for lo, hi in self.skip)]
+        if d:
+            self.fail('memory', ' '.join('%04X:%02X/%02X' % (x, A[x], B[x]) for x in d[:6]))
+        live = m.reg('sp')
+        if A[live:0x10000 - H * 28] != B[live:0x10000 - H * 28]:                              # not-address: the buffer's window lines
+            self.fail('stack')
+        ink, own = window(A), window(B)
+        layer, kind = b.layer()
+        if b.outside:
+            self.fail('sprite dots outside the window', b.outside)
+        see = np.where(layer == 0, own, layer == ln.BODY)
+        wrong = (see != ink) & (layer != ln.OUTLINE)
+        if wrong.any():
+            y, x = np.nonzero(wrong)
+            self.fail('dots', int(wrong.sum()), 'x %d-%d y %d-%d' % (x.min(), x.max(), y.min(), y.max()))
+        bodies = int((layer == ln.BODY).sum())
+        self.c['copies compared'] += 1
+        self.c['sprite dots compared'] += int((layer > 0).sum())
+        self.c['copies with figures'] += bodies > 0
+        self.c['most sprites'] = max(self.c['most sprites'], sum(1 for s in b.nx.attrs if s[3] & 0x80))
+        for k in np.unique(kind[layer == ln.BODY]):
+            self.figures[int(k)] += 1
+        self.times.append((n, sim.T(m), b.nx.now()))
+        if self.keep:
+            self.keep(n, self, ink, own, layer, kind)
+
+    def flag(self, name, size=1):
+        y, nx = self.patch.syms, self.build.nx
+        page = nx.pages[ln.HOOK_PAGE] if nx.slots[0] != ln.HOOK_PAGE else self.build.machine.memory
+        return int.from_bytes(bytes(page[y[name]:y[name] + size]), 'little')
+
+
+def verify(patch, path, stop=None, collect=0, progress=None, fast=8.0, keep=None):
+    """-> (Counter, examples)"""
+    from . import rzx, z80tonex as zt
+    import os
+    import tempfile
+    if patch.art is None:
+        with tempfile.TemporaryDirectory() as tmp:
+            z = os.path.join(tmp, 's.z80')
+            rzx.extract_z80(path, z)
+            patch.apply(zt.load_snapshot(z))
+    chk = Checker(patch, path, fast, keep)
+    first = sim.openstart(path)
+    chk.build = Build(patch, first, chk.ports, fast)
+    verify.last = chk
+    chk.frame = 0
+    each = (lambda n, m: progress(n, chk.c) if not n % 2000 else None) if progress else None            # not-address: frames
+    _m, n, err = sim.walk(path, chk.stops, chk.hit, each=each, last=stop)
+    chk.c['frames'] = n
+    if err:
+        chk.fail('replay stopped', err)
+    for name in ('v_over', 'v_miss'):
+        if chk.flag(name):
+            chk.fail('a list was full' if name == 'v_over' else 'a picture not in the list')
+    if chk.build.nx.c['upload into a shown pattern!']:
+        chk.fail('upload into a shown pattern')
+    return (chk.c, chk.ex) + ((None,) if collect else ())
