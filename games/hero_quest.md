@@ -3,7 +3,7 @@
 Techniques: patch.preserve-r, patch.display-atomic-switch
 
 ## Next session
-Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Whole recording verified (34,032 frames); JNext and OverSpec looked at.
 
 ## Snapshot and start (0b)
 128K, interrupt mode 2. The build starts from a snapshot made where the game's tape finishes loading (`python -m nexclash.tape2snap`). The recording runs another release: 59 code bytes of 0x6B8B-0xAA6C and 6 bytes of the bank 6 load block differ; the bytes at the patched places and of the figure pictures are the same. At 0xFDE0 the start file reads the Kempston port where the recording's release reads a mouse.
@@ -135,3 +135,4 @@ The figures are written into the view buffer alone and the next pass builds it a
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-29 design checked on the recording (depth order, cuts, look).
 - 2026-12-30 engine built: hooks, pictures made at start-up, outline option, verify, unit cases, planted faults, painting.
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
