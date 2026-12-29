@@ -32,6 +32,7 @@ MOSTREC EQU 10                                  ; not-address: figures a pass
 MOSTENT EQU 160                                 ; not-address: notes a pass
 ENT     EQU 12                                  ; not-address: bytes of a note
 NSPR    EQU 64                                  ; not-address: sprites, and patterns of one half
+HOOKT   EQU 392                                 ; not-address: T a hook takes outside its marks (the check measures the pace)
 RING    EQU 3                                   ; not-address: the outline's entry
 ; a note: +0 kind of note (1 part, 2 piece, 3 text cell)
 ; part: +1 index entry, +3 turned, +4 rows left out, +5 rows, +6 half columns (4 dots), +7 line
@@ -127,6 +128,19 @@ tail:   ld hl,(v_sp)
         ld (hl),d
 fin:    call hlib_r_set
         call mark
+        ld hl,(v_part)                          ; what a hook takes outside its two marks, at the game's speed, in T
+        ld de,HOOKT
+        add hl,de
+        ld de,228                               ; not-address: T of a line
+.whole: or a
+        sbc hl,de
+        jr c,.less
+        ld bc,(v_debt)                          ; a line and more
+        inc bc
+        ld (v_debt),bc
+        jr .whole
+.less:  add hl,de
+        ld (v_part),hl
         pop iy
         pop ix
         pop hl
@@ -274,6 +288,7 @@ lv_ptab: dw 0                                   ; table of the pieces
 lv_ink: dw 0                                    ; the sites the 36 changes are counted from
 lv_msk: dw 0
 lv_fade: dw 0                                   ; the dissolve's operand: its table
+lv_kind: ds 16                                  ; the record's kind -> the colours it takes
 LVLEN   EQU $ - lv                              ; not-address
 ; the 36 places: distances from the two sites
 off_ink: ds 40
@@ -466,7 +481,10 @@ note:   call newent
         ld de,6
         add hl,de
         ld a,(hl)
-.p_kind: and 15
+        and 15
+        ld hl,lv_kind
+        add hl,a
+        ld a,(hl)
         ld (iy+2),a
         push ix
         pop hl
@@ -650,6 +668,10 @@ h_live2: call toggle
         ld a,D_LIVE2
         jp back
 
+; the ROM's tape routine pages this page in at its own address: here it goes on
+        ASSERT $ <= 0x055A                      ; not-address
+        DS 0x055A - $                           ; not-address
+        jp tape
 ; ---------------------------------------------------------------- the wait, the copy, the dissolve
 ; C = turns of the game's wait: 4107 T each
 h_wait: ld a,(r_bc)
@@ -693,10 +715,6 @@ h_wait: ld a,(r_bc)
         add a,D_WAIT
         jp back
 
-; the ROM's tape routine pages this page in at its own address: here it goes on
-        ASSERT $ <= 0x055A                      ; not-address
-        DS 0x055A - $                           ; not-address
-        jp tape
 h_copy: xor a
         ld (v_mask),a
         call compose
@@ -1665,6 +1683,7 @@ v_speed: db 0
 v_line: dw 0
 v_lines: dw 0                                   ; lines a frame, measured by the set-up
 v_debt: dw 0
+v_part: dw 0                                    ; T of less than a line
 v_ret:  dw 0
 v_nrec: db 0
 v_nent: db 0

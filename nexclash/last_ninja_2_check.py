@@ -49,9 +49,13 @@ class Next(hooklib.NextModel):
     def read_port(self, regs, port):
         if port in (0x243B, 0x253B):            # not-address: ports
             if port == 0x253B and self.sel == 0x1F:             # not-address: port, NextReg number
-                n = self.line()                 # a wait for the next line: there at once, the time counted
+                n, q = self.line(), self.sim    # a loop that waits for the next line: there at once, the time counted
+                sp = q.registers[12]
+                back = q.memory[sp] | q.memory[sp + 1 & 0xFFFF] << 8            # not-address: 64K
+                if not any(lo <= back < hi for lo, hi in self.loops):
+                    return hooklib.NextModel.read_port(self, regs, port)
                 self.same = [n, self.same[1] + 1 if n == self.same[0] else 0]
-                if self.same[1] > 3:
+                if self.same[1] > 1:
                     self.real += self.t_line - self.now() % self.t_line + 1
             return hooklib.NextModel.read_port(self, regs, port)
         v = self.ports[self.pos] if self.pos < len(self.ports) else 0xFF
@@ -78,6 +82,7 @@ class Build:
             pages[2 * b], pages[2 * b + 1] = bytearray(data[:PAGE]), bytearray(data[PAGE:])
         self.nx = Next(q, pages, ports, t_line=228, lines=LINES, fast=fast)             # not-address: the 128K's line
         at, r = patch.syms['SETUP_ORG'], q.registers
+        self.nx.loops = [(patch.syms[lo], patch.syms[hi]) for lo, hi in (('waitl', 'ready'), ('h_copy', 'h_dis'))]
         keep = bytes(q.memory[at:at + len(patch.stub_extra)])
         q.memory[at:at + len(patch.stub_extra)] = patch.stub_extra
         back, sp = at - 2, at - 2               # not-address: a stack for the set-up

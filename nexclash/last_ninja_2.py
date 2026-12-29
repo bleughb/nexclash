@@ -31,10 +31,15 @@ ROM_LOAD = 0x0556               # not-address: the ROM's tape routine
 BODY, INSIDE, OUTLINE = 1, 2, 3         # entries of a kind's sixteen
 INK, OUT, LINE = 1, 2, 4                # bits of the start-up canvas
 SETS = [['505bf33336a3ddf237be23898fa70698']]           # the accepted tapes (MD5)
-# colour by the record's kind (its low four bits): body (RGB332); what the mask clears and the outline are the paper's white
 BLACK, WHITE, RED, MAGENTA, YELLOW, BLUE, GREEN, CYAN = 0x00, 0xB6, 0xA0, 0xA2, 0xB4, 0x02, 0x14, 0x16        # not-address: RGB332
-COLOURS_OF = {0: BLACK, 1: RED, 2: MAGENTA, 3: RED, 4: MAGENTA, 5: YELLOW, 6: BLUE, 7: YELLOW, 8: MAGENTA, 9: BLACK, 10: GREEN,
-              11: BLACK, 12: BLUE, 14: BLACK, 15: CYAN}
+# the sprites' sixteen blocks of colours, one a sort of figure: its body. What the mask clears and the outline are the paper's white.
+# boss, item, bat, crocodile, panther and effect were read in the code, never seen drawn: change a colour here, nothing else hangs on it
+SORTS = {'ninja': BLACK, 'guard': RED, 'boss': MAGENTA, 'juggler': MAGENTA, 'boat': YELLOW, 'swarm': BLACK, 'weapon': BLACK, 'item': BLUE,
+         'bat': MAGENTA, 'crocodile': GREEN, 'cart': YELLOW, 'panther': BLACK, 'crate': BLUE, 'effect': CYAN}
+# the record's kind (its low four bits) -> the sort, and where a level gives a number its own meaning
+KINDS = {0: 'ninja', 1: 'guard', 2: 'boss', 3: 'guard', 4: 'juggler', 5: 'boat', 6: 'item', 7: 'cart', 8: 'bat', 9: 'swarm',
+         10: 'crocodile', 11: 'panther', 12: 'crate', 14: 'weapon', 15: 'effect'}
+OWN_KINDS = {3: {4: 'bat', 5: 'bat', 9: 'bat'}}
 BARE = ('swarm',)               # loose dots: no outline
 FREE = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x03, 0xE0, 0x1C, 0xFF)        # not-address: colours of entries 4-15
 # note: the asm's line for each site: (site, bytes replaced, where the game goes on: None = behind the site, 'call' = the CALL's own place)
@@ -88,7 +93,12 @@ class Level:
         called = lambda k: self.word(q[k][0] + 1 if isinstance(q[k], list) else q[k] + 1)         # noqa: E731
         words = (called('note_or'), called('piece'), called('begin'), called('text'), called('copies'), called('lives'), q['sps'], q['cell'],
                  self.word(called('piece') + 4), q['note_or'], q['note_mask'], q['dissolve'] + 4)
-        return bytes((1, len(self.pictures))) + b''.join(w.to_bytes(2, 'little') for w in words)
+        return bytes((1, len(self.pictures))) + b''.join(w.to_bytes(2, 'little') for w in words) + self.sorts()
+
+    def sorts(self):
+        """By the record's kind: the number of its block of colours"""
+        names, own = list(SORTS), {**KINDS, **OWN_KINDS.get(self.n, {})}
+        return bytes(names.index(own.get(k, 'ninja')) for k in range(16))
 
     def patch_list(self, syms):
         """For the hooks page's level table: the sites as address, count, bytes; the 36 changes are the asm's"""
@@ -206,7 +216,8 @@ def recipe(art, outline=True, cmap=None):
 
 def palettes():
     """The sprites' 256 colours: sixteen a kind"""
-    return b''.join(bytes((0, COLOURS_OF.get(k, BLACK), WHITE, WHITE)) + bytes(FREE) for k in range(16))
+    bodies = list(SORTS.values())
+    return b''.join(bytes((0, body, WHITE, WHITE)) + bytes(FREE) for body in bodies + [BLACK] * (16 - len(bodies)))
 
 
 def merge_tables():
