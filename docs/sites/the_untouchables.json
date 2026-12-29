@@ -79,6 +79,60 @@
    "bank": 4
   },
   {
+   "name": "local.p1.sign",
+   "kind": "value",
+   "value": "0xA8BB",
+   "note": "the bytes that tell the part: DD 21 6F"
+  },
+  {
+   "name": "local.p1.man.entry",
+   "kind": "value",
+   "value": "0xA948",
+   "note": "the drawer of part 1, both ways a man faces, as it takes SP for the picture. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p1.man.exit",
+   "kind": "value",
+   "value": "0xA984",
+   "note": "behind that drawer: SP back"
+  },
+  {
+   "name": "local.p1.man.rows",
+   "kind": "value",
+   "value": "0xA94C",
+   "note": "operand of that drawer: lines to draw"
+  },
+  {
+   "name": "local.p1.man.skip",
+   "kind": "value",
+   "value": "0xA945",
+   "note": "operand of that drawer: bytes of the picture left out above"
+  },
+  {
+   "name": "local.p1.shot.entry",
+   "kind": "value",
+   "value": "0xB219",
+   "note": "bullets of part 1: LD SP. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p1.shot.exit",
+   "kind": "value",
+   "value": "0xB236",
+   "note": "behind that drawer: SP back"
+  },
+  {
+   "name": "local.p1.shot.pic",
+   "kind": "value",
+   "value": "0xB28F",
+   "note": "the bullet's picture: that LD SP's operand"
+  },
+  {
+   "name": "local.p1.commit",
+   "kind": "value",
+   "value": "0xA2AC",
+   "note": "between the two halves of the copy from the buffer to the screen: LD HL. Patched: CALL"
+  },
+  {
    "name": "local.p2.man.entry",
    "kind": "value",
    "value": "0xC84B",

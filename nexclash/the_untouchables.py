@@ -1,4 +1,4 @@
-"""The Untouchables (Ocean 1989, 128K): the figures of parts 2 to 5 as 4-bit hardware sprites over the game's own view.
+"""The Untouchables (Ocean 1989, 128K): the figures of its five parts as 4-bit hardware sprites over the game's own view.
 asm/the_untouchables_hooks.asm, facts games/the_untouchables.md, addresses docs/sites/the_untouchables.json.
 
 Each part of the game draws its figures with code of its own into a buffer that a later pass copies to the screen. The build leaves the
@@ -26,12 +26,12 @@ def at_(n):
 BANK, PAGE = 0x4000, 0x2000                     # not-address: a 128K bank, a Next page
 SCREEN = 0x4000                                 # not-address: the screen
 ROM_PAGE = 46                                   # not-address: the Next pages with the 128K's ROM 1 (and the hooks) and ROM 0
-PG_PART, PG_PIC, PG_TAPE = 48, 52, 72           # not-address: Next pages: a part's page each, the patterns, the tape's parts
+PG_PART, PG_PIC, PG_TAPE = 48, 24, 54           # not-address: Next pages: a part's page each, the patterns, the tape's parts
 LIFT = 0x8000                                   # not-address: where a tape page's first byte lies in the game
 FRONT = 0x700                                   # not-address: where a part's first byte stands in its first bank
 BLOCK = 30436                                   # not-address: bytes of a part on the tape
 MOVED = 0x1000                                  # not-address: a part's first bytes stand 4K lower when it runs
-PARTS = (2, 3, 4, 5)
+PARTS = (1, 2, 3, 4, 5)
 BLACK, RING, BODY, INSIDE = 1, 2, 3, 4          # palette entries of a kind; 0 = see-through
 KINDS = ('agent', 'gang', 'flash', 'thing')
 CYAN = (0, 7, 7)                                # RGB333: the scenery's bright cyan paper
@@ -39,8 +39,9 @@ COLOUR = {'agent': (6, 6, 5), 'gang': (6, 4, 2), 'flash': (7, 7, 6), 'thing': CY
 DARK = {'agent': (2, 2, 2), 'gang': (2, 1, 0), 'flash': (2, 2, 2), 'thing': (0, 0, 0)}
 CMP = hooklib.CMP_R             # all but T, MEMPTR; the dead ones by exit: EXITS
 AGENT = at_('p2.agent.base')
-LINES = 144                                     # not-address: lines of the view
-VIEW = {2: (16, 240), 3: (0, 256), 4: (16, 240), 5: (0, 256)}
+LINES = 144                                     # not-address: lines of the largest view
+VIEW = {1: (16, 240, 112), 2: (16, 240, 144), 3: (0, 256, 144), 4: (16, 240, 128), 5: (0, 256, 144)}      # not-address: first and last column, lines
+BIAS = 88                                       # not-address: the hooks' line 0
 NOWHERE = 0xA100                                # not-address: a picture no list has, for a unit case
 
 
@@ -182,21 +183,20 @@ def recipe(pics, first, boxes, outline=True, cmap=None):
             w, h = 8 * p.wide, p.lines
             r.size(w, h)
             if not p.agent:
-                r.read(INK, at(p.addr + 1), p.wide, h, byte=2, line=2 * p.wide)
-                r.read(OUT, at(p.addr), p.wide, h, byte=2, line=2 * p.wide)
+                r.pairs(at(p.addr), p.wide, h, RING if outline else 0, BLACK, BODY, INSIDE)
             else:
                 agent_steps(r, p, at, INK, OUT)
-            r.near(OUT, OUT, RIM)
-            for b in ((0, 0, w, 1), (0, h - 1, w, 1), (0, 0, 1, h), (w - 1, 0, 1, h)):
-                r.box(*b, RIM)
-            r.map(table)
-            mask, ink = p.raw
-            o = np.pad(mask == 1, 1, constant_values=True)
-            rim = (mask == 0) & (o[:-2, 1:-1] | o[2:, 1:-1] | o[1:-1, :-2] | o[1:-1, 2:]) | (np.add.outer(np.arange(h) % (h - 1), np.zeros(w, int)) == 0) \
-                | (np.add.outer(np.zeros(h, int), np.arange(w) % (w - 1)) == 0)
-            have = np.vectorize(table.get)(ink * INK + mask * OUT + rim * RIM)
-            true = p.own[outline][:h, :w]
-            r.dot([(int(x), int(y), int(true[y, x])) for y, x in np.argwhere(have != true)])
+                r.near(OUT, OUT, RIM)
+                for b in ((0, 0, w, 1), (0, h - 1, w, 1), (0, 0, 1, h), (w - 1, 0, 1, h)):
+                    r.box(*b, RIM)
+                r.map(table)
+                mask, ink = p.raw
+                o = np.pad(mask == 1, 1, constant_values=True)
+                rim = (mask == 0) & (o[:-2, 1:-1] | o[2:, 1:-1] | o[1:-1, :-2] | o[1:-1, 2:]) | (np.add.outer(np.arange(h) % (h - 1), np.zeros(w, int)) == 0) \
+                    | (np.add.outer(np.zeros(h, int), np.arange(w) % (w - 1)) == 0)
+                have = np.vectorize(table.get)(ink * INK + mask * OUT + rim * RIM)
+                true = p.own[outline][:h, :w]
+                r.dot([(int(x), int(y), int(true[y, x])) for y, x in np.argwhere(have != true)])
             rows = [(8 * b, y, v) for (n, y, b), v in sorted((cmap or {}).items()) if n == p.name and any(v)]
             if rows:
                 r.paint(rows)
@@ -259,6 +259,8 @@ class Patch:
                       (at_('tape.header'), T.expected('local.tape.header')[:3], call('h_head')),
                       (at_('tape.block'), T.expected('local.tape.block')[:3], call('h_block')),
                       (at_('fill.entry'), T.expected('local.fill.entry')[:3], b'\xc3' + y['h_fill'].to_bytes(2, 'little'))]
+        self.first_part = {at_('p1.' + n): b + y[to].to_bytes(2, 'little')         # the start state holds part 1 loaded: patched and set up here
+                           for n, b, to in (('man.entry', b'\xc3', 'h1_man'), ('shot.entry', b'\xc3', 'h1_shot'), ('commit', b'\xcd', 'h1_commit'))}
         banks = {}
         for k in range(1, 6):
             for i, b in enumerate((bytes(FRONT) + self.parts[k][:BANK - FRONT], self.parts[k][BANK - FRONT:])):
@@ -274,7 +276,7 @@ class Patch:
         self.numbers = []                       # (part, picture, tile, pattern among all)
         for k in PARTS:
             self.first[k], n, mem = page, 0, Image(self.parts[k])
-            table, tiles = bytearray((len(self.pics[k]), PG_PIC + page, VIEW[k][0] == 0, 0)), bytearray()
+            table, tiles = bytearray((len(self.pics[k]), PG_PIC + page, VIEW[k][0] == 0, BIAS + VIEW[k][2])), bytearray()
             lists = self.syms['t_pics'] + 4 + 9 * len(self.pics[k])
             for p in self.pics[k]:
                 p.raw, p.own = p.pairs(mem), {o: p.box(mem, o) for o in (True, False)}
@@ -297,14 +299,17 @@ class Patch:
                         n += 1
             if n > 512 or lists + len(tiles) > 0x6000:            # not-address: patterns and the page's end
                 raise ValueError('part %d: %d patterns, lists to %04X' % (k, n, lists + len(tiles)))
-            pg = PG_PART + k - 2
+            pg = PG_PART + k - 1
             put(pg // 2, pg % 2 * PAGE + self.syms['t_pics'] - SCREEN, bytes(table + tiles))
+            if k == 1:                          # as h_part's `begin` leaves a part's page
+                for name, v in (('v_port', b'\xff'), ('v_pass', b'\x02'), ('v_slotlo', b'\xff' * 256), ('v_slotof', b'\xff' * 512), ('v_lp', self.syms['v_list'].to_bytes(2, 'little'))):
+                    put(pg // 2, pg % 2 * PAGE + self.syms[name] - SCREEN, v)
             page += -(-n // 64)                 # not-address: patterns a page
-        if PG_PIC + page > PG_TAPE:
+        if PG_PIC + page > ROM_PAGE:
             raise ValueError('the pictures need %d pages' % page)
         self.pages, self.extra_banks = page, {b: bytes(v) for b, v in banks.items()}
         self.start_pictures = recipe(self.pics, self.first, self.boxes, self.outline, self.cmap)
-        self.start_pictures.bank = 12           # not-address: the first bank behind the stub's
+        self.start_pictures.bank = 37           # not-address: the first bank behind the tape
 
     bank5 = bytes(BANK)
 
@@ -317,6 +322,12 @@ class Patch:
                 raise ValueError('not The Untouchables: unexpected bytes at %04X' % a)
             b5[a - SCREEN:a - SCREEN + len(new)] = new
         snap.banks[5] = self.bank5 = bytes(b5)
+        b2 = bytearray(snap.banks[2])
+        if self.first_part and bytes(b2[at_('p1.sign') - LIFT:][:3]) != BYTES[1]:
+            raise ValueError('not The Untouchables: part 1 is not in memory')
+        for a, new in self.first_part.items():
+            b2[a - LIFT:a - LIFT + 3] = new
+        snap.banks[2] = bytes(b2)
 
 class Plain(Patch):
     """The plain build: the original with only its tape's parts from memory; its own drawing, screen and pace"""
@@ -324,16 +335,16 @@ class Plain(Patch):
     setup_call = None
 
     def pictures(self, banks):
-        self.extra_banks, self.stub_extra, self.sites = {b: bytes(v) for b, v in banks.items()}, b'', self.sites[1:3]
+        self.extra_banks, self.stub_extra, self.sites, self.first_part = {b: bytes(v) for b, v in banks.items()}, b'', self.sites[1:3], {}
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) -----------------------------------------------------------------
 
 COLOURS = 'docs/profiles/the_untouchables_colours.json'         # a painted colour map; none yet: the colours above
-PAT_BANKS = tuple(range(PG_PIC // 2, PG_PIC // 2 + 9))          # not-address: the patterns' banks
+PAT_BANKS = tuple(range(PG_PIC // 2, PG_PIC // 2 + 11))         # not-address: the patterns' banks
 OPEN = {n: 'the picture fills its box to the edge' for n in load_profile()['no_margin']}      # no room there for a ring round them
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=PAT_BANKS, count=128 * 9, body=BODY, inside=INSIDE, outline=RING, open=OPEN),     # not-address: patterns
+            'roles': dict(banks=PAT_BANKS, count=128 * 11, body=BODY, inside=INSIDE, outline=RING, open=OPEN),     # not-address: patterns
             'note': 'key = KIND:pPART_ADDRESS:line,byte of the picture; eight values 1-15, 0 = the default'}
 scenery_map = scenerypaint.ula_map
 
@@ -376,7 +387,7 @@ def colour_identity(peek):
             a = p.addr if p.addr > 5 else at_('p2.agent.tops') + 256 * (p.addr - 1)       # not-address: the agent's five upper parts
             d.update(bytes(peek(a + i, k) for i in range(2 * p.wide * p.lines if p.addr > 5 else 180)))       # not-address: nine lines of 20
     d.update(bytes(peek(AGENT + i, 2) for i in range(456)))         # not-address: 38 lines of 12
-    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'the_untouchables-1: KIND:pPART_ADDRESS:line,byte', 'inputs': d.hexdigest(), 'geometry': None}
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'the_untouchables-2: KIND:pPART_ADDRESS:line,byte', 'inputs': d.hexdigest(), 'geometry': None}
 
 
 def recolour(nex, cmap):
@@ -414,7 +425,10 @@ class Site:
         np = _np()
         rg = lambda a: R[a] << 8 | R[a + 1]         # noqa: E731
         hl, de, ix, a, b = rg(6), rg(4), rg(8), R[0], R[2]
-        if self.kind in ('man', 'mirror'):
+        if self.part == 1 and self.kind == 'man':           # one drawer; the record says which way he faces
+            base, wide, mir = int(mem[ix + 4]) | int(mem[ix + 5]) << 8, int(mem[ix + 22]) // 2, mem[ix + 3] != 0      # not-address: places in a record
+            rows, n, skip, step, buf, top = int(mem[self.op('rows')]), wide, 0, 1, de, (hl - base & 0xFFFF) // (2 * wide)
+        elif self.kind in ('man', 'mirror'):
             base, wide = int(mem[ix + 5]) | int(mem[ix + 6]) << 8, int(mem[ix + 9])
             rows, n = int(mem[self.op('rows')]), int(mem[self.op('wide')])
             skip = int(mem[self.op('skip')]) // 2 if self.part != 2 else 0
@@ -423,8 +437,8 @@ class Site:
             ptr, buf = (hl, de) if mir or self.part == 2 else (de, hl)
             top = (ptr - base & 0xFFFF) // (2 * wide)
         else:
-            base = R[12]
-            rows, n = {'shot': (4 if self.linear else 8, 1), 'flash': (b, 2 if a or self.part != 2 else 1), 'agent': (38, 6)}[self.kind]
+            base = R[12] if self.part != 1 else at_('p1.shot.pic')
+            rows, n = {'shot': (4 if self.linear or self.part == 1 else 8, 1), 'flash': (b, 2 if a or self.part != 2 else 1), 'agent': (38, 6)}[self.kind]
             wide, skip, step, mir, top = n, 0, 1, False, 0
             buf = hl if self.kind != 'flash' or self.part == 2 else a << 8 | (R[4] if self.part == 3 else R[7])
         off = buf - LIFT
@@ -437,7 +451,7 @@ class Site:
             at = base + 2 * ((top + r) * wide + skip + c) & 0xFFFF
             m, i = mem[at], mem[at + 1 & 0xFFFF]
         if mir:
-            page = int(mem[self.op('page')]) << 8
+            page = int(mem[self.op('page')]) << 8 if self.part != 1 else 0x9F00       # not-address: part 1's mirror table
             m, i = mem[page + m.astype(int)][:, ::-1], mem[page + i.astype(int)][:, ::-1]
         key = 1 + int(mem[at_('p2.agent.kind')]) if base == AGENT and self.kind == 'agent' else base
         return dict(key=key, wide=wide, rows=rows, n=n, top=top, skip=skip, line=line, col=col, step=step, mir=mir,
@@ -446,15 +460,16 @@ class Site:
 
 NAMES = {s['name'] for s in T.data['sites']}
 SITES = {(s.part, s.pc): s for s in (
+    Site(1, 'man', 'man'), Site(1, 'shot', 'shot'),
     Site(2, 'man', 'man'), Site(2, 'flash', 'flash'), Site(2, 'shot', 'shot'), Site(2, 'agent', 'agent'),
     Site(3, 'man', 'man'), Site(3, 'mirror', 'mirror'), Site(3, 'flash', 'flash'), Site(3, 'shot', 'shot'),
     Site(4, 'man', 'man', True), Site(4, 'mirror', 'mirror', True), Site(4, 'shot', 'shot', True),
     Site(5, 'man', 'man'), Site(5, 'mirror', 'mirror'), Site(5, 'flash', 'flash'), Site(5, 'shot', 'shot'))}
-COMMITS = {(2, at_('p2.commit')): 0, (3, at_('p3.commit')): 0, (4, at_('p4.commit.main')): 0, (4, at_('p4.commit.b')): 1,
+COMMITS = {(1, at_('p1.commit')): 0, (2, at_('p2.commit')): 0, (3, at_('p3.commit')): 0, (4, at_('p4.commit.main')): 0, (4, at_('p4.commit.b')): 1,
            (5, at_('p5.commit.main')): 0, (5, at_('p5.commit.b')): 1}
 PORTRAIT = 2, at_('p2.portrait')
 SIGN = {k: at_('p%d.sign' % k) for k in PARTS}
-BYTES = {2: b'\xcd\x21\xb6', 3: b'\xcd\x9a\xb1', 4: b'\xf3\x0e\x30', 5: b'\xcd\x52\xba'}
+BYTES = {1: b'\xdd\x21\x6f', 2: b'\xcd\x21\xb6', 3: b'\xcd\x9a\xb1', 4: b'\xf3\x0e\x30', 5: b'\xcd\x52\xba'}
 
 
 class Next(hooklib.NextModel):
@@ -527,7 +542,8 @@ class Checker:
         self.nx = Next(self.sim, patch, fast=6.75, rom=(PAGE, 2 * PAGE))    # not-address: 28 MHz with its waits
         self.c, self.ex = collections.Counter(), collections.defaultdict(list)
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
-        self.frame, self.part, self.sites, self.states = 0, None, {}, {}
+        self.frame, self.part, self.sites, self.states = 0, 1, dict(patch.first_part), {}       # part 1 stands loaded
+        self.last_begin = None
         self.items, self.shown, self.want, self.n = [], [], None, 0
         self.unlisted = collections.Counter()
         m, r = self.sim.memory, self.sim.registers
@@ -553,12 +569,12 @@ class Checker:
             self.ex[k].append((self.frame,) + tuple(info))
 
     def var(self, name, n=1):
-        pg = self.nx.pages[PG_PART + self.part - 2]
+        pg = self.nx.pages[PG_PART + self.part - 1]
         o = self.patch.syms[name] - SCREEN
         return int.from_bytes(pg[o:o + n], 'little')
 
     def put(self, name, v, n=1):
-        pg = self.nx.pages[PG_PART + self.part - 2]
+        pg = self.nx.pages[PG_PART + self.part - 1]
         o = self.patch.syms[name] - SCREEN
         pg[o:o + n] = (v & (1 << 8 * n) - 1).to_bytes(n, 'little')
 
@@ -672,7 +688,7 @@ class Checker:
         wait = self.n % self.every == 1
         self.put('v_owed', 0 if wait else -16000, 2)
         o = self.go(R, flat, site.exit)
-        dead = set(range(8)) | ({12} if k == 2 or site.kind in ('shot', 'flash') else set())
+        dead = set(range(8)) | ({12} if k <= 2 or site.kind in ('shot', 'flash') else set()) | (set(range(16, 18)) if k == 1 else set())
         if site.kind == 'mirror' and k == 5:
             dead -= {1}                         # its caller reads the flags
         known = (k, it['key']) in self.patch.boxes
@@ -722,7 +738,7 @@ class Checker:
         self.items.append(it)
         if self.collect and (k, site.pc) not in self.states:
             self.states[k, site.pc] = (R, flat)
-            self.states.setdefault((k, 'begin'), self.last_begin)
+            self.states.setdefault((k, 'begin'), self.last_begin or ([*R[:24], at_('part.start'), *R[25:]], flat))
 
     def compose(self, items, mem):
         """What the original's buffer shows of the figures, in the build's colours, and whose dots they are"""
@@ -731,6 +747,11 @@ class Checker:
         for n, it in enumerate(items):
             box = self.patch.boxes[self.part, it['key']]
             cut = box[it['top']:it['top'] + it['rows'], 8 * it['skip']:8 * (it['skip'] + it['n'])]
+            size = next(p.lines for p in self.patch.pics[self.part] if p.addr == it['key']) - it['top']
+            if self.part == 1 and it['rows'] > size:            # a man changes his picture a pass before its size: the lines of the next picture stay out
+                self.c['passes with lines of the next picture left out'] += 1
+                it['rows'], cut = size, cut[:size]
+                it['mask'], it['ink'] = it['mask'][:size], it['ink'][:size]
             if cut.shape[1] < 8 * it['n'] or cut.shape[0] < it['rows']:
                 self.fail('a picture is larger than the build\'s', (self.part, hex(it['key']), it['rows'], it['n']))
                 continue
@@ -748,8 +769,9 @@ class Checker:
             col = self.lean
             out[:56, 8 * col:8 * col + 56] = 0
             who[:56, 8 * col:8 * col + 56] = 0
-        x0, x1 = VIEW[self.part]
-        out[:, :x0], out[:, x1:], who[:, :x0], who[:, x1:] = 0, 0, 0, 0
+        x0, x1, y1 = VIEW[self.part]
+        for v in (out, who):
+            v[:, :x0], v[:, x1:], v[y1:] = 0, 0, 0
         return out, who
 
     def commit(self, pc, R, mem):
@@ -851,7 +873,7 @@ def hook_times(checker):
 
 # ---- unit cases and broken builds ----------------------------------------------------------------------------------------
 
-def _case(chk, site, state, p, line, col, top=0, rows=None, skip=0, n=None, up=False, late=False, port=None):
+def _case(chk, site, state, p, line, col, top=0, rows=None, skip=0, n=None, up=False, late=False, port=None, face=0):
     """One draw of picture `p` as the game's own code would ask for it, then its list on show"""
     np, (R, flat) = _np(), state
     R, mem = list(R), bytearray(flat)
@@ -863,18 +885,24 @@ def _case(chk, site, state, p, line, col, top=0, rows=None, skip=0, n=None, up=F
     pair = lambda i, v: R.__setitem__(slice(i, i + 2), [v >> 8, v & 255])       # noqa: E731
     if site.kind in ('man', 'mirror'):
         ix = R[8] << 8 | R[9]
-        mem[ix + 5:ix + 7] = p.addr.to_bytes(2, 'little')
-        mem[ix + 8], mem[ix + 9] = rows, p.wide
-        ptr, first = p.addr + 2 * p.wide * top, site.kind == 'mirror' or site.part == 2
+        if site.part == 1:
+            mem[ix + 4:ix + 6], mem[ix + 3], mem[ix + 22] = p.addr.to_bytes(2, 'little'), face, 2 * p.wide       # not-address: places in a record
+        else:
+            mem[ix + 5:ix + 7] = p.addr.to_bytes(2, 'little')
+            mem[ix + 8], mem[ix + 9] = rows, p.wide
+        ptr, first = p.addr + 2 * p.wide * top, site.kind == 'mirror' or site.part <= 2
         pair(6, ptr if first else buf)
         pair(4, buf if first else ptr)
-        mem[site.op('rows')], mem[site.op('wide')] = rows, n
-        if site.op('skip') and site.part != 2:
+        mem[site.op('rows')] = rows
+        if site.part != 1:
+            mem[site.op('wide')] = n
+        if site.op('skip') and site.part > 2:
             mem[site.op('skip')] = 2 * skip
         if site.op('step'):
             mem[site.op('step')] = 0xD6 if up else 0xC6     # not-address: SUB n, ADD A,n
-        jump(mem, site, n, 2 * (p.wide - skip - n))
-        if site.kind == 'man' and site.part != 2:
+        if site.part != 1:
+            jump(mem, site, n, 2 * (p.wide - skip - n))
+        if site.kind == 'man' and site.part > 2:
             R[11] = rows                        # the count is loaded before the place of the hook
     else:
         R[12] = AGENT if p.addr < 6 else p.addr
@@ -933,7 +961,7 @@ def unit_tests(patch, states, neg=False, enough=None):
             mine = [p for p in patch.pics[k] if ({'shot': p.shot, 'flash': p.kind == 'flash', 'agent': p.agent}.get(s.kind, not p.shot and p.kind != 'flash' and not p.agent))]
             for i, p in enumerate(mine):
                 w, h = p.wide, p.lines
-                lo, hi = (2, 30) if k in (2, 4) else (0, 32)        # not-address: columns of the view
+                lo, hi = VIEW[k][0] // 8, VIEW[k][1] // 8
                 mid = lo + (3 + 5 * i) % max(1, hi - lo - w)
                 if s.kind not in ('man', 'mirror'):
                     for line, col in ((8 + i, mid), (40 + i, mid)) if s.kind != 'agent' else ((106, mid),):
@@ -947,15 +975,21 @@ def unit_tests(patch, states, neg=False, enough=None):
                 if neg and i % 7:
                     continue
                 cut = 1 + i % h
+                if k == 1:                      # facing the other way, at both sides of the view, over its lower edge as the game cuts it
+                    _case(chk, s, st, p, 20 + i % 40, mid, face=1)
+                    for c in (1, hi - 1, hi - w + 1):
+                        for f in (0, 1):
+                            _case(chk, s, st, p, 40 + i % 30, c, face=f)
+                    _case(chk, s, st, p, 0, mid, top=min(cut, h - 1), face=1)
                 _case(chk, s, st, p, 0, mid, top=min(cut, h - 1))
-                _case(chk, s, st, p, LINES - cut if cut < h else 0, mid, rows=cut)
-                if k != 2 and w > 1:
+                _case(chk, s, st, p, VIEW[k][2] - cut if cut < h else 0, mid, rows=cut)
+                if k > 2 and w > 1:
                     for c in range(1, w):
                         _case(chk, s, st, p, 30, lo, skip=c)
                         _case(chk, s, st, p, 30, hi - c, n=c)
                 if k == 4:
                     _case(chk, s, st, p, 90 + i % 40, mid, up=True)
-                    _case(chk, s, st, p, LINES - 2, mid, top=min(cut, h - 1), up=True)
+                    _case(chk, s, st, p, VIEW[k][2] - 2, mid, top=min(cut, h - 1), up=True)
                     _case(chk, s, st, p, min(cut, 60) - 1, mid, rows=min(cut, 60), up=True)
                     if w > 1:
                         _case(chk, s, st, p, 100, lo, skip=1, up=True)
@@ -978,7 +1012,7 @@ def fill_case(chk, k):
     mem = bytearray(0x10000)                    # not-address: the whole memory
     mem[SCREEN:LIFT] = bytes(chk.patch.bank5)
     R = [0] * 29
-    v = at_('fill.view.a' if k in (2, 4) else 'fill.view.b')
+    v = at_('fill.view.b' if k in (3, 5) else 'fill.view.a')
     R[6], R[7], R[2], R[3], R[12], R[24], R[26] = v >> 8, v & 255, 32 if k in (3, 5) else 28, 18, 0xFFF0, at_('fill.entry'), 0       # not-address: the filler's call
     chk.fill(R, _np().frombuffer(bytes(mem), _np().uint8))
 
@@ -991,7 +1025,8 @@ def negative_patches(tape):
             ('upside down is not seen', p(poke={'upwards': ret})), ('the list is not reset', p(poke={'fresh': ret})),
             ('the last list\'s sprites stay', p(poke={'show.neg_left': b'\x18\x08'})), ('the figures stay on a filled view', p(poke={'h_fill.neg_fill': bytes(4)})),
             ('a part is not patched', p(poke={'h_part.neg_patch': b'\x09\x00'})), ('IX is lost', p(poke={('leave', 7): bytes(4)})),
-            ('no time is given back', p(poke={'settle': ret}))]
+            ('no time is given back', p(poke={'settle': ret})), ('the window ends at the same line in every part', p(poke={('begin.rows', 4): b'\x3e\xe8\x00'})),
+            ('part 1: the way a man faces is not seen', p(poke={'h1_man.way': bytes(3)}))]
 
 
 def plain_faults(plain, tape):
@@ -1036,7 +1071,7 @@ FREE = 700                                      # not-address: frames of each pa
 def auto(a, z80, name, out, say):
     from . import tapeset
     say('Game      : %s' % name)
-    say('Engine    : %s (the figures of parts 2 to 5 as sprites, pictures made at start-up, the tape\'s parts from memory)' % GAME)
+    say('Engine    : %s (the figures of all five parts as sprites, pictures made at start-up, the tape\'s parts from memory)' % GAME)
     given = [str(t) for t in getattr(a, 'tape', None) or ()]
     if not given:                                               # a tool that names none: the reference folder's
         try:

@@ -1,4 +1,4 @@
-; The Untouchables (Ocean 1989, 128K): the figures of parts 2-5 as 4-bit hardware sprites over the game's own copied view.
+; The Untouchables (Ocean 1989, 128K): the figures of its five parts as 4-bit hardware sprites over the game's own copied view.
 ; Engine nexclash/the_untouchables.py, facts games/the_untouchables.md, addresses docs/sites/the_untouchables.json.
 ; Where the hooks stand: the game writes port 0x7FFD in the middle of every pass, which puts the ROM back into slots 0 and 1.
 ; So all code is in the alternate ROM image that is in force then (image 1: bit 4 of every value the game writes is set), and
@@ -8,9 +8,9 @@
 ; the beam, less what the hook itself and the sprite list took. IY is never used but for the 0 the drawers leave in its low half.
         DEVICE ZXSPECTRUMNEXT
 CODE_ORG EQU 0x2000                             ; not-address: slot 1, the alternate ROM image
-PG_PART EQU 48                                  ; not-address: 8K pages of parts 2-5, at slot 2 while a hook runs
-PG_PIC  EQU 52                                  ; not-address: the patterns, 64 a page, at slot 3
-PG_TAPE EQU 72                                  ; not-address: the five parts of the tape, four pages each, as they lie at 0x8000
+PG_PART EQU 48                                  ; not-address: 8K pages of parts 1-5, at slot 2 while a hook runs
+PG_PIC  EQU 24                                  ; not-address: the patterns, 64 a page, at slot 3
+PG_TAPE EQU 54                                  ; not-address: the five parts of the tape, four pages each, as they lie at 0x8000
 SETUP_ORG EQU 0xD000                            ; not-address: the loader stub's setup
 FREE    EQU 0x4000                              ; not-address: slot 2, a part's page
 WIN     EQU 0x6000                              ; not-address: slot 3, a page of patterns
@@ -75,8 +75,9 @@ v_list  EQU FREE+0x300                          ; not-address: a place in the pa
 v_slotof EQU FREE+0x600                         ; pattern -> slot, 0xFF none
 v_stack EQU FREE+0x900
 v_ix    EQU FREE+66
+v_cr    EQU FREE+69                             ; the lines that may end in a crossing
 v_wrap  EQU FREE+68                             ; drawn upwards: the first tile lies more than 255 biased lines down
-t_pics  EQU FREE+0x900                          ; +0 pictures, +1 first pattern page, +2 the view's width, +3 free; then 9 bytes each
+t_pics  EQU FREE+0x900                          ; +0 pictures, +1 first pattern page, +2 the view's width, +3 the line behind its last one, biased; then 9 bytes each
 PICLEN  EQU 9                                   ; address, columns, lines, palette, tile columns, tile rows, tile list
 
 HLIB_V_R EQU v_r
@@ -107,7 +108,7 @@ HLIB_V_LATE EQU v_late
         and 3
         nextreg 0x07,3
         di
-        nextreg 0x52,PG_PART+part-2
+        nextreg 0x52,PG_PART+part-1
         ld (v_spd),a
         HLIB_R_IN
         call hlib_late_mark
@@ -119,7 +120,7 @@ HLIB_V_LATE EQU v_late
         call enter_on
         ENDM
         MACRO IN_OFF part                       ; interrupts off, SP is no stack; every register is kept
-        nextreg 0x52,PG_PART+part-2
+        nextreg 0x52,PG_PART+part-1
         ld (v_sp),sp
         ld sp,v_stack
         HLIB_R_IN
@@ -394,7 +395,12 @@ settle:                                         ; give the drawer's time back: w
 
 ; what a drawer took. IX = its record: T a line, T a byte, T fixed (signed), T a character crossing, T a third crossing; the same for R
 ; (bits 6:0; fixed first). Lines and bytes: v_rows, v_n; first line v_line; flags bit 2 = upwards.
-cost:   ld a,(v_flags)
+cost_1: ld a,(v_rows)                           ; part 1's drawer steps on behind its last line too
+        jr cost.on
+cost:   ld a,(v_rows)
+        dec a
+.on:    ld (v_cr),a
+        ld a,(v_flags)
         ld b,a
         ld a,(v_line)
         bit 2,b
@@ -403,8 +409,7 @@ cost:   ld a,(v_flags)
 .down:  ld l,a
         and 7
         ld h,a
-        ld a,(v_rows)
-        dec a
+        ld a,(v_cr)
         add a,h
         rrca
         rrca
@@ -414,8 +419,7 @@ cost:   ld a,(v_flags)
         ld a,l
         and 63                                  ; not-address: lines of a third
         ld h,a
-        ld a,(v_rows)
-        dec a
+        ld a,(v_cr)
         add a,h
         rlca
         rlca
@@ -509,6 +513,11 @@ c_plain: DB 135, 42, -16, 40, 25,         125, 24,  7,  7, 4
 c_mirr: DB  135, 78,   2, 40, 25,           0, 24, 13,  7, 4
 c_plain4: DB 135, 42, -16, 25, 0,         125, 24,  7,  4, 0
 c_mirr4: DB 135, 78,   2, 25, 0,            0, 24, 13,  4, 0
+c_one3: DB   29, 40,  84, 37, 10,          11,  3,  7,  7, 3
+c_one4: DB   29, 40,  94, 37, 10,          12,  3,  7,  7, 3
+c_onem3: DB  43, 62, 113, 37, 10,          16,  6, 11,  7, 3
+c_onem4: DB  43, 62, 117, 37, 10,          17,  6, 11,  7, 3
+c_shot1: DB  69,  0,   5, 37, 10,           1, 10,  0,  7, 3
 c_two2: DB  108,  0, -15, 40, 25,         125, 18,  0,  7, 4
 c_two3: DB  108,  0, -14, 40, 25,         126, 18,  0,  7, 4
 c_two5: DB  108,  0, -18, 40, 25,         125, 18,  0,  7, 4
@@ -650,7 +659,8 @@ figure:                                         ; B = lines the view has been sh
         jr nz,.rows
         ld e,0
 .rows:  ld a,d                                  ; at the view's own edges the sprites' window cuts
-        cp BIAS+144
+        ld hl,t_pics+3
+        cp (hl)
         jr c,.r1
         ld d,0xFF
 .r1:    ld a,e
@@ -674,7 +684,8 @@ figure:                                         ; B = lines the view has been sh
         ld (v_t0),a
 
 .row:   ld a,(v_t0)                             ; ---- a row of tiles
-        cp BIAS+144
+        ld hl,t_pics+3
+        cp (hl)
         jp nc,.next
         cp BIAS-15
         jp c,.next
@@ -1051,6 +1062,80 @@ record:                                         ; the picture's address from the
         ld (v_base),hl
         ret
 
+; part 1 ------------------------------------------------------------------------------------------------------------------
+h1_man: IN_OFF 1                                ; the warehouse: one drawer for both ways a man faces
+        ld (v_ptr),hl
+        ld (v_buf),de
+        ld ix,(v_ix)
+        ld l,(ix+4)
+        ld h,(ix+5)
+        ld (v_base),hl
+        ld a,(SITE_LOCAL_P1_MAN_ROWS)
+        ld (v_rows),a
+        ld a,(ix+22)                            ; not-address: bytes of the picture's line
+        rrca
+        ld (v_n),a
+        ld a,(ix+3)
+        or a
+        jr z,.way
+        ld a,8
+.way:   ld (v_flags),a
+        xor a
+        ld (v_skip),a
+        call place
+        ld b,0
+        call figure
+        jr c,.game
+        ld ix,c_one3
+        ld a,(v_n)
+        sub 3
+        ld c,a
+        ld a,(v_flags)
+        or a
+        jr z,.cost
+        inc c
+        inc c
+        ld a,(v_n)                              ; past the buffer's right side the game steps from third to third eight lines early
+        ld b,a
+        ld a,(v_col)
+        add a,b
+        cp 33
+        jr c,.cost
+        ld hl,v_line
+        ld a,(hl)
+        add a,8
+        ld (hl),a
+.cost:  ld b,10
+        ld d,c
+        ld e,b
+        mul d,e
+        add ix,de
+        call cost_1
+        OUT_OFF SITE_LOCAL_P1_MAN_EXIT
+.game:  GIVE_BACK R_BACK+1
+        ld sp,hl
+        ex de,hl
+        ld a,(SITE_LOCAL_P1_MAN_ROWS)
+        ld b,a
+        ld c,7                                  ; not-address: the LD BC that stood there
+        jp SITE_LOCAL_P1_MAN_ENTRY+5
+h1_shot:
+        IN_OFF 1
+        ld (v_buf),hl
+        ld b,4
+        ld a,1
+        call stackpic
+        ld hl,SITE_LOCAL_P1_SHOT_PIC
+        ld (v_base),hl
+        ld (v_ptr),hl
+        xor a
+        call place
+        ld b,0
+        call figure
+        ld ix,c_shot1
+        call cost_1
+        OUT_OFF SITE_LOCAL_P1_SHOT_EXIT
+
 ; part 2 ------------------------------------------------------------------------------------------------------------------
 h2_man: IN_OFF 2
         ld (v_ptr),hl
@@ -1339,7 +1424,7 @@ h5_shot:
 ; ================= the list is shown with the buffer it belongs to =================
 ; CALLed between the halves of the copy; interrupts off; HL is the operand of the LD HL that stood there; the rest is kept
         MACRO COMMIT part,value
-        nextreg 0x52,PG_PART+part-2
+        nextreg 0x52,PG_PART+part-1
         ld (v_sp),sp
         ld sp,v_stack
         HLIB_R_IN
@@ -1356,6 +1441,7 @@ h5_shot:
         nextreg 0x52,10
         ret
         ENDM
+h1_commit: COMMIT 1,SITE_LOCAL_P2_SCREEN
 h2_commit: COMMIT 2,SITE_LOCAL_P2_SCREEN
 h3_commit: COMMIT 3,SITE_LOCAL_P3_SCREEN
 h4_commit: COMMIT 4,SITE_LOCAL_P2_SCREEN
@@ -1527,7 +1613,9 @@ begin:                                          ; A = the part's page: nothing h
 .wide:  nextreg 0x19,0
         nextreg 0x19,255
 .rows:  nextreg 0x19,8
-        nextreg 0x19,151
+        ld a,(t_pics+3)
+        sub BIAS-7                              ; not-address: line 0 of the view = line 8 of the window
+        nextreg 0x19,a
         ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
@@ -1553,6 +1641,13 @@ begin:                                          ; A = the part's page: nothing h
         ENDM
 t_parts:
         DB PG_PART
+        DW SITE_LOCAL_P1_SIGN
+        DB 0xDD,0x21,0x6F
+        SITE SITE_LOCAL_P1_MAN_ENTRY,h1_man
+        SITE SITE_LOCAL_P1_SHOT_ENTRY,h1_shot
+        SITEC SITE_LOCAL_P1_COMMIT,h1_commit
+        DW 0
+        DB PG_PART+1
         DW SITE_LOCAL_P2_SIGN
         DB 0xCD,0x21,0xB6
         SITE SITE_LOCAL_P2_MAN_ENTRY,h2_man
@@ -1561,7 +1656,7 @@ t_parts:
         SITE SITE_LOCAL_P2_AGENT_ENTRY,h2_agent
         SITEC SITE_LOCAL_P2_COMMIT,h2_commit
         DW 0
-        DB PG_PART+1
+        DB PG_PART+2
         DW SITE_LOCAL_P3_SIGN
         DB 0xCD,0x9A,0xB1
         SITE SITE_LOCAL_P3_MAN_ENTRY,h3_man
@@ -1570,7 +1665,7 @@ t_parts:
         SITE SITE_LOCAL_P3_SHOT_ENTRY,h3_shot
         SITEC SITE_LOCAL_P3_COMMIT,h3_commit
         DW 0
-        DB PG_PART+2
+        DB PG_PART+3
         DW SITE_LOCAL_P4_SIGN
         DB 0xF3,0x0E,0x30
         SITE SITE_LOCAL_P4_MAN_ENTRY,h4_man
@@ -1579,7 +1674,7 @@ t_parts:
         SITEC SITE_LOCAL_P4_COMMIT_MAIN,h4_commit
         SITEC SITE_LOCAL_P4_COMMIT_B,h4_commit
         DW 0
-        DB PG_PART+3
+        DB PG_PART+4
         DW SITE_LOCAL_P5_SIGN
         DB 0xCD,0x52,0xBA
         SITE SITE_LOCAL_P5_MAN_ENTRY,h5_man
@@ -1656,6 +1751,20 @@ setup:  nextreg 0x15,0x02                       ; not-address: sprites off, over
         pop bc
         djnz .kind
         nextreg 0x43,0x00
+        nextreg 0x1C,0x02                       ; not-address: part 1 stands loaded in the start state: its window, no sprite shown
+        nextreg 0x19,16
+        nextreg 0x19,239
+        nextreg 0x19,8
+        nextreg 0x19,119
+        ld bc,HW_PORT_SPRITE_SLOT
+        xor a
+        out (c),a
+        ld b,128
+.off:   out (0x57),a
+        out (0x57),a
+        out (0x57),a
+        out (0x57),a
+        djnz .off
         ret
 colours: DS 128
 setup_end:
