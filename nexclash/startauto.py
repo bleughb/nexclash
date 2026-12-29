@@ -119,7 +119,9 @@ def kept(name, key):
         return None
     with open(_file(name), encoding='utf-8') as f:
         d = json.load(f)
-    if d.get('key') != key:
+    _USED.setdefault(name, []).append(key)
+    d = d['recipes'].get(key)
+    if d is None:
         return None
     r = startpics.Recipe()
     data = lambda t: zlib.decompress(base64.b85decode(t))       # noqa: E731
@@ -131,16 +133,25 @@ def kept(name, key):
 
 
 def put_by(name, key, r, unsolved, own):
+    """Beside the other recipes this run has used; those of older pictures go"""
+    old = {}
+    if os.path.exists(_file(name)):
+        with open(_file(name), encoding='utf-8') as f:
+            old = json.load(f)['recipes']
     pieces = list(r.pieces)
-    d = {'what': 'the steps that make the sprite pictures at start-up from the player\'s copy (nexclash/startauto.py)', 'key': key, 'own': own,
-         'unsolved': unsolved, 'whole': bool(r.whole), 'lines': int(r.lines), 'bank': r.bank, 'marks': [int(q) for q in r.marks],
+    d = {'own': own, 'unsolved': unsolved, 'whole': bool(r.whole), 'lines': int(r.lines), 'bank': r.bank, 'marks': [int(q) for q in r.marks],
          'pieces': [bytes(r.pieces[q]).hex() for q in pieces], 'calls': [(int(at), pieces.index(q)) for at, q in r.calls],
          'steps': base64.b85encode(zlib.compress(bytes(r.out), 9)).decode('ascii')}
+    out = {k: v for k, v in old.items() if k in _USED.get(name, ())}
+    out[key] = d
+    _USED.setdefault(name, []).append(key)
     with open(_file(name), 'w', encoding='utf-8', newline='\n') as f:
-        json.dump(d, f, indent=None, separators=(',', ':'))
+        json.dump({'what': 'the steps that make the sprite pictures at start-up from the player\'s copy (nexclash/startauto.py)', 'recipes': out},
+                  f, indent=None, separators=(',', ':'))
         f.write('\n')
 
 
+_USED = {}                                              # {name: the keys this run has asked for}
 _DONE = collections.OrderedDict()                       # a build works its recipe out once, though its patch is applied several times
 
 

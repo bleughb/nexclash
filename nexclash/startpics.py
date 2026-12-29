@@ -165,7 +165,7 @@ class Recipe:
 
     def beside(self, touch, around, least, forbid, bits, none=False):
         """A dot with none of `forbid` whose neighbours in `around` [(line, dot): one of AROUND] hold a bit of `touch`, at least `least` of them
-        (none: hold none of them), gets `bits`. near() is this with up, down, left, right and 1, and quicker"""
+        (none: hold none of them), gets `bits`. All eight and `least` 1: the dot itself counts too, and it takes half the time. near() is this with up, down, left, right and 1, and quicker"""
         if bits & touch and bits & ~forbid & touch:
             raise ValueError('startpics: beside() must not set what it looks for')
         self._op(BESIDE, bytes([touch, sum(1 << AROUND.index(tuple(a)) for a in around), least, forbid, bits, bool(none)]))
@@ -449,6 +449,8 @@ def run(recipe, origin, pages, wrote=None, canvas=None):
             hit = (cv & p[0]) == 0 if p[5] else (cv & p[0]) != 0
             wide = np.pad(hit, 1)                   # not-address: a line and a column more, for the canvas's own edge
             n = np.zeros((h, w), np.uint8)
+            if p[1] == 0xFF and p[2] == 1:          # the dot itself counts too
+                n += wide[2:2 + h, 2:2 + w]
             for k, (dy, dx) in enumerate(AROUND):
                 if p[1] >> k & 1:
                     n += wide[2 + dy:2 + dy + h, 2 + dx:2 + dx + w]
@@ -754,14 +756,15 @@ def maker_banks(banks):
     return tuple(sorted({n // 2} | {c // 2 for c in pages[n][at + 2:at + 5]} | {page // 2 for page, _m, _p in _parts(pages, n)}))
 
 
-def recipe_of(banks):
-    """The recipe a .nex holds, as a Recipe again: steps can be added behind it"""
+def recipe_of(banks, bare=False):
+    """The recipe a .nex holds, as a Recipe again: steps can be added behind it. bare: without the steps restate() put there"""
     pages = _pages(banks)
     n = find(pages)
     r = Recipe(bank=n // 2)
     at = MAGIC_AT + len(MAGIC)
     r.lines = 0 if pages[n][at + 3] == pages[n][at + 4] else LINE       # a tall canvas stays one
     r.whole = pages[n][at + 5] | pages[n][at + 6] << 8 == CODE + len(profile(True)[0])         # where its code ends
+    r.whole = r.whole and not bare                              # bare: as far as the steps need it
     r.target = [0, 0]
     pack = lambda steps: b''.join(bytes([op]) + p + more for op, p, more in steps if op not in (END, NEXT))        # noqa: E731
     for _page, main, pieces in _parts(pages, n):
@@ -771,7 +774,9 @@ def recipe_of(banks):
                 name = names[p[0] | p[1] << 8]
                 r.pieces.setdefault(name, name + bytes([END]))
                 r.calls.append((len(r.out) + 1, name))
-            if op not in (END, NEXT):
+            if bare:
+                r.whole = r.whole or op == READ and p[-1] != 0
+            if op not in (END, NEXT) and not (bare and op in (TURN, SPOTS)):
                 r._op(op, p)
                 r.out += more
                 r.mark()
@@ -810,9 +815,12 @@ def restate(nex, new_banks):
     off = nex_offsets(nex)
     have = {b: bytes(nex[o:o + BANK]) for b, o in off.items()}
     own, wrote = maker_banks(have), {}
-    pages = _pages(have)
-    run_page(pages, 2 * own[0] + (find(_pages({own[0]: have[own[0]]})) & 1), wrote)
-    r, d, tail = recipe_of(have), bytearray(nex), False
+    r, d = recipe_of(have, True), bytearray(nex)                # what an earlier paint file put behind it goes: always from the engine's own
+    tail = bytes(r.out) != bytes(recipe_of(have).out)
+    pages = _pages({b: q for b, q in have.items() if b not in own})
+    more, page = layout(r, own[0])
+    pages.update(_pages(more))
+    run_page(pages, page, wrote)
     for b, data in sorted(new_banks.items()):
         if b in own:
             raise ValueError('startpics: bank %d is the maker\'s' % b)
@@ -872,16 +880,22 @@ def _changes(r, bank, now, new, bits):
             lut[list(change)] = list(change.values())
             b[lo:hi] = lut[a[lo:hi]]
     b, z = b.reshape(-1, 8), z.reshape(-1, 8)
-    rows = []
+    rows, fresh = [], []
     for i in np.flatnonzero((b != z).any(1)):
-        if ((z[i] == 0) & (b[i] != 0)).any() or ((b[i] == 0) & (z[i] != 0)).any():
-            raise ValueError('startpics: the new pictures of bank %d have other dots, not only other colours, at %04X' % (bank, int(i) * bits))
+        if ((z[i] == 0) & (b[i] != 0)).any():
+            raise ValueError('startpics: the new pictures of bank %d lack some of the dots at %04X' % (bank, int(i) * bits))
+        if ((b[i] == 0) & (z[i] != 0)).any():                   # dots where the engine has none (an outline put round a bare figure)
+            fresh.append((int(i) * bits, [int(q) for q in z[i]]))
+            continue
         v, had = [int(q) for q in z[i]], [k for k in range(8) if b[i][k]]
         same = [v[k] if k in had else v[min(had, key=lambda q: abs(q - k))] for k in range(8)]       # a colour for the empty dots too: no shape stands here
         rows.append((int(i) * bits, same))
     for i in range(0, len(rows), 64):
         r.mark()
         r.spots(bank, rows[i:i + 64], bits)
+    for i in range(0, len(fresh), 64):
+        r.mark()
+        r.spots(bank, fresh[i:i + 64], bits, anywhere=True)
 
 
 def shut(nex):
@@ -971,6 +985,15 @@ def no_outline(out, name, path, plain, say=print):
         raise ValueError('%s: the recipe on the Next differs' % off)
 
 
+def told(path, patch, say=print):
+    """What an engine's build() says of the start-up pictures: line(), and of a recipe worked out by itself how much. -> bool: the same bytes"""
+    ok, text = line(path)
+    say(text)
+    if hasattr(patch.start_pictures, 'line'):
+        say(patch.start_pictures.line())
+    return ok
+
+
 def line(nex):
     """prove() as an engine's build says it. -> (ok, text)"""
     bad, seconds = prove(nex)
@@ -1034,6 +1057,8 @@ def _sample(whole=False):
         for k, (around, least, none) in enumerate(((AROUND, 3, False), (AROUND[1:7:5], 1, True), (((0, -1), (0, 1)), 2, False))):
             r.beside(1, around, least, 1 if k else 0x80, 2 << k, none)
         r.beside(2 | 4, (AROUND[0], AROUND[7], AROUND[5]), 2, 0, 0x20)
+        if n > 3:
+            r.beside(1 | 4, AROUND, 1, 0x20 * (n & 1), 0x40, n == 5)
         r.box(3, 1 + n, 20, 9, 0x10)
         r.span(1, 1, 1 + 25 * (n % 3), n & 1, 0x40)
         r.span(3, 0, 5, ~n & 1, 0x40, only=n > 2)
@@ -1197,7 +1222,7 @@ def _check_paged():
 
 
 def _check_restate():
-    """Pictures another way behind a recipe: colours exchanged and painted, nothing carried; other dots are refused"""
+    """Pictures another way behind a recipe: colours exchanged and painted, a dot more, nothing carried; a dot less is refused"""
     from . import z80tonex as zt
     np = _np()
     ram, r = _sample()
@@ -1219,10 +1244,17 @@ def _check_restate():
     held = {k: bytes(out[o:o + BANK]) for k, o in nex_offsets(out).items()}
     if opened(held)[13] != new.tobytes() or any(held[13]):
         bad.append('restate() does not give the new pictures, or carries them')
-    new[0x1F80 + int(np.flatnonzero(new[0x1F80:0x3000] == 0)[5])] = 0x11
+    back = restate(out, {13: _joined(want, 13)})
+    if back != nex:
+        bad.append('restate(): the engine\'s own pictures put back are not the first build')
+    new[0x1F80 + int(np.flatnonzero(new[0x1F80:0x3000] == 0)[5])] = 0x11                        # a dot more
+    more = restate(out, {13: new.tobytes()})
+    if opened({k: bytes(more[o:o + BANK]) for k, o in nex_offsets(more).items()})[13] != new.tobytes():
+        bad.append('restate() does not give a dot more')
+    new[at] = 0xE0                                              # one dot less than the picture has, others of its colour stay
     try:
         restate(nex, {13: new.tobytes()})
-        bad.append('restate() took a picture with other dots')
+        bad.append('restate() took a picture that lacks a dot')
     except ValueError:
         pass
     return bad

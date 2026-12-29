@@ -100,7 +100,7 @@ Start-up pictures: one call, `self.start_pictures = startauto.auto(self.art.at, 
 `paint_figures()` gives them; `rects=` for pictures of 8 bits a dot). The build then finds each picture's drawing in the game by content
 (startfind.py: lines from above or below, columns, cells, a mask beside, turned, mirrored, shifted), the rule for the other dots (startrule.py:
 known ones first, then a search), writes the steps, and compares every byte as for a recipe by hand (halls_of_the_things, batty: still by hand).
-`patch.start_pictures.line()` goes to say(): dots of our own (at most 6, or one in 24 drawn dots, a picture) and the pictures NOT SOLVED, which
+build() ends each file with `good = startpics.told(path, patch, say) and good`: dots of our own (at most 6, or one in 24 drawn dots, a picture) and the pictures NOT SOLVED, which
 stay in the file as before: name them in the notes. Working a recipe out takes 1 to 100 s, and a better search later would write other steps, so
 a finished game's recipe is KEPT in docs/profiles/NAME_pictures.json (steps and addresses, no byte of the game): build once with
 NEXCLASH_KEEP_PICTURES=1 after any change to the pictures; other pictures or another game never use it (its key), they are worked out anew.

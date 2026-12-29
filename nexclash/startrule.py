@@ -11,8 +11,9 @@ INK, FILL = 1, 2                                    # the first two bits; the ot
 SAMPLE = 9000                                       # dots of the pictures a search begins with
 FAR = (1, 2, 3, 4, 6, 126)                          # how far away the two dots of 'between' may be; the last: anywhere on the line
 SETS = {'udlr': ((-1, 0), (1, 0), (0, -1), (0, 1)), 'all': tuple((a, b) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b),
-        'ud': ((-1, 0), (1, 0)), 'lr': ((0, -1), (0, 1)), 'u': ((-1, 0),), 'd': ((1, 0),), 'l': ((0, -1),), 'r': ((0, 1),)}
-COST = {'udlr': 1, 'all': 2, 'ud': 1.5, 'lr': 1.5, 'u': 1.5, 'd': 1.5, 'l': 1.5, 'r': 1.5}
+        'ud': ((-1, 0), (1, 0)), 'lr': ((0, -1), (0, 1)), 'u': ((-1, 0),), 'd': ((1, 0),), 'l': ((0, -1),), 'r': ((0, 1),),
+        'lrd': ((0, -1), (0, 1), (1, 0)), 'lru': ((0, -1), (0, 1), (-1, 0)), 'udl': ((-1, 0), (1, 0), (0, -1)), 'udr': ((-1, 0), (1, 0), (0, 1))}
+COST = {'udlr': 1, 'all': 2, 'ud': 1.5, 'lr': 1.5, 'u': 1.5, 'd': 1.5, 'l': 1.5, 'r': 1.5, 'lrd': 2, 'lru': 2, 'udl': 2, 'udr': 2}
 
 
 def _np():
@@ -71,6 +72,8 @@ class Sheet:
         hit = (self.code & touch) != 0
         hit = ~hit if none else hit
         s = np.zeros(hit.shape, np.uint8)
+        if dirs == 'all' and least == 1:                # as startpics.beside(): the dot itself too
+            s += hit
         for dy, dx in SETS[dirs]:
             s += np.roll(np.roll(hit, -dy, 0), -dx, 1)
         return (s >= least) & self.room
@@ -217,6 +220,7 @@ def _known():
     edge = [('beside', t, d, 1, True, INK, 16) for t in (INK | 4, 4) for d in ('udlr', 'all')]
     beyond = [('beside', INK, d, 1, False, INK | 4, 8) for d in ('udlr', 'all')]
     round_ = [('beside', INK | 4, d, 1, False, INK | 4, 8) for d in ('udlr', 'all')]
+    plain += [(('beside', INK, d, 1, False, INK, 8), ('beside', INK | 8, e, 1, False, INK | 8, 16)) for d in SETS if d != 'udlr' for e in ('udlr', 'all')]
     return plain, plain + [(q,) for q in edge + beyond + round_] + [(a, b) for a in beyond for b in edge]
 
 
@@ -305,6 +309,9 @@ def search_all(pics, masks=(), most=4, enough=0):
                 count = np.sum([near[k] for k in dirs], axis=0)
                 for least in range(1, min(len(dirs), 4) + 1):
                     for none, hit in ((False, count >= least), (True, len(dirs) - count >= least)):
+                        if d == 'all' and least == 1:
+                            here = (flat[at] & t) != 0
+                            hit = hit | (~here if none else here)
                         cost = COST[d] + none + (least > 1) + 0.1 * bin(t).count('1')
                         for forbid, free in open_.items():
                             if not (forbid == 0 and t & bit):

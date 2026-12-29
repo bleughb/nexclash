@@ -1161,6 +1161,12 @@ o_spots:
 ; written out once, eight bytes each. par: touch, neighbours (bit 0 up left, up, up right, left, right, down left, down, bit 7 down
 ; right), least, forbid, set, turned (0, or 1: neighbours that hold none of `touch`)
 o_beside:
+        ld a,(par+1)
+        inc a
+        ld hl,(par+1)
+        dec h
+        or h
+        jp z,block                              ; all eight, one of them: the three columns are carried along
         ld hl,.where
         ld de,checks
         ld a,(par+1)
@@ -1255,6 +1261,89 @@ o_beside:
         djnz .l
         NEXTOP
 .where: db 0xDD,-1, 0xDD,0, 0xDD,1, 0xDD,127, 0xFD,-127, 0xFD,-1, 0xFD,0, 0xFD,1       ; not-address: index register, distance
+
+; ---- 21 with all eight neighbours and `least` 1; the dot itself counts too. C, E, D: is there one in the column to the right, here, to the left
+block:  ld a,(par)
+        ld (.t1+1),a
+        ld (.t2+1),a
+        ld (.t3+1),a
+        ld a,(par+3)
+        ld (.f+1),a
+        ld a,(par+4)
+        ld (.s+1),a
+        ld a,(par+5)                            ; none: a column counts when a dot of it holds nothing
+        add a,a
+        add a,a
+        add a,a
+        ld b,a
+        ld a,0x20                               ; not-address: JR NZ / JR Z
+        add a,b
+        ld (.j1),a
+        ld (.j2),a
+        ld a,0x28                               ; not-address: JR Z / JR NZ
+        sub b
+        ld (.j3),a
+        ld a,b
+        or a
+        jr z,.k
+        ld a,1
+.k:     ld (.e+1),a                             ; outside the canvas: nothing there
+        call rect
+.l:     push bc
+        push hl
+        ld b,c
+        push hl
+        ld de,LINE
+        add hl,de
+        push hl
+        pop iy                                  ; the lines below and above, a dot on
+        pop hl
+        push hl
+        or a
+        sbc hl,de
+        push hl
+        pop ix
+        pop hl
+        dec hl                                  ; begins with the edge left of the line, for the first column
+        inc b
+.e:     ld de,0
+.d:     ld c,0
+        ld a,(ix+0)
+.t1:    and 0
+.j1:    jr nz,.hit
+        inc l
+        ld a,(hl)
+        dec l
+.t2:    and 0
+.j2:    jr nz,.hit
+        ld a,(iy+0)
+.t3:    and 0
+.j3:    jr z,.miss
+.hit:   inc c
+.miss:  ld a,(hl)
+.f:     and 0
+        jr nz,.no
+        ld a,c
+        or d
+        or e
+        jr z,.no
+        ld a,(hl)
+.s:     or 0
+        ld (hl),a
+.no:    ld d,e
+        ld e,c
+        inc l
+        inc ixl
+        inc iyl
+        djnz .d
+        pop hl
+        dec hl
+        ld (hl),0                               ; the edge stays empty
+        ld bc,LINE + 1
+        add hl,bc
+        pop bc
+        djnz .l
+        NEXTOP
 
 ; ---- 25: every line of the canvas turned round
 o_flip: call rect
