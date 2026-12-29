@@ -981,11 +981,45 @@ def _cells(attrs, pattern, pics, y, base=None):
     return out
 
 
-def light_event(patch, mem, R, ns, alt, pics, line0=None):
+# A known limit (games/<game>.md, not repaired: both repairs took more figures off too early): e_black clears its tables before the
+# colours turn black. A black that starts at these video lines leaves a figure in the top rows on show for one picture more than
+# the original's light. Measured: a sweep of 18,582 starts, 1,389 with such a figure, at most 33 cell-lines. Only that is let by.
+BLACK_LINES = (0, 16), (242, 247), (304, 310)   # not-address: video lines of the black's start, both ends in
+BLACK_CELLS = 33                        # not-address: the most cell-lines of one start
+BLACK_LOW = 22                          # not-address: the lowest line of the picture it reaches
+FULL32 = 0xFFFFFFFF                     # not-address: the 32 cells of a line
+
+
+def black_limit(pc, line0, nl, over, own):
+    """over = [(k, line, cells)]: figure cells over the original's dark, k lines after the start; own = the lines k where one stands
+    over the build's own dark cells. -> what does not fit the known limit (an empty set: all of it does)."""
+    out = set()
+    if pc != BLACK:
+        out.add('not a black')
+    if not any(a <= line0 <= b for a, b in BLACK_LINES):
+        out.add('start line')
+    if any(y > BLACK_LOW for _k, y, _n in over):
+        out.add('row')
+    if sum(n for _k, _y, n in over) > BLACK_CELLS:
+        out.add('cells')
+    if len({(line0 + k) // nl for k, _y, _n in over}) > 1:
+        out.add('second picture')
+    if len(own) > 1:
+        out.add('own dark')
+    return out
+
+
+def dark_fault(dark, why, real):
+    """Whether dark cell-lines of one start fail: always at a start of a recording (real), elsewhere outside the known limit."""
+    return bool(dark) and (real or why != set())
+
+
+def light_event(patch, mem, R, ns, alt, pics, line0=None, plant=None):
     """From the place where the colours of a room or a text page's clear begin (BLACK, COLOUR, PAGE) the original and the converted
     game run on by their own clocks. As the beam comes to each line: a figure's cell the original shows dark (ink = paper, or wiped)
     must show no sprite; one it shows lit should. -> (cells of figures over the dark, cells of figures missing in the light,
-    figures at all?)"""
+    figures at all?, None or what of the dark does not fit black_limit()). plant = {picture after the start (0 the
+    first): cell-lines}: a planted fault in place of the sprites, that many dark cell-lines from line 0 down in each."""
     from .simpool import machine
     tl, nl = TIMING[patch.is128]
     line0 = (INT_LINE + R[25] // tl) % nl if line0 is None else line0
@@ -1008,11 +1042,23 @@ def light_event(patch, mem, R, ns, alt, pics, line0=None):
     nm = _Nm(sp, ns, alt, patch, speed=0, t_line=tl, lines=nl, line=line0)
     goes = R[24] in (BLACK, PAGE)
     first = [list(a) for a in ns.attrs], bytes(ns.pattern)
-    seen, old = {}, {}
+    seen, old, own = {}, {}, {}
+    left = dict(plant or {})
 
     def look(k, y):
         clip = getattr(nm, 'clip', (0, 255, 0, 191))
-        seen[k] = y, _cells(ns.attrs, ns.pattern, pics, y) if ns.nr.get(0x15, 0) & 1 and clip[2] <= y <= clip[3] else 0
+        v = _cells(ns.attrs, ns.pattern, pics, y) if ns.nr.get(0x15, 0) & 1 and clip[2] <= y <= clip[3] else 0
+        if plant:
+            v, pic = 0, (line0 + k) // nl
+            if k in lit and y <= BLACK_LOW and left.get(pic):
+                free = FULL32 & ~lit[k]
+                for _i in range(min(2, left[pic])):
+                    v |= free & -free
+                    free &= free - 1
+                left[pic] -= bin(v).count('1')
+        seen[k] = y, v
+        a = hwaddr.ATTR + (y >> 3) * 32
+        own[k] = 0 if plant else v & sum(1 << 31 - x for x in range(32) if sp.memory[a + x] & 7 == sp.memory[a + x] >> 3 & 7)
         if goes:
             old[y] = old.get(y) or _cells(*first, pics, y)
     on = ns.nr.get(0x15, 0) & 1
@@ -1020,7 +1066,8 @@ def light_event(patch, mem, R, ns, alt, pics, line0=None):
     last = {y: (old.get(y, 0) if on else 0) if goes else _cells(ns.attrs, ns.pattern, pics, y) if ns.nr.get(0x15, 0) & 1 else 0 for y in range(192)}
     dark = sum(bin(v & ~lit[k]).count('1') for k, (y, v) in seen.items() if k in lit)
     miss = sum(bin(last[y] & lit[k] & ~v).count('1') for k, (y, v) in seen.items() if k in lit)
-    return dark, miss, any(last.values())
+    over = [(k, y, bin(v & ~lit[k]).count('1')) for k, (y, v) in seen.items() if k in lit and v & ~lit[k]]
+    return dark, miss, any(last.values()), black_limit(R[24], line0, nl, over, [k for k in own if own[k]]) if over else None
 
 
 PCS = {NODES, IRQ, PAGE, BLACK, COLOUR, ROW} | set(ICONS) | set(INTERIORS)
@@ -1076,13 +1123,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 states.append((name, R, bytes(mem), before, pc))
         else:
             dark = 0
+            why = None
             if pc in (BLACK, COLOUR, PAGE):
-                dark, late, any_ = light_event(patch, bytearray(mem), list(R), ns.copy(), alt, pics)
+                dark, late, any_, why = light_event(patch, bytearray(mem), list(R), ns.copy(), alt, pics)
                 c['room colours and wipes with figures, watched line by line'] += any_
                 c['... figure cells over the dark'] += dark
                 c['... with figures one picture late'] += bool(late)
+                c['... the known limit of a black used'] += why == set()       # in a replay a failure like any other
             fl = small_event(patch, mem, R, ns, alt, pc, pics)
-            if dark:
+            if dark_fault(dark, why, True):
                 fl = fl + [('figures over cells the original shows dark', dark)]
             if before and c['kept ' + name] < collect * (3 if pc == COLOUR else 1):
                 c['kept ' + name] += 1
@@ -1257,7 +1306,7 @@ def dark_cases(patch, state):
                 c['%s: %s!' % (NAMES[pc], _name(k))] += 1
     # a room going dark and a page (somebody is killed) out of this room, the beam all over the picture
     for pc in (PAGE, BLACK):
-        for line in range(0, 311, 45):          # not-address: video lines
+        for line in sorted({*range(0, 311, 45), *((5, 10, 16, 241, 242, 243, 246, 247, 248, 303, 304, 305, 308, 310) if pc == BLACK else ())}):     # not-address: video lines
             m, r = bytearray(mem), list(R)
             r[24], r[0], r[26] = pc, 0, int(pc == BLACK)
             r[12] -= 2
@@ -1266,8 +1315,21 @@ def dark_cases(patch, state):
                 r[2:8] = [0x1A, 0xFF, 0x40, 0x01, 0x40, 0x00]
                 m[hwaddr.SCREEN] = 0
             c['light cases'] += 1
-            if light_event(patch, m, r, ns.copy(), alt, pics, line)[0]:
-                c['%s: figures over cells the original shows dark!' % NAMES[pc]] += 1
+            dark, _late, _any, why = light_event(patch, m, r, ns.copy(), alt, pics, line)
+            if dark_fault(dark, why, False):
+                c['%s: figures over cells the original shows dark (%s)!' % (NAMES[pc], ', '.join(sorted(why)))] += 1
+            c['... a black in the known limit'] += why == set()
+    # the limit is no wider than it says: planted cell-lines, once as the limit has them, then past each of its ends
+    for line, plant, real, fails in ((308, {1: BLACK_CELLS}, False, False), (100, {1: BLACK_CELLS}, False, True), (308, {1: BLACK_CELLS - 2, 2: 2}, False, True),
+                                     (308, {1: BLACK_CELLS + 1}, False, True), (308, {1: BLACK_CELLS}, True, True)):      # not-address: video lines
+        m, r = bytearray(mem), list(R)
+        r[24], r[0], r[26] = BLACK, 0, 1
+        r[12] -= 2
+        m[r[12]:r[12] + 2] = TURN_WAIT.to_bytes(2, 'little')
+        dark, _late, _any, why = light_event(patch, m, r, ns.copy(), alt, pics, line, plant)
+        c['planted over the dark'] += 1
+        if dark != sum(plant.values()) or dark_fault(dark, why, real) != fails:
+            c['planted over the dark at %d, %s, real %s: %d cell-lines judged %s!' % (line, plant, real, dark, sorted(why or ()))] += 1
     for p in KINDS[THINGS][2]:
         for way in (0, 128):
             q, r = ns.copy(), list(R)
@@ -1529,7 +1591,7 @@ def auto(a, z80, name, out, say):
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
         say('            figures and light: %d room colours and wipes watched line by line of the beam, %d figure cells over the dark, %d with figures one picture '
-            'late' % (cc['room colours and wipes with figures, watched line by line'], cc['... figure cells over the dark'], cc['... with figures one picture late']))
+            'late; the known limit of a black used %d times (must be 0 here)' % (cc['room colours and wipes with figures, watched line by line'], cc['... figure cells over the dark'], cc['... with figures one picture late'], cc['... the known limit of a black used']))
         say('            box time over the original: mean %d T of %d, least %d, most %d; boxes that cut a figure on the move %d' % (
                 cc['box T over the original: mean'], cc['box T of the original: mean'], cc['box T over the original: least'], cc['box T over the original: most'],
                 cc['figures a box cuts']))
@@ -1541,7 +1603,7 @@ def auto(a, z80, name, out, say):
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0
         say('Unit      : %d cases (collected events x 4 speeds), %d interrupts inside the hook (%d as it hands back: R alone differs, a known limit), %d colour cases, %d hide cases, %d panel cases, %d lightings and wipes '
-            'under the beam, %d picture cases (every figure picture, both ways) -> %s' % (u['cases'], u['interrupt cases'], u['... as the hook hands back: R alone differs'], u['colour cases'], u['hide cases'], u['panel cases'], u['light cases'] + u['room lighting cases'],
+            'under the beam (%d in the known limit of a black, %d planted ones judged), %d picture cases (every figure picture, both ways) -> %s' % (u['cases'], u['interrupt cases'], u['... as the hook hands back: R alone differs'], u['colour cases'], u['hide cases'], u['panel cases'], u['light cases'] + u['room lighting cases'], u['... a black in the known limit'], u['planted over the dark'],
                                                               u['picture cases'], 'PASS' if not uf else 'FAIL %s' % str(uf)[:600]))
         for menu, p in options:
             co, _ = verify(_applied(p, z80), r, stop=min(quick or 2500, 2500))
