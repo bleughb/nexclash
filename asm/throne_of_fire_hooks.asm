@@ -445,7 +445,7 @@ rom_end:
 ; ---- the trampoline in the game's free bytes: slot 1 is the spare page only between its two halves -------------------
         ORG SITE_SCRATCH_AREA
 tr_in:  nextreg 0x51,SCRPG
-tr_fast: nextreg 0x07,0      ; operand (tr_fast+3) set by boost: 7 MHz for this part, else the caller's speed; A is kept
+tr_fast: nextreg 0x07,0      ; speed: inside the hook: tr_fast+3 = 7 MHz or the caller's speed (boost), given back at tr_back
         ld hl,(VARX)        ; the displaced instruction
         jp SITE_LOCAL_COMPOSER_BODY
 tr_out: nextreg 0x51,0xFF
