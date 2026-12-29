@@ -101,6 +101,13 @@ neg_clear:
         ld (TABLE+2),a
         jp 0x88FB
 
+e_wi:   HK_IN                   ; the play area wiped for a text window (get, trade, list): the figures go with it
+neg_wipe:
+        call hidall
+        HK_OUT
+        ld (0x8506),hl
+        jp 0x84F3
+
 ; the painter's scratch bytes, as it writes them: x / 8, y / 8, x & 7, y & 7
 ploc:   ld a,(NEWX)
         ld b,a
@@ -142,12 +149,28 @@ show:   ld a,(NFRAME)
         ld bc,0x303B
         out (c),a
         push de
-        ld b,16
-.r:     ld e,(hl)
-        call pix4
-        inc hl
-        ld e,(hl)
-        call pix4
+        ld bc,32*256+0x1E       ; 32 bytes of 8 pixels
+        ld d,high NIB
+.r:     ld a,(hl)               ; the left 4 pixels x 2
+        rrca
+        rrca
+        rrca
+        and c
+        ld e,a
+        ld a,(de)
+        out (0x5B),a
+        inc e
+        ld a,(de)
+        out (0x5B),a
+        ld a,(hl)               ; the right 4
+        add a,a
+        and c
+        ld e,a
+        ld a,(de)
+        out (0x5B),a
+        inc e
+        ld a,(de)
+        out (0x5B),a
         inc hl
         djnz .r
         pop de
@@ -220,20 +243,11 @@ hide:   nextreg 0x34,a
         pop af
         ret
 
-; E = 8 pixels -> 4 pattern bytes (value 1 = ink)
-pix4:   call pix2
-        call pix2
-        call pix2
-pix2:   xor a
-        sla e
-        jr nc,pix_a
+        ALIGN 256
+; 4 pixels -> their 2 pattern bytes (value 1 = ink)
 neg_pix:
-        ld a,0x10
-pix_a:  sla e
-        jr nc,pix_b
-        inc a
-pix_b:  out (0x5B),a
-        ret
+NIB:    db 0x00,0x00,0x00,0x01,0x00,0x10,0x00,0x11,0x01,0x00,0x01,0x01,0x01,0x10,0x01,0x11
+        db 0x10,0x00,0x10,0x01,0x10,0x10,0x10,0x11,0x11,0x00,0x11,0x01,0x11,0x10,0x11,0x11
 rom_end:
 
 ; ---- start-up, called once by the stub --------------------------------------------------------------

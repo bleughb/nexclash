@@ -14,6 +14,9 @@ Pending: the owner's test of the rebuilt copy; level 3 pace and the lightning sc
 Read: this file, docs/records/rick_dangerous_2.json, nexclash/rick_dangerous_2.py (module docstring)
 Open: listed under "Open"
 
+## New features
+- New feature: No tape loading, every level plays from memory
+
 ## Intake (stage 0)
 
 | Private reference file | Bytes | MD5 | What |
@@ -213,6 +216,7 @@ the lightning screen; a room change both ways with figures; shots, bombs, blasts
 (no tape messages, no fire wait); a lost life; GAME OVER (no figures over the box), a new game; each trainer.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 
 - [local: the original tape's bytes are bit-reversed] So the plain-block TAP is the .nxc target and the TZX only the
   reference for the original's level bytes (observed).
@@ -273,3 +277,6 @@ the lightning screen; a room change both ways with figures; shots, bombs, blasts
 - 2026-11-30, the approved colours (data files), the Enhanced line from the approved painting, the image cache and DMA
   uploads, pace on all five levels in both modes; OverSpec showed the slot 0 fault (fixed); both modes verified and
   stamped. About 5 hours.
+
+## Lesson use
+- [none: only "New feature" lines were added]

@@ -29,6 +29,7 @@ ALT_PAGE = 24                   # the alt ROM image's 0x2000-0x3FFF copy source 
 HP = 26                         # the hook page, MMU slot 0 while a hook runs (bank 13 low)
 ROM_ORG = 0x2300                # 0x2000-0x22FF stay Sinclair's (the tape's loader prints colour codes through 0x2211-0x2272)
 TAIL_ADDR = 0x9644              # the stack space below its low-water mark (scan: untouched or write-first in all three recordings)
+TAIL_SIZE = 96                  # the most the start-up tail takes
 NENT = 26
 SPR_A = 64
 NFIG = 22                       # structs 0xFD80 + 10k (k 0-8), 0xFED8 + 10j (j 0-11), 37456
@@ -292,6 +293,13 @@ def rom_tables(look, syms):
     return out
 
 
+def tail_at(snap):
+    """TAIL_ADDR is free only once the game's own set-up there has run: then its stack is just above it (SP 0x96D5 in
+    the recordings' start). A dump saved earlier (SP at 0x61xx, at the menus) still has to run that code: None, and
+    z80tonex places the tail below that dump's stack."""
+    return TAIL_ADDR if TAIL_ADDR + TAIL_SIZE <= snap.sp <= TAIL_ADDR + 2 * TAIL_SIZE else None
+
+
 class BubblePatch:
     name = 'Bubble Bobble figures -> hardware sprites over the original ULA (alt ROM hooks, page 26 at slot 0)'
 
@@ -351,6 +359,7 @@ class BubblePatch:
 
         def where(a):
             return (5, a - 0x4000) if a < 0x8000 else ((2, a - 0x8000) if a < 0xC000 else (0, a - 0xC000))
+        self.tail_addr = tail_at(snap)
         for a, old, new in self.sites:
             for k in range(len(old)):
                 b, o = where(a + k)
@@ -383,7 +392,8 @@ def build(z80, out, look='plain', cmap=None):
 
 def build_plain(z80, out):
     from . import z80tonex as zt
-    zt.convert(str(z80), str(out), quiet=True, keep_printer_buffer=True, tail_req=TAIL_ADDR)
+    from skoolkit.snapshot import Snapshot
+    zt.convert(str(z80), str(out), quiet=True, keep_printer_buffer=True, tail_req=tail_at(Snapshot.get(str(z80))))
     with open(out, 'rb') as f:
         data = f.read()
     with open(out, 'wb') as f:
@@ -1318,7 +1328,13 @@ def boot_check(nex, z80, patch=None):
             if bytes(banks[b]) != bytes(s.banks[b]):
                 bad.append(('NEX bank differs from the (patched) snapshot', b))
         ram = s.banks[5] + s.banks[2] + s.banks[0]
-        t0, t1 = TAIL_ADDR, TAIL_ADDR + 96
+        t0 = tail_at(s)
+        if t0 is None:
+            t0 = s.sp - 16 - TAIL_SIZE              # below the stack (z80tonex.choose_tail_addr)
+        # the start-up tail may only lie on dead stack: anywhere else it overwrites code the game has still to run
+        if not 0 <= s.sp - t0 <= 2 * TAIL_SIZE + 16:
+            bad.append(('the start-up tail is not below the stack', hex(t0), hex(s.sp)))
+        t1 = t0 + TAIL_SIZE
         diffs = [a for a in range(0x4000, 0x10000) if mem[a] != ram[a - 0x4000] and not t0 <= a < t1]
         if diffs:
             bad.append(('RAM differs', len(diffs), [hex(a) for a in diffs[:6]], 'NEXLOAD' if nexload else ''))
@@ -1334,7 +1350,7 @@ def boot_check(nex, z80, patch=None):
                 bad.append(('$8C', st['nr'].get(0x8C)))
             if (0x15, 0x01) not in st['nrlog']:
                 bad.append(('sprites not enabled',))
-        elif st['nr'].get(0x8C, 0) != 0:
+        elif st['nr'].get(0x8C, 0) != (0x80 if zt.plain_patch(zt.Z80Snapshot(z80)) else 0):        # a plain build that brings its ROM
             bad.append(('$8C', st['nr'].get(0x8C)))
     return bad
 

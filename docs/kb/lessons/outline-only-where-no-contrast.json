@@ -26,6 +26,11 @@
    "text": "Owner, 2026-12-22: \"and NO to outline rule....(outlines are tricky and aesthetic, generally YES, when sprites are single colour)\"; \"RE 4 - borders. In this case, monty merged into objects and other sprites, so a border was needed.\"",
    "shown_on": "hardware",
    "quote": "on when the sprites are single colour and wherever a figure merges into objects or other sprites"
+  },
+  {
+   "game": "games/zorro.md",
+   "text": "Black things as black sprites were gone over black walls; the original shows one of them light there. The verifier's model had the same black and passed; counting how much of each figure's ink lies over its own colour found 40 pictures.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

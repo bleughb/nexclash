@@ -20,7 +20,8 @@ GUARD_N EQU 4           ; not-address: guard records
 
         ORG 0x386E
 ; ---- local.mover.commit: SET 0,(IY+10) displaced --------------------------------------------------------------
-e_mv:   push af
+e_mv:   push af                 ; the caller's speed is kept here until the collision test is done
+        push af
         push bc
         push de
         push hl
@@ -51,8 +52,8 @@ mv_life:
         cp LIVES_MAX
         jr c,mv_l1
         ld a,LIVES_MAX
-mv_l1:  ld hl,15
-        add hl,sp               ; the loop counter B the lives row pushed: our 10 bytes + return 2 + AF 2 + C 1
+mv_l1:  ld hl,17
+        add hl,sp               ; the loop counter B the lives row pushed: our 12 bytes + return 2 + AF 2 + C 1
         ld b,(hl)
 neg_life:
         sub b                   ; the life's number from 0 = lives - remaining
@@ -76,15 +77,31 @@ mv_show:
         ld a,c
 neg_skip:
         call show
-mv_end: pop af                  ; HLIB_SPEED_OUT_SP written out for the negative control's label
-neg_spd:
-        nextreg 0x07,a
+mv_end: pop af                  ; the caller's speed
+        ld hl,8
+        add hl,sp
+        ld (hl),a
         pop hl
         pop de
         pop bc
         pop af
         set 0,(iy+10)
-        jp SITE_LOCAL_MOVER_COMMIT + 4
+        call SITE_LOCAL_MOVER_COMMIT + 4        ; the game's collision test, at 28 MHz: its time pays for the sprite upload
+        push af
+        push hl
+        ld hl,4
+        add hl,sp
+        ld a,(hl)
+neg_spd:
+        nextreg 0x07,a
+        ld h,40                 ; the test paid more than the upload took: 640 T at the game's speed keep the original's pace
+.w:     dec h
+        jr nz,.w
+        pop hl
+        pop af
+        inc sp
+        inc sp
+        ret
 
 ; ---- screen.clear: LD HL,nn displaced -------------------------------------------------------------------------
 e_cl:   push af
@@ -105,34 +122,30 @@ show:   push de
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a               ; the id's pattern slot
         push af                 ; the id
-        ld b,32
-pix4:   ld c,(hl)               ; an image byte: 8 pixels -> 4 pattern bytes, a nibble (4 pixels) a table row of 2
-        inc hl
-        ld a,c
+        ex de,hl                ; DE = the image
+        ld bc,128 * 256 + 0x5B  ; 128 pattern bytes, counted by OUTI
+pix4:                           ; an image byte: 8 pixels -> 4 pattern bytes, a nibble (4 pixels) a table row of 2
+neg_pix:
+        ld a,(de)
         and 0xF0
         rrca
         rrca
         rrca
         add a,PIXTAB & 255
-        ld e,a
-        ld d,PIXTAB >> 8
-neg_pix:
+        ld l,a
+        ld h,PIXTAB >> 8
+        outi
+        outi
         ld a,(de)
-        out (0x5B),a
-        inc e
-        ld a,(de)
-        out (0x5B),a
-        ld a,c
         and 15
         add a,a
         add a,PIXTAB & 255
-        ld e,a
-        ld a,(de)
-        out (0x5B),a
-        inc e
-        ld a,(de)
-        out (0x5B),a
-        djnz pix4
+        ld l,a
+        ld h,PIXTAB >> 8
+        outi
+        outi
+        inc de                  ; keeps the Z flag of the last OUTI
+        jp nz,pix4
         pop af
         ld c,a
         ld a,(SITE_LOCAL_VAR_COLOUR)

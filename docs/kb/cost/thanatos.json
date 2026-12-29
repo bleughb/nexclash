@@ -1,0 +1,41 @@
+{
+ "game": "thanatos",
+ "stages": [],
+ "stops": [
+  {
+   "n": 3,
+   "stage": "B2",
+   "stop": "look: look fault, item h"
+  },
+  {
+   "n": 2,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "missing file: docs/sites/GAME.json"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "reach, JNext, GAME.nex"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "reach, JNext: not run"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "reach, simulator, original"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "the keys: unknown key [\"ENTER N:ENTER N:ENTER N:N N:N N:Z N:Q N:A N:O"
+  }
+ ]
+}

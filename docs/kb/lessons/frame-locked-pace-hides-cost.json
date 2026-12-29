@@ -14,6 +14,12 @@
    "text": "Frame-locked pace hid a slower figure phase: updates equal, but the beeper plays only while waiting for the interrupt, so port FE writes fell 8 % in busy scenes; the limiter and the prepared patterns brought them back (510.4 / 509.6 a second).",
    "quote": "the beeper plays only while waiting for the interrupt, so port FE writes fell 8 % in busy scenes.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/hobgoblin.md",
+   "text": "The original's pass ends one line before the interrupt: a wait 1.5 lines late made a picture 2.56 frames instead of 2.36. Measure how far the pass ends from the interrupt, then time the wait to a fraction of a line (the entry line's rest counted in a tight loop, given back at the end).",
+   "quote": "the game's pass ends one line before the interrupt",
+   "shown_on": "jnext"
   }
  ],
  "level": "demonstrated",

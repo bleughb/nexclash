@@ -26,6 +26,9 @@ class Scanner:
         self.flags = bytearray(0xC000 + 8 * 0x4000)       # flat CPU 0..BFFF + 8 banks of C000
         self.first = {}                                     # index -> (kind, pc) of the first access
         self.sp_min = 0x10000
+        self.stale = bytearray(len(self.flags))             # an instruction's first byte written since it last ran
+        self.rerun = bytearray(len(self.flags))             # ... and run again afterwards (a switch, or an overlay)
+        self.late = bytearray(len(self.flags))              # written when an instruction at or up to 3 bytes before had run
         self.sim = None
         self.watch = watch                                  # [(name, set of indexes)] for --writers
         self.wr = collections.defaultdict(collections.Counter)
@@ -53,6 +56,8 @@ class Scanner:
                 return
         i = a if a < 0xC000 else self._idx(a, mem)
         k = EXEC if a == pc else READ
+        if k == EXEC and self.stale[i]:
+            self.stale[i], self.rerun[i] = 0, 1
         if self.watch and k == READ and not pc < a <= pc + 3:
             self._who(i, pc, self.rd)
         if not self.flags[i] & k:
@@ -65,6 +70,11 @@ class Scanner:
         i = self._idx(a, mem)
         if self.watch:
             self._who(i, pc, self.wr)
+        f = self.flags
+        if f[i] & EXEC:
+            self.stale[i] = 1
+        if (f[i] | f[i - 1] | f[i - 2] | f[i - 3]) & EXEC:
+            self.late[i] = 1
         if not self.flags[i] & WRITE:
             self.flags[i] |= WRITE
             self.first.setdefault(i, (WRITE, pc))
@@ -75,6 +85,41 @@ class Scanner:
         sp = self.sim.registers[12]
         if sp < self.sp_min:
             self.sp_min = sp
+
+
+def _runs(sc, mark, need, min_len):
+    """[[lo, hi]] (flat index) of the runs of written bytes whose instruction starts all pass `mark`, cut to the first and
+    last start that does (+ its operands), with at least `need` such starts and min_len bytes."""
+    f, out, i, n = sc.flags, [], 0, len(sc.flags)
+    while i < n:
+        if not f[i] & WRITE or (f[i] & EXEC and not mark(i)):
+            i += 1
+            continue
+        j, hit = i, []
+        while j < n and f[j] & WRITE and (not f[j] & EXEC or mark(j)):
+            if f[j] & EXEC:
+                hit.append(j)
+            j += 1
+        if len(hit) >= need:
+            lo, hi = hit[0], min(hit[-1] + 3, j - 1)
+            if hi - lo + 1 >= min_len:
+                out.append([lo, hi])
+        i = j
+    return out
+
+
+def replaced_spans(sc, min_len=16):
+    """Code that ran, was then overwritten and never ran again: at the end of the run these bytes are no longer the code
+    that ran (start-up code under a table the game builds later, a loader, an unpacker's own body). A reader of the
+    end-of-run memory must not decode them as instructions. Shorter runs stay with the self-modifying code."""
+    return _runs(sc, lambda i: sc.stale[i], 1, min_len)
+
+
+def overlaid_spans(sc, min_len=64, need=8):
+    """Code that was overwritten in a block and ran again afterwards: an overlay copied in when it is needed, taking turns
+    with other code or with data, so an address there names a routine only together with the time."""
+    return [s for s in _runs(sc, lambda i: sc.rerun[i] or sc.stale[i], need, min_len)
+            if sum(1 for i in range(s[0], s[1] + 1) if sc.rerun[i]) >= need]
 
 
 def _label(i, is128):
@@ -216,7 +261,7 @@ def report(sc, n, rzx, keys, ranges, after, is128, watch, more=None):
         wfirst = _spans(idx, lambda i: sc.flags[i] and sc.first.get(i, (0,))[0] == WRITE)
         nfree = sum(b - a + 1 for a, b in free)
         lines.append('Range %s: %d of %d bytes untouched' % (r, nfree, len(idx)))
-        for a, b in listed_spans(sc, r, is128):
+        for a, b in sorted(listed_spans(sc, r, is128), key=lambda s: 'UNPROVEN' in (more or {}).get(s, '')):     # doubted ones last
             lines.append('  untouched   %s-%s (%d bytes)%s' % (_label(a, is128), _label(b, is128), b - a + 1, (more or {}).get((a, b), '')))
         for a, b in used[:12]:
             k, pc = sc.first.get(a, (0, -1))

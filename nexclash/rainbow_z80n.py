@@ -1,9 +1,9 @@
 """Rainbow Islands (128K) engine, Z80N version (engine 'rainbow_z80n', record rainbow_z80n): every
 figure drawn by the game's sprite-list walker becomes Next hardware sprites. Forked 2026-10-21 from
-nexclash/rainbow.py (record rainbow, now deprecated: kept unchanged for reference, and as the shared
-NextState / _machine library other engines import). Differences from the fork point:
+the first engine (removed 2026-12-26; the shared NextState / _machine parts are nexclash/nextmodel.py).
+Differences from the fork point:
   - the verifier's Z80N instructions come from nexclash/z80n.py (z80n.install: all 29, board-checked
-    timings - NEXTREG 20 / 17 T where rainbow.py counted 0 T, which made the simulated raster line
+    timings - NEXTREG 20 / 17 T where the first engine counted 0 T, which made the simulated raster line
     and frame lengths optimistic); the negative control turns the hooks' Z80N opcodes back into
     SkoolKit's silent NOPs (NextState.no_z80n);
   - the hooks (asm/rainbow_z80n_hooks.asm) use Z80N instructions where they replace plain-Z80
@@ -16,7 +16,7 @@ Game facts (verified by the 128K analysis passes over Dean's two recordings):
   end with JP 59543. Erase = the next frame's blit. No game logic reads screen pixels.
   The walker runs with interrupts disabled and SP pointing into graphics data.
 Hooks: alt ROM stubs at 0x386E map Next RAM page 26 at slot 0, which holds the hook bodies, state,
-canvases and tables (asm/rainbow_hooks.asm). Each piece is drawn by the ORIGINAL plotter twice
+canvases and tables (asm/rainbow_z80n_hooks.asm). Each piece is drawn by the ORIGINAL plotter twice
 into canvases (0x00 -> ink, 0xFF -> mask|ink); columns E-2..E+5 become four 4-bit patterns shown as
 sprites 4n..4n+3 (empty ones hidden); the render end (59087) hides the sprites left over from the previous frame. The walker is called
 once per 8-line band from inside the blit, so the piece counter is reset at render start (58851).

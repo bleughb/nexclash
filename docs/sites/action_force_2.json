@@ -19,6 +19,20 @@
    "note": "the update loop after its second window copy: LD IX,figure table / LD B,5 (the old-position save). Patched: JP to the commit hook, which shows the five records as sprites, then does the displaced LD IX and goes on at +4"
   },
   {
+   "name": "local.compose.old",
+   "addr": "0xCF12",
+   "bytes": "cd3bd0dd7e07",
+   "mask": "ffffffffffff",
+   "note": "per record: CALL of the tile compose for the window at its OLD place, then LD A,(IX+7). Patched: CALL to a hook that runs the compose at 28 MHz while the commit's time is owed"
+  },
+  {
+   "name": "local.compose",
+   "addr": "0xD03B",
+   "bytes": "e5c50e05e521005b19eb",
+   "mask": "ffffffffffffffffffff",
+   "note": "the tile compose: 4 x 5 cells from the tile map into the window buffer. Unpatched"
+  },
+  {
    "name": "screen.clear",
    "addr": "0xD663",
    "bytes": "11fe5a21ff5a01ff1a3600edb8c9",

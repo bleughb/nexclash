@@ -27,6 +27,7 @@ STORE_AT = S('plotter.write')                    # AND (HL) / LD (HL),A / LD A,(
 STORES = (STORE_AT + 1, STORE_AT + 4)            # the two LD (HL),A: -> CP (HL)
 OVERLAY = S('local.figure.overlay')
 COM = S('local.commit')
+OLD = S('local.compose.old')                      # the CALL of the tile compose for a record's old place
 CLEAR, FILL, REDRAW = S('screen.clear'), S('local.fill'), S('local.map.redraw')
 TABLE, SIZE, NREC = S('figure.table'), S('figure.size'), S('figure.count')
 MAP = S('map.cells')
@@ -35,14 +36,15 @@ FLAGS = S('local.flag.map')
 FG_BIT, FG_LIMIT = 6, 247                        # the foreground pass's BIT 6,(HL) and CP 247
 SITES = {   # addr: (hook symbol, kind, resume)
     COM: ('h_com', 'commit', COM + 4),
+    OLD: ('h_old', 'old place', OLD + 3),
     CLEAR: ('h_clr', 'clear', CLEAR + 3),
     FILL: ('h_fill', 'fill', FILL + 3),
     REDRAW: ('h_map', 'redraw', REDRAW + 3),
 }
-SITE_NAMES = {'local.commit': COM, 'screen.clear': CLEAR, 'local.fill': FILL, 'local.map.redraw': REDRAW}
+SITE_NAMES = {'local.commit': COM, 'local.compose.old': OLD, 'screen.clear': CLEAR, 'local.fill': FILL, 'local.map.redraw': REDRAW}
 HIDES = {CLEAR: 'clear', FILL: 'fill', REDRAW: 'redraw'}
 INTERIORS = {COM + 1: COM, COM + 2: COM, COM + 3: COM}
-INTERIORS.update({a + k: a for a in HIDES for k in (1, 2)})
+INTERIORS.update({a + k: a for a in (*HIDES, OLD) for k in (1, 2)})
 CODE_PAGE, ROM_PAGE = 24, 25
 RAM = hwaddr.BANK_SIZE
 SCR = hwaddr.SCREEN
@@ -117,8 +119,8 @@ class Patch:
         page = bytearray(rom[0x2000:RAM])
         page[lo - 0x2000:hi - 0x2000] = self.ven
         self.page = bytes(page)
-        jp = lambda t: b'\xC3' + t.to_bytes(2, 'little')
-        self.sites = [(a, T.expected(n)[:3], jp(self.syms[SITES[a][0]])) for n, a in SITE_NAMES.items()]
+        jp = lambda a, t: (b'\xCD' if a == OLD else b'\xC3') + t.to_bytes(2, 'little')      # OLD is a CALL
+        self.sites = [(a, T.expected(n)[:3], jp(a, self.syms[SITES[a][0]])) for n, a in SITE_NAMES.items()]
         self.sites += [(a, b'\x77', b'\xBE') for a in STORES]
         self.extra_banks = {}
 
@@ -593,7 +595,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             v['last_commit'] = v['frame']
             commit_check(get, st, v['wins'], c, fail)
             v['wins'] = {}
-        else:
+        elif pc != OLD:
             if st.shown():
                 fail('sprites left shown after the ' + kind, (len(st.shown()),))
             c['hides checked'] += 1
@@ -614,7 +616,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
              'best window': round(100.0 * min(win.values()) / (FRAME_T * WINDOW), 2)}]
     frames = max(1, n)
     cost = {}
-    for kind in ('commit', 'clear', 'fill', 'redraw'):
+    for kind in ('commit', 'old place', 'clear', 'fill', 'redraw'):
         calls = [per[f][kind][0] for f in per if kind in per[f]]
         tot = sum(calls)
         if tot:
@@ -704,6 +706,7 @@ def negative_patches(patch):
             ('body see-through, not the cell paper', _broken(patch, 'cells.neg_pap', b'\xAF\x00\x00')),
             ('foreground cells not cut', _broken(patch, 'cells.neg_fg', b'\xBF\x00')),
             ('hook leaves the CPU at 28 MHz', _broken(patch, 'com.neg_spd', bytes(3), 1)),
+            ('the old place\'s compose leaves the CPU at 28 MHz', _broken(patch, 'pay_out.neg_spd', bytes(3))),
             ('clear leaves the sprites', _broken(patch, 'clr', b'\xC9'))]
 
 

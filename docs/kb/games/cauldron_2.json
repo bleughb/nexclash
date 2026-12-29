@@ -27,7 +27,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/cauldron_2.json)",
  "routines": [
   {
    "routine": 57194,

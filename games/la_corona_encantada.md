@@ -81,7 +81,8 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - See-through effect: no: the plotter masks every figure (0x9AE3 AND D)
 - Player colour: dark white
 - Player figure: frame 5765, 185,56-198,79: the caped figure of slot 0 (0xCDB3, written from the player's place at 0x887C), moved by O, P and Q
-- Figure outline: mask: the scenery is the same white as the figures (clouds, rocks, bushes, tree trunks), so an edge is needed; the game's masks already clear one to two pixels round every figure to black, and that surround is trimmed to the rule: 1 pixel, 4 neighbours, black for every figure (figoutline.trim; the coin has no mask: its filled shape); option `No figure outlines`
+- Figure outline: mask: the scenery is the same white as the figures (clouds, rocks, bushes, tree trunks), so an edge is needed; the game's masks already clear one to two pixels round every figure to black, and that surround is trimmed to the rule: 1 pixel, 4 neighbours, black for every figure (figoutline.trim; the coin has no mask: its filled shape); option `No figure outlines`: pattern data alone (figpaint)
+- Paintable: ink 1, inside 2, outline 3; 4-15 free.
 - Figure mask: none: the game's own masks are used for the body (black lines and faces inside the figure stay black)
 - Paint names: RECOLOUR and COLOURS keyed by figure type (PLAYER, CREATURE0-11, COIN) and picture number, recolour(), colour_identity(), from the first build; scenery_map = scenerypaint.ula_map as the scenery hook (rooms are tile numbers at 0xD80B with one colour a tile at 0xDA63, so a painted tile set can replace them later).
 - Joystick: none: the game's own menu offers Kempston, Sinclair and a key choice; kept.
@@ -110,6 +111,7 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - [local: this recording's own two pokes] worked: the screen clock with recorded and with restored bytes proved them.
 - [local: this game's creature graphics] failed: the first design took them from the snapshot, where the area is still empty (unpacked per room).
 - [local: a two-frame pass that the draw alone keeps above one frame] worked: time each call of the main loop; check the pace from both sides.
+- [local: the outline option as a second build] worked: made from the patterns by figpaint it is byte for byte the engine's old second build.
 
 ## Friction
 - reuse: [card patch.art-from-own-unpacker §Evidence] the unpacker run, the speed macros, hooklib, simpool and figoutline.trim as they are; dun_darach.py the verifier's model.
@@ -130,6 +132,7 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - patch.restore-speed: helped: the speed macros as they are.
 
 ## Lesson use
+- lesson.outline-is-paint-not-code: used
 - lesson.back-buffer-copy-and-sprite-commit-timing: corrected: the commit goes before a copy that moves scenery only.
 - lesson.7ffd-write-maps-rom-over-slot-1: helped: the interrupt handler writes port 0x7FFD, so the pattern pages are mapped at slot 5.
 
@@ -140,3 +143,4 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - 2026-12-22 stage B1 (hooks, build from the tape state; free run of both games identical over 574 passes; every hook compared in the replay).
 - 2026-12-23 stage B2 (B2 passed on the third counted check after the owner's unpark; both earlier causes fixed; pace 1.00 in play, slower in a talking scene (open)): 2 retries (design-change).
 - 2026-12-23 stage B2 (the second build: two-part creatures, figures leave with the copy, no write under the beam, the scenes' time won back; B2 passed on its first counted check).
+- 2026-12-27: outline and colours are paint; default build as before.

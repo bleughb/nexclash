@@ -5,6 +5,9 @@ Techniques: `patch.preserve-r`, `patch.restore-speed`
 ## Next session
 Stage: B2, beta 3 (figures go when the original's go at room changes, lost lives and messages). Inputs: hudson_hawk.z80 sha256 fcb7f971630a, hudson_hawk.rzx sha256 a01b87d5c83f, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
+## New features
+- New feature: Joystick, Sinclair 1 (option)
+
 ## Snapshot and start (0b)
 128K; PC 40583 (0x9E87, inside the IM 2 handler's call); IM 2, DI, I = 0x80; SP 0x5CF6; border 7; 7FFD 0x1F (bank 7 at C000, shadow screen on show; BANKM says bank 0: saved mid bank swap, name 0xC000+ addresses by bank). Plain: hudson_hawk.nex: tail at 0x5B01 (128 bytes no instruction read or wrote over the recording); simulated boot: not run: nextboot.check models 48K start-up only.
 
@@ -36,7 +39,8 @@ Stage: B2, beta 3 (figures go when the original's go at room changes, lost lives
 - See-through effect: no: the plotter masks every figure (AND mask, OR graphic, 0xA650 / 0xA6A0), so no scenery ink shows through one; its body wears the paper of the cells it crosses, which is the colour clash the owner turned down for this game after the board test (## Hardware)
 - Player colour: dark white
 - Player figure: frame 2306, 121,48-140,67: Hawk in mid-jump, plotted by 0xA4A1 from the hero record 0x7107 the keys move (the recording's keys move this figure in every room)
-- Figure outline: mask: the game's masks clear a surround round most figures (1 pixel, corners filled); figoutline.trim takes it off and every figure, those without a surround too, gets the 1-pixel up / down / left / right outline in dark white (asm COL_LINE); NXC option `No figure outlines`
+- Figure outline: mask: the game's masks clear a surround round most figures (1 pixel, corners filled); figoutline.trim takes it off and every figure, those without a surround too, gets the 1-pixel up / down / left / right outline in dark white (asm COL_LINE); NXC option `No figure outlines`: pattern data alone (figpaint)
+- Paintable: black lines 1, fill 2, outline 3; 4-15 free.
 - Figure mask: money bag frame all 2,6-12,13 body: the bag itself (image 4:D1F4): the game's own mask covers it, so the original shows no scenery in it
 - Joystick: sinclair1: the game reads no Kempston port; its menu line 2 (JOYSTICK) selects the key table 0xA21D, half-row EF: 7 right, 6 left, 9 up, 8 down, 0 fire, the Sinclair 1 keys, so the Next's Sinclair 1 mode plays it with no patch; NXC option `Joystick: Sinclair 1`, off by default
 - Effects: anything drawn by other code than the core 0xA585 stays on the ULA as the original (standing answer).
@@ -87,6 +91,7 @@ Every place where figures leave the screen, beside the original (beta 3; checked
 - 2026-12-22, owner, real Next, beta 1 build (cell-sampled colours): "hudson hawk works, BUT, i dislike the sprites changing colours. sprite should stay 1 colour only, for the main player, this should be the dark white colour. for other items, a single colour only (unless the game provides varying colours)" (shown_on hardware). Fixed in beta 2 (Default 4). On the outline, 2026-12-22, owner: "YES to hudson hawk."
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.cell-sampled-colours-flicker: colours read from the cell under a figure] failed: the beta 1 build sampled the hidden screen's cell at each figure's middle at every plot, so on a real Next the sprites changed colour as they moved and the owner turned it down; cost: one owner hardware round and a B2 redo; earlier warning sign: a colour rule that reads the screen at run time can only be stable if the screen under the figure is.
 - [kb lesson.fixed-colour-belongs-to-the-image: the colour table keyed by object set] failed then worked: the first fix gave each object set one colour, and since sets 2n and 2n + 1 are one figure facing right and left, five figure pairs would have changed colour as they turned (32 images had two colours); the per-type verify could not see it, a list of the images each set uses did; now the colour is in the image's record.
 - [kb lesson.sprite-outline-ring-prerender: outline and body made at build time] worked: an outline round every pose cannot come from the game's masks (corners filled, some images with no surround, some that touch their box), and working it out at run time costs more than the plot saves; the 178 images fit six spare banks as ready tiles, and the plot hook got three times faster.
@@ -102,6 +107,8 @@ Every place where figures leave the screen, beside the original (beta 3; checked
 - [kb lesson.paint-stop-find-readers: transition copies are readers too] process: a whole-recording reader scan before NOP-ing screen stores separates game-logic readers from screen-to-screen transition copies; the copies become a B2 picture check, not a reason to keep the stores.
 - [deferred Open: reconsider when the 128K slice fix for the survey lands (toolkit fault log)] failed: the A0 survey crashed after 15000 frames on this 128K recording (a slice of SkoolKit's paged memory); cost one 15-minute re-run.
 - [none: stage 0 only ran the survey] worked: not yet (stage 0)
+- [local: the outline option as a second build] worked: made from the patterns by figpaint it is byte for byte the engine's old second build.
+- [local: a hook's mark byte in a pattern page] worked: figpaint counts it as a loose pattern; paint_figures names it a bare 'page mark', which no rule changes.
 
 ## Friction
 - reuse: [none: nothing reused at stage 0]
@@ -114,6 +121,7 @@ Every place where figures leave the screen, beside the original (beta 3; checked
 - [none: no card or probe used this stage; the engine follows the model engine's structure]
 
 ## Lesson use
+- lesson.outline-is-paint-not-code: used
 - lesson.rzx-embedded-snapshot-may-carry-patch: used
 
 ## Stage log
@@ -122,3 +130,4 @@ Every place where figures leave the screen, beside the original (beta 3; checked
 - 2026-12-22 stage B2 (attempt 2: store-loop skip and pace pad, pace 0.9999, look a-g pass): about 1.1 h.
 - 2026-12-22 stage B2 (beta 2 after the owner's board test: fixed colours, ready patterns, outline, paint, joystick option): about 2 h, 1 user round, survey skipped: same survey as beta 1.
 - 2026-12-23 stage B2 (beta 3: figures stay through the wipes and stretch with them, dropped at clears, cut under the quit prompt; whole recording identical; B2 passed at the first counted check, pace 1.0022; survey skipped: same survey as beta 1).
+- 2026-12-27: outline and colours are paint; default build as before.

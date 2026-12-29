@@ -3,6 +3,7 @@
     python -m nexclash.loopcheck coverage SNAPSHOT [--executed survey.json ...] [--writers survey.json]
     python -m nexclash.loopcheck hookspan SNAPSHOT BUILD.nex [--executed survey.json ...] [--sites ENGINE]
     python -m nexclash.loopcheck parity [--nxc NXC_CHECKOUT [--write]]      shipped patches against main's builds
+    python -m nexclash.loopcheck same SHIPPED.nxc MADE.nxc                  what differs outside the build: trainers, targets, tables
     python -m nexclash.loopcheck tape                                       every tape-start engine has delivery_tests
     python -m nexclash.loopcheck release PATCH.nxc [--folder F] | --nxc NXC_CHECKOUT
     python -m nexclash.loopcheck merge-guard [--base REF] [--head REF]      the branch holds current main
@@ -21,7 +22,9 @@ Every check works without a recording: the runs are the union of what exists (a 
   parity     each shipped .nxc's base build (INF1 nex_md5) is a build of main (a record's or rework's outputs), or its
              entry in docs/nxc_shipped.json names the open engine PR it came from (`open_pr`) or why (`known`).
              CI reads docs/nxc_shipped.json alone; `--nxc DIR` reads a checkout of jattree/nxc (read-only), `--write`
-             refreshes the file.
+             refreshes the file. The build is not all of a patch: the file also holds a digest of its trainers and of its
+             packaging (targets, sizes of the tape and site tables, options). One that changed while the build did not is a fix
+             made in the patch alone (Gunfright 1.3's trainers): it fails until the entry says where main has it (`in_main`).
   tape       an engine that makes a tape start (TAP1: a `tape_start` function, `outputs['tape']`, a *_tape_start.z80
              name) defines delivery_tests in its game's modules (docs/ENGINE_CONTRACT.md).
   release    the path from the card's top (nxc/FOLDER/FILE) of the patch and of each target is at most PATH_MAX
@@ -124,25 +127,171 @@ def _starts(mem, flags):
     return out
 
 
-def reach(mem, seeds, flags, limit=REACH_LIMIT):
+class Ram(bytearray):
+    """The 64K view as paged, with the 128K's eight banks behind 0xC000 (banks: {n: 16K}, None on 48K or not known)."""
+    banks = None
+
+
+def step(mem, a, regs):
+    """The constants a straight run of code holds, for the 128K's paging port: regs (A, B, C), each a value or None.
+    -> (regs after the instruction at a, the value it writes to 7FFD: False none, None not known)."""
+    A, B, C = regs
+    op, o2 = mem[a], mem[(a + 1) & 0xFFFF]
+    r = {0: B, 1: C, 7: A}
+    keep = lambda **k: (k.get('A', A), k.get('B', B), k.get('C', C))        # noqa: E731
+    paged = lambda b, c: b is not None and c is not None and b & 0xC0 == 0x40 and not c & 2     # noqa: E731
+    if op == 0x01:
+        return (A, mem[(a + 2) & 0xFFFF], o2), False
+    if op in (0x06, 0x0E, 0x3E):
+        return keep(**{{0x06: 'B', 0x0E: 'C', 0x3E: 'A'}[op]: o2}), False
+    if 0x40 <= op < 0x80 and op != 0x76:
+        d = {0: 'B', 1: 'C', 7: 'A'}.get(op >> 3 & 7)
+        return keep(**{d: r.get(op & 7)}) if d else regs, False
+    if op in (0xAF, 0x97):
+        return keep(A=0), False
+    if op in (0xE6, 0xEE, 0xF6):
+        return keep(A=None if A is None else A & o2 if op == 0xE6 else A ^ o2 if op == 0xEE else A | o2), False
+    if op == 0xD3:
+        return regs, A if paged(A, o2) else False
+    if op == 0xED:
+        if o2 & 0xC7 == 0x41 and paged(B, C):
+            return regs, 0 if o2 == 0x71 else r.get(o2 >> 3 & 7)
+        if o2 & 0xC7 == 0x40:
+            d = {0: 'B', 1: 'C', 7: 'A'}.get(o2 >> 3 & 7)
+            return keep(**{d: None}) if d else regs, False
+        if o2 == 0x4B or o2 >= 0xA0:
+            return keep(B=None, C=None), False
+        return regs if o2 & 0xCF in (0x42, 0x43, 0x4A, 0x4B, 0x41, 0x49) or o2 in (0x46, 0x47, 0x4F, 0x56, 0x5E) else keep(A=None), False
+    if op == 0xCB:
+        d = {0: 'B', 1: 'C', 7: 'A'}.get(o2 & 7)
+        return keep(**{d: None}) if d and not 0x40 <= o2 < 0x80 else regs, False
+    if op in (0xDD, 0xFD):
+        return regs if o2 in (0x21, 0x22, 0x23, 0x2A, 0x2B, 0x34, 0x35, 0x36, 0xE1, 0xE5, 0xF9) or o2 & 0xCF == 9 or o2 >> 3 == 14 \
+            else (None, None, None), False
+    if op & 0xC7 == 0xC7 or op in CALLS or op == 0xD9:
+        return (None if op != 0xD9 else A, None, None), False
+    if op in (0x03, 0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x10, 0xC1):
+        return keep(**{k: None for k in {0x04: 'B', 0x05: 'B', 0x10: 'B', 0x0C: 'C', 0x0D: 'C'}.get(op, 'BC')}), False
+    if op in (0x07, 0x08, 0x0A, 0x0F, 0x17, 0x1A, 0x1F, 0x27, 0x2F, 0x3A, 0x3C, 0x3D, 0xF1, 0xDB, 0xC6, 0xCE, 0xD6, 0xDE) or \
+            0x80 <= op < 0xB8 and op not in (0xA7, 0xB7):
+        return keep(A=None), False
+    return regs, False
+
+
+def _banks_after(view, t, bank, regs, memo, deep=6):
+    """The banks at 0xC000 a routine called at t may return with (a set; None in it: not known). A routine that pages nothing: {bank}."""
+    if t < 0x4000 or not deep:
+        return {bank}
+    k = t, bank, regs
+    if k not in memo:
+        memo[k] = {bank}                            # a routine that calls itself
+        seen, out, todo = set(), set(), [(t, bank, regs)]
+        while todo and len(seen) < 400:
+            a, b, r = todo.pop()
+            while 0x4000 <= a < 0x10000 and (a, b) not in seen and len(seen) < 400:
+                mem = view(b if a >= 0xC000 else None)
+                if mem is None:
+                    out.add(None)
+                    break
+                seen.add((a, b))
+                to, ends, kind = branch(mem, a)
+                r, page = step(mem, a, r)
+                b = b if page is False else page if page is None else page & 7
+                n = (a + _length(mem, a)) & 0xFFFF
+                if kind == 'jump':
+                    todo.append((to, b, r))
+                elif kind == 'call':
+                    more = _banks_after(view, to, b, r, memo, deep - 1)
+                    todo += [(n, x, r) for x in more if x != b]
+                    if b not in more:
+                        break
+                elif ends or mem[a] & 0xC7 == 0xC0:             # a return, conditional too
+                    out.add(b)
+                if ends:
+                    break
+                a = n
+        memo[k] = out or {bank}
+    return memo[k]
+
+
+def reach(mem, seeds, flags, limit=REACH_LIMIT, top=None, ran=None, data=None, stopped=None):
     """Static reach over RAM from seeds: fall-through and every branch / call target, up to RET / JP / JR / JP (HL).
-    -> ({instruction address: source that reached it (None: a seed)}, {target: [sources]} of every branch seen)."""
-    seen, targets, todo = {}, {}, [(s, None) for s in seeds]
-    while todo and len(seen) < limit:
-        a, src = todo.pop()
-        while 0x4000 <= a < 0x10000 and a not in seen and len(seen) < limit:
-            seen[a] = src
-            t, ends, kind = branch(mem, a)
-            if t is not None:
-                targets.setdefault(t, []).append(a)
-                if t >= 0x4000 and t not in seen:
-                    todo.append((t, a))
-            if ends:
-                break
-            src, a = a, (a + _length(mem, a)) & 0xFFFF
-            if a == 0:
-                break
-    return seen, targets
+    -> (seen {instruction address: source that reached it (None: a seed)}, targets {target: [sources]} of every branch seen,
+    maybe {target: [sources]}, other {(bank, address): source}).
+    top (128K: the bank at 0xC000 in mem; None: 48K, nothing is paged): the code's own OUT to 7FFD is followed, in the
+    routines it calls too, and code at 0xC000+ is read in the bank then paged (mem.banks, Ram). Seen, targets: what is in mem's
+    view. Other: code of the other banks (source False: the bank's bytes are not at hand, not followed). Maybe: branches
+    whose bank is not known (paged from a variable), read in mem's own bank and never a proof. ran {(bank, address)}
+    (_ran_banks): where the runs show the other banks, and not mem's own, at a target, those are followed.
+    data(bank, address): the runs used that byte as data and never as code (a table, a texture, the screen). A path that comes to
+    one is no code path (a jump whose bank or target was misread): it ends there, and stopped (a set) gets the address."""
+    seen, targets, maybe, other, memo = {}, {}, {}, {}, {}
+    banks = getattr(mem, 'banks', None)
+    views = {None: mem, top: mem}
+
+    def view(b):
+        if b not in views and banks:
+            views[b] = bytes(mem[:0xC000]) + bytes(banks[b])
+        return views.get(b)
+    done, sure = set(), set()                       # (address, bank, in doubt); addresses reached without doubt
+    cap = limit if top is None else 4 * limit
+    for s in (reversed(seeds) if top is None else seeds):
+        if top is not None and s in sure:
+            continue                                # reached from an earlier seed, with the bank its path pages
+        todo = [(s, None, top, (None,) * 3, False)]
+        while todo and len(done) < cap:
+            a, src, bank, regs, doubt = todo.pop()
+            while 0x4000 <= a < 0x10000 and len(done) < cap:
+                high = a >= 0xC000 and top is not None
+                doubt = doubt or high and bank is None
+                key = (a, bank, doubt)
+                if key in done or (a, bank, False) in done:
+                    break
+                done.add(key)
+                m = view(bank if high else None)
+                if data is not None and data(bank if high and bank is not None else top, a):
+                    if stopped is not None:
+                        stopped.add((bank if high else None, a))
+                    break
+                if high and bank not in (None, top):
+                    other[bank, a] = src if m is not None else False
+                    if m is None:
+                        break
+                else:
+                    seen.setdefault(a, src)
+                if not doubt:
+                    sure.add(a)
+                t, ends, kind = branch(m, a)
+                nxt = [bank]
+                if top is not None:
+                    regs, page = step(m, a, regs)
+                    if page is not False:
+                        nxt = [page if page is None else page & 7]
+                if t is not None:
+                    into = nxt
+                    if top is not None and t >= 0xC000 and a < 0xC000 and ran:
+                        there = [b for b in range(8) if (b, t) in ran]
+                        into = there if there and top not in there and bank == top else nxt
+                    for b in into:
+                        unsure = doubt or top is not None and t >= 0xC000 and b is None
+                        if t < 0xC000 or b in (None, top):
+                            (maybe if unsure else targets).setdefault(t, []).append(a)
+                        if t >= 0x4000:
+                            todo.append((t, a, b, regs, unsure))
+                    if kind == 'call' and top is not None:
+                        nxt = list(_banks_after(view, t, nxt[0], regs, memo))
+                if ends:
+                    break
+                src, a = a, (a + _length(m, a)) & 0xFFFF
+                todo += [(a, src, b, regs, doubt) for b in nxt[1:]]
+                bank = nxt[0]
+    return seen, targets, {t: x for t, x in maybe.items() if t not in targets}, other
+
+
+def _ran_banks(executed_lists):
+    """{(bank, address)} at 0xC000+ the runs executed, from the flat index of a 128K survey."""
+    return {((i - 0xC000) // 0x4000, 0xC000 + (i - 0xC000) % 0x4000)
+            for ex in executed_lists for lo, hi in ex or [] for i in range(max(0xC000, lo), min(hi + 1, 0xC000 + 8 * 0x4000))}
 
 
 def writer_entries(js_list):
@@ -155,15 +304,33 @@ def writer_entries(js_list):
     return out
 
 
-def coverage(mem, executed_lists, is128=False, top=0, writers=(), pc=None, labels=()):
+def coverage(mem, executed_lists, is128=False, top=0, writers=(), pc=None, labels=(), starts=None, data=None):
     """Check 2. The union of the runs, the static reach from them, and the screen writers in that reach no run executed.
-    -> {'runs', 'executed', 'reach_unrun', 'unproven': [{'at', 'kind', 'text'}], 'status'}."""
-    flags = ran_flags(executed_lists, is128, top)
+    -> {'runs', 'executed', 'reach_unrun', 'unproven': [{'at', 'kind', 'text'}], 'status'}.
+    starts: the addresses (in mem's view) where an instruction ran and has not been written since (a survey's own pass
+    knows them: memscan.Scanner EXEC and not stale). With them nothing is decoded from a guess: the executed ranges of
+    survey.json are filled over operand gaps and still flag code that ran once and is data now (start-up code under a
+    table, the other program of an overlay), and decoding those bytes sends the reach into data.
+    data: reach()'s test for bytes the runs used as data; where it ended a path is counted in the status, never dropped unsaid."""
+    if starts is None:
+        flags = ran_flags(executed_lists, is128, top)
+        first = _starts(mem, flags)
+    else:
+        first = sorted(a for a in starts if 0x4000 <= a < 0x10000)
+        flags = bytearray(0x10000)
+        for a in first:
+            for k in range(_length(mem, a)):
+                flags[(a + k) & 0xFFFF] = 1
     executed = sum(flags[0x4000:])
+    ran = _ran_banks(executed_lists) if is128 else set()
+    stopped = set()
+    elsewhere = {t for _, t in ran}         # 0xC000+: ran in some bank. flags has the view's bank alone
     seeds = []
-    for a in _starts(mem, flags):
+    for a in first:
         t, _, kind = branch(mem, a)
-        if t is not None and t >= 0x4000 and not flags[t]:
+        if t is not None and t >= 0x4000 and not flags[t] and not (a < 0xC000 and t in elsewhere):
+            # (a CALL from fixed memory into 0xC000+ that ran with another bank paged is run code there, not unrun
+            # code in the view's bank: followed here, the reach decoded that bank's tables as instructions)
             seeds.append(t)
         if kind == 'call' or (t is not None and not branch(mem, a)[1]):
             n = (a + _length(mem, a)) & 0xFFFF
@@ -171,17 +338,26 @@ def coverage(mem, executed_lists, is128=False, top=0, writers=(), pc=None, label
                 seeds.append(n)
     if not executed and pc is not None and pc >= 0x4000:
         seeds.append(pc)                    # no run at all: the start PC is the only fact
-    seen, _ = reach(mem, seeds, flags)
-    unrun = sorted(a for a in seen if not flags[a])
+    seen, _, _, other = reach(mem, seeds, flags, top=top if is128 else None, ran=ran, data=data, stopped=stopped)
+    unrun = [(None, a) for a in sorted(seen) if not flags[a]] + sorted(k for k in other if k not in ran)
     writers = set(writers)
-    out = []
-    for a in unrun:
-        n = screen_ref(mem, a)
+    out, unread, last = [], 0, None
+    for b, a in unrun:
+        if b is None:
+            m = mem
+        elif getattr(mem, 'banks', None):
+            m = bytes(mem[:0xC000]) + bytes(mem.banks[b]) if b != last else m
+        else:
+            unread += 1                     # that bank's bytes are not at hand
+            continue
+        last = b
+        where = '' if b is None else ' in bank %d' % b
+        n = screen_ref(m, a)
         if n is not None:
-            out.append({'at': a, 'kind': 'screen address', 'text': 'names 0x%04X (screen)' % n})
-        t, _, kind = branch(mem, a)
+            out.append({'at': a, 'kind': 'screen address', 'text': 'names 0x%04X (screen)%s' % (n, where)})
+        t, _, kind = branch(m, a)
         if t in writers:
-            out.append({'at': a, 'kind': 'caller', 'text': '%s 0x%04X (a screen writer the runs saw)' % ('CALL' if kind == 'call' else 'JP', t)})
+            out.append({'at': a, 'kind': 'caller', 'text': '%s 0x%04X (a screen writer the runs saw)%s' % ('CALL' if kind == 'call' else 'JP', t, where)})
     if not executed and not seeds:
         status = 'UNPROVEN: no run data and no start PC in RAM: nothing is covered'
     elif not executed:
@@ -190,6 +366,11 @@ def coverage(mem, executed_lists, is128=False, top=0, writers=(), pc=None, label
         status = ('UNPROVEN %d screen writer(s) / caller(s) never ran' % len(out) if out else
                   'covered: no never-run screen writer in the static reach of the runs (%d instructions never ran; '
                   'code outside that reach is not analysed)' % len(unrun))
+    if unread:
+        status += '; %d call(s) into a bank paged there and not read' % unread
+    if stopped:
+        status += '; %d path(s) ended at bytes the runs used as data (first %s)' % (len(stopped), ', '.join(
+            '0x%04X%s' % (a, '' if b is None else ' in bank %d' % b) for b, a in sorted(stopped, key=str)[:3]))
     return {'runs': list(labels) or ['%d run(s)' % len(executed_lists)], 'executed': executed, 'reach_unrun': len(unrun),
             'unproven': out, 'status': status}
 
@@ -237,21 +418,56 @@ def hook_spans(orig, patched, skip=()):
     return out
 
 
-def hookspan(orig, patched, executed_lists=(), is128=False, top=0, entries=(), pc=None, skip=()):
+REPLACED = '- Replaced loop:'       # a notes line: a hook at 0xA runs the game's whole loop 0xA-0xB itself and goes on elsewhere
+REPLACED_FORM = '`- Replaced loop: 0xA-0xB: <why the build never comes back into it, 5 words or more>`'
+
+
+def replaced_loops(notes):
+    """The notes' `- Replaced loop:` lines -> ([(first, last)], [problem])."""
+    loops, bad = [], []
+    for line in notes.splitlines():
+        if line.startswith(REPLACED):
+            m = re.fullmatch(r'\s*0x([0-9A-Fa-f]{4})-0x([0-9A-Fa-f]{4}):\s*(\S.*)', line[len(REPLACED):])
+            if not m or int(m[1], 16) >= int(m[2], 16) or len(m[3].split()) < 5:
+                bad.append('%s: write it as %s' % (line[:60], REPLACED_FORM))
+            else:
+                loops.append((int(m[1], 16), int(m[2], 16)))
+    return loops, bad
+
+
+def _outside(targets, first, last):
+    """Branches from outside a declared loop to a place inside it other than its first byte: [(target, source)]."""
+    return [(t, x) for t, srcs in sorted(targets.items()) if first < t <= last for x in srcs if not first <= x <= last]
+
+
+def hookspan(orig, patched, executed_lists=(), is128=False, top=0, entries=(), pc=None, skip=(), loops=()):
     """Check 3. -> {'spans', 'fail': [text], 'unproven': [text], 'status'}: a branch target (from the static reach of the
     runs, or of the start PC) or a sites-table entry strictly inside a hook's displaced bytes FAILS; a CALL / JP byte
-    pattern outside that reach (code or data?) naming such an address, or a target only the loop closing just after the
-    span branches to (the loop the hook replaces), is UNPROVEN."""
+    pattern outside that reach (code or data?) naming such an address, a branch whose 128K bank is not known (reach), or a target only the loop closing just after the
+    span branches to (the loop the hook replaces), is UNPROVEN. loops: the replaced loops the notes declare (replaced_loops):
+    a branch back from inside one is UNPROVEN too, however long the loop is, when the hook starts at the loop's first byte
+    and nothing outside the loop branches into it; a declared loop that is not so FAILS."""
     spans = hook_spans(orig, patched, skip=skip)
     flags = ran_flags(executed_lists, is128, top)
     seeds = _starts(orig, flags) + ([pc] if pc is not None and pc >= 0x4000 else []) + [e for e in entries if e >= 0x4000]
-    seen, targets = reach(orig, seeds, flags)
+    seen, targets, maybe, _ = reach(orig, seeds, flags, top=top if is128 else None, ran=_ran_banks(executed_lists) if is128 else None)
     inside = {a: (s, e) for s, e in spans for a in range(s + 1, e)}
-    fail, unproven = [], []
+    fail, unproven, whole = [], [], {}
+    for first, last in loops:
+        out = _outside(targets, first, last)
+        if patched[first:last + 1] == orig[first:last + 1]:
+            continue                            # a build without that hook (the plain conversion): the loop runs as it was
+        if first not in [s for s, _e in spans]:
+            fail.append('the notes\' replaced loop 0x%04X-0x%04X: no hook starts at 0x%04X' % (first, last, first))
+        elif out:
+            fail.append('the notes\' replaced loop 0x%04X-0x%04X: 0x%04X outside it branches to 0x%04X inside it' % (
+                first, last, out[0][1], out[0][0]))
+        else:
+            whole[first] = last
     for t, srcs in sorted(targets.items()):
         if t in inside:
             s, e = inside[t]
-            far = [x for x in srcs if not (e <= x < e + LOOP_SPAN and orig[x] in RELS)]
+            far = [x for x in srcs if not (e <= x < e + LOOP_SPAN and orig[x] in RELS) and not s < x <= whole.get(s, s)]
             text = '0x%04X (from %s) is inside the hook at 0x%04X (displaced 0x%04X-0x%04X)' % (
                 t, ', '.join('0x%04X' % x for x in (far or srcs)[:4]), s, s, e - 1)
             if far:
@@ -259,6 +475,11 @@ def hookspan(orig, patched, executed_lists=(), is128=False, top=0, entries=(), p
             else:                               # only the loop the hook replaces jumps back in: dead once the hook takes it over
                 unproven.append(text + ': only a loop just after the hook branches there (the hook must take over that '
                                 'whole loop)')
+    for t, srcs in sorted(maybe.items()):
+        if t in inside:
+            s, e = inside[t]
+            unproven.append('0x%04X (from %s) is inside the hook at 0x%04X (displaced 0x%04X-0x%04X), if the bank paged there is the start\'s '
+                            '(paged from a variable: not known)' % (t, ', '.join('0x%04X' % x for x in srcs[:4]), s, s, e - 1))
     for t in entries:
         if t in inside:
             s, e = inside[t]
@@ -280,7 +501,9 @@ def _ram_of_snapshot(path):
     from . import z80tonex as zt
     s = zt.load_snapshot(path)
     top = s.port7ffd & 7 if s.is128 else 0
-    return bytearray(0x4000) + bytearray(s.banks[5] + s.banks[2] + s.banks[top]), s.is128, top, s.pc
+    ram = Ram(bytes(0x4000) + bytes(s.banks[5] + s.banks[2] + s.banks[top]))
+    ram.banks = s.banks if s.is128 else None
+    return ram, s.is128, top, s.pc
 
 
 def _ram_of_nex(path, top):
@@ -325,12 +548,14 @@ def tape_facts(src):
 
 def tape_problems(root=ROOT, records=None):
     """Check 5: [engine module] that makes a tape start while no module of its game defines delivery_tests."""
-    facts = {}
+    from .factcache import Store
+    facts, store = {}, Store('loopcheck', os.path.abspath(__file__))
     for p in sorted(glob.glob(os.path.join(root, 'nexclash', '*.py'))):
         if os.path.basename(p) == 'loopcheck.py':
             continue                        # this module names the pattern
         try:
-            facts[os.path.basename(p)[:-3]] = tape_facts(open(p, encoding='utf-8').read())
+            src = open(p, encoding='utf-8').read()
+            facts[os.path.basename(p)[:-3]] = store.get(lambda: tape_facts(src), src)
         except (SyntaxError, UnicodeDecodeError):
             continue
     if records is None:
@@ -398,8 +623,45 @@ def main_builds(records=None):
     return out
 
 
+PARTS = ('trainers', 'packaging')
+
+
+def beside_build(d):
+    """What a patch holds beside its build -> {part: value}, readable without the game: the trainers, and the packaging (the target
+    dumps, the options and their rules, refused dumps, the sizes of the option sets and of the tape and site tables: those are
+    sealed with the game's key)."""
+    from . import nxc
+    bl = nxc.blocks(d)[1]
+    size = {t: sum(len(x) for u, x in bl if u == t) for t in (nxc.TAPE_TAG, b'SIT1')}
+    return {'trainers': [[n, fl, [list(q) for q in k]] for fl, n, k in nxc.trainers(d)],
+            'packaging': {'targets': [[t['kind'], [list(x) for x in t.get('files') or []], (t.get('text') or b'').decode('latin-1')] for t in nxc.targets(d)],
+                          'options': [x.hex() for t, x in bl if t in (b'OPT1', nxc.RULES_TAG, nxc.REJECT_TAG)],
+                          'option sets': [len(x) for t, x in bl if t in (nxc.SET_TAG, nxc.BIG_TAG)],
+                          'tape table': size[nxc.TAPE_TAG], 'site table': size[b'SIT1']}}
+
+
+def digest(v):
+    return hashlib.md5(json.dumps(v, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def same(a, b):
+    """[what differs] between two patches of one game beside their builds; a different build is said first."""
+    from . import nxc
+    x, y = beside_build(a), beside_build(b)
+    out = []
+    n = [nxc.inf1_head(d, 4096).get('nex_md5') for d in (a, b)]
+    if n[0] != n[1]:
+        out.append('build: %s, %s' % tuple(n))
+    p, q = ({t[0]: t[1:] for t in z['trainers']} for z in (x, y))
+    for k in list(p) + [k for k in q if k not in p]:
+        if p.get(k) != q.get(k):
+            out.append('trainer "%s": %s' % (k, 'only in the first' if k not in q else 'only in the second' if k not in p else 'other POKEs'))
+    out += ['%s differ%s' % (k, 's' if k.endswith('table') else '') for k in x['packaging'] if x['packaging'][k] != y['packaging'][k]]
+    return out
+
+
 def shipped_from(nxc_dir):
-    """[{patch, version, nex_md5, patch_md5}] of the patches in a jattree/nxc checkout's manifest (INF1 read, no game data)."""
+    """[{patch, version, nex_md5, patch_md5, trainers, packaging}] of the patches in a jattree/nxc checkout's manifest (INF1 read, no game data)."""
     from . import nxc
     out = []
     for line in open(os.path.join(nxc_dir, 'patches', 'manifest.tsv'), encoding='utf-8').read().splitlines()[1:]:
@@ -410,6 +672,7 @@ def shipped_from(nxc_dir):
         d = open(p, 'rb').read()
         h = nxc.inf1_head(d, 4096)
         out.append({'patch': rel, 'version': h.get('version'), 'nex_md5': h.get('nex_md5'), 'patch_md5': hashlib.md5(d).hexdigest()})
+        out[-1].update({k: digest(v) for k, v in beside_build(d).items()})
     return out
 
 
@@ -427,10 +690,30 @@ def parity(shipped, builds):
                 stale.append(e['patch'])
         elif note:
             opened.append((e['patch'], note))
-        else:
-            fail.append((e['patch'], 'shipped %s base build %s is no build of main (no record or rework output has it)' % (
-                e.get('version'), e.get('nex_md5') or 'without nex_md5')))
+        if e.get('changed') and not e.get('in_main'):
+            fail.append((e['patch'], 'its %s changed in %s, the build did not: put the change into main, then name the place in "in_main" '
+                         '(`python -m nexclash.loopcheck same OLD.nxc NEW.nxc` lists it)' % (' and '.join(e['changed']), e.get('version'))))
+        if rec or note:
+            continue
+        fail.append((e['patch'], 'shipped %s base build %s is no build of main (no record or rework output has it)' % (
+            e.get('version'), e.get('nex_md5') or 'without nex_md5')))
     return matched, opened, fail, stale
+
+
+def packaging_changes(rows, old):
+    """Marks in rows (shipped_from) what changed beside an unchanged build since the old entries {patch: entry}; an old mark and its
+    `in_main` stay while the patch is the same file."""
+    for e in rows:
+        o = old.get(e['patch']) or {}
+        if o.get('patch_md5') == e['patch_md5']:
+            e.update({k: o[k] for k in ('changed', 'in_main') if o.get(k)})
+        elif o.get('nex_md5') == e['nex_md5']:
+            ch = [k for k in PARTS if o.get(k) and o[k] != e[k]]
+            if not o.get('in_main'):                    # an older change still not in main
+                ch = [k for k in PARTS if k in ch or k in (o.get('changed') or [])]
+            if ch:
+                e['changed'] = ch
+    return rows
 
 
 def write_shipped(nxc_dir, path=SHIPPED_FILE):
@@ -438,7 +721,7 @@ def write_shipped(nxc_dir, path=SHIPPED_FILE):
     old = {e['patch']: e for e in (json.load(open(path, encoding='utf-8')).get('patches', []) if os.path.exists(path) else [])}
     builds = main_builds()
     rows = []
-    for e in shipped_from(nxc_dir):
+    for e in packaging_changes(shipped_from(nxc_dir), old):
         o = old.get(e['patch'], {})
         if e.get('nex_md5') not in builds:
             for k in ('open_pr', 'known'):
@@ -632,6 +915,30 @@ def selfcheck():
                        0x9020: bytes([0xC9])}), [[[0x8000, 0x8003], [0x9020, 0x9020]]], writers={0x9020})
     want([x['kind'] for x in w['unproven']] == ['caller'], 'coverage: a never-run CALL to a known writer is not UNPROVEN: %s' % w)
     want(any('UNPROVEN' in l for l in coverage_lines(coverage(m, []))), 'coverage lines hide the no-data case')
+    # 128K: 0x8000 pages bank 1 itself (OUT 7FFD) and calls C010; so does the pager 0x8100 the second code calls; a third pages
+    # from a variable. Bank 0's C010 (data there) names 0x9001, inside a hook; bank 1's returns, or names it too
+    pager = bytes([0x01, 0xFD, 0x7F, 0xED, 0x79, 0xC9])
+    hook = bytes([0x21, 0, 0, 0x7E, 0xC9])
+    data, ret, jp = bytes(16) + bytes([0xC3, 0x01, 0x90]), bytes(16) + bytes([0xC9]), bytes(16) + bytes([0xC3, 0x01, 0x90])
+    call = bytes([0xCD, 0x10, 0xC0, 0xC9])
+    for name, code, bank1, want_ in (
+            ('OUT, then a call', bytes([0x3E, 0x11]) + pager[:5] + call, ret, (0, 0)),
+            ('a pager called', bytes([0x3E, 0x11, 0xCD, 0x00, 0x81]) + call, ret, (0, 0)),
+            ('the paged bank names it', bytes([0x3E, 0x11]) + pager[:5] + call, jp, (1, 0)),
+            ('nothing paged', call, ret, (1, 0)), ('the start bank paged again', bytes([0x3E, 0x10]) + pager[:5] + call, ret, (1, 0)),
+            ('paged from a variable', bytes([0x3A, 0, 0x70]) + pager[:5] + call, ret, (0, 1))):
+        m = Ram(_mem({0x8000: code, 0x8100: pager, 0x9000: hook, 0xC000: data}))
+        m.banks = {b: bytes(m[0xC000:]) if not b else bank1.ljust(0x4000, b'\0') for b in range(8)}
+        pat = bytearray(m)
+        pat[0x9000:0x9003] = bytes([0xC3, 0x00, 0xA0])
+        for runs in ((), [[[0x8000, 0x8000 + len(code) - 1]]]):
+            h = hookspan(m, pat, runs, True, 0, pc=0x8000)
+            want((len(h['fail']), sum('if the bank' in x for x in h['unproven'])) == want_, 'hookspan 128K: %s: %s' % (name, h))
+    m.banks[1] = bytes(16) + bytes([0x21, 0, 0x40, 0x77, 0xC9]) + bytes(0x4000 - 21)          # a never-run screen writer in the bank paged
+    m[0x8000:0x800B] = bytes([0x3E, 0x11]) + pager[:5] + call
+    c = coverage(m, [], True, 0, pc=0x8000)
+    want([x['text'] for x in c['unproven']] == ['names 0x4000 (screen) in bank 1'], 'coverage: a screen writer in the paged bank: %s' % c)
+    want('not read' in coverage(bytes(m), [], True, 0, pc=0x8000)['status'], 'coverage: a bank not at hand is not said')
     # 3 hook span: LD E,0 (2 bytes) at 0xA277, entry 0xA279 called from 0x762B; the hook JP at A277 covers A279
     orig = _mem({0x7620: bytes([0xCD, 0x79, 0xA2, 0xC9]), 0x7000: bytes([0xCD, 0x77, 0xA2, 0xCD, 0x20, 0x76, 0xC9]),
                  0xA277: bytes([0x1E, 0x00, 0x73, 0x23, 0x0B, 0x78, 0xB1, 0x20, 0xF9, 0xC9])})
@@ -650,6 +957,22 @@ def selfcheck():
     lone = _mem({0x7000: bytes([0xCD, 0x77, 0xA2, 0xC9]), 0xA277: orig[0xA277:0xA281]})   # only the loop's own JR re-enters
     h = hookspan(lone, bytearray(lone[:0xA277]) + bytes([0xC3, 0x00, 0xE0]) + lone[0xA27A:], pc=0x7000)
     want(not h['fail'] and h['unproven'], 'hookspan: the loop the hook replaces failed, or went unlisted: %s' % h)
+    long = _mem({0x7000: bytes([0xCD, 0x77, 0xA2, 0xC9]), 0xA277: bytes([0x26, 0x20, 0xD9]) + bytes(0x70) + bytes([0xC2, 0x79, 0xA2, 0xC9])})
+    longb = bytearray(long[:0xA277]) + bytes([0xC3, 0x00, 0xE0]) + long[0xA27A:]           # its closing JP is 0x70 bytes on
+    want(hookspan(long, longb, pc=0x7000)['fail'], 'hookspan: a far jump into the span passed without a replaced-loop line')
+    line = '- Replaced loop: 0xA277-0xA2EC: the hook runs every round and returns itself'
+    loops, bad = replaced_loops(line)
+    want(loops == [(0xA277, 0xA2EC)] and not bad, 'hookspan: a replaced-loop line is not read: %s %s' % (loops, bad))
+    want(all(replaced_loops(x)[1] for x in ('- Replaced loop: 0xA277', line[:36], '- Replaced loop: 0xA2EC-0xA277: a b c d e')),
+         'hookspan: a replaced-loop line without its range or reason passed')
+    h = hookspan(long, longb, pc=0x7000, loops=loops)
+    want(not h['fail'] and h['unproven'], 'hookspan: a declared replaced loop failed, or went unlisted: %s' % h)
+    entered = bytearray(long)
+    entered[0x7003:0x7007] = bytes([0xCD, 0x90, 0xA2, 0xC9])                                # a CALL into the loop's middle
+    h = hookspan(entered, bytearray(entered[:0xA277]) + bytes([0xC3, 0x00, 0xE0]) + entered[0xA27A:], pc=0x7000, loops=loops)
+    want(any('outside it' in x for x in h['fail']), 'hookspan: a replaced loop entered from outside passed: %s' % h)
+    want(any('no hook starts' in x for x in hookspan(long, longb, pc=0x7000, loops=[(0xA278, 0xA2EC)])['fail']),
+         'hookspan: a replaced loop without a hook at its first byte passed')
     ko = {'hookspan': {'g': ['0x1234']}, 'hookspan_harmless': {'g': {'0x820F': 'x' * MIN_EVIDENCE + ' games/g.md'}}}
     want(hookspan_known('g', ko) == (['0x1234'], {'0x820F': ko['hookspan_harmless']['g']['0x820F']}) and
          not harmless_problems(ko), 'hookspan: a proven-harmless entry with evidence is refused, or not read: %s' % ko)
@@ -679,6 +1002,16 @@ def selfcheck():
     want(list(mt) == ['A/A.nxc', 'D/D.nxc'] and [x[0] for x in fl] == ['B/B.nxc'] and [x[0] for x in op] == ['C/C.nxc'] and st == ['D/D.nxc'],
          'parity: %s %s %s %s' % (mt, op, fl, st))
     want(not parity([sh[0]], builds)[2], 'parity: a clean shipped patch failed')
+    was = {'A': dict(patch='A', nex_md5='aa', patch_md5='1', trainers='t1', packaging='p1')}
+    now = lambda **k: packaging_changes([dict(was['A'], patch_md5='2', **k)], was)      # noqa: E731
+    got = parity(now(trainers='t2'), builds)
+    want(len(got[2]) == 1 and 'trainers changed' in got[2][0][1] and 'A' in got[0], 'parity: a trainer changed in the patch alone passed: %s' % (got,))
+    want('packaging' in parity(now(packaging='p2'), builds)[2][0][1], 'parity: a tape or site table changed in the patch alone passed')
+    want(not parity(now(), builds)[2] and not parity(now(trainers='t2', nex_md5='bb'), dict(builds, bb='b'))[2], 'parity: a repack, or a new build of main, failed')
+    e = now(trainers='t2')[0]
+    want(not parity([dict(e, in_main='x')], builds)[2] and packaging_changes([dict(e)], {'A': dict(e, in_main='x')})[0].get('in_main') == 'x',
+         'parity: a change named in main failed, or lost its place')
+    want(packaging_changes([dict(e, patch_md5='3')], {'A': e})[0].get('changed') == ['trainers'], 'parity: an old open change was forgotten')
     # 6 release hygiene (a made-up target block text, the reader stubbed)
     from . import nxc
     keep = nxc.targets
@@ -751,6 +1084,9 @@ def main(argv=None):
     p = sp.add_parser('parity')
     p.add_argument('--nxc', help='a checkout of jattree/nxc (read-only)')
     p.add_argument('--write', action='store_true')
+    q = sp.add_parser('same')
+    q.add_argument('shipped')
+    q.add_argument('made')
     sp.add_parser('tape')
     r = sp.add_parser('release')
     r.add_argument('patch', nargs='?')
@@ -785,6 +1121,10 @@ def main(argv=None):
         for x in f + o:
             print('  %s: %s' % x)
         return 1 if f or st else 0
+    if a.cmd == 'same':
+        d = same(open(a.shipped, 'rb').read(), open(a.made, 'rb').read())
+        print('\n'.join(d) or 'SAME: build, trainers, targets, options and table sizes')
+        return 1 if d else 0
     if a.cmd == 'tape':
         tp = tape_problems()
         print('\n'.join('tape start without delivery_tests: nexclash/%s.py' % x for x in tp) or 'tape: every tape-start engine has delivery_tests')

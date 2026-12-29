@@ -1,0 +1,26 @@
+{
+ "id": "lesson.measure-28mhz-memory-once",
+ "kind": "method",
+ "claim": "When most of a pass runs in hooks at 28 MHz, let the start-up measure the board's memory speed once against the picture lines and scale the booked hook times.",
+ "limit": "Two classes only (memory that waits at 28 MHz or not); a hook share of a few percent does not need it.",
+ "evidence": [
+  {
+   "game": "games/complete_bastard.md",
+   "text": "Hook costs counted for memory that waits (28 MHz as 6.4 times 3.5 MHz) make a board without waits (8 times) about 7 percent quick when most of a pass is hooked. A start-up loop of 290,000 T timed against the picture lines tells which; the hooks then count 0.8 of their cost or all of it.",
+   "quote": "measure the board once at start-up and scale",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "card": "patch.pace-limiter",
+ "words": [
+  "28 MHz",
+  "wait states",
+  "raster line",
+  "calibration",
+  "pace"
+ ],
+ "review": "source-checked",
+ "as_of": "1.5.0"
+}

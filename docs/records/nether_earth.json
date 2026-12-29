@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "nether_earth_sprites.nex",
-   "md5": "61a2425aacff5ea8f4cbe2511ad011f3"
+   "md5": "daf7cfc429ce9ed8a24fd62c16ff3baf"
   }
  },
  "repro": [],
@@ -485,14 +485,15 @@
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/nether_earth_hooks.asm": "566a650787ade362",
-   "docs/profiles/nether_earth.json": "c82f8cbf2cc71db3",
+   "asm/nether_earth_hooks.asm": "dd482eaf980f0640",
+   "docs/profiles/nether_earth.json": "581f56f724c0de77",
    "docs/sites/nether_earth.json": "2378935058291c70",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/build.py": "3d23cec2709443d8",
-   "nexclash/buildcore.py": "a965a5bf0a571011",
-   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
@@ -503,47 +504,57 @@
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/figoutline.py": "380483662d9234dd",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
-   "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nether_earth.py": "e1e386a23760be98",
-   "nexclash/nextboot.py": "be78bb05e5c4a738",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nether_earth.py": "b359cb370a2d8d92",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recorder.py": "f88c159d655911f7",
-   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "9184ae00fe371f50",
-   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "88767168a349f976",
    "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "dacd5b105c86d844",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
-   "recipe": "2e6be3a0f9ef2028",
-   "proof": "61b0d9f3ec82a890",
-   "rom": "8c34d957fb2cbbd0",
+   "recipe": "fd52677e74923b43",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "5aaec20487bcbc11"
   },
-  "date": "2026-12-23",
+  "date": "2026-12-25",
   "accepted": "nether_earth",
   "via": "registered"
  },
+ "speed": {
+  "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
+  "pace": 1.0,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against nether_earth.nex",
+  "frames": 1448,
+  "updates": 146,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
-  "version": "1.0",
-  "date": "2026-12-22",
+  "version": "1.1",
+  "date": "2026-12-26",
   "by": "set",
   "evidence": {
    "who": "owner",
-   "date": "2026-12-22",
+   "date": "2026-12-26",
    "machine": "KS3",
-   "build": "61a2425aacff5ea8f4cbe2511ad011f3",
+   "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
    "output": "sprites"
   },
   "rules": {
@@ -577,6 +588,19 @@
      "sprites": "61a2425aacff5ea8f4cbe2511ad011f3"
     },
     "sources": "03c6d61ad79c28d9"
+   },
+   {
+    "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "daf7cfc429ce9ed8a24fd62c16ff3baf"
+    },
+    "sources": "14108d97878b6882",
+    "note": "the other games play ok and should have a full pass"
    }
   ],
   "history": [
@@ -605,6 +629,22 @@
      "date": "2026-12-22",
      "machine": "KS3",
      "build": "61a2425aacff5ea8f4cbe2511ad011f3",
+     "output": "sprites"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
+    "note": "the original's speed in busy scenes",
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
      "output": "sprites"
     }
    }

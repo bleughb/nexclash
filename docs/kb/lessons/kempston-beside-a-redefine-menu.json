@@ -1,0 +1,44 @@
+{
+ "id": "lesson.kempston-beside-a-redefine-menu",
+ "kind": "method",
+ "claim": "A game with redefinable keys gets Kempston behind its own key read: let its routine run, then set the flags it left for what the stick holds. Change that one CALL only while the joystick is chosen: a keyboard player keeps the game's code.",
+ "limit": "Only where one routine reads the keys into flags; else the patch route of docs/JOYSTICK.md. Simulator and emulators only: NR 0x05 modes and button 2 (bit 5) unproved on a board.",
+ "evidence": [
+  {
+   "game": "games/thrust.md",
+   "text": "The redefine menu rewrites the key table 0x9448; the read 0x9416 leaves five flags at 0x9418. Behind it the hook needs no keys. Every joystick byte gives the wanted flags; the keyboard alone equals the original, registers and R too.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/thrust.md",
+   "text": "The key screen comes once, so the high score page has the choice too. A waiting loop there must take the choice key off LAST-K until it is released (it repeats) and take fire only when pressed anew (it is held as a game ends).",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/thrust.md",
+   "text": "Left and right at once reads as no joystick. Both connectors go to a mode that answers on port 0x1F while chosen, the old NR 0x05 bits come back after: the option Joystick: keys stays without double input.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/thrust.md",
+   "text": "The file starts with the key screen already drawn: a line printed by a hook alone was missing until the start picture held it too. The first emulator picture showed it, no unit test did.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "inferred",
+ "area": "method",
+ "next_check": "A board test: K on the key screen, all directions, fire and button 2 in play, the keyboard beside them, K off again.",
+ "words": [
+  "joystick",
+  "kempston",
+  "redefine",
+  "key table",
+  "menu",
+  "NR 0x05",
+  "fire 2",
+  "controls"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}

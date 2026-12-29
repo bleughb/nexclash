@@ -1,9 +1,9 @@
 """Fast 48K / 128K machine (SkoolKit C simulator) with keyboard + Kempston input and RZX-exact frames. A 128K snapshot
 gets SkoolKit's paged memory (skoolkit.pagingtracer.Memory): 7FFD writes page as on a 128K Spectrum (until bit 5
 locks it), the frame is 70908 T, and the AY registers are kept for the snapshot blocks a recording writes."""
-from . import sk as _sk
+from . import floatbus, sk as _sk
 import tempfile, os
-from skoolkit import CSimulator
+from skoolkit import CCMIOSimulator, CSimulator
 from skoolkit.simulator import Simulator
 from skoolkit.simutils import from_memory, from_snapshot, get_state, R, T, IFF, PC
 
@@ -31,6 +31,21 @@ def is_128k(snap):
     return len(snap.ram(-1)) > 49152
 
 
+Z80_HARDWARE = {7: '+3', 8: '+3', 9: 'Pentagon 128', 10: 'Scorpion 256', 11: 'Didaktik-Kompakt', 13: '+2A', 14: 'TC2048', 15: 'TC2068',
+                128: 'TS2068'}         # the hardware byte (34) of a .z80 file, where SkoolKit names no machine (it reads 48K / 128K / +2)
+
+
+def machine_name(snap):
+    """The machine a snapshot was made on, for a message: SkoolKit's name, else the .z80 header's hardware byte in words, or
+    'hardware N' for a number not in the list."""
+    if getattr(snap, 'machine', None):
+        return snap.machine
+    head = getattr(snap, 'header', None) or ()
+    if getattr(snap, 'type', '') != 'Z80' or len(head) < 35:
+        return 'unnamed machine\'s'
+    return Z80_HARDWARE.get(head[34], 'hardware %d' % head[34])
+
+
 def refuse_128k(snap, what, name=''):
     """The shared recorder, analyse and verify are 48K only: this Machine has no 7FFD paging, so a 128K game's
     banks and paging writes are not modelled and the run is wrong or stops with port readings left. Refuse such
@@ -40,7 +55,7 @@ def refuse_128k(snap, what, name=''):
                          'needs an engine with its own paging model: its own recorder (Recorder(..., machine=<a Machine '
                          'with 7FFD paging>)) and its own verifier copy (as fwd128.py and tid128.py carry); or record in '
                          'an emulator and leave out --rzx for the plain build (docs/PLAYBOOK.md)' % (
-                             name + ': ' if name else '', snap.machine, what))
+                             name + ': ' if name else '', machine_name(snap), what))
 
 
 def refuse_128k_rzx(path, what):
@@ -56,7 +71,8 @@ def selfcheck():
       replays in SkoolKit's rzxplay to the same eight banks, registers and 7FFD (and the same with a 48K snapshot);
     - analyse's access scan takes the 128K recording and places the two writes in banks 1 and 3 (rd128 / wr128);
     - the generic TID verifier still refuses a 128K recording (a 128K engine brings its own verifier);
-    - an engine's own machine class is still taken (Recorder(..., machine=...))."""
+    - an engine's own machine class is still taken (Recorder(..., machine=...));
+    - a snapshot of another machine is refused by that machine's name (Pentagon, Scorpion, hardware N), never as "None"."""
     import shutil
     import skoolkit.rzxplay as rp
     from types import SimpleNamespace
@@ -160,6 +176,18 @@ def selfcheck():
             Recorder(z128, log=None, machine=Paged)
         except ValueError as e:
             bad.append('a paging model refused: %s' % e)
+        for n, word in ((9, 'Pentagon 128 snapshot'), (10, 'Scorpion 256 snapshot'), (99, 'hardware 99 snapshot'), (4, None)):
+            data = bytearray(open(z128, 'rb').read())
+            data[34] = n
+            other = os.path.join(t, 'other.z80')
+            open(other, 'wb').write(bytes(data))
+            try:
+                Machine(other)
+                said = None
+            except Refused as e:
+                said = str(e)
+            if (word is None) != (said is None) or word and not said.startswith(word):
+                bad.append('hardware byte %d: %s' % (n, said))
     finally:
         shutil.rmtree(t, ignore_errors=True)
     return bad
@@ -363,12 +391,20 @@ def parse_inputs(text):
     return frozenset(out)
 
 
+WAITS = False              # Machine's default for waits: `record --waits` sets it for its whole process
+
+
 class Machine:
-    def __init__(self, snap):
+    """waits: the ULA's memory and port waits on the clock (SkoolKit's compiled contended simulator). Off, a frame holds more game work than a
+    Spectrum's. A game that keeps in step with the beam by a wait on the floating bus and a write to the screen (Arkanoid's main loop) runs
+    several passes a frame without them, one with them. A replay is right either way: it goes by instruction counts."""
+    def __init__(self, snap, waits=None):
+        self.waits = bool(WAITS if waits is None else waits) and CSimulator is not None
+        self.core = CCMIOSimulator if self.waits else CSimulator
         if isinstance(snap, str):
             snap = Snapshot.get(snap)
         # int_active=0: same as SkoolKit's rzxplay, so recordings replay identically
-        self.sim = from_snapshot(CSimulator or Simulator, snap, config={'int_active': 0})
+        self.sim = from_snapshot(self.core or Simulator, snap, config={'int_active': 0})
         self.border = [(0, snap.border)]
         self.outfe = snap.border
         self.held = frozenset()
@@ -376,8 +412,8 @@ class Machine:
         self.cov = set()
         self.is128 = isinstance(self.sim.memory, Memory)
         if self.is128 and getattr(snap, 'machine', '128K') not in ('128K', '+2'):
-            raise Refused('%s snapshot: the shared machine models 128K / +2 paging (7FFD) only, not +2A / +3 (1FFD)'
-                          % getattr(snap, 'machine', '?'))
+            raise Refused('%s snapshot: the shared machine models the 128K / +2 only (7FFD paging, 70,908 T a frame), and this is '
+                          'another machine; use a dump of the game made for a 48K or 128K' % machine_name(snap))
         self.frame_t = getattr(self.sim, 'frame_duration', FRAME_T)     # 69888 (48K) or 70908 (128K)
         self.out7ffd = getattr(snap, 'out7ffd', 0) if self.is128 else 0
         self.outfffd = getattr(snap, 'outfffd', 0) or 0
@@ -417,6 +453,9 @@ class Machine:
                 v |= KEMPSTON.get(k, 0)
         elif self.is128 and port & 0xC002 == 0xC000:     # AY register read-back (0xFFFD)
             v = self.ay[self.outfffd] if self.outfffd < 16 else 0xFF
+        else:
+            bus = floatbus.read(registers, port, self.sim.memory, registers[T], '128K' if self.is128 else '48K')
+            v = 0xFF if bus is None else bus
         self.ins.append(v)
         return v
 
@@ -542,12 +581,12 @@ class Machine:
         if self.is128:
             banks, o7ffd, self.out7ffd, self.outfffd, ay = mem
             self.ay = list(ay)
-            if CSimulator is not None and isinstance(self.sim, CSimulator):
+            if self.core is not None and isinstance(self.sim, self.core):
                 # SkoolKit's C core keeps its own bank pointers and paging lock: a new core on the saved banks and 7FFD.
                 # Built directly, not through a .z80 (that format has no HALT state or MEMPTR and re-derives the
                 # T-states); every register is then set from the save below.
                 memory = Memory([list(d) for d in banks], o7ffd, self.sim.memory.machine)
-                self.sim = from_memory(CSimulator, memory, config={'int_active': 0})
+                self.sim = from_memory(self.core, memory, config={'int_active': 0})
                 self.sim.set_tracer(self)
             else:
                 m = self.sim.memory

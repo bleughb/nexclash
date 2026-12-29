@@ -70,7 +70,8 @@ DEAD = 32                                            # not-address: dead stack b
 SHOWN = 8                                            # not-address: bit of the paging port: page 7 is shown
 FRAME_T, LINE_T, TOP = 70908, 228, 63                # not-address: a 128K frame, a line, the lines above the picture
 COLOURS = os.path.join(rc.HERE, 'docs', 'profiles', NAME + '_colours.json')
-RECOLOUR = dict(game=NAME, output='sprites', colours=COLOURS, clear=True, note='the figures\' patterns: key kind:picture:line:byte')
+RECOLOUR = dict(game=NAME, output='sprites', colours=COLOURS, clear=True, note='the figures\' patterns: key kind:picture:line:byte',
+                roles=dict(banks=(PAT_BANK,), body=INK, inside=INSIDE, outline=RING, bare={'rope': 'pieces of one line: open above and below'}))
 scenery_map = scenerypaint.ula_map
 VIS_METHOD = ('the colour cells of the shown screen at every flip, text, step of the wipe and drawing of the aeroplane: the build\'s '
               'against the original\'s')
@@ -277,6 +278,18 @@ def recolour(nex, cmap):
     page[off + PICS:off + TILES + 256] = new.page[PICS:]
     out, changed = rc.splice(nex, {k: bytes(page), PAT_BANK: new.data})
     return out, {'banks changed': changed}
+
+
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint), from its own tables."""
+    page = rc.banks(nex)[STATE // 2][BANK // 2 * (STATE & 1):]
+    named = [('ball_%d' % (k + 1), 0) for k in range(4)] + [('player', n) for n in range(32)] + [('tag', n) for n in range(4)] + [('item', n) for n in range(9)]
+    named = dict(enumerate(named)) | {P_SHOT: ('shot', 0), P_ROPE2: ('rope', 2), P_ROPE1: ('rope', 1), P_PLANE: ('plane', 0)}
+    out = {}
+    for n, (kind, k) in named.items():
+        at, cols, rows = page[PICS + 8 * n:PICS + 8 * n + 3]
+        out['%s:%d' % (kind, k)] = (cols, [None if t == 255 else t for t in page[TILES + at:TILES + at + cols * rows]])
+    return out
 
 
 def palette(look=None):
@@ -1256,7 +1269,7 @@ def boot_check(nex, z80, patch):
     return bad
 
 
-BUILDS = (('Plain', '.nex', dict(sprites=False)), ('Sprites', '_sprites.nex', {}), ('No outline', '_nooutline.nex', dict(outline=False)),
+BUILDS = (('Plain', '.nex', dict(sprites=False)), ('Sprites', '_sprites.nex', {}),
           ('Yellow', '_yellow.nex', dict(look=YELLOW)), ('Magenta', '_magenta.nex', dict(look=MAGENTA)))
 
 
@@ -1272,7 +1285,7 @@ def build(z80, out, name, say=print):
                                         'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
         ok = ok and not bad
         first = p if label == 'Sprites' else first
-    toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
+    toggles = {}                                     # the outline's on/off option: figpaint, from the patterns
     for menu, end, what in BALLS_MENU:
         toggles[menu] = {'logic': False, 'what': what + '; the default build has bright white ones, black inside', 'default': name + end, 'loading': None, 'colours': {}}
     with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:

@@ -26,6 +26,12 @@
    "text": "Writing the catalogue's graphic over a state where the frame was mirrored paired it with a mirrored mask (frame 98: 55 mask pixels on the wrong side); shapes must be captured from one consistent state.",
    "shown_on": "simulator",
    "quote": "the frame was mirrored paired it with a mirrored mask (frame 98: 55 mask pixels on the wrong side ->"
+  },
+  {
+   "game": "games/marsport.md",
+   "text": "1.0 noted a figure's graphics address at the draw and read the bytes at the show. The game turns a graphic round in place for the next object facing the other way: with two creatures the first lost pieces. 1.1 makes the pictures at build time and notes only the mirror flag at each draw.",
+   "quote": "a noted graphics address is good only until the next object is drawn",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

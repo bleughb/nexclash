@@ -3,6 +3,7 @@
     python -m nexclash.sites list GAME             the table: name, bank:address, bytes, mask, note
     python -m nexclash.sites check GAME SNAPSHOT   footprint: exit 0 all sites match, 3 differing sites listed, 1 usage / error
     python -m nexclash.sites equ GAME              the table as EQU lines (the hook assembly include)
+    python -m nexclash.sites unclash GAME          rename every site name that is the start of another (a game without a record)
     python -m nexclash.sites rules                 the enforcement check (selftest.py --rules runs it)
 
 Development only (records.DEV_ONLY): no game depends on this module. The runtime API an engine imports is
@@ -216,24 +217,34 @@ def engine_modules(root=ROOT):
     return enginerows.names(root)
 
 
-def game_files(root, engine, table):
-    """The game's own files: nexclash/<e>.py and <e>_*.py, every module and asm file of its records, asm/<e>*.asm,
-    the table's own `files`."""
-    cand = set(table.data.get('files', []))
-    for sub, ext in (('nexclash', '.py'), ('asm', '.asm')):
-        d = os.path.join(root, sub)
-        if os.path.isdir(d):
-            cand |= {'%s/%s' % (sub, f) for f in os.listdir(d) if f.endswith(ext) and (f == engine + ext or f.startswith(engine + '_'))}
-    rd = os.path.join(root, 'docs', 'records')
+def own_index(root):
+    """What game_files() looks up, read once for all engines: -> ({'nexclash': [file], 'asm': [file]}, {module: [record]})."""
+    names = {sub: [f for f in os.listdir(os.path.join(root, sub)) if f.endswith(ext)] if os.path.isdir(os.path.join(root, sub)) else []
+             for sub, ext in (('nexclash', '.py'), ('asm', '.asm'))}
+    rd, by = os.path.join(root, 'docs', 'records'), {}
     for f in sorted(os.listdir(rd)) if os.path.isdir(rd) else []:
         try:
             rec = json.load(open(os.path.join(rd, f), encoding='utf-8'))
         except ValueError:
             continue
-        if isinstance(rec, dict) and engine in rec.get('modules', []):
-            cand |= {'nexclash/%s.py' % m for m in rec.get('modules', []) + rec.get('own_modules', [])
-                     if m not in ('sitetable', 'hwaddr')}
-            cand |= {x for x in rec.get('data', []) if x.endswith('.asm')}
+        for m in set(rec.get('modules', [])) if isinstance(rec, dict) else ():
+            by.setdefault(m, []).append(rec)
+    return names, by
+
+
+def game_files(root, engine, table, index=None):
+    """The game's own files: nexclash/<e>.py and <e>_*.py, every module and asm file of its records, asm/<e>*.asm,
+    the table's own `files`. Not those of a game with a sites table whose name only begins the same (saboteur, saboteur_ii)."""
+    cand = set(table.data.get('files', []))
+    sd = os.path.join(root, 'docs', 'sites')
+    other = tuple(f[:-5] for f in (os.listdir(sd) if os.path.isdir(sd) else []) if f.endswith('.json') and f.startswith(engine + '_'))
+    names, by = index or own_index(root)
+    for sub, ext in (('nexclash', '.py'), ('asm', '.asm')):
+        cand |= {'%s/%s' % (sub, f) for f in names[sub] if (f == engine + ext or f.startswith(engine + '_'))
+                 and not any(f == o + ext or f.startswith(o + '_') for o in other)}
+    for rec in by.get(engine, []):
+        cand |= {'nexclash/%s.py' % m for m in rec.get('modules', []) + rec.get('own_modules', []) if m not in ('sitetable', 'hwaddr')}
+        cand |= {x for x in rec.get('data', []) if x.endswith('.asm')}
     return {p: open(os.path.join(root, p), encoding='utf-8').read() for p in sorted(cand) if os.path.exists(os.path.join(root, p))}
 
 
@@ -325,6 +336,16 @@ def audit_open_problems(found, openl, base):
     return bad
 
 
+def own_open_problems(openl, base, source):
+    """docs/audit_open.json "own": engines under way before lookcheck.own() was asked for, shrink-only. source(engine) -> its text, or None
+    (not merged yet). -> failures"""
+    from nexclash import lookcheck
+    bad = ['docs/audit_open.json own: %s was added since the merge base (shrink-only)!' % e
+           for e in openl.get('own', []) if base and 'own' in base and e not in base['own']]
+    return bad + ['docs/audit_open.json own: %s needs its place no more: take it out!' % e
+                  for e in openl.get('own', []) if source(e) is not None and not lookcheck.unasked(source(e))]
+
+
 def audit_open_check(root=ROOT):
     """-> (one line, failures) for selftest --rules: both audits against docs/audit_open.json and its merge base."""
     from nexclash import hooklib
@@ -332,6 +353,11 @@ def audit_open_check(root=ROOT):
     status, what = base_file(root, 'docs/audit_open.json')
     base = json.loads(what) if status == 'ok' else None
     bad = audit_open_problems(audit_found(root), openl, base)
+
+    def source(e):
+        p = os.path.join(root, 'nexclash', e + '.py')
+        return open(p, encoding='utf-8', errors='replace').read() if os.path.exists(p) else None
+    bad += own_open_problems(openl, base, source)
     if status == 'unreadable':
         bad.append('docs/audit_open.json could not be compared with the merge base (%s): the shrink-only list needs '
                    'the full history of origin/main' % what)
@@ -354,6 +380,12 @@ def _t_audit_open_rules():
              ('a file added to the list', {'iff': {'a.asm': 2, 'c.asm': 1}, 'speed': {'b.asm': 3}},
               {'iff': {'a.asm': 2, 'c.asm': 1}, 'speed': {'b.asm': 3}}, ok, 1))
     bad = []
+    parts = "RECOLOUR = {'roles': {}}"
+    for name, now, was, text, want in (('still open', ['a'], ['a', 'b'], parts, 0), ('not merged yet', ['a'], ['a'], None, 0), ('new list', ['a'], None, parts, 0),
+                                       ('added', ['a', 'b'], ['a'], parts, 1), ('cured, left in', ['a'], ['a'], parts + '; lookcheck.own(c, s)', 1)):
+        got = own_open_problems({'own': now}, {} if was is None else {'own': was}, lambda e, t=text: t)
+        if len(got) != want:
+            bad.append('own_open_problems, %s: %r' % (name, got))
     for name, fd, op, bs, want in cases:
         got = audit_open_problems(fd, op, bs)
         if len(got) != want:
@@ -372,7 +404,7 @@ def rules_report(root=ROOT, base=None, engines=None, ci=None):
     gf = _load_json(os.path.join(d, 'grandfathered.json'), {}).get('engines', [])
     engines = engine_modules(root) if engines is None else engines
     bad = exemption_problems(ex, root)
-    used, markers = set(), []
+    used, markers, index = set(), [], own_index(root)
     tables = [f[:-5] for f in sorted(os.listdir(d)) if f.endswith('.json') and f[:-5] not in ST.RESERVED]
     for g in tables:
         if g not in engines:
@@ -380,7 +412,7 @@ def rules_report(root=ROOT, base=None, engines=None, ci=None):
             continue
         t = ST.load(g, d)
         bad += ['%s: %s' % (g, p) for p in t.problems(vocab, kinds_of)]
-        bad += literal_problems(t, game_files(root, g, t), ex, used, markers)
+        bad += literal_problems(t, game_files(root, g, t, index), ex, used, markers)
     for i, e in enumerate(ex.get('literals', [])):
         game = next((g for g in tables if e.get('file', '').startswith(('nexclash/%s' % g, 'asm/%s' % g))), None)
         if i not in used:
@@ -427,7 +459,7 @@ def _snapshot(path):
 
 def main(argv=None):
     a = list(sys.argv[1:] if argv is None else argv)
-    usage = 'usage: python -m nexclash.sites list GAME | check GAME SNAPSHOT | equ GAME | rules   [--dir TABLES_DIR]'
+    usage = 'usage: python -m nexclash.sites list GAME | check GAME SNAPSHOT | equ GAME | rules | unclash GAME   [--dir TABLES_DIR]'
     where = ST.DIR
     if '--dir' in a and a.index('--dir') + 1 < len(a):
         i = a.index('--dir')
@@ -441,6 +473,13 @@ def main(argv=None):
                 print('not-address %s:%d 0x%X  %s' % (path, line, value, why))
             print('%d not-address tag(s)' % len(marks))
             return 3 if bad else 0
+        if a[:1] == ['unclash'] and len(a) == 2:
+            done = ST.unclash(os.path.dirname(os.path.dirname(os.path.abspath(where))), a[1])
+            for n, new in done:
+                print('%s -> %s' % (n, new))
+            print('%s: %s' % (a[1], '%d name(s) changed: assemble again (python tools/asm2profile.py %s)' % (len(done), a[1]) if done
+                              else 'no site name is the start of another: nothing changed'))
+            return 0
         if a[:1] == ['list'] and len(a) == 2:
             t = ST.load_any(a[1], where)
             for n, s in t.sites.items():
@@ -463,7 +502,16 @@ def main(argv=None):
             sib = t.data.get('siblings')
             if sib and not diff:
                 print('note: this table shares derived bytes with a sibling group (%s): a match means this game or one of them' % ', '.join(sib))
-            return 3 if diff else 0
+            # the table's own rules (vocabulary, one name the start of another): seconds here, minutes inside B1's check
+            voc = where if os.path.exists(os.path.join(where, 'vocabulary.json')) else ST.DIR
+            own = t.problems(ST.vocabulary(voc), ST.vocabulary_kinds(voc))
+            clash = ST.name_clash([x.get('name', '') for x in t.data.get('sites', [])])
+            own += ['site names %s and %s: one is the start of the other, which breaks the assembler defines (`%s` renames)'
+                    % (clash + (ST.unclash_hint(a[1]),))] if clash else []
+            built = os.path.exists(os.path.join(where, '..', 'records', a[1] + '.json'))      # a finished game keeps its names
+            for p in own:
+                print('TABLE %s%s' % (p, ' (a note: this game has its record)' if built else ''))
+            return 3 if diff or own and not built else 0
     except FileNotFoundError as e:
         print('sites: %s' % e)
         return 1
@@ -576,6 +624,14 @@ def selfcheck():
     expect('a literal in an asm comment is fine', run(files={'asm/syn_game_hooks.asm': SYN_ASM + '        nop ; 0x9ABC\n'}), None)
     expect('0xFFFF as a mask is fine', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nM = 0xFFFF\n'}), None)
     expect('a site() name not in the table', run(files={'nexclash/syn_game.py': SYN_ENGINE + "\nZ = T.site('plotter.nope')\n"}), "site('plotter.nope')")
+    with tempfile.TemporaryDirectory() as tmp:     # a second part of the game with its own table: its files are not the first part's
+        _tree(tmp, files={'asm/syn_game_ii_hooks.asm': 'x', 'nexclash/syn_game_ii.py': 'x'})
+        own = lambda: set(game_files(tmp, 'syn_game', ST.load('syn_game', os.path.join(tmp, 'docs', 'sites'))))      # noqa: E731
+        got = [own()]
+        json.dump(SYN_TABLE, open(os.path.join(tmp, 'docs', 'sites', 'syn_game_ii.json'), 'w'))
+        got.append(own())
+        if not {'asm/syn_game_ii_hooks.asm', 'nexclash/syn_game_ii.py'} <= got[0] or [f for f in got[1] if '_ii' in f] or 'nexclash/syn_game_verify.py' not in got[1]:
+            bad.append('sites: the files of a game whose name begins like another one: %s' % got)
     expect('an asm name not exported', run(files={'asm/syn_game_hooks.asm': SYN_ASM + '        jp SITE_PLOTTER_NOPE\n'}), 'SITE_PLOTTER_NOPE')
     bad_table = json.loads(json.dumps(SYN_TABLE))
     bad_table['sites'].append({'name': 'sprite.thing', 'addr': 0x8100, 'bytes': '00'})
@@ -761,6 +817,45 @@ def selfcheck():
     expect('a tag without a reason fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555  # not-address:\n'}), 'without a reason')
     expect('a one-word tag fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555  # not-address: size\n'}), 'without a reason')
     expect('an untagged size fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555\n'}), 'literal 0x5555')
+    # ---- 8: `check` states the table rules B1 would refuse later
+    keep = globals()['_snapshot']
+    globals()['_snapshot'] = lambda p: _good_snap()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'sites'))
+            twice = [{'name': 'local.hud', 'addr': '0xA000', 'bytes': '01020304'}, {'name': 'local.hud_row', 'addr': '0xA000', 'bytes': '01020304'},
+                     {'name': 'figure.size', 'kind': 'code', 'addr': '0xA000', 'bytes': '01020304'}]
+            json.dump(clone(sites=twice), open(os.path.join(tmp, 'sites', 'zed.json'), 'w'))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main(['check', 'zed', 'x', '--dir', os.path.join(tmp, 'sites')])
+            if code != 3 or 'one is the start' not in out.getvalue() or 'the vocabulary allows' not in out.getvalue():
+                bad.append('sites check is silent about the table rules: %s %s' % (code, out.getvalue()))
+    finally:
+        globals()['_snapshot'] = keep
+    # ---- unclash: a name that starts another is renamed everywhere in the game's own files, a neighbour's files are left
+    with tempfile.TemporaryDirectory() as tmp:
+        files = {'docs/sites/zed.json': '{"sites": [{"name": "local.go"}, {"name": "local.go0"}, {"name": "local.go.off"}]}',
+                 'asm/zed_hooks.asm': ' call SITE_LOCAL_GO\n call SITE_LOCAL_GO_OFF\n',
+                 'nexclash/zed.py': "a = s('local.go')\nb = s('local.go.off')\n", 'nexclash/zed_x.py': "c = s('local.go')\n",
+                 'docs/sites/zed_ii.json': '{"sites": []}', 'nexclash/zed_ii.py': "d = s('local.go')\n"}
+        for f, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(tmp, f)), exist_ok=True)
+            with open(os.path.join(tmp, f), 'w', encoding='utf-8') as fh:
+                fh.write(text)
+
+        def read(f):
+            with open(os.path.join(tmp, f), encoding='utf-8') as fh:
+                return fh.read()
+        clashed = ST.name_clash(['local.go', 'local.go0', 'local.go.off'])        # planted: the two are not neighbours
+        first, again = ST.unclash(tmp, 'zed'), ST.unclash(tmp, 'zed')
+        ok = (clashed and first == [('local.go', 'local.go.on')] and again == []
+              and 'SITE_LOCAL_GO_ON\n call SITE_LOCAL_GO_OFF' in read('asm/zed_hooks.asm')
+              and "s('local.go.on')" in read('nexclash/zed.py') and 'local.go.off' in read('nexclash/zed.py')
+              and "s('local.go.on')" in read('nexclash/zed_x.py') and read('nexclash/zed_ii.py') == files['nexclash/zed_ii.py'])
+        ok = ok and ST.name_clash(['local.go', 'local.go0', 'local.go.off'], neighbours=True) is None   # finished games: as before
+        if not ok:
+            bad.append('sites unclash: %r %r %r' % (clashed, first, again))
     # ---- 7: the template for new engines (tools/templates/named_sites) stays valid and literal-free
     tdir = os.path.join(ROOT, 'tools', 'templates', 'named_sites')
     if os.path.isdir(tdir):

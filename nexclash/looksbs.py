@@ -23,31 +23,18 @@ import struct
 import sys
 import zlib
 
-W, H = 256, 192
-STD = [(0, 0, 0), (0, 0, 205), (205, 0, 0), (205, 0, 205), (0, 205, 0), (0, 205, 205), (205, 205, 0), (205, 205, 205),
-       (0, 0, 0), (0, 0, 255), (255, 0, 0), (255, 0, 255), (0, 255, 0), (0, 255, 255), (255, 255, 0), (255, 255, 255)]
+from .pngpic import H, STD, W, png_bytes, ula_picture
 
 
-# ---- pictures: a flat bytearray of RGB, W x H ----
-def ula_picture(scr, ink16=None, paper16=None, flash=False):
-    """A 6912-byte ULA screen -> a W*H*3 bytearray (bright from the attribute; ink16 / paper16: the 16 ULA colours)."""
-    ink16, paper16 = ink16 or STD, paper16 or STD
-    out = bytearray(W * H * 3)
-    for y in range(H):
-        base = ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2)
-        arow = 6144 + (y >> 3) * 32
-        for cx in range(32):
-            a = scr[arow + cx]
-            br = 8 if a & 0x40 else 0
-            ink, paper = ink16[(a & 7) + br], paper16[((a >> 3) & 7) + br]
-            if flash and a & 0x80:
-                ink, paper = paper, ink
-            v = scr[base + cx]
-            o = (y * W + cx * 8) * 3
-            for i in range(8):
-                out[o:o + 3] = bytes(ink if v & (0x80 >> i) else paper)
-                o += 3
-    return out
+
+# The ULA's colours on a Next as it starts (levels 0, 5 and 7 of 7): the 'before' of a pair is drawn with these, as the 'after'
+# side is; STD (205) is a picture of the original machine.
+NEXT16 = [tuple(182 if v == 205 else v for v in c) for c in STD]
+
+
+def next_levels(pic):
+    """A picture with the ULA's 205 brought to the 182 a Next shows, sprites' own values as they are."""
+    return bytearray(bytes(pic).translate(bytes.maketrans(bytes([205]), bytes([182]))))
 
 
 def draw_layer(pic, layer):
@@ -65,11 +52,19 @@ def next_colour(i):
     return (r * 255 // 7, g * 255 // 7, b * 255 // 3)
 
 
+# Attribute 2 bits 8 (X mirror), 4 (Y mirror), 2 (rotate): where the pattern's dots TURN_DOTS (column, row) are shown in the
+# sprite's 16 x 16, written out by hand. Rotate alone is 90 degrees clockwise; with it the X mirror counts inverted.
+TURN_DOTS = ((0, 0), (1, 0), (0, 2))
+TURNED = {0: ((0, 0), (1, 0), (0, 2)), 4: ((0, 15), (1, 15), (0, 13)), 8: ((15, 0), (14, 0), (15, 2)),
+          12: ((15, 15), (14, 15), (15, 13)), 2: ((15, 0), (15, 1), (13, 0)), 6: ((15, 15), (15, 14), (13, 15)),
+          10: ((0, 0), (0, 1), (2, 0)), 14: ((0, 15), (0, 14), (2, 15))}
+
+
 def model_layer(pattern, attrs):
     """{(x, y): rgb} of the sprite layer from a simulated Next's pattern RAM (16384 bytes) and 128 attribute lists [a0..a4]
     (hooklib.NextModel.pattern / .attrs, nextmodel.NextState.pat / .attr), over the 256 x 192 paper, later sprites on top.
-    Drawn: anchor sprites, 8-bit (0xE3 transparent) and 4-bit (index 0 transparent), x / y mirror. Not drawn: relative sprites,
-    rotation, scaling, a changed sprite palette (the power-on colours are used). Good enough to look at; the emulator is the truth."""
+    Drawn: anchor sprites, 8-bit (0xE3 transparent) and 4-bit (index 0 transparent), x / y mirror, rotate. Not drawn: relative sprites,
+    scaling, a changed sprite palette (the power-on colours are used). Good enough to look at; the emulator is the truth."""
     out = {}
     for a in attrs:
         if not a[3] & 0x80:
@@ -82,7 +77,9 @@ def model_layer(pattern, attrs):
         pat = ((a[3] & 63) << 8) | (128 if four and a[4] & 0x40 else 0)
         for j in range(16):
             for i in range(16):
-                jj, ii = (15 - j if a[2] & 4 else j), (15 - i if a[2] & 8 else i)
+                jj, ii = (15 - j if a[2] & 4 else j), (15 - i if bool(a[2] & 8) != bool(a[2] & 2) else i)    # x mirror xor rotate
+                if a[2] & 2:
+                    jj, ii = ii, jj
                 if four:
                     b = pattern[pat + jj * 8 + ii // 2]
                     v = b >> 4 if ii % 2 == 0 else b & 15
@@ -111,16 +108,6 @@ def scaled(pic, k):
             r += pic[(y * W + x) * 3:(y * W + x) * 3 + 3] * k
         rows += [bytes(r)] * k
     return bytearray(b''.join(rows)), W * k, H * k
-
-
-def png_bytes(pix, w, h):
-    raw = b''.join(b'\x00' + bytes(pix[y * w * 3:(y + 1) * w * 3]) for y in range(h))
-
-    def chunk(t, d):
-        c = struct.pack('>I', len(d)) + t + d
-        return c + struct.pack('>I', zlib.crc32(t + d) & 0xFFFFFFFF)
-    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
-            + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
 
 
 # ---- GIF (89a, looping, one global palette of at most 256 colours) ----
@@ -253,11 +240,6 @@ def _unlzw(blob, bits, count, pal):
 
 
 # ---- matching ----
-def attr_score(a, b):
-    """Share of the 768 attribute cells equal in two ULA screens (0-1)."""
-    return sum(1 for i in range(6144, 6912) if a[i] == b[i]) / 768.0
-
-
 def _frame_view(path):
     from . import jnext as J
     f = J.Frame(path)
@@ -267,6 +249,7 @@ def _frame_view(path):
 def pick(before, after, moments=1):
     """before: [(frame, scr)]; after: [(name, scr, layer)] -> the best `moments` pairs (i, j, score), different frames each side;
     a build frame with no sprite pixel is not chosen."""
+    from .jnext import attr_score
     cand = sorted(((attr_score(b[1], a[1]), i, j) for i, b in enumerate(before) for j, a in enumerate(after) if a[2]),
                   key=lambda t: -t[0])
     got, ui, uj = [], set(), set()
@@ -284,7 +267,7 @@ def pick(before, after, moments=1):
 def write_pair(out, name, before_pic, after_pic, scale=3, delay_cs=100):
     """-> {before, after, gif: path, sizes}. before_pic / after_pic: W*H*3 bytearrays."""
     b, w, h = scaled(before_pic, scale)
-    a, _, _ = scaled(after_pic, scale)
+    a, _, _ = scaled(next_levels(after_pic), scale)        # the build is seen on a Next: a sprite in the ground's colour is not darker
     paths = {'before': os.path.join(out, name + '_before.png'), 'after': os.path.join(out, name + '_after.png'),
              'gif': os.path.join(out, name + '_flip.gif')}
     open(paths['before'], 'wb').write(png_bytes(b, w, h))
@@ -340,7 +323,7 @@ def make(z80, rzx, out, build=None, jns=None, name=None, moments=1, scale=3, sam
         f, bscr = before[i]
         p, ascr, layer, i16, p16 = after[j]
         tag = name if moments == 1 else '%s_m%d' % (name, k + 1)
-        r = write_pair(out, tag, ula_picture(bscr), draw_layer(ula_picture(ascr, i16, p16), layer), scale)
+        r = write_pair(out, tag, *pair_pictures(bscr, ascr, i16, p16, layer), scale)
         r.update(before_frame=f, after_snapshot=os.path.basename(p), match=round(s, 3), sprite_pixels=len(layer))
         res['pairs'].append(r)
     if not res['pairs']:
@@ -366,6 +349,11 @@ def main(argv=None):
     return 0
 
 
+def pair_pictures(bscr, ascr, i16, p16, layer):
+    """-> (before, after): the original's screen and the build's, both in the colours a Next shows."""
+    return ula_picture(bscr, NEXT16, NEXT16), draw_layer(ula_picture(ascr, i16, p16), layer)
+
+
 def selfcheck():
     ok = True
 
@@ -374,6 +362,14 @@ def selfcheck():
         if not c:
             print('FAIL looksbs: ' + msg)
             ok = False
+    import tempfile
+    ground = ula_picture(bytes(6144) + bytes([6 << 3]) * 768)               # yellow paper, and a sprite in the Next's yellow on it
+    with tempfile.TemporaryDirectory() as d:
+        write_pair(d, 'g', ground, draw_layer(bytearray(ground), {(0, 0): (182, 182, 0)}), 1)
+        write_pair(d, 'h', ground, ula_picture(bytes(6144) + bytes([6 << 3]) * 768, NEXT16, NEXT16), 1)
+        png = lambda n: open(os.path.join(d, n), 'rb').read()
+        want(png('g_after.png') == png('h_after.png') and png('g_before.png') != png('g_after.png'),
+             'a sprite in the ground\'s colour differs from the ground in the after picture, or the before picture lost the original\'s')
     # GIF: round trip through the reader, two pictures, 1 s each, loops; many colours force the reduction
     import random
     rnd = random.Random(5)
@@ -413,7 +409,22 @@ def selfcheck():
     want(len(lay) == 16 and lay[(9, 18)] == next_colour(1) and (9, 19) not in lay, 'model_layer: 8-bit sprite')
     at[3][2] = 8
     want(model_layer(pat, at)[(8 + 14, 18)] == next_colour(1), 'model_layer: x mirror')
-    at[3][2] = 0
+    # all 8 of mirror and rotate, this module's layer and hookdiff's, against TURNED (hand-written)
+    from .hookdiff import Sprites
+    turn, hd = bytearray(16384), Sprites()
+    for (col, row), v in zip(TURN_DOTS, (1, 2, 3)):
+        turn[row * 8 + col // 2] |= v << (0 if col & 1 else 4)
+    hd.pattern[:] = turn
+    for a2, spots in sorted(TURNED.items()):
+        at[3] = [40, 50, a2, 0xC0, 0x80]
+        seen = [(8 + x, 18 + y) for x, y in spots]
+        got = model_layer(turn, at)
+        want([got.get(s) for s in seen] == [next_colour(v) for v in (1, 2, 3)] and len(got) == 3,
+             'model_layer: attribute 2 = 0x%02X drawn at %r' % (a2, sorted(got)))
+        hd.attrs[3] = list(at[3])
+        dots = set(hd.render({0x15: 1, 0x4B: 0}))
+        want(dots == set(seen), 'hookdiff.Sprites: attribute 2 = 0x%02X drawn at %r' % (a2, sorted(dots)))
+    at[3] = [40, 50, 0, 0x80, 0]
     at[3][3] = 0x80 | 0x40
     at[3][4] = 0x80
     p4 = bytearray(16384)
@@ -434,6 +445,13 @@ def selfcheck():
         want(all(os.path.isfile(r[k]) for k in ('before', 'after', 'gif')) and r['sizes']['gif'] > 100, 'write_pair files')
         w, h, fr, dl = gif_decode(open(r['gif'], 'rb').read())
         want((w, h) == (512, 384) and dl == [100, 100] and fr[0] != fr[1], 'GIF of the pair does not alternate')
+    # an unchanged screen in the Next's own colours looks the same before and after
+    s3 = bytearray(6912)
+    s3[0:6144] = bytes([0x0F]) * 6144
+    s3[6144:] = bytes([0x0A]) * 768                      # red ink on blue paper, not bright
+    nxt = [tuple((c >> b & 1) * v for b in (1, 2, 0)) for v in (182, 255) for c in range(8)]      # RGB333 levels 5 and 7
+    b3, a3 = pair_pictures(bytes(s3), bytes(s3), nxt, nxt, {})
+    want(b3 == a3, 'an unchanged screen differs between before and after (%r / %r)' % (tuple(b3[0:3]), tuple(a3[0:3])))
     print('looksbs selfcheck: %s' % ('OK' if ok else 'FAILED'))
     return 0 if ok else 1
 

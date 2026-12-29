@@ -16,9 +16,9 @@
    "shown_on": "unknown"
   },
   {
-   "game": "games/incredible_shrinking_fireman-add-GPT6_ASTRA.md",
+   "game": "games/incredible_shrinking_fireman-add-OPUS.md",
    "text": "Sprite update saves entry IFF, restores it after; the recording exercises 19 entries with interrupts enabled.",
-   "quote": "then restores entry IFF. The recording exercises19 entries with interrupts enabled.",
+   "quote": "then restores entry IFF. The recording exercises 19 entries with interrupts enabled.",
    "shown_on": "simulator"
   }
  ],

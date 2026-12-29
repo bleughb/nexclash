@@ -10,7 +10,7 @@
 ; last of them: until then a copy of the game's body runs on an empty image (the screen keeps the old figure; registers, R,
 ; time and variables as the original's), and the last call XORs the kept sides and shows the new sprites. Each figure: 4 sprites of
 ; 16 x 16 (4-bit) at (x - 1, y - 1). Colours are fixed per figure, never read from the screen (owner, 2026-12-22): the
-; figure's own pixels (its body) in the palette offset of its graphic (fcol, table COLT: the hero dark white, on
+; figure's own pixels (its body) in the palette offset of its graphic (fcol, table COLT: the hero bright yellow, on
 ; land and swimming; every other graphic one colour of its own), its 1-pixel gaps (its lines) in LINE_INK; wider gaps stay see-through; a 1-pixel outline in
 ; OUTL_INK: the pixels outside that solid shape directly above, below, left or right of it, never diagonal (option
 ; byte v_outl, the shared NXC option `No figure outlines` clears it). The list is in
@@ -26,7 +26,7 @@
         INCLUDE "lib/hlib_speed.asm"
 
 LINE_INK EQU 0                 ; not-address: the lines' colour (0-7, + 8 BRIGHT): black, as the original's gaps
-OUTL_INK EQU 0                 ; not-address: the outline's colour (0-7, + 8 BRIGHT): black, the contrast to the hero's dark white
+OUTL_INK EQU 0                 ; not-address: the outline's colour (0-7, + 8 BRIGHT): black, the contrast that parts the hero from the scenery
 SPAGE   EQU 25                  ; not-address: Next page of the state (bank 12's upper half, built empty)
 SSLOT   EQU 0x56                ; not-address: NextReg of MMU slot 6
 NLIVE   EQU 8                   ; not-address: figures with sprites at most (5 seen at once)
@@ -1163,7 +1163,7 @@ fr_y:   dec c                   ; the entries after it
 ; fcol: the figure's fixed colour from its graphic's address V_DE -> A = palette offset (ink + 8 x BRIGHT). COLT
 ; (built by nexclash/sir_fred.py from games/sir_fred.md, Colours): 3-byte entries (address low, high, offset), the
 ; last (0, 0, offset) the colour of every graphic not listed. Every graphic of the hero, on land (local.hero.frame) and
-; swimming (local.hero.swim, two halves), gives dark white (7). Never read from the screen, so a figure keeps one colour
+; swimming (local.hero.swim, two halves), gives bright yellow (14). Never read from the screen, so a figure keeps one colour
 ; wherever it goes. The game composes a second person in the swimming buffer too, 24 rows (local.person.draw; the
 ; swimmer's halves have 16): looked up at the address + 1. IX = the list entry (its rows). HL, DE kept.
 fcol:   push hl

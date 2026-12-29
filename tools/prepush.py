@@ -265,9 +265,16 @@ def plan(jobs, have=_have, version=_version, here=_here):
     return out
 
 
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import nextrom      # noqa: E402
+
+
 def env():
     """This interpreter first on PATH, with its scripts folders (a `pip install --user` tool such as ruff is found)."""
     e = dict(os.environ)
+    b = subprocess.run(['git', 'branch', '--show-current'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    if b:
+        e.setdefault('GITHUB_HEAD_REF', b)                  # as CI sets it: a check that trips over it fails here first
     here = os.path.dirname(sys.executable)
     extra = [here, os.path.join(here, 'Scripts'), sysconfig.get_path('scripts')]
     try:
@@ -277,7 +284,13 @@ def env():
     e['PATH'] = os.pathsep.join(extra + [e.get('PATH', '')])
     for k in NO_DOWNLOAD:
         e.pop(k, None)
+    e.setdefault('NEXCLASH_CHECK_WORKERS', '2')          # selftest's side-by-side checks: this machine runs other work
     return e
+
+
+def rom_line():
+    """The Next's own ROM in this run: named, or its absence said loudly (nextrom). The steps' environment gets it."""
+    return nextrom.settle(os.environ, (os.environ.get('NEXCLASH_REFERENCE'), os.path.join(ROOT, '..', 'specnext', 'reference')))[1]
 
 
 def run_cmd(cmd):
@@ -334,6 +347,33 @@ def execute(steps, runner=run_cmd, verbose=False, say=_say):
         if not ok:
             failed.append(name)
     return failed, skipped, missing, time.time() - t0
+
+
+def message_problems(log):
+    """log: `git log --format=%x00%h%n%B` -> one line for each commit whose message names a folder on somebody's computer
+    (it cannot be taken back once pushed, and no CI step reads messages)."""
+    sys.path.insert(0, ROOT)
+    from nexclash import handback
+    out = []
+    for block in log.split('\x00')[1:]:
+        commit, _, text = block.partition('\n')
+        if handback._HOME.search(text) or handback._DRIVE.search(text):
+            out.append('commit %s: its message names a local path; reword it before the push' % commit.strip())
+    return out
+
+
+def check_messages(say=_say):
+    """The commits this branch adds to origin/main -> the failed labels."""
+    r = subprocess.run(['git', 'log', '--format=%x00%h%n%B', 'origin/main..HEAD'], cwd=ROOT, capture_output=True,
+                       text=True, encoding='utf-8', errors='replace')
+    if r.returncode:
+        say('SKIPPED commit messages: no origin/main here')
+        return []
+    probs = message_problems(r.stdout)
+    say('%-7s commit messages name no local path' % ('FAIL' if probs else 'PASS'))
+    for p in probs:
+        say('        ' + p)
+    return ['commit messages'] if probs else []
 
 
 def verdict(steps, failed, skipped, missing, secs):
@@ -446,7 +486,7 @@ def selfcheck():
     real = plan(parse(text), *allhere)
     runs = '\n'.join(c for n, c, w in real if c)
     for need in ('loopcheck merge-guard', 'selftest.py --rules', 'tools/doccheck.py', 'tools/poolcheck.py',
-                 'tools/rulecheck.py', 'records views --check', 'ruff check', 'asm2profile.py --check'):
+                 'tools/rulecheck.py', 'tools/ownfiles.py', 'records views --check', 'ruff check', 'asm2profile.py --check'):
         want(need in runs, 'checks.yml: no runnable step with %r' % need)
     jobs_seen = [n.split(' / ')[0] for n, c, w in real]
     first = [jobs_seen.index(j) for j in ('merge-guard', 'doccheck', 'windows') if j in jobs_seen]
@@ -461,6 +501,10 @@ def selfcheck():
     want(len(doctored) == len(real) + 1, 'doctored workflow: %d steps, want %d' % (len(doctored), len(real) + 1))
     failed, _, _, _ = execute(doctored, lambda cmd: (1, 'no') if 'planted_extra' in cmd else (0, 'ok'), say=lambda ln: None)
     want(failed == ['doccheck / Planted extra step'], 'a failing added step is not a FAIL: %s' % failed)
+    planted = 'C:' + chr(92) + 'Users' + chr(92) + 'somebody' + chr(92) + 'games' + chr(92) + 'x.z80'
+    got = message_problems('\x00aaa1111\nMerge: kept the copy in %s\n\x00bbb2222\nA game. Docs: docs/CHECKS.md, https://example.org/a/b\n'
+                           'Co-Authored-By: A <noreply@anthropic.com>\n' % planted)
+    want(len(got) == 1 and 'aaa1111' in got[0], 'commit messages with a local path: %s' % got)
     for b in bad:
         print('FAIL prepush selfcheck: ' + b)
     print('prepush selfcheck: %s' % ('OK' if not bad else 'FAILED'))
@@ -485,13 +529,15 @@ def main(argv):
         for name, cmd, why in steps:
             print('%-7s %s%s' % ('RUN' if cmd else 'MISSING' if isinstance(why, Missing) else 'SKIPPED', name, '' if cmd else ': ' + why))
         return 0
+    print('prepush: ' + rom_line())
     if a.fix_views:
         code, out = run_cmd('python -m nexclash.records views')
         print('%-7s records views (--fix-views)%s' % ('PASS' if code == 0 else 'FAIL', '' if code == 0 else '\n' + out))
         if code:
             return 1
-    code, lines = verdict(steps, *execute(steps, verbose=a.verbose))
-    print('\n'.join(lines))
+    failed, skipped, missing, secs = execute(steps, verbose=a.verbose)
+    code, lines = verdict(steps, failed + check_messages(), skipped, missing, secs)
+    print('\n'.join(lines + (['prepush: ' + rom_line()] if nextrom.LOUD in rom_line() else [])))
     return code
 
 

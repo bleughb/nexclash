@@ -46,7 +46,7 @@ def shared_name(text):
     """The shared module a lesson's text names, or None."""
     m = SHARED.search(text)
     return next(g for g in m.groups() if g) if m else None
-TAG = re.compile(r'\[(card|doc|tool|backlog|probe|kb|local|deferred|none)\b([^\]]*)\]')
+TAG = re.compile(r'\[(card|doc|tool|backlog|probe|kb|local|deferred|repair|none)\b([^\]]*)\]')
 KB = os.path.join(ROOT, 'docs', 'kb', 'lessons')       # one file per shared lesson
 ALIKE = 0.5         # a new [local] lesson holding this share of a shared lesson's words gets a notice (not a failure:
 #                     measured 2026-11-23 on 347 retagged and 384 local bullets: 26% of the first, 3% of the second)
@@ -112,6 +112,11 @@ def game_rules(rel, t, cs, cost=None, kb=None, check_kb=False, verified=True):
         for c in causes:
             if c not in pool:
                 bad.append('%s: cost cause "%s" appears in no Friction "retries" line or "failed:" lesson' % (rel, c))
+    held = (cost or {}).get('stops', [])
+    if held and 'retries' in fr and fr['retries'].startswith('[none'):
+        import stoplog
+        bad.append('%s: Friction "retries" is [none], but the run was stopped %d time(s): %s. Say which were the game\'s own ("[local: ...]") and '
+                   'which the toolkit caused or should have said sooner ("[repair: <what to fix>]")' % (rel, sum(x['n'] for x in held), stoplog.words(held)))
     if {'design-change', 'wrong-hook-site'} & set(causes) and not _section(t, 'Design changes'):
         bad.append('%s: the cost log records %s: add "## Design changes" (what changed, why, the earlier warning sign)'
                    % (rel, ' / '.join(sorted({'design-change', 'wrong-hook-site'} & set(causes)))))
@@ -247,6 +252,9 @@ def _tool_ok(ref, ctx):
     return os.path.exists(os.path.join(ROOT, ref))
 
 
+NOT_WHEN = 'Did not work when'         # a failure's lesson file is written for the card; the card itself may have no such section
+
+
 def _check_tag(kind, arg, game_text, cs, ps, ctx):
     """-> problem text or None"""
     arg = arg.strip()
@@ -259,7 +267,7 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
         cid, sec = m.groups()
         if cid not in cs:
             return 'no card %s' % cid
-        if not any(h.lower().startswith(sec.strip().lower()) for h in cs[cid][1]):
+        if sec.strip() != NOT_WHEN and not any(h.lower().startswith(sec.strip().lower()) for h in cs[cid][1]):
             return 'card %s has no section "%s"' % (cid, sec)
     elif kind == 'doc':
         m = re.match(r'(PLAYBOOK|LEARNINGS|BRIEFING|TECHNIQUES)\s+(.+)$', arg)
@@ -299,6 +307,8 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
         arg = arg.split(':')[0].strip()                     # [kb lesson.<id>: what this game adds]
         if not (arg in ids if ids is not None else re.fullmatch(r'lesson\.[a-z0-9-]+', arg)
                 and os.path.exists(os.path.join(KB, arg[7:] + '.json'))):
+            if not arg.startswith('lesson.'):
+                return 'a shared lesson is tagged with its whole id: [kb lesson.%s], not [kb %s]' % (arg, arg)
             return 'no shared lesson "%s" in docs/kb/lessons/ (add the file in the same change)' % arg
     elif kind == 'none':
         if not re.match(r':\s*\S.{6,}', arg):
@@ -306,6 +316,9 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
     elif kind == 'local':
         if not re.match(r':\s*\S.{6,}', arg):
             return 'local tag needs a reason "[local: <reason>]"'
+    elif kind == 'repair':
+        if len(arg.lstrip(': ').split()) < 4:
+            return 'repair tag says what the toolkit should do better, 4 words or more: "[repair: <what to fix>]"'
     elif kind == 'deferred':
         m = re.match(r'(C2 #(\d+)|Open)\s*:\s*reconsider when\s+\S.{4,}$', arg)
         if not m:
@@ -352,6 +365,38 @@ def check_friction(rel, t, cs, ps, ctx, required):
                 bad.append('%s: lesson %d is [local] but names shared code (%s): tag it tool / doc / backlog / kb '
                            '(docs/LEARNING.md 2b)' % (rel, i, shared_name(item)))
     return bad
+
+
+def trouble_lines(t):
+    """-> [(what, key, line)] of the lines that report trouble: Friction retries / environment / hand-rolled, "failed:" lessons."""
+    import knowledge
+    out = [('friction ' + m.group(1), m.group(1), m.group(2)) for m in (re.match(r'([\w-]+):\s*(\[.*)', x)
+           for x in _section(t, 'Friction') or []) if m and m.group(1) in knowledge.TROUBLE_KEYS]
+    return out + [('lesson %d' % i, '', x) for i, x in enumerate(_section(t, 'Lessons') or [], 1) if lesson_kind(x) == 'failed']
+
+
+def fact_problems(rel, t):
+    """docs/LEARNING_CAPTURE.md §2b, a new game's notes: a trouble line tagged local or repair states where and what it
+    cost, "[local: at STEP; cost N attempts; reason]" (the reviewer judges from that). -> problems."""
+    import knowledge
+    return ['%s: %s: state the step or tool and the cost inside the tag: "[%s: at <tool or stage step>; cost <runs | attempts | '
+            'minutes | not measured>; <what went wrong>]"' % (rel, what, m.group(1))
+            for what, _, line in trouble_lines(t) for m in [TAG.match(line)]
+            if m and m.group(1) in ('local', 'repair') and not knowledge.FACTS_TAG.match(line)]
+
+
+def tool_warnings(rel, t, vocab=None):
+    """A new game's retries / environment line that names a toolkit tool and is tagged local -> warnings (never a fail)."""
+    import knowledge
+    vocab = vocab or knowledge.tool_names()
+    out = []
+    for what, key, line in trouble_lines(t):
+        if key in ('retries', 'environment') and line.startswith('[local'):
+            tool = knowledge.fault_tool(line, vocab, True)
+            if tool:
+                out.append('%s: %s is [local] and names %s: a reviewer decides it before the release '
+                           '(python tools/knowledge.py review)' % (rel, what, tool))
+    return out
 
 
 def check_lesson_use(rel, t, required, ids):
@@ -428,83 +473,62 @@ def _at_base(base, rel):
 
 
 SHARED_KINDS = ('card', 'tool', 'kb', 'doc')
-# Shared lesson files: a game promotes its lessons into them in its own PR (docs/LEARNING.md 3), so the own-files check
-# (tools/runner.py foreign_files) lets a game branch ADD to them. One definition for both checks; the selfcheck holds
-# them together: a [kb] / [card] / stage-page target this file asks for is one the own-files check accepts.
-LESSON_FILES = ('docs/kb/lessons/*.json', 'docs/techniques/*.md', 'docs/stages/*.md')
-NOT_LESSON_FILES = ('docs/techniques/STANDARD.md', 'docs/techniques/CHANGELOG.md', 'docs/stages/RULES.md',
-                    'docs/stages/README.md', 'docs/stages/MAINTAINER.md')
-LESSON_SECTIONS = {'docs/techniques/': ('Evidence', 'Did not work when', 'Failure lookup'), 'docs/stages/': ('Lessons',)}
+# A game writes no shared page (docs/MAINTAIN.md "Merge rule"): its lessons are its notes, NEW files in docs/kb/lessons/ (one for a
+# card or a stage page names it: "card": ID, "stage": ["B1"]), and at most its own evidence in an existing lesson. One definition for
+# this check and the own-files check (tools/runner.py foreign_files, tools/ownfiles.py); the selfcheck holds them together.
 LESSON_KEYS = ('evidence', 'level', 'as_of', 'words')     # what a game may change in an existing kb lesson
-
-
-STAGE_LESSONS = 'docs/stages/LESSONS.md'   # where a lesson for a stage page with no "## Lessons" section goes (in budget)
-
-
-def _has_lessons(rel):
-    try:
-        return _section(open(os.path.join(ROOT, rel), encoding='utf-8').read(), 'Lessons') is not None
-    except OSError:
-        return False
+CARD_PAGE = re.compile(r'docs/techniques/(?!STANDARD\.md|CHANGELOG\.md)([\w.-]+)\.md$')
+STAGE_PAGE = re.compile(r'docs/stages/(A0|A1|B1|B2|B3)\.md$')
 
 
 def lesson_file(path):
-    """A shared lesson file a game branch may add to: a kb lesson, a technique card, a stage page."""
-    return path not in NOT_LESSON_FILES and any(fnmatch.fnmatchcase(path, p) for p in LESSON_FILES)
+    """A shared lesson, one file each: what a game's branch may add to."""
+    return fnmatch.fnmatchcase(path, 'docs/kb/lessons/*.json')
+
+
+def shared_page(path):
+    """Why a game leaves this page alone and where its lesson goes instead, or None: no card, no stage page, no generated page."""
+    if path in ('STATUS.md', 'docs/VERIFICATION.md', 'GAMES.md', 'docs/profiles/verified.json', 'docs/techniques/index.json'):
+        return 'a generated page: leave it as main has it, it is written when the games are merged'
+    for pat, key in ((CARD_PAGE, '"card": "%s"'), (STAGE_PAGE, '"stage": ["%s"]')):
+        m = pat.match(path)
+        if m:
+            return 'a shared page: write the lesson as a new file in docs/kb/lessons/ with %s' % (key % m.group(1))
+    return None
 
 
 def lesson_edit_problem(path, old, new, slug):
-    """Is this change to a shared lesson file a game's lesson? old: the text before ('' = a new file; None = unknown, as in
-    a release zip, where only the shape is checked); new: the text now. -> None, or why not.
-    kb lesson json: a new lesson, or an existing one that keeps every key and evidence entry and only adds entries for
-    games/<slug>.md (level, as_of and new search words may change too). A card or stage page: lines added inside its
-    lesson sections (cards: Evidence, Did not work when, Failure lookup; stage pages: Lessons), none removed or changed."""
+    """Is this change to a shared lesson a game's? old: the text before ('' = a new file; None = unknown, as in a release zip,
+    where only the shape is checked); new: the text now. -> None, or why not. A new lesson, or an existing one that keeps every
+    key and evidence entry and only adds entries for games/<slug>.md (level, as_of and new search words may change too)."""
     if not lesson_file(path):
         return 'not a shared lesson file'
-    if path.endswith('.json'):
-        try:
-            x = json.loads(new)
-            o = json.loads(old) if old else None
-        except ValueError as e:
-            return 'not valid JSON (%s)' % e
-        lid = 'lesson.' + path.rsplit('/', 1)[-1][:-5]
-        if not isinstance(x, dict) or x.get('id') != lid or not isinstance(x.get('evidence', []), list):
-            return 'not a lesson object with "id": "%s" and an evidence list' % lid
-        if not isinstance(o, dict):
-            return None
-        keys = (set(o) | set(x)) - set(LESSON_KEYS)
-        changed = sorted(k for k in keys if o.get(k) != x.get(k))
-        if changed:
-            return 'changes %s of the shared lesson (a game adds evidence only)' % ', '.join(changed)
-        if not set(o.get('words', [])) <= set(x.get('words', [])):
-            return 'removes search words of the shared lesson'
-        oe, ne = o.get('evidence', []), x.get('evidence', [])
-        if ne[:len(oe)] != oe:
-            return 'removes or changes evidence another game gave'
-        mine = 'games/%s.md' % slug
-        other = [e.get('game') for e in ne[len(oe):] if not isinstance(e, dict) or e.get('game') != mine]
-        if other:
-            return 'adds evidence for %s (a game branch adds its own: %s)' % (', '.join(map(str, other)), mine)
+    try:
+        x = json.loads(new)
+        o = json.loads(old) if old else None
+    except ValueError as e:
+        return 'not valid JSON (%s)' % e
+    lid = 'lesson.' + path.rsplit('/', 1)[-1][:-5]
+    if not isinstance(x, dict) or x.get('id') != lid or not isinstance(x.get('evidence', []), list):
+        return 'not a lesson object with "id": "%s" and an evidence list' % lid
+    if not isinstance(o, dict):
         return None
-    if old is None:
-        return None
-    import difflib
-    allowed = next(v for k, v in LESSON_SECTIONS.items() if path.startswith(k))
-    lines, head = new.splitlines(), {}
-    cur = None
-    for i, line in enumerate(lines):
-        if line.startswith('## '):
-            cur = line[3:].strip()
-        head[i] = cur
-    sm = difflib.SequenceMatcher(None, old.splitlines(), lines, autojunk=False)
-    for op, i1, i2, j1, j2 in sm.get_opcodes():
-        if op in ('delete', 'replace'):
-            return 'removes or changes a line (%s); a game adds lines only' % (old.splitlines()[i1][:50] or 'a blank line')
-        if op == 'insert':
-            for j in range(j1, j2):
-                if lines[j].startswith('#') or not any((head[j] or '').startswith(s) for s in allowed):
-                    return 'adds a line outside its lesson sections (%s): %s' % (', '.join(allowed), lines[j][:50])
+    keys = (set(o) | set(x)) - set(LESSON_KEYS)
+    changed = sorted(k for k in keys if o.get(k) != x.get(k))
+    if changed:
+        return 'changes %s of the shared lesson (a game adds evidence only)' % ', '.join(changed)
+    if not set(o.get('words', [])) <= set(x.get('words', [])):
+        return 'removes search words of the shared lesson'
+    oe, ne = o.get('evidence', []), x.get('evidence', [])
+    if any(e not in ne for e in oe):
+        return 'removes or changes evidence another game gave'
+    mine = 'games/%s.md' % slug
+    other = [e.get('game') if isinstance(e, dict) else e for e in ne if e not in oe and (not isinstance(e, dict) or e.get('game') != mine)]
+    if other:
+        return 'adds evidence for %s (a game branch adds its own: %s)' % (', '.join(map(str, other)), mine)
     return None
+
+
 PAGING = re.compile(r'7FFD|\bbanks?\b|shadow screen|\b128K\b', re.I)
 
 
@@ -512,15 +536,12 @@ def tag_targets(kind, arg):
     """The repo files a [card]/[tool]/[kb]/[doc] tag names (one of them must change with the lesson). -> list of paths."""
     arg = arg.strip()
     if kind == 'kb' or (kind == 'card' and arg.startswith('lesson.')):
-        return ['docs/kb/lessons/%s.json' % arg.split(':')[0].strip()[7:]]
+        return ['docs/kb/lessons/%s.json' % re.sub(r'^lesson\.', '', arg.split(':')[0].strip())]
     if kind == 'card':
         return ['docs/techniques/%s.md' % arg.split()[0]] if arg else []
     if kind == 'doc':
         m = re.match(r'(PLAYBOOK|LEARNINGS|BRIEFING|TECHNIQUES)\b', arg)
-        if m:
-            return ['docs/%s.md' % m.group(1)]
-        t = arg.split()[0] if arg else ''
-        return [STAGE_LESSONS] if t.startswith('docs/stages/') and lesson_file(t) and not _has_lessons(t) else [t] if t else []
+        return ['docs/%s.md' % m.group(1)] if m else arg.split()[:1]
     ref = re.sub(r'^python3? (-m )?', '', arg.strip('`').split()[0] if arg else '')
     if ref == 'nexclash.py':
         return ['nexclash.py', 'nexclash/', 'tools/']                      # a runner command: its code
@@ -530,16 +551,38 @@ def tag_targets(kind, arg):
     return [ref] if ref else []
 
 
-def unreached(rel, old, new, changed):
-    """docs/LEARNING.md 3: a lesson added or changed in game notes and tagged [card]/[tool]/[kb]/[doc] must change the
-    shared target it names in the same diff; else it stays buried in one game's notes. changed: repo paths ('/').
-    -> problems."""
-    return [why for why, _, _ in unreached_items(rel, old, new, changed)]
+def _text_here(rel):
+    try:
+        return open(os.path.join(ROOT, rel), encoding='utf-8').read()
+    except OSError:
+        return None
 
 
-def unreached_items(rel, old, new, changed):
+def lessons_for(changed, read=_text_here):
+    """The cards and stage pages that the lesson files of this diff are written for ("card", "stage"). -> set of page paths"""
+    out = set()
+    for p in filter(lesson_file, changed):
+        try:
+            x = json.loads(read(p) or 'null')
+        except ValueError:
+            continue
+        if isinstance(x, dict):
+            out |= {'docs/techniques/%s.md' % x['card']} if x.get('card') else set()
+            out |= {'docs/stages/%s.md' % s for s in x.get('stage') or []}
+    return out
+
+
+def unreached(rel, old, new, changed, read=_text_here):
+    """docs/LEARNING.md 3: a lesson added or changed in game notes and tagged [card]/[tool]/[doc] must reach the shared target it
+    names in the same diff (the target changed, or, for a card or stage page, a lesson file written for it); else it stays buried in
+    one game's notes. [kb <id>] of a lesson that is there needs nothing more: the bullet is the evidence, `knowledge.py lessons
+    --show` joins it. changed: repo paths ('/'); read(path): a file's text or None. -> problems."""
+    return [why for why, _, _ in unreached_items(rel, old, new, changed, read)]
+
+
+def unreached_items(rel, old, new, changed, read=_text_here):
     """unreached() with each problem's tag kind and target paths. -> [(problem, kind, targets)]"""
-    bad, before = [], set(_section(old, 'Lessons') or [])
+    bad, before, written = [], set(_section(old, 'Lessons') or []), None
     for i, item in enumerate(_section(new, 'Lessons') or [], 1):
         if item in before:
             continue
@@ -547,13 +590,22 @@ def unreached_items(rel, old, new, changed):
             if kind not in SHARED_KINDS:
                 continue
             ts = tag_targets(kind, arg)
-            if ts and not any(c == t or (t.endswith('/') and c.startswith(t)) for t in ts for c in changed):
-                where = ('add the lesson there (a game branch may: lesson files are open to it)' if any(lesson_file(t) for t in ts)
+            if not ts or any(c == t or (t.endswith('/') and c.startswith(t)) for t in ts for c in changed):
+                continue
+            if all(lesson_file(t) for t in ts) and read(ts[0]) is not None:
+                continue
+            if written is None:
+                written = lessons_for(changed, read)
+            if set(ts) & written:
+                continue
+            where = (next((shared_page(t) for t in ts if shared_page(t)), None)
+                     or ('add the new lesson file' if any(lesson_file(t) for t in ts)
                          else 'change it in a toolkit PR, or on a game branch, which may not change shared code or docs, tag '
-                              'it [backlog ...] / [deferred ...]')
-                bad.append(('%s: lesson %d is tagged [%s%s] but %s is not changed in this diff: %s '
-                            '(or tag it [local: why] / [deferred ...]): %s' % (rel, i, kind, arg, ' or '.join(ts), where, item[:60]),
-                            kind, ts))
+                              'it [backlog ...] / [deferred ...]'))
+            bad.append(('%s: lesson %d is tagged [%s%s] but %s is not changed in this diff: %s '
+                        '(or tag it [local: why] / [deferred ...]; one that names shared code cannot be [local]: '
+                        '[deferred Open: reconsider when ...] and a "## Open" section): %s' % (rel, i, kind, arg, ' or '.join(ts), where, item[:60]),
+                        kind, ts))
     return bad
 
 
@@ -581,6 +633,25 @@ def changed_files(base):
     except (OSError, subprocess.CalledProcessError):
         return None
     return {f for f in out if f}
+
+
+def lesson_data_problems(paths):
+    """The lesson files of this diff against the knowledge store's own limits (claim and evidence length, quotes copied
+    exactly): doccheck and CI check them, so the stage does too. -> problems."""
+    import knowledge
+    mine = {p for p in paths if lesson_file(p) and os.path.exists(os.path.join(ROOT, p))}
+    if not mine:
+        return []
+    return [x for x in knowledge.check_lessons(knowledge.cards(), knowledge.predicates()) if x.split(': ', 1)[0] in mine]
+
+
+def change_problems(rel, old, new, paths, added=(), read=_text_here):
+    """What the full check would fail on for this change of one game's notes, beyond their format: a tagged lesson that
+    reaches no shared target in the diff, and the diff's lesson files (limits; `added`: the new ones, which must also say
+    their machine). old: the notes at the merge base; paths: every changed repo path. -> problems."""
+    bad = unreached(rel, old, new, paths, read) if rel in paths else []
+    bad += lesson_data_problems(paths)
+    return bad + [x for x in (machine_problem(p, read(p)) for p in sorted(added) if read(p) is not None) if x]
 
 
 def record_docs():
@@ -704,6 +775,9 @@ def check(ctx=None):
         if re.search(r'^## Lesson candidates', t, re.M):
             bad.append('%s: both "## Lessons" and "## Lesson candidates"' % rel)
         bad += notes_problems(rel, t, lessons, stray, revisited, cs, ps, ctx, lesson_ids)
+        if base and changed is not None and rel in changed and not _at_base(base, rel):   # a new game's notes only
+            for w in fact_problems(rel, t) + tool_warnings(rel, t):
+                print('learncheck: WARNING ' + w)
         if changed is not None and rel in changed:
             import notesfill
             bad += [x for x in [notesfill.problem(rel, t)] if x]
@@ -725,6 +799,7 @@ def check(ctx=None):
     for rel in sorted(changed or ()):
         if base and os.path.exists(os.path.join(ROOT, rel)):
             bad += unreached(rel, _at_base(base, rel), open(os.path.join(ROOT, rel), encoding='utf-8').read(), paths)
+    bad += lesson_data_problems(paths)
     for rel in sorted(p for p in paths if fnmatch.fnmatch(p, 'docs/kb/lessons/*.json') and not _at_base(base, p)):
         if os.path.exists(os.path.join(ROOT, rel)):
             bad += [x for x in [machine_problem(rel, open(os.path.join(ROOT, rel), encoding='utf-8').read())] if x]
@@ -815,6 +890,9 @@ def selfcheck():
     for kind, arg, ok in (('card', 'lesson.a', True), ('card', 'lesson.a: here too', True), ('card', 'lesson.b', False)):
         if (_check_tag(kind, arg, '', {}, {}, {'kb': {'lesson.a'}}) is None) != ok:
             bad.append('a shared lesson tagged as a card: %r' % arg)
+    if tag_targets('kb', 'a-r-means-x') != ['docs/kb/lessons/a-r-means-x.json'] \
+            or '[kb lesson.a-r-means-x]' not in (_check_tag('kb', 'a-r-means-x', '', {}, {}, {'kb': set()}) or ''):
+        bad.append('a [kb] tag without "lesson.": the file name is cut or the form is not said')
     if 'needs a name' not in (_check_tag('tool', ' ', '', {}, {}, {}) or ''):
         bad.append('a bare [tool] tag: no plain message')
     for arg, ok in (('lesson.a', True), (' lesson.a: seen here too', True), ('lesson.b', False), ('', False)):
@@ -881,70 +959,89 @@ def selfcheck():
         if (machine_problem('l.json', json.dumps(e)) is None) != ok:
             bad.append('machine decision %r' % e)
     bad += capture_selfcheck()
+    bad += facts_selfcheck()
+    bad += lesson_limits_selfcheck()
     return bad
 
 
 def lesson_files_selfcheck():
-    """learncheck and the own-files check (tools/runner.py) agree, both directions, on synthetic files: (1) every shared lesson
-    target a [kb] / [card] / stage-page lesson asks for, changed by an addition, passes the own-files check of a game branch,
-    and with it changed the lesson is reached; (2) what the own-files check refuses (shared code, another game's evidence,
-    a removed line, a line outside a lesson section) is a target learncheck never sends a game branch to. -> failures"""
+    """learncheck and the own-files check (tools/runner.py) agree, both directions, on synthetic files: (1) what a [kb] / [card] /
+    stage-page lesson asks a game for passes the own-files check, and with it the lesson is reached; (2) what the own-files check
+    refuses (a page, shared code, another game's evidence) is nothing learncheck sends a game branch to. -> failures"""
     import runner
     bad = []
     lesson = {'id': 'lesson.x-y', 'kind': 'pitfall', 'claim': 'c', 'evidence': [{'game': 'games/other.md', 'text': 't'}],
               'level': 'observed', 'words': ['a']}
     grown = dict(lesson, evidence=lesson['evidence'] + [{'game': 'games/zed.md', 'text': 'u'}], words=['a', 'b'])
-    card = '# patch.a\n## Contract\n- x\n\n## Evidence\n- games/other.md: worked\n\n## Recognise\n- y\n'
-    card2 = card.replace('- games/other.md: worked\n', '- games/other.md: worked\n- games/zed.md: worked too\n')
-    page = '# Stage B1\n## Steps\n1. x\n\n## Lessons\n- old\n'
-    page2 = page + '- games/zed.md: a new row\n'
-    J = lambda x: json.dumps(x, indent=1)
-    good = [('[kb lesson.x-y]', 'docs/kb/lessons/x-y.json', J(lesson), J(grown)),
-            ('[kb lesson.x-y]', 'docs/kb/lessons/x-y.json', '', J(dict(lesson, evidence=[{'game': 'games/zed.md'}]))),
-            ('[card lesson.x-y]', 'docs/kb/lessons/x-y.json', J(lesson), J(grown)),
-            ('[card patch.a §Evidence]', 'docs/techniques/patch.a.md', card, card2),
-            ('[doc docs/stages/B1.md]', 'docs/stages/B1.md', page, page2) if _has_lessons('docs/stages/B1.md') else
-            ('[doc docs/stages/B1.md]', STAGE_LESSONS, page, page2)]        # a page with no Lessons section: the shared page
-    for tag, path, old, new in good:
+    J = lambda x: json.dumps(x, indent=1)      # noqa: E731
+    path = 'docs/kb/lessons/x-y.json'
+    for tag, old, new in (('[kb lesson.x-y]', '', J(lesson)), ('[card lesson.x-y]', '', J(lesson)),
+                          ('[card patch.a §Evidence]', '', J(dict(lesson, card='patch.a'))),
+                          ('[doc docs/stages/B1.md §Steps]', '', J(dict(lesson, stage=['B1'])))):
         notes = '## Lessons\n- %s worked: x\n' % tag
-        ts = [t for _, k, ts in unreached_items('games/zed.md', '', notes, set()) for t in ts]
-        if path not in ts or not lesson_file(path):
-            bad.append('lesson files: %s asks for %s, not the lesson file %s' % (tag, ts, path))
-        if unreached('games/zed.md', '', notes, {'games/zed.md', path}):
-            bad.append('lesson files: %s not reached with %s changed' % (tag, path))
-        got = runner.foreign_files('zed', [('games/zed.md', 3, 0), (path, 2, 0)], {}, {path: (old, new)})
-        if got:
-            bad.append('lesson files: own-files refuses the lesson %s asks for: %s' % (tag, got))
-    refused = [('docs/kb/lessons/x-y.json', J(lesson), J(dict(grown, claim='changed'))),             # the claim itself
-               ('docs/kb/lessons/x-y.json', J(lesson), J(dict(lesson, evidence=[]))),               # another game's evidence
-               ('docs/kb/lessons/x-y.json', J(lesson), J(dict(lesson, evidence=lesson['evidence'] + [{'game': 'games/b.md'}]))),
-               ('docs/kb/lessons/x-y.json', J(lesson), '{not json'),
-               ('docs/techniques/patch.a.md', card, card.replace('- x\n', '- x changed\n')),        # a changed rule
-               ('docs/techniques/patch.a.md', card, card.replace('- y\n', '- y\n- z\n')),           # outside a lesson section
-               ('docs/techniques/patch.a.md', card, card + '## Lessons from zed\n'),                # a new heading
-               ('docs/stages/B1.md', page, page.replace('1. x\n', '1. x\n2. new step\n')),
-               ('docs/stages/RULES.md', page, page2),                                            # rules, not a lesson page
-               ('docs/techniques/STANDARD.md', card, card2), ('nexclash/rzx.py', 'a\n', 'a\nb\n'),
-               ('tools/learncheck.py', 'a\n', 'a\nb\n')]
-    for path, old, new in refused:
-        if not runner.foreign_files('zed', [(path, 1, 0)], {}, {path: (old, new)}):
-            bad.append('lesson files: own-files lets a game branch change %s: %r' % (path, new[-40:]))
-    import merge_contribution                                # a contribution zip: the same rule for a card's lesson rows
-    cid = sorted(c for c in cards() if os.path.isfile(os.path.join(TDIR, c + '.md')))[0]
-    path = 'docs/techniques/%s.md' % cid
-    text = open(os.path.join(TDIR, cid + '.md'), encoding='utf-8').read()
-    if '\n## Evidence\n' not in text or '## Recognise' not in text:
-        bad.append('lesson files: card %s has no Evidence / Recognise section to test with' % cid)
-    else:
-        row = text.replace('\n## Evidence\n', '\n## Evidence\n- games/zed.md: a new row\n', 1).encode()
-        if merge_contribution.scope_problem(path, row, 'zed', False, runner) is not None or \
-                merge_contribution.scope_problem(path, text.replace('## Recognise', '## Recognise\nnew rule', 1).encode(),
-                                                 'zed', False, runner) is None:
-            bad.append('lesson files: a contribution\'s card rows are judged unlike the own-files check (%s)' % path)
+        read = lambda p, n=new: n if p == path else None      # noqa: E731
+        if not unreached('games/zed.md', '', notes, {'games/zed.md'}, lambda p: None):
+            bad.append('lesson files: %s with no lesson file passes' % tag)
+        if unreached('games/zed.md', '', notes, {'games/zed.md', path}, read):
+            bad.append('lesson files: %s not reached with its lesson file added' % tag)
+        if runner.foreign_files('zed', [('games/zed.md', 3, 0), (path, 2, 0)], {}, {path: (old, new)}):
+            bad.append('lesson files: own-files refuses the lesson %s asks for' % tag)
+    if unreached('games/zed.md', '', '## Lessons\n- [kb lesson.x-y: here too] failed: x\n', {'games/zed.md'}, lambda p: J(lesson)):
+        bad.append('lesson files: a known lesson met again needs more than its bullet')
+    if not unreached('games/zed.md', '', '## Lessons\n- [card patch.a §Evidence] x\n', {path}, lambda p: J(dict(lesson, card='patch.b'))):
+        bad.append('lesson files: a lesson for another card reached patch.a')
+    if runner.foreign_files('zed', [(path, 1, 0)], {}, {path: (J(lesson), J(grown))}):
+        bad.append('lesson files: own-files refuses a game\'s own evidence')
+    refused = [(path, J(lesson), J(dict(grown, claim='changed'))),                                    # the claim itself
+               (path, J(lesson), J(dict(lesson, evidence=[]))),                                      # another game's evidence
+               (path, J(lesson), J(dict(lesson, evidence=lesson['evidence'] + [{'game': 'games/b.md'}]))),
+               (path, J(lesson), '{not json')] + [
+                   (p, 'a\n', 'a\n- games/zed.md: b\n') for p in ('docs/techniques/patch.a.md', 'docs/techniques/STANDARD.md', 'docs/stages/B1.md',
+                                                                'docs/stages/RULES.md', 'docs/BULK.md', 'nexclash/rzx.py', 'tools/learncheck.py')]
+    for p, old, new in refused:
+        if not runner.foreign_files('zed', [(p, 1, 0)], {}, {p: (old, new)}):
+            bad.append('lesson files: own-files lets a game branch change %s: %r' % (p, new[-40:]))
+    import merge_contribution                                # a contribution zip: the same rule
+    for p, ok in ((path, True), ('docs/techniques/patch.a.md', False), ('docs/stages/B1.md', False)):
+        if (merge_contribution.scope_problem(p, J(lesson).encode(), 'zed', False, runner) is None) != ok:
+            bad.append('lesson files: a contribution\'s %s is judged unlike the own-files check' % p)
     for tag in ('[tool nexclash/rzx.py]', '[doc LEARNINGS 2.6]', '[tool learncheck.check()]'):
         for why, _, ts in unreached_items('games/zed.md', '', '## Lessons\n- %s x\n' % tag, set()):
             if any(lesson_file(t) for t in ts) or 'may not change shared code' not in why:
                 bad.append('lesson files: %s (shared code / docs) is sent to a game branch: %s' % (tag, why))
+    return bad
+
+
+def lesson_limits_selfcheck():
+    """A lesson file of the diff that the knowledge store refuses fails here too, and at stage close (change_problems)."""
+    import knowledge
+    one = sorted(glob.glob(os.path.join(KB, '*.json')))[0]
+    rel = os.path.relpath(one, ROOT).replace(os.sep, '/')
+    keep = knowledge.check_lessons
+    knowledge.check_lessons = lambda cs, preds: ['%s: claim over the limit' % rel, 'docs/kb/lessons/not-in-diff.json: x']
+    try:
+        got = change_problems('games/g.md', '', '', {rel})
+        none = change_problems('games/g.md', '', '', {'games/h.md'})
+    finally:
+        knowledge.check_lessons = keep
+    return [] if got == ['%s: claim over the limit' % rel] and not none else ['lesson limits of the diff: %r %r' % (got, none)]
+
+
+def facts_selfcheck():
+    """fact_problems / tool_warnings: the bare tag is named, the facts form passes, a released-style line stays valid."""
+    bad = []
+    vocab = ({'codescan', 'verify'}, set())
+    old = '## Friction\n- retries: [local: codescan stopped the run twice]\n## Lessons\n- [local: the box is 3 px wide here] failed: x\n'
+    new = old.replace('[local: ', '[local: at A0 codescan; cost 2 stops; ')
+    if len(fact_problems('g.md', old)) != 2 or fact_problems('g.md', new):
+        bad.append('facts form: %s / %s' % (fact_problems('g.md', old), fact_problems('g.md', new)))
+    if fact_problems('g.md', '## Friction\n- retries: [none: nothing]\n## Lessons\n- [kb lesson.x] failed: y\n'):
+        bad.append('facts form asked of a [none] or [kb] line')
+    for x in (old, new):
+        if len(tool_warnings('g.md', x, vocab)) != 1 or _check_tag('local', x.split('[local')[1].split(']')[0], x, {}, {}, {}):
+            bad.append('tool warning or grammar: %s' % x)
+    if tool_warnings('g.md', old.replace('[local: codescan', '[repair: codescan'), vocab):
+        bad.append('a repair line warns')
     return bad
 
 
@@ -970,6 +1067,10 @@ def capture_selfcheck():
          {'stages': [{'retries': 2, 'causes': ['verifier-mistake']}]}, None, False),
         ('retries linked', lesson('- [local: the verifier missed a dead path] failed: x\n' + W) + '\n## Friction\n- retries: [local: two reruns, verifier-mistake]\n',
          {'stages': [{'retries': 2, 'causes': ['verifier-mistake']}]}, None, True),
+        ('retries [none], the run was stopped', lesson(F + W) + '\n## Friction\n- retries: [none: nothing went wrong]\n',
+         {'stages': [], 'stops': [dict(stage='B1', stop='look: item c', n=2)]}, None, False),
+        ('retries say what stopped the run', lesson(F + W) + '\n## Friction\n- retries: [repair: ask for the look lines in precheck] two stops\n',
+         {'stages': [], 'stops': [dict(stage='B1', stop='look: item c', n=2)]}, None, True),
         ('design change, no section', lesson(F + W) + '\n## Friction\n- retries: [local: reruns, design-change found late]\n',
          {'stages': [{'retries': 1, 'causes': ['design-change']}]}, None, False),
         ('technique corrected, no failed card lesson', lesson(F + W) + '\n## Technique use\n- c.one: corrected: the offset\n', None, None, False),

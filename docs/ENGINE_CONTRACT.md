@@ -1,79 +1,91 @@
 # Engine contract
 
-Start with tools/templates/verify_contract.py (CMP_R, measured coverage, stable case reruns).
-Exact where cheap; PLAYBOOK 6 permits evidenced exceptions. Supplied-R replay also needs natural-play validation.
-
-## Files (one game = one engine; CLAUDE.md "Keep changes additive")
+Start: tools/templates/verify_contract.py.
+Exceptions: PLAYBOOK 6; supplied R needs natural play.
+## Files
 nexclash/<engine>.py, asm/<engine>_hooks.asm, docs/profiles/<record>.json (hook hex + symbols, from
 `tools/asm2profile.py <engine>`), docs/sites/<engine>.json (new engines: `"register": true`, no row or detector), games/<game>.md,
-docs/records/<record>.json. No table possible: engines.py row + detectors.py, maintainer-merged.
-
+docs/records/<record>.json. No table: engines.py row + detectors.py, maintainer-merged.
 ## Module names
 REQUIRED (doccheck):
-
 | Name | Contract |
 |---|---|
-| `is_<engine>(snap)` | True only for this game: machine + the profile's `signature` bytes at their address, or its sites table (SITES.md) |
-| `load_profile()` | the profile json (path from `_profile_path()`) |
-| `auto(a, z80, name, out, say)` | the whole run: plain + sprite build with boot checks, autosaves stripped, verify each `a.rzx` (`a.quick` = frames), unit tests + negative control, `say()` report lines `Plain`, `Sprites`, `Verify`, `Unit`, `Result : PASSED / FAILED`; returns True on PASS |
-| `verify(patch, rzx_path, stop=None, collect=0, progress=None)` | differential test (PLAYBOOK 6) -> `(Counter, examples[, states])`; failure keys end in `!`; `collect=N` keeps N machine states per site kind for the unit tests. Free-run engines (no RZX) take `(patch, z80, rzx=None, frames, keys, ...)` |
-| `unit_tests(patch, states, neg...)` | cases the RZX does not reach + the negative control (CLAUDE.md rule) -> Counter, failures end in `!` |
-| `CMP` | default: all but T, MEMPTR (`hooklib.CMP_R`); exceptions as above |
+| `is_<engine>(snap)` | True only for this game: machine + the profile's `signature` bytes, or its sites table (SITES.md) |
+| `load_profile()` | profile json |
+| `auto(a, z80, name, out, say)` | plain + sprite build, boot checks, autosaves stripped, verify each `a.rzx` (`a.quick` = frames), unit tests + negative control, `say()` lines `Plain`, `Sprites`, `Verify`, `Unit`, `Result : PASSED / FAILED`; True = PASS |
+| `verify(patch, rzx_path, stop=None, collect=0, progress=None)` | `(Counter, examples[, states])`; failure keys end in `!`; `collect=N`: N states a site kind for unit tests. Free-run (no RZX): `(patch, z80, rzx=None, frames, keys, ...)` |
+| `unit_tests(patch, states, neg...)` | cases the RZX misses, negative control -> Counter |
+| `CMP` | `hooklib.CMP_R` (all but T, MEMPTR); exceptions above |
 
-REQUIRED, painting (owner, 2026-12-22; older: docs/paint_legacy.json; `NO_SPRITES = True`: `scenery_map` only; board-tested: BULK.md):
+REQUIRED, painting (older: paint_legacy.json; `NO_SPRITES = True`: only `scenery_map`):
 
 | Name | Contract |
 |---|---|
 | `RECOLOUR = {...}` + `recolour(nex_bytes, cmap)` | one colour + pattern table per figure type a paint file replaces (COLOURS.md) |
-| `COLOURS`, `colour_identity(peek)` (+ `nex_peek` 128K) | map path (`recolour.build_colours_path`); its meaning (COLOURS.md) |
-| `scenery_map(peek)` | attribute + tile map kept for a later Layer 2 paint (`scenery_map = scenerypaint.ula_map`) |
+| `RECOLOUR['roles']`, `paint_figures(nex)` | figpaint.py: body, inside, outline: an entry each, run-time colours only there; 1 px margin round EVERY figure, outlined or not (over 128 sprites / patterns, pace under 0.96: ask the owner); gives the outline option |
+| `COLOURS`, `colour_identity(peek)` (+ `nex_peek` 128K) | map (`recolour.build_colours_path`) |
+| `scenery_map(peek)` | attribute + tile map for a Layer 2 paint (`= scenerypaint.ula_map`) |
 
 OPTIONAL:
 
 | Name | Contract |
 |---|---|
-| `load_colours()`, `sheets(...)` / `capture(...)` | sheet capture (COLOURS.md) |
-| `playercolour.toggle(nex)` | NXC option: player in the game's colour (default dark white) |
-| `negative_patch(patch)` / `negative_patches(...)` | broken builds for the negative controls |
-| `boot_check(nex, z80, patch)` | 128K: its own boot check (nextboot.check: 48K only) |
-| `DECISIONS` | build facts for `auto --decisions` |
-| `INTERIORS`, `TAIL_ADDR`, `ROM_ORG`, `ALT_PAGE` | interiors (no jumps into them), tail and hook addresses |
-| `delivery_tests(start, tapes)` | a tape route (outputs.json `tape`): start + TAP1 alone loads every level, no tape prompt; negatives fail |
+| `load_colours()`, `sheets(...)` / `capture(...)` | COLOURS.md |
+| `figure_blocks(nex)` | {picture or kind: its 16-colour block}, if not the first (nxcrassets.py) |
+| `playercolour.toggle(nex)` | old option |
+| `negative_patch(patch)` / `negative_patches(...)` | negative controls |
+| `boot_check(nex, z80, patch)` | 128K's own |
+| `DECISIONS` | for `auto --decisions` |
+| `hook_times(checker)` | hooks' T (original, build): looppace.py |
+| `INTERIORS`, `TAIL_ADDR`, `ROM_ORG`, `ALT_PAGE` | addresses |
+| `delivery_tests(start, tapes)` | tape route (outputs.json `tape`): TAP1 loads every level, no prompt; negatives fail |
 
-`auto` sets only unset publisher/colours_by/fix_label; metadata leaves NEX bytes as built.
+`auto` sets only unset publisher/colours_by/fix_label.
 
-Outputs (nxcout.manifest): `NAME_sprites[_loading].nex`, sets `NAME_SET[_loading].nex`,
-`NAME.nex` plain; others, toggles: `NAME_outputs.json`. Tape sets: snapshot = start state, `a.tape` ->
+Outputs: `NAME_sprites[_loading].nex`, sets `NAME_SET[_loading].nex`, `NAME.nex` plain; others, toggles: `NAME_outputs.json`. Tape sets: snapshot = start state, `a.tape` ->
 nexclash/tapeset.py `load`, blocks by content; record `inputs.tapes`.
 
-## The patch object (what z80tonex.convert and nextboot.check read)
-`name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call` (setup code the stub runs), `hook_page_data`,
-`extra_banks` {bank: bytes}, `uses_printer_buffer`, `tail_addr` (below 0xC000; no place: card patch.tail-restore); alt-ROM hooks:
-`altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
-ROM routine, Cauldron): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
-(0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;
-altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with alt ROM on: `altrom0 = (lo, hi)` (ROM 0 + those bytes, altrom0); older strategies `slot1`,
-`keep_printer_buffer`, `max_tail`. New verifiers' alt ROM image: nextboot.alt_image.
+## The patch object
+`name`, `sites` [(addr, original, new)], `apply(snap)`; the rest and replaced loader prefixes: ENGINE_TEMPLATES "The patch object".
+Pictures made at start-up (new builds): `start_pictures` = a `startpics.Recipe` that gives the engine's pictures byte for byte from the
+player's copy; no .nex or patch carries them (`python -m nexclash.derived`).
 
-For replaced loader prefixes, `nextboot.rom_paths(..., start_pc=ENTRY)` requires exact
-boot register/R/RAM proof with and without NEXLOAD; it reports the first entry frame (missing: incomplete). Decoded recordings: full audit. Never waive loader addresses (`rom_paths_known`).
+## Traps
+- A view may be copied twice with nothing drawn between: the second copy shows the same list; only a write between fails.
+- A hook page at 0x0000-0x3FFF: ROM back round every CALL of a game routine that writes there
+  (`python -m nexclash.hookpage ENGINE --rzx R`).
+- Every fixed list: maximum measured over the whole recording; overflow fails by name.
+- Layer 2 write-mapped, interrupts on: what an interrupt writes (stack, variables) is at 0x4000 or above.
+- `HLIB_R_ISR`: the address the interrupt vector gives, not a routine inside it.
+- A mask's own light rim is outline entries, not body.
+- Stack bytes below the END SP are dead: never compared.
+- Lines given back by a fixed cut: less the hook's own entry lines.
 
 ## Hook library (new engines; old ones keep theirs)
-asm/lib/hlib_*.asm + nexclash/hooklib.py. Hooks: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
-(default), HLIB_IFF_DI/_EI; pace: hlib_pace_wait; sprites: hlib_pc_upload +
-hlib_commit. unit_tests: `hooklib.every_site`, `hide_cases`. Record: `hooklib.FILES` in `shared_data`.
-See ENGINE_TEMPLATES.
+asm/lib/hlib_*.asm + nexclash/hooklib.py: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
+(interrupts on: HLIB_R_ISR), HLIB_IFF_DI/_EI; pace: hlib_pace_wait, seconds: hlib_long_wait; sprites: write NextReg 0x4B, hlib_commit. unit_tests: `hooklib.every_site` (`windows=`), `hide_cases`. Record: `hooklib.FILES` in `shared_data`.
+ENGINE_TEMPLATES.
 
-## Verify loop (the part every engine repeats; adapt chuckie.verify with tools/templates/verify_contract.py)
-At each RZX hook site run original and patched code from a copy to return (`simpool.machine`),
-compare CMP, memory and sprite pixels; keep 5 failures per key. Count site writes and jumps into
-INTERIORS (1-byte first instruction: count the next bytes against the site's own count, SEQUELS). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
-Fail if a hook changes the alternate ROM: that write is lost
-A hook wrapping a routine meets the original at its CALLER return; skip nested sites until then (`span`).
-New games (order >= 440): `visiblecheck.report(checks, method, checked, figure, original)` - screen colour cells; no report, no verified stamp.
-Shortcut (Nemesis): push a trampoline, run the original; the full patched path
-for the first N calls, then only the trampoline.
-`simpool.machine`: one simulator a slot, named.
+## Verify loop
+At each site run original and patched code from a copy to return (`simpool.machine`),
+compare memory, sprite pixels; 5 failures a key. At EVERY hook exit compare `hooklib.CMP_R`; a register left out: the notes
+name the address that overwrites it (tools/deadcheck.py). Count site writes and jumps into
+INTERIORS (1-byte first instruction: count the next bytes against its count, SEQUELS). Z80N: verifiers use `z80n.install(sim, nextreg)`.
+Fail if a hook writes the alternate ROM
+A hook round a routine meets the original at its CALLER return; skip nested sites (`span`).
+New games: `visiblecheck.report(checks, method, checked, figure, original)` (`Settled`, `held_cells`); none, no stamp.
+Several recordings: judge each `runchecks.RUN[mine:]`.
+Shortcut: patched N calls, then trampoline + original.
+
+## Look checks
+| Call | Fails on |
+|---|---|
+| `figoutline.Hidden` / `report` | outline or inside dots alone beside a covered part (patch.covered-outline); limit: count + reason, printed |
+| `lookcheck.Own` / `own` | body dots unlike the ORIGINAL's screen or picture (`lit`); new: say `source=` |
+| `lookcheck.Ways` / `ways` | a kind a sprite in some passes only, undeclared |
+| `spritecheck.Passes` / `report` | a shown figure with no sprite |
+
+A "none" is never the empty dot; outside a window check what was WRITTEN (`lookcheck.written_outside`).
 
 ## Record (docs/records/<record>.json)
-Fields: nexclash/records.py; new-engine feasibility: docs/LEARNING.md 6. `records deps <record>` lists its dependencies.
+nexclash/records.py.

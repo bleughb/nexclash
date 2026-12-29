@@ -1,0 +1,29 @@
+{
+ "id": "lesson.snapshot-in-rom-isr-turns-interrupts-on",
+ "kind": "pitfall",
+ "claim": "A snapshot with PC 0x0038-0x0052 (inside the ROM interrupt routine) shows DI, but the routine ends in EI: the game then runs with interrupts on, and the ROM writes SET 5,(IY+1) at a new key through the game's own IY.",
+ "limit": "Only for a game that never sets the interrupt state again after that point.",
+ "evidence": [
+  {
+   "game": "games/through_the_trap_door.md",
+   "text": "2026-12-24: the listed 48K snapshot has PC 0x0038; a free run took one interrupt a frame, the recording none in 99,729 frames. Hooks that change IY or the memory map hold interrupts off; a do-nothing build showed it before any hook was written.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "interrupts",
+  "snapshot",
+  "0x0038",
+  "EI",
+  "IY"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A0",
+  "A1",
+  "B1"
+ ]
+}

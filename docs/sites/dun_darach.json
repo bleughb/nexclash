@@ -117,6 +117,48 @@
    "kind": "value",
    "value": "0x7A48",
    "note": "the street figures' save-under list"
+  },
+  {
+   "name": "local.scroll.left",
+   "addr": "0x7D0D",
+   "bytes": "0e02210769",
+   "note": "the street one step to the left: LD C,2 / LD HL,the last buffer byte, then 2720 x RLD / DEC HL. Patched: JP the same loop at 28 MHz"
+  },
+  {
+   "name": "local.scroll.left.done",
+   "addr": "0x7D31",
+   "bytes": "e1dde1cb45c8",
+   "note": "after the left loop: POP HL / POP IX / BIT 0,L / RET Z (then the colour row one cell on)"
+  },
+  {
+   "name": "local.scroll.right",
+   "addr": "0x7D72",
+   "bytes": "0e0221685e",
+   "note": "the street one step to the right: LD C,2 / LD HL,the first buffer byte, then 2720 x RRD / INC HL. Patched: JP the same loop at 28 MHz"
+  },
+  {
+   "name": "local.scroll.right.done",
+   "addr": "0x7D96",
+   "bytes": "e1dde1cb45c0",
+   "note": "after the right loop: POP HL / POP IX / BIT 0,L / RET NZ"
+  },
+  {
+   "name": "local.scroll.end",
+   "kind": "value",
+   "value": "0x6907",
+   "note": "the last byte the shift loops move (window line 79, the hidden byte at the right)"
+  },
+  {
+   "name": "local.view.ew",
+   "kind": "value",
+   "value": "0xB15A",
+   "note": "the view's place along the street, 4 pixels a unit, when bit 0 of the depth flags is set (compared with a record's +5, +6)"
+  },
+  {
+   "name": "local.view.ns",
+   "kind": "value",
+   "value": "0xB15C",
+   "note": "the same when bit 0 is clear (a record's +7, +8)"
   }
  ]
 }

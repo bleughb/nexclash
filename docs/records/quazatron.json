@@ -117,74 +117,74 @@
   },
   "mono": {
    "file": "quazatron_mono.nex",
-   "md5": "2d9d30d4d464cc1f678d328e173f3c91"
+   "md5": "a673265d833d55f9a1cc702baeed5ed4"
   },
   "mono_space": {
    "file": "quazatron_mono_space.nex",
-   "md5": "f3a2ea1609cdef53921331a4240fab76"
+   "md5": "c503b7f91452957871751dc8f97e9017"
   },
   "mono_centred": {
    "file": "quazatron_mono_centred.nex",
-   "md5": "32264ec75de1a504814f52b86ed29a28"
+   "md5": "f69d7db0318706ed2bd5e25d0a514670"
   },
   "mono_centred_space": {
    "file": "quazatron_mono_centred_space.nex",
-   "md5": "8242be7408b6fb1b79385d12bdc756b3"
+   "md5": "731d295eb6ecd5879422019d5ee7c664"
   },
   "mono_fastscroll": {
    "file": "quazatron_mono_fastscroll.nex",
-   "md5": "ba98da8d1bbb8ff24ee7da37b7f008b8"
+   "md5": "d87f1d4cd28b0d53105044288eb413a4"
   },
   "mono_fastscroll_space": {
    "file": "quazatron_mono_fastscroll_space.nex",
-   "md5": "9ffcdd7f89ee2d12dff65ea5616d2e69"
+   "md5": "17a7f103ce960c3be5b55199efc925f0"
   },
   "mono_fastscroll_centred": {
    "file": "quazatron_mono_fastscroll_centred.nex",
-   "md5": "9d58ced51188ed763722c5983703825d"
+   "md5": "436d7e23a2772fdb18bd09a627347090"
   },
   "mono_fastscroll_centred_space": {
    "file": "quazatron_mono_fastscroll_centred_space.nex",
-   "md5": "c1cb84777d4ccbcb87195f99a8cc302a"
+   "md5": "2c6bd71166369884dc81a917c6c68c07"
   },
   "colour": {
    "file": "quazatron_colour.nex",
-   "md5": "9c9a9a468c5591a6a5a9851c0105e78e"
+   "md5": "e47b2f40733d8bba0fa184356a905c84"
   },
   "colour_space": {
    "file": "quazatron_colour_space.nex",
-   "md5": "1522d19f5d45a736d2e84d62d7ed566f"
+   "md5": "54b8880d2205eded5a20176842344a15"
   },
   "colour_centred": {
    "file": "quazatron_colour_centred.nex",
-   "md5": "0c0730f78eee71a07ca9ae99eeffdaba"
+   "md5": "0fad4c576332a42dac366b3428c9e2bf"
   },
   "colour_centred_space": {
    "file": "quazatron_colour_centred_space.nex",
-   "md5": "f22503c140a0291e9ee9052a442cf847"
+   "md5": "1ccfed046a47dd597d51e9933350e9ab"
   },
   "colour_fastscroll": {
    "file": "quazatron_colour_fastscroll.nex",
-   "md5": "a969c7006afaeaf2c24358fa192af572"
+   "md5": "c72e81d2514e79b2a2eb2879fdd7a13c"
   },
   "colour_fastscroll_space": {
    "file": "quazatron_colour_fastscroll_space.nex",
-   "md5": "257a1ebf799956f01bb32890d8874c90"
+   "md5": "3ca23bbfeda534567a9699df10c8e4b3"
   },
   "colour_fastscroll_centred": {
    "file": "quazatron_colour_fastscroll_centred.nex",
-   "md5": "e6dbbf6881e73647bbabb4fb42d0cfd6"
+   "md5": "501b00fbf69422f8892a49cacfdd1d26"
   },
   "colour_fastscroll_centred_space": {
    "file": "quazatron_colour_fastscroll_centred_space.nex",
-   "md5": "0a11c134a45c2b4730b3805cbfc441ab"
+   "md5": "151aabab5c83d81fc18143e2246357c5"
   }
  },
  "repro": [],
  "status": {
   "title": "Quazatron",
   "engine_col": "quazatron (quazatron.md)",
-  "build": "nxc 1.5 from main byte for byte, all 16 selections: base quazatron_mono.nex (2d9d30d4), Colour set quazatron_colour.nex (9c9a9a46), toggles Smooth scrolling (_fastscroll), Centred view (_centred), Space also fires (_space); the .nxc's nex_md5 field (2d50e9c2) is the 1.3 build, kept through the 1.4 automap and 1.5 hide-all-sprites rewrites of the patch",
+  "build": "1.6 (2026-12-29: start-up also sets the sprite see-through index; patch not published yet). Before it: nxc 1.5 from main byte for byte, all 16 selections: base quazatron_mono.nex (2d9d30d4), Colour set quazatron_colour.nex (9c9a9a46), toggles Smooth scrolling (_fastscroll), Centred view (_centred), Space also fires (_space); the .nxc's nex_md5 field (2d50e9c2) is the 1.3 build, kept through the 1.4 automap and 1.5 hide-all-sprites rewrites of the patch",
   "software": "pilot matrix (games/quazatron.md): 43 replays game state IDENTICAL, 175,717 frames, 8,664 clock cases, 16/16 negatives (v1.3 logs equal to v1.2's); toolkit auto: builds and boot checks only (its verify needs the pilot's colour model)",
   "hardware": "v1.3 played by the owner on a real Next, 2026-11-17: played fine; 1.5 on a Tang board: no stray sprites",
   "next": "Published as jattree/nxc Quazatron 1.5 (9beb056). Open: the colour model and proof matrix into the toolkit verify; Centred view's edge cells; the reference files into specnext."
@@ -214,63 +214,75 @@
  "checked": {
   "deps": {
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
-   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/quazatron_hooks.asm": "9e5f928015266db1",
-   "docs/profiles/quazatron.json": "ebbd7ff230ef1cea",
+   "asm/quazatron_hooks.asm": "9752379011a71089",
+   "docs/profiles/quazatron.json": "f7bf9cd83ff37bc0",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/build.py": "3d23cec2709443d8",
-   "nexclash/buildcore.py": "a965a5bf0a571011",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
    "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "7f251827037ae729",
-   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hooklib.py": "9c8f628776b24333",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
-   "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "be78bb05e5c4a738",
-   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
    "nexclash/nxc.py": "93c11233f8be4f6f",
-   "nexclash/quazatron.py": "d9beab1b05410668",
-   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/quazatron.py": "c79b0040e6d1ab2a",
+   "nexclash/recolour.py": "9ea236483abe62ad",
    "nexclash/recorder.py": "f88c159d655911f7",
-   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "9184ae00fe371f50",
-   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "88767168a349f976",
-   "nexclash/sitetable.py": "eaec55d910c6096e",
-   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "2d5c7a3c966be0b8",
+   "nexclash/tailplace.py": "a33843be5d74926c",
    "nexclash/tid128.py": "79ab2984db563644",
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "dacd5b105c86d844",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4437ede9097803da",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "a9a54471557c5796",
-   "proof": "408ba3b0998fe48b",
-   "rom": "8c34d957fb2cbbd0",
+   "recipe": "c98eca2b2cced3f3",
+   "proof": "bca0c49c30b80311",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "4fef07e5ec73dbe8"
   },
-  "date": "2026-12-23",
+  "date": "2026-12-29",
   "accepted": "quazatron",
   "via": "row"
  },
@@ -306,6 +318,12 @@
      "machine": "real Next",
      "text": "v1.3 played by the owner on a real Next, 2026-11-17: played fine"
     }
+   },
+   {
+    "version": "1.6",
+    "date": null,
+    "build": "e47b2f40733d8bba0fa184356a905c84",
+    "note": "sprite see-through index (NextReg 0x4B = 0xE3) written at start"
    }
   ]
  }

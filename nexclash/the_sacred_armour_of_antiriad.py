@@ -400,6 +400,8 @@ HALT_ADDR = T.site('local.fig.halt')            # the update loop's frame wait (
 def wall_extra(nm, tp, to):
     """Extra time at the 3.5 MHz clock the game runs at: the sprite hooks run their body at 28 MHz (eight times faster), the
     speed switch costs SPEED_T at the slow clock."""
+    if nm == 'local.fig.draw_mask':             # the game's plotter runs inside the hook, at 28 MHz too: below 0 = time given back
+        return SPEED_T + max(0, tp - SPEED_T) / 8.0 - to
     if nm.startswith('local.fig') or nm == 'local.attr.roomcopy':
         return SPEED_T + max(0, tp - to - SPEED_T) / 8.0
     return tp - to

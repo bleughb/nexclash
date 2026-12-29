@@ -1,0 +1,33 @@
+{
+ "id": "lesson.window-check-both-ways",
+ "kind": "method",
+ "claim": "At a window, judge each figure pixel against the original both ways: one it overwrote must not show on the sprite, one it left must still show. Hiding every sprite at a window is no repair.",
+ "limit": "Simulator only; Layer 2, tilemap and buffered pictures are not judged. The recording must open a window over a figure, else NOT REACHED. Under 10 displayed frames is only said.",
+ "evidence": [
+  {
+   "game": "games/finders_keepers.md",
+   "shown_on": "simulator",
+   "text": "2026-12-26: 1.1 passed its verifier with the Knight standing on the GET window; python -m nexclash.windowcheck on one recording with four windows: 1.1 FAULT, left over 4 times (112 pixels, 101 to 152 frames); 1.2 PASS."
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "windowcheck",
+  "window",
+  "menu",
+  "message box",
+  "left over",
+  "hidden",
+  "clip window",
+  "figure plotters",
+  "wipe"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

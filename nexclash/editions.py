@@ -32,11 +32,33 @@ NAME_RE = re.compile(r'^[a-z][a-z0-9_]*$')
 
 
 # ------------------------------------------------------------------------------------ problems
+def dump_problems(recs, rows):
+    """The dumps not supported (docs/unsupported_dumps.json): of a game there is, none that a record builds, none twice, a message a .nxc can hold
+    (64 printable characters), and a reason with a hint for the next attempt. -> [message]"""
+    names, built, bad, seen = {r['name'] for r in recs}, {r.get('inputs', {}).get('snapshot', {}).get('md5'): r['name'] for r in recs}, [], set()
+    for x in rows:
+        n = x.get('name')
+        if x.get('of') not in names:
+            bad.append('not supported dump %s: of %r, which names no record' % (n, x.get('of')))
+        if x.get('md5') in built:
+            bad.append('not supported dump %s: record %s builds it' % (n, built[x['md5']]))
+        if not isinstance(x.get('md5'), str) or len(x['md5']) != 32 or x['md5'] in seen:
+            bad.append('not supported dump %s: no MD5, or one named twice' % n)
+        seen.add(x.get('md5'))
+        m = x.get('message') or ''
+        if not 1 <= len(m) <= 64 or not (m.isascii() and m.isprintable()) or not all(x.get(k) for k in ('dump', 'why', 'hint', 'date')):
+            bad.append('not supported dump %s: a message of 1 to 64 printable characters, dump, why, hint and date' % n)
+    return bad
+
+
 def problems(recs=None):
     """The rules of an edition record (selftest --rules). -> [message]"""
-    recs = R.all_records() if recs is None else recs
-    by = {r['name']: r for r in recs}
     bad = []
+    if recs is None:
+        recs = R.all_records()
+        with open(os.path.join(R.ROOT, 'docs', 'unsupported_dumps.json'), encoding='utf-8') as f:
+            bad = dump_problems(recs, json.load(f))
+    by = {r['name']: r for r in recs}
     for r in recs:
         p = r.get('edition')
         if p is None:
@@ -257,8 +279,35 @@ def selfcheck():
     """Editions on made-up records and snapshots (no game data): the views, the rules, the record `attach` builds, and
     footprint acceptance through engines.find. -> failures"""
     import types
-    from . import engines, footprint, sitetable as ST
+    from . import buildcore, engines, footprint, gate, recstore, sitetable as ST
     bad = []
+    # a dump not supported: the list's rules both ways; its file refused by the build and by the gate with nothing made, another file not
+    row = dict(name='aa_x', of='aa', md5='0' * 32, dump='x.z80', message='Use another copy.', why='it hangs', hint='start later', date='2026-01-01')
+    recs = [{'name': 'aa', 'inputs': {'snapshot': {'md5': '1' * 32}}}]
+    for what, rows, want in (('a good row', [row], 0), ('another game', [dict(row, of='zz')], 1), ('a dump a record builds', [dict(row, md5='1' * 32)], 1), ('twice', [row, row], 1),
+                             ('a long message', [dict(row, message='x' * 65)], 1), ('no reason', [dict(row, why='')], 1), ('no MD5', [dict(row, md5='')], 1)):
+        got = dump_problems(recs, rows)
+        if len(got) != want:
+            bad.append('dumps not supported, %s: %s' % (what, got))
+    with tempfile.TemporaryDirectory() as d:
+        z, out, kept = os.path.join(d, 'x.z80'), os.path.join(d, 'out'), recstore.not_supported
+        with open(z, 'wb') as f:
+            f.write(b'a dump')
+        rows = [dict(row, md5=hashlib.md5(b'a dump').hexdigest())]
+        if 'it hangs' not in str(kept(z, rows)) or kept(z, [row]) is not None:
+            bad.append('dumps not supported: %r, %r' % (kept(z, rows), kept(z, [row])))
+        recstore.not_supported = lambda path: kept(path, rows)
+        try:
+            try:
+                buildcore._cmd_auto(types.SimpleNamespace(z80=z, out=out))
+                bad.append('a dump not supported was built')
+            except SystemExit as e:
+                if 'not supported' not in str(e) or os.path.exists(out):
+                    bad.append('a dump not supported: %s, folder made: %s' % (e, os.path.exists(out)))
+            if (gate.refusal(z) or ('', ''))[1] != 'known-bad-dump':
+                bad.append('the gate took a dump not supported: %s' % (gate.refusal(z),))
+        finally:
+            recstore.not_supported = kept
     a, b, c = _syn_record('aa', 1), _syn_record('bb', 2), _syn_record('cc', 3)
     e1 = _syn_edition(a, 'aa_ed1', 4, '1' * 32)
     e2 = _syn_edition(a, 'aa_ed2', 5, '2' * 32)

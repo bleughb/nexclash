@@ -3,10 +3,18 @@
 Techniques: `optimise.pattern-cache`, `patch.tail-restore`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B3 done (full-recording verify stamped, finish proof written, hand-in). Inputs: game.z80 (sha256 a3d3994db1c7), rec.rzx (sha256 42899ab30d18, 741,314 frames, human). Owed: a hardware and emulator pace run (the simulator gives 0.98), the speed revisit of the commit hook.
+Stage: B3 done; 1.1 (2026-12-25). Inputs: game.z80 (sha256 a3d3994db1c7), rec.rzx (sha256 42899ab30d18, 741,314 frames, human). Keys: C, then 1 keyboard or 3 Kempston. Owed: hardware.
 
 - Owner's look question (2026-12-20): "keep the see-through figures, or give them a solid body in the cell's background colour?" (the see-through body made figures faint on the cyan walls, moment 3). Answer: "Solid body". Done: the pattern build gives the body (mask 0, data 0) the paper of its own cell; B2 checked again.
 - Owed (listed): none of the figures stays on the ULA; a figure the game stops updating (level end, the weapon menu) stays as a sprite where the original's screen still shows it, until the next commit or clear (4 such stretches in 20,000 frames, each checked on the original's screen).
+
+## 1.1 (2026-12-25): the original's speed
+1.0 ran at 0.953 in JNext, 0.75 in busy scenes: the game waits for the interrupt after composing its windows, and the original gets there with less than
+a quarter of a frame to spare, so the commit's 30,000 T made whole scenes take 4 frames an update instead of 3. Halving the hook (one pass over the cells,
+patterns straight from the image, short ways for empty bytes) changed nothing there. What did: the hook keeps an account (`v_debt`, units of 512 T: a commit 1, an active
+record 6, its patterns 10) and, while time is owed, runs the game's tile compose of a record's OLD place (0xCF12, 9,200 T a call) at 28 MHz. On the
+same 4,000 frames the hooks' net cost went from 8 % to 0.2 % (worst 500 frames 1.6 %); JNext 1.0058, worst third 0.9999. The veneers end at 0x38C4, inside the
+ROM space proved in B1. In play the interrupt is the short 0xC639 (a text line, a speaker click); the beam-timed one (0xB7F8) belongs to the title.
 
 ## Snapshot and start (0b)
 48K, PC 0xFDFD (the IM 2 jump), IM 2 with I = 0xFE (vector 0xFEFF -> 0xFDFD -> JP 0xB7F8), DI, SP 0xFFF8, border 0. Plain .nex: FAILED, SP 0xFFF8 is in the top 16K, so the start-up tail has no automatic place (`--tail` or the alt-ROM tail restore, card patch.tail-restore); not booted.
@@ -62,7 +70,7 @@ Stage: B3 done (full-recording verify stamped, finish proof written, hand-in). I
 - Replay (selftest --quick 20000, the first 20,000 of 741,314 frames): overlays 10,918 (original against the store-patched overlay: registers, time, all memory outside the window buffer), commits 4,018, clears 17, fills 5, redraws 77 (original against the patched hook to its resume point: registers with R, memory, ports, clock speed, MMU); 4,018 layer checks, 3,856,314 sprite pixels against the records' image bytes and the original's screen (1,462,093 outline pixels on the original's ink, 2,394,221 solid body pixels on the original's paper, in the paper of their cell); IDENTICAL. Unit cases 64 PASS; negative controls 8 of 8 caught (commit site removed, stores left, sprite x, colour, body see-through, foreground test, speed restore, clear).
 - Visible colour: method: the original's screen and the store-patched windows in every record box at every commit; a cell holds a figure colour when a figure pixel shows in it on the ULA. Cells checked 184,252; cells still holding a figure colour 0; the original had 83,572.
 - Whole-recording proofs (741,314 frames, digest every 100th frame): ROM 0x386E-0x3922 complemented: identical; stores patched: identical outside the screen pixels, the window buffer and the dead stack 0xFF80-0xFFF7.
-- Emulator pace: owed (no emulator run this stage); the simulator ratio stands.
+- Emulator pace (1.1): JNext 1.0058, worst third 0.9999.
 - Pace start: 170-180:C; 255-270:3; 360-375:K:FIRE
 - Pace pass: 0xCE27
 
@@ -74,7 +82,7 @@ Stage: B3 done (full-recording verify stamped, finish proof written, hand-in). I
 - Colours: each record's outline in the most common ink (with bright) of the screen cells under its box, its body solid in the paper (with bright) of its own cell; the rest transparent.
 - Hook cost (whole recording, 3.5 MHz time with the hooks at 28 MHz): commit 30,157 T a call, 0.233 a frame, at most 1, 822 pattern bytes a call; clear / fill / redraw 648-651 T; worst frame 79,157 T (frame 618,657, 2,560 pattern bytes); the hooks add 10.06 % of the recording's time, 13.96 % in the worst 500-frame window.
 - Stale sprites: 3,928 frames show sprites with no commit for 50 frames or more (level ends, the weapon menu's bazooka); the 4 stretches in the first 20,000 frames (3,065, 4,454, 10,006, 11,330) were checked on the original's screen, which still shows the figure there; the rest are counted, not looked at.
-- Finish proof: 5 start states (frames 112, 15,251, 101,251, 114,053, 120,751; 2,400 frames), every changed site the recording reaches (5 of 5), pack 32,056 bytes; its verify passes with 8 of 8 negatives caught over the 5 windows (window 2 cuts no foreground cell).
+- Finish proof: 5 start states (frames 112, 15,251, 101,251, 114,053, 120,751; 2,400 frames), every changed site the recording reaches (6 of 6), pack 32,056 bytes, the same file for 1.0 and 1.1; its verify passes with 9 of 9 negatives caught over the 5 windows (window 2 cuts no foreground cell).
 - Not covered: hardware and emulator pace (no Next or emulator run; simulator pace 0.98); NextZXOS's ROM3 is not modelled; stale-sprite stretches past frame 20,000 are counted, not looked at.
 - Hardware risks: an interrupt inside a hook is not ruled out on hardware (IM 2 game; the per-instruction check covers the replay only); real-machine speed at 28 MHz with wait states (simulator 0.98); the alt ROM hook area 0x386E-0x3922 holds no code at 0x3D00-0x3DFF (DivMMC automap); raster tearing of the sprite layer against the ULA window copies.
 
@@ -90,6 +98,8 @@ Stage: B3 done (full-recording verify stamped, finish proof written, hand-in). I
 - [local: action_force_2 figures as sprites over a scenery-only screen] worked: making the overlay's two stores `CP (HL)` (same length and T) leaves every window and the screen with scenery only while the overlay, its self-modifying stores and the foreground pass run unchanged; one commit hook after the second copy shows the five figure slots; the verify compares the original's overlay with the store-patched one at every call (10,918 in 20,000 frames) and the sprite layer pixel by pixel against the original's screen at every commit.
 - [local: action_force_2 depth from the game's cell flags] worked: figures 1-4 are cut per 8x8 cell by the game's own foreground rule (flag bit 6, tile below 247) while figure 0 is never cut, so one sprite layer gives both depths; the layer check sees the foreground cell in front exactly where the original redraws it.
 - [kb lesson.finish-proof-replaces-recording] failed: B3 the first finish proof did not pass: the engine judged its negative controls once per recording, and a 500-frame proof window with no figure over a foreground cell missed the control 'foreground cells not cut'; worked: the verify counts the foreground cells it cuts, and the negatives are judged once over all recordings given (caught in any; a window that never reaches the path counts as not reached); cost a second full run (2h27m); warning sign: an engine that reports negatives inside its per-recording loop.
+- [kb lesson.pace-repay-places: an account instead of a fixed window] worked (1.1): paying back with every such call would have been 24,500 T an update for 16,500 spent, faster than the original; a call at a time against an account lands half of all updates within 2,600 T.
+- [local: a cheaper hook in a game locked to the interrupt] failed (1.1): the hook at half its cost still ran at 0.956; only the net cost near 0 counts there.
 
 ## Friction
 - reuse: [none: no earlier game's engine fitted (figure records over a composed back buffer); Deathchase's tail placement reused]
@@ -105,6 +115,7 @@ Stage: B3 done (full-recording verify stamped, finish proof written, hand-in). I
 - patch.restore-speed: used: HLIB_SPEED_IN_SP / OUT_SP around the commit and the clears
 
 ## Lesson use
+- lesson.pace-repay-places: used (1.1)
 - lesson.nop-stores-keep-timing: helped: the stores became `CP (HL)` (same length and T, the read kept)
 - lesson.back-buffer-displayed-frame: helped: the commit sits after the second window copy, the frame the screen shows
 - lesson.blitter-tiny-copies-cpu: used: the window copies and the pattern uploads stay CPU

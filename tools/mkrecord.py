@@ -16,6 +16,7 @@ SPEC (JSON):
   snapshot: [path, note]                the .z80 the record builds from
   recordings: [[path, staged name, role], ...]
   pok: [path, note]                     optional: the checked cheats
+  tapes: [{"set": label, "files": [[path, staged name], ...]}]   optional: a game built from its tape files
   outputs: {kind: file}                 e.g. {"plain": "<name>.nex", "sprites": "<name>_sprites.nex"}
   data: [...], shared_data: [...]       files the build reads (profile, asm; asm/lib files used)
   minutes, verify_note                  verify cost and what auto checks
@@ -92,6 +93,19 @@ def stage(spec, ref):
     return snap, recs
 
 
+def stage_tapes(spec, ref):
+    """The SPEC's tape sets, copied like the other inputs -> the record's inputs.tapes (nexclash/tapeset.py), [] without."""
+    n, out = spec['name'], []
+    d = os.path.join(ref, n)
+    for t in spec.get('tapes', []):
+        files = []
+        for src, name in t['files']:
+            put(src, os.path.join(d, name))
+            files.append({'name': name, 'md5': md5(os.path.join(d, name)), 'path': '%s/%s' % (n, name)})
+        out.append({'set': t['set'], 'files': files})
+    return out
+
+
 def credit(recs, folder, prior):
     """Nobody said who played (no --played-by): a recording this toolkit's own recorder wrote is never a person's by default. It
     is labelled `unconfirmed`, unless the record had it already (same MD5: its label, or none, stays). -> the names labelled"""
@@ -109,7 +123,7 @@ def credit(recs, folder, prior):
 
 
 def record(spec, snap, recs):
-    return {'name': spec['name'], **({'order': spec['order']} if spec.get('order') is not None else {}),
+    return {'name': spec['name'], **({'order': spec['order']} if spec.get('order') is not None else {}), **({'plain_rom': spec['plain_rom']} if spec.get('plain_rom') else {}),
             'game': spec['game'], 'doc': spec['doc'], 'engine': spec['engine'], 'reference': spec['name'],
             'inputs': {'snapshot': snap, 'recordings': recs},
             'modules': [spec['engine']], 'own_modules': [spec['engine']],
@@ -135,6 +149,8 @@ def carry(old, new):
     for k, v in old.items():
         if k not in out:
             out[k] = v
+    if old.get('inputs'):                                  # tapes, assets ...: inputs the SPEC does not name stay
+        out['inputs'] = dict(old['inputs'], **new.get('inputs', {}))
     have = {(t.get('application'), t.get('id')) for t in new.get('techniques', [])}
     out['techniques'] = new.get('techniques', []) + [t for t in old.get('techniques', [])
                                                      if (t.get('application'), t.get('id')) not in have]
@@ -219,7 +235,11 @@ def main(argv, run=subprocess.run):
                   '(--played-by human | machine says it)' % ', '.join(new))
     sys.path[:0] = [x for x in (ROOT, os.path.dirname(os.path.abspath(__file__))) if x not in sys.path]
     import marks
-    rec = carry(prior, record(spec, snap, recs))    # before the rebuild: a carried `pin` or `rework` can change the build
+    new = record(spec, snap, recs)
+    tapes = stage_tapes(spec, ref)
+    if tapes:
+        new['inputs']['tapes'] = tapes
+    rec = carry(prior, new)    # before the rebuild: a carried `pin` or `rework` can change the build
     write_json(p, rec)                           # zeroed checksums for one rebuild only: put back below if it fails
     source = marks.source_digest(rec, ROOT)      # before the build: an edit while it runs is not this build's
     out = run([py, 'selftest.py', ref, '--game', spec['name']], cwd=ROOT, capture_output=True,
@@ -238,8 +258,10 @@ def main(argv, run=subprocess.run):
             '\n'.join(other)[:3000], '\nno output for %s' % missing if missing else ''))
     for k, f in spec['outputs'].items():
         rec['outputs'][k]['md5'] = got[f]
-    mark = rec.pop('mark', None)
+    mark, speed = rec.pop('mark', None), rec.pop('speed', None)
     rec['built_from'] = dict(marks.built_from(rec, ROOT), sources=source)      # what a board result is tied to (tools/marks.py)
+    if speed is not None:
+        rec['speed'] = speed                     # of another build now: every view says "not measured"
     if mark is not None:
         rec['mark'] = mark                       # the last field (marks.save)
     if spec.get('result'):

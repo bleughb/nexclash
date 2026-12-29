@@ -20,7 +20,7 @@ A verified stamp follows the game's OUTPUT BYTES, not its source files (owner, 2
     the shared verification code; it replaces "one representative per engine").
 Unchanged games are not touched. STATUS.md's table, VERIFICATION.md's checksum list and
 docs/profiles/verified.json are generated from the records (views(); `python -m nexclash.records
-views`), so a game session edits only its own record.
+views`; GAMES.md too, with docs/games_table.json), so a game session edits only its own record.
 
     python -m nexclash.records plan            what the current tree needs (no running)
     python -m nexclash.records views [--check] regenerate (or check) the generated views
@@ -29,6 +29,8 @@ views`), so a game session edits only its own record.
     python -m nexclash.records defer GAME --reason TEXT | --clear   raise / clear the defer-to-a-person flag
     python -m nexclash.records attach PRIMARY SNAPSHOT [--name NAME] [...]   another dump of a converted game: its own
                                                record, built with PRIMARY's engine (nexclash/editions.py, docs/EDITIONS.md)
+
+A .py / .asm / .inc dependency counts as changed when its CODE changed, not its text (changed(), _same_code()).
 
 Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   name            file stem; selftest's work folder
@@ -57,6 +59,10 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   outputs         {plain|sprites: {file, md5}} the rebuild must reproduce
   repro           extra builds (old strategies) with their own outputs
   status          STATUS.md columns: title, engine_col, build, software, hardware, next
+  start_pc        "0xC101": the builds other than the plain one start there on purpose, not at the snapshot's PC (a
+                  start state inside a draw). Every boot of a finished build ends there, and the start-up tail must
+                  get there, at once or through code
+                  of its own below 0x4000 (nextboot.own_start); the original stays at the snapshot
   checks          quick per-game checks run with every rebuild (e.g. "asm2profile:<profile>")
   rework          opt-in reworks: [{name, version, args, env (e.g. NEXCLASH_REWORK), inputs (its own: missing ones
                   skip the rework, never the base), rebuild / verify (as the record's), outputs, proof (PRF1 line), note}]
@@ -65,7 +71,8 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   pin             shared behaviour the game keeps ({"altrom_fill": "rom3"}): auto rebuilds it so and skips the ROM
                   path check (it verifies as it was verified)
   rom_paths_known ROM differences the ROM path check lists as KNOWN, not faults: [{image, from, to, why}]
-                  (hex addresses; nextboot.rom_paths known; Knight Tyme's Bridge star map)
+                  (hex addresses; nextboot.rom_paths known; Knight Tyme's Bridge star map; image "rom0": the
+                  128K's ROM 0 run where the build brings none)
   excluded        reason string: plan() never rebuilds or re-verifies this game (--affected, release,
                   --full); `selftest.py --game NAME [--verify]` still runs it explicitly
   canary          1 = tool-chain canary stage 1, 2 = stage 2 (selftest --canary); canary_quick =
@@ -81,6 +88,7 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   edition         the name of the PRIMARY record whose engine builds this dump of the game: an edition is its own record
                   (inputs, outputs, build, verification) with the primary's engine, modules, data, pin and rebuild args
                   (editions.problems). The views list it under its primary. Without a verify recipe it is built, NOT verified
+  speed           the speed tag of the default build (nexclash/speedtag.py; written by tools): never a gate, not a recipe field
   checked / verified   stamps written by selftest --stamp (dependency hashes, date); never by hand
 """
 import ast
@@ -90,12 +98,15 @@ import json
 import os
 import posixpath
 import re
+import subprocess
 import sys
 import tempfile
+import urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from .recstore import RECORDS, load, all_records, rom_identity       # reading: build modules import recstore, not this file
 from .boardmark import board_say
+from . import speedtag
 PKG = os.path.join(ROOT, 'nexclash')
 # Every build and verification goes through the build core (the command code of auto / verify / convert ...: nexclash/
 # buildcore.py) and the engine table. nexclash.py is only the launcher (a command table and a loop, no build or verify
@@ -118,7 +129,7 @@ DISPATCH_MODULES = ('detectors', 'identify', 'footprint')      # their function-
 # (selftest --tools: dependency_rule_check); a build or verify module that needs a piece of one moves it to a shared
 # module (recstore, ulaimg ...). records.py is here too: build code reads the records through recstore.py.
 DEV_ONLY = ('devcli', 'search', 'screentext', 'survey', 'surveypred', 'kb', 'gate', 'preview', 'snapinfo', 'memscan',
-            'isrinfo', 'drawcost', 'tape2snap', 'records', 'dma_check', 'hookprofile', 'sites', 'editions',
+            'isrinfo', 'drawcost', 'beamlog', 'tape2snap', 'records', 'dma_check', 'dma_simcheck', 'hookprofile', 'sites', 'editions',
             'discover', 'screenread', 'dmalint', 'formats', 'foreign', 'startstate', 'pulses', 'disks', 'diskboot')
 # Shared files whose change never replays a CANARY (every game is rebuilt only, as for any change): they run no
 # verification code, and any effect they can have on a game shows in its rebuilt MD5s. Keep this list short and
@@ -134,7 +145,7 @@ REBUILD_ONLY = {
 # verification module is held by none of these (`selftest.py --plan` prints such files).
 CANARIES = {
     'chuckie_egg': 'the small closure (simpool, simrun, rzx, dizzy6._rw_simulator); 48K snapshot; selftest canary 1 (15 min)',
-    'midnight_resistance': '128K snapshot, the small closure + rainbow; selftest canary 2 (60 min)',
+    'midnight_resistance': '128K snapshot, the small closure + bootcheck and nextmodel; selftest canary 2 (60 min)',
     'darkman': 'the full closure (verify, machine, z80n, hooklib, dma, dma_check); its own DMA checks; a tape game (2 min)',
     'dizzy6': 'the module that owns _rw_simulator (118 games import it), verified as its own game (2 min)',
     'gunfright': 'DMA checks on a snapshot build (3 min)',
@@ -181,7 +192,8 @@ def _parsed(path):
 
 # By-name imports a shared module makes on purpose and no build or verification runs: (importer, imported) -> why.
 # dma.py's command line is the QA check (python -m nexclash.dma), never reached from a build.
-BYNAME_OK = {('dma', 'dma_check'): 'QA command line, not part of the model'}
+BYNAME_OK = {('dma', 'dma_check'): 'QA command line, not part of the model',
+             ('controls', 'kb'): 'the self-check\'s kb-add test, never reached from a build'}
 _WRAPPERS = []
 
 
@@ -723,8 +735,164 @@ def _sha16(v):
     return hashlib.sha256(json.dumps(v, sort_keys=True, separators=(',', ':')).encode()).hexdigest()[:16]
 
 
-def changed(stamp, now, build=False):
-    """Paths whose hash differs between a stamp {path: hash} and now (added / removed count). Pseudo entries
+# A stamp holds raw hashes. A comment or docstring edit of one shared module made every game's stamp stale, and each
+# then needed its whole recording again. So a differing hash is looked at once more: the version the stamp names is
+# found in the git history by that raw hash and the CODE of the two is compared. Whatever cannot be said counts as
+# changed: no such version (shallow clone, never committed), no git, a file that does not parse, any other file type.
+TEXT_MATTERS = ('nexclash/nxc.py',               # pinned by its raw sha256 (nxcout.NXC_PIN)
+                'asm/ikari_warriors_arcade.asm', 'asm/kosmos_hooks.asm')   # Python cuts these as text, comments too
+_PY_DOC_READ = (b'__doc__', b'getdoc')            # the module reads docstrings: they are compared
+_PY_TEXT_READ = re.compile(rb'getsource|_getframe|currentframe|f_lineno|co_firstlineno|co_lines|co_linetable|'
+                           rb'import linecache|inspect\.stack')   # reads its own lines: the raw text is compared
+_HISTORY, _VERSIONS_OF = {}, {}
+_CODES, _SAME = {}, {}          # every record asks about the same shared files: each answer is worked out once
+
+
+def _git(root, args, data=None):
+    try:
+        r = subprocess.run(['git', '--no-replace-objects', '-C', root] + args, input=data, capture_output=True)
+    except OSError:
+        return b''
+    return b'' if r.returncode else r.stdout
+
+
+_CAT = {}
+
+
+def _blob(root, ident):
+    """A blob's bytes through one `git cat-file --batch` per tree, or None."""
+    p = _CAT.get(root)
+    if p is None:
+        p = _CAT[root] = subprocess.Popen(['git', '--no-replace-objects', '-C', root, 'cat-file', '--batch'],
+                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    p.stdin.write((ident + '\n').encode())
+    p.stdin.flush()
+    head = p.stdout.readline().split()
+    if len(head) != 3:                                          # 'ID missing'
+        return None
+    data = p.stdout.read(int(head[2]) + 1)[:-1]
+    return data
+
+
+def _versions(root, path):
+    """{stamp hash: bytes} of every version of `path` in the git history (all refs); {} when git cannot say."""
+    if (root, path) not in _VERSIONS_OF:
+        if root not in _HISTORY:                                    # one walk for all paths
+            blobs = _HISTORY[root] = {}
+            log = _git(root, ['log', '--all', '-m', '--full-history', '--no-renames', '--no-abbrev', '--raw',
+                              '--format=', '--', '*.py', '*.asm', '*.inc'])
+            for line in log.decode('utf-8', 'replace').splitlines():
+                if line.startswith(':') and '\t' in line:
+                    meta, name = line.split('\t', 1)
+                    blobs.setdefault(name, set()).update(meta.split()[2:4])
+        found = {}
+        try:
+            for ident in sorted(x for x in _HISTORY[root].get(path, ()) if x.strip('0')):
+                data = _blob(root, ident)
+                if data is not None:
+                    found[hashlib.sha256(data).hexdigest()[:16]] = data
+        except (OSError, ValueError):                           # no git: nothing found, so changed
+            found = {}
+        _VERSIONS_OF[root, path] = found
+    return _VERSIONS_OF[root, path]
+
+
+def _py_code(data, docs):
+    """The syntax tree, docstrings left out unless `docs`."""
+    tree = ast.parse(data)
+    if not docs:
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and n.body \
+                    and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant) \
+                    and isinstance(n.body[0].value.value, str):
+                del n.body[0]
+    return tree
+
+
+def _same_tree(a, b):
+    """Statement by statement, stopping at the first difference. ast.dump, not _dump: _dump drops a False like a
+    None (`case None` = `case False`)."""
+    return len(a.body) == len(b.body) and all(ast.dump(x) == ast.dump(y) for x, y in zip(a.body, b.body))
+
+
+def _asm_line(line):
+    """One source line without its `;` comment and with runs of blank space as one (a leading one stays: it tells a
+    label from an instruction). Strings are kept as they are. In doubt (a backslash, an open quote, a `;` inside <...>)
+    the whole line."""
+    out, quote, angle, i = [], '', 0, 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            if c == '\\':
+                return line
+            quote = '' if c == quote else quote
+        elif c == ';':
+            if angle > 0:
+                return line
+            break
+        elif c == '\\':
+            return line
+        elif c == '"' or c == "'" and not re.search(r"(?<!\w)af$", line[:i], re.I):      # AF' opens no string
+            quote = c
+        elif line[i:i + 2] in ('<<', '<=', '>>', '>=', '->'):
+            out.append(line[i:i + 2])
+            i += 2
+            continue
+        elif c in '<>':
+            angle += 1 if c == '<' else -1
+        elif c in ' \t':
+            if not out or out[-1] != ' ':
+                out.append(' ')
+            i += 1
+            continue
+        out.append(c)
+        i += 1
+    return line if quote else ''.join(out).rstrip(' ')
+
+
+def _asm_code(data):
+    """The code lines of an assembly source, or None where comments cannot be told apart for sure (a block comment,
+    Lua, __LINE__, a continued line, a bare CR, a NUL)."""
+    text = data.decode('latin-1')                  # byte for byte
+    if re.search(r'/\*|\*/|\bLUA\b|__LINE__|\\\r?$|\r(?!\n)|[\x00\x1a]', text, re.I | re.M):
+        return None
+    return [x for x in (_asm_line(line.rstrip('\r')) for line in text.split('\n')) if x.strip()]
+
+
+def _same_code(path, old, new, root=ROOT):
+    """True only when the file on disk is the one hashed `new`, the history holds the one hashed `old`, and both are
+    the same code."""
+    if path in TEXT_MATTERS or path.endswith('_tables.asm') or not path.endswith(('.py', '.asm', '.inc')):
+        return False                                # *_tables.asm: generated, compared as text by their engines
+    key = (path, old, new)                          # both hashes name the bytes: the answer is theirs alone
+    if _SAME.get(key) is False:
+        return False
+    try:
+        with open(os.path.join(root, path), 'rb') as f:        # a True is given only for the file that is there
+            cur = f.read()
+        was = _versions(root, path).get(old) if hashlib.sha256(cur).hexdigest()[:16] == new else None
+        if was is None:
+            return False
+        if key not in _SAME:
+            if not path.endswith('.py'):
+                a = _asm_code(was)
+                _SAME[key] = a is not None and a == _asm_code(cur)
+            elif _PY_TEXT_READ.search(was) or _PY_TEXT_READ.search(cur):
+                _SAME[key] = False
+            else:
+                docs = any(w in was or w in cur for w in _PY_DOC_READ)
+                for h, data in ((old, was), (new, cur)):
+                    if (h, docs) not in _CODES:
+                        _CODES[h, docs] = _py_code(data, docs)
+                _SAME[key] = _same_tree(_CODES[old, docs], _CODES[new, docs])
+        return _SAME[key]
+    except Exception:                               # noqa: BLE001 - cannot say: changed
+        return False
+
+
+def changed(stamp, now, build=False, root=ROOT):
+    """Paths whose hash differs between a stamp {path: hash} and now (added / removed count), a source file only
+    when its code differs too (_same_code; `root` = the tree `now` was hashed in). Pseudo entries
     (PSEUDO): absent from the stamp = not compared (migration); 'rom' only when a ROM is supplied now, and never for a
     build (build=True: the checked stamp; the ROM changes no byte)."""
     stamp = stamp or {}
@@ -738,7 +906,8 @@ def changed(stamp, now, build=False):
         if k in REBUILD_ONLY and same_dispatch:     # the registry files changed, nothing this game reads in them did
             return True                             # (dispatch_digest)
         return k in MIGRATING and (k not in stamp or (k == 'rom' and (build or now.get(k) in (None, SINCLAIR))))
-    return sorted(k for k in keys if not skip(k) and stamp.get(k) != now.get(k))
+    return sorted(k for k in keys if not skip(k) and stamp.get(k) != now.get(k)
+                  and not (k in stamp and k in now and _same_code(k, stamp[k], now[k], root)))
 
 
 def proof_changed(rec, now):
@@ -1032,8 +1201,9 @@ LEGEND = ('Notes in brackets say who played the recordings a game was checked ag
           'not a person, which covers less of the game; such games are first-round and may be deferred to a person if '
           'problems appear. "player unconfirmed": not yet recorded who played them. Mark: how well the game was checked, '
           'highest first: gold (a person played it 100%), silver (a whole-recording replay passed), bronze (a brief test by a '
-          'person), beta (passed up to B2, not B3); docs/BULK.md "Check marks". BOARD FAIL: the latest test of the build '
-          'shown here on that board failed, whatever its mark.')
+          'person), beta (briefly machine-played and automatically tested on emulators of the Next, up to B2, not B3); docs/BULK.md "Check marks". BOARD FAIL: the latest test of the build '
+          'shown here on that board failed, whatever its mark. Speed: the game updates of this build against the original\'s in the '
+          'same time; a build that runs slower is said to, and is no failure.')
 
 
 def replayed(rec, x=None):
@@ -1284,7 +1454,82 @@ def grade_selfcheck():
 
 
 def selfcheck():
-    return _selfcheck() + dispatch_selfcheck() + blocked_selfcheck()
+    return _selfcheck() + dispatch_selfcheck() + blocked_selfcheck() + games_selfcheck()
+
+
+def _text_check():
+    """changed() on a small repository of its own: text-only edits keep a stamp, every planted code edit does not."""
+    py = b'''"""Module text."""
+LIMIT = 40
+
+
+def f(a, b=2):
+    """Adds."""
+    return a + b          # sum
+
+
+match LIMIT:
+    case None:
+        pass
+'''
+    asm = (b'; header\nV_N     EQU 5\nstart:  ld a,V_N          ; count\n        ex af,af\'            ; swap\n'
+           b'        db "a;b",1<<2     ; text\n        INCBIN "x;1.bin"\nloop:   jr nz,loop\n')
+    doc = b'"""Help."""\nUSAGE = __doc__\n'
+    block = b'/* a */\n        ret\n'
+    files = {'nexclash/m.py': py, 'nexclash/d.py': doc, 'asm/g.asm': asm, 'asm/b.asm': block,
+             'asm/kosmos_hooks.asm': b'        ret\n'}
+    keep = [('nexclash/m.py', b'Module text.', b'Other words,\nmore lines.'), ('nexclash/m.py', b'Adds.', b'Sums.'),
+            ('nexclash/m.py', b'# sum', b'# the sum'), ('nexclash/m.py', b'    """Adds."""\n', b''),
+            ('nexclash/m.py', b'return a + b ', b'return (a + b) '), ('asm/g.asm', b'; header', b'; another\n\n;'),
+            ('asm/g.asm', b'; count', b'; how many'), ('asm/g.asm', b'; swap', b'; "other'),
+            ('asm/g.asm', b'; text', b"; it's"), ('asm/g.asm', b'ld a,V_N          ;', b'ld   a,V_N ;'),
+            ('nexclash/d.py', b'__doc__\n', b'__doc__  # c\n')]
+    stale = [('nexclash/m.py', b'40', b'41'), ('nexclash/m.py', b'a + b', b'a - b'), ('nexclash/m.py', b'b=2', b'b=3'),
+             ('nexclash/m.py', b'a + b', b'b + a'), ('nexclash/m.py', b'40', b'40.0'), ('nexclash/m.py', b'case None', b'case False'),
+             ('nexclash/m.py', b'def f', b'@staticmethod\ndef f'), ('nexclash/m.py', b'return', b'return  -'),
+             ('nexclash/m.py', b'# sum\n', b'# sum\n    f.f_lineno\n'), ('nexclash/m.py', b'return', b'retrun ('),
+             ('nexclash/d.py', b'Help.', b'Other.'), ('asm/g.asm', b'EQU 5', b'EQU 6'), ('asm/g.asm', b'ld a,V_N', b'ld b,V_N'),
+             ('asm/g.asm', b'loop:   jr', b'loop2:  jr'), ('asm/g.asm', b'jr nz,loop', b'jr z,loop'),
+             ('asm/g.asm', b'\nloop:', b'\n loop:'), ('asm/g.asm', b'"a;b"', b'"a;c"'), ('asm/g.asm', b'"a;b"', b'"a; b"'),
+             ('asm/g.asm', b'1<<2', b'1<<3'), ('asm/g.asm', b'x;1.bin', b'x;2.bin'), ('asm/g.asm', b'; count', b'\\'),
+             ('asm/g.asm', b'; header', b'/* header'), ('asm/g.asm', b'; header', b'  LUA ; header'),
+             ('asm/b.asm', b'a */', b'b */'), ('asm/kosmos_hooks.asm', b'ret', b'ret ; c')]
+    bad = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        def put(rel, data):
+            os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+            with open(os.path.join(d, rel), 'wb') as f:
+                f.write(data)
+        for rel, data in files.items():
+            put(rel, data)
+        was = hashes(files, d)
+        git = ['-c', 'user.name=x', '-c', 'user.email=x@x', '-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false']
+        _git(d, ['init', '-q'])
+        _git(d, git + ['add', '.'])
+        _git(d, git + ['commit', '-qm', 'x', '--no-verify'])
+        for want, plants in ((False, keep), (True, stale)):
+            for rel, old, new in plants:
+                assert old in files[rel], (rel, old)
+                put(rel, files[rel].replace(old, new, 1))
+                if bool(changed(was, hashes(files, d), root=d)) != want:
+                    bad.append('code compare: %s %r -> %r must %s' % (rel, old, new, 'be stale' if want else 'keep the stamp'))
+                put(rel, files[rel])
+        put('nexclash/m.py', py + b'# more\n')
+        now = hashes(files, d)
+        if changed(was, now, root=d):
+            bad.append('code compare: an appended comment made the stamp stale (is git there?)')
+        if changed(dict(was, **{'nexclash/m.py': 'f' * 16}), now, root=d) != ['nexclash/m.py']:
+            bad.append('code compare: a version the history does not hold must be stale')
+        if changed(was, dict(now, **{'nexclash/m.py': 'f' * 16}), root=d) != ['nexclash/m.py']:
+            bad.append('code compare: a hash that is not the file on disk must be stale')
+        _HISTORY[d], _VERSIONS_OF[d, 'nexclash/m.py'] = {}, {}        # a shallow clone: the old version is not there
+        _SAME.clear()
+        if changed(was, now, root=d) != ['nexclash/m.py']:
+            bad.append('code compare: with no history the file must be stale')
+        if d in _CAT:
+            _CAT[d].stdin.close()
+            _CAT.pop(d).wait()
+    return bad
 
 
 def _selfcheck():
@@ -1296,7 +1541,7 @@ def _selfcheck():
     import copy
     recs = [r for r in all_records() if r.get('rebuild') and not r.get('excluded') and not r.get('blocked')]
     base = {r['name']: state(r) for r in recs}
-    bad = []
+    bad = _text_check()
     for n in CANARIES:                          # the canary set: real records that can be replayed
         r = next((x for x in all_records() if x['name'] == n), None)
         if r is None or not r.get('verify') or not r.get('rebuild') or r.get('excluded'):
@@ -1508,8 +1753,8 @@ def _selfcheck():
     one('chuckie_egg', lambda r: os.environ.pop('NEXCLASH_NEXT_ROM'), 'skip', env_rom=rom)   # none supplied now
     # Pillow's version: named by the stamps of the builds that import PIL, and by no other
     pil = next((r for r in recs if 'pillow' in deps(r)), None)
-    if pil is None or all('pillow' in deps(r) for r in recs):
-        bad.append('pillow: want some records with the entry and some without (got %s)' % ('none' if pil is None else 'all'))
+    if pil is None or uses_pillow(['hwaddr']) or not uses_pillow(['coloursheet']):   # every record may have the entry: shared code draws
+        bad.append('pillow: want a record with the entry, coloursheet.py seen to import PIL and hwaddr.py not')
     else:
         now = state(pil)
         if changed(dict(now, pillow='0'), now) != ['pillow']:
@@ -1629,14 +1874,46 @@ def mark_cell(rec):
     return m['mark'] + (' (%s)' % ', '.join(extra) if extra else '')
 
 
+def letter(r):
+    """The page a record stands on: the first letter or digit of its title (a leading "The" does not count)."""
+    t = re.sub(r'^the\s+', '', r.get('status', {}).get('title', r['game']).strip().lower())
+    c = next((x for x in t if x.isascii() and x.isalnum()), '0')
+    return '0-9' if c.isdigit() else c
+
+
+def by_letter(recs):
+    out = {c: [] for c in LETTERS}
+    for r in grouped(recs):
+        out[letter(r)].append(r)
+    return out
+
+
+def view_index(recs, folder, wanted=lambda r: True):
+    """The links to the letter pages, with how many games stand on each."""
+    n = {c: sum(1 for r in rs if wanted(r)) for c, rs in by_letter(recs).items()}
+    marks = {}
+    for r in recs:
+        if wanted(r):
+            m = (r.get('mark') or {}).get('mark') or 'no mark'
+            marks[m] = marks.get(m, 0) + 1
+    say = ', '.join('%d %s' % (marks[m], m) for m in ('gold', 'silver', 'bronze', 'beta', 'no mark') if m in marks)
+    return '\n'.join([GEN_BEGIN, '%d records: %s.' % (sum(n.values()), say), '', '| Page | Records |', '|---|---|']
+                     + ['| [%s](%s/%s.md) | %d |' % (c.upper(), folder, c, n[c]) for c in LETTERS] + [GEN_END])
+
+
+def view_page(kind, c, block):
+    """One letter page, generated whole."""
+    return '# %s: %s\n\n%s\n' % ({'status': 'Status', 'checksums': 'Checksums'}[kind], c.upper(), block)
+
+
 def view_status(recs):
-    rows = ['| Game | Mark | Engine (file) | Sprite build | Software | Hardware | Next |', '|---|---|---|---|---|---|---|']
+    rows = ['| Game | Mark | Speed | Engine (file) | Sprite build | Software | Hardware | Next |', '|---|---|---|---|---|---|---|---|']
     for r in grouped(recs):
         if not r.get('in_status', True):
             continue
         st, note = r.get('status', {}), grade_note(r)
-        rows.append('| %s | %s | %s | %s | %s | %s | %s |' % (
-            st.get('title', r['game']), mark_cell(r), st.get('engine_col', '%s (%s)' % (r['engine'], r['doc'])), st.get('build', '-'),
+        rows.append('| %s | %s | %s | %s | %s | %s | %s | %s |' % (
+            st.get('title', r['game']), mark_cell(r), speedtag.text(r), st.get('engine_col', '%s (%s)' % (r['engine'], r['doc'])), st.get('build', '-'),
             note if note and st.get('software') == 'TBD' else st.get('software', '-') + (' (%s)' % note if note else ''),
             hardware_cell(r), '-' if FIRST_ROUND.fullmatch(st.get('next', '-')) and board_say(r, 'pass') and not board_say(r, 'fail')
             else st.get('next', '-')))
@@ -1679,6 +1956,7 @@ def _releases(r):
             'nex': {k: v['md5'] for k, v in r['outputs'].items()}, 'grade': SHOWN[grade(r)]}   # every release says
     if (r.get('mark') or {}).get('mark') and not board_say(r, 'fail'):       # its check mark (tools/marks.py): no bare word beside a board fail
         base['mark'] = r['mark']['mark']
+    base['speed'] = speedtag.view(r)
     if r.get('defer'):                                                                  # its grade: never implied
         base['deferred'] = dict(r['defer'])
     yield snap, base
@@ -1689,7 +1967,7 @@ def _releases(r):
             continue
         v = {'record': '%s rework %s' % (r['name'], x['name']), 'game': game, 'doc': r['doc'],
              'args': [a for a in x.get('args', []) if a != '--no-record'], 'proof': _proof(x),
-             'nex': {k: o['md5'] for k, o in x['outputs'].items()}, 'rework': True, 'grade': SHOWN[grade(r, x)]}
+             'nex': {k: o['md5'] for k, o in x['outputs'].items()}, 'rework': True, 'grade': SHOWN[grade(r, x)], 'speed': speedtag.view(x)}
         if x.get('env'):
             v['env'] = dict(x['env'])
         yield snap, v
@@ -1698,7 +1976,7 @@ def _releases(r):
 def view_verified(recs):
     """One entry per snapshot MD5 (the release `patch` builds by default, for its title) with every release of that
     snapshot under 'variants', reworks included: a frozen or alternate release shares the snapshot, and a single
-    entry let it overwrite the default (Everyone's a Wally, Fireman OPUS / ASTRA, Rainbow / Rainbow Z80N). The
+    entry let it overwrite the default. The
     default is a record's own build where there is one, a rework's only for a snapshot no record builds."""
     by = {}
     for r in recs:
@@ -1708,9 +1986,8 @@ def view_verified(recs):
     snaps = {}
     for m, vs in by.items():
         variants = sorted(vs, key=lambda v: v['record'])
-        d = min(variants, key=lambda v: (bool(v.get('rework')), bool(v.get('env')), '--engine' in v['args'],
-                                         len(v['game']), v['record']))
-        snaps[m] = dict({k: d[k] for k in ('game', 'doc', 'nex', 'proof', 'grade', 'mark', 'deferred') if k in d}, variants=variants)
+        d = min(variants, key=lambda v: (bool(v.get('rework')), bool(v.get('env')), len(v['game']), v['record']))
+        snaps[m] = dict({k: d[k] for k in ('game', 'doc', 'nex', 'proof', 'grade', 'mark', 'speed', 'deferred') if k in d}, variants=variants)
     names = {r['name']: r for r in recs}
     for r in recs:                                  # editions: grouped under their primary (nothing for a game without)
         p = names.get(r.get('edition'))
@@ -1723,18 +2000,23 @@ def view_verified(recs):
                      'Snapshots with a recorded build: nex = the MD5s `nexclash.py patch` reproduces for the default '
                      'release; variants = every release of that snapshot (args: how it is selected; proof: '
                      'differential = replayed against a recording, otherwise not; grade: human-played / '
-                     'machine-played / none, who played the recordings its verification replays).', 'snapshots': snaps}
+                     'machine-played / none, who played the recordings its verification replays; speed: '
+                     'the default build against the original, below 1 = slower; text = the words to show a player).', 'snapshots': snaps}
 
 
 def verified_selfcheck():
-    """verified.json for the snapshots two releases share: both kept, the default the one built without --engine,
-    and userflow.match_release taking each release's own outputs and refusing a sprite build neither made. -> failures"""
+    """verified.json for a snapshot two releases share: both kept, the default the one with the plain title, and
+    userflow.match_release taking each release's own outputs and refusing a sprite build neither made. -> failures"""
     from . import userflow
-    snaps = view_verified(all_records())['snapshots']
+    recs = all_records()
+    one = next(r for r in recs if r['name'] == 'jetpac')     # a second release of its snapshot, made up
+    two = dict(one, name='jetpac_other', game=one['game'] + ' (other)', rework=[], mark={}, speed=None,
+               outputs=dict(one['outputs'], sprites={'file': 'o.nex', 'md5': 'e' * 32}))
+    shared = view_verified([two, one])['snapshots']
+    snaps = view_verified(recs)['snapshots']
     bad = []
-    for default, other in (('everyones_a_wally_updated', 'wally'), ('rainbow_z80n', 'rainbow'),
-                           ('incredible_shrinking_fireman-add-OPUS', 'incredible_shrinking_fireman-add-GPT6_ASTRA')):
-        e = next((e for e in snaps.values() if {default, other} <= {v['record'] for v in e.get('variants', [])}), None)
+    for default, other in (('jetpac', 'jetpac_other'),):
+        e = next((e for e in shared.values() if {default, other} <= {v['record'] for v in e.get('variants', [])}), None)
         if e is None:
             bad.append('verified.json: %s and %s not under one snapshot' % (default, other))
             continue
@@ -1748,7 +2030,7 @@ def verified_selfcheck():
                 bad.append('match_release: %s outputs matched %s' % (name, hit and hit['record']))
         if userflow.match_release(e, {'plain': rel[default]['nex'].get('plain'), 'sprites': 'f' * 32}):
             bad.append('match_release: a sprite build no release made was accepted (%s)' % default)
-    by_name = {r['name']: r for r in all_records()}
+    by_name = {r['name']: r for r in recs}
     for name, rw in (('jetpac', 'v11'), ('atic_atac', 'v13'), ('atic_atac', 'v14')):    # reworks of the same snapshot
         r = by_name.get(name)
         if not r:
@@ -1764,10 +2046,142 @@ def verified_selfcheck():
             bad.append('output_paths: NAME.nex / NAME_sprites.nex not the default')
         json.dump({'plain': 'g_plain-x.nex', 'default': 'g_sprites-x.nex'}, open(os.path.join(d, 'g_outputs.json'), 'w'))
         if userflow.output_paths(d, 'g') != (os.path.join(d, 'g_plain-x.nex'), os.path.join(d, 'g_sprites-x.nex')):
-            bad.append('output_paths: NAME_outputs.json names not used (Fireman ASTRA)')
+            bad.append('output_paths: NAME_outputs.json names not used')
         os.utime(os.path.join(d, 'g_outputs.json'), (1, 1))                  # an earlier build's declaration
         if userflow.output_paths(d, 'g', since=2) != (os.path.join(d, 'g.nex'), os.path.join(d, 'g_sprites.nex')):
             bad.append('output_paths: an earlier build\'s NAME_outputs.json was trusted')
+    return bad
+
+
+# GAMES.md: the short game list (name, published patch, mark, month added). What the records do not hold stands in
+# docs/games_table.json, one line per record; a new record needs no line.
+GAMES_TABLE = os.path.join(ROOT, 'docs', 'games_table.json')
+NXC_URL = 'https://github.com/jattree/nxc/blob/main/'
+_DATED = re.compile(r'\((?:19|20)[\dx]{2}(?:-\d\d(?:-\d\d)?)?\)\(')
+_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()
+
+
+def _title_key(text):
+    """A title without its brackets, article and punctuation, to compare a file name with a game."""
+    t = re.sub(r'\([^)]*\)|\[[^\]]*\]', '', text).strip().lower()
+    t = re.sub(r'^(.*), (the|la|el)\b', r'\2 \1', t)
+    return re.sub(r'[^a-z0-9]', '', re.sub(r'^(the|la|el) ', '', t))
+
+
+def database_name(rec, row):
+    """The full database name, flags included: the table's `name`; else an edition's title ('X - (year)(publisher)...');
+    else a snapshot or tape file name of the game's title carrying year and publisher; else the record's title."""
+    if row.get('name'):
+        return row['name']
+    title = re.sub(r' \(edition\)$', '', (rec.get('status') or {}).get('title', rec['game']))
+    if ' - (' in title and _DATED.search(title):
+        return title.replace(' - (', ' (', 1)
+    inputs = rec.get('inputs') or {}
+    files = [inputs.get('snapshot') or {}] + [f for t in inputs.get('tapes') or [] for f in t.get('files', [])]
+    for f in files:
+        name = re.sub(r'\.\w{2,4}$', '', f.get('name') or '')
+        m = _DATED.search(name)
+        if m and _title_key(name[:m.start()]) == _title_key(rec['game']):
+            return name
+    return title
+
+
+def short_name(full):
+    """The database name without dump flags, side and English-language tags; a [128K] / [48-128K] flag stays as (128K)."""
+    size = re.search(r'\[(16K|48K|128K|48K?-128K)\]', full)
+    name = re.sub(r'\[[^\]]*\]|\((?:Side [AB]|en|en-es)\)', '', full).strip()
+    name = re.sub(r' \((?:48K|128K)\)(?= \((?:19|20)\d\d)', '', name)           # 'X (128K) (1987)(...)(128K)'
+    if size and 'K)' not in name:
+        name += '(%s)' % size.group(1)
+    return name
+
+
+def added_month(rec, row):
+    """'Nov 2026': the table's `added` (from git history, which a shallow checkout lacks), else the earliest date the
+    record itself holds (its mark history, its check), so a new game needs no hand step."""
+    d = row.get('added')
+    if not d:
+        m = rec.get('mark') or {}
+        dates = [e.get(k) for e in [m] + m.get('history', []) for k in ('date', 'earned')]
+        dates.append((rec.get('checked') or {}).get('date'))
+        d = min((x for x in dates if x), default='')
+    return '%s %s' % (_MONTHS[int(d[5:7]) - 1], d[:4]) if d else '-'
+
+
+def view_games(recs, table):
+    """GAMES.md's table: one row per game, sorted by name. An edition (another dump of a game) gets no row: its patches
+    stand in the game's own row, its details in STATUS.md. Where two rows have one short name, those keep
+    their flags, then the title's own distinction, then a number."""
+    rows, others = [], {}
+    for r in recs:
+        if 'edition' in r:
+            others.setdefault(r['edition'], []).extend(table.get(r['name'], {}).get('nxc', []))
+    for r in recs:
+        if r.get('in_status', True) and 'edition' not in r and not table.get(r['name'], {}).get('hide'):
+            row = dict(table.get(r['name'], {}))
+            row['nxc'] = row.get('nxc', []) + others.get(r['name'], [])
+            full = database_name(r, row)
+            rows.append([short_name(full), full, r, row])
+    for step in ('flags', 'title', 'number'):
+        groups = {}
+        for x in sorted(rows, key=lambda x: x[2]['name']):
+            groups.setdefault(x[0].casefold(), []).append(x)
+        for same in groups.values():
+            if len(same) < 2:
+                continue
+            for n, x in enumerate(same, 1):
+                name, full, r, _ = x
+                if step == 'flags':
+                    if len({y[1] for y in same}) > 1:
+                        x[0] = full
+                elif step == 'number':
+                    x[0] = '%s #%d' % (name, n)
+                else:
+                    own_words = re.search(r'\(([^()]*)\)$', (r.get('status') or {}).get('title', ''))
+                    if own_words and own_words.group(0) not in name:
+                        x[0] = '%s %s' % (name, own_words.group(0))
+    out = ['| Game | NXC patch | Status | Added |', '|---|---|---|---|']
+    for name, _, r, row in sorted(rows, key=lambda x: (x[0].casefold(), x[2]['name'])):
+        links = []
+        for path in row.get('nxc', []):
+            tag = re.search(r'(\[[^\]/]*\])\.nxc$', path)
+            label = 'NXC ' + tag.group(1)[1:-1] if tag and len(row['nxc']) > 1 else 'NXC'
+            links.append('[%s](%s%s)' % (label, NXC_URL, urllib.parse.quote(path)))
+        mark = (r.get('mark') or {}).get('mark')
+        status = mark.capitalize() if mark else '-'
+        if board_say(r, 'fail'):                            # no mark is shown alone beside a board fail (mark_cell)
+            status += ' (BOARD FAIL)'
+        out.append('| %s | %s | %s | %s |' % (name, ', '.join(links) or 'not yet', status, added_month(r, row)))
+    return GEN_BEGIN + '\n' + '\n'.join(out) + '\n' + GEN_END
+
+
+def games_table():
+    with open(GAMES_TABLE, encoding='utf-8') as f:
+        return json.load(f)['games']
+
+
+def games_selfcheck():
+    """view_games() on made-up records, and every line of docs/games_table.json names a record. -> failures"""
+    def rec(name, game='Zed', title=None, mark='beta', **kw):
+        return dict({'name': name, 'game': game, 'status': {'title': title or game},
+                     'mark': {'mark': mark, 'date': '2027-02-03', 'history': [{'date': '2027-01-09'}]}}, **kw)
+    tape = {'tapes': [{'files': [{'name': 'Zed (1987)(Acme)(Side A).tzx'}]}]}
+    recs = [rec('z', inputs=tape),
+            rec('z_ed1', title='Zed - (1987)(Acme)[a] (edition)', mark='gold', edition='z'),
+            rec('old', 'Old', 'Old (from the tape)', 'silver'), rec('old2', 'Old', 'Old', 'bronze'),
+            rec('gone', 'Gone', in_status=False), rec('hid', 'Hid'),
+            rec('y', 'Why'), rec('y_ed1', 'Why', 'Why (edition)', edition='y'), rec('y_ed2', 'Why', 'Why (edition)', edition='y')]
+    got = view_games(recs, {'hid': {'hide': True}, 'old': {'name': 'Old', 'added': '2026-10'},
+                            'z': {'nxc': ['patches/Zed (1987)(Acme)/Zed [a].nxc']}}).split('\n')[3:-1]
+    want = ['| Old | not yet | Bronze | Jan 2027 |',
+            '| Old (from the tape) | not yet | Silver | Oct 2026 |',
+            '| Zed (1987)(Acme) | [NXC](%spatches/Zed%%20%%281987%%29%%28Acme%%29/Zed%%20%%5Ba%%5D.nxc) | Beta | Jan 2027 |' % NXC_URL,
+            '| Why | not yet | Beta | Jan 2027 |']
+    want.sort(key=lambda row: row.split(' |')[0].casefold())
+    bad = [] if got == want else ['GAMES: %s' % got]
+    stray = sorted(set(games_table()) - {r['name'] for r in all_records()})
+    if stray:
+        bad.append('docs/games_table.json: no record %s' % ', '.join(stray))
     return bad
 
 
@@ -1782,30 +2196,45 @@ def _write_eol(path, text, eol):
         f.write(text.replace('\n', eol))
 
 
-VIEW_FILES = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json')    # what views() writes, all of it
+LETTERS = ('0-9',) + tuple('abcdefghijklmnopqrstuvwxyz')
+# what views() writes, all of it. One page a letter: GitHub stops showing a page near 512 KB, and thousands of games are to come.
+VIEW_FILES = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md') + tuple(
+    'docs/%s/%s.md' % (d, c) for d in ('status', 'checksums') for c in LETTERS)
+PAGE_LIMIT = 450000                        # bytes of a generated page: past it, split that letter
 
 
 def view_rest(path, text):
     """The hand-written rest of a view's text: what is outside its generated block ('' for a file that is generated whole)."""
-    if path.endswith('.json'):
+    if path.endswith('.json') or path.startswith(('docs/status/', 'docs/checksums/')):
         return ''
     return _replace_block(text.replace('\r\n', '\n'), '', '')
 
 
 def views(check=False):
-    """Regenerate STATUS.md's table, VERIFICATION.md's checksum list and verified.json. check=True:
-    write nothing, return the list of files that are out of date."""
+    """Regenerate STATUS.md's and GAMES.md's tables, VERIFICATION.md's checksum list and verified.json. check=True:
+    write nothing, return the list of files that are out of date. On a game's branch that leaves them alone, as it should:
+    nothing is written and nothing is out of date (the group merge writes them)."""
+    if not check and _left_to_the_merge():
+        print(LEFT)
+        return []
     recs = all_records()
     stale = []
     paths = [os.path.join(ROOT, *p.split('/')) for p in VIEW_FILES]
     targets = [
-        (paths[0], lambda t: _replace_block(t, view_status(recs), '<!-- status table -->')),
+        (paths[0], lambda t: _replace_block(t, view_index(recs, 'docs/status', lambda r: r.get('in_status', True)), '<!-- status table -->')),
         (paths[1],
-         lambda t: _replace_block(t, view_checksums(recs), '<!-- checksum list -->')),
+         lambda t: _replace_block(t, view_index(recs, 'checksums'), '<!-- checksum list -->')),
+        (paths[3], lambda t: _replace_block(t, view_games(recs, games_table()), '<!-- games table -->')),
     ]
+    for c, rs in by_letter(recs).items():
+        for kind, view in (('status', view_status), ('checksums', view_checksums)):
+            targets.append((os.path.join(ROOT, 'docs', kind, c + '.md'), lambda t, k=kind, c=c, b=view(rs): view_page(k, c, b)))
     for path, fn in targets:
-        old, eol = _read_keep_eol(path)
+        old, eol = _read_keep_eol(path) if os.path.exists(path) else (None, '\n')
         new = fn(old)
+        if len(new.encode('utf-8')) > PAGE_LIMIT:
+            raise SystemExit('records: %s would pass %d bytes, GitHub will soon not show it: split it further' % (
+                os.path.relpath(path, ROOT), PAGE_LIMIT))
         if new != old:
             stale.append(os.path.relpath(path, ROOT))
             if not check:
@@ -1817,7 +2246,25 @@ def views(check=False):
         stale.append(os.path.relpath(vp, ROOT))
         if not check:
             _write_eol(vp, new, eol)
+    if check and stale and _left_to_the_merge():
+        print(LEFT)
+        return []
     return stale
+
+
+LEFT = ('records: the generated views stay as main has them on a game\'s branch: tools/group_merge.py writes them when it merges '
+        'the game')
+
+
+def _left_to_the_merge():
+    """Is this checkout a game's branch that leaves the views alone (docs/MAINTAIN.md "Merge rule")? One rule: tools/ownfiles.py."""
+    tools = os.path.join(ROOT, 'tools')
+    if not os.path.isfile(os.path.join(tools, 'ownfiles.py')) or not os.path.exists(os.path.join(ROOT, '.git')):
+        return False                                       # a release package: no branch
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import ownfiles
+    return ownfiles.leaves_views(ROOT)
 
 
 def main(argv):

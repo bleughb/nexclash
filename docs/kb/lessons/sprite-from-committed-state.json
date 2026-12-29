@@ -7,6 +7,12 @@
    "game": "games/3d_stock_car_championship.md",
    "text": "Proposed fields (+0x46, +0x43, +0x5F) are wrong after a refused move (about one draw in nine); set the sprite after the commit loop.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/freddy_hardest.md",
+   "text": "In a back-buffer game the sprites change when the buffer is copied, not when it is cleared or restored. Taking them off at the buffer's clear emptied the old room 7 to 10 frames too early, and a commit at the restore showed figures that were plotted and never copied.",
+   "quote": "The original shows the old room with its figures for 7 to 10 frames more, until the next copy",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

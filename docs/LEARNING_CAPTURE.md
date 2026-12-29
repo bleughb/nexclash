@@ -1,7 +1,6 @@
 # Capturing what a conversion learns (rules for games added after the cut-off)
 
-Why: eleven conversions merged with 1-3 lessons each while their reports listed many more findings.
-`tools/learncheck.py` checks form; this page says what must be captured, where, and when.
+learncheck checks form; this page says what to capture, where and when.
 Cut-off: records with `order` >= 429 (`LEARN_RULES_FROM` in tools/learncheck.py); older games are not checked
 by the rules marked (cut-off). Editions of a base game (`_ed<hash>` records) are exempt.
 
@@ -11,20 +10,29 @@ Each "## Lessons" bullet is `- [tag] failed|worked|process: text`.
   evidence, what it cost (attempts, hours), the earlier warning sign.
 - `worked:` a technique, probe or shortcut that did: what, evidence, when it applies and when it would not.
 - `process:` a finding about the way of working (batching, hand-over, checks), not about a game.
-- At least one `failed:` and one `worked:` bullet, or `- [none: why] failed: -` / `- [none: why] worked: -`
-  for the kind with nothing. A plain `- [none: why]` no longer covers a game.
-- A failed technique reaches its card: tag the bullet `[card <id> §Did not work when]` and add that section
-  to the card (when it fails, the sign that warned, what to do instead). A "## Technique use" line `no help` or
+- One `failed:` and one `worked:` bullet at least; a kind with nothing: `- [none: why] failed: -` (or `worked: -`).
+- A failed technique reaches its card: tag the bullet `[card <id> §Did not work when]` and add a lesson file with
+  `"card": "<id>"` (when it fails, the sign that warned, what to do instead). A "## Technique use" line `no help` or
   `corrected` for a card needs such a bullet. A worked technique is `[card <id> §...]` too (use / helped line).
 - `[local: reason]` needs 25+ characters that say what is true of this game only ("this game only" fails).
   A game whose lessons are all `[local]` / `[none]` prints a WARNING (a reviewer looks, not a failure).
 
 ## 2. Retries and design changes (cut-off)
-Retries logged with a cause (stage_close `--retries N --cause C`, docs/kb/cost/<game>.json): Friction `retries`
+Retries logged with a cause (stage_close `--retries N --cause C`): Friction `retries`
 must not be `[none]`, a non-`[none]` `failed:` lesson must exist, and each logged cause name appears in the
 `retries` line or a `failed:` bullet. Cause `design-change` or `wrong-hook-site` needs a "## Design changes"
 section (what changed, why, the earlier warning sign). A hook-site table that changed between stage 2 and the
 final record without a logged cause is a manual rule: say so under "## Design changes" (not machine-detected).
+Stops the run wrote into the cost file (`stops`): `retries` cannot be `[none]`; say which were
+the game's own (`[local: ...]`) and which the toolkit's (`[repair: ...]`).
+
+## 2b. Facts, not a verdict (new games)
+A trouble line (Friction `retries` / `environment` / `hand-rolled`, a `failed:` lesson) tagged local or repair
+states the tool or stage step and the cost inside the tag:
+`[local: at <tool or step>; cost <runs | attempts | minutes | not measured>; <what went wrong>]`.
+stage_close refuses a new game's bare tag. `local` is only your suggestion: a reviewer decides
+(docs/BATCH_REVIEW.md). A fault that could be in RELEASED games does not wait: your reply (a contributor: the
+upload's or PR's text) starts `RELEASED GAMES AT RISK: <tool> - <what> - <evidence>`, and the line is `[repair: ...]`.
 
 ## 3. Research database entry (cut-off)
 A game record needs docs/kb/games/<game>.json, and its outcome is not "analysed" once the record is verified.
@@ -34,17 +42,14 @@ the Stage log line and cost sidecar. Re-run `kb add` at the last stage so the ou
 ## 4. Capture as you go
 Write each finding into "## Lessons" the moment it is known, and commit with every WIP push; do not wait for
 stage end. A hand-over (session or agent: analyst, builder, finisher) lists under "## Next session" the findings
-not yet in the notes; the receiving session moves them into "## Lessons" before it finishes the game. A private
-hand-over note is not a record: whatever matters is in games/<game>.md.
+not yet in the notes; the receiver moves them into "## Lessons". A private note is not a record.
 
 ## 5. Blocked or held games
 A game analysed but blocked, held or skipped still lands its notes and lessons: a documentation-only PR
-(games/<game>.md, lessons, kb entry), with the blocker stated at the top of "## Next session", even when no
-engine is merged. Do not leave them on a branch.
+(notes, lessons, kb entry), the blocker at the top of "## Next session", engine or not. Not left on a branch.
 
 ## 6. Coordinator and batch findings
-Findings made across several conversions (recording lengths, machine-model and identity checks, batch
-integration, hand-over failures) are shared lessons: `docs/kb/lessons/<id>.json` with `"area": "process"`
+Findings across several conversions are shared lessons: `docs/kb/lessons/<id>.json` with `"area": "process"`
 (tools/templates/lesson.json), evidence from each game. An integration PR body ends with "Batch lessons:" listing
 those ids, or `[none: why]`. The reviewer checks it by hand.
 

@@ -1,0 +1,289 @@
+{
+ "game": "Through the Trap Door (Piranha, 1987, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.clear.call",
+   "addr": "0x8706",
+   "bytes": "cd16d2cd4bb3",
+   "mask": "ffffffffffff",
+   "note": "CALL the map clear, then the composer. Patched: CALL h_clear (the same clear at 28 MHz, the time paid back before the copy)"
+  },
+  {
+   "name": "local.copy.call",
+   "addr": "0x870C",
+   "bytes": "cd12d3cd4de9",
+   "mask": "ffffffffffff",
+   "note": "CALL the map copy. Patched: CALL h_pass (the pass's figures to Layer 2, its scenery to bank 7), which goes on into the copy itself"
+  },
+  {
+   "name": "local.scan",
+   "addr": "0xB359",
+   "bytes": "1600dd2abc851e06",
+   "mask": "ffffffffffffffff",
+   "note": "the composer's search through the object list, once a layer. Patched: JP h_scan (the same search at 28 MHz, each object found told figure or scenery and composed by the game's own code)"
+  },
+  {
+   "name": "local.cell.take",
+   "addr": "0xB41B",
+   "bytes": "e638b0b112e1",
+   "mask": "ffffffffffff",
+   "note": "a cell whose paper is taken from the cell below: AND 56 / OR B / OR C, then on to the store. Read by the checks only"
+  },
+  {
+   "name": "local.cell.put",
+   "addr": "0xB41F",
+   "bytes": "12e1dd7e01fe",
+   "mask": "ffffffffffff",
+   "note": "every cell's store: LD (DE),A / POP HL / LD A,(IX+1). Not patched: the game reads 0xB41E-0xB422 as the window of room 0"
+  },
+  {
+   "name": "local.cell.next",
+   "addr": "0xB424",
+   "bytes": "feffca52b5e67f",
+   "mask": "ffffffffffffff",
+   "note": "after each cell: CP 255 / JP Z,the picture's end. Patched: JP h_cell (the cell noted in the pass's list), which does both"
+  },
+  {
+   "name": "local.cell.step",
+   "addr": "0xB429",
+   "bytes": "e67fd621ca3cb4",
+   "mask": "ffffffffffffff",
+   "note": "the step to the next cell: where h_cell goes back to"
+  },
+  {
+   "name": "local.picture.end",
+   "addr": "0xB552",
+   "bytes": "af32de852ae985",
+   "mask": "ffffffffffffff",
+   "note": "the end of a picture: h_cell's other way back"
+  },
+  {
+   "name": "local.colours.run",
+   "addr": "0xD150",
+   "bytes": "21005801c0027e",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,22528: each round of the colours running on (called from 0x8F09 and 0xD207). Patched: CALL h_bank5"
+  },
+  {
+   "name": "local.colours.fill",
+   "addr": "0xD191",
+   "bytes": "2100585d541301",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,22528: all colours filled for the menu. Patched: CALL h_bank5"
+  },
+  {
+   "name": "local.colours.end",
+   "addr": "0xD183",
+   "bytes": "2180ef01801036",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,0xEF80 after the last round of the colours: every colour is what it was, bright. Patched: CALL h_back"
+  },
+  {
+   "name": "local.colours.blank",
+   "addr": "0xD20A",
+   "bytes": "3e7fcd91d1cd7fd2",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,0x7F; CALL 0xD191; CALL 0xD27F: the whole screen white, then a game's first room"
+  },
+  {
+   "name": "local.panel.cell",
+   "addr": "0xB8E9",
+   "bytes": "cd80d3c179fe20",
+   "mask": "ffffffffffffff",
+   "note": "CALL the cell drawer for a panel cell (IX its colour cell). Patched: CALL h_panel (the cell to bank 7 too)"
+  },
+  {
+   "name": "local.char.end",
+   "addr": "0xBA59",
+   "bytes": "a7ed42c9",
+   "mask": "ffffffff",
+   "note": "end of the character printer: AND A / SBC HL,BC / RET. Patched: JP h_char (the two cells to bank 7 too)"
+  },
+  {
+   "name": "local.room.end",
+   "addr": "0xD2CD",
+   "bytes": "dde1c9dd360012",
+   "mask": "ffffffffffffff",
+   "note": "end of the room change: POP IX / RET. Patched: JP h_room (the next pass draws all scenery and counts the cells outside the room)"
+  },
+  {
+   "name": "local.map.clear",
+   "addr": "0xD216",
+   "bytes": "2ae78501c002110300",
+   "mask": "ffffffffffffffffff",
+   "note": "empties the new cell map, the cells outside the room left"
+  },
+  {
+   "name": "local.copy.row",
+   "addr": "0xD366",
+   "bytes": "7afe5ac8110300",
+   "mask": "ffffffffffffff",
+   "note": "the map copy where the colour cell's low byte is 0xC0 (the ends of rows 5, 13, 21): LD A,D / CP 90 / RET Z. Patched: JP h_row (the change of picture), which does them"
+  },
+  {
+   "name": "local.copy.goon",
+   "addr": "0xD36A",
+   "bytes": "110300fd19c327d3",
+   "mask": "ffffffffffffffff",
+   "note": "the copy goes on: where h_row goes back to"
+  },
+  {
+   "name": "local.map.copy",
+   "addr": "0xD312",
+   "bytes": "dd2100582180ef11c0f7",
+   "mask": "ffffffffffffffffffff",
+   "note": "draws the cells of the new map that differ from the old one; the pass"
+  },
+  {
+   "name": "local.object.draw",
+   "addr": "0xB38D",
+   "bytes": "dd5e02dd56033ab985",
+   "mask": "ffffffffffffffffff",
+   "note": "composes one object into the new map"
+  },
+  {
+   "name": "local.cell.draw",
+   "addr": "0xD380",
+   "bytes": "cbf7dd7700af6867",
+   "mask": "ffffffffffffffff",
+   "note": "draws one cell: colour, then its 8 bytes"
+  },
+  {
+   "name": "local.var.map",
+   "kind": "value",
+   "value": "0x85E7",
+   "note": "the new map's address, 0xEF80 or 0xF7C0"
+  },
+  {
+   "name": "local.var.set",
+   "kind": "value",
+   "value": "0x85DC",
+   "note": "the tile set of the cells being composed"
+  },
+  {
+   "name": "local.tiles.sets",
+   "kind": "value",
+   "value": "0x6978",
+   "note": "address table of the tile sets"
+  },
+  {
+   "name": "local.tiles.mirror",
+   "kind": "value",
+   "value": "0x6996",
+   "note": "256 bytes: each byte turned round"
+  },
+  {
+   "name": "local.map.a",
+   "kind": "value",
+   "value": "0xEF80",
+   "note": "cell map A, 32 x 22 x 3"
+  },
+  {
+   "name": "local.map.b",
+   "kind": "value",
+   "value": "0xF7C0",
+   "note": "cell map B"
+  },
+  {
+   "name": "local.var.list",
+   "kind": "value",
+   "value": "0x85BC",
+   "note": "address of the level's object list"
+  },
+  {
+   "name": "local.colours.seven",
+   "addr": "0xD14D",
+   "bytes": "0607c5210058",
+   "mask": "ffffffffffff",
+   "note": "LD B,7: the colours run on for 7 rounds, then the maps are cleared (called from 0x8F09)"
+  },
+  {
+   "name": "local.colours.long",
+   "addr": "0xD149",
+   "bytes": "06151802",
+   "mask": "ffffffff",
+   "note": "LD B,21: ... for 21 rounds (0xD207)"
+  },
+  {
+   "name": "local.room.start",
+   "addr": "0xD27F",
+   "bytes": "cd41d2dde5cd83d1",
+   "mask": "ffffffffffffffff",
+   "note": "a room change: the room's window, both maps emptied, the cells outside marked"
+  },
+  {
+   "name": "local.text.time",
+   "addr": "0xB851",
+   "bytes": "06203ec7dd2131b8",
+   "mask": "ffffffffffffffff",
+   "note": "prints YOUR TIME IS UP in the panel"
+  },
+  {
+   "name": "local.text.home",
+   "addr": "0xB86D",
+   "bytes": "060f3e44dd215eb8",
+   "mask": "ffffffffffffffff",
+   "note": "prints HOME SWEET HOME over the picture"
+  },
+  {
+   "name": "local.text.score",
+   "addr": "0xBA0C",
+   "bytes": "fd21e5b921c05a",
+   "mask": "ffffffffffffff",
+   "note": "prints the score line in the panel"
+  },
+  {
+   "name": "local.var.colour",
+   "kind": "value",
+   "value": "0x85DE",
+   "note": "one colour for all cells of the picture, 0: each cell has its own byte"
+  },
+  {
+   "name": "local.var.windows",
+   "kind": "value",
+   "value": "0x85C8",
+   "note": "address of the level's room windows, 5 bytes a room: layers, left, right, top, bottom"
+  },
+  {
+   "name": "local.picture.wings",
+   "kind": "value",
+   "value": "0xDEDF",
+   "note": "Berk with wings: his shoulders take their paper from his own wing cells below (unit_tests)"
+  },
+  {
+   "name": "local.picture.flight",
+   "kind": "value",
+   "value": "0xE720",
+   "note": "Berk with wings on his way up, type byte 0x9F (unit_tests)"
+  },
+  {
+   "name": "local.var.berk",
+   "kind": "value",
+   "value": "0x85C0",
+   "note": "address of Berk's record (its byte 0: the room)"
+  },
+  {
+   "name": "local.var.drutt",
+   "kind": "value",
+   "value": "0x85C2",
+   "note": "address of Drutt's record"
+  },
+  {
+   "name": "local.copy.empty",
+   "addr": "0xD376",
+   "bytes": "dd7700c35bd3",
+   "mask": "ffffffffffff",
+   "note": "LD (IX+0),A: the colour of a cell with nothing in it. Read by the checks only"
+  },
+  {
+   "name": "local.cell.colour",
+   "addr": "0xD382",
+   "bytes": "dd7700af6867",
+   "mask": "ffffffffffff",
+   "note": "LD (IX+0),A: a cell's colour, before its 8 bytes. Read by the checks only"
+  }
+ ]
+}

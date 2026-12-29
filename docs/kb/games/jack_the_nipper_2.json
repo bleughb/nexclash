@@ -62,7 +62,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/jack_the_nipper_2.json)",
  "routines": [
   {
    "routine": 45663,

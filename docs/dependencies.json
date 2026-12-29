@@ -318,7 +318,7 @@
     "build": "required",
     "maintain": "optional"
    },
-   "buys": "compresses blocks for the .nxc patch file; a hand-back holds it, so build needs it; applying or listing a .nxc never needs it. Counts as present when a `zx0` is in $NXC_ZX0_DIR or the cache, or a C compiler (cc, gcc, clang, $CC) can build it, or on Windows tools/zx0/zx0.exe exists; a copy on PATH is not used",
+   "buys": "compresses blocks for the .nxc patch file; a hand-back holds it, so build needs it; applying or listing a .nxc never needs it, nor data packed inside a build (nexclash/zx0pack.py). Counts as present when a `zx0` is in $NXC_ZX0_DIR or the cache, or a C compiler (cc, gcc, clang, $CC) can build it, or on Windows tools/zx0/zx0.exe exists; a copy on PATH is not used",
    "version": "commit ecde3a2 (tools/zx0/pin.json)",
    "want": "any",
    "licence": "BSD-3-Clause (tools/zx0/LICENSE-zx0)",
@@ -383,7 +383,7 @@
     "build": "optional",
     "maintain": "optional"
    },
-   "buys": "emulating and trying a game or a .nex; it has an MCP tool an assistant can drive",
+   "buys": "trying a .nex before hardware (run_overspec.bat, tools/playtest.py; $NEXCLASH_OVERSPEC); it has an MCP tool an assistant can drive",
    "version": "any",
    "want": "any",
    "licence": "not verified (its own terms)",

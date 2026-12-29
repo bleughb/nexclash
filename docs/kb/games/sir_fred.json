@@ -28,7 +28,7 @@
   "tail": "FAILED: snapshot with SP=0xFFE9 in the paged top 16K: no automatic place for the start-up tail; use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads before writing (access scan: e.g. a zeroed printer buffer, dead stack, or a back buffer the game redraws; Rainbow Islands: 0x9F00). An engine build with an alt ROM can start it anyway: the tail restore (card patch.tail-restore, nexclash.tailplace.place) puts the tail's bytes back before the game starts",
   "boot": "not run"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/sir_fred.json): figures as hardware sprites, verified",
  "routines": [
   {
    "routine": 32967,

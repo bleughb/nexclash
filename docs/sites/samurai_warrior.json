@@ -1,0 +1,316 @@
+{
+ "game": "samurai_warrior",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0x8513",
+   "bytes": "3a7e7ba7c229853a837b",
+   "mask": "ffffffffffffffffffff",
+   "note": "one pass of play: keys, colours, moves, picture; not patched"
+  },
+  {
+   "name": "local.step.colours",
+   "addr": "0x854F",
+   "bytes": "214758110800",
+   "mask": "ffffffffffff",
+   "note": "LD HL,window colours: a new scene's colour step, its four rows of sky; patched: JP e_step"
+  },
+  {
+   "name": "local.step.rest",
+   "addr": "0x8561",
+   "bytes": "3e0a080618",
+   "mask": "ffffffffff",
+   "note": "LD A,10: the step's other ten rows; not patched"
+  },
+  {
+   "name": "local.sky.colours",
+   "addr": "0x857C",
+   "bytes": "214758110800",
+   "mask": "ffffffffffff",
+   "note": "LD HL,window colours: after the steps the sky gets its own colour; patched: JP e_sky"
+  },
+  {
+   "name": "local.sky.rest",
+   "addr": "0x858E",
+   "bytes": "3a9a83d601",
+   "mask": "ffffffffff",
+   "note": "after it; not patched"
+  },
+  {
+   "name": "local.scenery.draw",
+   "addr": "0x9218",
+   "bytes": "dd2e07ed5bf078d9",
+   "mask": "ffffffffffffffff",
+   "note": "the scenery into the buffer; not patched"
+  },
+  {
+   "name": "local.figures.draw",
+   "addr": "0x942B",
+   "bytes": "fd21887bfd22f976",
+   "mask": "ffffffffffffffff",
+   "note": "LD IY,first record: the figures into the buffer; not patched; the copy's hook runs it again"
+  },
+  {
+   "name": "local.plot.a",
+   "addr": "0x94A7",
+   "bytes": "a1b2d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (left 1): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.plot.b",
+   "addr": "0x94C2",
+   "bytes": "a1b2d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (left 2): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.plot.c",
+   "addr": "0x94DD",
+   "bytes": "a1b2d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (left 3): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.plot.d",
+   "addr": "0x94F8",
+   "bytes": "a1b2d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (left 4): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.plot.e",
+   "addr": "0x9513",
+   "bytes": "a1b2d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (left 5): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.plot.f",
+   "addr": "0x9527",
+   "bytes": "a1b2d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (left, last byte): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.plot.g",
+   "addr": "0x955D",
+   "bytes": "a2b1d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (right 1): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.plot.h",
+   "addr": "0x9573",
+   "bytes": "a2b1d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (right 2): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.plot.i",
+   "addr": "0x9589",
+   "bytes": "a2b1d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (right 3): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.plot.j",
+   "addr": "0x959F",
+   "bytes": "a2b1d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (right 4): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.plot.k",
+   "addr": "0x95B5",
+   "bytes": "a2b1d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (right 5): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.plot.l",
+   "addr": "0x95C4",
+   "bytes": "a2b1d912",
+   "mask": "ffffffff",
+   "note": "the figure plotter (right, last byte): AND mask, OR ink; patched: AND A, OR A of the same time, so that it writes back what it read"
+  },
+  {
+   "name": "local.figures.done",
+   "addr": "0x965A",
+   "bytes": "ed7bdf76fb76f33a",
+   "mask": "ffffffffffffffff",
+   "note": "LD SP,(stack) / EI / HALT: all figures drawn; not patched; the copy's hook puts a jump here while it runs the plotter"
+  },
+  {
+   "name": "local.wait",
+   "addr": "0x96A6",
+   "bytes": "010e060b78b120fb",
+   "mask": "ffffffffffffffff",
+   "note": "LD BC,0x060E and its loop: 180 lines before the copy; patched: JP e_wait"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x96AE",
+   "bytes": "31b26cdd2e40",
+   "mask": "ffffffffffff",
+   "note": "LD SP,buffer: the copy of the buffer to the screen, interrupts off; patched: JP e_copy"
+  },
+  {
+   "name": "local.copy.done",
+   "kind": "value",
+   "value": "0x972E",
+   "note": "JP main loop: the copy is over"
+  },
+  {
+   "name": "local.sky.click",
+   "addr": "0x9690",
+   "bytes": "1e1e0e3caf",
+   "mask": "ffffffffff",
+   "note": "the wait with a click before the copy, first kind; not patched"
+  },
+  {
+   "name": "local.black.colours",
+   "addr": "0x98BA",
+   "bytes": "210058110158",
+   "mask": "ffffffffffff",
+   "note": "LD HL,colours: a drawn frame: all colours black first; patched: JP e_black"
+  },
+  {
+   "name": "local.black.rest",
+   "addr": "0x98BD",
+   "bytes": "1101583600",
+   "mask": "ffffffffff",
+   "note": "LD DE,colours + 1; not patched"
+  },
+  {
+   "name": "local.wipe.entry",
+   "addr": "0xA723",
+   "bytes": "afd3fe210040",
+   "mask": "ffffffffffff",
+   "note": "XOR A / OUT (0xFE),A: the screen wiped; patched: JP e_wipe"
+  },
+  {
+   "name": "local.wipe.rest",
+   "addr": "0xA732",
+   "bytes": "3607010003",
+   "mask": "ffffffffff",
+   "note": "LD (HL),7: the wiped screen's colours; not patched"
+  },
+  {
+   "name": "local.scene.end",
+   "addr": "0x9732",
+   "bytes": "ed7bdf763ae378",
+   "mask": "ffffffffffffff",
+   "note": "the rabbit left the scene; not patched"
+  },
+  {
+   "name": "local.over",
+   "addr": "0x8025",
+   "bytes": "21c07a7efe30",
+   "mask": "ffffffffffff",
+   "note": "game over; not patched"
+  },
+  {
+   "name": "local.pause",
+   "addr": "0xA9F3",
+   "bytes": "cd287f3e",
+   "mask": "ffffffff",
+   "note": "P: the pause; not patched"
+  },
+  {
+   "name": "local.edges",
+   "addr": "0x7B41",
+   "bytes": "807fc03fe01ff00f",
+   "mask": "ffffffffffffffff",
+   "note": "edge masks of the plotter",
+   "kind": "data"
+  },
+  {
+   "name": "local.stack.kept",
+   "kind": "value",
+   "value": "0x76DF",
+   "note": "the game's stack pointer while the plotter and the copy use SP"
+  },
+  {
+   "name": "local.records",
+   "kind": "value",
+   "value": "0x7B88",
+   "note": "up to four records of 41 bytes: +0 column, +1 line, +2 mirrored, +5 shift table, +0x0C lines, +0x0D bytes a line, +0x0E picture, +0x10 three more parts, +0x22 kind; the player's is the last"
+  },
+  {
+   "name": "local.figures.count",
+   "kind": "value",
+   "value": "0x7B87",
+   "note": "records in use"
+  },
+  {
+   "name": "local.figures.left",
+   "kind": "value",
+   "value": "0x7B86",
+   "note": "records still to draw"
+  },
+  {
+   "name": "local.shift.pages",
+   "kind": "value",
+   "value": "0x006C",
+   "note": "the shift table's page less the pixels shifted: 1, 3, 5, 7"
+  },
+  {
+   "name": "local.lines",
+   "kind": "value",
+   "value": "0x7800",
+   "note": "the buffer's 112 line addresses"
+  },
+  {
+   "name": "local.buffer.start",
+   "kind": "value",
+   "value": "0x5D00",
+   "note": "the back buffer: 32 columns, 112 lines; columns 6-29 go to the screen"
+  },
+  {
+   "name": "local.buffer.end",
+   "kind": "value",
+   "value": "0x6CC0",
+   "note": "its end"
+  },
+  {
+   "name": "local.window.colours",
+   "kind": "value",
+   "value": "0x5847",
+   "note": "the window's first colour cell"
+  },
+  {
+   "name": "local.scene.number",
+   "kind": "value",
+   "value": "0x78E3",
+   "note": "the scene, 1-12"
+  },
+  {
+   "name": "local.colour.step",
+   "kind": "value",
+   "value": "0x7B81",
+   "note": "the colour step of a new scene"
+  },
+  {
+   "name": "local.copy.last.from",
+   "kind": "value",
+   "value": "0x5D06",
+   "note": "the copy's last turn: where it reads"
+  },
+  {
+   "name": "local.copy.last.screen",
+   "kind": "value",
+   "value": "0x4053",
+   "note": "... and where it writes"
+  },
+  {
+   "name": "local.copy.last.stack",
+   "kind": "value",
+   "value": "0x5CF2",
+   "note": "... and where its stack pointer ends"
+  }
+ ]
+}

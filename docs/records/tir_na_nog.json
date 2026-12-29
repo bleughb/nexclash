@@ -60,19 +60,19 @@
   },
   "sprites": {
    "file": "tir_na_nog_sprites.nex",
-   "md5": "269c8c7b5bffc76149bb1bd37ac978bb"
+   "md5": "95c915e3b25e7a6889f80eaff12e3e60"
   },
   "nooutline": {
    "file": "tir_na_nog_nooutline.nex",
-   "md5": "d402b2fa5800c185c3c37b2c1b751f8e"
+   "md5": "02f78f8b774d6f65e1c8ae8eb0ea838c"
   },
   "seethrough": {
    "file": "tir_na_nog_seethrough.nex",
-   "md5": "a4ea28a43cb643c911dddb92726b3f77"
+   "md5": "d3e2fa9fbe4444d5868dcc28c66514da"
   },
   "joystick": {
    "file": "tir_na_nog_joystick.nex",
-   "md5": "3565b7bfdf46a3cd10eaeffc36056b5b"
+   "md5": "96fc81618823ac41ef8c9c89310bb013"
   }
  },
  "repro": [],
@@ -154,6 +154,78 @@
    "build": "269c8c7b"
   }
  ],
+ "speed": {
+  "build": "95c915e3b25e7a6889f80eaff12e3e60",
+  "pace": 1.0006,
+  "worst": 1.0002,
+  "how": "emulator (JNext), start + speed test against tir_na_nog.nex",
+  "frames": 1448,
+  "updates": 355,
+  "date": "2026-12-26"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/tir_na_nog_hooks.asm": "720b75567513cc64",
+   "docs/profiles/tir_na_nog.json": "fea1c341ffa703bb",
+   "docs/sites/tir_na_nog.json": "e85a3c994f7b28ce",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "e69e7fc3ea135e27",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "4d672310e0acb360",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "1108b6f10b4db6fe",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/tir_na_nog.py": "60d0b2a66080b789",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "a7918c1437800ab0",
+   "proof": "c4c117f8a76b5a78",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "0249cca902096e4a"
+  },
+  "date": "2026-12-27",
+  "accepted": "tir_na_nog",
+  "via": "registered"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",
@@ -203,6 +275,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "95c915e3b25e7a6889f80eaff12e3e60",
+    "note": "figures in the view's own two colours as in the original, outline in the ground's colour; body, inside and outline are palette entries, 12 more free for painting"
    }
   ]
  }

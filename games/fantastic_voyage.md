@@ -44,7 +44,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Default 1: every moving figure a sprite: explorer, ship, infection, items, craft part, both cells, worm, puff; all CALL sites of the plotter are listed above and all ran.
 - Default 2: room, fixtures (type 15), barriers (type 10), the craft being built (type 9), laser, panel, body map and text stay on the ULA.
 - Default 3: depth: all figures in front of the scenery; among themselves by the record's place in the table, later records in front, as the main loop draws them; a carried item is over the explorer.
-- Default 4: one fixed colour per figure: explorer and ship dark white, items and craft part bright white (their records' colour byte is always 0x47; the design said yellow for the items, which the original never shows), green cell bright green, red cell bright red; infection, worm and puff carry the colour byte of their own record, set by the game when it makes them.
+- Default 4: one fixed colour per figure: explorer, ship, items and craft part bright white (their records' colour byte is always 0x47; the design said yellow for the items, which the original never shows), green cell bright green, red cell bright red; infection, worm and puff carry the colour byte of their own record, set by the game when it makes them.
 - Default 5: sprites off in the menu, as a new room is printed over them, on text screens and at game over; a pause leaves them, as the original does.
 - Default 1: met: both stores of the plotter are loads, so no figure can be on the ULA; at every pass of the replay each figure pixel the original shows is in a sprite.
 - Default 2: met: e_still, e_plot and e_rub put the stores back for fixtures, barriers, the craft being built and the body map; the replay finds no pixel on the build's own screen that the original has not drawn, and every cell's class the same.
@@ -52,8 +52,8 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Default 4: met: the palette offset is the record's own colour byte, the explorer's from the game's temperature rule; nothing is read from the screen; checked at every pass.
 - Default 5: met: e_row (0xE335), e_done (0xE38C) and e_clear (0xD5CD) turn the sprites off as the original's picture of them goes; the controls without them, and one with all off at the first row, are caught.
 - Figure colours: game: infection, worm, puff, explorer: 0xDE2D LD D,(IX+3), the record's own colour byte; the explorer's is written at 0xD2ED (normal), 0xD305 (red, temperature 118-119) and 0xD30D (black, below 118)
-- Explorer states: normal = the chosen dark white; red when the game writes 66; when it writes 64 the original shows a black man on black, so his sprites and those of what he carries are off, as there (kept as the default: the game hides him on purpose). This is the game's own temperature rule (0xD2ED: 0x6DE7, state bit 0, room 0x34), read by the hook, never the screen.
-- Player colour: dark white (the default); the game's own is bright white: NXC option `Player in game colour`.
+- Explorer states: normal = the game's bright white; red when the game writes 66; when it writes 64 the original shows a black man on black, so his sprites and those of what he carries are off, as there (kept as the default: the game hides him on purpose). This is the game's own temperature rule (0xD2ED: 0x6DE7, state bit 0, room 0x34), read by the hook, never the screen.
+- Player colour: game ink 7, bright 1: the explorer is bright white in the original (dark white in 1.0; owner 2026-12-26: "not every game should have a white character").
 - Player figure: frame 5765, 128,105-143,128: the swimming man, record 0x6D00, moved by the control byte 0x6DD8 (0xD150)
 - Figure outline: shape: black, 1 pixel, up/down/left/right only, one colour for every figure; it shows where a figure touches the wall pattern or another figure, not on the black passages.
 - Body rule: no mask exists; pixels enclosed by the figure's own lines are solid black, gaps open to the outside (between the legs, under the arm) show the scenery.
@@ -62,7 +62,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Effects in this game: the laser beam stays on the ULA; the puff keeps its picture, time and colour but is drawn by sprites, because its paint would leave coloured squares.
 - Paint names: explorer, ship, infection, item, craft_part, green_cell, red_cell, worm, puff.
 - Scenery hook: an empty stub after the room draw (the end of 0xDFC7's screen build) for painted scenery later, keyed by the room number 0x6DC9.
-- NXC options: `Player in game colour`; `No figure outlines`.
+- NXC options: `No figure outlines`.
 - Controls: the menu has keyboard, Kempston (0xD781 IN A,(31)), cursor and redefine; nothing to add.
 - Interrupts and pace: IM 1, the ROM handler; each new FRAMES value runs the explorer's records once with interrupts off (0xD344), the other records run as fast as the processor goes. So hook time is game speed: the hook and the set-ups it stands in for (0xD87C, 0xD894) run at 28 MHz, then a wait at the caller's speed makes up the original's time (Jetpac 1.1 and Pssst do the same). The paint copy takes the original's T and instruction count exactly, at the game's speed. Target 1.00, floor 0.96.
 - R: 0xD3BF LD A,R feeds the random byte 0x6DCE: the hooks keep R (as Jetpac 1.1).
@@ -91,6 +91,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Not covered: none known. Shapes seen in the picture sheet of every graphic in the file: no inside-out picture, none missing.
 
 ## Lessons
+- [local: the main character in dark white by rule] failed: the owner saw at once that a character with a colour of its own had lost it; measure the original's colour first, dark white only where it has none
 - [none: reading and one replay; no approach was tried and dropped] failed: none
 - [local: one replay of this game, a method the shared lesson figure-colour-cells-read-back-as-map already names] worked: logging old and new value of every painted cell showed which bits the collision needs, so the paint keeps its class and loses its ink
 
@@ -119,6 +120,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - lesson.lockstep-count-hook-instructions-out: helped: the verifier's method
 
 ## Stage log
+- 2026-12-26 1.1: explorer and ship bright white, as in the original; the option for it is gone; hooks unchanged.
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design: plotter family, whole-recording call census, plan).
 - 2026-12-23 stage B1 (hooks, engine, verifier in step with the original, 15 negative controls).

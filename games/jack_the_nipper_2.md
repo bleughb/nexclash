@@ -162,6 +162,9 @@ Immunity 1 (34426 = 0 freezes the flashing timer after a hit), Immunity 2 (a RET
 - A room with the rope: the rope drawn, no stray colours.
 - Each cheat on: lives stay, the weapon's charge stays, no death on contact (and no stuck state after a fall).
 
+## Lesson use
+- [none: a dump taken off the list; nothing built]
+
 ## Stage log
 - 2026-11-22: stage 0, ~1.5 h wall (with Jack the Nipper), ~20 tool calls, no user rounds.
 - 2026-11-23: stage 1 analysis (draw path, figure census, readers), ~25 tool calls, no user rounds.
@@ -171,7 +174,11 @@ Immunity 1 (34426 = 0 freezes the flashing timer after a hit), Immunity 2 (a RET
   captured'; Enhanced colours (sheet, ovr, REMAP, bank 1, recolour; the painting approved); ~80 tool calls, 5
   rounds.
 
+## Dumps not supported
+- Not supported: the dump `Jack the Nipper II - In Coconut Capers (1987)(Gremlin Graphics)[a].z80` (MD5 812f365c792c8af30edafcf227843a96), once built as `jack_the_nipper_2_ed812f36`. Starts in BASIC; the engine keeps its page in slot 1 for the whole game and brings no ROM, so BASIC's statement loop is not there: the sprite builds go blank at the first key, the plain one stays on its picture (seen on an emulator with the Next's ROM). For a later attempt: start the build behind BASIC, at the game's first own instruction, or move the hooks off BASIC's code.
+
 ## Lessons
+- [kb lesson.start-and-interrupt-on-the-nexts-own-rom: another dump that starts in BASIC] failed: built with this engine, never started; it does not play
 - [local: this engine's colour list] The game's colour list is per buffer slot and two figures in one cell share the
   slot, so its last writer wins; read at the copy it brought the original's clash between figures into the sprites.
   The owner saw it on the first overlap in play; the replay compared against the same rule, so nothing failed. Read a

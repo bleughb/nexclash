@@ -16,6 +16,11 @@ LINE_T = 1792               # T-states per video line at 28 MHz (224 * 8)
 PAGE_F, FILLM, FILLC = 25, 0x0000, 0x0600     # page 25 offsets (slot 1: 0x2000 / 0x2600)
 
 
+# NextRegs a .nex starts with, read on a board (docs/kb/hardware, claim S01): Layer 2 banks, tilemap bases, peripheral and
+# interrupt settings. The MMU slots 0 to 3 are the documented ones; 4 to 7 follow the paged bank, so each engine says its own.
+RESET_NR = {0x05: 0x5B, 0x12: 0x09, 0x13: 0x0C, 0x6E: 0x2C, 0x6F: 0x0C, 0xC0: 0x0A}
+
+
 class NextState:
     """Next-side state the patched code sees: page 26, NextRegs, sprite attributes, pattern RAM."""
 
@@ -25,7 +30,7 @@ class NextState:
         self.pages = collections.defaultdict(lambda: bytearray(8192))
         self.pages[PAGE_T] = bytearray(getattr(patch, 'tpage', bytes(8192)))
         self.pages[PAGE_F] = bytearray(getattr(patch, 'fpage', bytes(8192)))
-        self.nr = {0x50: 0xFF, 0x51: 0xFF, 0x07: 0, 0x52: 10, 0x53: 11}
+        self.nr = {0x50: 0xFF, 0x51: 0xFF, 0x07: 0, 0x52: 10, 0x53: 11, **RESET_NR}
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
         self.pat = bytearray(16384)
         self.pat_ptr = 0
@@ -111,6 +116,8 @@ class NextState:
         a0, a1, a2, a3, a4 = self.attr[i]
         if not a3 & 0x80:
             return None
+        if a2 & 0x0E:
+            raise ValueError('sprite %d: attribute 2 = 0x%02X asks for mirror or rotate, which this model does not draw' % (i, a2))
         x = a0 + (a2 & 1) * 256 - 32
         y = a1 + (a4 & 1) * 256 - 32
         base = (a3 & 0x3F) * 256 + (128 if a4 & 0x40 else 0)
@@ -175,6 +182,18 @@ def _run(sim, stops, limit=200000):
         if n > limit:
             return False
     return True
+
+
+def selfcheck():
+    """A new model reads back the board's start values, not zero. -> list of faults."""
+    class _P:
+        scratch = bytes(16)
+    st = NextState(_P())
+    got = {}
+    for r in RESET_NR:
+        st.out(0x243B, r)
+        got[r] = st.read(0x253B)
+    return [] if got == {0x05: 0x5B, 0x12: 9, 0x13: 0x0C, 0x6E: 0x2C, 0x6F: 0x0C, 0xC0: 0x0A} else ['nextmodel start state: %r' % got]
 
 
 class _BankMem:

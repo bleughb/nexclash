@@ -1,0 +1,310 @@
+{
+ "name": "bugaboo_the_flea",
+ "game": "Bugaboo the Flea (48K)",
+ "doc": "bugaboo_the_flea.md",
+ "engine": "bugaboo_the_flea",
+ "reference": "bugaboo_the_flea",
+ "inputs": {
+  "snapshot": {
+   "name": "bugaboo_the_flea.z80",
+   "md5": "16d5509c51d1a8de0169d51cb56bcacd",
+   "path": "bugaboo_the_flea/bugaboo_the_flea.z80",
+   "note": "the Quicksilva release"
+  },
+  "recordings": [
+   {
+    "name": "bugaboo_the_flea.rzx",
+    "md5": "b45c45111d3cf9d2ada08c6321b8d049",
+    "path": "bugaboo_the_flea/bugaboo_the_flea.rzx",
+    "role": "verify: a person's play, 2,805 frames, from its own start state, in which 0x6D5F holds RET (a cheat: the dragon never catches) and 0x7225 differs from the release; the build does not carry the cheat"
+   }
+  ]
+ },
+ "modules": [
+  "bugaboo_the_flea"
+ ],
+ "own_modules": [
+  "bugaboo_the_flea"
+ ],
+ "data": [
+  "asm/bugaboo_the_flea_hooks.asm",
+  "docs/profiles/bugaboo_the_flea.json",
+  "docs/sites/bugaboo_the_flea.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "bugaboo_the_flea.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, all RAM, CPU speed); at every pass the original's screen against the bare cave with the sprites' dots over it; unit cases for every picture at the edges, the four scrolls, the clears, the whole cave draw to its end, interrupts inside; 15 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "bugaboo_the_flea.nex",
+   "md5": "7952881560899b4e4779fee564c95954"
+  },
+  "sprites": {
+   "file": "bugaboo_the_flea_sprites.nex",
+   "md5": "88c519c6ebdedcdb171912a432dfdecf"
+  },
+  "nooutline": {
+   "file": "bugaboo_the_flea_nooutline.nex",
+   "md5": "830e64b9324ce5b37ac060cefcdd62f6"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Bugaboo the Flea (48K)",
+  "engine_col": "bugaboo_the_flea (bugaboo_the_flea.md)",
+  "build": "bugaboo_the_flea_sprites.nex (flea and dragon as ready-made sprites over the bare cave, the cave scrolls in one step; option: no outlines)",
+  "software": "Verified against the recording in the simulator.",
+  "hardware": "Not tested.",
+  "next": "The emulator runs, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:bugaboo_the_flea"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/bugaboo_the_flea.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording",
+   "result": "the scroll returns at the original's contended mean time; the figures' hooks take the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/bugaboo_the_flea.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the two figure routines, the four scroll routines, the clears",
+   "result": "figures stand only over empty cave cells; nothing reads them back from the screen"
+  },
+  "decision": "suitable",
+  "next_experiment": "the emulator runs"
+ },
+ "built_from": {
+  "sources": "31127e7ced4024df",
+  "outputs": {
+   "sprites": "88c519c6ebdedcdb171912a432dfdecf",
+   "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/bugaboo_the_flea_hooks.asm": "21e5859f34612c19",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/bugaboo_the_flea.json": "89d7b92524d10592",
+   "docs/sites/bugaboo_the_flea.json": "b205bce3b4882f7b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bugaboo_the_flea.py": "19daedded8148614",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "65bad4efd4a251fa",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "c27a5737c9de8eca",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "f69b71e24ca3cf53",
+   "proof": "28ac0b2a6e3aab52",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "bcf15f8a760f16af"
+  },
+  "date": "2026-12-29",
+  "accepted": "bugaboo_the_flea",
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour cells under the figures at every pass of the main loop: the build writes no attribute, the screen is the original's",
+   "checked": 4910,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "a figure stands only on empty cave cells whose own colour is already its yellow (ink 6, not bright): the original has no clash to remove"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/bugaboo_the_flea_hooks.asm": "21e5859f34612c19",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/bugaboo_the_flea.json": "89d7b92524d10592",
+   "docs/sites/bugaboo_the_flea.json": "b205bce3b4882f7b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bugaboo_the_flea.py": "19daedded8148614",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "395df9e9c2462972",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "65bad4efd4a251fa",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "615da4d00dfcfc99",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "6ce6d913bcafe51d",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "f69b71e24ca3cf53",
+   "proof": "28ac0b2a6e3aab52",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "bcf15f8a760f16af"
+  },
+  "date": "2026-12-29",
+  "accepted": "bugaboo_the_flea",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "88c519c6ebdedcdb171912a432dfdecf",
+  "pace": 1.0183,
+  "how": "the pace step of its B2 check (simulator; emulator 1.0306)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "88c519c6ebdedcdb171912a432dfdecf",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 4 figures shown have it (ink 6, bright 0, the game's own), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it"
+   },
+   "pace": 1.0183,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "88c519c6ebdedcdb171912a432dfdecf",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

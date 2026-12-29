@@ -1,0 +1,35 @@
+{
+ "game": "saboteur",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-20",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. - Routine <none yet>"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text , e.g. <machine, PC, IM, SP, b"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "site names: site names LOCAL_PICS_DOG and LOCAL_PICS_DOG_DEAD"
+  }
+ ]
+}

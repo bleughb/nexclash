@@ -224,6 +224,8 @@ image; Code map). The limiter needs NR 0x1E/0x1F (core 3.0+); without them it gi
 - [local: nxc toggles] observed 2026-12-16: two toggles over one base must not change the same byte, so the base
   lists every option's banks and each option has its own code page, bridge half and sites; the Enhanced build's
   alternate ROM upload (bank 12) is part of what its boot check must expect.
+- [local: the start page] failed: 0x5B00-0x5BFF was left as the loader leaves it and the printed NEXLOAD warning went
+  unread; three other dumps use that page.
 
 ## Friction
 - reuse: [local: the floating-bus Machine of the pilot's recorder is repeated in work2/cheats.py, outside the repo] 2026-12-02: the Enhanced build is the 1.4 side script ported whole, its packaging left to nxcout.
@@ -232,7 +234,7 @@ image; Code map). The limiter needs NR 0x1E/0x1F (core 3.0+); without them it gi
   2026-12-02: [kb lesson.stamp-reads-rom-paths-cache: the re-stamp after merging main] the second stamping run read the
   first's replay cache, failed its input audit; NEXCLASH_ROM_PATHS_CACHE=off stamped it.
 - hand-rolled: [local: the time model in NextState repeats hooklib.NextModel's clock arithmetic for this verifier's events]
-- scratch: [none: scratch scripts stay in the pilot run folder, none added to the repo] 2026-12-02: the art staging and record update scripts dropped (one-off renames).
+- scratch: [none: scratch scripts stay in the pilot run folder, none added to the repo]
 
 ## Technique use
 - patch.whole-altrom-image: helped: also removed the start stub.
@@ -253,10 +255,10 @@ image; Code map). The limiter needs NR 0x1E/0x1F (core 3.0+); without them it gi
   latch, limiter, prepared patterns, every-site matrix, 12 negatives, pace / flicker / soak in JNext, .nxc v1.0.
 - 2026-11-07: off HLIB_PACE_V1 to lib/hlib_pace.asm (dbt_open keeps DE); sprites 82b05daf, replay IDENTICAL, pace +0.00 %.
 - 2026-12-02 maintenance: Enhanced colours (1.4) from jattree/nxc's side script: cobra_enhanced.py + four .asm, the
-  painted set to specnext, byte-for-byte proof against published 1.4. Read cobra.py's colour/store helpers and auto,
-  green_beret's (precedent), selftest staging and the input audit.
+  painted set to specnext, byte-for-byte proof against published 1.4.
 - 2026-12-10: hud_safe reads the interrupt state twice (HLIB_IFF_DI, patch.iff-safe-read); the display code's clock exit marked as the caller's speed. Enhanced MD5 changed, replay re-run.
 - 2026-12-16: 1.5: the stages to the .nxb (asm/cobra_nxb.asm, asm/cobra_scenery_display.asm), verify_options and
-  unit_options. Read docs/formats/NXB.md, nxb.py, nxb_reader.asm, nxbreader.py, 3D Stock Car's 1.2 module.
+  unit_options.
 - 2026-12-16 stage 4 (1.5: Enhanced colours and Painted scenery split; stages read from cobra.nxb): survey skipped: maintenance of a converted game; no new intake.
 - 2026-12-20 maintenance: Code map from the snapshot's bytes and traced replays; no build change; 2 Open items closed.
+- 2026-12-26: 1.1 of the three other dumps: the start page is put back after loading; their builds change, this one's do not.

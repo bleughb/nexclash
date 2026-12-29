@@ -45,7 +45,8 @@ from nexclash import z80n
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB = os.path.join(ROOT, 'asm', 'lib')
 FILES = ['asm/lib/hlib_speed.asm', 'asm/lib/hlib_r.asm', 'asm/lib/hlib_pace.asm', 'asm/lib/hlib_pcache.asm',
-         'asm/lib/hlib_commit.asm', 'asm/lib/hlib_dma.asm', 'asm/lib/hlib_iff.asm', 'asm/lib/hlib_vread.asm']
+         'asm/lib/hlib_commit.asm', 'asm/lib/hlib_dma.asm', 'asm/lib/hlib_iff.asm', 'asm/lib/hlib_vread.asm',
+         'asm/lib/hlib_draw.asm']
 HARNESS = os.path.join(LIB, 'hlib_selftest.asm')
 
 A, F, B, C, D, E, H, L, SP, I, R, PC, T, IFF = 0, 1, 2, 3, 4, 5, 6, 7, 12, 14, 15, 24, 25, 26
@@ -398,6 +399,171 @@ def call(sim, addr, regs=None, limit=5000000):
     return n
 
 
+R_HARNESS = os.path.join(LIB, 'hlib_r_selftest.asm')
+R_BROKEN = (                    # (what, a byte sequence of hlib_r_isr, its replacement): each must fail
+    ('the count one off', b'\xd6\x09', b'\xd6\x08'), ('an LD R,A not sent back', b'\xfe\x4f', b'\xfe\x4e'),
+    ('an LD A,R\'s store not sent back', b'\xfe\x5f', b'\xfe\x5e'), ('hlib_r_set not sent back', 'hlib_r_set.l', 0),
+    ('hlib_r_add not sent back', 'hlib_r_add.l', 0), ('the count not put into HLIB_V_R', b'\x21\x00\x90\xcd', b'\x21\x00\x90\x21'))
+
+
+def _t_r_isr(code, syms, wrapped=True, quick=False):
+    """The hook of R_HARNESS with an interrupt at every instruction, routines of several lengths, R with bit 7 on and off: R and every
+    register as with the same routine's count added to the run without it."""
+    from .sk import rw_simulator
+    c, hook, over = collections.Counter(), syms['hook'], 0x1000
+
+    def run(at, r0, body, af):
+        m = [0] * 65536
+        m[0x8000:0x8000 + len(code)] = code
+        m[0x7000:0x7000 + body + 5] = [0xF5] + [0] * body + [0xF1, 0xFB, 0xC9, 0]        # PUSH AF, NOPs, POP AF, EI, RET
+        m[0xFF00], m[0xFF01] = over & 255, over >> 8
+        sim = rw_simulator()(m, {'SP': 0xFF00, 'PC': hook, 'R': r0, 'A': af >> 8, 'F': af & 255, 'B': 1, 'C': 2, 'D': 3, 'E': 4, 'H': 5, 'L': 6})
+        rg, mem, n = sim.registers, sim.memory, 0
+        rg[IFF] = 1
+        while rg[PC] != over:
+            if n == at:                                 # the interrupt is accepted before this instruction
+                sp = rg[SP] = rg[SP] - 2
+                mem[sp], mem[sp + 1] = rg[PC] & 255, rg[PC] >> 8
+                rg[PC], rg[IFF], rg[R] = syms['hlib_r_isr'] if wrapped else 0x7000, 0, rg[R] & 0x80 | rg[R] + 1 & 0x7F
+                while rg[SP] != sp + 2:
+                    sim.opcodes[mem[rg[PC]]]()
+            sim.opcodes[mem[rg[PC]]]()
+            n += 1
+        return rg[R], [rg[i] for i in CMP if i != PC], n
+    for r0 in (0x20, 0xF3) if quick else (0, 0x20, 0x7F, 0x80, 0xF3):
+        for body in (3, 125) if quick else (0, 3, 40, 125, 300):
+            r1, regs, n = run(-1, r0, body, 0x55D7)
+            for k in range(n):
+                r2, got, _n = run(k, r0, body, 0x55D7)
+                c['cases'] += 1
+                if (r2 - r1 - body - 5) & 0x7F or (r2 ^ r1) & 0x80:
+                    c['R without the interrupt\'s fetches!'] += 1
+                if got != regs:
+                    c['a register changed!'] += 1
+    return c
+
+
+def _t_r_broken(code, syms):
+    """-> the broken forms of hlib_r_isr that _t_r_isr passes (none may)."""
+    missed = []
+    for what, old, new in R_BROKEN:
+        b = bytearray(code)
+        if isinstance(old, str):
+            old, new = b'\x01' + syms[old].to_bytes(2, 'little'), b'\x01\0\0'
+        at = bytes(b).index(old, syms['hlib_r_isr'] - 0x8000)
+        b[at:at + len(new)] = new
+        if not any(k.endswith('!') for k in _t_r_isr(bytes(b), syms, quick=True)):
+            missed.append(what)
+    return missed
+
+
+# --------------------------------------------------------------------------------- long pace
+
+LONG_HARNESS = os.path.join(LIB, 'hlib_long_selftest.asm')
+LONG_BROKEN = (                 # (what, the label that returns at once, TICK build): each must fail
+    ('the long wait never waits', 'hlib_long_wait', False), ('no frame counted by the interrupt', 'hlib_long_irq', False),
+    ('the handler\'s time counted', 'hlib_long_irq_end', False), ('a tick that counts nothing', 'hlib_long_tick', True))
+
+
+def long_target(t, t_line=224, lines=312):
+    """T-states at 3.5 MHz -> hlib_long_wait's target (DE = frames, HL = lines)."""
+    n = int(t + t_line // 2) // t_line
+    return n // lines, n % lines
+
+
+def _run_frames(sim, nm, entry, isr=None, line=248, limit=30000000):
+    """call() with an interrupt at `line` of every frame it is enabled in (isr None: interrupts off) -> (real time,
+    interrupts taken, instructions)."""
+    rg, mem, ops = sim.registers, sim.memory, sim.opcodes
+    sp = (rg[SP] - 2) & 0xFFFF
+    mem[sp], mem[sp + 1] = STOP & 255, STOP >> 8
+    rg[SP], rg[PC], rg[IFF] = sp, entry, int(isr is not None)
+    t0, last, taken, n = nm.now(), -1, 0, 0
+    frame_t = nm.t_line * nm.lines
+    while rg[PC] != STOP:
+        ops[mem[rg[PC]]]()
+        n += 1
+        if n > limit:
+            return None, taken, n
+        if isr is None:
+            continue
+        if rg[IFF]:
+            now = nm.now()
+            frame = int(now // frame_t)
+            if frame != last and nm.line() == line:
+                last, taken = frame, taken + 1
+                s = rg[SP] = (rg[SP] - 2) & 0xFFFF
+                mem[s], mem[s + 1] = rg[PC] & 255, rg[PC] >> 8
+                rg[PC], rg[IFF] = isr, 0
+    return nm.now() - t0, taken, n
+
+
+def _long_routine(code, syms):
+    """The original's routine at 3.5 MHz, no interrupt -> T."""
+    sim, nm = _machine(code, 0)
+    return _run_frames(sim, nm, syms['o_long'], limit=3000000)[0]
+
+
+def _t_long(tick, routine=None, patch=None, speeds=(0, 1)):
+    """A routine of over 3 seconds, displaced at 28 MHz and held: the hook takes the original's time at the incoming speed
+    (plus its interrupt handler's own), with interrupts on (the wrapper counts) or off (TICK: ticks count)."""
+    code, syms = assemble(LONG_HARNESS, ('HLIB_LONG_TICK',) if tick else ())
+    if patch:
+        code = bytearray(code)
+        code[syms[patch] - 0x8000] = 0xC9
+        code = bytes(code)
+    c = collections.Counter()
+    t = routine or _long_routine(code, syms)
+    c['routine, ms'] = int(t / 3500)
+    if t < 3 * 3500000:
+        c['routine under 3 seconds!'] += 1
+    frames, lines = long_target(t)
+    for k in speeds:
+        data = {0x9020: bytes((frames & 255, frames >> 8, lines & 255, lines >> 8, k, k))}
+        sim, nm = _machine(code, k, data=data)
+        got, taken, _ = _run_frames(sim, nm, syms['h_long'], None if tick else syms['isr'])
+        c['windows'] += 1
+        if got is None:
+            c['the wait does not end!'] += 1
+            continue
+        want = (t + taken * 3330) / (1 << k)         # the routine and the handler's own 3,330 T a frame, as the original
+        bad = pace_check(want, got, tol=max(8.0, 0.005 * want / 224))     # the handler in whole lines: up to 1 a frame
+        if bad:
+            c['%s MHz: %s' % (3.5 * (1 << k), bad)] += 1
+        c['worst, lines x100'] = max(c['worst, lines x100'], int(100 * abs(got - want) / 224))
+    return c
+
+
+def _t_long_stuck():
+    """No line counter, or (without HLIB_LONG_TICK) interrupts off: the wait gives up."""
+    bad = []
+    for what, tick, frozen in (('a standing line counter, ticks', True, 100), ('a standing line counter', False, 100),
+                               ('interrupts off without ticks', False, None)):
+        code, syms = assemble(LONG_HARNESS, ('HLIB_LONG_TICK',) if tick else ())
+        sim, nm = _machine(code, 0)
+        nm.frozen = frozen
+        rg = sim.registers
+        rg[D], rg[E], rg[H], rg[L], rg[A] = 0, 200, 0, 0, 0
+        if _run_frames(sim, nm, syms['hlib_long_wait'], limit=20000000)[0] is None:
+            bad.append('the long wait hangs with %s!' % what)
+    return bad
+
+
+def long_selfcheck():
+    """-> [(title, failures)]"""
+    out, t = [], None
+    for tick in (False, True):
+        c = _t_long(tick)
+        out.append(('hooklib long pace: a %d ms routine, interrupts %s, %d windows within %d.%02d lines'
+                    % (c['routine, ms'], 'off (ticks)' if tick else 'on (the wrapper counts)', c['windows'],
+                       c['worst, lines x100'] // 100, c['worst, lines x100'] % 100), [k for k in c if k.endswith('!')]))
+    missed = [what for what, label, tick in LONG_BROKEN
+              if not any(k.endswith('!') for k in _t_long(tick, patch=label, speeds=(0,)))]
+    out.append(('hooklib long pace: %d broken forms caught, and no hang without a counter' % len(LONG_BROKEN),
+                ['not caught: ' + m for m in missed] + _t_long_stuck()))
+    return out
+
+
 def _t_rom():
     """A hook at 0x2800 that keeps a variable beside itself, in ROM and in RAM, and one that keeps it at 0x9000."""
     from .sk import rw_simulator
@@ -538,18 +704,26 @@ def hide_cases(states, sites, run, speeds=4, per_site=4):
     return c
 
 
-def every_site(sites, run, clocks=CLOCKS):
+def every_site(sites, run, clocks=CLOCKS, windows=()):
     """The every-site matrix template. run(site, clock) -> (exit NR 7, state) for one hook entered at that
     clock from the same machine state (state: anything comparable - the CMP registers, a memory hash, the
     sprite layer; leave out what the hook's own timing changes). -> (Counter, rows); failures end in '!'.
-    A new engine's unit_tests call it with every hook site and the states its verify collected."""
+    A new engine's unit_tests call it with every hook site and the states its verify collected.
+    windows: the sites that open a padded pace window (the game's routine goes on at 28 MHz, a later hook hands the clock
+    back). For these run(site, clock) -> (NR 7 the game goes on with, NR 7 after the window's end, state), both from ONE
+    machine run from the site to past the closing hook: the first must be 28 MHz, the second the incoming clock."""
     c, rows = collections.Counter(), []
     for s in sites:
         base = None
         for k in clocks:
-            speed, state = run(s, k)
+            if s in windows:
+                inner, speed, state = run(s, k)
+            else:
+                (speed, state), inner = run(s, k), 3
             c['cases'] += 1
             bad = []
+            if inner != 3:
+                bad.append('the pace window does not run at 28 MHz!')
             if speed != k:
                 bad.append('exit speed is not the incoming clock!')
             if base is None:
@@ -579,6 +753,7 @@ NEGATIVES = {           # control -> (defines, (label, byte offset, new bytes)..
     'nested time scaled by K': ((), (('hlib_nest_close.mv', 0, b'\xC9'),)),
     'window time before a nested hook lost': ((), (('hlib_nest_open', 0, b'\xAF\x00\x00'),)),
     'virtual read returns the live byte': ((), (('hlib_vread.sel', 0, b'\x00'),)),
+    'drawing table one pixel out': ((), (('hlib_draw_table.o', 0, b'\xAF\x00'),)),
 }
 SYM = re.compile(r'^([A-Za-z_][\w.]*):\s+EQU\s+0x([0-9A-Fa-f]+)')
 
@@ -882,6 +1057,25 @@ def _t_commit(code, syms, setup=None):
     return c
 
 
+def _t_windows():
+    """every_site's window rule on made-up runs: a right window passes; a clock kept, a slow window, an opener not declared
+    and a plain hook that leaves 28 MHz are caught. -> failures."""
+    def run(inner, end, window):
+        return lambda site, k: (inner(k), end(k), 0) if window else (end(k), 0)
+    fast, back = (lambda k: 3), (lambda k: k)
+    bad = []
+    for name, windows, fn, want in (
+            ('a window', ('w',), run(fast, back, True), []),
+            ('a window that keeps 28 MHz at its end', ('w',), run(fast, fast, True), ['exit speed is not the incoming clock!']),
+            ('a window at the caller\'s clock', ('w',), run(back, back, True), ['the pace window does not run at 28 MHz!']),
+            ('a window not declared', (), run(fast, fast, False), ['exit speed is not the incoming clock!']),
+            ('a plain hook', (), run(fast, back, False), [])):
+        got = sorted(x for x in every_site(['w'], fn, windows=windows)[0] if x.endswith('!'))
+        if got != want:
+            bad.append('every_site, %s: %s, want %s' % (name, got, want))
+    return bad
+
+
 def _t_matrix(code, syms):
     """every_site over the harness hooks: the same results at every incoming clock, its clock back at exit."""
     data = {0x9000: bytes(range(256)) * 2, 0xA000: bytes((i * 7) & 255 for i in range(0x800)),
@@ -1041,9 +1235,9 @@ def drift_selfcheck():
 # the stack forms existed; the back-catalogue speed fix takes each off this list. A new engine is never added here.
 SPEED_LEGACY = {             # file: its fixed writes now; a new one in a listed file fails too (Codex review C6)
     'atic_atac_hooks.asm': 8, 'atic_atac_v14_hooks.asm': 2, 'cauldron_hooks.asm': 11,
-    'incredible_shrinking_fireman_hooks-add-GPT6_ASTRA.asm': 1, 'inferno_hooks.asm': 13, 'matchday_hooks.asm': 2,
-    'matchday_v21_hooks.asm': 1, 'new_zealand_story_hooks.asm': 2, 'rainbow_hooks.asm': 2, 'rainbow_z80n_hooks.asm': 2,
-    'trueno_hooks.asm': 2, 'wally_hooks.asm': 2,
+    'inferno_hooks.asm': 13, 'matchday_hooks.asm': 2,
+    'matchday_v21_hooks.asm': 1, 'new_zealand_story_hooks.asm': 2, 'rainbow_z80n_hooks.asm': 2,
+    'trueno_hooks.asm': 2,
     'arkanoid_hooks.asm': 1, 'bomb_jack_hooks.asm': 3, 'manic_miner_hooks.asm': 9,   # published 2026-11-21, landed 2026-11-22
     }
 # Shipped in jattree/nxc (fixed: gauntlet, altered_beast, jsw, robin_of_the_wood). Left, not the plain kind:
@@ -1052,8 +1246,7 @@ SPEED_LEGACY = {             # file: its fixed writes now; a new one in a listed
 # proof is the run folder's JNext clock guards). rainbow_z80n and atic_atac_v14 pace with their own clocks (28 MHz
 # game frame; a 7 MHz catch-up): how F8 meets that pacing is a decision, not a mechanical fix.
 # Not shipped (frozen earlier versions or no patch; their outputs stay): atic_atac,
-# cauldron (v1.1 ships, own hooks), incredible_shrinking_fireman GPT6 (OPUS ships), inferno, matchday (v21 ships),
-# rainbow (z80n ships), trueno, wally (wally2 ships, keeps the speed).
+# cauldron (v1.1 ships, own hooks), inferno, matchday (v21 ships), trueno.
 _SPEED_RE = re.compile(r'^\s*(?:[A-Za-z_.][\w.]*:?)?\s*nextreg\s+(?:0x0?7|\$0?7|7|07h)\s*,\s*([^\s;]+)', re.I)
 
 
@@ -1195,6 +1388,91 @@ def _t_iff_audit_rules():
             bad.append('IFF audit rule wrong: %s -> %s, not %s!' % (src.split('\n')[0].strip(), got[at:at + len(want)], want))
         at += len(want)
     return bad
+
+
+# ------------------------------------------------------------------------------- new engines
+
+_NEW_SPEED_RE = re.compile(r'^(?:[A-Za-z_.][\w.]*:)?\s*nextreg\s+(\w+|\$\w+)\s*,\s*([^\s;]+)', re.I)
+_SPRITES_RE = re.compile(r'0x303B|\$303B|HW_PORT_SPRITE|\b(?:ld\s+bc\s*,\s*0x005B|out\s+\(0x5[7B]\)|nextreg\s+(?:0x3[4-9]|\$3[4-9])\b)|'
+                         r'\bhlib_(?:pc_upload|commit_frame|dma_sprite)\b', re.I)
+_TRANSP_RE = re.compile(r'\bnextreg\s+(?:0x4B|\$4B|75|4Bh)\s*,|\b(?:nr|nextreg)\w*\s*[(,]\s*0x4B\s*,|\(\s*0x4B\s*,|\\xED\\x91\\x4B|'
+                        r'0xED\s*,\s*0x91\s*,\s*0x4B|\bED ?91 ?4B', re.I)
+_HIDE_RE = re.compile(r'\bnextreg\s+(?:0x34|\$34)\s*,[^\n:]*|\bnextreg\s+(?:0x38|\$38)\s*,\s*0\b', re.I)     # hide only
+_SHARED_SETUP_RE = re.compile(r'\bB\.SETUP\b')        # the shared setup block (build.py), which writes the index itself
+NO_INDEX = 'shows sprites and never writes NextReg 0x4B'
+_R_OFF_RE = re.compile(r';.*\bR: (?:interrupts off|own interrupt routine):[ \t]*[^\s;]')
+
+
+def _code(text):
+    """The lines without their comments."""
+    return '\n'.join(x.split(';', 1)[0] for x in text.split('\n'))
+
+
+def new_engine_problems(sources, root=ROOT):
+    """The rules a NEW engine's sources meet, beyond the two audits (older ones keep theirs: docs/audit_open.json).
+    sources: {repository path: text} of its own assembly (.asm / .inc, libraries left out) and its module (.py).
+    -> ['path line: fault']"""
+    asm = {p: t for p, t in sources.items() if p.endswith(('.asm', '.inc'))}
+    out = []
+    for p in sorted(asm):                           # LD A,I / a fixed speed, in .inc files and by register name too
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, 'asm'))
+            with open(os.path.join(d, 'asm', 't.asm'), 'w', encoding='utf-8') as f:
+                f.write(asm[p])
+            out += ['%s line %d: one LD A,%s read for the interrupt state (hlib_iff.asm HLIB_IFF_DI / _EI)' % (p, n, r)
+                    for _, n, r, v in iff_audit(d) if v in ('once', 'pair')]
+        names = {'7', '0x7', '0x07', '$7', '$07', '07h', 'hw_nr_turbo'}
+        names |= {m.lower() for m in re.findall(r'^(\w+):?\s+EQU\s+(?:0x0?7|\$0?7|7)\b', _code(asm[p]), re.M | re.I)}
+        for n, line in enumerate(asm[p].split('\n'), 1):
+            m = _NEW_SPEED_RE.match(line)
+            if (m and m.group(1).lower() in names and m.group(2).lower() not in ('a', '3', '0x03', '$03', '03h')
+                    and '; speed: start-up' not in line and not _SPEED_INSIDE_RE.search(line)):
+                out.append('%s line %d: a fixed CPU speed written (the caller\'s back: hlib_speed.asm)' % (p, n))
+    whole = '\n'.join(asm.values())
+    code = _code(whole)
+    if (re.search(r'^\s*(?:[\w.]+:)?\s*HLIB_R_IN\b', code, re.M) and not re.search(r'\bDEFINE\s+HLIB_R_ISR\b', code)
+            and not _R_OFF_RE.search(whole)):
+        out.append('%s: HLIB_R_IN without DEFINE HLIB_R_ISR (an interrupt inside a hook loses its counts) and without the '
+                   'reason "; R: interrupts off: ..." or "; R: own interrupt routine: ..." (hlib_r.asm)' % ', '.join(sorted(asm)))
+    py = '\n'.join(t for p, t in sources.items() if p.endswith('.py'))
+    if (_SPRITES_RE.search(_HIDE_RE.sub('', code)) and not _TRANSP_RE.search(code) and not _TRANSP_RE.search(py)
+            and not (_SHARED_SETUP_RE.search(py) and _shared_setup_writes_index())):
+        out.append('%s: %s, the see-through index (a program before may have left another)'
+                   % (', '.join(sorted(asm)), NO_INDEX))
+    return out
+
+
+def _shared_setup_writes_index():
+    from . import build
+    return b'\xED\x91\x4B' in build.SETUP
+
+
+_NEW_CASES = (          # (what, {path: text}, faults): each rule with its cure
+    ('LD A,I', {'asm/x_hooks.asm': ' ld a,i\n push af\n'}, 1),
+    ('LD A,I in an include', {'asm/x.inc': ' ld a,i\n push af\n'}, 1),
+    ('the safe read', {'asm/x_hooks.asm': ' HLIB_IFF_DI\n HLIB_IFF_EI\n'}, 0),
+    ('a fixed speed', {'asm/x_hooks.asm': ' nextreg 0x07,0\n'}, 1),
+    ('by the register\'s name', {'asm/x_hooks.asm': ' nextreg HW_NR_TURBO,1\n'}, 1),
+    ('by an own name, in an include', {'asm/x.inc': 'TURBO EQU 0x07\n nextreg TURBO,0\n'}, 1),
+    ('the caller\'s speed back', {'asm/x_hooks.asm': ' nextreg HW_NR_TURBO,3\n nextreg 0x07,a\n'}, 0),
+    ('R kept, interrupts not said', {'asm/x_hooks.asm': ' HLIB_R_IN\n'}, 1),
+    ('R kept through interrupts', {'asm/x_hooks.asm': ' DEFINE HLIB_R_ISR 0x38\n HLIB_R_IN\n'}, 0),
+    ('R with interrupts off, said', {'asm/x_hooks.asm': '; R: interrupts off: the game runs DI\n HLIB_R_IN\n'}, 0),
+    ('R counted by the build\'s own interrupt routine, said', {'asm/x_hooks.asm': '; R: own interrupt routine: irq adds them\n HLIB_R_IN\n'}, 0),
+    ('an own interrupt routine without a word on it', {'asm/x_hooks.asm': '; R: own interrupt routine:\n HLIB_R_IN\n'}, 1),
+    ('sprites, the index left', {'asm/x_hooks.asm': ' ld bc,0x303B\n'}, 1),
+    ('the index written', {'asm/x_hooks.asm': ' ld bc,0x303B\n nextreg 0x4B,0\n'}, 0),
+    ('the index written at the start', {'asm/x_hooks.asm': ' ld bc,0x303B\n', 'nexclash/x.py': 'nr(0x4B, 0xE3)\n'}, 0),
+    ('sprites only hidden', {'asm/x_hooks.asm': '.h: nextreg 0x34,a\n nextreg 0x38,0\n'}, 0),
+    ('a sprite shown', {'asm/x_hooks.asm': ' nextreg 0x34,a\n nextreg 0x38,0x80\n'}, 1),
+    ('the shared setup writes it', {'asm/x_hooks.asm': ' nextreg 0x38,a\n', 'nexclash/x.py': 's = B.SETUP\n'}, 0),
+    ('no sprites', {'asm/x_hooks.asm': ' ret\n'}, 0))
+
+
+def new_engine_selfcheck():
+    """-> failures"""
+    return ['new-engine rule "%s": %s, %d expected!' % (what, got, want) for what, src, want in _NEW_CASES
+            for got in [new_engine_problems(src)] if len(got) != want]
 
 
 def _t_iff_fixed(code, syms):
@@ -1367,6 +1645,122 @@ def _t_nest(code, syms):
     return c
 
 
+DRAW_T = {'nibble': 45.0, 'byte': 34.0}        # the most T a pattern byte may cost, call and speed latch included
+
+
+def _t_draw(code, syms, form='nibble'):
+    """hlib_draw16: random 16 x 16 1-bit images in random colour pairs against a pixel-by-pixel reference, into either
+    half of a slot, the other half untouched, the caller's clock back; T a pattern byte inside DRAW_T. hlib_slot_free: the first
+    free entry, or none, for random tables."""
+    c, rnd = collections.Counter(), random.Random(9)
+    table = 0xCC00 if form == 'byte' else 0xCC20
+    for i in range(60):
+        speed = i & 3
+        sim, nm = _machine(code, speed)
+        ink, clear = rnd.randrange(16), rnd.randrange(16)
+        call(sim, syms['hlib_draw_table'], {H: table >> 8, L: table & 255, D: ink, E: clear})
+        img = bytes(rnd.randrange(256) for _ in range(32))
+        sim.memory[0x9000:0x9020] = img
+        slot, half = rnd.randrange(64), rnd.randrange(2)
+        nm.pattern[:] = bytes([0x5A]) * len(nm.pattern)
+        t0 = sim.registers[T]
+        call(sim, syms['t_draw'], {A: slot | half << 7, H: 0x90, L: 0})
+        cost = (sim.registers[T] - t0) / 128.0
+        px = [ink if b >> (7 - k) & 1 else clear for b in img for k in range(8)]
+        want = bytes([0x5A]) * len(nm.pattern)
+        at = slot * 256 + half * 128
+        want = want[:at] + bytes(px[k] << 4 | px[k + 1] for k in range(0, 256, 2)) + want[at + 128:]
+        c['cases'] += 1
+        c['T a byte x10'] = max(c['T a byte x10'], int(cost * 10))
+        if bytes(nm.pattern) != want:
+            c['pattern is not the image!'] += 1
+        if nm.nr[7] & 3 != speed:
+            c['exit speed is not the incoming clock!'] += 1
+        if cost > DRAW_T[form]:
+            c['drawing over its speed limit!'] += 1
+    for _ in range(100):
+        sim, nm = _machine(code, 3)
+        n = rnd.randrange(1, 129)
+        own = bytes(rnd.choice((0xFF, 1, 2, 3, 4, 5, 6, 7) if rnd.random() < .1 else (1, 2, 3)) for _ in range(n))
+        sim.memory[0x9000:0x9000 + n] = own
+        call(sim, syms['hlib_slot_free'], {H: 0x90, L: 0, E: 0xFF, B: n >> 8, C: n & 255})
+        got = (sim.registers[H] << 8 | sim.registers[L]) - 0x9000 if sim.registers[F] & 0x40 else -1
+        c['searches'] += 1
+        if got != own.find(0xFF):
+            c['wrong free slot!'] += 1
+    return c
+
+
+class SpeedPorts(object):
+    """The CPU speed latch's two ports (HLIB_SPEED_*) for an engine's own test model, so that every engine answers them
+    the same way: a model that counts OUT 0x243B or IN 0x253B as a stray port access fails a sound build. nr: the model's
+    NextReg dict (register 7 is kept there). In the model's port handlers, first:
+
+        if self.speed_ports.write(port, v): return          v = self.speed_ports.read(port)
+                                                            if v is not None: return v
+
+    Only register 7 is answered: any other selection returns None / False and stays the model's own business."""
+
+    def __init__(self, nr):
+        self.nr, self.sel = nr, 0
+
+    def write(self, port, v):
+        if port == 0x243B:
+            self.sel = v
+            return v == 7
+        if port == 0x253B and self.sel == 7:
+            self.nr[7] = v & 3
+            return True
+        return False
+
+    def read(self, port):
+        if port == 0x243B and self.sel == 7:
+            return 7
+        if port == 0x253B and self.sel == 7:
+            s = self.nr.get(7, 0) & 3
+            return s << 4 | s
+        return None
+
+    def copy(self, nr):
+        c = SpeedPorts(nr)
+        c.sel = self.sel
+        return c
+
+
+def _t_speed_ports(code, syms):
+    """SpeedPorts answers the three latch forms exactly as NextModel does, and leaves other registers alone."""
+    bad = []
+    for entry in ('t_speed', 't_speed2', 't_speed3'):
+        for speed in range(4):
+            got = []
+            for own in (False, True):
+                sim, nm = _machine(code, speed)
+                stray = []
+                if own:
+                    sp = SpeedPorts(nm.nr)
+
+                    def read(regs, port, sp=sp, stray=stray):
+                        v = sp.read(port)
+                        if v is None:
+                            stray.append(port)
+                            return 0xFF
+                        return v
+
+                    def write(regs, port, v, *x, sp=sp, stray=stray):
+                        if not sp.write(port, v):
+                            stray.append(port)
+                    nm.read_port, nm.write_port = read, write
+                    sim.set_tracer(nm)
+                call(sim, syms[entry], {B: 5, C: 9, D: 3, E: 12})
+                got.append((nm.nr[7], sim.memory[syms['V_SPD']] if entry == 't_speed' else 0, stray))
+            if got[0] != got[1] or got[1][2] or got[1][0] != speed:
+                bad.append('%s at speed %d: NextModel %r, SpeedPorts %r!' % (entry, speed, got[0], got[1]))
+    sp = SpeedPorts({7: 1})
+    if sp.write(0x243B, 0x1E) or sp.write(0x253B, 3) or sp.read(0x253B) is not None or sp.nr[7] != 1:
+        bad.append('SpeedPorts answers for another register!')
+    return bad
+
+
 def _t_repay(code, syms, cap=0xBFFF):
     """hlib_debt_repay: the part of the game's delay to skip = min(debt, delay), the debt less it; hlib_debt_add
     capped at HLIB_PACE_CAP."""
@@ -1503,6 +1897,15 @@ def selfcheck():
     rc = _t_r(code, syms)
     out.append(('hooklib R kept: %d random hooks against the original, R and every register' % rc['cases'],
                 [k for k in rc if k.endswith('!')]))
+    ic_, sy_ = assemble(R_HARNESS)
+    ri = _t_r_isr(ic_, sy_)
+    out.append(('hooklib R kept with interrupts on (hlib_r_isr): %d cases, an interrupt at every instruction of a hook' % ri['cases'],
+                [k for k in ri if k.endswith('!')]))
+    out.append(('hooklib R with interrupts on: %d broken forms caught, and the pair without hlib_r_isr' % len(R_BROKEN),
+                _t_r_broken(ic_, sy_) + ([] if any(k.endswith('!') for k in _t_r_isr(*assemble(R_HARNESS, ('NO_ISR',)), wrapped=False, quick=True))
+                                         else ['the pair alone passes'])))
+    out += long_selfcheck()
+    out.append(('hooklib new-engine rules: %d planted cases' % len(_NEW_CASES), new_engine_selfcheck()))
     mc, rows = _t_matrix(code, syms)
     out.append(('hooklib every-site matrix: %d hooks x 4 incoming clocks, exit = incoming, results equal' % (
         mc['cases'] // 4), [k for k in mc if k.endswith('!')]))
@@ -1544,6 +1947,13 @@ def selfcheck():
         out.append(('hooklib content cache (%s): rules (miss, hit, mutable invalidates, hide keeps, inval, reset) + '
                     '600 random uploads, %d hits / %d uploads' % (form, cc['random hits'], cc['random uploads']),
                     [k for k in cc if k.endswith('!')]))
+    for form, (cd, sy) in (('nibble', (code, syms)), ('byte', assemble(HARNESS, ('HLIB_DRAW_BYTES',)))):
+        dc = _t_draw(cd, sy, form)
+        out.append(('hooklib drawing through the %s table: %d images = the pixel-by-pixel reference, %.1f T a pattern byte (limit '
+                    '%.0f); %d free-slot searches' % (form, dc['cases'], dc['T a byte x10'] / 10.0, DRAW_T[form], dc['searches']),
+                    [k for k in dc if k.endswith('!')]))
+    out.append(('hooklib SpeedPorts: the speed latch in an engine\'s own model answered as NextModel does (3 forms x 4 clocks)',
+                _t_speed_ports(code, syms)))
     ic = _t_iff(code, syms)
     out.append(('hooklib interrupt state: %d cases (IFF on / off, an interrupt during the first LD A,I) caller\'s IFF '
                 'back; line read with interrupts off %d T at 28 MHz (< 256)' % (ic['cases'], ic['window T']),
@@ -1575,6 +1985,8 @@ def selfcheck():
                 % (good['room hook ok'], broken['room hook FAIL!']),
                 [] if good['room hook ok'] == 8 and not good['room hook FAIL!'] and broken['room hook FAIL!'] == 8
                 else ['hide_cases does not tell a hiding hook from a leaking one!']))
+    out.append(('hooklib every-site matrix, a pace window: the opener goes on at 28 MHz, the window\'s end hands the clock back',
+                _t_windows()))
     vc = _t_vread(code, syms)
     vt, vm = vread_cost(vc['ranges'])
     out.append(('hooklib virtual read: %d patched bytes (alt ROM, sites, tail, hook RAM, hidden copy) read the original, '
@@ -1604,6 +2016,7 @@ def selfcheck():
             'debt never repaid': (_t_repay, 'debt not repaid from the delay!'),
             'nested time scaled by K': (_t_nest, 'nested hook time scaled by K!'),
             'window time before a nested hook lost': (_t_nest, 'window time before a nested hook lost!'),
+            'drawing table one pixel out': (_t_draw, 'pattern is not the image!'),
             'virtual read returns the live byte': (_t_vread, "patched byte reads the build's byte!")}
     for neg, (test, key) in want.items():
         cd, sy = _build(neg)

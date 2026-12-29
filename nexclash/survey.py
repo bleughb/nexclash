@@ -70,6 +70,7 @@ class PlotTracker:
         self.pending = None                   # (pc, target, sp) of a CALL about to run
         self.pix = collections.Counter()      # routine -> pixel bytes written (bitmap 0x4000-0x57FF)
         self.attr = collections.Counter()     # routine -> attribute bytes written
+        self.stores = collections.defaultdict(collections.Counter)   # routine -> instruction -> screen bytes it wrote
         self.block = collections.Counter()    # routine -> screen bytes written by LDIR/LDI/PUSH...
         self.blockpix = collections.Counter() # the same, pixel bytes only (the share of pixel_bytes: attributes never count)
         self.scrollpix = collections.Counter()  # block-moved pixel bytes whose source is the screen too: an in-place scroll (A179)
@@ -88,6 +89,14 @@ class PlotTracker:
         self.chain = ('top',)                 # the routines on the shadow stack, outermost first (back buffer writers' owner)
         self.moved = False                    # the shadow stack changed in this step
         self.sp_sites = set()                 # LD SP sites at top level that stand for a routine (no CALL was running)
+        self.banks = collections.defaultdict(set)   # 128K: routine entry at 0xC000+ -> banks it was entered in
+        self.cbanks = collections.defaultdict(set)  # ... CALL site -> banks (kept apart: the same address is other code there)
+        self.sbanks = collections.defaultdict(set)  # ... store instruction -> banks
+        self.batch = {}                       # 64-byte RAM granule -> [Counter of its writes since it was last read, its readers]
+        self.fed = collections.defaultdict(dict)    # screen writer -> granule -> [Counter of the writes it read, frames (a few)]
+        self.ret = None                       # a RET that ran while SP was a data pointer: (its pc, frames on the shadow stack)
+        self.disp = None                      # the routine such a RET jumped to: it owns the writes until the next one
+        self.dispatched = collections.Counter()     # RET pc -> jumps
 
     def on_sim(self, sim):
         self.sim = sim
@@ -160,6 +169,20 @@ class PlotTracker:
         if p is not None:
             self.pending = None
             if pc == p[1] and sp == (p[2] - 2) & 0xFFFF:
+                st = self.stack
+                if self.borrow is not None and len(st) == 1 and st[0][1] is None:
+                    # A CALL through the SP an LD SP at top level loaded: a return address went where "the data" would
+                    # be, so that LD SP set up the game's stack (its start-up code) and reads no graphic. Without this the
+                    # stand-in frame stayed for the whole run and owned every write made outside a CALL.
+                    del st[:]                              # (it stays in sp_sites: what it drew before this is a row)
+                    self.borrow = None
+                if pc >= 0xC000 or p[0] >= 0xC000:
+                    b = getattr(self.sim.memory, 'o7ffd', None)
+                    if b is not None:
+                        if pc >= 0xC000:
+                            self.banks[pc].add(b & 7)
+                        if p[0] >= 0xC000:
+                            self.cbanks[p[0]].add(b & 7)
                 parent = self.stack[-1][0] if self.stack else 'top'
                 self.calls[p[1]][p[0]] += 1
                 self.parents[p[1]][parent] += 1
@@ -171,6 +194,24 @@ class PlotTracker:
             self._pop(pc, sp, R)
         m = self.sim.memory
         op = m[pc]
+        if self.ret is not None:
+            at, frames, was = self.ret
+            self.ret = None
+            if self.borrow is not None and sp == (was + 2) & 0xFFFF and len(self.stack) >= frames:
+                # A RET taken with SP in data and no frame to return from: the "return address" is an entry of a list
+                # (a display list: each entry the address of a drawing routine, its operands behind it). No CALL runs, so
+                # without this every such routine's stores went to the one CALL around the loop.
+                self.disp = pc
+                self.dispatched[at] += 1
+                self.calls[pc][at] += 1
+                self.parents[pc][self.stack[-1][0] if self.stack else 'top'] += 1
+                b = getattr(m, 'o7ffd', None)
+                if b is not None and pc >= 0xC000:
+                    self.banks[pc].add(b & 7)
+        if self.borrow is None:
+            self.disp = None
+        elif op in RETS:
+            self.ret = (pc, len(self.stack), sp)
         if op in CALLS:
             self.pending = (pc, m[(pc + 1) & 0xFFFF] | m[(pc + 2) & 0xFFFF] << 8, sp)
         elif op in LDSP_FIRST and _loads_sp(m, pc):
@@ -185,8 +226,18 @@ class PlotTracker:
         if a < 0x5B00 or pc <= a <= pc + 3 or not self.stack:      # ROM, the screen, the instruction's own bytes
             return
         r = self.stack[-1][0]
+        if self.disp is not None and self.borrow is not None and r != 'ISR':
+            r = self.disp
         if r in self.frames_active and not -64 < a - self.sim.registers[12] < 64:   # screen writers; not the stack
-            self.src[r][a >> 6] += 1
+            g = a >> 6
+            self.src[r][g] += 1
+            b = self.batch.get(g)
+            if b is not None and r not in b[1]:                # it reads what was written there since the last time
+                b[1].add(r)
+                x = self.fed[r].setdefault(g, [collections.Counter(), set()])
+                x[0].update(b[0])
+                if len(x[1]) < BUFFER_FRAMES:
+                    x[1].add(self.frame)
 
     def on_write(self, a, v, pc, mem):
         o = getattr(mem, 'o7ffd', 0)
@@ -200,9 +251,18 @@ class PlotTracker:
         else:
             if a >= 0x5B00:                                # RAM: who writes what a copier later copies (back_buffer_writers),
                 self.ram[a >> 6][self.chain, pc] += 1      # with the store's address: the code that owns it (buffer_owners)
+                if pc >= 0xC000 and hasattr(mem, 'o7ffd'):
+                    self.sbanks[pc].add(o & 7)
+                b = self.batch.get(a >> 6)
+                if b is None or b[1]:                          # the first write after a read opens a new batch
+                    b = self.batch[a >> 6] = [collections.Counter(), set()]
+                b[0][self.chain, pc] += 1
             return
         r = self.stack[-1][0] if self.stack else 'top'
+        if self.disp is not None and self.borrow is not None and r != 'ISR':
+            r = self.disp                                  # reached by RET through a list: it draws, not the CALL around it
         (self.pix if a < 0x5800 else self.attr)[r] += 1
+        self.stores[r][pc] += 1
         if a < 0x5800:
             self.pixframe[self.frame] += 1
             self.rompix += pc < 0x4000
@@ -218,13 +278,49 @@ class PlotTracker:
                     self.blockpix[r] += 1
 
 
+BUFFER_FRAMES = 4        # frames in which a copier must find new content in a RAM block before that is a back buffer
+RETS = frozenset([0xC9] + [0xC0 + 8 * k for k in range(8)])
+ELSEWHERE = 0.9          # share of a row's stores outside its own code from which the code's role says nothing about them
+
+
+def judge_stores(mem, info, stores, entries, is128=False):
+    """A row of the writers table is the CALL running at the write, which need not be the code that draws (frames left by
+    dropped return addresses, computed jumps). -> info['store_pcs'] (the busiest store instructions); when nearly all the
+    stores are outside the routine's own code, its role is 'unknown' and the basis says where they are."""
+    from . import codescan
+    a = info['routine']
+    info['store_pcs'] = [[pc, n] for pc, n in sorted(stores.items(), key=lambda kv: (-kv[1], kv[0]))[:4]]
+    if not isinstance(a, int) or a < 0x4000 or not stores:
+        return info
+    own = {x for x, _ in codescan.walk(mem, a, limit=4000, span=0x2000)}
+    top = 0xC000 if is128 else 0x10000                  # 128K: banked code is not in the 64K view judged here
+    out = {pc: n for pc, n in stores.items() if 0x4000 <= pc < top and pc not in own}
+    if a < top and sum(out.values()) > ELSEWHERE * sum(stores.values()):
+        pc = max(sorted(out), key=out.get)
+        by = code_owner(pc, (a,), sorted(e for e in entries if isinstance(e, int)))
+        info['stores_elsewhere'] = True
+        info['role'] = 'unknown'
+        info['role_basis'] = ('its own code (branches followed, not computed jumps) holds none of the stores counted here: '
+                              'the busiest is at 0x%04X%s, so this row is the CALL running, not the drawer; read there' % (
+                                  pc, ' (in the code from 0x%04X)' % by if by != a else ''))
+    return info
+
+
+def stores_line(routines):
+    """survey.md: the store instructions of each row of the writers table (where to read)."""
+    rows = ['%s: %s' % (_h(r['routine']), ', '.join('0x%04X x%d' % tuple(x) for x in r['store_pcs']))
+            for r in routines if r.get('store_pcs')]
+    return ['Store instructions by row (the code that writes the screen; a row\'s routine is only the CALL running): %s.'
+            % '; '.join(rows)] if rows else []
+
+
 class Multi:
     """Fan the simrun hooks out to several trackers (one pass instead of one per command)."""
 
     def __init__(self, *ts):
         # Fixed-arity fan-out: a generated function that calls each tracker directly (no *args tuple and no list per call;
         # these run for every instruction and memory access). Same calls, same order, results unused.
-        arity = {'on_sim': 1, 'before': 1, 'after': 2, 'on_read': 3, 'on_write': 4, 'on_interrupt': 2, 'on_frame': 1}
+        arity = {'on_sim': 1, 'before': 1, 'after': 2, 'on_read': 3, 'on_write': 4, 'on_interrupt': 2, 'on_frame': 1, 'on_out': 4}
         for name, k in arity.items():
             fs = [getattr(t, name) for t in ts if hasattr(t, name)]
             if fs:
@@ -327,9 +423,10 @@ def figure_line(fa, rom_share, recorded, copier=None):
                   'not figures move in it (a wireframe or scrolling view reads the same): find the figures in preview.png' % (
                       _h(copier[0]), 100 * copier[1]))
     look = ('Look at preview.png and at the game itself BEFORE any design work. No figure moves in play (a text '
-            'adventure, still pictures): there is nothing to turn into sprites - stop at stage 0, write "not suitable: '
-            'no moving figures" with this line in games/<game>.md and tell the user. The same numbers come from a '
-            'recording that waits at a menu or title, and from short recordings: then ask for a recording of play.')
+            'adventure, still pictures): there is nothing to turn into sprites, which alone is no reason to drop the game - '
+            'take the smoothness route (docs/stages/A0.md step 3), say so with this line in games/<game>.md and tell the '
+            'user. The same numbers come from a recording that waits at a menu or title, and from short recordings: then '
+            'ask for a recording of play.')
     if fa['verdict'] == 'likely':
         return '- Moving figures: likely. Basis: %s.' % basis
     if fa['verdict'] == 'none seen' and recorded:
@@ -394,7 +491,7 @@ def findings(pt, it, n, routines):
         out.append('- Rendering model: %s. Basis: %s writes %d%% of the pixel bytes, %d%% of them by block copy.'
                    % (js['model'], _h(lead['routine']), 100 * share, 100 * blk / lead['pixel_bytes']))
         if share >= 0.6:
-            if lead.get('role') in (None, 'unknown') and blk >= 0.6 * lead['pixel_bytes']:
+            if lead.get('role') in (None, 'unknown') and not lead.get('stores_elsewhere') and blk >= 0.6 * lead['pixel_bytes']:
                 lead['role'], lead['role_basis'] = 'screen copier', 'most pixel bytes, by block copy'
             js['sources'] = {}
             for r in [lead['routine']] + [int(k) for k in lead['called_from_routines'] if k.isdigit()]:
@@ -408,9 +505,14 @@ def findings(pt, it, n, routines):
     for r in ints:
         if 'role' not in r:                           # no code signature was read (codescan.classify): never a guess
             r['role'] = 'attribute writer' if not r['pixel_bytes'] and r['attr_bytes'] else 'unknown'
-        if r['role'] == 'unknown' and r['pixel_bytes']:
+        if r['role'] == 'unknown' and r['pixel_bytes'] and not r.get('stores_elsewhere'):
             r['role_basis'] = unknown_lead(r, _spans(pt.src.get(r['routine'], {}), top=1))
         if r['T_max'] and r['T_max'] > 20 * 69888:
+            if r.get('beeper'):                       # it plays a sound while it draws: long calls, no main loop
+                r['role'], r['role_basis'] = 'unknown', 'beeper: toggles the speaker; a blocking sound effect, not the main loop'
+                out.append('- %s: T max %d is over 20 frames and its code toggles the speaker: a blocking sound effect (with '
+                           'whatever it draws), not the main loop.' % (_h(r['routine']), r['T_max']))
+                continue
             r['role'], r['role_basis'] = 'main loop (attribution blurred)', 'T max over 20 frames'
             out.append('- %s: T max %d is over 20 frames - the main loop or a wait inside it; its row is the '
                        'shadow call stack blurring (check with `cost --at`), not a plotter.' % (_h(r['routine']), r['T_max']))
@@ -440,10 +542,31 @@ def code_findings(mem, sc, smc, is128, js):
     self-modifying writes. js gets 'code' with the same facts. Each line says what a hook must do about it."""
     from . import codescan
     from .memscan import EXEC
+    from . import memscan
     top = 0xC000 if is128 else 0x10000
-    ran = lambda a: 0x4000 <= a < top and bool(sc.flags[a] & EXEC)
-    code = [a for a in range(0x4000, top) if sc.flags[a] & EXEC]
+    gone = {i for lo, hi in js.get('replaced_code') or [] for i in range(lo, hi + 1)}   # no longer the code that ran
+    ran = lambda a: 0x4000 <= a < top and bool(sc.flags[a] & EXEC) and a not in gone
+    code = [a for a in range(0x4000, top) if sc.flags[a] & EXEC and a not in gone]
     out, c = [], {}
+    lab = lambda s: '%s-%s' % (memscan._label(s[0], is128), memscan._label(s[1], is128))
+    over = js.get('overlaid_code') or []
+    alone = [s for s in js.get('replaced_code') or [] if not any(lo <= s[0] and s[1] <= hi for lo, hi in over)]
+    if alone:                                               # (inside an overlay: the other program's code, said below)
+        out.append('- Replaced code: %d byte(s) of code that ran were overwritten later and never ran again (%s): start-up '
+                   'code under a table the game builds later, a loader, an unpacker. The memory there is not that code any '
+                   'more: the static readers of this survey (coverage, self-modifying code, R, delays) leave these bytes out, '
+                   'and a routine or LD SP site named there ran once at the start.' % (
+                       sum(hi - lo + 1 for lo, hi in alone), ', '.join(lab(s) for s in alone[:6])))
+    if js.get('overlaid_code'):
+        inside = [r['routine'] for r in js.get('routines') or [] if isinstance(r.get('routine'), int)
+                  and any(lo <= r['routine'] <= hi for lo, hi in js['overlaid_code'])]
+        out.append('- Code overlay: %s was overwritten in a block and ran again afterwards: code is copied in there when it is '
+                   'needed, and at other times these addresses hold something else (another program\'s code, or data). An address '
+                   'there names a routine only together with the part of the game: %s. A hook there is erased by the '
+                   'copy unless it is planted in the copy\'s source too; read the code at the frame the row drew in.' % (
+                       ', '.join(lab(s) for s in js['overlaid_code'][:6]),
+                       'the rows %s below can each be more than one routine' % ', '.join(_h(r) for r in inside[:8]) if inside
+                       else 'no row of the table lies there'))
     ldar = [a for a in code if mem[a] == 0xED and mem[(a + 1) & 0xFFFF] == 0x5F]
     ldra = [a for a in code if mem[a] == 0xED and mem[(a + 1) & 0xFFFF] == 0x4F]
     uses = {a: codescan.r_use(mem, a) for a in ldar}
@@ -473,9 +596,19 @@ def code_findings(mem, sc, smc, is128, js):
                    'time added before it moves the picture (tearing, flicker); measure with the pace tools and keep the wait the '
                    'original length (lesson beam-chase-delay-before-screen-copy).' % '; '.join(
                        'wait at %s, then %s at %s' % (_h(a), what, _h(at)) for a, what, at in dl[:4]))
-    sm = smc.census(mem, ran) if smc is not None else []
+    zp = codescan.printer_sites(mem, code)
+    c['printer_port'] = zp
+    if zp:
+        out.append('- ZX Printer: port 0xFB is read or written at %s (a printer copy routine, or other hardware on that port). '
+                   'The Next has no ZX Printer: see what the game offers there before the design keeps or drops it.'
+                   % ', '.join(_h(a) for a in zp[:6]))
+    sm = smc.census(mem, ran, top=0x10000) if smc is not None else []
     if is128:
         sm = [x for x in sm if x[0] < 0xC000]
+    turns = {i for lo, hi in js.get('overlaid_code') or [] for i in range(lo, hi + 1)}
+    both = sum(1 for x in sm if x[0] in turns)              # a block copied over code is an overlay, said above: not 700 switches
+    sm = [x for x in sm if x[0] not in gone and x[0] not in turns
+          and sc.late[x[0] + x[1]]]                         # written only before it ever ran: loaded or unpacked, not modified
     c['self_modifying'] = [list(x) for x in sm]
     if sm:
         nop = sum(1 for x in sm if x[3] == 'opcode')
@@ -484,7 +617,8 @@ def code_findings(mem, sc, smc, is128, js):
                    '%s. Callers that set a shared routine\'s operand (a graphic pointer, a height) before calling it '
                    'are part of what that routine draws: list them with the callers; a patch site there is rewritten by the game '
                    '(lesson check-patch-sites-for-self-modification).' % (len(sm), nop, len(sm) - nop, ', '.join(
-                       '0x%04X+%d %s by 0x%04X' % (x[0], x[1], x[3], x[2]) for x in sm[:10])))
+                       '0x%04X+%d %s by 0x%04X' % (x[0], x[1], x[3], x[2]) for x in sm[:10]) + (
+                       ', ... (all in survey.json `code`)' if len(sm) > 10 else '')))
     js['code'] = c
     return out
 
@@ -673,6 +807,92 @@ def _md5(path):
 def _h(a):
     return '%d (0x%04X)' % (a, a) if isinstance(a, int) else str(a)
 
+
+class BeamTracker:
+    """Does the game change the picture's colours or its screen WHILE the beam draws it? Per frame: how often the screen on show
+    changed (7FFD bit 3), and in how many cells the attribute took 3 or more values one after the other. A plain double buffer flips
+    once a frame at most, and a game that erases and redraws a cell sets two; more is a picture timed to the beam (rainbow
+    colours, 8x2 or 8x1 cells), which every other reading here takes for ordinary drawing."""
+    FLIPS, CELLS, SHARE = 8, 32, 0.2
+
+    def __init__(self):
+        self.shown, self.flips, self.n = None, 0, 0
+        self.val, self.chg = {}, collections.Counter()
+        self.by_flip = self.by_cell = 0
+        self.pcs = collections.Counter()
+
+    def on_out(self, pc, port, value, mem):
+        if not port & 0x8002 and hasattr(mem, 'o7ffd') and not mem.o7ffd & 32:
+            if self.shown is not None and self.shown != value & 8:
+                self.flips += 1
+                self.pcs[pc] += 1
+            self.shown = value & 8
+
+    def on_write(self, a, v, pc, mem):
+        if 0x5800 <= a < 0x5B00:
+            pass
+        elif 0xD800 <= a < 0xDB00 and getattr(mem, 'o7ffd', 0) & 7 == 7:
+            a += 0x10000
+        else:
+            return
+        if self.val.get(a) != v:
+            self.val[a] = v
+            self.chg[a] += 1
+
+    def on_frame(self, n):
+        self.n += 1
+        self.by_flip += self.flips >= self.FLIPS
+        self.by_cell += len(self.chg) >= self.CELLS and sum(1 for c in self.chg.values() if c >= 3) >= self.CELLS
+        self.flips = 0
+        self.chg.clear()
+
+    def lines(self, js):
+        js['beam'] = {'frames': self.n, 'flip_frames': self.by_flip, 'cell_frames': self.by_cell}
+        if not self.n or max(self.by_flip, self.by_cell) < self.SHARE * self.n:
+            return []
+        return ['- PICTURE TIMED TO THE BEAM: in %d of %d frames the screen on show changed %d or more times%s, and in %d frames %d or more '
+                'cells took 3 or more colours one after the other. The colours are finer than 8x8 cells and exist only in time with the '
+                'beam: a preview or a screenshot of memory does not show the picture, the clash number and the writers table below '
+                'count these colour writes as drawing, and any added hook time, another CPU speed or missing contention breaks it. '
+                'Find the timed loop first (`nexclash.py beam`), and leave its timing alone or replace the whole picture (Layer 2, a copper list).' % (
+                    self.by_flip, self.n, self.FLIPS, ' (OUT at %s)' % ', '.join('0x%04X' % p for p, _ in self.pcs.most_common(2))
+                    if self.pcs and self.by_flip else '', self.by_cell, self.CELLS)]
+
+
+def timing_lines(p):
+    """The finding from contended.timing_probe."""
+    if not p['branches']:
+        return []
+    return ['- THE PROGRAM MEASURES THE MACHINE: with the ULA\'s memory delays it runs other code than without them (%d%% of its '
+            'late instructions at %s ..., against %d%% at %s ... in this run). This survey\'s free run has no such delays, so it shows what the '
+            'program does on a clone or a simple emulator, NOT on a real Spectrum. Run it again with --contended before any design; '
+            'a snapshot or tape start made without the delays can hold the wrong branch already.' % (
+                100 * p['share_contended'], ', '.join(p['only_contended'][:3]), 100 * p['share_plain'], ', '.join(p['only_plain'][:3]))]
+
+
+def dispatch_lines(pt, js):
+    """The finding for routines reached by RET through a list (PlotTracker.dispatched)."""
+    n = sum(pt.dispatched.values())
+    js['ret_dispatch'] = {str(k): v for k, v in pt.dispatched.most_common()}
+    if n < 100:
+        return []
+    who = collections.Counter({t: sum(c for at, c in cs.items() if at in pt.dispatched) for t, cs in pt.calls.items()})
+    who = [t for t, c in who.most_common() if c]
+    return ['- Routines reached by RET, not CALL: %d jumps from %d RET(s), to %d routines (%s). SP walks a list whose entries are '
+            'routine addresses with their operands behind them (a display list), so a search for CALLs finds none of them. Their '
+            'stores are listed under their own address below. Hook such a routine at its entry (keep SP and take no stack there: SP '
+            'is in the list), or change its address in the list where the game builds it.' % (
+                n, len(pt.dispatched), len(who), ', '.join('0x%04X%s' % (t, bank_word(pt, t)) for t in who[:6]) + (', ...' if len(who) > 6 else ''))]
+
+
+def bank_word(pt, a, role='banks'):
+    """' in bank 0' / ' in banks 0/6' for an address at 0xC000+ of a 128K game, from the bank paged each time it ran in that
+    role: 'banks' routine entry, 'cbanks' CALL site, 'sbanks' store ('' below 0xC000, on 48K, or never seen so). The address alone
+    names different code in each bank; the roles are kept apart because the same address can be an entry in one bank and a store
+    in the middle of other code in the next."""
+    b = sorted(getattr(pt, role, {}).get(a, ())) if isinstance(a, int) and a >= 0xC000 else []
+    return ' in bank%s %s' % ('s' if len(b) > 1 else '', '/'.join(map(str, b))) if b else ''
+
 # Z80 header byte 34 (version 2 / 3): the hardware the snapshot was taken on
 Z80_HW_V3 = {0: '48K', 1: '48K + Interface 1', 2: 'SamRam', 3: '48K + MGT', 4: '128K', 5: '128K + Interface 1',
              6: '128K + MGT', 7: '+3', 8: '+3', 9: 'Pentagon 128', 10: 'Scorpion ZS 256', 11: 'Didaktik Kompakt',
@@ -745,6 +965,7 @@ def selfcheck():
     from skoolkit.snapshot import Snapshot
     bad, t = [], tempfile.mkdtemp(prefix='nexclash_survey_hw_')
 
+
     def z80(hw, banks, v3=True):
         h = bytearray(32 + (54 if v3 else 23))
         h[30:32] = (54 if v3 else 23).to_bytes(2, 'little')
@@ -768,24 +989,29 @@ def selfcheck():
     if js.get('mode') != 'unreadable-snapshot' or not js['outcome'].startswith('not supported: unreadable snapshot'):
         bad.append('cut: %s' % js.get('outcome'))
     class FakePt:                                          # a copier at 0x9000 reads 0xC000-0xC03F; 0xB000 drew there
-        src = {0x9000: collections.Counter({0xC000 >> 6: 50})}
+        src = {0x9000: collections.Counter({0xC000 >> 6: 50, 0xC040 >> 6: 50})}
         ram = {0xC000 >> 6: collections.Counter({0xB000: 64, 0x9000: 64}), 0x8000 >> 6: collections.Counter({0xA000: 99})}
     js_ = {}
     got = back_buffer_writers(FakePt, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 90}], js_)
-    if [x['routine'] for x in js_['back_buffer_writers']] != [0xB000] or not got or '(0xB000) 64 bytes into 0xC000-0xC03F' not in got[0] \
+    if [x['routine'] for x in js_['back_buffer_writers']] != [0xB000] or not got or '(0xB000) 64 bytes into 0xC000-0xC07F' not in got[0] \
             or 'plotter row may be a glyph' not in got[0]:
         bad.append('back buffer writers: %r %r' % (js_, got))
     if back_buffer_writers(FakePt, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 10}], {}):
         bad.append('back buffer writers: a plotter (no block copy) was taken for a copier')
     class TwoCopiers:                                      # field test: 3 spans x 2 writers filled the 6 shown, the 2nd copier was cut
-        src = {0x9000: collections.Counter({0xC000 >> 6: 9, 0xC100 >> 6: 9, 0xC200 >> 6: 9}), 0x9100: collections.Counter({0xC300 >> 6: 9})}
+        src = {0x9000: collections.Counter({g >> 6: 9 for g in (0xC000, 0xC040, 0xC100, 0xC140, 0xC200, 0xC240)}),
+               0x9100: collections.Counter({0xC300 >> 6: 9, 0xC340 >> 6: 9})}
         ram = {g >> 6: collections.Counter({0xB000: 64, 'top': 10}) for g in (0xC000, 0xC100, 0xC200, 0xC300)}
     got = back_buffer_writers(TwoCopiers, [{'routine': r, 'pixel_bytes': 100, 'block_copy_bytes': 90} for r in (0x9000, 0x9100)], {})
-    if not got or got[0].count('copied by') != 2 or '(0xB000) 192 bytes into 0xC000-0xC23F' not in got[0] or 'outside any CALL' not in got[0]:
+    if not got or got[0].count('copied by') != 2 or '(0xB000) 192 bytes into 0xC000-0xC27F' not in got[0] or 'outside any CALL' not in got[0]:
         bad.append('back buffer writers: per copier %r' % got)
+    bad += selfcheck_128k_shapes()
+    from . import contended
+    bad += contended.selfcheck()
     bad += selfcheck_batch(t)
     bad += selfcheck_whole(t)
     bad += selfcheck_a1()
+    bad += selfcheck_leads()
     for args, want in (((LONG + 1, None, False), True), ((LONG + 1, 5000, False), False), ((LONG + 1, None, True), False),
                        ((LONG, None, False), False)):
         if first_look(*args) is not want:
@@ -795,6 +1021,239 @@ def selfcheck():
         fl[a] = 4
     if exec_ranges(fl, 4) != [[2, 5], [12, 12]] or exec_ranges(bytearray(4), 4) != []:
         bad.append('exec_ranges: %r' % exec_ranges(fl, 4))
+    none = figure_line({'verdict': 'none seen', 'live': 0.0, 'seconds': 60, 'still': 60}, 0.0, True)
+    if 'smoothness route' not in none or 'not suitable' in none:
+        bad.append('figure_line: no moving figure reads as a reason to drop: %s' % none)
+    return bad
+
+
+def selfcheck_128k_shapes():
+    """Four shapes a 128K game with source showed the survey misreading (each built here from bytes, no game needed):
+    a stack set up at top level taken for a data pointer, replaced code and an overlay, an address at 0xC000+ printed
+    without its bank, and (isrinfo) the gap to a handler's own stack counted as stack use."""
+    from . import memscan, isrinfo
+    bad = []
+
+    class Mem(bytearray):
+        o7ffd = 0
+
+    class Sim:
+        def __init__(self):
+            self.memory, self.registers = Mem(0x10000), [0] * 32
+    # 1. LD SP,0xBFFE at 0x7001 with nothing running, then a CALL through it: the game's stack, no stand-in routine.
+    #    The same LD SP followed by screen stores and no CALL stays a plotter's site.
+    for call in (True, False):
+        pt, sim = PlotTracker(), Sim()
+        pt.on_sim(sim)
+        m, R = sim.memory, sim.registers
+        m[0x7001:0x7004] = bytes([0x31, 0xFE, 0xBF])
+        m[0x7004:0x7007] = bytes([0xCD, 0x00, 0x80]) if call else bytes(3)
+        R[12] = 0x5D58
+        pt.before(0x7001)
+        R[12] = 0xBFFE
+        pt.before(0x7004)
+        if call:
+            m[0x8000:0x8003] = bytes([0xCD, 0x00, 0xD0])
+            R[12] = 0xBFFC
+            pt.before(0x8000)
+            m.o7ffd = 6
+            R[12] = 0xBFFA
+            pt.before(0xD000)
+            pt.on_write(0x4000, 1, 0xD000, m)
+            if [f[0] for f in pt.stack] != [0x8000, 0xD000] or pt.borrow is not None or pt.pix[0x7001] or pt.pix[0xD000] != 1:
+                bad.append('128K shapes: a stack set up at top level left a stand-in frame: %r' % [f[0] for f in pt.stack])
+            if bank_word(pt, 0xD000) != ' in bank 6' or bank_word(pt, 0x8000) or bank_word(pt, 0xD001):
+                bad.append('128K shapes: bank of a routine at 0xC000+: %r' % dict(pt.banks))
+            pt.banks[0xD000].add(0)
+            if bank_word(pt, 0xD000) != ' in banks 0/6':
+                bad.append('128K shapes: two banks at one address: %r' % bank_word(pt, 0xD000))
+        else:
+            pt.on_write(0x4000, 1, 0x7004, m)
+            if pt.pix[0x7001] != 1 or pt.sp_sites != {0x7001}:
+                bad.append('128K shapes: a plotter at top level lost its stores: %r %r' % (dict(pt.pix), pt.sp_sites))
+    # 2. code at 0x7000-0x701F runs and is then filled with data; code at 0x8000-0x807F is overwritten and runs again
+    sc = memscan.Scanner()
+    for a in list(range(0x7000, 0x7020)) + list(range(0x8000, 0x8080)):
+        sc.on_read(a, a, None)
+    for a in list(range(0x7000, 0x7020)) + list(range(0x8000, 0x8080)):
+        sc.on_write(a, 0, 0x9000, None)
+    for a in range(0x8000, 0x8080):
+        sc.on_read(a, a, None)
+    sc.on_write(0x9100, 0, 0x9000, None)                   # (an operand rewritten: neither)
+    if memscan.replaced_spans(sc) != [[0x7000, 0x701F]] or memscan.overlaid_spans(sc) != [[0x8000, 0x807F]]:
+        bad.append('128K shapes: replaced %r, overlaid %r' % (memscan.replaced_spans(sc), memscan.overlaid_spans(sc)))
+    lines = code_findings(bytearray(0x10000), sc, None, False, {'replaced_code': memscan.replaced_spans(sc),
+                                                                'overlaid_code': memscan.overlaid_spans(sc),
+                                                                'routines': [{'routine': 0x8010}]})
+    if not any('Replaced code: 32 byte' in x and '0x7000-0x701F' in x for x in lines) or \
+            not any('Code overlay: 0x8000-0x807F' in x and '(0x8010)' in x for x in lines):
+        bad.append('128K shapes: findings %r' % lines)
+    # 2b. CALL 0xC400 from fixed memory. It ran with bank 4 paged; the view's bank 0 holds a table there whose bytes read
+    #     as LD HL,0x4000. Not unrun code of bank 0: no finding. Ran in no bank at all: the lead stays.
+    from . import loopcheck
+    view = bytearray(0x10000)
+    view[0x8000:0x8004] = bytes([0xCD, 0x00, 0xC4, 0xC9])
+    view[0xC400:0xC404] = bytes([0x21, 0x00, 0x40, 0xC9])
+    for ex, want in (([[0x8000, 0x8003], [0xC000 + 4 * 0x4000 + 0x400, 0xC000 + 4 * 0x4000 + 0x410]], 0), ([[0x8000, 0x8003]], 1)):
+        got = loopcheck.coverage(bytes(view), [ex], True, 0, starts=[0x8000, 0x8003])['unproven']
+        if len(got) != want:
+            bad.append('128K shapes: a CALL into another bank\'s run code: %d finding(s), wanted %d: %r' % (len(got), want, got))
+    # 2c. written by an unpacker before it first ran: no self-modification. An operand written after it ran: one.
+    sc = memscan.Scanner()
+    for a in range(0x8000, 0x8004):
+        sc.on_write(a, 0, 0x9000, None)
+    sc.on_read(0x8000, 0x8000, None)
+    sc.on_write(0x8001, 5, 0x9010, None)
+    if [sc.late[a] for a in range(0x8000, 0x8004)] != [0, 1, 0, 0]:
+        bad.append('128K shapes: late writes %r' % [sc.late[a] for a in range(0x8000, 0x8004)])
+    # 2d. a path into bytes the runs used as data ends there and is counted; the same bytes not known as data are followed
+    view = bytearray(0x10000)
+    view[0x8000:0x8004] = bytes([0xCA, 0x00, 0x90, 0xC9])                   # JP Z,0x9000: a table that reads as LD HL,0x4000
+    view[0x9000:0x9004] = bytes([0x21, 0x00, 0x40, 0xC9])
+    for data, want in ((None, 1), (lambda b, a: a >= 0x9000, 0)):
+        got = loopcheck.coverage(bytes(view), [[[0x8000, 0x8003]]], starts=[0x8000, 0x8003], data=data)
+        if len(got['unproven']) != want or ('used as data' in got['status']) != (want == 0):
+            bad.append('128K shapes: reach into data: %r' % got)
+    # 2e. a display list: LD SP,HL / RET inside a CALL jumps to 0xA000, whose stores are its own; a CALLed routine that
+    #     returns normally while SP is data is not taken for one
+    pt, sim = PlotTracker(), Sim()
+    pt.on_sim(sim)
+    m, R = sim.memory, sim.registers
+    m[0x8000:0x8003], m[0x9000], m[0x9001] = bytes([0xCD, 0x00, 0x90]), 0xF9, 0xC9
+    for pc, sp in ((0x8000, 0xBFFE), (0x9000, 0xBFFC), (0x9001, 0x8100), (0xA000, 0x8102)):
+        R[12] = sp
+        pt.before(pc)
+    pt.on_write(0x4000, 1, 0xA000, m)
+    if dict(pt.pix) != {0xA000: 1} or pt.dispatched != {0x9001: 1} or dict(pt.parents[0xA000]) != {0x9000: 1}:
+        bad.append('128K shapes: RET dispatch: %r %r' % (dict(pt.pix), pt.dispatched))
+    # 2f. a buffer is what a copier finds new content in, frame after frame, by who wrote it since the last read
+    pt = PlotTracker()
+    pt.on_sim(Sim())
+    m = pt.sim.memory
+    pt.stack = [[0x9000, 0, 0xBFFE, 0, 0]]
+    pt.on_write(0x4000, 1, 0x9001, m)
+    pt.chain = (0xB000,)
+    pt.on_write(0xA000, 1, 0xB001, m)                      # another part of the game used this memory once
+    for f in range(6):
+        pt.on_frame(f)
+        pt.chain = (0xB100,)
+        pt.on_write(0xA100, 1, 0xB101, m)
+        for a in (0xA000, 0xA100):
+            pt.on_read(a, 0x9002, m)
+    fed = {g << 6: (sum(x[0].values()), len(x[1])) for g, x in pt.fed[0x9000].items()}
+    if fed != {0xA000: (1, 1), 0xA100: (6, BUFFER_FRAMES)}:
+        bad.append('128K shapes: what a copier read: %r' % fed)
+    # 2g. 96 screen changes a frame: a picture timed to the beam; one a frame: a double buffer
+    for per, want in ((96, 1), (1, 0)):
+        bt = BeamTracker()
+        for f in range(10):
+            for k in range(per):
+                bt.on_out(0x8000, 0x7FFD, 8 * ((f * per + k) & 1), Mem(1))
+            bt.on_frame(f + 1)
+        if len(bt.lines({})) != want:
+            bad.append('128K shapes: beam finding at %d screen changes a frame' % per)
+    # 3a. PUSH IX (saved) ... PUSH HL / POP IX, LD A,(IX+0) ... POP IX: the handler keeps IX and never reads the game's.
+    #     Then a handler that reads (IX+0) at once: it does.
+    for prog, want in (((('PUSH IX', -2), ('PUSH HL', -2), ('POP IX', 2), ('LD A,(IX+0)', 0), ('POP IX', 2), ('EI', 0)), False),
+                       ((('PUSH IX', -2), ('LD A,(IX+0)', 0), ('POP IX', 2)), True)):
+        it, sim = isrinfo.IsrTracker(), Sim()
+        it.on_sim(sim)
+        sim.registers[24], sim.registers[12] = 0x9000, 0xBFFE
+        it.on_interrupt(sim, 0x9000)
+        for k, (text, d) in enumerate(prog):
+            it.ins[0x38 + k] = text
+            it.before(0x38 + k)
+            sim.registers[12] += d
+            it.after(0x38 + k, 4)
+        if bool(it.dep['IX']) != want:
+            bad.append('128K shapes: IX of the interrupted code: %r, wanted %s' % (it.dep['IX'], want))
+    # 3b. POP HL / PUSH BC puts the 2 bytes back; the CPU's own push of the return address is no repair
+    for back in (True, False):
+        it, sim = isrinfo.IsrTracker(), Sim()
+        it.on_sim(sim)
+        for _ in range(3):
+            sim.registers[24], sim.registers[12] = 0x9000, 0xBFFE
+            it.on_interrupt(sim, 0x9000)
+            it.on_write(0xBFFD, 0x90, 0x9000, sim.memory)
+            it.ins[0x38] = 'PUSH BC'
+            it.before(0x38)
+            if back:
+                it.on_write(0xBFFC, 1, 0x38, sim.memory)
+            it.before(0x9000)
+        if dict(it.repair) != ({0x38: 3} if back else {}):
+            bad.append('128K shapes: repairs %r (handler writes back: %s)' % (dict(it.repair), back))
+    # 3. a handler that pushes 2 bytes, moves to its own stack 0x200 below and uses 6 there: 2 and 6, never 0x200
+    it, sim = isrinfo.IsrTracker(), Sim()
+    it.on_sim(sim)
+    R = sim.registers
+    R[24], R[12] = 0x9000, 0xC000
+    it.on_interrupt(sim, 0x9000)
+    for pc, text, sp in ((0x38, 'PUSH HL', 0xBFFE), (0x39, 'LD SP,48640', 0xBE00), (0x3C, 'PUSH AF', 0xBDFA),
+                         (0x3D, 'LD SP,(1)', 0xBFFE), (0x40, 'POP HL', 0xC000)):
+        it.ins[pc] = text
+        it.before(pc)
+        R[12] = sp
+        it.after(pc, 4)
+    if it.depth != 2 or it.own != {0xBE00: 6} or 'up to 2 bytes below the interrupted SP' not in isrinfo.report(it, 1, None, ['x'], None)[0] \
+            or '>= 4 free bytes' not in isrinfo.report(it, 1, None, ['x'], None)[0]:
+        bad.append('128K shapes: handler on its own stack: depth %r, own %r' % (it.depth, it.own))
+    return bad
+
+
+def selfcheck_leads():
+    """Planted cases of the survey's false leads (fast: no replay) -> failures."""
+    import types
+    bad = []
+
+    class Pt_none:
+        pix, src, ram = collections.Counter(), {}, {}
+    # a routine of long calls that toggles the speaker is a sound effect, not the main loop; one that does not still is
+    _, _js = findings(Pt_none, types.SimpleNamespace(count=100), 100, _rows := [
+        {'routine': r, 'pixel_bytes': 0, 'attr_bytes': 100, 'block_copy_bytes': 0, 'calls': 1, 'called_from_routines': {},
+         'T_max': 30 * 69888, 'role': 'unknown', 'beeper': b} for r, b in ((0x9000, True), (0x9100, False))])
+    if _rows[0]['role'] != 'unknown' or 'beeper' not in _rows[0]['role_basis'] or not _rows[1]['role'].startswith('main loop'):
+        bad.append('beeper routine called the main loop: %r' % [r['role'] for r in _rows])
+    mm = [0] * 0x10000
+    mm[0x8000:0x8005] = [0xDB, 0xFB, 0xD3, 0xFB, 0xC9]
+
+    class _Sc:
+        flags = bytearray(0x10000)
+    from .memscan import EXEC as _X
+    for a in (0x8000, 0x8002, 0x8004):
+        _Sc.flags[a] = _X
+    if not any('ZX Printer' in x and '0x8002' in x for x in code_findings(mm, _Sc, None, False, {})):
+        bad.append('ZX Printer port not surveyed')
+    # a row whose stores are all in other code is no drawer; a drawer reached by JP, or printing by the ROM, keeps its role
+    mm = [0] * 0x10000
+    mm[0x8000:0x8004] = [0xED, 0x5F, 0x77 - 0x77, 0xC9]                 # LD A,R; NOP; RET
+    mm[0x8100:0x8103] = [0xC3, 0x00, 0x90]                              # JP 0x9000
+    mm[0x9000:0x9002] = [0x77, 0xC9]                                    # LD (HL),A; RET
+    for at, stores, moved in ((0x8000, {0x9000: 100, 0x8000: 1}, True), (0x8100, {0x9000: 100}, False),
+                              (0x9000, {0x9000: 100}, False), (0x8000, {0x09F4: 100}, False)):
+        info = judge_stores(mm, {'routine': at, 'role': 'figure plotter', 'role_basis': 'x'}, collections.Counter(stores),
+                            {0x8000: 1, 0x9000: 1})
+        if (info['role'] == 'unknown') is not moved or (moved and '0x9000' not in info['role_basis']) or not info['store_pcs']:
+            bad.append('stores of 0x%04X at %r: %r' % (at, stores, info))
+    if '0x9000 x100' not in ''.join(stores_line([info | {'store_pcs': [[0x9000, 100]]}])):
+        bad.append('stores line')
+    pt = PlotTracker()
+    pt.stack = [[0x8000, 0x8003, 0xFF00, 0x7000, 0]]
+    pt.on_write(0x4000, 1, 0x9000, mm)
+    if pt.stores[0x8000] != {0x9000: 1}:
+        bad.append('the store instruction of a screen write is not kept: %r' % dict(pt.stores))
+
+    class Vars:                                            # a PUSH drawer that reads 64 bytes of variables is no buffer copier;
+        src = {0x9000: collections.Counter({0xFD00 >> 6: 500}), 0x9100: collections.Counter({0xC000 >> 6: 50, 0xC040 >> 6: 50})}
+        ram = {g >> 6: collections.Counter({0xB000: 64}) for g in (0xFD00, 0xC000, 0xC040)}   # a 128-byte buffer still is one
+    for who, buf in ((0x9000, False), (0x9100, True)):
+        _js = {}
+        got = back_buffer_writers(Vars, [{'routine': who, 'pixel_bytes': 100, 'block_copy_bytes': 90}], _js)
+        if bool(_js['back_buffer_writers']) is not buf or not got or ('Not taken as back buffers' in got[-1]) is buf:
+            bad.append('a buffer of %d bytes: %r %r' % (128 if buf else 64, _js, got))
+    two = ['0x4000-0x5AFF', 'bank7:0xC000-0xDAFF']
+    for shown, want in ((None, two[:1]), ({5: 100, 7: 0}, two[:1]), ({5: 0, 7: 100}, two[1:]), ({5: 50, 7: 50}, two)):
+        if shown_screens(two, shown) != want:
+            bad.append('writers section of a screen shown %r: %r' % (shown, shown_screens(two, shown)))
     return bad
 
 
@@ -849,6 +1308,15 @@ def selfcheck_whole(t):
             self.n += 1
             bs[0].state, bs[0].frame = 'used', 7
             return {'frames': 14, 'of': 14, 'desync': None}
+    # a start in BASIC's PAUSE that returns into code NextZXOS's ROM does not have: the survey says so before a builder decides
+    for name, sp in (('basic', 0x9100), ('game', 0x9200)):
+        m = [0] * 0x10000
+        m[0x9100:0x9104], m[0x9200:0x9202] = [0x76, 0x1B, 0x03, 0x13], [0x00, 0x80]
+        z80 = os.path.join(t, 'rom_%s.z80' % name)
+        write_snapshot(z80, m[0x4000:], ['PC=7997', 'SP=%d' % sp], ['iff=1'])
+        text, js = survey(z80, [], os.path.join(t, 'rom_' + name), frames=3, log=lambda m: None, full=True, preview=False)
+        if ('must bring Sinclair' in text and 'must bring' in js['plain'].get('rom', '')) != (name == 'basic') or not js['plain']['boot'].startswith('OK'):
+            bad.append('the ROM under the start, %s: %s' % (name, js['plain']))
     no, an = No(), {'rd': bytearray(0x10000), 'rbw': None}
     words, where, rows = tail_over_recording(['r'], False, [0] * 0x10000, an, lambda: (None, 0x6000, bytes(54)), lambda: 'tail at 0x6000', scan=no)
     if no.n != TAIL_TRIES or 'WARNING' not in words or not all(an['rd'][0x6000:0x7FFF]) or an['rd'][0x5FFF] or not an['rbw'][0x6000]:
@@ -1024,12 +1492,12 @@ def selfcheck_a1():
             or dict(under[0x8138]) != {0x87C9: 500}:
         bad.append('back buffer owners: %r %r' % (dict(own), dict(under)))
 
-    class Bb:                                              # copier 0x9000 shows 0xC000-0xC03F
-        src = {0x9000: collections.Counter({0xC000 >> 6: 50})}
+    class Bb:                                              # copier 0x9000 shows 0xC000-0xC07F
+        src = {0x9000: collections.Counter({0xC000 >> 6: 50, 0xC040 >> 6: 50})}
         ram = {0xC000 >> 6: collections.Counter({((0x87C9,), 0xB0D0): 300, ((0x87C9, 0x8138), 0x8170): 50, ((0x9000,), 0x9004): 9})}
         calls = {e: {} for e in ents}
     got = back_buffer_writers(Bb, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 90}], {})
-    if not got or '(0xAFFD) 300 bytes into 0xC000-0xC03F (run under 0x87C9)' not in got[0] or '(0x87C9) 300' in got[0] \
+    if not got or '(0xAFFD) 300 bytes into 0xC000-0xC07F (run under 0x87C9)' not in got[0] or '(0x87C9) 300' in got[0] \
             or '(0x9000) 9' in got[0]:
         bad.append('back buffer writers: the drawer is not named over the frame that was running: %r' % got)
     # tile-layer map: compositor 0x9000 reads a 512-byte code map (0xFF = empty, codes 0-9) and 1K of tile graphics
@@ -1068,6 +1536,14 @@ def exec_ranges(flags, bit, gap=3):
             else:
                 out.append([i, i])
     return out
+
+
+def shown_screens(screens, shown):
+    """screens: [bank 5's range, bank 7's]; shown: {5: frames, 7: frames} on show (None: 48K) -> the ranges that were the
+    picture (a game that shows bank 7 throughout keeps its own RAM in bank 5)."""
+    if not shown or not shown[7]:
+        return screens[:1]
+    return screens if shown[5] else screens[1:]
 
 
 def _idle_frames(blocks, stop):
@@ -1130,34 +1606,59 @@ def buffer_owners(writes, entries=()):
     return own, under
 
 
+MIN_BUFFER = 128        # bytes of a copier's source span below which it is a variable block (or one tiny figure), not a buffer
+
+
 def back_buffer_writers(pt, routines, js, top=6):
     """Routines that write the RAM a block copier reads: the figure and scenery drawers of a back-buffer game, which never
     write the screen and so are missing from the screen-writer table. A copier: a screen writer whose pixel bytes are at least
     half block copies (LDIR / LDI / PUSH). Each is named by the routine whose code makes the stores (buffer_owners), with the
     routine it ran under. -> lines; js['back_buffer_writers'] = [{routine, bytes, copier, span, called_from}]."""
-    ram, got = getattr(pt, 'ram', {}), []
+    ram, got, small, once = getattr(pt, 'ram', {}), [], [], []
     entries = set(getattr(pt, 'calls', {})) | set(getattr(pt, 'sp_sites', ()))
     for r in routines:
         if not isinstance(r['routine'], int) or not r['pixel_bytes'] or r['block_copy_bytes'] * 2 < r['pixel_bytes']:
             continue
         for lo, hi, _ in _spans(pt.src.get(r['routine'], {})):
             chains = collections.Counter()
-            for g in range(lo >> 6, (hi >> 6) + 1):
-                chains.update(ram.get(g, {}))
+            fed = getattr(pt, 'fed', None)
+            written = [g for g in range(lo >> 6, (hi >> 6) + 1) if ram.get(g)]
+            if fed is None:
+                for g in written:
+                    chains.update(ram[g])
+            else:
+                # what this copier read there, by who wrote it between two of its reads: memory that another part of the game uses
+                # for something else at another time, or that was unpacked once, is not its buffer
+                got_ = {g: fed[r['routine']][g] for g in written if g in fed.get(r['routine'], {})}
+                live = [x for x in got_.values() if len(x[1]) >= BUFFER_FRAMES]
+                if got_ and not live:
+                    once.append('0x%04X-0x%04X (read by %s)' % (lo, hi, _h(r['routine'])))
+                    continue
+                for x in live:
+                    chains.update(x[0])
             who, callers = buffer_owners(chains, entries)
             who.pop(r['routine'], None)                    # the copier's own writes (a clear of its buffer) are not drawing
+            if who and hi - lo + 1 < MIN_BUFFER:           # said, not named a buffer: variables read while drawing look alike
+                small.append('0x%04X-0x%04X (read by %s, written by %s)' % (lo, hi, _h(r['routine']), ', '.join(
+                    '0x%04X' % w for w, _ in who.most_common(3) if isinstance(w, int)) or 'no routine'))
+                continue
             got += [{'routine': w, 'bytes': c, 'copier': r['routine'], 'span': [lo, hi],
                      'called_from': [k for k, _ in callers[w].most_common(2)]} for w, c in who.most_common(top)]
     js['back_buffer_writers'] = got
+    note = ['- Not taken as back buffers (under %d bytes: variables, or at most one tiny figure composed off screen): %s.'
+            % (MIN_BUFFER, '; '.join(small[:4]))] if small else []
+    if once:
+        note.append('- Not taken as back buffers (new content read there in fewer than %d frames: unpacked or copied there once, then shown): %s.'
+                    % (BUFFER_FRAMES, '; '.join(once[:4])))
     if not got:
-        return []
+        return note
     by = collections.OrderedDict()                         # one clause per copier, its writers summed over its source spans
     for x in got:
         w = by.setdefault(x['copier'], collections.OrderedDict()).setdefault(x['routine'], [0, x['span'][0], x['span'][1], []])
         w[0], w[1], w[2] = w[0] + x['bytes'], min(w[1], x['span'][0]), max(w[2], x['span'][1])
         w[3] += [k for k in x['called_from'] if k not in w[3]]
-    name = lambda r: _h(r) if isinstance(r, int) else ('code outside any CALL' if r == 'top' else 'the interrupt handler')
-    hex_ = lambda r: '0x%04X' % r if isinstance(r, int) else name(r)
+    name = lambda r: _h(r) + bank_word(pt, r) if isinstance(r, int) else ('code outside any CALL' if r == 'top' else 'the interrupt handler')
+    hex_ = lambda r: '0x%04X' % r + bank_word(pt, r) if isinstance(r, int) else name(r)
     more = lambda cf: ' (run under %s)' % ', '.join(map(hex_, cf[:2])) if cf else ''
     return ['- Back buffer writers (they write the RAM a block copier shows, never the screen, so the screen-writer table '
             'below cannot list them, and its plotter row may be a glyph or score printer; each named by the routine whose code makes '
@@ -1165,7 +1666,7 @@ def back_buffer_writers(pt, routines, js, top=6):
             'before the design names it): %s.' % '; '.join(
                 'copied by %s: %s' % (_h(c), ', '.join('%s %d bytes into 0x%04X-0x%04X%s' % (name(r), b, lo, hi, more(cf))
                                                        for r, (b, lo, hi, cf) in sorted(ws.items(), key=lambda kv: -kv[1][0])[:4]))
-                for c, ws in by.items())]
+                for c, ws in by.items())] + note
 
 
 MAP_MIN, MAP_GRANULE_CODES, TILE_VALUES = 256, 16, 128   # map span bytes; codes in a 64-byte map granule; tile data values
@@ -1226,18 +1727,33 @@ def tile_layer_maps(pt, routines, mem, js, top=2):
             for x in got]
 
 
+def joystick_section(z80, out, js, executed=None):
+    """The survey's "## Joystick" lines (nexclash/joyauto): what the game has and the route; js['joystick'] the facts.
+    The keys come from the machine player's report beside the survey folder, where there is one."""
+    from . import controls, joyauto, z80tonex as zt
+    try:
+        snap = zt.load_snapshot(z80)
+        rep = controls.discover_report(os.path.dirname(os.path.abspath(out)))
+        record = controls.from_discover(rep) if rep else None
+        found = joyauto.look(snap.banks, snap.is128, record, executed=executed)
+        js['joystick'] = dict(found, route=joyauto.plan(found, record)[0])
+        return joyauto.report(found, record)
+    except (ValueError, OSError, KeyError) as e:
+        return ['## Joystick', '- not looked at: %s' % e]
+
+
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
-           plain=True, preview=True, whole=False):
+           plain=True, preview=True, whole=False, contended=False):
     from skoolkit.snapshot import Snapshot, SnapshotError
-    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan, recproof
+    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan, recproof, tailplace
     from .simrun import run
     from .identify import identify
     from .engines import find
     name = os.path.splitext(os.path.basename(z80))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_survey')
     os.makedirs(out, exist_ok=True)
-    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 8,
-              'args': [stop, frames, keys, top, bool(full)] + ([] if plain else ['no-plain']) + ([] if preview else ['no-preview'])}
+    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 10,
+              'args': [stop, frames, keys, top, bool(full)] + ([] if plain else ['no-plain']) + ([] if preview else ['no-preview']) + (['contended'] if contended else [])}
     old_js, old_md = os.path.join(out, 'survey.json'), os.path.join(out, 'survey.md')
     if not fresh and os.path.exists(old_js) and os.path.exists(old_md):
         try:
@@ -1284,6 +1800,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     else:
         say('Unknown: no detector in nexclash/engines.py and no TID / Dizzy 1 signature -> stage 1 (a new engine).')
     say('')
+    md.extend(joystick_section(z80, out, js) + [''])
 
     if js['engine'] not in (None, 'unknown') and not full:
         js['mode'] = 'recognition-only'
@@ -1343,16 +1860,26 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
 
     # the combined pass
     log('survey: analysis pass (memory, screen writers, interrupts, plot routines) ...')
-    screen = '0x4000-0x5AFF'
-    watch = [(screen, set(memscan.parse_range(screen, is128)))]
+    screens = ['0x4000-0x5AFF'] + (['bank7:0xC000-0xDAFF'] if is128 else [])      # both watched; what was shown is listed
+    watch = [(x, set(memscan.parse_range(x, is128))) for x in screens]
     sc, it, pt, mt = memscan.Scanner(None, watch), isrinfo.IsrTracker(), PlotTracker(), surveypred.Tracker()
     ct = surveyclash.Tracker(pt)                              # after pt: it reads pt's call stack
     smc = codescan.SmcTracker()
-    from . import bank128
+    from . import bank128, nextports
+    ports = nextports.Tap()                                   # the game's OUTs that reach Next hardware
+    bt = BeamTracker()
+    probe = None
+    if not rz and not contended:
+        from .contended import timing_probe
+        probe = js['timing_probe'] = timing_probe(z80, min(120, frames or 500), keys)
     pg = bank128.PagingTracker()                              # 128K: 7FFD writes, the screen on show (inert on 48K)
     total = min(sum(rec_frames), stop or sum(rec_frames)) if rz else (frames or 500)
-    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, smc, FrameLine(total, log), *([pg] if is128 else [])), frames=frames,
-            keys=keys, stop=stop)
+    hooks = Multi(sc, it, pt, mt, ct, smc, ports, bt, FrameLine(total, log), *([pg] if is128 else []))
+    if contended and not rz:                                  # (a recording holds its machine's timing already)
+        from .contended import contended_run
+        n = contended_run(z80, frames or 500, hooks, keys)[0]
+    else:
+        n = run(z80, rz or None, hooks, frames=frames, keys=keys, stop=stop)
     mt.finish()
     js['frames'] = n
     lost = total - n - idled
@@ -1368,8 +1895,11 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     log('survey: plain conversion ...')
     plain_nex = os.path.join(out, name + '.nex')
     an, note = None, ''
+    static = tailplace.reached(s.memory, [a for a in range(0x4000, 0x10000)
+                                          if sc.flags[a if a < 0xC000 or not is128 else a + (s.out7ffd & 7) * 0x4000] & memscan.EXEC])
     if rz and plain:    # 128K too: below 0xC000 (where a tail must end) banks 5 and 2 never move, so 'rd'/'wr' are exact there
         an = memscan.access_scan(sc, is128, s.sp)    # the analysis pass's own access scan: analyse()'s result, no second replay
+        an['static'] = static
     elif is128:
         note = ' (128K, no recording: tail not proven - prove it with `scan --range`, PLAYBOOK 1)'
     cap, orig = {}, zt.convert
@@ -1394,6 +1924,10 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     if cut:
         log('survey: the free memory it lists over the whole recording ...')
         free_words, js['free_scan'] = spans_over_recording(rz, sc, is128, log)
+    for r in memscan.default_ranges(is128):                 # a free span that code of an untaken path runs or stores in is not free
+        for a, b in memscan.listed_spans(sc, r, is128):
+            if a < 0xC000 and any(x in static for x in range(a, b + 1)):        # banks above 0xC000: not followed
+                free_words[a, b] = free_words.get((a, b), '') + ' ' + tailplace.UNPROVEN
     boot = 'not run'
     if not plain:
         boot = 'not run (--no-plain)'
@@ -1410,6 +1944,9 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('## Plain conversion')
     say('- %s: %s%s; simulated boot: %s. The user tests it on the Next with the stage-1 question.'
         % (os.path.basename(plain_nex), where, note, boot))
+    if zt.rom_note(zt.load_snapshot(z80)):
+        js['plain']['rom'] = zt.rom_note(zt.load_snapshot(z80))
+        say('- The Next\'s own ROM: %s. Decide it now: a ROM added later changes a build that has been proven.' % js['plain']['rom'])
     say('')
 
     # what the stage runner reads later (tools/trialchecks.py): the (IM, I) of each accepted interrupt (an IM 2 vector must
@@ -1417,12 +1954,14 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     js['interrupt_modes'] = [{'im': m, 'i': i, 'count': c} for (m, i), c in sorted(it.modes.items(), key=str)]
     js['executed'] = exec_ranges(sc.flags, memscan.EXEC)
     js['written_code'] = recproof.written_ranges(sc.flags, js['executed'], memscan.WRITE)    # the game's own writes into its code
+    js['replaced_code'] = memscan.replaced_spans(sc)        # ... that never ran again: not code at the end of the run
+    js['overlaid_code'] = memscan.overlaid_spans(sc)        # ... in a block that ran again: two programs at one address
     js['clash'] =dict(ct.numbers(), word=surveyclash.word(ct.numbers()))
     js['measured'] = surveypred.counts(mt, it, n, len(rz), rz and all(f <= (stop or frames or f) for f in rec_frames))
     js['predicates'] = surveypred.measure(js['measured'])
     mem_txt = memscan.report(sc, n, rz or None, keys, None, None, is128, None, more=free_words)[0]
     mem_notes = memory_notes(sc, n, stop, bool(rz), js)     # now: the static searches below read all memory through sc
-    scr_txt = memscan.report(sc, n, rz or None, keys, [screen], None, is128, watch)[0]
+    scr_txt = memscan.report(sc, n, rz or None, keys, shown_screens(screens, pg.shown if is128 else None), None, is128, watch)[0]
     isr_txt = isrinfo.report(it, n, z80, rz or None, keys)[0]
 
     # plot routines
@@ -1439,6 +1978,10 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
                 'callers_seen': {str(k): v for k, v in pt.calls[r].most_common()} if isinstance(r, int) else {},
                 'called_from_routines': {str(k): v for k, v in pt.parents[r].most_common(3)} if isinstance(r, int) else {},
                 'T_median': int(statistics.median(tc)) if tc else None, 'T_max': max(tc) if tc else None}
+        bk = {k: sorted(t[k]) for t, ks in ((pt.cbanks, list(pt.calls[r])), (pt.banks, [r] + list(pt.parents[r]))) for k in ks
+              if isinstance(k, int) and k >= 0xC000 and t.get(k)} if isinstance(r, int) else {}
+        if bk:
+            info['banks'] = {str(k): v for k, v in bk.items()}     # 128K: the bank(s) each address at 0xC000+ ran in
         if isinstance(r, int) and r >= 0x4000:
             st = static_sites(mem, r, ran)
             seen = set(pt.calls[r])
@@ -1457,12 +2000,12 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             if nj:
                 cov += '; %d JP site(s) (not tracked)' % nj
         rows.append('| %s | %d / %d%s | %d | %d | %s | %s | %s |' % (
-            (_h(r) + (' (LD SP site: SP as a data pointer, no CALL running)' if r in pt.sp_sites else '')) if isinstance(r, int)
+            (_h(r) + bank_word(pt, r) + (' (LD SP site: SP as a data pointer, no CALL running)' if r in pt.sp_sites else '')) if isinstance(r, int)
             else r + (' (outside any CALL)' if r == 'top' else ' (interrupt handler)'),
             pt.pix[r], pt.attr[r], ' (%d block copy)' % pt.block[r] if pt.block[r] else '', calls,
             len(pt.calls[r]),
             '%s / %s' % (info['T_median'], info['T_max']) if tc else '-',
-            ', '.join(_h(k) if isinstance(k, int) else k for k in pt.parents[r]) if isinstance(r, int) else '-',
+            ', '.join(_h(k) + bank_word(pt, k) if isinstance(k, int) else k for k in pt.parents[r]) if isinstance(r, int) else '-',
             cov or '-'))
     js['routines'] = routines
     js['coverage_gaps'] = gaps
@@ -1477,7 +2020,10 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     for info in routines:
         if isinstance(info['routine'], int) and info['routine'] >= 0x4000:
             info['role'], info['role_basis'] = codescan.classify(mem, info['routine'], info)
+            info['beeper'] = codescan.beeper(mem, info['routine'])
+        judge_stores(mem, info, pt.stores[info['routine']], pt.calls, is128)
     f_lines, js['findings'] = findings(pt, it, n, routines)
+    f_lines = (timing_lines(probe) if probe else []) + bt.lines(js) + f_lines + dispatch_lines(pt, js)
     f_lines += tile_layer_maps(pt, routines, mem, js['findings'])
     f_lines += code_findings(mem, sc, smc, is128, js)
     if is128:
@@ -1495,13 +2041,29 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
                          'evidence level and stage B1 says what the converted game does at each (a FIGURE plotter needs '
                          'the most care). A recording that reaches them (docs/RECORDING_CHECKLIST.md) is stronger evidence.' % gaps))
     from . import loopcheck                 # the screen writers in the static reach of this run that it never executed
-    js['coverage'] = loopcheck.coverage(bytes(mem[a] for a in range(0x10000)), [js['executed']], is128, (s.out7ffd or 0) & 7 if is128 else 0,
-                                        loopcheck.writer_entries([js]), s.pc, ['recording' if rz else 'free run'])
+    # mem is the memory at the END of the run: the bank at 0xC000 is the one paged then, and replaced code is data now
+    top_now = getattr(mem, 'o7ffd', s.out7ffd or 0) & 7 if is128 else 0
+    flat = (lambda a: a if a < 0xC000 else 0xC000 + top_now * 0x4000 + a - 0xC000) if is128 else (lambda a: a)
+    view = loopcheck.Ram(mem[a] for a in range(0x10000))
+    if is128 and getattr(mem, 'banks', None):
+        view.banks = [bytes(b) for b in mem.banks]           # (without them every CALL into another bank stayed unread)
+    code_read = sum(1 for f in sc.flags if f & memscan.EXEC and f & memscan.READ)
+    trust = code_read * 4 < sum(1 for f in sc.flags if f & memscan.EXEC)       # else the game reads its own code (a checksum, a
+    used = memscan.WRITE | (memscan.READ if trust else 0)                      # copy): being read says nothing about data then
+    js['coverage'] = loopcheck.coverage(view, [js['executed']], is128, top_now,
+                                        loopcheck.writer_entries([js]), s.pc, ['recording' if rz else 'free run'],
+                                        starts=[a for a in range(0x4000, 0x10000)
+                                                if sc.flags[flat(a)] & memscan.EXEC and not sc.stale[flat(a)]],
+                                        data=lambda b, a: 0x4000 <= a < 0x5B00 or sc.flags[
+                                            a if a < 0xC000 or not is128 else 0xC000 + (b or 0) * 0x4000 + a - 0xC000] & (used | memscan.EXEC) in (
+                                                memscan.WRITE, memscan.READ, memscan.READ | memscan.WRITE))
     md.extend('- ' + x.strip() for x in loopcheck.coverage_lines(js['coverage']))
     say('')
     say('## Findings (derived from the counts - heuristics, each with its basis)')
     md.extend(f_lines)
     say(surveyclash.line(js['clash']))
+    js['next_outs'] = ports.rows()
+    say(nextports.line(js['next_outs']))
     say('- Predicates measured (STANDARD 5; `python tools/knowledge.py precedent --values %s`): %s.' % (
         os.path.basename(out) + '/survey.json',
         '; '.join('%s %s' % (x['predicate'], str(x['value']).lower()) for x in js['predicates'])))
@@ -1526,6 +2088,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('| Routine | pixel / attr bytes | calls | callers seen | T per call median / max | called from | coverage |')
     say('|---|---|---|---|---|---|---|')
     md.extend(rows)
+    md.extend(stores_line(routines))
     say('Block copies (LDIR / LDI / PUSH) into the screen = probably a back buffer: `scan --range BUF --writers` '
         'on its source (PLAYBOOK 2). A routine in ROM (< 0x4000) is the ROM printing text.')
     say('')
@@ -1572,6 +2135,8 @@ def main(argv=None):
     ap.add_argument('--keys', help='free run: key schedule, e.g. "5-14:SPACE; 30-:N"')
     ap.add_argument('--whole-recording', action='store_true', help='replay a recording above %d frames in full (about 1 min per 1,500 '
                     'frames); without it and without --stop only the first %d frames run' % (LONG, FIRST_LOOK))
+    ap.add_argument('--contended', action='store_true', help='free run with the ULA\'s memory and I/O delays, as on a real 48K / 128K '
+                    '(slower; needed when the survey says the program measures the machine)')
     ap.add_argument('--fresh', action='store_true', help='run again even when survey.json has the same inputs')
     ap.add_argument('--full', action='store_true', help='analyse even a recognised game (default: recognition only)')
     ap.add_argument('--no-plain', action='store_true', help='mass runs: skip the plain conversion (its access scan now comes from the analysis pass: little time; '
@@ -1581,7 +2146,7 @@ def main(argv=None):
     ap.add_argument('-o', '--out', help='output folder (default <game>_survey next to the snapshot)')
     a = ap.parse_args(argv)
     text, js = survey(a.z80, a.rzx, a.out, a.stop, a.frames, a.keys, a.top, log=lambda m: print(m, file=sys.stderr), full=a.full,
-                      fresh=a.fresh, plain=not a.no_plain, preview=not a.no_preview, whole=a.whole_recording)
+                      fresh=a.fresh, plain=not a.no_plain, preview=not a.no_preview, whole=a.whole_recording, contended=a.contended)
     print(text)
     return 2 if js.get('mode') in ('unsupported-hardware', 'unreadable-snapshot', 'not-a-snapshot') else 0
 

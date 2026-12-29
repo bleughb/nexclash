@@ -1,0 +1,31 @@
+{
+ "id": "lesson.pace-repay-own-delay-loop",
+ "kind": "method",
+ "claim": "When no pace window has time left, repay its debt from the game's own delay loop. Its sign: a countdown with no port or screen access (DEC HL / LD A,H / OR L / JR NZ) high in the replay's time by address. Never skip more than the debt.",
+ "limit": "One game. End with the loop's own registers (run the last steps, advance R by the steps left out). First check that a call's time outside the window enters the debt at all: what never enters is never repaid.",
+ "evidence": [
+  {
+   "game": "games/pogo.md",
+   "text": "The delay at 0xA633 is about half of the game's time. Charging the time outside the window alone left JNext at 0.987; with the delay shortened by the debt it is 0.998 to 0.999.",
+   "quote": "charging the time outside the window alone changed nothing in busy play, as no window had time left; the game's own delay took the debt",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "card": "patch.pace-limiter",
+ "words": [
+  "pace",
+  "debt",
+  "repay",
+  "delay loop",
+  "countdown",
+  "window",
+  "hlib_debt_repay"
+ ],
+ "review": "extracted",
+ "as_of": "1.4.0",
+ "stage": [
+  "B2"
+ ]
+}

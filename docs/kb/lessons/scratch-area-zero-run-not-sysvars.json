@@ -13,6 +13,12 @@
    "text": "a non-zero fill replay (0x5F00-0x2100 bytes poisoned, whole recording, no desync, no change) proved 0x5F00-0x7FFF free in the 48K game: scratch at 0x6000, start tail at 0x6400. Applies to a 48K game whose snapshot has RAM never read; a plain zero check cannot show a read.",
    "quote": "a non-zero fill replay (0x5F00-0x2100 bytes poisoned, whole recording, no desync, no change) proved",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/spindizzy.md",
+   "text": "A span no instruction touched in 433,588 recorded frames (0xAF69-0xB17F) held data of rooms the recording never visits; the entries went to the 128 zero bytes after it (0xB180-0xB1FF).",
+   "quote": "was never touched in 433,588 frames and yet holds data of rooms not visited",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

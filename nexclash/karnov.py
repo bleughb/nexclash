@@ -10,9 +10,10 @@ verifies the hooks against the original game.
 """
 import collections
 import copy
+import json
 import os
 
-from . import hwaddr, runchecks, sitetable
+from . import figoutline, hwaddr, runchecks, sitetable
 from .detectors import is_karnov      # noqa: F401  (the registry's detector)
 
 T = sitetable.load('karnov')
@@ -21,7 +22,9 @@ FRAME_TABLE, SCROLL_X, SCROLL_Y = SITE('local.sprite.frame.table'), SITE('local.
 BUF, BUF_END, AMAP = SITE('local.back.buffer'), SITE('local.back.buffer.end'), SITE('local.attr.map')
 ENT_FIRST = SITE('local.entity.first')
 SP_SAVE, HL_SAVE, FLASH = SITE('local.plot.sp'), SITE('local.plot.hl'), SITE('local.flash.cells')
-BEGIN, NOTE, WAIT, COMMIT = SITE('local.plot.begin'), SITE('local.plot.note'), SITE('local.frame.wait.halt'), SITE('local.copier.tail')
+BEGIN, NOTE, WAIT, THIRD = SITE('local.plot.begin'), SITE('local.plot.note'), SITE('local.frame.wait.halt'), SITE('local.copier.third')
+CELLS, WIPE, HERO = SITE('local.copier.colours'), SITE('local.screen.wipe'), SITE('local.hero.record')
+LAST_THIRD = 0x50                       # not-address: high byte of the display's last third, in A at THIRD
 PLOTTER = SITE('plotter.entry')
 LOOKUP, TAIL_ADDR = SITE('local.sprite.frame.lookup'), SITE('local.tail.free')
 T_END, T_ROW, T_SKIP, T_TAB, T_AND = (SITE('local.op.' + n) for n in ('end', 'row', 'skip', 'tab', 'and'))
@@ -30,22 +33,34 @@ R_STORE, R_MASKOR, R_MASK = (SITE('local.routine.' + n) for n in ('store', 'mask
 NTYPES, NFRAMES, NSPR = 41, 4, 48       # not-address: figure types and frames the tables hold, list entries
 ROM_ORG, PAGE_BASE = 0x2100, 0x2000     # not-address: the hooks' origin and the page's address (MMU slot 1)
 SETUP_ORG = 0xD000                      # not-address: the loader stub's setup origin
-REGBLOCK = 0x3F00                       # not-address: the 20-byte register block the stub writes
-ALT_PAGE, DATA_PAGE0 = 24, 26           # not-address: 8K page numbers of the hook page and the first data page
-SLOT_OF, ROW_OF, ENTRIES = 0x3180, 0x3200, 0x2700     # not-address: tables in the page (the entries sit between the hooks and the key table)
+REGBLOCK = 0x3A00                       # not-address: the 20-byte register block the stub writes (free in the page)
+ALT_PAGE, DATA_PAGE0, NDATA = 24, 26, 6 # not-address: 8K page numbers of the hook page and the first data page, data pages
+SLOT_OF, ROW_OF, ENTRIES = 0x3800, 0x3200, 0x2800     # not-address: tables in the page (the entries sit between the hooks and the key table)
 PT_LO, PT_HI, PT_EN_LO, PT_EN_HI = 0x3300, 0x3400, 0x3500, 0x3600   # not-address: the pointer hash table (256 slots, one byte per table)
+TY_INK, OAM = 0x3700, 0x3900            # not-address: a type's colour (256 bytes); the sprites of the next picture, 5 bytes each
 SCAN_LO, SCAN_HI = 0x5B00, 0xFFF0       # not-address: where figure streams are looked for
 PCACHE = 0x3100                         # not-address: the pattern cache's key table
-V_INPASS, V_N, V_PREV, V_SEEN, V_GEN = 0x2000, 0x2001, 0x2002, 0x2003, 0x2004   # not-address: hook state in the page
+V_INPASS, V_N, V_PREV, V_NEW, V_GEN = 0x2000, 0x2001, 0x2002, 0x2003, 0x2004   # not-address: hook state in the page
 LIST = 0x2020                           # not-address: the list of sprites
 WIN_X, WIN_Y0, WIN_Y1 = 256, 16, 168    # not-address: the play window on the screen
-COLOURS = bytes([0x00, 0xFF, 0xFC, 0x1F, 0x1C, 0xF0, 0xE3, 0xE0] * 2)   # RGB332 of the 16 palette offsets (ink n -> offset n)
-INK_NAMES = {1: 'white', 2: 'bright yellow', 3: 'bright cyan', 4: 'bright green', 5: 'orange'}
-KARNOV_TYPES = (0, 1, 2, 6)             # not-address: figure types of Karnov's own size and look (the preview)
-COLOUR_NOTE = ('one colour per figure type, chosen here (the game gives figures none of their own): Karnov (types 0, 1, 2, 6) bright '
-               'yellow; one-cell objects white; 2 x 2 cell figures bright cyan; up to 4 x 4 cells bright green; larger ones orange')
+BLACK = 0
+COLOURS = (0, 0x16D, 0x1C0, 0x1C7, 0x038, 0x03F, 0x1F8, 0x1FF)      # 9-bit colours of the palette offsets (index 1; index 2 is black)
+INK_NAMES = {1: 'dark white', 2: 'red', 3: 'magenta', 4: 'green', 5: 'cyan', 6: 'yellow', 7: 'white'}
+HERO_TYPES, HERO_INK = range(8), 1
+# One colour for each figure type, whatever its frame: Karnov (types 0 to 7, record 0x5DA0 only) dark white; every other type the colour
+# most of its own pixels have in the original's streams
+TYPE_INKS = {t: ink for ink, ts in {HERO_INK: HERO_TYPES, 2: (8, 9, 10, 23, 36, 37), 4: (22, 29, 30, 31, 38), 5: (13, 17, 20, 39),
+                                      6: (11, 14, 16, 18, 24, 25, 27, 34, 35, 40), 7: (12, 15, 19, 21, 26, 28, 32, 33)}.items() for t in ts}
+COLOUR_NOTE = ('one fixed colour a figure type: Karnov (types 0 to 7) dark white in every pose; every other type the colour most of its pixels '
+               'have in the original; the body black, a 1-pixel black outline')
 SITES = {BEGIN: (0xCD, 'h_begin', BEGIN + 4, 'begin', 4), NOTE: (0xC3, 'h_note', None, 'note', 3),
-         WAIT: (0xCD, 'h_wait', WAIT + 1, 'wait', 3), COMMIT: (0xC3, 'h_commit', COMMIT + 3, 'commit', 3)}
+         WAIT: (0xCD, 'h_wait', WAIT + 1, 'wait', 3), THIRD: (0xC3, 'h_third', None, 'commit', 4),
+         WIPE: (0xC3, 'h_clear', WIPE + 5, 'wipe', 5)}
+# The original plotter's T for a figure on show, contended memory counted (fitted to 551 whole plots of the recording, standard
+# deviation 252 T): cells by kind, rows, a constant; and what the hooks take (28 MHz as 6.5 times): a chunk, a figure with its share of the pass
+PLOT_T, PLOT_ROW, PLOT_CONST = {'set': 289.5, 'tab': 476.9, 'skip': 93.1, 'and': 317.8}, -155.5, 765.8
+HOOK_CHUNK, HOOK_FIGURE, WAIT_UNIT = 229, 720, 26
+FAST = 6.5                              # what 28 MHz gains with its memory wait states
 
 
 def load_profile():
@@ -143,38 +158,36 @@ def plot_cell(cell, bg, attr):
 # The figures: 16 x 16 chunks built from the snapshot's streams
 # ---------------------------------------------------------------------------------------------
 
-def pattern_bytes(rows):
-    """16 rows of 16 bits (leftmost pixel = bit 15) -> the 128 bytes of a 4-bit sprite pattern (value 1 = ink)."""
-    out = bytearray()
-    for row in rows:
-        for k in range(8):
-            out.append((row >> (15 - 2 * k) & 1) << 4 | (row >> (14 - 2 * k) & 1))
+def figure_picture(S, mirror=False, outline=True):
+    """{(x, y): 1 ink, 2 black} of a parsed stream: the ink, the body inside the game's own mask without its wide black surround
+    (figoutline.trim) and a 1-pixel outline, as far as the figure's 16 x 16 chunks go (mirror: they are laid from the right)."""
+    ink, mask = set(), set()
+    for r, row in enumerate(S['rows']):
+        for c, cell in enumerate(row):
+            ib = cell_ink(cell)
+            for y in range(8):
+                m = {'set': 255, 'tab': ~cell[2][y][0] & 255 if cell[0] == 'tab' else 0, 'and': ~cell[1][y] & 255 if cell[0] == 'and' else 0}.get(cell[0], 0)
+                for x in range(8):
+                    if ib[y] >> (7 - x) & 1:
+                        ink.add((8 * c + x, 8 * r + y))
+                    if m >> (7 - x) & 1:
+                        mask.add((8 * c + x, 8 * r + y))
+    body, ring = figoutline.trim(ink, mask)
+    w, h = 8 * S['w'], 16 * ((S['h'] + 1) // 2)
+    wide = 16 * ((S['w'] + 1) // 2)
+    x0 = w - wide if mirror else 0
+    out = {p: 1 if p in ink else 2 for p in body | ink}
+    out.update({p: 3 for p in ring if p not in out and x0 <= p[0] < x0 + wide and 0 <= p[1] < h})
+    return out if outline == 'marked' else {p: min(v, 2) for p, v in out.items() if v < 3 or outline}
+
+
+def pattern_bytes(px, outline=True):
+    """{(x, y): 1 ink, 2 body, 3 outline} of one chunk -> the 128 bytes of a 4-bit sprite pattern (1 = ink, 2 = black)."""
+    out = bytearray(128)
+    for (x, y), v in px.items():
+        if v < 3 or outline:
+            out[y * 8 + x // 2] |= min(v, 2) << (0 if x & 1 else 4)
     return bytes(out)
-
-
-def chunk_rows(S, cx, cy):
-    """The 16 rows of the 16 x 16 chunk (cx, cy) of a parsed stream, anchored at the figure's left and top."""
-    ink = [[cell_ink(c) for c in row] for row in S['rows']]
-    rows = []
-    for k in range(16):
-        y = cy * 16 + k
-        v = 0
-        if y < S['h'] * 8:
-            for j in (0, 1):
-                c = cx * 2 + j
-                b = ink[y // 8][c][y % 8] if c < S['w'] else 0
-                v = v << 8 | b
-        else:
-            v <<= 16
-        rows.append(v)
-    return rows
-
-
-def ink_class(typ, w, h):
-    if typ in KARNOV_TYPES:
-        return 2
-    m = max(w, h)
-    return 1 if m <= 1 else 3 if m <= 2 else 4 if m <= 4 else 5
 
 
 def stream_starts(mem):
@@ -197,33 +210,33 @@ def stream_starts(mem):
 
 
 def figures(mem):
-    """-> ({stream address: dict(flag, w, h, ink, chunks [(dx, dy, chunk id)])}, [128-byte chunk patterns]) for every
-    figure stream of the snapshot. A chunk is a non-empty 16 x 16 piece anchored at the figure's left and top; equal
-    pieces share an id. The figure's colour class comes from the types that point at it (Karnov's own first)."""
+    """-> ({stream address: dict(flag, w, h, chunks [(dx, dy, chunk id)])}, [pixels of a chunk, the outline marked]) for every
+    figure stream of the snapshot. A chunk is a non-empty 16 x 16 piece anchored at the figure's left and top; equal pieces share an id."""
     figs, pats, ids = {}, [], {}
-    types = collections.defaultdict(set)
-    for t in range(NTYPES):
-        for f in range(NFRAMES):
-            types[frame_ptr(mem, t, f)].add(t)
     for p, S in stream_starts(mem).items():
+        parts = collections.defaultdict(dict)
+        for (x, y), v in figure_picture(S, outline='marked').items():
+            parts[y & ~15, x & ~15][x & 15, y & 15] = v
         ch = []
-        for cy in range((S['h'] + 1) // 2):
-            for cx in range((S['w'] + 1) // 2):
-                rows = chunk_rows(S, cx, cy)
-                if not any(rows):
-                    continue
-                pb = pattern_bytes(rows)
-                if pb not in ids:
-                    ids[pb] = len(pats)
-                    pats.append(pb)
-                ch.append((cx * 16, cy * 16, ids[pb]))
-        typ = min(types[p]) if types.get(p) else 4          # not-address: the game's type 4 (the streams the game points the table at)
-        figs[p] = dict(flag=S['flag'] & 8, w=S['w'], h=S['h'], ink=ink_class(typ, S['w'], S['h']), chunks=ch)
+        for (cy, cx), px in sorted(parts.items()):
+            key = frozenset(px.items())
+            if key not in ids:
+                ids[key] = len(pats)
+                pats.append(px)
+            ch.append((cx, cy, ids[key]))
+        figs[p] = dict(flag=S['flag'] & 8, w=S['w'], h=S['h'], chunks=ch, wait=wait_units(S, len(ch)))
     return figs, pats
 
 
+def wait_units(S, n):
+    """The time the note hook gives back for each of the figure's n chunks, in loops of WAIT_UNIT T."""
+    t = PLOT_CONST + PLOT_ROW * S['h'] + sum(PLOT_T[c[0]] for row in S['rows'] for c in row) - HOOK_FIGURE - HOOK_CHUNK * n
+    return max(1, min(255, round(t / (n or 1) / WAIT_UNIT)))
+
+
 def entry_bytes(f):
-    return bytes([f['flag'], f['w'], f['h'], len(f['chunks']), f['ink']]) + b''.join(bytes(c) for c in f['chunks'])
+    """The figure's entry: a chunk's x with the half of its row in bit 0, its y, its row."""
+    return bytes([f['flag'], f['w'], f['h'], len(f['chunks']), f['wait']]) + b''.join(bytes((x | n & 1, y, n >> 1)) for x, y, n in f['chunks'])
 
 
 def rom48():
@@ -235,11 +248,11 @@ def hash_slot(ptr):
     return (ptr & 255) ^ ptr >> 8
 
 
-def page_image(code, figs, rom):
+def page_image(code, figs, rom, inks=None):
     """The 8K hook page: hooks at 0x2100, empty slot tables, the figure entries and the pointer hash table, the ROM font."""
     page = bytearray(8192)
     page[ROM_ORG - PAGE_BASE:ROM_ORG - PAGE_BASE + len(code)] = code
-    page[SLOT_OF - PAGE_BASE:SLOT_OF - PAGE_BASE + 128] = b'\xff' * 128
+    page[SLOT_OF - PAGE_BASE:SLOT_OF - PAGE_BASE + 256] = b'\xff' * 256
     page[ROW_OF - PAGE_BASE:ROW_OF - PAGE_BASE + 64] = b'\xff' * 64
     a = ENTRIES
     for ptr, f in sorted(figs.items()):
@@ -253,24 +266,26 @@ def page_image(code, figs, rom):
         a += len(e)
     if a > PCACHE or len(code) + ROM_ORG > ENTRIES:
         raise ValueError('figure entries (to %04X) or the hooks overlap the key table' % a)
-    page[0x3D00 - PAGE_BASE:0x3F00 - PAGE_BASE] = rom[0x3D00:0x3F00]
+    page[TY_INK - PAGE_BASE:TY_INK - PAGE_BASE + 256] = bytes((inks or TYPE_INKS).get(t, 7) << 4 for t in range(256))
+    page[0x3D00 - PAGE_BASE:] = rom[0x3D00:hwaddr.SCREEN]
     return bytes(page)
 
 
-def data_pages(pats):
-    """The chunks as 256-byte rows (two 4-bit patterns each), 32 rows per 8K page -> one bytes of 4 pages."""
-    if len(pats) > 256:
-        raise ValueError('%d chunks: the list holds a chunk number in one byte' % len(pats))
-    out = bytearray(4 * 8192)
-    for i, pb in enumerate(pats):
-        out[i * 128:i * 128 + 128] = pb
+def data_pages(pats, outline=True):
+    """The chunks as 256-byte rows (two 4-bit patterns each), 32 rows per 8K page. The outline changes no chunk's place."""
+    out = bytearray(NDATA * 8192)
+    if len(pats) > NDATA * 64:
+        raise ValueError('%d chunks: %d data pages hold %d' % (len(pats), NDATA, NDATA * 64))
+    for i, px in enumerate(pats):
+        out[i * 128:i * 128 + 128] = pattern_bytes(px, outline)
     return bytes(out)
 
 
 class Patch:
     name = 'Karnov figures -> hardware sprites (hooks, tables in a RAM page over slot 1, chunk rows in four data pages)'
 
-    def __init__(self, prof=None, rom_code=None):
+    def __init__(self, prof=None, rom_code=None, outline=True):
+        self.outline = outline
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -284,6 +299,9 @@ class Patch:
         self.tail_addr = TAIL_ADDR
         self.max_tail = 428
         self.slot1 = (ALT_PAGE, REGBLOCK)
+        # The page stays in slot 1 and the game waits for the ROM's interrupt: NextZXOS's routine calls into this slot (1.0 hung there on a
+        # Next), and the game reads ROM bytes that differ there. So slot 0 is Sinclair's ROM, whatever the machine's own is
+        self.altrom, self.ram_slot1_after_alt = (REGBLOCK, REGBLOCK), True
         self.extra_banks = {}
         self.figs, self.pats, self.mem, self.page, self.data = {}, [], b'', b'', b''
         self.sites = []
@@ -293,13 +311,12 @@ class Patch:
         self.mem = mem
         self.figs, self.pats = figures(mem)
         self.page = page_image(self.rom_code, self.figs, rom48())
-        self.data = data_pages(self.pats)
-        if len(self.pats) > 256:
-            raise ValueError('too many chunks')
+        self.data = data_pages(self.pats, self.outline)
         self.sites = [(a, bytes([SITES[a][0]]) + self.syms[SITES[a][1]].to_bytes(2, 'little') + bytes([0] * (SITES[a][4] - 3)))
                       for a in SITES]
-        self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192), DATA_PAGE0 // 2: self.data[:hwaddr.BANK_SIZE],
-                            DATA_PAGE0 // 2 + 1: self.data[hwaddr.BANK_SIZE:]}
+        self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192)}
+        for k in range(NDATA // 2):
+            self.extra_banks[DATA_PAGE0 // 2 + k] = self.data[k * hwaddr.BANK_SIZE:(k + 1) * hwaddr.BANK_SIZE]
 
     def apply(self, snap):
         if snap.is128:
@@ -325,11 +342,15 @@ def build(z80, out, name, say=print):
     conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True, keep_printer_buffer=True)
     bad = check(plain, z80, None, (conv[1], conv[1] + len(conv[2])))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
-    patch = Patch()
-    spr = os.path.join(out, name + '_sprites.nex')
-    conv = zt.convert(z80, spr, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
-    bad2 = check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])))
-    say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
+    patch, bad2 = Patch(), []
+    for suffix, label, q in (('sprites', 'Sprites   ', patch), ('nooutline', 'No outline', Patch(outline=False))):
+        spr = os.path.join(out, '%s_%s.nex' % (name, suffix))
+        conv = zt.convert(z80, spr, None, True, quiet=True, patch=q, keep_printer_buffer=True)
+        b = check(spr, z80, q, (conv[1], conv[1] + len(conv[2])))
+        say('%s: %s  %s  boot %s' % (label, os.path.basename(spr), md5(spr), 'OK' if not b else 'MISMATCH %s' % str(b[:3])[:200]))
+        bad2 = bad2 or b
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}
+    json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     say('Figures   : %d figure pictures (type, frame), %d distinct 16 x 16 chunks in %d rows of 2 (hardware pattern slots: 64 rows of 2 chunks)' % (
         len(patch.figs), len(patch.pats), (len(patch.pats) + 1) // 2))
     return not bad and not bad2, patch
@@ -352,13 +373,23 @@ class NextState:
         self.page = bytearray(page)                      # the slot 1 RAM page: the hooks, their state, the tables
         self.data = bytes(data)                          # the four data pages (8K each), mapped over slot 5 by NR 0x55
         self.maps = 0                                    # times a data page was mapped
+        self.slots = set()                               # pattern slots written
+        self.sel = 0
+        self.half = None                                 # the first of NR 0x44's two bytes
+        self.watch = None                                # called with every register write
 
     def nextreg(self, reg, val):
         self.nr[reg] = val
         if 0x35 <= reg <= 0x39:
             self.attr[self.nr.get(0x34, 0) & 0x7F][reg - 0x35] = val
-        elif reg == 0x41:
-            self.pal[self.nr.get(0x40, 0)] = val
+        elif reg == 0x40:
+            self.half = None
+        elif reg == 0x44:
+            if self.half is None:
+                self.half = val
+            else:
+                self.pal[self.nr.get(0x40, 0)] = self.half << 1 | val & 1
+                self.half = None
         elif reg == 0x1C and val & 2:
             self.clip_i = 0
         elif reg == 0x19:
@@ -366,6 +397,8 @@ class NextState:
             self.clip_i += 1
         elif reg == 0x55 and val != 5:                   # not-address: the 8K page the game has in slot 5
             self.maps += 1
+        if self.watch:
+            self.watch(reg, val)
 
     def slot5(self, a):
         """The byte the CPU reads at 0xA000-0xBFFF: the game's own (None) or the mapped data page."""
@@ -381,6 +414,9 @@ class NextState:
             self.patp += 1
         elif port == hwaddr.PORT_SPRITE_SLOT:
             self.patp = (val & 0x3F) * 256 + (128 if val & 0x80 else 0)
+            self.slots.add(val & 0x3F)
+        elif port == 0x243B:                             # not-address: the NextREG selection port
+            self.sel = val
         else:
             self.ports.append((port & 0xFF, val))
 
@@ -391,27 +427,21 @@ class NextState:
         return [i for i in range(128) if self.visible(i)]
 
     def pixels(self, i):
-        """Ink pixels of a visible 4-bit sprite in screen coordinates, inside the sprite clip window."""
-        out = set()
+        """{(x, y): 9-bit colour} of a visible 4-bit sprite on the screen, inside the sprite clip window."""
+        out = {}
         a0, a1, a2, a3, a4 = self.attr[i]
         if not a3 & 0x80:
             return out
         if not (a3 & 0x40 and a4 & 0x80):
-            out.add('not a 4-bit sprite')
-            return out
+            return {'not a 4-bit sprite': 0}
         x = a0 + (a2 & 1) * 256 - 32
         y = a1 + (a4 & 1) * 256 - 32
         base = (a3 & 0x3F) * 256 + (128 if a4 & 0x40 else 0)
         x1, x2, y1, y2 = self.clip
-        for j in range(16):
-            for k in range(8):
-                b = self.pat[base + j * 8 + k]
-                for n, v in ((0, b >> 4), (1, b & 15)):
-                    if v:
-                        c = 2 * k + n
-                        xx = x + (15 - c if a2 & 8 else c)
-                        if x1 <= xx <= x2 and y1 <= y + j <= y2:
-                            out.add((xx, y + j))
+        for u, v, n in nibbles(bytes(self.pat[base:base + 128])):
+            xx = x + (15 - u if a2 & 8 else u)
+            if x1 <= xx <= x2 and y1 <= y + v <= y2:
+                out[xx, y + v] = self.pal.get((a2 & 0xF0) + n, -1)
         return out
 
     def copy(self):
@@ -421,18 +451,29 @@ class NextState:
         return c
 
 
+def nibbles(pb, memo={}):                                # noqa: B006  (a cache on purpose)
+    """[(x, y, value)] of the pixels of a 128-byte 4-bit pattern that are not transparent."""
+    r = memo.get(pb)
+    if r is None:
+        r = memo[pb] = [(2 * k + n, j, v) for j in range(16) for k in range(8) for n, v in ((0, pb[j * 8 + k] >> 4), (1, pb[j * 8 + k] & 15)) if v]
+    return r
+
+
 def chunk_pixels(pb, x, y, mirror):
-    """Pixels of a 128-byte chunk pattern drawn at (x, y), mirrored or not, inside the play window."""
-    out = set()
-    for j in range(16):
-        for k in range(8):
-            for n, v in ((0, pb[j * 8 + k] >> 4), (1, pb[j * 8 + k] & 15)):
-                if v:
-                    c = 2 * k + n
-                    xx, yy = x + (15 - c if mirror else c), y + j
-                    if 0 <= xx < WIN_X and WIN_Y0 <= yy < WIN_Y1:
-                        out.add((xx, yy))
+    """{(x, y): 1 ink, 2 black} of a 128-byte chunk pattern drawn at (x, y), mirrored or not, inside the play window."""
+    out = {}
+    for u, v, n in nibbles(pb):
+        xx, yy = x + (15 - u if mirror else u), y + v
+        if 0 <= xx < WIN_X and WIN_Y0 <= yy < WIN_Y1:
+            out[xx, yy] = n
     return out
+
+
+def list_entry(ref, pg, k):
+    """Entry k of the page's list -> (ink, {(x, y): 1 ink, 2 black} of its chunk at its place, mirrored)."""
+    e = pg[LIST - PAGE_BASE + 4 * k:LIST - PAGE_BASE + 4 * k + 4]
+    n = 128 * (2 * e[3] + (e[1] >> 1 & 1))
+    return e[1] >> 4, chunk_pixels(ref.data[n:n + 128], e[0] + (e[1] & 1) * 256 - 32, e[2] - 32, bool(e[1] & 8)), bool(e[1] & 8)
 
 
 class Mem:
@@ -557,7 +598,7 @@ class _Ports:
         self.ns, self.ports = ns, ports
 
     def read_port(self, regs, port):
-        return 0xFF
+        return self.ns.nr.get(self.ns.sel, 0) if self.ns is not None and port == 0x253B else 0xFF     # not-address: the NextREG data port
 
     def write_port(self, regs, port, value, *x):
         if self.ns is not None:
@@ -593,6 +634,9 @@ def _stopper(pc, get, R, patched=False, patch=None):
         ret = get(sp0) | get((sp0 + 1) & 0xFFFF) << 8
         sp1 = (sp0 + 2) & 0xFFFF
         return lambda Rg: Rg[24] == ret and Rg[12] == sp1
+    if pc == THIRD:
+        fixed3 = CELLS if R[0] == LAST_THIRD else THIRD + 4
+        return lambda Rg: Rg[24] == fixed3
     if pc == WAIT and patched:
         end = patch.syms['w_halt']
         return lambda Rg: Rg[24] == end
@@ -621,15 +665,27 @@ def figure_reason(ref, pg, get, R):
     return None
 
 
+def figure_truth(S, mirror, px0, py0, outline, memo):
+    """{(x, y): 1 ink, 2 black} the build must show for the live stream S with its left top at (px0, py0), in the play window."""
+    key = (repr(S['rows']), mirror, outline)
+    pic = memo.get(key)
+    if pic is None:
+        pic = memo[key] = figure_picture(S, mirror, outline)
+    return {(px0 + x, py0 + y): v for (x, y), v in pic.items() if 0 <= px0 + x < WIN_X and WIN_Y0 <= py0 + y < WIN_Y1}
+
+
 def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True, force_reason=None):
-    """-> (failures, T difference (patched minus original; None when the original was not run), info). The patched hook changes ns."""
+    """-> (failures, T difference at 3.5 MHz (patched minus original; None when the original was not run), info). The patched hook changes ns."""
     from .simpool import machine
     from .z80n import install
     Sim = _rw()
     kind = SITES[pc][3]
     fl, info = [], {'kind': kind}
+    if kind == 'commit' and R[0] != LAST_THIRD:
+        kind = info['kind'] = 'other third'
     pg0 = bytes(ns.page)
     hold = ns.shown()
+    held = [ns.pixels(i) for i in hold] if kind == 'wait' else None
     reason = (force_reason or figure_reason(ref, ns.page, get, R)) if kind == 'note' else None
     run_orig = kind != 'note' or sample or reason is not None
     ports = []
@@ -645,18 +701,32 @@ def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True, force_reaso
     install(sp, ns.nextreg)
     sp.set_tracer(_Ports(ns=ns))
     n0 = len(ns.ports)
+    ns.slots = set()
     sp0 = R[12]
     iy, ir = (R[10], R[11]), R[14]
     bad = []
+    if kind == 'wipe':
+        gone = {}
+
+        def watch(reg, val):
+            if reg == 0x38 and not val & 0x80:
+                i = ns.nr.get(0x34, 0)
+                if i not in gone:
+                    gone[i] = (ns.attr[i][1] - 32 + 8, sum(1 for a in p.ov if hwaddr.SCREEN <= a < hwaddr.ATTR))
+        ns.watch = watch
     stop = _stopper(pc, get, R, True, patch)
     ops, mem, Rg = sp.opcodes, sp.memory, sp.registers
     n = 0
+    fast = 0
     try:
         while not stop(Rg):
+            t0 = Rg[25]
             ops[mem[Rg[24]]]()
+            if ns.nr.get(7) == 3:
+                fast += Rg[25] - t0
             if ((Rg[10], Rg[11]) != iy and kind != 'begin') or Rg[14] != ir:
                 bad.append('IY or I changed inside the hook')
-            if PAGE_BASE <= Rg[24] < hwaddr.SCREEN and DEAD < (sp0 - Rg[12]) & 0xFFFF < 0x8000:  # not-address: a probe or test value
+            if PAGE_BASE <= Rg[24] < hwaddr.SCREEN and DEAD < (sp0 - Rg[12]) & 0xFFFF < 0x8000 and not PAGE_BASE <= Rg[12] <= ROM_ORG:  # not-address: a probe or test value
                 bad.append('hook used more than %d bytes of stack' % DEAD)
             n += 1
             if n > 600000:
@@ -665,24 +735,25 @@ def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True, force_reaso
     except Exception as x:                               # a broken hook running away (a negative control)
         fl.append('hook crashed: %s' % str(x)[:80])
         return fl, None, info
+    finally:
+        ns.watch = None
     fl += sorted(set(bad))
-    if kind != 'commit' and ns.nr.get(0x55, 5) != 5:
+    if ns.nr.get(0x55, 5) != 5:
         fl.append('slot 5 left mapped')
-    if kind == 'commit' and ns.nr.get(0x55, 5) != 5:
-        fl.append('slot 5 not restored after the commit')
-    sk = (len(ns.ports) - n0)
-    info['port writes'] = sk
-    if kind != 'commit':
-        if ns.ports[n0:]:
-            fl.append('port writes outside a commit: %s' % ns.ports[n0:][:3])
-        del ns.ports[n0:]
-    else:
-        del ns.ports[n0:]
+    if ns.nr.get(7, 0) != 0:
+        fl.append('the machine left at 28 MHz')
+    if ns.ports[n0:]:
+        fl.append('port writes: %s' % ns.ports[n0:][:3])
+    if ns.slots and kind != 'wait':
+        fl.append('pictures sent outside the wait')
+    del ns.ports[n0:]
     if run_orig:
         if kind == 'note' and reason is None:
             cmp_ = CMP_KEEP
         elif kind == 'wait':
             cmp_ = [i for i in CMP_ALL if i not in (12, 24)]
+        elif kind == 'wipe':
+            cmp_ = [i for i in CMP_ALL if i not in (0, 1)]           # A and F: the original loads both next (XOR A)
         else:
             cmp_ = CMP_ALL if kind != 'note' else CMP_KEEP + [0, 1, 2, 3, 4, 5, 6, 7]
         for i in cmp_:
@@ -709,8 +780,8 @@ def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True, force_reaso
     # what the hook did against the rules
     pg = ns.page
     if kind == 'begin':
-        if (pg[V_INPASS - PAGE_BASE], pg[V_N - PAGE_BASE], pg[V_SEEN - PAGE_BASE]) != (1, 0, 1):
-            fl.append('begin: draw phase flag, list or seen flag not set')
+        if (pg[V_INPASS - PAGE_BASE], pg[V_N - PAGE_BASE]) != (1, 0):
+            fl.append('begin: draw phase flag or list not set')
     elif kind == 'note':
         n_b, n_a = pg0[V_N - PAGE_BASE], pg[V_N - PAGE_BASE]
         info['reason'] = reason
@@ -719,21 +790,37 @@ def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True, force_reaso
                 fl.append('noted %d chunk(s) where the original draws (%s)' % (n_a - n_b, reason))
         else:
             tr, vis, rec, S = entity_truth(get, R)
-            got = set()
+            got = {}
+            inks = info['inks'] = set()
+            mirror = False
             for k in range(n_b, n_a):
-                e = pg[LIST - PAGE_BASE + 4 * k:LIST - PAGE_BASE + 4 * k + 4]
-                x = e[0] + (e[1] & 1) * 256 - 32
-                got |= chunk_pixels(ref.pats[e[3]], x, e[2] - 32, bool(e[1] & 8))
-                info.setdefault('inks', set()).add(e[1] >> 4)
-            if got != tr and vis:
-                fl.append('chunk pixels != plotter pixels (missing %s, extra %s)' % (sorted(tr - got)[:3], sorted(got - tr)[:3]))
-                info['debug'] = (rec[0x0B], rec[0x0C], rec[1], rec[3], S['w'], S['h'], hex(S['flag']), hex(S['offs']), [(pg[LIST - PAGE_BASE + 4 * k + 1] & 8) for k in range(n_b, n_a)], hex(rec[0x0A]))
+                ink, px, mirror = list_entry(ref, pg, k)
+                inks.add(ink)
+                got.update(px)
+            typ, sx, sy = rec[0x0B], get(SCROLL_X), get(SCROLL_Y)
+            want = {}
+            if vis:
+                f = ref.figs[frame_ptr(Mem(get), typ, rec[0x0C])]
+                dx, dy = ((rec[1] - sx + 128) & 255) - 128, ((rec[3] - sy + 128) & 255) - 128
+                want = figure_truth(S, bool((S['flag'] & 8) ^ f['flag']), 8 * dx, 16 + 8 * dy, ref.outline, memo)
+            ink_got = {q for q, v in got.items() if v == 1}
+            if ink_got != tr and vis:
+                fl.append('chunk pixels != plotter pixels')
+                info['debug'] = (typ, rec[0x0C], rec[1], rec[3], S['w'], S['h'], sorted(tr - ink_got)[:3], sorted(ink_got - tr)[:3])
+            elif got != want and vis:
+                fl.append('body or outline differs from the figure\'s own mask')
             if not vis and got:
                 fl.append('chunks noted for a figure off the window')
-            info['noted'] = (n_a - n_b, len(got)) if vis else None
-            info['mirror'] = bool(info.get('inks') is not None and any(pg[LIST - PAGE_BASE + 4 * k + 1] & 8 for k in range(n_b, n_a)))
+            hero = (R[10] << 8 | R[11]) == HERO
+            if hero != (typ in HERO_TYPES):
+                fl.append('a type of the player on another record, or the other way round')
+            if inks and inks != {TYPE_INKS.get(typ, 7)}:
+                fl.append('a figure in two colours: not the one of its type')
+            if inks and hero != (inks == {HERO_INK}):
+                fl.append('the player not dark white, or another figure so')
+            info['noted'] = (n_a - n_b, len(ink_got), len(got)) if vis else None
+            info['mirror'] = mirror
             if sample:
-                key = (R[10] << 8 | R[11], tuple(get(R[10] << 8 | R[11]) + i for i in range(0)))
                 z = _Zero(get)
                 sz = machine(Sim, z, list(R), 'z')
                 sz.set_tracer(_Ports(ports=[]))
@@ -744,14 +831,28 @@ def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True, force_reaso
                 else:
                     info['truth run'] = 1
     elif kind == 'wait':
-        if pg[V_SEEN - PAGE_BASE]:
-            fl.append('wait: seen flag not cleared')
-        if pg0[V_SEEN - PAGE_BASE] == 0 and (ns.shown() or pg[V_PREV - PAGE_BASE]):
-            fl.append('wait: no plot loop since the last wait but sprites stay shown')
-        if pg0[V_SEEN - PAGE_BASE] and ns.shown() != hold:
-            fl.append('wait: sprites changed in a frame the plot loop ran')
+        if [ns.pixels(i) for i in hold] != held or ns.shown() != hold:
+            fl.append('wait: the sprites on show changed')
+        if pg[V_INPASS - PAGE_BASE]:
+            fl.append('wait: the draw phase left open')
+        if not pg0[V_INPASS - PAGE_BASE] and ns.slots:
+            fl.append('wait: pictures sent with no plot loop before')
+        if pg0[V_INPASS - PAGE_BASE] and pg[V_NEW - PAGE_BASE] != pg0[V_N - PAGE_BASE]:
+            fl.append('wait: the table does not hold the pass\'s sprites')
+        info['slots'] = len(ns.slots)
+    elif kind == 'wipe':
+        if ns.shown() or pg[V_PREV - PAGE_BASE] or pg[V_NEW - PAGE_BASE]:
+            fl.append('wipe: sprites stay on show')
+        for mid, wiped in gone.values():
+            third = max(0, min(191, mid)) // 64
+            if wiped != 0x400 * (2 * third + 1):                 # not-address: half a third of the display
+                fl.append('wipe: a figure goes at another moment than its picture')
+                break
+        info['gone'] = len({i for i in hold})
+    t = sp.registers[25] - R[25]
+    info['patched_T'] = t - fast + fast / FAST
     info['draw_T'] = so.registers[25] - R[25] if so else None
-    return fl, (sp.registers[25] - so.registers[25] if so else None), info
+    return fl, (info['patched_T'] - info['draw_T'] if so else None), info
 
 
 # ---------------------------------------------------------------------------------------------
@@ -782,8 +883,8 @@ def run_setup(patch):
 def setup_failures(patch, ns):
     fl = []
     for i, c in enumerate(COLOURS):
-        if ns.pal.get(i * 16 + 1) != c:
-            fl.append('palette offset %d: %s, expected %02X' % (i, ns.pal.get(i * 16 + 1), c))
+        if i and (ns.pal.get(i * 16 + 1), ns.pal.get(i * 16 + 2)) != (c, BLACK):
+            fl.append('palette offset %d: %s, expected %03X' % (i, ns.pal.get(i * 16 + 1), c))
     if ns.nr.get(0x15) != 1 or ns.nr.get(0x4B) != 0:
         fl.append('sprite enable / transparency not set (NR 0x15 %s, NR 0x4B %s)' % (ns.nr.get(0x15), ns.nr.get(0x4B)))
     if ns.clip != [0, 255, WIN_Y0, WIN_Y1 - 1]:
@@ -794,29 +895,21 @@ def setup_failures(patch, ns):
 
 
 def commit_failures(ns, exp):
-    """After the commit: sprite i shows entry i (pixels of its chunk, colour), nothing else is shown."""
+    """After the third hook: sprite i shows entry i (every pixel in its colour), nothing else is shown."""
     fl = []
-    for i, (ink, want) in enumerate(exp):
+    for i, (ink, want, _m) in enumerate(exp):
         got = ns.pixels(i)
-        if got != want:
-            fl.append('sprite %d pixels != chunk pixels (missing %s, extra %s)' % (i, sorted(want - got)[:3], sorted(got - want, key=str)[:3]))
-        if ns.attr[i][2] >> 4 != ink or ns.pal.get(((ns.attr[i][2] >> 4) << 4) + 1) != COLOURS[ink]:
-            fl.append('sprite %d colour: offset %d for ink %d' % (i, ns.attr[i][2] >> 4, ink))
+        if got != {q: COLOURS[ink] if v == 1 else BLACK for q, v in want.items()}:
+            fl.append('sprite %s of its chunk wrong' % ('colours' if set(got) == set(want) else 'pixels'))
     for i in range(len(exp), 128):
         if ns.visible(i):
-            fl.append('sprite %d shown beyond the figures' % i)
+            fl.append('a sprite shown beyond the figures')
             break
     return fl
 
 
 def list_entries(ref, pg, n0, n1):
-    """The list entries n0..n1 of the page -> [(ink, pixel set of the chunk at its place)]"""
-    out = []
-    for k in range(n0, n1):
-        e = pg[LIST - PAGE_BASE + 4 * k:LIST - PAGE_BASE + 4 * k + 4]
-        x = e[0] + (e[1] & 1) * 256 - 32
-        out.append((e[1] >> 4, chunk_pixels(ref.pats[e[3]], x, e[2] - 32, bool(e[1] & 8))))
-    return out
+    return [list_entry(ref, pg, k) for k in range(n0, n1)]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -843,10 +936,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, units=None):
             h.R = h.mem = None
             h.frame = 0
             h.ns = ns0
-            h.exp = []
+            h.exp, h.now = [], []
             h.pass_t = 0
-            h.frame_t = 0
-            h.types = set()
+            h.frame_t, h.wipe_left = 0, None
+            h.drawn = {}
+            h.shown_by = collections.defaultdict(set)
 
         def on_sim(h, sim):
             h.R, h.mem = sim.registers, sim.memory
@@ -873,20 +967,30 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, units=None):
             return m.m[a] if hasattr(m, 'm') else m[a]
 
         def before(h, pc):
+            if pc == WIPE:                               # LDIR comes back to its own address for every byte: one event a wipe
+                left, h.wipe_left = h.wipe_left, h.R[2] << 8 | h.R[3]
+                if left is not None and h.wipe_left == left - 1:
+                    return
             if pc in SITES:
                 h.event(pc)
 
         def event(h, pc):
             R, get, ns = h.R, h.get, h.ns
             kind = SITES[pc][3]
+            if kind == 'commit' and R[0] != LAST_THIRD:
+                kind = 'other third'
             c['events ' + kind] += 1
             n_pre = ns.page[V_N - PAGE_BASE]
-            keep = kind in ('note', 'commit', 'wait', 'begin') and collect and kept[kind] < collect
+            keep = kind in ('note', 'commit', 'wait', 'begin', 'wipe') and collect and kept[kind] < collect
             snap = (kind, list(R), bytes(get(a) for a in range(65536)), ns.copy()) if keep else None
             sample = c['events note'] % 8 == 0 or c['events note'] < 400
             fl, t, info = event(patch, pc, get, R, ns, rom, psite, memo, ref, sample)
-            if info.get('debug'):
-                print(h.frame, info['debug'])
+            if info.get('debug') and len(ex['first differing figures']) < 5:
+                ex['first differing figures'].append((h.frame,) + info['debug'])
+            if t is None and info.get('patched_T') is not None:         # a figure whose original was not run: what the last one like it took
+                t = info['patched_T'] - h.drawn.get(get((R[10] << 8 | R[11]) + 0x0B), 0)
+            elif kind == 'note' and info.get('draw_T') is not None:
+                h.drawn[get((R[10] << 8 | R[11]) + 0x0B)] = info['draw_T']
             if t is not None:
                 c['hook T (3.5 MHz, patched minus original)'] += t
                 h.frame_t += t
@@ -896,7 +1000,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, units=None):
             if kind == 'begin':
                 if h.exp:
                     h.fail('begin: a pass began before the last one committed', (len(h.exp),))
-                h.exp, h.pass_t = [], max(t, 0) if t is not None else 0
+                h.exp, h.now, h.pass_t = [], [], t or 0
                 c['passes'] += 1
             elif kind == 'note':
                 r = info.get('reason')
@@ -910,13 +1014,19 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, units=None):
                         c['figures noted'] += 1
                         c['chunks noted'] += n_post - n_pre
                         c['chunk pixels compared'] += info['noted'][1]
+                        c['black pixels compared'] += info['noted'][2] - info['noted'][1]
                     else:
                         c['figures not on screen'] += 1
                     for ink in info.get('inks', ()):
                         seen_ink[ink] += 1
                     h.exp += list_entries(ref, ns.page, n_pre, n_post)
                     typ = get((R[10] << 8 | R[11]) + 0x0B)
-                    h.types.add(typ)
+                    h.now.append(typ)
+                    h.shown_by[typ] |= info.get('inks', set())
+                    if typ in HERO_TYPES:
+                        c['the player noted'] += 1
+                    if len(h.shown_by[typ]) > 1:
+                        h.fail('a figure in two colours', (typ, sorted(h.shown_by[typ])))
                     if info.get('mirror'):
                         c['figures mirrored'] += 1
                 if info.get('draw_T') is not None:
@@ -924,19 +1034,20 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, units=None):
             elif kind == 'commit':
                 c['commits'] += 1
                 if n_pre != len(h.exp):
-                    h.fail('commit: list holds %d, the figure events noted %d' % (n_pre, len(h.exp)))
+                    h.fail('commit: the list holds another number than the figure events noted')
                 for k in commit_failures(ns, h.exp):
                     h.fail('commit: ' + k)
                 c['sprites shown max'] = max(c['sprites shown max'], len(h.exp))
                 c['sprites shown total'] += len(h.exp)
-                c['distinct chunks per pass max'] = max(c['distinct chunks per pass max'], len({ns.page[LIST - PAGE_BASE + 4 * k + 3] for k in range(n_pre)}))
+                c['distinct chunks per pass max'] = max(c['distinct chunks per pass max'], len({(ns.page[LIST - PAGE_BASE + 4 * k + 3], ns.page[LIST - PAGE_BASE + 4 * k + 1] & 2) for k in range(n_pre)}))
                 c['pass net T max'] = max(c['pass net T max'], h.pass_t)
                 c['pass net T sum'] += h.pass_t
                 c['slot-5 data page maps'] = ns.maps
                 h.exp = []
             elif kind == 'wait':
-                if not n_pre and ns.shown() == []:
-                    pass
+                c['pattern rows sent'] += info.get('slots', 0)
+            elif kind == 'wipe':
+                c['sprites on show at a wipe'] += info.get('gone', 0)
             if snap is not None and not fl:
                 if kind == 'note' and info.get('reason'):
                     return
@@ -1017,7 +1128,9 @@ def unit_tests(patch, states, neg=True, per=0):
             for dy in dys:
                 def mod(m, R, ptr=ptr, dx=dx, dy=dy):
                     _put_stream(m, ptr)
-                    iy = R[10] << 8 | R[11]
+                    iy = HERO                           # type 4 is the player's
+                    m[iy:iy + 0x13] = m[R[10] << 8 | R[11]:(R[10] << 8 | R[11]) + 0x13]
+                    R[10], R[11] = iy >> 8, iy & 255
                     m[iy + 0x0B], m[iy + 0x0C] = 4, 1
                     m[iy + 1], m[iy + 3] = (sx + dx) & 255, (sy + dy) & 255
                     S0 = P.figs[ptr]
@@ -1047,58 +1160,58 @@ def unit_tests(patch, states, neg=True, per=0):
     for st2 in notes[:3]:
         fl, ns, info, R = _case(patch, rom, psite, memo, P, st2, NOTE, None, full)
         note('list nearly full', fl)
-    # wait: the plot loop ran since the last wait (sprites stay) and did not (hidden)
+    # wait: with no plot loop before it, nothing changes
     for st2 in by['wait'][:3]:
-        for seen in (0, 1):
-            def shown(pg, seen=seen):
-                pg[V_SEEN - PAGE_BASE] = seen
-                pg[V_PREV - PAGE_BASE] = 5
-
-            def mk(m, R):
-                pass
-            kind, R0, mem, ns0 = st2
-            ns_ = ns0.copy()
-            for i in range(128):
-                ns_.attr[i][3] = 0xC0 if i < 5 else 0
-            st3 = (kind, R0, mem, ns_)
-            fl, ns, info, R = _case(patch, rom, psite, memo, P, st3, WAIT, None, shown)
-            note('wait hook seen=%d' % seen, fl)
+        def idle(pg):
+            pg[V_INPASS - PAGE_BASE] = 0
+        fl, ns, info, R = _case(patch, rom, psite, memo, P, st2, WAIT, None, idle)
+        note('wait with no plot loop', fl)
     # begin
     for st2 in by['begin'][:2]:
         fl, ns, info, R = _case(patch, rom, psite, memo, P, st2, BEGIN)
         note('begin hook', fl)
-    # commit: random lists of chunks (repeats, all rows, 48 entries), several commits in a row (the slot allocator)
+    # wait + third: random lists of chunks (repeats, all rows, 48 entries), several passes in a row (the slot allocator); then the wipe
     import random
     rng = random.Random(7)
-    cs = by['commit'][:1] or [None]
-    if cs[0] is not None:
-        kind, R0, mem, ns0 = cs[0]
+    if by['wait'] and by['commit']:
+        _k, Rw, mw, ns0 = by['wait'][0]
+        _k, Rc, mc, _n = by['commit'][0]
         ns_ = ns0.copy()
         ns_.data = patch.data
         n_chunks = len(P.pats)
-        rounds = 12 if per else 160
-        for r in range(rounds):
-            n = rng.choice((1, 2, 7, 20, 47, 48))
+        for r in range(12 if per else 300):
+            n = rng.choice((0, 1, 2, 7, 20, 30, 47, 48))
             lst = [rng.randrange(n_chunks) for _ in range(n)]
-            if r % 5 == 0:
+            if r % 5 == 0 and n:
                 lst = [lst[0]] * n
             pg = bytearray(patch.page)
             pg[:0x100] = ns_.page[:0x100]
+            for a, m in ((ROW_OF, 0x100), (SLOT_OF, 0x100), (PCACHE, 0x80)):         # the allocator's tables go on
+                pg[a - PAGE_BASE:a - PAGE_BASE + m] = ns_.page[a - PAGE_BASE:a - PAGE_BASE + m]
+            if r == 3:
+                pg[V_GEN - PAGE_BASE] = 254                                       # the generation wraps on the way
             for k, ch in enumerate(lst):
-                x, y, ink = rng.randrange(0, 256), rng.randrange(0, 168), rng.randrange(1, 6)
-                mir = 8 * rng.randrange(2)
+                x, y, ink = rng.randrange(0, 256), rng.randrange(0, 168), rng.randrange(1, 8)
                 e = LIST - PAGE_BASE + 4 * k
-                pg[e:e + 4] = bytes(((x + 32) & 255, ink << 4 | mir | (x + 32) >> 8, (y + 32) & 255, ch))
+                pg[e:e + 4] = bytes(((x + 32) & 255, ink << 4 | 8 * rng.randrange(2) | (ch & 1) << 1 | (x + 32) >> 8, (y + 32) & 255, ch >> 1))
             pg[V_N - PAGE_BASE] = n
             pg[V_INPASS - PAGE_BASE] = 1
             ns_.page = pg
-            R = list(R0)
-            R[24] = COMMIT
-            fl, _t, info = event(patch, COMMIT, mem.__getitem__, R, ns_, rom, psite, memo, P)
+            crowd = len({ch >> 1 for ch in lst}) + len({ns_.attr[i][3] & 63 for i in ns_.shown()}) > 64
+            fl, _t, info = event(patch, WAIT, mw.__getitem__, list(Rw[:24]) + [WAIT] + list(Rw[25:]), ns_, rom, psite, memo, P)
+            if crowd:                                                             # over 64 rows in two pictures: one on show gives way
+                fl = [k for k in fl if 'on show changed' not in k]
+                c['crowded passes'] += 1
             exp = list_entries(P, ns_.page, 0, n)
-            fl += commit_failures(ns_, exp)
-            note('commit random lists', fl)
-            c['distinct rows resident max'] = max(c['distinct rows resident max'], sum(1 for v in ns_.page[ROW_OF - PAGE_BASE:ROW_OF - PAGE_BASE + 64] if v != 255))
+            R = list(Rc)
+            R[24], R[0] = THIRD, LAST_THIRD
+            f2, _t, info = event(patch, THIRD, mc.__getitem__, R, ns_, rom, psite, memo, P)
+            note('wait and third, random lists', fl + f2 + commit_failures(ns_, exp))
+            if r % 10 == 9:
+                R = list(Rw)
+                R[2:8] = [0x17, 0xFF, 0x40, 0x01, 0x40, 0x00]                     # not-address: BC, DE, HL as the wipe has them
+                R[24] = WIPE
+                note('wipe', event(patch, WIPE, mw.__getitem__, R, ns_, rom, psite, memo, P)[0])
     # setup
     ns0, sfl = run_setup(patch)
     note('setup routine', sfl + setup_failures(patch, ns0))
@@ -1131,29 +1244,37 @@ def _broken(patch, sym, new, off=0):
 
 def negative_patches(patch):
     out = _negative_patches(patch)
-    for _nm, q in out:
+    for _nm, q, _word in out:
         q.ref = patch
     return out
 
 
 def _negative_patches(patch):
+    """-> [(name, broken patch, words one of the failures must hold)]"""
     out = []
-    for nm, site in (('begin site not applied (flag never set)', BEGIN), ('note site not applied (figures drawn by the game)', NOTE),
-                     ('wait site not applied (sprites stay up in menus)', WAIT),
-                     ('commit site not applied (sprites never shown)', COMMIT)):
+    for nm, site, word in (('begin site not applied (flag never set)', BEGIN, 'begin'), ('note site not applied (figures drawn by the game)', NOTE, 'note'),
+                           ('third site not applied (sprites never shown)', THIRD, 'commit'), ('wipe site not applied (figures stay on the title)', WIPE, 'wipe')):
         q = copy.copy(patch)
         q.sites = [s for s in patch.sites if s[0] != site]
-        out.append((nm, q))
-    out.append(('sprites one pixel right', _broken(patch, 'neg_x', b'\x21', 1)))
-    out.append(('ink offset cut to a shift of three', _broken(patch, 'neg_ink', b'\x00')))
-    out.append(('pattern half bit lost', _broken(patch, 'neg_half', b'\x00')))
-    out.append(('mirror taken from the table only', _broken(patch, 'neg_mir', b'\xb0')))
+        out.append((nm, q, word))
+    out.append(('sprites one pixel right', _broken(patch, 'neg_x', b'\x21', 1), 'chunk pixels'))
+    out.append(('pattern half bit lost', _broken(patch, 'neg_half', b'\xe6\x00'), 'chunk pixels'))
+    out.append(('mirror taken from the table only', _broken(patch, 'neg_mir', b'\xb0'), 'chunk pixels'))
+    out.append(('a picture sent to a slot on show', _broken(patch, 'neg_slot', b'\x00'), 'on show changed'))
+    out.append(('a figure stays at a wipe', _broken(patch, 'neg_wipe', b'\xed\x91\x7f\x00'), 'wipe'))
+    for nm, inks, word in (('the player yellow in one pose', {1: 6}, 'a figure in two colours'), ('a figure in the player\'s colour', {29: 1, 32: 1}, 'another figure so')):
+        q = copy.copy(patch)
+        q.page = page_image(q.rom_code, patch.figs, rom48(), {**TYPE_INKS, **inks})
+        out.append((nm, q, word))
+    q = _broken(patch, 'neg_ink', b'\x0c', -3)                 # the colour looked up by the frame, not the type
+    q.page = page_image(q.rom_code, patch.figs, rom48(), {0: 4, 1: 6, 2: 4, 3: 2})
+    out.append(('every figure\'s colour goes by its pose', q, 'a figure in two colours!'))
     q = copy.copy(patch)
     q.figs = dict(patch.figs)
-    first = sorted(patch.figs)[3]
-    del q.figs[first]
+    for a in {frame_ptr(patch.mem, 29, f) for f in range(NFRAMES)} | {frame_ptr(patch.mem, 32, f) for f in range(NFRAMES)}:
+        del q.figs[a]
     q.page = page_image(q.rom_code, q.figs, rom48())
-    out.append(('a stream missing from the table', q))
+    out.append(('streams missing from the table', q, 'chunk pixels'))
     return out
 
 
@@ -1172,11 +1293,12 @@ def auto(a, z80, name, out, say):
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         negs = negative_patches(patch)
         missed = []
-        for nm, q in negs:
-            nc = verify(q, r, stop=min(quick or 1500, 1500))[0]
-            if not any(k.endswith('!') for k in nc) and not any(k.endswith('FAIL!') for k in unit_tests(q, states, per=6)):
-                missed.append(nm)
-        runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q in negs})
+        for nm, q, word in negs:                                 # caught for its own reason: the words of the failure
+            if not any(word in k and k.endswith('!') for k in verify(q, r, stop=min(quick or 1500, 1500))[0]):
+                u2 = unit_tests(q, states, per=6)
+                if not (any(k.endswith('FAIL!') for k in u2) and any(word in k for k in u2 if k.startswith('  first'))):
+                    missed.append(nm)
+        runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q, _w in negs})
         runchecks.measured(runchecks.RUN, 'hook events compared with the original code and the plotter\'s own pixels',
                            sum(v for k, v in c.items() if k.startswith('events ')), sum(v for k, v in c.items() if k.endswith('!')))
         if missed:
@@ -1190,9 +1312,9 @@ def auto(a, z80, name, out, say):
                 c['pass net T sum'] / max(c['commits'], 1), c['pass net T max']))
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d passes, %d note events (%d figures noted as %d chunks, %d mirrored, %d not on screen), '
-            '%d chunk pixels compared, %d sprites shown at most, %d distinct chunks per pass at most, %d slot-5 maps, %d commits -> %s' % (
+            '%d ink and %d black pixels compared, the player %d times and always dark white, %d wipes with %d sprites on show, %d sprites shown at most, %d distinct chunks per pass at most, %d slot-5 maps, %d commits -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['passes'], c['events note'], c['figures noted'], c['chunks noted'],
-                c['figures mirrored'], c['figures not on screen'], c['chunk pixels compared'], c['sprites shown max'],
+                c['figures mirrored'], c['figures not on screen'], c['chunk pixels compared'], c['black pixels compared'], c['the player noted'], c['events wipe'], c['sprites on show at a wipe'], c['sprites shown max'],
                 c['distinct chunks per pass max'], c['slot-5 data page maps'], c['commits'],
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         say('Colours   : sprites per ink %s' % ', '.join('%s %d' % (INK_NAMES.get(int(k.split()[1]), k), v) for k, v in sorted(c.items()) if k.startswith('ink ')))

@@ -40,6 +40,7 @@ import contextlib
 import fnmatch
 import glob
 import hashlib
+import importlib
 import io
 import json
 import os
@@ -68,9 +69,10 @@ OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', '
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
 REGISTRY = {'nexclash/engines.py': (3, r"['\"]{s}['\"]"), 'nexclash/detectors.py': (40, r'def is_{s}\(')}
 TARGETS_CSV = 'docs/targets.csv'                 # the target list: a game's branch may add or change its own one row
-# shared lesson files (kb lessons, technique cards, stage pages): a game adds its lessons there in its own PR, as
-# learncheck asks (docs/LEARNING.md 3); the one definition is learncheck.lesson_file / lesson_edit_problem
+# shared lessons (docs/kb/lessons): a game adds new files there, as learncheck asks (docs/LEARNING.md 3), and may add evidence of
+# its own to one; the one definition is learncheck.lesson_file / lesson_edit_problem. tools/ownfiles.py holds a pull request to this.
 import learncheck  # noqa: E402
+import stoplog  # noqa: E402
 
 
 def own_file(path, slug):
@@ -91,8 +93,8 @@ def generated_view(path, texts):
 def foreign_files(slug, rows, added, texts=None, views=False):
     """rows: [(path, added, deleted)] of the branch diff; added: {path: [added lines]} (for the two registry files);
     texts: {path: (old text, new text)} of the shared lesson files in rows (old '' = new file, None = not known).
-    -> list of problems; empty when only the game's own files, the appended registry lines and lessons added to the
-    shared lesson files changed. views: the branch's own run regenerated the views (B1, `ownfiles`), as B2 step 6 tells it to; a
+    -> list of problems; empty when only the game's own files, the appended registry lines and shared lessons (new ones, or its
+    own evidence) changed. views: the branch's own run regenerated the views (B1, `ownfiles`), as B2 step 6 tells it to; a
     bundle from outside brings none."""
     out = []
     for path, add, dele in rows:
@@ -122,7 +124,7 @@ def foreign_files(slug, rows, added, texts=None, views=False):
             elif add > limit or not re.search(need.format(s=re.escape(slug)), '\n'.join(added.get(path, []))):
                 out.append('%s: more than the one appended entry for %s' % (path, slug))
         else:
-            out.append('%s: not a file of this game' % path)
+            out.append('%s: %s' % (path, learncheck.shared_page(path) or 'not a file of this game'))
     return out
 
 
@@ -296,6 +298,8 @@ class Fault(str):
 WAITING = 5                                      # exit status: bulk B3 waits for the owner's look (no park, no fail, no attempt)
 NOT_COUNTED = 6                                  # exit status: `check` refused to count an attempt (not the game's fault: a missing
 #                                                  emulator, no passing precheck, a look that reached no figures, an exception)
+NOT_STARTED = 7                                  # exit status: the stage before passed and `next` has not started this one: `check`
+#                                                  ran nothing and counted nothing (it returned 0, which read as a pass)
 
 
 class NotCounted(str):
@@ -523,7 +527,7 @@ def _a0_fill(ctx):
         if re.match(r'- Machine-played calls: <', line):
             out += machine
             continue
-        if md and line.strip() == '<machine, PC, IM, SP, border; plain-.nex boot line from the survey>':
+        if md and line.strip().startswith('<machine, PC, IM, SP, border; plain-.nex boot line from the survey'):
             f = dict(re.findall(r'(?m)^(Machine|PC|Interrupts|Stack|Border)\s*:\s*(.+)$', md))
             plain = re.search(r'(?ms)^## Plain conversion\n- (.+?)$', md)
             if f:
@@ -776,19 +780,25 @@ def _open_disposed(ctx):
         patched = {_addr(str(x.get('addr'))) for x in table if x.get('addr') is not None}
     except (OSError, ValueError, AttributeError):
         patched = set()
-    for s in todo:
-        lv, word, ev = named.get(s, (None, None, ''))
-        if s not in named:
-            return 'games/%s.md has no `- Open call %d ...` line (open since A0)' % (ctx['slug'], s)
-        if word is None:
-            return ('Open call %d (%s): `Disposition:` must start with one of %s, then the evidence (docs/stages/B1.md)'
-                    % (s, lv, ' | '.join(DISPOSITIONS)))
-        if len(ev) < 20:
-            return 'Open call %d: `%s` needs its evidence (20+ characters)' % (s, word)
-        if word == 'entry' and not Z80_WORD.search(ev):
-            return 'Open call %d: `entry` needs the disassembly lines that show the caller passes the same arguments' % s
-        if word == 'own-site' and s not in patched:
-            return 'Open call %d: `own-site`, but docs/sites/%s.json has no site at that address' % (s, ctx['slug'])
+    bad = [why for why in (_disposition_fault(ctx, s, named.get(s), patched) for s in todo) if why]
+    return ' | '.join(bad) or None               # every open call at once: one round, not one a call
+
+
+def _disposition_fault(ctx, s, note, patched):
+    """Why this open call's `Disposition:` line does not do, or None."""
+    if note is None:
+        return 'games/%s.md has no `- Open call %d ...` line (open since A0)' % (ctx['slug'], s)
+    lv, word, ev = note
+    if word is None:
+        return ('Open call %d (%s): `Disposition:` must start with one of %s, then the evidence (docs/stages/B1.md)'
+                % (s, lv, ' | '.join(DISPOSITIONS)))
+    if len(ev) < 20:
+        return 'Open call %d: `%s` needs its evidence (20+ characters)' % (s, word)
+    if word == 'entry' and not Z80_WORD.search(ev):
+        return ('Open call %d: `entry` needs the disassembly lines that show the caller passes the same arguments, written as '
+                'Z80, e.g. `0x835C CALL 0x6072` (words alone do not count)' % s)
+    if word == 'own-site' and s not in patched:
+        return 'Open call %d: `own-site`, but docs/sites/%s.json has no site at that address' % (s, ctx['slug'])
     return None
 
 
@@ -823,6 +833,7 @@ def machine_play_lines(ctx, passed=False):
     out = ['MACHINE PLAY (played_by machine): rooms seen %s; RAM code %s; search %s.' % (
         rooms if rooms is not None else 'not counted', rep.get('ram_code', '?'),
         'stalled (%s)' % rep.get('stuck', 'stuck.txt') if rep.get('stuck') else 'ran its budget')]
+    out += ['WARNING: ' + w for w in rep.get('warnings') or []]
     sweep = rep.get('start_sweep') or []
     if rep.get('start_key') or sweep:
         out.append('Start keys: %s (%s)%s. Another start key: `--start-key KEY` on next / check (a key that picks a mode, such as '
@@ -929,7 +940,7 @@ def _a0_rzx_code(ctx, executed=None, written=()):
     if _is_tape(clean) and run.get('rzx') and os.path.isfile(run['rzx']):
         n = recproof.tape_laid(run['snapshot'], clean)
         print('Snapshot code: %s' % ('%d bytes of the tape lie in the RAM as they are on it, and were compared' % n if n else
-                                     'not compared: no block of the tape lies in the RAM as it is on it (packed)'))
+                                     'no block of the tape lies in the RAM as it is on it (packed): compared with its loaded state where that is the same game'))
     if own:
         line = ('Snapshot code: %d differing code bytes are run-time writes: the game writes or moves them itself (0x%04X ...), not a patch: the recording '
                 'is not dropped for them' % (len(own), own[0][0]))
@@ -952,10 +963,13 @@ def _a0_rzx_code(ctx, executed=None, written=()):
     text = '; '.join('0x%04X: %s here, %s in the clean dump' % (a, bytes(s).hex(' ').upper(), bytes(c).hex(' ').upper())
                      for a, s, c in runs[:8])
     print('Snapshot code: %d code bytes differ from the clean dump: %s' % (len(diff), text))
+    block = recproof.one_block(diff, executed)
+    if block:
+        print('Snapshot code: ' + block)
     if bulk:                     # bulk: the file to process wins; a recording that runs other code is of another release
         drop_recording(ctx, 'the recording %s runs %d code bytes that differ from the file to process and that nothing in the game '
                        'writes (%s)' % (os.path.basename(run['rzx']), len(diff),
-                                        text if len(diff) <= recproof.CODE_MAX else 'another edition or packed code'), (executed, written))
+                                        block or (text if len(diff) <= recproof.CODE_MAX else 'another edition or packed code')), (executed, written))
         return ctx.pop('dropped_now')
     if _note_line(_notes(ctx) or '', 'Snapshot code'):
         return None
@@ -1386,13 +1400,29 @@ def _player_sheet(ctx):
         png, why = None, '%s: %s' % (type(e).__name__, e)
     ctx['player_sheet'] = png or ''
     ctx.setdefault('report', []).append('PLAYER COLOUR SHEET: %s' % (png or 'none, %s; %s' % (
-        why, 'nobody is asked: the standing answers\' `Player colour:`, else dark white' if ctx['run'].get('mode') == 'bulk' else
+        why, 'nobody is asked: the standing answers\' `Player colour:`, else the notes\' own' if ctx['run'].get('mode') == 'bulk' else
         'ask the colour in words')))
     return None
 
 
+def _design_check(ctx):
+    """A1: the design as data (FOLDER/design/design.json) through the quick steps of nexclash/designcheck.py. A run started before the
+    step existed has no such file: its report says so and nothing stops."""
+    if ctx.get('preview'):
+        return None
+    say = ctx.setdefault('report', []).append
+    if not ctx['run'].get('design_file') or bulkmode.no_sprite_route(_notes(ctx) or ''):
+        say('DESIGN CHECK: not asked for: %s' % ('this route converts no figure' if ctx['run'].get('design_file') else 'the run began before the step'))
+        return None
+    from nexclash import designcheck
+    why = designcheck.stage(ctx['rundir'], _notes(ctx) or '', [r for r in [ctx['run'].get('rzx')] if r], lambda t: say('DESIGN CHECK: ' + t))
+    if why:
+        raise Need('design check: ' + why)
+    return None
+
+
 def _player_colour_answered(ctx, ans):
-    """The player's colour in the user's answer and in the notes are the same; no word about it is the default, dark white."""
+    """The player's colour in the user's answer and in the notes are the same; no word about it keeps the notes' default."""
     from nexclash import playercolour, playersheet
     sheet = playersheet.offered(os.path.join(ctx['rundir'], 'design'))
     pick, odd = playercolour.asked(ans, sheet), playercolour.unclear(ans, sheet)
@@ -1405,7 +1435,7 @@ def _player_colour_answered(ctx, ans):
                    % ((playercolour.name(pick), playercolour.NOTE_KEY) + pick))
     if not pick and isinstance(got, tuple) and got[0] == 'chosen':
         raise Need('the notes have a chosen player colour, but the `Approved:` line picks none: copy their words on it there if they gave any '
-                   '(`player colour ...`), else the player is dark white')
+                   '(`player colour ...`), else the player has the original\'s own colour, dark white where it has none')
 
 
 def _a1_approved(ctx):
@@ -1645,9 +1675,11 @@ def _b1_files(ctx):
     try:
         with open(os.path.join(ROOT, 'docs/sites/%s.json' % s), encoding='utf-8') as f:
             table = json.load(f)
-            clash = site_name_clash([x.get('name', '') for x in table.get('sites', [])])
+            clash = site_name_clash([x.get('name', '') for x in table.get('sites', [])],
+                                    os.path.exists(os.path.join(ROOT, 'docs', 'records', s + '.json')))
             if clash:
-                return 'site names %s and %s: one is the start of the other, which breaks the assembler defines; rename one' % clash
+                return ('site names %s and %s: one is the start of the other, which breaks the assembler defines; rename one: '
+                        '`python -m nexclash.sites unclash %s`' % (clash + (s,)))
             banks = _bank_problems(ctx, table)
             if banks:
                 return banks
@@ -1781,14 +1813,11 @@ def _b1_own(ctx):
 NOT_DONE = re.compile(r'not (evaluated|yet|taken|measured)', re.I)
 
 
-def site_name_clash(names):
-    """The first pair where one site name is the start of another: the assembler's defines would substitute the short one inside
-    the long one."""
-    keys = sorted(re.sub(r'[^A-Za-z0-9]', '_', n).upper() for n in names)
-    for a, b in zip(keys, keys[1:]):
-        if b.startswith(a + '_'):
-            return a, b
-    return None
+def site_name_clash(names, finished=False):
+    """nexclash/sitetable.name_clash: one rule, also run by `python -m nexclash.sites check`."""
+    sys.path.insert(0, ROOT)
+    from nexclash import sitetable
+    return sitetable.name_clash(names, finished)
 
 
 def own_rule_lines(text, slug):
@@ -1829,7 +1858,7 @@ def _b2_record(ctx):
 
 
 CARD_BUDGET_STEP = 'technique cards keep their 600-word budget (a card edit of this stage is caught here, not at B3)'
-VIEWS_STEP = ('the generated views (STATUS.md, docs/VERIFICATION.md, docs/profiles/verified.json) match the records: a file '
+VIEWS_STEP = ('the generated views (STATUS.md, GAMES.md, docs/VERIFICATION.md, docs/profiles/verified.json) match the records: a file '
               'test before the counted runs, so stale views are refused here and spend no attempt (the runner never writes them)')
 
 
@@ -2126,7 +2155,7 @@ def _start_key_arg(ctx):
     return ['--start-key', k] if k else []
 
 
-START_KEY_HELP = ('the start keys the machine player presses first, e.g. "S", "S then ENTER", "CS+0" (a chord); "" clears. Kept in '
+START_KEY_HELP = ('the start keys the machine player presses first, e.g. "S", "S then ENTER", "CS+0" (a chord), "1 then wait 600 then ENTER"; "" clears. Kept in '
                   'RUN.json; at A0 a change makes the machine play again. Without one the machine tries each start key that '
                   'starts something and keeps the one that reaches more distinct routines')
 
@@ -2358,11 +2387,15 @@ def _a0_recording(ctx):
             pr['line'] += '; used from there: %s (of %s)' % (os.path.basename(rzx), os.path.basename(whole))
             key[3:] = [os.path.abspath(rzx), os.path.getsize(rzx), int(os.path.getmtime(rzx))]
         pr['key'] = key
+        try:
+            pr['beside'] = recproof.beside(path, run.get('rzx_whole') or rzx, pr) if pr['ok'] else ''      # once: it proves every file of the folder
+        except Exception as e:      # noqa: BLE001 - a hint only
+            pr['beside'] = 'the files beside it could not be compared (%s)' % str(e)[:120]
         run['rzx_proof'] = pr
         save(ctx['rundir'], run)
-    line = '%s: %s' % (PROOF_KEY, pr['line'])
-    print(line)
-    ctx.setdefault('report', []).append(line)
+    for line in filter(None, ('%s: %s' % (PROOF_KEY, pr['line']), pr.get('beside'))):
+        print(line)
+        ctx.setdefault('report', []).append(line)
     if not pr['ok']:
         drop_recording(ctx, 'the recording %s is not proved by content: %s' % (os.path.basename(rzx), pr['line']))
     elif not _note_line(_notes(ctx) or '', 'Snapshot code'):          # single mode too: another build's recording surveys another program
@@ -2376,7 +2409,7 @@ def _a0_recording(ctx):
                 print('A0: the early comparison could not run (%s)' % str(e)[:200])
             pr['code_of'] = run['snapshot']
             save(ctx['rundir'], run)
-        code = pr['code'] or {}
+        code = pr.get('code') or {}                               # no start state (no snapshot): nothing was compared
         if code.get('other'):
             drop_recording(ctx, 'the recording %s is of another edition: in its first %d frames %d code bytes that nothing in the game '
                            'writes differ from the file to process' % (os.path.basename(rzx), code['frames'], code['differ']))
@@ -2497,6 +2530,8 @@ FIGURE_LINES_B2 = ('the figure lines of the Patch plan are readable and the buil
 
 PLAYER_SHEET_STEP = ('the player\'s colour as a picture: FOLDER/design/player_colours.png from the notes\' `- Player figure:` line (this game\'s moment, '
                      'the player in each colour offered); no sheet: the report says why; never a stop')
+DESIGN_CHECK_STEP = ('the design as data, FOLDER/design/design.json (docs/DESIGN_CHECK.md), checked over the recording: a missing fact or a FAULT stops '
+                     'the stage, each CANNOT SAY has its `- Design check STEP: <what you found>` line in the notes')
 
 
 def _figure_lines(ctx):
@@ -2525,6 +2560,7 @@ def a1(ctx):
             Step(COLOUR_RULE_STEP, fn=_colour_rule),
             Step(FIGURE_LINES_STEP, fn=_figure_lines),
             Step(PLAYER_SHEET_STEP, fn=_player_sheet),
+            Step(DESIGN_CHECK_STEP, fn=_design_check),
             Step('bulk: the standing answers cover every question this design raises (`Design asks:`, `Question:` lines), recorded as '
                  '`Approved by standing answers of DATE (sha256 ...)`; else the game parks with the question (exit 4, FOLDER/QUESTIONS.md)',
                  fn=_a1_standing) if bulk else
@@ -2558,12 +2594,19 @@ def b1(ctx):
             Step('%s nexclash.py auto <SNAPSHOT> --rzx <RECORDING> --quick <WINDOW> --nex -o <SCRATCH>/out   (WINDOW: the step above; '
                  'both builds and their boot checks; a verify FAILED is the next step\'s)' % PY,
                  argv=auto_argv, need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'], codes=(0, 1)),
+            Step(NEX_SP_STEP, fn=_nex_sp),
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
             Step(HOOKSPAN_STEP, fn=_hook_spans),
+            Step(NEXT_OUT_STEP, fn=_next_outs),
             Step(HOOKDIFF_STEP, fn=_b1_hookdiff),
+            Step(DEADCHECK_STEP, fn=_deadcheck),
+            Step(WINDOW_STEP, fn=_b1_window),
+            Step(BEAM_STEP, fn=_b1_beam),
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
             Step('negative controls in the build\'s check status: caught, and counted only over a clean unbroken build (a report here)',
-                 fn=_negatives)]
+                 fn=_negatives),
+            Step(EARLY_STEP, fn=_early_gate),
+            Step(EARLY_PACE_STEP, fn=_early_pace)]
 
 
 DMALINT_STEP = ('DMA packet lint over the hook build (python tools/dmalint.py --game <slug>): fails only on proven corruption '
@@ -2617,14 +2660,14 @@ def _hook_spans(ctx):
         lists = [json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('executed') or []]
     except (OSError, ValueError):
         lists = []
-    fails = []
+    loops, fails = loopcheck.replaced_loops(_notes(ctx))
     for nx in nexes:
         try:
             pat, skip = loopcheck._ram_of_nex(nx, top)
         except (OSError, ValueError, KeyError) as e:
             fails.append('%s: not read (%s)' % (os.path.basename(nx), e))
             continue
-        res = loopcheck.hookspan(mem, pat, lists, is128, top, loopcheck.site_entries(ctx['slug']), pc, skip)
+        res = loopcheck.hookspan(mem, pat, lists, is128, top, loopcheck.site_entries(ctx['slug']), pc, skip, loops)
         print('HOOKSPAN %s: %s' % (os.path.basename(nx), res['status']))
         for x in res['unproven'][:6]:
             print('  UNPROVEN ' + x)
@@ -2640,7 +2683,44 @@ def _hook_spans(ctx):
         for t in sorted(set(harmless) - hit):
             print('  NO LONGER REPORTED %s: take it out of docs/loop_open.json hookspan_harmless (shrink-only)' % t)
     return ('a hook displaces an entry point (move the hook to the shared entry or give that path a trampoline; lesson '
-            'hook-overwrites-neighbouring-entry): ' + '; '.join(fails[:4])) if fails else None
+            'hook-overwrites-neighbouring-entry; a hook that runs a whole loop of the game itself: the notes line %s): ' % loopcheck.REPLACED_FORM +
+            '; '.join(fails[:4])) if fails else None
+
+
+NEXT_OUT_FRAMES = 5000           # replayed here only when the survey holds no `next_outs` (made before this test)
+NEXT_OUT_STEP = ('no finished build still runs an OUT of the game to port 0xFF, 0x0B, 0x6B, 0x57 or 0x5B (the survey\'s replay of the '
+                 'original; the instruction unchanged in the build; a harmless one: a notes line `- Port 0xNN: <why>`)')
+
+
+def _next_outs(ctx, warnings=False):
+    """B1 and precheck (nexclash/nextports.py): -> the fault sentence, or None (warnings: the warning sentence instead). A
+    B1 step (not precheck) puts the warning into its report."""
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import nextboot, nextports
+    sprites, _ = _out_nexes(ctx['rundir'])
+    if not sprites:
+        return None
+    if ctx.get('next_outs') is None:
+        try:
+            with open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8') as f:
+                ctx['next_outs'] = json.load(f).get('next_outs')
+        except (OSError, ValueError):
+            pass
+    if ctx.get('next_outs') is None:                      # no survey, or one made before this test
+        rzx = ctx['run'].get('rzx')
+        if not (rzx and os.path.exists(rzx)):
+            return 'not judged (UNPROVEN): no survey list and no recording' if warnings else None
+        ctx['next_outs'] = nextports.tap_run(ctx['run']['snapshot'], rzx, NEXT_OUT_FRAMES)[0]
+    said = [None, None]                                   # the builds share the game's code: one sentence of a kind is enough
+    for p in sprites:
+        got = nextports.judge(nextports.unchanged(ctx['next_outs'], nextboot.load_nex(p)[0]), _notes(ctx))
+        for k in (0, 1):
+            said[k] = said[k] or (got[k] and '%s: %s' % (os.path.basename(p), got[k]))
+    if warnings:
+        return said[1]
+    if said[1] and not ctx.get('precheck'):
+        ctx.setdefault('report', []).append('  next ports: ' + said[1][:600])
+    return said[0]
 
 
 B1_MISMATCH_STEP = ('the first differential check (B1 step 6) runs; a FAILED verify is not a B1 fail when RESUME.md (runner folder) '
@@ -2722,6 +2802,96 @@ def _b1_hookdiff(ctx):
             'then check again; B2 fixes them' % (lines[1] if len(lines) > 1 else lines[:1])[:200])
 
 
+DEADCHECK_STEP = ('register check (`python tools/deadcheck.py <SNAPSHOT> <sprite .nex> --rzx <RECORDING>`, 48K and 128K): at every patched '
+                  'site reached, the registers the build gives back against the original\'s; one that differs AND is read by the game before '
+                  'it is written is a fault (a game of docs/dead_legacy.json: a warning)')
+
+
+def _deadcheck_run(argv):
+    return subprocess.run(argv, cwd=ROOT, capture_output=True, text=True)
+
+
+def _deadcheck(ctx):
+    """B1 and precheck: tools/deadcheck.py on the sprite build in FOLDER/out, over the recording (else the start state and the
+    pace inputs). Needs no engine and no pass address, and measures 128K too, where the divergence check is skipped. A FAIL only
+    for a register that differs and is read; not run: a report line. ctx['deadcheck']: its last lines."""
+    if ctx.get('preview'):
+        return None
+    sprites, plain = _out_nexes(ctx['rundir'])
+    nexes = sprites or plain
+    if not nexes:
+        ctx.setdefault('report', []).append('  deadcheck: no build in FOLDER/out, not run')
+        return None
+    argv = [sys.executable, os.path.join(ROOT, 'tools', 'deadcheck.py'), ctx['run']['snapshot'], nexes[0], '--game', ctx['slug']]
+    rzx = ctx['run'].get('rzx')
+    if rzx and os.path.exists(rzx):
+        argv += ['--rzx', rzx]
+    else:
+        start, keys, _ = _pace_inputs(ctx)
+        argv += (['--start', start] if start else []) + (['--keys', ','.join(_held(keys))] if _held(keys) else [])
+    r = _deadcheck_run(argv)
+    lines = (r.stdout or '').splitlines()
+    said = [l for l in lines if 'FAULT' in l or l.startswith(('deadcheck', 'WARN', '  NOT RUN'))]
+    ctx['deadcheck'] = said
+    ctx.setdefault('report', []).extend('  ' + l.strip() for l in said[:14])
+    if r.returncode != 1:            # 0 PASS or a released game's WARN; 2 not run (the lines say why)
+        return None
+    faults = [l.strip() for l in lines if l.strip().startswith('FAULT')]
+    return Fault('deadcheck: %s (%d in all): a hook gives the game a register changed that it goes on to read' % (
+        (faults or ['FAULT'])[0][:200], len(faults)))
+
+
+WINDOW_FRAMES, WINDOW_SECONDS = 3000, 900
+WINDOW_STEP = ('window gate (`python -m nexclash.windowcheck --gate`, the first %d frames of the recording): the sprites do at every window and '
+               'over every figure what the original does; the notes name the code that draws figures and over them (a released build: a warning; a '
+               'build it cannot run: said, not a pass)' % WINDOW_FRAMES)
+BEAM_STEP = ('beam check (`python -m nexclash.beamcheck`, a report): a figure the television never shows, or shows torn, in a few windows of the recording')
+
+
+def _figure_check(ctx, module, *more):
+    """windowcheck / beamcheck on the sprite build in FOLDER/out -> (exit code, its lines), or None: nothing to run it on."""
+    sprites, _ = _out_nexes(ctx['rundir'])
+    rzx = ctx['run'].get('rzx')
+    if ctx.get('preview') or not sprites or not rzx:
+        return None
+    if _released_md5s(ctx['slug']).get(os.path.basename(sprites[0])) == bulkmode._md5(sprites[0]):
+        more += ('--released',)
+    argv = [sys.executable, '-m', 'nexclash.' + module, build_snapshot(ctx), sprites[0], '--rzx', rzx, '--notes',
+            os.path.join(ROOT, 'games', ctx['slug'] + '.md')] + list(more)
+    try:
+        r = _figure_run(argv)
+    except subprocess.TimeoutExpired:
+        return 2, ['%s: not run: longer than %d s' % (module, WINDOW_SECONDS)]
+    got = [x for x in r.stdout.splitlines() if x.strip()] or ['%s: not run: %s' % (module, (r.stderr.splitlines() or ['no output'])[-1][:200])]
+    return r.returncode if r.stdout.strip() else 2, got
+
+
+def _figure_run(argv):
+    return subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=WINDOW_SECONDS)
+
+
+def _b1_window(ctx):
+    half = None if ctx.get('preview') else _half_read(ctx)[0]
+    if half:
+        return NotCounted(half + ' (a line of the notes: no attempt counted)')
+    got = _figure_check(ctx, 'windowcheck', '--gate', '--stop', str(WINDOW_FRAMES))
+    if got is None:
+        return None
+    code, said = got
+    ctx.setdefault('report', []).extend('  ' + x[:300] for x in said[-10:])
+    if code != 1:
+        return None
+    line = next((x for x in reversed(said) if x.startswith('Window gate: ')), said[-1])[:600]
+    return line if 'do not do at a window' in line else NotCounted(line + ' (a line of the notes: no attempt counted)')
+
+
+def _b1_beam(ctx):
+    got = _figure_check(ctx, 'beamcheck')
+    if got:
+        ctx.setdefault('report', []).extend('  ' + x[:300] for x in got[1][-6:])
+    return None
+
+
 DRY_STEP = ('dry run of the pace inputs (the notes\' `- Pace start:`, `- Pace keys:`, `- Pace pass:`): after the start keys the '
             'pass address runs often in the simulator (bulk: a fail is a notes fix, no attempt; try keys with `runner.py dryrun`)')
 
@@ -2744,10 +2914,13 @@ def b2(ctx):
             Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record),
             Step(JNEXT_STEP, fn=_b2_jnext_env),
             Step(PRECHECK_STEP, fn=_b2_precheck_gate),
+            Step(LOOK_LINES_STEP, fn=_b2_look_lines),
+            Step(LOOPS_STEP, fn=_loops_open),
             Step(VIEWS_STEP, fn=_views_fresh),
             Step(RECORDING_STEP, fn=_recording),
             Step('each approved default (A1 step 3): the notes say `- Default N: met: <evidence: what the build does, where it shows>` for 2, '
-                 '3 and 4 (1 and 5: read from the build), or `- Default N: not covered: <why>`', fn=_b2_defaults),
+                 '3 and 4 (1: read from the build), `- Default 5: met: kept as the original: frame N <what is seen>` (or a sprites-off label), '
+                 'or `- Default N: not covered: <why>`', fn=_b2_defaults),
             Step(IM2_STEP + ' (the hook source, before the verify runs)', fn=lambda c: _im2_vector(c, reports=False))] + [
         _quick_verify(ctx, q) for q in ('2000', '20000')] + [
         Step(IM2_STEP + ' (the verify run\'s build report too)', fn=_im2_vector),
@@ -2788,6 +2961,8 @@ def _is128(ctx):
 
 JNEXT_STEP = ('bulk, 128K: the emulator meter can run ($NEXCLASH_JNEXT or jnext on PATH, $NEXCLASH_JNEXT_CARD): unset, `check` '
               'stops before the verify and counts no attempt (exit %d)' % NOT_COUNTED)
+LOOK_LINES_STEP = 'bulk: the `- Look moment K:` lines are written for the build the precheck looked at, before the long steps'
+LOOPS_STEP = 'every other waiting loop that draws through a hook has its `- Pace loop: 0xHALT:` line (a file test, before the verify)'
 PRECHECK_STEP = ('bulk: a `precheck` (free) passed on this build (the record\'s .nex MD5s) with these `Pace start` / `Pace keys` / '
                  '`Pace pass` lines and look settings; none: `check` stops before the verify and counts no attempt (exit %d)' % NOT_COUNTED)
 
@@ -2810,6 +2985,19 @@ def _record_nexes(slug):
         return {}
 
 
+def _joystick_notice(ctx):
+    """precheck: a new game with fixed keys offers a joystick option or its notes say why not (nexclash/joyauto)."""
+    sys.path.insert(0, ROOT)
+    from nexclash import joyauto
+    try:
+        toggles = []
+        for f in glob.glob(os.path.join(ctx['rundir'], 'out', '*_outputs.json')):
+            toggles += list(json.load(open(f, encoding='utf-8')).get('toggles', {}))
+        return joyauto.notice(ctx['slug'], build_snapshot(ctx), _notes(ctx), toggles)
+    except (Exception, SystemExit) as e:        # noqa: BLE001 - a notice that could not be made stops nothing
+        return 'SKIP', 'not looked at: %s' % str(e)[:200]
+
+
 def _look_readers():
     """{name: fn(notes) -> its value} for every reader the look hands the notes to (module.function), the later look items'
     included (outline, player colour, figure mask lines). look_unread() fails the self-check when the look has another."""
@@ -2827,6 +3015,7 @@ def _look_readers():
     out['bulkmode.mark_overlay'] = lambda notes: noted_defaults(notes or '').get(1, ('',))[0] == 'not covered'
     out['figoutline.setting'], out['playercolour.setting'] = word(figoutline.setting), word(playercolour.setting)
     out['figmask.overrides'], out['figmask.game_mask_lines'] = figmask.overrides, figmask.game_mask_lines
+    out['bulkmode.pace_original_line'] = bulkmode.pace_original_line
     return out
 
 
@@ -2935,6 +3124,29 @@ def _b2_precheck_gate(ctx):
                            look_settings(_notes(ctx) or '', _bulk(ctx)), checks_tag(True))
     return NotCounted('%s. Run `%s tools/runner.py -d FOLDER precheck` (free: the same dry runs, JNext reach, pace and look on '
                       'this build), fix what it reports, then check again' % (why, PY)) if why else None
+
+
+def _b2_look_lines(ctx):
+    """Bulk B2, before the verify: the `- Look moment K:` lines for the build the precheck looked at are written (and are
+    not the ones of an earlier build), not asked for after the long steps."""
+    if ctx.get('preview') or _bulk(ctx) is None:
+        return None
+    notes, pre = _notes(ctx) or '', ctx['run'].get('precheck') or {}
+    n = pre.get('moments')
+    if not n or owner_look_state(notes, ctx['run'])[0] == 'ok':
+        return None
+    got, missing = bulkmode.moment_lines(notes, n)
+    try:
+        was = json.load(open(os.path.join(ctx['rundir'], 'look', 'bulk_look.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        was = {}
+    md5 = next((m for f, m in (pre.get('md5s') or {}).items() if f.endswith('_sprites.nex')), None)
+    stale = was.get('moments') and was.get('moments_md5') not in (None, md5) and {str(k): v for k, v in got.items()} == was['moments']
+    if not (missing or stale):
+        return None
+    return NotCounted('look lines first: the pictures of this build are in %s; write `- Look moment K:` for K = 1..%d (%s), '
+                      'then check' % (os.path.join(ctx['rundir'], 'look'), n, 'the lines are from the build before this one'
+                                      if stale and not missing else 'missing: %s' % ', '.join(map(str, missing))))
 
 
 def _b2_emu_flags(ctx):
@@ -3056,8 +3268,9 @@ def _b2_pace(ctx, report=None):
                                    int(at, 0) if at else None, pacerun.FRAMES, keys,
                                    os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), start)
         used = res.get('pass') if isinstance(res, dict) else None
+        kind = bool(res.get('free28')) if isinstance(res, dict) else False
     except Exception as e:      # noqa: BLE001 - a report, never a stop
-        lines, worst, used = ['Pace: not measured: %s' % str(e)[:200]], None, None
+        lines, worst, used, kind = ['Pace: not measured: %s' % str(e)[:200]], None, None, False
     if any(l.startswith('Pace: not measured') for l in lines):
         lines = [l.replace('; give one with --at ADDR', '') for l in lines]          # the runner reads the notes line instead
         lines.append('  To measure: `- Pace pass: 0xADDR` in games/%s.md names code the game runs once a pass (its main loop or screen '
@@ -3066,7 +3279,7 @@ def _b2_pace(ctx, report=None):
     with open(out, 'w', encoding='utf-8') as f:
         f.write('\n'.join([head] + lines) + '\n')
     with open(os.path.join(os.path.dirname(out), 'pace.json'), 'w', encoding='utf-8') as f:
-        json.dump({'head': head, 'worst': worst, 'pass': used}, f)  # the bulk look: the ratio, and the pass its moments align on
+        json.dump({'head': head, 'worst': worst, 'pass': used, 'free28': kind}, f)  # the bulk look: the ratio, and the pass its moments align on
     ctx['pace_worst'] = worst
     print('\n'.join(lines))
     _speed_flag(ctx, worst, 'simulator')
@@ -3091,11 +3304,55 @@ def checks_tag(look=False):
     check had learnt since)."""
     if look not in _TAG:
         h, root = hashlib.md5(), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for f in ['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'valueflow', 'nextboot', 'simrun')] + ['tools/bulkmode.py'] * look:
+        for f in (['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'valueflow', 'nextboot', 'simrun')]
+                  + ['tools/bulkmode.py', 'nexclash/looksbs.py', 'nexclash/pngpic.py'] * look):
             with open(os.path.join(root, f), 'rb') as fh:
                 h.update(fh.read().replace(b'\r\n', b'\n'))
         _TAG[look] = 'checks ' + h.hexdigest()[:8]
     return _TAG[look]
+
+
+LOOK_STAMP = 'checks.txt'       # FOLDER/look: the checks_tag(True) its pictures were made with
+LOOK_FILES = ('bulk_m*.png', 'bulk_m*.gif', '*_flip.gif', '*_before.png', '*_after.png')
+
+
+def _look_files(out):
+    return sorted({p for x in LOOK_FILES for p in glob.glob(os.path.join(glob.escape(out), x))})
+
+
+def look_outdated(out):
+    """True when FOLDER/look holds pictures that an earlier version of the checks made (or that carry none)."""
+    try:
+        with open(os.path.join(out, LOOK_STAMP), encoding='utf-8') as f:
+            was = f.read().strip()
+    except OSError:
+        was = None
+    return bool(_look_files(out)) and was != checks_tag(True)
+
+
+def drop_old_look(out):
+    """Pictures of an earlier version of the checks are taken away, to be made again -> how many."""
+    old = _look_files(out) if look_outdated(out) else []
+    for p in old:
+        os.remove(p)
+    return len(old)
+
+
+def stamp_look(out):
+    if os.path.isdir(out):
+        with open(os.path.join(out, LOOK_STAMP), 'w', encoding='utf-8') as f:
+            f.write(checks_tag(True) + '\n')
+
+
+def void_lines(folder, run):
+    """What a toolkit update has made void in this run folder, for `next` and `status` -> [line]."""
+    out, stage, pre = [], run.get('stage'), run.get('precheck')
+    if pre and stage in ('B1', 'B2') and pre.get('checks') != checks_tag(True):
+        out.append('PRECHECK VOID: the checks changed since it ran (a toolkit update): run `precheck` again before `check`')
+    if stage != 'DONE' and look_outdated(os.path.join(folder, 'look')):
+        out.append('LOOK PICTURES are from an earlier version of the checks: %s makes them again' % (
+            '`precheck` (or `check`)' if stage in ('B1', 'B2') else 'the next `check` of a look step'))
+    return out
 
 
 def _b2_divergence(ctx, check=None):
@@ -3244,6 +3501,7 @@ def _b2_look(ctx, make=None):
                     'verify makes the new build) and `check` asks them to look again. Leave their line as it is until then' % said)
         old = (' Their failing answer was about an earlier build: when they have looked at this one, replace the line `- Look: %s` with '
                'their new words' % said)
+    drop_old_look(out)                               # made by an earlier version of the checks
     pics = glob.glob(os.path.join(out, '*_flip.gif')) + glob.glob(os.path.join(out, '*_before.png'))
     if pics and nexes and min(os.path.getmtime(p) for p in pics) < os.path.getmtime(nexes[0]):
         for p in glob.glob(os.path.join(out, '*_flip.gif')) + glob.glob(os.path.join(out, '*_before.png')) + \
@@ -3259,6 +3517,7 @@ def _b2_look(ctx, make=None):
             res = make(build_snapshot(ctx), [run['rzx']], out, build=nexes[0] if nexes else None, moments=1, say=lambda *a: None)
         except Exception as e:      # noqa: BLE001 - the pictures are help for the user's look, not a test
             res = {'emulator': 'not used: %s' % str(e)[:100], 'pairs': []}
+        stamp_look(out)
         pairs = sorted(glob.glob(os.path.join(out, '*_flip.gif')))
         why = res.get('emulator') or ''
     else:
@@ -3277,12 +3536,56 @@ def _b2_look(ctx, make=None):
                    nexes[0] if nexes else 'FOLDER/out/*.nex', note))
 
 
-def _pace_inputs(ctx):
-    """(start keys, held keys or None, pass address text): the pace report's inputs, which the bulk look reuses."""
+def _from_recording(ctx, at):
+    """What a person's recording says of the pace inputs (nexclash/recorded.py inputs()), {} when there is none or no pass
+    address. Read once, kept in FOLDER/pace/recorded.json while the recording and the pass address stay."""
+    path = ctx['run'].get('rzx')
+    if not at or not _person_rzx(ctx) or not os.path.isfile(path):
+        return {}
+    sys.path.insert(0, ROOT)
+    from nexclash import pacerun, recorded
+    key = [os.path.getsize(path), int(os.path.getmtime(path)), at, recorded.VERSION]
+    cache = os.path.join(ctx['rundir'], 'pace', 'recorded.json')
+    try:
+        kept = json.load(open(cache, encoding='utf-8'))
+        if kept.get('key') == key:
+            return kept['inputs']
+    except (OSError, ValueError, KeyError, AttributeError):
+        pass
+    try:
+        got = recorded.inputs(recorded.read(path, pacerun.addr(at)))
+    except Exception as e:          # noqa: BLE001 - a recording the replay cannot read gives nothing
+        why = 'the recording was not read: %s' % str(e)[:100]
+        got = dict(start=None, start_why=why, keys=None, keys_why=why)
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    with open(cache, 'w', encoding='utf-8') as f:
+        json.dump({'key': key, 'inputs': got}, f, indent=1)
+    return got
+
+
+def _pace_from(ctx, read=None):
+    """The one source of the pace inputs -> (start keys, held keys or None, pass address text, [lines that say where each came
+    from]). The notes' lines win, then `--start-key`, then a person's recording, then the machine player's findings."""
     text, found = _notes(ctx) or '', _discover(ctx)
-    start = _note_line(text, 'Pace start') or ctx['run'].get('start_key') or found.get('start', '')
-    keys = _note_line(text, 'Pace keys') or ','.join(str(found.get('inputs', '')).split()[:2]) or None
-    return start, keys, _note_line(text, 'Pace pass')
+    at = _note_line(text, 'Pace pass')
+    start = _note_line(text, 'Pace start') or ctx['run'].get('start_key')
+    keys = _note_line(text, 'Pace keys') or None
+    said = []
+    got = {} if start and keys else (read or _from_recording)(ctx, at)
+    for name, given, value, why in (('start keys', start, got.get('start'), got.get('start_why')),
+                                    ('play keys', keys, ', '.join(got.get('keys') or []), got.get('keys_why'))):
+        if not given and value:
+            said.append('%s from the recording: %s' % (name, value))
+        elif not given and why:
+            said.append('%s not from the recording: %s' % (name, why))
+    start = start or got.get('start') or found.get('start', '')
+    keys = keys or ', '.join(got.get('keys') or []) or ','.join(str(found.get('inputs', '')).split()[:2]) or None
+    return start, keys, at, said
+
+
+def _pace_inputs(ctx):
+    """(start keys, held keys or None, pass address text): the pace report's inputs, which the bulk look reuses (_pace_from)."""
+    return _pace_from(ctx)[:3]
 
 
 def _held(keys):
@@ -3293,8 +3596,26 @@ def _held(keys):
 
 
 def _start_given(ctx):
-    """The start schedule pace and the look use was given: the notes' `Pace start` line, else the run's `--start-key`."""
-    return bool(_note_line(_notes(ctx) or '', 'Pace start') or ctx['run'].get('start_key'))
+    """The start schedule pace and the look use was given: the notes' `Pace start` line, the run's `--start-key`, or the keys a
+    person's recording pressed before play."""
+    text = _notes(ctx) or ''
+    return bool(_note_line(text, 'Pace start') or ctx['run'].get('start_key')
+                or _from_recording(ctx, _note_line(text, 'Pace pass')).get('start'))
+
+
+NEX_SP_STEP = 'every .nex in FOLDER/out has its header stack pointer in RAM'
+
+
+def _nex_sp(ctx):
+    sys.path.insert(0, ROOT)
+    from nexclash import z80tonex
+    bad = []
+    for p in sorted(sum(_out_nexes(ctx['rundir']), [])):
+        with open(p, 'rb') as f:
+            why = z80tonex.sp_problem(f.read(16))
+        if why:
+            bad.append('%s: %s' % (os.path.basename(p), why))
+    return '; '.join(bad) or None
 
 
 def _out_nexes(rundir):
@@ -3308,7 +3629,7 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
     lines). A 128K original runs with its paging for the pass counts (the emulator meter step measures its pace)."""
     sys.path.insert(0, ROOT)
     from nexclash import pacerun
-    s0, k0, a0 = _pace_inputs(ctx)
+    s0, k0, a0, said = _pace_from(ctx)
     start, keys, at = s0 if start is None else start, k0 if keys is None else keys, a0 if at is None else at
     try:
         at = pacerun.addr(at) if at else None
@@ -3318,11 +3639,49 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
         sites = json.load(open(os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']), encoding='utf-8')).get('sites') or []
     except (OSError, ValueError, AttributeError):
         sites = []
+    snap, more = build_snapshot(ctx), {}
+    if bulkmode.field(_notes(ctx) or '', bulkmode.PACE_ORIGINAL):     # a tape game: the plain build stands for the original
+        orig, why = bulkmode.pace_original(os.path.join(ctx['rundir'], 'out'), _notes(ctx), snap, start or '', at)
+        if why:
+            return [why], []
+        more = {'orig': orig}
+        said = said + ['the original is %s (`- %s:`)' % (os.path.basename(orig), bulkmode.PACE_ORIGINAL)]
     try:
-        return (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, _held(keys), at,
-                                        pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES)
+        problems, lines = (dry or pacerun.dry_run)(snap, nex, start, _held(keys), at,
+                                                   pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES,
+                                                   *([] if dry else [os.path.join(ctx['rundir'], 'dryrun')]), **more)
+        if not more and problems and problems[0].startswith('original:'):
+            problems = [problems[0] + bulkmode.pace_original_hint(snap, start or '', at)] + problems[1:]
+        if problems:
+            problems = [problems[0] + _own_keys(ctx, snap, nex, at, start, keys, dry)] + problems[1:]
+        return problems, ['Dry run: %s' % s for s in said] + lines
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
+
+
+def _own_keys(ctx, snap, nex, at, start, keys, dry=None):
+    """A dry run that missed play, and a person's recording: the keys the recording itself pressed, tried the same way ->
+    words for the fault line ('' when there is nothing else to propose)."""
+    if at is None or not ctx.get('run'):
+        return ''
+    got = _from_recording(ctx, '0x%04X' % at)
+    if not got.get('start'):
+        return '. The recording gives no start keys: %s' % got['start_why'] if got.get('start_why') else ''
+    from nexclash import pacerun
+    held = ', '.join(got.get('keys') or []) or keys
+    tried = []
+    for what, own in (('own start keys', got['start']), ('opening presses, moved to frame 30,', got.get('opening'))):
+        if not own or pacerun.start_keys(own) == pacerun.start_keys(start or '') and _held(held) == _held(keys):
+            continue
+        try:
+            bad, _ = (dry or pacerun.dry_run)(snap, nex, own, _held(held), at, (), pacerun.DRY_FRAMES)
+        except (pacerun.Refused, ValueError):
+            continue
+        line = '`- Pace start: %s`%s' % (own, ' and `- Pace keys: %s`' % held if held else '')
+        if not bad:
+            return '. The recording\'s %s reach play: %s' % (what, line)
+        tried.append(line)
+    return '. The recording\'s own keys were tried and miss it too: %s' % '; '.join(tried) if tried else ''
 
 
 def _b2_dry(ctx, build=False, dry=None):
@@ -3397,9 +3756,13 @@ def _b2_out(ctx):
 
 
 def _emu_pace_argv(ctx):
-    start, keys, at = _pace_inputs(ctx)
+    start, keys, at, said = _pace_from(ctx)
     return ['tools/bulkmode.py', 'emupace', ctx['rundir'], build_snapshot(ctx), '--start', start or '', '--keys', keys or '',
-            '--pass', at or '']
+            '--pass', at or '', '--state', _note_line(_notes(ctx) or '', 'Pace state') or '',
+            '--constant', _note_line(_notes(ctx) or '', 'Pace constant') or ''] + (
+                ['--recording', ctx['run']['rzx']] if _person_rzx(ctx) else []) + (
+                    ['--original', _note_line(_notes(ctx) or '', bulkmode.PACE_ORIGINAL)]
+                    if _note_line(_notes(ctx) or '', bulkmode.PACE_ORIGINAL) else []) + [x for s in said for x in ('--said', s)]
 
 
 PACE_FIX_STEP = ('a pace below the %.2f minimum is a fix this run makes, never a question: make the hooks faster from '
@@ -3414,6 +3777,20 @@ LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the chec
 
 
 PACE_PARK = 'still slower than the pace minimum'
+
+
+def _loops_open(ctx):
+    """pacerun.loops_open() on the run's snapshot, its survey and the game's sites (one of the three missing: nothing to say)."""
+    from nexclash import loopcheck, pacerun
+    try:
+        js = json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8'))
+        sites = json.load(open(os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']), encoding='utf-8'))['sites']
+        sim, snap = pacerun.original_sim(build_snapshot(ctx), allow128=True)
+    except Exception:           # noqa: BLE001 - a missing or unreadable input is another step's fail
+        return None
+    at, big = _pace_inputs(ctx)[2], js.get('machine') == '128K'
+    return pacerun.loops_open([sim.memory[i] for i in range(0x10000)], set(pacerun.site_addrs(sites)), loopcheck.ran_flags(
+        [js.get('executed')], big, snap.out7ffd & 7 if big else 0), pacerun.addr(at) if at else None, _notes(ctx) or '')
 
 
 def _b2_pace_fix(ctx):
@@ -3442,7 +3819,12 @@ def _b2_pace_fix(ctx):
         run['pace_fix'] = state
         save(ctx['rundir'], run)
     if verdict == 'ok':
-        return bulkmode.thirds_open(ctx['rundir'], _notes(ctx) or '')
+        need = bulkmode.emu_needed(pace, source, bulkmode.sim_kind(ctx['rundir']))
+        if need and _bulk(ctx) is not None:
+            return NotCounted(need)
+        if need:
+            print('WARNING: %s' % need)
+        return bulkmode.thirds_open(ctx['rundir'], _notes(ctx) or '') or _loops_open(ctx)
     _speed_flag(ctx, pace, source)
     if verdict == 'park':
         _park_question(ctx, ['%s: pace %.4f (%s) after %d builds of faster hooks, minimum %.2f. The game stops here; an unpark with '
@@ -3465,7 +3847,7 @@ def _b2_look_bulk(ctx, capture=None):
         return None
     ans = _bulk(ctx)
     out = os.path.join(ctx['rundir'], 'look')
-    sprites, plain = _out_nexes(ctx['rundir'])
+    sprites = _out_nexes(ctx['rundir'])[0]
     if not sprites:                                  # a notes or build fix, not a question for the owner
         return 'look: no sprite build (*_sprites.nex) in %s to look at' % os.path.join(ctx['rundir'], 'out')
     if not _start_given(ctx):                       # both builds must leave the title the same way: the notes name the keys
@@ -3479,10 +3861,26 @@ def _b2_look_bulk(ctx, capture=None):
     except ValueError as e:
         return 'look: `Pace pass`: %s' % e
     masks = figmask.game_mask_lines(notes)[0]
+    before = bulkmode.plain_builds(os.path.join(ctx['rundir'], 'out'))      # never one of our sprite builds as "before"
+    original = bulkmode.pace_original_line(notes)
+    if original:
+        why = bulkmode.pace_original(os.path.join(ctx['rundir'], 'out'), '- %s: %s' % (bulkmode.PACE_ORIGINAL, original),
+                                     build_snapshot(ctx), start or '', at)[1]
+        if why:
+            return 'look: not judged: %s' % why
+    elif not before:
+        hint = bulkmode.pace_original_hint(build_snapshot(ctx), start or '', at)
+        if hint:
+            return 'look: not judged: there is no plain build and no usable original%s' % hint
+    played = {'recording': ctx['run']['rzx']} if _person_rzx(ctx) else {}     # moments along the player's route
+    if ctx['run'].get('rzx'):
+        played['colours_from'] = ctx['run']['rzx']      # item f: the original's colours, whoever recorded it
     try:
-        shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
-                                              _held(keys), at=at, mask_lines=masks)
+        shots = (capture or bulkmode.capture)(build_snapshot(ctx), before[0] if before else None, sprites[0], start,
+                                              _held(keys), at=at, mask_lines=masks, **played)
+        drop_old_look(out)
         bulkmode.write_pictures(shots, out)
+        stamp_look(out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
         return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])
     ctx['look_shots'] = shots
@@ -3491,6 +3889,7 @@ def _b2_look_bulk(ctx, capture=None):
     see, why = bulkmode.see_through_setting(notes)  # per game, from the original's evidence (A1); the default is solid
     no_spr = bulkmode.no_sprite_route(notes)       # a route that converts no figure (notes: the sprite defaults not covered)
     bulkmode.mark_overlay(shots, notes)              # A223: a Layer 2 line overlay (Default 1 not covered) has no figure to mask
+    bulkmode.name_figures(shots, _figure_roles(ctx['slug']))     # Layer 2 figures by their kinds' palette entries, where the engine names them
     na = bulkmode.NO_SPRITE_NA if no_spr else ()
     _, gwhy = bulkmode.figure_colours_setting(notes)     # the game writes its figures' own colours (owner rule 2026-12-22)
     kept, kwhy = bulkmode.attribute_squares_setting(notes)  # an item that cannot be converted keeps its attribute squares
@@ -3512,9 +3911,11 @@ def _b2_look_bulk(ctx, capture=None):
     with open(jpath, 'w', encoding='utf-8') as f:
         json.dump({'lines': lines, 'faults': ['%s: %s' % kt for kt in faults], 'items': items, 'not_judged': items.not_judged(na), 'unsure': items.unsure, 'player_colour': items.player,
                    'frames': [s['frame'] for s in shots],
-                   'pace': ctx['pace_worst'], 'pace_source': source, 'plain': os.path.basename(plain[0]) if plain else None,
+                   'pace': ctx['pace_worst'], 'pace_source': source, 'plain': os.path.basename(before[0]) if before else None,
                    'sprites': os.path.basename(sprites[0]), 'md5': md5, 'moments': was.get('moments'),
                    'moments_md5': was.get('moments_md5')}, f, indent=1)      # the agent's lines of the last build that passed
+    if played and shots and isinstance(shots[0], dict) and shots[0].get('keys'):
+        lines.append('look keys: %s' % shots[0]['keys'])
     ctx.setdefault('report', []).extend(lines)
     lost = bulkmode.not_reached(items)
     if lost:                                         # A230 (rebelstar B2): no figure reached, no build judged
@@ -3523,15 +3924,18 @@ def _b2_look_bulk(ctx, capture=None):
                           'KEYS`)' % (lost[:300], PY))
     if ctx['pace_worst'] is None and str(pace_why or '').startswith((bulkmode.EMU_UNSET, bulkmode.EMU_NOT_STARTED)):
         return NotCounted('look: the pace is the emulator meter\'s and it could not run: %s' % pace_why)
-    if ctx.get('precheck'):                          # precheck: the measured checklist only; the moment lines are check's
+    stale = was.get('moments') and was.get('moments_md5') not in (None, md5) and \
+        {str(k): v for k, v in got.items()} == was.get('moments')
+    if ctx.get('precheck'):                          # precheck: the measured checklist; the moment lines it only asks for
+        if not faults and (missing or stale):
+            ctx['look_lines'] = ('look at the %d moments in %s now and write their `- Look moment K:` lines before `check`: %s' % (
+                len(shots), out, 'they are from the build before this one' if stale and not missing else 'missing: %s' % ', '.join(map(str, missing))))
         return Fault('look fault, item %s: %s' % (faults[0][0], faults[0][1][:300])) if faults else None
     if faults:
         return Fault('look fault, item %s (a fix for this run, not a question; pictures in %s): %s' % (faults[0][0], out, faults[0][1][:300]))
     nc = bulkmode.not_comparable(shots)              # no moment shows the original's screen: neither a pass nor a counted fault
     if nc:
         return 'look: %s (pictures in %s; the LOOK ALIGN lines say how each moment was aligned)' % (nc, out)
-    stale = was.get('moments') and was.get('moments_md5') not in (None, md5) and \
-        {str(k): v for k, v in got.items()} == was.get('moments')
     if missing or stale:
         return ('look: the measured checklist passed (%s); now look at the pictures yourself (%s, bulk_mK_flip.gif) and write one line '
                 'per moment in games/%s.md: `- Look moment K: <same room? every figure solid, the front one in front, colours clear, '
@@ -3773,9 +4177,11 @@ def reused_pass(ctx, step, run, key):
 
 
 def _build_files(ctx, pattern):
-    """B1: the build in FOLDER/out; B2: the newest verify run's `verify` folder (and FOLDER/out when it has none)."""
-    if ctx.get('stage') == 'B2':
-        for d in _verify_folders(ctx)[:1]:
+    """B1: the build in FOLDER/out; B2: the newest verify run's `verify` folder (and FOLDER/out when it has none). precheck
+    --verify: the folder of its own run."""
+    mine = ctx.get('verify_folder')
+    if mine or ctx.get('stage') == 'B2':
+        for d in [mine] if mine else _verify_folders(ctx)[:1]:
             got = sorted(glob.glob(os.path.join(d, '**', 'verify', pattern), recursive=True))
             if got:
                 return got
@@ -3958,6 +4364,7 @@ def b3(ctx):
                 Step(COVERAGE_STEP, fn=_coverage),
                 Step(LOOK_OWED_STEP, fn=_look_owed_gate),
                 _finish_proof_step(ctx),         # the proof is a verify field of the record: made first, so ONE stamp covers it
+                Step(EARLY_STEP, fn=_early_gate),
                 Step('%s selftest.py --game <slug> --verify --stamp --recording   (the full replay of the recording, not the proof; '
                      'prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
                      argv=['selftest.py', '--game', s, '--verify', '--stamp', '--recording'],
@@ -3971,6 +4378,7 @@ def b3(ctx):
             Step('the open calls keep their B1 dispositions in the notes (the hand-in shows what was never seen running)', fn=_open_disposed),
             Step(VIEWS_STEP, fn=_views_fresh),
             Step('%s tools/stage_close.py --dry-run <slug>   (PASS)' % PY, argv=['tools/stage_close.py', '--dry-run', s], need=['PASS']),
+            Step(EARLY_STEP, fn=_early_gate),
             Step('%s selftest.py --game <slug> --verify   (ONE full run against your reference folder; SELFTEST PASSED; not repeated by a later attempt)' % PY,
                  argv=['selftest.py', '--game', s, '--verify'], need=['SELFTEST PASSED'], refuse=['no verify recipe'], env=_ref_env(ctx), once=True),
             _finish_proof_step(ctx)] + [
@@ -4240,7 +4648,8 @@ def _start(argv, log, env=None):
     if env:
         kw['env'] = dict(os.environ, **env)
     if os.name == 'nt':
-        kw['creationflags'] = 0x00000008 | 0x00000200      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        # not DETACHED_PROCESS: a job without any console opens an empty Terminal window for each program it starts
+        kw['creationflags'] = 0x08000000 | 0x00000200      # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
     else:
         kw['start_new_session'] = True
     PROCS[log] = subprocess.Popen(cmd, **kw)
@@ -4755,7 +5164,7 @@ def cmd_init(a, stages):
             os.rmdir(folder)
         return 2
     run = {'game': a.slug, 'path': a.path, 'stage': start, 'attempts': {k: 0 for k in stages}, 'fails': {},
-           'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
+           'design_file': True, 'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
            'snapshot': os.path.abspath(a.snapshot) if a.snapshot else None, 'rzx': os.path.abspath(a.rzx) if a.rzx else None}
     if (a.snapshot, a.rzx) != given:
         run['given'] = [os.path.abspath(g) for g in given if g]      # what the user handed in; `snapshot` / `rzx` were made from it
@@ -4823,6 +5232,9 @@ def cmd_next(a, stages):
     if set_start_key(run, sk, 'next'):
         print('Start key: %s (RUN.json `start_key`: the machine player presses it first; pace and the look use it when the notes '
               'have no `Pace start`)' % (run.get('start_key') or 'none (cleared)'))
+    stoplog.write(a.dir, run['game'], ROOT)
+    for line in void_lines(a.dir, run):
+        print(line)
     if run.pop('await_next', None) is not None and not run['parked']:
         print('Starting stage %s (the stage before it passed).' % run['stage'])
     save(a.dir, run)
@@ -4884,6 +5296,44 @@ def cmd_next(a, stages):
     return code
 
 
+RUN_LOCK = 'CHECK.lock'
+
+
+def locked(fn, a, stages):
+    """One check or precheck for a run folder at a time: two started the same steps, each deleting the other's log."""
+    path = os.path.join(a.dir, RUN_LOCK)
+    if not os.path.isfile(os.path.join(a.dir, 'RUN.json')):
+        return fn(a, stages)
+    for _ in (1, 2):
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            pid, new = 0, False
+            try:
+                new = time.time() - os.path.getmtime(path) < 10          # just made: its number may not be written yet
+                with open(path) as f:
+                    pid = int(f.read().strip() or 0)
+            except (OSError, ValueError):
+                pass
+            if _alive(pid) if pid else new:
+                print('%s: another check or precheck is running on this folder (process %s): wait for it. Nothing was counted '
+                      '(a left-over %s with no such process is taken over by itself)' % (a.cmd, pid or 'just starting', RUN_LOCK))
+                return 2
+            with contextlib.suppress(OSError):          # gone already, or held open: the next try or the message below settles it
+                os.remove(path)
+    else:
+        print('%s: %s cannot be taken: try again' % (a.cmd, RUN_LOCK))
+        return 2
+    try:
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        return fn(a, stages)
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(path)
+
+
 def cmd_check(a, stages):
     t0 = time.time()
     run = load(a.dir)
@@ -4918,6 +5368,12 @@ def cmd_check(a, stages):
             if not os.path.isfile(getattr(a, key)) and not absent_ok:
                 print('check: --%s %s: no such file' % (key, getattr(a, key)))
                 return 2
+            if key == 'rzx':                                # another machine's recording, as init takes it
+                _, kept, said, _ = _start_from(None, a.rzx, a.dir)
+                print('\n'.join(said), end='\n' if said else '')
+                if kept is None:
+                    continue
+                a.rzx = kept
             if key == 'snapshot' and _tape_line(a.snapshot):
                 print('check: --snapshot %s. Nothing was changed or counted' % _tape_line(a.snapshot))
                 return 2
@@ -4929,7 +5385,7 @@ def cmd_check(a, stages):
     stage = run['stage']
     attempt = run['attempts'].get(stage, 0) + 1
 
-    report = []                                  # lines an exit test reports without stopping (A0: the open calls)
+    report = [earlier_line(run)] if earlier_line(run) else []   # lines an exit test reports without stopping (A0: the open calls)
 
     def done(code, text, line=None, tail=None, result=None):
         print('\n'.join([text] + report + [where_line(run, result)]))
@@ -4958,10 +5414,10 @@ def cmd_check(a, stages):
         return done(0, 'DONE: every stage has passed', result='DONE')
     wait = run.get('await_next')
     if wait and wait.get('stage') == stage:          # a check after a pass never starts the next stage by itself
-        print('PASSED %s already (%s). Stage %s has not started: nothing was run or counted. `python tools/runner.py -d %s next` '
-              'starts it (its page and steps); then `check` runs its exit test. A brief that says stop after %s: stop here.'
-              % (wait.get('passed'), wait.get('time'), stage, a.dir, wait.get('passed')))
-        return 0
+        print('NOT CHECKED: stage %s has not started, so nothing was run or counted (exit %d: not a pass of %s). %s passed already (%s).\n'
+              'NEXT: `python tools/runner.py -d %s next` starts it (its page and steps); then `check` runs its exit test. A brief that '
+              'says stop after %s: stop here.' % (stage, NOT_STARTED, stage, wait.get('passed'), wait.get('time'), a.dir, wait.get('passed')))
+        return NOT_STARTED
     ctx = context(a.dir, run, stages, stage)
     ctx['report'] = report
     ctx['rerun'] = bool(getattr(a, 'rerun', False))
@@ -5087,6 +5543,23 @@ def cmd_check(a, stages):
     return done(0, out, result='PASS')
 
 
+def _close_stage_line(ctx, stage):
+    """A B2 / B3 pass replaces the notes' old `Stage:` line (one once kept "one counted check failed" after the game passed).
+    -> the PASS text's line with what it said, so an open item in it can be written back."""
+    import stage_close
+    notes = _notes(ctx)
+    if notes is None:
+        return ''
+    state = '%s passed %s (%s). Next: a test on a board%s.' % (stage, now()[:10], 'beta' if stage == 'B2' else 'silver',
+                                                           '; B3 is optional' if stage == 'B2' else '')
+    new = stage_close.put_stage_line(notes, state)
+    if new == notes:
+        return ''
+    old = ' '.join(m.group(0) for m in stage_close.STAGE_PARA.finditer(notes.replace('\r\n', '\n')))
+    _write_notes(ctx, new)
+    return '\nNOTES: the old `Stage:` line is replaced (add back what is still open; it said: %s)' % ' '.join(old.split())[:400]
+
+
 def mark_lines(ctx, stage):
     """After a B2 or B3 pass: the game's check mark (B2 beta, B3 silver), and after B2 the beta release, the default since
     2026-12-21 (owner): B3 is the optional upgrade to silver, run later in bulk. A preview writes nothing."""
@@ -5096,7 +5569,7 @@ def mark_lines(ctx, stage):
     facts = None
     if stage == 'B2' and ctx.get('rundir'):                          # the stamp holds only what this run showed
         facts = marks.b2_facts(ctx['rundir'], _notes(ctx), ctx.get('run'), ROOT, (marks.load(ctx['slug'], ROOT) or {}).get('engine'))
-    out = '\n' + marks.stage_passed(ROOT, ctx['slug'], stage, facts=facts)
+    out = '\n' + marks.stage_passed(ROOT, ctx['slug'], stage, facts=facts) + _close_stage_line(ctx, stage)
     if stage == 'B2':
         out += ('\nRELEASE (beta), the default after B2: python tools/marks.py release %s --beta --pr N --apply (stage close, lessons into the '
                 'shared files, the game PR and its specnext files, label `mark: beta`); B3 is optional, the upgrade to silver '
@@ -5216,6 +5689,12 @@ def cmd_giveback(a, stages, git=None):
     return 0
 
 
+def earlier_line(run):
+    spent = run.get('earlier_attempts') or {}
+    return 'Counted before a `back` (for the report): %s attempt(s).' % ', '.join(
+        '%s %d' % x for x in sorted(spent.items())) if spent else ''
+
+
 def cmd_back(a, stages):
     """Go back to an earlier stage after a wrong pass (its pass was on stale evidence, or the work changed): that stage and
     every later one lose their pass, attempts, fails and once-steps; journaled with the reason. Not while parked (the
@@ -5244,8 +5723,11 @@ def cmd_back(a, stages):
     was = run['stage']
     if 'A1' in gone and run['passed'].get('A1'):
         keep_gaps(run, True)
+    spent = run.setdefault('earlier_attempts', {})    # counted before a `back`: the limits start again, the count does not
     for st in gone:
-        run['passed'].pop(st, None)
+        counted = run['attempts'].get(st, 0) + bool(run['passed'].pop(st, None))     # fails, and the check that passed
+        if counted:
+            spent[st] = spent.get(st, 0) + counted
         run['attempts'][st] = 0
         run['fails'].pop(st, None)
         (run.get('fail_builds') or {}).pop(st, None)
@@ -5264,6 +5746,8 @@ def cmd_back(a, stages):
     journal(a.dir, run, 'back', 0, line='from %s to %s: %s' % (was, to, a.reason.strip()), t0=t0, stage=to, attempt=0, result='BACK')
     print('back: %s -> %s; the pass of %s cleared, attempts reset; reason journaled. A fresh session runs `next`, then `check`.'
           % (was, to, ', '.join(gone)))
+    if earlier_line(run):
+        print(earlier_line(run))
     return 0
 
 
@@ -5298,6 +5782,7 @@ def cmd_dryrun(a, stages):
 
 
 PRECHECK_VERIFY = '20000'        # precheck --verify: the frames of B2's longest quick verify
+PRECHECK_SHORT = '2000'          # and of its short one, first: a test whose frames the short run cuts off fails only there
 
 
 def _precheck_builds(a, ctx, put):
@@ -5308,25 +5793,30 @@ def _precheck_builds(a, ctx, put):
     if a.verify:
         log = os.path.join(a.dir, 'logs', 'precheck-verify.log')
         os.makedirs(os.path.dirname(log), exist_ok=True)
-        print('precheck: the %s-frame quick verify runs first (about 15 minutes; log %s)' % (PRECHECK_VERIFY, log), flush=True)
+        print('precheck: the %s- and the %s-frame quick verify run first (about 15 minutes; log %s)' % (PRECHECK_SHORT, PRECHECK_VERIFY, log), flush=True)
         env = dict(os.environ, **(_ref_env(ctx) or {}))
-        step = _quick_verify(ctx, PRECHECK_VERIFY)
-        key = _verify_key(ctx)
-        with open(log, 'w', encoding='utf-8') as f:
-            code = subprocess.call([sys.executable] + step.argv, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
-        lines = _log_lines(log)
-        folder = next((m.group(1) for m in (re.match(r'SELFTEST \w+ \(run folder, reports and logs: (.+)\)\s*$', l.strip())
-                                            for l in reversed(lines)) if m), None)
-        text = '\n'.join(lines)
-        passed = code == 0 and all(n in text for n in step.need) and not any(r in text for r in step.refuse)
-        if passed and key and key == _verify_key(ctx):          # B2's `check` takes this pass (reused_pass); not after an edit
-            run = load(a.dir)
-            for r in (run, ctx['run']):
-                r.setdefault('reuse', {})[_reuse_id(dict(ctx, stage='B2'), step)] = {'key': key, 'log': log, 'time': now()}
-            save(a.dir, run)
-        put('verify', 'PASS' if passed else 'FAIL', 'selftest --verify --quick %s: %s' % (
-            PRECHECK_VERIFY, 'SELFTEST PASSED' if passed else _fail_line(lines, 'exit status %s' % code)))
+        for q in (PRECHECK_SHORT, PRECHECK_VERIFY):             # each as B2's `check` runs it; the long one only after a pass
+            step = _quick_verify(ctx, q)
+            key = _verify_key(ctx)
+            qlog = log if q == PRECHECK_VERIFY else log.replace('.log', '-%s.log' % q)
+            with open(qlog, 'w', encoding='utf-8') as f:
+                code = subprocess.call([sys.executable] + step.argv, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
+            lines = _log_lines(qlog)
+            folder = next((m.group(1) for m in (re.match(r'SELFTEST \w+ \(run folder, reports and logs: (.+)\)\s*$', l.strip())
+                                                for l in reversed(lines)) if m), None)
+            text = '\n'.join(lines)
+            passed = code == 0 and all(n in text for n in step.need) and not any(r in text for r in step.refuse)
+            if passed and key and key == _verify_key(ctx):      # B2's `check` takes this pass (reused_pass); not after an edit
+                run = load(a.dir)
+                for r in (run, ctx['run']):
+                    r.setdefault('reuse', {})[_reuse_id(dict(ctx, stage='B2'), step)] = {'key': key, 'log': qlog, 'time': now()}
+                save(a.dir, run)
+            put('verify', 'PASS' if passed else 'FAIL', 'selftest --verify --quick %s: %s' % (
+                q, 'SELFTEST PASSED' if passed else _fail_line(lines, 'exit status %s' % code)))
+            if not passed:
+                break
         got = sorted(glob.glob(os.path.join(folder, '**', 'verify', '*.nex'), recursive=True)) if folder else []
+        ctx['verify_folder'] = folder
     elif a.nex:
         got = [os.path.abspath(f) for f in a.nex]
         for f in got:
@@ -5345,13 +5835,679 @@ def _precheck_builds(a, ctx, put):
     return _out_nexes(a.dir)
 
 
+NEXLOAD_FRAMES = 3000        # frames of the original watched for a use of a byte NEXLOAD loses
+NEXLOAD_KEYS = '60-70:ENTER;100-110:SPACE;140-150:0;180-190:1;220-230:S;260-270:ENTER;300-310:SPACE'     # no `Pace start`
+COUNTED, NOT_BY_CHECK = 'check would count it', 'check stops on it, not counted'
+
+
+def _engine_of(slug):
+    try:
+        return str(json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % slug), encoding='utf-8')).get('engine') or '')
+    except (OSError, ValueError, AttributeError):
+        return ''
+
+
+def _figure_roles(slug):
+    """The engine's RECOLOUR['roles'], {} without one."""
+    try:
+        return (getattr(importlib.import_module('nexclash.' + _engine_of(slug)), 'RECOLOUR', None) or {}).get('roles') or {}
+    except (ImportError, ValueError):
+        return {}
+
+
+def _early_static(ctx):
+    """precheck's first tests: notes, record and source alone, each the check's (or the upload's) own function.
+    -> [(name, fn -> its line or None, verdict, who refuses)]. FAIL: only a change of the build or of what the look
+    reads cures it, so no later step of this precheck can stand. STOP: `check` of this stage refuses it too, a fix that
+    leaves this precheck good. TO WRITE: lines only the pictures can give. WARN: this stage's `check` does not ask."""
+    import doccheck
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import divergence, spritecheck, visiblecheck
+    slug, b2_ = ctx['slug'], ctx['run']['stage'] == 'B2'
+    notes, engine = _notes(ctx) or '', _engine_of(ctx['slug'])
+
+    def own_bytes(_):
+        wrong = divergence.declared(notes)[1]
+        return 'the notes\' `%s` / `%s` line: %s (docs/BULK.md)' % (divergence.OWN_KEY, divergence.FIGURE_KEY, '; '.join(wrong)) if wrong else None
+
+    def colour_rule(_):
+        return '; '.join(doccheck.colour_rule_notes({'games/%s.md' % slug: notes})[0]) or None
+
+    def paint(_):
+        return '; '.join(doccheck.paint_one(engine)) or None if engine else None
+
+    def moments(_):
+        n = [int(k) for k in re.findall(r'(?m)^\s*[-*]\s*%s (\d+)' % bulkmode.MOMENT, notes)]
+        short = [k for k in bulkmode.moment_lines(notes, max(n, default=0))[1] if k in n]
+        return '`- %s %s:` says fewer than 3 words: the look takes it as missing' % (bulkmode.MOMENT, short[0]) if short else None
+
+    def without(_):
+        rec, src = {'name': slug}, ''
+        try:
+            with open(os.path.join(ROOT, 'nexclash', '%s.py' % engine), encoding='utf-8', errors='replace') as f:
+                src = f.read()
+            with open(os.path.join(ROOT, 'docs', 'records', '%s.json' % slug), encoding='utf-8') as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            pass                                         # no record yet: a new game
+        return spritecheck.asks(rec, engine, src) if src else None
+
+    def visible(_):
+        rec = {'name': slug}
+        try:
+            rec = json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % slug), encoding='utf-8'))
+            src = open(os.path.join(ROOT, 'nexclash', '%s.py' % engine), encoding='utf-8', errors='replace').read()
+        except (OSError, ValueError):
+            return None
+        if visiblecheck.applies(rec) and not rec.get('verified') and 'visiblecheck' not in src:
+            return 'nexclash/%s.py never calls visiblecheck.report(): no verified stamp (docs/ENGINE_CONTRACT.md)' % engine
+        return None
+
+    def notes_figure_lines(_):
+        return trialchecks.figure_lines_problem(notes, kept=True)
+
+    def features(_):
+        from nexclash import newfeat
+        return '; '.join(newfeat.problems(newfeat.features(notes))) or None if '- New feature:' in notes else None
+
+    def size(_):
+        p = os.path.join(ROOT, 'games', '%s.md' % slug)
+        n = doccheck.lf_size(p) - doccheck.lesson_bytes(p) if os.path.exists(p) else 0
+        return 'games/%s.md: %d bytes apart from its lesson sections, the most is %d' % (
+            slug, n, doccheck.GAME_BUDGET) if n > doccheck.GAME_BUDGET else None
+
+    def contract(_):
+        return '; '.join(doccheck.engine_one(engine)) or None if engine else None
+
+    def record_fields(_):
+        from nexclash import records
+        try:
+            rec = json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % slug), encoding='utf-8'))
+        except (OSError, ValueError):
+            return None
+        return '; '.join(records.include_problems(rec) + records.grade_problems(rec) + records.blocked_problems(rec)) or None
+
+    def lessons(_):
+        import learncheck
+        if os.path.abspath(learncheck.ROOT) != os.path.abspath(ROOT):
+            return None
+        return '; '.join([x for x in learncheck.check() if 'games/%s.md' % slug in x][:3]) or None
+
+    def site_names(_):
+        return _b1_files(ctx) if _exists(ctx, 'docs/sites/%s.json' % slug) else None    # no table: the build step says so
+
+    def spans(c):
+        why = _hook_spans(c)                    # no build yet, or a snapshot it cannot read: B1's own step says so
+        return why if (why or '').startswith('a hook displaces') else None
+
+    def start_line(c):
+        return None if _bulk(c) is None or _start_given(c) else 'the notes need `- Pace start: <keys>`: the keys that start a game from the title (docs/BULK.md)'
+    def files(c):
+        return None if _exists(c, 'docs/sites/%s.json' % slug) else _b1_files(c)
+    b1_, at_b2 = not b2_, 'STOP' if b2_ else 'WARN'          # what only B2's check asks is a warning at B1
+    return [('Blitter line', _b2_notes, 'STOP', NOT_BY_CHECK), ('pace start line', start_line, 'STOP', NOT_BY_CHECK)] * b2_ + [
+        ('run files in the checkout', _no_stray, 'STOP', NOT_BY_CHECK), ('game files', files, 'STOP', NOT_BY_CHECK),
+        ('own files only', _b1_own, 'STOP', NOT_BY_CHECK), ('engine paint names', _b1_paint, 'STOP', NOT_BY_CHECK),
+        ('engine takes the snapshot', _b1_accepts, 'STOP', NOT_BY_CHECK), ('DMA lint', _dma_lint, 'STOP', NOT_BY_CHECK),
+        ('recording start', _start_snapshot, 'STOP', NOT_BY_CHECK)] * b1_ + [
+        ('card budget', _card_budget, 'STOP', NOT_BY_CHECK)] + [
+        ('record', _b2_record, 'STOP', NOT_BY_CHECK), ('views', _views_fresh, 'STOP', NOT_BY_CHECK)] * b2_ + [
+        ('pace of other loops', _loops_open, at_b2, NOT_BY_CHECK),          # at B1 too: timing a loop takes a while (robocop_2 met it at B2)
+        ('approved defaults', _b2_defaults, at_b2, NOT_BY_CHECK),
+        ('site names', site_names, 'FAIL', NOT_BY_CHECK),
+        ('open calls', _open_disposed, 'STOP' if b1_ else 'WARN', NOT_BY_CHECK),
+        ('IM 2 vector', lambda c: _im2_vector(c, reports=False), 'FAIL', NOT_BY_CHECK),
+        ('colour rule', colour_rule, 'FAIL', 'the upload check refuses it'),
+        ('hook spans', spans, 'FAIL', NOT_BY_CHECK), ('game OUTs to Next ports', _next_outs, 'FAIL', NOT_BY_CHECK),
+        ('game OUTs to sound and joystick ports', lambda c: _next_outs(c, True), 'WARN', NOT_BY_CHECK), ('own bytes lines', own_bytes, 'FAIL', NOT_BY_CHECK),
+        ('look moment lines', moments, 'TO WRITE', NOT_BY_CHECK),
+        ('paintable engine', paint, 'FAIL', 'the upload check refuses it'),
+        ('visible colour', visible, 'WARN', 'B3\'s stamp refuses it'), ('figures without a sprite', without, 'WARN', NOT_BY_CHECK),
+        ('notes figure lines', notes_figure_lines, 'FAIL', NOT_BY_CHECK),
+        ('new feature lines', features, 'WARN', 'the upload check refuses it'),
+        ('notes size', size, 'WARN', 'the upload check refuses it'),
+        ('engine contract', contract, 'FAIL', 'the upload check refuses it'),
+        ('record fields', record_fields, 'WARN', 'the upload check refuses it'),
+        ('lessons', lessons, 'WARN', 'the upload check refuses it'),
+        ('template text', _notes_unfilled, 'WARN', 'B3 refuses it'),
+        ('own rules', _own_rules, 'FAIL', NOT_BY_CHECK)]                    # last: `selftest --rules` takes the longest
+
+
+def _static_rows(ctx, put):
+    """Every test that needs only notes, record, source or built files (`static`, and precheck's first part)."""
+    for step, fn, verdict, who in _early_static(ctx):
+        try:
+            why = fn(ctx)
+        except (Need, Park) as e:
+            why = str(e)
+        except (Exception, SystemExit) as e:        # noqa: BLE001 - say it, go on to the other tests
+            why, verdict = 'could not run: %s' % str(e)[:200], 'WARN'
+        if why:
+            put(step, verdict, '%s (%s)' % (why, who))
+        elif step == 'approved defaults':
+            put(step, 'PASS', 'each is met or named')
+
+
+def cmd_static(a, stages):
+    """The notes, record and source tests of the stage's `check` and of precheck, alone: seconds to a minute, no
+    emulator, no verify, nothing written."""
+    run = load(a.dir)
+    if not run or run['stage'] not in ('B1', 'B2'):
+        print('static: a run folder at stage B1 or B2 is needed. Nothing was run')
+        return 2
+    ctx = context(a.dir, run, stages, run['stage'])
+    ctx['precheck'], ctx['report'] = True, []
+    seen = []
+
+    def put(step, verdict, text):
+        seen.append(verdict)
+        print('STATIC %-4s %s: %s' % (verdict, step, text), flush=True)
+    _static_rows(ctx, put)
+    bad = [v for v in seen if v in ('FAIL', 'STOP', 'TO WRITE')]
+    print('STATIC %s (nothing counted or written)' % ('NOT PASSED: %d line(s) to fix or write' % len(bad) if bad else 'PASS'))
+    return 1 if bad else 0
+
+
+# `notes`: the steps of a stage that read files alone (the rules exist once, in the step's own function)
+NOTES_FNS = {'A1': ('_a1_plan', '_a1_bulk_plan', '_a1_routines', '_colour_rule', '_figure_lines'),
+             'B1': ('_no_stray', '_b1_files', '_b1_own', '_open_disposed', '_own_rules', '_b1_paint', '_card_budget', '_colour_rule',
+                    '_b1_accepts', '_dma_lint', '_next_outs'),
+             'B2': ('_b2_notes', '_own_rules', '_card_budget', '_b2_record', '_b2_look_lines', '_loops_open', '_b2_defaults')}
+
+
+def _window_lines(ctx):
+    """The notes lines the window gate (B1, nexclash/windowcheck.py) reads: there, and readable."""
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import windowcheck as w
+    notes = _notes(ctx) or ''
+    try:
+        w.declared(notes)
+        w.named_over(notes)
+    except Exception as e:      # noqa: BLE001 - the line as written cannot be read
+        return '%s (`%s 0xA-0xB, ...: what`; `%s 0xA-0xB: why, 5 words or more`)' % (str(e)[:200], w.KEY, w.OVER)
+    if not any(l.startswith(w.KEY) for l in notes.splitlines()):
+        return 'no `%s` line (the window gate asks for it; `none: <why, 5 words or more>` when no code draws figures there)' % w.KEY
+    return None
+
+
+def _site_names(ctx):
+    """One site name the start of another, said as soon as there is a table (final or .planned)."""
+    if os.path.exists(os.path.join(ROOT, 'docs', 'records', ctx['slug'] + '.json')):
+        return None                                     # a finished game keeps its names
+    for tail in ('.json', '.json.planned'):
+        try:
+            with open(os.path.join(ROOT, 'docs', 'sites', ctx['slug'] + tail), encoding='utf-8') as f:
+                clash = site_name_clash([x.get('name', '') for x in json.load(f).get('sites', [])])
+        except (OSError, ValueError, AttributeError):
+            continue
+        return clash and 'site names %s and %s: one is the start of the other: `python -m nexclash.sites unclash %s`' % (
+            clash + (ctx['slug'],))
+    return None
+
+
+def _half_read(ctx):
+    """Notes lines of which only the first entry is read (nexclash/windowcheck.py half_read) -> (a new game's, a finished one's)."""
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import windowcheck as w
+    said = '; '.join(w.half_read(_notes(ctx) or '')[:3]) or None
+    done = os.path.exists(os.path.join(ROOT, 'docs', 'records', ctx['slug'] + '.json'))
+    return (None, said) if done else (said, None)
+
+
+def cmd_spans(a, stages):
+    """B1's hook span step alone, on FOLDER/out's build (seconds; nothing written or counted)."""
+    run = load(a.dir)
+    if not run:
+        print('spans: a run folder is needed. Nothing was run')
+        return 2
+    ctx = context(a.dir, run, stages, run['stage'])
+    try:
+        why = _hook_spans(ctx)
+    except (Need, Park) as e:
+        why = str(e)
+    except (Exception, SystemExit) as e:        # noqa: BLE001 - say it, never a traceback
+        why = 'could not run: %s: %s' % (type(e).__name__, str(e)[:200])
+    print('SPANS %s (nothing counted or written)' % ('FAIL: %s' % why if why else 'PASS'))
+    return 1 if why else 0
+
+
+def _buffer_hint(notes):
+    """A named buffer beside named plotters: a plotter that writes only the buffer needs `Figure plotters: none` with why."""
+    plot = re.search(r'(?m)^- Figure plotters: (?!none)', notes)
+    if plot and re.search(r'(?m)^- Routine 0x\w+: (screen copier|back buffer writer)', notes):
+        return ('a buffer is named (screen copier / back buffer writer): plotters that write only there need `- Figure plotters: '
+                'none: 0x.. draws into the buffer 0x.., which 0x.. copies to the screen`')
+    return None
+
+
+def cmd_notes(a, stages):
+    """Every notes problem of a stage at once: the stage's own file and text tests, nothing run that needs a program or the user,
+    nothing written or counted."""
+    run = load(a.dir)
+    stage = a.stage or (run or {}).get('stage')
+    if not run or stage not in NOTES_FNS or stage not in stages:
+        print('notes: a run folder and a stage out of %s are needed (notes [STAGE]). Nothing was run' % ', '.join(NOTES_FNS))
+        return 2
+    ctx = context(a.dir, run, stages, stage)
+    ctx['precheck'], ctx['report'] = True, []
+    try:
+        steps = stages[stage].steps(dict(ctx, preview=True))
+    except (Need, Park) as e:
+        print('notes: the steps of %s cannot be listed: %s' % (stage, e))
+        return 2
+    wanted, todo, left = NOTES_FNS[stage], [], []
+    for s in steps:
+        fn = s.fn
+        name = getattr(fn, '__name__', '')
+        if fn is not None and name in wanted:
+            todo.append((name, fn))
+        elif fn is not None and s.show == IM2_STEP + ' (the hook source, before the build)':
+            todo.append(('IM 2 vector', fn))
+        else:
+            left.append(s.show)
+    if stage == 'B1':
+        todo.append(('_window_lines', _window_lines))
+    if stage in ('A1', 'B1'):
+        todo.append(('_site_names', _site_names))
+    new, old = _half_read(ctx)
+    if old:
+        print('NOTES HINT half read (a finished game: advisory): %s' % old)
+    todo.append(('_half_read', lambda c: new))
+    bad = 0
+    for name, fn in todo:
+        try:
+            why = fn(ctx)
+        except (Need, Park) as e:
+            why = str(e)
+        except (Exception, SystemExit) as e:        # noqa: BLE001 - say it, go on to the other tests
+            why = 'could not run: %s: %s' % (type(e).__name__, str(e)[:200])
+        if name == '_a1_routines' and why:           # one test a line, so every wrong line shows
+            rows = ROUTINE_LINE.findall(_notes(ctx) or '')
+            simrun, mem = snapshot_view(ctx) if rows else (None, None)
+            each = [routine_problems('- Routine %s: %s. Evidence: %s %s' % r, lambda x: simrun.disasm(mem, x)[0]) for r in rows]
+            why = [w for w in each if w] or [why]
+        for w in why if isinstance(why, list) else [why] if why else []:
+            bad += 1
+            print('NOTES FAIL %s: %s' % (name.lstrip('_'), w))
+    hint = _buffer_hint(_notes(ctx) or '') if stage == 'B1' else None
+    if hint:
+        print('NOTES HINT buffer plotter: %s' % hint)
+    for show in left:
+        print('NOTES not run (needs a program or the user): %s' % show[:150])
+    print('NOTES %s: %s (nothing counted or written)' % (stage, '%d problem(s)' % bad if bad else 'no problem in the tests run'))
+    return 1 if bad else 0
+
+
+def _figure_parts(ctx, nexes):
+    """The verify run's `figure parts` test (nexclash/figpaint.py check) on the build's own outputs."""
+    engine = _engine_of(ctx['slug'])
+    if not engine:
+        return None
+    import importlib
+    from nexclash import figpaint
+    mod = importlib.import_module('nexclash.' + engine)
+    if not figpaint.roles(mod):
+        return None
+    rec = json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % ctx['slug']), encoding='utf-8'))
+    files = {rec['outputs'][k]['file'] for k in mod.RECOLOUR.get('outputs', (mod.RECOLOUR['output'],)) if k in rec['outputs']}
+    bad = []
+    for p in nexes:
+        if os.path.basename(p) in files:
+            wrong, _ = figpaint.check(open(p, 'rb').read(), mod)
+            bad += ['%s: %s' % (os.path.basename(p), w) for w in wrong]
+    return '; '.join(bad) or None
+
+
+def _released_md5s(slug):
+    """The .nex MD5s of the game's record on the released main line: {} for a new conversion (or no main to read)."""
+    for ref in base_refs():
+        r = _git('show', '%s:docs/records/%s.json' % (ref, slug))
+        if r.returncode == 0:
+            try:
+                return {o.get('file'): o.get('md5') for o in json.loads(r.stdout).get('outputs', {}).values()}
+            except (ValueError, AttributeError):
+                return {}
+    return {}
+
+
+def _nexload_used(ctx, nexes):
+    """-> ({build file name: bytes NEXLOAD loses}, {address: ('runs' | 'reads', frame)} of the original,
+    [build files whose start the boot model does not follow])."""
+    sys.path.insert(0, ROOT)
+    from nexclash import nextboot, pacerun, z80tonex
+    snap = build_snapshot(ctx)
+    s = z80tonex.Z80Snapshot(snap)
+    lost, unfollowed = {}, []
+    for p in nexes:
+        try:
+            lost[os.path.basename(p)] = nextboot.nexload_lost(p, s)
+        except (ValueError, RuntimeError, KeyError):
+            unfollowed.append(os.path.basename(p))
+    addrs = {x for v in lost.values() for x in v}
+    if not addrs:
+        return lost, {}, unfollowed
+    start, keys, _ = _pace_inputs(ctx)
+    sim, sn = pacerun.original_sim(snap, allow128=True)
+    sched = pacerun.schedule(start or NEXLOAD_KEYS, _held(keys), 600)
+    return lost, pacerun.first_use(sim, addrs, NEXLOAD_FRAMES, sched, sn.tstates), unfollowed
+
+
+def _nexload_row(ctx, nexes):
+    """-> (FAIL | WARN, line) or None: a build loses bytes to NEXLOAD that the original uses before writing them. A
+    build byte-identical to the released one is a warning."""
+    lost, used, unfollowed = _nexload_used(ctx, nexes)
+    hit = sorted(f for f, v in lost.items() if set(v) & set(used))
+    if not hit:
+        return ('WARN', 'not judged for %s: the boot model does not follow the start' % ', '.join(unfollowed)) if unfollowed else None
+    a = min(set(lost[hit[0]]) & set(used), key=lambda x: (used[x][1], x))
+    released = _released_md5s(ctx['slug'])
+    paths = {os.path.basename(p): p for p in nexes}
+    new = [f for f in hit if released.get(f) != hashlib.md5(open(paths[f], 'rb').read()).hexdigest()]
+    return ('FAIL' if new else 'WARN', 'NEXLOAD loses %d byte(s) at 0x5B00-0x5BFF of %s and the original %s 0x%04X before writing it '
+            '(frame %d): keep_printer_buffer=True on the Patch and on the plain convert%s' % (
+                len(lost[hit[0]]), ', '.join(hit), used[a][0], a, used[a][1],
+                '' if new else ' (released as it is: cure it in the next version)'))
+
+
+def _setup_row(ctx, nexes):
+    """-> (FAIL | WARN, line) or None: what a build's start-up left wrong in the Next's own memory (nexclash/setupcheck.py): sprite patterns read
+    past their page, a see-through hole in the screen's palette. A build byte-identical to the released one is a warning."""
+    from nexclash import setupcheck
+    released = _released_md5s(ctx['slug'])
+    bad, new = [], False
+    for p in nexes:
+        name, got = os.path.basename(p), setupcheck.of_build(p)[0]
+        if got:
+            bad.append('%s: %s' % (name, '; '.join(got)))
+            new = new or released.get(name) != hashlib.md5(open(p, 'rb').read()).hexdigest()
+    return ('FAIL' if new else 'WARN', ' | '.join(bad) + ('' if new else ' (released as it is: cure it in the next version)')) if bad else None
+
+
+def _paging_row(ctx, nexes):
+    """-> (FAIL | WARN, line) or None. A 128K game's builds run a short while from the start (the notes' Pace start /
+    Pace keys): a paging write a 128K and a Next take differently (nextboot.paging_trap) is a FAIL, for a build
+    byte-identical to the released one a warning."""
+    if not _is128(ctx):
+        return None
+    sys.path.insert(0, ROOT)
+    from nexclash import pacerun, pagingrun, simrun, z80tonex
+    start, keys, _ = _pace_inputs(ctx)
+    text = pacerun.start_keys(start or '')
+    after = max([(b if b is not None else a) + 1 for a, b, _ in simrun.parse_keys(text)] or [0])
+    sched = pacerun.schedule(text, pacerun.default_held(keys) if keys is None else _held(keys) or [], after)
+    pc = z80tonex.Z80Snapshot(build_snapshot(ctx)).pc
+    released = _released_md5s(ctx['slug'])
+    bad, new, unrun = [], False, []
+    for p in nexes:
+        traps, stopped = pagingrun.paging_run(p, pc, keys=sched, held_from=after)
+        name = os.path.basename(p)
+        if traps:
+            bad.append('%s: %s' % (name, pagingrun.paging_line(traps)))
+            new = new or released.get(name) != hashlib.md5(open(p, 'rb').read()).hexdigest()
+        elif stopped:
+            unrun.append('%s (%s)' % (name, stopped))
+    if bad:
+        return 'FAIL' if new else 'WARN', ('%s: send the write to 0x7FFD from a hook%s' % (
+            ' | '.join(bad), '' if new else ' (released as it is: cure it in the next version)'))
+    return ('WARN', 'not judged: the start test stopped early for ' + ', '.join(unrun)) if unrun else None
+
+
+EARLY_STEP = ('early look: the FINISHED .nex files are started from their title in the emulator with the notes\' `- Pace start:` keys, '
+              'plain beside sprites, 4 pictures (FOLDER/early/sheet.png): play reached, the picture neither blank nor frozen, sprites on '
+              '(no emulator set up: said, not run)')
+EARLY_AT = (100, 300, 500, 700)          # frames after the start keys at which the pictures are taken
+
+
+def early_shots(snapshot, nex, start, keys, at, out, run_all=None):
+    """One finished .nex from its title in JNext (nexclash/jnext.py, the pace meter's own input profile), a held direction
+    between the pictures -> [(PNG path, sprites on, Layer 2 on)] for the EARLY_AT frames."""
+    sys.path.insert(0, ROOT)
+    from nexclash import jnext as J
+    prof = bulkmode.emu_profile(start, keys, at)
+    play, dirs = prof['play_from'], prof.get('dirs') or []
+    os.makedirs(out, exist_ok=True)
+    for old in glob.glob(os.path.join(out, 's*.png')) + glob.glob(os.path.join(out, 's*.jns')):
+        os.remove(old)
+    s = J.Script(J.start_frame(str(nex)))
+    s.start_keys(prof)
+    last = play
+    for k, f in enumerate(EARLY_AT):
+        if dirs:
+            s.hold(last + 10, [dirs[k % len(dirs)]], play + f - last - 30)
+        last = play + f
+        s.at(last, '  screenshot "s%d.png"\n  save_snapshot "s%d.jns"\n' % (k, k))
+    s.exit_at(last)
+    (run_all or J.run_all)([(str(nex), s.text(), out, last + 5, None if run_all else J.card(), None)], 600)
+    got = []
+    for k in range(len(EARLY_AT)):
+        png, jns = os.path.join(out, 's%d.png' % k), os.path.join(out, 's%d.jns' % k)
+        if not (os.path.isfile(png) and os.path.isfile(jns)):
+            raise ValueError('the emulator gave no picture %d of %s (see %s)' % (k + 1, os.path.basename(str(nex)), os.path.join(out, 'run.log')))
+        fr = J.Frame(jns)
+        got.append((png, bool(fr.on and fr.sprites()), bool(fr.layer2())))
+    return got
+
+
+def early_judge(shots, sprites_expected):
+    """shots: {build name: (is the sprite build, [(PNG, sprites on, Layer 2 on)])} -> the problems. Frozen: one build's
+    pictures are all the same while the other's are not (a still screen in both is no verdict: look at the sheet)."""
+    sys.path.insert(0, ROOT)
+    from nexclash import jnext as J
+    papers = {n: [J.png_paper(png).tobytes() for png, _, _ in got] for n, (_, got) in shots.items()}
+    moves = {n for n, p in papers.items() if len(set(p)) > 1}
+    bad = []
+    for n, (sprite, got) in shots.items():
+        if all(len(set(zip(p[0::3], p[1::3], p[2::3]))) == 1 for p in papers[n]):
+            bad.append('%s: the picture is blank (one colour) at all %d moments' % (n, len(got)))
+        elif n not in moves and moves:
+            bad.append('%s: the picture is frozen (the same at all %d moments, the other build\'s moves)' % (n, len(got)))
+        if sprite and sprites_expected and not any(on or l2 for _, on, l2 in got):
+            bad.append('%s: no sprite is shown at any of the %d moments' % (n, len(got)))
+    return bad
+
+
+def early_look(ctx, nexes, run_all=None, reach=None):
+    """nexes: [(path, is the sprite build)] -> (problems, sheet path). The reach probe of precheck, then the pictures."""
+    start, keys, at = _pace_inputs(ctx)
+    held, out, snap = _held(keys), os.path.join(ctx['rundir'], 'early'), build_snapshot(ctx)
+    bad, shots = [], {}
+    for nex, sprite in nexes:
+        name = os.path.basename(nex)
+        folder = os.path.join(out, os.path.splitext(name)[0])
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):     # the meter's own tables
+                orig = snap
+                if bulkmode.field(_notes(ctx) or '', bulkmode.PACE_ORIGINAL):
+                    orig, why = bulkmode.pace_original(os.path.join(ctx['rundir'], 'out'), _notes(ctx), snap, start or '', at)
+                    if why:
+                        raise ValueError(why)
+                r = (reach or bulkmode.jnext_reach)(orig, nex, start or '', held, at or '', os.path.join(folder, 'reach'))
+            bad += ['%s: %s' % (name, p) for p in r['problems']]
+            shots[name] = (sprite, early_shots(snap, nex, start or '', held, at or '', folder, run_all))
+        except (Exception, SystemExit) as e:        # noqa: BLE001
+            bad.append('%s: could not be run: %s' % (name, str(e)[:200]))
+    notes = _notes(ctx) or ''
+    try:
+        source = open(os.path.join(ROOT, 'nexclash', '%s.py' % _engine_of(ctx['slug'])), encoding='utf-8', errors='replace').read()
+    except OSError:
+        source = ''
+    bad += early_judge(shots, 'NO_SPRITES = True' not in source and not bulkmode.no_sprite_route(notes))
+    sheet = None
+    if shots:
+        from nexclash import jnext as J
+        sheet = J.contact([png for _, got in shots.values() for png, _, _ in got], os.path.join(out, 'sheet.png'), cols=len(EARLY_AT))
+    return bad, sheet
+
+
+def _early_nexes(ctx):
+    plain = bulkmode.plain_builds(os.path.join(ctx['rundir'], 'out'))
+    return [(p, False) for p in plain[:1]] + [(s, True) for s in _out_nexes(ctx['rundir'])[0][:1]]
+
+
+def _early_gate(ctx, look=None):
+    """B1 (its build) and B3 (before the whole recording is replayed): early_look on FOLDER/out, once for a build and
+    inputs that passed. The released build is not looked at again. A fault is a fix, not counted."""
+    if ctx.get('preview'):
+        return None
+    say = ctx.setdefault('report', []).append
+    nexes = _early_nexes(ctx)
+    if not nexes:
+        say('EARLY LOOK not run: no .nex in %s' % os.path.join(ctx['rundir'], 'out'))
+        return None
+    md5s = {os.path.basename(p): bulkmode._md5(p) for p, _ in nexes}
+    released = _released_md5s(ctx['slug'])
+    if released and all(released.get(f) == m for f, m in md5s.items()):
+        return None
+    miss = bulkmode.emu_missing()
+    if miss:
+        say('EARLY LOOK not run: %s. Start the finished .nex from its title yourself before any long replay' % miss)
+        return None
+    inputs = list(_pace_inputs(ctx))
+    was = ctx['run'].get('early') or {}
+    if was.get('result') == 'PASS' and was.get('md5s') == md5s and was.get('inputs') == inputs:
+        return None
+    if not (_start_given(ctx) and inputs[2]):
+        return 'early look: the notes need `- Pace start: <keys>` (from the title into play) and `- Pace pass: 0xADDR`; try them with `dryrun`'
+    bad, sheet = (look or early_look)(ctx, nexes)
+    ctx['run']['early'] = {'result': 'FAIL' if bad else 'PASS', 'md5s': md5s, 'inputs': inputs, 'sheet': sheet, 'time': now()}
+    save(ctx['rundir'], ctx['run'])
+    say('EARLY LOOK %s; look at %s yourself (top: %s)' % ('FAIL' if bad else 'PASS', sheet, ', '.join(os.path.basename(p) for p, _ in nexes)))
+    return 'early look: %s (pictures: %s)' % ('; '.join(bad[:4]), sheet) if bad else None
+
+
+EARLY_PACE_STEP = ('early speed (`python tools/speedtest.py --pair`, minutes): the finished plain and sprite .nex play the same updates; below %.2f the '
+                   'hooks are made faster now, before any long replay (not counted; no emulator or not measured: said)' % bulkmode.PACE_MIN)
+
+
+def _early_pace(ctx, run_=None):
+    """B1, after the early look: speedtest --pair on FOLDER/out, once for a build and its pace lines."""
+    if ctx.get('preview'):
+        return None
+    say = ctx.setdefault('report', []).append
+    nexes = _early_nexes(ctx)
+    if len(nexes) != 2 or bulkmode.emu_missing():
+        say('EARLY SPEED not run: %s' % (bulkmode.emu_missing() or 'a plain and a sprite build are needed'))
+        return None
+    key = [bulkmode._md5(nexes[1][0]), list(_pace_inputs(ctx)), _note_line(_notes(ctx) or '', 'Pace constant') or '']
+    was = ctx['run'].get('early_pace') or {}
+    if was.get('key') == key and was.get('code') == 0:
+        return None
+    argv = [sys.executable, 'tools/speedtest.py', '--pair', nexes[0][0], nexes[1][0], '--notes', os.path.join(ROOT, 'games', ctx['slug'] + '.md'),
+            '--out', os.path.join(ctx['rundir'], 'pace', 'early')]
+    r = (run_ or (lambda v: subprocess.run(v, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace')))(argv)
+    line = next((x for x in r.stdout.splitlines() if x.strip()), (r.stderr.splitlines() or ['no output'])[-1])[:400]
+    ctx['run']['early_pace'] = {'key': key, 'code': r.returncode, 'line': line, 'time': now()}
+    save(ctx['rundir'], ctx['run'])
+    say('EARLY SPEED: ' + line)
+    return NotCounted('early speed: %s: faster hooks before the long replays (no attempt counted)' % line) if r.returncode == 4 else None
+
+
+def cmd_early(a, stages):
+    """The early look alone (free): on FOLDER/out's build or --nex FILES (a *_sprites.nex is the sprite build)."""
+    run = load(a.dir)
+    if not run:
+        print('early: no RUN.json here')
+        return 2
+    ctx = context(a.dir, run, stages, run['stage'])
+    nexes = [(os.path.abspath(f), f.endswith('_sprites.nex')) for f in a.nex] if a.nex else _early_nexes(ctx)
+    why = bulkmode.emu_missing() or (None if nexes else 'no .nex in %s: give --nex FILES' % os.path.join(a.dir, 'out'))
+    if why:
+        print('early: not run: %s' % why)
+        return 2
+    bad, sheet = early_look(ctx, nexes)
+    run['early'] = {'result': 'FAIL' if bad else 'PASS', 'md5s': {os.path.basename(p): bulkmode._md5(p) for p, _ in nexes},
+                    'inputs': list(_pace_inputs(ctx)), 'sheet': sheet, 'time': now()}
+    save(a.dir, run)
+    print('\n'.join(['EARLY FAIL: ' + b for b in bad] + ['EARLY %s; pictures: %s' % ('FAIL' if bad else 'PASS', sheet)]))
+    return 1 if bad else 0
+
+
+REBUILT = re.compile(r'^(OK|FAIL)\s+(\S+) rebuild (\S+\.nex)(?: --strategy \S+)?(?: \(got (\w+)\))?\s*$')
+
+
+def full_build(ctx):
+    """The record's own rebuild (`selftest.py --game`: the full build command, with the last steps an engine's own build() does
+    not run) -> ({.nex file the record names: the MD5 the full build gives}, why it could not be judged or None)."""
+    slug = ctx['slug']
+    if not (os.path.isfile(os.path.join(ROOT, 'selftest.py')) and _record_nexes(slug)):
+        return {}, 'no record to rebuild from'
+    r = subprocess.run([sys.executable, 'selftest.py', '--game', slug], cwd=ROOT, env=dict(os.environ, **(_ref_env(ctx) or {})),
+                       capture_output=True, text=True, encoding='utf-8', errors='replace')
+    want, got = _record_nexes(slug), {}
+    for m in filter(None, map(REBUILT.match, (r.stdout + r.stderr).splitlines())):
+        ok, game, name, md5 = m.groups()
+        if game == slug and name in want:
+            got[name] = want[name] if ok == 'OK' else md5
+    if not got:
+        return {}, 'the rebuild judged no output: %s' % _fail_line((r.stdout + r.stderr).splitlines(), 'exit status %s' % r.returncode)
+    return got, None
+
+
+def md5_differences(slug, got):
+    want = _record_nexes(slug)
+    return ['%s: record names %s, the full build gives %s' % (f, want[f][:8], (m or 'nothing')[:8])
+            for f, m in sorted(got.items()) if m != want.get(f)]
+
+
+def write_md5s(slug, got):
+    """docs/records/<slug>.json gets the full build's MD5s in `outputs` and in `results` that name the same build; marks,
+    stamps and every other field stay. -> the files changed"""
+    p = os.path.join(ROOT, 'docs', 'records', '%s.json' % slug)
+    with open(p, encoding='utf-8', newline='') as f:
+        raw = f.read()
+    rec, new, changed = json.loads(raw), {}, []
+    for o in rec.get('outputs', {}).values():
+        m = got.get(o.get('file'))
+        if m and m != o.get('md5'):
+            new[o.get('md5')] = m
+            o['md5'] = m
+            changed.append(o['file'])
+    for r in rec.get('results') or []:
+        if r.get('build') in new and set(r['build']) != {'0'}:
+            r['build'] = new[r['build']]
+    if changed:
+        text = json.dumps(rec, indent=1, ensure_ascii=False) + ('\n' if raw.endswith('\n') else '')
+        with open(p, 'w', encoding='utf-8', newline='') as f:
+            f.write(text.replace('\n', '\r\n') if '\r\n' in raw else text)
+    return changed
+
+
+def cmd_md5s(a, stages):
+    """Rebuild as the full build command does and hold the record to it; --write puts the builds' MD5s into the record."""
+    run = load(a.dir)
+    if not run:
+        print('md5s: no RUN.json here')
+        return 2
+    ctx = context(a.dir, run, stages, run['stage'])
+    got, why = full_build(ctx)
+    if why:
+        print('md5s: not judged: %s' % why)
+        return 2
+    bad = md5_differences(ctx['slug'], got)
+    for b in bad:
+        print('MD5S ' + b)
+    if bad and a.write:
+        done = write_md5s(ctx['slug'], got)
+        print('MD5S written into docs/records/%s.json: %s. Then: `python -m nexclash.records views`' % (ctx['slug'], ', '.join(done) or 'nothing'))
+        return 0 if len(done) == len(bad) else 1
+    print('MD5S %s' % ('DIFFER (`runner.py md5s --write` puts them in the record)' if bad else 'PASS: %d output(s) as the record names them' % len(got)))
+    return 1 if bad else 0
+
+
+def stopped_(rows, a):
+    """precheck goes no further: a FAIL among its lines (--anyway: go on)."""
+    return not getattr(a, 'anyway', False) and any(r[1] == 'FAIL' for r in rows)
+
+
 def cmd_precheck(a, stages):
     """Free, never counted: the steps of B2's `check` that judge the build, on FOLDER/out's build with the same inputs: the
     dry runs (the pace inputs reach play in the simulator), a short JNext reach probe of every .nex (did play start with the
     notes' `Pace start` / `Pace keys`, and how many passes went by), the pace (simulator, and the emulator meter where
     `check` runs it), the divergence check on the sprite build (a hook side effect there is a counted fault in `check`; FOLDER/pace
     keeps its result for this build, `check` does not run it again) and the bulk look's measured checklist. One line per step. It writes no attempt, mark, flag or notes
-    line; a pass is kept in RUN.json `precheck` (the build's MD5s, the inputs), which bulk B2's `check` asks for."""
+    line; a pass is kept in RUN.json `precheck` (the build's MD5s, the inputs), which bulk B2's `check` asks for.
+    First every test that needs only notes, record, source or built files, all at once; a FAIL among them ends the run
+    there (--anyway: go on)."""
     t0 = time.time()
     run = load(a.dir)
     if not run:
@@ -5368,25 +6524,81 @@ def cmd_precheck(a, stages):
     def put(step, verdict, text):
         rows.append((step, verdict, text))
         print('PRECHECK %-4s %s: %s' % (verdict, step, text), flush=True)
-    sprites, plain = _precheck_builds(a, ctx, put)
+
+    def early(step, fn, verdict, who):
+        try:
+            why = fn(ctx)
+        except (Need, Park) as e:
+            why = str(e)
+        except (Exception, SystemExit) as e:        # noqa: BLE001 - say it, go on to the other tests
+            why, verdict = 'could not run: %s' % str(e)[:200], 'WARN'
+        if why:
+            put(step, verdict, '%s (%s)' % (why, who))
+    def stopped():
+        return stopped_(rows, a)
+    gone = drop_old_look(os.path.join(ctx['rundir'], 'look'))
+    if gone:
+        print('PRECHECK: %d look picture(s) of an earlier version of the checks removed: the look makes them again' % gone)
+    _static_rows(ctx, put)
+    if stage == 'B2' and not a.nex and not stopped_(rows, a):       # minutes at most, and before every long step
+        got, why = full_build(ctx)
+        for b in md5_differences(ctx['slug'], got):
+            put('full build', 'FAIL', '%s (`runner.py md5s --write` puts the build\'s into the record; an engine\'s own build() leaves out '
+                'the last steps)' % b)
+        if why and why != 'no record to rebuild from':
+            put('full build', 'WARN', 'not judged: %s' % why)
+    if a.verify and stopped():
+        sprites, plain = [], []
+    else:
+        sprites, plain = _precheck_builds(a, ctx, put)
     nexes = plain + sprites
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     md5s = {os.path.basename(f): md5(f) for f in nexes}
     want = _record_nexes(run['game'])
-    if not sprites:
+    if a.verify and not nexes and stopped():
+        pass                                     # nothing was built: the FAIL lines above are why
+    elif not sprites:
         put('build', 'FAIL', 'no *_sprites.nex in %s: give the build with --nex FILES, or --verify' % os.path.join(a.dir, 'out'))
     else:
         diff = [f for f in sorted(set(want) | set(md5s)) if f in want and md5s.get(f) != want[f]]
         put('build', 'FAIL' if diff and stage == 'B2' else 'PASS', ', '.join('%s %s' % (f, m[:8]) for f, m in sorted(md5s.items())) + (
             '; not the record\'s: %s (record %s, here %s): build it again or run mkrecord.py' % (
                 diff[0], want[diff[0]][:8], (md5s.get(diff[0]) or 'none')[:8]) if diff else ''))
-    try:                                         # `check`'s own test (uncounted there): a notes fix that spoils no precheck
-        why = _b2_defaults(dict(ctx, report=[]))
-    except (Need, Park) as e:
-        why = str(e)
-    put('approved defaults', 'WARN' if why else 'PASS', '%s (check stops on it, not counted)' % why if why else 'each is met or named')
+        if diff and stage == 'B2' and not (a.verify or a.nex):   # FOLDER/out left from an older build: judge nothing else
+            print('  the other build steps were not run: their lines would read as this build\'s')
+            nexes, sprites = [], []
+    if sprites:
+        early('figure lines', _figure_lines_built, 'FAIL', NOT_BY_CHECK)
+        if ctx.get('verify_folder'):                         # B2's tests of the verify run's own reports
+            early('planted faults', lambda c: _negatives(c, NEGATIVES_NEEDED), 'FAIL', NOT_BY_CHECK)
+            early('IM 2 vector, build', _im2_vector, 'FAIL', NOT_BY_CHECK)
+        early('figure parts', lambda c: _figure_parts(c, nexes), 'FAIL', COUNTED)
+        put('joystick', *_joystick_notice(ctx))             # a notice, never a FAIL
+        try:
+            got = _nexload_row(ctx, nexes)
+        except (Exception, SystemExit) as e:        # noqa: BLE001
+            got = ('WARN', 'could not be measured: %s' % str(e)[:200])
+        if got:
+            put('NEXLOAD', *got)
+        try:
+            got = _setup_row(ctx, nexes)
+        except (Exception, SystemExit) as e:        # noqa: BLE001
+            got = ('WARN', 'could not be measured: %s' % str(e)[:200])
+        if got:
+            put('start-up', *got)
+        try:
+            got = _paging_row(ctx, nexes)
+        except (Exception, SystemExit) as e:        # noqa: BLE001
+            got = ('WARN', 'could not be measured: %s' % str(e)[:200])
+        if got:
+            put('128K paging', *got)
+    if stopped():
+        print('PRECHECK STOP: nothing after this can make these pass. Fix every FAIL line above, then run precheck again '
+              '(--anyway runs the rest now)')
+        nexes, sprites = [], []
     start, keys, at = _pace_inputs(ctx)
     bulk = _bulk(ctx) is not None
+    late = []                                    # the STOPs check meets only after its long verify: its gate refuses them
     look = look_settings(_notes(ctx) or '', _bulk(ctx)) if bulk else None         # as read now: an edit while it runs is new
     if nexes:
         for nex in [None] + nexes:                   # the dry run: the original, then each build
@@ -5403,10 +6615,16 @@ def cmd_precheck(a, stages):
         if miss:
             put('reach, JNext', 'FAIL' if need_emu else 'SKIP', 'not run: %s%s' % (miss, ' (this 128K game\'s check needs it)'
                                                                                   if need_emu else ''))
+        orig = build_snapshot(ctx)
+        if nexes and not miss and bulkmode.field(_notes(ctx) or '', bulkmode.PACE_ORIGINAL):
+            got, why = bulkmode.pace_original(os.path.join(a.dir, 'out'), _notes(ctx), orig, start or '', at)
+            if why:
+                put('pace original', 'FAIL', why)
+            orig = got or orig
         for nex in ([] if miss else nexes):
             name = os.path.basename(nex)
             try:
-                r = bulkmode.jnext_reach(build_snapshot(ctx), nex, start or '', _held(keys), at or '',
+                r = bulkmode.jnext_reach(orig, nex, start or '', _held(keys), at or '',
                                          os.path.join(a.dir, 'precheck', 'jnext', os.path.splitext(name)[0]))
             except (Exception, SystemExit) as e:        # noqa: BLE001
                 r = {'problems': ['could not run: %s' % str(e)[:200]], 'warnings': []}
@@ -5422,18 +6640,36 @@ def cmd_precheck(a, stages):
         verdict, said = ctx.get('divergence') or (None, 'not run: %s' % ('a 128K game' if _is128(ctx) else 'the line above says why'))
         put('divergence', 'FAIL' if got else 'PASS' if verdict == 'PASS' else 'SKIP' if verdict is None else 'WARN',
             '%s (check would %s)' % (got, 'count it' if isinstance(got, Fault) else 'not count it') if got else said[:300])
+        try:                                     # every register at every patched site, 128K too
+            got = _deadcheck(ctx)
+        except Exception as e:      # noqa: BLE001 - a step that could not run is its failing line
+            got = 'could not run: %s' % str(e)[:200]
+        said = ctx.get('deadcheck') or ['not run']
+        passed = any(l == 'deadcheck: PASS' for l in said)
+        put('registers', 'FAIL' if got else 'WARN' if any(l.startswith('WARN') for l in said) else 'PASS' if passed else 'SKIP',
+            got if got else (next((l for l in said if l.startswith('WARN')), said[-1]))[:300])
         if miss:
             put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
         else:
-            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '')
+            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '', state=_note_line(_notes(ctx) or '', 'Pace state') or '',
+                              constant=_note_line(_notes(ctx) or '', 'Pace constant') or '',
+                              original=_note_line(_notes(ctx) or '', bulkmode.PACE_ORIGINAL) or '')
         pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'), notes=_notes(ctx) or '')
         third = bulkmode.thirds_open(a.dir, _notes(ctx) or '')
         drift = bulkmode.drift_open(a.dir, md5s.get(os.path.basename(sprites[0])) if sprites else None, _notes(ctx) or '', ctx.get('pace_worst'))
         if drift:
-            put('pace, drift', 'WARN', '%s (check stops on it, not counted)' % drift)
+            late.append('pace, drift')
+            put('pace, drift', 'STOP', '%s (check stops on it, not counted)' % drift)
         elif third and (pace is None or pace >= bulkmode.PACE_MIN):
-            put('pace, thirds', 'WARN', '%s (check stops on it, not counted)' % third)
-        put('pace', 'WARN' if pace is not None and pace < bulkmode.PACE_MIN else 'PASS' if pace is not None else 'SKIP',
+            late.append('pace, thirds')
+            put('pace, thirds', 'STOP', '%s (check stops on it, not counted)' % third)
+        need = bulkmode.emu_needed(pace, src, bulkmode.sim_kind(ctx['rundir'])) if bulk else None
+        if need:
+            late.append('pace, emulator needed')
+            put('pace, emulator needed', 'STOP', '%s (check stops on it, not counted)' % need)
+        if pace is not None and pace < bulkmode.PACE_MIN:
+            late.append('pace')
+        put('pace', 'STOP' if pace is not None and pace < bulkmode.PACE_MIN else 'PASS' if pace is not None else 'SKIP',
             'not measured' if pace is None else '%.4f (%s)%s' % (pace, src, '; below the %.2f minimum: check\'s pace fix step asks '
                                                                  'for faster hooks (not counted)' % bulkmode.PACE_MIN
                                                                  if pace < bulkmode.PACE_MIN else ''))
@@ -5448,19 +6684,29 @@ def cmd_precheck(a, stages):
             put('look', 'PASS' if got is None else 'FAIL', 'the measured checklist a-%s passed (check then asks for the '
                 '`- Look moment K:` lines)' % bulkmode.LOOK_ITEMS[-1][0] if got is None else ('%s (check would %s)' % (got, 'count it' if isinstance(got, Fault)
                                                                                       else 'not count it')))
+            if got is None and ctx.get('look_lines'):
+                put('look, moment lines', 'TO WRITE', '%s (check stops on it, not counted)' % ctx['look_lines'])
         else:
             put('look', 'SKIP', 'single mode: the user\'s look')
     failed = [r for r in rows if r[1] == 'FAIL']
-    line = ('%s: %s' % failed[0][::2]) if failed else 'pass'
+    stops = [r for r in rows if r[1] == 'STOP']
+    write = [r for r in rows if r[1] == 'TO WRITE']
+    held = [r for r in stops if r[0] in late]
+    first = (failed + held + stops + write)[:1]
+    line = ('%s: %s' % first[0][::2]) if first else 'pass'
     run = load(a.dir)                                # what a step saved; the counters are never written here
-    run['precheck'] = {'result': 'FAIL' if failed else 'PASS', 'checks': checks_tag(True), 'md5s': md5s, 'inputs': [start, keys, at], 'look': look, 'time': now(),
-                       'stage': stage, 'line': line[:300]}
+    run['precheck'] = {'result': 'FAIL' if failed else 'STOP' if held else 'PASS', 'checks': checks_tag(True), 'md5s': md5s,
+                       'inputs': [start, keys, at], 'look': look, 'time': now(), 'stage': stage, 'line': line[:300],
+                       'moments': len(ctx.get('look_shots') or []) or None}
     save(a.dir, run)
-    journal(a.dir, run, 'precheck', 1 if failed else 0, line=line[:300], t0=t0, attempt=0,
-            result='PRECHECK FAIL' if failed else 'PRECHECK PASS')
-    print('PRECHECK %s (free: no attempt counted, nothing marked)%s' % ('FAIL: ' + line if failed else 'PASS',
-                                                                         '' if failed else '; bulk B2 `check` takes this build now'))
-    return 1 if failed else 0
+    journal(a.dir, run, 'precheck', 1 if first else 0, line=line[:300], t0=t0, attempt=0,
+            result='PRECHECK FAIL' if failed or stops else 'PRECHECK PASS')
+    stoplog.write(a.dir, run['game'], ROOT)          # what held the run up so far, for the Friction line and the repair list
+    word = 'FAIL: ' if failed else 'STOP: ' if stops else 'TO WRITE: ' if write else ''
+    print('PRECHECK %s (free: no attempt counted, nothing marked)%s' % (
+        word + line if word else 'PASS', '' if failed or held else '; bulk B2 `check` takes this build%s' % (
+            ' once the %d STOP / TO WRITE line(s) above are done (it stops on each, not counted)' % len(stops + write) if stops + write else ' now')))
+    return 1 if first else 0
 
 
 def cmd_stop(a, stages):
@@ -5583,6 +6829,8 @@ def cmd_status(a, stages):
                 run['game'], run['path'], run['stage'], ','.join('%s:%s' % kv for kv in run['attempts'].items()), state,
                 run['started'], rel))
             print('  ' + where_line(run, 'STATUS'))
+            for line in void_lines(d, run):
+                print('  ' + line)
             sr, rf = run.get('speed_revisit'), run.get('runs_fast')
             if sr:
                 print('  speed revisit: pace %.2f (%s, %s) below 1.00 of the original: make the hooks faster' % (
@@ -5850,7 +7098,7 @@ def selfcheck():
     from nexclash import records as recs_
     v_ = [(p, 9, 4) for p in recs_.VIEW_FILES]
     gen = lambda t: 'a\n%s\n%s\n%s\nb\n' % (recs_.GEN_BEGIN, t, recs_.GEN_END)      # noqa: E731
-    want(len(v_) == 3 and not foreign_files('zed', v_, {}, views=True) and len(foreign_files('zed', v_, {})) == 3
+    want(len(v_) >= 4 and not foreign_files('zed', v_, {}, views=True) and len(foreign_files('zed', v_, {})) == len(v_)
          and not foreign_files('zed', v_[:1], {}, {v_[0][0]: (gen('x'), gen('y'))}, views=True)
          and 'outside the part' in str(foreign_files('zed', v_[:1], {}, {v_[0][0]: (gen('x'), gen('y') + 'z')}, views=True))
          and foreign_files('zed', [('docs/profiles/other.json', 1, 0)], {}, views=True) and foreign_files('zed', [('docs/STATUS.md', 1, 0)], {}, views=True),
@@ -5879,14 +7127,14 @@ def selfcheck():
         want(bundle_foreign('zed', {'nexclash/shared.py': b'a\nB\n', 'nexclash/zed_art.py': b'x\n'}, t) ==
              ['nexclash/shared.py: not a file of this game'], 'bundle: shared edit not listed alone')
         want(not bundle_foreign('zed', {'nexclash/shared.py': b'a\nb\n', 'nexclash/zed.py': b'x\n'}, t), 'bundle: unchanged file listed')
-        os.makedirs(os.path.join(t, 'docs', 'techniques'))   # a lesson row added to a card's Evidence: the game's to add
-        card = '# c\n## Evidence\n- games/a.md: x\n\n## Recognise\n- y\n'
+        os.makedirs(os.path.join(t, 'docs', 'techniques'))   # a card is a shared page: its lesson is a new file that names it
+        card = '# c\n## Evidence\n- games/a.md: x\n'
         with open(os.path.join(t, 'docs', 'techniques', 'patch.c.md'), 'w') as f:
             f.write(card)
-        want(not bundle_foreign('zed', {'docs/techniques/patch.c.md': card.replace('x\n', 'x\n- games/zed.md: z\n').encode()}, t),
-             'bundle: a lesson row added to a card is refused')
-        want(bundle_foreign('zed', {'docs/techniques/patch.c.md': card.replace('- y', '- y changed').encode()}, t),
-             'bundle: a changed card rule passes as a lesson')
+        want('"card": "patch.c"' in str(bundle_foreign('zed', {'docs/techniques/patch.c.md': (card + '- games/zed.md: z\n').encode()}, t)),
+             'bundle: a row added to a card passes, or the refusal does not say where the lesson goes')
+        want(not bundle_foreign('zed', {'docs/kb/lessons/n.json': b'{"id": "lesson.n", "card": "patch.c", "evidence": []}'}, t),
+             'bundle: a new lesson file is refused')
     with tempfile.TemporaryDirectory() as t:                 # lesson_texts: old from nowhere (a release zip), new from the tree
         os.makedirs(os.path.join(t, 'docs', 'kb', 'lessons'))
         with open(os.path.join(t, 'docs', 'kb', 'lessons', 'q.json'), 'w') as f:
@@ -5972,7 +7220,7 @@ def selfcheck():
         want('session' not in load(tmp), 'a PASS kept the session (the next stage is a fresh session)')
         setctl('boom one')                                  # a check after the pass never starts F2 by itself
         code, text = go('check', '--timeout', '30')
-        want(code == 0 and text.startswith('PASSED F1 already') and '`python tools/runner.py -d' in text and 'has not started' in text
+        want(code == NOT_STARTED and text.startswith('NOT CHECKED: stage F2') and 'NEXT: `python tools/runner.py -d' in text
              and load(tmp)['attempts']['F2'] == 0 and not load(tmp)['fails'], 'a check after a pass ran the next stage: %s %s' % (code, text))
         want(go('next')[0] == 0 and 'await_next' not in load(tmp), 'next did not start the stage after the pass')
         want(go('next', '--start-key', 'FOO')[0] == 2 and 'start_key' not in load(tmp), 'next took an unknown start key')
@@ -6059,9 +7307,22 @@ def selfcheck():
         want(code == 0 and r['stage'] == 'F2' and 'F2' not in r['passed'] and 'F1' in r['passed'] and r['back'][-1]['from'] == 'DONE'
              and json.loads(open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8').read().splitlines()[-1])['result'] == 'BACK',
              'back to F2: %s %s' % (code, r))
+        want(r['earlier_attempts'].get('F2', 0) >= 1 and 'Counted before a `back`' in text and 'F2 ' in text,
+             'back forgot the attempts already counted: %s' % text)
         want(go('back', '--to', 'F2', '--reason', 'F2 passed on the stale build in out/')[0] == 2, 'back to the current stage accepted')
+        with open(os.path.join(tmp, RUN_LOCK), 'w') as fh:
+            fh.write(str(os.getpid()))               # a check that is still running
+        before = load(tmp)
+        code, text = go('check', '--timeout', '30')
+        want(code == 2 and 'another check' in text and load(tmp) == before, 'a second check ran beside the first: %s %s' % (code, text))
+        open(os.path.join(tmp, RUN_LOCK), 'w').close()       # made a moment ago, its number not written yet
+        code, text = go('check', '--timeout', '30')
+        want(code == 2 and 'just starting' in text and load(tmp) == before, 'a check beside one that is starting: %s %s' % (code, text))
+        with open(os.path.join(tmp, RUN_LOCK), 'w') as fh:
+            fh.write('999999999')                    # left over: taken over
         code, text = go('check', '--timeout', '30')
         want(code == 0 and load(tmp)['stage'] == 'DONE', 'after back, the stage did not pass again: ' + text)
+        want(not os.path.exists(os.path.join(tmp, RUN_LOCK)), 'the lock stayed')
         # needs-human: a step builder that raises Need
         # journal: one line per command, scrubbed
         lines = [json.loads(l) for l in open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8')]
@@ -6146,7 +7407,9 @@ def selfcheck():
     bad += selfcheck_path()
     bad += selfcheck_user()
     bad += trialchecks.selfcheck() + selfcheck_trials()
-    bad += bulkmode.selfcheck() + selfcheck_bulk() + selfcheck_precheck() + selfcheck_reuse()
+    bad += bulkmode.selfcheck() + selfcheck_bulk() + selfcheck_precheck() + selfcheck_early() + selfcheck_reuse()
+    from nexclash import pacerun
+    bad += pacerun.first_use_selfcheck()
     return [b for b in bad if b]
 
 
@@ -6239,6 +7502,9 @@ def selfcheck_bulk():
             want(need(_player_sheet, ctx) is None and 'cannot be told' in str(ctx['report']) and 'in words' not in str(ctx['report']),
                  'bulk A1: an unknown player figure stopped it, was not said, or was to be asked of the user')
             want(need(_player_sheet, dict(ctx, run=dict(run, mode='single'))) is None and 'in words' in ctx['report'][-1], 'single A1: no sheet, and nobody told to ask')
+            dc = dict(ctx, report=[], run=dict(run, rzx=None))
+            want(need(_design_check, dc) is None and 'began before' in str(dc['report'])
+                 and 'design.json' in str(need(_design_check, dict(dc, run=dict(dc['run'], design_file=True)))), 'A1: the design file is asked of a new run only')
             got = need(_a1_standing, ctx)
             ctx['run'] = run = load(rd)
             text = open(notes, encoding='utf-8').read()
@@ -6373,6 +7639,15 @@ def selfcheck_bulk():
              'bulk B2 dry run: keys that never reach play did not FAIL with the reason: %r %r' % (got, seen))
         want(need(lambda c: _b2_dry(c, dry=fake_dry), dict(bd, run=dict(run, mode='single'))) is None,
              'single mode: the dry run is a report, never a fail')
+        keep_rec = globals()['_from_recording']
+        globals()['_from_recording'] = lambda ctx, at: {'start': '1196:SPACE', 'opening': '30:SPACE; 125:SPACE', 'keys': ['Q']}
+        try:        # only the opening reaches play: it is proposed; nothing reaches it: said so
+            opened = _own_keys(bd, 'z', None, 0x8123, 'ENTER', None, lambda z80, nex, start, *a: ([] if start.startswith('30') else ['no'], []))
+            none = _own_keys(bd, 'z', None, 0x8123, 'ENTER', None, lambda *a: (['no'], []))
+        finally:
+            globals()['_from_recording'] = keep_rec
+        want('reach play: `- Pace start: 30:SPACE; 125:SPACE` and `- Pace keys: Q`' in opened and 'miss it too' in none,
+             'dry run: the recording\'s own keys were not proposed: %r / %r' % (opened, none))
         open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER then SPACE\n- Pace pass: 0x8123\n')
         want(need(lambda c: _b2_dry(c, build=True, dry=fake_dry), bd) is None and seen[-1][0].endswith('zed_sprites.nex'),
              'bulk B2 dry run on the build: %r' % (seen[-1:],))
@@ -6506,7 +7781,8 @@ def selfcheck_bulk():
              and f1b.startswith('pace fix, round 1 of 2') and f2.startswith('pace fix, round 2 of 2')
              and f3.startswith('PARK still slower than the pace minimum: pace 0.9300') and 'pace 0.93' in _note_line(t3, bulkmode.REVISIT)
              and 'pace 0.9300' in open(os.path.join(rd, 'QUESTIONS.md'), encoding='utf-8').read()
-             and pf(dict(b, pace_worst=0.97, run=load(rd))) == '' and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True))]
+             and pf(dict(b, pace_worst=1.17, run=load(rd))) == '' and pf(dict(b, pace_worst=0.97, run=dict(load(rd), mode='single'))) == ''
+             and isinstance(_b2_pace_fix(dict(b, pace_worst=0.97, run=load(rd))), NotCounted) and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True))]
              and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))],
              'bulk B2 pace fix: %r %r %r %r' % (f1[:80], f1b[:80], f2[:80], f3))
         # the simulator's figure does not hide the emulator meter's: the worse of the two meets the minimum, in the step and the flag
@@ -6777,6 +8053,147 @@ def selfcheck_reuse():
     return bad
 
 
+def selfcheck_early():
+    """The early look (early_shots / early_judge / _early_gate) and the full build's MD5s (full_build / write_md5s), on planted
+    pictures, machine states and a planted selftest.py: no game data, no emulator."""
+    import tempfile
+    import zipfile
+    from PIL import Image
+    bad = []
+
+    def want(cond, what):
+        if not cond:
+            bad.append('early look / md5s: ' + what)
+    keep = {k: globals()[k] for k in ('ROOT', '_released_md5s', 'build_snapshot', '_notes')}
+    keep_bm = bulkmode.emu_missing
+    t = tempfile.mkdtemp(prefix='runner_early_')
+    try:
+        def jns(path, sprite):
+            with zipfile.ZipFile(path, 'w') as z:
+                attrs = bytes([64, 64, 0, 0x80 if sprite else 0, 0]) + bytes(635)
+                z.writestr('state/sprites.json', json.dumps({'attributes': attrs.hex(), 'sprites_visible': True}))
+                z.writestr('state/palette.json', json.dumps({'sprite_rgb333': '00' * 1024, 'ula_rgb333': '00' * 1024,
+                                                             'sprite_transparency': 0xE3}))
+                z.writestr('state/renderer.json', json.dumps({'sprite_en': True}))
+                z.writestr('mem/sprite-patterns.bin', bytes([1]) * 16384)
+                z.writestr('mem/bank5-vram.bin', bytes(16384))
+        planted = {'sprite': True, 'kind': 'moving', 'scripts': []}
+
+        def run_all(jobs, timeout=0):
+            prog, script, d = jobs[0][:3]
+            planted['scripts'].append(script)
+            for k in range(len(EARLY_AT)):
+                im = Image.new('RGB', (640, 512))
+                if planted['kind'] != 'blank':
+                    im.paste((255, 255, 255), (80 + (8 * k if planted['kind'] == 'moving' else 0), 80, 120 + 8 * k
+                                               if planted['kind'] == 'moving' else 120, 120))
+                im.save(os.path.join(d, 's%d.png' % k))
+                jns(os.path.join(d, 's%d.jns' % k), planted['sprite'])
+
+        def look(kind, sprite):
+            planted.update(kind=kind, sprite=sprite)
+            return early_shots('z.z80', 'zed_sprites.nex', 'ENTER', ['K:LEFT', 'K:FIRE'], '0x8123', os.path.join(t, 'shots'), run_all)
+        moving, without, blank, still = look('moving', True), look('moving', False), look('blank', True), look('still', True)
+        want('press "enter"' in planted['scripts'][0] and planted['scripts'][0].count('save_snapshot') == len(EARLY_AT),
+             'the script does not press the start key or take its pictures: ' + planted['scripts'][0])
+        want(all(s for _, s, _ in moving) and not any(s for _, s, _ in without), 'sprites on / off not read from the machine state')
+        judge = lambda a, b, expected=True: early_judge({'zed.nex': (False, a), 'zed_sprites.nex': (True, b)}, expected)
+        saved = {}                                   # the pictures share one folder: judge each as soon as it is taken
+        for name, kind, sprite, expected, word in (('plays', 'moving', True, True, None), ('no sprites', 'moving', False, True, 'no sprite'),
+                                                   ('none made', 'moving', False, False, None), ('blank', 'blank', True, True, 'blank'),
+                                                   ('frozen', 'still', True, True, 'frozen'), ('still in both', 'still', True, True, None)):
+            planted.update(kind='still' if name == 'still in both' else 'moving', sprite=False)
+            saved['plain'] = early_shots('z.z80', 'zed.nex', 'ENTER', None, '0x8123', os.path.join(t, name, 'p'), run_all)
+            planted.update(kind=kind, sprite=sprite)
+            saved['sprites'] = early_shots('z.z80', 'zed_sprites.nex', 'ENTER', None, '0x8123', os.path.join(t, name, 's'), run_all)
+            got = judge(saved['plain'], saved['sprites'], expected)
+            want(not got if word is None else len(got) == 1 and word in got[0], '%s: %r' % (name, got))
+        # the gate: a fault is said, a pass is kept for that build, the released build and a PC without the emulator are not held
+        rd = os.path.join(t, 'run')
+        os.makedirs(os.path.join(rd, 'out'))
+        for n in ('zed.nex', 'zed_sprites.nex'):
+            open(os.path.join(rd, 'out', n), 'wb').write(n.encode())
+        notes = {'t': '- Pace start: ENTER\n- Pace pass: 0x8123\n'}
+        globals().update(ROOT=t, _released_md5s=lambda s: {}, _notes=lambda c: notes['t'], build_snapshot=lambda c: 'z.z80')
+        bulkmode.emu_missing = lambda: None
+        looked = []
+
+        def fake(result):
+            def f(ctx_, nexes):
+                looked.append([s for _, s in nexes])
+                return result, 'sheet.png'
+            return f
+        ctx = {'slug': 'zed', 'rundir': rd, 'run': {'stage': 'B1', 'game': 'zed', 'path': 'maintainer'}}
+        got = _early_gate(ctx, fake(['zed_sprites.nex: play not reached']))
+        want(got and 'play not reached' in got and ctx['run']['early']['result'] == 'FAIL' and looked == [[False, True]], 'gate, fault: %r' % got)
+        want(_early_gate(ctx, fake([])) is None and _early_gate(ctx, fake(['again'])) is None and len(looked) == 2,
+             'gate: a pass of this build was not kept: %r' % looked)
+        open(os.path.join(rd, 'out', 'zed.nex'), 'wb').write(b'rebuilt')
+        want(_early_gate(ctx, fake(['again'])) is not None, 'gate: a changed build was not looked at again')
+        notes['t'] = ''
+        want('Pace start' in (_early_gate(ctx, fake([])) or ''), 'gate: missing start keys were not asked for')
+        md5s = {n: bulkmode._md5(os.path.join(rd, 'out', n)) for n in ('zed.nex', 'zed_sprites.nex')}
+        globals()['_released_md5s'] = lambda s: md5s
+        want(_early_gate(ctx, fake(['never'])) is None, 'gate: the released build was held')
+        globals()['_released_md5s'] = lambda s: {}
+        ctx['report'], ran = [], []
+
+        def pair(code):
+            return lambda argv: ran.append(argv) or subprocess.CompletedProcess(argv, code, 'zed 0.9%d\n' % code, '')
+        got = _early_pace(ctx, pair(4))
+        want(isinstance(got, NotCounted) and 'zed 0.94' in got and ran[0][3].endswith('zed.nex') and ran[0][4].endswith('zed_sprites.nex'), 'a slow pair: %r' % got)
+        want(_early_pace(ctx, pair(0)) is None and _early_pace(ctx, pair(4)) is None and len(ran) == 2, 'a pair that passed was measured again')
+        # the window gate: a fault fails, a missing notes line counts no attempt, a warning or a build it cannot run is only said
+        ctx['run']['rzx'] = 'r.rzx'
+        keep['_figure_run'] = globals()['_figure_run']
+        for code, words, kind in ((1, 'Window gate: FAILED: the sprites do not do at a window what the original does', str), (1, 'Window gate: FAILED: the notes name no code', NotCounted),
+                                  (0, 'Window gate: passed', None), (2, 'Window gate: not run: x', None)):
+            globals()['_figure_run'] = lambda argv: subprocess.CompletedProcess(argv, code, words + '\n', '')
+            got = _b1_window(ctx)
+            want(got is None if kind is None else type(got) is kind, 'window gate, %s: %r' % (words, got))
+        want(_b1_beam(ctx) is None, 'the beam report failed a stage')
+        bulkmode.emu_missing = lambda: 'planted: no JNext'
+        ctx['report'] = []
+        want(_early_gate(ctx, fake(['never'])) is None and 'EARLY LOOK not run' in ctx['report'][0], 'gate without an emulator: %r' % ctx['report'])
+        # a passed stage leaves no old `Stage:` line behind
+        os.makedirs(os.path.join(t, 'games'))
+        gp = os.path.join(t, 'games', 'zed.md')
+        open(gp, 'w', encoding='utf-8').write('## Next session\nStage: B2; one counted check failed. Inputs: z.z80. Start with: fix.\n')
+        globals()['_notes'] = keep['_notes']
+        said = _close_stage_line(ctx, 'B2')
+        left = open(gp, encoding='utf-8').read()
+        want('one counted check failed' in said and 'counted' not in left and 'Stage: B2 passed' in left and 'Inputs: z.z80.' in left,
+             'the old Stage line: %r %r' % (said, left))
+        # the full build's MD5s against the record's: a differing one is said and written; a record that agrees stays byte for byte
+        os.makedirs(os.path.join(t, 'docs', 'records'))
+        rec = {'name': 'zed', 'outputs': {'plain': {'file': 'zed.nex', 'md5': 'a' * 32}, 'sprites': {'file': 'zed_sprites.nex', 'md5': 'b' * 32}},
+               'results': [{'build': 'b' * 32}], 'mark': {'history': [{'build': 'b' * 32}]}}
+        recp = os.path.join(t, 'docs', 'records', 'zed.json')
+        raw = json.dumps(rec, indent=1).replace('\n', '\r\n') + '\r\n'
+        open(recp, 'w', encoding='utf-8', newline='').write(raw)
+
+        def selftest_says(md5):
+            open(os.path.join(t, 'selftest.py'), 'w').write("print('OK   zed rebuild zed.nex')\nprint(%r)\n" % (
+                'OK   zed rebuild zed_sprites.nex' if md5 is None else 'FAIL zed rebuild zed_sprites.nex (got %s)' % md5))
+        selftest_says(None)
+        got, why = full_build(ctx)
+        want(not why and not md5_differences('zed', got) and write_md5s('zed', got) == [] and open(recp, 'rb').read() == raw.encode(),
+             'a record the full build agrees with: %r %r' % (got, why))
+        selftest_says('c' * 32)
+        got, why = full_build(ctx)
+        say = md5_differences('zed', got)
+        want(len(say) == 1 and 'record names bbbbbbbb, the full build gives cccccccc' in say[0], 'a differing build: %r %r' % (say, why))
+        want(write_md5s('zed', got) == ['zed_sprites.nex'], 'the right MD5 was not written')
+        now_ = json.load(open(recp, encoding='utf-8'))
+        want(now_['outputs']['sprites']['md5'] == now_['results'][0]['build'] == 'c' * 32 and now_['outputs']['plain']['md5'] == 'a' * 32
+             and now_['mark']['history'][0]['build'] == 'b' * 32 and b'\r\n' in open(recp, 'rb').read(), 'record after --write: %r' % now_)
+    finally:
+        globals().update(keep)
+        bulkmode.emu_missing = keep_bm
+        shutil.rmtree(t, ignore_errors=True)
+    return bad
+
+
 def selfcheck_precheck():
     """`precheck` (free, never counted) and the causes `check` counts no attempt on (exit NOT_COUNTED): JNext unset for a step
     that needs it, no passing precheck of this build and inputs, a look whose moments reached no figure (A230), an exception
@@ -6790,7 +8207,7 @@ def selfcheck_precheck():
         if not cond:
             bad.append('precheck: ' + what)
     keep = {k: globals()[k] for k in ('ROOT', 'dry_run', '_b2_pace', '_b2_divergence', '_quick_verify', '_verify_key')}
-    keep_bm = {k: getattr(bulkmode, k) for k in ('emu_missing', 'jnext_reach', 'emu_pace', 'capture')}
+    keep_bm = {k: getattr(bulkmode, k) for k in ('emu_missing', 'jnext_reach', 'emu_pace', 'capture', 'emu_needed')}
     env_keep = {k: os.environ.get(k) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
     t, rd = tempfile.mkdtemp(prefix='runner_precheck_'), tempfile.mkdtemp(prefix='runner_precheck_run_')
     try:
@@ -6834,6 +8251,7 @@ def selfcheck_precheck():
         globals()['_b2_pace'] = lambda ctx, report=None: ctx.update(pace_worst=0.99)
         globals()['_b2_divergence'] = lambda ctx, check=None: ctx.update(divergence=('PASS', 'planted'))
         bulkmode.emu_missing = lambda: fk['miss']
+        bulkmode.emu_needed = lambda *a_: fk.get('need')          # no meter figure here: its own case below plants one
         bulkmode.jnext_reach = lambda *a_, **k_: {'problems': list(fk['reach']), 'warnings': [], 'ratio': 0.99,
                                                   'original': {'passes': 150, 'first': 60}, 'build': {'passes': 150, 'first': 61}}
         bulkmode.emu_pace = lambda *a_, **k_: 0
@@ -6842,8 +8260,38 @@ def selfcheck_precheck():
         before = {k: v for k, v in load(rd).items() if k != 'precheck'}
         code, out = go('precheck')
         after = load(rd)
-        want('PRECHECK WARN approved defaults: ' in out and all('- Default %d: met: ' % n in out for n in (2, 3, 4)) and 'PRECHECK PASS' in out,
-             'precheck does not list the defaults without their lines, or fails on them: ' + out[-900:])
+        want(code == 1 and 'PRECHECK STOP approved defaults: ' in out and all('- Default %d: met: ' % n in out for n in (2, 3, 4))
+             and '; bulk B2 `check` takes this build once' in out and after['precheck']['result'] == 'PASS',
+             'default rows check refuses: not a named STOP with exit 1, or the gate lost the build: %s %s' % (code, out[-900:]))
+        rows_ = ''.join('- Default %d: met: planted evidence that says where it shows\n' % n for n in (2, 3, 4)) + \
+               '- Default 5: met: kept as the original: frame 10 the figure on the title\n- Blitter evaluation: CPU: 100 bytes a frame\n'
+        text0 = text0 + rows_
+        open(notes, 'w', encoding='utf-8').write(text0)
+        want(go('precheck')[0] == 1, 'planted notes: the views and record lines are still open')
+        keep_views = globals()['_views_fresh']
+        globals()['_views_fresh'] = lambda c: None
+        keep['_views_fresh'] = keep_views
+        keep['_b2_defaults'], globals()['_b2_defaults'] = globals()['_b2_defaults'], lambda c: None      # Default 1 asks more: its own cases
+        rec['verify'] = {'args': []}
+        json.dump(rec, open(recp, 'w'))
+        code, out = go('precheck')
+        want(code == 1 and 'PRECHECK TO WRITE look, moment lines: ' in out and 'PRECHECK TO WRITE: ' in out
+             and load(rd)['precheck']['result'] == 'PASS' and load(rd)['precheck']['moments'] == 2,
+             'missing moment lines are not TO WRITE with exit 1: %s %s' % (code, out[-900:]))
+        ask = _b2_look_lines(context(rd, load(rd), None, 'B2'))
+        want(isinstance(ask, NotCounted) and 'K = 1..2' in ask, 'check does not ask for the look lines before the verify: %r' % ask)
+        text0 += '- Look moment 1: same room, every figure solid\n- Look moment 2: same room, every figure solid\n'
+        open(notes, 'w', encoding='utf-8').write(text0)
+        want(_b2_look_lines(context(rd, load(rd), None, 'B2')) is None, 'written look lines are still asked for')
+        lookj = os.path.join(rd, 'look', 'bulk_look.json')
+        kept_look = open(lookj, encoding='utf-8').read()
+        json.dump(dict(json.loads(kept_look), moments={'1': 'same room, every figure solid', '2': 'same room, every figure solid'},
+                       moments_md5='0' * 32), open(lookj, 'w', encoding='utf-8'))
+        stale_ = _b2_look_lines(context(rd, load(rd), None, 'B2'))
+        want(isinstance(stale_, NotCounted) and 'the build before' in stale_, 'lines of an earlier build were not asked for again: %r' % stale_)
+        open(lookj, 'w', encoding='utf-8').write(kept_look)
+        code, out = go('precheck')
+        after = load(rd)
         want(code == 0 and 'PRECHECK PASS' in out and 'reach, JNext, zed_sprites.nex: play reached: 150 passes' in out
              and after['precheck']['result'] == 'PASS' and after['precheck']['md5s'] == {r['file']: r['md5'] for r in rec['outputs'].values()},
              'a passing precheck: %s %s' % (code, out[-600:]))
@@ -6851,6 +8299,141 @@ def selfcheck_precheck():
              and bulkmode._journal(rd)[-1].get('attempt') == 0 and bulkmode._journal(rd)[-1].get('command') == 'precheck',
              'precheck touched the counters, marks, flags or notes: %r' % ({k: (before.get(k), after.get(k)) for k in after
                                                                           if k != 'precheck' and before.get(k) != after.get(k)},))
+        # FOLDER/out left from an older build: the build line fails and nothing else is judged (their lines would mislead)
+        nex_ = os.path.join(rd, 'out', 'zed_sprites.nex')
+        open(nex_, 'wb').write(b'an older build')
+        code, out = go('precheck')
+        want(code == 1 and 'PRECHECK FAIL build' in out and 'reach,' not in out, 'precheck judged a stale build in out/: ' + out[-600:])
+        open(nex_, 'wb').write(b'sprites')
+        want(go('precheck')[0] == 0, 'precheck after the stale case does not pass again')
+        # a toolkit update: next and status say the precheck and the look pictures are void, precheck takes the old pictures away
+        lookd = os.path.join(rd, 'look')
+        old_ = os.path.join(lookd, 'bulk_m9_flip.gif')
+        want('VOID' not in go('status')[1] and not look_outdated(lookd), 'a current precheck and look read as void')
+        open(old_, 'wb').write(b'old')
+        stamp_look(lookd)
+        open(os.path.join(lookd, LOOK_STAMP), 'w').write('checks 00000000')
+        save(rd, dict(load(rd), precheck=dict(load(rd)['precheck'], checks='checks 00000000')))
+        out = go('status')[1]                                # `next` prints the same lines (it needs the stage pages, not made here)
+        want('PRECHECK VOID' in out and 'LOOK PICTURES' in out and len(void_lines(rd, load(rd))) == 2,
+             'status is silent after a toolkit update: %s' % out[-600:])
+        code, out = go('precheck')
+        want(code == 0 and 'earlier version of the checks removed' in out and not os.path.exists(old_) and not look_outdated(lookd)
+             and 'VOID' not in go('status')[1], 'precheck kept an old look picture: %s %s' % (code, out[-600:]))
+        code, out = go('spans')                              # the fake snapshot cannot be read: said, exit 1
+        want(code == 1 and 'SPANS FAIL' in out, 'spans on an unreadable snapshot: %s %s' % (code, out[-400:]))
+        keep['_hook_spans'], globals()['_hook_spans'] = globals()['_hook_spans'], lambda c: None
+        code, out = go('spans')
+        want(code == 0 and 'SPANS PASS' in out, 'spans with nothing displaced: %s %s' % (code, out[-400:]))
+        code, out = go('static')
+        want(code == 0 and 'STATIC PASS' in out, 'static on notes and files with nothing open: %s %s' % (code, out[-900:]))
+        open(notes, 'w', encoding='utf-8').write(text0.replace('- Blitter evaluation: CPU: 100 bytes a frame\n', ''))
+        code, out = go('static')
+        want(code == 1 and 'STATIC STOP Blitter line' in out and load(rd)['precheck']['result'] == 'PASS', 'static did not name a line check refuses: ' + out[-900:])
+        open(notes, 'w', encoding='utf-8').write(text0)
+        build_keep = globals()['full_build']
+        try:
+            globals()['full_build'] = lambda c: ({'zed_sprites.nex': 'f' * 32}, None)
+            code, out = go('precheck')
+            want(code == 1 and 'PRECHECK FAIL full build: zed_sprites.nex: record names' in out and 'reach,' not in out,
+                 'a record that names an engine\'s own build passed the start of precheck: ' + out[-900:])
+        finally:
+            globals()['full_build'] = build_keep
+        # `notes`: two planted notes faults are both named, nothing written; the game file without them has neither
+        run_was = json.dumps(load(rd), sort_keys=True)
+        open(notes, 'w', encoding='utf-8').write(text0.replace('- Blitter evaluation: CPU: 100 bytes a frame\n', '') +
+                                                 '- Drawn over figures: 0x9000-0x9001: no\n')
+        code, out = go('notes', 'B1')
+        want(code == 1 and 'NOTES FAIL window_lines' in out and 'NOTES not run' in out, 'notes B1 missed the window line: ' + out[-900:])
+        code, out = go('notes', 'B2')
+        want(code == 1 and 'NOTES FAIL b2_notes' in out, 'notes B2 missed the Blitter line: ' + out[-900:])
+        want(json.dumps(load(rd), sort_keys=True) == run_was, 'notes wrote to RUN.json')
+        open(notes, 'w', encoding='utf-8').write(text0)
+        # what check meets only after its verify: a STOP the gate holds to
+        fk['need'] = 'planted: the meter has to measure it'
+        code, out = go('precheck')
+        want(code == 1 and 'PRECHECK STOP pace, emulator needed: planted' in out and load(rd)['precheck']['result'] == 'STOP'
+             and _b2_precheck_gate(context(rd, load(rd), None, 'B2')) is not None, 'a late STOP did not hold the gate: ' + out[-900:])
+        fk['need'] = None
+        want(go('precheck')[0] == 0, 'precheck after the late STOP does not pass again')
+        # a loop with its own HALT that the notes say nothing of: asked here, not only after the check's long runs (oddi_the_viking)
+        loops_keep = globals()['_loops_open']
+        try:
+            globals()['_loops_open'] = lambda c: 'pace: planted loop'
+            code, out = go('precheck')
+            want(code == 1 and 'PRECHECK STOP pace of other loops: pace: planted loop' in out, 'precheck did not ask for the other loops: ' + out[-900:])
+            at_b2 = load(rd)
+            save(rd, dict(at_b2, stage='B1'))
+            out = go('precheck')[1]
+            save(rd, at_b2)
+            want('PRECHECK WARN pace of other loops: pace: planted loop' in out, 'precheck did not ask for the other loops at B1: ' + out[-900:])
+        finally:
+            globals()['_loops_open'] = loops_keep
+        # the notes / record / file tests run first: every one is said, and a FAIL ends the run before anything emulates
+        open(notes, 'w', encoding='utf-8').write(text0 + "- Build's own bytes: somewhere\n- Default 4: met: per frame the ink of "
+                                                 'the screen cell under the figure\n')
+        json.dump(dict(rec, engine='zed_unpaintable'), open(recp, 'w'))
+        code, out = go('precheck')
+        want(code == 1 and all('PRECHECK FAIL %s: ' % n in out for n in ('own bytes lines', 'colour rule', 'paintable engine'))
+             and 'PRECHECK STOP' in out and 'reach, simulator' not in out and load(rd)['precheck']['result'] == 'FAIL',
+             'three planted notes / engine faults were not all said, or the run went on: %s %s' % (code, out[-900:]))
+        open(notes, 'w', encoding='utf-8').write(text0 + '- See-through effect: unsure\n- New feature: %s\n%s\n' % ('x' * 61, 'y ' * 13000))
+        json.dump(dict(rec, engine='zed_unpaintable', name=rec.get('name', 'zed'), blocked={'reason': ''}), open(recp, 'w'))
+        code, out = go('precheck')
+        want('blocked needs a one-line reason' in out, 'a planted record field fault was not said: %s' % out[-1500:])
+        want(code == 1 and all('PRECHECK %s: ' % n in out for n in ('FAIL notes figure lines', 'FAIL engine contract', 'WARN new feature lines',
+                                                                    'WARN notes size')) and 'reach, simulator' not in out,
+             'planted upload faults (figure line, engine contract, feature line, notes size) not all said at the start: %s' % out[-1500:])
+        code, out = go('precheck', '--anyway')
+        want(code == 1 and 'PRECHECK STOP' not in out and 'reach, simulator' in out, '--anyway did not go on: %s' % out[-900:])
+        json.dump(rec, open(recp, 'w'))
+        open(notes, 'w', encoding='utf-8').write(text0)
+        # NEXLOAD: a byte the original uses first, lost by a build: a FAIL for a new build, a warning for the released one
+        used_keep, rel_keep = globals()['_nexload_used'], globals()['_released_md5s']
+        try:
+            globals()['_nexload_used'] = lambda c, n: ({'zed_sprites.nex': [0x5B10]}, {0x5B10: ('reads', 3)}, [])
+            code, out = go('precheck')
+            want(code == 1 and 'PRECHECK FAIL NEXLOAD: ' in out and 'reads 0x5B10' in out and 'keep_printer_buffer' in out
+                 and 'PRECHECK STOP' in out, 'a lost byte the original reads was not a FAIL: %s' % out[-900:])
+            globals()['_released_md5s'] = lambda s: {'zed_sprites.nex': hashlib.md5(b'sprites').hexdigest()}
+            code, out = go('precheck')
+            want(code == 0 and 'PRECHECK WARN NEXLOAD: ' in out, 'the released build was turned red: %s' % out[-900:])
+        finally:
+            globals()['_nexload_used'], globals()['_released_md5s'] = used_keep, rel_keep
+        # a hole in the screen's palette the start-up leaves: the same rule
+        from nexclash import setupcheck
+        of_keep = setupcheck.of_build
+        try:
+            setupcheck.of_build = lambda p: (['screen palette entry 24 is not written'], [])
+            md5_ = hashlib.md5(b'sprites v2').hexdigest()
+            nex_ = os.path.join(rd, 'setup_sprites.nex')
+            open(nex_, 'wb').write(b'sprites v2')
+            for rel_, word_ in (({}, 'FAIL'), ({'setup_sprites.nex': md5_}, 'WARN')):
+                globals()['_released_md5s'] = lambda s, rel_=rel_: rel_
+                got_ = _setup_row({'slug': 'zed'}, [nex_])
+                want(got_ and got_[0] == word_ and 'entry 24' in got_[1], 'the start-up row: %r, want %s' % (got_, word_))
+            setupcheck.of_build = lambda p: ([], ['the start is not followed'])
+            want(_setup_row({'slug': 'zed'}, [nex_]) is None, 'the start-up row: a build with nothing wrong was named')
+        finally:
+            setupcheck.of_build, globals()['_released_md5s'] = of_keep, rel_keep
+        # 128K paging: a write a Next takes otherwise is a FAIL for a new build, a warning for the released one
+        row_keep, rel_keep = globals()['_is128'], globals()['_released_md5s']
+        from nexclash import pagingrun, z80tonex
+        run_keep, snap_keep = pagingrun.paging_run, z80tonex.Z80Snapshot
+        try:
+            globals()['_is128'] = lambda c: True
+            pagingrun.paging_run = lambda *a_, **k_: ([('paging port 0x1nFD: planted', 0x13, 0x9000)], None)
+            z80tonex.Z80Snapshot = lambda p: argparse.Namespace(pc=0x8000)
+            code, out = go('precheck')
+            want(code == 1 and 'PRECHECK FAIL 128K paging: ' in out and '0x1nFD' in out,
+                 'a paging write the Next takes otherwise was not a FAIL: %s' % out[-900:])
+            globals()['_released_md5s'] = lambda s: {'zed_sprites.nex': hashlib.md5(b'sprites').hexdigest(),
+                                                     'zed.nex': hashlib.md5(b'plain').hexdigest()}
+            code, out = go('precheck')
+            want('PRECHECK WARN 128K paging: ' in out, 'the released 128K build was turned red: %s' % out[-900:])
+        finally:
+            globals()['_is128'], globals()['_released_md5s'] = row_keep, rel_keep
+            pagingrun.paging_run, z80tonex.Z80Snapshot = run_keep, snap_keep
         # the divergence check runs here too, after the pace: a hook side effect fails the precheck, an unproven one warns; neither
         # writes the notes nor counts (la_corona_encantada: a passing precheck, then a counted attempt)
         from nexclash import divergence
@@ -6902,6 +8485,7 @@ def selfcheck_precheck():
                              ('- Figure colours: game: a colour byte per figure\n', 'figure colours'),
                              ('- Default 1: not covered: no figure plotter\n', 'mark overlay'),
                              ('- Figure outline: none: the figures never merge\n', 'figoutline'),
+                             ('- Figure without outline: yellow kite: blue sky all round it\n', 'no outline'),
                              ('- Player colour: game ink 6, bright 1: the game paints him\n', 'playercolour'),
                              ('- Figure mask: walk frame all 0,0-3,3 hole: between the legs\n', 'figmask.overrides'),
                              ('- Game mask: walk: picture 0x9000, mask 0x9048, 24x24, cells, set: 0xE700 draws it\n', 'figmask.game mask lines')):
@@ -6954,22 +8538,36 @@ def selfcheck_precheck():
                  % (count, vd, vd, os.path.join(rd, 'vrun')))
         shutil.copyfile(os.path.join(keep['ROOT'], 'tools', 'run_logged.py'), os.path.join(t, 'tools', 'run_logged.py'))
         globals()['_verify_key'] = lambda ctx: key['k']
-        globals()['_quick_verify'] = lambda ctx, q: Step('verify', argv=['-c', code_ % key['word']], need=['SELFTEST PASSED'],
+        globals()['_quick_verify'] = lambda ctx, q: Step('verify', argv=['-c', code_ % (key.get(q) or key['word']), q], need=['SELFTEST PASSED'],
                                                          refuse=['no verify recipe'], reuse=lambda c: _verify_key(c))
         runs = lambda: len(open(count).read()) if os.path.exists(count) else 0
+        # the verify run's own report: a build whose verify caught too few planted faults is said here, not after the check's runs
+        os.makedirs(vd)
+        few, clean_ = {'check': 'negative controls', 'status': 'pass', 'coverage': {'caught': ['a', 'b']}}, {'check': 'verify', 'status': 'pass'}
+        json.dump({'checks': [few, clean_]}, open(os.path.join(vd, 'zed_checks.json'), 'w'))
+        key['k'] = 'K0'
+        c1, o1 = go('precheck', '--verify')
+        want(c1 == 1 and 'PRECHECK FAIL planted faults: 2 negative control(s) count, 3 needed' in o1, 'precheck --verify passed a build with two planted faults caught: ' + o1[-400:])
+        few['coverage']['caught'].append('c')
+        json.dump({'checks': [few, clean_]}, open(os.path.join(vd, 'zed_checks.json'), 'w'))
+        os.remove(count)
+        key['k'] = 'K1'
         chk = {'B2': Stage('B2', lambda c: [_quick_verify(c, '20000'), Step('planted', fn=lambda c2: NotCounted('stop here'))], text='Fake page\n')}
         c1, o1 = go('precheck', '--verify')
         c2, o2 = go('check', '--timeout', '60', stages=chk)
-        want(c1 == 0 and runs() == 1 and c2 == NOT_COUNTED and 'reused its last pass (precheck-verify.log)' in o2,
+        want(c1 == 0 and runs() == 2 and c2 == NOT_COUNTED and 'reused its last pass (precheck-verify.log)' in o2,
              'the counted check ran the verify a passing `precheck --verify` had run (%d runs): %s %s' % (runs(), o1[-200:], o2[-300:]))
         key['k'] = 'K2'
         go('check', '--timeout', '60', stages=chk)
-        want(runs() == 2, 'a changed build took the precheck\'s verify (%d runs)' % runs())
+        want(runs() == 3, 'a changed build took the precheck\'s verify (%d runs)' % runs())
         key.update(k='K3', word='FAILED')
         c1, o1 = go('precheck', '--verify')
         key['word'] = 'PASSED'
         go('check', '--timeout', '60', stages=chk)
-        want(c1 == 1 and runs() == 4, 'a failed `precheck --verify` was taken as a pass (%d runs): %s' % (runs(), o1[-200:]))
+        want(c1 == 1 and runs() == 5, 'a failed `precheck --verify` was taken as a pass (%d runs): %s' % (runs(), o1[-200:]))
+        key.update({'k': 'K4', '2000': 'FAILED'})               # a fault only the short run shows (a planted fault's frames cut off)
+        c1, o1 = go('precheck', '--verify')
+        want(c1 == 1 and runs() == 6 and '--quick 2000' in o1, 'precheck --verify passed over a fault of the short run (%d runs): %s' % (runs(), o1[-200:]))
         globals().update({k: keep[k] for k in ('_verify_key', '_quick_verify')})
         save(rd, r1)
         pre = r1['precheck']
@@ -7236,6 +8834,18 @@ def selfcheck_trials():
             c_ok = c_kept and c_msg and DROP_KEY in c_msg and routed(cc)
             cs_ = a0ctx(rec('edited2.rzx', os.path.join(t, 'edited_rec.z80')), os.path.join(t, 'edited_rec.z80'), gf, mode='single')
             s_msg = _a0_rzx_code(cs_, [[0x8000, 0x800F]])             # single mode: the `- Snapshot code:` line is asked, nothing dropped
+            blank = a0ctx(r_ok, gs, gs)      # no start state named yet: proved, nothing to compare
+            blank['run'].update(snapshot=None, rzx_proof=None)
+            held_ = recproof.prove, globals()['_notes'], globals()['_a0_file']
+            recproof.prove = lambda p, z: {'ok': True, 'segment': 0, 'frame': 0, 'parts': 1, 'line': 'held'}
+            globals()['_notes'] = lambda ctx: ''
+            globals()['_a0_file'] = lambda ctx: (gs, None, None)
+            try:
+                _a0_recording(blank)
+            except KeyError as e:
+                want(False, 'A0: a run with no snapshot crashed on the recording proof: %s' % e)
+            finally:
+                recproof.prove, globals()['_notes'], globals()['_a0_file'] = held_
             sub = a0ctx(r_ok, gs, os.path.join(t, 'Game (named).tzx'))  # (5) the named file is absent: a substitute in its folder
             s_why = _a0_recording(sub)
             put('games/zed.md', a0_notes + '- File to process: game.z80: the tzx is absent; 165/165 code chunks of this z80 in the recording\n')
@@ -7534,6 +9144,14 @@ def selfcheck_path():
     filled = '# Zed (48K, a maze game)\n\n## Snapshot and start (0b)\n48K, PC 8000, IM 1.\n\n## Patch plan (STANDARD 4-5)\n- Chosen: none: no card fits.\n'
     want(not placeholder_lines(filled) and not placeholder_lines('x `<slug>` y <hex> <path>'), 'a filled text or a code span flagged')
     want(placeholder_lines('## Patch plan\n- Blitter evaluation: <used | not used because ...>\n', S1_SECTIONS), 'planted placeholder not found')
+    with tempfile.TemporaryDirectory() as nd:              # A215: a stack pointer in ROM resets a real Next
+        os.makedirs(os.path.join(nd, 'out'))
+        def nex(sp):
+            with open(os.path.join(nd, 'out', 'zed.nex'), 'wb') as fh:
+                fh.write(b'Next' + bytes(8) + sp.to_bytes(2, 'little') + b'\x00\xc0')
+            return _nex_sp({'rundir': nd})
+        want(nex(0xDFFE) is None and nex(0) is None and 'zed.nex' in (nex(0x2000) or '') and nex(0x4001),
+             'the .nex stack pointer test: %r %r' % (nex(0xDFFE), nex(0x2000)))
     saved_root = globals()['ROOT']
     t = tempfile.mkdtemp(prefix='runner_selfcheck_')
     try:
@@ -7692,6 +9310,15 @@ def selfcheck_path():
             got = need(_open_disposed)
             want(got is None if ok is None else ok in (got or ''), 'B1: disposition %r judged wrong: %r' % (disp, got))
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write(''.join('- Open call %d -> 50000: none. Disposition: entry: the same arguments, said in words\n' % n
+                            for n in (41000, 41001)))
+        got = need(_open_disposed) or ''
+        want('41000' in got and '41001' in got and Z80_WORD.search(got),
+             'B1: not every failing open call named at once, or no Z80 example: %r' % got)
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write(''.join('- Open call %d -> 50000: none. Disposition: fallback: the original plotter draws it there\n' % n
+                            for n in (41000, 41001)))
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
             f.write('## Patch plan (STANDARD 4-5)\n- Chosen: <card id> (<predicate facts>).\n')
         want('not yet (stage 0)' in (_a0_notes(ctx) or ''), 'A0: a later-section template prompt passed the notes test '
              '(stage_close --dry-run would fail on it)')
@@ -7709,6 +9336,10 @@ def selfcheck_path():
              'the run\'s start key is not used by the machine, aim, pace and the look: %r' % argv1)
         want(start_key_value('cs+0 then n') == ('SHIFT+0 then N', None) and start_key_value(None) == (None, None)
              and start_key_value('') == ('', None) and start_key_value('FOO')[1], 'start key values: %r' % (start_key_value('cs+0 then n'),))
+        rec = lambda c, at: {'start': '30:1', 'start_why': None, 'keys': ['P', 'Q'], 'keys_why': None}      # noqa: E731
+        mine, theirs = _pace_from(sk, rec), _pace_from(nor, rec)
+        want(mine[0] == 'S then ENTER' and not any('start keys' in s_ for s_ in mine[3]) and theirs[0] == '30:1'
+             and 'start keys from the recording: 30:1' in theirs[3], 'the recording\'s keys: %r, %r' % (mine, theirs))
         rr = {'stage': 'A0', 'once': {'A0': [0, 1]}, 'pending': {'step': 1}}
         want(set_start_key(rr, 'N', 'check') and rr['start_key'] == 'N' and 'A0' not in rr['once'] and rr['pending'] is None
              and not set_start_key(rr, 'N', 'check') and set_start_key(rr, '', 'next') and 'start_key' not in rr and len(rr['start_keys']) == 2,
@@ -7947,7 +9578,7 @@ def selfcheck_path():
         src13 = open(mkrecord.__file__, encoding='utf-8').read()          # T13: the generated views are rewritten only on --views
         want(src13.count("'nexclash.records', 'views'") == 1 and src13.count("if '--views' in argv:") == 1 and '--views' in mkrecord.__doc__,
              'mkrecord: a views regeneration is not behind --views')
-        want(rx['name'] == 'zed' and rx['verify']['rzx'] == ['zed.rzx'] and all(k in ex for k in re.findall(r'(?m)^  (\w+)[:,]', mkrecord.__doc__) if k != 'pok')
+        want(rx['name'] == 'zed' and rx['verify']['rzx'] == ['zed.rzx'] and all(k in ex for k in re.findall(r'(?m)^  (\w+)[:,]', mkrecord.__doc__) if k not in ('pok', 'tapes'))
              and '--example' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'mkrecord --example: the example SPEC is incomplete')
         ro = os.path.join(t, 'ro_snap.z80')                     # a read-only source: staged twice, the copy stays writable
         open(ro, 'wb').write(b'made-up bytes')
@@ -8328,10 +9959,27 @@ def selfcheck_path():
     return bad
 
 
+# --selfcheck: its parts in order, each on its own (`--part`): selftest runs them side by side (tools/sidecheck.py).
+SELFCHECK_PARTS = ('core', 'looksbs', 'pacerun', 'divergence', 'controls', 'discover', 'survey', 'wholescan', 'recproof')
+
+
+def selfcheck_part(name):
+    """One part of the self-check. -> failures. 'core' is selfcheck(), the runner's own; the others are the modules its steps
+    use: the before / after picture and GIF writer (B2 look), the pace simulator (B2 pace), test the tests (B2 divergence),
+    controls as data and the machine player's key effects, the A0 survey, whole-recording scans, the A0 recording proof."""
+    if name == 'core':
+        return selfcheck()
+    m = importlib.import_module('nexclash.' + name)
+    if name == 'looksbs':
+        return ['looksbs selfcheck'] if m.selfcheck() else []
+    return m.selfcheck()
+
+
 def main(argv=None, stages=None):
     stages = stages or STAGES
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--selfcheck', action='store_true')
+    ap.add_argument('--part', choices=SELFCHECK_PARTS, help='--selfcheck: one part of it')
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument('-d', '--dir', default=None, help='folder of RUN.json and journal.jsonl (default: current folder)')
     sub = ap.add_subparsers(dest='cmd')
@@ -8404,7 +10052,8 @@ def main(argv=None, stages=None):
     p = sub.add_parser('precheck', parents=[common], help='free, never counted: the dry runs, a JNext reach probe of every .nex, the '
                        'pace and the bulk look on FOLDER/out\'s build, step by step; bulk B2 check asks for a pass on its build')
     p.add_argument('--nex', nargs='+', help='the build to check (copied into FOLDER/out first)')
-    p.add_argument('--verify', action='store_true', help='first run B2\'s %s-frame quick verify (free) and check its build' % PRECHECK_VERIFY)
+    p.add_argument('--verify', action='store_true', help='first run B2\'s %s- and %s-frame quick verifies (free) and check their build' % (PRECHECK_SHORT, PRECHECK_VERIFY))
+    p.add_argument('--anyway', action='store_true', help='run the emulator steps even after a FAIL of the notes and file tests')
     p = sub.add_parser('stop', parents=[common], help='stop this stage early: no attempt spent, journaled, hand-over section in RESUME.md')
     p.add_argument('--reason', required=True, help='why this session stops (not a throwaway line)')
     p.add_argument('--done', required=True, help='what is done and proven by a run')
@@ -8412,6 +10061,18 @@ def main(argv=None, stages=None):
     p.add_argument('--corrections', default='', help='earlier notes found wrong (default: none)')
     p.add_argument('--next-step', required=True, help='the exact next step (a command or a file and line)')
     sub.add_parser('status', parents=[common])
+    sub.add_parser('static', parents=[common], help='B1 / B2: every notes, record and source test of check and precheck, alone (no '
+                   'emulator, no verify; nothing written)')
+    p = sub.add_parser('notes', parents=[common], help='A1 / B1 / B2: every notes problem of the stage at once (free; nothing written '
+                       'or counted)')
+    p.add_argument('stage', nargs='?', help='A1, B1 or B2 (default: the run\'s stage)')
+    sub.add_parser('spans', parents=[common], help='B1\'s hook span step alone, on FOLDER/out\'s build (free)')
+    p = sub.add_parser('md5s', parents=[common], help='rebuild by the full build command and compare the record\'s .nex MD5s (seconds to '
+                       'minutes); --write puts the right ones in')
+    p.add_argument('--write', action='store_true')
+    p = sub.add_parser('early', parents=[common], help='the finished .nex files started from their title in the emulator: play reached, '
+                       'not blank or frozen, sprites on (free)')
+    p.add_argument('--nex', nargs='+', help='the files (default: FOLDER/out\'s plain and sprite build)')
     p = sub.add_parser('mode', parents=[common], help='single (default: the user answers each game) or bulk (the owner\'s standing answers; docs/BULK.md)')
     p.add_argument('mode', choices=('single', 'bulk'))
     p.add_argument('--answers', help='bulk: the owner\'s standing answers file (`- Standing answers: YYYY-MM-DD, <their words>`)')
@@ -8431,25 +10092,10 @@ def main(argv=None, stages=None):
     a = ap.parse_args(rest)
     a.dir = pre.dir
     if a.selfcheck:
-        r = selfcheck()
-        from nexclash import looksbs
-        if looksbs.selfcheck():             # the before / after picture and GIF writer (B2 look step)
-            r.append('looksbs selfcheck')
-        from nexclash import pacerun
-        r += pacerun.selfcheck()            # the pace simulator and its report (B2 pace step)
-        from nexclash import divergence
-        r += divergence.selfcheck()         # test the tests: a time-only build passes, each hook fault fails as one (B2 divergence step)
-        from nexclash import controls, discover
-        r += controls.selfcheck() + discover.selfcheck()   # controls as data (kb entry `controls`) and the machine player's key effects
-        from nexclash import survey
-        r += survey.selfcheck()             # the A0 survey: refusals and the back buffer writers' text
-        from nexclash import wholescan
-        r += wholescan.selfcheck()          # does the game use these bytes anywhere in a recording (the survey's tail and free memory, rom_paths)
-        from nexclash import recproof
-        r += recproof.selfcheck()           # the A0 recording proof: a recording of the file proves, another release's does not
+        r = [x for n in ([a.part] if a.part else SELFCHECK_PARTS) for x in selfcheck_part(n)]
         for x in r:
             print('FAIL ' + x)
-        print('runner selfcheck: %s' % ('FAIL' if r else 'PASS'))
+        print('runner selfcheck%s: %s' % (' part ' + a.part if a.part else '', 'FAIL' if r else 'PASS'))
         return 1 if r else 0
     if not a.cmd:
         ap.print_help()
@@ -8457,9 +10103,13 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
+    if a.cmd in ('check', 'precheck', 'early'):
+        return locked({'check': cmd_check, 'precheck': cmd_precheck, 'early': cmd_early}[a.cmd], a, stages)
     return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'giveback': cmd_giveback, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'player': cmd_player, 'refs': cmd_refs, 'stop': cmd_stop,
             'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'batch-report': cmd_batch_report, 'back': cmd_back,
-            'dryrun': cmd_dryrun, 'precheck': cmd_precheck}[a.cmd](a, stages)
+            'dryrun': cmd_dryrun, 'precheck': cmd_precheck,
+            'static': cmd_static, 'notes': cmd_notes, 'md5s': cmd_md5s,
+            'spans': cmd_spans}[a.cmd](a, stages)
 
 
 if __name__ == '__main__':

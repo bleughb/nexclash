@@ -1,0 +1,338 @@
+{
+ "name": "harrier_attack",
+ "game": "Harrier Attack! (Durell, 1983, 48K)",
+ "doc": "harrier_attack.md",
+ "engine": "harrier_attack",
+ "reference": "harrier_attack",
+ "plain_rom": "sinclair",
+ "inputs": {
+  "snapshot": {
+   "name": "harrier_attack.z80",
+   "md5": "68d11ea33bd6d9cafbb22c559cb3dbe5",
+   "path": "harrier_attack/harrier_attack.z80",
+   "note": "the recording's own starting snapshot"
+  },
+  "recordings": [
+   {
+    "name": "harrier_attack.rzx",
+    "md5": "5b83db30032fe67a1aeabdc000cd3c95",
+    "path": "harrier_attack/harrier_attack.rzx",
+    "role": "verify: five flights, each to a landing (42,760 frames, from its own start snapshot)"
+   }
+  ]
+ },
+ "modules": [
+  "harrier_attack"
+ ],
+ "own_modules": [
+  "harrier_attack"
+ ],
+ "data": [
+  "asm/harrier_attack_hooks.asm",
+  "docs/profiles/harrier_attack.json",
+  "docs/sites/harrier_attack.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/startpics.asm",
+  "docs/profiles/startpics.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "harrier_attack.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, all RAM, the screen without the figures' pixels, CPU speed, time); the sprites against a list kept from the original's prints and variables, and that list against the original's own screen; no figure for a pass without its sprite, none left where the original shows none; unit cases at four speeds, every crash piece and edge, and 18 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "harrier_attack.nex",
+   "md5": "6d4c6f4ec61dfa7edc810bbcb4176d7d"
+  },
+  "sprites": {
+   "file": "harrier_attack_sprites.nex",
+   "md5": "0d14d30d07b57813b190c4e393e05b83"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Harrier Attack! (48K)",
+  "engine_col": "harrier_attack (harrier_attack.md)",
+  "build": "1.1: harrier_attack_sprites.nex (planes, shots, flak, explosions and the pilot as sprites behind clouds and ground, their pictures made at start-up from the game)",
+  "software": "Whole recording verified in the simulator 2026-12-29; JNext and OverSpec pictures of this build looked at.",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:harrier_attack"
+ ],
+ "techniques": [
+  {
+   "application": "harrier_attack.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original's instructions leave it",
+   "phases": []
+  },
+  {
+   "application": "harrier_attack.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back last",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/harrier_attack.md#verify-b2"
+   ],
+   "coverage": "the frame wait 0x6DD4 over the first 4,000 frames",
+   "result": "990 waits, none ends a frame late; 1.0003 of the original's pace"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/harrier_attack.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every caller of the one cell printer, the crash pieces' XOR loop, the scrolls",
+   "result": "the game reads attributes only: they stay the original's; no reader of the play area's pixels but scrolls and XOR"
+  },
+  "decision": "figures as sprites behind the screen's ink, their pixels left out of the screen",
+  "next_experiment": "hardware: fly behind clouds, fire, bomb, crash, eject, land"
+ },
+ "built_from": {
+  "sources": "7227eb65d53f1b00",
+  "outputs": {
+   "sprites": "def006ef8e50f073d32b26fef2211fc4"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/harrier_attack_hooks.asm": "d315269645caa4af",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/startpics.asm": "0afd16bf48f170f4",
+   "docs/profiles/harrier_attack.json": "19519480c137dc0f",
+   "docs/profiles/startpics.json": "0ed55b317b88ee0f",
+   "docs/sites/harrier_attack.json": "af454894b7a82985",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/harrier_attack.py": "8500e217b16b40dc",
+   "nexclash/hooklib.py": "9c8f628776b24333",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/recolour.py": "9ea236483abe62ad",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "2d5c7a3c966be0b8",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4437ede9097803da",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "0f83de937b25feb5",
+   "proof": "91d7497a5a506354",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "05360ed7e189f67f"
+  },
+  "date": "2026-12-29",
+  "accepted": "harrier_attack",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every finished frame: the cells in which the original's screen shows a figure's character, and those without that figure's sprite",
+   "checked": 53398,
+   "figure": 0,
+   "original": 53398
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/harrier_attack_hooks.asm": "d315269645caa4af",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/startpics.asm": "0afd16bf48f170f4",
+   "docs/profiles/harrier_attack.json": "19519480c137dc0f",
+   "docs/profiles/startpics.json": "0ed55b317b88ee0f",
+   "docs/sites/harrier_attack.json": "af454894b7a82985",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/harrier_attack.py": "8500e217b16b40dc",
+   "nexclash/hooklib.py": "9c8f628776b24333",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/recolour.py": "9ea236483abe62ad",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "2d5c7a3c966be0b8",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "4437ede9097803da",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "0f83de937b25feb5",
+   "proof": "91d7497a5a506354",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "05360ed7e189f67f"
+  },
+  "date": "2026-12-29",
+  "accepted": "harrier_attack",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every finished frame: the cells in which the original's screen shows a figure's character, and those without that figure's sprite",
+   "checked": 53398,
+   "figure": 0,
+   "original": 53398
+  }
+ },
+ "speed": {
+  "build": "def006ef8e50f073d32b26fef2211fc4",
+  "pace": 0.9819,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required"
+   ],
+   "build": "def006ef8e50f073d32b26fef2211fc4",
+   "date": "2026-12-29",
+   "not_met": {
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
+   "na": {
+    "outline-1px-4way": "no outline in the default build"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 4 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "c": "the outline's shape: no figure shows it clearly (every figure is too thin)",
+    "d": "which figure is in front: no overlap at any moment tells it"
+   },
+   "pace": 0.9819,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "def006ef8e50f073d32b26fef2211fc4",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "carried": {
+  "build": "0d14d30d07b57813b190c4e393e05b83",
+  "pictures": 0,
+  "copies": 0,
+  "notice": "Pictures: made from your own copy of the game when it starts."
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "id": "lesson.pace-debt-repaid-by-copier-speed",
+ "kind": "method",
+ "claim": "Hook time can be repaid inside the game's own fixed-length copier: keep the debt in video lines, run the copier at the fastest speed whose saving fits the debt, and swap its return word for a hook exit that puts the caller's speed back.",
+ "limit": "Simulator pace over 1500 frames; the beam read (NextREG 0x1E/0x1F) is modelled by the simulator, not yet measured on hardware.",
+ "evidence": [
+  {
+   "game": "games/ant_attack.md",
+   "text": "The copier 0x8100 (80871 T, 361 lines) at 28, 14 or 7 MHz saves 316, 271 or 180 lines; the speed is chosen per pass from the debt: pace 0.93 to 1.01, dryrun 170 to 182 passes of 185.",
+   "quote": "took the pace from 0.93 to 1.01 with the copier still the game's code",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "card": "patch.pace-limiter",
+ "words": [
+  "pace",
+  "debt",
+  "copier",
+  "return word",
+  "speed",
+  "28 MHz",
+  "video lines",
+  "repay"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

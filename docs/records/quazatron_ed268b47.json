@@ -41,67 +41,67 @@
   },
   "mono": {
    "file": "quazatron_ed268b47_mono.nex",
-   "md5": "ce927cdb3d7a38279981d8aabb7b5aa8"
+   "md5": "aeeab181d8256774ccd07e069618045a"
   },
   "mono_space": {
    "file": "quazatron_ed268b47_mono_space.nex",
-   "md5": "2dc244f047b8b1900dc68a154740e5b2"
+   "md5": "2777f7ff7960ab797c2152418e523b64"
   },
   "mono_centred": {
    "file": "quazatron_ed268b47_mono_centred.nex",
-   "md5": "d9b41390c4a0a99558506f3ff25433f7"
+   "md5": "5f6de976f7b988b0e4606782c0fcf64f"
   },
   "mono_centred_space": {
    "file": "quazatron_ed268b47_mono_centred_space.nex",
-   "md5": "2d232b7d85af184611e8be328403377b"
+   "md5": "ce3dca2e4062db0c74fb8ab8db83c9e3"
   },
   "mono_fastscroll": {
    "file": "quazatron_ed268b47_mono_fastscroll.nex",
-   "md5": "36a87736653ba27765c0df096f229ff1"
+   "md5": "0896b28c4b9e99d55657a2c4ff74abf7"
   },
   "mono_fastscroll_space": {
    "file": "quazatron_ed268b47_mono_fastscroll_space.nex",
-   "md5": "3c875e38e54ba07bae87b8204f090945"
+   "md5": "10356371239239dce12fc53a2c43508b"
   },
   "mono_fastscroll_centred": {
    "file": "quazatron_ed268b47_mono_fastscroll_centred.nex",
-   "md5": "e93ee506e7487d98b382c84ed57f1ecf"
+   "md5": "376350b59bc199b474132523d4e6b780"
   },
   "mono_fastscroll_centred_space": {
    "file": "quazatron_ed268b47_mono_fastscroll_centred_space.nex",
-   "md5": "c94d3f3303e787cc1ad732ca64791706"
+   "md5": "efe3775a2fa692f0046f9951ffe25d63"
   },
   "colour": {
    "file": "quazatron_ed268b47_colour.nex",
-   "md5": "f4389db5b881aa6fc37d7865fa181a4d"
+   "md5": "d014ce1b46276bc57c553890759beb57"
   },
   "colour_space": {
    "file": "quazatron_ed268b47_colour_space.nex",
-   "md5": "4f6d0225b5b157c3ec2b1abca8483c7d"
+   "md5": "49682fa8f15e711d03a04239b8ecfb97"
   },
   "colour_centred": {
    "file": "quazatron_ed268b47_colour_centred.nex",
-   "md5": "1a90497103ffaec041b81a50502a60d4"
+   "md5": "0b8a0cf8bbd030dbd54e8adff42bd876"
   },
   "colour_centred_space": {
    "file": "quazatron_ed268b47_colour_centred_space.nex",
-   "md5": "13fde42633c2c56d33088536fb922b50"
+   "md5": "68446a15e412795a347a4291ffdfa6f8"
   },
   "colour_fastscroll": {
    "file": "quazatron_ed268b47_colour_fastscroll.nex",
-   "md5": "991c9e25a003eaa3877d72f26d948157"
+   "md5": "8174c17452e37b722fba936f413a2a37"
   },
   "colour_fastscroll_space": {
    "file": "quazatron_ed268b47_colour_fastscroll_space.nex",
-   "md5": "3606055cb38e09bcb64dc7150c6a7e68"
+   "md5": "4c13f00800dfdf0a2072e5a918ade585"
   },
   "colour_fastscroll_centred": {
    "file": "quazatron_ed268b47_colour_fastscroll_centred.nex",
-   "md5": "02cc27e1557f88396fc19b97e9740eae"
+   "md5": "5c188268ddd3d2c1183a2e74b48f0dc5"
   },
   "colour_fastscroll_centred_space": {
    "file": "quazatron_ed268b47_colour_fastscroll_centred_space.nex",
-   "md5": "d0b4b6628774fbad6f26734d2e909958"
+   "md5": "1e5bea81472d68115250e86bcc3b24aa"
   }
  },
  "repro": [],
@@ -125,10 +125,11 @@
    "asm/quazatron_hooks.asm": "9e5f928015266db1",
    "docs/profiles/quazatron.json": "ebbd7ff230ef1cea",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/build.py": "3d23cec2709443d8",
-   "nexclash/buildcore.py": "a965a5bf0a571011",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
    "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
    "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
@@ -141,42 +142,44 @@
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
-   "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "be78bb05e5c4a738",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "04f1c5d74a4512af",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/quazatron.py": "d9beab1b05410668",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
-   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "9184ae00fe371f50",
-   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "88767168a349f976",
    "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
    "nexclash/tid128.py": "79ab2984db563644",
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "dacd5b105c86d844",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
    "recipe": "e0a476e5120081a1",
    "proof": "117a525e6fb4ac59",
-   "rom": "8c34d957fb2cbbd0",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "4fef07e5ec73dbe8"
   },
-  "date": "2026-12-23",
+  "date": "2026-12-25",
   "accepted": "quazatron",
   "via": "row"
  },
@@ -200,6 +203,12 @@
     "evidence": {
      "reason": "an edition: built from another dump, not verified"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "d014ce1b46276bc57c553890759beb57",
+    "note": "sprite see-through index (NextReg 0x4B = 0xE3) written at start"
    }
   ]
  }

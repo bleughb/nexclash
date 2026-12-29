@@ -5,7 +5,7 @@
  "limit": "Transparency of index 0 was not confirmed per emulator in the notes.",
  "evidence": [
   {
-   "game": "games/rainbow_islands.md",
+   "game": "games/rainbow_z80n_facts.md",
    "text": "Tilemap palette bank 0: 0 transparent, 1 black, 2-8 inks 1-7, 9-15 bright inks; bank n is bank 0 with pixel 2 as ink n, so a one-ink tile's palette offset is the ink.",
    "quote": "bank 0: 0 transparent, 1 black, 2-8 inks 1-7, 9-15 bright inks 1-7 (Next default ULA levels); bank n (1-15) = bank 0 with pixel 2 = ink index n",
    "shown_on": "unknown"

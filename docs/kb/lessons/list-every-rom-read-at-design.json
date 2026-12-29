@@ -1,0 +1,29 @@
+{
+ "id": "lesson.list-every-rom-read-at-design",
+ "kind": "method",
+ "claim": "List every ROM read with its program counter at design time, sounds included: a note that named only the BEEPER missed sounds that read the first 256 bytes of the ROM as noise.",
+ "limit": "Look for LD H,0 with AND (HL) or LD r,(HL). A list from a recording covers only the sounds it played.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-26 frank_n_stein_re_booted: the ten free runs counted ROM reads but the note only named the BEEPER; the ROM check of the first verify by hand found the noise reads.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "ROM read",
+  "noise",
+  "sound",
+  "BEEPER",
+  "program counter",
+  "LD H,0"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A0",
+  "A1"
+ ]
+}

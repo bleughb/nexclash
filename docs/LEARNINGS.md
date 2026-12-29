@@ -27,22 +27,21 @@ BRIEFING - with its reason.
 - R changes with every M1 (prefixed opcodes +2, an accepted interrupt +1, bit 7 kept), so hook
   code always changes R. A game that reads R (LD A,R) for randomness diverges from the recording
   after the first hook: `isr` flags LD A,R; the engine simulators advance R for NEXTREG.
-- Beam-racing ("multicolour" / rainbow) code - from a cycle count of a 1987 per-line colour
-  routine:
-  an IM 2 handler burns a fixed delay to the first visible line (48K: 224 T/line, 312 lines, 64
-  lines = 14336 T before the picture; 128K: 228 T, 311 lines, 63 lines = 14364 T), then each
-  224 T loop PUSHes a row of new attributes (SP pointed at the row's end) just after the beam has
-  drawn one pixel line and before the next - 8 colour pairs per 8x8 cell, no clash. It is timed to
-  the T-state INCLUDING contention (each PUSH into the attribute area can wait up to 6 T), and it
-  self-corrects only slightly (measured ~223.9 T per loop).
-  Consequences for us: (1) a game or loader using this is broken by anything that changes its
-  T-state count or contention - a hook inside the timed loop, NextReg $07 turbo, $08 bit 6
-  (contention off), 60 Hz, the wrong machine timing in $03 - while the differential verify, which
-  counts instructions not beam position, still passes (simulator blind spot, BRIEFING A1). How to
-  spot one: IM 2 handler -> long fixed delay -> loop of PUSHes/LDs into 0x5800-0x5AFF that rewrites
-  the same attribute row every ~224 T. Leave such code unhooked and at 3.5 MHz. (2) On the Next the
-  same picture needs no timing: a copper list can rewrite ULA palette entries per scanline, or
-  the figure can become a sprite / Layer 2 - the route if a multicolour game is ever converted.
+- Beam-racing ("multicolour" / rainbow) code: an IM 2 handler burns a fixed delay to the first
+  visible line (48K: 224 T/line, 312 lines, 64 lines = 14336 T before the picture; 128K: 228 T, 311
+  lines, 63 lines = 14364 T), then each 224 T loop PUSHes a row of new attributes just after the beam
+  has drawn a line: 8 colour pairs per cell. Timed to the T-state
+  INCLUDING contention (each PUSH there can wait up to 6 T). (1) Anything that changes its T-states
+  or contention breaks it - a hook in the timed loop, NextReg $07 turbo, $08 bit 6 (contention off),
+  60 Hz, the wrong machine timing in $03 - and verify still passes: it counts
+  instructions (BRIEFING A1). To spot one: IM 2 handler -> long fixed delay -> loop of PUSHes/LDs
+  into 0x5800-0x5AFF that rewrites the same row every ~224 T. Leave it unhooked, at 3.5 MHz. (2) On
+  the Next a copper list can rewrite ULA palette entries per scanline, or the figure can be a
+  sprite / Layer 2. (3) Such a program may MEASURE the beam once at its start (some reads of port 0xFF
+  a line + 1 T apart) and shift its delays by the result. The simulated floating bus is not
+  the board's, so a state saved later keeps a wrong value: `load` starts such a tape at the loader's USR call (or
+  warns); any other snapshot must be from before the first instruction. (4) An IM 2 handler shorter
+  than the interrupt pulse is entered twice (a board: 38 T was, 42 not).
 - ED 7E (undocumented IM 2) sets IM 2 only from core 3.01.08 on (core changelog). A game using it
   (copy protection does) misbehaves on older cores; check for ED 7E when a hardware report from
   an older core differs from the emulator. OUT (C),0 (ED 71) outputs 0 on the Next (NMOS
@@ -60,10 +59,10 @@ BRIEFING - with its reason.
   (e.g. a start-up tail) disappears from under the PC -> a tail (48K and 128K) must end below 0xC000.
 - 48K timing (NextReg $03) does NOT stop 7FFD/1FFD decoding (VHDL 3.01.09; the old belief was wrong and
   harmless). The lock that protects 48K games is 7FFD bit 5, written by the tail itself.
-- On a 128K (toastrack) an OUT to 0x1FFD is a 7FFD write (A15 = 0, A1 = 0): Target Renegade's entry code
-  does OUT (0x1FFD),4 and so pages bank 4 + ROM 0 on a 128K. Whether the Next (128K timing) sees it as
-  7FFD, 1FFD or both is not known: build from the state AFTER such a write (the tail then writes 7FFD
-  and 1FFD itself) - games/target_renegade.md.
+- A 128K pages on any OUT with A15 = 0, A1 = 0. A Next (128K timing) needs A1-0 = 01, takes 0x1nFD as
+  0x1FFD (bit 0 = 1 swaps all 64K), 0xDnFD as 0xDFFD (VHDL; JNext). A game's OUT (0xFD),A with
+  A = 0x1n crashes even the plain .nex: hook it to 0x7FFD (Fairlight II; precheck `128K paging`,
+  nextboot.paging_trap). games/target_renegade.md: OUT (0x1FFD),4.
 - A game may run with ROM 0 selected in play (Target Renegade: 7FFD = 0). The alt ROM image the hooks
   live in is the one the game selects: fill image 0 too (`patch.altrom0`: the 128K ROM 0 + the hook
   bytes; a copy of ROM 0 on the Next is NextZXOS's: Target Renegade's sound data, Knight Tyme's star
@@ -123,7 +122,7 @@ BRIEFING - with its reason.
   (Timex). An original game's OUT to ANY address ending in one of these reaches Next hardware (a
   stray OUT to xx57 moves sprites, xx0B/xx6B programs the DMA). The ULA answers any even port.
   When a hardware run shows sprite or memory corruption the emulator does not, list the game's
-  OUT targets first. NextRegs $82-$85 can switch internal port decoding off (core spec) - not used.
+  OUT targets first. NextRegs $82-$85 switch a port's decoding off: NEXT_REGISTERS.md, not used.
 - Memory size: an unexpanded Next has 1024K = 8K pages 0-95 (16K banks 0-47); 2048K = pages 0-223.
   Keep every page a build uses below 96 (Rainbow: highest 63). Bank 7 (pages 14/15) is the ULA
   shadow screen and NextZXOS workspace; the default Layer 2 sits at 16K banks 8-10 (NextZXOS moves
@@ -141,7 +140,7 @@ BRIEFING - with its reason.
   zero pattern RAM once at setup, then per sprite select slot|(+128) and write only 64 bytes
   (Rainbow, 2026-09-29; hardware to confirm).
 - NextReg $35-$39 set one attribute of the sprite selected by $34 (no increment); $38=0 hides.
-- Sprite attr2 = palette offset (7:4) | X mirror | Y mirror | rotate | X8 (bit 0). A lookup table
+- Sprite attr2 = palette offset (7:4) | X mirror | Y mirror | rotate (flips X) | X8 (bit 0). A table
   whose byte is OR-ed into attr2 must keep bits 3:0 free or be masked (AND 0xF0) where it is used:
   Rainbow (2026-10-19) packed a 'no outline' flag into bit 0 of its palette-offset table and every
   thrown-rainbow sprite moved 256 px right (X8). Only the verifier's per-pixel check against the
@@ -284,7 +283,7 @@ Grouped by question; add a new lesson to its group.
   drawn: wipe the old words and print the new ones with the game's own print routines in the
   simulator (Trueno texts_en.py).
 - Menus and windows the game draws in the ULA over the play area are covered by Layer 2 and the
-  sprites: find them all (PLAYBOOK 0) and wrap each one (PLAYBOOK 4).
+  sprites: find them all (PLAYBOOK 0), wrap each (PLAYBOOK 4); windowcheck.
 - A hook on the plotter's entry does not see code that enters it further in: list every CALL/JP
   to the plotter's addresses (Trueno: 0x82DF hooked, the dragon's bar called 0x82E4), and JRs too
   (La Abadia 0x5533).
@@ -628,7 +627,7 @@ Grouped by question; add a new lesson to its group.
   its fade reads NextZXOS's ROM3 on the Next (6,423 bytes differ; ROM paths, 2026-11-04).
 
 ## 2.3 Our toolkit (nexclash) and host tools
-- A verifier that under-counts T hides beam races: rainbow.py's own NEXTREG handlers cost 0 T, so its
+- A verifier that under-counts T hides beam races: Rainbow's first NEXTREG handlers cost 0 T, so its
   simulated raster line ran early and never hit the 255 -> 256 crossing between rsafe's $1E and $1F
   reads (Open 1b); rainbow_z80n with z80n.install (20 / 17 T) hit it in the first 2000 frames
   (2026-10-21) and its "frames over 20 ms" rose from none to 2 in rainbownew. Time every instruction
@@ -663,7 +662,7 @@ Grouped by question; add a new lesson to its group.
   edge checks, no seeding pass). A cache of computed masks did NOT pay: 157 distinct helicopter images
   in 682 renders, 27 % misses even with 26 entries - measure the key distribution before caching.
 - nextboot.check is a 48K check (expects 7FFD = 0x30 locked, bank 0): a 128K plain build needs its
-  engine's boot check (rainbow / midres / renegade.boot_check: the snapshot's 7FFD and MMU 6/7).
+  engine's boot check (bootcheck / renegade.boot_check: the snapshot's 7FFD and MMU 6/7).
 - Long replays: `rzx.trace(path, pcs, on_pc)` runs SkoolKit's C simulator with a Python hook at
   chosen PCs (~400 frames/s with Rainbow's 13 hooks; the Python simulator ~20x slower): the whole
   195k-frame playthrough in ~12 min. `rzx.scan` (a callback per frame, ~8,500 frames/s) finds
@@ -672,7 +671,7 @@ Grouped by question; add a new lesson to its group.
 - z80tonex 128K: leaves 7FFD unlocked; 1FFD=4 when 7FFD bit 4. Since 2026-09-28 it refuses a 128K
   tail ending above 0xBFFF (even with --tail) and never picks one; SP >= 0xC000 -> error asking
   for --tail. 48K output byte-identical to before.
-- nextboot.check is 48K-only; rainbow.boot_check is the 128K version (reuses nextboot.boot).
+- nextboot.check is 48K-only; bootcheck.boot_check is the 128K version (reuses nextboot.boot).
 - Frame-level questions over a whole RZX (what changed by the end of each frame): SkoolKit's C
   simulator with a patched RZXTracer.next_frame replays 53,543 frames in 4-8 s; the simrun /
   analysis commands run per-instruction Python hooks, ~100x slower (BRIEFING C2).
@@ -877,7 +876,7 @@ Grouped by question; add a new lesson to its group.
   where a sprite clips. Classify those unit cases as "not a game case" (Rainbow precedent; Chuckie
   player/duck x > 240, hens x = 248) - any real occurrence with pixels fails the RZX pixel check.
 - A check added to SHARED verification code for one engine can fail every other engine that
-  reuses it: Rainbow's "setup zeroes pattern RAM" (2026-09-29) went into rainbow.boot_check, which
+  reuses it: Rainbow's "setup zeroes pattern RAM" (2026-09-29) went into its boot check, which
   Wally also calls; Wally uploads full patterns, so its unchanged, hardware-proven build reported
   FAILED for 13 days, unseen because nobody re-ran it. Scope engine invariants to that engine and
   re-run every game after touching shared checks (selftest covers them now).
@@ -1003,12 +1002,12 @@ Every MAME fact carries the tag: `grep -n '\[MAME\]' docs/*.md`. MAME is not the
 hardware is.
 - [MAME] MAME 0.282 passes the public Copper, NextReg-defaults and Layer2Port hardware tests where
   CSpect 2.11.1 / 2.9.2 and ZEsarUX 8.0 fail Copper and NextReg defaults (TECHNIQUES 1 "Hardware
-  ground truth"): prefer MAME over CSpect for a copper build. Record each MAME-only result as such (Trueno: MAME 0.289 only, hardware untested).
+  ground truth"): prefer MAME over CSpect for a copper build. Record each MAME-only result as such (Trueno: MAME 0.289 only).
 - CSpect 3.3.1.0 gets Z80N details wrong that the board (core 3.02.00) gets right (tools/hwtests
   z80ntest, 2026-10-21): ADD rr,A keeps CF, the LDIX family keeps flag bits 5/3, LDWS uses INC D's
   flags, JP (C) sets IN-style flags, PUSH nn takes 19 T instead of 23. A hook that reads none of those
   flags behaves the same; a timing measured in CSpect around PUSH nn is 4 T short per PUSH.
-- [MAME] MAME 0.289, driver `specnext`, runs a .nex from a NextZXOS SD image. Put the file in the
+- [MAME] MAME 0.289, driver `tbblue`, runs a .nex from a NextZXOS SD image. Put the file in the
   image with HDFMonkey (`HDFMonkey mkdir IMG /dir`, `HDFMonkey put IMG local.nex /dir/name.nex`)
   while MAME is NOT running (the image is open while it runs); then Browser -> the file, or
   NextBASIC (`n` at the NextZXOS menu): `CD "/dir"`, Enter, `.nexload name.nex`. Scripted typing:
@@ -1019,16 +1018,16 @@ hardware is.
   at once; sprite attributes in `manager.machine.memory.shares[':sprites:attr_ram']`; main RAM pages
   are NOT readable from Lua (only the CPU's 64K view).
 - [MAME] Sprite palette OFFSET: in MAME 0.289 a 4-bit sprite's index 0 under a non-zero palette offset
-  is drawn opaque (whole 16x16 boxes). Not checked on hardware, so not a Next rule: until it is, use
+  is drawn opaque (whole 16x16 boxes). Not checked on hardware: until it is, use
   palette offset 0 (Trueno: one 16-colour block for every sprite). BRIEFING A1.
 - [MAME] MAME models the alt ROM as a copy of the system ROM3 (NextZXOS, data at 0x3B00-0x3CFF): the
   Trueno map at 0x3B00 failed in MAME exactly as the analysis predicted, and MAME showed 512 bytes
-  0xFF after the fix. nextboot.check does not (rom48(); BRIEFING C2 #5) - MAME caught what the boot
-  sim could not.
+  0xFF after the fix. nextboot.check does not (rom48(); BRIEFING C2 #5).
 - [MAME] Play-test rounds: the user walks far into the game for each place; never restart MAME unasked,
   collect the whole list in one pass (PLAYBOOK phase C). Run the game at normal speed (throttled) for
   play, unthrottled only for scripted snapshots.
-- [MAME] A scripted MAME run (contributor's run_nex.py, in their archive: Windows paths, its own
-  Lua helper): put the file, start MAME, wait for the Browser text, type the load, snapshot after
-  fixed delays. Worth a toolkit command (BRIEFING C2 #21); CSpect is the other route (run_cspect.bat).
+- [MAME] A scripted run without a window (0.289, 2026-12-25): `tbblue.zip` in roms, a copy
+  of a NextZXOS image as -hard1. In -autoboot_script, 400 frames in: `manager.machine.images[":snapshot"]:load(path)`, then
+  NextReg 0x53 = 11 (the load leaves NextZXOS's page in slot 3: "C Nonsense in BASIC" at a key).
+  Keys: `ioport.ports[":LINE7"].fields`, `set_value(1)`, `clear_value()`.
 

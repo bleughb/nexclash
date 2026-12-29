@@ -1,0 +1,31 @@
+{
+ "id": "lesson.figure-drawn-inside-another-picture",
+ "kind": "pitfall",
+ "claim": "FAILED: a figure can also be part of another picture (the ball in a pulled plunger). A verify at the main loop's pass misses it while a key-wait loop draws: compare sprites and picture at every frame there.",
+ "evidence": [
+  {
+   "game": "games/pinball.md",
+   "text": "Lines 1-5 of the plunger's 14-line picture are the ball; its sprite stayed in the air while the key was held. The whole recording, 13 broken builds, the look and a counted B2 check passed; comparing at every frame of a ball's end and a new start showed it.",
+   "quote": "the ball's sprite hung in the air while the plunger was pulled",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "figure",
+  "picture",
+  "wait loop",
+  "key held",
+  "main loop",
+  "pass",
+  "every frame",
+  "plunger"
+ ],
+ "review": "extracted",
+ "as_of": "1.4.0",
+ "stage": [
+  "A1",
+  "B2"
+ ]
+}

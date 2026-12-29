@@ -16,10 +16,65 @@ an alt ROM build (patch.altrom + patch.slot1 = (page, register block)) whose reg
 patch.altrom, with ~95 bytes of the 48K ROM's 0xFF block (below 0x3D00) after it; not ram_slot1_after_alt.
 """
 from . import z80tonex as zt
+from .patchreads import _flow, patch_reads_check
 from .enginekit import restore_tail, restored_boot_check
 
 CARD = 'patch.tail-restore'
 FALLBACK = 0x5B00
+
+
+UNPROVEN = ('UNPROVEN: code followed from what ran (static flow, the paths the recording did not take) runs into it or stores there; '
+            'prove it or take another place')
+def reached(mem, ran):
+    """mem: the 64K view; ran: the addresses of instructions that ran. -> the set of addresses that static flow from them reaches as
+    code (branches not taken, jumps and calls, falling through: a menu path the recording never took), or that such code stores at
+    by number. The other entries of a row of JPs count. Other jump tables and stores through pointers are not followed: outside this set is still no proof."""
+    out, done, todo = set(), set(), [a for a in ran if a >= 0x4000]
+    for a in [a for a in todo if a < 0xFFFE]:    # a table of JPs with one entry that ran: the others are entries too
+        for step in (-3, 3):
+            b = a + step
+            while mem[a] == 0xC3 and 0x4000 <= b < 0xFFFE and mem[b] == 0xC3:
+                todo.append(b)
+                b += step
+    while todo:
+        a = todo.pop()
+        if a in done or a < 0x4000 or a > 0xFFFF:
+            continue
+        done.add(a)
+        if a + 16 <= 0x10000 and not any(mem[a:a + 16]):
+            continue                                        # sixteen NOPs: empty memory, not code
+        n, falls, target, stores = _flow(mem, a)
+        out.update(range(a, min(0x10000, a + n)))
+        out.update(x & 0xFFFF for x in stores)
+        if target is not None:
+            todo.append(target)
+        if falls:
+            todo.append(a + n)
+    return out
+
+
+def reached_check():
+    """The planted menu path: code that ran branches past a span it did not take; the span is reached, a store there too, and the
+    plain build's search passes it over. -> list of failures"""
+    from .build import untouched_span
+    mem = bytearray(0x10000)
+    mem[0x8000:0x8006] = bytes((0xCA, 0x00, 0x60, 0xC3, 0x00, 0x80))                    # JP Z,0x6000 (never taken); JP 0x8000
+    mem[0x6000:0x6007] = bytes((0x3E, 0x01, 0x32, 0x00, 0x70, 0x18, 0xFE))              # LD A,1; LD (0x7000),A; JR $
+    mem[0x8100:0x8106] = bytes((0xC3, 0x00, 0x60, 0xC3, 0x00, 0x72))                    # a table: the first entry never ran
+    got = reached(mem, [0x8000, 0x8003])
+    if 0x6000 not in reached(mem, [0x8103]):
+        return ['tailplace: the other entry of a JP table is not followed']
+    bad = []
+    if not {0x6000, 0x6006, 0x7000} <= got or got & {0x6007, 0x7001, 0x9000}:
+        bad.append('tailplace: static flow from the code that ran is wrong (%s)' % sorted(got)[:12])
+    none = bytearray(0x10000)
+    free = untouched_span(none, none, lo=0x6000)
+    now = untouched_span(none, none, lo=0x6000, avoid=got)
+    if free != 0x6000 or now is None or got & set(range(now, now + 128)) or untouched_span(none, none, lo=0x6000, avoid=set()) != free:
+        bad.append('tailplace: the span search offers code a path not taken runs: %s / %s' % (free, now))
+    if reached(bytearray(0x10000), [0x8000]):
+        bad.append('tailplace: empty memory taken for code')
+    return bad
 
 
 def _length(p, s):
@@ -58,6 +113,7 @@ def place(p, s, keep_printer_buffer=False):
         return done
     n = _length(p, s)
     if getattr(p, 'tail_addr', None) is not None:
+        zt.choose_tail_addr(s, n, p.tail_addr)             # the converter's own limit, said here and not at the first build
         info = {'mode': 'engine', 'tail': p.tail_addr, 'length': n, 'restore': None,
                 'why': 'set by the engine (patch.tail_addr)'}
     else:
@@ -129,6 +185,34 @@ class PlainAltrom:
         self.extra_banks = {self.PAGE // 2: self.page + bytes(8192)}
 
 
+def bring_rom128(p, page, regblock=0x3CA0):
+    """Give patch p both of the 128K's ROMs as its own: a 128K game that runs ROM 0 (its BASIC, the ROM switch at 0x5B00) meets another program
+    there on NextZXOS, and its ROM 1 is not NextZXOS's 48K ROM either. Image 1 = ROM 1 whole (alt ROM bytes from `page`, its low half in page + 1),
+    image 0 = ROM 0. The start-up's register block takes 20 of the 114 zero bytes at 0x3C97 of ROM 1, which must be selected at the start."""
+    from skoolkit import ROM128, read_bin_file
+    rom1 = bytes(read_bin_file(ROM128[1], 16384))
+    if page & 1 or any(rom1[regblock:regblock + 20]):
+        raise ValueError('bring_rom128: an even page and 20 zero bytes of ROM 1 are needed (page %d, 0x%04X)' % (page, regblock))
+    p.page, p.altrom_low = rom1[0x2000:], (page + 1, rom1[:0x2000])
+    p.slot1, p.altrom, p.altrom0 = (page, regblock), (0x2000, 0x4000), (0x2000, 0x2000)
+    p.extra_banks = dict(p.extra_banks)
+    p.extra_banks[page // 2] = p.page + p.altrom_low[1]
+
+
+class Plain128(PlainAltrom):
+    """A plain build that carries both of the 128K's ROMs (a record's "plain_rom": "128")."""
+    name = 'plain conversion (alt ROM = the 128K\'s ROM 1 and ROM 0)'
+
+    def __init__(self, keep_printer_buffer=False):
+        self.keep_printer_buffer = keep_printer_buffer
+        self.extra_banks = {}
+        bring_rom128(self, self.PAGE)
+
+    def apply(self, snap):
+        if not snap.is128 or not snap.port7ffd & 0x10:
+            raise ValueError('plain_rom 128: the snapshot must be a 128K one with ROM 1 selected')
+
+
 def _z80(path, sp, pc, iff, fill):
     """A made-up 48K .z80 (version 1, uncompressed): registers all different, RAM from fill(addr)."""
     h = bytearray(30)
@@ -139,6 +223,59 @@ def _z80(path, sp, pc, iff, fill):
     open(path, 'wb').write(bytes(h) + bytes(fill(a) for a in range(0x4000, 0x10000)))
 
 
+def rom128_check(work):
+    """plain_rom 128 on a made-up 128K snapshot (ROM 1 selected): both images on the Next are the 128K's ROMs but for the start-up's registers, the
+    registers and the paging are the snapshot's; without it there is no alternate ROM; a 48K snapshot, one with ROM 0 selected, an odd page and a
+    register block on ROM code are refused. -> list of failures"""
+    import os
+    from skoolkit import ROM128, read_bin_file
+    from . import nextboot
+    bad, own = [], [bytes(read_bin_file(r, 16384)) for r in ROM128[:2]]
+
+    def made(tag, p7ffd):
+        path = os.path.join(work, 'tp_128%s.z80' % tag)
+        _z80(path, 0x9000, 0, 1, lambda a: 0)
+        with open(path, 'rb') as h:
+            head = h.read()[:30]
+        ext = bytearray(54)
+        ext[0:2], ext[2], ext[3] = (0x8000).to_bytes(2, 'little'), 4, p7ffd
+        with open(path, 'wb') as out:
+            out.write(head + (54).to_bytes(2, 'little') + bytes(ext))
+            for bank in range(8):
+                out.write(b'\xFF\xFF' + bytes([bank + 3]) + (bytes(0x1B00) + bytes(range(256)) + bytes(0x2400) if bank == 5 else bytes(16384)))
+        return path
+    path, nex, ask = made('a', 0x10), os.path.join(work, 'tp_128.nex'), zt.PLAIN_ROM
+    try:
+        for asked, want in (('128', True), (None, False)):
+            zt.PLAIN_ROM = asked
+            zt.convert(path, nex, 0x7000, quiet=True, keep_printer_buffer=True)
+            st, s = nextboot.boot(nex, 0x8000), zt.Z80Snapshot(path)
+            on = bool(st['nr'].get(0x8C, 0) & 0x80)
+            off = [sorted(a for a in range(16384) if st['alt'][k][a] != own[k][a] and not (k and 0x3CA0 <= a < 0x3CB4)) for k in (0, 1)] if on else None
+            regs = (st['R'][12], st['R'][2] << 8 | st['R'][3], st['p7ffd'], bytes(st['mem'][a] for a in range(0x5B00, 0x5C00)))
+            if on != want or want and off != [[], []] or regs != (s.sp, s.bc, 0x10, bytes(range(256))):
+                bad.append('tailplace: plain_rom %s: alternate ROM %s, other bytes %s, %s' % (asked, on, off and [x[:3] for x in off], regs[:3]))
+        zt.PLAIN_ROM = '128'
+        easy = os.path.join(work, 'tp_128_48.z80')
+        _z80(easy, 0x9000, 0x8000, 1, lambda a: 0)
+        for what, src in (('a 48K snapshot', easy), ('ROM 0 selected', made('b', 0))):
+            try:
+                zt.convert(src, nex, 0x7000, quiet=True)
+                bad.append('tailplace: plain_rom 128 took %s' % what)
+            except ValueError as e:
+                if 'ROM 1 selected' not in str(e):
+                    bad.append('tailplace: plain_rom 128, %s: %s' % (what, e))
+    finally:
+        zt.PLAIN_ROM = ask
+    for what, args in (('an odd page', (25,)), ('a register block on ROM code', (24, 0x3900))):
+        try:
+            bring_rom128(PlainAltrom(), *args)
+            bad.append('tailplace: bring_rom128 took %s' % what)
+        except ValueError:
+            pass
+    return bad
+
+
 def selfcheck(work):
     """Golden checks on made-up snapshots written to `work`: the converter refuses SP 0xFFF0 + a used printer buffer;
     place() restores the tail at 0x5B00 and the boot equals the snapshot in every register and RAM byte (interrupts
@@ -147,7 +284,7 @@ def selfcheck(work):
     -> list of failures (empty = OK)."""
     import copy
     import os
-    bad = []
+    bad = rom128_check(work) + reached_check() + patch_reads_check()
     fill = lambda a: 0 if a < 0x5B00 else (a * 7 + (a >> 8) + 3) & 255
     for iff in (1, 0):
         z80, nex = os.path.join(work, 'tp_hard%d.z80' % iff), os.path.join(work, 'tp_hard%d.nex' % iff)
@@ -186,6 +323,91 @@ def selfcheck(work):
     same = open(os.path.join(work, 'tp_easy_a.nex'), 'rb').read() == open(os.path.join(work, 'tp_easy_b.nex'), 'rb').read()
     if a.info['mode'] != 'converter' or not same or boot_check(os.path.join(work, 'tp_easy_a.nex'), easy, a):
         bad.append('tailplace: the converter\'s place was not kept byte-identical (%r, same %s)' % (a.info, same))
+
+    # the ROM under the start. In BASIC's PAUSE, back into the statement loop (Marsport): the plain build brings Sinclair's ROM and boots; made
+    # without it the boot check refuses it. BASIC's addresses only under the game's own, or a ROM routine that returns into RAM: byte for byte as
+    # ever, and the first is said. A record that asks for the ROM gets it
+    def start(name, pc, words):
+        path = os.path.join(work, 'tp_rom_%s.z80' % name)
+        stack = b''.join(w.to_bytes(2, 'little') for w in words)
+        _z80(path, 0x9000, pc, 1, lambda q: stack[q - 0x9000] if 0x9000 <= q < 0x9000 + len(stack) else 0 if q < 0x5C00 else 0xC9 if 0x9000 <= q < 0x9040 else fill(q))
+        return path
+
+    def made(path, tag, asked=None, blind=False):
+        nex, ask, see = path[:-4] + tag + '.nex', zt.PLAIN_ROM, zt.rom_start
+        zt.PLAIN_ROM, zt.rom_start = asked, (lambda s: ([], [])) if blind else see
+        try:
+            c = zt.convert(path, nex, quiet=True)
+        finally:
+            zt.PLAIN_ROM, zt.rom_start = ask, see
+        with open(nex, 'rb') as f:
+            data = f.read()
+        zt.PLAIN_ROM = asked
+        try:
+            return (data, nextboot.check(nex, path, None, (c[1], c[1] + len(c[2]))), nextboot.boot(nex, zt.Z80Snapshot(path).pc)['nr'].get(0x8C, 0),
+                    nextboot.rom_paths([nex], [], z80=path)[nex])
+        finally:
+            zt.PLAIN_ROM = ask
+    from . import nextboot
+    for name, pc, words, note in (('basic', 0x1F3D, (0x1B76, 0x1303, 0x3E00), 'must bring'), ('under', 0x8000, (0x8010, 0x2D2B, 0x1B76, 0x1303), 'only if the game itself'),
+                                  ('beep', 0x03D6, (0x8010, 0x8020), 'None'), ('interrupt', 0x0038, (0x1F3E, 0x1B76, 0x1303), 'must bring'),
+                                  ('saved', 0x0A8D, (0x0A7A, 0x15FE, 0x2758, 0x9BD2), 'None'),
+                                  ('registers', 0x0039, (0x155C, 0x0B10, 0x8020), 'None'), ('under registers', 0x004D, (0x155C, 0x155C, 0x155C, 0x155C, 0x1F3E, 0x1B76), 'must bring')):
+        path = start(name, pc, words)
+        now, old, need = made(path, '_a'), made(path, '_b', blind=True), note == 'must bring'
+        refused = any('no ROM of its own' in str(x) for x in old[1])
+        if note not in str(zt.rom_note(zt.Z80Snapshot(path))) or now[1] or (now[0] == old[0]) == need or bool(now[2] & 0x80) != need or refused != need:
+            bad.append('tailplace: a start in the ROM (%s): %s; boot %s, $8C %02X; without the ROM: same %s, %s' % (
+                name, zt.rom_note(zt.Z80Snapshot(path)), now[1][:2], now[2], now[0] == old[0], old[1][:2]))
+        said = lambda x: (bool(x[3][2]), 'MISMATCH' in ' '.join(x[3][1]), note in ' '.join(x[3][1]))          # noqa: E731
+        if said(old) != (need, need, note != 'None') or said(now) != (False, False, not need and note != 'None'):
+            bad.append('tailplace: rom_paths on a start in the ROM (%s): with the rule %s, without %s' % (name, now[3][1:3], old[3][1:3]))
+    # hooks in the alternate ROM on code that BASIC still runs on its way into the game (its interrupt's key scan, the statement loop's calls): refused,
+    # though every return address on the stack is in place; hooks where the original never comes: not
+    path = start('hooks', 0x1F3D, (0x1B76, 0x1303, 0x3E00))
+    ran = sorted(a for k, a in nextboot.start_path(path) if 0x2000 <= a < 0x3800)
+    free = next(a for a in range(0x2800, 0x3800) if not any(a - 4 < b < a + 20 for b in ran))
+    for at, want in ((ran[0], True), (free, False)):
+        p, nex = PlainAltrom(), path[:-4] + '_h%d.nex' % want
+        page = bytearray(p.page)
+        page[at - 0x2000:at - 0x2000 + 4] = b'\xC9\xC9\xC9\xC9'
+        p.page, p.altrom, p.sinclair_rom = bytes(page), (0x2000, 0x3D00), True
+        p.extra_banks = {p.PAGE // 2: p.page + bytes(8192)}
+        zt.convert(path, nex, quiet=True, patch=p)
+        got = nextboot.rom_missing(nex, zt.Z80Snapshot(path), z80=path)
+        said = nextboot.rom_paths([nex], [], z80=path)[nex]
+        if bool(got) != want or bool(said[2]) != want or want and 'places in the ROM where the build has other code' not in got[0]:
+            bad.append('tailplace: hooks at 0x%04X under BASIC: %s; %s' % (at, got, said[1:3]))
+    # under a record's pin (the alternate ROM filled from the machine's) the plain build still gets Sinclair's; one filled so is refused like none
+    path, fill_, zt.ALTROM_FILL = start('basic', 0x1F3D, (0x1B76, 0x1303, 0x3E00)), zt.ALTROM_FILL, 'rom3'
+    try:
+        pinned, nex = made(path, '_p'), path[:-4] + '_q.nex'
+        p = PlainAltrom()
+        zt.convert(path, nex, quiet=True, patch=p)
+        filled = nextboot.rom_missing(nex, zt.Z80Snapshot(path))
+    finally:
+        zt.ALTROM_FILL = fill_
+    if pinned[1] or nextboot.rom_missing(path[:-4] + '_p.nex', zt.Z80Snapshot(path)) or not filled or not filled[1]:
+        bad.append('tailplace: the ROM under a pin: boot %s; filled from the machine\'s ROM: %s' % (pinned[1][:2], filled))
+    asked = made(start('asked', 0x8000, (0x8010,)), '_c', 'sinclair')
+    if asked[1] or not asked[2] & 0x80:
+        bad.append('tailplace: a record that asks for the ROM: boot %s, $8C %02X' % (asked[1][:2], asked[2]))
+    try:
+        made(start('asked', 0x8000, (0x8010,)), '_d', 'any')
+        bad.append('tailplace: a record with another word for the ROM was taken')
+    except ValueError:
+        pass
+
+    for at, ok in ((0x9F00, True), (0xC5B3, False)):       # an engine's own tail: the converter's limit is said here
+        class Own:
+            uses_printer_buffer, tail_addr, altrom, slot1 = False, at, None, None
+        try:
+            place(Own(), zt.Z80Snapshot(easy))
+            said = ''
+        except ValueError as e:
+            said = str(e)
+        if (not said) is not ok or said and '0xC000' not in said:
+            bad.append('tailplace: an engine\'s tail at 0x%04X: %r' % (at, said[:120]))
 
     class NoAlt:
         uses_printer_buffer, tail_addr, altrom, slot1 = False, None, None, None

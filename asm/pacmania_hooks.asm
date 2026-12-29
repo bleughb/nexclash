@@ -4,13 +4,19 @@
 ; 0x386E and read only the game's own tables. They leave interrupts as they are (no DI / EI, no LD A,I):
 ; the game's ISR (music, bank 1 at 0xC000) uses no NEXTREG, IX or IY.
 ; Each hook leaves R as the original would (lib/hlib_r.asm; the game's RNG reads R at 0x8F57, 0x92EE,
-; 0x9318); the commit runs at 28 MHz and puts the caller's speed back (lib/hlib_speed.asm).
+; 0x9318); the commit runs at 28 MHz and puts the caller's speed back (lib/hlib_speed.asm). Two short
+; stretches of the game's own code run at 28 MHz too and win back the hooks' time (1.1): from the blit's
+; call to its first line (e_bN / e_hide to e_d), and the sort's first copy (e_s to e_t). Each opens and
+; closes at its own two sites, on every path between them.
 ; Hook RAM: 4 bytes at 0x5B70 (the 128K system variables' unused N_STR1 / HD_ area, zero in the release
 ; and never read or written by the game: games/pac_mania.md "Hook RAM"). Hooks never nest.
 ;
 ; Patch sites (original bytes checked by pacmania.py):
 ;   0x87AA 0x88E9 0x891B 0x7B9A  CALL 0xB090 (blit after a figure pass) -> CALL e_b1..e_b4
 ;   0xB094  CALL 0xAF1F (inside the blit)                              -> CALL e_hide
+;   0xB097  LD DE,0x4021 (the blit, after that call)                   -> CALL e_d
+;   0xA901  CALL 0xA93A (the sort)                                     -> CALL e_s
+;   0xA949  LD A,(0xB335) (the sort, after its first copy)             -> CALL e_t
 ;   0xAEED 0xAEF4 0xAEFB  LD (BC),A (plotter)                          -> NOP
 ;   0x8A17 0x8A1B  LD (HL),A (Pac-Man's yellow cells, rows 5-10, columns 11-12) -> NOP
 ; Sprites: slot n = n-th figure plotted (table 0xA982 of record pointers, sorted by y): a higher slot is on
@@ -30,35 +36,55 @@ NSLOT   EQU 12
 NFRAME  EQU 86
 HLIB_V_R EQU 0x5B70             ; 3 bytes: R at entry, R to set, A at the exit
 V_SPEED EQU 0x5B73              ; the caller's programmed speed (NextREG 7 bits 1:0)
-R_DELTA EQU 128-5               ; every hook: O (0: the original reaches the same point) - E (3) - N (2)
+SORT    EQU 0xA93A
+; R at the exit: O (0: the original reaches the same point) - E - N. E = 3, or 18 after HLIB_SPEED_IN (15)
+R_DELTA EQU 128-5               ; e_hide: N = 2
+R_DFAST EQU 128-20              ; e_bN, e_s: E 18, N 2
+R_DCOM  EQU 128-23              ; cN: E 18, N 5
+R_DBLIT EQU 128-9               ; e_d: E 3, N 6
+R_DSORT EQU 128-8               ; e_t: E 3, N 5
 
         ORG 0x386E
         INCLUDE "lib/hlib_r.asm"     ; hlib_r_set / hlib_r_add (code) and the R macros
 ; ---- blit after a figure pass: the blit returns to c_n, which commits the sprites as it ends.
 ; ex (sp),hl twice swaps the return address without touching flags or SP. R as at the original's 0xB090.
+; 28 MHz from here to e_d.
         MACRO BLITCALL back
+        HLIB_SPEED_IN V_SPEED
         HLIB_R_IN
         ex (sp),hl
         ld hl,back
         ex (sp),hl
-        R_EXIT
+        R_EXIT R_DFAST
         jp BLIT
         ENDM
-; R_EXIT: R = the entry's R + R_DELTA, then (N = 2) the LD A of HLIB_R_OUT and the hook's JP.
-        MACRO R_EXIT
+; R_EXIT: R = the entry's R + delta, then (N = 2) the LD A of HLIB_R_OUT and the hook's JP.
+        MACRO R_EXIT delta
         push af
-        ld a,R_DELTA
+        ld a,delta
         call hlib_r_set
         pop af
         HLIB_R_OUT
         ENDM
+; R_SLOW: the same with the caller's speed put back, as late as it can be; A is in HLIB_V_R + 2 (4 M1 with its LD A)
+        MACRO R_SLOW delta
+        push af
+        ld a,delta
+        call hlib_r_set
+        pop af
+        ld (HLIB_V_R + 2),a
+        ld a,(HLIB_V_R + 1)
+        ld r,a
+        ld a,(V_SPEED)
+        nextreg 0x07,a
+        ENDM
 ; the commit, at 28 MHz; R and the caller's speed as on entry
         MACRO COMMIT routine, back
-        HLIB_R_IN
         HLIB_SPEED_IN V_SPEED
+        HLIB_R_IN
         call routine
-        HLIB_SPEED_OUT V_SPEED
-        R_EXIT
+        R_SLOW R_DCOM
+        ld a,(HLIB_V_R + 2)
         jp back
         ENDM
 e_b1:   BLITCALL c1
@@ -70,6 +96,21 @@ c2:     COMMIT com_p, 0x88EC
 c3:     COMMIT com_p, 0x891E
 c4:     COMMIT com_a, 0x7B9D    ; the theatre: no yellow cells, Pac-Man has the room's ink as well
 
+; ---- the ends of the two fast stretches, and the sort's start ----
+e_d:    HLIB_R_IN
+        R_SLOW R_DBLIT
+        ld a,(HLIB_V_R + 2)
+        ld de,0x4021
+        ret
+e_s:    HLIB_SPEED_IN V_SPEED
+        HLIB_R_IN
+        R_EXIT R_DFAST
+        jp SORT
+e_t:    HLIB_R_IN
+        R_SLOW R_DSORT
+        ld a,(COUNT)
+        ret
+
 ; ---- the blit's address call: any blit not from c_n shows a screen with no figures ----
 e_hide: HLIB_R_IN
         push af
@@ -78,7 +119,8 @@ e_hide: HLIB_R_IN
         add hl,sp               ; high byte of the blit's return address
         ld a,(hl)
         cp 0x40
-        jr c,.keep
+        jr c,.keep              ; from e_bN: 28 MHz already
+        HLIB_SPEED_IN V_SPEED
         xor a
 .h:     nextreg 0x34,a
         nextreg 0x38,0
@@ -87,8 +129,8 @@ e_hide: HLIB_R_IN
         jr nz,.h
 .keep:  pop hl
         pop af
-        R_EXIT
-        jp ADDR
+        R_EXIT R_DELTA
+        jp ADDR                 ; at 28 MHz, to e_d
 
 com_p:  push af
         ld a,1

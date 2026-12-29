@@ -17,6 +17,10 @@ tape still holds after this point (later levels, a second side) is not in it, an
             and 0x19 (generalised data), are first rewritten as data SkoolKit plays (nexclash/pulses.py; `tape_notes` in the sidecar
             says what was done and what was not checked). A block it still cannot play ends the load there (the rest counts as tape
             left); at the very start it is UNSUPPORTED_BLOCK.
+- start     a program that measures the beam ONCE as it starts (reads of port 0xFF, the floating bus, by code in RAM, then none for
+            100 frames) keeps a simulated clock's value here, not the real machine's. Its state is then taken at the
+            loader's own USR call, before the program's first instruction (usr_entry(): proven, or a WARNING and the later state).
+            A program that goes on reading it as it runs is left as it is. Not seen: reads made while tape is still left.
 RUNNING is proven only by evidence: at most 30% of the last 100 frames in the ROM, no ROM menu or loader text on the screen,
 a screen the program drew (loader text alone does not count), and signs of life (the PC in 3+ places, or RAM above the system
 variables or the screen still changing, or the program's own key poll). Key poll: the program, not the ROM interrupt routine,
@@ -32,7 +36,8 @@ or the load failed), UNSUPPORTED_BLOCK (a TZX block SkoolKit cannot play comes f
 The best outcome of the machines tried wins (RUNNING first), but a second machine only replaces the first machine's result for
 a reason, recorded as machine_reason in the sidecar: the first ended in a failure state (load error, loader stop, ROM menu,
 waiting for tape, nothing drawn), or the program wrote to the 128K paging port (0x7FFD). A 48K result that looks RUNNING but is
-a crash (hollow(): next to no program in RAM, or interrupts off, a still screen and no key read) is no result: the 128K machine
+a crash (hollow(): next to no program in RAM, or interrupts off, a still screen and no key read) is no result, and a 48K page
+waiting for a key that says 128K is a title, not the game (title_128()): the 128K machine
 is tried, and taken when it runs the game. Otherwise the first machine is kept.
 Output: OUT.z80 and the sidecar OUT.tape2snap.json (tool, machine and how it was chosen, outcome state, tape sha256, tape
 remaining and cut, keys pressed; proven_running is the measured state, complete is false while tape is left): a tape-derived
@@ -79,6 +84,10 @@ MAX_PRESSES = 3
 WALL_CAP_S = 150                            # wall-clock cap per attempt
 TIME_CAP_S = 300                            # wall-clock cap for the whole command (--time-cap): no new attempt after it
 TAPE_EXTS = ('.tap', '.tzx', '.pzx', '.csw', '.wav')   # an output with one of these is refused (it could be a tape)
+BEAM_PORT = 0xFF                            # low byte: the floating bus (the one the Next answers; not 1F joystick, FD paging / AY, 3B)
+BEAM_SPAN = 50                              # a one-time measurement: every read within a second ...
+BEAM_QUIET = 100                            # ... and none in the run-on's last two
+USR_RETURN = 0x2D2B                         # the ROM's USR leaves this address on the stack and the called one in BC
 MENU = ('128 BASIC', 'TAPE LOADER', 'TO CANCEL - PRESS BREAK')   # the ROM's own menu / loader prompt on the screen
 
 LOADERISH = re.compile(r'(PROGRAM:|BYTES:|NUMBER ARRAY:|CHARACTER ARRAY:|START TAPE|PRESS PLAY|TAPE LOADING ERROR|'
@@ -380,11 +389,13 @@ def runon(z80_in, min_frames, max_frames, typed=None):
     class Probe(Machine):
         """Notes the ULA-port reads made by code in RAM (the program's own key poll: the ROM interrupt routine runs in the
         ROM and is not counted) with the port's high byte, and any write that decodes as 128K paging (A15 and A1 low)."""
-        ula_ram, paged = [], False
+        ula_ram, paged, beam, now = [], False, set(), 0
 
         def read_port(self, registers, port):
             if port & 1 == 0 and registers[PC] >= 0x4000:
                 self.ula_ram.append(port >> 8)
+            if port & 0xFF == BEAM_PORT and registers[PC] >= 0x4000:
+                self.beam.add(self.now)
             return super().read_port(registers, port)
 
         def write_port(self, registers, port, value, offset=0):
@@ -392,7 +403,7 @@ def runon(z80_in, min_frames, max_frames, typed=None):
                 self.paged = True
             return super().write_port(registers, port, value, offset)
     m = Probe(z80_in)
-    m.ula_ram = []
+    m.ula_ram, m.beam = [], set()
     kreads, khi = [], []
     pcs, iffs, hashes, ins = [], [], [], []
     seen = set()
@@ -401,7 +412,7 @@ def runon(z80_in, min_frames, max_frames, typed=None):
     f = 0
     while f < max_frames:
         f += 1
-        m.ula_ram = []
+        m.ula_ram, m.now = [], f
         _, got = m.frame(frozenset([KEY]) if held > 0 else frozenset())
         kreads.append(len(m.ula_ram))
         khi.append(set(m.ula_ram))
@@ -436,9 +447,53 @@ def runon(z80_in, min_frames, max_frames, typed=None):
         reason = 'run-on %d frames (max)' % max_frames
     # more than a few bytes: the 128K ROM keeps a 4-byte counter near the stack
     ram_changed = f > 100 and sum(1 for x, y in zip(ram0, bytes(m.view(0x5D00, 0x10000))) if x != y) > 8
-    return m, {'frames': len(pcs), 'ram_changed': ram_changed, 'paged128': m.paged,
+    return m, {'frames': len(pcs), 'beam': beam_once(m.beam, len(pcs)), 'ram_changed': ram_changed, 'paged128': m.paged,
                'key_reads_pf': sum(kreads[-50:]) / max(1, len(kreads[-50:])), 'key_hi': set().union(*khi[-50:]) if khi else set(), 'pcs': pcs, 'iffs': iffs, 'ins_per_frame': sum(ins[-50:]) / max(1, len(ins[-50:])),
                'hashes': hashes, 'distinct_screens': len(seen), 'reason': reason}
+
+
+def beam_once(reads, frames):
+    """The run-on frames with floating-bus reads -> the first frame of a one-time measurement (every read within BEAM_SPAN frames, none
+    in the last BEAM_QUIET), or None: no read at all, or a program that keeps reading it."""
+    if not reads or max(reads) - min(reads) >= BEAM_SPAN or frames - max(reads) < BEAM_QUIET:
+        return None
+    return min(reads)
+
+
+def usr_entry(z80_in, frames):
+    """The state in z80_in (tape ended) run on without keys, instruction by instruction, for at most `frames` frames, up to the first
+    call of machine code by the ROM's USR: the PC in RAM, the same address in BC and USR_RETURN on the stack, the 48K ROM paged in.
+    -> (address, the state there as .z80 bytes), or None: the program was started some other way (a custom loader)."""
+    from .machine import Machine
+    from . import sk
+    from skoolkit.simutils import PC, SP, B, C, T, IFF
+    m = Machine(z80_in)
+    regs, mem = m.sim.registers, m.sim.memory
+
+    class Stop(Exception):
+        pass
+    last = [regs[PC]]
+
+    def step(_, pc):
+        sp = regs[SP]
+        if (pc >= 0x4000 and regs[B] * 256 + regs[C] == pc and mem[sp] | mem[(sp + 1) & 0xFFFF] << 8 == USR_RETURN
+                and (not m.is128 or m.out7ffd & 0x10)):
+            raise Stop(pc)
+        if regs[T] >= m.frame_t:
+            raise Stop(None)
+        last[0] = pc
+    for _ in range(frames):
+        try:
+            sk.exec_frame(m.sim, 65535, None, step)
+        except Stop as e:
+            if e.args[0] is not None:
+                return e.args[0], m.z80_bytes()
+        regs[T] = 0                                     # the frame's end, as Machine.frame has it
+        if regs[IFF]:
+            if mem[last[0]] == 0x76:
+                regs[PC] = (regs[PC] + 1) % 65536
+            m.sim.accept_interrupt(regs, mem, 0)
+    return None
 
 
 def _settle(hashes):
@@ -580,6 +635,21 @@ def hollow(att):
     return 'the 48K attempt hangs: interrupts off, a still screen, no key read' if att.get('dead') else None
 
 
+SAYS_128 = re.compile(r'(?<![\w.,])128 ?KB?\b', re.I)
+SAYS_48 = re.compile(r'(?<![\w.,])(16|48) ?K', re.I)
+
+
+def title_128(att):
+    """A 48K state that only waits for a key on a title page which says 128K and names no 48K (a 128K release whose first
+    page a 48K shows as well): the 128K is tried. -> why, or None."""
+    text = ' '.join(att.get('text') or [])
+    if att['machine'] != '48' or att['class'] != 'RUNNING' or 'waits for a key' not in att.get('detail', ''):
+        return None
+    if SAYS_128.search(text) and not SAYS_48.search(text):
+        return 'the 48K attempt waits at a page that says 128K'
+    return None
+
+
 def replaces(best, att):
     """Does `att` (a try on the same or another machine) replace the best so far? On the same machine (a key press retry)
     the higher rank wins. The other machine's result needs a reason from the first one: it ended in a failure state or its
@@ -587,6 +657,9 @@ def replaces(best, att):
     other machine's difference would be sampling luck. -> (bool, why)."""
     why = hollow(best)
     if why and att['machine'] != best['machine'] and att['class'] == 'RUNNING' and att.get('pieces', 0) >= HOLLOW and not att.get('dead'):
+        return True, why
+    why = title_128(best)
+    if why and att['machine'] == '128' and att['class'] == 'RUNNING' and not att.get('dead'):
         return True, why
     if RANK.get(att['class'], 0) <= RANK.get(best['class'], 0):
         return False, None
@@ -600,6 +673,22 @@ def replaces(best, att):
 
 
 # ------------------------------------------------------------------------------------------- one tape
+
+def beam_start(att, z1, tape_ended):
+    """A one-time beam measurement was seen in the run-on (att['beam']): the state at the program's true start goes into att['entry'],
+    and att['start'] says which state was taken and why."""
+    what = 'the program measures the beam once as it starts (it reads the floating bus, port 0x..FF, from run-on frame %d on, then no more), ' \
+           'and the simulated machine\'s clock is not the Next\'s' % att['beam']
+    got = usr_entry(z1, att['beam']) if tape_ended and not att['typed'] else None
+    if got:
+        att['entry'] = got[1]
+        att['start'] = {'taken_at': 'entry', 'address': got[0], 'text': 'start state taken at the loader\'s USR call, 0x%04X, before the '
+                        'program\'s first instruction: %s' % (got[0], what)}
+    else:
+        att['start'] = {'taken_at': 'running', 'address': None, 'text': '%s: the state was taken after that and keeps the value measured '
+                        'here, wrong on a real machine; where the loader starts the program could not be proven, so give a snapshot '
+                        'saved before its first instruction' % what}
+
 
 def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL_CAP_S, idle=IDLE_FRAMES):
     from skoolkit.snapshot import write_snapshot
@@ -628,6 +717,9 @@ def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL
     except Exception as e:
         att.update({'class': 'LOAD_ERROR', 'detail': 'run-on failed: %s: %s' % (type(e).__name__, e)})
         return att, None
+    att['beam'] = p2['beam']
+    if att['beam'] is not None:
+        beam_start(att, z1, p1.get('tape_ended'))
     lines = read_text(m)
     scr = m.display_view(0x4000, 0x5B00)
     cls, det = classify(p1, p2, lines, scr)
@@ -640,8 +732,9 @@ def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL
     return att, m
 
 
-def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S):
-    """-> the result dict (see sidecar()); the snapshot is written to out_z80 when a state was reached."""
+def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S, entry=True):
+    """-> the result dict (see sidecar()); the snapshot is written to out_z80 when a state was reached. entry=False: always the
+    running program, unpacked, never the state at its first instruction (beam_start())."""
     t0 = time.time()
     deadline = t0 + time_cap
     from . import formats, pulses
@@ -705,7 +798,7 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S):
                 idle = PATIENT_FRAMES             # no game runs and the tape was not read on: it may only have been slow
                 continue
             break
-        if capped or best[0]['class'] in GOOD and not hollow(best[0]):
+        if capped or best[0]['class'] in GOOD and not hollow(best[0]) and not title_128(best[0]):
             break
     for mch in order:
         p = os.path.join(tmpdir, '%s.p1_%s.z80' % (tag, mch))
@@ -719,7 +812,9 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S):
     info.update(_remaining(st, att, info['tape_cut'], att['machine']))
     if m is not None:
         with open(out_z80, 'wb') as f:
-            f.write(m.z80_bytes())
+            f.write(entry and att.get('entry') or m.z80_bytes())
+        if att.get('start') and entry:
+            info['start'] = att['start']
         info['z80'] = os.path.basename(out_z80)
     info['seconds'] = round(time.time() - t0, 2)
     return info
@@ -748,12 +843,15 @@ def sidecar(info, argv=None, accepted=False):
     where the load stopped."""
     rem = info['tape_remaining']
     keys = ['TAPE' if a == info['tape'] else os.path.basename(a) for a in (argv or [])]
-    return {'tool': ' '.join([TOOL] + keys), 'label': LABEL, 'tape': info['tape'], 'tape_sha256': info['sha256'],
+    side = {'tool': ' '.join([TOOL] + keys), 'label': LABEL, 'tape': info['tape'], 'tape_sha256': info['sha256'],
             'snapshot': info['z80'], 'machine': info['machine'], 'machine_source': info['machine_source'], 'machine_reason': info.get('machine_reason'),
             'tried': info.get('tried'), 'outcome': info['outcome'], 'proven_running': info['outcome'] in GOOD,
             'complete': not rem['more'], 'accept_tape_left': accepted, 'detail': info['detail'],
             'tape_remaining': rem, 'time_cap_reached': info.get('time_cap_reached', False),
             'keys_pressed': info['keys_pressed'], 'tape_notes': info['tape_notes'], 'text': info.get('text', [])}
+    if info.get('start'):
+        side['start'] = info['start']
+    return side
 
 
 def main(argv=None):
@@ -804,6 +902,8 @@ def main(argv=None):
     if not info['z80']:
         print('tape2snap: no snapshot written (%s)' % info['outcome'])
         return 1
+    if info.get('start'):
+        print('%s: %s' % ('NOTE' if info['start']['taken_at'] == 'entry' else 'WARNING', info['start']['text']), file=sys.stderr)
     more = info['tape_remaining']['more']
     if info['outcome'] in GOOD:
         if not more:
@@ -870,6 +970,50 @@ def _tzx(tap):
     return out
 
 
+MEASURE = bytes.fromhex('F301FFFF2100901610ED78772315 20F9'.replace(' ', ''))     # DI; 16 reads of port FFFF -> 0x9000
+
+
+def _beam_check(d):
+    """A program that measures the beam once as it starts gives its state at the loader's USR call, on both machines, through this
+    command and `nexclash.py load`; one that reads the floating bus every frame, or never, gives the running state and says nothing;
+    one whose loader jumps to it keeps the running state with a WARNING. -> failures"""
+    from skoolkit.snapshot import Snapshot
+    from . import startstate as S
+    bad = []
+    once = MEASURE + CODE
+    poll = FILL + bytes([0xFB, 0x76, 0xDB, 0xFF, 0x32, 0x00, 0x90, 0x21, 0x00, 0x40, 0x34, 0x18, 0xF3])      # every frame: IN A,(FF)
+    part = bytes(0x10) + once                                                       # headerless at 0x9100, run at 0x9110 by a JP
+    jump = bytes.fromhex('DD210091 11%s 3EFF 37 CD5605 C31091' % len(part).to_bytes(2, 'little').hex())
+    tapes = {'once': _tape(once), 'poll': _tape(poll), 'none': _tape(CODE), 'jumped to': _tape(jump, _tap([(0xFF, part)]))}
+    for name, want in (('once', 'entry'), ('poll', None), ('none', None), ('jumped to', 'running')):
+        for mch in ('48', '128'):
+            p = os.path.join(d, 'beam.tap')
+            with open(p, 'wb') as f:
+                f.write(tapes[name])
+            z = {}
+            for entry in (True, False):
+                o = os.path.join(d, 'beam%d.z80' % entry)
+                info = convert(p, o, mch, entry=entry)
+                z[entry] = info, open(o, 'rb').read(), Snapshot.get(o)
+            (info, new, s), (plain, old, _) = z[True], z[False]
+            got = (info.get('start') or {}).get('taken_at')
+            at = s.pc, s.sp, bytes(s.ram(-1))[:0xC000] if mch == '48' else b''
+            if got != want or info['outcome'] != 'RUNNING' or (new != old) is not (want == 'entry') or plain.get('start'):
+                bad.append('beam %s %s: %s %s, state %s the running one' % (name, mch, got, info['outcome'], 'not' if new != old else 'is'))
+            elif want == 'entry' and (at[0] != 0x8000 or not s.iff1 or mch == '48' and (
+                    any(at[2][0x5000:0x5010]) or at[2][at[1] - 0x4000:at[1] - 0x3FFE] != USR_RETURN.to_bytes(2, 'little'))):
+                bad.append('beam %s %s: not at the first instruction (PC %04X)' % (name, mch, at[0]))
+            r = S.load(p, os.path.join(d, 'beaml.z80'), machine=mch)
+            said = [x for x in S.lines(r) if 'measures the beam once' in x]
+            if (r['status'] != S.OK or open(r['snapshot'], 'rb').read() != new or (r.get('start') or {}).get('taken_at') != want
+                    or [x.split(':')[0] for x in said] != {'entry': ['NOTE'], 'running': ['WARNING']}.get(want, [])):
+                bad.append('beam %s %s: load gives %s %s' % (name, mch, r.get('start'), said))
+    rules = [(set(), 250, None), ({1}, 250, 1), ({3, 40}, 250, 3), ({1, 60}, 250, None), ({160}, 250, None), (set(range(1, 251)), 250, None)]
+    if any(beam_once(a, n) != w for a, n, w in rules):
+        bad.append('beam rules: %s' % [beam_once(a, n) for a, n, _ in rules])
+    return bad
+
+
 def selfcheck():
     """Made-up tapes (no game data), the real simulated load. A loader + code tape reaches RUNNING with a labelled sidecar
     (exit 0); RUNNING with tape left, or cut at an unsupported block, exits 3 unless --accept-tape-left; a BASIC GO TO loop,
@@ -898,6 +1042,8 @@ def selfcheck():
     gototape = _tap([(0, _header(0, 'loop', len(goto), 10, len(goto))), (0xFF, goto)]) + tail
     tzx = b'ZXTape!\x1a\x01\x14' + bytes([0x33, 1, 0, 3, 0])     # hardware block: Computer 3 = ZX Spectrum 128K, runs
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        bad += _beam_check(d)
+
         def run(name, raw, *args, out=None):
             p = os.path.join(d, name)
             with open(p, 'wb') as f:
@@ -1031,6 +1177,11 @@ def selfcheck():
         rules += [(replaces(empty, game128)[0], True), (replaces(dict(empty, data_read=3000), game128)[0], False), (replaces(dict(full, dead=True), game128)[0], True),
                   (replaces(full, game128)[0], False), (replaces(dict(full, dead=True), dict(game128, dead=True))[0], False),
                   (replaces(empty, dict(game128, pieces=3))[0], False)]
+        # a title page that says 128K gives way to the 128K; one that names both, or a game in play, stays on the first machine
+        title = {'class': 'RUNNING', 'machine': '48', 'detail': 'x, waits for a key', 'text': ['GAME  (128kB REMIX)']}
+        rules += [(replaces(title, game128)[0], True), (replaces(dict(title, text=['48K/128K']), game128)[0], False),
+                  (replaces(dict(title, detail='x, animated'), game128)[0], False), (replaces(dict(title, text=['1280 KM']), game128)[0], False),
+                  (replaces(title, dict(game128, dead=True))[0], False)]
         if any(got is not want for got, want in rules):
             bad.append('machine replacement rules: %s' % [g for g, w in rules])
         st = static_check(tzx)

@@ -3,30 +3,26 @@
 Techniques: `patch.pace-limiter`
 
 A new game to the 2026-10-14 standard (every figure converted, painted per-pixel colours, paintable
-outlines, recolour). The first version (engine `wally`, games/everyones_a_wally.md, record `wally`)
-is FROZEN (record "excluded"; Dean 2026-10-14): wally.py, asm/wally_hooks.asm, its profile and its
-builds stay as they are.
+outlines, recolour). The first version (engine and record `wally`) was removed 2026-12-26, its useful facts kept below
+("From the first version"); last commit holding it: 82059f88.
 
 Inputs (private repo): specnext/reference/everyones_a_wally/wally.z80 (a9eeb555...) and
-wallyrzx.rzx (72c7d1f6...; 11 autosave snapshots, stripped by the tools: 15,225 frames) - the same
-files as the frozen version, not copied. Sheets and previews: specnext/reference/everyones_a_wally_updated/.
+wallyrzx.rzx (72c7d1f6...; 11 autosave snapshots, stripped by the tools: 15,225 frames). Sheets and previews: specnext/reference/everyones_a_wally_updated/.
 
     python -m nexclash.wally2 sheet wallyrzx.rzx --z80 wally.z80 -o everyones_a_wally_updated \
         --preview 0,40,228,738,741,805,1312,1410
 
-    python nexclash.py auto wally.z80 --rzx wallyrzx.rzx            (wally2 is the default)
-    python nexclash.py auto wally.z80 --no-record --engine wally     (the frozen first version)
+    python nexclash.py auto wally.z80 --rzx wallyrzx.rzx
     python -m nexclash.wally2 colours PAINTED.png                    (painted sheet -> colours json)
     python nexclash.py recolour everyones_a_wally_updated_sprites.nex PAINTED.png   (seconds)
 
 Code: nexclash/wally2.py, asm/wally2_hooks.asm, docs/profiles/everyones_a_wally_updated.json
 (after any .asm edit: `python tools/asm2profile.py everyones_a_wally_updated`), record
-docs/records/everyones_a_wally_updated.json, dispatch: nexclash/engines.py (wally2 first;
-`--engine wally` = the frozen engine, the frozen record's recipe passes it).
+docs/records/everyones_a_wally_updated.json, dispatch: nexclash/engines.py.
 
 | Output | MD5 | Status |
 |---|---|---|
-| everyones_a_wally_updated.nex (plain, tail 0x6B00) | 2e615b3e7ae995e6d6a6ed9e3f586d4d | boot sim OK (= the frozen plain build) |
+| everyones_a_wally_updated.nex (plain, tail 0x6B00) | 2e615b3e7ae995e6d6a6ed9e3f586d4d | boot sim OK |
 | everyones_a_wally_updated_sprites.nex | 31c3ef131330d26238b01a69b35c647e | RZX IDENTICAL, unit PASS, recolour PASS; default colours (nothing painted); hardware untested |
 
 ## Status
@@ -76,6 +72,22 @@ stack-room rules, every slot is free of ISR use.
 - Cost of the original per draw (`cost`, 4,000 frames): A median 12,478 T, B 5,152 T, C 2,231 T;
   A = 4.7 % of frame time. Hook budget: no more than the original per draw (wall time; at 28 MHz
   hook T count ~1/8).
+
+## From the first version (engine `wally`, 2026-09-28 to 2026-12-26)
+- Design: A and B as 4-bit hardware sprites (A 2, B 1), C left on the ULA; tail and back buffer at
+  0x6B00. Commit at 47637 (after the pixel copy). Booted and ran on hardware (Dean, 2026-09-29; checklist not reported).
+- wallyrzx.rzx (11 autosave snapshots stripped): 15,225 frames, IDENTICAL, at most 12 sprites. Unit: 2,664 plot cases,
+  3 commit cases, negative control detected 12/12.
+- The game: 128K snapshot of 48K code. Never writes 7FFD, beeper only, never reads the ROM. About one render per 2.8 frames.
+  0x5B00-0x7AFF is written before it is read from the menu on (the printer buffer is used). 58153 = box collision.
+- Plotter A: rows mask L, mask R, gfx L, gfx R; self-mods 45353/45381 (x & 7 + 1), 45449 (x & 7), 45435 (x/8); the mirror
+  routine 33251 uses the table at 0x7B00. Plotter B: rows of 4 bytes;
+  self-mods 43232/43260, 61359 (x/8). PUSH AF on the game stack; no DI. Plotter C: DI first.
+- Ranges in the RZX: A x 0-240, y 64-160; B x 0-240, y 64-168; at most 5 A + 3 B + 4 C a render. Changing the character
+  you play was never recorded (all five descriptors were drawn).
+- Fault it had, fixed here: a B plot passed through after a converted one left the "last plot" state set, so a following
+  61329 recoloured the converted figure and skipped painting the ULA cells. Every pass-through clears it.
+- Why it was replaced: C objects behind every sprite, no plot-order depth, approximated B colours.
 
 ## Dean's decisions (2026-10-14, answer to the phase-A question)
 - Colours: an object takes the colour the game paints it (61329); no colour clash is the goal - one
@@ -223,6 +235,7 @@ quiet +0.40..+3.99, busy +1.59..+2.45, slowest stretch of 20 updates +5.7.
   differs can see a key one update off (Enhanced seed 3 parted at update 31). Keys given at the game's reads (profile inject) hold lockstep on every run.
 - [card patch.restore-speed §Use / do not use] Exits that hand back the plotter's A and flags restore the speed through
   a page byte (the card's A-saving form); the .pass exits restore before POP AF.
+- [none: 2026-12-26, the removed first version's facts added; nothing new learned]
 - [local: ED 5F at 0xEDCC straddles two instructions] failed: list R reads only from a walk of real instructions, not a byte scan.
 
 ## Technique use

@@ -1,0 +1,328 @@
+{
+ "name": "enigma_force",
+ "game": "Enigma Force (128K)",
+ "doc": "enigma_force.md",
+ "engine": "enigma_force",
+ "reference": "enigma_force",
+ "inputs": {
+  "snapshot": {
+   "name": "enigma_force.z80",
+   "md5": "cc85a046552dca15dd9b3be4adcba629",
+   "path": "enigma_force/enigma_force.z80",
+   "note": "the recording's own start state, proved to hold the released game"
+  },
+  "recordings": [
+   {
+    "name": "enigma_force.rzx",
+    "md5": "197298213192f148fd817a827555eb6e",
+    "path": "enigma_force/enigma_force.rzx",
+    "role": "verify: one play from the menu to the ending (38261 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "enigma_force"
+ ],
+ "own_modules": [
+  "enigma_force"
+ ],
+ "data": [
+  "asm/enigma_force_hooks.asm",
+  "docs/profiles/enigma_force.json",
+  "docs/sites/enigma_force.json",
+  "docs/profiles/enigma_force_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "enigma_force.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the replay with registers and memory at every hooked place, screen and Layer 2 against a model of the original's own drawing order after every picture; unit cases through the game's own code; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "enigma_force.nex",
+   "md5": "7c45c77b00dc668f5495866b59313a98"
+  },
+  "sprites": {
+   "file": "enigma_force_sprites.nex",
+   "md5": "56f8bdc62ee8d52db197340445912d36"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Enigma Force (128K)",
+  "engine_col": "enigma_force (enigma_force.md)",
+  "build": "enigma_force_sprites.nex (people and shots on Layer 2 over the room without them)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:enigma_force"
+ ],
+ "techniques": [
+  {
+   "application": "enigma_force.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "two Layer 2 pictures change places right behind the game's own copy",
+   "phases": []
+  },
+  {
+   "application": "enigma_force.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "hooks run at 28 MHz and give the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "enigma_force.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time the hooks win is waited out before the game goes on",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/enigma_force.md#pacing-measurement"
+   ],
+   "coverage": "every pass and copy of the replay, build against original",
+   "result": "see Pacing measurement"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/enigma_force.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording with every figure left out; every hooked place compared",
+   "result": "the game never reads its picture back"
+  },
+  "decision": "figures on Layer 2 over the room without them, in the game's own drawing order",
+  "next_experiment": "hardware: the figures show solid, each in his own colour, at the original speed"
+ },
+ "built_from": {
+  "sources": "7939cca398286643",
+  "outputs": {
+   "sprites": "56f8bdc62ee8d52db197340445912d36"
+  }
+ },
+ "results": [
+  {
+   "application": "enigma_force.figures",
+   "check": "screen and Layer 2 against the model after every picture, registers and memory at every hooked place",
+   "scope": "the recording",
+   "evidence": "games/enigma_force.md#results",
+   "status": "pass",
+   "build": "56f8bdc6"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/enigma_force_hooks.asm": "b1d365b4679625a1",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/enigma_force.json": "859cdc1857b88895",
+   "docs/profiles/enigma_force_colours.json": "1e4bf5b6a2dab57c",
+   "docs/sites/enigma_force.json": "a49c21d61380bceb",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/enigma_force.py": "f4c907c4d7ff9b34",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "adbbc38bb9c63e1c",
+   "proof": "5c63fa3cbd0e5627",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "bcb9f193677fa640"
+  },
+  "date": "2026-12-27",
+  "accepted": "enigma_force",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the original's order, ink and masks",
+   "checked": 185883,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "every dot of every shown picture is compared with its figure's own colour"
+  }
+ },
+ "speed": {
+  "build": "56f8bdc62ee8d52db197340445912d36",
+  "pace": 1.0077,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "56f8bdc62ee8d52db197340445912d36",
+   "date": "2026-12-27",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 2356 (build frame 2359): 1 open pixel(s) at (168, 25))",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "the game sets the player's colour by level: look that each level has its own",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 2356 (build frame 2359) at (132, 38))"
+   },
+   "look_open": {
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 2356 (build frame 2359): 1 open pixel(s) at (168, 25))",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 2356 (build frame 2359) at (132, 38))"
+   },
+   "pace": 1.0077,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "56f8bdc62ee8d52db197340445912d36",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/enigma_force_hooks.asm": "b1d365b4679625a1",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/enigma_force.json": "859cdc1857b88895",
+   "docs/profiles/enigma_force_colours.json": "1e4bf5b6a2dab57c",
+   "docs/sites/enigma_force.json": "a49c21d61380bceb",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "cd4b6016eeb5b778",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/enigma_force.py": "f4c907c4d7ff9b34",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "574304d7da02363a",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "af0ff07383929489",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "adbbc38bb9c63e1c",
+   "proof": "5c63fa3cbd0e5627",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "bcb9f193677fa640"
+  },
+  "date": "2026-12-27",
+  "accepted": "enigma_force",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the original's order, ink and masks",
+   "checked": 185883,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "every dot of every shown picture is compared with its figure's own colour"
+  }
+ }
+}

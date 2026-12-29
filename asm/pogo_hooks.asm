@@ -27,6 +27,7 @@
         INCLUDE "lib/hlib_speed.asm"
 
 SPAGE   EQU 25                  ; not-address: Next page of the state (bank 12's upper half, built empty)
+BPAGE   EQU 26                  ; not-address: Next page of the speech bubble's code (bank 13's lower half)
 SSLOT   EQU 0x56                ; not-address: NextReg of MMU slot 6
 NLIVE   EQU 8                   ; not-address: figures (layers) at most
 WC      EQU 5                   ; not-address: window bytes a row
@@ -76,6 +77,7 @@ V_NZ    EQU ST+26               ; not-address: square rows that can hold a pixel
 V_LO    EQU ST+27               ; not-address: scan: the first and last window rows to read
 V_HIR   EQU ST+28               ; not-address
 V_RB    EQU ST+29               ; not-address: the plotter's rows' M1s
+V_BUB   EQU ST+30               ; not-address: not 0: the speech bubble is up
 V_SL    EQU ST+0x1F5            ; not-address: the 256-byte pattern slot of the set's first pattern
 V_E0    EQU ST+0x1F6            ; not-address: content rows of patterns 0, 1 and of patterns 2, 3
 V_E1    EQU ST+0x1F7            ; not-address
@@ -88,8 +90,12 @@ V_W     EQU ST+0x1E4            ; not-address: fill: 4 bytes, this row's figure 
 HLIB_V_PACE EQU ST+0x1C0        ; not-address: 26 bytes of the pace library's state (zero at start)
 HLIB_PACE_NL EQU 312            ; not-address: lines a frame, 48K timing
         DEFINE HLIB_PACE_LEAN
-T_OUT   EQU 256                 ; not-address: T at 3.5 MHz outside the window (the site's JP, save up to 28 MHz, rest
-                                ; from the caller's speed on) less half a line (the window starts anywhere in its line)
+        DEFINE HLIB_PACE_CAP 1664 ; not-address: the debt cap, a third of a frame (104 lines x 16): the most owed before the next
+                                ; delay repaid it was a fifth of a frame (20000 frames, solid figures too)
+T_OUT   EQU 606                 ; not-address: T at 3.5 MHz a call spends where the window does not see it (the site's JP and
+                                ; the save before the opening, the wait's end after its last line reading, rest from the
+                                ; caller's speed on), measured with the video line running on from call to call; at 256
+                                ; every call lost some 360 T that no later window repaid
 PCODE   EQU ST+0xC00            ; not-address: the page's code
 R_USED  EQU 0                   ; not-address: record fields
 R_CLS   EQU 1                   ; not-address
@@ -130,9 +136,19 @@ OUTLINE EQU 0x00                ; not-address: the outline's colour (RRRGGGBB, b
 R_PL    EQU 92                  ; not-address: R deltas (mod 128)
 R_CLR   EQU 88                  ; not-address
 R_OFF   EQU 122                  ; not-address
-R_OFFDE EQU 122                  ; not-address
+R_OFFDE EQU 120                  ; not-address
 R_LIFE  EQU 89                  ; not-address
+R_DLY   EQU 123                 ; not-address
+DLY_K   EQU 21                  ; not-address: the delay hook's own time in steps of the delay (26 T at 3.5 MHz)
 R_END   EQU 123                  ; not-address
+R_BUB   EQU 38                  ; not-address
+BUB_T   EQU 737                 ; not-address: 1/16 lines: the time of the bubble's store, which the hook leaves out
+R_OVER  EQU 122                 ; not-address
+R_OFF0  EQU 124                 ; not-address
+R_CUBE  EQU 5                   ; not-address
+CUBE_LO EQU 0x82                ; not-address: the low byte of the goal cube's first cell (row 4, column 2)
+BSPR    EQU 50                  ; not-address: the bubble's first sprite (after the layers' 4 x NLIVE and the figures taken off Pogo)
+BSLOT   EQU 32                  ; not-address: the first 256-byte pattern slot of the bubble's page (after the layers' sets)
 
         ORG 0x386E
 ; ---- plotter.entry: PUSH DE / CALL local.screen.addr -> JP e_pl / NOP -------------------------------------------
@@ -378,6 +394,11 @@ hd_n:   ld de,16
         add iy,de
         inc c
         djnz hd_l
+        ld a,(V_BUB)
+        or a
+        ld a,(V_T)
+        ld hl,bubhid
+        call nz,bubv            ; the bubble and the figures taken off Pogo, by the same rule
         call paint
         pop iy
         ret
@@ -397,30 +418,171 @@ neg_end:
         R_EXIT
         jp SITE_LOCAL_LIST_NEXT
 
+; ---- the game's own delay (one for each empty place of the figure walk): DEC HL / LD A,H / OR L -> JP e_dly ----------
+; HL steps of 26 T, nothing else in it. The debt of the plotter windows is repaid here: the delay is shorter by the debt
+; (hlib_debt_repay), never by more, and by the hook's own time. The remaining steps run at the caller's speed, so the
+; registers at the end are the loop's own; R is advanced by the steps left out.
+e_dly:  R_ENTRY
+        call save
+        ld ix,0
+        add ix,sp
+        ld l,(ix+20)            ; HL: the steps to run
+        ld h,(ix+21)
+        ld de,DLY_K
+        or a
+        sbc hl,de
+        ld a,0
+        jr c,dl_r
+        jr z,dl_r               ; too short to hold the hook: as it is
+        push hl                 ; the steps left once the hook's time is paid
+        ld a,h
+        or a
+        jr z,dl_1
+        ld l,255                ; at most 255 steps repay at once
+dl_1:   ld h,0
+        dec l                   ; the last step always runs
+        ld d,h
+        ld e,l
+        srl e
+        srl e
+        srl e
+        add hl,hl
+        sbc hl,de
+        srl e
+        srl e
+        or a
+        sbc hl,de               ; x (2 - 1/8 - 1/32): the steps' time in 1/16 lines (13/7), never above it
+neg_dly:
+        call dl_repay           ; HL = 1/16 lines to skip
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,de
+        add hl,hl
+        ld a,l                  ; x 10 (the skip is under 474, so x 138 fits)
+        push hl
+        ld h,e
+        ld l,0
+        srl d
+        rr h
+        rr l                    ; x 128
+        pop de
+        add hl,de
+        ld e,h                  ; x 138 / 256 = 7/13: the steps to skip
+        ld d,0
+        pop hl
+        or a
+        sbc hl,de               ; the steps to run
+        ld (ix+20),l
+        ld (ix+21),h
+        ld a,e
+        add a,DLY_K
+        add a,a
+        add a,a                 ; four M1s a step left out
+dl_r:   add a,R_DLY
+        call r_fix
+        call rest
+        R_EXIT
+dl_l:   dec hl
+        ld a,h
+        or l
+        jr nz,dl_l
+        ret
+; ---- the goal cube: LD (HL),B / DEC L / DEC L / LD (HL),B -> JP e_cube -------------------------------------------------
+; The game paints the cube again 12 times a second. It gives the lid's two lower cells (0x58A4, 0x58A2) the front's colour with
+; black ink, and the lid's ink some 300 T later: with the beam between the two, black marks for a frame. Here both cells get the
+; second value at once, so a repaint changes nothing on show. The time comes back by going on past the address reckoning of
+; the painter (0x6DB0 to 0x6DB4), whose result is known. DE, AF: the painter loads them before it reads them.
+e_cube: ld a,b
+        and 0xF8
+        ld bc,SITE_LOCAL_CUBE_INK
+        ld d,a
+neg_cube:
+        ld a,(bc)
+        or d                    ; the front's paper and BRIGHT, the lid's ink
+        ld (hl),a
+        dec l
+        dec l
+        ld (hl),a
+        ld a,r
+        ld d,a
+        add a,R_CUBE
+        xor d
+        and 0x7F
+        xor d                   ; R's bit 7 kept
+        ld r,a
+        ld l,CUBE_LO
+        jp SITE_LOCAL_CUBE_PAINT
 ; ---- menu screens: CALL CL-LINE -> CALL sprites_off; LD DE,screen -> CALL sprites_off_de ---------------------------
 ; the screen is cleared and a new one copied in without the plotter: the ROM's clear first, the old picture's figures with
 ; it, then every layer emptied and every sprite hidden (the standing default: no sprite while a menu is up).
+; ---- the speech bubble of a lost life: LD DE,the picture -> JP e_bub --------------------------------------------------
+; The game stores 24 rows of 5 bytes over the scenery at H = x, L = y (a box cut out of it, Pogo's nose with it) and gives
+; 5 x 4 cells red ink, scenery and figures round the bubble too. Here nothing is stored and no cell is inked: six sprites in
+; front of every figure are the bubble, its pixels red, its holes (the signs) black, and the picture round it stays whole.
+; The hook goes on after the store; its time is the store's (BUB_T), what is over goes to the plotter windows' debt, repaid by
+; the next delay. The bubble goes with the screen under it (hide, clr). tidy: the figures on Pogo.
+e_bub:  R_ENTRY
+        call save
+neg_bub:
+        call bubble
+        call rest
+        R_EXIT
+        push hl                 ; as the game has it there
+        jp SITE_LOCAL_BUBBLE_STORED
+; inb: the routine HL of the bubble's page. A, IX to it and back.
+inb:    nextreg SSLOT,BPAGE
+        call inb_j
+        nextreg SSLOT,SPAGE
+        ret
+inb_j:  jp (hl)
+; the last life: GAME OVER is printed over the picture, over the bubble too where that hangs so low: LD DE,the words -> JP
+; e_over. The bubble's sprites lose the words' cells.
+e_over: R_ENTRY
+        call save
+        ld hl,bubcut
+neg_over:
+        call inb
+        ld a,R_OVER
+        call r_fix0
+        call rest
+        R_EXIT
+        ld de,SITE_LOCAL_GAME_OVER_WORDS
+        jp SITE_LOCAL_GAME_OVER+3
+
+; With a speech bubble up (the menu after GAME OVER) the screen is first cleared here, pixel line by pixel line as the ROM does
+; it, at the caller's speed (bubwipe): the ROM's loop has no place to take the bubble off, which stood over the black screen for a
+; frame. The ROM's own clear then finds it clear, and runs at 28 MHz.
 sprites_off:
+        R_ENTRY
+        call save
+        ld hl,bubwipe
+        call inb
+        ld a,R_OFF0
+        call r_fix0
+        call rest
+        R_EXIT
         call SITE_LOCAL_ROM_CL_LINE
         R_ENTRY
         call save
+        ld hl,bubspd
+        call inb
         ld a,R_OFF
-        call r_fix0
+off_t:  call r_fix0
 neg_off:
         call clr
         call rest
         R_EXIT
         ret
 sprites_off_de:
-        R_ENTRY
-        call save
-        ld a,R_OFFDE
-        call r_fix0
-        call clr
-        call rest
-        R_EXIT
+        call off_d
         ld de,HW_SCREEN
         ret
+off_d:  R_ENTRY
+        call save
+        ld a,R_OFFDE
+        jr off_t
 ; save: every register, the caller's speed, then 28 MHz and the state page at slot 6. Flags kept until the push.
 save:   ex (sp),hl
         push af
@@ -1731,8 +1893,48 @@ r_fix:  ld c,a
         ld (ix+23),a
         ret
 
+; dl_repay: the library's hlib_debt_repay (HLIB_PACE_LEAN leaves it out): HL = the delay's time -> HL = the part of it to
+; skip, the debt less that.
+dl_repay:
+        ex de,hl
+        ld hl,(HLIB_V_PACE + 4)
+        or a
+        sbc hl,de
+        jr c,dr_all             ; less debt than the delay: skip the debt
+        ld (HLIB_V_PACE + 4),hl
+        ex de,hl
+        ret
+dr_all: ld hl,(HLIB_V_PACE + 4)
+        ld de,0
+        ld (HLIB_V_PACE + 4),de
+        ret
+
+
+; bubble: the speech bubble shown (e_bub; IX = save's frame), its time to the debt.
+bubble: ld ix,2
+        add ix,sp
+        call hlib_pace_open
+        push ix
+        ld hl,bub
+        call inb
+        pop ix
+        ld (V_BUB),a
+        ld hl,BUB_T
+        ld a,(ix+3)
+        call hlib_pace_wait
+        ld a,R_BUB
+        jp r_fix
+; bubh: the bubble's sprites hidden. AF, HL lost.
+bubh:   ld hl,bubgo
+bubv:   call inb
+        ld (V_BUB),a
+        ret
+
 ; clr: every layer emptied, every sprite hidden.
-clr:    ld hl,WIN
+clr:
+neg_bubh:
+        call bubh
+        ld hl,WIN
         ld (hl),0
         ld d,h
         ld e,l
@@ -2014,6 +2216,1189 @@ TG      EQU TF + 8              ; not-address: the grow table's page byte: TG[v]
 
 page_end:
         SAVEBIN "pogo_page.bin",PCODE,page_end-PCODE   ; saved here: the setup below shares addresses with this code
+
+; ---- the bubble's page (Next page BPAGE, seen at slot 6 while e_bub, e_over and hide call it) ------------------
+; It shows pictures of its own, 48 x 32 pixels each, on six sprites and three pattern slots: picture 0 the speech bubble,
+; 1 to NGH the figures taken off Pogo (tidy). A picture is two planes of 32 rows x 6 bytes, a row clear above and below: its
+; colour (index 1) and its black (index 2). The state page is read at slot 3 (S3).
+NGH     EQU 3                   ; not-address: figures taken off Pogo at most
+CW      EQU 6                   ; not-address: bytes a row of a plane
+PLN     EQU 204                 ; not-address: a plane: 34 rows x CW
+S3      EQU 3*0x2000            ; not-address: slot 3's first byte: the state page's place while tidy runs
+SSLOT3  EQU 0x53                ; not-address: NextReg of MMU slot 3
+GSPR    EQU 32                  ; not-address: the sprites of the pictures 1 to NGH, behind the bubble
+BRED    EQU 2                   ; not-address: the palette offset: red, the ink the game gives the bubble's cells
+WORDY   EQU 11*8                ; not-address: GAME OVER's line and columns (its AT 11,11 and 9 letters)
+WORDC   EQU 11                  ; not-address
+        ORG ST
+; bub: the bubble for the registers in save's frame (IX), then Pogo's picture put in order. -> A: not 0, a picture is up.
+bub:    ld a,(ix+20)            ; L: its first line
+        ld (B_OBJ+1),a
+        add a,24
+        ld (B_OBJ),a
+        ld a,(ix+21)            ; H: x, in whole columns
+        rrca
+        rrca
+        rrca
+        and 31
+        ld (B_OBJ+2),a
+        ld a,BRED*16
+        ld (B_OBJ+3),a
+        ld hl,SITE_LOCAL_BUBBLE_PICTURE
+        ld de,OBM+CW
+        ld a,24
+bu_d:   ld bc,5                 ; its pixels, 5 bytes a row
+        ldir
+        inc de
+        dec a
+        jr nz,bu_d
+        ld hl,bubtab
+        ld de,OBM+PLN+CW+1
+        ld a,24
+bu_e:   ld bc,3                 ; its holes: byte columns 1 - 3
+        ldir
+        inc de
+        inc de
+        inc de
+        dec a
+        jr nz,bu_e
+        ld (B_G),a
+        ld (P_ON),a
+        ld (P_Y1),a
+        call putp               ; picture 0, A = 0
+        call s3in
+neg_tidy:
+        call tidy               ; the pictures 1 to B_G
+neg_beam:
+        call beam
+        xor a
+bu_s:   push af
+        call puta
+        pop af
+        inc a
+        ld hl,B_G
+        cp (hl)
+        jr c,bu_s
+        jr z,bu_s
+        ld a,(hl)
+bu_o:   or a                    ; the figures off the screen, then his cells
+        jr z,bu_c
+        push af
+        call off
+        pop af
+        dec a
+        jr nz,bu_o
+bu_c:   ld a,(P_ON)
+        or a
+        call nz,cells
+        call s3out
+        ld a,1
+        ret
+; beam: waits until the video line is below every picture and Pogo, and far enough from the next frame's first line, so that no frame
+; shows a part of the change. A line counter that stands still: given up.
+beam:   ld a,(P_Y1)
+        ld c,a
+        ld ix,B_OBJ
+        ld a,(B_G)
+        inc a
+        ld b,a
+be_m:   ld a,(ix+0)
+        cp c
+        jr c,be_n
+        ld c,a
+be_n:   inc ix
+        inc ix
+        inc ix
+        inc ix
+        djnz be_m
+        ld d,c                  ; D: the lowest line
+        ld hl,0x0C00            ; not-address: tries, more than a frame of them
+be_l:   dec hl
+        ld a,h
+        or l
+        ret z
+        call bmrd
+        ld a,0x1F
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        out (c),a
+        inc b
+        in e,(c)
+        ld a,(B_T)              ; E: the line, bits 7:0; bit 8 the same on both sides of it
+        push af
+        call bmrd
+        pop bc
+        cp b
+        jr nz,be_l
+        or a
+        jr nz,be_l
+        ld a,e
+        cp 240                  ; the change takes up to 60 lines, the frame has 312
+        jr nc,be_l
+        ld a,d
+        cp e
+        jr nc,be_l
+        ret
+bmrd:   ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        and 1
+        ld (B_T),a
+        ret
+
+; objr: A = picture -> IX its record, HL its first plane's row 0. A kept, DE lost.
+objr:   ld ix,B_OBJ
+        ld hl,OBM+CW
+        ld de,2*PLN
+        push af
+        or a
+        jr z,oj_e
+oj_l:   add hl,de
+        inc ix
+        inc ix
+        inc ix
+        inc ix
+        dec a
+        jr nz,oj_l
+oj_e:   pop af
+        ret
+; sprn: A = picture -> A its first sprite. DE lost.
+sprn:   ld d,a
+        ld e,BSPR
+        or a
+        jr z,sr_e
+        ld e,GSPR-6
+sr_l:   ld a,e
+        add a,6
+        ld e,a
+        dec d
+        jr nz,sr_l
+sr_e:   ld a,e
+        ret
+
+; put: picture A made and shown. putp: its six patterns, from the state page's tables (seen at slot 3 meanwhile). puta: its
+; sprites shown.
+put:    call putp
+        ld a,(B_N)
+        jp puta
+putp:   ld (B_N),a
+        call s3in
+        ld a,(B_N)
+        call objr
+        push ix
+        ld de,PLN/2             ; IX between the two planes: one at - PLN/2, the other at + PLN/2
+        add hl,de
+        push hl
+        pop ix
+        ld e,a
+        add a,a
+        add a,e
+        add a,BSLOT
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld c,2
+pu_h:   ld b,3
+pu_s:   push bc
+        ld b,16
+pu_r:
+k = 0
+        DUP 2                   ; 8 pixels: 4 pattern bytes TFk[colour] | TRk[black]
+        ld l,(ix-PLN/2+k)
+        ld e,(ix+PLN/2+k)
+        ld a,l
+        or e
+        jr z,1F
+        ld h,(TF << 8) - ST + S3 >> 8
+        ld d,(TR << 8) - ST + S3 >> 8
+        ld a,(de)
+        or (hl)
+        out (PATP),a
+        inc h
+        inc d
+        ld a,(de)
+        or (hl)
+        out (PATP),a
+        inc h
+        inc d
+        ld a,(de)
+        or (hl)
+        out (PATP),a
+        inc h
+        inc d
+        ld a,(de)
+        or (hl)
+        out (PATP),a
+        jr 2F
+1:      out (PATP),a
+        out (PATP),a
+        out (PATP),a
+        out (PATP),a
+2:
+k = k + 1
+        EDUP
+        ld de,CW
+        add ix,de
+        djnz pu_r
+        ld de,2-16*CW           ; the next sprite's two bytes
+        add ix,de
+        pop bc
+        djnz pu_s
+        ld de,16*CW-CW
+        add ix,de
+        dec c
+        jr nz,pu_h
+        pop ix
+        call s3out
+        ret
+puta:   ld (B_N),a
+        call objr
+        ld a,(B_N)
+        call sprn
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld a,(B_N)
+        ld d,a
+        add a,a
+        add a,d
+        add a,BSLOT
+        add a,a
+        ld d,a                  ; its first 4-bit pattern
+        ld a,(ix+1)
+        add a,32
+        ld b,a
+        call bubrow
+        ld a,b
+        add a,16
+        ld b,a
+bubrow: ld a,(ix+2)             ; three sprites side by side: line B, patterns D, D + 1, D + 2
+        add a,4                 ; X = 32 + 8 x column (column 255: -1)
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h
+        or (ix+3)
+        ld h,a
+        ld e,3
+br_l:   ld a,l
+        out (SATP),a
+        ld a,b
+        out (SATP),a
+        ld a,h
+        out (SATP),a
+        ld a,d
+        srl a
+        or 0xC0
+        out (SATP),a
+        ld a,d
+        and 1
+        rrca
+        rrca
+        or 0x80
+        out (SATP),a
+        inc d
+        ld a,l
+        add a,16
+        ld l,a
+        jr nc,br_n
+        inc h
+br_n:   dec e
+        jr nz,br_l
+        ret
+; s3in: the state page at slot 3, the page that was there on the stack; s3out: that page back. AF, BC, DE lost.
+s3in:   pop de
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,SSLOT3
+        out (c),a
+        inc b
+        in a,(c)
+        push af
+        nextreg SSLOT3,SPAGE
+        push de
+        ret
+s3out:  pop de
+        pop af
+        nextreg SSLOT3,a
+        push de
+        ret
+
+; bubcut: the pictures again, without the cells GAME OVER is printed in.
+bubcut: xor a
+bc_l:   push af
+        call objr
+        ld a,(ix+0)
+        or a
+        jr z,bc_n
+        ld b,0                  ; row B, byte C of the picture
+bc_r:   ld c,0
+bc_c:   ld a,(ix+1)
+        add a,b
+        sub WORDY
+        cp 8
+        jr nc,bc_k
+        ld a,(ix+2)
+        add a,c
+        sub WORDC
+        cp 9
+        jr nc,bc_k
+        ld (hl),0
+        push hl
+        ld de,PLN
+        add hl,de
+        ld (hl),0
+        pop hl
+bc_k:   inc hl
+        inc c
+        ld a,c
+        cp CW
+        jr nz,bc_c
+        inc b
+        ld a,b
+        cp 32
+        jr nz,bc_r
+        pop af
+        push af
+        call put
+bc_n:   pop af
+        inc a
+        cp NGH+1
+        jr nz,bc_l
+        ret
+; bubhid: the pictures whose last line is above line A hidden. -> A: 0 when none is left.
+bubhid: ld c,a
+        ld ix,B_OBJ
+        ld de,0                 ; D: the picture, E: what is left
+bh_l:   ld a,(ix+0)
+        or a
+        jr z,bh_n
+        dec a
+        cp c
+        jr c,bh_h
+        ld e,1
+        jr bh_n
+bh_h:   ld (ix+0),0
+        push de
+        ld a,d
+        call sprn
+        ld b,6*4
+        call bubnil
+        pop de
+bh_n:   inc ix
+        inc ix
+        inc ix
+        inc ix
+        inc d
+        ld a,d
+        cp NGH+1
+        jr nz,bh_l
+        ld a,e
+        ret
+; bubnil: B / 4 sprites from A up hidden. A = 0, B lost.
+bubnil: push bc
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        pop bc
+        xor a
+bn_l:   out (SATP),a
+        djnz bn_l
+        ret
+; bubgo: every picture's sprites hidden; A = 0.
+bubgo:  push bc
+        ld a,GSPR
+        ld b,(NGH+1)*6*4
+        call bubnil
+        ld (B_OBJ),a
+        ld (B_OBJ+4),a
+        ld (B_OBJ+8),a
+        ld (B_OBJ+12),a
+        pop bc
+        ret
+
+; ---- Pogo's picture while the bubble is up --------------------------------------------------------------------------
+; A life ends with a figure on Pogo, and the game stands still like that for two seconds: their pixels mixed (XOR), his cells
+; in the snake's red. tidy, for the default look (solid figures cover it themselves): every other figure that shares a cell
+; with him comes off the screen and is shown by a picture behind him: its own pixels in its type's one colour, with the
+; outline, nothing of it inside his shape (his pixels, their outline and what they enclose). What stays on the screen is
+; Pogo over the scenery, see-through as he always is, and his cells get his own ink back.
+tidy:   ld hl,v_mag
+        ld a,(v_sol)
+        or (hl)
+        ret nz
+        ld a,(V_N-ST+S3)
+        or a
+        ret z
+        ld b,a
+        ld hl,ORDER-ST+S3
+tg_p:   ld a,(hl)
+        call recx
+        ld a,(ix+R_CLS)
+        dec a
+        jr z,tg_f
+        inc hl
+        djnz tg_p
+        ret                     ; no Pogo on the screen
+tg_f:   ld a,1
+        ld (P_ON),a
+        ld a,(ix+R_BX0)
+        ld (P_X0),a
+        ld a,(ix+R_BX1)
+        ld (P_X1),a
+        ld a,(ix+R_BY0)
+        ld (P_Y0),a
+        ld a,(ix+R_BY1)
+        ld (P_Y1),a
+        ld a,(hl)
+        ld de,P_PIX+CW
+        call load
+        ld hl,P_PIX+CW
+        ld de,P_ALL+CW
+        call grow
+        call span
+        ld a,(V_N-ST+S3)
+        ld b,a
+        ld hl,ORDER-ST+S3
+tg_g:   push bc
+        push hl
+        ld a,(hl)
+        ld (B_K),a
+        call recx
+        ld a,(ix+R_CLS)
+        dec a
+        jr z,tg_n
+        call meet
+        jr c,tg_n
+        ld a,(B_G)
+        cp NGH
+        jr nc,tg_n
+        inc a
+        ld (B_G),a
+        call ghost
+tg_n:   pop hl
+        pop bc
+        inc hl
+        djnz tg_g
+        ret
+; recx: A = layer -> IX its record at slot 3. A lost.
+recx:   add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,REC & 0xFF        ; the records lie in one page
+        ld ixl,a
+        ld ixh,(REC-ST+S3) >> 8
+        ret
+; meet: carry: the figure IX shares no cell with Pogo.
+meet:   ld a,(P_X0)
+        ld c,a
+        ld a,(ix+R_BX1)
+        cp c
+        ret c
+        ld a,(P_X1)
+        cp (ix+R_BX0)
+        ret c
+        ld a,(P_Y0)
+        and 0xF8
+        ld c,a
+        ld a,(ix+R_BY1)
+        or 7
+        cp c
+        ret c
+        ld a,(ix+R_BY0)
+        and 0xF8
+        ld c,a
+        ld a,(P_Y1)
+        or 7
+        cp c
+        ret
+; load: layer A (IX its record) into the plane at DE (its row 0): the figure's first line at row 1, its first column at byte 1.
+load:   push af
+        push de
+        ld hl,-CW
+        add hl,de
+        ld d,h
+        ld e,l
+        ld (hl),0
+        inc de
+        ld bc,PLN-1
+        ldir
+        pop de
+        pop af
+        ld hl,WIN-ST+S3
+        ld bc,WSIZE
+        or a
+        jr z,lo_1
+lo_w:   add hl,bc
+        dec a
+        jr nz,lo_w
+lo_1:   ld a,(ix+R_BY0)
+        sub (ix+R_Y0)
+        ld c,a
+        add hl,bc
+        add hl,bc
+        add hl,bc
+        add hl,bc
+        add hl,bc
+        ld a,(ix+R_BX0)
+        sub (ix+R_C0)
+        ld c,a
+        add hl,bc
+        ld b,a
+        ld a,WC
+        sub b
+        cp 3
+        jr c,lo_2
+        ld a,3
+lo_2:   ld (B_W),a
+        push hl
+        ld hl,CW+1
+        add hl,de
+        ex de,hl
+        pop hl
+        ld a,(ix+R_BY1)
+        sub (ix+R_BY0)
+        inc a
+        cp CROWS+1
+        jr c,lo_3
+        ld a,CROWS
+lo_3:   ld c,a
+        add a,2
+        ld b,a
+        add a,a
+        add a,b
+        add a,a
+        ld (B_CN),a
+        ld a,c
+lo_r:   push af
+        push hl
+        push de
+        ld a,(B_W)
+        ld c,a
+        ld b,0
+        ldir
+        pop de
+        ld hl,CW
+        add hl,de
+        ex de,hl
+        pop hl
+        ld bc,WC
+        add hl,bc
+        pop af
+        dec a
+        jr nz,lo_r
+        ret
+; grow: the plane at DE (row 0) = the plane at HL and its upper, lower, left and right neighbours, B_CN bytes. IX lost.
+grow:   push hl
+        pop ix
+        ld a,(B_CN)
+        ld b,a
+gw_l:   ld a,(ix+0)
+        ld c,a
+        add a,a
+        or c
+        srl c
+        or c
+        ld c,a
+        ld a,(ix-1)
+        rrca
+        and 0x80
+        or c
+        ld c,a
+        ld a,(ix+1)
+        rlca
+        and 1
+        or c
+        or (ix-CW)
+        or (ix+CW)
+        ld (de),a
+        inc de
+        inc ix
+        djnz gw_l
+        ret
+; span: P_ALL and all it encloses: between its first and last pixel in the row and in the column.
+span:   ld hl,P_ALL+CW
+        ld ix,T_DN+CW
+        ld a,(B_CN)
+        ld (P_CN),a
+        ld b,a
+sq_d:   ld a,(hl)
+        or (ix-CW)
+        ld (ix+0),a
+        inc hl
+        inc ix
+        djnz sq_d
+        ld ix,T_UP+CW           ; from its last byte up; the row below it clear
+        ld a,(P_CN)
+        ld c,a
+        ld b,0
+        add ix,bc
+        ld b,CW
+sq_z:   ld (ix+0),0
+        inc ix
+        djnz sq_z
+        ld de,-CW-1
+        add ix,de
+        ld b,c
+sq_u:   dec hl
+        ld a,(hl)
+        or (ix+CW)
+        ld (ix+0),a
+        dec ix
+        djnz sq_u
+        ld ix,T_DN+CW
+        ld a,(P_CN)
+        ld c,a
+        ld a,CW                 ; rows = bytes / CW
+        ld b,0
+sq_q:   inc b
+        cp c
+        jr nc,sq_r
+        add a,CW
+        jr sq_q
+sq_r:   push bc
+        ld bc,CW*256            ; C: a pixel seen
+sq_l:   ld a,c
+        or a
+        ld a,0xFF
+        jr nz,sq_1
+        ld a,(hl)
+        or a
+        jr z,sq_1
+        ld c,a
+        ld d,a                  ; its first pixel and all to the right
+        srl a
+        or d
+        ld d,a
+        srl a
+        srl a
+        or d
+        ld d,a
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0x0F
+        or d
+sq_1:   and (ix+0)
+        ld (ix+0),a
+        inc hl
+        inc ix
+        djnz sq_l
+        push hl
+        push ix
+        ld bc,CW*256
+sq_m:   dec hl
+        dec ix
+        ld a,c
+        or a
+        ld a,0xFF
+        jr nz,sq_2
+        ld a,(hl)
+        or a
+        jr z,sq_2
+        ld c,a
+        ld d,a                  ; its last pixel and all to the left
+        add a,a
+        or d
+        ld d,a
+        add a,a
+        add a,a
+        or d
+        ld d,a
+        rlca
+        rlca
+        rlca
+        rlca
+        and 0xF0
+        or d
+sq_2:   and (ix+0)
+        ld (ix+0),a
+        djnz sq_m
+        pop ix
+        pop hl
+        pop bc
+        djnz sq_r
+        ld hl,P_ALL+CW
+        ld de,T_DN+CW
+        ld ix,T_UP+CW
+        ld a,(P_CN)
+        ld b,a
+sq_a:   ld a,(de)
+        and (ix+0)
+        ld (hl),a
+        inc hl
+        inc de
+        inc ix
+        djnz sq_a
+        ret
+; ghost: layer B_K (IX its record) becomes picture B_G, not shown yet.
+ghost:  push ix
+        ld a,(B_G)
+        call objr
+        ld (B_PL),hl
+        push ix
+        pop hl
+        pop ix                  ; HL = the picture's record, IX = the layer's
+        ld a,(ix+R_BY1)
+        inc a
+        ld (hl),a
+        inc hl
+        ld a,(ix+R_BY0)
+        dec a
+        ld (hl),a
+        inc hl
+        ld a,(ix+R_BX0)
+        dec a
+        ld (hl),a
+        inc hl
+        ld a,(ix+R_PAL)
+        rlca
+        rlca
+        rlca
+        rlca
+        ld (hl),a
+        ld a,(P_X0)
+        sub (ix+R_BX0)
+        ld (B_DC),a
+        ld a,(P_Y0)
+        sub (ix+R_BY0)
+        ld (B_DR),a
+        push ix
+        ld de,(B_PL)
+        ld a,(B_K)
+        call load
+        ld hl,(B_PL)
+        ld de,PLN
+        add hl,de
+        ex de,hl
+        ld hl,(B_PL)
+        push de
+        call grow
+        pop de
+        ld hl,(B_PL)
+        ld a,(v_nol)
+        or a
+        ld c,0
+        jr nz,gh_o
+        dec c
+gh_o:   push hl                 ; the rows below: clear
+        push de
+        ld a,(B_CN)
+        ld b,a
+gh_c:   inc de
+        djnz gh_c
+        ld b,a
+        ld a,32*CW
+        sub b
+        jr z,gh_e
+        ld b,a
+        xor a
+gh_d:   ld (de),a
+        inc de
+        djnz gh_d
+gh_e:   pop de
+        pop hl
+        ld a,(B_CN)
+        ld b,a
+gh_r:   ld a,(hl)               ; the outline alone, or nothing (`No figure outlines`)
+        cpl
+        and c
+        ex de,hl
+        and (hl)
+        ld (hl),a
+        ex de,hl
+        inc hl
+        inc de
+        djnz gh_r
+neg_front2:
+        call cut
+        pop ix
+        ld a,(B_G)
+        ld e,a
+        ld d,0
+        ld hl,B_KS-1
+        add hl,de
+        ld a,(B_K)
+        ld (hl),a
+        push de
+        call gsav
+        ld a,(B_K)
+        call load               ; whole, for off
+        pop de
+        ld a,e
+        jp putp
+; gsav: A = picture (E too), D = 0 -> DE = row 0 of its figure's own plane (GSAV). A, HL lost.
+gsav:   ld a,e
+        ld hl,GSAV+CW-PLN
+        ld de,PLN
+gs_l:   add hl,de
+        dec a
+        jr nz,gs_l
+        ex de,hl
+        ret
+; off: the figure of picture A off the screen (the game's own XOR once more).
+off:    ld e,a
+        ld d,0
+        ld hl,B_KS-1
+        add hl,de
+        ld a,(hl)
+        call recx
+neg_mix:
+        call gsav
+        ex de,hl
+        ld b,0
+gu_r:   ld c,0
+gu_c:   ld a,(hl)
+        inc hl
+        or a
+        jr z,gu_n
+        ld (B_T),a
+        ld a,(ix+R_BY0)
+        dec a
+        add a,b
+        cp 192
+        jr nc,gu_n
+        ld d,a
+        ld a,(ix+R_BX0)
+        dec a
+        add a,c
+        cp 32
+        jr nc,gu_n
+        ld e,a
+        push hl
+        call scr
+        ld a,(B_T)
+        xor (hl)
+        ld (hl),a
+        pop hl
+gu_n:   inc c
+        ld a,c
+        cp CW
+        jr nz,gu_c
+        inc b
+        ld a,b
+        cp 32
+        jr nz,gu_r
+        ret
+; scr: HL = the screen byte of line D, column E.
+scr:    ld a,d
+        and 0xC0
+        rrca
+        rrca
+        rrca
+        ld h,a
+        ld a,d
+        and 7
+        or h
+        or HW_SCREEN >> 8
+        ld h,a
+        ld a,d
+        and 0x38
+        add a,a
+        add a,a
+        or e
+        ld l,a
+        ret
+; cut: P_ALL out of both planes of B_PL (B_DR, B_DC: from the one's rows and bytes to the other's).
+cut:    ld hl,P_ALL+CW
+        ld a,(P_CN)
+        ld c,a
+        ld b,0
+        add hl,bc
+        ld (B_W),hl             ; its end
+        sbc hl,bc
+ct_r:   ld c,0
+ct_c:   ld a,(hl)
+        inc hl
+        cpl
+        ld (B_T),a
+        inc a
+        jr z,ct_n
+        ld a,(B_DR)
+        add a,b
+        cp 32
+        jr nc,ct_n
+        ld e,a
+        ld a,(B_DC)
+        add a,c
+        cp CW
+        jr nc,ct_n
+        ld d,a
+        ld a,e
+        add a,a
+        add a,e
+        add a,a
+        add a,d
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,(B_PL)
+        add hl,de
+        ld a,(B_T)
+        and (hl)
+        ld (hl),a
+        ld de,PLN
+        add hl,de
+        ld a,(B_T)
+        and (hl)
+        ld (hl),a
+        pop hl
+ct_n:   inc c
+        ld a,c
+        cp CW
+        jr nz,ct_c
+        inc b
+        ld de,(B_W)
+        ld a,l
+        cp e
+        jr nz,ct_r
+        ret
+; cells: Pogo's cells the snake or a creature left in its red. Without scenery pixels in the cell: Pogo's own ink. With them (the
+; edge of the cube he stands on, which keeps the cube's ink): the ink of the other side of the cube.
+cells:  ld a,(P_Y0)
+        and 0xF8
+        ld (B_CY),a
+ce_r:   ld a,(P_X0)
+ce_c:   ld (B_CX),a
+        call cell
+        ld a,(P_X1)
+        ld c,a
+        ld a,(B_CX)
+        inc a
+        cp c
+        jr c,ce_c
+        jr z,ce_c
+        ld a,(P_Y1)
+        ld c,a
+        ld a,(B_CY)
+        add a,8
+        ld (B_CY),a
+        cp c
+        jr c,ce_r
+        jr z,ce_r
+        ret
+cell:   ld a,(B_CY)
+        cp 192
+        ret nc
+        ld l,a
+        ld h,(HW_SCREEN+HW_SCREEN_SIZE) >> 10
+        add hl,hl
+        add hl,hl
+        ld a,(B_CX)
+        cp 32
+        ret nc
+        or l
+        ld l,a                  ; HL = the cell's colours
+        ld a,(hl)
+        and 7
+        cp BRED
+        ret nz
+        push hl
+        ld bc,0x0800            ; not-address: eight lines; C: scenery pixels
+        ld a,(B_CY)
+        ld d,a
+        xor a
+        ld (B_T),a              ; Pogo's pixels
+cl_l2:  push de
+        ld a,(P_Y0)
+        ld e,a
+        ld a,d
+        inc a
+        sub e                   ; his row of this line
+        ld l,0
+        cp 32
+        jr nc,cl_0
+        ld l,a
+        add a,a
+        add a,l
+        add a,a
+        ld l,a
+        ld a,(P_X0)
+        ld e,a
+        ld a,(B_CX)
+        inc a
+        sub e
+        add a,l
+        ld l,a
+        ld h,0
+        ld de,P_PIX+CW
+        add hl,de
+        ld l,(hl)
+cl_0:   ld a,(B_T)
+        or l
+        ld (B_T),a
+        pop de
+        push de
+        push hl
+        ld a,(B_CX)
+        ld e,a
+        call scr
+        ld a,(hl)
+        pop hl
+        xor l
+        or c
+        ld c,a
+        pop de
+        inc d
+        djnz cl_l2
+        pop hl
+        ld a,c
+        or a
+        jr nz,cl_m
+        ld a,(B_T)
+        or a
+        ret z
+        ld a,(SITE_LOCAL_PLAYER_INK)
+        and 7
+        ld e,a
+        ld a,(hl)
+        and 0xF8
+        or e
+neg_ink2:
+        ld (hl),a
+        ret
+cl_m:   ld a,(P_X1)
+        ld c,a
+        ld a,(P_X0)
+        add a,c
+        ld c,a
+        ld a,(B_CX)
+        add a,a
+        ld b,a
+        ld a,c
+        sub b                   ; from this column to the one on the other side
+        ld e,a
+        rlca
+        sbc a,a
+        ld d,a
+        push hl
+        add hl,de
+        ld a,(hl)
+        pop hl
+        ld e,a
+        xor (hl)
+        and 0xF8
+        ret nz                  ; no pair: another paper
+        ld a,e
+        and 7
+        cp BRED
+        ret z
+        ld (hl),e
+        ret
+B_OBJ:  ds (NGH+1)*4            ; a picture's record: the line below it (0: not shown), its first line, its first column, palette offset x 16
+B_ON    EQU B_OBJ               ; not-address: the line below the bubble on show, 0: none
+B_SPD:  db 0                    ; not 0: the caller's speed + 1 while the ROM's clear runs at 28 MHz
+B_PL:   dw 0                    ; the picture's first plane
+B_CN:   db 0                    ; load: bytes of the plane in use: (content rows + 2) x CW
+B_G:    db 0                    ; figures taken off Pogo so far
+B_K:    db 0                    ; the layer in work
+B_KS:   ds NGH                  ; the pictures' layers
+B_W:    dw 0
+B_N:    db 0                    ; put: the picture
+P_CN:   db 0                    ; bytes of his planes in use
+B_T:    db 0
+B_DC:   db 0
+B_DR:   db 0
+B_CX:   db 0                    ; the cell in work: column, first line
+B_CY:   db 0
+P_ON:   db 0                    ; not 0: Pogo is on the screen
+P_X0:   db 0                    ; Pogo's box
+P_X1:   db 0
+P_Y0:   db 0
+P_Y1:   db 0
+
+; bubwipe: the screen's pixels cleared in the ROM's order (CL-LINE: line 0 of every character row, then line 1, ...) at the caller's
+; speed, when a bubble is up and every line is to go; its sprites go after five of the eight passes, when most of the picture under
+; them is gone. The caller's speed is 28 MHz from here to bubspd.
+bubwipe:
+        ld a,(B_ON)
+        or a
+        ret z
+        ld ix,4                 ; save's frame
+        add ix,sp
+        ld a,(ix+17)            ; B: the lines to clear
+        cp 24
+        ret nz
+        ld a,(ix+3)
+        ld (ix+3),3
+        inc a
+        ld (B_SPD),a
+        dec a
+        nextreg 0x07,a
+        ld hl,HW_SCREEN
+        ld c,8
+bw_l:   push bc
+        push hl
+        ld a,3
+bw_t:   ld d,h
+        ld e,l
+        inc de
+        ld (hl),0
+        ld bc,255
+        ldir
+        ld de,0x0701            ; not-address: to the next screen third
+        add hl,de
+        dec a
+        jr nz,bw_t
+        pop hl
+        inc h
+        pop bc
+        ld a,c
+        cp 4
+neg_wipe:
+        call z,bubgo
+        dec c
+        jr nz,bw_l
+        nextreg 0x07,3
+        ret
+; bubspd: the caller's own speed back into save's frame, after the ROM's clear at 28 MHz.
+bubspd: ld hl,B_SPD
+        ld a,(hl)
+        or a
+        ret z
+        ld (hl),0
+        dec a
+        ld ix,4
+        add ix,sp
+        ld (ix+3),a
+        ret
+; the holes of the picture (its signs), a row: byte columns 1, 2, 3
+bubtab:
+        db 0x00,0x00,0x00
+        db 0x00,0x00,0x00
+        db 0x00,0x00,0x00
+        db 0x00,0x00,0x0C
+        db 0x00,0x00,0x1E
+        db 0x07,0x38,0x1E
+        db 0x07,0x38,0x1E
+        db 0x07,0x38,0x1E
+        db 0x3F,0xFF,0x1E
+        db 0x3F,0xFF,0x1E
+        db 0x3F,0xFF,0x1E
+        db 0x07,0x38,0x1E
+        db 0x07,0x38,0x1E
+        db 0x3F,0xFF,0x1E
+        db 0x3F,0xFF,0x1E
+        db 0x3F,0xFF,0x0C
+        db 0x07,0x38,0x0C
+        db 0x07,0x38,0x00
+        db 0x07,0x38,0x0C
+        db 0x00,0x00,0x1E
+        db 0x00,0x00,0x1E
+        db 0x00,0x00,0x0C
+        db 0x00,0x00,0x00
+        db 0x00,0x00,0x00
+bub_end:
+; not in the image (the page starts clear): the planes
+P_PIX   EQU bub_end             ; not-address: Pogo's pixels
+P_ALL   EQU P_PIX+PLN           ; not-address: his shape: pixels, outline, all they enclose
+T_DN    EQU P_ALL+PLN           ; not-address: work
+T_UP    EQU T_DN+PLN            ; not-address: work
+OBM     EQU T_UP+PLN            ; not-address: the pictures, two planes each
+GSAV    EQU OBM+(NGH+1)*2*PLN   ; not-address: the figures taken off Pogo, a plane each
+        ASSERT GSAV+NGH*PLN <= ST+0x2000
+        SAVEBIN "pogo_bub.bin",bub,bub_end-bub
 
 ; ---- start-up, called once by the stub (its own bank, at the stub's setup origin) ------------------------------
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory

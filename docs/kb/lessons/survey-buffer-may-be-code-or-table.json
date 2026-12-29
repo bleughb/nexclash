@@ -1,0 +1,37 @@
+{
+ "id": "lesson.survey-buffer-may-be-code-or-table",
+ "kind": "pitfall",
+ "claim": "A \"buffer\" the survey names can be code or a table, and a tail place it calls unused was only unused in that recording: read the address, and take bytes that are not zero for data.",
+ "limit": "One game, one recording.",
+ "evidence": [
+  {
+   "game": "games/marauder.md",
+   "text": "0xAADB, named a back-buffer copier, reads a tile table; four \"buffers\" were a tile table, a run of PUSH code and the object list.",
+   "quote": "the \"buffer\" addresses hold code",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/marauder.md",
+   "text": "Two places named unused (0x62E2, 0x76FD-0x7FF2) hold pick-up texts and data of the kind the game reads further on.",
+   "quote": "The place used is one the game itself copies over before use",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "next_check": "The survey could mark a named buffer that holds executed bytes, and a free place whose bytes are not all one value.",
+ "words": [
+  "survey",
+  "buffer",
+  "tail",
+  "unused",
+  "table",
+  "code"
+ ],
+ "stage": [
+  "A0",
+  "A1"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

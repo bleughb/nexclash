@@ -151,7 +151,17 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   (`tested`, `notes`, `changes`, `trainers_played`, `cheats_source`, `build_screen`) go in with
   `nxc.py set`, one call each; help lines with `nxc.py help --line fix=... --line toggle_N=...` (two rows
   of 32). Then trainers (`import-pok`), then the nxc repo's make_nfo.py (its tools folder).
+- New features: every `- New feature: ...` line of `games/<slug>.md` (a thing the build does and the original does not,
+  option or not; up to 60 characters, one phrase, no `;`) reaches the player. `auto` writes them; a patch made by hand or by a
+  release command: `python -m nexclash.newfeat add PATCH.nxc GAME [GAME_2] --game SLUG` after the last `nxc.py set`, before
+  make_nfo.py; `... check PATCH.nxc --game SLUG` fails on a line the patch lacks. They are INF1 `notes` ("New features: A; B."
+  first: NXC Games' detail card, key I, "What it changes"; the .nfo's Note) and the main line's help on the patch's menu.
+  `changes` stays the history of versions. Busy scenes without the slowdown: card patch.steady-busy-scenes. Not a new feature: colours, outlines, our own faults repaired, trainers.
 - Script the whole chain: each step writes a new file, and a later change means remaking from `make`.
+
+- What the patch carries of the game: the packager measures it (`python -m nexclash.derived PATCH.nxc --game GAME`), writes the number and
+  the list in its report and one sentence in the notes: `Pictures: made from your own copy of the game when it starts.` (a build with a
+  recipe, nexclash/startpics.py) and / or `Carries N bytes made from the game.` Never a refusal; do not take the sentence out.
 
 ## 6. Checks before committing
 - A rebuild's .nxc (`auto --no-record`) carries the record's verified proof only if the report has no line starting

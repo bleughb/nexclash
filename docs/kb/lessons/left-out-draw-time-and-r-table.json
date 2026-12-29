@@ -1,0 +1,29 @@
+{
+ "id": "lesson.left-out-draw-time-and-r-table",
+ "kind": "method",
+ "claim": "No frame sync and the figure draw left out: run the game's draw at build time for every picture, side and shift, keep its T and R count in a table; the hook waits that time and sets that R. No factor is measured in play.",
+ "limit": "Only where the draw's time depends on few values. A loop that depends on the place needs its own small sum for R. Contention is not in the table.",
+ "evidence": [
+  {
+   "game": "games/way_of_the_exploding_fist.md",
+   "text": "944 runs of the draw (50 to 959 lines each) take half a second at build time; over 4,200 frames the passes take 1.003 of the original's time, the worst 1.010, and R is the original's at every checked pass. The first design's factor measured at run time needed a sampled draw at 3.5 MHz.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "no frame sync",
+  "pace",
+  "R register",
+  "draw left out",
+  "time table"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

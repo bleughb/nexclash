@@ -12,12 +12,29 @@
   {
    "game": "games/marsport.md",
    "shown_on": "simulator",
-   "text": "B2 2026-12-21: the show routine's full copy (46,991 T) left at 28 MHz by its hook pays for the sprite commit; the commit waits on the video line until 210 lines from the window's start: build over original 0.99 to 1.011 at 6.5 x and 8 x."
+   "text": "The show routine's own copy at 28 MHz pays for sending the pictures; the rest of the original's time is waited out by the video line, from a table (whole picture and each shutter step), less two lines for each record hook since the last wait: 0.99 to 1.01 of the original's at 6.5 x.",
+   "quote": "the original's time of each shutter step is a table"
   },
   {
    "game": "games/terra_cresta.md",
    "shown_on": "simulator",
    "text": "B1 2026-12-21: the side bar call (0xA9AD) hooked by a CALL to the hook, which CALLed the routine 2 bytes deeper: its own LD (0x8F80),SP stored another SP and verify failed at all 456 commits; a JP site, the hook CALLing the routine from the original SP: IDENTICAL."
+  },
+  {
+   "game": "games/cauldron.md",
+   "shown_on": "jnext",
+   "text": "Hooks on every figure cost 9 % of the speed (0.912). The first 5 rows of each figure in the engine's copy of the plotter body at 28 MHz, the rest at the caller's: 1.012 (3 rows 0.985, 7 rows 1.056). No window: cost and payment both come once a figure.",
+   "quote": "The first 5 rows (FASTR) of each figure in the plotter body's copy now run at 28 MHz"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-26 frank_n_stein_re_booted: the plotter's own first part (record copies and a colour box, now in RAM) at 28 MHz pays for the hooks: levels with ten figures went from 4 % slower to 1 % faster, with no wait loop.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/wizard_s_lair.md",
+   "shown_on": "simulator",
+   "text": "B2 2026-12-22: the XOR slot plotter takes a constant 25240 T (113 lines) a call; h_plot runs it at 28 MHz and waits out 113 beam lines from its entry after the sprites, so up to 3 pattern builds fit in the saved time: 0 slips in 1500 frames, divergence 0, strict pace 1.000."
   }
  ],
  "level": "observed",

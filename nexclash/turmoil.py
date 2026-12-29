@@ -67,9 +67,9 @@ NSPR = 54
 
 # The sprite colours (RRRGGGBB), one fixed colour a figure type: change them here. The can alone has two: the game's own
 # (empty white, filled yellow), which tell the player whether he carries oil.
-WHITE, BLACK, MAGENTA, YELLOW = 0xB6, 0x00, 0xA2, 0xB4
+WHITE, BLACK, MAGENTA, YELLOW, CYAN = 0xB6, 0x00, 0xA2, 0xB4, 0x16
 FIGURES = ['PLAYER', 'ARAB', 'CAN', 'FULLCAN', 'DROP', 'OIL']
-INKS = dict(zip(FIGURES, [WHITE, MAGENTA, WHITE, YELLOW, YELLOW, YELLOW]))
+INKS = dict(zip(FIGURES, [CYAN, MAGENTA, WHITE, YELLOW, YELLOW, YELLOW]))
 OUTLINE = BLACK                 # one colour for every figure's outline
 PAINTS = [0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0xE0, 0x1C, 0x1F, 0xFC, 0xFF]   # entries 4-15 of every figure, for paint
 VISIBLE_METHOD = ('per figure drawn, the colour cells under its ink: a cell holds a figure colour when the hooked draw wrote the '
@@ -191,6 +191,19 @@ def pattern(k, v, cmap=None):
                 r = f[16 * ty + y][16 * tx:16 * tx + 16]
                 out += bytes(r[i] << 4 | r[i + 1] for i in range(0, 16, 2))
     return bytes(out)
+
+
+def painted(k, v, cmap):
+    """A picture's values as its patterns hold them with a paint map (the checks' model)."""
+    data, (x0, w) = pattern(k, v, cmap), spread(k, v)
+    cols, out = columns(w), {}
+    for t in range(len(data) // 128):
+        for j, byte in enumerate(data[128 * t:128 * t + 128]):
+            x, y = 16 * (t % cols) + 2 * (j % 8), 16 * (t // cols) + j // 8
+            for i, n in enumerate((byte >> 4, byte & 15)):
+                if n:
+                    out[x + i - 1 + x0, y - 1] = n
+    return out
 
 
 def spread(k, v):
@@ -408,12 +421,11 @@ def colour_map():
 
 
 def build(z80, out, name, say=print):
-    """The plain, the sprite and the no-outline build with their boot checks. -> (ok, patch)"""
+    """The plain and the sprite build with their boot checks. -> (ok, patch)"""
     cmap = colour_map()
     patch = Patch(cmap=cmap)
     ok = _convert(z80, os.path.join(out, name + '.nex'), say, 'Plain', PlainPatch())
     ok = _convert(z80, os.path.join(out, name + '_sprites.nex'), say, 'Sprites', patch) and ok
-    ok = _convert(z80, os.path.join(out, name + '_no_outline.nex'), say, 'No outline', Patch(outline=False, cmap=cmap)) and ok
     return ok, patch
 
 
@@ -421,6 +433,7 @@ def build(z80, out, name, say=print):
 
 COLOURS = 'docs/profiles/turmoil_colours.json'      # a painted colour map; none yet: the colours above
 RECOLOUR = {'game': RECORD_NAME, 'output': 'sprites', 'colours': COLOURS, 'clear': True, 'figures': FIGURES,
+            'roles': dict(banks=(PATPAGE // 2,), body=INK, inside=INSIDE, outline=RING),
             'note': 'key = PLAYER|ARAB|SMALL|CAN:picture (the can: how full):line,byte of its pattern field (the picture at 1,1); value 1 ink, 2 black '
                     'inside, 3 outline, 4-15 the paint colours; check = the made values of the 8 pixels'}
 scenery_map = scenerypaint.ula_map
@@ -451,6 +464,20 @@ def recolour(nex, cmap):
         raise ValueError('hook code differs from this version\'s')
     out, changed = splice(nex, {PATPAGE // 2: p.pats})
     return out, {'banks changed': changed, 'map entries': len(cmap)}
+
+
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint), laid out as make() lays them."""
+    from .recolour import nex_peek
+    m = [nex_peek(nex)(a) for a in range(65536)]
+    pics = pictures(m)
+    first, body = make(m)[2], bodies(pics)
+    out = {}
+    for k, (_a, _h, _w, ink) in pics.items():
+        cols = columns(spread(k, values(ink, body[k].body))[1])
+        rows = 1 if k[0] in ('SMALL', 'CAN') else 2
+        out['%s:%d' % k] = (cols, list(range(first[k], first[k] + cols * rows)))
+    return out
 
 
 # ---- machines ------------------------------------------------------------------------------------------------------------
@@ -600,7 +627,10 @@ class Model:
             pics = pictures(m)
             key_ = (name, k)
             body = bodies(pics, self.notes)[key_].body if key_ in pics else None
-            e = self.cache[name, k, raw] = (h, w, ink, None if body is None else values(ink, body, self.outline))
+            v = None if body is None else values(ink, body, self.outline)
+            if v is not None and self.cmap:
+                v = painted(key_, v, self.cmap)
+            e = self.cache[name, k, raw] = (h, w, ink, v)
         return e
 
     def figure(self, m, ix, wide, mirrored):
@@ -1213,7 +1243,7 @@ def auto(a, z80, name, out, say):
     bare = Patch(outline=False, cmap=patch.cmap)
     bare.set_art(_flat(z80))
     patch.bare = bare.pats
-    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_no_outline.nex')}
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}     # the outline's on/off option: figpaint
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     for i, r in enumerate(list(a.rzx or [])):
         ok = _verify_rec(patch, r, getattr(a, 'quick', None), say, i == 0) and ok

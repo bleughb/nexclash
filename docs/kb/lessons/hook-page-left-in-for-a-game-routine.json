@@ -1,0 +1,32 @@
+{
+ "id": "lesson.hook-page-left-in-for-a-game-routine",
+ "kind": "pitfall",
+ "claim": "A game routine CALLed by a hook while a RAM page stands at 0x0000-0x3FFF writes into the hooks wherever the original writes to ROM (lost there). Map the ROM back round the CALL, a screen copy included.",
+ "limit": "Only routines that write below 0x4000; one that must work on the hook page's own copy keeps it mapped.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Camelot Warriors: the game's copy, run with the hook page at 0x0000, crashed the unit cases; the ROM is mapped back round it.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "hook page",
+  "ROM",
+  "write below 0x4000",
+  "screen copy",
+  "NextReg 0x50",
+  "crash"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A1",
+  "B1"
+ ],
+ "enforced_by": [
+  "nexclash.hookpage.judge"
+ ]
+}

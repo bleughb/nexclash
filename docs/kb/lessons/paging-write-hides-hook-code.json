@@ -4,10 +4,9 @@
  "claim": "On the Next a game or ISR write to port 7FFD can remap the MMU slots holding hook code or a hook stack, so use a slot the write does not reset and check ROM and paging state at hook entry and exit.",
  "evidence": [
   {
-   "game": "games/r_type.md",
-   "text": "Return (8F4E) maps the hook page back because a 7FFD write maps ROM over slot 1.",
-   "quote": "return (8F4E) maps the hook page back (7FFD maps ROM over slot 1)",
-   "shown_on": "unknown"
+   "game": "games/thunderbirds.md",
+   "text": "The game's handler wrote 7FFD (music in bank 6) while a hook page stood in slot 1 with interrupts on; it returned into the ROM and the released build crashed. A veneer before the handler puts the page and the selected NextReg number back.",
+   "shown_on": "jnext"
   },
   {
    "game": "games/lode_runner.md",
