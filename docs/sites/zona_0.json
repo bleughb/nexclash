@@ -255,7 +255,8 @@
    "addr": "0xCDC2",
    "bytes": "1700c0001300",
    "mask": "ffffffffffff",
-   "note": "the table of the map packs' banks, as the start-up copies it to 0x5E3E: bank 7, 0xC000; 3; 4. Patched: 6 for 7 (bank 6 is not used by the game): bank 7 holds the trails' tilemap"
+   "note": "the table of the map packs' banks, as the start-up copies it to 0x5E3E: bank 7, 0xC000; 3; 4. Patched: 6 for 7 (bank 6 is not used by the game): bank 7 holds the trails' tilemap",
+   "bank": 0
   },
   {
    "name": "local.pack.table",
