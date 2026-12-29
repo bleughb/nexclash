@@ -40,13 +40,17 @@ def _set_before(mem, a):
 
 
 def _own_routines(mem):
-    """(kind, address of the byte store) of tape routines in RAM: LD (IX+0),L near IN A,(FE); LD L,(IX+0) near OUT (FE),A"""
+    """(kind, address of the byte store) of tape routines in RAM: LD (IX+0),L near IN A,(FE); LD L,(IX+0) near OUT (FE),A;
+    with a tape loop's RL L, INC IX and DEC DE beside it (a printer of records beside a beeper has not all of them)"""
     out = []
     for a in range(FIRST, 0x10000 - 3):
         if mem[a] != 0xDD or mem[a + 2] != 0:
             continue
         kind, port = {0x75: ('load', (0xDB, 0xFE)), 0x6E: ('save', (0xD3, 0xFE))}.get(mem[a + 1], (None, None))
-        if kind and any((mem[p], mem[p + 1]) == port for p in range(max(FIRST, a - OWN), min(0xFFFF, a + OWN))):
+        if not kind:
+            continue
+        near = bytes(mem[max(FIRST, a - OWN):min(0xFFFF, a + OWN)])
+        if bytes(port) in near and all(q in near for q in (b'\xCB\x15', b'\xDD\x23', b'\x1B')):
             out.append((kind, a))
     return out
 
@@ -189,8 +193,9 @@ def selfcheck():
             ('the ROM called', mem((0x8000, ix + de + [0x3E, 0xFF] + rom)), [(0x8009, 'load', 0x5B00, 0x1950)]),
             ('a routine of its own that jumps into the ROM', mem((0x8000, ix + de + [0xCD, 0x00, 0x90]), (0x9000, [0x37, 0x3E, 0xFF, 0xC3, 0xC2, 0x04])),
              [(0x8007, 'save', 0x5B00, 0x1950)]),
-            ('a copied loader', mem((0x8000, ix + de + [0xCD, 0x00, 0x90]), (0x9000, [0xDB, 0xFE, 0x00, 0xDD, 0x75, 0x00])),
+            ('a copied loader', mem((0x8000, ix + de + [0xCD, 0x00, 0x90]), (0x9000, [0xDB, 0xFE, 0xCB, 0x15, 0xDD, 0x75, 0x00, 0xDD, 0x23, 0x1B])),
              [(0x8007, 'load', 0x5B00, 0x1950)]),
+            ('a printer beside a beeper', mem((0x8000, ix + de + [0xCD, 0x00, 0x90]), (0x9000, [0xD3, 0xFE, 0x00, 0xDD, 0x6E, 0x00, 0xDD, 0x23])), []),
             ('IX from memory', mem((0x8000, [0xDD, 0x2A, 0x00, 0x70] + de + rom)), [(0x8007, 'load', None, 0x1950)]),
             ('no tape call', mem((0x8000, ix + de + [0xCD, 0x00, 0x90])), []),
             ('data that looks like one', mem((0x8000, [0xDD, 0x21, 0x01, 0x00] + de + rom)), [])):
