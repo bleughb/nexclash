@@ -28,7 +28,7 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 - Render model: 0xD5F1 takes one slot's old picture off the screen (AND NOT) and ORs the new one on, in the byte columns the cell map 0x5E00
   does not bar; three slots a pass (records 0x6100, 0x6120, 0x6140), each after its own HALT. Pictures: 62 of 32 x 24 at 0xB300, 96 bytes.
 - Room table: the cell map 0x5E00 built from the room; position of a figure: its record (+0 x byte, +1 y, +2/3 cell offset, +4/5 picture).
-- Figure plotters: 0xD5F1-0xD701: the one routine that draws every figure
+- Figure plotters: 0xD5F1-0xD701, 0xDD21-0xDE0E: the one routine that draws every figure, and the one that draws and wipes the shots
 - Design: hardware sprites over the game's own drawing; screen and game memory stay the original's (the shot scan 0xDB3B / 0xDC12 finds figures
   by their screen dots). At the draw (0xD694, the CALL of the screen address routine) the six patterns of the picture go by DMA into the pair
   not on show, cut by the cells, then six sprites are written. A shot line (0xCD9E) stays on the game's screen behind the sprite; only the
