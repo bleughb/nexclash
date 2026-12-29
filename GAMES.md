@@ -53,6 +53,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Cauldron (1985)(Palace) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cauldron%20%281985%29%28Palace%29/Cauldron%20%281985%29%28Palace%29.nxc) | Silver | Oct 2026 |
 | Cauldron II - The Pumpkin Strikes Back (1986)(Palace Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cauldron%20II%20-%20The%20Pumpkin%20Strikes%20Back%20%281986%29%28Palace%20Software%29/Cauldron%20II%20-%20The%20Pumpkin%20Strikes%20Back%20%281986%29%28Palace%20Software%29.nxc) | Bronze | Nov 2026 |
 | Chase H.Q. (1989)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Chase%20H.Q.%20%281989%29%28Ocean%29%28128K%29/Chase%20H.Q.%20%281989%29%28Ocean%29%28128K%29.nxc) | Bronze | Nov 2026 |
+| Chronos (48K) | not yet | Beta | Dec 2026 |
 | Chuckie Egg (1983)(A'n'F) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Chuckie%20Egg%20%281983%29%28A%27n%27F%29/Chuckie%20Egg%20%281983%29%28A%27n%27F%29%5Ba3%5D%5Ba3%5D.nxc) | Bronze | Oct 2026 |
 | Chuckie Egg 2 (48K) | not yet | Beta | Dec 2026 |
 | Cisco Heat (1991)(Image Works)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cisco%20Heat%20%281991%29%28Image%20Works%29%28128K%29/Cisco%20Heat%20%281991%29%28Image%20Works%29%28128K%29.nxc) | Bronze | Nov 2026 |
@@ -70,6 +71,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Cyberun (1985)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cyberun%20%281985%29%28Ultimate%20Play%20The%20Game%29/Cyberun%20%281985%29%28Ultimate%20Play%20The%20Game%29%5Ba%5D.nxc) | Bronze | Nov 2026 |
 | Cyclone (1985)(Vortex) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cyclone%20%281985%29%28Vortex%29/Cyclone%20%281985%29%28Vortex%29%5Ba%5D%5Ba%5D.nxc) | Bronze | Oct 2026 |
 | Dan Dare - Pilot of the Future (1986)(Virgin Games) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dan%20Dare%20-%20Pilot%20of%20the%20Future%20%281986%29%28Virgin%20Games%29/Dan%20Dare%20-%20Pilot%20of%20the%20Future%20%281986%29%28Virgin%20Games%29.nxc) | Beta | Dec 2026 |
+| Dan Dare II: Mekon's Revenge (48K) | not yet | Beta | Dec 2026 |
 | Darkman (1991)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Darkman%20%281991%29%28Ocean%29%5B128K%5D/Darkman%20%281991%29%28Ocean%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
 | Deathchase (1983)(Micromega) | not yet | Silver | Dec 2026 |
 | Denizen (128K) | not yet | Beta | Dec 2026 |
@@ -82,6 +84,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Dizzy V - Spellbound Dizzy (1991)(Codemasters) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dizzy%20V%20-%20Spellbound%20Dizzy%20%281991%29%28Codemasters%29/Dizzy%20V%20-%20Spellbound%20Dizzy%20%281991%29%28Codemasters%29%5Ba%5D.nxc) | Bronze | Oct 2026 |
 | Dizzy VII - Crystal Kingdom Dizzy (1992)(Codemasters)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dizzy%20VII%20-%20Crystal%20Kingdom%20Dizzy%20%281992%29%28Codemasters%29%5B128K%5D/Dizzy%20VII%20-%20Crystal%20Kingdom%20Dizzy%20%281992%29%28Codemasters%29%5B128K%5D.nxc) | Bronze | Oct 2026 |
 | Double Dragon (1988)(Mastertronic Plus) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Double%20Dragon%20%281988%29%28Mastertronic%20Plus%29/Double%20Dragon%20%281988%29%28Mastertronic%20Plus%29.nxc) | Bronze | Nov 2026 |
+| Draconus (48K) | not yet | Beta | Dec 2026 |
 | Dragontorc (1985)(Hewson Consultants) | not yet | Beta | Dec 2026 |
 | Druid (1986)(Firebird) | not yet | Beta | Dec 2026 |
 | Dun Darach (1985)(Gargoyle Games) | not yet | Beta | Dec 2026 |

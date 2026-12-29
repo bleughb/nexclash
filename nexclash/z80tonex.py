@@ -592,7 +592,7 @@ def altrom_fill(org, page, lo, hi, low=None, whole=False, img0=None, img1_last=F
 
 
 def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=None, regs=None, altrom=None,
-               printer=None, altrom_low=None, altrom_whole=False, altrom0=None, tail_rom=False, maker=None):
+               printer=None, altrom_low=None, altrom_whole=False, altrom0=None, tail_rom=False, maker=None, early_printer=False):
     """maker: the page of the start-up picture maker (startpics.py), called once before the setup.
     tail_rom (tail_in_rom): tail_addr is in alt ROM image 1 (0x2000-0x3FFF, inside the patch page's altrom
     range): the tail is copied into the page with the register block, before the alt ROM is filled, and the stub
@@ -627,8 +627,12 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
             code += out_port(0xBFFD, val)
         code += out_port(0xFFFD, snap.ay_last)
 
+    early_fix = None
     if maker is not None:
         from . import startpics
+        if printer is not None and early_printer:     # pictures in the printer buffer: the game's bytes first
+            early_fix = len(code) + 1
+            code += b'\x21\x00\x00\x11' + w16(0x5B00) + b'\x01' + w16(len(printer)) + b'\xED\xB0'
         code += startpics.stub_call(maker)
 
     # optional patch setup routine (e.g. sprite pattern upload), in the stub bank
@@ -694,6 +698,8 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
         if printer is not None:
             code[prn_fix:prn_fix + 2] = w16(STUB_ORG + len(code))
             code += printer
+            if early_fix is not None:
+                code[early_fix:early_fix + 2] = w16(STUB_ORG + len(code) - len(printer))
         return bytes(code)
     # copy tail into place, then patch the $08 value
     src_label_fix = len(code) + 1
@@ -713,6 +719,8 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
     if printer is not None:
         code[prn_fix:prn_fix + 2] = w16(STUB_ORG + len(code))
         code += printer
+        if early_fix is not None:
+            code[early_fix:early_fix + 2] = w16(STUB_ORG + len(code) - len(printer))
     return bytes(code)
 
 
@@ -963,7 +971,7 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
     stub = build_stub(snap, tail, tail_addr, p3_off, force50,
                       patch.setup_call if patch is not None else None, slot1, regs, altrom, printer,
                       getattr(patch, 'altrom_low', (None,))[0] if patch is not None and getattr(patch, 'altrom_low', None) else None,
-                      altrom_whole(patch), altrom0(patch), tail_rom, maker)
+                      altrom_whole(patch), altrom0(patch), tail_rom, maker, bool(recipe and recipe.printer))
     if len(stub) > 0x1000:
         raise ValueError('stub too long')
 

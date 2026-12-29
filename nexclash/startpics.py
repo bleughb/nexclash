@@ -64,9 +64,10 @@ def spot(x, y):
 class Recipe:
     """The steps, as bytes. Addresses: a number is the game's address (view: {slot base: bank}), a pair is (bank, offset)."""
 
-    def __init__(self, view=None, bank=None):
-        """bank: where the maker goes; none: behind the build's last bank"""
-        self.view, self.bank = dict(view or GAME48), bank
+    def __init__(self, view=None, bank=None, printer=False):
+        """bank: where the maker goes; none: behind the build's last bank. printer: pictures lie in the printer buffer: the loader
+        stub puts the game's bytes back there before the maker runs, too (the build needs keep_printer_buffer)"""
+        self.view, self.bank, self.printer = dict(view or GAME48), bank, printer
         self.out, self.pieces, self.calls, self.lines, self.w, self.h = bytearray(), {}, [], 0, 0, 0
         self.target = None
         self.whole, self.marks = False, []              # an op of the whole maker is used; where the recipe may go on in another page
@@ -680,7 +681,8 @@ def install(recipe, banks):
     left = {b: _joined(empty, b) for b in banks}
     got = _pages({**left, **more})
     b, lo, hi = PRINTER
-    got[2 * b][lo:hi] = b'\xA5' * (hi - lo)             # not-address: what NEXLOAD leaves there is not the game's
+    if not recipe.printer:
+        got[2 * b][lo:hi] = b'\xA5' * (hi - lo)             # not-address: what NEXLOAD leaves there is not the game's
     run_page(got, page)
     bad = []
     for n in made:

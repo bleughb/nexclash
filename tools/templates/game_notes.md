@@ -6,7 +6,7 @@
 Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recording frames>. Start with: <next step>.
 
 ## Snapshot and start (0b)
-<machine, PC, IM, SP, border; plain-.nex boot line from the survey>
+<machine, PC, IM, SP, border; plain-.nex boot line from the survey. Best start: where the tape finishes loading (`python -m nexclash.tape2snap`), of the version most files share, when every patched place holds the same bytes there: more players' files then fit; else say why not>
 
 ## Suitability and coverage (stage 0)
 <moving figures yes / unclear / no; GATE line; copy the `- Open call` and `- Machine-played calls` lines the A0 check prints; the A0 check fills them>

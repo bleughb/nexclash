@@ -235,6 +235,14 @@ class FigureLog(object):
                 out.append(ts[0])
         return out
 
+    def _both_shown(self, t, was, now):
+        """Did another figure of this shape have the new colours while the old ones were shown here, and another the old ones while the
+        new ones were? Then the follower went from one to the other (the cars of a turning wheel), and none changed its colour."""
+        def elsewhere(s, colours):
+            return any(u is not t and v[3].art == s[3].art and v[3].colours == colours and v[0] <= s[1] and s[0] <= v[1]
+                       for u in self.figures() for v in u.seen)
+        return elsewhere(was, now[3].colours) and elsewhere(now, was[3].colours)
+
     def verdict(self, by_type=False):
         """-> ([fault text], [note text]), KEEP of each at most; .changed: how many figures a fault was found in."""
         faults, notes, by_art, told = [], [], {}, set()
@@ -259,6 +267,9 @@ class FigureLog(object):
                                  'the colour of the cell under it: look' % self._two(*hit))
                 elif hit[1][3].plain:
                     notes.append('a plain box in two colours (%s): too little art to say it is one figure' % self._two(*hit))
+                elif by_type and self._both_shown(t, *hit):
+                    notes.append('figures of one shape, each its own colour, that take each other\'s places (%s): both colours were shown at '
+                                 'once, before and after: no figure changed' % self._two(*hit))
                 else:
                     faults.append('one figure in two colours as it moves: %s' % self._two(*hit))
                 continue
@@ -369,6 +380,12 @@ def selfcheck():
     rooms = [[(0, 20 + f % 40, 50, apart, Y if f < 40 else C)] if f % 40 < 30 else [] for f in range(80)]
     want(v(rooms)[0] == 1 and v(rooms, by_type=True) == (0, 1), 'one figure, a colour per room: %r' % (run(rooms).verdict(),))
     want(v([[(0, f, 50, pose(f), (Y, C)[f // 16 % 2])] for f in range(80)], by_type=True)[0] == 1, 'by type hid a change in one track')
+    # the cars of a wheel: one shape, a colour each, a step so large that each lands nearest to where the next one was
+    cars = lambda f: [(n, 20 + (26 * n + 18 * (f // 10)) % 208, 50, apart, (Y, C, G, W)[n % 4]) for n in range(8)]
+    wheel = [cars(f) for f in range(60)]
+    want(v(wheel)[0] and v(wheel, by_type=True)[0] == 0, 'the cars of a wheel: %r' % (run(wheel).verdict(by_type=True),))
+    alone = [[(0, f, 50, pose(f), Y if f < 40 else C), (1, 220 - f, 90, pose(f), C)] for f in range(80)]
+    want(v(alone, by_type=True)[0] == 1, 'one that takes the colour another figure has: by type hid it')
     # two figures of one art that cross: no track goes from one to the other
     cross = [[(0, 40 + f, 50, apart, Y), (1, 100 - f, 50, apart, C)] for f in range(60)]
     want(v(cross) == (0, 1), 'two figures that cross: %r' % (run(cross).verdict(),))

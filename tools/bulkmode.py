@@ -49,6 +49,7 @@ FAST_KEY = 'Runs fast'            # a build below this passes (at PACE_MIN or mo
 REVISIT = 'Speed revisit'
 ROOM_MATCH = 0.75            # attribute cells that agree, before against after, for "the same room"
 ROOM_CHANGE = 0.5            # below this between two moments of one side: a new room
+ROOM_EDGE = 0.1              # the two sides' shares this close: the same change (two rooms with about half their cells alike: 0.499 and 0.501)
 RESTART = 150                # frames with no `Pace pass` after play began: the game left play (game over, title), and
 #                              the look presses the start keys again (pressed once, the two sides sat in different screens)
 COLOUR_TOL = 40              # largest channel difference to the nearest Spectrum colour
@@ -173,6 +174,22 @@ def pace_original(out, notes, snapshot, start='', at=None):
                       % (PACE_ORIGINAL, 'does run 0x%04X after the start keys (%d passes)' % (at, w['passes']) if w['passes'] else
                          'does not end in the ROM\'s tape loader (PC 0x%04X)' % w['pc']))
     return plain[0], None
+
+
+LOOK_WINDOW = 'Look frames'
+SHORTEST = 200                      # frames: four moments 40 frames apart are still four pictures
+
+
+def look_window(notes):
+    """The notes' `- Look frames: N: <why>` -> (N, None), (None, why it does not count) or (None, None) without the line."""
+    said = field(notes, LOOK_WINDOW)
+    if not said:
+        return None, None
+    m = re.match(r'(\d+)\s*:\s*(.+)$', said)
+    if not m or int(m[1]) < SHORTEST or len(m[2].split()) < 5 or not re.search(r'0x[0-9A-Fa-f]{4}', m[2]):
+        return None, ('`- %s:` reads `N: <why, five words or more, with the address of the random numbers that part the two sides>`, N %d or '
+                      'more, not %r' % (LOOK_WINDOW, SHORTEST, said))
+    return int(m[1]), None
 
 
 def fields(text, key):
@@ -641,10 +658,11 @@ def room_problem(moments):
     skip = lambda m: m[3] if len(m) > 3 else ()
     bad = ['frame %d: %.0f %% of the attribute cells agree' % (m[0], cells_agree(m[1], m[2], skip(m)) * 100) for m in moments
            if cells_agree(m[1], m[2], skip(m)) < ROOM_MATCH]
-    seq = lambda k: [i for i in range(1, len(moments)) if cells_agree(moments[i - 1][k], moments[i][k],
-                                                                     set(skip(moments[i - 1])) | set(skip(moments[i]))) < ROOM_CHANGE]
-    if seq(1) != seq(2):
-        bad.append('the room changes at different moments (before %s, after %s)' % (seq(1), seq(2)))
+    share = [tuple(cells_agree(moments[i - 1][k], moments[i][k], set(skip(moments[i - 1])) | set(skip(moments[i]))) for k in (1, 2))
+             for i in range(1, len(moments))]
+    seq = lambda k: [i + 1 for i, s in enumerate(share) if s[k] < ROOM_CHANGE]
+    if any((o < ROOM_CHANGE) != (n < ROOM_CHANGE) and abs(o - n) > ROOM_EDGE for o, n in share):
+        bad.append('the room changes at different moments (before %s, after %s)' % (seq(0), seq(1)))
     return ('not the same room sequence: ' + '; '.join(bad[:3])) if bad else None
 
 
@@ -1455,15 +1473,16 @@ def _own_rims(part, sp):
     return all(round_own(c) for c in sp.colours)
 
 
-def own_lines(shots):
+def own_lines(shots, none=False):
     """The figures (figlog.art()) whose edge line is the game's own at any moment: at another one the background may hide it.
     -> {art: True, or 'mask': seen only where it could be the original's mask surround as well}; .parts: [(pixels, the same)]
     of those figures, for one the clip window cuts (_cut_own()); .drawn: the outline colours the original draws itself (_drawn_edges())
     where it shows the figure at the same place, for the moments at which it stands elsewhere; .corners: (corner dots the original shows too, those
-    its masks blank, those it does not show) of the figures standing at the same place."""
+    its masks blank, those it does not show) of the figures standing at the same place. none: the notes say, with evidence, that the build adds
+    no outline (`- Figure outline: none: ...`), kept as .none."""
     from nexclash import figlog, figsplit
     out = _Own()
-    out.parts = []
+    out.parts, out.none = [], none
     for s in shots:
         for part in _whole_parts(s.get('layer') or {}):
             sp = figsplit.split(part)
@@ -1481,7 +1500,7 @@ def own_lines(shots):
 
 class _Own(dict):
     """own_lines(): {art: True or 'mask'}; .parts; .drawn."""
-    parts, drawn, corners = (), frozenset(), (0, 0, 0)
+    parts, drawn, corners, none = (), frozenset(), (0, 0, 0), False
 
 
 def _cut_own(part, clip, own):
@@ -1535,7 +1554,7 @@ def outline_problems(layer, shot=None, own=None):
     from nexclash import figlog, figsplit
     own = own_lines([shot] if shot else ()) if own is None else own
     out, found, who = {}, _Found(), getattr(layer, 'who', {})
-    found.splits, found.game, corners, ends = [], {}, [], []
+    found.splits, found.game, corners, ends, maybe = [], {}, [], [], []
     for part in _whole_parts(layer):
         ink = original_ink(shot, [p for p in part if layer.get(p) == part[p]]) if shot and comparable(shot) else None
         if ink is not None:
@@ -1561,9 +1580,12 @@ def outline_problems(layer, shot=None, own=None):
             edge = _game_edges(part, (shot.get('game_masks') or {}).get('pics', ()))     # corners the game's artwork has: its mask's own dots
             s.diagonal = s.diagonal - edge
             same, blanks = _blanked(shot, part, s)
-            if ink is not None or s.diagonal <= same:
+            if getattr(own, 'none', False) and ink is not None and len(s.diagonal - same) <= STRAY * len(same):
+                maybe.append(s)
+            seen = ink is None and getattr(own, 'corners', (0, 0, 0))[0 if getattr(own, 'none', False) else 1] >= INK_LEAST and own.corners[2] <= STRAY * own.corners[0]
+            if (ink is not None or s.diagonal <= same) and not (seen and own.none):
                 corners.append((s, same, blanks))
-            elif ink is None and getattr(own, 'corners', (0, 0, 0))[1] >= INK_LEAST and own.corners[2] <= STRAY * own.corners[0]:
+            elif seen:
                 s.kind, s.diagonal = 'unsure', set()
                 s.why = 'corner dots on its line, the original shows no such figure here; at other moments the game\'s own drawing has them'
         is_ = (own.get(figlog.art(part)) or _cut_own(part, getattr(layer, 'clip', None), own)) if s.kind in ('outline', 'unsure') else None
@@ -1592,6 +1614,10 @@ def outline_problems(layer, shot=None, own=None):
             left = s.diagonal - same
             same = same | left if len(left) <= max(1, STRAY * len(same)) else same
             s.diagonal = s.diagonal - same
+    for s in maybe:                                                # the notes: the build adds no outline; and the original shows the same dots here
+        if s.diagonal:
+            s.kind, s.diagonal = 'unsure', set()
+            s.why = 'corner dots on its line, the original shows them too, on a ground that does not tell whose they are; the notes say the build adds no outline'
     for s, seam in ends:
         for kind, pts in (('diagonal', [p for p in s.diagonal if not seam(p)]), ('thick', s.thick), ('colours', s.line if len(s.colours) > 1 else ())):
             if pts:
@@ -2433,6 +2459,13 @@ def _body_colour(part):
     return None if k is None else (k & 7, k >> 3 if k & 7 else 0)
 
 
+def says_no_outline(notes):
+    """The notes say, with evidence, that the build draws no outline of its own (`- Figure outline: none: <evidence>`)."""
+    from nexclash import figoutline
+    kind, why = figoutline.setting(notes or '')
+    return kind == 'none' and len(why.split()) >= 3
+
+
 def presence_faults(shots, rims, notes):
     """The two defaults a new build must show (owner, 2026-12-22): an outline when the sprites are single colour, and the main player
     in the colour chosen for this game (playercolour.wanted(): the original's own, dark white where the notes give none). rims: how each figure's outline
@@ -2579,7 +2612,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     if open_:
         items.unsure['c'] = open_
     rims, gaps_judged, gaps_left, holes_seen, holes_left, doubts = _Rims(), 0, 0, set(), {}, {}
-    own = own_lines(shots)
+    own = own_lines(shots, says_no_outline(notes_text))
     log = next((s['figures'] for s in shots if s.get('figures') is not None), None)
     stood = {}                  # item e: the sprites standing where the original shows none -> at how many moments
     for s in shots:
@@ -3504,6 +3537,22 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     return add_recorded(got, colours_from or recording, at)
 
 
+def within(frames, take, *args, **named):
+    """The look's moments for a game whose random numbers go by its timing (`- Look frames: N`): both sides play the same scene only
+    at first, then two different ones, which no picture check can compare. The usual moments (take = capture()) are kept when each
+    shows the figures in the same places; else the moments lie within the first N frames of play, with the held keys."""
+    got = take(*args, **named)
+    apart = [k + 1 for k, s in enumerate(got) if not paired(s)]
+    if not apart:
+        return got
+    named.pop('recording', None)
+    got = take(*args, **dict(named, frames=frames))
+    for s in got:
+        s['keys'] = '%s, within the first %d frames of play (`- %s:`; over the usual span the two sides part at moment %s)' % (
+            s.get('keys') or 'the held keys', frames, LOOK_WINDOW, ', '.join(map(str, apart)))
+    return got
+
+
 def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
              way=None):
     """-> shots (judge()). The plain build (or, without one, the original snapshot, 128K too) and the sprite build run with the same
@@ -3764,7 +3813,7 @@ def emu_profile(start='', keys=None, at='', state='', constant=''):
     return prof
 
 
-EMU_VERSION = 6             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes; 6: the player's keys)
+EMU_VERSION = 8             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes; 6: the player's keys; 7: irq; 8: irq by scene)
 THIRD_KEY = 'Pace third'
 
 
@@ -3782,6 +3831,41 @@ def emu_thirds(result):
     """{'quiet': ratio, 'busy': ratio}. A third below the minimum is no fault by itself: the runs are keyed to the game's updates and
     can drift into two different games, and then a third compares other work (a build 0.974 over the run read 0.87 in one)."""
     return {k: v for k, v in emu_phases(result).items() if k != 'all'}
+
+
+IRQ_KEY = 'Interrupts not counted'
+IRQ_FIX = ('no DI in the hooks, long or short: send an interrupt that comes inside a hook to the game\'s routine instead (hlib_r_isr, asm/lib/hlib_r.asm), or '
+           'take the held-off one at the hook\'s exit (asm/lib/hlib_late.asm; '
+           'docs/kb/lessons/di-in-a-hook-loses-interrupts.json)')
+
+
+def irq_answered(notes):
+    """The notes' one answer to lost interrupts, evidence that the game does not count them: `- Interrupts not counted: 0xADDR ...: <what the
+    handler there does, and what you read to know no clock, music or wait hangs on it>` -> the words, or None."""
+    said = field(notes or '', IRQ_KEY) or ''
+    return said if re.search(r'0x[0-9A-Fa-f]{2,4}', said) and len(said.split()) >= 8 else None
+
+
+def emu_irq(rundir, notes=''):
+    """The frame interrupts of the emulator meter's runs -> (None: not measured | 'PASS' | 'WARNS' | 'LOSES' | 'ANSWERED' | 'CANNOT SAY',
+    words). Of this build's figures only; random keys and the recording's: a loss in either counts, else the one that can say."""
+    try:
+        d = json.load(open(os.path.join(rundir, EMU_JSON), encoding='utf-8'))
+        now = [_md5(f) for f in sorted(glob.glob(os.path.join(rundir, 'out', '*_sprites.nex')))[:1]]
+        runs = d.get('irq') or []
+        if not runs or now and d.get('irq_build') not in (None, now[0]):
+            return None, 'the emulator meter has not counted this build\'s interrupts'
+    except (OSError, ValueError, TypeError):
+        return None, 'the emulator pace step has not run'
+    from nexclash import pace as P
+    got = [P.irq_judge(x) for x in runs]
+    verdict, words = sorted(got, key=lambda g: ('LOSES', 'WARNS', 'PASS', 'CANNOT SAY').index(g[0]))[0]
+    if verdict != 'LOSES':
+        return verdict, words
+    if irq_answered(notes):
+        return 'ANSWERED', '%s; the notes: `- %s:` %s' % (words, IRQ_KEY, irq_answered(notes)[:160])
+    return verdict, '%s. The game\'s clock and music run behind. Fix: %s; only a game that does not count its interrupts may say so: `- %s: 0xADDR <what '\
+        'the handler does and how you know>`' % (words, IRQ_FIX, IRQ_KEY)
 
 
 DRIFTED = 'NOT MEASURED on the emulator: the two runs drifted into different games'
@@ -3904,7 +3988,11 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='',
     meter: the pace meter's main (tests pass a fake)."""
     path = os.path.join(rundir, EMU_JSON)
 
+    irqs = []                                    # the frame interrupts of every pair of runs made
+
     def put(ratio, why, **extra):
+        if irqs:
+            extra = dict(extra, irq=irqs, irq_build=_md5(os.path.join(rundir, 'out', sprites[0])))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(dict(extra, ratio=ratio, why=why), f, indent=1)
@@ -3961,7 +4049,9 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='',
             return None, 'the emulator meter did not run: %s' % str(e)[:200], True
         res = None
         if os.path.isfile(os.path.join(out, 'pace.json')):   # else no probe was found: RESULT.txt says so
-            res = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result')
+            got = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8'))
+            res = got.get('result')
+            irqs.extend([got['irq']] if got.get('irq') else [])
             if res is None and emu_never_ran(out):
                 return None, '%s: %s (FOLDER/pace/emulator)' % (EMU_NOT_STARTED, emu_never_ran(out)), True
         why = None
@@ -4597,11 +4687,55 @@ def _corner_cases(want):
     own_s, added_s, away_s = edge_s(scene(body_, body_ | ring_)), edge_s(scene(body_, body_)), edge_s(scene(body_, body_ | ring_, 100))
     got = [[k_ for k_, _, _ in outline_problems(lay_, x_, own_lines(o_))] for x_, o_ in ((own_s, [own_s]), (added_s, [added_s]), (away_s, [own_s, away_s]), (away_s, [away_s]))]
     want([('diagonal' in g_) for g_ in got] == [False, True, False, True], 'corner dots of the original\'s own drawing: %r' % got)
+    # on a plain ground nobody can see whose the corner dots are: a fault, unless the notes say with evidence that the build adds no outline;
+    # that line never excuses dots the original does not show
+    plain_ = looksbs.ula_picture(bytes(6144) + bytes([0x06]) * 768)
+    flat_ = bytearray(own_s['before_scr'])
+    for x_ in range(256):
+        for y_ in range(192):
+            if (x_, y_) not in body_:
+                flat_[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] &= ~(0x80 >> (x_ & 7)) & 255
+    flat_s = {**edge_s(bytes(flat_)), 'after_scr': bytes(6144) + bytes([0x06]) * 768, 'after_pic': plain_}
+    none_ = '- Figure outline: none: the game draws a line round each figure itself\n'
+    got = [['diagonal' in [k_ for k_, _, _ in outline_problems(lay_, x_, own_lines([x_], says_no_outline(n_)))]
+            for n_ in ('', '- Figure outline: none\n', none_)] for x_ in (flat_s, added_s)]
+    want(got == [[True, True, False], [True, True, True]], 'corner dots on a plain ground, the notes naming no outline: %r' % got)
+    gone_s = {**flat_s, 'before_scr': flat_s['after_scr'], 'before_pic': plain_}       # the original shows the figure at another moment only, or never
+    got = [['diagonal' in [k_ for k_, _, _ in outline_problems(lay_, gone_s, own_lines(o_, says_no_outline(n_)))] for n_ in ('', none_)]
+           for o_ in ([flat_s, gone_s], [added_s, gone_s])]
+    want(got == [[True, False], [True, True]], 'corner dots where the original shows no such figure, the notes naming no outline: %r' % got)
     # two drawings that touch, each known by its bytes (game_masks()): the corner dots of both masks are the game's; without the lines a fault
     pics_ = [('man', 18, 26, body_, body_ | ring_, True)]
     twin_ = Layer({**{(x_ + 17, y_): (205, 0, 0) if c_ != (0, 0, 0) else c_ for (x_, y_), c_ in lay_.items()}, **lay_})
     got = [len(_game_edges(twin_, pics_) & ring_), len(_game_edges(twin_, pics_)), len(_game_edges(lay_, [('man', 18, 26, body_, None, True)]))]
     want(got[0] == len(ring_) and got[1] > len(ring_) and got[2] == 0, 'the edge dots of two drawings that touch: %r of %d' % (got, len(ring_)))
+
+
+def _look_window_cases(want):
+    """selfcheck: `- Look frames:` is read, and used only where the usual moments show the figures in different places."""
+    line = '- Look frames: 300: the seed at 0x85A1 is stepped by the main loop'
+    want(look_window('') == (None, None) and look_window(line) == (300, None), 'Look frames read: %r' % (look_window(line),))
+    for said in ('- Look frames: 300: random game', '- Look frames: 100: the seed at 0x85A1 is stepped by the main loop',
+                 '- Look frames: the seed at 0x85A1 is stepped by the main loop'):
+        want(look_window(said)[0] is None and look_window(said)[1], 'a bad line counted: %s' % said)
+    base = bytes(6144) + bytes([0x38]) * 768
+    layer = {(x, y): (205, 0, 0) for x in range(40, 56) for y in range(40, 56)}
+    there, away = _inked(base, 5, 5, 7, 7), _inked(base, 20, 15, 22, 17)
+    asked = []
+
+    def take(apart):
+        def go(*a, **k):
+            asked.append(k)
+            return [{'before_scr': away if apart and 'frames' not in k else there, 'after_scr': there, 'layer': layer, 'keys': 'the held keys'}]
+        return go
+    same = paired(take(False)()[0]), paired(take(True)()[0])
+    want(same == (True, False), 'the made-up moments: %r' % (same,))
+    del asked[:]
+    got = within(300, take(False), recording='r', colours_from='r')
+    want(len(asked) == 1 and got[0]['keys'] == 'the held keys', 'moments in step were taken again')
+    del asked[:]
+    got = within(300, take(True), recording='r', colours_from='r')
+    want(asked[1:] == [{'colours_from': 'r', 'frames': 300}] and 'first 300 frames' in got[0]['keys'], 'moments apart: %r' % (asked,))
 
 
 def _pace_original_cases(want, folder):
@@ -4644,6 +4778,25 @@ def _pace_original_cases(want, folder):
     open(os.path.join(out, 'g_outputs.json'), 'w', encoding='utf-8').write('{"default": "g_sprites.nex", "plain": "own.nex"}')
     open(os.path.join(out, 'own.nex'), 'wb').write(b'x')
     want(plain_builds(out) == [os.path.join(out, 'own.nex')], 'the declared plain build')
+
+
+def _irq_cases(want, t):
+    """emu_irq(): a planted build that loses 30 of 2,900 is a fault, one that loses 9 a warning, the notes' evidence answers it, figures of another build are none."""
+    rd = os.path.join(t, 'irqrun')
+    os.makedirs(os.path.join(rd, 'out'))
+    os.makedirs(os.path.join(rd, 'pace'))
+    nex = os.path.join(rd, 'out', 'zed_sprites.nex')
+    open(nex, 'wb').write(b'irq')
+
+    def got(lost, notes='', md5=None, more=()):
+        run = lambda n: {'original': dict(frames=2900, taken=2900, gap=20.0), 'build': dict(frames=2900, taken=2900 - n, gap=39.9)}
+        json.dump({'irq': [run(n) for n in (lost,) + more], 'irq_build': md5 or _md5(nex)}, open(os.path.join(rd, EMU_JSON), 'w'))
+        return emu_irq(rd, notes)
+    line = '- %s: 0xA000 is EI and RET only: no clock, music or wait hangs on it\n' % IRQ_KEY
+    want([got(0)[0], got(30)[0], got(30, line)[0], got(30, '- %s: it does not mind at all, I am quite sure of it\n' % IRQ_KEY)[0],
+          got(30, md5='0' * 32)[0], got(0, more=(30,))[0], got(9)[0]] == ['PASS', 'LOSES', 'ANSWERED', 'LOSES', None, 'LOSES', 'WARNS'],
+         'interrupts: a planted loss judged wrong')
+    want('hlib_r_isr' in got(30)[1] and '30 lost' in got(30)[1], 'interrupts: the fault does not say what to do: %r' % got(30)[1])
 
 
 def selfcheck():
@@ -4877,6 +5030,10 @@ def selfcheck():
     other = bytes(6144) + bytes([0x07]) * 768
     want(room_problem([(1, blank, blank), (2, other, other)]) is None, 'the same rooms judged different')
     want(room_problem([(1, blank, blank), (2, other, blank)]) is not None, 'a different room passed')
+    half = lambda n: bytearray(blank[:6144]) + bytearray(other[6144:6144 + n]) + bytearray(blank[6144 + n:])      # n cells of the other room
+    want(all(room_problem([(1, blank, blank), (2, half(o), half(n))]) is None for o, n in ((388, 380), (380, 388), (384, 385))),
+         'two rooms half alike: a cell or two made a room change on one side only')
+    want(room_problem([(1, blank, blank), (2, half(460), half(330))]) is not None, 'a room change on one side only passed')
     shot = {'frame': 300, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr,
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), red), 'layer': red}
     want(judge([shot], 0.95, a)[0] == [], 'a good moment parked: %r' % (judge([shot], 0.95, a)[0],))
@@ -6406,6 +6563,8 @@ def selfcheck():
     want(gallery_html([], t).startswith('<!DOCTYPE html>') and report_text([]).startswith('# Batch report'), 'empty report or gallery')
     import shutil
     _pace_original_cases(want, t)
+    _look_window_cases(want)
+    _irq_cases(want, t)
     shutil.rmtree(t, ignore_errors=True)
     return bad
 

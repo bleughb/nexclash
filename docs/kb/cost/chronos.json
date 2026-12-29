@@ -1,0 +1,26 @@
+{
+ "game": "chronos",
+ "stages": [],
+ "stops": [
+  {
+   "n": 3,
+   "stage": "B1",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item f"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "original: N ran only N times in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "original: N stopped running before the last quarter"
+  }
+ ]
+}

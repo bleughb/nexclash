@@ -1,0 +1,41 @@
+{
+ "id": "lesson.ret-dispatch-hides-drawers",
+ "kind": "pitfall",
+ "claim": "A renderer that points SP at a display list and uses RET as its dispatcher hides every drawing routine from CALL-based tools: one big plotter seems to own all stores. The survey names the RET targets; hook their entries without the stack.",
+ "limit": "One 128K 3D game; entries computed into unrolled code appear as addresses inside a routine.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-29, scored against source labels: before, one routine owned 98% of the pixel bytes. After: 103 routines reached by 24,580 RETs.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "notes",
+   "text": "Of the 40 busiest rows, 29 are exact labels, 6 are entries inside an unrolled routine, 5 lie in code its build script generates (no label).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "RET",
+  "display list",
+  "SP",
+  "dispatcher",
+  "stack pointer",
+  "3D",
+  "plotter"
+ ],
+ "enforced_by": [
+  "nexclash/survey.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A0",
+  "A1"
+ ]
+}

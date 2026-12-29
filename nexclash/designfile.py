@@ -642,6 +642,19 @@ class Design:
         return judge(ev, line_t, frame, top)
 
 
+def holding(design, m):
+    """-> a mark for each physical byte that can hold a figure's dots: the screen's bitmap (both of a 128K) and the buffer the figures are
+    drawn into (the step readers)."""
+    hot = bytearray(sim.SIZE)
+    for bank in (5, 7) if m.is128 else (5,):
+        hot[bank * 0x4000:bank * 0x4000 + 6144] = b'\x01' * 6144
+    w = design.window
+    if w is not None and w.buffer is not None:
+        for k in range(w.bytes * w.lines):
+            hot[m.ph(w.buffer + k & 0xFFFF)] = 1
+    return hot
+
+
 PALETTE = np.array([[215 * (c >> 1 & 1), 215 * (c >> 2 & 1), 215 * (c & 1)] for c in range(8)]
                    + [[255 * (c >> 1 & 1), 255 * (c >> 2 & 1), 255 * (c & 1)] for c in range(8)], np.uint8)
 

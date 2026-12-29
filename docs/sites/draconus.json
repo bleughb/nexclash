@@ -1,0 +1,149 @@
+{
+ "game": "Draconus (Zeppelin Games)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.draw.player",
+   "addr": "0xC28A",
+   "bytes": "cd77c3ed5bbc63",
+   "mask": "ffffffffffffff",
+   "note": "the player's part: CALL (copy or turn the frame) / LD DE,(place). Patched: the operand, to t_player"
+  },
+  {
+   "name": "local.draw.other",
+   "addr": "0xC3D2",
+   "bytes": "cdbcc3e52323",
+   "mask": "ffffffffffff",
+   "note": "every other figure (A frame, bit 7 turned; DE place). Patched: the operand, to t_other"
+  },
+  {
+   "name": "local.draw.entry",
+   "addr": "0xC295",
+   "bytes": "ed53ae63dd210065",
+   "mask": "ffffffffffffffff",
+   "note": "the drawer (HL table, A frame, D column, E line): runs as the game, but its store"
+  },
+  {
+   "name": "local.draw.store",
+   "addr": "0xC310",
+   "bytes": "1a02dda600b61213",
+   "mask": "ffffffffffffffff",
+   "note": "the drawer: read the buffer byte, save it, mask, OR, store. Patched: the store (the seventh byte) is NOP"
+  },
+  {
+   "name": "local.copy.jp",
+   "addr": "0xCE27",
+   "bytes": "c35ad0c3b9d0",
+   "mask": "ffffffffffff",
+   "note": "JP to the copy of the back buffer to the screen. Patched: the operand, to t_copy"
+  },
+  {
+   "name": "local.clear.jp",
+   "addr": "0xCE2A",
+   "bytes": "c3b9d0c3d6d0",
+   "mask": "ffffffffffff",
+   "note": "JP to the clear of the view. Patched: the operand, to t_clear"
+  },
+  {
+   "name": "local.cls.jp",
+   "addr": "0xCE06",
+   "bytes": "c3decec3eece",
+   "mask": "ffffffffffff",
+   "note": "JP to the clear of the whole screen. Patched: the operand, to t_cls"
+  },
+  {
+   "name": "local.cls.call",
+   "addr": "0xCF74",
+   "bytes": "cddecedd21d0",
+   "mask": "ffffffffffff",
+   "note": "CALL of the same clear. Patched: the operand, to t_cls"
+  },
+  {
+   "name": "local.player.copy",
+   "addr": "0xC377",
+   "bytes": "060087cb1087",
+   "mask": "ffffffffffff",
+   "note": "the routine the call at draw.player calls"
+  },
+  {
+   "name": "local.other.place",
+   "addr": "0xC3BC",
+   "bytes": "0e00cb38cb19",
+   "mask": "ffffffffffff",
+   "note": "the routine the call at draw.other calls"
+  },
+  {
+   "name": "local.copy.body",
+   "addr": "0xD05A",
+   "bytes": "3e16dd2170ee210066",
+   "mask": "ffffffffffffffffff",
+   "note": "the copy to the screen"
+  },
+  {
+   "name": "local.clear.body",
+   "addr": "0xD0B9",
+   "bytes": "dd2170ee3eb00600",
+   "mask": "ffffffffffffffff",
+   "note": "the clear of the view"
+  },
+  {
+   "name": "local.cls.body",
+   "addr": "0xCEDE",
+   "bytes": "afd3fe21ff5a11fe",
+   "mask": "ffffffffffffffff",
+   "note": "the clear of the screen"
+  },
+  {
+   "name": "local.isr.vector",
+   "addr": "0xFDFD",
+   "bytes": "c307fffdfdfd",
+   "mask": "ffffffffffff",
+   "note": "the IM 2 vector's JP"
+  },
+  {
+   "name": "local.isr.entry",
+   "addr": "0xFF1B",
+   "bytes": "f3f5e5c52a56ed232256",
+   "mask": "ffffffffffffffffffff",
+   "note": "the interrupt routine: counts at local.var.ticks"
+  },
+  {
+   "name": "local.var.place",
+   "kind": "value",
+   "value": "0x63BC",
+   "note": "the figure being drawn: line, column; live data, nothing compared"
+  },
+  {
+   "name": "local.var.turned",
+   "kind": "value",
+   "value": "0xED83",
+   "note": "the player turned left to right; live data, nothing compared"
+  },
+  {
+   "name": "local.var.ticks",
+   "kind": "value",
+   "value": "0xED56",
+   "note": "interrupts counted; live data, nothing compared"
+  },
+  {
+   "name": "local.tab.player",
+   "kind": "value",
+   "value": "0xC00F",
+   "note": "the player pictures: width, lines, address; live data, nothing compared"
+  },
+  {
+   "name": "local.tab.other",
+   "kind": "value",
+   "value": "0xC09B",
+   "note": "the other pictures: width, lines, address; live data, nothing compared"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0x6600",
+   "note": "the back buffer, 30 bytes x 176 lines; live data, nothing compared"
+  }
+ ]
+}
