@@ -1235,6 +1235,8 @@ def _loop_steps_check(folder, design, rec):
                         ({'9400': {'0,0': 'air'}, '9440': 'all 2: body: belt'}, 2), ({'man': 'all 2: air: a hoop'}, 0), ({'man': 'all 3: air: a hoop'}, 2), ({'man': 'body'}, 2)):
         if len(gaps.unanswered(rows, given)) != left:
             bad.append('designcheck: gaps: %s leaves %s' % (given, gaps.unanswered(rows, given)))
+    if gaps.names([('9400 man', ring), ('man 1', ring), ('man 2', slot), ('9400 red', ring)]) != ['9400', 'man 1', 'man 2', '9400']:
+        bad.append('designcheck: gaps: two drawings under one name')
     got = ask(lambda q: None, 'gaps', plant=True)
     _wanted(bad, 'gaps, no place to plant with', got, None)
     # leaving: the ways out of a run of frames

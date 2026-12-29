@@ -8,7 +8,7 @@ Listed, from the drawn dots alone (the picture's set dots, else its light ones):
     spill      dots the design calls body, outside the drawing, 3 dots or more from its rim: colour runs out there
 Answers: the design's "gaps", an object or the name of a file beside the design:
     {"9400": {"7,12": "air", "3,4": "body", "9,20": "part: air left of the staff, body right of it"}, "9440": "all 3: body: belt and eyes"}
-the picture's address, then a dot of the place (x,y in the picture; the step prints one). "all N: air | body: why": all N places
+the picture's address (its whole label from gaps.json where a model's labels begin alike), then a dot of the place (x,y in the picture; the step prints one). "all N: air | body: why": all N places
 of the picture; "dots": "all 9: body: hatching" in a picture's object: its places of one dot; a kind's name for the address: all places of its pictures.
 A count that no longer fits is no answer. Without an answer: FAULT. The step writes
 check/gaps.json, the open places with "?", and check/gaps_1.png ..: red enclosed, magenta pocket, orange spill, each with its dot.
@@ -138,11 +138,19 @@ def picture(ink, body, found):
     return im
 
 
+def names(pictures):
+    """What each picture is called in the answers: the first word of its label (its address); the whole label where that word means two drawings"""
+    drawn = {}
+    for label, ink, *_ in pictures:
+        drawn.setdefault(str(label).split()[0].upper(), set()).add((np.asarray(ink) == 1).tobytes())
+    return [w if len(drawn[w]) == 1 else str(q[0]) for q in pictures for w in [str(q[0]).split()[0].upper()]]
+
+
 def run(d, plant):
     pictures = list(d.conf.identities())
     if not pictures:
         return d.say(None, 'gaps', 'the design lists no picture')
-    rows = [(str(label).split()[0].upper(), kind, places(ink, body)) for label, ink, body, _, kind in pictures]
+    rows = [(a, kind, places(ink, body)) for a, (_, ink, body, _, kind) in zip(names(pictures), pictures)]
     n = sum(len(r[2]) for r in rows)
     if plant:                                            # everything answered but one place
         i = next((i for i, r in enumerate(rows) if r[2]), None)
