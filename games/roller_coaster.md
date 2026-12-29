@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the game's screen stays its own; a second screen without the figures is shown under ready-made sprites).
 
 ## Next session
-Stage: whole recording verified 2026-12-29 (161,557 frames), JNext and OverSpec pictures looked at; the official checks B1 and B2 are open. Inputs: roller_coaster.z80, roller_coaster.rzx (a person's play).
+Stage: repaired 2026-12-30 (sprites in jumps and falls); the first 9,000 frames verified with the new checker, the whole recording is to be run again; JNext and OverSpec pictures looked at; the official checks B1 and B2 are open. Inputs: roller_coaster.z80, roller_coaster.rzx (a person's play).
 
 ## Snapshot and start (0b)
 - Snapshot code: keep the recording: its 7 differing bytes are run-time state, not a patch (operands of LD B,n the game writes: 0xB300, 0xB406, 0xB6B4, 0xB6D2, 0xB6D6, 0xB721, 0xB73D).
@@ -23,7 +23,7 @@ Stage: whole recording verified 2026-12-29 (161,557 frames), JNext and OverSpec 
 - Routine 0x9640: pixel plotter. Evidence: 0x9653 LD (HL),A
 - Render model: the figure routine 0xAB18 XORs one object's old picture off and its new one on, straight on the screen (record 0xAFC8: +0 colour, +2 address, +4 shift, +5 picture, +9/+11/+12 the old ones); the game reads dots and colours back from the screen.
 - Chosen: none: no card shows figures over a second screen for a game that reads its own screen. Rejected: render.clean-back-buffer (the game has no back buffer to take the clean rows from).
-- Design: bank 5 stays the game's, byte for byte. Bank 7 is shown (NextReg 0x69): copied when a room stands (first figure call after the clear 0xA110), a ride that stood as drawn is XORed out of it at its first move, a taken bag too; at every pass its colours follow the screen except where a figure's own paint lies (the colour under it is kept), and a quarter of the panel's lines is copied. Sprites go on show once a pass (a ride's first move at once). The death splash and game over show the game's own screen.
+- Design: bank 5 stays the game's, byte for byte. Bank 7 is shown (NextReg 0x69): copied when a room stands (first figure call after the clear 0xA110), a ride that stood as drawn is XORed out of it at its first move, a taken bag too; at every pass its colours follow the screen except where a figure's own paint lies (the colour under it is kept), and a quarter of the panel's lines is copied. Sprites go on show once a pass of the main loop (0x84D3) and once a step of a jump or a fall: the jump and the fall run in loops of their own (0x86F6, 0x9088, 0x943E, 0x8CBE), whose steps all end in the wait 0x899E, hooked too (a ride's first move at once). Until the second screen is shown no sprite stands on the game's own screen, whose figures are on it. The death splash and game over show the game's own screen.
 - Figure plotters: 0xA1CF-0xA20F: the XOR plotter of up to 3 shifted bytes, 0xB0CC-0xB10D: of long lines, 0xB6B0-0xB6F9: unshifted big pictures, 0xB6FB-0xB75E: shifted big pictures
 - Drawn over figures: 0x891C-0x8950: takes the player's lowest lines off and on again to look at the dots, the sprite stays
 - Pictures: 182 ready-made (body, inside, outline as palette entries of their own; 431 patterns), loaded into the pattern memory as needed.
@@ -52,11 +52,12 @@ Stage: whole recording verified 2026-12-29 (161,557 frames), JNext and OverSpec 
 - Pace start: 300-310:ENTER
 - Pace keys: O, P
 - Pace pass: 0x84D3
+- How late a sprite is: a slow pass of the game's own moves the player up to 6 times in 5 frames before its next step; the sprite follows once a step (JNext: 5 of 6,000 frames of play 4 frames late or more; before the repair 636).
 - Look moment 1: the start room (two waterfalls): stalls, huts, palms and signs as the original's; the player yellow and whole at the blue stall, in the original at the first one in the stall's colours; the hippo in the water solid cyan and further right, in the original a white patch in the waves (another moment of its walk); the fish each in a colour of their own.
 - Look moment 2: the log flume room: ride, barrels, planks and stall as the original's; the player yellow and whole at the left; the red cart tumbles down the slope, in the original it still stands at the top; the white figure half out of its barrel, in the original only the tip (another moment of its bounce).
 - Look moment 3: the start room again: the player yellow and whole at the last stall, in the original red and lost in the stall's cells; the hippo solid cyan at the same end of the water where the original has a white patch.
 - Look moment 4: the log flume room again: the cart red and whole lower on the slope, in the original at the top; the barrel clean with the figure's tip over it, in the original scribbled over in yellow; everything else the same.
-- Pace: JNext against the plain build, 3 of 7 calls of the figure plotter at 14 MHz: standing in the start room 0.991, the log flume room 1.015, walking between the two 1.033 and 1.019; the emulator meter over its whole run 1.032. With 4 of 7 calls the walk was up to 1.06, too fast. Other rooms not measured.
+- Pace: JNext against the plain build, 3 of 7 calls of the figure plotter at 14 MHz: standing in the start room 0.991, the log flume room 1.015, walking between the two 1.033 and 1.019; the emulator meter over its whole run 1.032. With 4 of 7 calls the walk was up to 1.06, too fast. Other rooms not measured. Jumps and falls (JNext, 40 jumps by key, 352 steps): 1.03 of the original's time a step; in random play through 22 rooms 0.99. Before the repair of 2026-12-30 they ran at 1.31.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Observations (basis; scope: this recording)
@@ -74,6 +75,9 @@ Stage: whole recording verified 2026-12-29 (161,557 frames), JNext and OverSpec 
 
 - [local: the checker's colour model named the same two painters as the build and passed; a check against the game's own store of covered colours (0x8D36) sees an unknown painter] worked: judge held colours by what the game itself saves, too.
 - [local: found by eye in emulator pictures 3 frames apart at a room change, after a whole verify] failed: the second screen was shown when its dots were copied; its colours came at the next pass, so a new room stood for some frames in the last one's colours. Now the pass shows it, and the verify fails when it is shown sooner.
+
+- [kb lesson.sprites-follow-in-every-loop] failed: the sprites were put once a pass of the main loop only; the jump and the fall run in loops of their own, up to 30 figure moves without it (a figure two moves or more ahead of its sprite in 26,887 of 161,553 recorded frames; 5,647 now, 6 moves at most, the game's own double moves in a pass): figures stood still, and in a new room (962 frames) they were seen twice, on the game's own screen and as sprites of the first moment. JNext and OverSpec show it alike: the build's fault, no emulator's.
+- [local: at the look check of the emulator pictures; cost 2 whole runs; the verify compared the pictures at 0x84D3 alone, the very place where the build refreshes them, so the model of the sprites was right each time it was asked and the whole recording passed] failed: it now follows the original's own figure calls: more than 6 moves or 6 frames before the sprites are put again fails by name, and so does a sprite beside the game's own screen. The old build fails within 200 frames.
 
 ## Friction
 - reuse: [local: the hook page and verifier scheme of technician_ted] taken over; the second screen is new.
@@ -94,3 +98,4 @@ Stage: whole recording verified 2026-12-29 (161,557 frames), JNext and OverSpec 
 - 2026-12-29 repair: the cart's painter at 0xA79A hooked (engine, checker, planted faults); the colour copy to bank 7 no longer shows a held paint between copy and correction (the look check caught it at one frame).
 - 2026-12-29 repair: scenery in front hides figures (engine, checker's model of it, unit cases, five planted faults); census over the whole recording.
 - 2026-12-29 repair: the held-paint list overflowed in the whole run (65 passes); 576 cells in page 15, overflow fails by name, planted fault.
+- 2026-12-30 repair: figures seen twice in a new room and frozen in jumps and falls: the wait of such a step (0x899E) hooked; the checker follows the original's figure calls; three planted faults more.

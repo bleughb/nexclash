@@ -82,6 +82,13 @@
    "note": "once a pass of the main loop, reached only by the return of the CALL before it. Patched: CALL s_loop"
   },
   {
+   "name": "local.step.wait",
+   "addr": "0x899E",
+   "bytes": "fd460f0e0f0d",
+   "mask": "ffffffffffff",
+   "note": "the wait of a step of a jump or a fall (12 callers, each just after the rides' step 0x89E4): LD B,(IY+15). Patched: CALL s_step"
+  },
+  {
    "name": "local.splash.plot",
    "addr": "0x8ECE",
    "bytes": "cdcca121b004",

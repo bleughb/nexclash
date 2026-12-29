@@ -49,6 +49,7 @@ D_PAINT EQU 0x75                                ; not-address: R
 D_PDONE EQU 0x75                                ; not-address: R
 D_CALL  EQU 0x75                                ; not-address: R
 D_OVER  EQU 0x75                                ; not-address: R
+D_STEP  EQU 0x76                                ; not-address: R
 
 ; =============================== entries, in the alt ROM image ===============================
         MACRO STUB label
@@ -275,6 +276,13 @@ fig_draw: ld a,1
         ld a,(hl)
         ld (hl),0
         or a
+        ret z
+; the list as it is now, at once; as long as the game's own screen is shown its own figures are on it: no sprite beside them
+show_now: ld a,1
+        ld (v_dirty),a
+        ld a,(v_open)
+        or a
+neg_open EQU $
         ret z
         jp draw
 
@@ -1856,7 +1864,7 @@ h_cart_put:   ld a,(V_CART)
         call xorkey
 h_cart_draw:
 neg_cart EQU $
-        call draw
+        call show_now
 h_cart_no:    ld hl,SITE_LOCAL_PLOT_ROUTINE
         jp go
 
@@ -1912,6 +1920,7 @@ neg_clear EQU $
 
 gone:   xor a
         ld (v_anyfront),a
+        ld (v_open),a
         ld hl,list
         ld de,list + 1
         ld bc,NENT * ENTRY - 1
@@ -1929,10 +1938,27 @@ gone:   xor a
 
 ; ---- once a pass -----------------------------------------------------------------------------------------------------
 h_loop: HOOK
-        ld a,(state)
-        cp 2
-        jr nz,h_loop_no
+        ld hl,(v_sp)
+        ld a,(hl)                               ; the site
+        cp (SITE_LOCAL_STEP_WAIT + 3) & 255
+        jr z,h_step
 neg_loop EQU $
+        call refresh
+        ld hl,SITE_LOCAL_LOOP_READ
+        jp go
+; ---- once a step of a jump or a fall: the game moves everything there in loops of their own, many steps without its main loop. The
+; wait of such a step, where all its figures are drawn and painted (the site shares the entry of the pass: the ROM's zeros are full)
+h_step:
+        ld a,(iy+15)                            ; the displaced instruction: LD B,(IY+15)
+        ld (HSTACK - 3),a
+neg_step EQU $
+        call refresh
+        ld a,D_STEP
+        jp exit
+; the second screen's colours, the sprites, a quarter of the panel; shown
+refresh: ld a,(state)
+        cp 2
+        ret nz
         call sync
         call flush
         nextreg 0x51,PG_B7
@@ -1960,9 +1986,10 @@ neg_panel EQU $
         inc h
         pop bc
         djnz h_loop_q
+        ld a,1
+        ld (v_open),a
         nextreg 0x69,0x40                       ; not-address: the second screen
-h_loop_no:    ld hl,SITE_LOCAL_LOOP_READ
-        jp go
+        ret
 
 ; ---- the death splash: shown on the game's own screen ----------------------------------------------------------------
 h_splash: HOOK
@@ -1979,6 +2006,7 @@ v_third: db 0
 v_flash: db 0
 v_stood: db 0
 state:   db 0                                   ; 0 nothing, 1 a room is being drawn, 2 it stands: the second screen is shown
+v_open:  db 0                                   ; the second screen is on show
 v_fp:    db 0
 v_figure: db 0
 v_pig:   db 0x47                                ; not-address: a colour byte

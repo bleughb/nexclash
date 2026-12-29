@@ -28,14 +28,15 @@ FREE = (0x02, 0x03, 0xA0, 0xE0, 0xA2, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xFC, 0xFF) 
 
 REC, V_W, V_H = 0xAFC8, S('local.var.width'), S('local.var.lines')                  # not-address: the figure call's record
 FIG, PAINT, CPAINT, RECT, BAG, CART = (S('local.' + n) for n in ('fig.entry', 'fig.paint', 'cart.paint', 'rect.paint', 'bag.take', 'cart.plot'))
-FLASH_A, FLASH_B, OVER, BLACK, LOOP, SPLASH = (S('local.' + n) for n in ('flash.a', 'flash.b', 'over.fill', 'room.black', 'loop.pass', 'splash.plot'))
+FLASH_A, FLASH_B, OVER, BLACK, LOOP, SPLASH, STEP = (S('local.' + n) for n in ('flash.a', 'flash.b', 'over.fill', 'room.black', 'loop.pass', 'splash.plot', 'step.wait'))
 SPLASH_PICS = (S('local.pics.death.first'), S('local.pics.death.end'))
 ROM_BYTES = 0x4000              # not-address: pictures below this are the 128K's ROM 1
 HOOKS = ((FIG, 'fig.entry', 's_fig', 'figure calls'), (PAINT, 'fig.paint', 's_paint', 'figure paints'),
          (CPAINT, 'cart.paint', 's_paint', 'cart paints'),
          (RECT, 'rect.paint', 's_paint', 'rectangle paints'), (BAG, 'bag.take', 's_bag', 'bags'), (CART, 'cart.plot', 's_cart', 'cart plots'),
          (FLASH_A, 'flash.a', 's_flash', 'flashes'), (FLASH_B, 'flash.b', 's_flash', 'flashes ended'), (OVER, 'over.fill', 's_over', 'games over'),
-         (BLACK, 'room.black', 's_clear', 'rooms cleared'), (LOOP, 'loop.pass', 's_loop', 'passes'), (SPLASH, 'splash.plot', 's_splash', 'splashes'))
+         (BLACK, 'room.black', 's_clear', 'rooms cleared'), (LOOP, 'loop.pass', 's_loop', 'passes'), (SPLASH, 'splash.plot', 's_splash', 'splashes'),
+         (STEP, 'step.wait', 's_loop', 'steps of a jump or a fall'))
 NAMES = {a: n for a, _s, _e, n in HOOKS}
 PCS = tuple(a for a, *_ in HOOKS)
 CMP = hooklib.CMP_R             # all but T, MEMPTR; R too
@@ -364,6 +365,7 @@ FAST = 6.75                     # 28 MHz over 3.5 with the memory's waits
 STACK_MAX = 64                  # not-address: bytes below the game's SP nothing lives in
 LINES = 144                     # not-address: the play area's lines
 DENSE = 16                      # not-address: dots of 64 from which a protected cell is stuff (water, bricks), not lines
+LAG_MOVES, LAG_FRAMES = 6, 6    # not-address: how long a sprite may stay behind its figure: a slow pass of the game's own moves the player up to 6 times in 5 frames
 ROWS = [(y >> 6) * 2048 + (y & 7) * 256 + (y >> 3 & 7) * 32 for y in range(192)]        # not-address: how the screen's lines lie
 
 
@@ -492,6 +494,7 @@ class Checker:
         self.figs = {(f[0], f[1], f[2]): f for f in patch.prof['figures']}
         self.clean, self.under, self.mine, self.fp = 0, bytearray(hwaddr.ATTR_SIZE), {}, 0     # the model of the second screen's colours
         self.ride = None            # the cart the game last painted: (its bottom right cell, rows)
+        self.moved = {}             # {where a figure stands now: (moves, frame of the first)} since the sprites were last put
         self.stands = False         # the game has drawn a figure since it cleared the room: the room is drawn
         self.depth, self.inject = 0, None
         self.front, self.taken = {}, []             # the model of the scenery in front: {cell: class}, cells a bag has left
@@ -568,8 +571,21 @@ class Checker:
         t0 = nx.real
         if R[26]:
             self.fail('interrupts on at a hook', (name,))
-        state = self.sym('state')
+        state, stamp = self.sym('state'), self.sym('v_stamp')
+        new, old = (tuple(mem[REC + k:REC + k + 5]) for k in (2, 9))
+        moves = pc == FIG and new != old and not SPLASH_PICS[0] <= new[3] | new[4] << 8 < SPLASH_PICS[1]
+        steps, since = self.moved.get(old, (0, self.frame)) if moves else (0, 0)
+        if moves and (steps >= LAG_MOVES or self.frame - since > LAG_FRAMES):   # by the original's calls, wherever it makes them, not only where the build looks
+            self.fail('a figure moves on and its sprite did not follow', (steps, 'moves', self.frame - since, 'frames', '%04X' % (mem[R[12] + 2] | mem[R[12] + 3] << 8)))
         err = self.patched(pc, R, mem, stop)
+        if pc in (BLACK, OVER) or self.sym('v_stamp') != stamp:
+            self.moved = {}
+        elif moves:
+            self.moved.pop(old, None)
+            self.moved[new] = steps + 1, since
+            c['most moves between two sprite pictures'] = max(c['most moves between two sprite pictures'], steps + 1)
+        if moves and not nx.nr.get(0x69, 0) & 0x40 and nx.sprites():        # not-address: NextReg bit 6, the second screen
+            self.fail('a figure is seen twice: on the game\'s own screen and as a sprite', (name, len(nx.sprites())))
         mo, ro = _quick(mem, R, pc, stop)
         if err:
             return self.fail(err, (name,))
@@ -616,7 +632,7 @@ class Checker:
             self.ride = R[6] << 8 | R[7], R[3]
         if pc in (BLACK, OVER) and nx.sprites():
             self.fail('sprites on show in a new room or at game over', (name, len(nx.sprites())))
-        if pc == LOOP and self.sym('state') == 2:
+        if pc in (LOOP, STEP) and state == 2:
             if self.every == 1 or c[name] % self.every == 1:
                 self.picture(mem)
             self.painted_over(mem)
@@ -924,6 +940,9 @@ class Scene:
     def loop(self):
         self.step(LOOP)
 
+    def fall(self):
+        self.step(STEP)
+
 
 def cell_addr(x, y):
     return 0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3      # not-address: the screen
@@ -1027,6 +1046,22 @@ def unit_tests(patch, states=(), enough=None):
             if full():
                 break
         depth_cases(chk, figures, key)
+        for first in (Scene.loop, Scene.fall):              # a jump in a room that stands; a fall into a new one, never at the main loop
+            s = Scene(chk)
+            s.step(BLACK)
+            last = [key(f, 40 + 60 * i, 20) for i, f in enumerate(figures[:3])]
+            for k in last:
+                s.xor(k)
+            if first is Scene.loop:
+                s.figure(last[0])
+                s.loop()
+            for n in range(1, 10):                          # more than LAG_MOVES
+                for i, f in enumerate(figures[:3]):
+                    k = key(f, 40 + 60 * i + n, 20 + 8 * n)
+                    s.figure(k, last[i], colour=0x42 + i)               # not-address: a colour byte
+                    last[i] = k
+                s.fall()
+            s.loop()
         s = Scene(chk)
         s.step(BLACK)
         ride = [f for f in figures if f[5] == 'rider cart'][0]
@@ -1137,6 +1172,9 @@ def _negatives():
             ('sprites stay in a new room', dict(poke={'neg_clear': nop3})),
             ('nothing follows at a pass', dict(poke={'neg_loop': nop3})),
             ('a new room is shown in the last one\'s colours', dict(poke={'neg_early': b'\x40'})),
+            ('nothing follows in a jump or a fall', dict(poke={'neg_step': nop3})),
+            ('sprites beside the game\'s own figures', dict(poke={'neg_open': b'\0'})),
+            ('the steps of a jump or a fall are not hooked', dict(unhook=(STEP,))),
             ('the panel is not copied', dict(poke={'neg_panel': b'\0\0'})),
             ('sprites a line too high', dict(poke={'neg_y': b'\xc6\x17'})),
             ('a figure is left in front of the waterfall', dict(poke={'neg_front': b'\x18'})),

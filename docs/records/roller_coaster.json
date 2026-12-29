@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "roller_coaster_sprites.nex",
-   "md5": "8fe0931a40692102cc71aeee554042d2"
+   "md5": "e8dfb05cd9ebaca0925d749d5db3745a"
   },
   "nooutline": {
    "file": "roller_coaster_nooutline.nex",
-   "md5": "f15e5768f0cd7e4335cab8492c8a9d09"
+   "md5": "92cfb9d813756c77721b834131368409"
   }
  },
  "repro": [],
@@ -99,10 +99,10 @@
   "next_experiment": "verify the whole recording, then a test on a board"
  },
  "built_from": {
-  "sources": "22c6e10795514ddb",
+  "sources": "d370775da7076814",
   "outputs": {
-   "sprites": "8fe0931a40692102cc71aeee554042d2",
-   "nooutline": "f15e5768f0cd7e4335cab8492c8a9d09"
+   "sprites": "e8dfb05cd9ebaca0925d749d5db3745a",
+   "nooutline": "92cfb9d813756c77721b834131368409"
   }
  },
  "verified": {

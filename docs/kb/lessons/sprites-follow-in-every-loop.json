@@ -1,0 +1,34 @@
+{
+ "id": "lesson.sprites-follow-in-every-loop",
+ "kind": "pitfall",
+ "claim": "Put the sprites in every loop the game moves figures in: a jump, a fall or a ride can run many steps without the main loop. A verify that compares only where the build refreshes them never sees them stand still.",
+ "limit": "Games that draw figures on the screen as they move, sprites put later. Judge by the original's figure calls: moves and frames before a sprite follows. No sprite while the game's own screen is shown.",
+ "evidence": [
+  {
+   "game": "games/roller_coaster.md",
+   "text": "Jump and fall have loops of their own, up to 30 figure moves with no main loop pass: sprites two moves or more behind in 26,887 of 161,553 recorded frames (5,647 after the cure), figures seen twice in a new room. The whole verify had passed. Cure: hook the wait that ends each step.",
+   "shown_on": "jnext",
+   "quote": "the jump and the fall run in loops of their own"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "jump loop",
+  "fall loop",
+  "main loop",
+  "sprites frozen",
+  "figure twice",
+  "stale sprites",
+  "refresh",
+  "verify blind",
+  "second screen"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}
