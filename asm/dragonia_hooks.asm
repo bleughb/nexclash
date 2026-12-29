@@ -55,24 +55,43 @@ r_drw:  ENTRY h_draw
 r_rst:  ENTRY h_restore
         ld hl,SITE_LOCAL_TABLE_LINES
         jp SITE_LOCAL_RESTORE_ENTRY+3
-r_scr:  ENTRY h_hide
+r_scr:  ENTRY h_tile
         ld hl,0x4021                            ; not-address: the view shift's own first value
         ret
-r_win:  ENTRY h_hide
+r_win:  ENTRY h_word
         ld hl,3                                 ; not-address: the window's own first value
         ret
-r_mrk:  ENTRY h_hide
+r_mrk:  ENTRY h_word
         ld hl,65                                ; not-address: the marker's own first value
         ret
 res_end:
 
 ; ================= the worker's page, slot 3 =================
         ORG CODE_ORG
-h_hide:                                         ; all figures off
-        xor a
-        ld (v_fig),a
-        ld (v_fig+FIGLEN),a
+; Only the figures the redraw writes over go off (a tile far from a standing figure leaves it on the screen)
+h_tile:                                         ; a room tile: six columns from the tile's own column + 1
+        ld a,(SITE_LOCAL_TILE_COLUMN)
+        inc a
+        ld d,a
+        add a,5
+        ld e,a
+        jr h_over
+h_word: ld de,0x030E                            ; not-address: the word window's columns 3 to 14
+h_over:                                         ; D..E = the columns written
+        ld ix,v_fig
+        call .one
+        ld ix,v_fig+FIGLEN
+        call .one
         jp h_attrs
+.one:   ld a,(ix+6)                             ; the figure's three columns
+        add a,2
+        cp d
+        ret c
+        ld a,e
+        cp (ix+6)
+neg_far: ret c
+        ld (ix+0),0
+        ret
 
 h_restore:
         ld a,(SITE_LOCAL_VAR_MODE)                    ; 2: restore then draw (the draw replaces), 0: the figure leaves
@@ -146,6 +165,7 @@ neg_store: ld a,0
         ld a,(hl)
         ld (ix+1),a                             ; the palette offset of the kind
         ld a,(SITE_LOCAL_VAR_COLUMN)
+        ld (ix+6),a
         ld l,a
         ld h,0
         add hl,hl
@@ -319,7 +339,7 @@ h_attrs:                                        ; sprites 0-5 the figure drawn b
         out (0x57),a
         ret
 
-FIGLEN  EQU 6                                   ; not-address: on, palette, X low, X high, buffer, pattern
+FIGLEN  EQU 7                                   ; not-address: on, palette, X low, X high, buffer, pattern, column
 v_fig:  DS FIGLEN*2
 v_last: DB 0
 v_s:    DB 0

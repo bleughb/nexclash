@@ -42,6 +42,20 @@ DELAY = 91                                      # not-address: the rounds left, 
 DRAW, STORE, RST = (at_(n) for n in ('local.drawer.entry', 'local.drawer.store', 'local.restore.entry'))
 HIDES = [at_(n) for n in ('local.scroll.entry', 'local.window.entry', 'local.marker.entry')]
 PIC_AT, MAP_AT, SLOT_AT, COL_AT, MODE_AT, BANKM = (at_('local.var.' + n) for n in ('picture', 'map', 'slot', 'column', 'mode', 'bankm'))
+TILE_AT = at_('local.tile.column')
+WORDS = (3, 14)                                 # not-address: the word window's and the choice marker's columns
+
+
+def written(pc, mem):
+    """The screen columns the redraw at hide site `pc` writes, first and last"""
+    if pc != HIDES[0]:
+        return WORDS
+    return mem[TILE_AT] + 1, mem[TILE_AT] + 6      # not-address: a tile is six columns wide
+
+
+def under(col, cols):
+    """Does a figure at byte column `col` (three wide) stand under columns first..last?"""
+    return col + 2 >= cols[0] and col <= cols[1]
 DEPTH = 0x07E0                                  # not-address: the depth bytes in the scene map
 HOME = at_('local.scratch.area')
 
@@ -508,9 +522,14 @@ class Checker:
         o, p = self.pair(pc, R, mem, pc + 3, bank)
         self.compare(o, p, R, 'hide at %04X' % pc)
         self.c['sprites off %04X' % pc] += 1
-        self.shown.clear()
-        if self.nx.sprites():
-            self.fail('a sprite stays after a clear', (hex(pc),))
+        cols = written(pc, mem)
+        for slot in [k for k, v in self.shown.items() if under(v[0], cols)]:
+            del self.shown[slot]
+        for x in {s[1] + 2 for s in self.nx.sprites()}:     # not-address: the box starts 2 left of the column
+            if x % 8 == 0 and under(x // 8, cols):
+                self.fail('a sprite stays where the screen is written over', (hex(pc), x // 8, cols))
+        if len(self.nx.sprites()) != 6 * len(self.shown):   # not-address: six sprites a figure
+            self.fail('a figure the redraw does not touch loses its sprite', (hex(pc), cols, len(self.nx.sprites()), len(self.shown)))
 
     def frame_end(self, sim):
         """A figure on show must stand where the original's screen still shows it (kept here as the original's own screen)"""
@@ -588,7 +607,10 @@ def unit_tests(patch, states, enough=None, full=True):
         for k in range(3):
             mem[at + k] = 1 if shut >> (2 - k) & 1 else 0
         chk.shown.clear()
-        chk.hide(HIDES[0], R, bytes(mem), b)
+        mem[TILE_AT] = max(0, col - 1)                  # a tile over the figure: all off before the next case
+        for c in (col, 0):
+            mem[TILE_AT] = max(0, c - 1)
+            chk.hide(HIDES[0], R, bytes(mem), b)
         chk.draw(R, bytes(mem), b)
         mem[MODE_AT] = 0
         chk.restore(R, bytes(mem), b)
@@ -597,9 +619,9 @@ def unit_tests(patch, states, enough=None, full=True):
         chk.c['unit cases'] += 1
         if enough and sum(v for k, v in chk.c.items() if k.endswith('!')) >= enough:
             break
-    # every place that redraws the view without the drawer (a new room, also after a death, a new or loaded game; the
-    # word window; the choice marker), with both figures on show: no sprite stays
-    for pc in HIDES:
+    # every place that redraws the view without the drawer (a room tile: a new room, also after a death, a new or loaded
+    # game; the word window; the choice marker), with both figures on show: those under it go off, the others stay
+    for pc, tile in ((HIDES[0], 4), (HIDES[0], 19), (HIDES[0], 9), (HIDES[0], 11), (HIDES[0], 23), (HIDES[1], 0), (HIDES[2], 0)):
         for slot, col in ((0, 5), (1, 20)):
             mem = bytearray(base)
             mem[0xC000:0x10000] = patch.ram[0]          # not-address: the paged bank
@@ -610,6 +632,7 @@ def unit_tests(patch, states, enough=None, full=True):
             chk.draw(R, bytes(mem), 0)
         if len(chk.nx.sprites()) != 12:                 # not-address: two figures of six
             chk.fail('two figures are not on show', (hex(pc), len(chk.nx.sprites())))
+        mem[TILE_AT] = tile
         chk.hide(pc, R, bytes(mem), 0)
         chk.c['unit cases'] += 1
     unit_tests.ex = dict(chk.ex)
@@ -619,7 +642,7 @@ def unit_tests(patch, states, enough=None, full=True):
 def negative_patches():
     """name -> a build with one fault planted"""
     return [('no column cut', Patch(poke={'h_cut': b'\xc9'})), ('a leaving figure stays', Patch(poke={'h_restore': b'\xc9'})),
-            ('no sprites off at a clear', Patch(poke={'h_hide': b'\xc9'})), ('no sprite', Patch(poke={'h_draw': b'\xc9'})),
+            ('no sprites off at a clear', Patch(poke={'h_over': b'\xc9'})), ('a far redraw takes a figure off', Patch(poke={'neg_far': b'\x00'})), ('no sprite', Patch(poke={'h_draw': b'\xc9'})),
             ('the figure also goes to the screen', Patch(poke={'neg_store': b'\x3e\x12'})),
             ('IX lost', Patch(poke={'neg_ix': b'\x33\x33'}))]
 

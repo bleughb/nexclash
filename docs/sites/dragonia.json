@@ -102,6 +102,12 @@
    "bytes": "00480049",
    "mask": "ffffffff",
    "note": "screen addresses of the figure lines"
+  },
+  {
+   "name": "local.tile.column",
+   "kind": "value",
+   "value": "0xBB4E",
+   "note": "the tile copier's own operand: the tile's column - 1; live data, nothing compared"
   }
  ]
 }
