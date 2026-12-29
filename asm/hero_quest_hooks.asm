@@ -34,29 +34,30 @@ LINES   EQU 311                                 ; video lines a frame
 ROUND   EQU 8                                   ; a round of the wait in units of 4 T
 MAXDEBT EQU -6000                               ; units of 4 T that later passes make good for at most
 ; the hooks' own time beyond what they measure, in units of 4 T
-OWN     EQU 74                                  ; any hook
+OWN     EQU 121                                  ; any hook
+OWNREC  EQU 65                                  ; a record's
 OWNSHOW EQU 230                                 ; the copy's: both halves
 OWNFULL EQU 0                                   ; kept in hand a pass
 T_CUR   EQU 520                                 ; the pointer's drawing left out, in units of 4 T
 ; what the original's R gets from a site to where the game goes on, less the hook's own fetches (the verify measures it)
-D_BEGIN EQU 0                                   ; not-address: R
-D_FIG   EQU 0                                   ; not-address: R
-D_GAME  EQU 0                                   ; not-address: R
-D_CURS  EQU 0                                   ; not-address: R
-D_CURG  EQU 0                                   ; not-address: R
+D_BEGIN EQU -28                                   ; not-address: R
+D_FIG   EQU -30                                   ; not-address: R
+D_GAME  EQU -28                                   ; not-address: R
+D_CURS  EQU -59                                   ; not-address: R
+D_CURG  EQU -29                                   ; not-address: R
 D_SHOW  EQU 0                                   ; not-address: R
-D_COMM  EQU 0                                   ; not-address: R
-D_REST  EQU 0                                   ; not-address: R
-D_CURO  EQU 0                                   ; not-address: R
-D_ATTR  EQU 0                                   ; not-address: R
-D_CLRS  EQU 0                                   ; not-address: R
-D_CLRB  EQU 0                                   ; not-address: R
-D_FILL  EQU 0                                   ; not-address: R
-D_WHOLE EQU 0                                   ; not-address: R
-D_MENU  EQU 0                                   ; not-address: R
-D_BOX   EQU 0                                   ; not-address: R
-D_PANEL EQU 0                                   ; not-address: R
-D_BACK  EQU 0                                   ; not-address: R
+D_COMM  EQU -60                                   ; not-address: R
+D_REST  EQU -29                                   ; not-address: R
+D_CURO  EQU -29                                   ; not-address: R
+D_ATTR  EQU -28                                   ; not-address: R
+D_CLRS  EQU -28                                   ; not-address: R
+D_CLRB  EQU -28                                   ; not-address: R
+D_FILL  EQU -29                                   ; not-address: R
+D_WHOLE EQU -27                                   ; not-address: R
+D_MENU  EQU -27                                   ; not-address: R
+D_BOX   EQU -29                                   ; not-address: R
+D_PANEL EQU -27                                   ; not-address: R
+D_BACK  EQU -28                                   ; not-address: R
 D_LATE  EQU -13                                 ; not-address: R: hlib_late_take's fetches, less the interrupt's own
 
         INCLUDE "lib/hlib_iff.asm"
@@ -92,12 +93,12 @@ t_show: push hl                                 ; its place: the rounds to wait
         HOOK 3
         ex (sp),hl
         push af
-.w:     dec hl                                  ; 32 T a round, 6 fetches; interrupts as the game has them
+t_wait: dec hl                                  ; 32 T a round, 6 fetches; interrupts as the game has them
         ld a,h
         or l
         nop
         nop
-        jp nz,.w
+        jp nz,t_wait
         pop af
         pop hl
         HOOK 4
@@ -341,9 +342,13 @@ h_rec:  ld e,(ix+10)
         add a,D_FIG & 127
         ld hl,rec_out
         call goon
+        ld de,-OWNREC
+        call pay
         jp exit
 ; the game draws it: noted with what it covers
-.game:  ld a,(ix+6)
+.game:  ld de,-OWNREC
+        call pay
+        ld a,(ix+6)
         cp 6
         jr nc,.no
         ld hl,widths
