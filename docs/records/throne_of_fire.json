@@ -154,8 +154,8 @@
  "verified": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/throne_of_fire_hooks.asm": "bbda0a624bfdcf89",
-   "docs/profiles/throne_of_fire.json": "0e61d6f641c97e61",
+   "asm/throne_of_fire_hooks.asm": "9139c63ee20dfb15",
+   "docs/profiles/throne_of_fire.json": "b238713dcfb591d7",
    "docs/sites/throne_of_fire.json": "f0b863020d0b681f",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -203,7 +203,7 @@
    "nexclash/spritecheck.py": "9f46dabafc2edfb3",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "a33843be5d74926c",
-   "nexclash/throne_of_fire.py": "987d542939f275ee",
+   "nexclash/throne_of_fire.py": "fd576f304d4976c7",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
@@ -211,8 +211,8 @@
    "nexclash/z80tonex.py": "f098235c30e5b1b8",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "990005ca9629863e",
-   "proof": "a558366291e15b1a",
+   "recipe": "816325b4b4f97ddf",
+   "proof": "92841ada2871b52e",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "ca990b9aa4ea70ca"
   },
@@ -229,8 +229,8 @@
  "checked": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/throne_of_fire_hooks.asm": "bbda0a624bfdcf89",
-   "docs/profiles/throne_of_fire.json": "0e61d6f641c97e61",
+   "asm/throne_of_fire_hooks.asm": "9139c63ee20dfb15",
+   "docs/profiles/throne_of_fire.json": "b238713dcfb591d7",
    "docs/sites/throne_of_fire.json": "f0b863020d0b681f",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -278,7 +278,7 @@
    "nexclash/spritecheck.py": "9f46dabafc2edfb3",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "a33843be5d74926c",
-   "nexclash/throne_of_fire.py": "987d542939f275ee",
+   "nexclash/throne_of_fire.py": "fd576f304d4976c7",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
@@ -286,8 +286,8 @@
    "nexclash/z80tonex.py": "f098235c30e5b1b8",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "990005ca9629863e",
-   "proof": "a558366291e15b1a",
+   "recipe": "816325b4b4f97ddf",
+   "proof": "92841ada2871b52e",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "ca990b9aa4ea70ca"
   },
