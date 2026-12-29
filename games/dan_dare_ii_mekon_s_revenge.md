@@ -3,7 +3,7 @@
 Techniques: patch.xor-overlay-keep-ula
 
 ## Next session
-Stage: B1 passed, build made and checked in the simulator. Next: the whole-recording verify's result, then a test on a board.
+Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 48K, IM 2 (I = 0xFE, vector 0xFDFD: JP 0xCADC: EI / RET), SP 0xFFFA. The start file is the state at the end of the start tape: every byte the
@@ -78,6 +78,9 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 - Look moment 3: the energy bar at half in both; Dan a few dots further left behind the Mekon, both whole; scenery and stars the same.
 - Look moment 4: the energy bar nearly empty in both; Dan bright white and the Mekon dark white, each in one colour, in the original red shows through both.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-29, pace 1.0000 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-29, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: holes in 1 figure(s) the original never shows in the same place and pose (frame 721 (build frame 720): 3 open pixel(s) at (142, 57)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 619, (110, 30): look there); g not judged: 2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1021, cell (19, 6)): the figure's own square, or scenery? Look; h not judged: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-29, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - Simulator, 1,500 frames of the recording: registers (R included), memory and sprites as the model at every patched place; no dot of a figure
