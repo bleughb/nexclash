@@ -250,6 +250,8 @@ def pairs(m, at, col, line, n):
 
 
 class Checker:
+    FRAME = FRAME
+
     # stops: where the game goes on behind each patched place -> what was there
     def __init__(self, patch, path, fast=8.0, stop=None, collect=None):
         self.patch, self.c, self.ex = patch, collections.Counter(), collections.defaultdict(list)
@@ -377,7 +379,7 @@ class Checker:
                 at = np.flatnonzero(differ)
                 self.fail('memory at the ' + name, '%d bytes, first %s' % (len(at), ['%d:%04X' % (a >> 14, a & 0x3FFF) for a in at[:6]]))
         if name == 'flip':
-            self.times.append((n, sim.T(m), b.nx.now(), self.build.halts))
+            self.times.append((self.frame, sim.T(m), b.nx.now(), self.build.halts))
         if b.nx.var(self.patch.syms['v_over'])[0]:
             self.fail('a list was full')
         for q in ('upload into a shown pattern!', "paging while the hooks' page is in!"):
@@ -447,6 +449,17 @@ def moved(patch, path, enough=40, tally=None, passes=2):
         if enough < 40 and any(q.endswith('!') and v for q, v in total.items()):              # not-address: a planted fault is found
             break
     return total, ex
+
+
+def under(patch, path, tally=None):
+    """moved() from the moment of a hold in the first match's recording"""
+    import os
+    import tempfile
+    from . import rzx
+    with tempfile.TemporaryDirectory() as tmp:
+        play = os.path.join(tmp, 'play.rzx')
+        rzx.cut(path, *MOMENTS['play'], play)
+        return moved(patch, play, tally=tally)
 
 
 HOLD = 24                                       # passes at each place

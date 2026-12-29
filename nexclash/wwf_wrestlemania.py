@@ -300,3 +300,129 @@ def build(z80, out, name, tape, say=print):
         if tail == '_sprites':
             main = patch
     return good, main
+
+
+# ---- proof --------------------------------------------------------------------------------------------------------------------
+
+PACE_FLOOR = 0.96               # every third of every recording
+VIS_METHOD = 'colour cells of the shown screen at every flip and every step of the wipe: the build\'s screen memory against the original\'s, the two side by side'
+VIS_REASON = 'the wrestlers never colour a cell: they are drawn over the ring in its own colours'
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, **k):
+    from . import wwf_wrestlemania_check as ck
+    return ck.verify(patch, rzx_path, stop, collect, progress, **k)
+
+
+def unit_tests(patch, path, **k):
+    from . import wwf_wrestlemania_check as ck
+    return ck.unit_tests(patch, path, **k)
+
+
+def hook_times(checker):
+    """(original, build): T from the second flip to the last. The original's frames are the recording's own interrupts (its simulated T lacks the
+    128K's contention: 68,100 of 70,908 a frame). The first pass is left out: a recording begins inside a match, so the pictures are made there, once;
+    in the game that happens when an opponent has loaded"""
+    t = checker.times[1:]
+    return ((t[-1][0] - t[0][0]) * checker.FRAME, round(t[-1][2] - t[0][2])) if len(t) > 1 else (0, 0)
+
+
+def thirds(times):
+    """The pace of each third of a match, the first pass left out (hook_times): the original's frames over the build's"""
+    from . import wwf_wrestlemania_check as ck
+    times = times[1:]
+    n = len(times) - 1
+    if n < 3:
+        return []
+    cut = [times[i * n // 3] for i in range(4)]
+    return [(b[0] - a[0]) * ck.FRAME / (b[2] - a[2]) for a, b in zip(cut, cut[1:])]
+
+
+def delivery_tests(start, tapes):
+    """The game from the player's tape: the front end, all five matches, the ending, a lost game and the next one; the two other wrestlers. -> Counter, ! = failure"""
+    import collections
+    from . import designsim, wwf_wrestlemania_check as ck
+    tape, c = blocks(tapes), collections.Counter()
+    ck.delivery(Patch(tape), designsim.openstart(start), tape, c)
+    for who in ('warrior', 'bulldog'):
+        ck.delivery(Patch(tape), designsim.openstart(start), tape, c, who, 1, ending=False, second=False)
+    return +c
+
+
+def auto(a, z80, name, out, say):
+    import collections
+    import time
+    from . import lookcheck, runchecks, spritecheck, visiblecheck, wwf_wrestlemania_check as ck
+    quick, rzxs, tapes = getattr(a, 'quick', None), list(a.rzx or []), list(getattr(a, 'tape', None) or [])
+    tape = blocks(tapes)
+    told = lambda c: ', '.join('%s %d' % kv for kv in sorted(c.items()))                       # noqa: E731
+    failed = lambda c: [k for k, v in c.items() if k.endswith('!') and v]                      # noqa: E731
+    say('Game      : %s' % name)
+    say('Engine    : %s (the two wrestlers as solid sprites; the tape served from memory)' % GAME)
+    ok, patch = build(z80, out, name, tape, say)
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}, f, indent=1)
+    say('Outline   : NXC option "%s" (%s_nooutline.nex)' % (figoutline.MENU, name))
+
+    t = time.time()
+    c = delivery_tests(z80, tapes)
+    ok = ok and not failed(c) and c['opponents loaded'] > 5
+    say('Delivery  : %s -> %s (%.0f s)' % (told(c), 'FAILED' if failed(c) else 'PASSED', time.time() - t))
+    c, wrong = ck.rom_own(patch)
+    ok = ok and not failed(c)
+    say('ROM image : %s -> %s' % (told(c), 'FAILED %s' % wrong[:6] if wrong else 'PASSED'))
+
+    tally = lookcheck.Own(), spritecheck.Passes()
+    cells, drawn = 0, collections.Counter()
+    for r in rzxs:
+        t = time.time()
+        c, ex = ck.verify(Patch(tape), r, stop=quick, tally=tally)
+        k = ck.verify.last
+        fails, pace = {q: c[q] for q in failed(c)}, thirds(k.times)
+        if not c['pictures with figures'] or not c['sprite dots compared']:
+            fails['nothing checked'] = 1
+        if not pace or min(pace) < PACE_FLOOR:
+            fails['pace below %.2f' % PACE_FLOOR] = 1
+        cells += c['colour cells']
+        drawn.update(k.figures)
+        say('Verify    : %s %d frames; %d flips, %d steps of the wipe; %d sprite dots; most sprites %d, on a line %d; longest work %.2f of 3 frames; pace by thirds, the first pass left out (the pictures are made in it, once: %.0f frames), %s -> %s (%.0f s)' % (
+            os.path.basename(r), c['frames'], c['flip'], c['wipe'], c['sprite dots compared'], c['most sprites'], c['most sprites on a line'],
+            max(k.build.work[1:] or [0]) / ck.FRAME, k.build.work[0] / ck.FRAME if k.build.work else 0, ', '.join('%.4f' % v for v in pace), 'FAILED %s' % fails if fails else 'IDENTICAL', time.time() - t))
+        for q, v in ex.items():
+            if q != 'picture':
+                say('            %s: %s' % (q, str(v[:3])[:220]))
+        ok = ok and not fails
+    if not rzxs:
+        say('Verify    : no recording: build and delivery only')
+    else:
+        t = time.time()
+        for r in rzxs[:1]:
+            c, ex = ck.under(Patch(tape), r, tally=tally)
+            ok = ok and not failed(c)
+            say('Covered   : the wrestlers set under everything drawn over them: %d flips, %d sprite dots -> %s (%.0f s)' % (
+                c['flip'], c['sprite dots compared'], 'FAILED %s' % str(ex)[:200] if failed(c) else 'IDENTICAL', time.time() - t))
+        say('            wrestlers drawn: %s' % ', '.join(sorted(str(v) for v in drawn)))
+        say('            ' + spritecheck.report(runchecks.RUN, tally[1]))
+        say('            ' + lookcheck.own(runchecks.RUN, tally[0], source='screen'))
+        ok = ok and not tally[0].wrong and bool(tally[0].figures) and not tally[1].without
+        vis = visiblecheck.report(runchecks.RUN, VIS_METHOD, cells, 0, 0, VIS_REASON)
+        ok = ok and vis['status'] != 'fail'
+
+        t = time.time()
+        total = collections.Counter()
+        for r in rzxs:
+            for kw in ({'rounds': 1 if quick else 6}, {'rounds': 1, 'outline': False}):
+                total.update(ck.unit_tests(Patch(tape, outline=kw.pop('outline', True)), r, **kw))
+        total.update(ck.painted(tape, rzxs[0]))
+        ok = ok and not failed(total) and total['unit cases'] > 0
+        say('Unit      : %d made-up pictures of the ring, %d parts of all pictures of %d matches at every edge, %d coverings, %d steps of the wipe, %d painted bytes -> %s (%.0f s)' % (
+            total['unit cases'], total['unit pictures'], len(rzxs), total['unit coverings'], total['unit wipes'], total['painted bytes'],
+            'FAILED %s' % failed(total) if failed(total) else 'PASSED', time.time() - t))
+
+        t = time.time()
+        outcomes = ck.planted(tape, rzxs[0], z80, say=lambda line: say('Negative  :' + line))
+        runchecks.negatives(runchecks.RUN, outcomes)
+        ok = ok and all(outcomes.values())
+        say('Negative  : %d of %d planted faults caught (%.0f s)' % (sum(outcomes.values()), len(outcomes), time.time() - t))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
