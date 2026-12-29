@@ -132,10 +132,11 @@ MAXFIG   EQU 32                 ; the design's limit (9 seen)
 NPIC     EQU 134                ; not-address: pictures
 ROWS     EQU 26                 ; lines of a ready picture, margin included
 CELLS    EQU 4                  ; places of the cursor kept for wiping
-; What a place is quicker than the original, in units of 8 T (a tile line in 1/16 units), stands in c_table, for 28 MHz with memory waits (the
+; What a place is quicker than the original, in units of 8 T (a tile line in 1/8 units), stands in c_table: the original
+; as the Next runs it at 3.5 MHz, where the picture's fetches hold up banks 5 and 7 (measured in an emulator, mean over the frame); ours for 28 MHz with memory waits (the
 ; older cores: about 6.5 times 3.5 MHz) and without (8 times): the start-up measures which it is
-O_WIDE   EQU 707                ; the original's own time for a character row of the view, of the small view
-O_SMALL  EQU 573
+O_WIDE   EQU 889                ; the original's own time for a character row of the view, of the small view
+O_SMALL  EQU 720
 K_WAY    EQU 28                 ; the way into and out of a copy at 3.5 MHz, 1/16 lines
 
         ORG SITE_LOCAL_ENTRIES
@@ -225,17 +226,17 @@ v_curhl: dw 0
 v_cur:  ds 64
 v_pic:  dw 0
 c_table:
-c_full: dw 189                  ; a tile, both columns: a line
-c_half: dw 142                  ; one column
+c_full: dw 121                  ; a tile, both columns: a line, in 1/8
+c_half: dw 92                   ; one column
 c_tile: dw 0x10000 - 60         ; a tile, once
-c_fig:  dw 336,842,938,842      ; a figure, by its shift
-c_rest: dw 8750
-c_wide: dw 624                  ; a character row of the view: behind the first piece
-c_small: dw 495
-c_copy: dw 0x10000 - 56         ; a copy, once
-c_cell: dw 0x10000 - 90         ; a cell of the cursor or the scan map
+c_fig:  dw 360,855,953,855      ; a figure, by its shift
+c_rest: dw 11770
+c_wide: dw 809                  ; a character row of the view: behind the first piece
+c_small: dw 656
+c_copy: dw 0x10000 - 59         ; a copy, once
+c_cell: dw 0x10000 - 90         ; a cell of the cursor
 c_end:
-c_quick: dw 207,153,0x10000 - 57,386,908,1005,910,9190,639,506,0x10000 - 53,0x10000 - 80
+c_quick: dw 130,98,0x10000 - 55,408,922,1020,922,11950,822,667,0x10000 - 54,0x10000 - 80
         ASSERT $ - c_quick == c_end - c_table
 list:   ds 4 * MAXFIG           ; picture, shift, buffer address
 RECLEN  EQU 2 + 2 * MAXFIG + 2 * CELLS
@@ -368,7 +369,7 @@ h_full: ENTER
 ; D = lines, E = units a line in 1/16: written down. D kept
 book:   push de
         mul d,e
-        ld b,4
+        ld b,3
         bsrl de,b
         ld hl,(c_tile)
         add hl,de
@@ -675,7 +676,7 @@ remember:
         mul d,e
         ld a,(hl)
         or d
-.neg_own: ld (hl),a
+        ld (hl),a
         inc hl
         ld ixh,e
         ld a,(bc)
@@ -686,7 +687,7 @@ remember:
         ld a,ixh
         or d
         or (hl)
-        ld (hl),a
+.neg_own: ld (hl),a
         inc hl
         ld ixh,e
         ld a,(bc)
