@@ -33,6 +33,14 @@
     "what": "a planted fault for each miss, in the self-check"
    }
   },
+  "CHECK-SLOW": {
+   "means": "a check runs for hours where minutes would have shown the fault",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "the design check stops after the short steps since 2026-12-31; still to do: keep each step's result by the digest of its files and design parts, so that a repair runs only what it touches"
+   }
+  },
   "CHECK-WRONG": {
    "means": "a check stops, crashes, faults a right design or cannot express the case",
    "task": {

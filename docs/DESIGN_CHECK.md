@@ -8,7 +8,7 @@ them before anything is built.
 
 One line a step. OK: proved over the whole recording. FAULT: the design is wrong there. CANNOT SAY: the design lacks what the step
 needs, or the recording never showed it; this is never an OK. NOT READY: a required fact is missing (named). Exit 0, 1, 3, 4.
-Details and pictures: `check/STEP.txt`, `check/*.png` beside the design (`--out DIR`). LOOK at identity.png.
+The short steps run first and tell all their faults; a FAULT there ends the run before the long ones (`--anyway` runs them too). Details and pictures: `check/STEP.txt`, `check/*.png` beside the design (`--out DIR`). LOOK at identity.png.
 Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds and every step in a file of its own (`nexclash/designstep_*.py`): NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
 `- Design check STEP: <what you found yourself, with the address>`. A run begun before this step, and a route that converts no figure, are not asked.
 

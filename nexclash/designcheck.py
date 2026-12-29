@@ -3,7 +3,7 @@
     python -m nexclash.designcheck FOLDER/design/design.json --rzx RECORDING [--rzx MORE] [--steps quick|stage|all|names,free,...] [--plant] [--out DIR]
 
 One line a step: OK, FAULT, or CANNOT SAY (the design does not give what the step needs, or the recording never showed it: no OK).
-A design that leaves out a required fact is NOT READY, whatever its steps say. Details (STEP.txt) and pictures go to --out, else to
+A design that leaves out a required fact is NOT READY, whatever its steps say. The short steps come first; a FAULT in one ends the run after them (--anyway: go on). Details (STEP.txt) and pictures go to --out, else to
 `check` beside the design. --plant: each step with a fault put in, which it must catch. Exit: 0 all OK, 1 a FAULT, 3 CANNOT SAY, 4 NOT READY.
 How to fill in the design and what each step proves: docs/DESIGN_CHECK.md. The steps: nexclash/designsteps.py, the file: nexclash/designfile.py,
 the replay: nexclash/designsim.py. Self-check: a made-up program, no game.
@@ -27,6 +27,7 @@ from . import designfile, designsim as sim, designstep_ready, designstep_writers
 QUICK = ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours')     # minutes; one pass over the recording feeds the last four
 SLOW = ('proof', 'faults', 'edges', 'exits', 'rcount', 'changes', 'colour', 'kinds', 'keys')
 STAGE = QUICK + ('proof', 'faults', 'edges', 'kinds')      # what stage A1 runs, with every step in a file of its own
+FIRST = ('names', 'ready', 'compared', 'budget', 'gaps', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours', 'hooks', 'start', 'paging')      # minutes in all: a FAULT here ends the run before the hours of the others
 MORE = ('find',)                                         # not a check: only when named
 WORDS = {True: 'OK', False: 'FAULT', None: 'CANNOT SAY'}
 NOTE = 'Design check'                                    # `- Design check STEP: ...` in the notes answers a CANNOT SAY
@@ -163,7 +164,7 @@ def names_of(text):
     return out
 
 
-def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told, snapshot=None):
+def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told, snapshot=None, anyway=False, begun=None):
     """-> (verdict 'OK' / 'FAULT' / 'CANNOT SAY' / 'NOT READY', [(step, True / False / None, text)], [missing facts])"""
     design = designfile.read(path, recordings)
     names = names_of(steps)
@@ -172,6 +173,7 @@ def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told, 
     lost = [r for r in design.RECS if not os.path.isfile(r)]
     if lost:
         raise designfile.Bad('no such recording: ' + ', '.join(lost))
+    names.sort(key=lambda s: FIRST.index(s) if s in FIRST else len(FIRST))      # all faults of the short steps come together, before any long one
     if 'proof' in names and 'paint' in names:            # paint reads what proof measured
         names.remove('paint')
         names.insert(names.index('proof') + 1, 'paint')
@@ -180,7 +182,13 @@ def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told, 
         raise designfile.Bad('no such snapshot: ' + d.start_file)
     if design.missing:
         tell('NOT READY  the design lacks: ' + '; '.join(design.missing))
-    for s in names:
+    short = [s for s in names if s in FIRST and not (s == 'paint' and 'proof' in names)]
+    for k, s in enumerate(names):
+        if k == len(short) and k and not plant and not anyway:
+            wrong = sorted({q for q, ok, _ in d.results if ok is False and findings.step_state(q, begun) == 'strict'})
+            if wrong:
+                tell('NOT RUN    %s: repair %s first (--anyway runs them all the same)' % (', '.join(names[k:]), ', '.join(wrong)))
+                break
         try:
             d.step(s, plant)
         except Exception as e:                           # noqa: BLE001 - said, never an OK, and the other steps still run
@@ -244,7 +252,7 @@ same
         was = {}
     if was.get('key') != key.hexdigest():
         try:
-            verdict, rows, missing = check(path, recordings, 'stage', tell=lambda s: None, snapshot=snapshot)
+            verdict, rows, missing = check(path, recordings, 'stage', tell=lambda s: None, snapshot=snapshot, begun=begun)
         except designfile.Bad as e:
             return 'the design cannot be read: %s' % e
         was = {'key': key.hexdigest(), 'verdict': verdict, 'rows': rows, 'missing': missing}
@@ -1194,6 +1202,14 @@ def _loop_steps_check(folder, design, rec):
     ram[0x8000 + 0x1000:0x8000 + 0x1101] = b'\x91' * 257
     rec128 = _play(folder, 'paged', ram, 12, ['pc=32768', 'sp=49152', 'i=144'], state=('im=2', '7ffd=16'))
     page = {'slot': 1, 'mapped': 'hook'}
+    # a fault of a short step ends the run before the long ones, all short ones told
+    path = os.path.join(folder, 'early.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(dict(design, tail='0xC100-0xC17F', sites=['copier', 'copier.b']), f)
+    for anyway, plan in ((False, ['names', 'free']), (True, ['names', 'free', 'edges'])):
+        got = [q for q, *_ in check(path, [rec], 'edges,free,names', tell=lambda s: None, out=os.path.join(folder, 'early'), anyway=anyway)[1]]
+        if got != plan:
+            bad.append('designcheck: a fault in a short step, anyway %s: ran %s, wanted %s' % (anyway, got, plan))
     for what, more, word in (('hooks and no word where they live', {}, 'FAULT'), ('a page mapped always', {'pages': [{'slot': 1}]}, 'FAULT'), ('slot 2 is kept', {'pages': [{'slot': 2}]}, 'OK'),
                              ('mapped in a hook with interrupts on', {'pages': [page]}, 'FAULT'), ('interrupts kept off', {'pages': [dict(page, interrupts='off')]}, 'OK'),
                              ('only the hook where they are off', {'pages': [dict(page, hooks=['0x8005'])]}, 'OK'), ('the write is answered', {
@@ -1261,6 +1277,7 @@ def main(argv=None):
     p.add_argument('--rzx', action='append', default=[])
     p.add_argument('--steps', default='quick')
     p.add_argument('--plant', action='store_true')
+    p.add_argument('--anyway', action='store_true', help='the long steps too, when a short one has a FAULT')
     p.add_argument('--out')
     p.add_argument('--snapshot', help='the file a player starts from (default: the design\'s "snapshot", else the recording\'s own state)')
     p.add_argument('--selfcheck', action='store_true')
@@ -1272,7 +1289,7 @@ def main(argv=None):
     if not a.design:
         p.error('give the design file')
     try:
-        verdict, rows, _ = check(a.design, a.rzx, a.steps, a.plant, a.out, snapshot=a.snapshot)
+        verdict, rows, _ = check(a.design, a.rzx, a.steps, a.plant, a.out, snapshot=a.snapshot, anyway=a.anyway)
     except designfile.Bad as e:
         print('NOT READY  %s' % e)
         return CODES['NOT READY']
