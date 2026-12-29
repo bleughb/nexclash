@@ -374,6 +374,8 @@ class Cov:
     def __init__(self, n=0):
         self._ex, self._rd, self._wr = bytearray(SIZE), bytearray(SIZE), bytearray(SIZE)
         self.ex, self.rd, self.wr = (np.frombuffer(x, np.uint8) for x in (self._ex, self._rd, self._wr))
+        self._early = bytearray(SIZE)                   # read or run before any write
+        self.early = np.frombuffer(self._early, np.uint8)
         self.nch, self.wpc, self.rpc = [0] * SIZE, [0] * SIZE, [0] * SIZE
         self.rom_reads, self.rom_entries, self.rom_writes = {}, {}, {}      # {address of the instruction: {place in the ROM, for writes CPU address}}
         self.watch, self.passed, self.waits, self.after, self.woke = frozenset(), set(), {}, {}, (None, 0)       # woken()
@@ -429,6 +431,8 @@ class Cov:
 
     def read(self, m, p, pc):
         self._rd[p], self.rpc[p] = 1, pc
+        if not self._wr[p]:
+            self._early[p] = 1
         if p >= 0x20000 and pc >= 0x4000:
             self.rom_reads.setdefault(pc, set()).add(p - 0x20000)
 
@@ -437,7 +441,7 @@ class Cov:
         R, block, cache, pend, code = m.R, m.block, self.cache, self.pend, self.code
         ex, rd, wr, wpc, rpc, settle = self._ex, self._rd, self._wr, self.wpc, self.rpc, self.settle
         watch, passed = self.watch, self.passed
-        hot, readers, wrote_off = self.hot, self.readers, self.wrote_off
+        hot, readers, wrote_off, early = self.hot, self.readers, self.wrote_off, self._early
         banks = {int(a): a.bank * 0x4000 for a in watch if hasattr(a, 'bank')}
 
         def f(pc):
@@ -451,6 +455,8 @@ class Cov:
                 n, r, w = access([block[k] for k in q])
                 for k in q[:n]:
                     ex[k] = 1
+                    if not wr[k]:
+                        early[k] = 1
                 for k in q:
                     code[k] = 1
                 got = cache[p] = (r, w) if r or w else False
@@ -471,6 +477,8 @@ class Cov:
                         for _ in range(v[1]):
                             k = slots[a >> 14] + (a & 0x3FFF)
                             rd[k], rpc[k] = 1, pc
+                            if not wr[k]:
+                                early[k] = 1
                             if hot is not None and hot[k]:
                                 readers.add(p)
                             if a < 0x4000 and pc >= 0x4000:
