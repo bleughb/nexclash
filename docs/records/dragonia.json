@@ -148,7 +148,7 @@
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
    "nexclash/dma.py": "f1b64325e52dd1d2",
-   "nexclash/dragonia.py": "e23e3f9ec1b1fa73",
+   "nexclash/dragonia.py": "f5850c4beafcfc4d",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "0d5408de60fb677a",
@@ -186,7 +186,7 @@
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
    "nexclash/z80n.py": "662fedf4fa6a2e4d",
-   "nexclash/z80tonex.py": "ed23e2c073a15259",
+   "nexclash/z80tonex.py": "db8096765efbcb01",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
    "recipe": "e68f5028a3e32f08",
@@ -196,7 +196,13 @@
   },
   "date": "2026-12-30",
   "accepted": "dragonia",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen bytes under each draw: the build writes none of the figure",
+   "checked": 407865,
+   "figure": 0,
+   "original": 27191
+  }
  },
  "verified": {
   "deps": {
@@ -221,7 +227,7 @@
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
    "nexclash/dma.py": "f1b64325e52dd1d2",
-   "nexclash/dragonia.py": "e23e3f9ec1b1fa73",
+   "nexclash/dragonia.py": "f5850c4beafcfc4d",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "0d5408de60fb677a",
@@ -259,7 +265,7 @@
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
    "nexclash/z80n.py": "662fedf4fa6a2e4d",
-   "nexclash/z80tonex.py": "ed23e2c073a15259",
+   "nexclash/z80tonex.py": "db8096765efbcb01",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
    "recipe": "e68f5028a3e32f08",
