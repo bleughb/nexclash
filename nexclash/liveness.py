@@ -1036,6 +1036,9 @@ class Code:
                 for ev, why in self.closure((v, place))[0].items():
                     out.setdefault(ev, why)
                 left = {r[1] for r in p.rets if type(r) is tuple}
+                own = [i for k in self._own(v) for i in self.ins(k)[0] if i.load] if left else []
+                if any(not any(0 <= a - i.load[0] < len(i.load[1]) for i in own) for a in left):
+                    out.setdefault(('live', v), 'stored in memory by the interrupt handler, which does not load it back')
                 for k in self.code if left else ():      # kept in memory, and named by other code
                     if k not in self._own(v):
                         for i in self.ins(k)[0]:
@@ -1522,6 +1525,7 @@ def selfcheck():
     kept = ['LD (37376),HL', 'LD HL,1', 'LD HL,(37376)', 'EI', 'RET']
     ask('a handler that keeps HL in memory', {**loop, 0x9500: kept}, {'h': D, 'b': D}, handler=0x9500)
     ask('the same, and the game reads it there', {0x8000: call + ['LD HL,0', 'LD BC,(37376)', 'JP 32768'], 0x9500: kept}, {'h': (LV, 0x8006), 'b': D}, handler=0x9500)
+    ask('a handler that only stores HL', {**loop, 0x9500: ['LD (37376),HL', 'EI', 'RET']}, {'h': (LV, 0x9500), 'b': D}, handler=0x9500)
     ask('PUSH and POP', {0x8000: call + ['PUSH BC', 'LD BC,0', 'POP BC', 'LD A,B', 'LD BC,0', 'PUSH DE', 'POP HL', 'LD A,L', 'LD DE,0', 'LD HL,0', 'JP 32768']},
         {'b': (LV, 0x8008), 'c': D, 'e': (LV, 0x800E), 'd': D, 'h': D})
     leak = {0x8000: call + ['LD B,1', 'PUSH HL', 'LD A,(36864)', 'OR A', 'JR Z,32768', 'LD C,1', 'JP 32768']}
