@@ -3,7 +3,7 @@
 Techniques: `patch.clean-scenery`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified as a sample; pictures looked at on JNext and OverSpec.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. A1, B1 and B2 passed; whole recording verified as a sample; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 128K; the recording's own start state, bank 0 at 0xC000, IM 2, interrupts on. Start-up tail 0xBF1E (dead bytes) in both files: the converter's own choice for the plain one, 0x8B53, is game code (it stopped at the start in JNext); 0x5B00-0x5BFF kept.
@@ -83,6 +83,7 @@ Moving figures: yes: the player's walking machine, insects, bombs, supplies on a
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 0.99 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: all 24 pictures worked out with no dot of our own, 0.3 s at start-up; the mask stands in every second byte, the clear bits are the body.
 - [local: at B1 hooks; cost not measured; interrupts] failed: a first version held interrupts off in every hook and asked the video line before long work: 60 short hooks a pass would still have lost about one interrupt in three passes (worked out, not measured).
 - [local: the outline of a figure cut by scenery in this plotter] failed: leaving off outline dots with no body dot beside them on show: the game's mask clears them, and an earlier figure showed through.
 - [local: how this game copies screen rectangles of things] failed: showing every figure of the buffer at a pass: the game does not copy a new thing's figure at once.

@@ -58,19 +58,19 @@
   },
   "sprites": {
    "file": "amaurote_sprites.nex",
-   "md5": "6d73d6feb40de4b53f295e063da81931"
+   "md5": "30eb241cd5433db335128a808dfd5321"
   },
   "nooutline": {
    "file": "amaurote_nooutline.nex",
-   "md5": "274fb26726a2106bc58b028df8546866"
+   "md5": "d87ef7aaba856f04fcca4bf91949abe4"
   }
  },
  "repro": [],
  "status": {
   "title": "Amaurote (128K)",
   "engine_col": "amaurote (amaurote.md)",
-  "build": "amaurote_sprites.nex (figures and sparks as sprites over the bare city)",
-  "software": "Verified against the whole recording in the simulator.",
+  "build": "1.1: amaurote_sprites.nex (figures and sparks as sprites, their pictures made at start-up from the game, over the bare city)",
+  "software": "1.1, pictures made at start-up from the game: rebuilt and a short verify (first 2000 frames) in the simulator, JNext and OverSpec pictures of this build taken beside the 1.0 one; the whole verify is owed.",
   "hardware": "Not tested.",
   "next": "The emulator runs, then a hardware round."
  },
@@ -128,8 +128,8 @@
  "built_from": {
   "sources": "4c9c426886a8e0f1",
   "outputs": {
-   "sprites": "6d73d6feb40de4b53f295e063da81931",
-   "nooutline": "274fb26726a2106bc58b028df8546866"
+   "sprites": "30eb241cd5433db335128a808dfd5321",
+   "nooutline": "d87ef7aaba856f04fcca4bf91949abe4"
   }
  },
  "results": [
@@ -212,62 +212,10 @@
   "via": "registered"
  },
  "speed": {
-  "build": "6d73d6feb40de4b53f295e063da81931",
+  "build": "30eb241cd5433db335128a808dfd5321",
   "pace": 0.987,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-29"
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-29",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "outline-1px-4way",
-    "items-no-attr-squares",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on"
-   ],
-   "build": "6d73d6feb40de4b53f295e063da81931",
-   "date": "2026-12-29",
-   "na": {
-    "taste-calls-as-options": "the original has no see-through effect (notes)"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
-    "player-colour": "8 of 8 figures shown have it (ink 7, bright 1, chosen for this game), not confirmed as the player: look",
-    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it",
-    "h": "no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
-   },
-   "pace": 0.987,
-   "b2": "2026-12-29"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "6d73d6feb40de4b53f295e063da81931",
-    "note": "not recorded",
-    "builds": {
-     "nooutline": "274fb26726a2106bc58b028df8546866"
-    },
-    "mark": "beta",
-    "earned": "2026-12-29",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
  },
  "verified": {
   "deps": {
@@ -345,5 +293,69 @@
    "original_zero_reason": "every dot of every figure is compared with its picture's own entry and its kind's palette row"
   },
   "replay": "sample: 66965 of 586944 frames of amaurote.rzx, seed 1e759792"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "30eb241cd5433db335128a808dfd5321",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "8 of 8 figures shown have it (ink 7, bright 1, chosen for this game), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 0.987,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "6d73d6feb40de4b53f295e063da81931",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "274fb26726a2106bc58b028df8546866"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "30eb241cd5433db335128a808dfd5321",
+    "note": "the sprite pictures are made at start-up from the game"
+   }
+  ]
+ },
+ "carried": {
+  "build": "30eb241cd5433db335128a808dfd5321",
+  "pictures": 0,
+  "copies": 944,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }
