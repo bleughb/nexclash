@@ -3,7 +3,7 @@
 Techniques: `patch.scenery-edge-masks`, `patch.display-atomic-switch`, `patch.preserve-r`, `patch.pace-limiter`
 
 ## Next session
-Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Both recordings verified whole; JNext and OverSpec looked at.
 
 ## Snapshot and start (0b)
 128K; PC 31963 (0x7CDB); IM 1, DI, I = 0x3F; up to 22 bytes below the interrupted SP; border 0. Plain: part1_start.nex: tail at 0xB200 (256 zeros no instruction reads, writes or runs in the whole recordings of both parts; the survey's 0x6411 is level data of rooms the recording never enters, and part 2 is loaded over it); 0x5B00-0x5BFF kept (36 bytes the game reads there, first 0x5B01); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
@@ -151,3 +151,4 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: rooms composed without their figures, sprites cut by the nodes after them).
 - 2026-12-23 stage B1 (first check), 2026-12-24 stage B2 (first check).
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
