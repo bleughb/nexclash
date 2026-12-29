@@ -167,7 +167,7 @@ def dress(nex, mod, rules):
         if set(k.split(':')[0] for k in rules) - {'*', *r['kinds']}:
             raise ValueError('figures: this game has only %s' % ', '.join(sorted(r['kinds'])))
         new = mod.dress_figures(nex, rules)
-        if len(new) != len(nex):
+        if len(new) != len(nex) and (len(new) < len(nex) or (len(new) - len(nex)) % 16384):     # a longer recipe may take a bank more
             raise ValueError('dress_figures changed the size of the build')
         old, now = rc.banks(nex), rc.banks(new)
         return new, [b for b in sorted(old) if old[b] != now[b]]
