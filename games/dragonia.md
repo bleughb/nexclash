@@ -62,6 +62,11 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 - None of them holds the build's code (0xBA78-0xBB45 starts after the first block), so the blocks are the original's. Saving to the SD card is
   not added; the tape route is as the original's and was not tried.
 
+- Look moment 1: the first scene, the hero between tree and hut at the same place and in the same pose: black on both sides, in the build whole with the game's own dark white rim, so he stands clear of the bushes.
+- Look moment 2: he has walked towards the hut on both sides, one step of the walk apart; in the original the bush's colours show in his coat, in the build he is solid black with the rim.
+- Look moment 3: back near the tree, same place, another step of the walk; tree, hut, stones and the word panel are the game's own on both sides.
+- Look moment 4: before the hut again, same place, another step of the walk; the path under his feet is untouched, no dots left where he stood before.
+
 ## Results
 - 2026-12-30: the whole recording (275,894 frames): 27,191 draws and 26,729 restores, IDENTICAL; 26,743 figures against the original's own
   dots; 90 unit cases; 8 of 8 planted faults caught. Builds: sprites 1646c38c9ac6b45e19ebdbe166d3d211, no outline

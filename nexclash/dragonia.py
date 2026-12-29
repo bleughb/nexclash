@@ -110,6 +110,20 @@ def dots(data, outline=True, paint=None):
     return a
 
 
+def look_pictures(snapshot):
+    """For the look check: every picture as the game holds it -> [(name, ink, body, line, mask)], sets of pixels: the ink is the line's
+    dots; the game's own mask is wider than the ink by one or two dots, corners too (dark white here)."""
+    from skoolkit.snapshot import Snapshot
+    snap, out = Snapshot.get(snapshot), []
+    pick = lambda m: frozenset((int(x), int(y)) for y, x in zip(*m.nonzero()))       # noqa: E731
+    for n, a in enumerate(PICTURES):
+        bank, off = place(a)
+        box = dots(bytes(snap.ram(bank)[0x8000 + off:0x8000 + off + STEP]))          # not-address: the bank at 0xC000 of a 48K view
+        ink = pick(box == BODY)
+        out.append(('%s:%d' % (KINDS[KIND_OF[n]], n), ink, pick((box == BODY) | (box == INSIDE)), ink, pick(box != 0)))
+    return out
+
+
 def patterns(box):
     """48 x 32 entries -> six 4-bit patterns"""
     np = _np()
