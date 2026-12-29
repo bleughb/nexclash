@@ -151,6 +151,26 @@ def table_problems(disks):
     return bad
 
 
+def check_record(rec):
+    """nexclash/tapeset.py check_record for a record whose sets hold disks as well: a disk set is one disk, with name, md5 and path"""
+    from . import tapeset
+    sets = rec.get('inputs', {}).get('tapes', [])
+    disks = [s for s in sets if any(is_disk(f.get('name', '')) for f in s.get('files') or [])]
+    bad = tapeset.check_record(dict(rec, inputs=dict(rec.get('inputs', {}), tapes=[s for s in sets if s not in disks])))
+    for s in disks:
+        f = s['files'][0]
+        if len(s['files']) != 1 or not s.get('set') or not f.get('path') or not re.fullmatch('[0-9a-f]{32}', str(f.get('md5'))):
+            bad.append('disk set %s: one disk, with a name, md5 and path' % s.get('set'))
+    if len({s['files'][0].get('md5') for s in disks}) < len(disks):
+        bad.append('two disk sets hold the same disk')
+    return bad
+
+
+def arguments(paths):
+    """auto's options for the files of a record's set: --disk for a disk, --tape for the rest"""
+    return [a for p in paths for a in ('--disk' if is_disk(p) else '--tape', p)]
+
+
 # ---- the disk answered from memory
 def reader(first, count, page, slot=1, back=0xFF, trdos=False):
     """Position-independent code in the place of a game's sector routine: B sectors (0 = 256) from logical track D, sector E (1-16; trdos:
@@ -262,6 +282,12 @@ def selfcheck():
                 bad.append('an engine for %s' % text)
             except ValueError as e:
                 ck(text in str(e) and 'game' in str(e), 'engine_of: %s' % e)
+    one = {'set': 'disk', 'files': [{'name': 'a.trd', 'md5': '1' * 32, 'path': 'a/a.trd'}]}
+    rec = lambda *t: {'inputs': {'tapes': list(t)}}
+    ck(not check_record(rec(one)) and not check_record(rec()), 'a right disk set refused')
+    for wrong in (rec(one, dict(one, set='b')), rec(dict(one, files=one['files'] * 2)), rec({'set': 'x', 'files': [{'name': 'b.trd', 'path': 'b'}]})):
+        ck(check_record(wrong), 'a wrong disk set accepted: %s' % wrong)
+    ck(arguments(['a.TRD', 'b.tap']) == ['--disk', 'a.TRD', '--tape', 'b.tap'], 'arguments')
     # the answer from memory beside the disk
     kept = b''.join(body[k] for k in range(first, first + count))
     own = B.made_reader(0x8000)[0]

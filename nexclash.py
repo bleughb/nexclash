@@ -8,6 +8,7 @@ Copyright (C) 2026 the nexclash contributors. GPL-3.0-or-later (see LICENSE).
   python nexclash.py contribute NAME --knowledge-only   text-only zip of what a stopped game taught
   python nexclash.py contribute NAME --reference [--journal F]   also a second, private zip of the game files; the run journal
   python nexclash.py auto GAME.z80 [--rzx MY.rzx ...]   everything: GAME.nxc (+ .nex with --nex) + report
+      a game built from its TR-DOS disk: auto GAME.trd (or .scl), or auto GAME.z80 --disk GAME.trd
       --strategy altrom|printer|slot1   patch memory (default: altrom where proven; old builds: printer/slot1)
       --allow-60hz                      keep the Next's video rate (default: 50 Hz forced, as verified)
       --altrom-fill whole|rom3          alt ROM fill (default whole; existing games: rom3 via their record pin)
@@ -67,10 +68,41 @@ except ImportError:
 ORDER = ('auto', 'patch', 'new', 'contribute', 'identify', 'record', 'convert', 'verify', 'recolour', 'rzx',
          'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load')
 # Flags the launcher itself accepts (tools/doccheck.py reads this table, so docs may name them).
-LAUNCHER_FLAGS = {'contribute': ('--knowledge-only', '--reference', '--journal')}
+LAUNCHER_FLAGS = {'contribute': ('--knowledge-only', '--reference', '--journal'), 'auto': ('--disk',)}
 DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load')
 # Commands that build or verify a game: a snapshot of a record marked "blocked" prints its WARN line every time.
 BUILDS = ('auto', 'patch', 'new', 'convert', 'verify')
+
+
+def disk_input(a):
+    """`auto FILE.trd`: the start state from the disk's own loader; `auto GAME.z80 --disk FILE.trd`: the disk beside a start state. The disk is
+    known by its sectors; one that no engine builds from, or that belongs to another game than the start state, ends here with the reason."""
+    from nexclash import diskset
+    try:
+        if diskset.is_disk(a.z80):
+            from nexclash import diskboot
+            if a.disk:
+                raise ValueError('give the disk as the game file or with --disk, not both')
+            path, a.disk = os.path.abspath(a.z80), [a.z80]
+            a.out = a.out or os.path.splitext(path)[0] + '_nexclash'
+            a.z80, name = diskboot.prepare(path, a.out)
+            print('Disk      : %s, for the engine %s; start state made by its own loader: %s' % (os.path.basename(path), name, os.path.basename(a.z80)))
+        elif a.disk:
+            for p in a.disk:
+                if not os.path.isfile(p):
+                    raise ValueError('disk %s not found' % p)
+            name, want = diskset.engine_of(diskset.Disk(a.disk[0]))
+            from nexclash.engines import find
+            from skoolkit.snapshot import Snapshot
+            got = find(Snapshot.get(a.z80), a)
+            if got is None or got.__name__.split('.')[-1] != name:
+                raise ValueError('%s belongs to the engine %s, %s does not' % (os.path.basename(a.disk[0]), name, os.path.basename(a.z80)))
+            print('Disk      : %s: %s' % (os.path.basename(a.disk[0]), want['name']))
+        if a.disk and not a.no_nxc:
+            a.no_nxc = True
+            print('.nxc      : not made for a build from a disk (the format takes tapes and snapshots)')
+    except (ValueError, OSError) as e:
+        sys.exit('nexclash: %s' % e)
 
 
 def main():
@@ -91,9 +123,16 @@ def main():
         cp.add_argument('--journal')
         cf, rest = cp.parse_known_args(rest)
         a.knowledge_only, a.reference, a.journal = cf.knowledge_only, cf.reference, cf.journal
+    if a.cmd == 'auto':                       # a disk as the input (nexclash/diskset.py): here for the same reason
+        dp = argparse.ArgumentParser(prog='nexclash.py auto', add_help=False)
+        dp.add_argument('--disk', action='append')
+        df, rest = dp.parse_known_args(rest)
+        a.disk = df.disk or []
     if rest:
         ap.error('unrecognized arguments: ' + ' '.join(rest))
     buildcore.configure(a)
+    if a.cmd == 'auto':
+        disk_input(a)
     if a.cmd != 'load' and isinstance(getattr(a, 'z80', None), str):     # a tape, a disk, an archive ...: one line, not a traceback
         from nexclash.formats import advice
         other = advice(a.z80)
