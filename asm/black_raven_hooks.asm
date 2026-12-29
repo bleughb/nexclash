@@ -877,7 +877,6 @@ h_box:  ENTER v_r, h_top
 ; the screen is cleared: no figures. DE = its end
 h_clear: ENTER v_r, h_top
         call gone
-        ld de,(h_top - 4)
         inc de
         ld (h_top - 2),de
         ld hl,SITE_LOCAL_SCREEN_CLEAR + 3
@@ -1507,14 +1506,18 @@ ground: ld a,(SITE_LOCAL_OWN_COLOURS)
         ld l,a
         ld l,(hl)
         nextreg 0x43,0x20       ; the sprites' first palette
+        ld a,(v_painted)        ; bits 0-4: kinds whose ring has a colour of its own
+        ld d,a
         ld a,3
         ld b,5
-.k:     nextreg 0x40,a
+.k:     rr d
+        jr c,.own
+        nextreg 0x40,a
         ld c,a
         ld a,l
         nextreg 0x41,a
         ld a,c
-        add a,16                ; not-address: colours of a kind
+.own:   add a,16                ; not-address: colours of a kind
         djnz .k
         nextreg 0x43,0
         ret
@@ -1738,6 +1741,7 @@ t_effects: ds 24                ; an effect's sprites, by its number less one: w
 t_paper: db 0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF        ; not-address: the bright colours as RRRGGGBB
 v_masks: ds 3
 v_filled: db 0                  ; patterns this picture has filled
+v_painted: db 0
 v_rest: db 0                    ; lines of the view still to copy
 boxes:  ds 32
         ALIGN 128
@@ -2051,9 +2055,9 @@ rings:  ld b,(ix + 3)
         ld a,h
         add a,LOW1 - MASKS - 1
         ld h,a
-.neg_ring: ld a,0               ; the option: no ring
-        or a
-        jr z,.ring
+        ld a,(ix + 6)           ; bit 7: no ring (the option, or a painted build)
+        rla
+        jr nc,.ring
         ld a,c
         sub b
         ld c,a
@@ -2075,7 +2079,8 @@ rings:  ld b,(ix + 3)
         ret
 
 ; the picture's cells of 16 x 16, one behind the other; never across a page
-cells:  ld a,(ix + 7)           ; how many cells
+cells:  ld a,(ix + 7)           ; how many cells (bits 4-6: the kind, for painting)
+        and 7                   ; not-address: up to four
         ld b,a
         ld hl,(m_cell)
         ld a,l
@@ -2087,9 +2092,9 @@ cells:  ld a,(ix + 7)           ; how many cells
         or 63
         ld l,a
         inc hl
-.fits:  ld c,(ix + 6)           ; bits 1-3: where their list begins
-        srl c
-        ld a,c
+.fits:  ld a,(ix + 6)           ; bits 1-4: where their list begins
+        and 0x7F
+        rra
         add a,low .places
         ld e,a
         adc a,high .places

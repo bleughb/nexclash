@@ -38,7 +38,7 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 - Player colour: none: no one player figure but an army; each side has a colour by the unit's type (IX+4), not by who plays it
 - Chosen: none: no card was applied as a recipe; own design
 - Blitter evaluation: not used: patterns are made at the start; a picture uploads 0 to 86 of them, 610 T each
-- Figure outline: shape: the art's own ring of field colour, one dot; it takes the level's field colour (0x79D6); the option leaves it out
+- Figure outline: shape: the art's own ring of field colour, one dot; it takes the level's field colour (0x79D6) unless it is painted; the option leaves it out
 - Figure colours: 16 palette entries a kind: 1 line, 2 fill, 3 ring, 4-15 free for painting
 - Figure plotters: 0x54EB-0x55A4, 0x501F-0x53B0
 - Drawn over figures: 0x61B9-0x61EF: fog tiles, by the map's bit 7: the patterns are cut there
@@ -54,7 +54,7 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 - The original's draw runs on, into a spare page: time and R stay as they are. Its caller tells what it is.
 - Sprites 0-125 in two tables, a hidden one is filled and shown by the interrupt; sprite 127 is the arrow. Patterns are kept as long as a table uses them.
 - Too many figures: the needed sprites are counted first (0x5635); the farthest units stay in the game's own drawing, never an effect or a fire.
-- Time given back: the hooks take 9,700 T a picture, 1,270 T a cell, 610 T a pattern; as many lines of the view copy run at 28 MHz (460 T a line), and from 80 cells on the draws too.
+- Time given back: the hooks take 9,700 T a picture, 1,270 T a cell, 610 T a pattern; as many lines of the view copy run at 28 MHz (460 T a line), and from 60 cells on the draws too.
 - A scroll step: the new list first, then the move from line 192 on at 28 MHz; the interrupt 56 lines later shows the list.
 - The pictures are made at the start by code of the engine's own (`make`), 1.2 seconds; the build holds none.
 
@@ -64,7 +64,7 @@ All registers with R, I, IFF, the banks, slots and speed are compared at the end
 ## Results
 - 9,000 frames: 1,211 pictures, 95 scroll steps, 3,295 whole interrupts: 0 differences, dot by dot against the original's screen.
 - Unit cases: every type of unit in every direction and state, the fallen, every effect, 628 of 629 pictures (the last one is in no table), battles up to 124 sprites, eight scroll directions, boxes in a level and in the menu: 0 differences, also without outlines and with the faster option. 10 planted faults: all caught.
-- Pace in the simulator (28 MHz as 6.5 times 3.5): recording 1.0014; made-up battles 0.98 to 1.05; a scroll step takes 0.70 of the original's time.
+- Pace on an emulator, whole passes of the level, no keys: 8.694 frames a pass against 8.762 of the plain build: 1.008. In the simulator (28 MHz as 6.5 times 3.5) made-up battles of 40 to 93 units: 0.99 to 1.13; a scroll step takes 0.67 of the original's time (on an emulator 3 frames against 2 to 4).
 - Every file the game can ask for, by its own routine from disk and card: 51 cases, the same bytes; two saved games written and read back.
 - On an emulator, 150 shown frames while scrolling right, down and up: each equal to a picture of the original, dot for dot (but for a unit's step).
 
@@ -74,7 +74,7 @@ All registers with R, I, IFF, the banks, slots and speed are compared at the end
 
 ## Stage log
 - 2026-12-29: disk 1 as start, disk 2 and saved games on the card (toolkit: diskcard), the plain build played on an emulator: a level loaded, saved, restored after a restart.
-- 2026-12-30: figures, checks, options; menu, level, boxes, saving dialog and scrolling looked at on two emulators.
+- 2026-12-30: figures, checks, options; menu, level, boxes and scrolling looked at on two emulators; on one a level begun, saved, and restored after a restart (about 10 seconds, as the plain build).
 
 ## Lessons
 - [local: at the start-up; cost 2 runs; the shared picture maker needs 3.65 s for 631 pictures] worked: a maker of its own that takes eight dots at a time: 1.2 s, no recipe in the build.

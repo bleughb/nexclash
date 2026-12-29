@@ -214,11 +214,12 @@ def ready(banks, runs, outline=True):
     return {PG_PIC // 2 + b: out[b * 128:b * 128 + 128].tobytes() for b in range(len(out) // 128)}
 
 
-def run_table(runs):
-    """What the start-up's own maker (asm `make`) reads: page, place in slots 4-5, columns, lines, how many, turned round + 2 x its list of cells, cells"""
+def run_table(runs, outline=True):
+    """What the start-up's own maker (asm `make`) reads: page, place in slots 4-5, columns, lines, how many, turned round + 2 x its list of cells
+    + 0x80 without a ring, cells + 16 x its kind"""
     lists = {0: 0, 1: 0, 2: 8, 3: 12}                                                   # not-address: asm .places
-    return b''.join(bytes((2 * r.bank, r.a & 0xFF, 0x80 | r.a >> 8 & 0x3F, r.size[0] // 8, r.size[1], r.n, r.turned | lists[r.shape] << 1,      # not-address: the same
-                           len(CELLS[r.shape]))) for r in runs)
+    return b''.join(bytes((2 * r.bank, r.a & 0xFF, 0x80 | r.a >> 8 & 0x3F, r.size[0] // 8, r.size[1], r.n, r.turned | lists[r.shape] << 1 | (not outline) << 7,      # not-address: the same
+                           len(CELLS[r.shape]) | r.kind << 4)) for r in runs)
 
 
 SITES = (('irq.handler', 'w_isr'), ('local.plot.entry', 'w_draw'), ('local.list.begin', 'w_list'), ('local.copy.view', 'w_copy'), ('local.move.side', 'w_side'),
@@ -285,11 +286,10 @@ class Patch(Plain):
             page[at + v - 1] = 4 if handlers[v] in BIG_EFFECTS else 1
         self.extra_banks[PG_CODE // 2] = bytes(page) + bytes(tab).ljust(PAGE, b'\0')
         setup, y = bytearray(self.stub_extra), self.syms                                        # it stands first: diskcard.install puts its own behind it
-        table = run_table(runs)
+        table = run_table(runs, self.outline)
         if len(table) > 24 * 8:                                                                 # not-address: asm runs
             raise ValueError('%d runs of pictures' % len(runs))
         setup[y['runs'] - 0xD000:y['runs'] - 0xD000 + len(table)] = table                       # not-address: where the setup stands
-        setup[y['rings.neg_ring'] - 0xD000 + 1] = not self.outline                              # not-address: the same
         self.stub_extra, self.runs = bytes(setup), runs
         self.made = ready(snap.banks, runs, self.outline)                                       # for the checks: not in the build
         Plain.apply(self, snap)
@@ -430,8 +430,8 @@ RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': os.path.join(os.path.d
             'clear': False,
             'roles': dict(made='hardware sprites, their pictures made at the start from the player\'s copy', kinds=KINDS, body=LINE, inside=FILL, outline=RING,
                           entries={k: tuple(16 * i + e for e in (LINE, FILL, RING)) for i, k in enumerate(KINDS)}),         # not-address: colours of a kind
-            'note': 'Whole kinds take a colour: human, kung, neutral, fallen, effect, arrow. The ring round a figure has the colour of the level\'s field; '
-                    'the hooks write it, only the arrow\'s can be painted'}
+            'note': 'Whole kinds take a colour: human, kung, neutral, fallen, effect, arrow. The ring round a figure has the colour of the level\'s field '
+                    'until it is painted'}
 COLOURS = RECOLOUR['colours']
 PARTS = {'body': LINE, 'inside': FILL, 'outline': RING}
 # the colours a "figures" section names, 1-15: 1 black (the lines), 2 the kind's own, 3 black, then white, dark white, dark red, red, orange, yellow,
@@ -439,40 +439,65 @@ PARTS = {'body': LINE, 'inside': FILL, 'outline': RING}
 PAINTS = (0x00, None, 0x00, 0xFF, 0xB6, 0xA0, 0xE0, 0xF0, 0xFC, 0x1C, 0x14, 0x1F, 0x03, 0xA2, 0xE7)                 # not-address: RRRGGGBB here
 
 
-def _colour_table(nex):
-    """-> (bank, its bytes, where the kinds' 16 colours each begin)"""
-    from . import recolour as rc
-    bank = bytearray(rc.banks(nex).get(zt.STUB_BANK) or b'')
-    at = int(load_profile()['hooks']['syms']['colours'], 16) - zt.STUB_ORG
-    if len(bank) < at + 16 * len(KINDS) or any(any(bank[at + 16 * i + 4:at + 16 * i + 16]) for i in range(len(KINDS))) or not any(bank[at:at + 16 * len(KINDS)]):   # not-address: the same
-        raise ValueError('not a build of Black Raven with its figures as sprites')
-    return zt.STUB_BANK, bank, at
+class _Painted:
+    """A build's bytes that carry the figures' colours: the start-up's palette and its table of pictures, the hooks' note of painted rings"""
+
+    def __init__(self, nex):
+        from . import recolour as rc
+        y = {k: int(v, 16) for k, v in load_profile()['hooks']['syms'].items()}
+        self.nex, banks, size = nex, rc.banks(nex), 16 * len(KINDS)                          # not-address: colours of a kind
+        self.stub, self.page = bytearray(banks.get(zt.STUB_BANK) or b''), bytearray(banks.get(PG_CODE // 2) or b'')
+        self.at, self.runs, self.painted = y['colours'] - zt.STUB_ORG, y['runs'] - zt.STUB_ORG, y['v_painted'] - 0xA000        # not-address: slot 5 of eight
+        table = self.stub[self.at:self.at + size]
+        if not self.page or len(table) < size or not any(table) or any(any(table[i + 4:i + 16]) for i in range(0, size, 16)):        # not-address: free colours of a kind
+            raise ValueError('not a build of Black Raven with its figures as sprites')
+
+    def colour(self, i, part, c):
+        self.stub[self.at + 16 * i + PARTS[part]] = c                                        # not-address: colours of a kind
+
+    def ring(self, i, c):
+        """Kind i's ring: None = the field's colour, 0 = no ring, else its colour, 256 = black"""
+        at = self.runs
+        while self.stub[at] != 0xFF:                                                         # not-address: the table's end
+            if self.stub[at + 7] >> 4 == i:
+                self.stub[at + 6] = self.stub[at + 6] & 0x7F | 0x80 * (c == 0)
+            at += 8                                                                          # not-address: bytes of a row
+        self.page[self.painted] = self.page[self.painted] & ~(1 << i) | (bool(c) << i)
+        self.colour(i, 'outline', (c or 0xFF) & 0xFF)
+
+    def bytes(self):
+        from . import recolour as rc
+        return rc.splice(self.nex, {zt.STUB_BANK: bytes(self.stub), PG_CODE // 2: bytes(self.page)})
 
 
 def recolour(nex, cmap):
     """Built .nex bytes + {"kind:part": RRRGGGBB, 256 = black} -> (new .nex bytes, info)"""
-    from . import recolour as rc
-    n, bank, at = _colour_table(nex)
-    used = 0
+    b, used = _Painted(nex), 0
     for key, c in cmap.items():
         kind, _, part = key.partition(':')
         if kind in KINDS and part in PARTS:
-            bank[at + 16 * KINDS.index(kind) + PARTS[part]] = 0 if c > 255 else c                # not-address: colours
+            if part == 'outline':
+                b.ring(KINDS.index(kind), c or 256)                                          # not-address: black
+            else:
+                b.colour(KINDS.index(kind), part, 0 if c > 255 else c)                       # not-address: a colour
             used += 1
-    out, changed = rc.splice(nex, {n: bytes(bank)})
+    out, changed = b.bytes()
     return out, {'banks changed': changed, 'map entries used': used, 'map entries ignored': len(cmap) - used}
 
 
 def dress_figures(nex, rules):
     """A paint file's "figures" section on a built .nex"""
-    from . import figpaint, recolour as rc
-    n, bank, at = _colour_table(nex)
+    from . import figpaint
     if any(':' in k for k in rules):
         raise ValueError('figures: a whole kind takes a colour here: its pictures are made when the game starts')
+    b = _Painted(nex)
     for i, k in enumerate(KINDS):
         for part, v in figpaint.rule_for(rules, k).items():
-            bank[at + 16 * i + PARTS[part]] = 0 if not v else COLOUR[k][part != 'body'] if v == 2 else PAINTS[v - 1]            # not-address: colours of a kind
-    return rc.splice(nex, {n: bytes(bank)})[0]
+            if part == 'outline':                                                            # 2: the level's field colour, as the build has it
+                b.ring(i, 0 if not v else None if v == 2 else PAINTS[v - 1] or 256)          # not-address: black
+            else:
+                b.colour(i, part, 0 if not v else COLOUR[k][part != 'body'] if v == 2 else PAINTS[v - 1])
+    return b.bytes()[0]
 
 
 def colour_identity(peek):
