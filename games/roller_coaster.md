@@ -52,6 +52,10 @@ Stage: whole recording verified 2026-12-29 (161,557 frames), JNext and OverSpec 
 - Pace start: 300-310:ENTER, 400-410:ENTER, 500-510:ENTER
 - Pace keys: O, P
 - Pace pass: 0x84D3
+- Look moment 1: the log flume room: palm, barrels, planks, ride and stall as the original's; the player yellow at the left, whole; the red cart a few steps further down the slope; of the white figure in the barrel only the tip, where the original has it half out (another moment of its bounce).
+- Look moment 2: the same room, no cart in either; the white figure's tip over the barrel, in the original half out; the barrel and planks stay clean, where the original's figure draws over them.
+- Look moment 3: the cart on the slope, whole and red, before the blue rail, where the original's own is cut by the rail's colours; the barrel clean, the original's scribbled over by the sinking figure.
+- Look moment 4: the room without the cart; the barrel clean, the original's scribbled over; everything else the same.
 - Pace: JNext, passes counted over frames 1,200-3,600 in the start room (two waterfalls), same start keys, no play keys: 1.014 of the original (each 400 frames 1.007-1.021); with 3 of 5 calls at 14 MHz 1.033, with 1 of 2 0.994. Walking between the start room and the log flume (frames 1,100-2,800, same keys in both): 1.042, by stretches 1.024 to 1.060. Other rooms not measured.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
