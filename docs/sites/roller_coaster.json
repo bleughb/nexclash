@@ -89,6 +89,13 @@
    "note": "the wait of a step of a jump or a fall (12 callers, each just after the rides' step 0x89E4): LD B,(IY+15). Patched: CALL s_step"
   },
   {
+   "name": "local.jump.start",
+   "addr": "0x8CBA",
+   "bytes": "fd3617023a16",
+   "mask": "ffffffffffff",
+   "note": "the head of a jump's loop, reached from the main loop after its rides' step with no pass between: LD (IY+23),2. Patched: CALL s_loop / NOP"
+  },
+  {
    "name": "local.splash.plot",
    "addr": "0x8ECE",
    "bytes": "cdcca121b004",

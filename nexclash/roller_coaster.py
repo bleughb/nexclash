@@ -28,7 +28,7 @@ FREE = (0x02, 0x03, 0xA0, 0xE0, 0xA2, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xFC, 0xFF) 
 
 REC, V_W, V_H = 0xAFC8, S('local.var.width'), S('local.var.lines')                  # not-address: the figure call's record
 FIG, PAINT, CPAINT, RECT, BAG, CART = (S('local.' + n) for n in ('fig.entry', 'fig.paint', 'cart.paint', 'rect.paint', 'bag.take', 'cart.plot'))
-FLASH_A, FLASH_B, OVER, BLACK, LOOP, SPLASH, STEP = (S('local.' + n) for n in ('flash.a', 'flash.b', 'over.fill', 'room.black', 'loop.pass', 'splash.plot', 'step.wait'))
+FLASH_A, FLASH_B, OVER, BLACK, LOOP, SPLASH, STEP, JUMP = (S('local.' + n) for n in ('flash.a', 'flash.b', 'over.fill', 'room.black', 'loop.pass', 'splash.plot', 'step.wait', 'jump.start'))
 SPLASH_PICS = (S('local.pics.death.first'), S('local.pics.death.end'))
 ROM_BYTES = 0x4000              # not-address: pictures below this are the 128K's ROM 1
 HOOKS = ((FIG, 'fig.entry', 's_fig', 'figure calls'), (PAINT, 'fig.paint', 's_paint', 'figure paints'),
@@ -36,7 +36,7 @@ HOOKS = ((FIG, 'fig.entry', 's_fig', 'figure calls'), (PAINT, 'fig.paint', 's_pa
          (RECT, 'rect.paint', 's_paint', 'rectangle paints'), (BAG, 'bag.take', 's_bag', 'bags'), (CART, 'cart.plot', 's_cart', 'cart plots'),
          (FLASH_A, 'flash.a', 's_flash', 'flashes'), (FLASH_B, 'flash.b', 's_flash', 'flashes ended'), (OVER, 'over.fill', 's_over', 'games over'),
          (BLACK, 'room.black', 's_clear', 'rooms cleared'), (LOOP, 'loop.pass', 's_loop', 'passes'), (SPLASH, 'splash.plot', 's_splash', 'splashes'),
-         (STEP, 'step.wait', 's_loop', 'steps of a jump or a fall'))
+         (STEP, 'step.wait', 's_loop', 'steps of a jump or a fall'), (JUMP, 'jump.start', 's_loop', 'loops of a jump begun'))
 NAMES = {a: n for a, _s, _e, n in HOOKS}
 PCS = tuple(a for a, *_ in HOOKS)
 CMP = hooklib.CMP_R             # all but T, MEMPTR; R too
@@ -198,7 +198,7 @@ class Patch:
         self.sites = []
         for a, site, entry, _n in HOOKS:
             if a not in unhook:
-                old = T.expected('local.' + site)[:4 if a == OVER else 3]        # the patched instruction alone
+                old = T.expected('local.' + site)[:4 if a in (OVER, JUMP) else 3]        # the patched instruction alone
                 self.sites.append((a, old, b'\xcd' + y[entry].to_bytes(2, 'little') + bytes(len(old) - 3)))
         self.pages, self.art = {}, None
 
@@ -565,7 +565,7 @@ class Checker:
         if self.kept[pc] < self.collect and c[name] % 997 == 1:     # not-address: a spread of states
             self.kept[pc] += 1
             self.states.append((pc, list(R), mem))
-        stop = pc + (4 if pc == OVER else 3)
+        stop = pc + (4 if pc in (OVER, JUMP) else 3)
         was = nx.nr[7] & 3
         nx.real, nx.t_last = nx.now(), R[25]
         t0 = nx.real
@@ -911,7 +911,7 @@ class Scene:
         if pc in (FIG, RECT):
             self.mem[sp:sp + 2] = back.to_bytes(2, 'little')
         self.chk.step(pc, R, bytes(self.mem))
-        after = _quick(bytes(self.mem), R, pc, pc + (4 if pc == OVER else 3))[0]       # what the original's routine does here
+        after = _quick(bytes(self.mem), R, pc, pc + (4 if pc in (OVER, JUMP) else 3))[0]       # what the original's routine does here
         keep = R[12] - STACK_MAX
         if pc != SPLASH:                                # the splash is XORed on and off again
             self.mem[hwaddr.SCREEN:keep] = bytes(after[hwaddr.SCREEN:keep])
@@ -942,6 +942,9 @@ class Scene:
 
     def fall(self):
         self.step(STEP)
+
+    def jump(self):
+        self.step(JUMP)
 
 
 def cell_addr(x, y):
@@ -1062,7 +1065,31 @@ def unit_tests(patch, states=(), enough=None):
                     last[i] = k
                 s.fall()
             s.loop()
-        s = Scene(chk)
+        s = Scene(chk)                                      # the rides' step, a jump begun with no pass between, more moves
+        s.step(BLACK)
+        k = key(figures[0], 40, 20)
+        s.xor(k)
+        s.figure(k)
+        s.loop()
+        for n in range(1, 9):                               # more than LAG_MOVES, a jump's loop begun halfway
+            new = key(figures[0], 40 + n, 20 + 8 * n)
+            s.figure(new, k)
+            k = new
+            if n == 4:
+                s.jump()
+        s.loop()
+        s = Scene(chk)                                      # a new room flashes before its first pass: no sprite on the game's screen
+        s.step(BLACK)
+        k = key(figures[0], 40, 20)
+        s.xor(k)
+        for n, f in enumerate(figures[1:3]):
+            s.xor(key(f, 90 + 40 * n, 20))
+        s.figure(k)
+        s.figure(key(figures[0], 41, 28), k)
+        s.step(FLASH_A)
+        s.step(FLASH_B)
+        s.figure(key(figures[0], 42, 36), key(figures[0], 41, 28))
+        s.loop()
         s.step(BLACK)
         ride = [f for f in figures if f[5] == 'rider cart'][0]
         ball = [f for f in figures if f[1] == 2 and f[2] == 16][0]
@@ -1175,6 +1202,9 @@ def _negatives():
             ('nothing follows in a jump or a fall', dict(poke={'neg_step': nop3})),
             ('sprites beside the game\'s own figures', dict(poke={'neg_open': b'\0'})),
             ('the steps of a jump or a fall are not hooked', dict(unhook=(STEP,))),
+            ('nothing follows where a jump\'s loop begins', dict(poke={'neg_jump': nop3})),
+            ('the start of a jump\'s loop is not hooked', dict(unhook=(JUMP,))),
+            ('a flash puts sprites on the game\'s own screen', dict(poke={'neg_flush': b'\0'})),
             ('the panel is not copied', dict(poke={'neg_panel': b'\0\0'})),
             ('sprites a line too high', dict(poke={'neg_y': b'\xc6\x17'})),
             ('a figure is left in front of the waterfall', dict(poke={'neg_front': b'\x18'})),

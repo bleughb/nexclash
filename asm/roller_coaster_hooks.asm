@@ -50,6 +50,7 @@ D_PDONE EQU 0x75                                ; not-address: R
 D_CALL  EQU 0x75                                ; not-address: R
 D_OVER  EQU 0x75                                ; not-address: R
 D_STEP  EQU 0x76                                ; not-address: R
+D_JUMP  EQU 0x75                                ; not-address: R
 
 ; =============================== entries, in the alt ROM image ===============================
         MACRO STUB label
@@ -570,7 +571,12 @@ xorpic_none:  pop hl
         ret
 
 ; ---- the sprites: every listed figure, the rest first, then the player, the cart in front ----------------------
-flush:  ld a,(v_dirty)
+; (not while the game's own screen is shown, its figures on it: the flash of a new room comes before its first pass)
+flush:  ld a,(v_open)
+        or a
+neg_flush EQU $
+        ret z
+        ld a,(v_dirty)
         or a
         ret z
 draw:   xor a
@@ -1942,6 +1948,8 @@ h_loop: HOOK
         ld a,(hl)                               ; the site
         cp (SITE_LOCAL_STEP_WAIT + 3) & 255
         jr z,h_step
+        cp (SITE_LOCAL_JUMP_START + 3) & 255
+        jr z,h_jump
 neg_loop EQU $
         call refresh
         ld hl,SITE_LOCAL_LOOP_READ
@@ -1955,11 +1963,21 @@ neg_step EQU $
         call refresh
         ld a,D_STEP
         jp exit
+; ---- the head of a jump's loop: the main loop comes here from its rides' step without a pass (also straight after a fall), and
+; the figures move twice more before the loop's first wait
+h_jump:
+        ld (iy+23),2                            ; the displaced instruction
+neg_jump EQU $
+        call flush                              ; the sprites alone: colours and panel come at the step's wait
+        ld a,D_JUMP
+        jp exit
 ; the second screen's colours, the sprites, a quarter of the panel; shown
 refresh: ld a,(state)
         cp 2
         ret nz
         call sync
+        ld a,1
+        ld (v_open),a                           ; it is shown below
         call flush
         nextreg 0x51,PG_B7
         ld a,(v_quarter)                        ; the panel: a quarter at every pass
@@ -1986,8 +2004,6 @@ neg_panel EQU $
         inc h
         pop bc
         djnz h_loop_q
-        ld a,1
-        ld (v_open),a
         nextreg 0x69,0x40                       ; not-address: the second screen
         ret
 
@@ -1995,6 +2011,8 @@ neg_panel EQU $
 h_splash: HOOK
         call flush
         nextreg 0x69,0                          ; not-address: the game's own screen
+        xor a
+        ld (v_open),a                           ; until the next pass shows the second screen again
         ld hl,SITE_LOCAL_SPLASH_ROUTINE
         jp go
 

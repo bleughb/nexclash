@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "games/roller_coaster.md",
-   "text": "Jump and fall have loops of their own, up to 30 figure moves with no main loop pass: sprites two moves or more behind in 26,887 of 161,553 recorded frames (5,647 after the cure), figures seen twice in a new room. The whole verify had passed. Cure: hook the wait that ends each step.",
+   "text": "Jump and fall loops, up to 30 moves with no main loop pass: sprites behind in 26,887 of 161,553 frames though the verify passed. Cure: hook each step's wait. Then count its callers against the moving routine's (one path had none), and guard where sprites are put (a flash put two early).",
    "shown_on": "jnext",
    "quote": "the jump and the fall run in loops of their own"
   }
