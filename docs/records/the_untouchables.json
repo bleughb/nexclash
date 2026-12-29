@@ -130,7 +130,7 @@
   "next_experiment": "hardware: each part, the portrait, the tape's parts from memory"
  },
  "built_from": {
-  "sources": "3f20e8511c8ff0c2",
+  "sources": "e283a8fcc772ee1c",
   "outputs": {
    "sprites": "5a8c2559e9c73488aa312ea60d9dd5d1",
    "nooutline": "bfc8b76fd6f7c9acf38167e88f6b4c9c"
@@ -140,7 +140,7 @@
   {
    "application": "the_untouchables.figures",
    "check": "the sprite layer against the original's picture bytes at every copy of the buffer",
-   "scope": "parts 2 to 5, 420 frames each from their start",
+   "scope": "parts 2 to 5, 700 frames each from their start",
    "evidence": "games/the_untouchables.md#results",
    "status": "pass",
    "build": "5a8c2559"

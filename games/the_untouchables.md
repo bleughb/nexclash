@@ -90,10 +90,10 @@ variables; the cost formula of its two branches; colours to be chosen; and time 
 seconds allowed.
 
 ## Results
-- 2026-12-30, quick verify: parts 2 to 5 each played alone from the first pass (420 frames each, five keys in turn): 390 passes, no register, byte or dot
-  differs. 2,541 unit cases: every picture by every drawer of its kind, at each side, cut at each column, at top and bottom, upside down, under the portrait, with the
+- 2026-12-30, quick verify: parts 2 to 5 each played alone from the first pass (700 frames each, five keys in turn): 658 passes, no register, byte or dot
+  differs. 2,553 unit cases over all 15 drawers: every picture by every drawer of its kind, at each side, cut at each column, at top and bottom, upside down, under the portrait, with the
   interrupt falling inside the hook. 9 of 9 planted faults caught.
-- Drawers' time at 3.5 MHz over those passes: the original's 301,798 T, the build's 297,116 T for the draws measured.
+- Drawers' time at 3.5 MHz over those passes: the original's 542,564 T, the build's 534,432 T for the draws measured.
 - The start-up makes the pictures in 2.65 seconds from the tape's bytes; the NXC carries none.
 
 ## Hardware checklist

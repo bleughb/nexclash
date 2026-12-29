@@ -86,6 +86,7 @@ HLIB_V_LATE EQU v_late
         INCLUDE "lib/hlib_iff.asm"
 
         ORG CODE_ORG
+; R: interrupts off: every hook turns them off (or finds them off) before HLIB_R_IN and on only after R is set, at its exit
         INCLUDE "lib/hlib_r.asm"
         INCLUDE "lib/hlib_late.asm"
 
