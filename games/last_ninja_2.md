@@ -3,7 +3,7 @@
 Techniques: patch.clean-scenery (the plotters leave the buffer clean), patch.display-atomic-switch (sprites change outside the beam's window)
 
 ## Next session
-Stage: B2 work built and checked on a quick run; the whole verify over the six recordings with this module is owed, then a board test and the owner's look.
+Stage: B2 work built; the whole verify over the six recordings passed and is stamped. Next: the counted stages, then a board test and the owner's look.
 Inputs: the level 1 snapshot (made from the tape most files share), the six level recordings (one a level), the tape with all six level blocks.
 Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexclash/last_ninja_2_check.py.
 
