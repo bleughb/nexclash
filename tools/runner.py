@@ -2941,6 +2941,7 @@ def b2(ctx):
         Step('the worse of the simulator\'s and the emulator meter\'s pace sets the speed flags (`- Speed revisit:` below 1.00, `- Runs fast:` '
              'above 1.02; a report, never a fail)', fn=_b2_emu_flags)] if _bulk(ctx) is None else []) + [
         Step(PACE_FIX_STEP, fn=_b2_pace_fix),
+        Step(IRQ_STEP, fn=_b2_irq),
         Step(LOOK_BULK_STEP, fn=_b2_look_bulk) if _bulk(ctx) is not None else
         Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, pass|fail: <their words>` in the notes (exit 2 until then)',
              fn=_b2_look)]
@@ -3150,6 +3151,28 @@ def _b2_look_lines(ctx):
     return NotCounted('look lines first: the pictures of this build are in %s; write `- Look moment K:` for K = 1..%d (%s), '
                       'then check' % (os.path.join(ctx['rundir'], 'look'), n, 'the lines are from the build before this one'
                                       if stale and not missing else 'missing: %s' % ', '.join(map(str, missing))))
+
+
+IRQ_STEP = ('frame interrupts (the emulator meter\'s runs): the build takes the ones the original takes; a hook with interrupts off loses them and the '
+            'game\'s clock and music run behind (a fault; a game that does not count them: `- Interrupts not counted:` with the evidence; a released build: a warning)')
+
+
+def _b2_irq(ctx):
+    """B2, both modes: the emulator meter's interrupt count (bulkmode.emu_irq). No figure (no emulator): a report line; the simulator's
+    count in PACE.txt is the early warning."""
+    if ctx.get('preview'):
+        return None
+    verdict, words = bulkmode.emu_irq(ctx['rundir'], _notes(ctx) or '')
+    ctx.setdefault('report', []).append('  interrupts: %s: %s' % (verdict or 'not measured', words[:300]))
+    if verdict == 'WARNS':
+        print('WARNING: interrupts: %s' % words)
+    if verdict != 'LOSES':
+        return None
+    sprites, _ = _out_nexes(ctx['rundir'])
+    if sprites and _released_md5s(ctx['slug']).get(os.path.basename(sprites[0])) == bulkmode._md5(sprites[0]):
+        print('WARNING (released build): interrupts: %s' % words)
+        return None
+    return Fault('interrupts lost: %s' % words)
 
 
 def _b2_emu_flags(ctx):
@@ -6661,6 +6684,8 @@ def cmd_precheck(a, stages):
             bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '', state=_note_line(_notes(ctx) or '', 'Pace state') or '',
                               constant=_note_line(_notes(ctx) or '', 'Pace constant') or '',
                               original=_note_line(_notes(ctx) or '', bulkmode.PACE_ORIGINAL) or '')
+        verdict, said = bulkmode.emu_irq(a.dir, _notes(ctx) or '')
+        put('interrupts', {None: 'SKIP', 'PASS': 'PASS', 'LOSES': 'FAIL'}.get(verdict, 'WARN'), said if verdict == 'LOSES' else said[:300])
         pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'), notes=_notes(ctx) or '')
         third = bulkmode.thirds_open(a.dir, _notes(ctx) or '')
         drift = bulkmode.drift_open(a.dir, md5s.get(os.path.basename(sprites[0])) if sprites else None, _notes(ctx) or '', ctx.get('pace_worst'))
@@ -8262,6 +8287,16 @@ def selfcheck_precheck():
         bulkmode.jnext_reach = lambda *a_, **k_: {'problems': list(fk['reach']), 'warnings': [], 'ratio': 0.99,
                                                   'original': {'passes': 150, 'first': 60}, 'build': {'passes': 150, 'first': 61}}
         bulkmode.emu_pace = lambda *a_, **k_: 0
+        keep['_released_md5s'], keep['_out_nexes'] = _released_md5s, _out_nexes
+        said_, bulkmode.emu_irq = bulkmode.emu_irq, lambda *a_: ('LOSES', 'planted: 13 lost that the original takes')
+        planted = lambda: _b2_irq({'rundir': rd, 'slug': 'zed', 'run': {}})
+        globals()['_out_nexes'] = lambda d: ([], [])
+        want(isinstance(planted(), Fault), 'interrupts: a planted loss was no fault')
+        globals().update(_out_nexes=lambda d: ([os.path.join(rd, 'out', 'zed_sprites.nex')], []),
+                         _released_md5s=lambda s: {'zed_sprites.nex': bulkmode._md5(os.path.join(rd, 'out', 'zed_sprites.nex'))})
+        want(planted() is None, 'interrupts: a released build was faulted')
+        globals().update(_out_nexes=keep['_out_nexes'], _released_md5s=keep['_released_md5s'])
+        bulkmode.emu_irq = said_
         bulkmode.capture = lambda *a_, **k_: fk['shots']
         # precheck passes, and leaves the counters, marks, flags and notes as they were
         before = {k: v for k, v in load(rd).items() if k != 'precheck'}

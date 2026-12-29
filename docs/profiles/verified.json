@@ -1569,7 +1569,7 @@
    "doc": "bobby_bearing.md",
    "nex": {
     "plain": "28c1bce1b0acec50e7b23d25be10a50e",
-    "sprites": "5e17fdc526fbb32f44f8762f11468198"
+    "sprites": "a3d75fbb2eb289c0aa3f5192478e95dc"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1588,7 +1588,7 @@
      "proof": "differential",
      "nex": {
       "plain": "28c1bce1b0acec50e7b23d25be10a50e",
-      "sprites": "5e17fdc526fbb32f44f8762f11468198"
+      "sprites": "a3d75fbb2eb289c0aa3f5192478e95dc"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -12739,8 +12739,8 @@
    "doc": "thanatos.md",
    "nex": {
     "plain": "153e0390436d71c41d1ac8b96fb68222",
-    "sprites": "4530c5733f701523f6201bf75ec55f64",
-    "nooutline": "19eeffc9136cc6166d91059b6ac3ff3d"
+    "sprites": "1388ceca3e1ea28e1e2ed149a76c37ce",
+    "nooutline": "791162821f2772fb38f48b5db7a17694"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -12759,8 +12759,8 @@
      "proof": "differential",
      "nex": {
       "plain": "153e0390436d71c41d1ac8b96fb68222",
-      "sprites": "4530c5733f701523f6201bf75ec55f64",
-      "nooutline": "19eeffc9136cc6166d91059b6ac3ff3d"
+      "sprites": "1388ceca3e1ea28e1e2ed149a76c37ce",
+      "nooutline": "791162821f2772fb38f48b5db7a17694"
      },
      "grade": "human-played",
      "mark": "beta",

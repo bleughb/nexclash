@@ -340,6 +340,7 @@ class Next(hooklib.NextModel):
         self.slots = dict(self.HOME)
         self.kept = {}
         hooklib.NextModel.__init__(self, sim, **k)
+        self.frozen = 0                             # no interrupt falls into an event: the line stands, so no hook finds one held off
 
     def fresh(self, flat):
         """Another event: the machine's 64K are replaced; what the hooks keep stays."""
@@ -1322,7 +1323,7 @@ NEGATIVES = (       # rule -> (bytes of the hooks, bytes of the broken build), o
     ('no ring of outline', ('2fa06f', 'af006f')),
     ('the question mark without its outline', ('fe033e0020', 'fe073e0020')),
     ('patterns written while on show', ('353dc680', '003dc680')),
-    ('IX not handed back', ('dde1e1d1f1ed9207', 'e100e1d1f1ed9207')),
+    ('IX not handed back', ('dde1e1d138', 'e100e1d138')),
 )
 
 
