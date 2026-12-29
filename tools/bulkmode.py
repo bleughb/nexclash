@@ -1566,9 +1566,10 @@ def outline_problems(layer, shot=None, own=None):
             same, blanks = _blanked(shot, part, s)
             if getattr(own, 'none', False) and ink is not None and len(s.diagonal - same) <= STRAY * len(same):
                 maybe.append(s)
-            if ink is not None or s.diagonal <= same:
+            seen = ink is None and getattr(own, 'corners', (0, 0, 0))[0 if getattr(own, 'none', False) else 1] >= INK_LEAST and own.corners[2] <= STRAY * own.corners[0]
+            if (ink is not None or s.diagonal <= same) and not (seen and own.none):
                 corners.append((s, same, blanks))
-            elif ink is None and getattr(own, 'corners', (0, 0, 0))[0 if getattr(own, 'none', False) else 1] >= INK_LEAST and own.corners[2] <= STRAY * own.corners[0]:
+            elif seen:
                 s.kind, s.diagonal = 'unsure', set()
                 s.why = 'corner dots on its line, the original shows no such figure here; at other moments the game\'s own drawing has them'
         is_ = (own.get(figlog.art(part)) or _cut_own(part, getattr(layer, 'clip', None), own)) if s.kind in ('outline', 'unsure') else None
