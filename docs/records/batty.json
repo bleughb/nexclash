@@ -65,7 +65,7 @@
   },
   "nooutline": {
    "file": "batty_nooutline.nex",
-   "md5": "657de2fc318ecd275564f5f0b19c8200"
+   "md5": "1b361a78b0224e3acd5962e2c455010c"
   }
  },
  "repro": [],
@@ -103,7 +103,7 @@
   "sources": "5a0d2ad4b17117aa",
   "outputs": {
    "sprites": "30dc88bf6072f9df76f1f90a13284894",
-   "nooutline": "657de2fc318ecd275564f5f0b19c8200"
+   "nooutline": "1b361a78b0224e3acd5962e2c455010c"
   }
  },
  "verified": {
@@ -312,7 +312,7 @@
     "build": "30dc88bf6072f9df76f1f90a13284894",
     "note": "the sprite pictures are made at start-up from the game",
     "builds": {
-     "nooutline": "657de2fc318ecd275564f5f0b19c8200"
+     "nooutline": "1b361a78b0224e3acd5962e2c455010c"
     }
    }
   ]
