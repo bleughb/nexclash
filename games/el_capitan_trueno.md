@@ -20,21 +20,40 @@ Open: see ## Toolkit build, last lines
   own-pictures build.
 - Checked over 2,600 frames, both kinds: every hook against the original (registers but R, memory), 613 sprite layers, 163,541 figure dots,
   none without a sprite; in the own-pictures build every dot in the game's colour and no dot the game does not draw; Layer 2 against the
-  foreground map. Over 600 frames: interrupts inside the hooks, 6 of 7 planted faults caught; the seventh (a new screen) needs 2,600 frames: to run.
+  foreground map (his build: only that no cell off the map has priority). 7 of 7 planted faults caught, each for its own reason (his build
+  has no dot-exact place to check: its planted move is 16 dots).
 - R is left out: the game reads it at three places for chance only, and the frame limiter's wait moves it.
+- Whole recording (2026-12-29) found, and repaired: a knife of two colours mirrored in place keeps its colour bytes and the painter reads
+  them backwards; flags after `letter` and `pause item`; the window's last row in a shaken copy (the checker's expectation). Declared:
+  A, H, L after `menu lines`; the plotter's row code 0x85FA-0x864C is made anew before every row. Run again over the whole: to do.
+- Painting: own-pictures build only (`trueno.RECOLOUR`): body = white ink (15), inside = small gaps (2), outline = the line (8), each
+  apart; 12 entries free; keys `frame:line,byte`. His folder of pictures brings its own colours.
 - New feature: English texts: item 5 of the menu (own pictures)
 - New feature: Shown at up to 12.5 pictures a second, no slowdown
 - New feature: Cheat builds: no energy loss, best sword
-- Open: the game runs at 28 MHz with a limiter of 4 frames a picture, so slow screens run faster than the original (contributor's choice);
-  no paint file (RECOLOUR) yet; start-up pictures over the aim of 1 s; level 2 is another program; no test on a board.
+- Open: start-up pictures take 1.37 s (aim 1 s), left so; level 2 is another program; whole recording, speed test and a board still to do.
 
-48K. Inputs (contributor's machine, not in this repo): `Capitan Trueno, El (1990)(Dinamic)(ES).z80`
-(copied as Trueno.z80) + trueno1.rzx (Spectaculator 0.61, 53542 frames, ~17m50s). The .z80 is the
-RZX's own start snapshot (same PC/SP/I/IM, 60 bytes differ).
+## Pacing measurement
+- Original, frames from one render to the next over the whole recording (10,755 renders, gaps under 25): 3 frames 25 %, 4 frames 38 %,
+  5 or more 37 %; mean 4.61. The build renders every 4 (limiter e_lim): 3-frame screens are slowed to 4, slow screens run faster, so on
+  average it runs about 1.15 times the original. The limiter holds the usual pace, not the original's frame by frame: the contributor's
+  choice, kept. JNext speed test: to do.
 
-The contributor plays and ships the build as "version 1.2" (2026-11-01): four .nex files (plain,
-immortal, sword, both), three languages, two sprite colourings, 28 MHz with a frame limiter, a
-patcher page for the cheats. The sections up to ## Open describe the first prototype (2026-10-13);
+## Dependency investigation
+- What reads what is in games/el_capitan_trueno_build.md (System map, Buffer reads); every patched place is checked original against build.
+
+## Evidence kept for the knowledge cards
+  Cover (build/check_cover.py, whole RZX, hooks' model incl. pattern memory and flushes): every
+  figure pixel the game changes lies under an opaque sprite pixel - 10,508 renders, 17 flushes,
+  0 uncovered (2026-10-13, after the consistent-state shapes; before: 5,769 renders uncovered).
+   on too, in case the menu is left without its RET. Checked in MAME by the contributor (2026-10-13).
+- Graphics catalogue over the whole RZX (C simulator, gfx hashed at each frame end, 7.6 s): one
+  the frame was mirrored paired it with a mirrored mask (frame 98: 55 mask pixels on the wrong side ->
+   sprites, a goblin passes behind a bush (Layer 2 priority). Host's look still to come.
+
+## Lesson use
+- [none: no approach taken from another game failed in this stage]
+
 ## State 2026-11-04 and, in games/el_capitan_trueno_build.md, ## System map describe what
 asm/trueno_hooks.asm (2494 lines) does now. The graphics table and the build recipe moved to that file.
 
@@ -195,14 +214,14 @@ The limiter and 28 MHz change timing, so the recording cannot drive them: build 
 (-DGAME_MHZ=0, no -DMULTI) and say so in the record.
 
 ## Lessons
-- [doc LEARNINGS 1.4] Reading a NextReg (select on 0x243B, read on 0x253B) with interrupts on is a race: an ISR hook selects another register between the OUT and the IN, the read returns that one, and a hook that writes the value back sets it as the CPU speed (Trueno: the 28 MHz menu fell to 3.5 MHz and missed key taps). Observed in MAME; after reading with interrupts off (IFF restored) the menu ran 8/8 steps and 20/20 taps at 7 MHz. Same race for test scripts that poke 0x243B while the game runs.
-- [doc LEARNINGS 2.7] MAME 0.289 Lua: stop the machine with emu.pause() (manager.machine:pause() does not exist); poking ports or NextRegs from a script while the game runs races the ISR, so pause first. Observed.
-- [doc LEARNINGS 2.5] A fault seen only in the patched build can be an original bug: the pause window came out striped after the dragon fight. The recording (no hooks) shows the same at frame 48898, screen 34: the pause window's draw list at 0xE8B2 doubles as the dragon's object record (IX 0xE8B2, script pointer left at 0xE8B6). Found by running the window routine in a simulator on memory read from the emulator (patch sites put back) and bisecting against the expected memory. Run the original unhooked to the same state before blaming a hook; fix by saving and restoring the 24 bytes around the window. Demonstrated.
+- [local: at the contributor's build; cost not measured; kept here until a shared-docs change] Reading a NextReg (select on 0x243B, read on 0x253B) with interrupts on is a race: an ISR hook selects another register between the OUT and the IN, the read returns that one, and a hook that writes the value back sets it as the CPU speed (Trueno: the 28 MHz menu fell to 3.5 MHz and missed key taps). Observed in MAME; after reading with interrupts off (IFF restored) the menu ran 8/8 steps and 20/20 taps at 7 MHz. Same race for test scripts that poke 0x243B while the game runs.
+- [local: at the contributor's build; cost not measured; kept here until a shared-docs change] MAME 0.289 Lua: stop the machine with emu.pause() (manager.machine:pause() does not exist); poking ports or NextRegs from a script while the game runs races the ISR, so pause first. Observed.
+- [local: at the contributor's build; cost not measured; kept here until a shared-docs change] A fault seen only in the patched build can be an original bug: the pause window came out striped after the dragon fight. The recording (no hooks) shows the same at frame 48898, screen 34: the pause window's draw list at 0xE8B2 doubles as the dragon's object record (IX 0xE8B2, script pointer left at 0xE8B6). Found by running the window routine in a simulator on memory read from the emulator (patch sites put back) and bisecting against the expected memory. Run the original unhooked to the same state before blaming a hook; fix by saving and restoring the 24 bytes around the window. Demonstrated.
 - [local: met in this game only so far; the detail stays here until a second game meets it] When the alt ROM is full, hook bodies move to the hook page behind 5-7 byte stubs; dead game areas can hold tables once a scan proves no real reference (a match inside a data table is not one). Trueno reused 12 of the 22 bytes of the old colour handler and the old menu list, and put the plotter's all-0xFF map at the ROM top. Demonstrated by the code scan; MAME run.
 - [local: met in this game only so far; the detail stays here until a second game meets it] Adding items to the original menu: its dispatch matches the key against the first code of each item, so every new item must start with its digit; a switchable language is a set of entries (address, length, bytes) copied into the game's RAM at the switch, then the menu and credits are printed again after the screen pixels are wiped (the title screen holds text only). New glyphs (Russian font) go in as extra characters. Demonstrated in MAME: 8 steps, state bytes, text in RAM and screen pixels equal to the simulator's print.
-- [doc LEARNINGS 2.1f] Delays timed by CPU instructions (a DEC DE loop: menu, pause, access-code screen) become far too short at 28 MHz and a frame limiter does not touch them. Hook the delay routine, run its loop at 3.5 MHz and set the speed back (Trueno 0xA18F). The same for the beeper: per-note speed switching was heard as noise, so the whole effect runs at 3.5 MHz (hook at the effect entry 0xA43D); the access-code picture shift 0x5E0E (CPU-timed) runs at 3.5 MHz too. Observed in MAME: menu, pause and sound match the original; other inline DJNZ delays may exist, none noticed in play.
+- [local: at the contributor's build; cost not measured; kept here until a shared-docs change] Delays timed by CPU instructions (a DEC DE loop: menu, pause, access-code screen) become far too short at 28 MHz and a frame limiter does not touch them. Hook the delay routine, run its loop at 3.5 MHz and set the speed back (Trueno 0xA18F). The same for the beeper: per-note speed switching was heard as noise, so the whole effect runs at 3.5 MHz (hook at the effect entry 0xA43D); the access-code picture shift 0x5E0E (CPU-timed) runs at 3.5 MHz too. Observed in MAME: menu, pause and sound match the original; other inline DJNZ delays may exist, none noticed in play.
 - [local: the sheet pipeline is built for this game's cell tables; the detail stays here] Scenery redrawn by a human on a sheet: pass the whole set of what the build copies unchanged into Layer 2 to the human first (the white walls were never on a sheet because the hooks copy every foreground cell whole). One edited cell goes to every identical tile (not mirrored); a second rule takes every cell that LOOKS the same (windows cut by bushes); pink on the sheet = see-through. Per-screen blocks are packed biggest first, and a block may cross one page edge when two MMU slots are mapped. Observed over several rounds with the contributor, in MAME.
-- [doc TECHNIQUES 2.1] A short copper list does both jobs of a pause and a shake in a back-buffer game: shake = Layer 2 Y scroll 8 lines for a band, pause = Layer 2 off for the window's lines; every instruction is written whole by NextReg 0x63, and a hook that rewrites the list takes effect at the next frame. MAME only (hardware untested).
+- [local: at the contributor's build; cost not measured; kept here until a shared-docs change] A short copper list does both jobs of a pause and a shake in a back-buffer game: shake = Layer 2 Y scroll 8 lines for a band, pause = Layer 2 off for the window's lines; every instruction is written whole by NextReg 0x63, and a hook that rewrites the list takes effect at the next frame. MAME only (hardware untested).
 - [local: the panel hides a portrait by attribute 0 and keeps its pixels, so the dim state is drawn from the stored pixel and attribute pair per cell] Trueno's three portraits at once; only changed cells are drawn; 8100 of 8192 bytes of a page.
 - [deferred Open: reconsider when the cheat and patch standard is published] Cheats as separate one-purpose data patches (1 byte / 12 bytes) that never touch the same bytes can be ticked in any combination on a patcher page; a .pok for the original game was made the same way. Format wait.
 
