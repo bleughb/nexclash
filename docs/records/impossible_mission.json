@@ -218,7 +218,7 @@
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "0d5408de60fb677a",
    "nexclash/figpaint.py": "6a61baf7af991b33",
-   "nexclash/floatbus.py": "5df21d113d384cc3",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/hooklib.py": "80258ac0129a851d",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -261,14 +261,7 @@
   },
   "date": "2026-12-29",
   "accepted": "impossible_mission",
-  "via": "registered",
-  "visible_colour": {
-   "method": "the screen's colour cells after every patched place: the build writes none of them (RAM compare), so no cell takes a figure colour",
-   "checked": 219310080,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "the game colours no cell for a figure: its figures are XORed dots in the room's own cells"
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "2ba5118fe02f32eab65f6abc9293bd88",
