@@ -728,8 +728,8 @@ def negatives(tape):
     out = [('%s: the game\'s own code there' % n, P(drop=(n,)), how) for n, how in (
         ('note_or', 'unit'), ('note_mask', 'unit'), ('piece', 'play'), ('begin', 'play'), ('clear', 'unit'), ('text', 'unit'),
         ('copies', 'play'), ('dissolve', 'death'), ('lives', 'death'))]
-    # the first of a line's width is never run: no picture of one plane is wider than three bytes
-    out += [('one of the 36 changed bytes left (%s)' % n, P(old=(first.changes[k],)), 'unit') for k, n in ((1, 'ink'), (4, 'ink, half a cell on'), (-1, 'mask'))]
+    # those of the fourth byte are never run: no picture of one plane is wider than three bytes
+    out += [('one of the 36 changed bytes left (%s)' % n, P(old=(first.changes[k],)), 'unit') for k, n in ((1, 'ink'), (6, 'ink, half a cell on'), (-1, 'mask'))]
     out += [('nothing is cut by the scenery', P(poke={at('figure.p_cov'): bytes(3)}), 'play'),
             ('a list drawn again stays twice', P(poke={at('h_copy'): bytes(3)}), 'again'),
             ('a turned picture drawn as it was', P(poke={at('part.p_turn'): bytes(3)}), 'unit'),
