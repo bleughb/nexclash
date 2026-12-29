@@ -85,6 +85,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Dizzy VII - Crystal Kingdom Dizzy (1992)(Codemasters)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dizzy%20VII%20-%20Crystal%20Kingdom%20Dizzy%20%281992%29%28Codemasters%29%5B128K%5D/Dizzy%20VII%20-%20Crystal%20Kingdom%20Dizzy%20%281992%29%28Codemasters%29%5B128K%5D.nxc) | Bronze | Oct 2026 |
 | Double Dragon (1988)(Mastertronic Plus) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Double%20Dragon%20%281988%29%28Mastertronic%20Plus%29/Double%20Dragon%20%281988%29%28Mastertronic%20Plus%29.nxc) | Bronze | Nov 2026 |
 | Draconus (48K) | not yet | Beta | Dec 2026 |
+| Dragonia (128K) | not yet | Beta | Dec 2026 |
 | Dragontorc (1985)(Hewson Consultants) | not yet | Beta | Dec 2026 |
 | Druid (1986)(Firebird) | not yet | Beta | Dec 2026 |
 | Dun Darach (1985)(Gargoyle Games) | not yet | Beta | Dec 2026 |

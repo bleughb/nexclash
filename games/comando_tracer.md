@@ -118,6 +118,7 @@ Not in JNext: the planet end (the archive replay covers it three times; the gate
 
 ## Lessons
 
+- [none: the 2026-12-29 interrupt repair applies a card, no new finding]
 - [card patch.pixel-ownership §Contract] A presentation the show turns on (bank 7 behind a Copper split, sprites) must go off at every exit from the draw loop that draws over the field, not only at full-screen clears: game over and planet end kept the last playfield in 1.0.
 - [local: the verifiers compared state at hook points only] Nothing compared what the Next shows when the game draws outside the hooks. The continuous replay now compares the shown picture with the original screen whenever the original writes the playfield outside its draw.
 - [local: recordings stopped in play] docs/RECORDING_CHECKLIST.md already asks for game over; none of the earlier routes reached it. The new route idles to game over (about 7 minutes of play) and starts a second game.
@@ -145,8 +146,13 @@ Not in JNext: the planet end (the archive replay covers it three times; the gate
 - hand-rolled: [local: exact inventory and floor order] The private figure trace distinguishes actor writes, later foreground stores and cell repaints.
 - scratch: [local: this game's replay inputs] The diagnostic traces, independent replay and UI scripts are in the work and game reference folders.
 
+## Lesson use
+
+- [none: card patch.iff-safe-read only, 2026-12-29]
+
 ## Technique use
 
+- patch.iff-safe-read: used 2026-12-29 in `publish_panel`: one LD A,I was trusted; an interrupt at its end left interrupts off.
 - patch.pixel-ownership: corrected: r2 turns the presentation off at every exit from the draw loop.
 - verify.update-locked-pace: used both sound modes in JNext for 1.0, the English build and 1.1; the game-over path (no updates) was timed with frame events.
 - verify.frame-layer-capture: used 300 video fields per sound mode in play, and over the GAME OVER box and the score table.

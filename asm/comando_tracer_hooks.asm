@@ -556,6 +556,7 @@ reset_field:
         nextreg $19,143
         ret
 colours:db 0,$02,$a0,$a2,$14,$16,$b4,$b6,0,$03,$e0,$e7,$1c,$1f,$fc,$ff
+        INCLUDE "lib/hlib_iff.asm"      ; macros only
         INCLUDE "lib/hlib_pace.asm"
         ASSERT $<$2800
 queue   EQU $2800
@@ -641,8 +642,7 @@ publish_panel:
         ld (panel_sp),sp
         ld sp,$2ff0
         push af
-        ld a,i
-        di
+        HLIB_IFF_DI             ; read twice (card patch.iff-safe-read); was LD A,I / DI
         push af
         push hl
         push de

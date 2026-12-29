@@ -673,6 +673,8 @@ e_cell:
 e_clear:
         ld a,i
         jp pe,.bytes
+        ld a,i                  ; off, or an interrupt was accepted at the end of the first read (card patch.iff-safe-read)
+        jp pe,.bytes
         ld (.done+1),sp
         ld sp,pattern+128
         ld hl,0

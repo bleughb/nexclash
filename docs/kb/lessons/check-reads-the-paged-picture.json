@@ -1,0 +1,32 @@
+{
+ "id": "lesson.check-reads-the-paged-picture",
+ "kind": "pitfall",
+ "claim": "A check that reads the wanted picture through the build's own bank choice cannot see a wrong bank rule. Read it from the memory the game's own drawer has paged, and plant a wrong-bank fault.",
+ "evidence": [
+  {
+   "game": "games/dragonia.md",
+   "text": "Pictures 17-19 of bank 0 stand at addresses inside bank 7's collapse pictures; the build made them from bank 7 and the check, reading by the same rule, agreed. Reading the paged memory of the draw found it.",
+   "quote": "The build had made these three from bank 7, and a wrong mummy showed.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "bank",
+  "paged memory",
+  "128K",
+  "check",
+  "picture",
+  "independent",
+  "address range"
+ ],
+ "review": "source-checked",
+ "as_of": "1.5.0",
+ "stage": [
+  "B2"
+ ]
+}
