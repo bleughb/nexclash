@@ -1264,6 +1264,19 @@ def see_through_setting(notes):
     return True, None
 
 
+ULA_LEVEL, NEXT_LEVEL = 205, 182     # a Spectrum colour without BRIGHT in the original's picture, and its palette level (5 of 7) in a sprite's
+
+
+def _shade(rgb):
+    """A colour as the machine shows it: the ULA's level and a sprite's palette entry of the same level are one shade."""
+    return bytes(NEXT_LEVEL if c == ULA_LEVEL else c for c in rgb)
+
+
+def _seen(pic, p):
+    i = (p[1] * 256 + p[0]) * 3
+    return _shade(pic[i:i + 3])
+
+
 def original_figure_holes(shot, holes):
     """Of the mask holes, those inside the original's figure (owner, 2026-12-22: item c counts only holes inside the original's
     figure): at the same place in the original's matched frame the original shows something other than what the build shows
@@ -1273,8 +1286,7 @@ def original_figure_holes(shot, holes):
     a, b = shot.get('before_pic'), shot.get('after_pic')
     if a is None or b is None:
         return set(holes)
-    o = lambda pic, p: bytes(pic[(p[1] * 256 + p[0]) * 3:(p[1] * 256 + p[0]) * 3 + 3])
-    return {p for p in holes if not _on(p) or o(a, p) != o(b, p)}
+    return {p for p in holes if not _on(p) or _seen(a, p) != _seen(b, p)}
 
 
 def see_through_match(shot, holes):
@@ -1489,7 +1501,7 @@ def own_lines(shots, none=False):
             out.drawn |= _drawn_edges(s, part, sp) if len(sp.colours) > 1 else frozenset()
             if sp.diagonal and not sp.thick and s.get('before_pic') and original_ink(s, part):
                 same, blanks = _blanked(s, part, sp)
-                left = sp.diagonal - same - _game_edges(part, (s.get('game_masks') or {}).get('pics', ()))
+                left = sp.diagonal - same - _edges_in(s['layer'], part, _mask_pics(s), sp.diagonal)
                 out.corners = tuple(map(sum, zip(out.corners, (len(same), blanks, len(left)))))
             is_ = sp.kind in ('outline', 'unsure') and _own_line(s, part, sp)
             if is_:
@@ -1577,7 +1589,7 @@ def outline_problems(layer, shot=None, own=None):
                 s.colours = frozenset(c for c in s.colours or () if rest.count(c) >= figsplit.PART * sum(k == 1 for k in figsplit.depth(part).values()))
             found.game[its[0]] = max(found.game.get(its[0], 0), n - len(s.diagonal) - len(s.thick))
         if s.kind == 'outline' and s.diagonal and not s.thick and shot:     # a line two pixels thick stays a fault, whoever drew it
-            edge = _game_edges(part, (shot.get('game_masks') or {}).get('pics', ()))     # corners the game's artwork has: its mask's own dots
+            edge = _edges_in(layer, part, _mask_pics(shot), s.diagonal)     # corners the game's artwork has: its mask's own dots
             s.diagonal = s.diagonal - edge
             same, blanks = _blanked(shot, part, s)
             if getattr(own, 'none', False) and ink is not None and len(s.diagonal - same) <= STRAY * len(same):
@@ -2197,6 +2209,26 @@ def _game_mask(fig, x0, y0, pics):
     return best and best[1:]
 
 
+def _spots(ink, has, dxs, dys, clip):
+    """The shifts (dx, dy) of dxs x dys, in that order, that put every pixel of ink on one of has (with clip: every pixel that falls inside it)."""
+    import numpy as np
+    x0, y0, x1, y1 = min(x for x, _ in has), min(y for _, y in has), max(x for x, _ in has), max(y for _, y in has)
+    grid = np.zeros((y1 - y0 + 3, x1 - x0 + 3), bool)                # a rim of nothing round the figure's dots
+    for x, y in has:
+        grid[y - y0 + 1, x - x0 + 1] = True
+    left = np.array([(i, j) for i in dxs for j in dys]).reshape(-1, 2)
+    dots = np.array(sorted(ink))
+    for part in np.array_split(dots[np.argsort(np.arange(len(dots)) * 7919 % len(dots), kind='stable')], max(1, len(dots) // 16)):
+        x, y = (left[:, None, k] + part[None, :, k] for k in (0, 1))
+        ok = grid[np.clip(y - y0 + 1, 0, grid.shape[0] - 1), np.clip(x - x0 + 1, 0, grid.shape[1] - 1)]
+        if clip:
+            ok |= (x < clip[0]) | (x > clip[2]) | (y < clip[1]) | (y > clip[3])
+        left = left[ok.all(axis=1)]
+        if not len(left):
+            break
+    return [(int(i), int(j)) for i, j in left]
+
+
 def _game_ink(part, pics, clip=None):
     """The pixels of a sprite figure that are the game's own ink: a named picture (game_masks()) that the game read, or its mirror image, every ink pixel of
     which the figure has in one colour, with no other pixel of that colour but on the figure's edge (an outline the build added). Tells the
@@ -2223,7 +2255,7 @@ def _game_ink(part, pics, clip=None):
                 dxs = (fx - kx, fx - kx + 1) if not (at[0] or at[1] or at[3]) else (gx - lx - 1, gx - lx) if not (at[2] or at[1] or at[3]) else \
                     range(min(gx - lx - 1, fx - kx), max(gx - lx, fx - kx + 1) + 1)
                 dys = (fy - ky, fy - ky + 1) if not any(at) else range(min(gy - ly - 1, fy - ky), max(gy - ly, fy - ky + 1) + 1)
-                for dx, dy in ((i, j) for i in dxs for j in dys):
+                for dx, dy in _spots(ink, has, dxs, dys, clip if any(at) else None):
                     own = {(x + dx, y + dy) for x, y in ink}
                     if any(at):
                         whole, own = own, {p for p in own if inside(p)}
@@ -2251,24 +2283,46 @@ def _blanked(shot, part, sp):
 STRAY = 1 / 6                # of the corner dots the original has itself: as many may be left over beside scenery that hides the dot they stood at
 
 
+def _mask_pics(shot):
+    """The pictures with the game's own mask: the notes' (game_masks()) and those the engine puts together from the game's bytes (look_pictures())"""
+    return list((shot.get('game_masks') or {}).get('pics', ())) + [(n, 0, 0, line, mask, True) for n, _, _, line, mask in shot.get('pictures') or ()]
+
+
+def _edges_in(layer, part, pics, dots):
+    """_game_edges() of a figure for these dots of its line; a picture that figures() reads as two (a foot on sprites of its own) is looked for in all that hangs
+    together with it"""
+    out = _game_edges(part, pics)
+    if pics and dots - out:
+        out |= _game_edges({p: layer[p] for q in _parts(layer) if any(p in part for p in q) for p in q}, pics) & part.keys()
+    return out
+
+
 def _game_edges(part, pics):
     """The dots round a sprite figure's ink that the game's own artwork has: of every named picture with a mask (game_masks()) that stands in the
     figure, straight or turned round, the mask's dots that are not its ink. A figure in front may hide some of it (SHOWN of its ink at least
     shows, in one colour; the rest lies under dots of the part): two figures that touch are one part here. -> set of pixels"""
+    import numpy as np
     by, out = {}, set()
     for p, c in part.items():
         by.setdefault(c, set()).add(p)
+    x0, y0, x1, y1 = min(p[0] for p in part), min(p[1] for p in part), max(p[0] for p in part), max(p[1] for p in part)
+    sides = {c: np.array([p for p in h if (p[0] - 1, p[1]) not in h or (p[0] + 1, p[1]) not in h]) for c, h in by.items()}
     for _, _, _, straight, mask, read in pics:
         for turn in (1, -1) if read and mask and len(straight) >= INK_LEAST else ():
             ink, own = ({(turn * x, y) for x, y in s} for s in (straight, mask))
-            ends = [q for q in ink if (q[0] - 1, q[1]) not in ink or (q[0] + 1, q[1]) not in ink]
-            for has in (h for h in by.values() if len(h) >= SHOWN * len(ink)):
-                votes = {}                                           # the shift that most ends of the picture's rows agree on
-                for x, y in has:
-                    if (x - 1, y) not in has or (x + 1, y) not in has:
-                        for i, j in ends:
-                            votes[x - i, y - j] = votes.get((x - i, y - j), 0) + 1
-                for dx, dy in sorted(votes, key=votes.get, reverse=True)[:3]:
+            ax, ay = x0 - min(x for x, _ in ink), y0 - min(y for _, y in ink)      # the shifts that keep the picture inside the part
+            nx, ny = x1 - max(x for x, _ in ink) - ax + 1, y1 - max(y for _, y in ink) - ay + 1
+            if nx < 1 or ny < 1:
+                continue
+            ends = np.array([q for q in ink if (q[0] - 1, q[1]) not in ink or (q[0] + 1, q[1]) not in ink])
+            for c, has in by.items():
+                if len(has) < SHOWN * len(ink):
+                    continue
+                by_x, by_y = ((sides[c][:, None, k] - ends[None, :, k]).ravel() - (ax, ay)[k] for k in (0, 1))
+                ok = (by_x >= 0) & (by_x < nx) & (by_y >= 0) & (by_y < ny)
+                votes = np.bincount(by_y[ok] * nx + by_x[ok], minlength=1)         # the shift that most ends of the picture's rows agree on
+                for k in np.argsort(-votes, kind='stable')[:3]:
+                    dx, dy = int(k) % nx + ax, int(k) // nx + ay
                     at = {(x + dx, y + dy) for x, y in ink}
                     if len(at & has) >= SHOWN * len(at) and at <= part.keys():
                         out |= {(x + dx, y + dy) for x, y in own} - at
@@ -2304,21 +2358,68 @@ def filled_holes(shot, others=(), lines=()):
         return out
     for part in _parts(layer):
         got, each = _part_gaps(shot, part, others, lines), _figures_in(layer, part)
-        if got and each:
+        known = _known_bodies(shot, part, shot.get('pictures') or ()) if got else set()
+        if got and (each or known):
             got = Gaps()
-            for q in each:
-                got.take(_part_gaps(shot, q, others, lines))
+            for q in each or [part]:
+                got.take(_part_gaps(shot, q, others, lines, known))
         out.take(got)
     return out
 
 
-def _part_gaps(shot, part, others, lines):
+def _ends(ink):
+    """The first and last pixels of every run of an ink's rows"""
+    return {(x, y) for x, y in ink if (x - 1, y) not in ink or (x + 1, y) not in ink}
+
+
+def _known_bodies(shot, part, pictures):
+    """The body pixels of the engine's own pictures (look_pictures(): name, ink, body; either way round) that stand in a part of several figures or of
+    one: only where the ORIGINAL's screen shows the picture: SHOWN of its row ends and IN_PLACE of its ink (a figure in front may hide some), on the
+    build's sprite. Not believed where the original shows scenery inside the body. -> set of pixels"""
+    import numpy as np
+    before, after, out = shot['before_scr'], shot['after_scr'], set()
+    x0, y0, x1, y1 = min(p[0] for p in part), min(p[1] for p in part), max(p[0] for p in part), max(p[1] for p in part)
+    drawn = {(x, y) for x in range(max(0, x0), min(255, x1) + 1) for y in range(max(0, y0), min(191, y1) + 1) if _bit(before, x, y)}
+    ends = np.array(sorted(_ends(drawn))).reshape(-1, 2)
+    for _, ink, body in (q[:3] for q in pictures) if len(ends) else ():
+        for turn in (1, -1):
+            ink_, body_ = ({(turn * x, y) for x, y in s} for s in (ink, body))
+            ax, ay = x0 - min(x for x, _ in ink_), y0 - min(y for _, y in ink_)
+            nx, ny = x1 - max(x for x, _ in ink_) - ax + 1, y1 - max(y for _, y in ink_) - ay + 1
+            if nx < 1 or ny < 1 or len(ink_) < INK_LEAST:
+                continue
+            mine = np.array(sorted(_ends(ink_)))
+            i, j = ((ends[:, None, k] - mine[None, :, k]).ravel() - (ax, ay)[k] for k in (0, 1))
+            ok = (i >= 0) & (i < nx) & (j >= 0) & (j < ny)
+            votes = np.bincount(j[ok] * nx + i[ok], minlength=1)
+            for k in np.flatnonzero(votes >= SHOWN * len(mine)):
+                dx, dy = int(k) % nx + ax, int(k) // nx + ay
+                at, whole = {(x + dx, y + dy) for x, y in ink_}, {(x + dx, y + dy) for x, y in body_}
+                if len(at & drawn) < IN_PLACE * len(at) or len(at.intersection(part)) < IN_PLACE * len(at):
+                    continue
+                behind = [q for q in whole - at if _on(q) and _bit(after, *q)]
+                if len(behind) >= MASKED_MIN and sum(_bit(before, *q) for q in behind) > MASKED_SHOWN * len(behind):
+                    continue
+                out |= whole
+    return out
+
+
+def engine_pictures(shots, engine, snapshot):
+    """An engine that puts its figures together at build time may name them for the look: look_pictures(snapshot) -> [(name, the original's
+    ink, the body, the build's line dots, the game's own mask)], each a set of pixels."""
+    got = getattr(engine, 'look_pictures', None)
+    if got:
+        pics = got(snapshot)
+        for s in shots:
+            s['pictures'] = pics
+
+
+def _part_gaps(shot, part, others, lines, known=frozenset()):      # known: _known_bodies(), no pixel of them is a gap filled in
     """filled_holes() of one part. -> Gaps"""
     from nexclash import figmask
     out = Gaps()
     layer, before, after = shot['layer'], shot['before_scr'], shot['after_scr']
     a, b = shot.get('before_pic'), shot.get('after_pic')
-    o = lambda pic, p: bytes(pic[(p[1] * 256 + p[0]) * 3:(p[1] * 256 + p[0]) * 3 + 3])
     for on in [[p for p in part if _on(p)]]:
         if len(on) < 9:
             continue
@@ -2383,7 +2484,7 @@ def _part_gaps(shot, part, others, lines):
                 if sum((x, y) not in near for x, y in region) >= FILLED_MIN:
                     out.doubt.append((on, (min(p[0] for p in region), min(p[1] for p in region), max(p[0] for p in region), max(p[1] for p in region))))
             elif scenery is after or len(scen) >= MASKED_MIN or (scenery is None and m.gaps.intersection(region)):     # else a guess
-                got = [p for p in fill if a is None or b is None or o(a, p) != o(b, p)]
+                got = [p for p in fill if p not in known and (a is None or b is None or _seen(a, p) != _seen(b, p))]
                 bad += got
                 if got:
                     filled.append((len(got), (min(p[0] for p in region), min(p[1] for p in region),
@@ -4784,6 +4885,9 @@ def _corner_cases(want):
     twin_ = Layer({**{(x_ + 17, y_): (205, 0, 0) if c_ != (0, 0, 0) else c_ for (x_, y_), c_ in lay_.items()}, **lay_})
     got = [len(_game_edges(twin_, pics_) & ring_), len(_game_edges(twin_, pics_)), len(_game_edges(lay_, [('man', 18, 26, body_, None, True)]))]
     want(got[0] == len(ring_) and got[1] > len(ring_) and got[2] == 0, 'the edge dots of two drawings that touch: %r of %d' % (got, len(ring_)))
+    top_ = {p_: c_ for p_, c_ in lay_.items() if p_[1] < sorted(q_[1] for q_ in lay_)[len(lay_) // 2]}           # half the drawing on sprites of its own
+    got = [_edges_in(lay_, top_, q_, ring_ & top_.keys()) & ring_ for q_ in (pics_, [])]
+    want(got == [ring_ & top_.keys(), set()] and not _game_edges(top_, pics_), 'the edge dots of half a drawing: %r' % [len(g_) for g_ in got])
 
 
 def _look_window_cases(want):
@@ -5192,6 +5296,25 @@ def selfcheck():
     got = {(m_, k): [len(judge_items([gapshot(o_, f_)], 1.0, a)[0][i]) for i in 'ch'] for m_, o_ in (('mask', maskd), ('or', ored)) for k, f_ in fills.items()}
     want(got == {('mask', 'open'): [0, 0], ('mask', 'fixed'): [0, 0], ('mask', 'cell'): [0, 1],
                  ('or', 'open'): [0, 0], ('or', 'fixed'): [0, 1], ('or', 'cell'): [0, 1]}, 'a closed gap, items c and h: %r' % got)
+    # skin in the floor's own shade (IK+: the face): the sprite's palette level is the ULA's, so only the scenery's dots it hides are to be seen;
+    # in a shade beside it the whole gap is
+    skin_ = lambda k: lambda p_: tuple(k if c else 0 for c in _paper(dots, *p_))
+    got = [sum(filled_holes(gapshot(ored, f_)).why.values()) for f_ in (fills['cell'], skin_(182), skin_(146))]
+    want(got[0] == got[1] < got[2], 'item h, dots that fill a gap in the ground\'s own shade, and in another: %r' % got)
+    ell_ = {(0, 0), (0, 1), (0, 2), (1, 2)}
+    on_ = {(x + 10, y + 20) for x, y in ell_} | {(30, 5)}
+    got = [_spots(ell_, on_, range(-5, 40), range(-5, 40), None), _spots(ell_, on_, range(9, 11), range(19, 22), (0, 0, 10, 40)), _spots(ell_, on_ - {(10, 21)}, range(5, 15), range(15, 25), None)]
+    want(got == [[(10, 20)], [(10, 20)], []], 'the places where a picture lies on a figure\'s dots: %r' % got)
+    # the engine names its picture (look_pictures()): found where the original shows it, either way round, its gap is body; not believed where the
+    # original shows the scenery through it, nor for another picture; a figure beside it in the same part changes nothing
+    ring_, whole_, part_ = body_, body_ | gap_, {**{p_: (0, 0, 0) for p_ in body_ | gap_}, **{(x, 90): (0, 0, 0) for x in range(100, 108)}}
+    cut_, skew_ = {(x, y) for x in range(76, 82) for y in range(80, 104)}, bytearray(maskd)
+    for x, y in cut_:
+        setbit(skew_, x, y, 0)
+    turn_ = [('turned', {(-x, y) for x, y in ring_ - cut_}, {(-x, y) for x, y in whole_ - cut_})]
+    got = [_known_bodies(gapshot(o_, fills['fixed']), part_, q_) for o_, q_ in ((maskd, [('box', ring_, whole_)]), (ored, [('box', ring_, whole_)]), (skew_, turn_),
+                                                                              (maskd, [('other', {(x, y) for x, y in ring_ if (x + y) % 5}, whole_)]))]
+    want(got == [whole_, set(), whole_ - cut_, set()], 'the body of a picture the engine names: %r' % [len(g_) for g_ in got])
     two, gap2 = bytearray(dots), {(x, y) for x in range(84, 92) for y in range(82, 86)}       # two gaps filled: item h names both
     for x, y in body_ - gap2:
         setbit(two, x, y, 1)
