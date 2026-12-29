@@ -204,10 +204,13 @@ def judge(orig, made):
         return res
     o, m = Raw(orig.screens), Raw(made.screens)
     oc, mc = changes(o.look, o.bits), changes(m.look, m.bits)
-    moving = [c for c in mc if c[1] - c[0] > LONG or not stands(m.look, c)
-              or scrolled(made.screens[c[2]], made.screens[c[3]], m.look[c[2]] != m.look[c[3]])]
+    turned = lambda c: m.look[c[2]] != m.look[c[3]]
+    mc = [c for c in mc if turned(c).sum() >= LEAST // 4]            # a room drawn again as it was is no change
+    why = {c: 'takes over %d frames' % LONG if c[1] - c[0] > LONG else 'stands less than %d frames before or after' % STOOD if not stands(m.look, c)
+           else 'scrolls' if scrolled(made.screens[c[2]], made.screens[c[3]], turned(c)) else None for c in mc}
+    moving = [c for c in mc if why[c]]
     if moving:
-        res['unsure'].append('%d times the screen moves and stands in no room (first at frame %d)' % (len(moving), made.frame[moving[0][0]]))
+        res['unsure'].append('no rooms to compare at %d change(s): %s' % (len(moving), ', '.join('frame %d %s' % (made.frame[c[0]], why[c]) for c in moving[:4])))
     for c, q, whole in pairs(o, m, oc, [c for c in mc if c not in moving], orig, made):
         at = 'frame %d' % made.frame[c[0]]
         if q is None:
