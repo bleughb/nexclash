@@ -47,6 +47,7 @@ def _std_blocks(d):
 
 def _tzx_blocks(d):
     """TZX: [(kind, payload)], kind std / turbo / pure / direct; also (blocks, note) where note is '' or why it stopped."""
+    from .tapeset import TZX_SKIP
     i, out = 10, []
     sizes = {0x20: 2, 0x23: 2, 0x24: 2, 0x2A: 4, 0x2B: 5, 0x22: 0}
     while i < len(d):
@@ -87,6 +88,9 @@ def _tzx_blocks(d):
                 i += 20 + struct.unpack('<I', d[i + 16:i + 20])[0]
             elif t in sizes:
                 i += sizes[t]
+            elif t in TZX_SKIP:                 # the blocks tapeset steps over (loops, jumps, calls, glue)
+                head, at, size, unit = TZX_SKIP[t]
+                i += head + (int.from_bytes(d[i + at:i + at + size], 'little') * unit if at is not None else 0)
             else:
                 return out, 'unknown TZX block 0x%02X at offset %d' % (t, i - 1)
         except (IndexError, struct.error):
