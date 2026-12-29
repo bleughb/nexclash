@@ -34,6 +34,7 @@ A turn-based battle in a scrolled view of 224 x 128 dots (small view 176 x 96); 
 - Blitter evaluation: not used: the pictures are put together by the processor; a character row of the view copy takes 700 T against the original's 7,100 T, and a pass keeps the original's time (0.9917 to 0.9993 on an emulator, 410 passes)
 - Figure outline: none: the figures have black lines of their own; the build `_outline` adds one dot round them, off by default
 - Figure colours: 16 entries of Layer 2 a kind: 1 lines, 2 inside, 3 outline, 4-15 free for painting
+- Colours kept: #B600B6: owner 2026-12-29, "RE wwf, tan and pale blue are good enough - we determined in other games that these variations of colours can add a lot to games"
 - Figure plotters: 0x8A88-0x8A99
 - New feature: Soldiers, aliens and people in colours of their own
 - New feature: Saved games go to the SD card (UFO.TAP)
@@ -46,6 +47,11 @@ A turn-based battle in a scrolled view of 224 x 128 dots (small view 176 x 96); 
 Every register, R, the slots and the speed are compared at every hook. The hooks run from page 16 in slot 0 with a stack of their own; no DI: interrupts are off at all 13 places.
 
 ## Results
+- Pace start: 200-210:N; 290-300:ENTER
+- Pace pass: 0x8E01
+- Pace keys: O, P, Q, A
+- Pace original: plain: the .z80 has no disk and asks TR-DOS for one at 0x3D2F
+- Play state: frame 8230: start 0xACF3: from the world map (its loop 0xACF3) to a battle takes thousands of frames of pointer moves to random targets; the recording starts inside a battle
 - Pace on an emulator, the same battle, no keys, pass by pass: 0.9993 (156 passes), 0.9971 (118 passes); small view 0.9917 (136 passes); worst third 0.9805.
 - 19 whole recordings replayed beside the original (the same hook code): 0 differences.
 - 2,000 frames of one recording and parts of four others: 0 differences (registers, 48 KB of memory, slots, speed, the picture dot by dot).
