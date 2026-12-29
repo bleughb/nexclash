@@ -7,7 +7,7 @@ import collections
 import numpy as np
 
 from . import designsim as sim
-from . import hooklib, hwaddr
+from . import hooklib, hwaddr, lookcheck, spritecheck
 from . import wwf_wrestlemania as w
 
 PAGE, RAM = w.PAGE, w.RAM
@@ -183,6 +183,71 @@ def seen(b, shown):
     return np.where(e == 0, ula, (e == body).astype(np.uint8)), attr, e, k
 
 
+class Model:
+    """What the sprites must show, read from the original alone: its parts in the order it draws them, and what it draws over them later"""
+
+    def __init__(self, patch):
+        self.patch, self.known = patch, {}
+        self.begin()
+
+    def begin(self):
+        self.parts, self.over = [], []
+
+    def part(self, m):
+        ix = m.reg('ix')
+        bank, n = m.reg('^h') & 7, m.peek(ix + 2)
+        first = S('local.choice.opponent' if bank in (4, 6) else 'local.choice.player')
+        name = w.KINDS[m.peek(first) >> 2]
+        data = bytes(m.mem[bank * RAM + w.SIZE * n:bank * RAM + w.SIZE * n + w.SIZE])
+        if (name, data) not in self.known:
+            self.known[name, data] = expect(self.patch, data, 0, name)
+        self.parts.append((4 * m.peek(ix + 1) - 128, m.peek(ix) - 61, self.known[name, data], name))        # not-address: the box's corner
+
+    def covered(self, dots):
+        """What the original has drawn now lies over every part so far"""
+        if self.parts:
+            self.over.append((len(self.parts), dots))
+
+    def layer(self):
+        """(entries, wrestlers) of the screen"""
+        out, kind = np.zeros((192 + 128, 1100), np.uint8), np.zeros((192 + 128, 1100), np.uint8)             # not-address: a margin
+        over = self.over + [(len(self.parts), None)]
+        i = 0
+        for n, dots in over:
+            for x, y, box, name in self.parts[i:n]:
+                q, k = out[y + 64:y + 96, x + 128:x + 160], kind[y + 64:y + 96, x + 128:x + 160]            # not-address: the margin
+                d = box[:q.shape[0], :q.shape[1]]
+                q[d > 0], k[d > 0] = d[d > 0], w.KINDS.index(name)
+            i = n
+            if dots is not None:
+                out[64:256, 128:384][dots] = 0  # not-address: the margin
+        e = out[64:256, 128:384].copy()         # not-address: the margin
+        return e, np.where(e > 0, kind[64:256, 128:384], 0)             # not-address: the margin
+
+
+def area(*rects):
+    """Columns and lines (column, line, columns, lines) -> dots of the screen"""
+    d = np.zeros((192, 256), bool)
+    for x, y, wide, high in rects:
+        d[y:y + high, 8 * x:8 * (x + wide)] = True
+    return d
+
+
+ROPES = area((1, 112, 30, 4), (1, 124, 30, 4), (1, 136, 30, 4))          # each four lines are drawn whole
+PANEL = area((2, 152, 3, 24), (27, 152, 3, 24), (1, 176, 5, 8), (26, 176, 5, 8))
+METER = area((5, 8, 1, 32), (26, 8, 1, 32))
+BOX = {'boxl': area((1, 8, 4, 32)), 'boxr': area((27, 8, 4, 32))}
+BOX.update(holdl=BOX['boxl'], holdr=BOX['boxr'])
+
+
+def pairs(m, at, col, line, n):
+    """Pairs of (what stays of the screen, what is set) at `at`, one column wide -> the dots they cover"""
+    d = np.zeros((192, 256), bool)
+    q = np.array([[m.peek(at + 2 * i), m.peek(at + 2 * i + 1)] for i in range(n)], np.uint8)
+    d[line:line + n, 8 * col:8 * col + 8] = np.unpackbits((~q[:, 0] | q[:, 1])[:, None], axis=1) > 0
+    return d
+
+
 class Checker:
     # stops: where the game goes on behind each patched place -> what was there
     def __init__(self, patch, path, fast=8.0, stop=None, collect=None):
@@ -190,13 +255,15 @@ class Checker:
         self.ports = b''.join(bytes(v) for _f, v in sim.recframes(path)) if path.endswith('.rzx') else b''
         self.at = {'flip': S('local.flip') + 3, 'wipe': S('local.wipe.call') + 6, 'ropes': S('local.draw.ropes') + 4, 'letter': S('local.draw.digit') + 4,
                    'meter': S('local.draw.meter') + 4, 'panel': S('local.draw.panel') + 3, 'wipe start': S('local.wipe.start') + 3, 'clear': S('local.clear') + 3,
-                   'make': S('local.make') + 3, 'wipe turn': S('local.wipe.call') - 3}
+                   'make': S('local.make') + 3, 'wipe turn': S('local.wipe.call') - 3, 'draw': S('local.draw.begin')}
         self.at.update({'box %s' % k: S('local.done.' + k) + 3 for k in ('boxl', 'boxr', 'holdl', 'holdr')})
         self.resume = {v: k for k, v in self.at.items()}
         self.drawer = S('local.draw.part')
         self.build, self.fast, self.stop, self.collect = None, fast, stop, collect
-        self.times, self.pend, self.t0 = [], None, None
+        self.enough, self.times, self.pend, self.over = 40, [], None, False
         self.figures = collections.Counter()
+        self.model, self.last = Model(patch), None
+        self.own, self.seen = lookcheck.Own(), spritecheck.Passes()
         self.skip = np.zeros(0x20000, bool)     # not-address: 128K
         for a, old, _new in patch.match + patch.prompts:
             self.skip[phys(a):phys(a) + len(old)] = True
@@ -216,11 +283,14 @@ class Checker:
             sim.stop_at(self.pend)
             self.resume[self.pend] = 'part'
             self.stops.add(self.pend)
+            self.model.part(m)
             return
         name = self.resume[pc]
         if name == 'part' and self.pend != pc:
             return
         self.pend = None
+        if self.over:
+            return
         b = self.build
         got = b.to(self.build_stops | ({pc} if name == 'part' else set()))
         self.c[name] += 1
@@ -237,9 +307,24 @@ class Checker:
         for i, v in enumerate(want):
             if v is not None:
                 have[i] = v
+        if name == 'ropes':
+            post = S('local.posts')
+            self.model.covered(ROPES | pairs(m, post, 0, 107, 35) | pairs(m, post + 70, 31, 107, 35))       # not-address: lines
+        elif name == 'panel':
+            self.model.covered(PANEL)
+        elif name == 'meter':
+            self.model.covered(METER)
+        elif name.startswith('box'):
+            self.model.covered(BOX[name[4:]])
+        elif name == 'letter':
+            at, hl = m.peekw(S('local.digits') + 2 * m.reg('a')), m.reg('hl')
+            line = (hl >> 5 & 0xC0) | (hl >> 2 & 0x38) | (hl >> 8 & 7)            # not-address: a screen address
+            self.model.covered(pairs(m, at, hl & 31, line, 16))
         if name in ('flip', 'wipe'):
             self.shown(name, m)
-        if self.stop and self.c['flip'] >= self.stop or sum(v for k, v in self.c.items() if k.endswith('!')) > 40:
+        if name == 'clear' and self.c['wipe']:
+            self.over = True                    # the match is over: the texts behind it wait for keys in loops counted in T
+        if self.stop and self.c['flip'] >= self.stop or sum(v for k, v in self.c.items() if k.endswith('!')) >= self.enough:
             raise sim._Stop
 
     def shown(self, name, m):
@@ -252,6 +337,15 @@ class Checker:
         wrong = (dots != odots) & ~dark
         if name == 'wipe' and (e[dark] > 0).any():
             self.fail('a figure in a black cell', int((e[dark] > 0).sum()))
+        if name == 'flip':
+            want, kind = self.model.layer()
+            self.gather(n=self.frame, m=m, want=want, kind=kind, e=e, k=k, odots=odots, bank=bank)
+            self.last = {**(self.last or {}), bank: (want, kind)}
+            self.model.begin()
+        else:
+            want, kind = ((q * ~dark).astype(np.uint8) for q in (self.last or {}).get(5, (e * 0, k * 0)))
+        if (e != want).any() or (k * (e > 0) != kind * (want > 0)).any():
+            self.fail('sprite dots at the ' + name, '%d entries, %d colours' % (int((e != want).sum()), int((k * (e > 0) != kind * (want > 0)).sum())))
         if wrong.any():
             y, x = np.argwhere(wrong)[0]
             self.fail('dots at the ' + name, '%d dots, first x %d y %d, bank %d' % (int(wrong.sum()), x, y, bank))
@@ -291,6 +385,18 @@ class Checker:
         if self.collect:
             self.collect(self, name, m, dots, e, k, attr, odots, oattr)
 
+    def gather(self, n, m, want, kind, e, k, odots, bank):
+        """For the look checks: the wrestlers' lit dots on the original's screen, the build's body dots"""
+        on = [i for i in np.unique(kind[want > 0])]
+        have = [i for i in np.unique(k[e > 0])]
+        self.seen.add(n, [w.KINDS[i] for i in on], [w.KINDS[i] for i in have if i < 8])
+        if self.c['flip'] % 25 == 1:
+            for i in on:
+                body = self.patch.parts[w.KINDS[i]][0]
+                got = {(int(x), int(y)) for y, x in np.argwhere((e == body) & (k == i))}
+                ink = {(int(x), int(y)) for y, x in np.argwhere((odots == 1) & (kind == i) & (want > 0))}
+                self.own.add(n, w.KINDS[i], got, ink, screen=bytes(m.mem[bank * RAM:bank * RAM + 6912]) if self.c['flip'] % 200 == 1 else None)
+
     def run(self, path, start=None, last=None):
         self.build_stops = set(self.resume)
         self.stops = set(self.resume) | {self.drawer}
@@ -303,13 +409,399 @@ class Checker:
         return self.c, self.ex
 
 
+# places the recordings seldom take a wrestler to: (across, depth) of the player and of the opponent; depth is the line his feet stand on, less the ring's
+PLACES = (((33, 22), (80, 22)), ((36, 30), (76, 30)), ((56, 20), (60, 26)), ((40, 110), (70, 104)), ((30, 150), (84, 150)), ((34, 128), (82, 136)),
+          ((24, 60), (92, 60)), ((31, 114), (88, 112)))
+
+
+def moved(patch, path, enough=40, tally=None, passes=2):
+    """The moment `path` begins with, the wrestlers set to one of PLACES before each picture is drawn, in original and build alike, no key pressed: they stand
+    under every thing the game draws over them. -> (Counter, examples)"""
+    total, ex = collections.Counter(), {}
+    for at in PLACES:
+        k = Checker(patch, path)
+        k.enough = enough
+        if tally:
+            k.own, k.seen = tally
+        m = sim.openstart(path)
+        k.build_stops = set(k.resume)
+        k.stops = set(k.resume) | {k.drawer}
+        k.build = Build(patch, m)
+        k.build.nx.keys = lambda port: 0 if port & 255 == 0x1F else 0xFF        # not-address: joystick port
+        records = S('local.player'), S('local.foe')
+
+        def hit(n, q, k=k, at=at):
+            k.hit(n, q)
+            if k.resume.get(q.reg('pc')) == 'draw':
+                for a, (x, depth) in zip(records, at):
+                    for i, v in ((0, x), (1, depth), (2, 0)):
+                        q.poke(a + i, v)
+                        k.build.machine.memory[a + i] = v
+                if k.c['flip'] > HOLD:
+                    raise sim._Stop
+        sim.play(m, 3 * HOLD + 30, k.stops, hit)
+        total.update({q: v for q, v in k.c.items() if not q.startswith('most')})
+        ex.update(k.ex)
+        if enough < 40 and any(q.endswith('!') and v for q, v in total.items()):              # not-address: a planted fault is found
+            break
+    return total, ex
+
+
+HOLD = 24                                       # passes at each place
+
+
 def phys(a):
     """CPU address below 0xC000 -> place in the 128K, bank by bank"""
     return {1: 5, 2: 2}[a >> 14] * RAM + (a & 0x3FFF)
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, enough=40, tally=None):
+    """-> (Counter, examples). stop: frames; enough: stop at so many failures; tally: (lookcheck.Own, spritecheck.Passes) over several matches"""
     k = Checker(patch, rzx_path)
+    k.enough = enough
+    if tally:
+        k.own, k.seen = tally
     c, ex = k.run(rzx_path, last=stop)
     verify.last = k
     return (c, ex, []) if collect else (c, ex)
+
+
+# ---- every picture of a match, reckoned from the game's own bytes --------------------------------------------------------------
+
+def expect(patch, bank, n, who):
+    """Picture n of a bank as the box of 32 x 32 entries it must become"""
+    d = np.frombuffer(bank[w.SIZE * n:w.SIZE * n + w.SIZE], np.uint8).reshape(w.HIGH, 6)              # not-address: bytes a line
+    ink, clear = np.unpackbits(d[:, :3], axis=1) > 0, np.unpackbits(d[:, 3:], axis=1) == 0
+    shape = clear | ink
+    p = np.pad(shape, 1)
+    inner = shape & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
+    body, inside, outline = patch.parts[who]
+    out = np.zeros((32, 32), np.uint8)
+    out[1:22, 2:26] = np.where(ink, body, np.where(inner, inside, np.where(shape, outline, 0)))          # not-address: the box
+    return out
+
+
+def made(b, kind, n):
+    """The same picture as the hooks made it: kind 0 to 3, the four banks"""
+    at = n if n < 92 else n - 14                # not-address: as the hooks count
+    p = b.nx.pages.get(w.PIC_PAGE + 7 * kind + (at >> 4), bytes(PAGE))
+    d = np.frombuffer(bytes(p[(at & 15) * 512:(at & 15) * 512 + 512]), np.uint8).reshape(4, 16, 8)       # not-address: bytes
+    q = np.stack([d >> 4, d & 15], 3).reshape(4, 16, 16)
+    return np.block([[q[0], q[1]], [q[2], q[3]]])
+
+
+def who(b):
+    """The two wrestlers by the game's own choice"""
+    mem = b.nx.bank(5)
+    return w.KINDS[mem[S('local.choice.player') - RAM] >> 2], w.KINDS[mem[S('local.choice.opponent') - RAM] >> 2]
+
+
+def pictures(b, c):
+    names = who(b)
+    for kind, bank in enumerate((3, 1, 4, 6)):
+        src = b.nx.bank(bank)
+        for n in w.PICTURES:
+            good = (made(b, kind, n) == expect(b.patch, src, n, names[kind >> 1])).all()
+            c['pictures' if good else 'a picture is not as its bytes say!'] += 1
+
+
+# ---- the tape's route: front end, five opponents, the ending, game over and a second game ----------------------------------------
+
+KEYS = {'enter': (0xBF, 1), 'one': (0xF7, 1), 'space': (0x7F, 1)}               # not-address: keyboard half rows, bits
+
+
+class Player:
+    """A build run on its own from the start state, keys tapped by the clock: 8 frames of every 40"""
+
+    def __init__(self, patch, m, plain=False):
+        self.b, self.since, self.taps, self.frame = Build(patch, m, plain=plain), 0, (), 0
+        self.b.nx.keys = self.port
+
+    def port(self, p):
+        if p & 1:
+            return 0 if p & 255 == 0x1F else 0xFF                               # not-address: joystick port
+        t, on = divmod(int(self.b.nx.now() // FRAME) - self.since, 40)
+        if not self.taps or on >= 8:
+            return 0xBF                         # not-address: the ear bit
+        key = self.taps[t] if t < len(self.taps) else self.taps[-1 - t % 2]
+        if key is None:
+            return 0xBF                         # not-address: the ear bit
+        row, bit = KEYS[key]
+        return 0xBF if (p >> 8) & (row ^ 0xFF) else 0xBF & ~bit                 # not-address: the ear bit
+
+    def go(self, stops, taps=(), most=9000):
+        """To a stop, tapping `taps` in turn, then the last two again and again; None: `most` frames went by"""
+        self.taps, self.since = taps, int(self.b.nx.now() // FRAME)
+        while self.b.nx.now() // FRAME - self.since < most:
+            got = self.b.to(stops, 2000000)
+            if got:
+                return got
+        return None
+
+
+def delivery(patch, m, tape, c, player='hogan', matches=5, passes=12, ending=True, second=True, say=None):
+    """From the start state on: the files arrive as the tape holds them, the hooks are in after every load, wrestlers are drawn in every match.
+    A match is cut short by going on where the game goes after a win; a lost game takes its own way back to the front end,
+    and another begins"""
+    files = {n: w.unpack(tape[2 * i + 1]) for i, n in enumerate(w.FILES)}
+    p = Player(patch, m)
+    b, r = p.b, p.b.machine.registers
+    begin, ready, menu, flip = S('local.begin.game'), S('local.make') + 3, S('local.begin.front'), S('local.flip') + 3
+    talk = ('space', 'enter')
+
+    def jump(place):
+        """The game goes on at a place of its own: bank 0 paged in, its stack empty"""
+        b.nx.write_port(r, 0x7FFD, 0x10)        # not-address: the paging port
+        r[12], r[24] = 2 * RAM, int(patch.prof['places'][place].split(':')[1], 16)
+
+    def match(n, player):
+        if p.go({ready}, talk) is None:
+            c['a match does not begin!'] += 1
+            return False
+        if not b.nx.var(patch.syms['v_ready'])[0]:
+            c['the pictures are not made at the load!'] += 1
+        got, want, mem = b.nx.bank(4), files['W%d2' % n], b.nx.bank(2)
+        c['opponents loaded' if got[:len(want)] == want else 'an opponent is not as on the tape!'] += 1
+        for a, _old, new in patch.match:
+            if mem[a - 2 * RAM:a - 2 * RAM + len(new)] != new:
+                c['a hook is missing after a load!'] += 1
+        done = 0
+        for _i in range(20 * passes):
+            if p.go({flip}, talk, 1500) is None:
+                break
+            done += any(a[3] & 0x80 for a in b.nx.attrs)
+            if done == passes:
+                break
+        c['passes with figures'] += done
+        if done < passes:
+            c['a match without figures!'] += 1
+        if who(b)[1] != w.KINDS[3 + n] or player and who(b)[0] != player:
+            c['another wrestler than chosen!'] += 1
+        pictures(b, c)
+        if b.nx.var(patch.syms['v_over'])[0]:
+            c['a list was full!'] += 1
+        if say:
+            say('%s against %s' % who(b), b)
+        return True
+
+    def game(taps, player, rounds):
+        if p.go({begin}, taps) is None:
+            c['the match program does not come!'] += 1
+            return False
+        c['match program loaded'] += 1
+        for n in range(rounds):
+            if n:
+                jump('won')
+            if not match(n, player):
+                return False
+        return True
+
+    def off(what):
+        if any(a[3] & 0x80 for a in b.nx.attrs):
+            c['sprites left over the %s!' % what] += 1
+
+    def back():
+        """A lost game: the front end comes from the tape again"""
+        jump('lost')
+        if p.go({menu}, talk) is None:
+            c['the front end does not come again!'] += 1
+            return False
+        c['front end loaded again'] += 1
+        off('front end')
+        return True
+    wait = (None,) * 5                          # the next picture of the choice builds up first
+    choice = {'hogan': (), 'warrior': ('space', *wait), 'bulldog': ('space', *wait) * 2}[player]
+    if not game((*choice, 'enter', 'one'), player, matches):
+        return b
+    if second and (not back() or not game((None, *wait, 'space', *wait, 'enter', 'one'), None, 1)):
+        return b
+    if ending:
+        for n in range(1, 5):                   # to the last opponent, then the ending
+            jump('won')
+            if p.go({ready}, talk) is None:
+                c['a match does not begin!'] += 1
+                return b
+        jump('won')
+        p.go({0}, talk, 1500)                   # not-address: no stop
+        off('ending')
+        got, want = b.nx.bank(4), files['W51']
+        c['ending loaded' if got[-64:] and got[:64] == want[:64] or want[256:320] in got else 'the ending is not as on the tape!'] += 1
+        if say:
+            say('the ending', b)
+    return b
+
+
+# ---- cases the recordings miss: every picture, every edge, everything the game draws over a figure ------------------------------
+
+def unit_tests(patch, path, rounds=6, enough=None, **_k):
+    """The hooks' own drawing on made-up passes: all pictures of all four banks at places over every edge, with each covering behind some of the
+    parts, plain and as the wipe has them. -> Counter, ! = failure. enough: stop at so many failures"""
+    c, rng = collections.Counter(), np.random.default_rng(7)
+    m = sim.openstart(path)
+    b = Build(patch, m)
+    q, y = b.machine, patch.syms
+    r, mem = q.registers, q.memory
+    b.nx.nextreg(0x50, w.HOOK_PAGE)             # not-address: NextReg number
+    b.nx.nextreg(7, 3)
+
+    def call(label, **k):
+        for n, v in k.items():
+            r[REGS.index(n)] = v
+        sp = 0x1FE0                             # not-address: in the hooks' stack
+        mem[sp], mem[sp + 1], r[12], r[24] = 0, 1, sp, y[label]
+        while r[24] != 256:                     # not-address: the return address above
+            q.opcodes[mem[r[24]]]()
+
+    call('convert')
+    pictures(b, c)
+    names, banks = who(b), {k: b.nx.bank(k) for k in (3, 1, 4, 6)}
+    box = {(k, n): expect(patch, banks[k], n, names[k in (4, 6)]) for k in banks for n in w.PICTURES}
+    masks = S('local.wipe.masks')
+    post, digits = S('local.posts'), S('local.digits')
+    covers = [('ropes', bytes((3, 0, 0, 0, 0)), ROPES | pairs(m, post, 0, 107, 35) | pairs(m, post + 70, 31, 107, 35))]          # not-address: lines
+    covers += [('rect', bytes((2, x, l, wide, high)), area((x, l, wide, high))) for x, l, wide, high in
+               ((2, 152, 3, 24), (27, 152, 3, 24), (1, 176, 5, 8), (26, 176, 5, 8), (5, 8, 1, 32), (26, 8, 1, 32), (1, 8, 4, 32), (27, 8, 4, 32))]
+    covers += [('digit', bytes((4, col, line, n, 0)), pairs(m, m.peekw(digits + 2 * n), col, line, 16))
+               for n in range(12) for col, line in ((14, 8), (17, 8), (15, 32), (16, 32))]
+    todo = [(k, n) for _i in range(rounds) for k in banks for n in w.PICTURES]
+    rng.shuffle(todo)
+    saved, half = bytes(mem[masks:masks + 48 * 24]), 0
+    while todo:
+        model, notes = Model(patch), []
+        for k, n in todo[:rng.integers(1, 9)]:
+            todo.pop()
+            k, n = int(k), int(n)
+            X, Y = int(rng.choice((*range(22, 36), *range(90, 100), *range(36, 90)))), int(rng.choice((*range(40, 64), *range(236, 254), *range(64, 236))))
+            notes.append(bytes((1, X, Y, n, k)))
+            model.parts.append((4 * X - 128, Y - 61, box[k, n], names[k in (4, 6)]))      # not-address: the box's corner
+            c['unit pictures'] += 1
+            for _j in range(rng.integers(0, 3)):
+                name, note, dots = covers[rng.integers(0, len(covers))]
+                notes.append(note)
+                model.covered(dots)
+                c['unit coverings'] += 1
+        wipe = rng.random() < 0.3               # not-address: a share
+        want, kind = model.layer()
+        if wipe:
+            cells = np.repeat(rng.random((24, 12)) < 0.5, 4, 1)               # not-address: the table's 48 columns
+            mem[masks:masks + 48 * 24] = (cells * 255).astype(np.uint8).tobytes()
+            clear = np.repeat(np.repeat(cells[:, :32], 8, 0), 8, 1)
+            want, kind = want * clear, kind * clear
+            c['unit wipes'] += 1
+        at = y['list0']
+        data = bytes([len(notes)]) + b''.join(notes)
+        mem[at:at + len(data)] = data
+        mem[y['v_cells']] = int(wipe)
+        mem[y['v_mixed']] = 0
+        half ^= 1
+        call('render', a=half, h=at >> 8, l=at & 255)
+        call('show', a=half)
+        e, k = b.layer()
+        c['unit cases'] += 1
+        if (e != want).any() or (k * (e > 0) != kind * (want > 0)).any():
+            c['a picture is not as it must be!'] += 1
+            if len(UNIT_EX) < 5:
+                UNIT_EX.append((int((e != want).sum()), wipe, notes))
+        c['most sprites'] = max(c['most sprites'], sum(1 for a in b.nx.attrs if a[3] & 0x80))
+        mem[masks:masks + 48 * 24] = saved
+        if enough and sum(v for q_, v in c.items() if q_.endswith('!')) >= enough:
+            break
+    if mem[y['v_over']]:
+        c['a list was full!'] += 1
+    b.nx.nextreg(0x50, 0xFF)                    # not-address: NextReg number
+    b.nx.nextreg(7, 0)
+    r[12], r[24] = 2 * RAM - 16, S('local.clear')
+    b.to({S('local.clear') + 3})
+    c['clears'] += 1
+    if any(a[3] & 0x80 for a in b.nx.attrs):
+        c['sprites left on a cleared screen!'] += 1
+    if b.nx.c['upload into a shown pattern!']:
+        c['upload into a shown pattern!'] = b.nx.c['upload into a shown pattern!']
+    return c
+
+
+UNIT_EX = []
+
+
+def rom_own(patch):
+    """The alternate ROM image 1 is the 128K's own ROM 1 but for the hooks, which lie in its keypad code. -> (Counter, examples)"""
+    from skoolkit import ROM128, read_bin_file
+    own = bytes(read_bin_file(ROM128[1], 16384))                                  # not-address: bytes of a ROM
+    img, at = patch.altrom_low[1] + patch.page, patch.syms['ROM_ORG']
+    wrong = ['%04X' % a for a in range(len(own)) if img[a] != own[a] and not at <= a < at + len(patch.rom_code)]
+    c = collections.Counter({'ROM bytes held against the 128K\'s ROM 1': len(own) - len(patch.rom_code)})
+    if wrong:
+        c['ROM bytes not the ROM\'s own!'] = len(wrong)
+    return c, wrong
+
+
+# ---- broken builds, each of which must be found -----------------------------------------------------------------------------------
+
+def negatives(tape):
+    """[(what is broken, the build, how it is found)]: a hook left out, then a step of the drawing"""
+    P = lambda **k: w.Patch(tape, **k)          # noqa: E731
+    out = [('%s left out' % t[2:], P(drop=(t,)), how) for t, how in (
+        ('t_part', 'play'), ('t_ropes', 'moved'), ('t_flip', 'play'), ('t_boxl', 'moved'), ('t_boxr', 'moved'), ('t_boxl2', 'moved'), ('t_boxr2', 'moved'),
+        ('t_panel', 'moved'), ('t_meter', 'moved'), ('t_letter', 'play'), ('t_wipe', 'wipe'), ('t_wstart', 'wipe later'), ('t_clear', 'unit'), ('t_make', 'tape'))]
+    out += [('the hooks not put in again after a load', P(poke={'l_code': bytes(2)}), 'tape'),
+            ('two blocks of the tape in each other\'s places', P(poke={('tape', 5 * 31): _entry(tape, 35), ('tape', 5 * 35): _entry(tape, 31)}), 'tape'),
+            ]
+    code = bytes.fromhex(w.load_profile()['hooks']['code'])
+    y = {k: int(v, 16) for k, v in w.load_profile()['hooks']['syms'].items()}
+
+    def change(label, old, new, name, how):
+        at = code.index(bytes.fromhex(old), y[label])
+        if at > y[label] + 400:
+            raise ValueError('planted fault %s: its place is not found' % name)
+        out.append((name, P(poke={(label, at - y[label]): bytes.fromhex(new)}), how))
+    change('render', 'FD19', '0000', 'only the first note is read', 'unit')
+    change('cells', '1E30', '1E20', 'the wipe reads the wrong row of its table', 'unit')
+    change('scan', '3F', '00', 'the wipe hides what is clear', 'unit')
+    change('quarter', 'C608', 'C609', 'four dots to the right', 'unit')
+    change('onepic', 'CB3F', '0000', 'the shape one dot off its ink', 'unit')
+    change('h_letter', 'E61F', 'E60F', 'a digit cut in the wrong column', 'play')
+    return [q for q in out if q[0]]
+
+
+def _entry(tape, n):
+    at = sum(len(b) for b in tape[:n])
+    return bytes([w.TAPE_PAGE + at // PAGE]) + (PAGE + at % PAGE).to_bytes(2, 'little') + len(tape[n]).to_bytes(2, 'little')
+
+
+def planted(tape, path, start, say=print, only=None):
+    """-> {name: found}. path: the recording of a match; start: the start state (for the tape's route)"""
+    import os
+    import tempfile
+    from . import rzx
+    outcomes = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        play, wipe, later = (os.path.join(tmp, n + '.rzx') for n in ('play', 'wipe', 'later'))
+        rzx.cut(path, *MOMENTS['play'], play)
+        rzx.cut(path, *MOMENTS['wipe'], wipe)
+        for name, patch, how in negatives(tape):
+            if only and only not in name:
+                continue
+            UNIT_EX.clear()
+            try:
+                if how == 'unit':
+                    c, ex = unit_tests(patch, play, enough=1), UNIT_EX
+                elif how == 'tape':
+                    c = collections.Counter()
+                    delivery(patch, sim.openstart(start), tape, c, matches=1, ending=False, second=False)
+                    ex = ''
+                elif how == 'moved':
+                    c, ex = moved(patch, play, enough=1)
+                elif how == 'wipe later':       # one pass more before the wipe: the other half is on show
+                    rzx.cut(path, MOMENTS['wipe'][0] + 3, MOMENTS['wipe'][1] - 3, later)
+                    c, ex = verify(patch, later, enough=1)
+                else:
+                    c, ex = verify(patch, wipe if how == 'wipe' else play, enough=1)
+            except (ValueError, IndexError, KeyError) as e:              # a build that runs wild
+                c, ex = {'it does not run!': 1}, str(e)
+            found = [k for k, v in c.items() if k.endswith('!') and v]
+            outcomes[name] = bool(found)
+            say('  %-52s %s' % (name, 'found: %s %s' % (found[0], str(ex)[:90].replace('\n', ' ')) if found else 'NOT FOUND'))
+    return outcomes
+
+
+MOMENTS = {'play': (735, 330), 'wipe': (5380, 330)}      # frames of the first match: a hold with its bars, and the wipe at the end

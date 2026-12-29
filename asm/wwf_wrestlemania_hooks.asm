@@ -73,8 +73,8 @@ D_WSTART EQU 0x71 ; not-address: R
 D_CLEAR EQU 0x72 ; not-address: R
 D_MAKE  EQU 0x00 ; not-address: R
 ; the part drawer's time given back, in turns of 24 T: its 10,558 / 10,568 T less the hook's own and a share of the flip's work
-WAIT0   EQU 325                                 ; not-address: even x
-WAIT1   EQU 325                                 ; not-address: odd x
+WAIT0   EQU 270                                 ; not-address: even x
+WAIT1   EQU 270                                 ; not-address: odd x
 
         ORG ROM_ORG
 t_part: nextreg 0x50,PG_HOOK

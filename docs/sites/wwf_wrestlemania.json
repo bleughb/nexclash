@@ -154,6 +154,18 @@
    "note": "the two bars of a hold are drawn from here: LD IX,player"
   },
   {
+   "name": "local.draw.begin",
+   "kind": "value",
+   "value": "0x8DE8",
+   "note": "a picture's drawing begins: bank 7, the background restored, the wrestlers"
+  },
+  {
+   "name": "local.foe",
+   "kind": "value",
+   "value": "0x8C5C",
+   "note": "the opponent's record"
+  },
+  {
    "name": "local.player",
    "kind": "value",
    "value": "0x8BFE",
