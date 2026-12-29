@@ -327,7 +327,7 @@ def design_of(at):
 
 def selfcheck():
     """-> failures. Every step on the made-up program: right as it is, its planted fault caught, and a wrong design found out."""
-    bad = []
+    bad = designsteps.written_first_check()
     quiet = {}
 
     def ask(steps, change=None, plant=False):

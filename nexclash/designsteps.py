@@ -259,6 +259,8 @@ def step_free(d, plant):
     def judged(g):
         lo, hi, p = spans(g)
         k = hi - lo + 1
+        if g == c_.TAIL and g not in c_.FREE and lo >= 0x4000 and any(used(c, p, k).any() for _, c, _ in runs) and written_first(runs, p, k):
+            return False, g + ' free for the tail: the game writes it before it reads or runs it'
         q = np.nonzero(np.any([used(c, p, k) for _, c, _ in runs], axis=0))[0]
         if len(q):
             return True, g + ' USED %d bytes from %s (in %s)' % (len(q), hx(lo + int(q[0])), ', '.join(n for n, c, _ in runs if used(c, p, k).any()))
@@ -293,6 +295,25 @@ def step_free(d, plant):
             out.append(line)
     return d.say(not bad, 'free', '; '.join(out) + ' | %d frames of %d recording(s): %s' % (frames, len(runs), ', '.join(n for n, _, _ in runs))
                  + (' | NOT WHOLE: ' + '; '.join(cut) if cut else ''))
+
+
+def written_first(runs, p, k):
+    """No byte of the place is read or run in any recording before the game has written it: the start-up tail, which runs once
+    before the game, may lie there."""
+    return not any(c.early[p:p + k].any() for _, c, _ in runs)
+
+
+def written_first_check():
+    """Planted: a place written and then read passes, one read first does not. -> list of failures"""
+    bad = []
+    for first, want in ((0x32, True), (0x3A, False)):    # LD (nn),A or LD A,(nn) first, then the other
+        m, c = sim.M(bytearray(sim.SIZE), [0] * 29, 0, False), sim.Cov()
+        m.poke(0x8000, first, 0x00, 0xB0, first ^ 0x08, 0x00, 0xB0, 0x18, 0xFE)
+        m.R[sim.PC] = 0x8000
+        m.runT(60, c)
+        if written_first([('', c, m)], m.ph(0xB000), 1) != want:
+            bad.append('free: a tail place %s first is judged wrong' % ('written' if want else 'read'))
+    return bad
 
 
 def saved(c_, m):
