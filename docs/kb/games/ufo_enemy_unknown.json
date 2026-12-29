@@ -30,7 +30,7 @@
   "tail": "skipped (--no-plain)",
   "boot": "not run (--no-plain)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/ufo_enemy_unknown.json)",
  "routines": [
   {
    "routine": 26666,
