@@ -125,6 +125,246 @@
    "kind": "value",
    "value": "0xB404",
    "note": "the world map's loop; sets its own stack"
+  },
+  {
+   "name": "local.tile.full",
+   "addr": "0x6715",
+   "bytes": "1a13b64f1a13a977231a13b64f1a13a9773e1f856f30012410e6",
+   "note": "a tile drawn in front, both columns: B lines from DE to HL. Patched"
+  },
+  {
+   "name": "local.exit.tile.full",
+   "kind": "value",
+   "value": "0x672F",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.tile.left",
+   "addr": "0x6738",
+   "bytes": "1a13b64f1a13a97713133e20856f30012410ed",
+   "note": "the same, its left column. Patched"
+  },
+  {
+   "name": "local.exit.tile.left",
+   "kind": "value",
+   "value": "0x674B",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.tile.right",
+   "addr": "0x6754",
+   "bytes": "13131a13b64f1a13a9773e20856f30012410ed",
+   "note": "the same, its right column. Patched"
+  },
+  {
+   "name": "local.exit.tile.right",
+   "kind": "value",
+   "value": "0x6767",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.figure.plot",
+   "addr": "0x8A88",
+   "bytes": "0618e1",
+   "note": "a figure of 16 x 24 dots, mask and picture byte by turns, from DE; its place is on the stack. Patched"
+  },
+  {
+   "name": "local.exit.figure.plot",
+   "kind": "value",
+   "value": "0x8A9A",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.view.restore",
+   "addr": "0x8D8A",
+   "bytes": "af32898d1100442100dbcd2069010010edb0",
+   "note": "the clean view comes back: a pass begins. Patched"
+  },
+  {
+   "name": "local.exit.view.restore",
+   "kind": "value",
+   "value": "0x8D9C",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.copy.wide",
+   "addr": "0x682A",
+   "bytes": "0608d5c5d513132323011c00edb023231313d114c110ecd13e20835f0d20e1",
+   "note": "the view to the screen, C character rows of 28 bytes. Patched"
+  },
+  {
+   "name": "local.exit.copy.wide",
+   "kind": "value",
+   "value": "0x6849",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.copy.small",
+   "addr": "0x694F",
+   "bytes": "0608d5c5d5011600edb0010a0009eb09ebd114c110edd13e20835f0d20e2",
+   "note": "the small view, 22 bytes a line. Patched"
+  },
+  {
+   "name": "local.exit.copy.small",
+   "kind": "value",
+   "value": "0x696D",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.layer2.off",
+   "addr": "0x692B",
+   "bytes": "3a4966cb9f",
+   "note": "the other screen is shown. Patched"
+  },
+  {
+   "name": "local.scan.paint",
+   "addr": "0xA4A6",
+   "bytes": "cd9062",
+   "note": "a cell of the scan map over the view. Patched"
+  },
+  {
+   "name": "local.box.pause",
+   "addr": "0xA52A",
+   "bytes": "cd2069",
+   "note": "the pause box over the view. Patched"
+  },
+  {
+   "name": "local.box.leave",
+   "addr": "0xA55B",
+   "bytes": "cd6b6d",
+   "note": "the box that asks to leave the battle. Patched"
+  },
+  {
+   "name": "local.cursor.draw",
+   "addr": "0x8718",
+   "bytes": "117886",
+   "note": "the cursor over the view; HL = its cell. Patched"
+  },
+  {
+   "name": "local.cursor.rest",
+   "addr": "0x8697",
+   "bytes": "117886",
+   "note": "what stood under it comes back. Patched"
+  },
+  {
+   "name": "local.entries",
+   "kind": "value",
+   "value": "0x3882",
+   "note": "the hooks' entries: unused bytes of ROM 1"
+  },
+  {
+   "name": "local.room.end",
+   "kind": "value",
+   "value": "0x3D00",
+   "note": "behind them: the letters"
+  },
+  {
+   "name": "local.figure.call",
+   "kind": "value",
+   "value": "0x8A8C",
+   "note": "the shift routine of this figure (self-modified)"
+  },
+  {
+   "name": "local.figure.shift0",
+   "kind": "value",
+   "value": "0x8B01",
+   "note": "shift by 0 dots"
+  },
+  {
+   "name": "local.figure.shift2",
+   "kind": "value",
+   "value": "0x8AC1",
+   "note": "by 2"
+  },
+  {
+   "name": "local.figure.shift4",
+   "kind": "value",
+   "value": "0x8A9D",
+   "note": "by 4"
+  },
+  {
+   "name": "local.figure.shift6",
+   "kind": "value",
+   "value": "0x8AE1",
+   "note": "by 6"
+  },
+  {
+   "name": "local.pictures.1",
+   "kind": "value",
+   "value": "0xC000",
+   "note": "63 pictures in bank 1"
+  },
+  {
+   "name": "local.pictures.6",
+   "kind": "value",
+   "value": "0xE820",
+   "note": "63 in bank 6"
+  },
+  {
+   "name": "local.pictures.3",
+   "kind": "value",
+   "value": "0xFB00",
+   "note": "8 blasts in bank 3"
+  },
+  {
+   "name": "local.view.changed",
+   "kind": "value",
+   "value": "0x8D89",
+   "note": "the clean view must be kept anew"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0x4400",
+   "note": "the view is composed here: 128 lines of 32 bytes"
+  },
+  {
+   "name": "local.clean.view",
+   "kind": "value",
+   "value": "0xDB00",
+   "note": "the clean view, bank 7"
+  },
+  {
+   "name": "local.page.view",
+   "kind": "value",
+   "value": "0x6920",
+   "note": "bank 7 at 0xC000"
+  },
+  {
+   "name": "local.filled.1",
+   "kind": "value",
+   "value": "0x69B2",
+   "note": "who asks for a copy of a view filled with a pattern"
+  },
+  {
+   "name": "local.filled.2",
+   "kind": "value",
+   "value": "0xA431",
+   "note": "the same, at a change of the view's size"
+  },
+  {
+   "name": "local.scan.cell",
+   "kind": "value",
+   "value": "0x6290",
+   "note": "prints one cell"
+  },
+  {
+   "name": "local.box.clear",
+   "kind": "value",
+   "value": "0x6D6B",
+   "note": "clears the message line"
+  },
+  {
+   "name": "local.shadow",
+   "kind": "value",
+   "value": "0x6649",
+   "note": "what the game last sent to port 0x7FFD"
+  },
+  {
+   "name": "local.cursor.saved",
+   "kind": "value",
+   "value": "0x8678",
+   "note": "the 8 bytes under the cursor"
   }
  ]
 }

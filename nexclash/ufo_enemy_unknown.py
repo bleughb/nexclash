@@ -1,4 +1,4 @@
-"""UFO: Enemy Unknown (1995, TR-DOS disk, 128K) - engine 'ufo_enemy_unknown'. Stage: the plain build (disk and saved games); no figures yet.
+"""UFO: Enemy Unknown (1995, TR-DOS disk, 128K) - engine 'ufo_enemy_unknown'. Plain: the disk and the saved games; Patch: the figures in colour on Layer 2.
 
 Facts and decisions: games/ufo_enemy_unknown.md; code: asm/ufo_enemy_unknown_hooks.asm; places: docs/sites.
 
@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 
-from . import hwaddr, sdsave, sitetable, tailplace, z80tonex as zt
+from . import hwaddr, sdsave, sitetable, startpics, tailplace, z80tonex as zt
 
 GAME = 'ufo_enemy_unknown'
 T = sitetable.load(GAME)
@@ -71,7 +71,11 @@ class Plain(tailplace.PlainAltrom):
         for b in {p // 2 for p in self.pages}:
             self.extra_banks[b] = self.pages.get(2 * b, blank) + self.pages.get(2 * b + 1, blank)
         self.sites = self.game_sites()
+        self.prepare()
         sdsave.add_to_engine(self, self.card(), tap)
+
+    def prepare(self):
+        """What stands in the build before the card's module comes to it"""
 
     def game_sites(self):
         """-> [(address, original bytes, the build's)] in banks 5 and 2"""
@@ -108,3 +112,126 @@ class Plain(tailplace.PlainAltrom):
         o = (S('loader.store') & 0x3FFF) + len(T.expected('local.loader.store')) - len(code)        # not-address: in the bank
         b[o:o + len(code)] = code
         snap.banks[0] = bytes(b)
+
+
+# ---- the figures ------------------------------------------------------------------------------------------------------------------
+PG_CODE, PG_MASK, PG_PIC, RECIPE_BANK = 16, 18, 40, 41         # not-address: Next pages (asm: the same); the bank of the start-up recipe
+WIDE, HIGH, MASKS = 18, 26, 39                  # not-address: a ready picture with its margin; pairs of masks a page
+BODY, INSIDE, LINE = 1, 2, 3                    # a picture's entries of its kind's 16 colours; 4-15 are free for painting
+KINDS = ('soldier', 'person1', 'person2', 'person3', 'person4', 'person5', 'person6', 'thing', 'blast')
+BLACK, CLEAR = 0x00, 0xE3                       # not-address: colours as RRRGGGBB; CLEAR = the transparent one
+BLUE, RED, MAGENTA = 0x02, 0xA0, 0xA2           # not-address: the Spectrum's own, not bright
+COLOUR = {'soldier': BLUE, 'thing': RED, 'blast': RED, **{'person%d' % i: RED for i in range(1, 7)}}
+JUMPS = (('tile.full', 's_full'), ('tile.left', 's_left'), ('tile.right', 's_right'), ('figure.plot', 's_fig'), ('view.restore', 's_rest'),
+         ('copy.wide', 's_wide'), ('copy.small', 's_small'), ('layer2.off', 's_off'), ('cursor.draw', 's_curs'), ('cursor.rest', 's_curr'))
+CALLS = (('scan.paint', 's_scan'), ('box.pause', 's_pause'), ('box.leave', 's_leave'))
+
+
+def pictures():
+    """[(bank, address, kind number)], as the hooks count them"""
+    out = []
+    for bank, at, walks in ((1, S('pictures.1'), 1), (6, S('pictures.6'), 0)):
+        out += [(bank, at + 96 * i, i // 8) for i in range(56)]                          # not-address: bytes and counts of pictures
+        out += [(bank, at + 96 * (56 + i), i if walks else 7) for i in range(7)]         # not-address: the same
+    return out + [(3, S('pictures.3') + 96 * i, 8) for i in range(8)]                    # not-address: the same
+
+
+def mask_at(i):
+    """Two pictures' masks stand side by side: 8 bytes a line, 3 of them for each -> (bank, offset)"""
+    return PG_MASK // 2, i // 2 // MASKS * PAGE + i // 2 % MASKS * 8 * HIGH + i % 2 * 4          # not-address: bytes
+
+
+def recipe(outline=False):
+    """All ready pictures and their masks as steps for the start-up (startpics.py); nothing of the game in it"""
+    r = startpics.Recipe(bank=RECIPE_BANK)
+
+    def entries(n):
+        def steps(q):
+            q.near(1, 1, 4)
+            q.map({1: BODY, 3: INSIDE, 4: LINE if outline else 0}, 0)
+            q.cut([(x + u, y + v) for x, y in spots[:n] for u, v in ((0, 0), (0, 16), (16, 0), (16, 16))])
+        return steps
+    pics, spots = pictures(), ((0, 0), (32, 0), (0, 32), (32, 32))                      # not-address: dots: four pictures on a canvas
+    for n in range(0, len(pics), 4):
+        four = pics[n:n + 4]
+        r.size(32 + WIDE, 32 + HIGH)                                                     # not-address: dots
+        for (x, y), (bank, a, _k) in zip(spots, four):
+            for bit in (1, 2):                          # the mask, the picture: a byte each by turns
+                r.read(bit, (bank, a + bit - 1 & 0x3FFF), 2, 24, byte=2, line=4, x=x + 1, y=y + 1)       # not-address: in the bank; lines
+        r.dest(PG_PIC // 2 + n // 32, n % 32 * 512)                                      # not-address: bytes of a picture
+        r.piece('entries%d' % len(four), entries(len(four)))
+        for i in range(n, n + len(four), 2):
+            r.pack(255, *mask_at(i), 7, HIGH, line=8, y=(i - n) * 16)                    # not-address: every entry; two pictures and the gap
+    return r
+
+
+def ready(banks, outline=False):
+    """{bank: bytes}: the ready pictures (4 bits a dot, four patterns each) and their masks, made on the PC: what the recipe must give"""
+    pics, masks = bytearray(5 * 2 * PAGE), bytearray(2 * PAGE)          # not-address: the pictures' banks
+    for i, (bank, a, _k) in enumerate(pictures()):
+        src = banks[bank][a & 0x3FFF:][:96]                             # not-address: in the bank; bytes of a picture
+        dots = [[0] * 32 for _ in range(32)]                            # not-address: a row and column of margin more than are used
+        for y in range(24):                                             # not-address: lines
+            for x in range(16):                                         # not-address: dots
+                b, bit = 4 * y + x // 8 * 2, 0x80 >> x % 8
+                if src[b] & bit:
+                    dots[y + 1][x + 1] = INSIDE if src[b + 1] & bit else BODY
+        if outline:
+            full = [r[:] for r in dots]
+            for y in range(HIGH):
+                for x in range(WIDE):
+                    if not full[y][x] and any(full[v][u] for u, v in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)) if u >= 0 and v >= 0):
+                        dots[y][x] = LINE
+        at = 512 * i                                                    # not-address: bytes of a picture
+        for px in (0, 16):                                              # not-address: dots
+            for y in range(32):                                         # not-address: lines
+                for x in range(px, px + 16, 2):                         # not-address: dots
+                    pics[at] = dots[y][x] << 4 | dots[y][x + 1]
+                    at += 1
+        at = mask_at(i)[1]
+        for y in range(HIGH):
+            v = sum(1 << 23 - x for x in range(WIDE) if dots[y][x])     # not-address: dots of three bytes
+            masks[at + 8 * y:at + 8 * y + 3] = v.to_bytes(3, 'big')
+    return {PG_MASK // 2: bytes(masks), **{PG_PIC // 2 + k: bytes(pics[2 * PAGE * k:2 * PAGE * (k + 1)]) for k in range(5)}}
+
+
+class Patch(Plain):
+    """The figures of the battle in fixed colours: ready pictures on Layer 2, cut by the scenery in front as the game cuts its own"""
+    name = 'UFO: Enemy Unknown: figures in colours of their own on Layer 2'
+
+    def __init__(self, disk_path, tap='UFO.TAP', poke=None, unhook=(), outline=False, colours=None):
+        h = load_profile()['hooks']
+        self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
+        self.unhook, self.outline, self.colours, self.pokes = set(unhook), outline, {**COLOUR, **(colours or {})}, dict(poke or {})
+        Plain.__init__(self, disk_path, tap, {k: self.pokes.pop(k) for k in ('load', 'save', 'after') if k in self.pokes})
+
+    def prepare(self):
+        h, y = load_profile()['hooks'], self.syms
+        page, stubs = bytearray(self.page), bytes.fromhex(h['stubs'])
+        o = S('entries') & 0x1FFF                       # not-address: in the page
+        if page[o:o + len(stubs)].strip(b'\xFF'):
+            raise ValueError('the entries\' room in the ROM is not empty')
+        page[o:o + len(stubs)] = stubs
+        self.page = bytes(page)
+        self.extra_banks[self.PAGE // 2] = self.page + bytes(PAGE)
+        code, pics = bytearray(bytes.fromhex(h['code'])).ljust(PAGE, b'\0'), pictures()
+        code[y['t_block']:y['t_block'] + len(pics)] = bytes(16 + 16 * k for _b, _a, k in pics)
+        for k, v in self.pokes.items():
+            at = y[k] if isinstance(k, str) else y[k[0]] + k[1]
+            code[at:at + len(v)] = v
+        self.extra_banks[PG_CODE // 2] = bytes(code) + bytes(PAGE)
+        setup = bytearray(bytes.fromhex(h['setup']))
+        for i, k in enumerate(KINDS):
+            at = y['colours'] - sdsave.SETUP_ORG + 16 + 16 * i
+            setup[at + BODY], setup[at + INSIDE], setup[at + LINE] = BLACK, self.colours[k], BLACK
+        self.stub_extra, self.setup_call = bytes(setup), sdsave.SETUP_ORG
+        self.altrom = (0x2000, 0x4000)                  # not-address: slot 1, whole
+        for names, op in ((JUMPS, JP), (CALLS, CALL)):
+            for n, e in names:
+                if n not in self.unhook:
+                    self.sites.append((S(n), T.expected('local.' + n)[:3], bytes((op,)) + y[e].to_bytes(2, 'little')))
+
+    def apply(self, snap):
+        self.extra_banks.update(ready(snap.banks, self.outline))
+        self.start_pictures = recipe(self.outline)
+        Plain.apply(self, snap)
