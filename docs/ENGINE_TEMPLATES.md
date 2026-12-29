@@ -35,6 +35,8 @@ One Copper list holds the sprites and every frame of the glide, so it runs with 
   `- Smooth scrolling facts: axis across; step 4; frames 5; bands 1; edge hidden; figures sprites; ways own; walkers 8; sprites 30; room yes`
   (words: `FACTS` there; `?` = not known).
 
+The game saves to tape: `sdengine.install(self, 'GAME.TAP')`, last in `__init__` (docs/SDSAVE.md "A game with an engine of its own"); else selftest fails.
+
 ## New engine checklist (2026-11-22: the six faults one review round found in six engines)
 1. New-engine source rules (doccheck, `hooklib.new_engine_problems`): IFF by `HLIB_IFF_DI`, never one `LD A,I`; no
    fixed speed; `HLIB_R_IN` needs `DEFINE HLIB_R_ISR <the game's ISR>` (jump to `hlib_r_isr` for interrupts inside a hook)
@@ -83,7 +85,7 @@ Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it who
   nexclash.diskset FILE FIRST-COUNT` prints the entry). In `auto`: `diskset.load(a.disk, T.data['disks'])`. A record names the file in a set
   of `inputs.tapes`. With `"start"` (machine, keys, pc) `auto GAME.trd` makes the start state from the disk by itself.
 - What the game reads while it is played: `diskset.reader` in the place of its sector routine; the proof beside the game's own routine is
-  `betadisk.run` on a `betadisk.Drive`. What it saves: `sdsave.EngineTape`, with `add_to_engine(..., tape=False)`.
+  `betadisk.run` on a `betadisk.Drive`. What it saves: `sdengine.install(..., tape=False)`.
 - More sectors than the memory of an unexpanded Next holds (pages up to 95), or saves written sector by sector: nexclash/diskcard.py. The
   player's disk image lies on the card beside the .nex, the saves go into a second file; `stub` goes over the game's sector routines.
 - A hook that stands in slot 0 or 1, or calls a routine of the game that pages: `bankednext.BankedNext`, not the flat `hooklib.NextModel`.
@@ -107,6 +109,17 @@ full RZX run uses it.
 ## The patch object (z80tonex.convert, nextboot.check; the contract: ENGINE_CONTRACT.md)
 `name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call` (stub setup), `hook_page_data`,
 `extra_banks` {bank: bytes}, `start_pictures` (a `startpics.Recipe`: these pictures are made at start-up, not carried), `uses_printer_buffer`, `tail_addr` (below 0xC000; else patch.tail-restore); alt-ROM hooks:
+
+Start-up pictures: one call, `self.start_pictures = startauto.auto(self.art.at, RECOLOUR['roles'], keep=__name__.split('.')[-1])` (figures as
+`paint_figures()` gives them; `rects=` for pictures of 8 bits a dot). The build then finds each picture's drawing in the game by content
+(startfind.py: lines from above or below, columns, cells, a mask beside, turned, mirrored, shifted), the rule for the other dots (startrule.py:
+known ones first, then a search), writes the steps, and compares every byte as for a recipe by hand (halls_of_the_things, batty: still by hand).
+build() ends each file with `good = startpics.told(path, patch, say) and good`: dots of our own (at most 6, or one in 24 drawn dots, a picture) and the pictures NOT SOLVED, which
+stay in the file as before: name them in the notes. Working a recipe out takes 1 to 100 s, and a better search later would write other steps, so
+a finished game's recipe is KEPT in docs/profiles/NAME_pictures.json (steps and addresses, no byte of the game): build once with
+NEXCLASH_KEEP_PICTURES=1 after any change to the pictures; other pictures or another game never use it (its key), they are worked out anew.
+Paint files, colour maps and the "No figure outlines" twin need nothing: `recolour.splice` puts what differs behind the recipe, as colours
+(`startpics.restate`), never as pictures; an engine with a recipe by hand calls `startpics.no_outline`. A long recipe takes a second bank.
 `altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
 ROM routine): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
 (0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;

@@ -1,0 +1,27 @@
+{
+ "id": "lesson.same-length-call-keeps-rom-hooks",
+ "kind": "method",
+ "claim": "To repair a hook that lies in ROM, replace the faulty bytes by a CALL of equal length to new code after the hooks: nothing else moves, so every hook address, and each ROM byte the game reads there, stays as it was checked.",
+ "limit": "The routine called needs two more bytes of stack, and the bytes after the hooks must be free and unread.",
+ "evidence": [
+  {
+   "game": "games/cabal.md",
+   "text": "LD A,I / DI (3 bytes) at two places became CALL iff_di: 6 bytes changed in place, 9 added at the end, in both colour sets. The first form was 10 bytes longer in place and moved every later hook.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "rom_paths",
+  "ROM read",
+  "hook",
+  "CALL",
+  "in place",
+  "moved",
+  "alt ROM"
+ ],
+ "card": "patch.iff-safe-read",
+ "review": "extracted",
+ "as_of": "1.5.0"
+}

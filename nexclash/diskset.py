@@ -8,7 +8,7 @@
 - A record carries a disk as it carries tapes: a file of an `inputs.tapes` set (MD5 of the whole file there: it names one stored file).
 - `reader` is the disk answered from memory: the bytes that go in the place of a game's own sector routine, whichever way it reached the
   disk (CALL 0x3D13 with C = 5, or its own code through JP 0x3D2F: `sector_code` finds both). Saves belong on the card: sdsave.EngineTape
-  (tape=False in add_to_engine: no tape behind it) or, for a program that saves by file name, sdsave.trdos_sites. A disk too big for the
+  through sdengine.install (tape=False: no tape behind it) or, for a program that saves by file name, sdsave.trdos_sites. A disk too big for the
   memory, or saves written sector by sector: nexclash/diskcard.py answers both from the card.
 
     python -m nexclash.diskset FILE [FIRST-COUNT ...]     what a sites table needs of a disk (no parts given: all its files)
@@ -153,17 +153,19 @@ def table_problems(disks):
 
 
 def check_record(rec):
-    """nexclash/tapeset.py check_record for a record whose sets hold disks as well: a disk set is one disk, with name, md5 and path"""
+    """nexclash/tapeset.py check_record for a record whose sets hold disks as well: a disk set is the
+    game's disks in their order (one, or two for a game on two), each with name, md5 and path"""
     from . import tapeset
     sets = rec.get('inputs', {}).get('tapes', [])
     disks = [s for s in sets if any(is_disk(f.get('name', '')) for f in s.get('files') or [])]
     bad = tapeset.check_record(dict(rec, inputs=dict(rec.get('inputs', {}), tapes=[s for s in sets if s not in disks])))
     for s in disks:
-        f = s['files'][0]
-        if len(s['files']) != 1 or not s.get('set') or not f.get('path') or not re.fullmatch('[0-9a-f]{32}', str(f.get('md5'))):
-            bad.append('disk set %s: one disk, with a name, md5 and path' % s.get('set'))
-    if len({s['files'][0].get('md5') for s in disks}) < len(disks):
-        bad.append('two disk sets hold the same disk')
+        if not s.get('set') or any(not is_disk(f.get('name', '')) or not f.get('path') or not re.fullmatch('[0-9a-f]{32}', str(f.get('md5')))
+                                   for f in s['files']):
+            bad.append('disk set %s: disks only, each with a name, md5 and path' % s.get('set'))
+    held = [f.get('md5') for s in disks for f in s['files']]
+    if len(set(held)) < len(held):
+        bad.append('the same disk stands twice in the disk sets')
     return bad
 
 
@@ -334,6 +336,12 @@ def selfcheck():
     ck([g[:2] for g in got] == [(0x8000 + len(own) - 3, 'own'), (0x9004, 'TR-DOS')], 'sector_code, 0x3D2E: %s' % got)
     got = sector_code(bytes(ram))
     ck([g[:2] for g in got] == [(0x8000 + len(own) - 3, 'own'), (0x9004, 'TR-DOS')] and len(got[0][2]) == 6, 'sector_code: %s' % got)
+    one, two = ({'name': 'made_%d.trd' % n, 'md5': '%032x' % n, 'path': 'made/made_%d.trd' % n} for n in (1, 2))
+    rec = lambda *sets: {'id': 'made', 'inputs': {'tapes': [{'set': 's%d' % n, 'files': list(f)} for n, f in enumerate(sets)]}}
+    for want, r in ((0, rec([one])), (0, rec([one, two])), (0, rec([one], [two])), (1, rec([one, one])), (1, rec([one], [one])),
+                    (1, rec([one, dict(two, md5='')])), (1, rec([one, dict(two, path='')])), (1, rec([one, dict(two, name='side_b.tap')]))):
+        got = check_record(r)
+        ck(len(got) == want, 'check_record: %d expected, %s' % (want, got))
     return bad
 
 

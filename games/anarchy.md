@@ -3,7 +3,9 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: anarchy.z80 and its recording.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. Inputs: anarchy.z80 and its recording.
+
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 ## Snapshot and start (0b)
 128K state in 48K mode: PC 0xE787, SP 0xFFF8, IM 2 (I 0xFE, vector 0xFDFD), interrupts off, 7FFD 0x30 (locked: ROM 1, bank 0). The game never reads or runs 0x0000-0x3FFF. Free all through the recording: 0x60E0-0x63FF (the start-up tail stands there), bank0:0xE0F8-0xE39F.
@@ -78,6 +80,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: anarchy.z80 and its
 334 whole handlers ran on both machines from the same states: all memory equal but the made cells' own list, rows and shapes. So nothing the game decides reads a made cell of a figure.
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: all 26 pictures worked out with no dot of our own, 0.3 s at start-up; 4 bits a dot, lines of nine bytes, given as rectangles.
 - [local: a burst's made cell over a block stays while a figure stands in it] failed: the original draws the figure there and marks the cell; the build drew nothing and set no mark, so its copy routine freed the cell, hid the figure and took less time and R. The build now sets the mark.
 - [local: three figures cut anew in one pass of this game] failed: the time counted for cutting was 700 T too high, so a pass with no wait left to absorb it came out shorter than the original's. Lowered from 3,000 to 2,800 T.
 - [local: the original can leave a stale cell after a column wipe] failed: a column of a new part of the room is copied while the interrupt frees a made cell in it; the original's screen keeps a piece of a figure that its room no longer holds. The check accepts that cell only while the build shows exactly the room.

@@ -5,7 +5,9 @@
 Techniques: `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: bounty_bob_strikes_back.z80 (reference repository) and its recording.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. Inputs: bounty_bob_strikes_back.z80 (reference repository) and its recording.
+
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 ## Snapshot and start (0b)
 48K; PC 982 (0x03D6); IM 1, DI, I = 0x3F; up to 14 bytes below the interrupted SP; border 0. Plain: bounty_bob_strikes_back.nex: tail at 0x622C (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (30 bytes the game reads there, first 0x5B00); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -86,6 +88,7 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 - Whole recording: owed.
 
 ## Lessons
+- [none: 1.1 uses the start-up picture maker with a recipe by hand; nothing new beyond Batty's lesson and the shared card] worked: none
 - [none: no approach failed at A0] failed: none
 - [none: nothing new at A0] worked: none
 - [kb lesson.every-path-to-the-plotter] worked (A1): a whole-recording census of the shared routine's calls by (caller, planted body, graphic, size) named every figure type and showed four of the six open calls run after the survey's first 15000 frames
