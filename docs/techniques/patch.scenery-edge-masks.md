@@ -57,4 +57,3 @@ Offline red renders per level; in-game debug build (see-through as red) on the f
 
 ## Evidence
 Observed in CSpect, R-Type levels 1 and 5 (flowers). Majority conflicts: inferred acceptable, not checked in play on every level.
-Nosferatu the Vampyre (node composer): masks of the nodes drawn after a figure cut its patterns; 24,723 boxes equal to the original's screen.
