@@ -899,7 +899,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, every=1, seen=N
                 chk.clear(bytes(self.m[0:0x10000]), list(self.R))           # not-address: 64K
             elif chk.open is not None:
                 chk.end(pc + 3)
-    chk.c['frames'] = play_rzx(rzx_path, Hooks(), stop=stop)
+    hooks = Hooks()
+    hooks.c = chk.c                                      # hook_times reads the times here
+    chk.c['frames'] = play_rzx(rzx_path, hooks, stop=stop)
     return (chk.c, dict(chk.ex), chk.states) if collect else (chk.c, dict(chk.ex))
 
 
