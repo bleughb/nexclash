@@ -3,7 +3,8 @@ sprites left on, or wrongly off: original and build side by side, at every frame
 changes level or leaves the converted part. It needs no line in the notes and knows nothing of the build: only the ORIGINAL's screen judges.
 
 - `left over`: a sprite that has not changed for SETTLE frames stands on, and what the original had under it is gone there (a box, a text,
-  a cleared screen: under KEPT of its lit or its dark dots are left); or a sprite with nothing of a figure under it.
+  a cleared screen: under KEPT of its lit or its dark dots are left); or a sprite with nothing of a figure under it; or a sprite over dots the original
+  sets in cells whose ink is their paper (a bat that slides under a black panel).
 - `hidden`: dots the original shows and the build does not, with no sprite on them, half of them or more where a sprite stood up to
   STOOD frames ago: the figure went, and in the original it stands.
 A fault lasts HOLD frames, or two passes of the game (measured: how often the sprites change) where that is longer; 3 frames to that is
@@ -11,6 +12,8 @@ counted as brief. windowcheck (which needs the plotters named) says pixel by pix
 
 How. One fast replay finds the frames where most of the picture changes; of those that end in pictures unlike each other N windows (BEFORE
 to AFTER frames round each) are cut out and played as windowcheck plays: the original by the recording, the build locked to its game points.
+
+A window with a fault is played again from EARLIER frames before: what is not seen again there is only counted (the build began in mid game).
 
 Not judged, and counted: frames the build could not follow, a hook that does not return for whole frames, Layer 2 and the tilemap,
 frames where the two sides show other pictures altogether. Not seen: what the recording does not reach; a figure that was never a sprite in
@@ -39,7 +42,7 @@ ROWS = np.array([(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 for y in range
 COLS = ROWS[:, None] + np.arange(32)[None, :]
 BUILD, SPREAD, BEFORE, AFTER, WINDOWS = 8, 4, 60, 100, 8
 HOLD, SETTLE, SMALL, KEPT = 10, 3, 24, 0.35
-SHARE, PART, OTHER, STOOD = 0.3, 160, 120, 60
+SHARE, PART, OTHER, STOOD, EARLIER = 0.3, 160, 120, 60, 170
 
 
 def dots(scr):
@@ -48,6 +51,12 @@ def dots(scr):
     at = s[6144:].reshape(24, 32)
     seen = ((at ^ (at >> 3)) & 7 != 0).repeat(8, 0).repeat(8, 1)
     return np.unpackbits(s[COLS], axis=1).astype(bool) & seen
+
+
+def unseen(scr):
+    """[192, 256] bool: dots that are set and do not show, their cell's ink being its paper"""
+    s = np.frombuffer(scr, np.uint8)
+    return np.unpackbits(s[COLS], axis=1).astype(bool) & ~dots(scr)
 
 
 def play(b, own, path, boot, short=None):
@@ -249,11 +258,14 @@ class Judge:
         lit, dark = self.ref & S, ~self.ref & S
         nl, nd = count(lit), count(dark)
         gone = ((nl >= 4) & (count(lit & O) < KEPT * nl)) | ((nd >= 4) & (nl >= 2) & (count(dark & ~O) < KEPT * nd))
+        dark = S & unseen(o)
         left, out = S & gone.repeat(4, 0).repeat(8, 1), np.zeros_like(S)
         for px, box, m, wide in self.figs.of(S):
             if px < SMALL:
                 continue
             n, u = int((left[box] & m).sum()), O[box][m]
+            if int((dark[box] & m).sum()) >= SMALL:             # drawn in the original too, black on black: not seen there
+                out[box] |= dark[box] & m
             if n >= max(SMALL, SHARE * px) or n >= PART:
                 out[box] |= left[box] & m
             if not u.any() or u.all() and O[wide].mean() > 0.97 or self.off and not ((O[box] != B[box]) & m).any():
@@ -302,11 +314,11 @@ class Judge:
                 self.close(w, True)
 
 
-def judged(played):
-    """[(recording, first frame, rows)] -> result dict without the windows"""
+def judged(played, first_of=0):
+    """[(recording, first frame, rows)] -> result dict without the windows (first_of: only those from there on are judged)"""
     res = {'faults': [], 'brief': 0, 'judged': 0, 'why': collections.Counter()}
     off, res['pass'] = habit([r for _, _, rows in played for r in [None] + rows])
-    for path, first, rows in played:
+    for path, first, rows in played[first_of:]:
         j = Judge(off, max(HOLD, 2 * res['pass'] + 2))
         for r in rows:
             if r is None or r[4]:
@@ -341,7 +353,26 @@ def check(z80, nex, rzxs, windows=WINDOWS, at=()):
                 seen.append((a, n, why, '%d of %d frames run, %d lost' % (sum(1 for r in rows if r and not r[4]), m, lost)))
                 total += m
                 played.append((path, a, rows))
-    return dict(judged(played), windows=seen, frames=total)
+        res = dict(judged(played), windows=seen, frames=total)
+        res['unsure'] = 0
+        if res['faults'] and not at:                         # a build that begins in mid game may lack a figure's record: again from an earlier start
+            again = []
+            for path, a, n in sorted({(p, a, len(rows)) for p, a, rows in played for f in res['faults'] if f['rzx'] == os.path.basename(p) and a <= f['frame'] <= a + len(rows)}):
+                first, part = max(1, a - EARLIER), os.path.join(t, 'w.rzx')
+                RZ.cut(path, first, n + a - first, part)
+                again.append((path, first, whole(b, own, part, boot)[0]))
+            reached = {(os.path.basename(p), first + x[0]) for p, first, rows in again for x in rows if x and not x[4]}
+            both = [f for f in res['faults'] if (f['rzx'], f['best']) not in reached or any(same(f, g) for g in judged(played + again, len(played))['faults'])]
+            res['unsure'] = len(res['faults']) - len(both)
+            res.update(faults=both, verdict='FAULT' if both else 'PASS')
+    return res
+
+
+def same(f, g):
+    """One fault seen from two starts: its kind, recording, time and place"""
+    a, b = f['box'], g['box']
+    return (f['kind'], f['rzx']) == (g['kind'], g['rzx']) and f['frame'] <= g['last'] and g['frame'] <= f['last'] and (
+        a[0] - 8 <= b[2] and b[0] <= a[2] + 8 and a[1] - 8 <= b[3] and b[1] <= a[3] + 8)
 
 
 def pictures(res, out):
@@ -369,7 +400,8 @@ def lines(res):
             f['kind'], f['frame'], f['last'], ' (the end of the window)' if f['end'] else '', f['px'], f['box'][0], f['box'][2], f['box'][1], f['box'][3], f['rzx']))
     why = ', '.join('%s %d' % x for x in sorted(res['why'].items()))
     return out + ['Sprites left on or off: %s: %d fault(s), %d brief, %d of %d frames judged in %d window(s)%s' % (
-        res['verdict'], len(res['faults']), res['brief'], res['judged'], res['frames'], len(res['windows']), ' (not judged: %s)' % why if why else '')]
+        res['verdict'], len(res['faults']), res['brief'], res['judged'], res['frames'], len(res['windows']), ' (not judged: %s)' % why if why else '')
+            + ('; %d more not seen again from an earlier start' % res['unsure'] if res.get('unsure') else '')]
 
 
 def known_open(slug, path=OPEN):

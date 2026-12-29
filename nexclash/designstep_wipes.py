@@ -9,6 +9,9 @@ Three sources, each place named with its own:
   seen      a writer of the screen took a standing figure (or a part of it) off, and the figure was not drawn again close by. What the
             ORIGINAL did there is measured, and a text that says otherwise is wrong: "off" where a part stood or went for over STAY
             frames; "stays" where the figure went; "all ... off" where another figure stood on for AFTER frames.
+            So is a figure DRAWN into cells whose ink is their paper (black on a black panel): the original does not show it there, a
+            sprite slides over the panel. Listed under "ink" with frames and place; the text says how it stays unseen: cut (a clip
+            window) or off.
   ran       a clear in the code (below) ran, and no figure stood there at that moment of the recording
   not seen  a clear in the code the recording never reached
 A clear in the code: LDIR / LDDR over the screen, PUSHes into it with a loop, a call of the ROM's CLS, from constants, into the lines
@@ -27,6 +30,7 @@ STRICT_FROM = ''                  # 'YYYY-MM-DD': from that day on the step stop
 WHOLE = 0.8                       # from this share on the figure stands whole; between GONE and this a part of it
 STAY, AFTER = 10, 25              # frames a part must stand to be one; frames another figure must stand on after the place ran
 OWN = 3                           # so often did the place take a figure off that was drawn again close by: the figures' own erase
+DARK = 8                          # dots of a figure in cells of ink = paper that count
 SHARE = 0.2                       # of the cases at a place: from here on the original's way has to be answered
 LEAST, LEAST_CELLS = 256, 64      # bytes of dots, of colours, a clear in the code has at least
 OFTEN = 0.25                      # a place that ran in this share of the frames draws the game's picture
@@ -41,9 +45,12 @@ class Place:
 
     def __init__(self):
         self.off, self.slow, self.part, self.on, self.long, self.first, self.pic = 0, 0, 0, 0, 0, '', None
+        self.dark = []                                      # [kind, first frame, last, box] of figures drawn into cells of ink = paper
 
     def way(self):
         """-> the words that are true here"""
+        if self.dark and not self.off + self.slow + self.part:
+            return {'cut', 'off'}
         n = max(self.off + self.slow + self.part, 1)
         return {'cut'} if self.slow + self.part >= SHARE * n else {'cut', 'off'}
 
@@ -57,6 +64,9 @@ class Place:
             out.append('a part stayed x%d' % self.part)
         if self.on:
             out.append('other figures stood on x%d' % self.on)
+        if self.dark:
+            out.append('drawn unseen into cells of ink = paper x%d: %s' % (len(self.dark), ', '.join(
+                '%s frames %d-%d x %d-%d y %d-%d' % (k, a, b, *box) for k, a, b, box in sorted(self.dark, key=lambda q: q[1] - q[2])[:4])))
         return ', '.join(out)
 
 
@@ -74,6 +84,22 @@ def scan(d, rec, last, places, own, area, ran, drawers):
         setattr(p, how, getattr(p, how) + 1)
         p.long = max(p.long, since)
         if not p.first:
+            p.first, p.pic = '%s frame %d at x %d y %d' % (f.kind, n, f.x, f.y), fig.picture(d, m, f)
+
+    def unseen(n, m, f, dots, scr):
+        """Dots the figure has on the screen in cells of ink = paper: the original does not show them, a sprite would"""
+        lost = f.lit & scr.bits[f.at] & ~dots
+        if int(lost.sum()) < DARK:
+            return
+        ys, xs = lost.nonzero()
+        box = [f.at[1].start + int(xs.min()), f.at[1].start + int(xs.max()), f.at[0].start + int(ys.min()), f.at[0].start + int(ys.max())]
+        p = places.setdefault('ink', Place())
+        for q in p.dark:
+            if q[0] == f.kind and n - q[2] <= AFTER and q[3][0] <= box[1] + 8 and box[0] <= q[3][1] + 8 and q[3][2] <= box[3] + 8 and box[2] <= q[3][3] + 8:
+                q[2], q[3] = n, [min(q[3][0], box[0]), max(q[3][1], box[1]), min(q[3][2], box[2]), max(q[3][3], box[3])]
+                return
+        p.dark.append([f.kind, n, n, box])
+        if p.pic is None:
             p.first, p.pic = '%s frame %d at x %d y %d' % (f.kind, n, f.x, f.y), fig.picture(d, m, f)
 
     def each(n, m):
@@ -99,6 +125,8 @@ def scan(d, rec, last, places, own, area, ran, drawers):
             f, when, was, since, by = v
             part, dots = scr.match(f)
             if was is None or k in fresh:
+                if part >= SHOWN:
+                    unseen(n, m, f, dots, scr)
                 if part >= SHOWN and fig.shows(f, dots):
                     if was is None:
                         count[0] += 1
@@ -372,4 +400,8 @@ def selfcheck():
                               ('never reached', None, 'sprites off', True), ('never reached, no word', None, 'a clear', False)):
         if (wrong(p, text) is None) is not ok:
             bad.append('wipes, %s: %s' % (what, wrong(p, text)))
+    under = Place()
+    under.dark.append(['bat', 5436, 5512, [184, 199, 160, 167]])
+    if wrong(under, 'the sprite stays') is None or wrong(under, 'cut by the clip window') or 'frames 5436-5512 x 184-199' not in under.told():
+        bad.append('wipes, a figure in cells of ink = paper: %s' % under.told())
     return bad

@@ -538,7 +538,7 @@ def _slowdown_check(folder, design):
     return bad
 
 
-def _standing(folder, frames=90):
+def _standing(folder, frames=90, dark=False):
     """A made-up program for the steps list and hidden: a figure that stands (drawn once, wiped in pass 40) and one that steps a byte
     to the right every fourth pass. Its list at 0x9100 holds both at first and then only what changes, the one at 0x9110 always both. -> (recording, the wipe)"""
     from skoolkit.z80 import Assembler
@@ -568,10 +568,12 @@ def _standing(folder, frames=90):
     for k, v in enumerate((0xFF, 0x81, 0xBD, 0xA5, 0xA1, 0xBD, 0x81, 0xFF)):
         ram[0x9000 - 0x4000 + k] = v
     ram[0x1800:0x1B00] = bytes([0x38]) * 768
+    if dark:                                             # a panel of ink = paper that the moving figure goes over
+        ram[0x1800 + 12 * 32 + 10:0x1800 + 12 * 32 + 14] = bytes(4)
     ram[0x9201 - 0x4000] = 0x80                          # the moving figure starts at line 96, column 0
     for a, v in ((0x9100, (2, 0, 96, 160, 64)), (0x9110, (2, 0, 96, 160, 64))):
         ram[a - 0x4000:a - 0x4000 + len(v)] = bytes(v)
-    return _play(folder, 'standing', ram, frames, ['pc=32768', 'sp=65000', 'iy=23610']), wipe
+    return _play(folder, 'standing' + '_dark' * dark, ram, frames, ['pc=32768', 'sp=65000', 'iy=23610']), wipe
 
 
 def _readers(folder):
@@ -645,7 +647,7 @@ def _figures_check(folder, design):
     full = dict(changes, first=0x9111, count='peek(0x9110)')
     kept = dict(changes, kept={'width': 8, 'lines': 8})
 
-    def ask(step, value, plant=False):
+    def ask(step, value, plant=False, rec=rec):
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(dict(q, **({} if value is None else {'hidden' if step == 'wipes' else step: value})), f)
         d = Run(designfile.read(path, [rec]), os.path.join(folder, 'figures'), lambda s: None)
@@ -670,6 +672,12 @@ def _figures_check(folder, design):
         got = ask(step, value, plant)
         if got[0] is not ok or word not in got[1]:
             bad.append('designcheck: %s, %s: %s' % (step, what, got))
+    rec = _standing(folder, dark=True)[0]
+    for what, value, ok, word in (('not answered', {hex(wipe): 'off'}, False, 'drawn unseen into cells of ink = paper x1: one frames'),
+                                  ('cut there', {hex(wipe): 'off', 'ink': 'cut by the clip window'}, True, 'each answered')):
+        got = ask('wipes', value, rec=rec)
+        if got[0] is not ok or word not in got[1]:
+            bad.append('designcheck: wipes, a figure goes over a panel of ink = paper, %s: %s' % (what, got))
     return bad + designstep_wipes.selfcheck()
 
 
