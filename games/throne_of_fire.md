@@ -58,7 +58,8 @@ Moving figures: yes (two room views in the upper half, each with the player and 
   game's pictures carry their own black lines elsewhere); NXC option `No figure outlines` (pattern data only).
 - Masks: the composer's own mask and tile streams
 - Figure plotters: none: 0x9F89 and 0xA035 write the room buffer 0xE000, which 0x988F copies to the screen
-- Figure buffer: 0xE040-0xEF9F: drawn by 0x9D34-0xA108; copied by 0x988F-0x98E2: the view buffer holds the room without its men, they are sprites
+- Figure buffer: 0xE040-0xE0FF, 8 times 0x100 apart: drawn by 0x9D34-0xA108; copied by 0x988F-0x98E2: the view buffer (laid out as the screen, upper part) holds the room without its men, they are sprites
+- Figure buffer: 0xE800-0xE89F, 8 times 0x100 apart: drawn by 0x9D34-0xA108; copied by 0x988F-0x98E2: the same, lower part (the music keeps its bytes between the rows, 0xE8FE-0xEDFF)
 - Drawn over figures: 0x7AA6-0x7AC4: small pictures in front, shown as sprites above the men
 - Design asks: see-through, outlines, colour differs, items
 - See-through effect: no: a part replaces the scenery by its own mask (0x9F89), open gaps stay see-through, front hides back
