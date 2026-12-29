@@ -35,6 +35,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "ROM read by a 48K"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "figure lines: `- See-through effect"
   },
   {
