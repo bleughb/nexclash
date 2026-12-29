@@ -6529,6 +6529,21 @@ def stopped_(rows, a):
     return not getattr(a, 'anyway', False) and any(r[1] == 'FAIL' for r in rows)
 
 
+def _save_blocks(ctx, nexes):
+    """precheck's step: (verdict, text) - nothing of a build in a block the game loads or saves itself (nexclash/saveblocks.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import saveblocks
+    try:
+        faults, said = saveblocks.check(ctx['run']['snapshot'], *nexes)
+    except (OSError, ValueError, KeyError, IndexError) as e:
+        return 'SKIP', 'not run: %s' % e
+    if faults and re.search(r'(?m)^\s*[-*]\s*Load and save blocks:\s*(\S+\s+){4,}', _notes(ctx) or ''):
+        return 'WARN', 'declared in the notes: %s' % '; '.join(faults[:3])
+    if faults:
+        return 'FAIL', '%s. Shown not to matter: `- Load and save blocks: <why>` in the notes. Load a save made by the original in the build to see it' % '; '.join(faults[:3])
+    return 'PASS', 'nothing of the build in: %s' % '; '.join(said[:4]) if said else 'the code shows no load or save'
+
+
 def cmd_precheck(a, stages):
     """Free, never counted: the steps of B2's `check` that judge the build, on FOLDER/out's build with the same inputs: the
     dry runs (the pace inputs reach play in the simulator), a short JNext reach probe of every .nex (did play start with the
@@ -6597,6 +6612,8 @@ def cmd_precheck(a, stages):
         if diff and stage == 'B2' and not (a.verify or a.nex):   # FOLDER/out left from an older build: judge nothing else
             print('  the other build steps were not run: their lines would read as this build\'s')
             nexes, sprites = [], []
+    if sprites and run.get('snapshot'):
+        put('load and save blocks', *_save_blocks(ctx, nexes))
     if sprites:
         early('figure lines', _figure_lines_built, 'FAIL', NOT_BY_CHECK)
         if ctx.get('verify_folder'):                         # B2's tests of the verify run's own reports

@@ -10,7 +10,7 @@ import zlib
 import numpy as np
 from PIL import Image
 
-from . import designsim as sim, liveness
+from . import designsim as sim, liveness, saveblocks
 from .designfile import COLOURS, Fault, num, spans, place, tiles
 
 hx = '0x{:04X}'.format
@@ -283,8 +283,21 @@ def step_free(d, plant):
     if c_.TAIL and spans(c_.TAIL)[1] >= 0xC000:
         bad = True
         out.append(c_.TAIL + ' CANNOT hold the start-up tail: it must end below 0xC000')
+    for line in saved(c_, runs[0][2]):
+        bad = True
+        out.append(line)
     return d.say(not bad, 'free', '; '.join(out) + ' | %d frames of %d recording(s): %s' % (frames, len(runs), ', '.join(n for n, _, _ in runs))
                  + (' | NOT WHOLE: ' + '; '.join(cut) if cut else ''))
+
+
+def saved(c_, m):
+    """Claims and hooked places inside a block the game loads or saves itself (saveblocks.py): a recording that never loads shows
+    nothing. The start-up tail is not asked: it has run before anything can be loaded."""
+    if len(str(c_.data.get('save_blocks', '')).split()) >= 4:       # looked at by hand, with a reason
+        return []
+    found = saveblocks.saved(saveblocks.blocks(bytes(0x4000) + bytes(m.peek(a) for a in range(0x4000, 0x10000))))
+    ranges = [spans(g)[:2] + ('free',) for g in c_.FREE if g != c_.TAIL] + [(int(a), int(a) + 2, 'the hook at') for a in c_.HOOKS]
+    return saveblocks.overlaps(found, ranges)[:8] if found else []
 
 
 def step_find(d, plant, least=60):
