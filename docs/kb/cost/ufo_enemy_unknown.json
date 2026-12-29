@@ -6,6 +6,11 @@
    "n": 1,
    "stage": "B1",
    "stop": "build: no *_sprites.nex in <folder>\\out"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, original"
   }
  ]
 }
