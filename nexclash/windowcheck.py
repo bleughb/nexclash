@@ -7,6 +7,7 @@ the main loop's head sees a window only after it has closed; one that counts "ot
 nothing. Here:
 - `left over`: a figure pixel the original OVERWROTE (another writer replaced the byte, or the cell's ink became its paper) still
   shows on the build's sprite: the figure stands on the window.
+  A dot right beside (1 dot) a place the plotter has drawn since is not that: it is the outline of the figure that stands there now.
 - `hidden`: a figure pixel the original LEAVES visible, that the build's sprite showed, is on neither the sprite layer nor the
   build's ULA screen: a box that covers part of a figure, or none of it, hid the whole.
 - `bare` (said, no fault): the same, but the build's ULA screen has the figure's ink there: shown, in the cell's colours.
@@ -145,6 +146,18 @@ def _seen(scr, i):
 
 def _xy(i):
     return (i & 31) * 8, (i >> 8) & 7 | (i >> 2) & 0x38 | (i >> 5) & 0xC0
+
+
+def _beside(i, drawn):
+    """The pixels of byte i that touch a byte of `drawn`, sides, above, below and corners: where the 1-dot outline of a figure drawn there lies."""
+    x, y = i & 31, _xy(i)[1]
+
+    def at(dx, dy):
+        r, c = y + dy, x + dx
+        return 0 <= r < 192 and 0 <= c < 32 and ((r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2 | c) in drawn
+    if at(0, -1) or at(0, 1):
+        return 0xFF
+    return (0x80 if any(at(-1, d) for d in (-1, 0, 1)) else 0) | (0x01 if any(at(1, d) for d in (-1, 0, 1)) else 0)
 
 
 def cover(layer):
@@ -420,6 +433,12 @@ class Judge:
         if fresh:
             self.c['frames with figure pixels overwritten'] += 1
             self.c['figure pixels overwritten'] += sum(bin(m).count('1') for m in fresh.values())
+        for i in list(self.over) if drawn else ():     # the figure drawn since beside an older loss: what shows there is its sprite's outline
+            m = self.over[i] & ~_beside(i, drawn)
+            if m:
+                self.over[i] = m
+            else:
+                del self.over[i]
         self.pend.update(fresh)
         self.by.update(by)
         if picture is None:
@@ -959,6 +978,16 @@ def selfcheck():
     k.store(0, 0xFF, 0x0F, False, True, 4)
     if k.gone or not k.unsure:
         bad.append('marks: a store through the figure was taken for a window')
+    # a figure went away from byte 40 and the next one is drawn beside it, one byte on (its outline shows at the edge dot), or two bytes on
+    for near, lost_, want in ((41, 0x01, 0), (41, 0x81, 1), (42, 0x01, 1), (40 + 256, 0xFF, 0), (40 + 512, 0xFF, 1), (41 + 256, 0x01, 0), (39, 0x80, 0)):
+        j, all_on = Judge(), bytearray(b'\xff' * 6144)
+        full = bytearray(b'\xff' * 6144 + b'\x07' * 768)
+        for n in range(24):
+            marks = ({40: 1}, {}, {}, {}) if not n else (set(), {40: lost_}, {}, {40: 0x9000}) if n == 2 else ({near}, {}, {}, {}) if n > 2 else (set(), {}, {}, {})
+            j.add({'frame': n, 'scr': full, 'marks': marks}, (full, all_on), [(40, lost_)] if n < 2 else [])
+        j.close_all()
+        if len(j.bad()) != want:
+            bad.append('a figure drawn at byte %d beside dots %02X gone from byte 40: %d fault(s), want %d' % (near, lost_, len(j.bad()), want))
     ink, wiped = bytearray(6912), bytearray(6912)            # a hook that hides the sprite a frame or two before the window is drawn
     ink[6144:] = wiped[6144:] = bytes([7]) * 768
     ink[:8] = b'\xff' * 8
