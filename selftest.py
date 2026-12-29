@@ -2267,6 +2267,13 @@ def tools_check(src, ci=False):
     print('%-4s tools: survey clash measure - a figure repainting scenery counts, whole-cell moves and monochrome read zero, '
           'wrong trackers fail%s' % ('OK' if not cl else 'FAIL', '' if not cl else ' (%s)' % cl[:3]))
     bad = list(bad) + cl
+    ql = []
+    for name, what in (('pictables', 'picture lists found by their sizes'), ('startkeys', 'press, release, press again, a second menu'),
+                       ('quicklook', 'dis and cut')):
+        r = side.run([sys.executable, '-m', 'nexclash.' + name, '--selfcheck'], cwd=HERE)
+        ql += [] if r.returncode == 0 else ['%s (%s)' % (name, what)]
+    print('%-4s tools: picture lists, start keys, dis / cut: made-up games, planted faults found%s' % ('OK' if not ql else 'FAIL', '' if not ql else ' (%s)' % ql))
+    bad = list(bad) + ql
     from nexclash import caseselect
     sb2 = caseselect.selfcheck()
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (

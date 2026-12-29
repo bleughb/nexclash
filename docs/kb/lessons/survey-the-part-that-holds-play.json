@@ -1,0 +1,37 @@
+{
+ "id": "lesson.survey-the-part-that-holds-play",
+ "kind": "pitfall",
+ "claim": "A recording of a game that loads levels has several parts; the first is often only the menu, so its routines, free memory and pace are not the game's. The survey takes the part with moving figures (PARTS line; --part: another).",
+ "limit": "Play is judged by small changes on the screen every 4 frames: an animated menu or a demo counts as play. Look at screens.png.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-29: a wrestling game's recording has 8 parts; part 0 (1,449 frames, menus) was surveyed, the match lies in later parts of 7,600 to 15,700 frames.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "notes",
+   "text": "A two-player fighter with 7 parts: 933 frames of loading first, then parts of 6,400 to 16,400 frames of play.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "recording",
+  "parts",
+  "level",
+  "menu",
+  "multiload",
+  "survey"
+ ],
+ "enforced_by": [
+  "nexclash/survey.py",
+  "nexclash/recproof.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A0"
+ ]
+}
