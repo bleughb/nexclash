@@ -62,11 +62,11 @@
   },
   "sprites": {
    "file": "karnov_sprites.nex",
-   "md5": "f6cf9d5f26b64cda69f3a129b1770d9e"
+   "md5": "f33fdda504c42aee8579be6890834eb6"
   },
   "nooutline": {
    "file": "karnov_nooutline.nex",
-   "md5": "ebd6bc8803d49e553cdea66fac1ab672"
+   "md5": "3db92e4094a0090bcc6b68465313c4f4"
   }
  },
  "repro": [],
