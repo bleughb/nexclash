@@ -15,7 +15,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Routine 0xC295: figure plotter. Evidence: 0xC316 LD (DE),A
 - Routine 0xD05A: screen copier. Evidence: 0xD06F LDI
 - Render model: figures are ORed (mask table 0x6500) into a back buffer 0x6600 (30 x 176), the buffer is copied to the screen and what each figure covered is put back.
-- Chosen: the drawer runs as it did but for its store at 0xC316 (NOP): the buffer holds no figure; sprites show what was noted, behind the copy. Rejected: leaving the drawer out (every register it leaves would have to be made again).
+- Chosen: none: own design: the drawer runs as it did but for its store at 0xC316 (NOP): the buffer holds no figure; sprites show what was noted, behind the copy. Rejected: leaving the drawer out (every register it leaves would have to be made again).
 - Design: design/design.json and design/model.py. Changed from it: the drawer is not skipped (one store left out), entries in the ROM's free bytes and not in game memory, the boss's neck in the boss's red.
 - Readers: 0xC310 reads the buffer byte and 0xC311 saves it for the put-back: the buffer holds no figure there, so the put-back writes the same bytes again. Checked at every draw of the recording: registers as the original's, buffer unchanged.
 - Figure plotters: 0xC295-0xC330: every figure
@@ -32,8 +32,8 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Clean scenery: not: the game composes its own buffer and it is kept
 - Player figure: not told: read from the game's own place bytes 0x63BC
 - Figure outline: shape: 1 pixel up, down, left, right in black; option No figure outlines; none on fading dot pictures
-- Player colour: game ink, no own: the figure takes the room's attribute; calm yellow
-- Figure colours: player yellow; lizard, molecule magenta; bubble, bird, diamond cyan; spider, claw red; flame bright red; explosion bright yellow; boss neck red; skull, fish, dart white; sparkle, ring bright white.
+- Player colour: game ink 4, bright 1: the original shows him green in all of the recording (the rooms' empty cells are green), and its panel's picture of him is bright green; bright, to stand out from the darker green walls.
+- Figure colours: by type: player bright green; lizard, molecule magenta; bubble, bird, diamond cyan; spider, claw red; flame bright red; explosion bright yellow; boss neck red; skull, fish, dart white; sparkle, ring bright white.
 - Roles: body 1, inside 2, outline 3; entries 4-15 of each sixteen are free for painting.
 - Blitter evaluation: not used: a pass loads at most 22 patterns (2,816 bytes), under 5 % of the 3 frames of a pass at 28 MHz
 - New feature: Solid figures in one colour each

@@ -51,9 +51,9 @@ BODY, INSIDE, OUTLINE = 1, 2, 3
 SMALL = 24                      # not-address: dots of an enclosed place that is still the figure's own inside
 KINDS = ('player', 'lizard', 'molecule', 'bubble', 'bird', 'diamond', 'spider', 'claw', 'flame', 'explosion', 'head', 'skull',
          'fish', 'dart', 'sparkle', 'ring')
-# the Spectrum's own colours as the Next's bytes: calm, bright only for small effects
-YELLOW, MAGENTA, CYAN, RED, WHITE, BRED, BYELLOW, BWHITE = 0xB4, 0xA2, 0x16, 0xA0, 0xB6, 0xE0, 0xFC, 0xFF      # not-address: a plain number
-COLOUR = dict(player=YELLOW, lizard=MAGENTA, molecule=MAGENTA, bubble=CYAN, bird=CYAN, diamond=CYAN, spider=RED, claw=RED,
+# the Spectrum's own colours as the Next's bytes: calm, bright only for small effects and the player, who is this green in the game's panel
+GREEN, MAGENTA, CYAN, RED, WHITE, BRED, BYELLOW, BWHITE = 0x1C, 0xA2, 0x16, 0xA0, 0xB6, 0xE0, 0xFC, 0xFF      # not-address: a plain number
+COLOUR = dict(player=GREEN, lizard=MAGENTA, molecule=MAGENTA, bubble=CYAN, bird=CYAN, diamond=CYAN, spider=RED, claw=RED,
               flame=BRED, explosion=BYELLOW, head=RED, skull=WHITE, fish=WHITE, dart=WHITE, sparkle=BWHITE, ring=BWHITE)
 FREE = (0x02, 0x03, 0xA0, 0xE0, 0xA2, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xFC, 0xFF)      # not-address: entries 4-15
 FAST = 6.75                     # 28 MHz over 3.5 with the memory's waits, the slower core's

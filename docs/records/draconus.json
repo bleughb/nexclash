@@ -62,11 +62,11 @@
   },
   "sprites": {
    "file": "draconus_sprites.nex",
-   "md5": "fdb13fb678b60a8ba781cb43a7f8f527"
+   "md5": "ce1a51e402fb25c6f0572b2ba5e26dcb"
   },
   "nooutline": {
    "file": "draconus_nooutline.nex",
-   "md5": "56890178a74fec2591371e8718efbfe3"
+   "md5": "8e66bb2b4bdf11401cea8c439a9f648e"
   }
  },
  "repro": [],
@@ -103,12 +103,12 @@
  "built_from": {
   "sources": "06109c3b4d7b8a88",
   "outputs": {
-   "sprites": "fdb13fb678b60a8ba781cb43a7f8f527",
-   "nooutline": "56890178a74fec2591371e8718efbfe3"
+   "sprites": "ce1a51e402fb25c6f0572b2ba5e26dcb",
+   "nooutline": "8e66bb2b4bdf11401cea8c439a9f648e"
   }
  },
  "speed": {
-  "build": "fdb13fb678b60a8ba781cb43a7f8f527",
+  "build": "ce1a51e402fb25c6f0572b2ba5e26dcb",
   "pace": 0.9757,
   "how": "tools/speedtest.py (emulator, 1,341 frames of play), worst third 0.9651",
   "date": "2026-12-29"
