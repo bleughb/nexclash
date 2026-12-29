@@ -45,7 +45,7 @@ R_SCREEN EQU 24
 R_CONSOLE EQU 25
 
 TCOL    EQU 0x4C00              ; 32 words: TAGS + px * TS
-PALINIT EQU 0xD080              ; 32 Layer 2 palette entries (2 bytes each) in the setup block, from quazatron.py
+PALINIT EQU 0xD090              ; 32 Layer 2 palette entries (2 bytes each) in the setup block, from quazatron.py
 ROWBUF  EQU 0x4C40              ; 32 attributes
 DECKPAL EQU 0xD100              ; in page S0 at slot 6: 8 papers x 5 entries (16-20) x 2 bytes, from quazatron.py
 SPOS    EQU 0xD000              ; in page S0 at slot 6: per sprite group, base X (2), base Y (2) at the game origin
@@ -3941,6 +3941,7 @@ setup:  nextreg 0x07,3
         nextreg 0x38,0
         inc a
         jp p,.hide              ; to 127 (A = 128 sets S)
+        nextreg 0x4B,0xE3               ; sprite see-through index (8-bit patterns): another program may have left another
         nextreg 0x07,0        ; speed: start-up (once, before the game)
         ret
 SETUP_END:

@@ -116,10 +116,21 @@ def run(name, exe, check, add_syms=()):
     return all(results)
 
 
+def site_name_warning(game, names):
+    """What B1 will refuse, said at the first assembly (a game without a record) -> a line, or None."""
+    clash = sitetable.name_clash(list(names))
+    return clash and 'WARNING site names %s and %s: one is the start of the other (B1 refuses it). Rename: %s' % (
+        clash + (sitetable.unclash_hint(game),))
+
+
 def update_blocks(name, h, exe, check, add_syms):
     src = os.path.join(ROOT, h['source'])
     # "sites": "<game>" in the hooks section: the game's sites table (docs/sites) is passed as SITE_* / HW_* names (EQU)
     defs = list(h.get('defines', ())) + (sitetable.load(h['sites']).defines() if h.get('sites') else [])
+    if h.get('sites') and not os.path.exists(os.path.join(ROOT, 'docs', 'records', h['sites'] + '.json')):
+        said = site_name_warning(h['sites'], sitetable.load(h['sites']).sites)
+        if said:
+            print(said)
     blocks, syms = assemble(src, exe, defs, name.split('/')[0], h)
     problems = []
     for key, data in blocks.items():
@@ -170,6 +181,9 @@ def selfcheck():
     named = [block_name('two_words_rom.bin', n, h) for n, h in (('two_words', ()), ('two_words', ('words_rom',)), (None, ()), ('other', ()))]
     if named != ['rom', 'words_rom', 'words_rom', 'words_rom']:
         print('asm2profile selfcheck: FAIL block keys %r' % named)
+        return 1
+    if 'unclash zed' not in (site_name_warning('zed', ['local.a', 'local.a.row']) or '') or site_name_warning('zed', ['local.a', 'local.ab']):
+        print('asm2profile selfcheck: FAIL site name warning')
         return 1
     try:
         exe = sjasm.find()

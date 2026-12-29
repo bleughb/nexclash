@@ -159,6 +159,10 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   `changes` stays the history of versions. Busy scenes without the slowdown: card patch.steady-busy-scenes. Not a new feature: colours, outlines, our own faults repaired, trainers.
 - Script the whole chain: each step writes a new file, and a later change means remaking from `make`.
 
+- What the patch carries of the game: the packager measures it (`python -m nexclash.derived PATCH.nxc --game GAME`), writes the number and
+  the list in its report and one sentence in the notes: `Pictures: made from your own copy of the game when it starts.` (a build with a
+  recipe, nexclash/startpics.py) and / or `Carries N bytes made from the game.` Never a refusal; do not take the sentence out.
+
 ## 6. Checks before committing
 - A rebuild's .nxc (`auto --no-record`) carries the record's verified proof only if the report has no line starting
   "Verify": nxcout.proof takes `Verify    : not requested` as this run's replay (Where Time Stood Still prints

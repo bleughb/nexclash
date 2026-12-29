@@ -3,7 +3,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
+Stage: B2 passed, beta 1.1 (pictures made at start-up). Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 16K game run on a 48K machine; loader snapshot: PC 0x003A (ROM IM 1 handler, a BASIC loader running), IM 1, DI, SP 0x5FE2, border 0; BASIC line CLEAR 24575 then LOAD "" CODE and RANDOMIZE USR 30036 (0x7554). Plain-.nex boot: no proven-safe tail location, converter default used; simulated boot OK.
@@ -98,6 +98,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole
 - [local: a ring map of printed codes] worked: a game that prints figures as whole cells and scrolls the screen itself needs no tracking of each figure: note code and place at the printer, move the ring's start at the scroll, drop a cell when its attribute has changed
 - [local: a proof by 256-byte chunks] failed: 33 of 46 chunks looked weak for a 16K game; comparing the tape's blocks at their load addresses showed every byte of the program and code equal
 - [local: the variable's value, not a flag] failed: the rocket's state is 2 when fired, the hook tested bit 0 and never showed it; the check of the list against the original's own screen found it (90 cells in 9,700 frames)
+- [local: the recipe of the start-up pictures] worked: a cell of a wide figure needs the whole figure's outline first, then the neighbour wiped.
 
 ## Friction
 - reuse: [local: shape copied from one 16K engine] the deathchase_1983_micromega_16k Patch / verify / negatives shape; asm/lib/hlib_r.asm, hlib_speed.asm; hooklib.NextModel
@@ -120,3 +121,4 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole
 - 2026-12-28: screen palette written whole (bright black paper showed the sky in the high-score screen). Builds: plain 6d4c6f4e, sprites 38c33d57, outline 0dc115f0.
 - 2026-12-28 pre-check fault cured: Sinclair's ROM brought; R kept across an interrupt inside a hook.
 - 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-29: the pictures are made at start-up from the game's own banks (nexclash/startpics.py), in 0.11 s; the same picture bytes as before; bytes carried of the game: 3,712 to 0.

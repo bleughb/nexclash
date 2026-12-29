@@ -1078,6 +1078,7 @@ setup:  nextreg 0x07,3                  ; 28 MHz (the tail leaves NR $07 alone)
         nextreg 0x41,a
         djnz .lp
         nextreg 0x43,0
+        nextreg 0x4B,0xE3               ; sprite see-through index (8-bit patterns): another program may have left another
         xor a                           ; all 128 sprite records hidden (another program's may be left visible:
         ld bc,0x303B                    ; tools/probes/sprite_leftovers.py), then pattern 0 (8-bit): the light's
         out (c),a                       ; disc, pixel 1, else TRANS (0xE3)

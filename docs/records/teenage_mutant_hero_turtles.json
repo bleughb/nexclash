@@ -1,0 +1,350 @@
+{
+ "name": "teenage_mutant_hero_turtles",
+ "game": "Teenage Mutant Hero Turtles (48K)",
+ "doc": "teenage_mutant_hero_turtles.md",
+ "engine": "teenage_mutant_hero_turtles",
+ "reference": "teenage_mutant_hero_turtles",
+ "inputs": {
+  "snapshot": {
+   "name": "teenage_mutant_hero_turtles.z80",
+   "md5": "aafc44b077d72ce5d124bdfb4b06224f",
+   "path": "teenage_mutant_hero_turtles/teenage_mutant_hero_turtles.z80",
+   "note": "the recording's start snapshot"
+  },
+  "recordings": [
+   {
+    "name": "teenage_mutant_hero_turtles.rzx",
+    "md5": "fc713e27fd235ad7e33061fcaff0eaf3",
+    "path": "teenage_mutant_hero_turtles/teenage_mutant_hero_turtles.rzx",
+    "role": "verify: a person's play, 73,514 frames"
+   }
+  ]
+ },
+ "modules": [
+  "teenage_mutant_hero_turtles"
+ ],
+ "own_modules": [
+  "teenage_mutant_hero_turtles"
+ ],
+ "data": [
+  "asm/teenage_mutant_hero_turtles_hooks.asm",
+  "docs/profiles/teenage_mutant_hero_turtles.json",
+  "docs/sites/teenage_mutant_hero_turtles.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "teenage_mutant_hero_turtles.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: every hook against the original from the same state; the sprite layer against the original's drawing each pass; all pictures in unit cases; 25 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "teenage_mutant_hero_turtles.nex",
+   "md5": "b1144b22858f0ecf377d7c02ac0defa6"
+  },
+  "sprites": {
+   "file": "teenage_mutant_hero_turtles_sprites.nex",
+   "md5": "b0a17f4538ed8a501fda5261177691b8"
+  },
+  "nooutline": {
+   "file": "teenage_mutant_hero_turtles_nooutline.nex",
+   "md5": "25114ea3b59aa53649c56fd4162d8cde"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Teenage Mutant Hero Turtles (48K)",
+  "engine_col": "teenage_mutant_hero_turtles (teenage_mutant_hero_turtles.md)",
+  "build": "teenage_mutant_hero_turtles_sprites.nex (figures as ready-made sprites; option: no outlines)",
+  "software": "Built 2026-12-28; the whole verify is owed.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, pace and emulator runs, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:teenage_mutant_hero_turtles"
+ ],
+ "techniques": [
+  {
+   "application": "teenage_mutant_hero_turtles.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail in the printer buffer, put back before the game starts",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/teenage_mutant_hero_turtles.md#pacing-measurement"
+   ],
+   "coverage": "the first 6,000 frames",
+   "result": "0.994 of the original, worst third 0.994"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/teenage_mutant_hero_turtles.md#dependency-investigation"
+   ],
+   "coverage": "the recording",
+   "result": "no figure dot or colour is read back"
+  },
+  "decision": "sprites of ready-made pictures over the scenery",
+  "next_experiment": "the whole verify and emulator runs"
+ },
+ "built_from": {
+  "sources": "854747fbfa78ed8c",
+  "outputs": {
+   "sprites": "b0a17f4538ed8a501fda5261177691b8",
+   "nooutline": "25114ea3b59aa53649c56fd4162d8cde"
+  }
+ },
+ "results": [
+  {
+   "application": "teenage_mutant_hero_turtles.tail",
+   "check": "the simulated boot check of each build",
+   "scope": "the start",
+   "evidence": "games/teenage_mutant_hero_turtles.md#results",
+   "status": "pass",
+   "build": "48953323"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/teenage_mutant_hero_turtles_hooks.asm": "d11109c05e18c919",
+   "docs/profiles/teenage_mutant_hero_turtles.json": "dbf62d4bea99c78a",
+   "docs/sites/teenage_mutant_hero_turtles.json": "235505f14fb35496",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5df21d113d384cc3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "65bad4efd4a251fa",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "a998ce90c258f945",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/teenage_mutant_hero_turtles.py": "54507cdf6ac5cba2",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "5f5c22fc04ed55ef",
+   "proof": "66160eccbb84fddf",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "781d45a4106f2f07"
+  },
+  "date": "2026-12-29",
+  "accepted": "teenage_mutant_hero_turtles",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every sprite against the pattern of the picture the game drew, and every sprite dot against the original drawing, each pass",
+   "checked": 221958,
+   "figure": 0,
+   "original": 221958
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/teenage_mutant_hero_turtles_hooks.asm": "d11109c05e18c919",
+   "docs/profiles/teenage_mutant_hero_turtles.json": "dbf62d4bea99c78a",
+   "docs/sites/teenage_mutant_hero_turtles.json": "235505f14fb35496",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5df21d113d384cc3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "65bad4efd4a251fa",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "a998ce90c258f945",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/teenage_mutant_hero_turtles.py": "54507cdf6ac5cba2",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "5f5c22fc04ed55ef",
+   "proof": "66160eccbb84fddf",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "781d45a4106f2f07"
+  },
+  "date": "2026-12-29",
+  "accepted": "teenage_mutant_hero_turtles",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "b0a17f4538ed8a501fda5261177691b8",
+  "pace": 0.995,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "b0a17f4538ed8a501fda5261177691b8",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 342, (143, 79): look there)",
+    "player-colour": "no figure shown has it (ink 4, bright 1, the game's own), and which one is the player is not known: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 642 (build frame 644) at (143, 85))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 342, (143, 79): look there)",
+    "h": "the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 642 (build frame 644) at (143, 85))"
+   },
+   "pace": 0.995,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "b0a17f4538ed8a501fda5261177691b8",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "25114ea3b59aa53649c56fd4162d8cde"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

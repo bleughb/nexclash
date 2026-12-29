@@ -883,7 +883,7 @@ def raster(st, reg):
 
 
 def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None, ports=None,
-         dma=False):
+         dma=False, maker=None):
     """Run the NEX from its entry point until PC == pc_stop. Returns the machine state dict.
     nexload: start with the printer buffer overwritten as NEXLOAD leaves it (NEXLOAD_PRINTER).
     sysrom: the system ROM3 (default Sinclair's: a check of the stub alone, as the engines' own boot
@@ -891,6 +891,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     ROM to prove an image does not depend on it, BRIEFING C2 #5). nr: NextRegs as the loader leaves them
     (default {}: what each build sets is what the checks see). min_steps: pc_stop counts only after that
     many instructions (a game resuming inside the automap code's own addresses). after: pc_stop counts only once
+    maker: None: a start-up picture maker (startpics.py) runs as its Python twin; a list: its own Z80 code runs, T added to it.
     ports: a NextPorts subclass, to hear the ports this one drops (nxcrassets: the sprite patterns).
     PC has been at `after` (the start-up tail, _tail_addr: a game PC inside the stub's own range, Fairlight 0xC085)."""
     banks, sp, pc = load_nex(nex)
@@ -999,11 +1000,24 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
         R[15] = R1[R[15]]
         R[24] = (R[24] + 2) & 65535
         return True
+    making = []
     fh = {'file': retained_file, 'pos': len(retained_file) if retained_file is not None else 0}
 
     def step():
         # One instruction; NEXLOAD's handle calls (seek / read / close the launched file) served wherever they run:
         # before the start-up tail too (a loader that reads its own data from the .nex first: Bravestarr, 2026-12-21).
+        if R[24] == 0x2000 and st['mmu'][1] != 0xFF:             # not-address: slot 1, where the picture maker starts
+            from . import startpics
+            if startpics.find({st['mmu'][1]: page(st['mmu'][1])}) is not None:
+                if maker is None:
+                    startpics.run_page(pages, st['mmu'][1])
+                    R[24], R[12] = mem[R[12]] | mem[R[12] + 1] << 8, R[12] + 2
+                    return
+                maker.append(-R[25])
+                making.append(mem[R[12]] | mem[R[12] + 1] << 8)
+        if making and R[24] == making[0]:
+            maker[-1] += R[25]
+            making.clear()
         opcode = mem[R[24]]
         if fh['file'] is not None and opcode == 0xcf and R[0] == 0x7e and st['nr'].get(10, 0) & 16:
             from skoolkit.simulator import R1

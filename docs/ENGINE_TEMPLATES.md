@@ -91,3 +91,15 @@ Colour map: the expected sprite layer uses the map too (midres.expected_layer / 
 cases with a synthetic map per figure, a wrong check byte (must be ignored) and a negative control
 (the map left out of the build, informative cases only); once the user's colours file exists, the
 full RZX run uses it.
+
+## The patch object (z80tonex.convert, nextboot.check; the contract: ENGINE_CONTRACT.md)
+`name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call` (stub setup), `hook_page_data`,
+`extra_banks` {bank: bytes}, `start_pictures` (a `startpics.Recipe`: these pictures are made at start-up, not carried), `uses_printer_buffer`, `tail_addr` (below 0xC000; else patch.tail-restore); alt-ROM hooks:
+`altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
+ROM routine): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
+(0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;
+altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with alt ROM on: `altrom0 = (lo, hi)` (ROM 0 + those bytes, altrom0); older strategies `slot1`,
+`keep_printer_buffer`, `max_tail`. Verifier alt ROM: nextboot.alt_image.
+
+Loader prefixes replaced: `nextboot.rom_paths(..., start_pc=ENTRY)` needs exact
+boot register/R/RAM proof with and without NEXLOAD; it reports the first entry frame (missing: incomplete). Decoded: full audit. Never waive loader addresses (`rom_paths_known`).

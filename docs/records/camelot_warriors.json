@@ -1,0 +1,317 @@
+{
+ "name": "camelot_warriors",
+ "game": "Camelot Warriors (48K)",
+ "doc": "camelot_warriors.md",
+ "engine": "camelot_warriors",
+ "reference": "camelot_warriors",
+ "inputs": {
+  "snapshot": {
+   "name": "camelot_warriors.z80",
+   "md5": "6d6ddfaeef1a7b86a0edf319728a1ad9",
+   "path": "camelot_warriors/camelot_warriors.z80",
+   "note": "the recording's start snapshot (the title page)"
+  },
+  "recordings": [
+   {
+    "name": "camelot_warriors.rzx",
+    "md5": "0e01d8e7f45d4e2688334eb2599de1d2",
+    "path": "camelot_warriors/camelot_warriors.rzx",
+    "role": "verify: a person's play to the ending, 45,421 frames"
+   }
+  ]
+ },
+ "modules": [
+  "camelot_warriors"
+ ],
+ "own_modules": [
+  "camelot_warriors"
+ ],
+ "data": [
+  "asm/camelot_warriors_hooks.asm",
+  "docs/profiles/camelot_warriors.json",
+  "docs/sites/camelot_warriors.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "camelot_warriors.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "at every patched place the original against the build from the same state (registers with R, all RAM, CPU speed); the screen without the game's paint round figures, the collision read unchanged; the sprite layer dot for dot against the game's picture bytes and the original's screen; unit cases for all 269 pictures through the game's own draw; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "camelot_warriors.nex",
+   "md5": "491fb35e120fc948ef911ef29a953af5"
+  },
+  "sprites": {
+   "file": "camelot_warriors_sprites.nex",
+   "md5": "67e65990d64b73fa928294696b94f70d"
+  },
+  "nooutline": {
+   "file": "camelot_warriors_nooutline.nex",
+   "md5": "68190fd1b076935e357a12a204faab0f"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Camelot Warriors (48K)",
+  "engine_col": "camelot_warriors (camelot_warriors.md)",
+  "build": "camelot_warriors_sprites.nex (knight, frog, creatures and set pieces as ready-made sprites; option: no outlines)",
+  "software": "Built 2026-12-29.",
+  "hardware": "Not tested.",
+  "next": "A test on a board."
+ },
+ "checks": [
+  "asm2profile:camelot_warriors"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/camelot_warriors.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the whole recording",
+   "result": "a draw costs the hooks little beside the game's own shifting of the picture"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/camelot_warriors.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the draw, the paint, the collision read, the restores, rooms, panel and title",
+   "result": "the game reads the painted cells for its collisions: the paint goes to a copy and the read takes it"
+  },
+  "decision": "hardware sprites over the game's own drawing",
+  "next_experiment": "hardware: walk, jump, fight, change rooms, lose a life, turn into a frog"
+ },
+ "built_from": {
+  "sources": "4180060d373c8bbb",
+  "outputs": {
+   "sprites": "67e65990d64b73fa928294696b94f70d",
+   "nooutline": "68190fd1b076935e357a12a204faab0f"
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/camelot_warriors_hooks.asm": "7ca12a33523a0cb2",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/camelot_warriors.json": "5d640fdc958757c6",
+   "docs/sites/camelot_warriors.json": "1291c5b1966b572b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/camelot_warriors.py": "15ca4b7c479dc670",
+   "nexclash/camelot_warriors_check.py": "6db8ebb513f56f61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "524be2490905cccb",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "65bad4efd4a251fa",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "a998ce90c258f945",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "03783d35c2fc93f8",
+   "proof": "69d564ef0153b2ad",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "a4a3d6d25cb84deb"
+  },
+  "date": "2026-12-29",
+  "accepted": "camelot_warriors",
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour cells at every patched place: the build's screen against the original's without the cells the original's own paint changed round a figure",
+   "checked": 108995328,
+   "figure": 0,
+   "original": 208450
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/camelot_warriors_hooks.asm": "7ca12a33523a0cb2",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/camelot_warriors.json": "5d640fdc958757c6",
+   "docs/sites/camelot_warriors.json": "1291c5b1966b572b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/camelot_warriors.py": "15ca4b7c479dc670",
+   "nexclash/camelot_warriors_check.py": "6db8ebb513f56f61",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "80258ac0129a851d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "65bad4efd4a251fa",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "a998ce90c258f945",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "8db09345bc352d72",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a313890855bcb128",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f098235c30e5b1b8",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "03783d35c2fc93f8",
+   "proof": "69d564ef0153b2ad",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "a4a3d6d25cb84deb"
+  },
+  "date": "2026-12-29",
+  "accepted": "camelot_warriors",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "67e65990d64b73fa928294696b94f70d",
+  "pace": 1.0033,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "67e65990d64b73fa928294696b94f70d",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 342, (164, 155): look there)",
+    "sprite-colours-fixed": "look item f: 3 figure(s) only crossed cells whose ink is their colour (first at frame 309 (171, 147)): one read from the cell would look the same",
+    "player-colour": "9 of 14 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 12 figure(s), never read at any moment (first frame 1179 (build frame 1186) at (181, 181))",
+    "items-no-attr-squares": "look item g: 3 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1179 (build frame 1186), cell (9, 19)): the figure's own square, or scenery? Look",
+    "figure-holes-see-through": "look item h: the gaps of 5 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 879 (build frame 891) at (89, 85))"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 12 figure(s), never read at any moment (first frame 1179 (build frame 1186) at (181, 181))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 342, (164, 155): look there)",
+    "f": "3 figure(s) only crossed cells whose ink is their colour (first at frame 309 (171, 147)): one read from the cell would look the same",
+    "g": "3 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1179 (build frame 1186), cell (9, 19)): the figur",
+    "h": "the gaps of 5 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 879 (build frame 891) at (89, 85))"
+   },
+   "pace": 1.0033,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "67e65990d64b73fa928294696b94f70d",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "68190fd1b076935e357a12a204faab0f"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

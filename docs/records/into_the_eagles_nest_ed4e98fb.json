@@ -59,11 +59,11 @@
   },
   "enhanced": {
    "file": "into_the_eagles_nest_ed4e98fb_enhanced.nex",
-   "md5": "7b4c88f86e19b19ad7e37c0de2035600"
+   "md5": "863559272da7aadba286e60fa6611ef1"
   },
   "enhanced_loading": {
    "file": "into_the_eagles_nest_ed4e98fb_enhanced_loading.nex",
-   "md5": "7a1925403630cf6f1e9e980f39d29d79"
+   "md5": "2f5b9537dae61acd73756a0191106b3d"
   }
  },
  "repro": [],
@@ -166,6 +166,12 @@
     "evidence": {
      "reason": "an edition: built from another dump, not verified"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "863559272da7aadba286e60fa6611ef1",
+    "note": "sprite see-through index (NextReg 0x4B = 0xE3) written at start"
    }
   ]
  }
