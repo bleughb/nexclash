@@ -143,56 +143,6 @@
    "build": "13eda9b7"
   }
  ],
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-24",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "items-no-attr-squares",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on"
-   ],
-   "build": "68a78172ab4dd7d27e2a75bf041764b9",
-   "date": "2026-12-24",
-   "na": {
-    "taste-calls-as-options": "the original has no see-through effect (notes)"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 301, (86, 79): look there)",
-    "player-colour": "4 of 12 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "outline-1px-4way": "look item c: the outline of 2 of 4 figure(s), never read at any moment (first frame 901 (build frame 978) at (57, 114))",
-    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (13 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
-   },
-   "look_open": {
-    "c": "the outline of 2 of 4 figure(s), never read at any moment (first frame 901 (build frame 978) at (57, 114))",
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 301, (86, 79): look there)",
-    "h": "no figure of the original could be told from its scenery at any moment (13 figure(s), the build keeps them on its own screen too, or the moments are out of step"
-   },
-   "pace": 0.9982,
-   "b2": "2026-12-24"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "68a78172ab4dd7d27e2a75bf041764b9",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-24",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/nosferatu_the_vampyre_hooks.asm": "da908a506a9ed20c",
@@ -259,5 +209,72 @@
   "date": "2026-12-30",
   "accepted": "nosferatu_the_vampyre",
   "via": "registered"
+ },
+ "speed": {
+  "build": "13eda9b796893c1ed0bd86fa2acb21e9",
+  "pace": 0.9831,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "13eda9b796893c1ed0bd86fa2acb21e9",
+   "date": "2026-12-30",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 301, (118, 98): look there)",
+    "player-colour": "4 of 12 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 601 (build frame 666) at (184, 94))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 301, (118, 98): look there)",
+    "h": "the gaps of 3 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 601 (build frame 666) at (184, 94))"
+   },
+   "pace": 0.9831,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "68a78172ab4dd7d27e2a75bf041764b9",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "13eda9b796893c1ed0bd86fa2acb21e9",
+    "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

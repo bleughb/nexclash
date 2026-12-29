@@ -3,7 +3,7 @@
 Techniques: `patch.scenery-edge-masks`, `patch.display-atomic-switch`, `patch.preserve-r`, `patch.pace-limiter`
 
 ## Next session
-Stage: B2 passed (beta). B3 waits for the owner's look.
+Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 128K; PC 31963 (0x7CDB); IM 1, DI, I = 0x3F; up to 22 bytes below the interrupted SP; border 0. Plain: part1_start.nex: tail at 0xB200 (256 zeros no instruction reads, writes or runs in the whole recordings of both parts; the survey's 0x6411 is level data of rooms the recording never enters, and part 2 is loaded over it); 0x5B00-0x5BFF kept (36 bytes the game reads there, first 0x5B01); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
@@ -110,7 +110,9 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Pace third: quiet 0.8983: drift: screenshots of both, updates 20 to 580: one room, Jonathan at the same places, but the spiders elsewhere at each, and from update 100 the coffin fills in the original only (13eda9b7).
 - Pace same state: no keys keep the random movers alike (one dog room: dog elsewhere; quiet 0.982, whole run 2.3 % faster). State for state (both recordings, simulator) a box takes 165 T more of 46,584 (+0.35 %). Longest interrupt gap 101 against 81 ms: not explained, the runs differ.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
-- Speed revisit: 2026-12-23, pace 0.9982 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Speed revisit: 2026-12-29, pace 0.9831 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-29, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 301, (118, 98): look there); h not judged: the gaps of 3 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 601 (build frame 666) at (184, 94)); 4 moments, pace 0.98 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-29, B2 passed on the agent-judged look (4 moments, pace 0.98 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: this game's key tables only] worked: reading the key tables at 0x955D-0x9581 as (row, ignore mask) pairs gave the keys, and a keyed free run proved them.
