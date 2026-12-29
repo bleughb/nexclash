@@ -1,0 +1,106 @@
+{
+ "game": "Dragonia (1988)(Astros Productions)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.drawer.entry",
+   "addr": "0xBE36",
+   "bytes": "21afbe",
+   "mask": "ffffff",
+   "note": "the drawer: LD HL,line table. Patched: JP r_drw"
+  },
+  {
+   "name": "local.drawer.store",
+   "addr": "0xBE79",
+   "bytes": "12",
+   "mask": "ff",
+   "note": "LD (DE),A: the one store to the screen. Written by the hook: NOP for a held picture"
+  },
+  {
+   "name": "local.restore.entry",
+   "addr": "0xBE7E",
+   "bytes": "21afbe",
+   "mask": "ffffff",
+   "note": "the restore: LD HL,line table. Patched: JP r_rst"
+  },
+  {
+   "name": "local.scroll.entry",
+   "addr": "0xBB4A",
+   "bytes": "212140",
+   "mask": "ffffff",
+   "note": "the view shift: LD HL. Patched: CALL r_scr, the sprites off"
+  },
+  {
+   "name": "local.window.entry",
+   "addr": "0xB2EA",
+   "bytes": "210300",
+   "mask": "ffffff",
+   "note": "the word window loop: LD HL,3. Patched: CALL r_win"
+  },
+  {
+   "name": "local.marker.entry",
+   "addr": "0x8E8F",
+   "bytes": "214100",
+   "mask": "ffffff",
+   "note": "the choice marker: LD HL,65. Patched: CALL r_mrk"
+  },
+  {
+   "name": "local.scratch.area",
+   "addr": "0xBA78",
+   "bytes": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "zero bytes nothing reads or writes: the resident hooks"
+  },
+  {
+   "name": "local.var.picture",
+   "addr": "0xBF00",
+   "bytes": "70c8",
+   "mask": "0000",
+   "note": "the picture to draw"
+  },
+  {
+   "name": "local.var.map",
+   "addr": "0xBF02",
+   "bytes": "1148",
+   "mask": "0000",
+   "note": "the scene map"
+  },
+  {
+   "name": "local.var.slot",
+   "addr": "0xBF04",
+   "bytes": "0ebf",
+   "mask": "0000",
+   "note": "the save buffer of the figure"
+  },
+  {
+   "name": "local.var.column",
+   "addr": "0xBF09",
+   "bytes": "11",
+   "mask": "00",
+   "note": "byte column"
+  },
+  {
+   "name": "local.var.mode",
+   "addr": "0xBF0A",
+   "bytes": "01",
+   "mask": "00",
+   "note": "2 restore and draw, 1 draw, 0 restore"
+  },
+  {
+   "name": "local.var.bankm",
+   "addr": "0x5B5C",
+   "bytes": "10",
+   "mask": "00",
+   "note": "the game's copy of port 0x7FFD"
+  },
+  {
+   "name": "local.table.lines",
+   "addr": "0xBEAF",
+   "bytes": "00480049",
+   "mask": "ffffffff",
+   "note": "screen addresses of the figure lines"
+  }
+ ]
+}
