@@ -34,6 +34,7 @@
   "asm/trueno_hooks.asm"
  ],
  "shared_data": [
+  "asm/lib/hlib_iff.asm",
   "asm/startpics.asm",
   "docs/profiles/startpics.json"
  ],

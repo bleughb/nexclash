@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, sitetable, spritecheck, startpics, visiblecheck
+from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, visiblecheck
 
 S = sitetable.load('trueno').site
 
@@ -33,9 +33,10 @@ ENTRY, FLAGS, MODE = S('local.fig.plot.main'), S('local.copy.flags'), S('local.s
 # the figures' frames (the notes, whole recording, and the frames beside them in the same poses)
 SHOWN = tuple(range(126)) + (156, 157, 161, 162, 192, 209)
 KNIFE = 32
+BODY, INSIDE, OUTLINE = 15, 2, 8               # sprite palette entries: white ink, the small gaps (black), the line (black)
 BLACK, RED, YELLOW = 8, 10, 14                  # palette entries: 0 clear, 8 solid black (the outline), else the game's ink + 8 when bright
 SMALL = 40                                      # not-address: dots of an enclosed place that is still the figure's own inside
-COLOURS16 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)       # not-address: RGB332
+COLOURS16 = (0x00, 0x02, 0x00, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)       # not-address: RGB332
 GREYS = (0x24, 0x01, 0x49, 0x00)                # not-address: two greys of the hidden portraits, 9 bits each
 
 JP = {S('local.fig.plot.main'): ('ddcb03', 'e_fig'), S('local.copy.commit.main'): ('2108e6', 'e_cm'), S('local.copy.task.main'): ('3a08e6', 'e_tk'), S('local.copy.shake.main'): ('3f1f32', 'e_shk'),
@@ -79,12 +80,6 @@ def _np():
 
 def load_profile():
     return enginekit.load_profile(GAME)
-
-
-def is_trueno(snap):
-    s = load_profile()['signature']
-    want = bytes.fromhex(s['bytes'])
-    return snap.machine == '48K' and bytes(snap.memory[s['addr']:s['addr'] + len(want)]) == want
 
 
 def word(m, a):
@@ -174,10 +169,10 @@ class Art:
         return c, YELLOW if c & 7 == 2 else RED
 
 
-def recipe(art, ram):
+def recipe(art, ram, cmap=None):
     """The figures as steps for the start-up: the game's dots in their colour, a line of black round them, small gaps closed"""
     np = _np()
-    line, bit = 64, (1, 2, 4, 8)                               # not-address: canvas bits
+    line, gap, bit = 64, 32, (1, 2, 4, 8)                               # not-address: canvas bits
     r = startpics.Recipe()
     behind = None
     for f, w, lines, bits, many, cells, cols, high, at in art.pics:
@@ -202,16 +197,20 @@ def recipe(art, ram):
         own = (1 << len(inks)) - 1
         gaps = [spot for n, spot in startpics.closed(np.pad(np.unpackbits(raw, axis=1), 1)) if n <= SMALL]
         if gaps:
-            r.fill(gaps, own | line, 0, line)
+            r.fill(gaps, own | line, 0, gap)
         cut = [(16 * c, 16 * y) for y in range(high) for c in range(cols)]
 
-        def end(q, inks=tuple(inks), own=own, cut=cut):
-            q.near(own, own | line, line)
-            q.map(dict([(bit[i], c[0]) for i, c in enumerate(inks)] + [(line, BLACK)]), 0)
+        rows = [(1 + 8 * b, 1 + y, v) for (g, y, b), v in sorted((cmap or {}).items()) if g == f and y < lines and b < w and any(v)]
+
+        def end(q, inks=tuple(inks), own=own, cut=cut, rows=rows):
+            q.near(own, own | gap | line, line)
+            q.map(dict([(bit[i], c[0]) for i, c in enumerate(inks)] + [(gap, INSIDE), (line, OUTLINE)]), 0)
+            if rows:
+                q.paint(rows)
             q.cut(cut)
             q.map({c[0]: c[1] for c in inks if c[0] != BLACK})     # the hit picture: the same dots, their hit colour
             q.cut(cut)
-        r.piece((tuple(inks), cols, high), end)
+        r.piece((tuple(inks), cols, high, f if rows else -1), end)
     return r
 
 
@@ -298,8 +297,9 @@ class Patch:
     setup_call = 0xD000                         # not-address: the loader stub's own setup origin
     hook_page_data = b''
 
-    def __init__(self, prof=None, art=None, cheats=(), poke=None, leave=()):
+    def __init__(self, prof=None, art=None, cheats=(), poke=None, leave=(), cmap=None):
         """art: folder of the redrawn pictures. poke: {label or (label, offset): bytes} in the hooks; leave: sites not patched (tests)"""
+        self.cmap = colour_map() if cmap is None else cmap
         self.prof, self.cheats, self.poke, self.leave = prof or load_profile(), tuple(cheats), dict(poke or {}), set(leave)
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -397,7 +397,7 @@ class Patch:
             m[RAM:RAM + 6912] = self.files['title.bin'][:6912]
         else:
             self.menu_line(m, clean)
-            self.start_pictures = r = recipe(self.art, clean[RAM:])
+            self.start_pictures = r = recipe(self.art, clean[RAM:], self.cmap)
             made = {}
             banks = {5: snap.banks[5], 2: snap.banks[2], 0: snap.banks[0]}
             made = made_pages(r, banks, self.art.pages)
@@ -429,6 +429,73 @@ def made_pages(r, banks, count):
         pages[p] = bytearray(PAGE)
     startpics.run(r.bytes_at(0), 0, pages)
     return {p: bytes(pages[p]) for p in range(PAT_PAGE, PAT_PAGE + (count + 1 & ~1))}
+
+
+# ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md): the own-pictures build only; a build made from a folder of pictures brings
+# its own colours ----------------------------------------------------------------------------------------------------------------
+
+COLOURS = 'docs/profiles/el_capitan_trueno_colours.json'   # a painted colour map; none yet: the game's own cell colours
+
+PAT_PAGES = 19                                             # the pages of the own pictures
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(banks=tuple(range(PAT_PAGE // 2, PAT_PAGE // 2 + (PAT_PAGES + 1) // 2)), count=64 * PAT_PAGES, body=BODY,
+                          inside=INSIDE, outline=OUTLINE, bare=()),
+            'note': 'key = frame:line,byte of the figure; eight values 1-15, 0 = the default. body = the white ink'}
+scenery_map = scenerypaint.ula_map
+
+
+def map_key(k):
+    f, at = k.split(':')
+    y, b = at.split(',')
+    return int(f), int(y), int(b)
+
+
+def colour_map():
+    from . import coloursheet, recolour as rc
+    p = rc.build_colours_path(COLOURS)
+    p = p if os.path.isabs(p) else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), p)
+    if not os.path.exists(p):
+        return {}
+    return {map_key(k) if isinstance(k, str) else k: v for k, v in coloursheet.load(p).items()}
+
+
+def colour_identity(peek):
+    """The colour map's keys and the game bytes they follow: every figure's dots as the start-up reads them"""
+    ram = bytes(peek(a) for a in range(RAM, 0x10000))   # not-address: the whole RAM
+    d = hashlib.md5()
+    for f, _w, lines, bits, *_rest in Art(ram).pics:
+        d.update(bytes([f]) + ram[bits - RAM:bits - RAM + _w * lines])
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'trueno-1: frame:line,byte', 'inputs': d.hexdigest(), 'geometry': None}
+
+
+def _build_of(nex, cmap=None):
+    """(a stand-in patch with the start-up recipe, {bank: pattern bytes}) of an own-pictures .nex"""
+    from types import SimpleNamespace
+    from .recolour import banks
+    have = banks(nex)
+    if have.get(HOOK_PAGE // 2, b'')[0x100:0x140] != bytes.fromhex(load_profile()['hooks']['page'])[:64]:   # not-address: page code
+        raise ValueError('not an El Capitan Trueno sprite build of this version')
+    ram = bytes(have[5] + have[2] + have[0])
+    art = Art(ram)
+    r = recipe(art, ram, cmap)
+    pages = made_pages(r, {b: have[b] for b in (5, 2, 0)}, art.pages)
+    new = {p // 2: pages[p] + pages.get(p + 1, bytes(PAGE)) for p in sorted(pages) if not p & 1}
+    return SimpleNamespace(start_pictures=r, art=art), new
+
+
+def recolour(nex, cmap):
+    p, new = _build_of(nex, {map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()})
+    out, changed = startpics.repaint(nex, p, new)
+    return out, {'banks changed': changed, 'map entries': len(cmap)}
+
+
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint): the figure's frame, and its picture when hit"""
+    out = {}
+    for f, _w, _l, _b, _m, _c, cols, high, at, *_rest in _build_of(nex)[0].art.pics:
+        for kind, first in (('frame', at), ('hit', at + cols * high)):
+            out['%s:%d' % (kind, f)] = ('at', [(16 * c, 16 * y, first + y * cols + c) for y in range(high) for c in range(cols)])   # not-address
+    return out
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):

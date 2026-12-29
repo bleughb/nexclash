@@ -4,7 +4,7 @@ colours); Layer 2 against the game's foreground map; interrupts inside the hooks
 import collections
 
 from . import hooklib, hwaddr, lookcheck, spritecheck
-from .trueno import (ATTRS, BUFFER, CLEAN, CMP, ENTRY, FLAGS, HOOK_PAGE, L2_PAGE, MAP, MODE, PAGE, PORTRAIT_PAGE, RAM, S, TABLE, Art, word)
+from .trueno import (ATTRS, BUFFER, CLEAN, CMP, ENTRY, FLAGS, HOOK_PAGE, L2_PAGE, MAP, MODE, PAGE, PORTRAIT_PAGE, RAM, S, TABLE, Art, word, INSIDE, OUTLINE)
 
 COPY, SCREEN = S('local.copy.task.main'), S('local.screen.new.main')
 # place: (addresses it goes on at, None = its caller, routines that return at once in both, what it is)
@@ -290,7 +290,7 @@ class Checker:
             inks.update(dots)
             over |= {(x + a, y + b + down) for a, b in mask} | {(x + a + i, y + b + down + j) for a, b in ink for i, j in ((0, 1), (1, 0), (0, -1), (-1, 0))}
         if not drawn:
-            extra = [p for p, v in layer.items() if v != 8 and p not in inks]
+            extra = [p for p, v in layer.items() if v not in (OUTLINE, INSIDE) and p not in inks]
             if extra:
                 self.fail('sprite dots the game does not draw', (len(extra), extra[:3], [g[:4] for g in self.figs]))
         self.foreground(mem, drawn)
