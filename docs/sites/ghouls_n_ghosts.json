@@ -40,11 +40,11 @@
    "note": "the card between two levels: LD HL,0xB4AF. Patched: CALL t_card: every sprite off"
   },
   {
-   "name": "local.letter.put",
-   "addr": "0xB595",
-   "bytes": "3a1b80b7201a",
+   "name": "local.text.put",
+   "addr": "0xB4CB",
+   "bytes": "cd95b5cd54b5",
    "mask": "ffffffffffff",
-   "note": "a letter's eight bytes go to the screen: LD A,(0x801B). Patched: CALL t_char: the sprites under it are cut"
+   "note": "a letter of a line of text goes to the screen: CALL 0xB595. Patched: CALL t_char: the sprites under it are cut"
   },
   {
    "name": "local.figure.list",
@@ -83,6 +83,12 @@
    "note": "the printer of letters"
   },
   {
+   "name": "local.letter",
+   "kind": "value",
+   "value": "0xB595",
+   "note": "a letter's eight bytes to the screen"
+  },
+  {
    "name": "local.tall",
    "kind": "value",
    "value": "0x801B",
@@ -99,6 +105,18 @@
    "kind": "value",
    "value": "0x8A9C",
    "note": "a pass of the game, called from its interrupt routine"
+  },
+  {
+   "name": "local.state",
+   "kind": "value",
+   "value": "0x8F67",
+   "note": "which text the pass writes over the picture; 0: none"
+  },
+  {
+   "name": "local.shown",
+   "kind": "value",
+   "value": "0x5C11",
+   "note": "the build's own byte: how many sprites are on show. Old system variables of BASIC: no code of the game reads or writes 0x5C11-0x5C50"
   }
  ]
 }

@@ -49,7 +49,7 @@ FREE = ((255, 255, 255), (219, 219, 219), (255, 219, 146), (219, 146, 73), (146,
 
 # place -> (the hook's entry, bytes of the instruction it replaces)
 SITES = {'local.list.call': ('t_list', 3), 'local.blit.wide': ('t_wide', 3), 'local.blit.narrow': ('t_narr', 4),
-         'local.screen.new': ('t_hide', 3), 'local.card.call': ('t_card', 3), 'local.letter.put': ('t_char', 3)}
+         'local.screen.new': ('t_hide', 3), 'local.card.call': ('t_card', 3), 'local.text.put': ('t_char', 3)}
 
 
 def _np():
@@ -194,4 +194,138 @@ class Patch:
             if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
                 raise ValueError('unexpected code at %04X' % a)
             ram[a - RAM:a - RAM + len(new)] = new
+        ram[S('local.shown') - RAM] = 0         # the build's own byte
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:RAM]), bytes(ram[RAM:2 * RAM]), bytes(ram[2 * RAM:])
+
+
+# ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
+
+COLOURS = 'docs/profiles/ghouls_n_ghosts_colours.json'  # a painted colour map; none yet: the colours above
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(made='the game makes its pictures in play, the hooks turn them into patterns there', kinds=NAMES,
+                          body=BODY, inside=INSIDE, outline=OUTLINE),
+            'note': 'only the "figures" section: a kind\'s body, inside and outline, each any entry of its sixteen colours'}
+scenery_map = scenerypaint.ula_map
+
+
+def _hooks(nex):
+    from . import recolour as rc
+    have, p = rc.banks(nex), Patch()
+    if HOOK_PAGE // 2 not in have or bytes(have[HOOK_PAGE // 2][:p.syms['rings']]) != p.hook_page[:p.syms['rings']]:
+        raise ValueError('not a Ghouls\'n\'Ghosts sprite build of this version')
+    return have, p
+
+
+def dress_figures(nex, rules):
+    """A paint file's "figures" section as data: the sprites' palette and the kinds' outline bytes. No code changes."""
+    from . import recolour as rc, z80tonex as zt
+    have, plain = _hooks(nex)
+    new, y = Patch(rules=rules), plain.syms
+    hook = bytearray(have[HOOK_PAGE // 2])
+    hook[y['rings']:y['rings'] + len(NAMES)] = new.hook_page[y['rings']:y['rings'] + len(NAMES)]
+    stub, at = bytearray(have[zt.STUB_BANK]), PAGE // 2 + y['colours'] - y['SETUP_ORG']         # not-address: the set-up stands 4K into the stub's bank
+    stub[at:at + 512] = palettes(rules)                         # not-address: 256 colours of two bytes
+    return rc.splice(nex, {HOOK_PAGE // 2: bytes(hook), zt.STUB_BANK: bytes(stub)})[0]
+
+
+def recolour(nex, cmap):
+    """The figures' patterns are made in play: the map holds only the "figures" section (dress_figures)."""
+    _hooks(nex)
+    if cmap:
+        raise ValueError('Ghouls\'n\'Ghosts: only the "figures" section can be painted')
+    return nex, {'banks changed': []}
+
+
+def colour_identity(peek):
+    """What a paint file's keys mean: the kinds, in the game whose unpatched named code bytes these are."""
+    hooked, d = {S(n) for n in SITES}, hashlib.md5()
+    for k in sorted(T.sites):
+        if getattr(T, 'expected', None) and T.expected(k) and S(k) not in hooked:
+            d.update(bytes(peek(S(k) + i) for i in range(len(T.expected(k)))))
+    d.update(json.dumps({k: list(v[1]) for k, v in KINDS.items()}, sort_keys=True).encode())
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'figure kind: body, inside, outline', 'inputs': d.hexdigest(), 'geometry': None}
+
+
+def figure_rules():
+    p = os.path.join(enginekit.ROOT, COLOURS) if hasattr(enginekit, 'ROOT') else COLOURS
+    if not os.path.exists(p):
+        return None
+    with open(p) as f:
+        return json.load(f).get('figures')
+
+
+class Plain(tailplace.Plain128):
+    """The conversion alone, with the 128K's ROMs; the start-up tail in ROM 1's zeros, as in the sprite build"""
+    tail_in_rom, uses_printer_buffer = TAIL_ROM, True
+
+    def __init__(self):
+        tailplace.PlainAltrom.__init__(self, keep_printer_buffer=True)
+        tailplace.bring_rom128(self, self.PAGE, REGS_ROM)
+
+
+def build(z80, out, name, say=print):
+    """The plain build (the 128K's ROMs), the sprite build and the one without outlines, with their boot checks -> (ok, the sprite patch)"""
+    from . import z80tonex as zt
+    good, main = True, None
+    for label, ending, patch in (('Plain', '', Plain()), ('Sprites', '_sprites', Patch(rules=figure_rules()))):
+        path = os.path.join(out, name + ending + '.nex')
+        conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
+        tail = conv[1], conv[1] + len(conv[2])                  # in the stack's dead bytes: below the start's SP, nothing of the game's
+        bad = [q for more in (False, True) for q in nextboot.check(path, z80, patch, tail, nexload=more)]
+        with open(path, 'rb') as f:
+            md5 = hashlib.md5(f.read()).hexdigest()
+        say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+        good = good and not bad
+        main = patch
+    return good, main
+
+
+def auto(a, z80, name, out, say):
+    """Build and prove (nexclash.py)"""
+    from . import lookcheck, runchecks, spritecheck, visiblecheck
+    from . import ghouls_n_ghosts_check as ck
+    say('Game      : %s' % name)
+    say('Engine    : %s (scenery, platforms and text stay the game\'s; every figure sprites, patterns made in play and kept)' % GAME)
+    ok, patch = build(z80, out, name, say)
+    quick = getattr(a, 'quick', None)
+    for i, r in enumerate(list(a.rzx or [])):
+        c, ex, states = ck.verify(patch, r, stop=quick, collect=2)
+        chk = ck.verify.last
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['figures shown'] or not c['list.end']:
+            fails['nothing checked'] = 1
+        text = spritecheck.report(runchecks.RUN, chk.seen, declared='')
+        if chk.seen.without or not chk.seen.figures:
+            fails['figures without a sprite'] = chk.seen.without
+        looks = lookcheck.own(runchecks.RUN, chk.own_dots, source='data')
+        if chk.own_dots.wrong or not chk.own_dots.figures:
+            fails['a figure is not drawn as the original draws it'] = 1
+        u = ck.unit_tests(patch, states) if states else {'no state for the unit cases!': 1}
+        bad = {k: v for k, v in u.items() if k.endswith('!')}
+        fails.update(bad)
+        say('Unit      : %d cases, %d interrupts inside a hook -> %s' % (u.get('unit cases', 0), u.get('interrupts inside a hook', 0),
+                                                                         'PASS' if not bad else 'FAIL %s' % bad))
+        say('Verify    : %s  %d frames; %s; %d figures, at most %d; %d sprite layers dot for dot; %s -> %s' % (
+            os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[n], n) for n in sorted(ck.SITE.values()) if c[n]), c['figures shown'],
+            c['most figures'], c['layers compared'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('            %s' % ck.pace_line(c))
+        say('            ' + looks)
+        for k, v in list(ex.items()) + list(ck.UNIT_EX.items()):
+            say('            %s: %s' % (k, str(v)[:300]))
+        if not i and states:
+            outcomes = {}
+            for n, p in ck.negative_patches(z80):
+                bad = sorted(k for k in ck.unit_tests(p, states, enough=1) if k.endswith('!'))
+                outcomes[n] = bool(bad)
+                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-1] if bad else 'MISSED'))
+            runchecks.negatives(runchecks.RUN, outcomes)
+            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
+            ok = ok and all(outcomes.values())
+            ok = visiblecheck.report(runchecks.RUN, 'colour bytes at every patched place: the build writes none', c['layers compared'] * 768, 0, 0,        # not-address: colour cells
+                                     original_zero_reason='the figure routines write no colour byte: a cell keeps the scenery\'s'
+                                     ).get('status') != 'fail' and ok
+        ok = ok and not fails
+    if not a.rzx:
+        say('Verify    : no recording: build only')
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

@@ -35,14 +35,15 @@ SPG     EQU 0x2600                              ; not-address: where a sprite's 
 SLO     EQU 0x2680                              ; not-address
 SHI     EQU 0x2700                              ; not-address
 FREEL   EQU 0x2780                              ; not-address: free places of the pattern memory
-RES     EQU 0x2800                              ; not-address: 64 pictures in the pattern memory, 32 bytes each
+RES     EQU 0x2800                              ; not-address: 48 pictures in the pattern memory, 32 bytes each
 PLANE   EQU 640                                 ; not-address: 64 lines of 10 bytes
 BM      EQU 0x3010                              ; not-address: three planes, a line of margin before the first
 BO      EQU BM + 0x300                          ; not-address: byte4 counts on the distance
 BK      EQU BO + 0x300                          ; not-address
-NRES    EQU 64
+NRES    EQU 48
 MOSTSPR EQU 128
 MOSTPRIV EQU 64
+MOSTRUN EQU 7
 ; RES: +0 pass it was used in, +1 places (0 = free), +2 its entry's page (0 = none), +3 address, +8 the places
 ; an entry of the store: +0 the next one of the chain (page, address), +3 the picture's address, +5 bytes wide, +6 lines, +7 outline
 ; mask, +8 its RES or 255, +9 columns and +10 rows of patterns; +16 the picture's bytes, then the patterns
@@ -53,16 +54,16 @@ LINES   EQU 311                                 ; video lines a frame
 ; the hooks' own time beyond what they measure, in units of 4 T
 OWNFIG  EQU 122                                 ; a figure's hook
 OWNPASS EQU 480                                 ; the list's: both hooks and the wait's ends
-OWNCHAR EQU 118                                 ; a letter's
+OWNCHAR EQU 85                                  ; a letter's
 ; what the original's R gets from a site to where the game goes on, less the hook's own fetches (the verify measures it)
 D_BEGIN EQU -29                                   ; not-address: R
 D_FIG   EQU -30                                   ; not-address: R
-D_WIDE  EQU 0                                   ; not-address: R
-D_NARR  EQU 0                                   ; not-address: R
+D_WIDE  EQU -28                                   ; not-address: R
+D_NARR  EQU -28                                   ; not-address: R
 D_END   EQU -32                                   ; not-address: R
 D_HIDE  EQU -27                                   ; not-address: R
 D_CARD  EQU -28                                 ; not-address: R
-D_CHAR  EQU -31                                   ; not-address: R
+D_CHAR  EQU -29                                   ; not-address: R
 D_LATE  EQU -13                                 ; not-address: R: hlib_late_take's fetches, less the interrupt's own
 
         INCLUDE "lib/hlib_iff.asm"
@@ -111,24 +112,34 @@ t_hide: HOOK 4
 t_card: HOOK 5
         ld hl,SITE_LOCAL_PRINT                  ; the site's own
         ret
-; a letter comes at DE. A and flags are the site's next load's, B and C are loaded behind it (0xB59B or 0xB5B6)
-t_char: ld a,d                                  ; rows 0 to 19 are the picture
+; a letter of a line of text comes at DE. A and flags are loaded afresh there, B and C behind that (0xB59B or 0xB5B6)
+t_char: ld a,r
+        ld c,a
+        ld a,d                                  ; rows 0 to 19 are the picture
         cp 0x50                                 ; not-address: the screen's last third
         jr c,.in
         bit 7,e
-        jr z,.in
-        ld a,r                                  ; the panel: R without this way's fetches
-        ld b,a
-        sub 13
-        xor b
+        jr nz,.r                                ; the panel
+.in:    ld a,(SITE_LOCAL_SHOWN)                 ; no figure on show: nothing to cut
+        or a
+        jr z,.r
+        HLIB_IFF_DI
+        jp pe,.on
+        nextreg 0x50,PG_HOOK                    ; in a pass: it is only noted
+        call note
+        nextreg 0x50,0xFF
+.r:     ld a,c                                  ; R as if this way had not been
+        sub 3
+        xor c
         and 0x7F
-        xor b
+        xor c
         ld r,a
-        ld a,(SITE_LOCAL_TALL)
-        ret
-.in:    HOOK 6
-        ld a,(SITE_LOCAL_TALL)
-        ret
+        jp SITE_LOCAL_LETTER
+.on:    ei
+        ld a,c                                  ; outside of one: cut at once
+        ld r,a
+        HOOK 6
+        jp SITE_LOCAL_LETTER
 
 enter:  push af                                 ; the hook's number
         HLIB_IFF_DI
@@ -244,10 +255,15 @@ getline: ld bc,HW_PORT_NEXT_REG_SELECT
         jr nz,.l
         ret
 
-; v_bal += DE
-pay:    ld hl,(v_bal)
-        add hl,de
-        ld (v_bal),hl
+; v_bal += DE, held at the lower end: a few big pictures made in one pass take more than a frame. All others kept
+pay:    push hl
+        ld hl,(v_bal)
+        or a
+        adc hl,de
+        jp po,.ok
+        ld hl,0x8000                            ; not-address: the least
+.ok:    ld (v_bal),hl
+        pop hl
         ret
 ; HL = the time since the hook's begin, units of 4 T (up to a frame)
 took:   call getline
@@ -279,10 +295,17 @@ h_begin:
         ld (v_priv),a
         ld hl,0
         ld (v_bal),hl
-        ld hl,(v_text)                          ; the letters of the last pass will come again
-        ld (v_owe),hl
-        ld hl,0
-        ld (v_text),hl
+        ld hl,RUNS                              ; the letters of the last pass, and room for this one's
+        ld de,OLDRUNS
+        ld bc,4 * MOSTRUN + 4
+        ldir
+        ld a,(v_run)
+        sub low RUNS
+        ld (v_old),a                            ; 4 bytes a run
+        ld hl,RUNS
+        ld (v_run),hl
+        inc hl
+        ld (hl),0                               ; no letter goes on from here
         ld a,(v_spage)
         cp PG_FULL
         call nc,flush
@@ -307,21 +330,136 @@ flush:  ld hl,HPG
         ld (v_sptr),hl
         ret
 
+; a letter in a pass, at DE: the run it goes on with, or a new one. A run: where its next letter would come, letters, tall. C, DE, HL kept
+note:   push hl
+        ld hl,(v_run)
+        ld a,(hl)
+        cp e
+        jr nz,.new
+        inc hl
+        ld a,(hl)
+        dec hl
+        cp d
+        jr nz,.new
+        inc (hl)
+        inc hl
+        inc hl
+        inc (hl)
+        pop hl
+        ret
+.new:   ld a,l
+        cp low (RUNS + 4 * MOSTRUN)             ; no more room: this letter stays under the figures
+        jr nc,.x
+        ld a,4
+        add hl,a
+        ld (hl),e
+        inc (hl)
+        ld (v_run),hl
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),1
+        inc hl
+        ld a,(SITE_LOCAL_TALL)
+        ld (hl),a
+.x:     pop hl
+        ret
+
+; what the last pass wrote over the picture will be written again as long as the game is in the same state: the sprites lose those dots
+text:   ld hl,0
+        ld (v_owe),hl
+        ld a,(SITE_LOCAL_STATE)
+        ld hl,v_state
+        cp (hl)
+        ld (hl),a
+        ret nz
+        ld a,(v_old)
+        or a
+        ret z
+        ld hl,OLDRUNS + 4
+.run:   push af
+        push hl
+        ld a,(hl)                               ; its first letter's place
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        sub c
+        ld e,a
+        inc hl
+        ld a,c
+        ld (c_n),a
+        ld a,(hl)
+        call letters
+        ld hl,(v_owe)
+        ld d,c
+        ld e,OWNCHAR
+        mul d,e
+        add hl,de
+        ld (v_owe),hl
+        ld a,1
+        ld (c_solid),a
+        call cutall
+        pop hl
+        ld a,4
+        add hl,a
+        pop af
+        sub 4
+        jr nz,.run
+        ret
+; c_x, c_y, c_h: letters at the screen address DE, A: tall. C kept
+letters:
+        or a
+        ld a,8
+        jr z,.low
+        ld a,16
+.low:   ld (c_h),a
+        ld a,e
+        and 31                                  ; not-address: column
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,32
+        add hl,a
+        ld (c_x),hl
+        ld a,d
+        and 0x18                                ; not-address: third
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld a,e
+        and 0xE0                                ; not-address: row
+        rrca
+        rrca
+        add a,l
+        ld l,a
+        ld h,0
+        ld a,32
+        add hl,a
+        ld (c_y),hl
+        ret
+
 ; the list is complete: the sprites change
 h_end:  ld a,GAME_P4
         ld (v_page),a
+        call text
         call uploads
         call commit
         call took
-        ex de,hl
-        ld hl,(v_bal)
-        or a
-        sbc hl,de
         ld de,(v_owe)
+        add hl,de
+        ld de,OWNPASS
+        add hl,de
+        ex de,hl
+        ld hl,0
         or a
         sbc hl,de
-        ld de,-OWNPASS
-        add hl,de
+        ex de,hl
+        call pay
+        ld hl,(v_bal)
         ld bc,1                                 ; rounds
         bit 7,h
         jr nz,.wait
@@ -383,6 +521,7 @@ commit: ld bc,HW_PORT_SPRITE_SLOT
         djnz .h
 .x:     ld a,e
         ld (v_shown),a
+        ld (SITE_LOCAL_SHOWN),a
         ret
 
 h_card: ld a,D_CARD & 127
@@ -395,11 +534,14 @@ hide:   push af
         pop af
         jp exit
 
-; the cut patterns of the list go up; their sprites get the new places
+; the cut patterns of the list go up; their sprites get new places
 uploads:
         ld a,(v_priv)
         or a
         ret z
+        ld (u_more),a
+        xor a
+        ld (u_left),a
         ld a,(v_n)
         ld b,a
         ld c,0
@@ -413,20 +555,35 @@ uploads:
         inc c
         djnz .l
         ret
-; sprite C's cut pattern into a place of its own. BC kept
+; sprite C's cut pattern into the next place got, or into one of up to 20 new ones. BC kept
 upload1:
         push bc
-        ld a,1
+        ld a,(u_left)
+        or a
+        jr nz,.have
+        ld a,(u_more)
+        cp 20
+        jr c,.few
+        ld a,20
+.few:   ld (u_left),a
         call place
         jr c,.no
-        pop bc
-        push bc
         ld a,(v_res)
         call resat
         ld a,8
         add a,l
         ld l,a
+        ld (u_place),hl
+.have:  pop bc
+        push bc
+        ld hl,u_left
+        dec (hl)
+        ld hl,u_more
+        dec (hl)
+        ld hl,(u_place)
         ld a,(hl)
+        inc l
+        ld (u_place),hl
         push af
         call pattern
         ld a,c                                  ; its picture data
@@ -441,8 +598,7 @@ upload1:
         ld d,(hl)
         ex de,hl
         nextreg 0x55,PG_PRIV
-        ld bc,0x805B                            ; not-address: 128 bytes to the patterns' port
-        otir
+        call out128
         nextreg 0x55,GAME_P5
         pop af
         pop bc
@@ -462,7 +618,23 @@ upload1:
         jr z,.e
         or 0x40                                 ; not-address: N6
 .e:     ld (hl),a
-.no:    pop bc
+        pop bc
+        ret
+.no:    xor a                                   ; no places at all: it stays uncut
+        ld (u_left),a
+        pop bc
+        ret
+
+; a pattern: 128 bytes at HL to the patterns' port, or to DE
+out128: ld c,0x5B                               ; not-address: the port
+        DUP 128                                 ; not-address
+        outi
+        EDUP
+        ret
+copy128:
+        DUP 128                                 ; not-address
+        ldi
+        EDUP
         ret
 
 ; the pattern port at place A. A, BC kept
@@ -846,7 +1018,7 @@ find:   call hash
         ld d,(hl)
         ex de,hl
 .l:     or a
-        jr z,.none
+        jp z,.none
         ld (v_page),a
         nextreg 0x54,a
         ld (v_ent),hl
@@ -857,7 +1029,7 @@ find:   call hash
         ld b,5                                  ; address, width, lines, outline
 .k:     ld a,(de)
         cp (hl)
-        jr nz,.next
+        jp nz,.next
         inc e
         inc l
         djnz .k
@@ -865,24 +1037,24 @@ find:   call hash
         add a,E_SRC - 8
         ld l,a
         ld de,(k_src)                           ; the bytes themselves
-        ld a,(k_len)
-        ld b,a
-        ld a,(k_len + 1)
-        ld c,a
+        ld bc,(k_len)
         ld a,b
-        or a
-        jr z,.c
-        inc c
+        swapnib
+        ld b,a
+        ld a,c
+        swapnib
+        or b
+        ld b,a                                  ; 16 bytes at a time: a row of 8 lines is a multiple
 .c:
 .p_same:
+        DUP 16
         ld a,(de)
         cp (hl)
-        jr nz,.next
+        jp nz,.next
         inc de
         inc hl
+        EDUP
         djnz .c
-        dec c
-        jr nz,.c
         or a
         ret
 .next:  ld hl,(v_ent)
@@ -892,7 +1064,7 @@ find:   call hash
         inc l
         ld d,(hl)
         ex de,hl
-        jr .l
+        jp .l
 .none:  scf
         ret
 
@@ -946,8 +1118,7 @@ resident:
         inc de
         call pattern
         push bc
-        ld bc,0x805B                            ; not-address: 128 bytes to the patterns' port
-        otir
+        call out128
         pop bc
         djnz .up
         or a
@@ -1185,10 +1356,35 @@ make:   ld a,(k_n)                              ; whole patterns: 8 n + 2 dots
         push iy
         push de
         call planes
+        ld a,(k_ring)
+        dec a
+        jr z,.mask
         call flood
         call parts
         pop de
         call expand
+        jr .done
+.mask:  call keeps
+        pop de
+        push de
+        call expand
+        pop hl
+        ex de,hl
+        or a
+        sbc hl,de                               ; how long: 0x01 -> 0x0F, 0x10 -> 0xF0
+        ld b,h
+        ld c,l
+        ex de,hl
+.m:     ld d,(hl)
+        ld e,15
+        mul d,e
+        ld (hl),e
+        inc hl
+        dec bc
+        ld a,b
+        or c
+        jr nz,.m
+.done:
         pop iy
         exx
         pop hl
@@ -1325,6 +1521,33 @@ planes: ld a,(m_rows)                           ; lines of ten bytes at most: 64
         add ix,de
         dec c
         jp nz,.row
+        ret
+
+; BO = the dots neither ink nor mask covers, BK = nothing
+keeps:  ld a,(m_nb)
+        ld e,a
+        ld a,(k_h)
+        inc a
+        inc a
+        ld d,a
+        mul d,e
+        ld b,d
+        ld c,e
+        ld hl,BM
+        ld de,BO
+        ld ix,BK
+.l:     ld a,(ix+0)
+        cpl
+        and (hl)
+        ld (de),a
+        ld (ix+0),0
+        inc hl
+        inc de
+        inc ix
+        dec bc
+        ld a,b
+        or c
+        jr nz,.l
         ret
 
 ; BC bytes of 0 at HL
@@ -1678,14 +1901,11 @@ byte4:  ld b,(hl)
 
 ; ---------------------------------------------------------------- something drawn over the list's sprites
 ; c_x, c_y its place (as a sprite's), c_n bytes wide, c_h lines; c_solid: all of it, else the picture at k_src: what its mask or ink covers.
-; Every sprite of the list that meets it is copied into the pass's own page once and loses those dots; m_new counts them
+; Every sprite of the list that meets it is copied into the pass's own page once and loses those dots; m_new counts them.
+; Pictures stand one dot left of whole columns with their margin, sprites too: all goes by columns of 8 dots, 4 bytes of a pattern
 cutall: xor a
         ld (m_new),a
-        ld a,(c_n)
-        add a,a
-        add a,a
-        add a,a
-        ld (c_w),a
+        ld (c_made),a
         ld a,(v_n)
         ld b,a
         ld c,0
@@ -1694,7 +1914,8 @@ cutall: xor a
         pop bc
         inc c
         djnz .l
-        ld a,(v_page)
+        ld a,GAME_P4
+        ld (v_page),a
         nextreg 0x54,a
         ret
 cut1:   ld h,high SCUT
@@ -1720,35 +1941,67 @@ cut1:   ld h,high SCUT
         ld b,a
         ld hl,(c_x)
         ex de,hl
+        inc hl
         or a
-        sbc hl,de                               ; its x less the piece's
-        ld a,(c_w)
-        call meets
-        ret nc
-        inc hl                                  ; the piece's byte the sprite's second dot is in
+        sbc hl,de                               ; its columns less the piece's, by dots
         ld a,h
-        or a
-        ld a,l
-        jr z,.q
-        cp 0xF8                                 ; not-address: -8 or -16
-        ld a,-1
-        jr nc,.q1
+        inc a
+        jr z,.left
         dec a
-        jr .q1
-.q:     srl a
+        ret nz
+        ld a,l
         srl a
         srl a
-.q1:    ld (c_q),a
+        srl a
+        ld l,a
+        ld a,(c_n)
+        cp l
+        ret c
+        ld a,l
+        jr .q
+.left:  ld a,l
+        cp 0xF8                                 ; not-address: one column to the left; two have nothing in common
+        ret nz
+        ld a,255                                ; not-address: -1
+.q:     ld (c_q),a
         ld h,b
         ld l,c
         ld de,(c_y)
         or a
-        sbc hl,de
+        sbc hl,de                               ; its first line in the piece
+        ld a,h
+        inc a
+        jr z,.above
+        dec a
+        ret nz
         ld a,(c_h)
-        call meets
+        sub l
+        ret c
+        ret z                                   ; below it
+        ld h,0                                  ; H = its first line that is met, L = that line in the piece
+        cp 16
+        jr c,.rows
+        ld a,16
+        jr .rows
+.above: ld a,l
+        neg
+        cp 16
         ret nc
-        ld a,l
-        ld (c_top),a                            ; -15 to c_h - 1
+        ld h,a
+        ld l,0
+        ld a,16
+        sub h
+        ld b,a
+        ld a,(c_h)
+        cp b
+        jr c,.rows
+        ld a,b
+.rows:  ld (c_rows),a
+        ld (c_from),hl
+        ld a,(c_solid)
+        or a
+        call z,cutmask                          ; the piece's own dots, made at its first need
+        ret c
         ld a,(c_i)
         ld c,a
         call own
@@ -1756,7 +2009,6 @@ cut1:   ld h,high SCUT
         ld a,1
         ld (hl),a                               ; SCUT
         ld (m_new),a
-; line by line
         ld a,(c_i)
         add a,low SLO
         ld l,a
@@ -1767,138 +2019,173 @@ cut1:   ld h,high SCUT
         ld l,a
         ld h,high SHI
         ld d,(hl)                               ; DE = the copy
+        ld a,(c_from + 1)
+        add a,a
+        add a,a
+        add a,a
+        add de,a
         nextreg 0x55,PG_PRIV
-        ld b,16
-.line:  ld a,(c_top)
-        ld hl,c_h
-        cp (hl)
-        jr nc,.skip                             ; above it, or below
-        push bc
-        push de
-        call covers                             ; HL = the 16 dots
-        pop de
-        ld a,h
-        call wipe
-        ld a,l
-        call wipe
-        pop bc
-        jr .on
-.skip:  ld a,8
-        add de,a
-.on:    ld hl,c_top
-        inc (hl)
-        djnz .line
-        nextreg 0x55,GAME_P5
-        ret
-; CF: a sprite at HL from something A long meets it: -16 < HL < A
-meets:  bit 7,h
-        jr nz,.neg
-        ld d,a
-        ld a,h
-        or a
-        ret nz
-        ld a,l
-        cp d
-        ret
-.neg:   ld a,h
-        inc a
-        jr nz,.no
-        ld a,0xF0                               ; not-address: -16
-        cp l
-        ret
-.no:    or a
-        ret
-
-; the dots of A go from the four bytes at DE. HL, BC kept
-wipe:   or a
-        jr z,.none
-        push hl
-        push bc
-        ld l,a
-        ld h,high nibs
-        ld b,4
-.b:     ld a,(hl)                               ; 0x01 -> 0x0F, 0x10 -> 0xF0
-        push de
-        ld d,a
-        ld e,15
-        mul d,e
-        ld a,e
-        pop de
-        cpl
-        ld c,a
-        ld a,(de)
-        and c
-        ld (de),a
-        inc de
-        inc h
-        djnz .b
-        pop bc
-        pop hl
-        ret
-.none:  ld a,4
-        add de,a
-        ret
-
-; HL = the sprite's dots the piece covers in its line c_top
-covers: ld a,(c_q)
-        dec a
-        call cover
-        rrca                                    ; its last dot is the sprite's first
-        and 0x80                                ; not-address
-        ld h,a
         ld a,(c_q)
-        call cover
-        srl a
-        ld l,0
-        rr l
-        or h
-        ld h,a
+        push de
+        cp 255                                  ; not-address: -1
+        call nz,column
+        pop de
+        ld a,4
+        add de,a
         ld a,(c_q)
         inc a
-        call cover
-        srl a
-        or l
-        ld l,a
-        ret
-; A = the covered dots of byte A of the piece's line. HL kept
-cover:  push hl
         ld hl,c_n
         cp (hl)
-        jr nc,.none
-        ld b,a
+        jr z,.c2
+        jr nc,.end
+.c2:    call column
+.end:   nextreg 0x55,GAME_P5
+        ret
+
+; column A of the piece takes its dots from the 8 dots at DE, c_rows lines
+column: ld c,a
         ld a,(c_solid)
         or a
-        jr nz,.all
-        ld a,(c_top)
-        rrca
-        ld a,b
-        jr nc,.f
-        ld a,(hl)                               ; every other line from right to left
-        dec a
-        sub b
-.f:     add a,a
+        jr nz,.solid
+        ld a,(p_page)
+        nextreg 0x54,a
+        ld a,(c_from)                           ; the line behind the margin
+        inc a
         ld b,a
-        ld a,(c_top)
-        ld d,a
-        ld a,(hl)
-        add a,a
-        ld e,a
+        and 0xF0                                ; not-address: rows of patterns
+        swapnib
+        ld h,a
+        ld a,(p_cols)
+        ld l,a
+        push de
+        ex de,hl
         mul d,e
-        ld hl,(k_src)
+        ld a,c
+        srl a
+        add a,e                                 ; the pattern
+        ld d,a
+        ld e,0
+        srl d
+        rr e
+        ld hl,(p_pat)
         add hl,de
+        pop de
         ld a,b
+        and 15                                  ; not-address: lines of a pattern
+        add a,a
+        add a,a
+        add a,a
+        add hl,a
+        bit 0,c
+        jr z,.even
+        ld a,4
+        add hl,a
+.even:  ld a,b
+        and 15                                  ; not-address: lines of a pattern
+        ld c,a
+        ld a,16
+        sub c                                   ; lines left in this pattern
+        ld c,a
+        ld a,(c_rows)
+        cp c
+        jr nc,.r0
+        ld c,a
+.r0:    sub c
+        ld b,c
+        ld c,a                                  ; B lines here, C in the one below
+.r:     DUP 4
+        ld a,(de)
+        and (hl)
+        ld (de),a
+        inc hl
+        inc de
+        EDUP
+        ld a,4
+        add hl,a
+        add de,a
+        djnz .r
+        ld a,c
+        or a
+        ret z
+        ld b,c
+        ld c,0
+        push de                                 ; the pattern below
+        ld a,(p_cols)
+        dec a
+        ld d,a
+        ld e,0
+        srl d
+        rr e
+        add hl,de
+        pop de
+        jr .r
+.solid: ld hl,first8
+        ld a,c
+        or a
+        jr z,.s
+        ld hl,last8
+        ld a,(c_n)
+        cp c
+        jr z,.s
+        ld a,(c_rows)
+        ld b,a
+        xor a
+.z:     ld (de),a
+        inc de
+        ld (de),a
+        inc de
+        ld (de),a
+        inc de
+        ld (de),a
+        add de,5
+        djnz .z
+        ret
+.s:     ld a,(c_rows)
+        ld b,a
+.sr:    push hl
+        DUP 4
+        ld a,(de)
+        and (hl)
+        ld (de),a
+        inc hl
+        inc de
+        EDUP
+        ld a,4
+        add de,a
+        pop hl
+        djnz .sr
+        ret
+first8: db 0xF0,0,0,0                           ; the first dot of a column belongs to the one before
+last8:  db 0x0F,0xFF,0xFF,0xFF                  ; not-address
+
+; the piece's keep mask as an entry of the store (outline mask 1): p_page, p_pat, p_cols; CF: no room
+cutmask:
+        ld a,(c_made)
+        or a
+        jr nz,.has
+        ld a,1
+        ld (c_made),a
+        ld (k_ring),a
+        call find
+        call c,make
+        jr nc,.ok
+        ld hl,v_lost
+        inc (hl)
+        ld a,2
+        ld (c_made),a
+.has:   cp 2
+        ccf
+        ret
+.ok:    ld a,(v_page)
+        ld (p_page),a
+        call patterns
+        ld (p_pat),hl
+        ld hl,(v_ent)
+        ld a,9                                  ; not-address: its columns' place
         add hl,a
         ld a,(hl)
-        cpl
-        inc hl
-        or (hl)
-        pop hl
-        ret
-.all:   ld a,255                                ; not-address: all
-        pop hl
-        ret
-.none:  xor a
-        pop hl
+        ld (p_cols),a
+        or a
         ret
 
 ; sprite C has a pattern of its own in the pass's page. HL = its SCUT; CF: no room
@@ -1945,8 +2232,7 @@ own:    ld h,high SPG
         ld l,b
         pop de
         push bc
-        ld bc,128                               ; not-address: a pattern
-        ldir
+        call copy128
         pop bc
         nextreg 0x55,GAME_P5
 .has:   ld h,high SCUT
@@ -1966,41 +2252,9 @@ h_char: ld a,GAME_P4
         jr nz,.no                               ; a list is being made
         or a
         jr z,.no
+        ld de,(HSTACK - 4)                      ; not-address: DE as it came
         ld a,(SITE_LOCAL_TALL)
-        ld (c_h),a
-        ld iy,(HSTACK - 4)                      ; not-address: DE as it came
-        ld a,iyl
-        and 31                                  ; not-address: column
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld de,32
-        add hl,de
-        ld (c_x),hl
-        ld a,iyh
-        and 0x18                                ; not-address: third
-        add a,a
-        add a,a
-        add a,a
-        ld l,a
-        ld a,iyl
-        and 0xE0                                ; not-address: row
-        rrca
-        rrca
-        add a,l
-        ld l,a
-        ld h,0
-        add hl,de
-        ld (c_y),hl
-        ld b,8
-        ld a,(c_h)
-        or a
-        jr z,.low
-        ld b,16
-.low:   ld a,b
-        ld (c_h),a
+        call letters
         ld a,1
         ld (c_n),a
         ld (c_solid),a
@@ -2009,10 +2263,14 @@ h_char: ld a,GAME_P4
         ld a,(m_new)
         or a
         jr z,.no
+        xor a
+        ld (u_left),a
         ld a,(v_n)
         ld b,a
         ld c,0
-.l:     ld a,c
+.l:     ld a,1
+        ld (u_more),a
+        ld a,c
         add a,low SCUT
         ld l,a
         ld h,high SCUT
@@ -2036,14 +2294,7 @@ h_char: ld a,GAME_P4
         nextreg 0x39,a
 .n:     inc c
         djnz .l
-.no:    nextreg 0x54,GAME_P4
-        call took
-        ld de,OWNCHAR
-        add hl,de
-        ld de,(v_text)
-        add hl,de
-        ld (v_text),hl
-        ld a,D_CHAR & 127
+.no:    ld a,D_CHAR & 127
         jp exit
 
 ; T once (units of 4), T a row of 8 lines (units of 16), fetches: once, a row, a row more on an odd line; for 1 to 9 bytes
@@ -2078,7 +2329,9 @@ v_n:    db 0
 v_shown: db 0
 v_priv: db 0
 v_bal:  dw 0
-v_text: dw 0
+v_run:  dw RUNS
+v_old:  db 0
+v_state: db 0
 v_owe:  dw 0
 v_wait: dw 0
 v_cost: dw 0
@@ -2110,15 +2363,26 @@ m_new:  db 0
 m_one:  db 0
 m_sweep: db 0
 CHG:    ds 66
+RUNSA:
+        ORG (RUNSA + 63) & 0xFFC0               ; not-address: runs of letters: one empty one before them
+RUNS:   ds 4 * MOSTRUN + 4
+OLDRUNS: ds 4 * MOSTRUN + 4
 c_x:    dw 0
 c_y:    dw 0
 c_n:    db 0
 c_h:    db 0
-c_w:    db 0
+c_rows: db 0
+c_from: dw 0
+c_made: db 0
+p_page: db 0
+p_pat:  dw 0
+p_cols: db 0
+u_more: db 0
+u_left: db 0
+u_place: dw 0
 c_solid: db 0
 c_i:    db 0
 c_q:    db 0
-c_top:  db 0
 vars_end:
 SCUTS:                                          ; which sprites the last piece cut: 128 bytes of one page
         ORG (SCUTS + 127) & 0xFF80              ; not-address

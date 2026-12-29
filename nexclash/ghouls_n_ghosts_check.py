@@ -16,16 +16,18 @@ FRAME_T, LINE_T = 70908, 228    # not-address: the 128K's
 A, F, B, C, D, E, HH, L, IXH, IXL, IYH, IYL, SP, _, I, R, XA, XF, XB, XC, XD, XE, XH, XL, PC, TT, IFF = range(27)
 ALL = tuple(i for i in range(24) if i != 13) + (IFF,)
 CALL, WIDE, NARR, NEW, CARD, LETTER = (S(n) for n in ('local.list.call', 'local.blit.wide', 'local.blit.narrow', 'local.screen.new',
-                                                    'local.card.call', 'local.letter.put'))
+                                                    'local.card.call', 'local.text.put'))
 LIST, PASS, FX, FY, TALL = (S(n) for n in ('local.figure.list', 'local.pass', 'local.figure.x', 'local.figure.y', 'local.tall'))
 FIRST, AGAIN, LAST = LIST + 0x0C, LIST + 0x1D, LIST + 0x22        # not-address: behind the first figure, behind each other one, the list's RET
 OVER = S('local.list.call') + 3 + 0x1C          # not-address: the pass's own RET
 # what a left-out blit leaves in the registers and nothing reads: the list loads A, BC, DE and HL afresh, and the interrupt routine
 # takes IX and the alternate set back from the stack (tried with other values at every 40th figure: unread())
 FIG_FREE = (A, F, B, C, D, E, HH, L, IXH, IXL, IYH, IYL, XB, XC, XD, XE, XH, XL, XA, XF)
-LETTER_FREE = (B, F)           # B is loaded behind the hook on both ways (LD B,8 and LD B,4), the flags at once (OR A)
+LETTER_FREE = (A, F, B, C)      # the letter's routine loads A and the flags at once, B and C on both of its ways (LD C,D with LD B,8 or LD B,4)
 SITE = {S(n): n.replace('local.', '') for n in G.SITES}
 SIZE = {S(n): size for n, (_l, size) in G.SITES.items()}
+PASS_IN = 200                   # not-address: T from the interrupt to the pass's routine
+OWN = S('local.shown'), S('local.shown') + 1       # the build's own byte in the game's memory
 WINDOW = (16, 232, 0, 160)      # not-address: the picture
 # the blitters' own operands, bytes from the wide one's place: they write them before they read them, every time (unread() fills them with junk)
 OPERANDS = tuple((WIDE + a, WIDE + a + n) for a, n in (
@@ -126,6 +128,12 @@ def lay(area, pic, x, y, k):
         area[y0:y1, x0:x1][p != 0] = p[p != 0] + 16 * k
 
 
+def pasted(pic, x, y):
+    a = _np().zeros((192, 256), _np().uint8)
+    lay(a, (pic != 0).astype(_np().uint8), x, y, 0)
+    return a != 0
+
+
 def bits_of(screen):
     np = _np()
     y = np.arange(192)
@@ -163,10 +171,15 @@ class Truth:
         return kind >= 0
 
     def draw(self):
-        area = self.empty()
+        np, area = _np(), self.empty()
+        self.veil = np.zeros((192, 256), bool)   # where a figure's open part lies over an earlier one: black in the original, see-through here
         for kind, x, y, n, h, data, _t in self.items:
             pic, solid = self.picture(data, n, h, kind)
+            y0, y1, x0, x1 = max(0, y), min(192, y + h), max(0, x), min(256, x + 8 * n)
+            if y0 < y1 and x0 < x1:
+                self.veil[y0:y1, x0:x1] |= solid[y0 - y:y1 - y, x0 - x:x1 - x]
             if kind >= 0:
+                self.veil[pasted(pic, x - 1, y - 1)] = False
                 lay(area, pic, x - 1, y - 1, kind)
             else:
                 self.cut(area, solid, x, y)
@@ -189,13 +202,15 @@ class Checker:
         self.rom = patch.altrom_low[1] + patch.page
         self.sim = _rw_simulator()(bytearray(0x10000), {}, config={'int_active': 0})       # not-address: 64K
         self.sim.memory[:RAM] = self.rom
+        self.sim.memory[OWN[0]] = 0
         self.nx = Next(self.sim, patch, self.rom, speed=speed, t_line=LINE_T, lines=311, fast=FAST)         # not-address: lines
         self.c, self.ex, self.states = collections.Counter(), collections.defaultdict(list), []
         self.truth, self.frame, self.passes = Truth(patch), 0, []
         self.costs, self.seen, self.own_dots, self.sink = collections.defaultdict(list), spritecheck.Passes(), lookcheck.Own(), None
         self.extra, self.time, self.t0, self.pending, self.began = 0.0, 0.0, None, None, None
         self.left, self.kinds, self.took, self.stack, self.letters = set(), collections.Counter(), False, 0, 0
-        self.drawn, self.crossed, self.want = [], False, 0
+        self.drawn, self.crossed = [], False
+        self.text, self.before, self.ahead = [], [], False
         self.start()
 
     def start(self):
@@ -232,7 +247,9 @@ class Checker:
     def patched(self, pc, regs, mem, stop):
         sim, nx = self.sim, self.nx
         m, r, ops = sim.memory, sim.registers, sim.opcodes
+        own = m[OWN[0]]
         m[RAM:] = mem[RAM:]
+        m[OWN[0]] = own
         for a, _old, new in self.patch.sites:
             m[a:a + len(new)] = new
         before = nx.now()
@@ -243,7 +260,7 @@ class Checker:
         n, t_wait, low = 0, self.patch.syms['t_wait'], regs[SP]
         v = regs[I] << 8 | 255
         vector = mem[v] | mem[v + 1 & 0xFFFF] << 8
-        while n < 2000000:                      # not-address: instruction budget
+        while n < 700000:                       # not-address: instruction budget
             p = r[PC]
             if p == stop and nx.slots[0] == 0xFF:
                 break
@@ -283,6 +300,9 @@ class Checker:
         bm, b, spent = self.patched(pc if start is None else start, bregs, mem, stop)
         if bm is None:
             self.fail('%s: the build does not come back' % name, hex(regs[PC]))
+            if self.c['%s: the build does not come back!' % name] > 2:
+                raise RuntimeError('the build does not come back: %s' % self.ex)
+            self.nx.slots, self.sim.memory[:RAM] = {0: 0xFF, 1: 0xFF, 4: 4, 5: 5}, self.rom
             return None
         bad = [i for i in ALL if i not in free and o[i] != b[i]]
         if bad:
@@ -293,7 +313,7 @@ class Checker:
             d[a:a + len(new)] = False
         d[:RAM] = False
         d[regs[SP] - 64:regs[SP] + (2 if start is not None else 0)] = False       # not-address: dead stack
-        for lo, hi in may:
+        for lo, hi in may + (OWN,):
             d[lo:hi] = False
         if box:                                 # the left-out figure's own dots
             n, x, y, w, h = _np().arange(6144), box[0] >> 3, box[1], box[2], box[3]         # not-address: bytes of dots
@@ -313,12 +333,13 @@ class Checker:
 
     def step(self, pc, regs, mem):
         t = self.truth
-        if pc == CALL:
-            t.items, self.extra, self.letters, self.drawn = [], 0.0, 0, []
+        if pc == PASS:
             self.began = self.time
+        elif pc == CALL:
+            t.items, self.extra, self.letters, self.drawn = [], 0.0, 0, []
             if len(self.states) < self.collect and self.c['list.call'] % 37 == 5:
                 self.states.append((list(regs), bytes(mem)))
-            got = self.both(pc, regs, mem, LIST, may=[(regs[SP] - 2, regs[SP])])
+            got = self.both(pc, regs, mem, LIST, may=((regs[SP] - 2, regs[SP]),))
             if got:
                 self.charge('begin', got[0], 17)            # not-address: T: CALL
         elif pc in (WIDE, NARR):
@@ -349,10 +370,15 @@ class Checker:
             if got:
                 self.charge('end', got[0], 0)
             t.shown = t.draw()
-            self.layer('list.end', mem)
+            self.text = []
+            self.ahead = self.var('v_owe', 2) > 0           # letters of the last pass are cut out already: compared when they are written
+            if self.ahead:
+                self.c['passes with letters cut out ahead'] += 1
+                self.drawn = None
+            self.layer('list.end', mem, only=self.ahead)
         elif pc in (NEW, CARD):
             t.items, t.shown = [], t.empty()
-            got = self.both(pc, regs, mem, S('local.screen.clear') if pc == NEW else pc + 3, may=[(regs[SP] - 2, regs[SP])])
+            got = self.both(pc, regs, mem, S('local.screen.clear') if pc == NEW else pc + 3, may=((regs[SP] - 2, regs[SP]),))
             self.layer(SITE[pc], None)
         elif pc == LETTER:
             de = regs[D] << 8 | regs[E]
@@ -360,16 +386,27 @@ class Checker:
             self.letters += 1
             if row >= 20:                       # the panel: every 50th
                 self.c['letters below'] += 1
-                self.extra += 85                # not-address: T the short way takes
+                self.extra += 100               # not-address: T the short way takes
                 if self.c['letters below'] % 50:
                     return
-            got = self.both(pc, regs, mem, pc + 3, LETTER_FREE)
+            got = self.both(pc, regs, mem, S('local.letter'), LETTER_FREE, may=((regs[SP] - 2, regs[SP]),))
             if row < 20 and got:
-                self.charge('letter', got[0], 13)           # not-address: T: LD A,(nn)
-                np = _np()
-                t.cut(t.shown, np.ones((16 if mem[TALL] else 8, 8), bool), 8 * (de & 31), 8 * row)
-                self.layer('letter.put', None)
+                self.charge('letter' if not regs[IFF] else 'letter, outside of a pass', got[0], 17)          # not-address: T: CALL
+                np, tall = _np(), mem[TALL] != 0
+                t.cut(t.shown, np.ones((16 if tall else 8, 8), bool), 8 * (de & 31), 8 * row)
+                if regs[IFF]:
+                    self.layer('text.put', None)
+                else:
+                    self.text.append((de, tall))
         elif pc == OVER and self.began is not None:
+            if self.text or self.ahead:
+                same = (nx := self.nx).layer()
+                if (same != clipped(t.shown)).any():
+                    if self.text != self.before:
+                        self.c['passes a new text waits for'] += 1
+                    else:
+                        self.fail('dots of the sprite layer behind the letters', int((same != clipped(t.shown)).sum()), len(nx.sprites()))
+            self.before = self.text
             self.passes.append((self.frame, self.began, self.time, self.extra, self.letters))
             self.began = None
 
@@ -395,9 +432,12 @@ class Checker:
             self.fail('the game reads a register that is not kept', [hex(int(x)) for x in np.nonzero(d)[0][:6]])
         self.left |= {i for i in FIG_FREE if r1[i] != r2[i]}
 
-    def layer(self, name, mem):
+    def layer(self, name, mem, only=False):
+        """only: the letters to come are missing already"""
         np, t, nx = _np(), self.truth, self.nx
         want, got = clipped(t.shown), nx.layer()
+        if only:
+            want = np.where(got == 0, 0, want)
         self.c['layers compared'] += 1
         if (got != want).any():
             ys, xs = np.nonzero(got != want)
@@ -411,13 +451,16 @@ class Checker:
         lit = bits_of(mem[RAM:RAM + 6912])      # not-address: the screen
         part = got & 15
         self.c['body dots'] += int((part == G.BODY).sum())
-        wrong = int(((part == G.BODY) & (lit == 0)).sum())
+        dark = (part == G.BODY) & (lit == 0)
+        self.c['body dots seen through an open part in front'] += int((dark & t.veil).sum())
+        wrong = int((dark & ~t.veil).sum())
         if wrong:
             self.fail('body dots that are dark on the original\'s screen', wrong)
         wrong = int(((part == G.INSIDE) & (lit == 1)).sum())
         if wrong:
             self.fail('inside dots that are lit on the original\'s screen', wrong)
-        self.looks(got, figs)
+        if not only:
+            self.looks(got, figs)
         if self.sink:
             self.sink(self, mem)
 
@@ -457,7 +500,35 @@ class Checker:
         return self.c, self.ex
 
 
-STOPS = set(SITE) | {FIRST, AGAIN, LAST, OVER}
+def pace(passes):
+    """Frames the passes take, original and build (a pass begins at an interrupt and holds the next ones off until it ends)"""
+    was, now, thirds = 0, 0, []
+    late = early = 0
+    for (n, began, end, extra, _l), (n2, began2, _e, _x, _l2) in zip(passes, passes[1:]):
+        zero = began - PASS_IN
+        took = -int(-(end - zero) // FRAME_T)
+        frames = round((began2 - began) / FRAME_T)
+        if frames > 12:                         # not-address: a pause, a new screen
+            continue
+        then = max(1, -int(-(end + extra - zero) // FRAME_T))
+        thirds.append((frames, frames + then - took))
+        late += then > took
+        early += then < took
+    if len(thirds) < 3:
+        return {}
+    k = len(thirds) // 3
+    rate = lambda q: round(1000 * sum(a for a, _b in q) / sum(b for _a, b in q))        # noqa: E731
+    return {'pace per mille, all': rate(thirds), 'pace per mille, worst third': min(rate(thirds[i * k:(i + 1) * k]) for i in range(3)),
+            'passes': len(thirds), 'passes that end a frame or more later': late, 'passes that end earlier': early}
+
+
+def hook_times(checker):
+    """The patched places' total 3.5 MHz T: (the original's, the build's)"""
+    c = getattr(checker, 'chk', checker).c
+    return c['T original'], c['T build']
+
+
+STOPS = set(SITE) | {PASS, FIRST, AGAIN, LAST, OVER}
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, sink=None):
@@ -476,7 +547,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, sink=None):
             return False
         chk.time = designsim.T(m)
         regs = [int(v) for v in m.R[:27]]
-        chk.step(pc, regs, None if pc in (FIRST, AGAIN, OVER) else m.view().tobytes())
+        chk.step(pc, regs, None if pc in (PASS, FIRST, AGAIN, OVER) else m.view().tobytes())
         return False
     _m, n, err = designsim.walk(rzx_path, STOPS, hit, last=stop)
     chk.frame = n
@@ -485,4 +556,5 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, sink=None):
     verify.last = chk
     c, ex = chk.result()
     c['frames'] = n
+    c.update(pace(chk.passes))
     return (c, ex, chk.states) if collect else (c, ex)
