@@ -45,26 +45,6 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Clean scenery: not: the game composes its own buffer and it is kept
 - Player figure: not told: the drawers are given its buffer place
 - Figure outline: none: the figures have a black edge of their own on coloured floors; over black space a dark white ring of 1 pixel up, down, left, right; option Figure outlines adds the same ring in black over floor
-- Game mask: part: picture 0xC480, mask none, 24x16, rows, set, 12 pictures 0x30 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: player: picture 0xC740, mask none, 24x16, rows, set, 24 pictures 0x30 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: player: picture 0xCBC0, mask none, 32x20, rows, set, 12 pictures 0x50 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: player: picture 0xCF80, mask none, 32x24, rows, set, 12 pictures 0x60 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: ball: picture 0xD400, mask none, 24x16, rows, set, 4 pictures 0x30 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: enemy: picture 0xD4C0, mask none, 16x16, rows, set, 21 pictures 0x20 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: big: picture 0xD760, mask none, 24x24, rows, set, 6 pictures 0x48 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xD910, mask none, 16x2, rows, set, 2 pictures 0x4 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xD918, mask none, 16x4, rows, set, 2 pictures 0x8 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xD928, mask none, 16x6, rows, set, 2 pictures 0xC apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xD940, mask none, 16x8, rows, set, 2 pictures 0x10 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xDC98, mask none, 16x8, rows, set, 4 pictures 0x10 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xD960, mask none, 24x10, rows, set, 2 pictures 0x1E apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xD99C, mask none, 24x12, rows, set, 2 pictures 0x24 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xD9E4, mask none, 24x14, rows, set, 2 pictures 0x2A apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xDA38, mask none, 24x16, rows, set, 2 pictures 0x30 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xDA98, mask none, 32x18, rows, set, 2 pictures 0x48 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xDB28, mask none, 32x20, rows, set, 2 pictures 0x50 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xDBC8, mask none, 32x22, rows, set, 2 pictures 0x58 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
-- Game mask: effect: picture 0xDC78, mask none, 16x16, rows, set: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
 - Player colour: dark white: the original draws him in black lines alone, the floor's colour between them; it gives him no colour of his own.
 - Figure colours: by type: player dark white; enemy, ball, big enemy red; part steel blue (0x4E); spike black and dark white; effects and score lines alone.
 - Part colour: dark cyan (0x16) is the very colour of a floor under 13.7 % of the parts' dots over the whole recording (bright magenta 33.9, bright green 11.4, white 11.1, bright cyan 7.8, yellow 10.8, the rest under 10); steel blue is the calm colour that stays clear of all of them, of the player and of the enemies.
@@ -75,11 +55,17 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - New feature: Figure outlines (option)
 - New feature: NXC option: no slowdown in busy scenes, which gets harder
 - Busy-screen slowdown fix (option, off): the drawers run at 28 MHz too; the default keeps the original's time (the drawing is left in).
+- Joystick: none: the game reads Kempston itself (0x95F6 IN A,(0x1F), while 0xA3AD is set; a value of 32 or more switches it off)
 - Pace start: 700-711:0
 - Pace keys: Q, A, O, P
 - Pace pass: 0xA71D
 - Known limit: under a spike block a figure can show on a few dots the block clears outside its middle cells.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+
+- Look moment 1: left the text PLAYER 1 ROUND 1; right the build already on the board (another moment of the start): two balls solid red with light dots and a black edge, the car dark white with its checkered dots; floor, stars and panel the game's own.
+- Look moment 2: the same board, the two balls in the same places: in the original black with the floor's magenta showing through, in the build solid red with light dots; one car fewer in the panel on both sides.
+- Look moment 3: two balls at the top and the car near the bottom edge on both sides, the balls a few dots further on in the build; the car black on magenta in the original, dark white and turned in the build.
+- Look moment 4: left PLAYER 1 ROUND 1 again; right GAME OVER PLAYER 1 over the board with the two red balls (the two runs are apart by then); the line of text lies clean over the floor.
 
 ## Results
 - Quick check (2,500 frames): every patched place identical (registers with R, memory, speed); unit cases 2,741 with 4,221 interrupts inside hooks, the same for both options; 41 of 41 planted faults caught.
