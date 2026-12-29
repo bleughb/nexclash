@@ -194,7 +194,7 @@
    "nexclash/bank128.py": "359f356eb3c13f19",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
-   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/codescan.py": "c5d4838198746660",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/detectors.py": "fdcbe6bcc05880f9",
@@ -209,7 +209,7 @@
    "nexclash/figpaint.py": "6a61baf7af991b33",
    "nexclash/floatbus.py": "5850b09ae934f7ef",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "9c8f628776b24333",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
@@ -249,7 +249,7 @@
    "rom": "e50ee485fb4a21d2",
    "dispatch": "40d50e8140ea85ba"
   },
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "accepted": "roller_coaster",
   "via": "registered"
  }
