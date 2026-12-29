@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: figures as dots of Layer 2, put together at the game's own view copy)
 
 ## Next session
-Stage: the engine is built and passes its short checks, the look check and the ROM path check. Open: the kb entry (needs a survey run), the whole recordings beside the original, a battle played from the build's own menus on two emulators, the world map after a battle, saving on an emulator or a board, the board test. Nothing below that is not dated in the Stage log has been run.
+Stage: built; 19 whole recordings identical; a battle, the map after it, saving, loading and the outline option looked at on two emulators (Stage log). Open: the full counted check, the board test. Nothing below that is not dated in the Stage log has been run.
 
 ## Snapshot and start (0b)
 The game stands whole in memory at its question "load from disk (Y/N)?" (PC 0xB5EF, 7FFD 0x14, interrupts off). `auto GAME.trd` makes that state from the disk by itself (docs/sites "disks"), and it is the record's snapshot. A state made in an emulator before differs in 72 bytes of bank 5 (system variables, colours of the text screen) and in A, F, BC, R; the other seven banks are equal. The pace and pictures below were measured on builds from that one: the hooks are the same bytes.
@@ -15,7 +15,8 @@ The game stands whole in memory at its question "load from disk (Y/N)?" (PC 0xB5
 A turn-based battle in a scrolled view of 224 x 128 dots (small view 176 x 96); figures of 16 x 24 dots; two colours in all. The hooked places take 73-79 % of a pass of the original.
 
 ## Observations (basis; scope: recordings and the simulator walk)
-- Routine 0x8A88: a figure, mask and picture byte by turns, OR then XOR into the view buffer. Evidence: 0x8B04 LD (HL),A
+- Routine 0x8A88: figure plotter. Evidence: 0x8B04 LD (HL),A
+- What it draws: a figure, mask and picture byte by turns, OR then XOR into the view buffer.
 - 0x6715, 0x6738, 0x6754: tiles, whole, left half, right half; they cut the figures behind them. 0x8D8A: the clean view back. 0x682A, 0x694F: the view to the screen, wide and small.
 - The game's own sector code goes through 0x3D2F into the disk ROM: 0x4019 (blocks, 256-byte sectors), 0xAE19 (the saved game).
 
@@ -23,12 +24,14 @@ A turn-based battle in a scrolled view of 224 x 128 dots (small view 176 x 96); 
 - Default 1: met: soldiers, aliens, people, things and blasts are ready pictures on Layer 2
 - Default 2: met: tiles, panel, menus and texts stay on the ULA
 - Default 3: met: the game's own order, tile by tile
-- Default 4: met: one fixed colour a kind: soldier blue, person 1, 3, 6 magenta, person 2, 4, 5 red, things and blasts red; the figures' own black lines
+- Default 4: met: one fixed colour a kind: soldier blue, person 1, 3, 6 magenta, person 2, 4, 5 red, things red, blasts a smoke grey; the figures' own black lines
 - Default 5: met: the picture changes with the view copy; Layer 2 is off for the map, boxes and other screens
 - Design asks: effects, colour differs
 - See-through effect: no: the mask blanks what is behind (0x8B03 OR (HL), then 0x8B07 XOR (HL))
 - Clean scenery: possible: 0xDB00 in bank 7 holds the view without figures
-- Player colour: none of his own: the original draws every figure in the ground's two colours; blue, because no ground of the game has it
+- Player colour: none: no one player figure but a squad, which the original draws in the ground's two colours; soldiers are blue, because no ground has it
+- Chosen: none: no card was applied as a recipe; own design (figures as dots of Layer 2, put together at the game's view copy)
+- Blitter evaluation: not used: the pictures are put together by the processor; a character row of the view copy takes 700 T against the original's 7,100 T, and a pass keeps the original's time (0.9917 to 0.9993 on an emulator, 410 passes)
 - Figure outline: none: the figures have black lines of their own; the build `_outline` adds one dot round them, off by default
 - Figure colours: 16 entries of Layer 2 a kind: 1 lines, 2 inside, 3 outline, 4-15 free for painting
 - Figure plotters: 0x8A88-0x8A99
@@ -37,19 +40,21 @@ A turn-based battle in a scrolled view of 224 x 128 dots (small view 176 x 96); 
 - New feature: Play goes on after a save
 - New feature: No disk prompts: the whole game is in memory
 - New feature: The battle view changes without tearing
-- Red blasts on the bright red ground of one mission are hard to see. The original's are too (both draw them in the ground's own colours there); left as they are.
+- Blasts are a smoke grey (0x92), not red: red was weak on the bright red ground of one mission. Compared on the six ground colours met at the recordings' starts (bright red, bright magenta, yellow, white, green, cyan).
 
 ## Registers
 Every register, R, the slots and the speed are compared at every hook. The hooks run from page 16 in slot 0 with a stack of their own; no DI: interrupts are off at all 13 places.
 
 ## Results
 - Pace on an emulator, the same battle, no keys, pass by pass: 0.9993 (156 passes), 0.9971 (118 passes); small view 0.9917 (136 passes); worst third 0.9805.
+- 19 whole recordings replayed beside the original (the same hook code): 0 differences.
 - 2,000 frames of one recording and parts of four others: 0 differences (registers, 48 KB of memory, slots, speed, the picture dot by dot).
 - Unit cases: every one of the 134 pictures at its four places in a byte over the whole view, scenery in front, views without and with other figures behind one with, the boxes and the map, the cursor over a figure; with and without the outline: 0 differences. Eight planted faults: all caught.
 - Blocks 2-26 through the game's own loader equal the disk's; the saved game equals the disk game's; a card that refuses is told by a white border.
 
 ## Stage log
 - 2026-12-29: plain build (disk from memory, card), figures on Layer 2, the checks in the engine, the disk as an input of `auto`.
+- 2026-12-30: main merged (disk input), blasts a smoke grey, notes in the runner's forms.
 - 2026-12-29: the start-up's tail moved to the alt ROM (the ROM path check passes on all three builds), the figures compared with the original's masks (lookcheck.own).
 
 ## Lessons

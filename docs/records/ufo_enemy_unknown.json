@@ -79,11 +79,11 @@
   },
   "sprites": {
    "file": "ufo_enemy_unknown_sprites.nex",
-   "md5": "1a0bcaa510fdfadf43d456c26579a59a"
+   "md5": "0c247aeaa705505950e6830c4f4149db"
   },
   "outline": {
    "file": "ufo_enemy_unknown_outline.nex",
-   "md5": "31a3826cd43ed05cb4f8b13033464663"
+   "md5": "32ab1bf0ab3a53282562ee1f3122b8b1"
   }
  },
  "repro": [],
@@ -91,9 +91,9 @@
   "title": "UFO: Enemy Unknown (128K)",
   "engine_col": "ufo_enemy_unknown (ufo_enemy_unknown.md)",
   "build": "ufo_enemy_unknown_sprites.nex (figures in colours of their own on Layer 2; the disk's blocks from memory, saved games on the card; option: figure outlines)",
-  "software": "Short checks passed; the whole recording is still to run",
+  "software": "Short checks passed; the hooks replayed beside the original over 19 whole recordings with no difference",
   "hardware": "Not tested.",
-  "next": "The whole recordings, then a battle from its own menus on two emulators."
+  "next": "The full check, then a test on a board."
  },
  "checks": [
   "asm2profile:ufo_enemy_unknown"

@@ -119,8 +119,9 @@ BODY, INSIDE, LINE = 1, 2, 3                    # a picture's entries of its kin
 KINDS = ('soldier', 'person1', 'person2', 'person3', 'person4', 'person5', 'person6', 'thing', 'blast')
 BLACK, CLEAR = 0x00, 0xE3                       # not-address: colours as RRRGGGBB; CLEAR = the transparent one
 BLUE, RED, MAGENTA = 0x02, 0xA0, 0xA2           # not-address: the Spectrum's own, not bright
+SMOKE = 0x92                                    # not-address: a calm grey for blasts: no ground has it, it shows on all six
 COLOUR = {'soldier': BLUE, 'person1': MAGENTA, 'person2': RED, 'person3': MAGENTA, 'person4': RED, 'person5': RED, 'person6': MAGENTA,
-          'thing': RED, 'blast': RED}                   # no ground of the game has one of these three
+          'thing': RED, 'blast': SMOKE}                 # no ground of the game has one of these
 JUMPS = (('tile.full', 's_full'), ('tile.left', 's_left'), ('tile.right', 's_right'), ('figure.plot', 's_fig'), ('view.restore', 's_rest'),
          ('copy.wide', 's_wide'), ('copy.small', 's_small'), ('layer2.off', 's_off'), ('cursor.draw', 's_curs'), ('cursor.rest', 's_curr'), ('scan.start', 's_scan'))
 CALLS = (('box.pause', 's_pause'), ('box.leave', 's_leave'))
