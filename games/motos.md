@@ -25,7 +25,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Readers: every saved background byte is scenery, the restores write it back unchanged (compared at every restore).
 - Figure plotters: none: 0x91EA-0x93B3 and 0x89EC-0x8A42 draw into the buffer 0xA900, which 0x8A77 copies to the screen
 - Spike blocks (0x89EC) are drawn over figures in the buffer: they are shown as sprites of their own, over the figures noted before them
-- Pictures: 200, made at start-up from the game's own bytes; 588 patterns, loaded into the sprites' memory in halves of 64 as shown. The level's enemies are made from their unshifted sources (table at 0x8313, chosen by 0xA3D4), four shifts each.
+- Pictures: 200, made at start-up from the game's own bytes; 590 patterns, loaded into the sprites' memory in halves of 64 as shown. The level's enemies are made from their unshifted sources (table at 0x8313, chosen by 0xA3D4), four shifts each.
 - Spike blocks: the dots black, the cleared mask dots dark white only in the middle 16 x 16 (the game colours those cells only).
 - Right edge and last line: the ring shows the rest at the left one line lower, and at the top: the build shows a second set of the same patterns there, inside a clip window of 192 x 192.
 - Depth: the later noted in front, as the game (items, enemies, spikes, player, effects).

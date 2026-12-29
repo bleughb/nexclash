@@ -182,7 +182,8 @@ class Art:
                     for i in range(8):
                         if 8 * b + i < pic.shape[1] and pic[y, 8 * b + i] and v[i]:
                             pic[y, 8 * b + i] = v[i]
-            room = (pic > 0) | _near(pic > 0)          # room for an outline, shown or not
+            core = (pic > 0) & (pic != OUTLINE)
+            room = core | _near(core)                  # room for an outline, shown or not: the same pieces either way
             first, spots = len(self.patterns), pieces(room)
             big = np.pad(pic, ((0, 16), (0, 16)))
             for x, y in spots:
@@ -345,7 +346,7 @@ def _view(ram):
 COLOURS = 'docs/profiles/motos_colours.json'    # a painted colour map; none yet
 
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=tuple(range(PAT_PAGE // 2, PAT_PAGE // 2 + 5)), count=588, body=BODY, inside=INSIDE, outline=OUTLINE),
+            'roles': dict(banks=tuple(range(PAT_PAGE // 2, PAT_PAGE // 2 + 5)), count=590, body=BODY, inside=INSIDE, outline=OUTLINE),
             'note': 'key = KIND:0xPICTURE:line,byte of the picture\'s box (one dot of margin round it); eight values 1-15, 0 = the default'}
 scenery_map = scenerypaint.ula_map
 
