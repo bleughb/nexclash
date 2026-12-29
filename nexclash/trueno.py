@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, lookcheck, runchecks, scenerypaint, spritecheck, startpics, tailplace, visiblecheck
+from . import enginekit, hooklib, lookcheck, runchecks, spritecheck, startpics, visiblecheck
 
 GAME = 'el_capitan_trueno'
 RAM, PAGE = 0x4000, 0x2000                      # not-address: the ROM's size, a Next page
@@ -425,3 +425,94 @@ def made_pages(r, banks, count):
         pages[p] = bytearray(PAGE)
     startpics.run(r.bytes_at(0), 0, pages)
     return {p: bytes(pages[p]) for p in range(PAT_PAGE, PAT_PAGE + (count + 1 & ~1))}
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    from . import trueno_verify as V
+    out = V.verify(patch, rzx_path, stop, collect, progress)
+    verify.last = V.verify.last
+    return out
+
+
+def unit_tests(patch, states, neg=None):
+    from . import trueno_verify as V
+    return V.unit_tests(patch, states, neg)
+
+
+# ---- auto --------------------------------------------------------------------------------------------------------------------------
+
+VIS_METHOD = 'figure dots the game\'s own plotter gives, at every copy: how many have no sprite dot in the build'
+
+
+def make(z80, **options):
+    from . import z80tonex as zt
+    p = Patch(**options)
+    p.apply(zt.Z80Snapshot(z80))
+    return p
+
+
+def auto(a, z80, name, out, say):
+    import copy
+    from . import trueno_verify as V
+    from . import z80tonex as zt
+    from .nextboot import check
+    say('Game      : %s' % name)
+    folder, ok, patch, files = art_folder(), True, None, {'plain': name + '.nex', 'default': name + '_sprites.nex'}
+    say('Engine    : trueno (figures as sprites, foreground on Layer 2; %s)' % (
+        'the contributor\'s pictures from the user\'s folder' if folder else 'the game\'s own pictures, made at start-up'))
+    jobs = [('Plain', '', None, True), ('Sprites', '_sprites', {}, True), ('Option', '_immortal', dict(cheats=('immortal',)), False),
+            ('Option', '_sword', dict(cheats=('sword',)), False), ('Option', '_immortal_sword', dict(cheats=('immortal', 'sword')), False)]
+    for label, tail, options, _main in jobs:
+        path = os.path.join(out, name + tail + '.nex')
+        p = Patch(**options) if options is not None else None
+        conv = zt.convert(z80, path, None if p else TAIL_ADDR, True, quiet=True, patch=p)
+        bad = check(path, z80, copy.deepcopy(p), (conv[1], conv[1] + len(conv[2])))
+        with open(path, 'rb') as f:
+            md5 = hashlib.md5(f.read()).hexdigest()
+        say('%-10s: %s  %s  boot %s' % (label, os.path.basename(path), md5, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+        ok = ok and not bad
+        if label == 'Sprites':
+            patch = p
+            if p.start_pictures:
+                same, told = startpics.line(path)
+                say(told)
+                ok = ok and same
+        elif label == 'Option':
+            files[tail[1:]] = name + tail + '.nex'
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump(files, f, indent=1)
+    for i, r in enumerate(list(a.rzx or [])):
+        c, ex, states = verify(patch, r, stop=getattr(a, 'quick', None) or None, collect=2)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['sprite layers compared'] or not c['plots compared']:
+            fails['nothing checked'] = 1
+        seen = spritecheck.report(runchecks.RUN, verify.last.seen, declared='')
+        if not patch.files:
+            say('            ' + lookcheck.own(runchecks.RUN, verify.last.own, source='screen'))
+        u = V.unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('!')})
+        say('Unit      : %d cases, %d with an interrupt inside a hook, %d of the frame limiter -> %s' % (
+            u['unit cases'], u['interrupts inside a hook'], u['limiter cases'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL'))
+        say('Verify    : %s  %d frames; %s; %d plots; %d sprite layers, %d dots, %d without a sprite; %d foregrounds; most figures %d, sprites %d; %s -> %s' % (
+            os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[v[2]], v[2]) for v in V.PLACES.values()), c['plots compared'],
+            c['sprite layers compared'], c['dots compared'], c['dots without a sprite'], c['foregrounds compared'], c['most figures'],
+            c['most sprites'], seen, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        for k, v in list(ex.items()) + list(V.unit_tests.ex.items()):
+            say('            %s: %s' % (k, str(v)[:220]))
+        if not i:
+            outcomes = {}
+            for n, p in V.negatives(lambda **k: make(z80, **k)):
+                bad = sorted(k for k in V.unit_tests(p, states, enough=1) if k.endswith('!'))
+                if not bad:                                    # seen only in play: the recording's first screen
+                    bad = sorted(k for k in V.verify(p, r, stop=700)[0] if k.endswith('!'))      # not-address: frames
+                outcomes[n] = bool(bad)
+                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-1] if bad else 'MISSED'))
+            runchecks.negatives(runchecks.RUN, outcomes)
+            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
+            ok = ok and all(outcomes.values())
+            ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, c['sprite layers compared'], c['dots without a sprite'], c['dots compared']).get('status') != 'fail' and ok
+        ok = ok and not fails
+    if not a.rzx:
+        say('Verify    : no recording: build only')
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
