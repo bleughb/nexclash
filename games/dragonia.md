@@ -28,8 +28,8 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 - Design: hardware sprites over the bare scenery. The drawer keeps running; only its one store is a NOP for a picture the build holds, so the save
   buffers, registers and the restore stay the original's. A show sends six patterns and six sprites; a restore with the figure leaving takes them off.
 - Clears without the drawer (found by code): 0xBB4A (every room drawn: new room, new game, loaded game, and after a death or the end of a game,
-  which all draw the room again with these tiles), the word window 0xB2EA and the choice marker 0x8E8F take all figures off; the next draw puts
-  them up. The program has no CLS; its printed messages stay below the figures' lines, and the item pictures printed at row 12 are prints by the ROM.
+  which all draw the room again with these tiles), the word window 0xB2EA and the choice marker 0x8E8F (columns 3 to 14) take off the
+  figures whose columns they write; a figure a tile or window does not touch stays; the next draw puts the others up. The program has no CLS; its printed messages stay below the figures' lines, and the item pictures printed at row 12 are prints by the ROM.
 - Drawn over figures: 0x8977-0x89AE: item pictures printed at screen row 12 by the ROM; the sprite would stay in front of them
 - New feature: Figures keep their own shape with no colour clash
 - New feature: Thin outline round figures (option to switch off)
