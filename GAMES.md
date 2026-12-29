@@ -141,6 +141,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Ikari Warriors (1988)(Elite Systems)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
 | Impossaball (1987)(Hewson Consultants)(48K-128K) | not yet | Beta | Dec 2026 |
 | Impossamole (1990)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
+| Impossible Mission (48K) | not yet | Beta | Dec 2026 |
 | Incredible Shrinking Fireman, The (1986)(Mastertronic) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Incredible%20Shrinking%20Fireman%2C%20The%20%281986%29%28Mastertronic%29/Incredible%20Shrinking%20Fireman%2C%20The%20%281986%29%28Mastertronic%29.nxc) | Bronze | Oct 2026 |
 | Inferno (1993)(Proxima Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Inferno%20%281993%29%28Proxima%20Software%29/Inferno%20%281993%29%28Proxima%20Software%29.nxc) | Bronze | Nov 2026 |
 | Inside Outing (48K) | not yet | Beta | Dec 2026 |

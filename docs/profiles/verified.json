@@ -6924,6 +6924,44 @@
     }
    ]
   },
+  "79698d8ebad544f91d16e611d2f73ec0": {
+   "game": "Impossible Mission (48K)",
+   "doc": "impossible_mission.md",
+   "nex": {
+    "plain": "902e7a48ecca50c19650c93424c38e95",
+    "sprites": "2ba5118fe02f32eab65f6abc9293bd88",
+    "nooutline": "214ff60f2c617464123950d6e0cc2d99"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.998 of the original's speed",
+    "pace": 0.998,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "impossible_mission",
+     "game": "Impossible Mission (48K)",
+     "doc": "impossible_mission.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "902e7a48ecca50c19650c93424c38e95",
+      "sprites": "2ba5118fe02f32eab65f6abc9293bd88",
+      "nooutline": "214ff60f2c617464123950d6e0cc2d99"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.998 of the original's speed",
+      "pace": 0.998,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "fc8e7535fc42afb60c12625b5fdfd064": {
    "game": "The Incredible Shrinking Fireman",
    "doc": "incredible_shrinking_fireman-add-OPUS.md",
