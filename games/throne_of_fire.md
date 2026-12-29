@@ -58,6 +58,7 @@ Moving figures: yes (two room views in the upper half, each with the player and 
   game's pictures carry their own black lines elsewhere); NXC option `No figure outlines` (pattern data only).
 - Masks: the composer's own mask and tile streams
 - Figure plotters: none: 0x9F89 and 0xA035 write the room buffer 0xE000, which 0x988F copies to the screen
+- Figure buffer: 0xE040-0xEF9F: drawn by 0x9D34-0xA108; copied by 0x988F-0x98E2: the view buffer holds the room without its men, they are sprites
 - Drawn over figures: 0x7AA6-0x7AC4: small pictures in front, shown as sprites above the men
 - Design asks: see-through, outlines, colour differs, items
 - See-through effect: no: a part replaces the scenery by its own mask (0x9F89), open gaps stay see-through, front hides back
@@ -96,11 +97,11 @@ with random keys (531 calls). Other readers: 0x8512 (HL = (R AND 0x1F) * 256 + L
 0x0000, 0x0001 seen, its range is not proven). The recording starts on a 128K, whose ROM has no FF at 0x3901: its replay
 never reaches 0x3902.
 
-## Look (old build at 0x3902, pictures aligned by screen; the two are different plays)
-- Look moment 1: left views are different rooms: the original two line-drawn men under a chandelier, the build a fire and one solid bright red crowned man with thin black curved lines above his crown; right view the same red room, the original's two dark line-drawn men solid bright magenta in the build, both standing suits of armour unchanged.
-- Look moment 2: left views are different rooms (original a man with a weapon and a crowned man in an arched room, build the fire room with the red crowned man); right view the same stairway, the crowned man at the same place, solid bright magenta with black lines; picture unchanged; the name under KARAG differs (GARY, DAVE).
-- Look moment 3: left views are different rooms (original a fight under a shield, build two solid bright red men between two pictures); right view the same magenta room, the crowned man at the same place, solid bright magenta; mace, stairs and floor unchanged.
-- Look moment 4: left views the same arched room: the original's two line-drawn fighters are in the build a solid green man and a solid bright red crowned man with a white sword; right view the same stairway, a solid bright magenta man at about the same place; the wall ornament (shield, round) and the map differ.
+## Look (the same play on both sides)
+- Look moment 1: left the cyan hall with two men walking, solid red in the build with the original's black lines; right the red room, two men solid magenta before the two suits of armour, which stay scenery: same poses and places.
+- Look moment 2: left a fight: the man at arms solid green, the crowned prince solid red, swords white, in the original's places; right the crowned man on the stairway, solid magenta, same step.
+- Look moment 3: left the same fight; right the magenta room: green man against the crowned magenta one, the white sword and mace crossed over the doorway as the original's black ones.
+- Look moment 4: left the fight, swords crossed between the arches; right the man at the foot of the stairs before the picture, solid magenta, the picture behind him; maps and texts the same.
 
 ## Checked (2026-12-29)
 - Replay windows 0-4800, 7000-7600, 11000-11600, 15300-17081: at every hook the original and the build from the same state;
