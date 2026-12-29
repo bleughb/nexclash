@@ -1,0 +1,300 @@
+"""WWF WrestleMania (Ocean 1991, 128K tape): the two wrestlers as solid hardware sprites, the opponents from memory.
+Facts and design: games/wwf_wrestlemania.md; hooks: asm/wwf_wrestlemania_hooks.asm; the game's places: docs/sites/wwf_wrestlemania.json and the
+patch lists in docs/profiles/wwf_wrestlemania.json (no game address stands in this module).
+
+The game loads its parts by name through one block routine of its loader; the tape's blocks lie in Next pages and that routine is answered from
+them. The match program is loaded again for every new game: the hooks are put in each time it has loaded. The pictures (4 bits a dot: body, inside,
+outline, an entry each) are made by the hooks when an opponent has loaded, from the banks the game keeps its two wrestlers in.
+
+Verify (nexclash/wwf_wrestlemania_check.py): original and build play a match side by side, each on its own; registers and memory are compared at every
+patched place, the shown screen dot by dot at every flip.
+"""
+import hashlib
+import json
+import os
+
+from . import enginekit, figoutline, hooklib, hwaddr, scenerypaint, sitetable, tailplace, tapeset
+
+GAME = 'wwf_wrestlemania'
+T = sitetable.load(GAME)
+S = T.site
+
+RAM = hwaddr.BANK_SIZE
+PAGE = 0x2000                   # not-address: a Next memory page
+ALT_PAGE, HOOK_PAGE, PAINT_PAGE, TAPE_PAGE, PIC_PAGE = 24, 26, 28, 30, 56       # not-address: Next pages (the asm's)
+TAIL_ROM, REGS_ROM = 0x3C98, 0x3CCD     # not-address: the start-up tail (53 bytes) and its registers (20): zeros of the 128K's ROM 1
+KEYPAD = 0x386E                 # not-address: from here to those zeros the 128K's ROM 1 has its keypad code; empty in the 48K's ROM
+BLOCKS, FIRST = 50, 13          # data blocks served (25 files, each a header and its data) and the tape's blocks before them (the boot)
+SETS = [['8d366de540d0d61412fd3de9908f795a']]           # the accepted tapes (MD5)
+FILES = ('BOOT', 'LOADER', 'S', 'FT0', 'FT2', 'FT3', 'FT4', 'FT5', 'FT6', 'FT7', 'LC0', 'LC2', 'LC5', 'LC7', 'W01', 'W02', 'W11', 'W12', 'W21', 'W22',
+         'W31', 'W32', 'W41', 'W42', 'W51')
+STANDS = 28                     # the block the tape stands at when the match program has loaded: the first opponent's
+BODY, INSIDE, OUTLINE = 1, 2, 3         # entries of a wrestler's sixteen
+# the wrestlers by the game's own choice: three to play as, then the five opponents in their order; each has sixteen colours of its own
+KINDS = ('hogan', 'warrior', 'bulldog', 'opponent1', 'opponent2', 'opponent3', 'opponent4', 'opponent5')
+BLACK = (0, 0, 0)
+TAN, BROWN, PALE, DARK = (6, 4, 3), (3, 2, 1), (4, 5, 6), (2, 2, 4)              # nine-bit colours, 0-7 each
+LOOKS = {k: (TAN, BROWN, BLACK) if i < 3 else (PALE, DARK, BLACK) for i, k in enumerate(KINDS)}          # body, black inside, outline
+FREE = ((0, 0, 0), (7, 7, 7), (5, 5, 5), (3, 3, 3), (7, 0, 0), (7, 4, 0), (7, 7, 0), (0, 6, 0), (0, 7, 7), (0, 3, 7), (0, 0, 7), (5, 0, 5))    # for painting
+WIDE, HIGH, SIZE = 3, 21, 126   # a picture: bytes across, lines; ink and mask
+PICTURES = tuple(range(92)) + tuple(range(110, 120))    # the numbers the game's lists of parts use
+CMP = hooklib.CMP_R             # all registers but T, MEMPTR; R too
+
+
+def load_profile():
+    return enginekit.load_profile(GAME)
+
+
+def is_wwf_wrestlemania(snap):
+    return T.accepts(snap)
+
+
+def num(v):
+    return int(v, 16)
+
+
+def pick(ts):
+    """The 50 blocks of a tape, without flag and parity byte"""
+    data = [bytes(b[1:-1]) for file in ts.blocks for b in file][FIRST:FIRST + BLOCKS]
+    names = tuple(b[:8].decode('latin-1').strip() for b in data[::2])
+    if names != FILES or any(int.from_bytes(h[8:10], 'little') != len(d) for h, d in zip(data[::2], data[1::2])):
+        raise ValueError('the tape does not hold the game\'s 25 files in their order: %s' % (names,))
+    return data
+
+
+def blocks(paths):
+    ts, _which = tapeset.load(paths, SETS)
+    return pick(ts)
+
+
+def unpack(d):
+    """A file as the loader unpacks it: a run is count, value and the two marks that stand in the last four bytes"""
+    mark, d, out, i = bytes((d[-3], d[-4])), d[:-4], bytearray(), 0
+    while i < len(d):
+        if d[i + 2:i + 4] == mark:
+            out += bytes([d[i + 1]]) * (d[i] or 256)
+            i += 4
+        else:
+            out.append(d[i])
+            i += 1
+    return bytes(out)
+
+
+def spread(parts):
+    """128 bytes of a wrestler: four dots -> two pattern bytes, for body, inside and outline"""
+    out = bytearray()
+    for v in parts:
+        for n in range(16):
+            d = [v if n >> 3 - k & 1 else 0 for k in range(4)]
+            out += bytes((d[0] << 4 | d[1], d[2] << 4 | d[3]))
+    return bytes(out).ljust(128, b'\0')
+
+
+def entries(parts):
+    """The hooks' table of a wrestler -> the three entries it was made of"""
+    return tuple(parts[32 * i + 31] & 15 for i in range(3))
+
+
+def palettes():
+    out = b''
+    for i in range(16):
+        look = LOOKS[KINDS[i]] if i < len(KINDS) else (BLACK,) * 3
+        for r, g, b in (BLACK,) + look + FREE:
+            out += bytes((r << 5 | g << 2 | b >> 1, b & 1))
+    return out
+
+
+def paint_pages(cmap):
+    """{(wrestler, picture, line, byte): eight entries} -> the hooks' two paint pages: a word for each picture, then its painted bytes"""
+    out, by = bytearray(len(KINDS) * 224), {}                   # not-address: 112 words a wrestler
+    for (k, n, y, b), v in sorted(cmap.items()):
+        if any(v):
+            by.setdefault((k, n), []).append(bytes((y, b)) + bytes(v[i] << 4 | v[i + 1] for i in (0, 2, 4, 6)))
+    for (k, n), rows in by.items():
+        at = KINDS.index(k) * 224 + 2 * (n if n < 92 else n - 14)               # not-address: as the hooks count
+        out[at:at + 2] = len(out).to_bytes(2, 'little')
+        out += bytes([len(rows)]) + b''.join(rows)
+    if len(out) > 2 * PAGE:
+        raise ValueError('a colour map of %d bytes: the paint pages hold %d' % (len(out), 2 * PAGE))
+    return bytes(out).ljust(2 * PAGE, b'\0')
+
+
+class Patch:
+    name = 'WWF WrestleMania wrestlers -> hardware sprites; the tape served from memory'
+    uses_printer_buffer = True          # the game keeps its choices and texts there
+    hook_page_data = b''
+    setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside the game's memory
+    tail_in_rom = tail_addr = TAIL_ROM
+
+    def __init__(self, tape, prof=None, cmap=None, poke=None, outline=True, drop=(), looks=None):
+        """tape: the 50 blocks. poke: {label or (label, offset): bytes}, drop: trampolines left out (planted faults)"""
+        self.prof, self.cmap, self.poke, self.outline, self.drop = prof or load_profile(), cmap or {}, dict(poke or {}), outline, drop
+        h = self.prof['hooks']
+        self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
+        self.rom_code, self.code, self.setup = (bytes.fromhex(h[k]) for k in ('rom', 'code', 'setup'))
+        self.tape, self.extra_banks = tape, {}
+        self.parts = looks or {k: (BODY, INSIDE, OUTLINE if outline else 0) for k in KINDS}
+        tailplace.bring_rom128(self, ALT_PAGE, REGS_ROM)
+        y, high = self.syms, bytearray(self.page)
+        at = y['ROM_ORG'] - PAGE
+        if not KEYPAD <= y['ROM_ORG'] <= TAIL_ROM - len(self.rom_code) or any(high[TAIL_ROM - PAGE:REGS_ROM - PAGE + 20]):     # not-address: registers
+            raise ValueError('the hooks\' or the start-up\'s place in the 128K\'s ROM 1 is not as expected')
+        high[at:at + len(self.rom_code)] = self.rom_code
+        self.page = bytes(high)
+        to = lambda s: self.syms[s].to_bytes(2, 'little')          # noqa: E731
+        self.match = [(num(q['at']), bytes.fromhex(q['bytes']), ((b'\xcd' if q['op'] == 'call' else b'\xc3') + to(q['to'])).ljust(len(q['bytes']) // 2, b'\0'))
+                      for q in self.prof['match'] if q['to'] not in drop]
+        self.prompts, self.front = ([(num(q['at']), bytes.fromhex(q['bytes']), bytes.fromhex(q['new'])) for q in self.prof[k]] for k in ('prompts', 'front'))
+        self.loader = [(S(n), T.expected(n)[:3], b'\xc3' + to(t)) for n, t in
+                       (('local.tape', 't_load'), ('local.loaded.game', 't_code'), ('local.loaded.front', 't_front')) if t not in drop]
+        self.sites = self.loader + self.front   # what the start state's memory gets; the rest when the files have loaded
+        self.set_banks()
+
+    def set_banks(self):
+        y, page = self.syms, bytearray(self.code).ljust(PAGE, b'\0')
+
+        def put(name, data, room=None):
+            at = y[name] if isinstance(name, str) else y[name[0]] + name[1]
+            if room and len(data) > room:
+                raise ValueError('%s: %d bytes for %d' % (name, len(data), room))
+            page[at:at + len(data)] = data
+        table, at = b'', 0
+        for b in self.tape:
+            table += bytes([TAPE_PAGE + at // PAGE]) + (PAGE + at % PAGE).to_bytes(2, 'little') + len(b).to_bytes(2, 'little')
+            at += len(b)
+        put('tape', table)
+        rows = lambda sites: b''.join(a.to_bytes(2, 'little') + bytes([len(new)]) + new for a, _o, new in sites) + bytes(2)          # noqa: E731
+        put('l_code', rows(self.match + self.prompts), y['l_front'] - y['l_code'])
+        put('l_front', rows(self.front), y['list0'] - y['l_front'])
+        put('keeps', b''.join(bytes(sum(0 if n >> 3 - k & 1 else 0xF0 >> 4 * (k & 1) for k in (i, i + 1)) for i in (0, 2)) for n in range(16)))
+        for i, k in enumerate(KINDS):
+            put(('entries', 128 * i), spread(self.parts[k]))
+        for name, data in self.poke.items():
+            put(name, data)
+        tape = b''.join(self.tape)
+        self.banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: bytes(page) + bytes(PAGE), PAINT_PAGE // 2: paint_pages(self.cmap)}
+        self.banks.update({TAPE_PAGE // 2 + i // RAM: tape[i:i + RAM].ljust(RAM, b'\0') for i in range(0, len(tape), RAM)})
+        if max(self.banks) >= PIC_PAGE // 2:
+            raise ValueError('the tape runs into the pictures\' pages')
+        setup, at = bytearray(self.setup), y['colours'] - y['SETUP_ORG']
+        setup[at:at + 512] = palettes()         # not-address: 256 colours
+        self.stub_extra = bytes(setup)
+
+    def patch_ram(self, ram):
+        """ram: 0x4000 up. In a match: that program's sites too (the checks start there)"""
+        get = lambda a, n: bytes(ram[a - RAM:a - RAM + n])        # noqa: E731
+        inside = all(get(a, len(old)) == old for a, old, _n in self.match)
+        for a, old, new in (self.match + [s for s in self.prompts if get(s[0], 1) == s[1]] if inside else self.sites):
+            if get(a, len(old)) != old:
+                raise ValueError('unexpected code at %04X' % a)
+            ram[a - RAM:a - RAM + len(new)] = new
+        return inside
+
+    def apply(self, snap):
+        if not snap.is128 or not snap.port7ffd & 0x10:
+            raise ValueError('WWF WrestleMania patch expects the 128K snapshot with ROM 1 paged')
+        bank = snap.port7ffd & 7
+        ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[bank])
+
+        class View:                     # the converter's snapshot has no machine field: the table reads this
+            machine = '128K'
+            memory = bytes(RAM) + bytes(ram)
+        bad = T.check(View)
+        if bad:
+            raise ValueError('not the WWF WrestleMania start state: %s' % (bad[:1],))
+        self.patch_ram(ram)
+        snap.banks[5], snap.banks[2] = bytes(ram[:RAM]), bytes(ram[RAM:2 * RAM])
+        self.extra_banks = dict(self.banks)
+
+
+# ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
+
+COLOURS = 'docs/profiles/wwf_wrestlemania_colours.json'  # a painted colour map; none yet: the colours above
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(made='made by the hooks when an opponent has loaded', kinds=KINDS, body=BODY, inside=INSIDE, outline=OUTLINE),
+            'note': 'key = wrestler:picture:line,byte (line 0-20, byte 0-2 of the picture as it faces unturned); eight values 1-15, 0 = the default'}
+scenery_map = scenerypaint.ula_map
+
+
+def map_key(k):
+    who, n, at = k.split(':')
+    y, b = at.split(',')
+    if who not in KINDS or int(n) not in PICTURES or not (0 <= int(y) < HIGH and 0 <= int(b) < WIDE):
+        raise ValueError('no such place in a picture: %s' % k)
+    return who, int(n), int(y), int(b)
+
+
+def keyed(cmap):
+    return {map_key(k) if isinstance(k, str) else k: v for k, v in (cmap or {}).items()}
+
+
+def colour_map():
+    from . import coloursheet, recolour as rc
+    p = rc.build_colours_path(COLOURS)
+    p = p if os.path.isabs(p) else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), p)
+    return keyed(coloursheet.load(p)) if os.path.exists(p) else {}
+
+
+def colour_identity(peek):
+    """The colour map's keys and the game bytes they follow: the loader every picture file comes through, as the start state holds it."""
+    d = hashlib.md5(b''.join(bytes(peek(S(n) + i) for i in range(len(T.expected(n)))) for n in ('local.loaded.game', 'local.prompt.key')))
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'wwf_wrestlemania-1: wrestler:picture:line,byte', 'inputs': d.hexdigest(), 'geometry': None}
+
+
+def recolour(nex, cmap):
+    """This engine's sprite .nex + a colour map -> (new .nex, info): the paint pages are written anew"""
+    from . import recolour as rc
+    new, changed = rc.splice(nex, {PAINT_PAGE // 2: paint_pages(keyed(cmap))})
+    return new, {'banks changed': changed, 'map entries': len(cmap)}
+
+
+def dress_figures(nex, rules):
+    """The rules of a paint file's "figures" on a finished build: the entries each wrestler's dots are made with"""
+    from . import recolour as rc
+    bank = bytearray(rc.banks(nex)[HOOK_PAGE // 2])
+    at = int(load_profile()['hooks']['syms']['entries'], 16)
+    if any(':' in k for k in rules):
+        raise ValueError('figures: rules go by wrestler; single pictures are painted in the entries')
+    for i, k in enumerate(KINDS):
+        have = dict(zip(('body', 'inside', 'outline'), entries(bank[at + 128 * i:at + 128 * i + 96])))
+        have.update(rules.get('*', {}))
+        have.update(rules.get(k, {}))
+        bank[at + 128 * i:at + 128 * i + 128] = spread((have['body'], have['inside'], have['outline']))
+    return rc.splice(nex, {HOOK_PAGE // 2: bytes(bank)})[0]
+
+
+class Plain(tailplace.Plain128):
+    """The conversion alone with the 128K's ROMs; the start-up tail in ROM 1's zeros, as in the sprite build"""
+    tail_in_rom, tail_addr, uses_printer_buffer = TAIL_ROM, TAIL_ROM, True
+
+    def __init__(self):
+        tailplace.PlainAltrom.__init__(self, keep_printer_buffer=True)
+        tailplace.bring_rom128(self, self.PAGE, REGS_ROM)
+
+
+class Served(Patch):
+    """The original's look with the tape served from memory: a player's plain build plays every match"""
+    name = 'WWF WrestleMania as it was; the tape served from memory'
+
+    def __init__(self, tape, **k):
+        Patch.__init__(self, tape, **k)
+        self.match = []
+        self.set_banks()
+
+
+def build(z80, out, name, tape, say=print):
+    """The plain build (the 128K's ROMs, the tape served), the sprite build and the one without outlines, with their boot checks -> (ok, the sprite patch)"""
+    from . import z80tonex as zt
+    good, cmap, main = True, colour_map(), None
+    for label, tail, patch in (('Plain', '', Served(tape)), ('Sprites', '_sprites', Patch(tape, cmap=cmap)),
+                               ('No outline', '_nooutline', Patch(tape, cmap=cmap, outline=False))):
+        path = os.path.join(out, name + tail + '.nex')
+        zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
+        bad = tailplace.boot_check(path, z80, patch) + tailplace.boot_check(path, z80, patch, nexload=True)
+        with open(path, 'rb') as f:
+            md5 = hashlib.md5(f.read()).hexdigest()
+        say('%-10s: %s  %s  boot %s' % (label, os.path.basename(path), md5, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+        good = good and not bad
+        if tail == '_sprites':
+            main = patch
+    return good, main
