@@ -11467,7 +11467,7 @@
    "doc": "scuba_dive.md",
    "nex": {
     "plain": "f642ff39e972725819c6547e39bda965",
-    "sprites": "bcce324dec3a98a06d4f846b82580962"
+    "sprites": "f6270a0d2c107f2091f63e6ad8622990"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -11486,7 +11486,7 @@
      "proof": "differential",
      "nex": {
       "plain": "f642ff39e972725819c6547e39bda965",
-      "sprites": "bcce324dec3a98a06d4f846b82580962"
+      "sprites": "f6270a0d2c107f2091f63e6ad8622990"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -14139,7 +14139,7 @@
    "doc": "wheelie.md",
    "nex": {
     "plain": "ce7f5c34d897936b0700ab11c456b58e",
-    "sprites": "d14c09813be00e72872d4f71219a3e26"
+    "sprites": "303da78b04cdd74319b1bbf0ceeafe3c"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -14158,7 +14158,7 @@
      "proof": "differential",
      "nex": {
       "plain": "ce7f5c34d897936b0700ab11c456b58e",
-      "sprites": "d14c09813be00e72872d4f71219a3e26"
+      "sprites": "303da78b04cdd74319b1bbf0ceeafe3c"
      },
      "grade": "human-played",
      "mark": "beta",
