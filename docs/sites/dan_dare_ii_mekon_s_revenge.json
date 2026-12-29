@@ -1,0 +1,99 @@
+{
+ "game": "Dan Dare II - Mekon's Revenge (1988)(Virgin)(GB)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.draw.scraddr_call",
+   "addr": "0xD694",
+   "bytes": "cda8ca",
+   "mask": "ffffff",
+   "note": "the figure draw, after the slot's HALT: CALL of the screen address routine. Patched: CALL t_show"
+  },
+  {
+   "name": "local.draw.off",
+   "addr": "0xD6F8",
+   "bytes": "7dc6066f",
+   "mask": "ffffffff",
+   "note": "an empty record: LD A,L / ADD A,6 / LD L,A. Patched: CALL t_off over the first two"
+  },
+  {
+   "name": "local.clear",
+   "addr": "0xD4AC",
+   "bytes": "210058",
+   "mask": "ffffff",
+   "note": "screen clear: LD HL,0x5800. Patched: CALL t_clear"
+  },
+  {
+   "name": "local.room",
+   "addr": "0xCA50",
+   "bytes": "210040",
+   "mask": "ffffff",
+   "note": "full room redraw: LD HL,0x4000. Patched: CALL t_room"
+  },
+  {
+   "name": "local.slide",
+   "addr": "0xE9BB",
+   "bytes": "210150",
+   "mask": "ffffff",
+   "note": "screen slide, behind its HALT and DI: LD HL,0x5001. Patched: CALL t_slide"
+  },
+  {
+   "name": "local.white.call",
+   "addr": "0xED5D",
+   "bytes": "cd77ef",
+   "mask": "ffffff",
+   "note": "CALL of the time-up white-out. Patched: CALL t_white"
+  },
+  {
+   "name": "local.flash.call",
+   "addr": "0xED7C",
+   "bytes": "cd14ee",
+   "mask": "ffffff",
+   "note": "CALL of the flashing that follows. Patched: CALL t_flash"
+  },
+  {
+   "name": "local.shots.call",
+   "addr": "0xCD9E",
+   "bytes": "cd21dd",
+   "mask": "ffffff",
+   "note": "CALL of the shot lines. Patched: CALL t_shot"
+  },
+  {
+   "name": "local.scraddr",
+   "addr": "0xCAA8",
+   "note": "screen address of B x byte, C y -> HL"
+  },
+  {
+   "name": "local.white.main",
+   "addr": "0xEF77",
+   "note": "the white-out"
+  },
+  {
+   "name": "local.flash.main",
+   "addr": "0xEE14",
+   "note": "the flashing"
+  },
+  {
+   "name": "local.shots.main",
+   "addr": "0xDD21",
+   "note": "the shot lines"
+  },
+  {
+   "name": "local.isr.main",
+   "addr": "0xCADC",
+   "note": "the IM 2 handler: EI / RET"
+  },
+  {
+   "name": "local.pictures",
+   "addr": "0xB300",
+   "note": "62 pictures of 96 bytes, 4 bytes by 24 lines"
+  },
+  {
+   "name": "local.isr.jump",
+   "addr": "0xFDFE",
+   "note": "operand of the JP at the IM 2 vector: the hooks point it at hlib_r_isr while they run and put it back"
+  }
+ ]
+}
