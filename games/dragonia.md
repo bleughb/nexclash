@@ -54,6 +54,7 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 - Pace start: 17-600:7
 - Pace keys: 7,6
 - Pace pass: 0xBDE3
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Load and save blocks
 - The game saves and loads a position through the ROM's tape routines: save at 0xBBCD (CALL 0x04C2), load at 0xBBA2 on (CALL 0x0556), flag 255.
