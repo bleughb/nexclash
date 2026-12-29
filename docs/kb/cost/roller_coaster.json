@@ -20,6 +20,11 @@
   {
    "n": 2,
    "stage": "B1",
+   "stop": "look: look fault, item f"
+  },
+  {
+   "n": 2,
+   "stage": "B1",
    "stop": "look: look fault, item g"
   },
   {
@@ -41,11 +46,6 @@
    "n": 1,
    "stage": "B1",
    "stop": "figure lines: `- See-through effect"
-  },
-  {
-   "n": 1,
-   "stage": "B1",
-   "stop": "look: look fault, item f"
   }
  ]
 }
