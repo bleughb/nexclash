@@ -53,7 +53,7 @@
   ],
   "auto_record": false,
   "minutes": 25,
-  "note": "auto replays the recording with an event at every hook (plot loop, every figure plot, the frame wait, the copier's steps to the next third, the screen wipe): the patched hook against the original's code from the same state (registers but R and T, all RAM but the back buffer, attribute map and the plotter's scratch words, ports); each noted figure's ink against the pixels the game's own plotter stores on a copy whose buffer and attribute map read 0, its body and outline against the live stream's own mask; one colour a figure type, the player's record dark white and no other; no picture sent to a slot on show; the sprites on show against the list, every pixel in its colour; figures of a third of the display gone when half its lines are wiped. Unit cases (every figure stream at the window's edges, fall-backs, 300 random lists, the wipe, setup, page tables) and 13 negative controls, each caught for its own reason."
+  "note": "auto replays the recording with an event at every hook (plot loop, every figure plot, the frame wait, the copier's steps to the next third, the screen wipe): the patched hook against the original's code from the same state (registers but R and T, all RAM but the back buffer, attribute map and the plotter's scratch words, ports); each noted figure's ink against the pixels the game's own plotter stores on a copy whose buffer and attribute map read 0, its inside, gaps and outline against the picture rule on the live stream; one palette offset a figure type, the player's dots in the colours the plotter's own run gives his cells; no picture sent to a slot on show; the sprites on show against the list, every pixel in its colour; figures of a third of the display gone when half its lines are wiped. Unit cases (every figure stream at the window's edges, fall-backs, 300 lists of every length, a figure that stands while others change, the wipe, setup, page tables) and 16 negative controls, each caught for its own reason."
  },
  "outputs": {
   "plain": {
@@ -62,18 +62,18 @@
   },
   "sprites": {
    "file": "karnov_sprites.nex",
-   "md5": "f33fdda504c42aee8579be6890834eb6"
+   "md5": "b24c46e61d132a64a8cdbda9c3d492ca"
   },
   "nooutline": {
    "file": "karnov_nooutline.nex",
-   "md5": "3db92e4094a0090bcc6b68465313c4f4"
+   "md5": "cb91403b83a3e7b6503f3091c85546ae"
   }
  },
  "repro": [],
  "status": {
   "title": "Karnov",
   "engine_col": "karnov (karnov.md)",
-  "build": "karnov_sprites.nex (every figure of the plot loop as 16 x 16 4-bit sprites, one colour a figure, Karnov dark white, body and 1-pixel outline black; scenery, HUD and text from the game's own buffer copy)",
+  "build": "karnov_sprites.nex (every figure of the plot loop as 16 x 16 4-bit sprites, one colour a figure, Karnov bright yellow with bright red trousers, inside and 1-pixel outline black; scenery, HUD and text from the game's own buffer copy)",
   "software": "Verified against the recording",
   "hardware": "Not tested.",
   "next": "a play on a board; the snapshot's level only: later levels load from tape"
@@ -86,14 +86,14 @@
    "application": "karnov.figures",
    "id": "patch.ink-rectangle-sprites",
    "revision": 2,
-   "target": "every plot-loop figure as 16 x 16 chunk sprites (the compiled stream decoded at build), one colour per figure type, body and outline from the game's own mask; the buffer plot skipped",
+   "target": "every plot-loop figure as 16 x 16 chunk sprites (the compiled stream decoded at build), one colour per figure type, Karnov two from his own cells, black inside, gaps open, 1-pixel outline; the pictures made at start-up from the game's streams; the buffer plot skipped",
    "phases": []
   },
   {
    "application": "karnov.patterns",
    "id": "optimise.pattern-cache",
    "revision": 4,
-   "target": "288 distinct chunks over 69 streams, at most 18 to 22 distinct per pass: rows of two chunks through the shared content cache before the frame wait, never into a slot on show",
+   "target": "254 distinct chunks over 69 streams, at most 18 to 22 distinct per pass: rows of two chunks through the shared content cache before the frame wait, never into a slot on show",
    "phases": []
   },
   {
@@ -335,6 +335,12 @@
      "date": "2026-12-24",
      "reason": "whole recording verified with the Next's ROM; started cold and played on two emulators"
     }
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "b24c46e61d132a64a8cdbda9c3d492ca",
+    "note": "Karnov in the game's own yellow and red, whole outlines, open gaps, pictures made at start-up"
    }
   ]
  }
