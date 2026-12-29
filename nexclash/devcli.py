@@ -11,7 +11,7 @@ import sys
 
 from nexclash import buildcore
 
-COMMANDS = ('record', 'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load')
+COMMANDS = ('record', 'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load', 'dis', 'cut')
 
 
 def is_search(argv):
@@ -37,6 +37,14 @@ def add_parser(sub, cmd):
     if cmd == 'load':
         from nexclash import startstate
         return startstate.add_args(p)
+    if cmd == 'dis':
+        p.add_argument('at', help='address, or LO-HI (hex with 0x, or decimal); bankN:0xC000 for another 128K bank')
+        p.add_argument('-n', type=int, default=24, help='instructions (default 24)')
+        p.add_argument('--stop', type=int, help='with --rzx: after this many frames')
+        return p.add_argument('--rzx', help='the memory after --stop frames of this recording instead of the snapshot\'s')
+    if cmd == 'cut':
+        p.add_argument('frames', help='A-B: frames A up to B from their own start state (0-1500 = the first 1,500)')
+        return p.add_argument('-o', '--out', required=True, help='the short recording (.rzx)')
     p.add_argument('--rzx', action='append', help='recording(s) to play (default: free run)')
     p.add_argument('--frames', type=int, help='free run: frames (default 500)')
     p.add_argument('--keys', help='free run: key schedule, e.g. "5-14:SPACE; 30-:N" (K:LEFT... = Kempston)')
@@ -71,6 +79,14 @@ def run(a):
     if a.cmd == 'load':
         from nexclash import startstate
         return startstate.run(a)
+    if a.cmd == 'dis':
+        from nexclash import quicklook
+        return print(quicklook.listing(a.z80, a.at, a.n, a.rzx, a.stop))
+    if a.cmd == 'cut':
+        from nexclash import quicklook
+        lo, hi = (int(x) for x in a.frames.split('-'))
+        n = quicklook.cut_frames(a.z80, lo, hi, a.out)
+        return print('%s: %d frames (%d-%d of %s), with its own start state' % (a.out, n, lo, lo + n - 1, os.path.basename(a.z80)))
     if a.cmd == 'inspect':
         from nexclash import snapinfo
         print(snapinfo.report(a.z80))
