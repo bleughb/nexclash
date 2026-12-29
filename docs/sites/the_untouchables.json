@@ -1,0 +1,532 @@
+{
+ "game": "The Untouchables (1989)(Ocean)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.part.start",
+   "addr": "0x75DD",
+   "bytes": "110077210087010009ed",
+   "mask": "ffffffffffffffffffff",
+   "note": "every swap and tape load ends here before the part begins: LD DE,0x7700. Patched: CALL h_part"
+  },
+  {
+   "name": "local.tape.header",
+   "addr": "0x7623",
+   "bytes": "cd0082213683",
+   "mask": "ffffffffffff",
+   "note": "CALL the tape loader for the two bytes that name a block. Patched: CALL h_head"
+  },
+  {
+   "name": "local.tape.block",
+   "addr": "0x7653",
+   "bytes": "cd0082300faf",
+   "mask": "ffffffffffff",
+   "note": "CALL the tape loader for a part. Patched: CALL h_block"
+  },
+  {
+   "name": "local.fill.entry",
+   "addr": "0x6E90",
+   "bytes": "112000e5c5772310fcc1e1190d20f4c9",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "fills a rectangle of attributes (HL, B wide, C high, A). Patched: JP h_fill: the play area filled = the figures off"
+  },
+  {
+   "name": "local.tape.want",
+   "kind": "value",
+   "value": "0x83A5",
+   "note": "the byte that names the part wanted, 0xB1-0xB5"
+  },
+  {
+   "name": "local.tape.found",
+   "kind": "value",
+   "value": "0x8336",
+   "note": "where the header goes"
+  },
+  {
+   "name": "local.view.game",
+   "kind": "value",
+   "value": "0x8700",
+   "note": "a part is loaded here"
+  },
+  {
+   "name": "local.fill.view.a",
+   "kind": "value",
+   "value": "0x5822",
+   "note": "the play area's attributes, parts 2 and 4"
+  },
+  {
+   "name": "local.fill.view.b",
+   "kind": "value",
+   "value": "0x5820",
+   "note": "the same, parts 3 and 5"
+  },
+  {
+   "name": "local.p2.pieces",
+   "addr": "0xE9F9",
+   "bytes": "21d650b72817470eff71247124712471",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "part 2 as it waits in its bank",
+   "bank": 1
+  },
+  {
+   "name": "local.p3.pieces",
+   "addr": "0xE001",
+   "bytes": "dfeedfeedefedd00db00db00dbfedbee",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "part 3 as it waits in its bank",
+   "bank": 4
+  },
+  {
+   "name": "local.p2.man.entry",
+   "kind": "value",
+   "value": "0xC84B",
+   "note": "a drawer: the men and things of part 2. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p2.man.exit",
+   "kind": "value",
+   "value": "0xC784",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p2.flash.entry",
+   "kind": "value",
+   "value": "0xCAA0",
+   "note": "a drawer: hits and smoke. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p2.flash.exit",
+   "kind": "value",
+   "value": "0xCACA",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p2.shot.entry",
+   "kind": "value",
+   "value": "0xBD07",
+   "note": "a drawer: bullets. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p2.shot.exit",
+   "kind": "value",
+   "value": "0xBD36",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p2.agent.entry",
+   "kind": "value",
+   "value": "0xB959",
+   "note": "a drawer: the agent seen from behind. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p2.agent.exit",
+   "kind": "value",
+   "value": "0xB9B8",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p3.man.entry",
+   "kind": "value",
+   "value": "0xC499",
+   "note": "a drawer: the men of part 3. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p3.man.exit",
+   "kind": "value",
+   "value": "0xC4C2",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p3.mirror.entry",
+   "kind": "value",
+   "value": "0xC598",
+   "note": "a drawer: the same facing left. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p3.mirror.exit",
+   "kind": "value",
+   "value": "0xC5CA",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p3.flash.entry",
+   "kind": "value",
+   "value": "0xC991",
+   "note": "a drawer: hits. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p3.flash.exit",
+   "kind": "value",
+   "value": "0xC9BB",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p3.shot.entry",
+   "kind": "value",
+   "value": "0xBA22",
+   "note": "a drawer: bullets. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p3.shot.exit",
+   "kind": "value",
+   "value": "0xBA51",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p4.man.entry",
+   "kind": "value",
+   "value": "0xC88C",
+   "note": "a drawer: the men and things of part 4. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p4.man.exit",
+   "kind": "value",
+   "value": "0xC8AA",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p4.mirror.entry",
+   "kind": "value",
+   "value": "0xC9DA",
+   "note": "a drawer: the same facing left. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p4.mirror.exit",
+   "kind": "value",
+   "value": "0xCA01",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p4.shot.entry",
+   "kind": "value",
+   "value": "0xB385",
+   "note": "a drawer: bullets. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p4.shot.exit",
+   "kind": "value",
+   "value": "0xB39C",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p5.man.entry",
+   "kind": "value",
+   "value": "0xC685",
+   "note": "a drawer: the men of part 5. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p5.man.exit",
+   "kind": "value",
+   "value": "0xC6AE",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p5.mirror.entry",
+   "kind": "value",
+   "value": "0xC784",
+   "note": "a drawer: the same facing left. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p5.mirror.exit",
+   "kind": "value",
+   "value": "0xC7B6",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p5.flash.entry",
+   "kind": "value",
+   "value": "0xCB5C",
+   "note": "a drawer: hits. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p5.flash.exit",
+   "kind": "value",
+   "value": "0xCB85",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p5.shot.entry",
+   "kind": "value",
+   "value": "0xC031",
+   "note": "a drawer: bullets. Patched: JP to its hook"
+  },
+  {
+   "name": "local.p5.shot.exit",
+   "kind": "value",
+   "value": "0xC060",
+   "note": "behind that drawer"
+  },
+  {
+   "name": "local.p2.man.rows",
+   "kind": "value",
+   "value": "0xC84E",
+   "note": "operand of that drawer: lines to draw"
+  },
+  {
+   "name": "local.p2.man.wide",
+   "kind": "value",
+   "value": "0xC962",
+   "note": "operand of that drawer: bytes a line"
+  },
+  {
+   "name": "local.p2.man.skip",
+   "kind": "value",
+   "value": "0xC848",
+   "note": "operand of that drawer: bytes left out before a line"
+  },
+  {
+   "name": "local.p3.man.rows",
+   "kind": "value",
+   "value": "0xC498",
+   "note": "operand of that drawer: lines to draw"
+  },
+  {
+   "name": "local.p3.man.wide",
+   "kind": "value",
+   "value": "0xC672",
+   "note": "operand of that drawer: bytes a line"
+  },
+  {
+   "name": "local.p3.man.skip",
+   "kind": "value",
+   "value": "0xC49C",
+   "note": "operand of that drawer: bytes left out before a line"
+  },
+  {
+   "name": "local.p3.mirror.rows",
+   "kind": "value",
+   "value": "0xC59D",
+   "note": "operand of that drawer: lines to draw"
+  },
+  {
+   "name": "local.p3.mirror.wide",
+   "kind": "value",
+   "value": "0xC5A8",
+   "note": "operand of that drawer: bytes a line"
+  },
+  {
+   "name": "local.p3.mirror.skip",
+   "kind": "value",
+   "value": "0xC5A0",
+   "note": "operand of that drawer: bytes left out before a line"
+  },
+  {
+   "name": "local.p3.mirror.page",
+   "kind": "value",
+   "value": "0xC59A",
+   "note": "operand of that drawer: the page of the mirror table"
+  },
+  {
+   "name": "local.p4.man.rows",
+   "kind": "value",
+   "value": "0xC88B",
+   "note": "operand of that drawer: lines to draw"
+  },
+  {
+   "name": "local.p4.man.wide",
+   "kind": "value",
+   "value": "0xCB72",
+   "note": "operand of that drawer: bytes a line"
+  },
+  {
+   "name": "local.p4.man.skip",
+   "kind": "value",
+   "value": "0xC88F",
+   "note": "operand of that drawer: bytes left out before a line"
+  },
+  {
+   "name": "local.p4.man.step",
+   "kind": "value",
+   "value": "0xC89D",
+   "note": "operand of that drawer: C6 down, D6 up"
+  },
+  {
+   "name": "local.p4.mirror.rows",
+   "kind": "value",
+   "value": "0xC9DF",
+   "note": "operand of that drawer: lines to draw"
+  },
+  {
+   "name": "local.p4.mirror.wide",
+   "kind": "value",
+   "value": "0xC9EA",
+   "note": "operand of that drawer: bytes a line"
+  },
+  {
+   "name": "local.p4.mirror.skip",
+   "kind": "value",
+   "value": "0xC9E2",
+   "note": "operand of that drawer: bytes left out before a line"
+  },
+  {
+   "name": "local.p4.mirror.page",
+   "kind": "value",
+   "value": "0xC9DC",
+   "note": "operand of that drawer: the page of the mirror table"
+  },
+  {
+   "name": "local.p4.mirror.step",
+   "kind": "value",
+   "value": "0xC9F4",
+   "note": "operand of that drawer: C6 down, D6 up"
+  },
+  {
+   "name": "local.p5.man.rows",
+   "kind": "value",
+   "value": "0xC684",
+   "note": "operand of that drawer: lines to draw"
+  },
+  {
+   "name": "local.p5.man.wide",
+   "kind": "value",
+   "value": "0xC872",
+   "note": "operand of that drawer: bytes a line"
+  },
+  {
+   "name": "local.p5.man.skip",
+   "kind": "value",
+   "value": "0xC688",
+   "note": "operand of that drawer: bytes left out before a line"
+  },
+  {
+   "name": "local.p5.mirror.rows",
+   "kind": "value",
+   "value": "0xC789",
+   "note": "operand of that drawer: lines to draw"
+  },
+  {
+   "name": "local.p5.mirror.wide",
+   "kind": "value",
+   "value": "0xC794",
+   "note": "operand of that drawer: bytes a line"
+  },
+  {
+   "name": "local.p5.mirror.skip",
+   "kind": "value",
+   "value": "0xC78C",
+   "note": "operand of that drawer: bytes left out before a line"
+  },
+  {
+   "name": "local.p5.mirror.page",
+   "kind": "value",
+   "value": "0xC786",
+   "note": "operand of that drawer: the page of the mirror table"
+  },
+  {
+   "name": "local.p2.flash.one",
+   "kind": "value",
+   "value": "0xCACE",
+   "note": "the one byte wide loop"
+  },
+  {
+   "name": "local.p2.commit",
+   "kind": "value",
+   "value": "0xAE7B",
+   "note": "between the two halves of the copy from the buffer to the screen: LD HL. Patched: CALL"
+  },
+  {
+   "name": "local.p3.commit",
+   "kind": "value",
+   "value": "0xAC34",
+   "note": "between the two halves of the copy from the buffer to the screen: LD HL. Patched: CALL"
+  },
+  {
+   "name": "local.p4.commit",
+   "kind": "value",
+   "value": "0xA5ED",
+   "note": "between the two halves of the copy from the buffer to the screen: LD HL. Patched: CALL"
+  },
+  {
+   "name": "local.p4.commit.b",
+   "kind": "value",
+   "value": "0xB61C",
+   "note": "between the two halves of the copy from the buffer to the screen: LD HL. Patched: CALL"
+  },
+  {
+   "name": "local.p5.commit",
+   "kind": "value",
+   "value": "0xB14C",
+   "note": "between the two halves of the copy from the buffer to the screen: LD HL. Patched: CALL"
+  },
+  {
+   "name": "local.p5.commit.b",
+   "kind": "value",
+   "value": "0xB266",
+   "note": "between the two halves of the copy from the buffer to the screen: LD HL. Patched: CALL"
+  },
+  {
+   "name": "local.p2.screen",
+   "kind": "value",
+   "value": "0x4030",
+   "note": "that LD HL's operand"
+  },
+  {
+   "name": "local.p3.screen",
+   "kind": "value",
+   "value": "0x402F",
+   "note": "that LD HL's operand"
+  },
+  {
+   "name": "local.p2.sign",
+   "kind": "value",
+   "value": "0xAE68",
+   "note": "the bytes that tell the part: CD 21 B6"
+  },
+  {
+   "name": "local.p3.sign",
+   "kind": "value",
+   "value": "0xAC27",
+   "note": "the bytes that tell the part: CD 9A B1"
+  },
+  {
+   "name": "local.p4.sign",
+   "kind": "value",
+   "value": "0xA5CC",
+   "note": "the bytes that tell the part: F3 0E 30"
+  },
+  {
+   "name": "local.p5.sign",
+   "kind": "value",
+   "value": "0xB13C",
+   "note": "the bytes that tell the part: CD 52 BA"
+  },
+  {
+   "name": "local.p2.agent.kind",
+   "kind": "value",
+   "value": "0xB932",
+   "note": "which picture the agent's upper lines come from"
+  },
+  {
+   "name": "local.p2.agent.base",
+   "kind": "value",
+   "value": "0x7702",
+   "note": "the agent's picture that is changed in place"
+  },
+  {
+   "name": "local.p2.agent.tops",
+   "kind": "value",
+   "value": "0x9140",
+   "note": "its five sets of upper lines, 0x100 apart"
+  },
+  {
+   "name": "local.p2.side",
+   "kind": "value",
+   "value": "0xB957",
+   "note": "the agent's place"
+  },
+  {
+   "name": "local.p2.lean",
+   "kind": "value",
+   "value": "0xB9C1",
+   "note": "how far the view is turned"
+  },
+  {
+   "name": "local.p4.scroll",
+   "kind": "value",
+   "value": "0xC0A9",
+   "note": "the buffer line the copy starts at"
+  }
+ ]
+}
