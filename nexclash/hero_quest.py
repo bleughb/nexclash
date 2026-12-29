@@ -11,9 +11,10 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hwaddr, nextboot, scenerypaint, sitetable, startpics, tailplace
+from . import enginekit, hooklib, hwaddr, nextboot, scenerypaint, sitetable, startpics, tailplace
 
 GAME = 'hero_quest'
+CMP = hooklib.CMP_R             # every register at every hook's exit
 T = sitetable.load(GAME)
 S = T.site
 
@@ -380,7 +381,7 @@ def map_key(k):
 
 
 def colour_map():
-    p = os.path.join(enginekit.ROOT, COLOURS) if hasattr(enginekit, 'ROOT') else COLOURS
+    p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), COLOURS)
     if not os.path.exists(p):
         return {}
     with open(p) as f:
@@ -444,6 +445,17 @@ def build(z80, out, name, say=print):
             main = patch
             good = startpics.told(path, patch, say) and good
     return good, main
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    """The replay of the original with the build beside it (hero_quest_check.py)"""
+    from . import hero_quest_check
+    return hero_quest_check.verify(patch, rzx_path, stop, collect, progress)
+
+
+def unit_tests(patch, states=(), enough=None):
+    from . import hero_quest_check
+    return hero_quest_check.unit_tests(patch, states, enough)
 
 
 def auto(a, z80, name, out, say):

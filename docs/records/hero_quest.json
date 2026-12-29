@@ -2,6 +2,26 @@
  "name": "hero_quest",
  "game": "Hero Quest (128K)",
  "doc": "hero_quest.md",
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x1349",
+   "to": "0x134C",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
+  },
+  {
+   "image": 1,
+   "from": "0x1B7D",
+   "to": "0x1B80",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
+  },
+  {
+   "image": 1,
+   "from": "0x1BF4",
+   "to": "0x1BF6",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
+  }
+ ],
  "engine": "hero_quest",
  "reference": "hero_quest",
  "inputs": {
@@ -118,7 +138,7 @@
   "next_experiment": "a test on a board"
  },
  "built_from": {
-  "sources": "d13fffc01c4c3f02",
+  "sources": "c0f54e34440834a1",
   "outputs": {
    "sprites": "81d7e64b757822e47cdcef99d3165101",
    "nooutline": "8dff2524c470424ca47c448e167ff68b"
@@ -133,5 +153,14 @@
    "status": "pass",
    "build": "81d7e64b"
   }
- ]
+ ],
+ "speed": {
+  "build": "81d7e64b757822e47cdcef99d3165101",
+  "pace": 1.0,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against hero_quest.nex",
+  "frames": 1468,
+  "updates": 484,
+  "date": "2026-12-30"
+ }
 }

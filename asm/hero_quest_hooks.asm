@@ -10,6 +10,7 @@
 ; Entries, exits and the wait: in the 128K ROM 1's keypad code (alt ROM image), which the game never runs. The rest: a page at
 ; slot 0 with its own stack, interrupts off (the interrupt handler sets the paging, and with it slot 0); a frame interrupt that came
 ; meanwhile is taken at the exit (hlib_late). R is the original's behind every hook.
+; R: interrupts off: every hook turns them off at its entry (HLIB_IFF_DI) before HLIB_R_IN; the verify compares R.
         DEVICE ZXSPECTRUMNEXT
         DEFINE HLIB_IFF_FIXED_R
 PG_HOOK EQU 26                                  ; not-address: 8K page of the hooks, at slot 0

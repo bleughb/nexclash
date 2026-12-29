@@ -81,7 +81,7 @@ Whole recording (34,032 frames) against the original from the same states: PASSE
 1.001 of the original over 4,044 passes, worst third 1.001 (simulator, whole recording). Loop by loop (each waiting place on its own, hook passes only) the lowest is 0x9D7B with 0.997, then 0x8D9B with 0.999. Speed test in JNext, the notes' keys: 1.0000, worst third 0.9999 (484 updates in 1,468 frames of play; the hero stands and the pointer moves).
 
 ## dependency investigation
-The figures are written into the view buffer alone and the next pass builds it again (0xA8E9 puts the background back); no figure dot is read back. The game reads R, which every hook keeps.
+The figures are written into the view buffer alone and the next pass builds it again (0xA8E9 puts the background back); no figure dot is read back. The game reads R, which every hook keeps. ROM: 0x9592 reads ROM 1 as noise for a sparkle, the three call sites into the keypad code among it (0x1349, 0x1B7D, 0x1BF4); the build holds ROM 1's own bytes there and the hooks in the keypad code, which the game never runs. The ROM path check names these 11 bytes because it compares a build without the keypad code with the 48K ROM; the record lists them as known.
 
 ## Design changes
 - Sprites were first written as soon as the copy was done: at a blink the beam was inside the figure and half of it showed. Now a Copper list changes them below the picture. Earlier sign: the check counted changes with the beam in a figure.
