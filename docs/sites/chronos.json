@@ -1,0 +1,251 @@
+{
+ "game": "Chronos (1987)(Mastertronic)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.loop.entry",
+   "addr": "0xD0A6",
+   "bytes": "cd82dbcd21de",
+   "mask": "ffffffffffff",
+   "note": "CALL at the head of one pass. Patched: CALL to the hook (a new list)"
+  },
+  {
+   "name": "local.blit.entry",
+   "addr": "0xDAC8",
+   "bytes": "cb38cb19f521",
+   "mask": "ffffffffffff",
+   "note": "16 x 15 XOR plotter of enemies and capsule: DE picture, BC position, bit 0 a 4-dot shift. Patched: JP to the hook"
+  },
+  {
+   "name": "local.ship.erase",
+   "addr": "0xDFAA",
+   "bytes": "011d003e08f5",
+   "mask": "ffffffffffff",
+   "note": "ship XOR plotter behind its blink test: DE picture, HL buffer address. Patched: JP to the hook"
+  },
+  {
+   "name": "local.ship.draw",
+   "addr": "0xDFFC",
+   "bytes": "06080e00c51a",
+   "mask": "ffffffffffff",
+   "note": "ship XOR plotter with the collision sum: DE picture, HL buffer address. Patched: JP to the hook"
+  },
+  {
+   "name": "local.boss.entry",
+   "addr": "0xD7FB",
+   "bytes": "da12d8f50605",
+   "mask": "ffffffffffff",
+   "note": "boss XOR plotter: DE picture, HL buffer address, A lines, carry a 4-dot shift. Patched: JP to the hook"
+  },
+  {
+   "name": "local.copy.call",
+   "addr": "0xD0CD",
+   "bytes": "cd6fe5cdcfe3",
+   "mask": "ffffffffffff",
+   "note": "CALL of the view's copy to the screen. Patched: CALL to the hook"
+  },
+  {
+   "name": "local.attr.call",
+   "addr": "0xD110",
+   "bytes": "cd8ed8c3a6d0",
+   "mask": "ffffffffffff",
+   "note": "CALL after the view's colours are written. Patched: CALL to the hook"
+  },
+  {
+   "name": "local.exit.zone",
+   "addr": "0xD5C4",
+   "bytes": "ed7b0ee9c3a3",
+   "mask": "ffffffffffff",
+   "note": "the loop left at a zone's end. Patched: JP to the hook"
+  },
+  {
+   "name": "local.exit.over",
+   "addr": "0xDE52",
+   "bytes": "ed7b0ee92106",
+   "mask": "ffffffffffff",
+   "note": "the loop left at game over. Patched: JP to the hook"
+  },
+  {
+   "name": "local.loop.first",
+   "kind": "value",
+   "value": "0xDB82",
+   "note": "the replaced CALL's target"
+  },
+  {
+   "name": "local.blit.on",
+   "kind": "value",
+   "value": "0xDACC",
+   "note": "behind the patched place"
+  },
+  {
+   "name": "local.behind.erase",
+   "kind": "value",
+   "value": "0xDFAD",
+   "note": "behind the patched place"
+  },
+  {
+   "name": "local.behind.draw",
+   "kind": "value",
+   "value": "0xE000",
+   "note": "behind the patched place"
+  },
+  {
+   "name": "local.boss.plain",
+   "kind": "value",
+   "value": "0xD7FE",
+   "note": "the unshifted loop"
+  },
+  {
+   "name": "local.boss.shift",
+   "kind": "value",
+   "value": "0xD812",
+   "note": "the shifted loop"
+  },
+  {
+   "name": "local.copy.routine",
+   "kind": "value",
+   "value": "0xE56F",
+   "note": "the copier, 28 byte columns, lines 0..120 and the ground strip"
+  },
+  {
+   "name": "local.attr.next",
+   "kind": "value",
+   "value": "0xD88E",
+   "note": "the replaced CALL's target"
+  },
+  {
+   "name": "local.behind.zone",
+   "kind": "value",
+   "value": "0xD5C8",
+   "note": "behind the patched place"
+  },
+  {
+   "name": "local.behind.over",
+   "kind": "value",
+   "value": "0xDE56",
+   "note": "behind the patched place"
+  },
+  {
+   "name": "local.draw.ship",
+   "kind": "value",
+   "value": "0xDF77",
+   "note": "draws or removes the ship"
+  },
+  {
+   "name": "local.draw.capsule",
+   "kind": "value",
+   "value": "0xDA89",
+   "note": "draws or removes the capsule"
+  },
+  {
+   "name": "local.draw.enemies",
+   "kind": "value",
+   "value": "0xD416",
+   "note": "draws or removes the enemies"
+  },
+  {
+   "name": "local.draw.boss",
+   "kind": "value",
+   "value": "0xD7BC",
+   "note": "draws or removes the boss"
+  },
+  {
+   "name": "local.pics.ship",
+   "kind": "value",
+   "value": "0xCC6E",
+   "note": "4 pictures 32 x 8, step 32"
+  },
+  {
+   "name": "local.pics.enemies",
+   "kind": "value",
+   "value": "0xCCEE",
+   "note": "28 pictures 16 x 15, step 32"
+  },
+  {
+   "name": "local.pics.capsule",
+   "kind": "value",
+   "value": "0xCA16",
+   "note": "20 pictures 16 x 15, step 30"
+  },
+  {
+   "name": "local.pics.boss",
+   "kind": "value",
+   "value": "0x7A91",
+   "note": "the boss's first picture, 40 dots wide"
+  },
+  {
+   "name": "local.table.boss",
+   "kind": "value",
+   "value": "0xE8C9",
+   "note": "5 bytes an entry: lines, offset, picture"
+  },
+  {
+   "name": "local.var.bossshift",
+   "kind": "value",
+   "value": "0xE8F8",
+   "note": "the boss's position word: bit 0 the 4-dot shift"
+  },
+  {
+   "name": "local.var.strip",
+   "kind": "value",
+   "value": "0xE913",
+   "note": "which ground strip"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0xEBE3",
+   "note": "the view buffer, 32 bytes a line, columns 4..31 shown"
+  },
+  {
+   "name": "local.screen.colour",
+   "kind": "value",
+   "value": "0x5802",
+   "note": "a colour cell of the view: ink = paper in a zone fade"
+  },
+  {
+   "name": "local.var.stack",
+   "kind": "value",
+   "value": "0xE90E",
+   "note": "the game's stack at the head of the loop, taken back at both ways out"
+  },
+  {
+   "name": "local.var.ship",
+   "kind": "value",
+   "value": "0xE900",
+   "note": "ship's state: 0x20 and above, not drawn"
+  },
+  {
+   "name": "local.var.capsule",
+   "kind": "value",
+   "value": "0xE8FC",
+   "note": "capsule's line: 0xFF none"
+  },
+  {
+   "name": "local.var.enemies",
+   "kind": "value",
+   "value": "0xEA8D",
+   "note": "three enemy records of 4 bytes, byte 2 0xFF empty"
+  },
+  {
+   "name": "local.var.boss",
+   "kind": "value",
+   "value": "0xE91E",
+   "note": "1 while the boss is drawn"
+  },
+  {
+   "name": "local.copy.on",
+   "kind": "value",
+   "value": "0xD0D0",
+   "note": "behind the CALL of the copy, its only caller"
+  },
+  {
+   "name": "local.var.shippos",
+   "kind": "value",
+   "value": "0xE901",
+   "note": "the ship's place, a word: buffer offset * 2, bit 0 the shifted pictures"
+  }
+ ]
+}
