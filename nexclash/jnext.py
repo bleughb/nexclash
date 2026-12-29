@@ -232,7 +232,7 @@ class Script:
 
 
 # The game's interrupt routine, as the CPU takes it: the IM 1 vector or the word at the IM 2 vector (bus 0xFF), its JR / JP steps
-# followed; logged when it changes (handlers() reads it back). Its executions are counted by entry_rules(), so that a hook that
+# followed; logged when it changes (irqcause.handlers() reads it back). Its executions are counted by entry_rules(), so that a hook that
 # takes a held-off interrupt later, by entering the routine itself, shows.
 _HOP = ('  if mem[h] == 0x18 then\n    set h = (h + 2 + mem[(h + 1) & 0xFFFF] - ((mem[(h + 1) & 0xFFFF] >> 7) << 8)) & 0xFFFF\n  end\n'
         '  if mem[h] == 0xC3 then\n    set h = mem[(h + 1) & 0xFFFF] | (mem[(h + 2) & 0xFFFF] << 8)\n  end\n')
@@ -263,15 +263,6 @@ def counters(di_lines=()):
 
 
 CNT = 'INT=${nint} NH=${nh} AY=${nay} BP=${nbp} T28=${t28} DI=${ndi} MG=${mg}'
-
-
-def handlers(log):
-    """The addresses of the game's interrupt routine seen in a run (at most 8, in the order they came)."""
-    seen = []
-    for _, r in records(log, ('VEC',)) if os.path.isfile(log) else ():
-        if r['V'] not in seen:
-            seen.append(r['V'])
-    return seen[:8]
 
 
 def entry_rules(addrs):

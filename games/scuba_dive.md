@@ -3,7 +3,9 @@
 Techniques: `patch.xor-overlay-keep-ula`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: scuba_dive.z80 (reference repository) and its recording.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. Inputs: scuba_dive.z80 (reference repository) and its recording.
+
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 ## Snapshot and start (0b)
 48K; PC 57 (0x0039); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 1. Plain: scuba_dive.nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (33 bytes the game reads there, first 0x5B05); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -69,7 +71,7 @@ Moving figures: likely (pixel memory redrawn through 99% of 300 s, 4+ frames a s
 - Default 5: met: `hide_sprites` (hide_all) turns every sprite off at the scene drawer 0x9C56, the full clear 0xDA39 and the three ROM CLS calls; the game has no pause or message window over play.
 
 ## Pace
-- Pace start: 10-20:1
+- Pace start: 300-310:1
 - Pace keys: X
 - Pace pass: 0xE211
 - Joystick: none: the title offers skill 1 to 4, K (choose the four keys), L and S; the game reads the keyboard only, and the player may put any keys, so a joystick set to keys works
@@ -80,6 +82,7 @@ Moving figures: likely (pixel memory redrawn through 99% of 300 s, 4+ frames a s
 - The main loop has no HALT and the interrupts are mostly off: the hooks' time is the pace: worked out 0.9989 over the 12,000 busiest frames (simulator, 28 MHz as 6.5 x 3.5).
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: 282 of 284 pictures worked out, 91 dots of our own, 1.7 s at start-up. Not solved: two of the boats (their second colour follows no known rule).
 - [local: a shifted buffer hides fixed art] worked: rebuild 2026-12-28: the plotted image changes nearly every draw because the game shifts it, but shifting each record's source picture back matched every draw of the whole recording: the pictures are fixed, so they can be finished tiles in the .nex, placed to the dot; the hook then uploads only when the picture changes. Ask where a buffer comes from before calling it run-time art.
 - [local: this game keeps two picture pointers in a record, the start of the run and the running one] failed: rebuild: the record's (IX+9/10) is the first picture of its run, not the current one; the draw follows (IX+11/12), the address behind it.
 - [local: a pace window's own code counts as the game's] failed: rebuild: with K alone each window came out 1,800 T too long (hook code inside the window is scaled by K, the ends run at 3.5 MHz); a fixed part added to the debt, measured by the verifier's clock, brought it to 12-92 T.

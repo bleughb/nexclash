@@ -9,5 +9,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Jack the Nipper (jack_the_nipper): `jack_the_nipper.nex` e16cf411e852104abab355c4757ed0f5, `jack_the_nipper_sprites.nex` dfee03ae40053a4dcaced7e2b762d3b9, `jack_the_nipper_enhanced.nex` 645fdaf327d95fc2b7591ef99af5d423; verified 2026-11-28
 - Jack the Nipper II - In Coconut Capers (jack_the_nipper_2): `jack_the_nipper_2.nex` e63f00da62e1ac853765bf7825f2241a, `jack_the_nipper_2_sprites.nex` 24d8b204ec3948616bd372dbc2e497f2, `jack_the_nipper_2_enhanced.nex` bc99c10512829195519e0179f19847bb; verified 2026-12-02
 - Jet Set Willy II (jet_set_willy_2): `jet_set_willy_2.nex` af25f2c8f7f8b20d68adf8ae042a29fe, `jet_set_willy_2_sprites.nex` edfacc7f51b8e0a721146e2067e9b941; verified 2026-12-14
-- Jason's Gem (48K) (jasons_gem): `jasons_gem.nex` ca7b36aa5c32e498f340b6fc77034aa6, `jasons_gem_sprites.nex` b23128d8bd3458cf75a1fa4b3662bd74, `jasons_gem_nooutline.nex` e49a78179c97c34ac4fef37c55fc6fa0, `jasons_gem_seethrough.nex` b99a4671816a921d8f2114fb9d9fe6f4; verified 2026-12-28
+- Jason's Gem (48K) (jasons_gem): `jasons_gem.nex` ca7b36aa5c32e498f340b6fc77034aa6, `jasons_gem_sprites.nex` 6e6f8447f7f94a2c18cbd5bd65f03bc5, `jasons_gem_nooutline.nex` db9323fc310a9aec0045c5a36261a69c, `jasons_gem_seethrough.nex` 66bc7a7ad6309a2bdf175171d761a07e; verified 2026-12-29
 <!-- end generated -->
