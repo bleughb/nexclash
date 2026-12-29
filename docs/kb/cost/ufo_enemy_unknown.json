@@ -1,0 +1,11 @@
+{
+ "game": "ufo_enemy_unknown",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "build: no *_sprites.nex in <folder>\\out"
+  }
+ ]
+}

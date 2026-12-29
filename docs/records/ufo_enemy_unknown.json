@@ -326,13 +326,6 @@
   },
   "date": "2026-12-30",
   "accepted": "ufo_enemy_unknown",
-  "via": "registered",
-  "visible_colour": {
-   "method": "the original's own drawing order",
-   "checked": 3041035,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "every dot of every shown view is compared with the figure that lies on top there"
-  }
+  "via": "registered"
  }
 }
