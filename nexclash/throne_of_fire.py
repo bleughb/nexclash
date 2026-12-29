@@ -734,7 +734,8 @@ def event(M, pc, get, R, out=None):
         return ['hook crashed: %s' % str(x)[:80]], name, info
     if reached is False:
         return ['hook did not reach the resume point (PC %04X)' % sp.registers[RPC]], name, info
-    info['t'] = reached / 8.0 - (so.registers[RT] - R[RT])
+    info['times'] = so.registers[RT] - R[RT], reached / 8.0
+    info['t'] = info['times'][1] - info['times'][0]
     diff = [i for i in CMP if so.registers[i] != sp.registers[i]]
     if name == 'composer.entry' and not M.ending:
         dead = COMPOSER_DEAD.get(stop[0], ())
@@ -923,6 +924,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, windows=WINDOWS
     dead = collections.defaultdict(set)
 
     class H:
+        counts = c
+
         def __init__(h):
             h.sim = None
             h.frame = 0
@@ -980,6 +983,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, windows=WINDOWS
             for r in info.get('dead', ()):
                 dead[h.get(R[RSP]) | h.get(R[RSP] + 1) << 8].add(r)
             c['hook T ' + name] += info.get('t', 0)
+            c['T original'], c['T build'] = (c[k] + x for k, x in zip(('T original', 'T build'), info.get('times', (0, 0))))
             c['death screen bytes'] += info.get('death screen bytes', 0)
             if 'cells' in info:
                 v = info['cells']
@@ -1123,9 +1127,8 @@ def negative_patches(patch):
 
 
 def hook_times(checker):
-    c = getattr(checker, 'counts', None) or checker.c
-    t = sum(v for k, v in c.items() if k.startswith('hook T '))
-    return 0, t
+    """The patched places' total 3.5 MHz T: (the original's, the build's)."""
+    return checker.counts['T original'], checker.counts['T build']
 
 
 def pace_lines(patch):

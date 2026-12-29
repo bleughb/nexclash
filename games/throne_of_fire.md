@@ -29,7 +29,8 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - Routine 0x7AA6: back buffer writer. Evidence: 0x7ABD LD (HL),A
 - Routine 0x7B39: other. Evidence: 0x7B65 LD (HL),A
 - Routine 0x60A0: rectangle filler. Evidence: 0x60AB LDIR
-- Open call 0x9D02 -> 0x9D48. Disposition: entry (hooked at its first instruction).
+- Open call 40194 -> 40264 (0x9D02 -> 0x9D48): `0x9D00 LD D,7` `0x9D02 CALL 0x9D48`; hooked at the first instruction of 0x9D48, so every caller goes through it. Disposition: entry: `0x9D02 CALL 0x9D48`
+- Routine 0x9D48: figure plotter. Evidence: 0x9F1E LD (HL),A
 - Chosen: patch.pixel-ownership: the game's own composer 0x9D48 runs, its buffer writes sent to a spare page (the base byte
   of ADD A,$E0 at 0x9E2B is 0x20 for that call, slot 1 holds the page, the call runs from free bytes 0x6C57); buffer and
   screen hold the bare room and each part is a set of ready-made sprites. Its registers and its own stores are the original's. The
@@ -75,7 +76,9 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - Pace start: 20-30:1; 700-724:X; 760-784:X; 820-844:X; 880-904:X; 940-964:X; 1000-1024:X; 1060-1084:A; 1120-1144:A; 1180-1204:A; 1240-1264:A; 1300-1324:C; 1600-1625:C; 1800-1825:C; 2000-2025:C
 - Pace keys: Z
 - Pace pass: 0x9862
-- Pace loop: 0x967E: 1.0021 worked out over the recording (frames 0-3000): 160 waits, 160 with hook work, 5 end a frame late, 8 early
+- Pace loop: 0x967E: 1.0002 worked out over the recording: 1678 waits, 1678 with hook work, 26 end a frame late
+- Pace loop: 0x60A9: 0.9992 worked out over the recording: 5 waits, 5 with hook work, 1 end a frame late (few waits: over the whole loop)
+- Pace loop: 0x6762: 1.0000 worked out over the recording: 25 waits, 1 with hook work, 0 end a frame late (few waits: over the whole loop)
 - Pace: emulator, states cut from the recording at frames 2283, 4753, 6332, 11223 (fights and one person a view), plain and build
   from each, passes at 0x9862 with the two persons' records equal throughout (79-99 passes): 1.014, 1.000, 0.996, 1.000 to
   1.002; before the repayment 0.975, 0.969, 0.984, 0.982. A new game draws its second view's room from R, so two builds from
@@ -102,7 +105,9 @@ never reaches 0x3902.
   is the original's after them) and the ending.
 - The game's composer beside the ready-made pictures: every body both ways, every man byte, held items both ways, item places
   0-124; 15 planted faults, each caught.
-- Not proven: the whole recording, frames outside the windows, rooms and front pictures never entered, OverSpec, a board.
+- The whole recording once, with the same comparison (17,082 frames, 4,400 composer calls, 1,776 screen copies, 2 deaths, the
+  ending): identical, no figure without its picture. The check that every later change repeats runs over the windows.
+- Not proven: rooms and front pictures never entered, a board.
   Item places 125-127 and picture 8 lie outside the game's tables and are not claimed.
 
 ## Registers
