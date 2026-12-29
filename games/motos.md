@@ -59,6 +59,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Pace start: 700-711:0
 - Pace keys: Q, A, O, P
 - Pace pass: 0xA71D
+- Look frames: 300: the random numbers (seed word 0xA3AE) are stepped by the enemies' moves, so the stars of the next life differ when the keys come some frames later: in the original alone, keys held from frame 712 or 716 give 0x5770 or 0xC3E6 at the second star field (0x86FA)
 - Known limit: under a spike block a figure can show on a few dots the block clears outside its middle cells.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
