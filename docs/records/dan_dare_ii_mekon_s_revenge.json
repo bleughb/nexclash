@@ -157,7 +157,7 @@
    "nexclash/codescan.py": "bc08e40ae8817cec",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/dan_dare_ii_mekon_s_revenge.py": "c86a00ce6b896b2d",
+   "nexclash/dan_dare_ii_mekon_s_revenge.py": "b7bf5f87fc8a6dec",
    "nexclash/dan_dare_ii_mekon_s_revenge_check.py": "558ea3f233e09b98",
    "nexclash/detectors.py": "fdcbe6bcc05880f9",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
@@ -196,13 +196,13 @@
    "nexclash/sk.py": "93c1f30d71c05d3c",
    "nexclash/spritecheck.py": "9f46dabafc2edfb3",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/startpics.py": "2d5c7a3c966be0b8",
+   "nexclash/startpics.py": "f058d57bc3634985",
    "nexclash/tailplace.py": "a33843be5d74926c",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
    "nexclash/z80n.py": "662fedf4fa6a2e4d",
-   "nexclash/z80tonex.py": "4437ede9097803da",
+   "nexclash/z80tonex.py": "ed23e2c073a15259",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
    "recipe": "01dbd3082f781699",
@@ -293,7 +293,14 @@
   },
   "date": "2026-12-29",
   "accepted": "dan_dare_ii_mekon_s_revenge",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour bytes at every patched place: the build writes none",
+   "checked": 32832000,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the figure routine writes no colour byte: the game paints no cells for a figure"
+  }
  },
  "mark": {
   "mark": "beta",
