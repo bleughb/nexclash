@@ -357,7 +357,13 @@ def audit_open_check(root=ROOT):
     def source(e):
         p = os.path.join(root, 'nexclash', e + '.py')
         return open(p, encoding='utf-8', errors='replace').read() if os.path.exists(p) else None
+
+    def notes(e):
+        p = os.path.join(root, 'games', e + '.md')
+        return open(p, encoding='utf-8', errors='replace').read() if os.path.exists(p) else ''
     bad += own_open_problems(openl, base, source)
+    from nexclash import sdengine
+    bad += sdengine.open_problems(openl.get('sd', []), base, source, notes)
     if status == 'unreadable':
         bad.append('docs/audit_open.json could not be compared with the merge base (%s): the shrink-only list needs '
                    'the full history of origin/main' % what)

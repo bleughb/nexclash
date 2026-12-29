@@ -8,7 +8,7 @@
 - A record carries a disk as it carries tapes: a file of an `inputs.tapes` set (MD5 of the whole file there: it names one stored file).
 - `reader` is the disk answered from memory: the bytes that go in the place of a game's own sector routine, whichever way it reached the
   disk (CALL 0x3D13 with C = 5, or its own code through JP 0x3D2F: `sector_code` finds both). Saves belong on the card: sdsave.EngineTape
-  (tape=False in add_to_engine: no tape behind it) or, for a program that saves by file name, sdsave.trdos_sites. A disk too big for the
+  through sdengine.install (tape=False: no tape behind it) or, for a program that saves by file name, sdsave.trdos_sites. A disk too big for the
   memory, or saves written sector by sector: nexclash/diskcard.py answers both from the card.
 
     python -m nexclash.diskset FILE [FIRST-COUNT ...]     what a sites table needs of a disk (no parts given: all its files)
