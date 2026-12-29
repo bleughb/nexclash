@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
 
 GAME = 'bugaboo_the_flea'
 T = sitetable.load(GAME)
@@ -147,6 +147,39 @@ class Art:
             self.table += bytes([len(spots)] + [b for s in spots for b in s]).ljust(ENTRY, b'\0')
 
 
+def recipe(art, get, cmap=None, outline=True):
+    """The same patterns as steps for the start-up (startpics.py): look()'s rule on the cell writer's own bytes"""
+    np = _np()
+    ink, gap, line, org = 1, 2, 4, 8                    # org: room left of the picture, for a painted map's columns
+
+    def figure(q):
+        q.near(ink | gap, ink | gap, line)
+        q.map({ink: BODY, gap: INSIDE, line: OUTLINE if outline else 0}, 0)
+    r = startpics.Recipe()
+    r.dest(PAT_PAGE // 2)
+    for name, kind, n in keys():
+        at, step, _count = PICS[kind]
+        wide, lines = SIZE[kind]
+        r.size(org + 8 * wide + 2, org + lines + 2)
+        first = at + step * n
+        if kind == 'flea':                              # four cells clockwise
+            for i, (row, col) in enumerate(((0, 0), (0, 1), (1, 1), (1, 0))):
+                r.read(ink, first + 8 * i, 1, 8, x=org + 1 + 8 * col, y=org + 1 + 8 * row)
+        else:                                           # cells row by row
+            for row in range(lines // 8):
+                r.read(ink, first + 8 * wide * row, wide, 8, byte=8, line=1, x=org + 1, y=org + 1 + 8 * row)
+        gaps = [(org + x, org + y) for _n, (x, y) in startpics.closed(np.pad(dots(get, kind, n), 1))]
+        if gaps:
+            r.fill(gaps, ink | gap, 0, gap)
+        r.piece('figure', figure)
+        rows = [(org + 8 * b - 7, org + y, v) for (m, y, b), v in (cmap or {}).items() if m == name and any(v) and y < lines + 2
+                and 8 * b - 7 < 8 * wide + 2]
+        if rows:
+            r.paint(rows)
+        r.cut([(org + x, org + y) for x, y, _i in art.at[name][1]])
+    return r
+
+
 class Patch:
     name = 'Bugaboo the Flea: flea and dragon -> hardware sprites; the cave scrolls in one step'
     uses_printer_buffer = True          # the game's blank cells stand there
@@ -191,6 +224,7 @@ class Patch:
             raise ValueError('the hooks do not fit: %d bytes' % len(page))
         data = b''.join(art.patterns).ljust(2 * PAGE, b'\0')
         self.pages = {HOOK_PAGE: bytes(page).ljust(PAGE, b'\0'), HOOK_PAGE + 1: bytes(PAGE), PAT_PAGE: data[:PAGE], PAT_PAGE + 1: data[PAGE:]}
+        self.start_pictures = recipe(art, lambda a: ram[a - RAM], self.cmap)
         setup = bytearray(self.setup)
         setup[y['patterns'] - y['SETUP_ORG']] = len(art.patterns)
         at = y['colours'] - y['SETUP_ORG']
@@ -263,15 +297,29 @@ def _build_of(nex, cmap=None):
 
 def recolour(nex, cmap):
     """This engine's sprite .nex + a colour map -> (new .nex, info): the patterns made again; anything else is refused."""
-    from .recolour import splice
     p = _build_of(nex, {map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()})
-    out, changed = splice(nex, {b: p.pages[2 * b] + p.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']})
+    out, changed = startpics.repaint(nex, p, {b: p.pages[2 * b] + p.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']})
     return out, {'banks changed': changed, 'map entries': len(cmap)}
 
 
 def paint_figures(nex):
     """The pictures of a build as their patterns (figpaint): flea:0-7, dragon:0-5."""
     return _build_of(nex).art.at
+
+
+def no_outline(out, name, path, plain, say):
+    """The NXC option without outlines, by a recipe too (figpaint's own route would put the pictures into the file)"""
+    with open(path, 'rb') as f:
+        nex = f.read()
+    off = name + '_nooutline.nex'
+    with open(os.path.join(out, off), 'wb') as f:
+        f.write(startpics.respell(nex, plain))
+    same, told = startpics.line(os.path.join(out, off))
+    say(told)
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'loading': None, 'plain': name + '.nex', 'toggles': figoutline.toggle(off)}, f, indent=1)
+    if not same:
+        raise ValueError('%s: the recipe on the Next differs' % off)
 
 
 def build(z80, out, name, say=print):
@@ -291,6 +339,11 @@ def build(z80, out, name, say=print):
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
+        if label == 'Sprites':
+            same, told = startpics.line(path)
+            say(told)
+            good = good and same
+            no_outline(out, name, path, recipe(patch.art, lambda a: patch.ram[a - RAM], patch.cmap, False), say)
     return good, patch
 
 

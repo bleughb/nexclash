@@ -95,6 +95,11 @@ full RZX run uses it.
 ## The patch object (z80tonex.convert, nextboot.check; the contract: ENGINE_CONTRACT.md)
 `name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call` (stub setup), `hook_page_data`,
 `extra_banks` {bank: bytes}, `start_pictures` (a `startpics.Recipe`: these pictures are made at start-up, not carried), `uses_printer_buffer`, `tail_addr` (below 0xC000; else patch.tail-restore); alt-ROM hooks:
+
+Start-up pictures, two traps (2026-12-29). (1) The generic "No figure outlines" twin (figpaint) writes its patterns into the file, so a build
+with a recipe writes that twin itself in build(): the same recipe with the outline 0 through `startpics.respell`, and the toggle entry in
+NAME_outputs.json (bugaboo_the_flea `no_outline`). (2) A recipe fills one page: a picture drawn from many short runs of the game's bytes
+(a cell list: Wheelie, 355 rectangles) does not fit with one read a run; it needs a step for such lists.
 `altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
 ROM routine): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
 (0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;

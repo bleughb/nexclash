@@ -60,19 +60,19 @@
   },
   "sprites": {
    "file": "bugaboo_the_flea_sprites.nex",
-   "md5": "88c519c6ebdedcdb171912a432dfdecf"
+   "md5": "18b21f574de9f75f30943e67a9e038ad"
   },
   "nooutline": {
    "file": "bugaboo_the_flea_nooutline.nex",
-   "md5": "830e64b9324ce5b37ac060cefcdd62f6"
+   "md5": "e70e32e43cb66c21d0b12bd8b7a23e1d"
   }
  },
  "repro": [],
  "status": {
   "title": "Bugaboo the Flea (48K)",
   "engine_col": "bugaboo_the_flea (bugaboo_the_flea.md)",
-  "build": "bugaboo_the_flea_sprites.nex (flea and dragon as ready-made sprites over the bare cave, the cave scrolls in one step; option: no outlines)",
-  "software": "Verified against the recording in the simulator.",
+  "build": "1.1: bugaboo_the_flea_sprites.nex (flea and dragon as ready-made sprites, their pictures made at start-up from the game, over the bare cave, the cave scrolls in one step; option: no outlines)",
+  "software": "1.1, pictures made at start-up from the game: rebuilt and a short verify (first 2000 frames) in the simulator, JNext and OverSpec pictures of this build beside the 1.0 one; the whole verify is owed.",
   "hardware": "Not tested.",
   "next": "The emulator runs, then a hardware round."
  },
@@ -101,8 +101,8 @@
  "built_from": {
   "sources": "31127e7ced4024df",
   "outputs": {
-   "sprites": "88c519c6ebdedcdb171912a432dfdecf",
-   "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+   "sprites": "18b21f574de9f75f30943e67a9e038ad",
+   "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
   }
  },
  "verified": {
@@ -251,7 +251,7 @@
   "via": "registered"
  },
  "speed": {
-  "build": "88c519c6ebdedcdb171912a432dfdecf",
+  "build": "18b21f574de9f75f30943e67a9e038ad",
   "pace": 1.0183,
   "how": "the pace step of its B2 check (simulator; emulator 1.0306)",
   "date": "2026-12-29"
@@ -274,7 +274,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "88c519c6ebdedcdb171912a432dfdecf",
+   "build": "18b21f574de9f75f30943e67a9e038ad",
    "date": "2026-12-29",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
@@ -293,10 +293,10 @@
    {
     "version": "1.0",
     "date": null,
-    "build": "88c519c6ebdedcdb171912a432dfdecf",
+    "build": "18b21f574de9f75f30943e67a9e038ad",
     "note": "not recorded",
     "builds": {
-     "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+     "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
     },
     "mark": "beta",
     "earned": "2026-12-29",
@@ -306,5 +306,11 @@
     }
    }
   ]
+ },
+ "carried": {
+  "build": "18b21f574de9f75f30943e67a9e038ad",
+  "pictures": 0,
+  "copies": 103,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }
