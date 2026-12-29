@@ -6,7 +6,8 @@ through a hook (`- Pace loop: 0xHALT: ...`, docs/BULK.md). The engine's own veri
 original's code, so it knows what each hook costs. This command listens to it:
 
 - at each HALT, the spare time the original had left in that frame;
-- the time the build's hooks took more (or less) than the original's code since the HALT before.
+- the time the build's hooks took more (or less) than the original's code since the HALT before (after over 25 frames without
+  one, since that frame began: play that never waits is not this loop's).
 More extra time than spare: the build's wait ends a frame (or more) late. So much saved that the wait before would have done: a frame early.
 Pace = the original's frames / the build's frames, for all passes and for those with hook work alone (an average with the empty
 passes hid a room fade at 0.89 once). Fewer than FEW waits with hook work, of which at most FEW_LATE end late, are too few for a figure of
@@ -40,6 +41,7 @@ import sys
 MINIMUM = 0.96
 FEW, FEW_LATE = 20, 2                      # waits with hook work: fewer, at most so many late, are judged over the whole loop
 FRAME = {False: 69888, True: 70908}         # T a frame: 48K, 128K
+LONG = 25                                   # frames: a stretch longer than this since the last wait is no pass of the waiting loop
 OVER = 400                                  # T a frame of a recording may end late (the last instruction, an interrupt switched off)
 
 
@@ -49,6 +51,7 @@ class Meter:
     def __init__(self, frame_t):
         self.frame_t, self.frames, self.pending, self.last, self.now = frame_t, 0, None, (0.0, 0.0), (0.0, 0.0)
         self.waits = collections.defaultdict(list)          # address -> [(frames, spare, extra, hook work of the original)]
+        self.begun, self.cut = (0.0, 0.0), collections.Counter()   # the totals when this frame began; waits cut to their own frame
         self.odd = collections.Counter()
 
     def hooks(self, original, build):
@@ -62,11 +65,16 @@ class Meter:
 
     def end(self, t):
         self.frames += 1
+        begun, self.begun = self.begun, self.now
         if self.pending is None:
             return
         (address, at), self.pending = self.pending, None
         spare = t - at
-        o, b = self.now[0] - self.last[0], self.now[1] - self.last[1]
+        base = self.last
+        if self.frames > LONG:                  # played without waiting: that time is not this loop's (the speed test measures it)
+            base, self.frames = begun, 1
+            self.cut[address] += 1
+        o, b = self.now[0] - base[0], self.now[1] - base[1]
         if 0 <= spare <= self.frame_t + OVER:
             self.waits[address].append((self.frames, spare, b - o, bool(o or b)))
         else:
@@ -260,6 +268,8 @@ def report(meter, missed=(), minimum=MINIMUM):
                     ' BELOW %.2f' % minimum if slow else '')))
         out.append('  - Pace loop: 0x%04X: %.4f worked out over the recording: %d waits, %d with hook work, %d end a frame late%s' % (
             r['address'], judged(r), r['waits'], r['hooked'], r['late'], ' (few waits: over the whole loop)' if r['few'] else ''))
+    for a, n in sorted(meter.cut.items()):
+        out.append('0x%04X: %d waits came after over %d frames without one: charged with their own frame\'s hook time alone' % (a, n, LONG))
     for a, n in sorted(meter.odd.items()):
         out.append('0x%04X: %d waits left out: longer than a frame (interrupts off, or the wait began before the frame)' % (a, n))
     if missed:
@@ -314,6 +324,16 @@ def selfcheck():
         lines, code = report(m)
         if code != want or ('few waits' in lines[0]) != ('few waits' in lines[1]) or ('few waits' in lines[0]) != (hooked < FEW and late <= FEW_LATE):
             bad.append('few waits, %s: %d, %s' % (what, code, lines))
+    for stretch, late in ((LONG + 1, 0), (LONG, 1)):          # play without a wait, then a delay: its own entry, not the play's time
+        m = Meter(F)
+        wait(4, 100, 0, 0)
+        for _ in range(stretch - 1):
+            m.hooks(m.now[0] + 50, m.now[1] + 500)
+            m.end(F)
+        wait(4, 100, 50, 60)
+        row = m.table()[0]
+        if row['late'] != late or bool(m.cut) == bool(late):
+            bad.append('a wait after %d frames of play: %r' % (stretch, row))
     if report(Meter(F))[1] != 3:
         bad.append('no wait at all was called good')
 
