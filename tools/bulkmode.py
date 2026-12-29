@@ -49,6 +49,7 @@ FAST_KEY = 'Runs fast'            # a build below this passes (at PACE_MIN or mo
 REVISIT = 'Speed revisit'
 ROOM_MATCH = 0.75            # attribute cells that agree, before against after, for "the same room"
 ROOM_CHANGE = 0.5            # below this between two moments of one side: a new room
+ROOM_EDGE = 0.1              # the two sides' shares this close: the same change (two rooms with about half their cells alike: 0.499 and 0.501)
 RESTART = 150                # frames with no `Pace pass` after play began: the game left play (game over, title), and
 #                              the look presses the start keys again (pressed once, the two sides sat in different screens)
 COLOUR_TOL = 40              # largest channel difference to the nearest Spectrum colour
@@ -641,10 +642,11 @@ def room_problem(moments):
     skip = lambda m: m[3] if len(m) > 3 else ()
     bad = ['frame %d: %.0f %% of the attribute cells agree' % (m[0], cells_agree(m[1], m[2], skip(m)) * 100) for m in moments
            if cells_agree(m[1], m[2], skip(m)) < ROOM_MATCH]
-    seq = lambda k: [i for i in range(1, len(moments)) if cells_agree(moments[i - 1][k], moments[i][k],
-                                                                     set(skip(moments[i - 1])) | set(skip(moments[i]))) < ROOM_CHANGE]
-    if seq(1) != seq(2):
-        bad.append('the room changes at different moments (before %s, after %s)' % (seq(1), seq(2)))
+    share = [tuple(cells_agree(moments[i - 1][k], moments[i][k], set(skip(moments[i - 1])) | set(skip(moments[i]))) for k in (1, 2))
+             for i in range(1, len(moments))]
+    seq = lambda k: [i + 1 for i, s in enumerate(share) if s[k] < ROOM_CHANGE]
+    if any((o < ROOM_CHANGE) != (n < ROOM_CHANGE) and abs(o - n) > ROOM_EDGE for o, n in share):
+        bad.append('the room changes at different moments (before %s, after %s)' % (seq(0), seq(1)))
     return ('not the same room sequence: ' + '; '.join(bad[:3])) if bad else None
 
 
@@ -4877,6 +4879,10 @@ def selfcheck():
     other = bytes(6144) + bytes([0x07]) * 768
     want(room_problem([(1, blank, blank), (2, other, other)]) is None, 'the same rooms judged different')
     want(room_problem([(1, blank, blank), (2, other, blank)]) is not None, 'a different room passed')
+    half = lambda n: bytearray(blank[:6144]) + bytearray(other[6144:6144 + n]) + bytearray(blank[6144 + n:])      # n cells of the other room
+    want(all(room_problem([(1, blank, blank), (2, half(o), half(n))]) is None for o, n in ((388, 380), (380, 388), (384, 385))),
+         'two rooms half alike: a cell or two made a room change on one side only')
+    want(room_problem([(1, blank, blank), (2, half(460), half(330))]) is not None, 'a room change on one side only passed')
     shot = {'frame': 300, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr,
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), red), 'layer': red}
     want(judge([shot], 0.95, a)[0] == [], 'a good moment parked: %r' % (judge([shot], 0.95, a)[0],))
