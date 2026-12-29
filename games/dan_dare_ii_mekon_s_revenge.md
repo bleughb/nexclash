@@ -3,7 +3,7 @@
 Techniques: patch.xor-overlay-keep-ula
 
 ## Next session
-Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Dan Dare II: Mekon's Revenge: every figure as a solid sprite in its own white, thin black outline
 
 ## Snapshot and start (0b)
 48K, IM 2 (I = 0xFE, vector 0xFDFD: JP 0xCADC: EI / RET), SP 0xFFFA. The start file is the state at the end of the start tape: every byte the
@@ -124,3 +124,4 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 ## Stage log
 - 2026-12-29 B1: hooks, start-up pictures, verify, unit cases, planted faults.
 - 2026-12-29 B1: shot lines no longer cut figures by default; the original look is the option `Shot lines cut figures`.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
