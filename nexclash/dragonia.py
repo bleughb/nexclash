@@ -525,9 +525,10 @@ class Checker:
         cols = written(pc, mem)
         for slot in [k for k, v in self.shown.items() if under(v[0], cols)]:
             del self.shown[slot]
-        for x in {s[1] + 2 for s in self.nx.sprites()}:     # not-address: the box starts 2 left of the column
-            if x % 8 == 0 and under(x // 8, cols):
-                self.fail('a sprite stays where the screen is written over', (hex(pc), x // 8, cols))
+        stay = {8 * v[0] + dx for v in self.shown.values() for dx in (-2, 14)}      # not-address: the box's two halves
+        for s in self.nx.sprites():
+            if s[1] not in stay:
+                self.fail('a sprite stays where the screen is written over', (hex(pc), s[1], cols))
         if len(self.nx.sprites()) != 6 * len(self.shown):   # not-address: six sprites a figure
             self.fail('a figure the redraw does not touch loses its sprite', (hex(pc), cols, len(self.nx.sprites()), len(self.shown)))
 
@@ -585,6 +586,16 @@ def hook_times(checker):
 
 # ---- unit cases and broken builds ----------------------------------------------------------------------------------------
 
+def forget(chk):
+    """No figure on show: the checker's records and the build's (in the worker's page) before the next unit case"""
+    chk.shown.clear()
+    at = chk.patch.syms['v_fig'] - CODE_ORG
+    size = chk.patch.syms['v_last'] - chk.patch.syms['v_fig']
+    chk.nx.pages[PG_HOOK][at:at + size] = bytes(size)
+    for a in chk.nx.attrs:
+        a[3] &= 0x7F                            # not-address: the visible bit
+
+
 def unit_tests(patch, states, enough=None, full=True):
     """Every picture at columns 0 and 29 and every cut, both slots, from a recorded state of the drawer -> Counter"""
     chk = Checker(patch)
@@ -606,11 +617,7 @@ def unit_tests(patch, states, enough=None, full=True):
         at = (mem[MAP_AT] | mem[MAP_AT + 1] << 8) + DEPTH
         for k in range(3):
             mem[at + k] = 1 if shut >> (2 - k) & 1 else 0
-        chk.shown.clear()
-        mem[TILE_AT] = max(0, col - 1)                  # a tile over the figure: all off before the next case
-        for c in (col, 0):
-            mem[TILE_AT] = max(0, c - 1)
-            chk.hide(HIDES[0], R, bytes(mem), b)
+        forget(chk)
         chk.draw(R, bytes(mem), b)
         mem[MODE_AT] = 0
         chk.restore(R, bytes(mem), b)
@@ -629,6 +636,8 @@ def unit_tests(patch, states, enough=None, full=True):
             mem[PIC_AT:PIC_AT + 2] = PICTURES[16 * slot].to_bytes(2, 'little')
             mem[COL_AT] = col
             mem[SLOT_AT:SLOT_AT + 2] = (0xBF86 if slot else 0xBF0E).to_bytes(2, 'little')    # not-address: the save buffers
+            if not slot:
+                forget(chk)
             chk.draw(R, bytes(mem), 0)
         if len(chk.nx.sprites()) != 12:                 # not-address: two figures of six
             chk.fail('two figures are not on show', (hex(pc), len(chk.nx.sprites())))
