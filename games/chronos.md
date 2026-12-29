@@ -49,9 +49,9 @@ Moving figures: yes: the ship, enemies in five picture sets, a capsule, a boss o
 - Ground strip: the figures' dots in buffer lines 121-127 are kept for the strip (saved and restored round the XOR-outs); sprites are clipped at line 120.
 - Copy time: the copy waits for video line 124-235, so scenery and sprites change in the same frame and nothing tears (the original copies at any line).
 - Hide: 0xD5C4, 0xDE52, ink = paper at the copy and after 0xD110, a figure not plotted in a pass
-- Look moment 1: the ship and an enemy in play: ship bright white, enemy green, the zone's scenery and stars as in the original.
+- Look moment 1: the ship low over the line, bright white, an enemy ship above it green; the machine, the shots, the stars and the pillar as in the original.
 - Look moment 2: the ship low over the line beside the machine: white, whole; the machine in the zone's colour.
-- Look moment 3: open space: the ship white, the planet green, the stars the game's own dots.
+- Look moment 3: open space: the ship white, a planet and an enemy ship green, whole; stars and blocks as in the original.
 - Look moment 4: the menu after the last life: no sprite stays on it.
 - New feature: Ship, enemies, capsule and boss in own colours
 - New feature: Outline round each figure, can be switched off
@@ -83,7 +83,7 @@ JNext, snapshots of the recording's passes, plain over sprite build, same passes
 
 ## Friction
 - reuse: [none: nothing shared was missing]
-- retries: [none: nothing]
+- retries: [repair: the look check called the calm green a colour the original never shows, although the original shows it bright; cured in the toolkit] B1 stopped once at the look, before any count.
 - environment: [none: nothing]
 - hand-rolled: [none: nothing]
 - scratch: [none: dropped]
