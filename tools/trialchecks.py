@@ -186,6 +186,21 @@ def noted_defaults(notes):
     return out
 
 
+def later_sites(profile):
+    """The patches of a program the game loads later: [(name, addr)] of every list in the profile whose entries carry `at`,
+    `bytes` (the original's own, tested before the patch) and `to` (our entry). The sites table has them as `value` sites:
+    their code is not in memory when the start file is read. An entry short of one of the three is no evidence."""
+    got = []
+    for key, rows in (profile.items() if isinstance(profile, dict) else ()):
+        for q in rows if isinstance(rows, list) else ():
+            if isinstance(q, dict) and q.get('bytes') and q.get('to'):
+                try:
+                    got.append(('%s.%s' % (key, q['to']), int(str(q.get('at')), 16)))
+                except ValueError:
+                    pass
+    return got
+
+
 def default1_evidence(routines, sites, opens, dispositions, call_sites):
     """Default 1 from the build's files: routines [(addr, role)] (the notes' Routine lines); sites [(name, addr)] (the sites
     table); opens [{site, target}] (open calls since A0); dispositions {site: word} (their B1 disposition); call_sites
@@ -496,6 +511,12 @@ def selfcheck():
     want(not ev1b[0] and 'fallback' in ev1b[1], 'bad: default 1 with a fallback caller is met')
     want(not default1_evidence([(0x9938, 'figure plotter')], [('screen.clear', 0x8000)], [], {}, {})[0], 'bad: unhooked plotter is met')
     want(not default1_evidence([], [], [], {}, {})[0], 'bad: no figure plotter line is met')
+    late = {'match': [{'at': '0x8AAF', 'bytes': 'ed73fb8b', 'to': 't_part', 'op': 'jp'}, {'at': '0x9000', 'to': 't_none'},
+                      {'at': '0x9100', 'bytes': '00'}], 'hooks': {'source': 'x'}, 'front': [1]}
+    want(later_sites(late) == [('match.t_part', 0x8AAF)] and later_sites(None) == [], 'later_sites: %r' % (later_sites(late),))
+    want(default1_evidence([(0x8AAF, 'figure plotter')], later_sites(late), [], {}, {})[0], 'good: a plotter of a later program')
+    want(not default1_evidence([(0x9000, 'figure plotter')], later_sites(late), [], {}, {})[0],
+         'bad: a later patch without the original bytes is met')
     want(default5_evidence(['plotter.entry', 'local.sprites_off'])[0] and not default5_evidence(['plotter.entry', 'h_plot'])[0], 'default 5')
     # T15: a room drawer is no hide hook
     want(not default5_evidence(['plotter.entry', 'draw_room_tiles'])[0], 'bad: a room-drawing label met default 5')
