@@ -3,7 +3,7 @@
 Techniques: patch.clean-scenery
 
 ## Next session
-Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Whole recording verified; JNext and OverSpec looked at.
 
 ## Snapshot and start (0b)
 128K, IM 2 (I = 0xBC, handler 0xBDBD pages bank 7 and back to the value at 0x5B5C; the ROM tail at 0x0038 runs). The start file is the state at the end of
@@ -106,3 +106,4 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 ## Stage log
 - 2026-12-29 B1: hooks, start-up pictures, verify, unit cases, planted faults, painting, outline option, shorter wait.
 - 2026-12-30: pictures 17-19 from bank 0; the whole recording and all planted faults pass; notes completed.
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
