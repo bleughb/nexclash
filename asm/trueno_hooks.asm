@@ -146,8 +146,6 @@ GAME_MHZ EQU 3                  ; experiment (28 MHz, frame limiter e_lim, delay
         IFNDEF LIM
 LIM     EQU 4                   ; fast game: at least this many frames per render (the original's usual)
         ENDIF
-FASTH   EQU 80                  ; fast game: under this sum of the figures' heights the original
-                                ; renders in LIM-1 frames (recording: 98 % of its 3-frame renders)
 V_FRM   EQU 0x0038              ; fast game: interrupts counted by e_tk
 V_LAST  EQU 0x0039              ; fast game: V_FRM at the last render
         IFNDEF MULTI            ; -DMULTI=1: all three languages and both sprite colourings, chosen in
@@ -351,7 +349,6 @@ e_lim:  push af                 ; fast game, 0x89FA (render ready next): at leas
         HLIB_IFF_EI
         jp po,.go               ; waiting with interrupts off. Slot 0 = page S while waiting (the ISR
         nextreg 0x50,PAGE_S     ; hooks keep the page they find)
-        call s_lim              ; a render with few figures waits one frame less
 .w:     ld a,(V_FRM)
         ld hl,V_LAST
         sub (hl)
@@ -2148,43 +2145,6 @@ swoff:  ld a,(V_SWD)            ; nothing of ours on the screen: only the sprite
 .on:    ret
 
 swpat:  DS 128                  ; the sword's pattern (make_nex.py, from the contributor's sheet)
-        ENDIF
-        IF GAME_MHZ
-; e_lim, slot 0 = page S: the original's own cost by this render's figures (FIGS, V_N). Few and low
-; figures: V_LAST one back, so the wait is LIM-1 frames. A is dead (e_lim pops AF), HL too.
-s_lim:  push bc
-        push de
-        ld hl,FIGS
-        ld c,0                  ; sum of the heights
-        ld a,(V_N)
-        or a
-        jr z,.fast
-        ld b,a
-.f:     ld e,(hl)               ; frame
-        ld d,4
-        mul d,e                 ; DE = 4 * frame
-        ld a,e                  ; the height: frame table + 4 * frame + 1
-        add a,low (SITE_LOCAL_FIG_TABLE+1)
-        ld e,a
-        ld a,d
-        adc a,high (SITE_LOCAL_FIG_TABLE+1)
-        ld d,a
-        ld a,(de)
-        add a,c
-        jr c,.out
-        ld c,a
-        ld a,l
-        add a,4
-        ld l,a
-        djnz .f
-        ld a,c
-        cp FASTH
-        jr nc,.out
-.fast:  ld hl,V_LAST
-        dec (hl)
-.out:   pop de
-        pop bc
-        ret
         ENDIF
 code_end:
 

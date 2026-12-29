@@ -45,13 +45,15 @@ Open: see ## Toolkit build, last lines
   frames), 0x7C8F (LD A,R / CP B: a branch of a movement script, 59 times) and 0x7C2C (a sign; not run there). The meter takes one
   constant; `Pace state` holds the hero's screen and place.
 - Original, frames from one render to the next over the whole recording (10,755 renders, gaps under 25): 3 frames 25 %, 4 frames 38 %,
-  5 or more 37 %; mean 4.61.
-- Limiter (e_lim + s_lim, 2026-12-29): a render waits 3 frames when the heights of its figures (FIGS, V_N) add up to under FASTH = 80,
-  else 4 (before: always 4, so 3-frame screens ran at 0.75; screen 25 0.78). Model over the recording, speed against the original:
-  fastest third 0.81 before, 1.00 now; crowded screens stay faster (the contributor's 28 MHz design); whole 1.15 before, 1.35 now.
-- JNext speed test (`speedtest.py --pair`), FASTH 80: own pictures 1.133, worst third 1.110, slowest stretch 0.946 (updates 349-360);
-  contributor's pictures 1.145, 1.104, 0.886 (261-270). At 60: own 1.029 / 0.976, the other 0.951 / 0.817 (below the floor).
-- Stale after this change (hook code): both whole-recording verifies, tools/deadcheck.py, any board test.
+  5 or more 37 %; mean 4.61. The build renders every 4 (limiter e_lim): 3-frame screens are slowed to 4, slow screens run faster, so on
+  average it runs about 1.15 times the original. The limiter holds the usual pace, not the original's frame by frame: the contributor's
+  choice, kept. JNext speed test: to do.
+
+- Limiter by figure load: tried 2026-12-29 and taken out (stays always 4). Aim: 3 frames where the original takes 3, with at most 2 %
+  of its 4+ frame renders cut to 3. Missed 3-frame renders at that limit, over the recording's 10,714: figures only 82 %, drawn bytes
+  (clipped) 70 %, bytes + figures 70-82 %, bytes + mirrored + half-shifted bytes 43 % (fastest third 0.91), a net on 80 features
+  17 % on random folds but 79 % on held-out stretches. A sum-of-heights threshold 80 passed the meter (1.13-1.14) but ran the recording
+  at 1.35 of the original: a general speed-up. So always-4 keeps about 1.15 on average and 3-frame screens run at 0.75-0.84.
 
 ## Dependency investigation
 - What reads what is in games/el_capitan_trueno_build.md (System map, Buffer reads); every patched place is checked original against build.
