@@ -1363,6 +1363,8 @@ GROUNDS = (lambda c, r: False, lambda c, r: True, lambda c, r: (c + r) & 1, lamb
            lambda c, r: (c * 7 + r * 11 + c * r) % 5 < 2, lambda c, r: c >= 10, lambda c, r: r < 9)         # not-address: cells
 
 NOP3 = b'\0\0\0'
+# the routine `turbo` as it was: the words written below the game's SP, the room taken only behind them
+TURBO_OLD = bytes.fromhex('4f3a0d00b779c82a07002b2b3a000036005723722b2b36392b3658220700')
 NEGATIVES = (('a drawer is not noted', dict(poke={'neg_d3': NOP3})),
              ('the mirrored drawer has no hook', dict(unhook=(DRAWS[3][0],))),
              ('a restore forgets nothing: the picture before stays', dict(poke={'neg_r3': NOP3})),
@@ -1400,7 +1402,8 @@ NEGATIVES = (('a drawer is not noted', dict(poke={'neg_d3': NOP3})),
              ('an upside-down picture stands wrong', dict(poke={'neg_flip': b'\x19\0'})),
              ('the player\'s colour is another', dict(poke={'palette': {INSIDE: 0x1C}})),
              ('the drawers still store into the buffer', dict(unhook=('stores',))),
-             ('IX is lost', dict(poke={'neg_ix': b'\xdd\x23'})))
+             ('IX is lost', dict(poke={'neg_ix': b'\xdd\x23'})),
+             ('an interrupt while the slowdown option puts its words on the stack', dict(turbo=True, poke={'turbo': TURBO_OLD})))
 
 
 def applied(patch, z80):

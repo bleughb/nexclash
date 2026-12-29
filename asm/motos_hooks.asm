@@ -376,17 +376,17 @@ turbo:  ld c,a
         ld hl,(v_sp)
         dec hl
         dec hl
-        ld a,(v_speed)
-        ld (hl),0                               ; the word's low byte (flags of t_slow's HL: kept by it)
-        ld d,a
-        inc hl
-        ld (hl),d
         dec hl
         dec hl
-        ld (hl),high t_slow
-        dec hl
+        ld (v_sp),hl                            ; the room first: an interrupt's pushes go below SP, never over the words
         ld (hl),low t_slow
-        ld (v_sp),hl
+        inc hl
+        ld (hl),high t_slow
+        inc hl
+        ld (hl),0                               ; the speed word's low byte (flags of t_slow's HL: kept by it)
+        inc hl
+        ld a,(v_speed)
+        ld (hl),a
         ld a,3
         ld (v_speed),a                          ; UNHOOK leaves 28 MHz
         ld a,c
