@@ -56,6 +56,7 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 - Pace start: 600-606:SPACE
 - Pace keys: O,P
 - Pace pass: 0x9644
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Load and save blocks
 - None: nothing is loaded or saved in play.
