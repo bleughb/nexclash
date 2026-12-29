@@ -42,7 +42,7 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 - New feature: Lemmings in colour: green hair, blue clothes, umbrellas
 - New feature: Thin outline round figures (option to switch off)
 - New feature: The cursor and the bombers' numbers in light grey
-- Default 1: met: every lemming, number and cursor is a sprite from a picture made at start-up
+- Default 1: not covered: only by the sites table's count: 0x8387 is entered by the JP at 0x810A alone. Two places call that: the draw loop (0xA23D), which is the patched site, and the blast of a bomber (0xA303), left to the game; every lemming, number and cursor is a sprite
 - Default 2: met: ground, doors, water, panel and text stay on the game's screen
 - Default 3: met: a later record in front, numbers before lemmings, the cursor before all
 - Default 4: met: one fixed colour a part, outline in the ground's paper, never read from cells
