@@ -2,7 +2,9 @@
 Techniques: none
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
+
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 ## Snapshot and start (0b)
 - Release built: Bugaboo The Flea (1983)(Quicksilva).z80 (MD5 16d5509c51d1a8de0169d51cb56bcacd), PC in the ROM (BASIC still running), IM 1, interrupts on. Plain and sprite .nex: simulated boot OK. The BASIC loader at 0x5D2B-0x5DAA is running code: not free.
@@ -71,6 +73,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.02 (simulator; emulator 1.0306); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [none: 1.1 uses the start-up picture maker with a recipe by hand; nothing new beyond Batty's lesson and the shared card] worked: none
 - [local: walking the game's own cell loop with the screen write made a read] worked: registers, flags, R and time stay without a model of them; a LD E,(HL) where LD (DE),A stood costs the same T and one fetch.
 - [local: enclosed dots filled with the figure's colour] failed: the flea's face and the dragon's wing lines vanished; they are the cells' paper and are black. Sign: the contact sheet shows a blob; cost: one rebuild.
 - [local: LDI with the row counter in C] failed: each LDI counts BC down; the right shift moved the wrong rows; cost: one run.
