@@ -81,6 +81,7 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [none: 1.1 uses the start-up picture maker with a recipe by hand; nothing new beyond Batty's lesson and the shared card] worked: none
 - [none: the recording held and the survey needed no retry] failed: none this stage.
 - [local: sprites owned by cells, at the one plotter] worked: the whole screen is the build's screen plus the sprites' body dots at every frame end, which makes the verify exact.
 - [local: nop padding in one branch to even out R] worked: where the original's longer branch is one fetch longer, pad the hook's branch so that one constant a path keeps R.

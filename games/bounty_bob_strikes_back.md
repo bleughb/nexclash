@@ -88,6 +88,7 @@ Moving figures: likely (pixel memory redrawn through 98% of 300 s analysed). GAT
 - Whole recording: owed.
 
 ## Lessons
+- [none: 1.1 uses the start-up picture maker with a recipe by hand; nothing new beyond Batty's lesson and the shared card] worked: none
 - [none: no approach failed at A0] failed: none
 - [none: nothing new at A0] worked: none
 - [kb lesson.every-path-to-the-plotter] worked (A1): a whole-recording census of the shared routine's calls by (caller, planted body, graphic, size) named every figure type and showed four of the six open calls run after the survey's first 15000 frames

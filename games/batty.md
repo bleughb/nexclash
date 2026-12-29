@@ -81,6 +81,7 @@ Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole ver
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [none: 1.1 uses the start-up picture maker with a recipe by hand; its lesson is the shared card] worked: none
 - [local: give back a left-out draw's time by formula] worked: the plotter's T and R are exact functions of width, lines, shift, clipping and the buffer's page carry; fitted from 6,000 frames, compared at every draw.
 - [local: at the assembler; cost not measured; local labels after a neg_ label] failed: a neg_ label starts a new local-label scope in the assembler; the labels around it were renamed.
 - [local: at the unit cases; cost not measured; made-up states at the right edge] failed: unit cases whose bytes pass the line's end differ from the original (it loses a page carry there); those are compared for time and R only.

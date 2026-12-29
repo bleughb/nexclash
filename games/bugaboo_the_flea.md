@@ -73,6 +73,7 @@ Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole ver
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.02 (simulator; emulator 1.0306); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [none: 1.1 uses the start-up picture maker with a recipe by hand; nothing new beyond Batty's lesson and the shared card] worked: none
 - [local: walking the game's own cell loop with the screen write made a read] worked: registers, flags, R and time stay without a model of them; a LD E,(HL) where LD (DE),A stood costs the same T and one fetch.
 - [local: enclosed dots filled with the figure's colour] failed: the flea's face and the dragon's wing lines vanished; they are the cells' paper and are black. Sign: the contact sheet shows a blob; cost: one rebuild.
 - [local: LDI with the row counter in C] failed: each LDI counts BC down; the right shift moved the wrong rows; cost: one run.
