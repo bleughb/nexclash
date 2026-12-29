@@ -3,11 +3,12 @@
 Techniques: none (no card applied as a recipe: figures as dots of Layer 2, put together at the game's own view copy)
 
 ## Next session
-Stage: the engine is built and passes its short checks. Open: the look check against the original's dots (lookcheck.own) and the kb entry are not made; the ROM path check says that the start-up's tail (0x4000-0x4034, in the screen) is read at frame 15,107 of the recording by the tile drawing (0x673A): the recording starts in a battle, so it does not see that both answers to the question wipe those bytes, but this is not proven for the build's own way there; the whole recordings beside the original, a battle played from the build's own menus on two emulators, the world map after a battle, saving on an emulator or a board, the board test. Nothing below that is not dated in the Stage log has been run.
+Stage: the engine is built and passes its short checks, the look check and the ROM path check. Open: the kb entry (needs a survey run), the whole recordings beside the original, a battle played from the build's own menus on two emulators, the world map after a battle, saving on an emulator or a board, the board test. Nothing below that is not dated in the Stage log has been run.
 
 ## Snapshot and start (0b)
 The game stands whole in memory at its question "load from disk (Y/N)?" (PC 0xB5EF, 7FFD 0x14, interrupts off). `auto GAME.trd` makes that state from the disk by itself (docs/sites "disks"), and it is the record's snapshot. A state made in an emulator before differs in 72 bytes of bank 5 (system variables, colours of the text screen) and in A, F, BC, R; the other seven banks are equal. The pace and pictures below were measured on builds from that one: the hooks are the same bytes.
 - The recordings are of another release: they start inside a battle. All 13 patched places and all 134 pictures hold the same bytes there and here.
+- The start-up's tail runs from the alt ROM (0x3C80; its registers at 0x3CE0): nothing of it is written into the game's memory. In the screen (0x4000) it was read by the tile drawing before anything wrote over it in a recording.
 - From the question on, the game reads 25 blocks of 16 KB (encyclopaedia pictures, the ground of every battle, the end picture) and reads and writes one saved game of 1,792 bytes.
 
 ## Suitability and coverage (stage 0)
@@ -49,6 +50,7 @@ Every register, R, the slots and the speed are compared at every hook. The hooks
 
 ## Stage log
 - 2026-12-29: plain build (disk from memory, card), figures on Layer 2, the checks in the engine, the disk as an input of `auto`.
+- 2026-12-29: the start-up's tail moved to the alt ROM (the ROM path check passes on all three builds), the figures compared with the original's masks (lookcheck.own).
 
 ## Lessons
 - [local: at the first emulator run; cost 2 runs; a hook in slot 0 that calls a routine which pages] failed: right in the flat model, a crash on the emulator: every unlocked write to 0x7FFD puts the ROM back in slots 0 and 1. Now in nexclash/bankednext.py.
@@ -56,6 +58,7 @@ Every register, R, the slots and the speed are compared at every hook. The hooks
 - [local: at the survey; cost 1 stop; a disk game's blocks] worked: the sectors the game reads while it is played fit 32 Next pages as they lie; its own reader is replaced by 58 bytes, no unpacker is needed.
 - [local: at the unit cases; cost 5 runs; forced cases on the compiled simulator] failed: a bank changed from Python was not seen by the compiled core; a copy of the machine after the change sees it.
 - [local: at the unit cases; cost 3 runs; a planted fault must be where it shows] failed: two faults were missed because the first tiles collected were empty and the cursor stood outside the view.
+- [local: at the ROM path check; cost 1 rebuild; a start-up tail in the screen] failed: hidden bytes of the screen are still read by the game; worked: the tail run from the alt ROM (patch.tail_addr = patch.tail_in_rom).
 
 ## Friction
 - reuse: [local: the frame of the gauntlet_iii_the_final_quest engine]

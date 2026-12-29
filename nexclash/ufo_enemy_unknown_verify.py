@@ -9,7 +9,7 @@ import collections
 
 import numpy as np
 
-from . import bankednext, designsim, hooklib, hwaddr
+from . import bankednext, designsim, hooklib, hwaddr, lookcheck
 from . import ufo_enemy_unknown as U
 
 S, CLEAR, PAGE = U.S, U.CLEAR, U.PAGE
@@ -128,11 +128,26 @@ class Check:
     def __init__(self, patch, collect=0, first=0, fast=FAST, seen=None):
         self.patch, self.next, self.twin, self.first = patch, Next(patch, fast), Twin(patch.outline), first
         self.c, self.bad, self.examples = collections.Counter(), collections.Counter(), {}
+        self.own, self.number = lookcheck.Own(), {(b, a): i for i, (b, a, _k) in enumerate(U.pictures())}
         self.collect, self.states, self.seen = collect, collections.defaultdict(list), seen
         built = {a: (old, new) for a, old, new in patch.sites}
         self.site = {S(n): (n, rest(n)) + built.get(S(n), (None, None)) for n, _e in U.JUMPS + U.CALLS}
         self.on, self.open, self.last, self.passes, self.mark = False, None, 0, [], None
         self.t, self.per = [0.0, 0.0], collections.defaultdict(lambda: [0, 0.0, 0.0])
+
+    def compare_figure(self, frame, m):
+        """The build's ready picture of this figure against the mask in the original's own picture data: every dot of the figure, no other"""
+        de = m.reg('de')
+        i = self.number.get((m.out7ffd & 7, de))
+        if i is None:
+            return
+        at = 512 * (i % 32)                                             # not-address: bytes of a picture, pictures of a bank
+        v = np.frombuffer(self.patch.extra_banks[U.PG_PIC // 2 + i // 32][at:at + 512], np.uint8)       # not-address: the same
+        half = np.stack([v >> 4, v & 15], 1).reshape(2, 32, 16)                                         # not-address: halves of a picture
+        full = np.hstack([half[0], half[1]])
+        mask = np.unpackbits(np.array([m.peek(de + k) for k in range(0, 96, 2)], np.uint8).reshape(24, 2), axis=1)       # not-address: a picture's mask bytes
+        body = {(int(x) - 1, int(y) - 1) for y, x in zip(*np.nonzero((full > 0) & (full != U.LINE)))}
+        self.own.add(frame, U.KINDS[self.twin.kinds[m.out7ffd & 7, de]], body, {(int(x), int(y)) for y, x in zip(*np.nonzero(mask))})
 
     def stops(self):
         return set(self.site) | {x[1] for x in self.site.values()} | {PASS}
@@ -167,6 +182,8 @@ class Check:
 
     def start(self, frame, m, pc, t):
         name, out, old, new = self.site[pc]
+        if name == 'figure.plot':
+            self.compare_figure(frame, m)
         if not self.twin.event(name, m):
             self.fail('a figure with a picture that is not known', frame, hex(m.reg('de')))
         n = self.next
