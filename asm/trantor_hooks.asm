@@ -2,6 +2,7 @@
 ; The original bitmap remains at $6400. Find the net coverage before publishing.
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
+        INCLUDE "lib/hlib_iff.asm"      ; macros only
         ORG $386e
 
         MACRO WORK_ENTER
