@@ -62,6 +62,7 @@ Moving figures: yes: the ship, enemies in five picture sets, a capsule, a boss o
 - Pace start: 20-30:5; 100-110:SPACE
 - Pace keys: M, A, P
 - Pace pass: 0xD0A6
+- Pace loop: 0x6AC6: 1.0000 worked out over the recording: 14 waits in 167 frames, none with hook work
 - Pace: the fast copy wins about 63,000 T a pass; the hook waits 2,260 rounds of 26 T (150 less while the boss is plotted), less the rounds spent waiting for the beam.
 - Registers: at every return every register, flag, R and IFF included, is compared with the original's (hooklib.CMP_R), with no exception.
 - R: each way out sets R from its value at the hook's start (card patch.preserve-r, asm/lib/hlib_r.asm).
