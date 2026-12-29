@@ -8,7 +8,8 @@
 - A record carries a disk as it carries tapes: a file of an `inputs.tapes` set (MD5 of the whole file there: it names one stored file).
 - `reader` is the disk answered from memory: the bytes that go in the place of a game's own sector routine, whichever way it reached the
   disk (CALL 0x3D13 with C = 5, or its own code through JP 0x3D2F: `sector_code` finds both). Saves belong on the card: sdsave.EngineTape
-  (tape=False in add_to_engine: no tape behind it) or, for a program that saves by file name, sdsave.trdos_sites.
+  (tape=False in add_to_engine: no tape behind it) or, for a program that saves by file name, sdsave.trdos_sites. A disk too big for the
+  memory, or saves written sector by sector: nexclash/diskcard.py answers both from the card.
 
     python -m nexclash.diskset FILE [FIRST-COUNT ...]     what a sites table needs of a disk (no parts given: all its files)
 """
@@ -195,17 +196,17 @@ def reader(first, count, page, slot=1, back=0xFF, trdos=False):
     return c + b'\x3E\x01\x37' + b'\xED\x91' + bytes([0x50 + slot, back]) + b'\xE1\xD1\xC9'
 
 
-CALLS = {0x3D13: 'TR-DOS', 0x3D2F: 'own'}
+CALLS = {0x3D13: 'TR-DOS', 0x3D2E: 'own', 0x3D2F: 'own'}
 WAIT = 8                                                        # not-address: bytes looked back for the function's number
 
 
 def sector_code(ram):
     """How a program in this 64K view reads or writes the disk's sectors: [(address, 'TR-DOS', function 5 or 6)] for each CALL / JP 0x3D13
-    with LD C,5 / 6 before it, [(address, 'own', the disk ROM's routines it names)] for each JP / CALL 0x3D2F. Its own code counts only when
+    with LD C,5 / 6 before it, [(address, 'own', the disk ROM's routines it names)] for each JP / CALL 0x3D2F (or 0x3D2E, the byte before). Its own code counts only when
     it names a routine nexclash/betadisk.py knows (LD IX / HL / DE / BC,nn), so stray bytes are not a find."""
     from .betadisk import ROUTINES
     out = []
-    for m in re.finditer(rb'[\xCD\xC3]([\x13\x2F])\x3D', ram[0x4000:], re.S):
+    for m in re.finditer(rb'[\xCD\xC3]([\x13\x2E\x2F])\x3D', ram[0x4000:], re.S):
         at = 0x4000 + m.start()
         if m[1] == b'\x13':
             k = ram.rfind(b'\x0E', at - WAIT, at)
@@ -329,6 +330,8 @@ def selfcheck():
     ram[0x9000:0x9008] = b'\x0E\x05\x06\x01\xCD\x13\x3D\xC9'
     ram[0xA000:0xA003] = b'\xC3\x2F\x3D'
     ram[0xB000:0xB005] = b'\x0E\x0A\xCD\x13\x3D'
+    got = sector_code(bytes(ram).replace(own[-3:], b'\xC3\x2E\x3D'))
+    ck([g[:2] for g in got] == [(0x8000 + len(own) - 3, 'own'), (0x9004, 'TR-DOS')], 'sector_code, 0x3D2E: %s' % got)
     got = sector_code(bytes(ram))
     ck([g[:2] for g in got] == [(0x8000 + len(own) - 3, 'own'), (0x9004, 'TR-DOS')] and len(got[0][2]) == 6, 'sector_code: %s' % got)
     return bad
