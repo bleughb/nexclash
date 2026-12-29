@@ -7,6 +7,7 @@ design stops.
 |---|---|---|
 | A1 design | the user's `- Approved: YYYY-MM-DD, <words>` line for this game | the owner's standing answers file; anything it does not cover parks the game |
 | B2 pace | below the 0.96 minimum: the run makes the hooks faster itself (pace fix step); still below after two builds: parked | the same |
+| B2 interrupts | the build takes the frame interrupts the original takes (emulator meter; below): a lost one is a counted fault | the same |
 | B2 look | the user's `- Look: YYYY-MM-DD, pass: <words>` line; `fail: <words>` is a fix, and the new build is asked about again | judged by the agent (checklist a-h); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
 | B3 (hand-in or stamp) | as before | B3 waits (exit 5) for the owner's own `- Look:` line; `fail:` sends the run back to B2 |
 | merge of the beta (after B2; it does not wait for B3 or a board) | the exact default build passes on at least two emulators (owner, 2026-12-23: "TESTS ON 2 or 3 emulators is good enough for merge") | the same |
@@ -76,6 +77,17 @@ that reads the tables; (4) compare the hidden picture with the screen, pixel by 
 read back at the end. It worked on three games that keep clean tables in memory; a game that draws by code without tables is not proven.
 Weak: the names of figures (use the sheet), waiting times, real speed, the order of events on the screen. Where there is a recording it
 stays the better judge of the final picture.
+
+## Lost interrupts
+
+A hook with interrupts off loses the frame interrupt that comes inside it, and the game's clock and music run behind, at a pace of 1.00 and past
+the verify (IK+: 13 to 31 of 2,900). The emulator meter counts the interrupts taken and the frames of both its runs (FOLDER/pace/emulator.json
+`irq`, a line of RESULT.txt). A build that misses more than the original's own share by over 2 (and a tenth of that share) is a FAULT at B2 and
+in `precheck`; a released build: a warning. A game that keeps interrupts off itself is judged against itself. Fix: no DI in a hook; an interrupt
+inside one goes to the game's routine (`hlib_r_isr`, asm/lib/hlib_r.asm). Only a game that does not count them may answer:
+`- Interrupts not counted: 0xADDR <what the handler does there and how you know no clock, music or wait hangs on it>`. Without an emulator
+nothing is judged; PACE.txt's simulator count of interrupts found off (48K) is the early warning. A build with interrupts of its own (more taken
+than frames) cannot be judged: WARN.
 
 ## The pace in the divergence check
 

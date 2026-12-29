@@ -55,6 +55,8 @@ CORE = {'3.02': (), '3.03': ('--experimental-core-30303',)}
 CONSTANT = 0x5A                   # what a read named by `Pace constant` gives in the copies
 COPY_MORE = 1.25                  # the real build's hook time an update over the copies': above it the copies are an easier game
 LONG_HOLD = 50                    # frames: a start key held longer (through menus) counts until its release
+IRQ_SLACK = 2                     # interrupts the build may lose over the original's share before it is a fault
+IRQ_SHARE = 0.10                  # ... and this part more of what the original loses itself (two runs, two games)
 DUP_T = 20000                     # T: a second probe hit closer than this around an interrupt is suspect (Booty's guard)
 
 
@@ -379,6 +381,38 @@ def rates(cnt, u0_frame):
                 gap=1000.0 * max(r.get('MG', 0) for r in c[1:]) / MHZ28)
 
 
+def interrupts(cnt, u0_frame):
+    """Frame interrupts over a run's play: the frames and the interrupts the CPU took in them (one is raised a frame; one that finds
+    interrupts off for its whole pulse, about 32 T of the CPU, is lost), and the longest gap between two since the run's start (ms)."""
+    c = [r for r in cnt if r['F'] >= u0_frame]
+    if len(c) < 2:
+        return None
+    return dict(frames=c[-1]['F'] - c[0]['F'], taken=c[-1]['INT'] - c[0]['INT'], gap=round(1000.0 * max(r.get('MG', 0) for r in c[1:]) / MHZ28, 1))
+
+
+def irq_figures(uo, co, ub, cb):
+    """{'original': interrupts(), 'build': ...} of a pair of runs from each one's first counted update, or None."""
+    if not uo or not ub:
+        return None
+    o, b = interrupts(co, uo[0]['F']), interrupts(cb, ub[0]['F'])
+    return dict(original=o, build=b) if o and b and o['frames'] and b['frames'] else None
+
+
+def irq_judge(irq):
+    """irq_figures() -> ('PASS' | 'LOSES' | 'CANNOT SAY', words). LOSES: the build misses more frame interrupts than the original's share of
+    them explains, so a game that counts them (its clock, its music) runs behind; a game that keeps interrupts off itself is no fault."""
+    o, b = irq['original'], irq['build']
+    lo, lb = o['frames'] - o['taken'], b['frames'] - b['taken']
+    words = 'the original took %d of %d frame interrupts (longest gap %.1f ms), the build %d of %d (%.1f ms)' % (
+        o['taken'], o['frames'], o['gap'], b['taken'], b['frames'], b['gap'])
+    if lb < 0:
+        return 'CANNOT SAY', words + ': more than one a frame, the build has interrupts of its own'
+    expected = lo * b['frames'] / o['frames']
+    if lb - expected > IRQ_SLACK + IRQ_SHARE * expected:
+        return 'LOSES', '%s: %d lost that the original takes' % (words, round(lb - expected))
+    return 'PASS', words
+
+
 def lockstep(uo, ub, nstate):
     if not nstate:
         return None, min(len(uo), len(ub))
@@ -610,6 +644,7 @@ def main(argv=None):
         return load(os.path.join(where, 'original')) + load(os.path.join(where, 'build'))
 
     uo, co, ub, cb = pair(a.seed, out)
+    irq = irq_figures(uo, co, ub, cb)           # of the real files, whole runs: whatever the pace result is
     if route:                                    # only the updates on the player's route count; other seeds would repeat the keys
         followed = recorded.parted(uo, route['want'], len(state))
         uo, ub = uo[:followed], ub[:followed]
@@ -643,14 +678,22 @@ def main(argv=None):
         w = J.check_start(os.path.join(out, tag, 'run.log'), prog)
         if w:
             lines.insert(-1, w)
+    if irq:
+        verdict, words = irq_judge(irq)
+        lines.insert(-1, 'interrupts: %s%s' % ('WARNING: ' if verdict != 'PASS' else '', words))
     J.result_block(lines, os.path.join(a.out, 'RESULT.txt'))
-    json.dump(dict(probe=probe, note=note, core=a.core, result=res), open(os.path.join(a.out, 'pace.json'), 'w'), indent=1)
+    json.dump(dict(probe=probe, note=note, core=a.core, result=res, irq=irq), open(os.path.join(a.out, 'pace.json'), 'w'), indent=1)
     return 0
 
 
 def selfcheck():
-    """Synthetic update logs: a build 10% slower on every update, in lockstep, then one state difference."""
+    """Synthetic update logs: a build 10% slower on every update, in lockstep, then one state difference; interrupts counted and judged."""
     bad = []
+    cnt = lambda lost: [dict(F=50 * i, INT=50 * i - lost * (i > 3), MG=560000) for i in range(41)]
+    irq = lambda lo, lb: irq_figures([dict(F=100)], cnt(lo), [dict(F=100)], cnt(lb))
+    got = [irq_judge(irq(lo, lb))[0] for lo, lb in ((0, 0), (0, 2), (0, 13), (500, 520), (500, 400), (500, 600), (0, -5))]
+    if got != ['PASS', 'PASS', 'LOSES', 'PASS', 'PASS', 'LOSES', 'CANNOT SAY'] or interrupts(cnt(13), 100) != dict(frames=1900, taken=1887, gap=20.0):
+        bad.append(('interrupts', got, interrupts(cnt(13), 100)))
     uo = [dict(u=i + 1, C=1000 * i * (2 if i % 60 >= 30 else 1), T28=0, S0=i) for i in range(120)]
     uo = [dict(r, C=sum(1000 * (2 if j % 60 >= 30 else 1) for j in range(i))) for i, r in enumerate(uo)]
     ub = [dict(r, C=int(r['C'] * 1.1), T28=int(r['C'] * 0.05)) for r in uo]

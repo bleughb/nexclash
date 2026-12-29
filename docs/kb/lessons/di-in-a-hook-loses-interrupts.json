@@ -1,0 +1,43 @@
+{
+ "id": "lesson.di-in-a-hook-loses-interrupts",
+ "kind": "pitfall",
+ "claim": "A hook with interrupts off, however short, loses the frame interrupt that comes inside it: take no DI; an interrupt inside a hook goes to the game's routine (hlib_r_isr).",
+ "limit": "Counted in JNext; not measured on a board. A hook whose handler slot is remapped still needs DI round the remap.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "IK+ with DI in the hooks lost 13, 28 and 31 of about 2,900 frame interrupts (JNext; longest hook 10.8 ms), so its clock and music ran behind; with no DI, 0 lost. The pace was 1.00 both times.",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "sessions",
+   "text": "The whole-recording verify compares at hooks and passed; the speed test printed the 39.9 ms interrupt gap as a warning and the build went on. B2 now counts the interrupts taken (nexclash.pace irq_judge).",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "facts": {
+  "interrupts": "on"
+ },
+ "next_check": "B2 and precheck count the interrupts the original and the build take in the emulator meter.",
+ "enforced_by": [
+  "nexclash.pace.irq_judge",
+  "tools.runner._b2_irq"
+ ],
+ "words": [
+  "DI",
+  "lost interrupt",
+  "frame interrupt",
+  "hook",
+  "clock",
+  "music",
+  "hlib_r_isr"
+ ],
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}
