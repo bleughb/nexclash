@@ -1,7 +1,7 @@
 # jasons_gem (48K, Mastertronic platform adventure, 1985)
 
 ## Next session
-Stage: B2 passed, beta 1.1. Next: a test on a board. Inputs: Jason's Gem (1985)(Mastertronic).tap md5 064e4308, jasons_gem.rzx (14623 frames); start file in specnext reference/jasons_gem.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. Inputs: Jason's Gem (1985)(Mastertronic).tap md5 064e4308, jasons_gem.rzx (14623 frames); start file in specnext reference/jasons_gem.
 
 Techniques: none (A1: no eligible card; the game's own overlay engine)
 
