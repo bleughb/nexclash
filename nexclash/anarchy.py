@@ -8,7 +8,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, startauto, startpics, tailplace, visiblecheck
 
 GAME = 'anarchy'
 T = sitetable.load(GAME)
@@ -190,6 +190,9 @@ class Patch:
             ram[a:a + 3] = new
         snap.banks[5], snap.banks[2], snap.banks[0] = (bytes(ram[k * n:k * n + n]) for k in (1, 2, 3))
         self.extra_banks = {PG_HOOK // 2: self.page + bytes(PAGE), PG_ART // 2: self.art}
+        # not-address: lines of nine bytes, two dots a byte
+        self.start_pictures = None if self.change else startauto.auto(keep=GAME, rects={
+            '%s:%d' % (k, i): [(0, 0, ROOM, ROOM, PG_ART // 2, ROW * i, 4, ROOM // 2)] for i, (_a, k, _h) in enumerate(PICS)})
 
 
 class PlainPatch(tailplace.PlainAltrom):
@@ -214,6 +217,7 @@ def build(z80, out, name, say=print):
         bad = boot_check(files[key], z80, p)
         ok = ok and not bad
         say('%-10s: %s  %s  boot %s' % (key.capitalize(), os.path.basename(files[key]), md5(files[key]), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+        ok = (key == 'plain' or startpics.told(files[key], p, say)) and ok
     toggles = dict(figoutline.toggle(os.path.basename(files['no outline'])))
     toggles['Original look'] = {'logic': False, 'what': 'everybody in the floor\'s colours, as the original shows it', 'default': name + '.nex',
                                 'loading': None, 'colours': {}}
@@ -1136,9 +1140,10 @@ def auto(a, z80, name, out, say):
     ok, files = build(z80, out, name, say)
     say('Colours   : %s; black inside and outline' % ', '.join('%s %s' % (k, COLOUR_NAMES[v]) for k, v in COLOURS_OF.items()))
     with open(files['sprites'], 'rb') as f, open(files['no outline'], 'rb') as g:
-        same = dress_figures(f.read(), {'*': {'outline': 0}}) == g.read()
+        lined, bare = f.read(), g.read()
+        same = startpics.alike(dress_figures(lined, {'*': {'outline': 0}}), bare) and not startpics.alike(lined, bare)
     ok = ok and same
-    say('Outline   : taken off the finished build as paint, no assembling: %s' % ('the same file' if same else 'ANOTHER FILE'))
+    say('Outline   : taken off the finished build as paint, no assembling: %s' % ('the same pictures' if same else 'OTHER PICTURES'))
     outcomes, quick, figures = {}, getattr(a, 'quick', None), spritecheck.Passes()
     for r in list(a.rzx or []):
         c, ex, chk = verify(Patch(), r, stop=quick, collect=4, seen=figures)

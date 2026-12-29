@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startauto, startpics, tailplace, visiblecheck
 
 GAME = 'technician_ted'
 T = sitetable.load(GAME)
@@ -297,7 +297,7 @@ class Patch:
 
     def set_art(self, ram):
         from .build import rom48
-        y = self.syms
+        y, self.game = self.syms, bytes(ram)
         self.art = art = Art(lambda a: ram[a - RAM], self.prof['rooms'], y['t_pics'], self.cmap)
         page = bytearray(self.code)
         if y['rom_keys'] > KEY_TABLES:
@@ -326,6 +326,13 @@ class Patch:
         at = y['colours'] - y['SETUP_ORG']
         setup[at:at + 16] = bytes((0, WHITE, 0, 0)) + bytes(FREE)
         self.stub_extra = bytes(setup)
+        self.start_pictures = startauto.auto(art.at, RECOLOUR['roles'], keep=GAME, plain=self.cmap and self.unpainted)
+
+    def unpainted(self):
+        """{bank: bytes} of the pictures without the colour map (startauto.py)"""
+        p = Patch(self.prof)
+        p.set_art(self.game)
+        return {b: p.pages[2 * b] + p.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']}
 
     def apply(self, snap):
         if snap.is128:
@@ -423,6 +430,7 @@ def build(z80, out, name, say=print):
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
+    good = startpics.told(path, patch, say) and good
     return good, patch
 
 
