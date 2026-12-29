@@ -250,6 +250,8 @@ Each moment is aligned by game progress (the `Pace pass` count, then the nearest
 passes, the nearest screen either side of the frame) and a `LOOK ALIGN` line says how. A moment whose build picture still shows
 another room is "not comparable" (only the build's own checks there); with no comparable moment the look is not comparable: not a
 pass and not a counted fault (fix the `Pace pass` or the start keys).
+Random numbers that go by the timing part the two sides after some seconds: `- Look frames: N: <why, with the address of the seed>`
+takes the moments within the first N frames of play (200 or more), only when the usual ones show the figures in different places.
 The emulator meter runs again for another build, start keys, held keys or `Pace pass`; a run without the emulator is not kept. When the checklist passes, the
 agent looks at each moment's pictures and writes `- Look moment K: <what it sees>` (K = 1..4; "fault: ..." is a fault; the
 lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-h passed ...; defer-to-owner`

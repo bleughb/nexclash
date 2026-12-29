@@ -38,6 +38,7 @@ import argparse
 import calendar
 import contextlib
 import fnmatch
+import functools
 import glob
 import hashlib
 import importlib
@@ -3017,6 +3018,7 @@ def _look_readers():
     out['figoutline.setting'], out['playercolour.setting'] = word(figoutline.setting), word(playercolour.setting)
     out['figmask.overrides'], out['figmask.game_mask_lines'] = figmask.overrides, figmask.game_mask_lines
     out['bulkmode.pace_original_line'] = bulkmode.pace_original_line
+    out['bulkmode.look_window'] = bulkmode.look_window
     return out
 
 
@@ -3876,9 +3878,13 @@ def _b2_look_bulk(ctx, capture=None):
     played = {'recording': ctx['run']['rzx']} if _person_rzx(ctx) else {}     # moments along the player's route
     if ctx['run'].get('rzx'):
         played['colours_from'] = ctx['run']['rzx']      # item f: the original's colours, whoever recorded it
+    short, why = bulkmode.look_window(notes)            # a random game: both sides play the same scene only at first
+    if why:
+        return 'look: not judged: %s' % why
     try:
-        shots = (capture or bulkmode.capture)(build_snapshot(ctx), before[0] if before else None, sprites[0], start,
-                                              _held(keys), at=at, mask_lines=masks, **played)
+        take = capture or bulkmode.capture
+        shots = (functools.partial(bulkmode.within, short, take) if short else take)(
+            build_snapshot(ctx), before[0] if before else None, sprites[0], start, _held(keys), at=at, mask_lines=masks, **played)
         drop_old_look(out)
         bulkmode.write_pictures(shots, out)
         stamp_look(out)

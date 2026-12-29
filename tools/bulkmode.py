@@ -176,6 +176,22 @@ def pace_original(out, notes, snapshot, start='', at=None):
     return plain[0], None
 
 
+LOOK_WINDOW = 'Look frames'
+SHORTEST = 200                      # frames: four moments 40 frames apart are still four pictures
+
+
+def look_window(notes):
+    """The notes' `- Look frames: N: <why>` -> (N, None), (None, why it does not count) or (None, None) without the line."""
+    said = field(notes, LOOK_WINDOW)
+    if not said:
+        return None, None
+    m = re.match(r'(\d+)\s*:\s*(.+)$', said)
+    if not m or int(m[1]) < SHORTEST or len(m[2].split()) < 5 or not re.search(r'0x[0-9A-Fa-f]{4}', m[2]):
+        return None, ('`- %s:` reads `N: <why, five words or more, with the address of the random numbers that part the two sides>`, N %d or '
+                      'more, not %r' % (LOOK_WINDOW, SHORTEST, said))
+    return int(m[1]), None
+
+
 def fields(text, key):
     return [m.group(1).strip() for m in re.finditer(r'(?mi)^\s*(?:[-*]\s*)?%s:\s*(.*)$' % re.escape(key), (text or '').replace('\r\n', '\n'))]
 
@@ -3521,6 +3537,22 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     return add_recorded(got, colours_from or recording, at)
 
 
+def within(frames, take, *args, **named):
+    """The look's moments for a game whose random numbers go by its timing (`- Look frames: N`): both sides play the same scene only
+    at first, then two different ones, which no picture check can compare. The usual moments (take = capture()) are kept when each
+    shows the figures in the same places; else the moments lie within the first N frames of play, with the held keys."""
+    got = take(*args, **named)
+    apart = [k + 1 for k, s in enumerate(got) if not paired(s)]
+    if not apart:
+        return got
+    named.pop('recording', None)
+    got = take(*args, **dict(named, frames=frames))
+    for s in got:
+        s['keys'] = '%s, within the first %d frames of play (`- %s:`; over the usual span the two sides part at moment %s)' % (
+            s.get('keys') or 'the held keys', frames, LOOK_WINDOW, ', '.join(map(str, apart)))
+    return got
+
+
 def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
              way=None):
     """-> shots (judge()). The plain build (or, without one, the original snapshot, 128K too) and the sprite build run with the same
@@ -4636,6 +4668,33 @@ def _corner_cases(want):
     twin_ = Layer({**{(x_ + 17, y_): (205, 0, 0) if c_ != (0, 0, 0) else c_ for (x_, y_), c_ in lay_.items()}, **lay_})
     got = [len(_game_edges(twin_, pics_) & ring_), len(_game_edges(twin_, pics_)), len(_game_edges(lay_, [('man', 18, 26, body_, None, True)]))]
     want(got[0] == len(ring_) and got[1] > len(ring_) and got[2] == 0, 'the edge dots of two drawings that touch: %r of %d' % (got, len(ring_)))
+
+
+def _look_window_cases(want):
+    """selfcheck: `- Look frames:` is read, and used only where the usual moments show the figures in different places."""
+    line = '- Look frames: 300: the seed at 0x85A1 is stepped by the main loop'
+    want(look_window('') == (None, None) and look_window(line) == (300, None), 'Look frames read: %r' % (look_window(line),))
+    for said in ('- Look frames: 300: random game', '- Look frames: 100: the seed at 0x85A1 is stepped by the main loop',
+                 '- Look frames: the seed at 0x85A1 is stepped by the main loop'):
+        want(look_window(said)[0] is None and look_window(said)[1], 'a bad line counted: %s' % said)
+    base = bytes(6144) + bytes([0x38]) * 768
+    layer = {(x, y): (205, 0, 0) for x in range(40, 56) for y in range(40, 56)}
+    there, away = _inked(base, 5, 5, 7, 7), _inked(base, 20, 15, 22, 17)
+    asked = []
+
+    def take(apart):
+        def go(*a, **k):
+            asked.append(k)
+            return [{'before_scr': away if apart and 'frames' not in k else there, 'after_scr': there, 'layer': layer, 'keys': 'the held keys'}]
+        return go
+    same = paired(take(False)()[0]), paired(take(True)()[0])
+    want(same == (True, False), 'the made-up moments: %r' % (same,))
+    del asked[:]
+    got = within(300, take(False), recording='r', colours_from='r')
+    want(len(asked) == 1 and got[0]['keys'] == 'the held keys', 'moments in step were taken again')
+    del asked[:]
+    got = within(300, take(True), recording='r', colours_from='r')
+    want(asked[1:] == [{'colours_from': 'r', 'frames': 300}] and 'first 300 frames' in got[0]['keys'], 'moments apart: %r' % (asked,))
 
 
 def _pace_original_cases(want, folder):
@@ -6444,6 +6503,7 @@ def selfcheck():
     want(gallery_html([], t).startswith('<!DOCTYPE html>') and report_text([]).startswith('# Batch report'), 'empty report or gallery')
     import shutil
     _pace_original_cases(want, t)
+    _look_window_cases(want)
     shutil.rmtree(t, ignore_errors=True)
     return bad
 
