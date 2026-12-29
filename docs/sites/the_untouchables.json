@@ -511,6 +511,126 @@
    "note": "its five sets of upper lines, 0x100 apart"
   },
   {
+   "name": "local.p2.man.jump",
+   "kind": "value",
+   "value": "0xC852",
+   "note": "operand: low byte of the jump into the drawer's line, taken from the table in page 0xCA by the columns drawn"
+  },
+  {
+   "name": "local.p2.man.jumps",
+   "kind": "value",
+   "value": "0xCA00",
+   "note": "the table of those low bytes, by the columns drawn"
+  },
+  {
+   "name": "local.p3.man.jump",
+   "kind": "value",
+   "value": "0xC4A3",
+   "note": "operand: low byte of the jump into the drawer's line, taken from the table in page 0xC8 by the columns drawn"
+  },
+  {
+   "name": "local.p3.man.jumps",
+   "kind": "value",
+   "value": "0xC800",
+   "note": "the table of those low bytes, by the columns drawn"
+  },
+  {
+   "name": "local.p3.man.after",
+   "kind": "value",
+   "value": "0xC676",
+   "note": "operand: the bytes of the picture's line left out behind it"
+  },
+  {
+   "name": "local.p3.mirror.jump",
+   "kind": "value",
+   "value": "0xC5AB",
+   "note": "operand: low byte of the jump into the drawer's line, taken from the table in page 0xC9 by the columns drawn"
+  },
+  {
+   "name": "local.p3.mirror.jumps",
+   "kind": "value",
+   "value": "0xC900",
+   "note": "the table of those low bytes, by the columns drawn"
+  },
+  {
+   "name": "local.p3.mirror.after",
+   "kind": "value",
+   "value": "0xC7D2",
+   "note": "operand: the bytes of the picture's line left out behind it"
+  },
+  {
+   "name": "local.p4.man.jump",
+   "kind": "value",
+   "value": "0xC896",
+   "note": "operand: low byte of the jump into the drawer's line, taken from the table in page 0xCD by the columns drawn"
+  },
+  {
+   "name": "local.p4.man.jumps",
+   "kind": "value",
+   "value": "0xCD00",
+   "note": "the table of those low bytes, by the columns drawn"
+  },
+  {
+   "name": "local.p4.man.after",
+   "kind": "value",
+   "value": "0xCB76",
+   "note": "operand: the bytes of the picture's line left out behind it"
+  },
+  {
+   "name": "local.p4.mirror.jump",
+   "kind": "value",
+   "value": "0xC9ED",
+   "note": "operand: low byte of the jump into the drawer's line, taken from the table in page 0xCE by the columns drawn"
+  },
+  {
+   "name": "local.p4.mirror.jumps",
+   "kind": "value",
+   "value": "0xCE00",
+   "note": "the table of those low bytes, by the columns drawn"
+  },
+  {
+   "name": "local.p4.mirror.after",
+   "kind": "value",
+   "value": "0xCCD2",
+   "note": "operand: the bytes of the picture's line left out behind it"
+  },
+  {
+   "name": "local.p5.man.jump",
+   "kind": "value",
+   "value": "0xC68F",
+   "note": "operand: low byte of the jump into the drawer's line, taken from the table in page 0xCA by the columns drawn"
+  },
+  {
+   "name": "local.p5.man.jumps",
+   "kind": "value",
+   "value": "0xCA00",
+   "note": "the table of those low bytes, by the columns drawn"
+  },
+  {
+   "name": "local.p5.man.after",
+   "kind": "value",
+   "value": "0xC876",
+   "note": "operand: the bytes of the picture's line left out behind it"
+  },
+  {
+   "name": "local.p5.mirror.jump",
+   "kind": "value",
+   "value": "0xC797",
+   "note": "operand: low byte of the jump into the drawer's line, taken from the table in page 0xCB by the columns drawn"
+  },
+  {
+   "name": "local.p5.mirror.jumps",
+   "kind": "value",
+   "value": "0xCB00",
+   "note": "the table of those low bytes, by the columns drawn"
+  },
+  {
+   "name": "local.p5.mirror.after",
+   "kind": "value",
+   "value": "0xC9D2",
+   "note": "operand: the bytes of the picture's line left out behind it"
+  },
+  {
    "name": "local.p2.leaning",
    "kind": "value",
    "value": "0xB185",
@@ -521,6 +641,12 @@
    "kind": "value",
    "value": "0xB957",
    "note": "the agent's place"
+  },
+  {
+   "name": "local.p2.portrait",
+   "kind": "value",
+   "value": "0xAF36",
+   "note": "CALL of the portrait's drawer, after the figures; 0xB185 says whether it is drawn, 0xB957 on which side"
   },
   {
    "name": "local.p2.lean",

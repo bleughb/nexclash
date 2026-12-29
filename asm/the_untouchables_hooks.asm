@@ -1628,7 +1628,7 @@ h_block:                                        ; the part asked for, to where t
         scf
         ret
 code_end:
-        ASSERT code_end <= 0x3C97               ; not-address: the ROM's own characters and the start-up's registers
+        ASSERT code_end <= 0x3B00               ; not-address: the start-up's last code, its registers and the ROM's characters
 
 ; ================= the loader stub's set-up =================
         ORG SETUP_ORG

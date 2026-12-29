@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 
-from . import hooklib, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
+from . import figoutline, hooklib, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAME = 'The Untouchables (Ocean, 128K)'
@@ -28,6 +28,7 @@ SCREEN = 0x4000                                 # not-address: the screen
 ROM_PAGE = 46                                   # not-address: the Next pages with the 128K's ROM 1 (and the hooks) and ROM 0
 PG_PART, PG_PIC, PG_TAPE = 48, 52, 72           # not-address: Next pages: a part's page each, the patterns, the tape's parts
 LIFT = 0x8000                                   # not-address: where a tape page's first byte lies in the game
+FRONT = 0x700                                   # not-address: where a part's first byte stands in its first bank
 BLOCK = 30436                                   # not-address: bytes of a part on the tape
 MOVED = 0x1000                                  # not-address: a part's first bytes stand 4K lower when it runs
 PARTS = (2, 3, 4, 5)
@@ -40,7 +41,7 @@ CMP = hooklib.CMP_R             # all but T, MEMPTR; the dead ones by exit: EXIT
 AGENT = at_('p2.agent.base')
 LINES = 144                                     # not-address: lines of the view
 VIEW = {2: (16, 240), 3: (0, 256), 4: (16, 240), 5: (0, 256)}
-LOW = ('A', 'F', 'B', 'C', 'D', 'E', 'H', 'L')
+NOWHERE = 0xA100                                # not-address: a picture no list has, for a unit case
 
 
 def _np():
@@ -69,6 +70,15 @@ def tape_parts(path):
     if sorted(out) != [1, 2, 3, 4, 5]:
         raise ValueError('The Untouchables: the tape does not hold the five parts')
     return out
+
+
+def reference_tape():
+    """The tape in the reference folder, for a tool that names none."""
+    d = os.path.join(os.environ.get('NEXCLASH_REFERENCE', ''), RECORD)
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+        if f.lower().endswith('.tzx'):
+            return os.path.join(d, f)
+    raise ValueError('The Untouchables needs its tape')
 
 
 def tape_place(part, a):
@@ -132,7 +142,7 @@ class Image(dict):
         self.data = data
 
     def __missing__(self, a):
-        a = a + MOVED if AGENT & 0xFF00 <= a < LIFT else a
+        a = a + MOVED if AGENT >> 8 << 8 <= a < LIFT else a
         i = a - at_('view.game')
         return self.data[i] if 0 <= i < len(self.data) else 0
 
@@ -225,12 +235,13 @@ class Patch:
     keep_printer_buffer = True
     hook_page_data = b''
     tail_addr = None
+    tail_in_rom = 0x3B00                        # not-address: alternate ROM image 1 behind the hooks; no byte of RAM is surely unused
     setup_call = 0xD000                         # not-address: the stub bank's setup
 
-    def __init__(self, tape, prof=None, poke=None, outline=True, cmap=None):
+    def __init__(self, tape=None, prof=None, poke=None, outline=True, cmap=None):
         """tape: the player's tape, or {part: bytes}. poke: {label: bytes} for a broken build (negative controls)"""
         self.prof, self.poke, self.outline, self.cmap = prof or load_profile(), dict(poke or {}), outline, dict(cmap or {})
-        self.parts = tape if isinstance(tape, dict) else tape_parts(tape)
+        self.parts = tape if isinstance(tape, dict) else tape_parts(tape or reference_tape())
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         code, setup = bytearray.fromhex(h['code']), bytearray.fromhex(h['setup'])
@@ -248,17 +259,18 @@ class Patch:
                       (at_('tape.header'), T.expected('local.tape.header')[:3], call('h_head')),
                       (at_('tape.block'), T.expected('local.tape.block')[:3], call('h_block')),
                       (at_('fill.entry'), T.expected('local.fill.entry')[:3], b'\xc3' + y['h_fill'].to_bytes(2, 'little'))]
-        self.pictures()
+        banks = {}
+        for k in range(1, 6):
+            for i, b in enumerate((bytes(FRONT) + self.parts[k][:BANK - FRONT], self.parts[k][BANK - FRONT:])):
+                banks[PG_TAPE // 2 + 2 * (k - 1) + i] = b
+        self.pictures(banks)
         tailplace.bring_rom128(self, ROM_PAGE)
         self.page = self.code + self.page[len(self.code):]
         self.extra_banks[ROM_PAGE // 2] = self.page + self.altrom_low[1]
 
-    def pictures(self):
-        self.pics, self.first, self.boxes, page, banks = catalogue(self.prof), {}, {}, 0, {}
+    def pictures(self, banks):
+        self.pics, self.first, self.boxes, page, banks = catalogue(self.prof), {}, {}, 0, {b: bytearray(v) for b, v in banks.items()}
         put = lambda b, o, d: banks.setdefault(b, bytearray(BANK)).__setitem__(slice(o, o + len(d)), d)      # noqa: E731
-        for k in range(1, 6):
-            for i, b in ((0, self.parts[k][:BANK - 0x700]), (1, self.parts[k][BANK - 0x700:])):        # not-address: a part's first bank starts 0x700 in
-                put(PG_TAPE // 2 + 2 * (k - 1) + i, 0 if i else 0x700, b)                 # not-address: the same
         self.numbers = []                       # (part, picture, tile, pattern among all)
         for k in PARTS:
             self.first[k], n, mem = page, 0, Image(self.parts[k])
@@ -292,6 +304,7 @@ class Patch:
             raise ValueError('the pictures need %d pages' % page)
         self.pages, self.extra_banks = page, {b: bytes(v) for b, v in banks.items()}
         self.start_pictures = recipe(self.pics, self.first, self.boxes, self.outline, self.cmap)
+        self.start_pictures.bank = 12           # not-address: the first bank behind the stub's
 
     bank5 = bytes(BANK)
 
@@ -304,6 +317,86 @@ class Patch:
                 raise ValueError('not The Untouchables: unexpected bytes at %04X' % a)
             b5[a - SCREEN:a - SCREEN + len(new)] = new
         snap.banks[5] = self.bank5 = bytes(b5)
+
+class Plain(Patch):
+    """The plain build: the original with only its tape's parts from memory; its own drawing, screen and pace"""
+    name = 'The Untouchables, the original with its tape from memory'
+    setup_call = None
+
+    def pictures(self, banks):
+        self.extra_banks, self.stub_extra, self.sites = {b: bytes(v) for b, v in banks.items()}, b'', self.sites[1:3]
+
+
+# ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) -----------------------------------------------------------------
+
+COLOURS = 'docs/profiles/the_untouchables_colours.json'         # a painted colour map; none yet: the colours above
+PAT_BANKS = tuple(range(PG_PIC // 2, PG_PIC // 2 + 9))          # not-address: the patterns' banks
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(banks=PAT_BANKS, count=128 * 9, body=BODY, inside=INSIDE, outline=BLACK, ring=RING),     # not-address: patterns
+            'note': 'key = KIND:pPART_ADDRESS:line,byte of the picture; eight values 1-15, 0 = the default'}
+scenery_map = scenerypaint.ula_map
+
+
+def map_key(k):
+    name, at = k.rsplit(':', 1)
+    y, b = at.split(',')
+    return name, int(y), int(b)
+
+
+def colour_map():
+    from . import coloursheet, recolour as rc
+    p = rc.build_colours_path(COLOURS)
+    p = p if os.path.isabs(p) else os.path.join(HERE, p)
+    if not os.path.exists(p):
+        return {}
+    return {map_key(k) if isinstance(k, str) else k: v for k, v in coloursheet.load(p).items()}
+
+
+def nex_peek(nex):
+    """peek(address, bank) of the tape's parts held in a .nex of this game; bank: the part"""
+    parts = nex_parts(nex)
+    held = {k: Image(v) for k, v in parts.items()}
+    return lambda a, bank=2: held[bank][a]
+
+
+def nex_parts(nex):
+    from .recolour import banks
+    have = banks(nex)
+    if any(PG_TAPE // 2 + n not in have for n in range(10)):        # not-address: banks of the tape
+        raise ValueError('not a build of The Untouchables')
+    return {k: (bytes(have[PG_TAPE // 2 + 2 * k - 2])[FRONT:] + bytes(have[PG_TAPE // 2 + 2 * k - 1]))[:BLOCK] for k in range(1, 6)}
+
+
+def colour_identity(peek):
+    """The colour map's keys and the game bytes they follow: every picture."""
+    d = hashlib.md5()
+    for k, pics in catalogue(load_profile()).items():
+        for p in pics:
+            a = p.addr if p.addr > 5 else at_('p2.agent.tops') + 256 * (p.addr - 1)       # not-address: the agent's five upper parts
+            d.update(bytes(peek(a + i, k) for i in range(2 * p.wide * p.lines if p.addr > 5 else 180)))       # not-address: nine lines of 20
+    d.update(bytes(peek(AGENT + i, 2) for i in range(456)))         # not-address: 38 lines of 12
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'the_untouchables-1: KIND:pPART_ADDRESS:line,byte', 'inputs': d.hexdigest(), 'geometry': None}
+
+
+def recolour(nex, cmap):
+    """This engine's sprite .nex + a colour map -> (new .nex, info): the start-up recipe made again with the colours"""
+    from .recolour import banks
+    p = Patch(nex_parts(nex), cmap={map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()})
+    if banks(nex).get(ROM_PAGE // 2, b'')[:len(p.code)] != p.code:
+        raise ValueError('not a sprite build of The Untouchables of this version')
+    out, changed = startpics.repaint(nex, p, {b: p.extra_banks[b] for b in PAT_BANKS})
+    return out, {'banks changed': changed, 'map entries': len(cmap)}
+
+
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint), by kind, part and address"""
+    p = Patch(nex_parts(nex))
+    out = {}
+    for _k, q, i, n in p.numbers:
+        out.setdefault(q.name, ('at', []))[1].append((16 * (i % q.tc), 16 * (i // q.tc), n))
+    return out
+
+
 # ---- the verifier ---------------------------------------------------------------------------------------------------------
 
 class Site:
@@ -358,6 +451,7 @@ SITES = {(s.part, s.pc): s for s in (
     Site(5, 'man', 'man'), Site(5, 'mirror', 'mirror'), Site(5, 'flash', 'flash'), Site(5, 'shot', 'shot'))}
 COMMITS = {(2, at_('p2.commit')): 0, (3, at_('p3.commit')): 0, (4, at_('p4.commit.main')): 0, (4, at_('p4.commit.b')): 1,
            (5, at_('p5.commit.main')): 0, (5, at_('p5.commit.b')): 1}
+PORTRAIT = 2, at_('p2.portrait')
 SIGN = {k: at_('p%d.sign' % k) for k in PARTS}
 BYTES = {2: b'\xcd\x21\xb6', 3: b'\xcd\x9a\xb1', 4: b'\xf3\x0e\x30', 5: b'\xcd\x52\xba'}
 
@@ -467,6 +561,7 @@ class Checker:
         o = self.patch.syms[name] - SCREEN
         pg[o:o + n] = (v & (1 << 8 * n) - 1).to_bytes(n, 'little')
 
+    lean = None
     line = 20                                   # the beam's when a run begins
 
     def go(self, R, mem, stop, patches=None, again=False):
@@ -514,6 +609,10 @@ class Checker:
             return self.fill(R, mem)
         if self.part is None or bytes(mem[SIGN[self.part]:SIGN[self.part] + 3]) != BYTES[self.part]:
             return None
+        if (self.part, pc) == PORTRAIT:
+            self.lean = (4 if mem[at_('p2.side')] == 0xA5 else 20) if mem[at_('p2.leaning')] else None      # not-address: the columns it begins at
+            self.c['passes with the portrait'] += self.lean is not None
+            return None
         if (self.part, pc) in COMMITS:
             return self.commit(pc, R, mem)
         if (self.part, pc) in SITES:
@@ -525,7 +624,7 @@ class Checker:
         o = self.go(R, flat, R[24] + 3)
         p = self.go(R, flat, R[24] + 3, {R[24]: self.patch.sites[0][2]})
         k = next((k for k in PARTS if flat[SIGN[k]:SIGN[k] + 3] == BYTES[k]), None)
-        self.part, self.items, self.shown, self.want = k, [], [], None
+        self.part, self.items, self.shown, self.want, self.lean = k, [], [], None, None
         self.sites = {}
         if k:
             for a in [q for n, q in SITES if n == k] + [q for n, q in COMMITS if n == k]:
@@ -606,6 +705,8 @@ class Checker:
             self.c['T build'] += int(own)
             self.c['T last'] = int(own - t)
             self.ex['times'].append((k, site.name, int(t), int(own), int(p[2])))
+            if not -500 - t // 40 < own - t < 1500:      # not-address: T, two lines and 2.5 % less to seven lines more
+                self.fail('the time is not the original\'s', (k, site.name, int(t), int(own)))
         if self.var('v_short'):
             self.fail('no room for a sprite or a pattern', (k, self.var('v_short')))
             self.put('v_short', 0)
@@ -642,8 +743,8 @@ class Checker:
                     out[y, x:x + len(row)][on] = row[on] + 16 * KINDS.index(it['kind'])
                     who[y, x:x + len(row)][on] = n + 1
         out, who = out[:LINES], who[:LINES]
-        if self.part == 2 and mem[at_('p2.leaning')]:
-            col = 4 if mem[at_('p2.side')] == 0xA5 else 20      # not-address: the portrait's place
+        if self.part == 2 and self.lean is not None:            # drawn over the figures where the game said when it drew it
+            col = self.lean
             out[:56, 8 * col:8 * col + 56] = 0
             who[:56, 8 * col:8 * col + 56] = 0
         x0, x1 = VIEW[self.part]
@@ -687,19 +788,21 @@ class Checker:
                 spot = lambda d: {(int(q) + x, int(ys[ok][v])) for v, q in np.argwhere(d)}       # noqa: E731
                 if any(self.own.add(self.frame, it['kind'], spot(b), spot(a))):
                     self.fail('a figure is not the original\'s dots', (self.part, hex(it['key'])))
+            elif mine.any():
+                self.own.figures += 1
         self.seen.add(self.frame, need, got)
-        self.shown, self.items = self.items, []
+        self.shown, self.items, self.lean = self.items, [], None
 
 
 COMMON = {at_('part.start'), at_('tape.header'), at_('tape.block'), at_('fill.entry')}
-PCS = sorted({a for _k, a in list(SITES) + list(COMMITS)} | COMMON)
+PCS = sorted({a for _k, a in list(SITES) + list(COMMITS) + [PORTRAIT]} | COMMON)
 
 
 def _hit(chk, limits=None):
     def hit(n, m):
         chk.frame = n
         pc = m.reg('pc')
-        if (limits is None or limits(n)) and (pc < 0xC000 or not m.out7ffd & 7) and (pc in COMMON or (chk.part, pc) in SITES or (chk.part, pc) in COMMITS):
+        if (limits is None or limits(n)) and (pc < 3 * BANK or not m.out7ffd & 7) and (pc in COMMON or (chk.part, pc) in SITES or (chk.part, pc) in COMMITS or (chk.part, pc) == PORTRAIT):
             chk.place(pc, [int(v) for v in m.R], m.view()[:0x10000])       # not-address: the whole memory
         return False
     return hit
@@ -747,7 +850,7 @@ def hook_times(checker):
 
 # ---- unit cases and broken builds ----------------------------------------------------------------------------------------
 
-def _case(chk, site, state, p, line, col, top=0, rows=None, skip=0, n=None, up=False, late=False):
+def _case(chk, site, state, p, line, col, top=0, rows=None, skip=0, n=None, up=False, late=False, port=None):
     """One draw of picture `p` as the game's own code would ask for it, then its list on show"""
     np, (R, flat) = _np(), state
     R, mem = list(R), bytearray(flat)
@@ -788,11 +891,12 @@ def _case(chk, site, state, p, line, col, top=0, rows=None, skip=0, n=None, up=F
             pair(6, buf)
     chk.items = []
     if site.part == 2:
-        mem[at_('p2.side')], mem[at_('p2.leaning')] = 0, 0
+        mem[at_('p2.side')], mem[at_('p2.lean')] = {None: (0, 0), 4: (0xA5, 0), 20: (0xB4, 0x1C)}[port]      # not-address: the game's own values
     R[26] = 1 if late and site.kind in ('man', 'mirror') and site.part > 2 else R[26]
     chk.line = 247 if late else 20              # not-address: lines of the beam
     chk.draw(site, R, np.frombuffer(bytes(mem), np.uint8))
     chk.line = 20
+    chk.lean = port
     pc = next(a for k, a in COMMITS if k == site.part)
     C = list(R)
     C[24], C[26], C[12] = pc, 0, 0xFFFD         # not-address: the loop's own stack
@@ -802,11 +906,9 @@ def _case(chk, site, state, p, line, col, top=0, rows=None, skip=0, n=None, up=F
 
 def jump(mem, site, n, after):
     """A drawer enters its line at the byte pair it starts with: the operand of that jump, and the bytes left out behind it"""
-    at = {(3, 'man'): (0xC8, 0xC4A3, 0xC676), (3, 'mirror'): (0xC9, 0xC5AB, 0xC7D2), (4, 'man'): (0xCD, 0xC896, 0xCB76), (4, 'mirror'): (0xCE, 0xC9ED, 0xCCD2),
-          (5, 'man'): (0xCA, 0xC68F, 0xC876), (5, 'mirror'): (0xCB, 0xC797, 0xC9D2), (2, 'man'): (0xCA, 0xC852, None)}[site.part, site.kind]
-    mem[at[1]] = mem[at[0] << 8 | n]
-    if at[2]:
-        mem[at[2]] = after
+    mem[site.op('jump')] = mem[site.op('jumps') + n]
+    if site.op('after'):
+        mem[site.op('after')] = after
 
 
 def unit_tests(patch, states, neg=False, enough=None):
@@ -831,6 +933,10 @@ def unit_tests(patch, states, neg=False, enough=None):
                         _case(chk, s, st, p, line, col)
                     continue
                 _case(chk, s, st, p, 20 + i % 40, mid, late=i % 3 == 1)
+                if k == 2:
+                    for side in (4, 20):
+                        for c in (side - 1, side + 2, side + 6):
+                            _case(chk, s, st, p, 12 + i % 50, min(c, hi - w), port=side)
                 if neg and i % 7:
                     continue
                 cut = 1 + i % h
@@ -847,13 +953,13 @@ def unit_tests(patch, states, neg=False, enough=None):
                     if w > 1:
                         _case(chk, s, st, p, 100, lo, skip=1, up=True)
             if s.kind in ('man', 'mirror'):             # a picture the build does not hold: the game draws it
-                _case(chk, s, st, Pic(k, 0xA100, 3, 20, 'gang'), 30, 8)
+                _case(chk, s, st, Pic(k, NOWHERE, 3, 20, 'gang'), 30, 8)
             if enough and sum(v for q, v in chk.c.items() if q.endswith('!')) >= enough:
                 unit_tests.ex = dict(chk.ex)
                 return chk.c
-        if chk.n and not neg:
+        if chk.n:
             fill_case(chk, k)
-        if not chk.c['interrupts taken late'] and k > 2:
+        if not neg and not chk.c['interrupts taken late'] and k > 2:
             chk.fail('no interrupt was taken late', (k,))
     unit_tests.ex, unit_tests.last = dict(chk.ex), chk
     return chk.c
@@ -872,8 +978,6 @@ def fill_case(chk, k):
 
 def negative_patches(tape):
     """name -> a build with one fault planted"""
-    y = {k: int(v, 16) for k, v in load_profile()['hooks']['syms'].items()}
-    del y
     p = lambda **k: Patch(tape, **k)            # noqa: E731
     ret = b'\xc9'
     return [('a drawer adds no sprite', p(poke={'figure': b'\xb7\xc9'})), ('cuts are not made', p(poke={'cut.turn': ret, 'cut.four': b'\x3e\x04\xed\x31\xc9'})),
@@ -881,3 +985,119 @@ def negative_patches(tape):
             ('the last list\'s sprites stay', p(poke={'show.neg_left': b'\x18\x08'})), ('the figures stay on a filled view', p(poke={'h_fill.neg_fill': bytes(4)})),
             ('a part is not patched', p(poke={'h_part.neg_patch': b'\x09\x00'})), ('IX is lost', p(poke={('leave', 7): bytes(4)})),
             ('no time is given back', p(poke={'settle': ret}))]
+
+
+def plain_faults(plain, tape):
+    """The plain build brings the tape's own bytes, changes two CALLs and no more -> problems"""
+    chk, out = Checker(Patch(tape)), []
+    chk.patch, chk.nx.pages = plain, {**chk.nx.pages, **{2 * b + i: bytearray(v.ljust(BANK, b'\0')[i * PAGE:(i + 1) * PAGE])
+                                                         for b, v in plain.extra_banks.items() for i in (0, 1)}}
+    if [a for a, _o, _n in plain.sites] != [at_('tape.header'), at_('tape.block')] or plain.stub_extra or getattr(plain, 'start_pictures', None):
+        out.append('the plain build carries more than its tape')
+    for want in range(0xB1, 0xB6):              # not-address: the parts' names on the tape
+        for pc in (at_('tape.header'), at_('tape.block')):
+            mem = bytearray(0x10000)            # not-address: the whole memory
+            mem[at_('tape.want')] = want
+            R = [0] * 29
+            R[12], R[24], R[25] = 0xFFF0, pc, 0       # not-address: a stack
+            chk.tape(pc, R, _np().frombuffer(bytes(mem), _np().uint8))
+    return out + [k for k, v in chk.c.items() if k.endswith('!')]
+
+
+def build(z80, tape, out, name, say=print):
+    import copy
+    from . import z80tonex as zt
+    from .nextboot import check
+    good, patch, cmap = True, None, colour_map()
+    for label, tail, patch in (('Plain', '', Plain(tape)), ('Outline', '_nooutline', Patch(tape, outline=False, cmap=cmap)), ('Sprites', '_sprites', Patch(tape, cmap=cmap))):
+        path = os.path.join(out, name + tail + '.nex')
+        conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
+        at = (conv[1], conv[1] + len(conv[2]))
+        boot = tailplace.boot_check if patch.tail_addr is None and getattr(patch, 'tail_place', None) else None
+        bad = (boot(path, z80, copy.deepcopy(patch)) + boot(path, z80, copy.deepcopy(patch), nexload=True) if boot else
+               check(path, z80, copy.deepcopy(patch), at) + check(path, z80, copy.deepcopy(patch), at, nexload=True))
+        with open(path, 'rb') as f:
+            md5 = hashlib.md5(f.read()).hexdigest()
+        say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+        good = good and not bad
+    return good, patch
+
+
+FREE = 420                                      # not-address: frames of each part played with no recording
+
+
+def auto(a, z80, name, out, say):
+    from . import tapeset
+    say('Game      : %s' % name)
+    say('Engine    : %s (the figures of parts 2 to 5 as sprites, pictures made at start-up, the tape\'s parts from memory)' % GAME)
+    given = [str(t) for t in getattr(a, 'tape', None) or ()]
+    if not given:                                               # a tool that names none: the reference folder's
+        try:
+            given = [reference_tape()]
+        except ValueError:
+            raise SystemExit('The Untouchables needs its tape: --tape FILE')
+    tapeset.load(given, TAPE_SETS)
+    parts = tape_parts(given[0])
+    ok, patch = build(z80, parts, out, name, say)
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex'), 'other': []}, f, indent=1)
+    bad = plain_faults(Plain(parts), parts)
+    broken = Plain(parts)
+    broken.extra_banks = dict(broken.extra_banks)
+    broken.extra_banks[PG_TAPE // 2 + 6] = bytes(FRONT) + bytes(BANK - FRONT)       # not-address: part 4's first bank
+    missed = not plain_faults(broken, parts)
+    say('Plain     : the tape\'s parts from memory -> %s; negative control: %s' % ('its own bytes' if not bad else 'FAILED %s' % bad, 'MISSED' if missed else 'caught'))
+    ok, states = ok and not bad and not missed, {}
+    quick = getattr(a, 'quick', None)
+    for i, r in enumerate(list(a.rzx or [])):
+        c, ex, _st = verify(patch, r, stop=quick, collect=1)
+        chk = verify.last
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        states.update(chk.states)
+        if not i:
+            for k in PARTS:                     # each part on its own as well: a short run of the recording is part 1 only
+                f = Checker(patch, 1)
+                f.seen, f.own = chk.seen, chk.own
+                free_run(patch, z80, k, FREE, chk=f)
+                states.update({q: v for q, v in f.states.items() if q not in states})
+                fails.update({'part %d alone: %s' % (k, q): v for q, v in f.c.items() if q.endswith('!')})
+                ex.update({'part %d alone: %s' % (k, q): v for q, v in f.ex.items() if q != 'times'})
+                if f.c['passes'] < 40 or not f.c['draws']:      # not-address: passes
+                    fails['part %d did not run' % k] = 1
+                say('Alone     : part %d, %d passes, %d draws, %d sprite dots; hooks T original %d, build %d -> %s' % (
+                    k, f.c['passes'], f.c['draws'], f.c['sprite dots compared'], f.c['T original'], f.c['T build'],
+                    'PASS' if not any(q.endswith('!') for q in f.c) else 'FAIL'))
+        text = spritecheck.report(runchecks.RUN, chk.seen, declared='')
+        if chk.seen.without or not chk.seen.figures:
+            fails['figures without a sprite'] = chk.seen.without
+        looks = lookcheck.own(runchecks.RUN, chk.own, source='data')
+        if chk.own.wrong or not chk.own.figures:
+            fails['a figure is not drawn as the original draws it'] = 1
+        ex.pop('times', None)
+        say('Verify    : %s  %d frames; passes %s; %d draws, %d given back, %d sprite dots, most sprites %d, parts from memory %d; %s -> %s' % (
+            os.path.basename(str(r)), c['frames'], '/'.join(str(c['passes part %d' % k]) for k in PARTS), c['draws'], c['draws given back'], c['sprite dots compared'],
+            c['most sprites'], c['parts from memory'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('            hooks T original %d, build %d; a list %d T at most; unlisted %s' % (c['T original'], c['T build'], c['T of a list'], str(dict(chk.unlisted))[:300]))
+        say('            ' + looks)
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:220]))
+        if not i:
+            u = unit_tests(patch, states)
+            fails.update({k: v for k, v in u.items() if k.endswith('!')})
+            say('Unit      : %d cases, every picture by each drawer of its kind, all cuts; interrupts taken late %d -> %s' % (u['unit cases'], u['interrupts taken late'],
+                'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % str({k: v[:2] for k, v in unit_tests.ex.items() if k != 'times'})[:500]))
+            outcomes = {}
+            for n, p in negative_patches(parts):
+                bad = sorted(k for k in unit_tests(p, states, neg=True, enough=3) if k.endswith('!'))
+                outcomes[n] = bool(bad)
+                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-1] if bad else 'MISSED'))
+            runchecks.negatives(runchecks.RUN, outcomes)
+            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
+            ok = ok and all(outcomes.values())
+            vis = [chk.own.figures, 0, chk.own.figures]
+            ok = visiblecheck.report(runchecks.RUN, 'the buffer under each draw: the build writes none of the figure', *vis).get('status') != 'fail' and ok
+        ok = ok and not fails
+    if not a.rzx:
+        say('Verify    : no recording: build only')
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
