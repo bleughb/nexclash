@@ -34,7 +34,7 @@ D_OFF   EQU 111                                 ; not-address: R
 D_BOXR  EQU 96                                  ; not-address: R, READY
 D_BOXD  EQU 51                                  ; not-address: R, OK
 ; the sprites' time taken off the wait, in turns of 21 T
-W_FIX   EQU 42                                  ; not-address: turns
+W_FIX   EQU 35                                  ; not-address: turns
 
 ; =============================== everything, in the alt ROM image ===============================
         ORG ROM_ORG
@@ -183,18 +183,16 @@ t_delay: push af
         ld (v_r),a
         xor a
         ld (v_half),a
-        ld a,(v_ns)                             ; a turn and a half a sprite
+        ld a,(v_ns)                             ; three turns a sprite
         ld c,a
-        srl a
-        add a,c
-        add a,W_FIX
-        ld c,a
-        ld a,0x60
-        sub c
-        ld c,a
-        ld a,1
-        sbc a,0
-        ld b,a
+        ld b,0
+        ld hl,0x0160 - W_FIX                    ; the game's own turns, less ours
+        sbc hl,bc                               ; (no carry: XOR A)
+        sbc hl,bc
+        sbc hl,bc
+        ld b,h
+        ld c,l
+        ld hl,0                                 ; as the game has it
         pop af
         ret
 

@@ -81,6 +81,8 @@ class Next(hooklib.NextModel):
         if port & 255 == 0x5B:                  # not-address: sprite patterns
             self.pattern[self.pidx] = value
             self.pidx = (self.pidx + 1) & 0x3FFF        # not-address: the size of the pattern memory
+        elif port & 255 == 0xFF:                # not-address: the Next's Timex port: another screen mode
+            self.c['the Timex port was written!'] += 1
         else:
             hooklib.NextModel.write_port(self, regs, port, value, *x)
 
@@ -237,6 +239,8 @@ class Checker:
         c['T of ' + name] += round(spent - orig)
         c['most T over, ' + name] = max(c['most T over, ' + name], round(spent - orig))
         c['most T under, ' + name] = max(c['most T under, ' + name], round(orig - spent))
+        if not was and (pc == z.DRAW and orig > 1500 or pc == COPY and not mem[BEEPER]) and abs(spent - orig) > 700:        # not-address: T
+            self.fail('the time is not the original\'s', (name, round(spent), orig))
         if nx.nr[7] & 3 != was:
             self.fail('speed not given back', (name, nx.nr[7]))
         d = [(i, ro[i], r[i]) for i in CMP if i not in DEAD[name] and ro[i] != r[i]]
@@ -639,6 +643,8 @@ NOP = b'\0'
 NEGATIVES = (('a figure drawn by the game and no sprite', dict(unhook=(z.DRAW,))),
              ('the place not noted', dict(poke={'neg_note': NOP})),
              ('the draw\'s time not given back', dict(poke={('neg_wait', 3): NOP * 2})),
+             ('IX lost', dict(poke={'neg_wait': b'\xdd\x23'})),
+             ('the port that sets a screen mode on the Next is written', dict(unhook=(z.PORT_A,))),
              ('the sprites never change', dict(poke={'neg_show': NOP * 3})),
              ('the list is not emptied by the copy', dict(poke={'neg_n': NOP * 3})),
              ('sprites of a longer list stay', dict(poke={'neg_off': NOP * 8})),
@@ -685,7 +691,7 @@ def judge(a, z80, patch, ok, say):
         text = spritecheck.report(runchecks.RUN, verify.last.seen, declared='')
         if verify.last.seen.without or not verify.last.seen.figures:
             fails['figures without a sprite'] = verify.last.seen.without
-        looks = lookcheck.own(runchecks.RUN, verify.last.own)
+        looks = lookcheck.own(runchecks.RUN, verify.last.own, source='screen')
         if verify.last.own.wrong or not verify.last.own.figures:
             fails['a figure is not drawn as the original draws it'] = 1
         u = unit_tests(patch, states)

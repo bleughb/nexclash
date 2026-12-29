@@ -88,9 +88,14 @@ def is_zona_0(snap):
 # ---- the pictures ----------------------------------------------------------------------------------------------------------
 
 def shape(get, p):
-    """picture number -> (lines, bytes wide, address)"""
-    a = TABLE + 4 * p
-    return get(a), get(a + 1), get(a + 2) | get(a + 3) << 8
+    """picture number -> (lines, bytes wide, address). The game fills the addresses in when it starts: one picture behind the other, but
+    where the table names one; so a state from before that reads the same"""
+    end = 0
+    for i in range(p + 1):
+        a = TABLE + 4 * i
+        at = get(a + 2) | get(a + 3) << 8 or end
+        end = at + 2 * get(a) * get(a + 1)
+    return get(TABLE + 4 * p), get(TABLE + 4 * p + 1), at
 
 
 def planes(get, p):
