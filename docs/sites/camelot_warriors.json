@@ -1,0 +1,322 @@
+{
+ "game": "Camelot Warriors (1987)(Dinamic)(ES)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.draw.entry",
+   "addr": "0xB572",
+   "bytes": "c3e4b682be07",
+   "mask": "ffffffffffff",
+   "note": "the figure draw: JP to its body. Patched: the JP's operand, to t_draw: what is drawn is kept"
+  },
+  {
+   "name": "local.paint.call",
+   "addr": "0xB6FD",
+   "bytes": "cd27b6cd64b8",
+   "mask": "ffffffffffff",
+   "note": "CALL of the paint of the cells round a creature. Patched: the CALL's operand, to t_paint: the paint goes into a copy"
+  },
+  {
+   "name": "local.shown",
+   "addr": "0xB7F9",
+   "bytes": "fd213a5c",
+   "mask": "ffffffff",
+   "note": "LD IY,$5C3A behind the copy of the figure to the screen. Patched: CALL t_show / NOP: the figure's sprites go on show"
+  },
+  {
+   "name": "local.knight.restore",
+   "addr": "0xD861",
+   "bytes": "cda6822af0c4",
+   "mask": "ffffffffffff",
+   "note": "CALL: the cells under the knight get the room's colours. Patched: to t_knight: the copy's cells too"
+  },
+  {
+   "name": "local.coll.call",
+   "addr": "0xD97F",
+   "bytes": "cd4cbdc9cdae",
+   "mask": "ffffffffffff",
+   "note": "CALL of the knight's collision read of the colour cells. Patched: to t_coll: it reads the copy, with the paint"
+  },
+  {
+   "name": "local.copy.call",
+   "addr": "0xB7F6",
+   "bytes": "cdffb7fd213a",
+   "mask": "ffffffffffff",
+   "note": "CALL of the draw's own copy of the composed box to the screen. Patched: to t_copy, the same call at 28 MHz: it pays for the hooks' time"
+  },
+  {
+   "name": "local.panel.call1",
+   "addr": "0xCC83",
+   "bytes": "cdd9bcc921ce",
+   "mask": "ffffffffffff",
+   "note": "CALL of the panel drawn over the play area. Patched: to t_panel: sprites off"
+  },
+  {
+   "name": "local.panel.call2",
+   "addr": "0xCC9B",
+   "bytes": "cdd9bcc9219a",
+   "mask": "ffffffffffff",
+   "note": "the panel's other CALL. Patched: to t_panel"
+  },
+  {
+   "name": "local.room.call1",
+   "addr": "0xC9F5",
+   "bytes": "cd11e82aaec4",
+   "mask": "ffffffffffff",
+   "note": "CALL of the room load (the only full clear). Patched: to t_room: sprites off"
+  },
+  {
+   "name": "local.room.call2",
+   "addr": "0xD268",
+   "bytes": "cd11e8210600",
+   "mask": "ffffffffffff",
+   "note": "the room load's second CALL. Patched: to t_room"
+  },
+  {
+   "name": "local.room.call3",
+   "addr": "0xE6E5",
+   "bytes": "cd11e8cdba83",
+   "mask": "ffffffffffff",
+   "note": "the room load's third CALL. Patched: to t_room"
+  },
+  {
+   "name": "local.title.call",
+   "addr": "0xC686",
+   "bytes": "cd3ac7210000",
+   "mask": "ffffffffffff",
+   "note": "CALL of the title page. Patched: to t_title: no sprites until a room is loaded"
+  },
+  {
+   "name": "local.draw.body",
+   "addr": "0xB6E4",
+   "bytes": "f3dd2100c4fd217b",
+   "mask": "ffffffffffffffff",
+   "note": "DI / LD IX,$C400: the draw; not patched"
+  },
+  {
+   "name": "local.paint.main",
+   "addr": "0xB627",
+   "bytes": "fd7e01b7c8fd",
+   "mask": "00ffffffffff",
+   "note": "the paint: LD A,(IY+1); the game writes RET here when it is off; not patched (first byte: the game switches its paint off with a RET)"
+  },
+  {
+   "name": "local.paint.base",
+   "addr": "0xB638",
+   "bytes": "110058292929",
+   "mask": "ffffffffffff",
+   "note": "LD DE,$5800 in the paint: the hooks set the operand for one call and put it back"
+  },
+  {
+   "name": "local.paint.operand",
+   "kind": "value",
+   "value": "0xB639",
+   "note": "the operand of the instruction above"
+  },
+  {
+   "name": "local.collide.main",
+   "addr": "0xBD4C",
+   "bytes": "f3fd216c5b",
+   "mask": "ffffffffff",
+   "note": "the collision read; not patched"
+  },
+  {
+   "name": "local.copy.main",
+   "addr": "0xB7FF",
+   "bytes": "fd7e01fe03d8",
+   "mask": "ffffffffffff",
+   "note": "the draw's copy of the composed box to the screen"
+  },
+  {
+   "name": "local.collide.base",
+   "addr": "0xBD87",
+   "bytes": "dd210058",
+   "mask": "ffffffff",
+   "note": "LD IX,$5800 in the collision read: the hooks set the operand for one call and put it back"
+  },
+  {
+   "name": "local.collide.operand",
+   "kind": "value",
+   "value": "0xBD89",
+   "note": "the operand of the instruction above"
+  },
+  {
+   "name": "local.restore",
+   "addr": "0x82A6",
+   "bytes": "210000dd2100c4",
+   "mask": "ffffffffffffff",
+   "note": "the knight's cells from the room's colours; not patched"
+  },
+  {
+   "name": "local.panel.main",
+   "addr": "0xBCD9",
+   "bytes": "060821d6bf",
+   "mask": "ffffffffff",
+   "note": "the panel; not patched"
+  },
+  {
+   "name": "local.room.load",
+   "addr": "0xE811",
+   "bytes": "cd9c83cdb88b",
+   "mask": "ffffffffffff",
+   "note": "the room load; not patched"
+  },
+  {
+   "name": "local.title.main",
+   "addr": "0xC73A",
+   "bytes": "21010022a8c4",
+   "mask": "ffffffffffff",
+   "note": "the title page; not patched"
+  },
+  {
+   "name": "local.ret.knight.on",
+   "kind": "value",
+   "value": "0xD874",
+   "note": "return address of the knight's draw"
+  },
+  {
+   "name": "local.ret.knight_off",
+   "kind": "value",
+   "value": "0xD99B",
+   "note": "of the knight's removal"
+  },
+  {
+   "name": "local.ret.creature.on",
+   "kind": "value",
+   "value": "0xE196",
+   "note": "of a creature's draw"
+  },
+  {
+   "name": "local.ret.creature_off",
+   "kind": "value",
+   "value": "0xE3D5",
+   "note": "of a creature's removal"
+  },
+  {
+   "name": "local.var.y",
+   "kind": "value",
+   "value": "0xC400",
+   "note": "y of the figure drawn; live data, nothing compared"
+  },
+  {
+   "name": "local.var.x",
+   "kind": "value",
+   "value": "0xC401",
+   "note": "its x; live data, nothing compared"
+  },
+  {
+   "name": "local.var.picture",
+   "kind": "value",
+   "value": "0xC402",
+   "note": "its picture's address; live data, nothing compared"
+  },
+  {
+   "name": "local.var.lines",
+   "kind": "value",
+   "value": "0xC408",
+   "note": "the lines drawn; live data, nothing compared"
+  },
+  {
+   "name": "local.var.width",
+   "kind": "value",
+   "value": "0xC40A",
+   "note": "its width in bytes; live data, nothing compared"
+  },
+  {
+   "name": "local.var.index",
+   "kind": "value",
+   "value": "0xC42C",
+   "note": "the creature of the draw; live data, nothing compared"
+  },
+  {
+   "name": "local.var.ink",
+   "kind": "value",
+   "value": "0xC4B8",
+   "note": "the creature's colour byte; live data, nothing compared"
+  },
+  {
+   "name": "local.blank",
+   "kind": "value",
+   "value": "0xBE82",
+   "note": "the empty picture: a figure is taken off"
+  },
+  {
+   "name": "local.attrs.clean",
+   "kind": "value",
+   "value": "0x75C0",
+   "note": "the room's colour cells; live data, nothing compared"
+  },
+  {
+   "name": "local.pics.knight",
+   "kind": "value",
+   "value": "0xA852",
+   "note": "the knight's pictures: this plus a word of the knight's table plus 2"
+  },
+  {
+   "name": "local.pics.creature",
+   "kind": "value",
+   "value": "0x78C8",
+   "note": "the creatures' pictures: this plus a word of the creatures' table plus 2"
+  },
+  {
+   "name": "local.table.creature",
+   "addr": "0xA600",
+   "kind": "data",
+   "bytes": "000032006400ae00f0000a0124013e01",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "297 words, to 0xA852: the creatures' pictures"
+  },
+  {
+   "name": "local.table.knight",
+   "addr": "0xBE1E",
+   "kind": "data",
+   "bytes": "00005200a400f60048019a01ec013e02",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "50 words: the knight's pictures; 40-45 the frog"
+  },
+  {
+   "name": "local.tail",
+   "kind": "value",
+   "value": "0x5CBD",
+   "note": "128 bytes no instruction read or wrote over the recording (survey): the loader's start-up tail"
+  },
+  {
+   "name": "local.var.panel.row",
+   "kind": "value",
+   "value": "0x5BCC",
+   "note": "the panel's cell row; live data, nothing compared"
+  },
+  {
+   "name": "local.var.panel.col",
+   "kind": "value",
+   "value": "0x5BCD",
+   "note": "its column; live data, nothing compared"
+  },
+  {
+   "name": "local.var.panel.width",
+   "kind": "value",
+   "value": "0x5BCE",
+   "note": "its cells a row; live data, nothing compared"
+  },
+  {
+   "name": "local.var.rows",
+   "kind": "value",
+   "value": "0xC402",
+   "note": "rows of cells the collision read walks; live data, nothing compared"
+  },
+  {
+   "name": "local.var.cols",
+   "kind": "value",
+   "value": "0xC404",
+   "note": "its columns; live data, nothing compared"
+  },
+  {
+   "name": "local.copy.box",
+   "kind": "value",
+   "value": "0xB57B",
+   "note": "the box the draw's copy reads (IY); live data, nothing compared"
+  }
+ ]
+}
