@@ -81,6 +81,7 @@ rom_end:
 HLIB_V_R EQU v_r
 code:
         db 0xF3,0xAF,0x11,0xFF                  ; the ROM's first bytes: the copy's last POPs reach them
+; R: interrupts off: the game never enables interrupts, so none comes inside a hook; the verify compares R at every patched place.
         INCLUDE "lib/hlib_r.asm"
 
 slow:   HLIB_R_IN
@@ -174,7 +175,7 @@ fin:    call hlib_r_set
         jp leave
 
 ; HL = the video line
-getline: ld bc,0x243B
+getline: ld bc,0x243B                           ; not-address: port number
 .l:     ld a,0x1E
         out (c),a
         inc b
@@ -237,19 +238,19 @@ ready:  ld a,1
         ld a,(v_level)
         call setlevel
         nextreg 0x55,PG_SHAD
-        ld hl,0x8000                            ; not-address: slot 4
+        ld hl,0x8000                            ; not-address: start of slot 4
         call page5
         nextreg 0x55,PG_ZERO
-        ld hl,0xE000                            ; not-address: slot 7
+        ld hl,0xE000                            ; not-address: start of slot 7
         call page5
         nextreg 0x55,PG_ONES
-        ld hl,0xE000                            ; not-address: slot 7
+        ld hl,0xE000                            ; not-address: start of slot 7
         call page5
         nextreg 0x55,5
         call getline
         ld (v_line),hl
         ret
-page5:  ld de,0xA000                            ; not-address: slot 5
+page5:  ld de,0xA000                            ; not-address: start of slot 5
         ld bc,0x2000                            ; not-address: a page
         ldir
         ret
@@ -967,7 +968,7 @@ again:  ld iy,(v_seg)
         ret
 
 ; the finished list into the sprites; the other half of the patterns is the hidden one now
-commit: ld bc,0x303B
+commit: ld bc,0x303B                            ; not-address: port number
         xor a
         out (c),a
         ld hl,attrs
@@ -1952,7 +1953,7 @@ tile:   ld a,(v_y)
         srl a
         jr nc,.lo
         or 0x80
-.lo:    ld bc,0x303B
+.lo:    ld bc,0x303B                            ; not-address: port number
         out (c),a
         ld a,e
         ld (v_num),a
@@ -2210,7 +2211,7 @@ setup:  nextreg 0x15,0x00
         ld (v_lines + SLOT1),de
         nextreg 0x51,0xFF
         ret
-.line:  ld bc,0x243B
+.line:  ld bc,0x243B                            ; not-address: port number
         ld a,0x1E
         out (c),a
         inc b

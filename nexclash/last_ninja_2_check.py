@@ -56,7 +56,7 @@ class Next(hooklib.NextModel):
         hooklib.NextModel.write_port(self, regs, port, value, *x)
 
     def read_port(self, regs, port):
-        if port in (0x243B, 0x253B):            # not-address: ports
+        if port in (0x243B, 0x253B):            # not-address: the port numbers
             if port == 0x253B and self.sel == 0x1F:             # not-address: port, NextReg number
                 n, q = self.line(), self.sim    # a loop that waits for the next line: there at once, the time counted
                 sp = q.registers[12]
@@ -262,10 +262,10 @@ class Model:
                 for i in range(25):
                     q.registers[i] = regs[i]
                 n = 0
-                while q.registers[24] != stop and n < 60000:
+                while q.registers[24] != stop and n < 60000:            # not-address: a step limit
                     q.opcodes[q.memory[q.registers[24]]]()
                     n += 1
-                if n == 60000:
+                if n == 60000:                                             # not-address: that step limit
                     raise ValueError('the piece plotter does not return')
                 got.append(np.frombuffer(bytes(q.memory[BUFFER + 64 * 28:0x10000]), np.uint8).reshape(H, 28)[:, 4:])         # not-address: the window
             dots = np.zeros(ROOM, bool)
@@ -638,7 +638,7 @@ def picture(b, path, scale=2):
     mem = bytes(b.machine.memory[0:0x10000])                    # not-address: 64K
     rows = np.array([[RAM + ((y & 0xC0) << 5) + ((y & 7) << 8) + ((y & 0x38) << 2) + x for x in range(32)] for y in range(192)])    # not-address
     d = np.frombuffer(mem, np.uint8)
-    dot, at = np.unpackbits(d[rows], axis=1), d[RAM + 6144:RAM + 6912].reshape(24, 32).repeat(8, 0).repeat(8, 1)              # not-address
+    dot, at = np.unpackbits(d[rows], axis=1), d[RAM + 6144:RAM + 6912].reshape(24, 32).repeat(8, 0).repeat(8, 1)              # not-address: the screen's colour bytes
     v = np.where(dot == 1, at & 7, at >> 3 & 7)
     level = np.where(at & 64, 255, 182)
     out = np.stack([np.where(v >> k & 1, level, 0) for k in (1, 2, 0)], 2).astype(np.uint8)
@@ -681,7 +681,7 @@ def unit_tests(patch, path, sample=1, enough=None, fast=8.0, rounds=1, moved=Fal
     chk.build, at, c = b, patch.level.at, chk.c
     c['unit cases'], c['unit pictures'] = 0, 0
     UNIT_EX.clear()
-    stub, rec, ground = 0x5AC0, 0x5AC8, np.random.RandomState(2).randint(0, 256, 0x10000 - BUFFER - 64 * 28, np.uint8).tobytes()             # not-address
+    stub, rec, ground = 0x5AC0, 0x5AC8, np.random.RandomState(2).randint(0, 256, 0x10000 - BUFFER - 64 * 28, np.uint8).tobytes()          # not-address: free bytes for the case
     sp = a.reg('sp') - 32
     num = {list(ln.SORTS)[s]: k for k, s in reversed(list(enumerate(patch.level.sorts())))}
     todo = [(p, t) for p in patch.level.pictures for t in (0, 1)]
@@ -707,10 +707,10 @@ def unit_tests(patch, path, sample=1, enough=None, fast=8.0, rounds=1, moved=Fal
         """The routine runs to its RET, which goes to the copy: stop there"""
         for q in whole:
             n = 0
-            while q.registers[24] != at['copies'][0] and n < 40000:
+            while q.registers[24] != at['copies'][0] and n < 40000:                  # not-address: a step limit
                 q.opcodes[q.memory[q.registers[24]]]()
                 n += 1
-            if n == 40000:
+            if n == 40000:                                                            # not-address: that step limit
                 chk.fail('the plotter does not return')
     for case in cases:
         keep = [bytes(q.memory[RAM:0x10000]) for q in whole]                              # not-address: 64K

@@ -92,8 +92,8 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
   until the entry had to fit the planes and begin a line. Only the unit cases showed it, no recording.
 
 ## Technique use
-- patch.clean-scenery: applied as written
-- patch.display-atomic-switch: applied: sprites change before the beam reaches the window or behind the copy
+- patch.clean-scenery: used
+- patch.display-atomic-switch: used
 
 ## Stage log
 - 2026-12-29 design: parts, pieces and copy proven on level 1; levels 2 to 6 read by pattern.
@@ -108,5 +108,5 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - scratch: [none: no script is needed again]
 
 ## Lesson use
-- lesson.mask-ink-composition: applied
-- lesson.negative-control-must-reach-path: applied
+- lesson.mask-ink-composition: used
+- lesson.negative-control-must-reach-path: used

@@ -7,8 +7,8 @@
   {
    "name": "local.note.ink",
    "addr": "0x9806",
-   "bytes": "c32d98",
-   "mask": "ffffff",
+   "bytes": "c32d981a",
+   "mask": "ffffffff",
    "note": "end of the ink plotter's start: JP to its first line. Patched: CALL t_or"
   },
   {
@@ -21,64 +21,64 @@
   {
    "name": "local.piece",
    "addr": "0x6C65",
-   "bytes": "cd2c95",
-   "mask": "ffffff",
+   "bytes": "cd2c95e1",
+   "mask": "ffffffff",
    "note": "the scenery pieces' CALL of their plotter. Patched: CALL t_piece"
   },
   {
    "name": "local.begin",
    "addr": "0x70B1",
-   "bytes": "cda088",
-   "mask": "ffffff",
+   "bytes": "cda08806",
+   "mask": "ffffffff",
    "note": "begin of a pass's drawing: CALL of the depth sort. Patched: CALL t_begin"
   },
   {
    "name": "local.clear",
    "addr": "0x86ED",
-   "bytes": "110000",
-   "mask": "ffffff",
+   "bytes": "11000031",
+   "mask": "ffffffff",
    "note": "buffer clear: LD DE,0. Patched: CALL t_clear"
   },
   {
    "name": "local.text",
    "addr": "0x86AC",
-   "bytes": "cd8a97",
-   "mask": "ffffff",
+   "bytes": "cd8a97e5",
+   "mask": "ffffffff",
    "note": "text cell: CALL of the buffer address. Patched: CALL t_text"
   },
   {
    "name": "local.copy1",
    "addr": "0x6714",
-   "bytes": "cd3393",
-   "mask": "ffffff",
+   "bytes": "cd3393cd",
+   "mask": "ffffffff",
    "note": "CALL of the copy to the screen. Patched: CALL t_copy"
   },
   {
    "name": "local.copy2",
    "addr": "0x6754",
-   "bytes": "cd3393",
-   "mask": "ffffff",
+   "bytes": "cd3393cd",
+   "mask": "ffffffff",
    "note": "CALL of the copy to the screen. Patched: CALL t_copy"
   },
   {
    "name": "local.wait",
    "addr": "0x6711",
-   "bytes": "cd2d7b",
-   "mask": "ffffff",
+   "bytes": "cd2d7bcd",
+   "mask": "ffffffff",
    "note": "the pass's wait. Patched: CALL t_wait"
   },
   {
    "name": "local.dissolve",
    "addr": "0x7B53",
-   "bytes": "3e0890",
-   "mask": "ffffff",
+   "bytes": "3e089021",
+   "mask": "ffffffff",
    "note": "screen through a mask: LD A,8 / SUB B. Patched: CALL t_dis"
   },
   {
    "name": "local.lives",
    "addr": "0x8EE7",
-   "bytes": "cd848f",
-   "mask": "ffffff",
+   "bytes": "cd848f21",
+   "mask": "ffffffff",
    "note": "page with the lives left: CALL that draws its men. Patched: CALL t_lives"
   },
   {
