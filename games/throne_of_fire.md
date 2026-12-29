@@ -47,8 +47,10 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - Player colour: game ink 4, bright 1: the side table 0x68ED (read at 0x6825 by (IX+9)>>5): others green 4, Karag magenta 3,
   Alorn red 2, Cordrin yellow 6: a prince in play has his own side's ink. The build shows the green side in green that is not
   bright (chosen for this build from a sheet of both greens); the other sides bright; black lines stay black.
-- Figure colours: others green (not bright), Karag bright magenta, Alorn bright red, Cordrin bright yellow; weapons in hand bright
-  white. Body, line and outline are palette entries of their own, twelve more of each palette are free for painting.
+- Figure colours: by type: the game's side table 0x68ED (read at 0x6825 by (IX+9)>>5) gives ink 4 to others, 3 to Karag, 2 to
+  Alorn, 6 to Cordrin, and men of all sides share one shape; build: others green (not bright), Karag bright magenta, Alorn
+  bright red, Cordrin bright yellow; weapons in hand bright white. Body, line and outline are palette entries of their own,
+  twelve more of each palette are free for painting.
 - Figure outline: shape: black, 1 pixel up, down, left and right, where a lit dot has nothing of the picture beside it (the
   game's pictures carry their own black lines elsewhere); NXC option `No figure outlines` (pattern data only).
 - Masks: the composer's own mask and tile streams
@@ -70,7 +72,7 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - New feature: Weapons in hand in white
 - New feature: Figure outlines can be switched off
 - Joystick: none: the game reads its own keys
-- Pace start: 20-30:1; 700-724:X; 760-784:X; 820-844:X; 880-904:X; 940-964:X; 1000-1024:X; 1060-1084:A; 1120-1144:A; 1180-1204:A; 1240-1264:A; 1300-1324:C; 1500-1525:C; 1700-1725:C; 1900-1925:C; 2100-2125:C
+- Pace start: 20-30:1; 700-724:X; 760-784:X; 820-844:X; 880-904:X; 940-964:X; 1000-1024:X; 1060-1084:A; 1120-1144:A; 1180-1204:A; 1240-1264:A; 1300-1324:C; 1600-1625:C; 1800-1825:C; 2000-2025:C
 - Pace keys: Z
 - Pace pass: 0x9862
 - Pace loop: 0x967E: 1.0021 worked out over the recording (frames 0-3000): 160 waits, 160 with hook work, 5 end a frame late, 8 early
@@ -79,6 +81,20 @@ Moving figures: yes (two room views in the upper half, each with the player and 
   1.002; before the repayment 0.975, 0.969, 0.984, 0.982. A new game draws its second view's room from R, so two builds from
   the start are not the same play.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+
+## ROM the game reads
+The hooks stand in the alternate ROM from 0x3903. The game's tune routine reads 0x3901 (0xFFC2) and 0x3902 (0xFFC8) and needs
+FF in both, else it runs a delay loop in place of the tune. These are the only reads above 0x2030 in a 48K run of 20,000 frames
+with random keys (531 calls). Other readers: 0x8512 (HL = (R AND 0x1F) * 256 + L, 50 bytes: at most 0x2030), 0x8810 / 0x8813
+(0x041E, 0x101E), 0xFFFF (the jump's offset wraps to 0x0000-0x0002), 0x8F68 / 0x8F70 (a pointer in a person's record: only
+0x0000, 0x0001 seen, its range is not proven). The recording starts on a 128K, whose ROM has no FF at 0x3901: its replay
+never reaches 0x3902.
+
+## Look (old build at 0x3902, pictures aligned by screen; the two are different plays)
+- Look moment 1: left views are different rooms: the original two line-drawn men under a chandelier, the build a fire and one solid bright red crowned man with thin black curved lines above his crown; right view the same red room, the original's two dark line-drawn men solid bright magenta in the build, both standing suits of armour unchanged.
+- Look moment 2: left views are different rooms (original a man with a weapon and a crowned man in an arched room, build the fire room with the red crowned man); right view the same stairway, the crowned man at the same place, solid bright magenta with black lines; picture unchanged; the name under KARAG differs (GARY, DAVE).
+- Look moment 3: left views are different rooms (original a fight under a shield, build two solid bright red men between two pictures); right view the same magenta room, the crowned man at the same place, solid bright magenta; mace, stairs and floor unchanged.
+- Look moment 4: left views the same arched room: the original's two line-drawn fighters are in the build a solid green man and a solid bright red crowned man with a white sword; right view the same stairway, a solid bright magenta man at about the same place; the wall ornament (shield, round) and the map differ.
 
 ## Checked (2026-12-29)
 - Replay windows 0-4800, 7000-7600, 11000-11600, 15300-17081: at every hook the original and the build from the same state;
@@ -106,6 +122,9 @@ At the death the composer also leaves its own stored SP (0x9F9D), which 0x9D4F w
 - [local: at speed; cost 1 run; hook time in busy passes] worked: the composer writes a page no screen shows, so a part composed at 7 MHz gives time back; a debt byte chooses which parts, so passes balance.
 - [local: at speed; cost 1 run; a new state page variable] failed: it took the address of a variable set at the file's end and the debt never grew; grep every EQU of the page before adding one.
 - [local: at speed; cost 1 run; a speed test on a game whose new game is random] failed: the pair speed test compared different rooms (0.969 before, 1.025 after); states cut from the recording with the records logged at each pass give the same play.
+- [repair: the free-range check of hook bytes in the ROM should list every ROM read of a 48K run, not of the recording alone; cost 1 run; hooks in the 48K ROM's FF span] failed: the hooks at 0x3902 lay under the second byte of a 48K check (0xFFC8), so the build played no tune; a 128K recording never gets there, so its whole verify passed.
+- [local: at the fix; cost not measured; a ROM reader that the recording does not reach] worked: a 48K free run with random keys, logging every read below 0x4000, gave the two addresses and the other readers' ranges.
+- [local: at the B1 precheck; cost 1 run; start keys pressed as a screen appears] failed: a fire press at the frame the prince screen came up was taken by the build and not by the original, which started play 200 frames later; the reach count compared different plays. Presses moved to 1600, 1800, 2000.
 - [local: at A0; cost 1 run; the listed file was not the recorded dump] failed: the listed file was the plain Melbourne House .z80; the recording runs 6154 code bytes that differ from it and only 33 from the [a] dump, so the first A0 run dropped the recording (one survey lost, no counted attempt).
 - [local: at A0; cost not measured; comparing the recording start state with every dump before A0 names the right one] worked: byte count over the executed ranges picked the [a] dump.
 
@@ -115,7 +134,7 @@ At the death the composer also leaves its own stored SP (0x9F9D), which 0x9D4F w
 
 ## Friction
 - reuse: [none: nothing new at survey]
-- retries: [none: no counted attempt lost]
+- retries: [local: the B1 precheck stopped once on reach: a start key pressed as the prince screen appeared, so build and original started play 200 frames apart]
 - environment: [none: no workaround]
 - hand-rolled: [none: toolkit commands only]
 - scratch: [none: none kept]
@@ -130,3 +149,4 @@ At the death the composer also leaves its own stored SP (0x9F9D), which 0x9D4F w
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-29 build: engine, hooks, window verify, unit cases, early pictures in an emulator.
 - 2026-12-29 green side shown not bright; hooks' time repaid by the composer at 7 MHz.
+- 2026-12-29 pre-check repairs: hooks moved to 0x3903, start keys for the pace runs, figure colours line.

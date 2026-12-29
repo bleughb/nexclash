@@ -59,11 +59,11 @@
   },
   "sprites": {
    "file": "throne_of_fire_sprites.nex",
-   "md5": "4e49bdf98eef94297bbfb14d5bde06f5"
+   "md5": "ec2bda18a1a8044c677cd2f6cee32646"
   },
   "nooutline": {
    "file": "throne_of_fire_nooutline.nex",
-   "md5": "5328455b20a5662c3163607a0ec1ba92"
+   "md5": "3760fe12a5c0f69592a01ec3e9363466"
   }
  },
  "repro": [],
@@ -127,10 +127,10 @@
   "next_experiment": "hardware: two views with a fight and a death"
  },
  "built_from": {
-  "sources": "592e2aeb00dc5974",
+  "sources": "d1064b885eb5ae4d",
   "outputs": {
-   "sprites": "4e49bdf98eef94297bbfb14d5bde06f5",
-   "nooutline": "5328455b20a5662c3163607a0ec1ba92"
+   "sprites": "ec2bda18a1a8044c677cd2f6cee32646",
+   "nooutline": "3760fe12a5c0f69592a01ec3e9363466"
   }
  },
  "results": [

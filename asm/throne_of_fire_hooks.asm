@@ -67,7 +67,7 @@ POFF2   EQU ST+0x480            ; not-address: copy of the held item places 0xDA
 PCODE   EQU ST+0x600            ; not-address: the page's code
 PTAB    EQU ST+0xC00            ; not-address: 128 words: each picture's record (0 none)
 
-        ORG 0x3902              ; not-address: behind 0x3901, which the game reads (0xFFC2) and must find as FF
+        ORG 0x3903              ; not-address: behind 0x3901 and 0x3902, which the game reads (0xFFC2, 0xFFC8) and must find as FF
 ; ---- the composer 0x9D48: LD HL,($E220) -> JP e_comp ------------------------------------------------------------
 e_comp: call save
         ld a,(CROWN5)            ; the crown dots the game ORs into head 1 (slot 6: read before the state page)
