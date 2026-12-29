@@ -60,6 +60,7 @@ Nothing has run on a Next. To check: the code at 5B00 after a real NEXLOAD (firs
 - [kb lesson.nextreg-select-shared-state: a selected register is shared state] An interrupt between a hook's `out (0x243B)` and its `in (0x253B)` leaves another register selected. `HLIB_SPEED_IN` then latched a line number as the clock. Here it showed as a lone 175 ms update once in about 1,500. The wrapper now holds the pace in every interrupt and selects NR 7 again before it returns, and the replay checks that. Worth a look upstream, in any engine whose wrapper reads lines.
 - [kb lesson.speed-latch-whose-clock: a latch that latches itself] The game can leave its logic without passing the hook that ends it (game over). The next update's clock latch then read our own 28 MHz as the game's clock, for good: interrupts 35 a second, AY writes doubled, updates 60% short. Only a soak and a seed that reached game over showed it. A flag now says whose clock it is, and the replay checks the latched clock.
 - [local: compare with the game's own buffer] GAME OVER was missing from Layer 2 and every check passed, because hooks and model shared the same blind spot. Comparing the model with the game's own buffer bit by bit closes that, and it found the text writer (5BEF) and nothing else.
+- [local: patterns relying on a reset value] worked: the start-up block writes NextReg 0x4B with the index the patterns use (here 0xE3, not 0); the picture at the same moment is unchanged.
 
 ## Friction
 - reuse: [none: nexclash.scan, pace, soak, flicker and rom_paths were enough]
@@ -73,3 +74,7 @@ Nothing has run on a Next. To check: the code at 5B00 after a real NEXLOAD (firs
 - 2026-11-08 Published: .nxc 1.0 (nxc 05d3127) at the owner's request, not yet played by him.
 - 2026-11-08 Stage 3: Enhanced built from the set, faithful, off by default, tested in every mode.
 - 2026-11-08 Stage 0-3: survey, every wave by fixture, plain build with start-up fixes, proofs, mock-up for Enhanced.
+- 2026-12-29 1.1: start-up writes NextReg 0x4B = 0xE3, the see-through index the sprite patterns use (it relied on the reset value, which a program run before can change). No other change; emulator only, so beta.
+
+## Lesson use
+- [none: one line added to the start-up block; no shared card read for it]

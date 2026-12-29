@@ -3,7 +3,7 @@
 Techniques: none (own design: ready-made sprites over the game's own screen)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified as a sample; pictures looked at on JNext and OverSpec.
+Stage: B2 passed, beta 1.1 (pictures made at start-up). Next: a test on a board. A1, B1 and B2 passed; whole recording verified as a sample; pictures looked at on JNext and OverSpec.
 
 ## Snapshot and start (0b)
 128K-mode snapshot: 7FFD 0x10 (ROM 1, bank 0 at the top), PC 0x003A, IM 1. From the first frame the game's own code runs; it reads and runs the 128K's ROM 1 (its IM 1 routine calls 0x386E; map codes 128 up are drawn from 0x3C00), so both builds carry the 128K's two ROMs (record `plain_rom: 128`).
@@ -78,6 +78,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole
 - [local: the draw's colour-cell loop 0x807A as the only draw hook] worked: one hook takes the picture and leaves the ink out; R needs the loop's fetches by the record's rows and width (hlib_r_add).
 - [local: cells alike in ink and paper keep the game's write] worked: the game hides its black bats on black that way; writing those cells keeps them hidden and samples nothing.
 - [local: a hole in ROM for the hooks' entries] failed: the 128K's ROM 1 has code at 0x386E up, which its IM 1 routine calls; the entries stand in the game's unused memory instead.
+- [local: the recipe of the start-up pictures] worked: a closed place is filled from one dot in it that the PC names, no flood from outside: 2.7 s became 0.9 s. failed: at 1.3 s the first key, pressed at frame 68, came while the pictures were made and was lost.
 
 ## Technique use
 - [none: no card chosen; own design]
@@ -86,6 +87,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole
 - 2026-12-28 design and its independent check.
 - 2026-12-29 engine built: unit cases, 15 planted faults, first 3,000 frames identical.
 - 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-29: the pictures are made at start-up from the game's own banks (nexclash/startpics.py), in 0.86 s; the same picture bytes as before; bytes carried of the game: 46,437 to 101 (hook tables).
 
 ## Friction
 - reuse: [local: an engine's Art, look and Next model] copied from another ready-made-picture engine

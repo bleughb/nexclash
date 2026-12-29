@@ -18,7 +18,7 @@ import json
 import os
 import random
 
-from . import enginekit, figoutline, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
 
 GAME = 'denizen'
 T = sitetable.load(GAME)
@@ -234,6 +234,7 @@ class Art:
     def __init__(self, get, cmap=None, outline=True):
         np = _np()
         self.patterns, self.at, self.boxes, self.lists, self.where, self.count = [], {}, {}, bytearray(), [], []
+        self.cuts = {}                  # {picture's name: the places that became patterns}, for the recipe
         seen, spots_of = {}, {}
         for picture in pictures():
             name, kind = picture[0], picture[4]
@@ -256,6 +257,7 @@ class Art:
                 if key not in seen:
                     seen[key] = len(self.patterns)
                     self.patterns.append(data)
+                    self.cuts.setdefault(name, []).append((x, y))
                 spots.append((x, y, seen[key]))
             self.at[name], self.boxes[name], spots_of[name] = ('at', spots), shown, spots
         for name, turn, kind in entries():
@@ -267,6 +269,43 @@ class Art:
                 if turn != '=':
                     x, y = turned_spot(x, y, turn)
                 self.lists += bytes([x - 2 & 255, y - 2 & 255, 0xC0 | n >> 1, 0x80 | (n & 1) << 6])
+
+
+def recipe(art, get, cmap, outline, sets_at):
+    """The same patterns as steps for the start-up (startpics.py), and the level pictures the hook compares: nothing of the game in it"""
+    ink, clear, line = 1, 2, 4
+    inside = {4: 8, 5: 16, 0x4F: 32}                    # the cell colour table's bytes -> a bit
+    if {get(TABLE + i) for i in range(36)} - set(inside):       # not-address: the table's size
+        raise ValueError('the cell colour table holds another byte')
+
+    def colours(player):
+        lit = {bit: CELL_ENTRY[c] for c, bit in inside.items()} if player else {0: BODY}
+        rim = {bit: EYE if c & 0x38 else RIM for c, bit in inside.items()} if player else {0: RIM}
+        at_line = OUTLINE if outline or cmap else 0
+        table = {**{ink | b: v for b, v in lit.items()}, **{ink | clear | b: v for b, v in lit.items()}, **{clear | b: v for b, v in rim.items()},
+                 **{line | b: at_line for b in (0, 8, 16, 32)}}
+        return lambda q: (q.near(ink, ink | clear, line), q.map(table, 0))
+    r = startpics.Recipe()
+    r.dest(PAT_BANK)
+    for name, a, w, h, kind in pictures():
+        if name not in art.cuts:
+            continue
+        r.size(8 * w + 4, h + 4)
+        r.read(ink, a + 1 if isinstance(a, int) else (a[0], a[1] + 1), w, h, byte=2, x=2, y=2)
+        r.read(clear, a, w, h, byte=2, x=2, y=2, invert=True)
+        if kind == 'player':
+            r.cells(TABLE + 9 * direction((int(name.split(':')[1], 16) - PICS) // 144), 3, 3, inside, x=2, y=2)      # not-address: bytes of a picture
+        r.piece('player' if kind == 'player' else 'plain', colours(kind == 'player'))
+        rows = [(8 * b + 1, y + 1, v) for (n, y, b), v in (cmap or {}).items() if n == name and any(v)]
+        if rows:
+            r.paint(rows)
+        if cmap and not outline:
+            r.map({OUTLINE: 0})
+        r.cut(art.cuts[name])
+    for a, n in ((ALIEN, 12), ((L2_BANK, L2_AT), 12), ((L3_BANK, L3_AT), 3)):
+        r.copy(a, 144 * n, HOOK_BANK, sets_at - SLOT1)          # not-address: bytes of a picture
+        sets_at += 144 * n                                      # not-address: the same
+    return r
 
 
 def palette():
@@ -356,6 +395,7 @@ class Patch:
         self.hookpage = bytes(page).ljust(PAGE, b'\0')
         data = b''.join(art.patterns).ljust(RAM, b'\0')
         self.extra_banks = {**self.extra_banks, PAT_BANK: data, HOOK_BANK: self.hookpage.ljust(RAM, b'\0')}
+        self.start_pictures = recipe(art, get, self.cmap, self.outline, sets_at)
         setup = bytearray(self.setup)
         at = y['colours'] - y['SETUP_ORG']
         setup[at:at + 256] = palette()
@@ -446,9 +486,8 @@ def _build_of(nex, cmap=None):
 
 def recolour(nex, cmap):
     """This engine's sprite .nex + a colour map -> (new .nex, info): the patterns made again; anything else is refused."""
-    from .recolour import splice
     p = _build_of(nex, {map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()})
-    out, changed = splice(nex, {PAT_BANK: p.extra_banks[PAT_BANK]})
+    out, changed = startpics.repaint(nex, p, {PAT_BANK: p.extra_banks[PAT_BANK]})
     return out, {'banks changed': changed, 'map entries': len(cmap)}
 
 
@@ -475,6 +514,9 @@ def build(z80, out, name, say=print):
         good = good and not bad
         if tail == '_sprites':
             kept = patch
+            same, told = startpics.line(path)
+            say(told)
+            good = good and same
     return good, kept
 
 

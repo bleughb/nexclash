@@ -52,6 +52,7 @@ class Run:
     def __init__(self, design, out, tell=told):
         self.conf, self.game, self.OUT, self.tell = design, design.GAME, os.path.join(out, ''), tell
         self.recs, self.results, self._cover, self._kinds = list(design.RECS), [], {}, None
+        self._values = None
         os.makedirs(out, exist_ok=True)
 
     def say(self, ok, step, text):
@@ -200,7 +201,7 @@ def stage(folder, notes, recordings, tell):
         return None if answered(notes, 'recording') else 'no recording, so nothing was checked: write `- %s recording: <how you proved it>` in the notes' % NOTE
     key = hashlib.sha256()
     here = os.path.dirname(os.path.abspath(__file__))
-    for f in [path] + sorted(glob.glob(os.path.join(folder, 'design', '*.py'))) + list(recordings) + sorted(glob.glob(os.path.join(here, 'design*.py'))):
+    for f in [path] + sorted(glob.glob(os.path.join(folder, 'design', '*.py'))) + list(recordings) + sorted(glob.glob(os.path.join(here, 'design*.py'))) + [os.path.join(here, 'liveness.py')]:
         with open(f, 'rb') as g:
             key.update(hashlib.sha256(g.read()).digest())
     kept = os.path.join(folder, 'design', 'check.json')
@@ -332,7 +333,11 @@ def selfcheck():
             bad.append('designcheck: a set of steps and more steps: %s' % names_of('stage,changes,proof'))
         for s, what, change, word in (
                 ('names', 'one site name begins another', lambda q: q['sites'].append('copier.b'), 'FAULT'),
-                ('sheet', 'a picture address with nothing there', lambda q: q['figures'][1].update(picture='0xB200'), 'CANNOT SAY'),
+                ('sheet', 'a picture address with nothing there', lambda q: q['figures'].append(dict(q['figures'][1], name='none', picture='0xB200')), 'CANNOT SAY'),
+                ('sheet', 'a picture address 2 bytes off', lambda q: q['figures'][1].update(picture='0x9442'), 'FAULT'),
+                ('neighbours', 'a drawn picture taken off the list', lambda q: (q['figures'].pop(), q['not_pictures'].append('0x9440')), 'FAULT'),
+                ('exits', 'the hooks keep every register, said so', lambda q: q.update(unused_behind={}), 'OK'),
+                ('rcount', 'no drawers and the program never reads R', lambda q: q.pop('drawers'), 'OK'),
                 ('paint', '70 figures, no replay to measure', lambda q: q.update(most_figures=70), 'CANNOT SAY'),
                 ('free', 'the buffer called free', lambda q: q['free'].append('0xA000-0xA00F'), 'FAULT'),
                 ('free', 'a tail above 0xC000', lambda q: q.update(tail='0xC100-0xC17F'), 'FAULT'),
@@ -368,10 +373,12 @@ def selfcheck():
             except designfile.Bad:
                 pass
         bad += _stage_check(folder, quiet['design'], rec)
+        bad += _reads_r_check(folder, quiet['design'])
         bad += _core_check(rec)
         bad += _slowdown_check(folder, quiet['design'])
         bad += _figures_check(folder, quiet['design'])
         bad += _strips_check(folder, quiet['design'])
+        bad += _drawn_list_check(folder, quiet['design'])
         bad += _holes_check(folder, quiet['design'], rec, at)
         bad += _turned_check(folder, quiet['design'])
         bad += _repairs_check(folder, quiet['design'])
@@ -382,6 +389,22 @@ def selfcheck():
 
 
 FETCHES = 14 + 16 * 20 + 1                               # opcode fetches of one call of the made-up drawer, counted by hand: start, lines, RET
+
+
+def _reads_r_check(folder, design):
+    """rcount without "drawers" on a program that runs LD A,R: CANNOT SAY, with the address."""
+    from skoolkit.z80 import Assembler
+    ram, a = bytearray(49152), 0x8000
+    for op in ['EI', 'HALT', 'LD A,R', 'JR 32769']:
+        b = Assembler().assemble(op, a)
+        ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+        a += len(b)
+    path = os.path.join(folder, 'readsr.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump({k: v for k, v in design.items() if k != 'drawers'}, f)
+    rows = check(path, [_play(folder, 'readsr', ram, 6, ['pc=32768', 'sp=65000'])], 'rcount', out=os.path.join(folder, 'readsr'), tell=lambda s: None)[1]
+    ok, text = rows[-1][1:]
+    return [] if ok is None and 'LD A,R at 0x8002' in text else ['designcheck: rcount, no drawers and R read: %s %s' % (ok, text)]
 
 
 def _stage_check(folder, design, rec):
@@ -522,6 +545,7 @@ def _figures_check(folder, design):
     q = dict(design, player='one', figures=[{'name': 'one', 'kind': 'one', 'picture': 0x9000, 'width': 1, 'lines': 8, 'planes': ['ink'], 'colour': 'black'}],
              draws=[{'at': 0x8100, 'x': '(l & 31) * 8', 'y': '64 + (l >> 5) * 8', 'picture': 0x9000}])
     q.pop('in_play')
+    q['proof'] = dict(design['proof'], shown=_nop(rec))       # without "list" the draws are read there
     # the list is read at the NOP near the loop's end
     changes = {'at': _nop(rec), 'first': 0x9101, 'size': 2, 'count': 'peek(0x9100)', 'x': 'peek(ix)', 'y': 'peek(ix + 1)'}
     full = dict(changes, first=0x9111, count='peek(0x9110)')
@@ -538,7 +562,7 @@ def _figures_check(folder, design):
             ('list', 'a list of every figure', full, False, True, 'each with an entry'),
             ('list', 'changes, the figures kept', kept, False, True, 'kept from the list'),
             ('list', 'its plant', full, True, True, 'CAUGHT'),
-            ('list', 'no "list"', None, False, None, 'no "list"'),
+            ('list', 'no "list", a figure that stands is drawn once', None, False, None, 'not drawn in that pass'),
             ('hidden', 'the wipe declared', {hex(wipe): 'wiped'}, False, True, 'declared'),
             ('hidden', 'the wipe not declared', {}, False, False, '0x%04X' % wipe),
             ('hidden', 'its plant', {hex(wipe): 'wiped'}, True, True, 'CAUGHT'),
@@ -580,6 +604,42 @@ def _strips_check(folder, design):
         d.step('list', False)
         if d.results[-1][1] is not ok or ('left out' in d.results[-1][2]) is not ok:
             bad.append('designcheck: list, a strip made %s: %s' % (name, d.results[-1][1:]))
+    return bad
+
+
+def _drawn_list_check(folder, design):
+    """Step list without "list": a figure drawn again in every pass stands for itself: OK, and the planted fault is caught."""
+    from skoolkit.z80 import Assembler
+    ram = bytearray(49152)
+    for a, lines in ((0x8100, ['LD HL,18437', 'LD DE,36864', 'LD B,8', 'LD A,(DE)', 'LD (HL),A', 'INC DE', 'INC H', 'DJNZ 33032', 'RET']),
+                     (0x8000, ['EI', 'HALT', 'CALL 33024', 'NOP', 'JR 32769'])):
+        for op in lines:
+            b = Assembler().assemble(op, a)
+            ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+            a += len(b)
+    ram[0x5000:0x5008] = bytes((0xFF, 0x81, 0xBD, 0xA5, 0xA1, 0xBD, 0x81, 0xFF))
+    ram[0x1800:0x1B00] = bytes([0x38]) * 768
+    q = dict(design, player='one', figures=[{'name': 'one', 'kind': 'one', 'picture': 0x9000, 'width': 1, 'lines': 8, 'planes': ['ink'], 'colour': 'black'}],
+             draws=[{'at': 0x8100, 'x': 40, 'y': 64, 'picture': 0x9000}], proof={'start': 0x8001, 'shown': 0x8005})
+    q.pop('in_play')
+    path, bad = os.path.join(folder, 'drawnlist.json'), []
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(q, f)
+    rec = _play(folder, 'drawnlist', ram, 30, ['pc=32768', 'sp=65000'])
+    for plant, word in ((False, 'drawn in the pass'), (True, 'CAUGHT')):
+        ok, text = check(path, [rec], 'list', plant, out=os.path.join(folder, 'drawnlist'), tell=lambda s: None)[1][-1][1:]
+        if ok is not True or word not in text:
+            bad.append('designcheck: list, the draws as the list%s: %s %s' % (', planted' if plant else '', ok, text))
+    # a model's own proof that never reads the draws: a listed address 2 bytes off is still found
+    with open(os.path.join(folder, 'blind.py'), 'w', encoding='utf-8') as f:
+        f.write('import collections\n\n\ndef stops():\n    return sorted(design.draw_at)\n\n\ndef check(fault, sink=None):\n    return Blind()\n\n\nclass Blind:\n'
+                '    S, notes = collections.Counter(p=1), []\n\n    def hit(self, n, m):\n        self.S["p"] = 1\n')
+    for at, ok in ((0x9000, True), (0x9002, False)):
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(dict(q, model='blind.py', proof={'model': True}, figures=[dict(q['figures'][0], picture=at)]), f)
+        rows = check(path, [rec], 'proof', out=os.path.join(folder, 'blind'), tell=lambda s: None)[1]
+        if (False not in [r[1] for r in rows]) is not ok:
+            bad.append('designcheck: proof by a model that reads no draws, figure listed at %04X: %s' % (at, rows))
     return bad
 
 
@@ -825,7 +885,7 @@ def _waits_check(folder, design):
             ('another declared', 'loops', False, dict(loop=loop, loops={'0x9000': 'one two three'}), False, '1 loops'),
             ('no reason given', 'loops', False, dict(loop=loop, loops={hex(fade): 'ok'}), False, '1 loops'),
             ('not answered', 'ready', False, dict(ready=None), False, 'not answered'),
-            ('ready-made', 'ready', False, dict(ready=True), True, 'ready-made pictures'),
+            ('ready-made', 'ready', False, dict(ready=True), True, 'ready before play'),
             ('drawn in play, no reason', 'ready', False, dict(ready={'run_time': 'it is easier'}), False, 'under 6 words'),
             ('drawn in play, its reason', 'ready', False, dict(ready={'run_time': 'the game turns the body by a table of angles, 4,096 pictures'}), True, 'table of angles'),
             ('made at the level load', 'ready', False, dict(ready={'before_play': 'all pictures of a level, at its load'}), True, 'before play'),

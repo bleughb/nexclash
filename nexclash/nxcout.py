@@ -792,6 +792,8 @@ def package(a):
                         raise ValueError(x)
                 from . import newfeat               # the notes' "- New feature:" lines, for every packager
                 newfeat.told_in(produced, a, z80, lines.append, more)
+                from . import derived               # what the patch still carries of the game: a notice, never a refusal
+                derived.told_in(produced, getattr(a, 'nxcr_media', [z80]), lines.append)
                 destination = Path(out) / Path(produced).name
                 try:
                     patch_bytes = Path(produced).read_bytes()

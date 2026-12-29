@@ -1753,8 +1753,8 @@ def _selfcheck():
     one('chuckie_egg', lambda r: os.environ.pop('NEXCLASH_NEXT_ROM'), 'skip', env_rom=rom)   # none supplied now
     # Pillow's version: named by the stamps of the builds that import PIL, and by no other
     pil = next((r for r in recs if 'pillow' in deps(r)), None)
-    if pil is None or all('pillow' in deps(r) for r in recs):
-        bad.append('pillow: want some records with the entry and some without (got %s)' % ('none' if pil is None else 'all'))
+    if pil is None or uses_pillow(['hwaddr']) or not uses_pillow(['coloursheet']):   # every record may have the entry: shared code draws
+        bad.append('pillow: want a record with the entry, coloursheet.py seen to import PIL and hwaddr.py not')
     else:
         now = state(pil)
         if changed(dict(now, pillow='0'), now) != ['pillow']:

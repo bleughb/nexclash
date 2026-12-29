@@ -15,7 +15,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
 
 GAME = 'harrier_attack'
 T = sitetable.load(GAME)
@@ -154,6 +154,41 @@ class Art:
             raise ValueError('no such place in a picture: %s' % (sorted(left)[:3],))
 
 
+def recipe(cmap=None, outlined=OUTLINED):
+    """The same patterns as steps for the start-up (startpics.py): look()'s rule on the game's own characters, a pattern a cell"""
+    ink, out, gap, line = 1, 2, 4, 8
+
+    def rule(edge):
+        def steps(q):
+            q.flood(ink | out, 0, out)
+            q.map({0: gap})
+            q.limit(gap, SMALL_GAP)
+            if edge:
+                q.near(ink, ink | gap, line)
+            q.map({ink: BODY, gap: INSIDE, line: OUTLINE, line | out: OUTLINE}, 0)
+        return steps
+    r = startpics.Recipe()
+    r.dest(LIB_PAGE // 2)
+    for kind, (_attr, groups) in KINDS.items():
+        for group in groups:
+            down, n = kind in STACKED, len(group)
+            w, h = (10, 8 * n + 2) if down else (8 * n + 2, 10)
+            for i in range(n):                          # a cell at a time: the margin between two belongs to neither
+                r.size(w, h)
+                for k, c in enumerate(group):
+                    r.read(ink, S('local.charbase') + 8 * WRECK_AS_PIECE.get(c, c), 1, 8, x=1 + 8 * k * (not down), y=1 + 8 * k * down)
+                r.piece('outlined' if kind in outlined else 'plain', rule(kind in outlined))
+                rows = [(8 * k[3], k[2], v) for k, v in (cmap or {}).items() if k[:2] == (kind, group[0]) and any(v)]
+                if rows:
+                    r.paint(rows)
+                if i:                                   # the row or column of the cell before
+                    r.keep(*((0, 8 * i, w, 1) if down else (8 * i, 0, 1, h)))
+                if i + 1 < n:                           # what lies behind this cell
+                    r.keep(*((0, 8 * i + 9, w, 9) if down else (8 * i + 9, 0, 9, h)))
+                r.cut([(0, 8 * i) if down else (8 * i, 0)])
+    return r
+
+
 def palette():
     return b''.join(bytes((c, 1 if c & 3 else 0)) for k in KINDS for c in (0, COLOUR_OF[k], WHITE if k == 'pilot' else COLOUR_OF[k],
                                                                            BRIGHT if COLOUR_OF[k] == BLACK else BLACK, *FREE))
@@ -236,6 +271,7 @@ class Patch:
             self.sites.append((DOT + DOT_STORE, T.expected('local.wreck.dot')[DOT_STORE:DOT_STORE + 1], b'\0'))
         self.sites.append((SCRATCH, bytes(len(self.code)), bytes(self.code)))
         self.lib = b''.join(self.art.tiles).ljust(RAM, b'\0')
+        self.start_pictures = recipe(self.cmap)
 
     def apply(self, snap):
         if not is_harrier_attack(snap):
@@ -294,9 +330,8 @@ def _build_of(nex, cmap=None):
 
 def recolour(nex, cmap):
     """This engine's sprite .nex + a colour map -> (new .nex, info): the patterns made again; anything else is refused."""
-    from .recolour import splice
     p = _build_of(nex, {map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()})
-    out, changed = splice(nex, {LIB_PAGE // 2: p.lib})
+    out, changed = startpics.repaint(nex, p, {LIB_PAGE // 2: p.lib})
     return out, {'banks changed': changed, 'map entries': len(cmap)}
 
 
@@ -321,6 +356,10 @@ def build(z80, out, name, say=print):
             say(tailplace.line(p.info))
         say('%-10s: %s  %s  boot %s' % (label, os.path.basename(path), md5, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
+        if label == 'Sprites':
+            same, told = startpics.line(path)
+            say(told)
+            good = good and same
     return good, patch
 
 
