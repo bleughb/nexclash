@@ -34,6 +34,7 @@ Open: see ## Toolkit build, last lines
 - Open: start-up pictures take 1.37 s (aim 1 s), left so; level 2 is another program; whole recording, speed test and a board still to do.
 
 ## Pacing measurement
+- Pace start: 1300-1311:1
 - Original, frames from one render to the next over the whole recording (10,755 renders, gaps under 25): 3 frames 25 %, 4 frames 38 %,
   5 or more 37 %; mean 4.61. The build renders every 4 (limiter e_lim): 3-frame screens are slowed to 4, slow screens run faster, so on
   average it runs about 1.15 times the original. The limiter holds the usual pace, not the original's frame by frame: the contributor's
