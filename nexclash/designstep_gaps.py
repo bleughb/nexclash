@@ -9,8 +9,9 @@ Listed, from the drawn dots alone (the picture's set dots, else its light ones):
 Answers: the design's "gaps", an object or the name of a file beside the design:
     {"9400": {"7,12": "air", "3,4": "body", "9,20": "part: air left of the staff, body right of it"}, "9440": "all 3: body: belt and eyes"}
 the picture's address (its whole label from gaps.json where a model's labels begin alike), then a dot of the place (x,y in the picture; the step prints one). "all N: air | body: why": all N places
-of the picture; "dots": "all 9: body: hatching" in a picture's object: its places of one dot; a kind's name for the address: all places of its pictures.
-A count that no longer fits is no answer. Without an answer: FAULT. The step writes
+of the picture; "dots": "all 9: body: hatching" in a picture's object: its small places; a kind's name for the address: all places of its pictures.
+An answer for all covers small places only (one dot; closed in, up to 3 dots: hatching, eyes, buckles); "all N" counts every place, but a larger one or
+a pocket of 2 dots or more, where a gap between legs would be, is named by its own dot in the picture's object (of 158 real gaps of one game, 151 are such). A count that no longer fits is no answer. Without an answer: FAULT. The step writes
 check/gaps.json, the open places with "?", and check/gaps_1.png ..: red enclosed, magenta pocket, orange spill, each with its dot.
 
 The step does not see whether the BUILD paints as answered, nor whether an answer is right. A see-through dot inside a pattern (a checker)
@@ -25,6 +26,12 @@ import numpy as np
 WORDS = ('air', 'body', 'part')
 COLOUR = {'enclosed': (255, 0, 0), 'pocket': (255, 0, 255), 'spill': (255, 140, 0)}
 RIM, PAD, SCALE, SHEET = 2, 4, 9, 40                     # dots of mask round a drawing that are no spill; margin; enlarged; pictures a sheet
+LARGE = 4                                                # dots of an enclosed place that no answer for all covers (a pocket: 2)
+
+
+def small(place):
+    """May an answer for all cover it?"""
+    return len(place[1]) < (LARGE if place[0] == 'enclosed' else 2)
 
 
 def grow(a, diagonal=False):
@@ -101,14 +108,15 @@ def unanswered(rows, given):
     out = []
     for i, (a, kind, found) in enumerate(rows):
         q = given.get(a)
-        if not found or isinstance(q, str) and whole(q, len(found)) or isinstance(given.get(kind), str) and whole(given[kind], count[kind]):
+        if not found:
             continue
-        dots = set()
+        every = isinstance(q, str) and whole(q, len(found)) or isinstance(given.get(kind), str) and whole(given[kind], count[kind])
+        dots = {p[1][0] for p in found if small(p)} if every else set()
         for k, v in (q.items() if isinstance(q, dict) else ()):
             m = re.fullmatch(r'\s*(-?\d+)\s*,\s*(-?\d+)\s*', k)
             if m and said(v):
                 dots.add((int(m.group(1)), int(m.group(2))))
-        single = [p for p in found if len(p[1]) == 1]
+        single = [p for p in found if small(p)]
         if isinstance(q, dict) and whole(q.get('dots'), len(single)):
             dots |= {p[1][0] for p in single}
         left = [p for p in found if not dots & set(p[1])]
@@ -164,9 +172,9 @@ def run(d, plant):
     left = unanswered(rows, answers(d.conf))
     ask = {}
     for i, q in left:
-        single = sum(len(p) == 1 for _, p in rows[i][2])
-        ask[rows[i][0]] = {'%d,%d' % p[0]: '? %s, %d dots' % (k, len(p)) for k, p in q if len(p) > 1 or single < 3}
-        if single > 2 and any(len(p) == 1 for _, p in q):
+        single = sum(map(small, rows[i][2]))
+        ask[rows[i][0]] = {'%d,%d' % p[0]: '? %s, %d dots' % (k, len(p)) for k, p in q if not small((k, p)) or single < 3}
+        if single > 2 and any(map(small, q)):
             ask[rows[i][0]]['dots'] = '? all %d:' % single
     with open(d.OUT + 'gaps.json', 'w', encoding='utf-8') as f:
         json.dump(ask, f, indent=1)

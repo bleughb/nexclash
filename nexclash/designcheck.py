@@ -1231,10 +1231,18 @@ def _loop_steps_check(folder, design, rec):
     if kinds != [['enclosed'], ['pocket'], [], ['spill']]:
         bad.append('designcheck: gaps: the places of four made-up pictures: %s' % kinds)
     rows = [('9400', 'man', gaps.places(ring, ring)), ('9440', 'man', gaps.places(slot, slot))]
-    for given, left in (({}, 2), ({'9400': {'2,2': 'air'}, '9440': {'5,5': 'body: the belt'}}, 0), ({'9400': {'2,2': '? enclosed, 25 dots'}, '9440': 'all 1: body: belt'}, 1),
-                        ({'9400': {'0,0': 'air'}, '9440': 'all 2: body: belt'}, 2), ({'man': 'all 2: air: a hoop'}, 0), ({'man': 'all 3: air: a hoop'}, 2), ({'man': 'body'}, 2)):
-        if len(gaps.unanswered(rows, given)) != left:
+    for given, left in (({}, 2), ({'9400': {'2,2': 'air'}, '9440': {'5,5': 'body: the belt'}}, 0), ({'9400': {'2,2': '? enclosed, 25 dots'}, '9440': 'all 1: body: belt'}, 2),
+                        ({'9400': {'0,0': 'air'}, '9440': 'all 2: body: belt'}, 2), ({'man': 'all 2: air: a hoop'}, 2), ({'man': 'all 3: air: a hoop'}, 2), ({'man': 'body'}, 2)):
+        if len(gaps.unanswered(rows, given)) != left:                      # 25 dots: no answer for all covers them
             bad.append('designcheck: gaps: %s leaves %s' % (given, gaps.unanswered(rows, given)))
+    eyes = ring * 0 + 1
+    eyes[3, 3] = eyes[3, 5] = eyes[5, 4] = eyes[5, 5] = 0      # one dot, one dot, two dots: small and closed in
+    notch = ring * 0 + 1
+    notch[7:9, 4] = 0                                    # two dots open to the outside: a gap, however small
+    small = [('9480', 'man', gaps.places(eyes, eyes)), ('94C0', 'man', gaps.places(notch, notch))]
+    got = [i for i, _ in gaps.unanswered(small, {'9480': 'all 3: body: eyes, mouth', '94C0': 'all 1: body: hem'})]
+    if got != [1] or gaps.unanswered(small, {'9480': {'dots': 'all 3: body: eyes, mouth'}, '94C0': {'4,7': 'air: between the feet'}}):
+        bad.append('designcheck: gaps: an answer for all covers %s of the small places' % got)
     if gaps.names([('9400 man', ring), ('man 1', ring), ('man 2', slot), ('9400 red', ring)]) != ['9400', 'man 1', 'man 2', '9400']:
         bad.append('designcheck: gaps: two drawings under one name')
     got = ask(lambda q: None, 'gaps', plant=True)
