@@ -1018,7 +1018,8 @@
    "nex_md5": "6b8d30a7c56e602c18098876e97b9a6a",
    "patch_md5": "fafd75b61e55552e822d25aa01db68b4",
    "trainers": "f1c5476ab281",
-   "packaging": "8d59ab49eb30"
+   "packaging": "8d59ab49eb30",
+   "known": "main has the interrupt-safe reads since 2026-12-29 (docs/audit_open.json, iff); the shipped 1.1 is replaced with the next NXC release"
   },
   {
    "patch": "Cyberun (1985)(Ultimate Play The Game)/Cyberun (1985)(Ultimate Play The Game)[a].nxc",
@@ -1094,7 +1095,8 @@
    "nex_md5": "ef270e801843d826eac56bf41afbc7d8",
    "patch_md5": "7ae49aad8bb0f4bb849e23b72516ba44",
    "trainers": "62c102f09b0f",
-   "packaging": "cbafefa4e55f"
+   "packaging": "cbafefa4e55f",
+   "known": "main has the interrupt-safe reads since 2026-12-29 (docs/audit_open.json, iff); the shipped 1.0 is replaced with the next NXC release"
   },
   {
    "patch": "Wanted! Monty Mole (1984)(Gremlin Graphics Software)/Wanted! Monty Mole (1984)(Gremlin Graphics Software).nxc",
@@ -1169,7 +1171,8 @@
    "nex_md5": "c5a8e65cc1a7a4f47d7f6cc9538ffee3",
    "patch_md5": "c1cd14e1fea68bf2ea0c0b4ba7d0febb",
    "trainers": "13445e28e6be",
-   "packaging": "7b07af52b206"
+   "packaging": "7b07af52b206",
+   "known": "main has the interrupt-safe reads since 2026-12-29 (docs/audit_open.json, iff); the shipped 1.1 is replaced with the next NXC release"
   },
   {
    "patch": "Platoon (1988)(Ocean)[128K]/Platoon (1988)(Ocean)[128K].nxc",
@@ -1194,7 +1197,8 @@
    "nex_md5": "61d34110ff8426f76c9ba9bf709002ef",
    "patch_md5": "f41b51755e9cd489ded85b37f04c5718",
    "trainers": "e633d3cc7e6a",
-   "packaging": "5e4b81b0ecdd"
+   "packaging": "5e4b81b0ecdd",
+   "known": "main has the interrupt-safe reads since 2026-12-29 (docs/audit_open.json, iff); the shipped 1.1 is replaced with the next NXC release"
   },
   {
    "patch": "Impossamole (1990)(Gremlin Graphics Software)/Impossamole (1990)(Gremlin Graphics Software).nxc",
@@ -1338,6 +1342,70 @@
    "trainers": "3ce944ebffab",
    "packaging": "4f10715e40bf",
    "known": "main is 1.1 since 2026-12-24 (speed); the shipped 1.0 pair is replaced with the next NXC release"
+  },
+  {
+   "patch": "Dan Dare II - Mekon's Revenge (1988)(Virgin Games)/Dan Dare II - Mekon's Revenge.nxc",
+   "version": "1.0",
+   "nex_md5": "0b0e48d860dd049bd78d37015ac20746",
+   "patch_md5": "d9a4446a88688fa9d1e42006a0f0bef2",
+   "trainers": "c15b9c41cc46",
+   "packaging": "a487ee55bba3"
+  },
+  {
+   "patch": "Jason's Gem (1985)(Mastertronic)/Jason's Gem.nxc",
+   "version": "1.1",
+   "nex_md5": "6e6f8447f7f94a2c18cbd5bd65f03bc5",
+   "patch_md5": "0033d73ca44d19859e2d3fc1e507c8d9",
+   "trainers": "d75171398898",
+   "packaging": "1ff31be888df"
+  },
+  {
+   "patch": "Hyper Sports (1985)(Imagine)/Hyper Sports.nxc",
+   "version": "1.1",
+   "nex_md5": "52b90786ed38038622f23bffa845c3d7",
+   "patch_md5": "3da0f432a022464b85448a1803710127",
+   "trainers": "d75171398898",
+   "packaging": "ab23cdf7e9c9"
+  },
+  {
+   "patch": "Wheelie (1983)(Microsphere)/Wheelie.nxc",
+   "version": "1.1",
+   "nex_md5": "303da78b04cdd74319b1bbf0ceeafe3c",
+   "patch_md5": "b29b5b1af6f3066982cb7e87985d06d0",
+   "trainers": "11a5cf2ce786",
+   "packaging": "70745d412ae0"
+  },
+  {
+   "patch": "Saboteur! (1985)(Durell)/Saboteur!.nxc",
+   "version": "1.1",
+   "nex_md5": "629cdd75e63e47efca4f12fefd1bc1cb",
+   "patch_md5": "7f6397b0a84c2d8d66436acd1608b563",
+   "trainers": "ba67df62e4aa",
+   "packaging": "aed9b710daab"
+  },
+  {
+   "patch": "Halls of the Things (1983)(Crystal Computing)/Halls of the Things.nxc",
+   "version": "1.1",
+   "nex_md5": "03c284f60edb8d338fdc8fdafa0cea7b",
+   "patch_md5": "ec0556204057a64f7014b4ffe092a6f9",
+   "trainers": "5ce63fe321ba",
+   "packaging": "3ee694116778"
+  },
+  {
+   "patch": "Bounty Bob Strikes Back (1985)(US Gold)/Bounty Bob Strikes Back.nxc",
+   "version": "1.1",
+   "nex_md5": "7c374d4c110bf49cbe527a04b34f7ee5",
+   "patch_md5": "c4306317416c91e5ebf09eb4eb9daa64",
+   "trainers": "d75171398898",
+   "packaging": "6773e4f55026"
+  },
+  {
+   "patch": "Bugaboo the Flea (1983)(Quicksilva)/Bugaboo the Flea.nxc",
+   "version": "1.1",
+   "nex_md5": "18b21f574de9f75f30943e67a9e038ad",
+   "patch_md5": "eb583f380566d94acc6628dde36b096e",
+   "trainers": "4f62ffc27db1",
+   "packaging": "392da4634a22"
   }
  ]
 }

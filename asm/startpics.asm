@@ -6,13 +6,19 @@
 ; One 8K page in slot 1 holds this code; the recipe is read through slot 0 (this page's own rest, or a page of its own).
 ; Slots 2-3: the bank read or written. Slots 4-5: the canvas, a byte a dot, 128 to a line; row 0 and column 0 are a rim.
 ; An op is one byte and its fixed bytes (tables: `op_table`); lists follow some. Each has its twin in startpics.py.
+; Two programs come from this source: the small one (ops 0-16), and with MORE defined (asm/startpics_more.asm) the one that also has
+; ops 17-24, a mask for the bytes read and recipes of several pages. A recipe that needs none of them goes with the small one.
 
         DEVICE ZXSPECTRUMNEXT
 CODE_ORG EQU 0x2000                             ; not-address: slot 1
 CANVAS  EQU 0x8000                              ; not-address: slots 4-5
 WINDOW  EQU 0x4000                              ; not-address: slots 2-3
 LINE    EQU 128                                 ; not-address: dots of a canvas line
+        IFDEF MORE
+OPS     EQU 25
+        ELSE
 OPS     EQU 16
+        ENDIF
 
         MACRO NEXTOP
         jp main
@@ -96,6 +102,17 @@ op_table:
         db 13 : dw o_pack                       ; 14 see below
         db 5 : dw o_keep                        ; 15 canvas place (2), dots, lines, bits that stay
         db 4 : dw o_fill                        ; 16 and, equal, set, count; list
+        IFDEF MORE
+        db 1 : dw o_more                        ; 17 count; list
+        db 1 : dw o_next                        ; 18 page
+        db 7 : dw o_turn                        ; 19 mode, pairs, page, offset, bytes; list
+        db 3 : dw o_spots                       ; 20 mode, count, page; list
+        db 6 : dw o_beside                      ; 21 touch, which neighbours, least, forbid, set, turned bits
+        db 5 : dw o_box                         ; 22 canvas place (2), dots, lines, bits
+        db 6 : dw o_rect                        ; 23 mode, dots, lines, step a line (2), count; list
+        db 6 : dw o_span                        ; 24 touch, forbid, how far, down, set, only
+        db 0 : dw o_flip                        ; 25 the canvas mirrored, left for right
+        ENDIF
 op_table_end:
         ASSERT op_table_end - op_table == 3 * (OPS + 1)
 
@@ -194,7 +211,19 @@ r_page  EQU 15
 r_from  EQU 17
 r_flip  EQU 19
 r_free  EQU 20
-o_read: ld a,(par+r_page)
+o_read:
+        IFDEF MORE
+        ld hl,par                               ; op 17 reads on with these
+        ld de,rpar
+        ld bc,21
+        ldir
+        call readit
+        NEXTOP
+readit: ld a,(par+r_free)                       ; the bits of a byte that are not the picture's
+        cpl
+        ld (.a+1),a
+        ENDIF
+        ld a,(par+r_page)
         nextreg 0x52,a
         ld a,(par+r_page+1)
         nextreg 0x53,a
@@ -218,6 +247,9 @@ o_read: ld a,(par+r_page)
         add hl,bc
         exx
 .x:     xor 0
+        IFDEF MORE
+.a:     and 0xFF
+        ENDIF
         jr nz,.some
         ld bc,(par+r_dot8)
         add hl,bc
@@ -244,7 +276,11 @@ o_read: ld a,(par+r_page)
         exx
         dec ixh
         jr nz,.line
+        IFDEF MORE
+        ret
+        ELSE
         NEXTOP
+        ENDIF
 
 ; ---- 3: every dot through a table. mode 0: the others stay, 1: the others become the constant. list: from, to
 o_map:  ld hl,lut
@@ -946,6 +982,566 @@ o_fill: ld hl,(par)
         djnz .one
         NEXTOP
 
+        IFDEF MORE
+; ---- 17: the last read again at other places. list: canvas place (2), pages (2), place in the window (2), bits that do not count
+o_more: ld a,(par)
+        ld b,a
+.one:   push bc
+        ld hl,rpar
+        ld de,par
+        ld bc,21
+        ldir
+        ld hl,(rp)
+        ld de,par+r_at
+        ldi
+        ldi
+        ld de,par+r_page
+        ldi
+        ldi
+        ldi
+        ldi
+        ld a,(hl)
+        inc hl
+        ld (par+r_free),a
+        ld (rp),hl
+        call readit
+        pop bc
+        djnz .one
+        NEXTOP
+
+; ---- 18: the recipe goes on at the start of another page
+o_next: ld a,(par)
+        nextreg 0x50,a
+        ld hl,0
+        ld (rp),hl
+        NEXTOP
+
+; ---- 19: finished pictures through a table of colours. par: mode (0: 4 bits a dot, 1: 8), pairs, page, offset (2), bytes (2);
+; list: from, to. The bytes may go on in the next page
+o_turn: ld hl,lut
+.id:    ld (hl),l
+        inc l
+        jr nz,.id
+        ld a,(par+1)
+        ld b,a
+        ld de,(rp)
+.p:     ld a,(de)
+        inc de
+        ld l,a
+        ld a,(de)
+        inc de
+        ld (hl),a
+        djnz .p
+        ld (rp),de
+        ld a,(par+2)
+        call window
+        ld hl,(par+3)
+        ld bc,WINDOW
+        add hl,bc
+        ld bc,(par+5)
+        ld d,high lut
+        ld a,(par)
+        or a
+        jr nz,.b8
+.b4:    push bc
+        ld a,(hl)
+        swapnib
+        and 15
+        ld e,a
+        ld a,(de)
+        swapnib
+        ld c,a
+        ld a,(hl)
+        and 15
+        ld e,a
+        ld a,(de)
+        or c
+        ld (hl),a
+        inc hl
+        pop bc
+        dec bc
+        ld a,b
+        or c
+        jr nz,.b4
+        NEXTOP
+.b8:    ld e,(hl)
+        ld a,(de)
+        ld (hl),a
+        inc hl
+        dec bc
+        ld a,b
+        or c
+        jr nz,.b8
+        NEXTOP
+
+; page A and the one behind it in slots 2-3
+window: nextreg 0x52,a
+        inc a
+        nextreg 0x53,a
+        ret
+
+; ---- 20: colours of our own on finished pictures. par: mode (bit 0: 8 bits a dot, bit 1: also where the picture has no dot), count,
+; page; list: offset (2), eight dots' values (4 or 8 bytes); 0 leaves the dot
+o_spots:
+        ld a,(par+2)
+        call window
+        ld hl,(rp)
+        ld a,(par+1)
+        ld b,a
+.one:   push bc
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ex de,hl
+        ld bc,WINDOW
+        add hl,bc
+        ex de,hl                                ; HL the list, DE the picture
+        ld a,(par)
+        rrca
+        ld b,4
+        jr nc,.b
+        ld b,8
+.b:     ld a,(par)
+        rrca
+        jr c,.wide
+        ld c,(hl)                               ; two dots in a byte
+        ld a,c
+        and 0xF0
+        call nz,.high
+        ld a,c
+        and 15
+        call nz,.low
+        jr .on
+.wide:  ld c,(hl)
+        ld a,c
+        or a
+        jr z,.on
+        ld a,(par)
+        and 2
+        jr nz,.w
+        ld a,(de)
+        or a
+        jr z,.on
+.w:     ld a,c
+        ld (de),a
+.on:    inc hl
+        inc de
+        djnz .b
+        pop bc
+        djnz .one
+        ld (rp),hl
+        NEXTOP
+.high:  push bc
+        ld b,a
+        ld c,0xF0
+        jr .half
+.low:   push bc
+        ld b,a
+        ld c,0x0F
+.half:  ld a,(par)
+        and 2
+        ld a,(de)
+        jr nz,.h
+        and c
+        jr z,.no
+        ld a,(de)
+.h:     push hl
+        ld l,a
+        ld a,c
+        cpl
+        and l
+        or b
+        ld (de),a
+        pop hl
+.no:    pop bc
+        ret
+
+; ---- 21: a dot without `forbid` with at least `least` of the chosen neighbours that hold a `touch` bit gets `set`. The checks are
+; written out once, eight bytes each. par: touch, neighbours (bit 0 up left, up, up right, left, right, down left, down, bit 7 down
+; right), least, forbid, set, turned (0, or 1: neighbours that hold none of `touch`)
+o_beside:
+        ld a,(par+1)
+        inc a
+        ld hl,(par+1)
+        dec h
+        or h
+        jp z,block                              ; all eight, one of them: the three columns are carried along
+        ld hl,.where
+        ld de,checks
+        ld a,(par+1)
+        ld b,8
+.build: rrca
+        jr c,.put
+        inc hl
+        inc hl
+        jr .nb
+.put:   push af
+        ldi                                     ; DD or FD
+        inc bc
+        ld a,0x7E                               ; not-address: LD A,(IX+d)
+        ld (de),a
+        inc de
+        ldi
+        inc bc
+        ld a,0xE6                               ; not-address: AND n
+        ld (de),a
+        inc de
+        ld a,(par)
+        ld (de),a
+        inc de
+        ld a,(par+5)
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,0x28                               ; not-address: JR Z / JR NZ over the count
+        sub c
+        ld (de),a
+        inc de
+        ld a,1
+        ld (de),a
+        inc de
+        ld a,0x0C                               ; not-address: INC C
+        ld (de),a
+        inc de
+        pop af
+.nb:    djnz .build
+        ld a,0xC3                               ; not-address: JP
+        ld (de),a
+        inc de
+        ld hl,.count
+        ld a,l
+        ld (de),a
+        inc de
+        ld a,h
+        ld (de),a
+        ld a,(par+3)
+        ld (.f+1),a
+        ld a,(par+4)
+        ld (.s+1),a
+        ld a,(par+2)
+        ld (.n+1),a
+        call rect
+.l:     push bc
+        push hl
+        push hl
+        ld a,c
+        ld de,LINE
+        add hl,de
+        push hl
+        pop iy
+        pop hl
+        push hl
+        or a
+        sbc hl,de
+        push hl
+        pop ix
+        pop hl
+        ld b,a
+.d:     ld a,(hl)
+.f:     and 0
+        jr nz,.no
+        ld c,a
+        jp checks
+.count: ld a,c
+.n:     cp 0
+        jr c,.no
+        ld a,(hl)
+.s:     or 0
+        ld (hl),a
+.no:    inc l
+        inc ixl
+        inc iyl
+        djnz .d
+        pop hl
+        ld bc,LINE
+        add hl,bc
+        pop bc
+        djnz .l
+        NEXTOP
+.where: db 0xDD,-1, 0xDD,0, 0xDD,1, 0xDD,127, 0xFD,-127, 0xFD,-1, 0xFD,0, 0xFD,1       ; not-address: index register, distance
+
+; ---- 21 with all eight neighbours and `least` 1; the dot itself counts too. C, E, D: is there one in the column to the right, here, to the left
+block:  ld a,(par)
+        ld (.t1+1),a
+        ld (.t2+1),a
+        ld (.t3+1),a
+        ld a,(par+3)
+        ld (.f+1),a
+        ld a,(par+4)
+        ld (.s+1),a
+        ld a,(par+5)                            ; none: a column counts when a dot of it holds nothing
+        add a,a
+        add a,a
+        add a,a
+        ld b,a
+        ld a,0x20                               ; not-address: JR NZ / JR Z
+        add a,b
+        ld (.j1),a
+        ld (.j2),a
+        ld a,0x28                               ; not-address: JR Z / JR NZ
+        sub b
+        ld (.j3),a
+        ld a,b
+        or a
+        jr z,.k
+        ld a,1
+.k:     ld (.e+1),a                             ; outside the canvas: nothing there
+        call rect
+.l:     push bc
+        push hl
+        ld b,c
+        push hl
+        ld de,LINE
+        add hl,de
+        push hl
+        pop iy                                  ; the lines below and above, a dot on
+        pop hl
+        push hl
+        or a
+        sbc hl,de
+        push hl
+        pop ix
+        pop hl
+        dec hl                                  ; begins with the edge left of the line, for the first column
+        inc b
+.e:     ld de,0
+.d:     ld c,0
+        ld a,(ix+0)
+.t1:    and 0
+.j1:    jr nz,.hit
+        inc l
+        ld a,(hl)
+        dec l
+.t2:    and 0
+.j2:    jr nz,.hit
+        ld a,(iy+0)
+.t3:    and 0
+.j3:    jr z,.miss
+.hit:   inc c
+.miss:  ld a,(hl)
+.f:     and 0
+        jr nz,.no
+        ld a,c
+        or d
+        or e
+        jr z,.no
+        ld a,(hl)
+.s:     or 0
+        ld (hl),a
+.no:    ld d,e
+        ld e,c
+        inc l
+        inc ixl
+        inc iyl
+        djnz .d
+        pop hl
+        dec hl
+        ld (hl),0                               ; the edge stays empty
+        ld bc,LINE + 1
+        add hl,bc
+        pop bc
+        djnz .l
+        NEXTOP
+
+; ---- 25: every line of the canvas turned round
+o_flip: call rect
+.l:     push bc
+        push hl
+        ld d,h
+        ld a,l
+        add a,c
+        dec a
+        ld e,a                                  ; its last dot
+        srl c
+        jr z,.o
+        ld b,c
+.d:     ld c,(hl)
+        ld a,(de)
+        ld (hl),a
+        ld a,c
+        ld (de),a
+        inc l
+        dec e
+        djnz .d
+.o:     pop hl
+        ld bc,LINE
+        add hl,bc
+        pop bc
+        djnz .l
+        NEXTOP
+
+; ---- 22: the dots of a box get `bits`
+o_box:  ld a,(par+4)
+        ld (.k+1),a
+        ld hl,(par)
+        ld a,(par+3)
+        ld c,a
+.l:     push hl
+        ld a,(par+2)
+        ld b,a
+.d:     ld a,(hl)
+.k:     or 0
+        ld (hl),a
+        inc l
+        djnz .d
+        pop hl
+        ld de,LINE
+        add hl,de
+        dec c
+        jr nz,.l
+        NEXTOP
+
+; ---- 23: a rectangle of the canvas, its lines `step` bytes apart. par: mode (0: 4 bits a dot, 1: 8), dots a line, lines, step (2), count;
+; list: canvas places. The next one starts lines x step further on
+o_rect: ld a,(par+5)
+        ld b,a
+.one:   push bc
+        ld a,(dpage)
+        call window
+        ld hl,(rp)
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (rp),hl
+        ld hl,(doff)
+        ld bc,WINDOW
+        add hl,bc
+        ex de,hl
+        ld a,(par+2)
+        ld c,a
+.l:     push bc
+        push de
+        push hl
+        ld a,(par+1)
+        ld b,a
+        ld a,(par)
+        or a
+        jr nz,.wide
+        srl b
+.d4:    ld a,(hl)
+        inc l
+        swapnib
+        or (hl)
+        inc hl
+        ld (de),a
+        inc de
+        djnz .d4
+        jr .nl
+.wide:  ld c,b
+        ld b,0
+        ldir
+.nl:    pop hl
+        ld bc,LINE
+        add hl,bc
+        ex de,hl
+        pop hl
+        ld bc,(par+3)
+        add hl,bc
+        ex de,hl
+        pop bc
+        dec c
+        jr nz,.l
+        ld a,d
+        sub high WINDOW
+        cp high 0x2000                          ; not-address: a page is full
+        jr c,.in
+        sub high 0x2000                         ; not-address: the same
+        ld hl,dpage
+        inc (hl)
+.in:    ld d,a
+        ld (doff),de
+        pop bc
+        djnz .one
+        NEXTOP
+; ---- 24: a dot without `forbid` between two dots with a `touch` bit, each up to `far` dots away, on its line (down 0) or in its column
+; (down 1), gets `set`. only 1: no dot gets it, those that have it and are not between two lose it. A pass forwards, a pass back
+o_span: ld a,(par)
+        ld (.t+1),a
+        ld a,(par+1)
+        ld (.f+1),a
+        ld a,(par+2)
+        inc a
+        ld (.far+1),a
+        ld a,(par+4)
+        ld (.s+1),a
+        cpl
+        ld (.c+1),a
+        call rect
+        ld a,(par+3)
+        or a
+        jr z,.go
+        ld a,b                                  ; columns: lines and dots change places
+        ld b,c
+        ld c,a
+.go:    push bc
+        push hl
+        ld a,(par+3)
+        or a
+        ld de,1
+        jr z,.fw
+        ld de,LINE
+.fw:    ld a,(par+5)
+        push bc
+        call .pass
+        pop bc
+        or a
+        sbc hl,de                               ; the last dot again, and back
+        ld a,e
+        cpl
+        ld e,a
+        ld a,d
+        cpl
+        ld d,a
+        inc de
+        ld a,1
+        call .pass
+        pop hl
+        ld a,(par+3)
+        or a
+        ld de,LINE
+        jr z,.nx
+        ld de,1
+.nx:    add hl,de
+        pop bc
+        djnz .go
+        NEXTOP
+; C dots from HL on, DE apart; A: 1 no dot gets the bit here
+.pass:  ld (.only+1),a
+        ld b,c
+        ld c,0xFF                               ; dots since the last one: none yet
+.d:     ld a,(hl)
+.t:     and 0
+        jr z,.off
+        ld c,0
+        jr .f0
+.off:   inc c
+        jr nz,.f0
+        dec c
+.f0:    ld a,(hl)
+.f:     and 0
+        jr nz,.no
+        ld a,c
+.far:   cp 0
+        jr nc,.clr
+.only:  ld a,0
+        or a
+        jr nz,.no
+        ld a,(hl)
+.s:     or 0
+        jr .st
+.clr:   ld a,(hl)
+.c:     and 0
+.st:    ld (hl),a
+.no:    add hl,de
+        djnz .d
+        ret
+rpar:   ds 21
+checks: ds 8 * 8 + 3
+        ENDIF
+
 ; ---- the maker's own memory
 saved:  ds 7
 oldsp:  dw 0
@@ -965,4 +1561,6 @@ stack_top: dw 0
         ALIGN 256
 lut:    ds 256
 code_end:
+        IFNDEF MORE
         SAVEBIN "startpics_code.bin",CODE_ORG,code_end-CODE_ORG
+        ENDIF

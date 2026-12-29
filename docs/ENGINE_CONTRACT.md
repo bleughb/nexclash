@@ -47,7 +47,7 @@ nexclash/tapeset.py `load`, blocks by content; record `inputs.tapes`.
 
 ## The patch object
 `name`, `sites` [(addr, original, new)], `apply(snap)`; the rest and replaced loader prefixes: ENGINE_TEMPLATES "The patch object".
-Pictures made at start-up (new builds): `start_pictures` = a `startpics.Recipe` that gives the engine's pictures byte for byte from the
+Pictures made at start-up: `start_pictures` = `startauto.auto(...)` or `startpics.Recipe`: the engine's pictures byte for byte from the
 player's copy; no .nex or patch carries them (`python -m nexclash.derived`).
 
 ## Traps

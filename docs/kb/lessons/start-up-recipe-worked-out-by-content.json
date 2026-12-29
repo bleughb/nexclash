@@ -1,0 +1,38 @@
+{
+ "id": "lesson.start-up-recipe-worked-out-by-content",
+ "kind": "method",
+ "claim": "A program can turn finished sprite pictures into start-up steps: find the drawing in the game by content, try the known rules for the other dots, count what is left, compare every byte.",
+ "limit": "Not solved, named, carried as before: drawings joined at run time, our own art, looks with a rule of their own. Large pictures with a stored mask can pass the 3 s allowed.",
+ "evidence": [
+  {
+   "game": "games/saboteur.md",
+   "text": "108 pictures of cells with the mask in every second byte: a mask cell with no drawn dot is found by the dots that must be inside or outside it; with the known rule tried first the chain fell from six steps to two and 20 dots of our own remained",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/jasons_gem.md",
+   "text": "37 pictures worked out in 3 s with no dot of our own, made in 0.54 s at start-up",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/denizen.md",
+   "text": "Of the hand-written recipe's pictures the program solved 13 in 196 s; the player's look has a rule of its own and stayed unsolved: the recipe by hand stays",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "enforced_by": [
+  "nexclash.startauto.selfcheck"
+ ],
+ "words": [
+  "recipe",
+  "start-up",
+  "pictures",
+  "content",
+  "mask",
+  "rule"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}
