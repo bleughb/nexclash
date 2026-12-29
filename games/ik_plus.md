@@ -70,6 +70,7 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Event level end: points, belts, then the ball round: figures until the next copy.
 - Event game over: the demo again, figures by the copy.
 - Pace start: 20-40:0; 60-80:0; 100-120:N
+- Look frames: 300: the game's random numbers (seed word 0x85A1) are stepped by the main loop, so the bouts of plain and sprite build part after some 38 passes
 - Pace keys: 6
 - Pace scene: the start keys end in the game's demo, not in a bout with a player: there both runs fight the same bout blow for blow (JNext, looked at over 750 frames), while in a player's bout the game's random numbers soon part them.
 - Pace pass: 0x81DF
