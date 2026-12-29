@@ -147,7 +147,7 @@
    "nexclash/bobby_bearing.py": "a3adea2c785a9901",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
-   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/codescan.py": "c5d4838198746660",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/detectors.py": "fdcbe6bcc05880f9",
@@ -162,7 +162,7 @@
    "nexclash/figpaint.py": "6a61baf7af991b33",
    "nexclash/floatbus.py": "5850b09ae934f7ef",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "aef89f6080c3d08d",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
@@ -200,14 +200,7 @@
   },
   "date": "2026-12-29",
   "accepted": "bobby_bearing",
-  "via": "registered",
-  "visible_colour": {
-   "method": "at the end of every pass, the screen of the build against the model of the room without figures, byte for byte; cells checked = the colour cells under the sprite figures",
-   "checked": 722550,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "the game colours no cell for a figure: a figure's dots are ink of the room's colour"
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "a3d75fbb2eb289c0aa3f5192478e95dc",
