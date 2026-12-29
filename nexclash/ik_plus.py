@@ -272,6 +272,22 @@ def pictures(get):
     return out
 
 
+def look_pictures(snapshot):
+    """For the look check: every fighter's pose as the game puts it together from cells, in each of its three suits -> [(name, ink, body, line, mask)],
+    sets of pixels. Ink and mask: the game's; body: what the build's picture covers without its rim; line: the build's line dots."""
+    from skoolkit.snapshot import Snapshot
+    np, ram, out = _np(), Snapshot.get(snapshot).ram(-1), []
+    get = lambda a: ram[a - 0x4000]       # noqa: E731
+    dots = lambda m: frozenset((int(x), int(y)) for y, x in zip(*m.nonzero()))       # noqa: E731
+    for pose, (name, role, _, _) in sorted(pictures(get).items()):
+        if name.startswith('fighter'):
+            body, line = dots((role != 0) & (role != OUTLINE)), dots(role == LINE)
+            for page in PAGES:
+                ink, mask = composed(get, pose, page, CHANGING.get(pose, ()))
+                out.append((name, dots(np.pad(ink, 1)), body, line, dots(np.pad(mask, 1))))
+    return out
+
+
 def pieces(pic):
     """[(x, y)] of 16 x 16 sprites that hold every dot: strips from the top, each from its own left edge"""
     out, y = [], 0
