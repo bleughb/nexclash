@@ -208,14 +208,7 @@
   },
   "date": "2026-12-30",
   "accepted": "nosferatu_the_vampyre",
-  "via": "registered",
-  "visible_colour": {
-   "method": "at every box of the replay: the colour cells of the converted game's screen against the original's, all 768 (any difference would be a figure's colour on the screen)",
-   "checked": 7193088,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "the game writes a room's colours once and none for a figure: every figure has the room's one ink"
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "13eda9b796893c1ed0bd86fa2acb21e9",
