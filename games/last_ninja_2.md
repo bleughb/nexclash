@@ -80,15 +80,15 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - Level 6's end asks for a seventh block: it is dead code (no jump reaches it).
 
 ## Lessons
-- [local: the start file's tape has its own fast loader] failed: the level change from the start file's snapshot never began; every recording started from the other
-  release, so no whole verify could see it. Cost: one repair after the engine was called finished. Cure: a delivery test that starts from the file built from.
-- [local: two bytes of the 36 changes per plot loop] worked: turning OR (HL) into CP (HL) keeps time, R and registers and leaves the buffer clean, so
+- [local: at the delivery test; cost 1 repair after the engine was called finished; the start file's loader is the release's own] failed: the level change from the start file's snapshot never began; every recording started from the other
+  release, so no whole verify could see it. Cure: a delivery test that starts from the file built from.
+- [local: at the engine's design; cost not measured; a plot loop that only ORs] worked: turning OR (HL) into CP (HL) keeps time, R and registers and leaves the buffer clean, so
   no drawing routine has to be replaced.
 - [kb lesson.mask-ink-composition] worked: a part's mask clears what lies under it and its ink sets; one composed sprite figure per record gives the ring
   round the figure and no lines across the body.
 - [kb lesson.negative-control-must-reach-path] worked: each planted fault was run until its own path showed it; the ground's fault had to be put
   into the build's memory, as no hook writes there.
-- [local: a picture inside another picture] failed: a figure clipped at the top is drawn from the middle of its picture; the look-up took the wrong one
+- [local: at the unit cases; cost 1 repair; pictures that lie inside other pictures of this game] failed: a figure clipped at the top is drawn from the middle of its picture; the look-up took the wrong one
   until the entry had to fit the planes and begin a line. Only the unit cases showed it, no recording.
 
 ## Technique use
@@ -102,7 +102,7 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 
 ## Friction
 - reuse: [local: the model that reads parts from the original's registers was the base of the dot, order and colour checks] nothing to add
-- retries: [local: the lock scene of level 6 draws its list twice without clean ground; the level change from the start file failed] both found by checks
+- retries: [local: at the verify and the delivery test; cost 2 repairs; level 6's lock scene and the start file's loader] both found by checks
 - environment: [none: nothing of the machine or the tools' set-up stood in the way]
 - hand-rolled: [none: the planted faults and unit cases are in the engine's check module]
 - scratch: [none: no script is needed again]
