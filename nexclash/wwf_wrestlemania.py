@@ -42,6 +42,42 @@ PICTURES = tuple(range(92)) + tuple(range(110, 120))    # the numbers the game's
 CMP = hooklib.CMP_R             # all registers but T, MEMPTR; R too
 
 
+PICTURE_FILES = ('FT3', 'FT4', 'FT6', 'W02', 'W12', 'W22', 'W32', 'W42')       # the tape's wrestler pictures: three to play as, five opponents
+
+
+def look_pictures(snapshot):
+    """For the look check: the parts of every wrestler -> [(name, ink, body, line, mask)], sets of dots: the white dots; all the figure without
+    its ring; the dots the build shows in one colour (the body: the white dots); all the game draws there. The pictures come from the tape, not
+    from the start state: the tape beside the snapshot, else the reference folder's. No tape: no pictures."""
+    name, np = GAME + '.tzx', _np()
+    for d in (os.path.dirname(os.path.abspath(snapshot)), os.path.join(os.environ.get('NEXCLASH_REFERENCE', ''), GAME)):
+        if os.path.isfile(os.path.join(d, name)):
+            tape = blocks([os.path.join(d, name)])
+            break
+    else:
+        return []
+    dots = lambda m: frozenset((int(x), int(y)) for y, x in zip(*m.nonzero()))       # noqa: E731
+    out = []
+    for head, packed in zip(tape[::2], tape[1::2]):
+        file = head[:8].decode('latin-1').strip()
+        if file not in PICTURE_FILES:
+            continue
+        data = unpack(packed)
+        for n in (n for n in PICTURES if SIZE * (n + 1) <= len(data)):
+            q = np.frombuffer(data[SIZE * n:SIZE * (n + 1)], np.uint8).reshape(HIGH, 2 * WIDE)
+            ink, shape = np.unpackbits(q[:, :WIDE], axis=1) > 0, np.unpackbits(q[:, WIDE:], axis=1) == 0
+            shape = np.pad(shape | ink, 1)
+            inner = shape[1:-1, 1:-1] & shape[:-2, 1:-1] & shape[2:, 1:-1] & shape[1:-1, :-2] & shape[1:-1, 2:]
+            if shape.any():
+                out.append(('%s:%d' % (file, n), dots(ink), dots(ink | inner), dots(ink), dots(shape[1:-1, 1:-1])))
+    return out
+
+
+def _np():
+    import numpy
+    return numpy
+
+
 def load_profile():
     return enginekit.load_profile(GAME)
 

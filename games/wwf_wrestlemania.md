@@ -20,8 +20,9 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - Routine 0x8AAF: figure plotter. Evidence: 0x8B53 LD (HL),A
 - Routine 0x901F: other. Draws the front ropes and the near posts.
 - Routine 0xAFC2: character printer. Evidence: 0xB037 LD (DE),A
-- Routine 0x91E1: screen copier. Evidence: 0x91FC LDI
+- Routine 0x91E1: other. Evidence: 0x91FC LDI
 - Routine 0x99E7: attribute writer. Evidence: 0x9A03 LD (DE),A
+- Chosen: patch.clean-scenery (the part drawer draws nothing, the game restores a bare ring), patch.display-atomic-switch (two screens, sprites change at the game's flip). Rejected: patch.ula-half-pixel-scroll (the ring stands still).
 - Render model: each pass restores the ring in the hidden screen, draws the parts by depth with the ropes between or in front, then clock, boxes and panel, and flips.
 - Figure plotters: 0x8AAF-0x8BFD
 - Drawn over figures: 0x901F-0x9154: front ropes and near posts, cut out of the sprites below them
@@ -30,14 +31,17 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - Drawn over figures: 0x9C88-0x9D26: the two bars of a hold, cut out of the sprites
 - Design: the part drawer is replaced by a note; everything the game draws later over a wrestler is noted too. At the flip each part's picture goes into
   sprite patterns, cut by the notes behind it, and the finished half is shown when the interrupt comes. The ring's screen memory holds no wrestler.
+- Design check edges: no figure on cells with ink = paper in the first match except under the end wipe; x 248-255 and both sides are clipped by the game by whole byte columns, and the sprites are compared there dot by dot (Verify).
+- Design check list: figures standing but not drawn in a pass are expected: each pass restores the ring in the hidden screen and draws every part again, and the build's sprite list is that pass's parts (compared at every flip).
+- Design check slowdown: a pass is three interrupts in the original and in the build, busy or not (see Verify).
 - Design asks: effects, outlines, colour differs, items
-- Clean scenery: done: the drawer's hook draws nothing, the ring is restored by the game itself.
+- Clean scenery: possible: the ring stands still and the game restores it itself, so the build's screen holds it without wrestlers; no option is built.
 - Smooth redesign: not: the ring stands still, and the wrestlers move at the game's own pass rate.
 - See-through effect: no: every part has a mask (0x8B50 AND D), nothing is mixed with the ring.
 - Player figure: not told: the player's record is 0x8BFE; the keys move it in every match of the recording.
 - Figure outline: mask: the game's own ring, one dot up, down, left, right, black; option `No figure outlines`.
 - Masks: the game's own; gaps between arms and legs stay open as in the original.
-- Player colour: tan: chosen for every wrestler the player can be; the original has one white for all (0x47).
+- Player colour: chosen ink 6, bright 0: the brief of this build (not the owner), 2026-12-30, "tan player, blue opponent"; the build uses Next tan (6,4,3 of 7), ink 6 is only the nearest Spectrum name. The original draws every wrestler alike, white (0x47) with black lines, so no wrestler has a colour of his own.
 - Figure colours: player tan with a brown shade, opponent pale blue with a dark blue shade; the black drawn inside a wrestler takes the shade, so trunks and
   boots that are black in the original are dark blue. One colour a wrestler, taken from the bank he is drawn from, never from the screen.
 - One picture with two bodies: a rare hold is drawn by the game as one picture of the player's set. Both bodies are tan there (14 passes in match 3).
@@ -51,6 +55,14 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - Blitter evaluation: not used: a part is cut by up to a dozen rectangles and masks a pass; the CPU's work fits: without waits 84,000 to 165,000 of 212,724 T a pass.
 - New feature: Opponents load from memory, no tape prompts
 - New feature: The wrestlers in colours of their own
+- New feature: NXC option: no figure outlines
+- Figure colours: by role, not by wrestler: the player tan (brown inside), the opponent pale blue (dark blue inside), outline black; the same wrestler's pictures can stand on either side.
+- Colours chosen: tan 6,4,3; brown 3,2,1; pale blue 4,5,6; dark blue 2,2,4; black (nine-bit, 0 to 7 each). The look sheet of five opponents was looked at.
+- Outline option: `No figure outlines` (NXC), off by default: the default keeps the game's own black ring.
+- Load and save blocks: load: the tape's 50 blocks lie inside the .nex and answer the loader's block routine 0xBBA0 (front end, match program, each opponent, ending); the player needs the .nex alone, no tape and no other file. Save: none is hooked; none was met in the five matches.
+- Joystick: none: the game reads Kempston itself (0x8165 IN A,(0x1F), when 0x81B7 is 0: its own control choice).
+- Open calls: none: the part drawer is hooked at its entry 0x8AAF, so every caller reaches the hook; no A0 machine run was made for this game.
+- Pace loop: 0x8301: not measured by looppace (interrupts are off in play and the hook counts interrupt lines at the flip); the engine's own run, by thirds of each recording with the first pass left out, build against original: match1 1.0006, 1.0000, 1.0000; match2 1.0003, 1.0003, 1.0000; match3 1.0005, 1.0000, 1.0005; match4 1.0002, 1.0000, 1.0000; match5 1.0004, 1.0000, 1.0000.
 - Pace start: 800-810:ENTER; 1100-1110:1; 2000-2010:SPACE; 2500-2510:SPACE; 3000-3010:ENTER
 - Pace keys: O, P, Q, A, SPACE
 - Pace pass: 0x8301
@@ -60,10 +72,16 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 
 ## Build and pictures
 - The tape's blocks lie in Next pages; the loader's block routine (0xBBA0) is answered from them. The hooks go in again after every load of the match program.
-- The pictures of a match (four banks) are made by the hooks when the opponent has loaded: 62 frames of black screen, once a match.
+- The pictures of a match (four banks) are made by the hooks when the opponent has loaded: 62 frames of black screen (about 1.25 s), once a match.
+- For a later version, not tried: make the pictures when the opponent's last block has come from memory (the loader hook h_load) instead of at 0x8FB8, if the screen
+  then still shows the loader's picture or text (not checked); the build changes, so it needs its own checks.
 - Not shown any more: press play, stop the tape, rewind.
 - Palette: a wrestler's sixteen entries are body, inside, outline; 12 are free for painting. Painting: a colour map over the pictures' bytes, 64K of it.
 - The 128K's own ROM 1 stands in the alternate ROM; the hooks lie in its keypad code, the start-up tail in its zeros at 0x3C98.
+
+## For the look
+- look_pictures (engine): the parts of the three wrestlers and five opponents, read from the tape beside the start state (or in the reference folder), name the
+  game's own shape and black inside, so that they are not taken for filled gaps.
 
 ## Verify
 - Original and build play each match side by side, each on its own: registers and memory at every patched place, every dot and colour cell at every flip and
@@ -79,6 +97,9 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 ## Emulators
 - JNext: from the start through menu, talk, match: original beside ours, holds and boxes included.
 - OverSpec: both builds start, take the keys and play a match.
+- JNext, pictures 4 or 5 frames apart, original above build: the start of match 1, a clinch, a lift and throw, and a lost game with the next load: no wrestler
+  twice or missing; the build runs about 1.25 s behind from the start of a match (the pictures). The load of opponent 2 has not been seen in an emulator
+  (it needs a won match); the delivery test covers it in the simulator.
 
 ## Not proven
 - No board test. The two-player game was looked at in the simulator only for its first seconds. A step of the wipe can show a new letter one frame late in column 31.
@@ -92,12 +113,16 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
   light ones only two; the mean pace (0.9987) hid it, the slowest stretch (0.945) showed it. Cure: count the interrupt lines and wait for the third at the flip.
 - [kb lesson.negative-control-must-reach-path] worked: hooks the recording does not reach (ropes, boxes, clear) were only caught with the wrestlers set there.
 
+- [local: at the emulator pictures; cost 3 runs; a .nex made from a mid-match state of this two-program tape game] failed: it reset to BASIC at the next load,
+  plain and sprites alike (cause not found). Cure: start from the title and lose a match to see a second load.
+
 ## Technique use
 - patch.clean-scenery: used
 - patch.display-atomic-switch: used
 
 ## Stage log
 - 2026-12-30 engine, checks, delivery from the tape, sheet of five opponents looked at; both emulators looked at.
+- 2026-12-30 main merged, builds unchanged; pictures named for the look check; notes lines for the stages; emulator pictures close together.
 
 ## Friction
 - reuse: [local: the model of the parts serves dots, order, colour and ownership checks] nothing to add
