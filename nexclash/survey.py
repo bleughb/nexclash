@@ -514,6 +514,43 @@ def figure_line(fa, rom_share, recorded, copier=None):
                                                              basis, look)
 
 
+WALKS = 0.12            # share of the seconds in which something small walks: figures move
+FEW = 0.08              # at most this share, and a view that seldom moves: text, menus, still pictures, one pointer
+
+
+def walk_verdict(fa, w):
+    """figure_activity()'s verdict checked against the pictures (nexclash.walkers): the redraw rate alone takes typed text and still
+    pictures for figures, and misses a figure that walks now and then. fa changes: 'verdict', 'walks', and 'redraw_verdict' when they differ.
+    -> what to add to the line."""
+    fa['walks'] = w
+    share, was = w['walk_seconds'] / max(1, w['seconds']), fa['verdict']
+    seen = 'the pictures: something small walks in %d of %d seconds' % (w['walk_seconds'], w['seconds'])
+    if w['seconds'] < 20:
+        return ''
+    if was != 'likely' and share >= WALKS:
+        fa['verdict'] = 'likely'
+    elif was == 'likely' and share <= FEW and w['view_share'] < .1:
+        fa['verdict'] = 'unclear'
+        seen += ' and the view as a whole seldom changes: typed text, a menu, still pictures or one pointer redraw as often as figures do'
+    elif was == 'none seen' and w['walks']:
+        fa['verdict'] = 'unclear'
+    if fa['verdict'] != was:
+        fa['redraw_verdict'] = was
+    return seen
+
+
+def masked_draws(see):
+    """A copy of the `see` counts in which the second half of a masked draw is no see-through figure: a drawer that clears ink with a mask
+    and XORs or ORs the picture in with the next store shows a solid figure, though that store alone 'inverts' what lies there."""
+    out = {k: dict(v) for k, v in (see or {}).items()}
+    masks = [(int(k), v['draws']) for k, v in out.items() if v.get('kind') == 'orand' and v.get('clears', 0) * 10 >= v.get('draws', 0) > 0]
+    for k, v in out.items():
+        if any(0 < int(k) - a <= 32 and abs(n - v.get('draws', 0)) * 10 <= n or          # ... or a rare special case beside it
+               abs(int(k) - a) <= 96 and v.get('draws', 0) * 20 <= n for a, n in masks):
+            v.update(inverts=0, keeps=0)
+    return out
+
+
 MOSTLY_ON = 0.5          # interrupts accepted in fewer than half the frames: they are mostly off
 
 
@@ -1113,6 +1150,7 @@ def selfcheck():
     bad += selfcheck_leads()
     bad += selfcheck_pictures(t)
     bad += selfcheck_sources(t)
+    bad += selfcheck_walkers()
     for args, want in (((LONG + 1, None, False), True), ((LONG + 1, 5000, False), False), ((LONG + 1, None, True), False),
                        ((LONG, None, False), False)):
         if first_look(*args) is not want:
@@ -1722,6 +1760,50 @@ def selfcheck_sources(t):
     return bad
 
 
+def selfcheck_walkers():
+    """Made-up screens -> failures: a man who walks is a walker; typed text, a clock and a scrolling line are none."""
+    from . import walkers
+    bad = []
+
+    def screen(cells):
+        s = bytearray(6144)
+        for r, c, v in cells:
+            for k in range(8):
+                s[(r >> 3 << 11) + (k << 8) + ((r & 7) << 5) + c] = v
+        return bytes(s)
+
+    def run(at):
+        t = walkers.Tracker()
+        for k in range(300):
+            t.look(screen(at(k)))
+        return t.numbers()
+    text = [(r, c, 0x3C + (r * c) % 7) for r in range(4, 20) for c in range(32)]
+    clock = lambda k: [(0, 20, k % 250 + 1), (1, 20, k % 250 + 1)]
+    cases = {'man': (lambda k: [(r, k // 2 % 28 + c, 0x18 + k % 3) for r in (10, 11, 12) for c in (0, 1)], True),
+             'typed': (lambda k: text[:k], False), 'clock': (clock, False),
+             'line': (lambda k: [(23, c, (c + k) * 37 % 250 + 1) for c in range(32)], False)}
+    for name, (at, want) in cases.items():
+        w = run(at)
+        fa = {'verdict': 'none seen' if want else 'likely'}
+        walk_verdict(fa, w)
+        if (w['walk_seconds'] * 2 > w['seconds']) != want or fa['verdict'] != ('likely' if want else 'unclear'):
+            bad.append('walkers, %s: %r -> %s' % (name, w, fa['verdict']))
+    hop = lambda k: [(5 + k % 2, 20, 9 + k % 3), (6 + k % 2, 20, 9 + k % 3)]
+    keep = walkers.TRAVEL
+    if run(hop)['walks']:
+        bad.append('walkers: a figure that jumps on the spot walked')
+    walkers.TRAVEL, walkers.STEPS, steps = 0, 0, walkers.STEPS      # planted: a tracker that asks for no way
+    if not run(hop)['walks']:
+        bad.append('walkers: the way walked decides nothing')
+    walkers.TRAVEL, walkers.STEPS = keep, steps
+    see = {'1000': {'kind': 'orand', 'draws': 900, 'keeps': 500, 'clears': 200}, '1015': {'kind': 'xor', 'draws': 890, 'inverts': 700},
+           '1070': {'kind': 'orand', 'draws': 40, 'keeps': 40, 'clears': 0}, '3000': {'kind': 'xor', 'draws': 890, 'inverts': 700}}
+    got = masked_draws(see)
+    if got['1015']['inverts'] or got['1070']['keeps'] or got['3000']['inverts'] != 700 or see['1015']['inverts'] != 700:
+        bad.append('masked_draws: %r' % got)
+    return bad
+
+
 def selfcheck_a1():
     """Made-up machine states for the A1 design faults -> failures: stores made while a routine uses SP as a data pointer stay
     that routine's (a CALLed one, and an LD SP at top level), a stack reset is not taken for one; a back buffer writer is
@@ -2166,7 +2248,7 @@ def code_of_file(path, mem, sc, is128, js):
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
            plain=True, preview=True, whole=False, contended=False, part=None):
     from skoolkit.snapshot import Snapshot, SnapshotError
-    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan, recproof, tailplace, pictables
+    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan, recproof, tailplace, pictables, walkers
     from .simrun import run
     from .identify import identify
     from .engines import find
@@ -2302,7 +2384,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     smc = codescan.SmcTracker()
     from . import bank128, nextports
     ports = nextports.Tap()                                   # the game's OUTs that reach Next hardware
-    bt = BeamTracker()
+    bt, wt = BeamTracker(), walkers.Tracker()
     probe = None
     if not rz and not contended:
         from .contended import timing_probe
@@ -2310,7 +2392,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     pg = bank128.PagingTracker()                              # 128K: 7FFD writes, the screen on show (inert on 48K)
     total = min(sum(rec_frames), stop or sum(rec_frames)) if rz else (frames or 500)
     mo = [P.Moments()] if preview else []                    # screens.png: from this pass, no second replay
-    hooks = Multi(sc, it, pt, mt, ct, smc, ports, bt, FrameLine(total, log), *mo, *([pg] if is128 else []))
+    hooks = Multi(sc, it, pt, mt, ct, smc, ports, bt, wt, FrameLine(total, log), *mo, *([pg] if is128 else []))
     if contended and not rz:                                  # (a recording holds its machine's timing already)
         from .contended import contended_run
         n = contended_run(z80, frames or 500, hooks, keys)[0]
@@ -2476,7 +2558,9 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
                            sum(pt.unshown_writers.values()), ', '.join(_h(r) if isinstance(r, int) else r for r, _ in pt.unshown_writers.most_common(4))))
     js['picture_tables'], t_lines = picture_tables(mem, mt.raw, ran_flags, is128, s.out7ffd or 0, pictables)
     f_lines += t_lines
-    f_lines.insert(0, figure_line(fa, fa['rom_pixel_share'], bool(rz), lead_copier(routines)))
+    walked = walk_verdict(fa, wt.numbers())
+    line = figure_line(fa, fa['rom_pixel_share'], bool(rz), lead_copier(routines))
+    f_lines.insert(0, line.replace(' Basis: ', ' Basis: %s; ' % walked, 1) if walked else line)
     known = kb.match(routines, z80=inputs['z80'])
     if rz:
         if z80 != given:
@@ -2523,7 +2607,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('- Play facts (nexclash.surveypred.facts: pace, tape, xor, back buffer; a fact not shown is not '
         'measured): %s.' % ('; '.join('%s %s' % kv for kv in sorted(pf.items())) or 'none shown'))
     from . import seethrough
-    st = seethrough.from_survey(js['measured'], routines) if rz else []
+    st = seethrough.from_survey(dict(js['measured'], see=masked_draws(js['measured'].get('see'))), routines) if rz else []
     js['see_through'] = {'verdict': seethrough.verdict(st)[0] if rz else None, 'figures': [f.as_dict() for f in st]}
     say(seethrough.line(st) + ' Copy this line into the Patch plan (A1).' if rz else
         '%s not measured (no recording: the counts need play).' % seethrough.NOTE_KEY)
