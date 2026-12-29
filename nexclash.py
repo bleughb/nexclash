@@ -74,37 +74,6 @@ DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load')
 BUILDS = ('auto', 'patch', 'new', 'convert', 'verify')
 
 
-def disk_input(a):
-    """`auto FILE.trd`: the start state from the disk's own loader; `auto GAME.z80 --disk FILE.trd`: the disk beside a start state. The disk is
-    known by its sectors; one that no engine builds from, or that belongs to another game than the start state, ends here with the reason."""
-    from nexclash import diskset
-    try:
-        if diskset.is_disk(a.z80):
-            from nexclash import diskboot
-            if a.disk:
-                raise ValueError('give the disk as the game file or with --disk, not both')
-            path, a.disk = os.path.abspath(a.z80), [a.z80]
-            a.out = a.out or os.path.splitext(path)[0] + '_nexclash'
-            a.z80, name = diskboot.prepare(path, a.out)
-            print('Disk      : %s, for the engine %s; start state made by its own loader: %s' % (os.path.basename(path), name, os.path.basename(a.z80)))
-        elif a.disk:
-            for p in a.disk:
-                if not os.path.isfile(p):
-                    raise ValueError('disk %s not found' % p)
-            name, want = diskset.engine_of(diskset.Disk(a.disk[0]))
-            from nexclash.engines import find
-            from skoolkit.snapshot import Snapshot
-            got = find(Snapshot.get(a.z80), a)
-            if got is None or got.__name__.split('.')[-1] != name:
-                raise ValueError('%s belongs to the engine %s, %s does not' % (os.path.basename(a.disk[0]), name, os.path.basename(a.z80)))
-            print('Disk      : %s: %s' % (os.path.basename(a.disk[0]), want['name']))
-        if a.disk and not a.no_nxc:
-            a.no_nxc = True
-            print('.nxc      : not made for a build from a disk (the format takes tapes and snapshots)')
-    except (ValueError, OSError) as e:
-        sys.exit('nexclash: %s' % e)
-
-
 def main():
     from nexclash import buildcore, devcli
     if devcli.is_search(sys.argv[1:]):                  # the search recorder: its own options
@@ -131,8 +100,9 @@ def main():
     if rest:
         ap.error('unrecognized arguments: ' + ' '.join(rest))
     buildcore.configure(a)
-    if a.cmd == 'auto':
-        disk_input(a)
+    if a.cmd == 'auto' and (a.disk or a.z80.lower().endswith(('.trd', '.scl'))):
+        from nexclash import diskboot
+        diskboot.disk_input(a)
     if a.cmd != 'load' and isinstance(getattr(a, 'z80', None), str):     # a tape, a disk, an archive ...: one line, not a traceback
         from nexclash.formats import advice
         other = advice(a.z80)

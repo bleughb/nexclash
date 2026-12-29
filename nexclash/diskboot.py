@@ -636,6 +636,35 @@ def prepare(path, out_dir, known=None):
     return z80, engine
 
 
+def disk_input(a):
+    """`auto FILE.trd`: the start state from the disk's own loader; `auto GAME.z80 --disk FILE.trd`: the disk beside a start state. The disk is
+    known by its sectors; one that no engine builds from, or that belongs to another game than the start state, ends here with the reason."""
+    try:
+        if diskset.is_disk(a.z80):
+            if a.disk:
+                raise ValueError('give the disk as the game file or with --disk, not both')
+            path, a.disk = os.path.abspath(a.z80), [a.z80]
+            a.out = a.out or os.path.splitext(path)[0] + '_nexclash'
+            a.z80, name = prepare(path, a.out)
+            print('Disk      : %s, for the engine %s; start state made by its own loader: %s' % (os.path.basename(path), name, os.path.basename(a.z80)))
+        elif a.disk:
+            for p in a.disk:
+                if not os.path.isfile(p):
+                    raise ValueError('disk %s not found' % p)
+            name, want = diskset.engine_of(diskset.Disk(a.disk[0]))
+            from skoolkit.snapshot import Snapshot
+            from .engines import find
+            got = find(Snapshot.get(a.z80), a)
+            if got is None or got.__name__.split('.')[-1] != name:
+                raise ValueError('%s belongs to the engine %s, %s does not' % (os.path.basename(a.disk[0]), name, os.path.basename(a.z80)))
+            print('Disk      : %s: %s' % (os.path.basename(a.disk[0]), want['name']))
+        if a.disk and not a.no_nxc:
+            a.no_nxc = True
+            print('.nxc      : not made for a build from a disk (the format takes tapes and snapshots)')
+    except (ValueError, OSError) as e:
+        raise SystemExit('nexclash: %s' % e)
+
+
 def _num(n):
     return b'%d' % n + b'\x0e\0\0' + n.to_bytes(2, 'little') + b'\0'
 
