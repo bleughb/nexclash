@@ -60,7 +60,7 @@ Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole ver
 - New feature: Figures keep their own colours over the scenery
 - New feature: Outline round each figure, can be switched off
 - Joystick: the game's own Kempston choice in its menu (key 2)
-- Pace start: 97-117:0
+- Pace start: 297-317:0
 - Pace keys: O, P
 - Look moment 1: the monk stands in front of the fence: white and solid in the build, half yellow in the original; no hole, no square.
 - Look moment 2: the same place: fence, bushes and gravestone as in the original.

@@ -59,7 +59,7 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - Visible colour cells: method: each cell a figure stands in, its dots or colour in the screen memory: build 0, original 16,909 of 17,112 (one pass in eight)
 
 ## Pace
-- Pace start: 86-100:P; 138-152:S; 209-223:8
+- Pace start: 286-300:P; 338-352:S; 409-423:8
 - Pace keys: 8,0
 - Pace pass: BA44
 - The main loop has no HALT: it runs as fast as the compositor lets it; the hook's time above is its pace.
