@@ -72,7 +72,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - The whole recording (177,401 frames) passed with this build.
 - Sheet (the recording to frame 112,271, original beside build, looked at): every kind, the parts screen with its line of text over the figures, a falling figure, the score marks, the view behind the last copy before GAME OVER.
 - Carried bytes of the game (nexclash.derived): pictures 0; 962 bytes of 56,642 flagged as runs that also stand in the game (hook page).
-- JNext, this build beside the plain one: first round, car, balls and the edge looked at. OverSpec: an earlier build of the same day played; this one not run there.
+- JNext, this build beside the plain one: first round, car, balls and the edge looked at. OverSpec, this build: rounds 1 and 2 play, points count, the plain build beside it.
 - Hardware: not tested. The option builds (outlines, no slowdown) were built and boot-checked; neither was looked at running in an emulator.
 
 ## Pacing measurement
