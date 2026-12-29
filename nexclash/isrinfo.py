@@ -43,7 +43,12 @@ class IsrTracker:
         self.count = 0
         self.unreturned = 0
         self.entries = collections.Counter()
-        self.depth = 0                 # max bytes used below the interrupted SP
+        self.depth = 0                 # max bytes used below the interrupted SP, on the interrupted stack
+        self.own = {}                  # the handler's own stack: SP it loads -> max bytes used below it
+        self.repair = collections.Counter()   # pc of handler stores into the 2 bytes the accepted interrupt pushed over
+        self.fix = set()               # ... of the interrupt that is running
+        self.base = None               # that SP while the handler runs on it (None: on the interrupted stack)
+        self.here = 0                  # bytes this interrupt has used on the interrupted stack
         self.switch = collections.Counter()   # pc of instructions that moved SP far away
         self.ports = collections.Counter()
         self.writes = set()
@@ -62,8 +67,10 @@ class IsrTracker:
             self.unreturned += 1
         self.count += 1
         self.cur = (R[24], R[12])
+        self.base, self.here, self.fix = None, 0, set()
         self.pending = True
-        self.state = {'IX': [True], 'IY': [True]}  # stack of 'holds the entry value' (PUSH/POP)
+        self.state = {'IX': True, 'IY': True}  # does the register hold the interrupted code's value?
+        self.saved = {'IX': {}, 'IY': {}}      # stack address -> the same, for the values PUSHed there
         self.modes[(R[27] if len(R) > 27 else None, R[14])] += 1
 
     def before(self, pc):
@@ -74,6 +81,7 @@ class IsrTracker:
             self.pending = False
             self.entries[pc] += 1
         if pc == self.cur[0] and R[12] == self.cur[1]:
+            self.repair.update(self.fix)                     # (a handler that never returns repairs nothing)
             self.cur = None
             return
         self.slots[pc >> 13].add('x')
@@ -89,17 +97,20 @@ class IsrTracker:
         text = self.ins[pc]
         for reg in ('IX', 'IY'):
             f = _flow(reg, text)
+            if f != 'push' and text[:4] in ('PUSH', 'CALL', 'RST '):
+                self.saved[reg].pop((R[12] - 2) & 0xFFFF, None)     # another value goes to that stack address
             if f is None:
                 continue
             st = self.state[reg]
             if f == 'push':
-                st.append(st[-1])
+                self.saved[reg][(R[12] - 2) & 0xFFFF] = st
             elif f == 'pop':
-                v = st.pop() if len(st) > 1 else False
-                st[-1] = v
+                # what this POP takes is what was PUSHed at this address: PUSH IX ... PUSH HL / POP IX loads HL. (Paired by
+                # order, a saved IX was handed to the inner POP and a handler that keeps IX read as one that needs it.)
+                self.state[reg] = self.saved[reg].pop(R[12], False)
             elif f == 'write':
-                st[-1] = False
-            elif st[-1]:
+                self.state[reg] = False
+            elif st:
                 self.dep[reg].setdefault(pc, text)
 
     def after(self, pc, dt):
@@ -107,13 +118,28 @@ class IsrTracker:
             return
         sp, sp0 = self.sim.registers[12], self.cur[1]
         d = (sp0 - sp) & 0xFFFF
-        if d < 0x400:
+        if self.ins.get(pc, '').startswith('LD SP'):
+            # The handler loads SP itself. Back inside what it used of the interrupted stack: it is there again. Anywhere
+            # else it is on a stack of its own, however near: the distance between the two stacks is not stack use
+            # (a 64-byte handler stack 600 bytes under the game's read as "645 free bytes").
+            if d <= self.here:
+                self.base = None
+            else:
+                self.base = sp
+                self.own.setdefault(sp, 0)
+                self.switch[pc] += 1
+        elif self.base is not None:
+            o = (self.base - sp) & 0xFFFF
+            if o < 0x400:
+                self.own[self.base] = max(self.own[self.base], o)
+        elif d < 0x400:
+            self.here = max(self.here, d)
             self.depth = max(self.depth, d)
-        elif self.ins.get(pc, '').startswith('LD SP'):
-            self.switch[pc] += 1
 
     def on_write(self, a, v, pc, mem):
         if self.cur is not None:
+            if (self.cur[1] - a) & 0xFFFF in (1, 2) and not self.pending:       # (pending: the CPU's own push)
+                self.fix.add(pc)
             self.slots[a >> 13].add('w')
             if a >= 0x4000:
                 self.writes.add(a)
@@ -171,8 +197,16 @@ def report(t, n, z80, rzx, keys):
             lines.append('Uses %-5s: %s%s%s' % (name, ex, more, off))
             need.append(name)
     sw = [(pc, t.ins.get(pc, '')) for pc in t.switch]
-    lines.append('Stack     : up to %d bytes below the interrupted SP%s' % (
-        t.depth, '; switches stack: ' + ', '.join('%s at %d' % (x, pc) for pc, x in sw[:3]) if sw else ''))
+    own = sorted(((b, n) for b, n in t.own.items() if n), key=lambda x: -x[1])     # (0 bytes: SP walks data, no stack)
+    lines.append('Stack     : up to %d bytes below the interrupted SP%s%s' % (
+        t.depth, '; switches stack: ' + ', '.join('%s at %d' % (x, pc) for pc, x in sw[:3]) if sw else '',
+        '; its own stack: ' + ', '.join('up to %d bytes below 0x%04X' % (n, b) for b, n in own[:3]) if own else ''))
+    rp = [(pc, c) for pc, c in t.repair.most_common(3) if c >= 2]
+    if rp:
+        lines.append('Repairs   : the handler writes the 2 bytes under the interrupted SP again (%s): the game reads or writes data through '
+                     'SP with interrupts on, and the handler puts back what the return address destroyed. A hook inside such a '
+                     'loop, or a handler of ours in front of this one, must not PUSH there and must keep the registers the repair '
+                     'uses exactly as they were.' % ', '.join('%s at %d x%d' % (t.ins.get(pc, '?'), pc, c) for pc, c in rp))
     pg = [(pc, x) for pc, x in sorted(t.ins.items()) if x.startswith('OUT')]
     if pg:
         lines.append('Ports     : ' + '; '.join('%s at %d' % (x, pc) for pc, x in pg[:4]) +
@@ -189,6 +223,6 @@ def report(t, n, z80, rzx, keys):
     if any(x in need for x in ("alternate set (EXX)", "AF'")):
         keep.append('the alternate set is used by the handler (it saves/restores it? check the listing)')
     lines.append('A hook running with interrupts ON must keep: ' + '; '.join(keep))
-    return '\n'.join(lines), {'uses': dict(uses), 'reads_entry': {k: dict(v) for k, v in t.dep.items()}, 'depth': t.depth, 'switch': sw, 'count': t.count,
+    return '\n'.join(lines), {'uses': dict(uses), 'reads_entry': {k: dict(v) for k, v in t.dep.items()}, 'depth': t.depth, 'own_stack': {str(b): n for b, n in own}, 'repairs': dict(t.repair), 'switch': sw, 'count': t.count,
                               'entries': dict(t.entries), 'slots': {k: ''.join(sorted(v)) for k, v in t.slots.items()},
                               'reads': sorted(t.reads), 'writes': sorted(t.writes)}
