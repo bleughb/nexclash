@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 
-from . import figoutline, hooklib, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, visiblecheck
+from . import figoutline, hooklib, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAME = 'Dragonia (Astros Productions, 128K)'
@@ -25,6 +25,7 @@ BANK, PAGE = 0x4000, 0x2000                     # not-address: a 128K bank, a Ne
 SCREEN = 0x4000                                 # not-address: the screen
 PG_HOOK, PG_PAT = 40, 42                        # not-address: Next pages of the worker and of the patterns (10 pictures a page)
 CODE_ORG, GAME_P3 = 0x6000, 11                  # not-address: slot 3, the game's own page there
+ROM_PAGE = 24                                   # not-address: the Next pages with the 128K's ROM 1 and ROM 0
 PICS, PICLEN = 48, 768                          # not-address: pictures, pattern bytes of one
 FIRST, STEP = 0xC000, 240                       # not-address: the pictures in bank 0
 FALL = 0xCFEB                                   # not-address: the collapse's three, bank 7
@@ -166,6 +167,8 @@ class Patch:
         self.sites.append((wait, T.expected('local.delay.count'), b'\x21' + DELAY.to_bytes(2, 'little')))
         self.start_pictures = recipe(outline, self.cmap)
         self.extra_banks, self.boxes, self.ram = {}, [], None
+        # the game calls ROM routines where NextZXOS's 48K ROM differs from the 128K's ROM 1: the build brings the 128K's own
+        tailplace.bring_rom128(self, ROM_PAGE)
 
     def apply(self, snap):
         if not snap.is128:
@@ -197,7 +200,7 @@ class Patch:
             self.boxes.append(box)
             b, o = dest(n)
             pats.setdefault(b, bytearray(BANK))[o:o + PICLEN] = patterns(box)
-        self.extra_banks = {PG_HOOK // 2: self.code.ljust(BANK, b'\0')}
+        self.extra_banks = {PG_HOOK // 2: self.code.ljust(BANK, b'\0'), ROM_PAGE // 2: self.page + self.altrom_low[1]}
         self.extra_banks.update({b: bytes(v) for b, v in pats.items()})
 
 
@@ -627,11 +630,13 @@ def build(z80, out, name, say=print):
     from .nextboot import check
     good, patch = True, None
     cmap = colour_map()
-    for label, tail, patch in (('Plain', '', None), ('Outline', '_nooutline', Patch(outline=False, cmap=cmap)), ('Sprites', '_sprites', Patch(cmap=cmap))):
+    for label, tail, patch in (('Plain', '', tailplace.Plain128(keep_printer_buffer=True)), ('Outline', '_nooutline', Patch(outline=False, cmap=cmap)), ('Sprites', '_sprites', Patch(cmap=cmap))):
         path = os.path.join(out, name + tail + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         at = (conv[1], conv[1] + len(conv[2]))
-        bad = check(path, z80, copy.deepcopy(patch), at) + check(path, z80, copy.deepcopy(patch), at, nexload=True)
+        boot = tailplace.boot_check if patch.tail_addr is None and getattr(patch, 'tail_place', None) else None
+        bad = (boot(path, z80, copy.deepcopy(patch)) + boot(path, z80, copy.deepcopy(patch), nexload=True) if boot else
+               check(path, z80, copy.deepcopy(patch), at) + check(path, z80, copy.deepcopy(patch), at, nexload=True))
         with open(path, 'rb') as f:
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))

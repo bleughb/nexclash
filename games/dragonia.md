@@ -8,7 +8,8 @@ Stage: B1 work done, verification of the whole recording open. Next: whole recor
 ## Snapshot and start (0b)
 128K, IM 2 (I = 0xBC, handler 0xBDBD pages bank 7 and back to the value at 0x5B5C; the ROM tail at 0x0038 runs). The start file is the state at the end of
 the game's tape (PC in the handler, the hero already drawn on the screen). The bytes at every patched place are the same as in the recording's start state.
-The build copies the hero's save buffer back to the screen and shows him as a sprite from the first picture.
+Both builds carry the 128K's own two ROMs (the game calls ROM routines that differ in the Next's 48K ROM; a plain conversion without them
+falls to NextZXOS). The build copies the hero's save buffer back to the screen and shows him as a sprite from the first picture.
 
 ## Suitability and coverage (stage 0)
 - Moving figures: likely (screen redrawn through 95% of the first 300 seconds).
@@ -46,6 +47,7 @@ The build copies the hero's save buffer back to the screen and shows him as a sp
 - Default 3: met: the figure drawn last is in front; the game's shut columns cut the sprite
 - Default 4: met: black figures with a dark white ring, one fixed colour a kind, never read from the screen
 - Default 5: met: a figure shows as long as the game shows it; a figure not redrawn keeps its sprite
+- Pace: the hooks take about 4,300 T (3.5 MHz) a figure move; the game's own wait before a move (0xBDE4, 256 rounds) is cut to 91 rounds.
 - Chosen: patch.clean-scenery (one store taken out, everything else the game's own). Rejected: patch.xor-overlay-keep-ula (the figures are masked onto the screen, not XORed, and nothing reads them there).
 - Joystick: none
 - Pace start: 17-600:7
