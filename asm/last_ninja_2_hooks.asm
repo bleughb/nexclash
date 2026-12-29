@@ -28,10 +28,12 @@ LOADTO  EQU 0x5E00                              ; not-address: where a level blo
 LOADLEN EQU 37778                               ; not-address: its length
 TOP     EQU 64                                  ; not-address: buffer line of the window's first line
 BOTTOM  EQU 200                                 ; not-address: behind its last
-MOSTREC EQU 16                                  ; not-address: figures a pass
-MOSTENT EQU 240                                 ; not-address: notes a pass
+MOSTREC EQU 10                                  ; not-address: figures a pass
+MOSTENT EQU 160                                 ; not-address: notes a pass
 ENT     EQU 12                                  ; not-address: bytes of a note
 NSPR    EQU 64                                  ; not-address: sprites, and patterns of one half
+LATE    EQU 110                                 ; not-address: window line from which the copy stays behind the beam
+EARLY   EQU 10                                  ; not-address: lines before the window's first: the sprites are changed, the copy runs ahead of the beam
 FASTT   EQU 192                                 ; not-address: the same for the hooks that come many times a pass
 HOOKT   EQU 350                                 ; not-address: T a hook takes outside its marks (the check measures the pace)
 ; a note: +0 kind of note (1 part, 2 piece, 3 text cell)
@@ -440,6 +442,9 @@ note:   call newent
         or a
         jr z,.new
         ld iy,(v_rec)
+        ld a,(v_segr)                           ; noted before the last copy: a figure drawn again is a new one
+        cp iyl
+        jr z,.new
         ld a,(iy+0)
         cp l
         jr nz,.new
@@ -656,6 +661,13 @@ empty:  xor a
         ld (v_end),hl
         ld hl,figs - F_LEN
         ld (v_rec),hl
+; what is noted from here on belongs to the next copy
+segment: ld hl,(v_end)
+        ld (v_seg),hl
+        ld hl,(v_rec)
+        ld (v_segr),hl
+        ld hl,(v_nrec)                          ; and v_nent
+        ld (v_segn),hl
         ret
 ; the page with the lives left draws its men with the same plotters: they get their own bytes back for it
 h_lives: call empty
@@ -724,31 +736,35 @@ h_wait: ld a,(r_bc)
         add a,D_WAIT
         jp back
 
-h_copy: xor a
+h_copy: call again
+        xor a
         ld (v_mask),a
         call compose
         call mark
-        ld de,(v_lines)                         ; the window is above line 136: change it while the beam is below
-.b:     push de
-        call getline
-        pop de
+; the copy goes from the top down, faster than the beam. Begun before the beam reaches the window it stays in front of it: sprites first.
+; Begun when the beam is far down the window it stays behind it and ends below it: sprites after it. Both change between the same two frames
+.b:     call getline
+        ld de,LATE
+        or a
+        sbc hl,de
+        jr c,.b
         ld a,h
         or a
         jr nz,.hi
         ld a,l
-        cp BOTTOM - TOP
-        jr c,.b
-        jr .go
-.hi:    push hl
+        cp BOTTOM - TOP - LATE
+        ld a,1
+        jr c,.go
+.hi:    ld de,LATE + EARLY
+        add hl,de
+        ld de,(v_lines)
         or a
         sbc hl,de
-        ld de,48                                ; not-address: lines the copy takes
-        add hl,de
-        pop hl
-        ld de,(v_lines)
-        jr c,.b
-.go:
-.p_show: call commit
+        jr nc,.b
+        xor a
+.go:    ld (v_late),a
+        or a
+.p_show: call z,commit
         call mark
         ld hl,(v_sp)
         inc hl
@@ -775,6 +791,9 @@ h_copy: xor a
         push af
         pop hl
         ld (r_af),hl
+        ld a,(v_late)
+        or a
+        call nz,commit
         call mark
         ld hl,(v_debt)
         ld de,0 - 261                           ; not-address: lines of the game's copy at 224 T a line
@@ -800,7 +819,8 @@ h_copy: xor a
         jp back
 
 ; LD A,8 / SUB B, then the game puts the buffer on the screen through a mask: the figures of the list go through the same
-h_dis:  ld a,(r_bc + 1)
+h_dis:  call again
+        ld a,(r_bc + 1)
         ld c,a
         ld a,8
         sub c
@@ -837,6 +857,111 @@ h_dis:  ld a,(r_bc + 1)
         call commit
         ld a,D_DIS
         jp back
+
+; A scene that draws its list again without the game's clean ground (level 6: the lock) draws over what stands in the buffer. Are the
+; figures' parts all the same as before, every dot of the old ones is written anew: the old notes go. Else they stay, as in the buffer
+again:  ld iy,(v_seg)
+        ld ix,notes
+.o:     push ix                                 ; the next old part
+        pop hl
+        ld de,(v_seg)
+        or a
+        sbc hl,de
+        jr z,.end
+        ld de,ENT
+        ld a,(ix+0)
+        dec a
+        jr z,.n
+        add ix,de
+        jr .o
+.n:     call .part                              ; the next new one
+        jp z,segment
+        push ix
+        pop hl
+        push iy
+        pop de
+        ld b,7                                  ; not-address: bytes +1 to +7
+.c:     inc hl
+        inc de
+        ld a,(de)
+        cp (hl)
+        jp nz,segment
+        djnz .c
+        ld de,ENT
+        add ix,de
+        add iy,de
+        jr .o
+.part:  push iy                                 ; Z = none
+        pop hl
+        ld de,(v_end)
+        or a
+        sbc hl,de
+        ret z
+        ld a,(iy+0)
+        dec a
+        jr z,.is
+        ld de,ENT
+        add iy,de
+        jr .part
+.is:    inc a
+        ret
+.end:   call .part
+        jp nz,segment                           ; a new figure more
+        ld hl,(v_seg)
+        ld de,notes
+        or a
+        sbc hl,de
+        jp z,segment                            ; nothing was noted before this copy's
+        push hl
+        add hl,de
+        ex de,hl
+        ld hl,(v_end)
+        or a
+        sbc hl,de
+        ld b,h
+        ld c,l
+        ex de,hl
+        ld de,notes
+.p_move: ldir
+        ld (v_end),de
+        ld hl,(v_segn)                          ; L = old figures, H = old notes
+        ld a,(v_nent)
+        sub h
+        ld (v_nent),a
+        ld a,(v_nrec)
+        sub l
+        ld (v_nrec),a
+        ld hl,(v_segr)
+        ld bc,F_LEN
+        add hl,bc
+        ld de,figs
+        pop bc                                  ; how far the notes went
+.f:     push af
+        push bc
+        ld bc,8                                 ; not-address: a figure's bytes before its two pointers
+        ldir
+        pop bc
+        call .ptr
+        call .ptr
+        pop af
+        dec a
+        jr nz,.f
+        ex de,hl
+        ld de,0 - F_LEN
+        add hl,de
+        ld (v_rec),hl
+        jp segment
+.ptr:   ld a,(hl)
+        sub c
+        ld (de),a
+        inc hl
+        inc de
+        ld a,(hl)
+        sbc a,b
+        ld (de),a
+        inc hl
+        inc de
+        ret
 
 ; the finished list into the sprites; the other half of the patterns is the hidden one now
 commit: ld bc,0x303B
@@ -1003,19 +1128,56 @@ bufline: ld d,a
         ld hl,BUF
         add hl,de
         ret
-; the two pages: the window's lines over zeros, over ones
+; the two pages: the figures' lines over zeros, over ones
 fill:   ld a,1
         ld (v_fill),a
+        push iy
+        ld iy,figs
+        ld a,(v_nrec)
+        ld b,a
+        ld de,BOTTOM << 8                       ; D = first line of the figures, E = behind the last
+.m:     ld a,(iy+6)
+        cp d
+        jr nc,.m1
+        ld d,a
+.m1:    ld a,(iy+7)
+        cp e
+        jr c,.m2
+        ld e,a
+.m2:    push de
+        ld de,F_LEN
+        add iy,de
+        pop de
+        djnz .m
+        pop iy
+        dec d                                   ; the outline's lines
+        inc e
+        ld a,d
+        cp TOP
+        jr nc,.m3
+        ld d,TOP
+.m3:    ld a,e
+        cp BOTTOM
+        jr c,.m4
+        ld e,BOTTOM
+.m4:    ld a,e
+        sub d
+        ret c
+        ret z
+        ld (.n+1),a
+        ld a,e
+        call bufline
+        ld (.e+1),hl
         nextreg 0x57,PG_ZERO
         ld de,0
         call .p
         nextreg 0x57,PG_ONES
         ld de,0xFFFF                            ; not-address: ones
 .p:     ld (.s+1),sp
-        ld sp,0                                 ; not-address: the buffer's end
-        ld b,(BOTTOM - TOP) * 28 / 32
+.e:     ld sp,0
+.n:     ld b,0
 .l:
-        DUP 16
+        DUP 14                                  ; not-address: half a buffer line
         push de
         EDUP
         djnz .l
@@ -1164,8 +1326,17 @@ part:   call picof
         add a,a
         add a,2
         ld (v_left),a                           ; bytes a line: 4 a column and the margin's two
+        push ix                                 ; the first part falls on a clean canvas: copied as it is
+        pop hl
+        ld a,l
+        sub (iy+8)
+        ld l,a
+        ld a,h
+        sbc a,(iy+9)
+        or l
+        ld (v_over1),a
         bit 0,(ix+3)
-.p_turn: jr nz,.turned
+.p_turn: jp nz,.turned
 .strip: ld a,(v_left)
         cp 8
         jr c,.n
@@ -1177,9 +1348,31 @@ part:   call picof
         ld (.a1+2),a
         add a,24                                ; not-address: 32 less 8
         ld (.a2+2),a
+        ld (.f2+2),a
+        ld a,b
+        add a,a                                 ; 8 less b of the LDIs are left out
+        neg
+        add a,16                                ; not-address: two bytes each
+        ld (.f+1),a
+        ld a,8
+        sub b
+        ld (.f1+2),a
         ld hl,(v_src)
         ld de,(v_dst)
+        ld a,(v_over1)
+        or a
+        jr nz,.old
         ld a,(v_rows)
+.f:     jr $+2
+        DUP 8
+        ldi
+        EDUP
+.f1:    add hl,0
+.f2:    add de,0
+        dec a
+        jr nz,.f
+        jr .done
+.old:   ld a,(v_rows)
         ld c,a
 .w:     ld b,0
 .b:     ld a,(de)
@@ -1194,12 +1387,12 @@ part:   call picof
 .a2:    add de,0
         dec c
         jr nz,.w
-        ld hl,(v_dst)
+.done:  ld hl,(v_dst)
         ld a,8
         add hl,a
         ld (v_dst),hl
         call next
-        jr nz,.strip
+        jp nz,.strip
         ret
 .slow:  ld a,(hl)
         or a
@@ -1224,10 +1417,35 @@ part:   call picof
         ld a,b
         add a,32                                ; not-address: a canvas line
         ld (.t2+2),a
+        ld (.g2+2),a
+        ld a,8
+        sub b
+        ld (.g1+2),a
+        ld h,a                                  ; six bytes each: 8 less b of them are left out
+        add a,a
+        add a,h
+        add a,a
+        ld (.g+1),a
         ld hl,(v_src)
         ld de,(v_dst)
         ld a,(v_rows)
         ld c,a
+        ld a,(v_over1)
+        or a
+        jr nz,.tw
+.g:     jr $+2
+        DUP 8
+        ld a,(hl)
+        swapnib
+        ld (de),a
+        inc hl
+        dec e
+        EDUP
+.g1:    add hl,0
+.g2:    add de,0
+        dec c
+        jr nz,.g
+        jr .tdone
 .tw:    ld b,0
 .tb:    ld a,(de)
         or a
@@ -1242,11 +1460,11 @@ part:   call picof
 .t2:    add de,0
         dec c
         jr nz,.tw
-        ld a,(v_dst)
+.tdone: ld a,(v_dst)
         sub 8
         ld (v_dst),a
         call next
-        jr nz,.tstrip
+        jp nz,.tstrip
         ret
 .tslow: ld a,(hl)
         or a
@@ -1513,11 +1731,21 @@ cover:  nextreg 0x57,PG_ZERO
         srl a
         inc a
         ld hl,.cx+1
-        sub (hl)
-        ld (.cn+1),a                            ; cells
+        sub (hl)                                ; cells
+        cp 9
+        jr c,.c8
+        ld a,8
+.c8:    neg
+        add a,8
+        ld e,a
+        ld d,(.c1 - .c0) / 8
+        mul d,e
+        ld a,e
+        ld (.cn+1),a
 .line:  push bc
         ld a,(v_mask)
         or a
+        ld a,0xFF                               ; not-address: nothing is left out
         jr z,.nm
         ld a,b
         and 7
@@ -1525,7 +1753,8 @@ cover:  nextreg 0x57,PG_ZERO
         ld l,a
         ld h,masks >> 8
         ld a,(hl)
-.nm:    ld (.mk+1),a
+        cpl
+.nm:    ld ixl,a
         ld a,b
         call bufline
 .cx:    ld a,0
@@ -1534,15 +1763,33 @@ cover:  nextreg 0x57,PG_ZERO
         ld c,l
         res 6,b                                 ; the same place at slot 5
         ld de,(v_dst)
-.cn:    ld a,0
-.cell:  ex af,af'
+.cn:    jr $+2
+.c0:
+        DUP 8                                   ; not-address: cells, the first ones left out
         ld a,(bc)
         xor (hl)
-        cpl
-.mk:    or 0
-        jr z,.free
+        and ixl
+        inc a
+        call nz,.some
+        add de,4                                ; not-address: canvas bytes a cell
+        inc hl
+        inc bc
+        EDUP
+.c1:
+        ld hl,(v_dst)
+        ld a,32                                 ; not-address: a canvas line
+        add hl,a
+        ld (v_dst),hl
+        pop bc
+        inc b
+        dec c
+        jp nz,.line
+        ret
+; -A = the covered dots
+.some:  neg
         push hl
         push bc
+        push de
         ld c,a
         swapnib
         and 15
@@ -1555,26 +1802,9 @@ cover:  nextreg 0x57,PG_ZERO
         add a,a
         ld l,a
         call .two
+        pop de
         pop bc
         pop hl
-        jr .n
-.free:  inc e
-        inc e
-        inc e
-        inc e
-.n:     inc hl
-        inc bc
-        ex af,af'
-        dec a
-        jr nz,.cell
-        ld hl,(v_dst)
-        ld a,32                                 ; not-address: a canvas line
-        add hl,a
-        ld (v_dst),hl
-        pop bc
-        inc b
-        dec c
-        jr nz,.line
         ret
 .two:   ld a,(de)
         and (hl)
@@ -1664,19 +1894,26 @@ trim:   ld a,(iy+6)
         sub (iy+6)
         add a,2
         ld c,a
-.l:     ld a,l
-        and 0xE0
+        ld a,b                                  ; two bytes a canvas byte: B of them are left out
+        add a,a
+        ld (.j+1),a
+        ld a,l
+        and 0xE0                                ; not-address: a canvas line's low bits
         or b
         ld l,a
-.z:     ld (hl),0
-        inc hl
-        ld a,l
-        and 31                                  ; not-address: a canvas line
-        jr nz,.z
-        dec hl
-        ld a,32                                 ; not-address
-        add hl,a
-        dec c
+        ld de,32                                ; not-address: a canvas line
+        ld a,c
+        ld c,0
+.l:     push hl
+.j:     jr $+2
+        DUP 31                                  ; not-address: a canvas line less one
+        ld (hl),c
+        inc l
+        EDUP
+        ld (hl),c
+        pop hl
+        add hl,de
+        dec a
         jr nz,.l
         ret
 
@@ -1887,12 +2124,17 @@ v_end:  dw notes
 v_rec:  dw figs - F_LEN
 v_over: db 0                                    ; 1: a list was full; 1: a picture not in the list
 v_miss: db 0
+v_late: db 0                                    ; 1: the sprites change behind the copy
+v_seg:  dw notes                                ; the first note, the last figure, how many before the last copy
+v_segr: dw figs - F_LEN
+v_segn: dw 0
 v_want: dw 0
 v_hdr:  dw 0
 v_w:    db 0
 v_page: db 0
 v_rows: db 0
 v_left: db 0
+v_over1: db 0                                   ; 0: the figure's first part
 v_src:  dw 0
 v_dst:  dw 0
 v_strip: dw 0
