@@ -1884,7 +1884,8 @@ def attribute_squares(shots):
             stayed = lambda of: sorted(c for g in _cell_groups(of) if _stayed(s['after_scr'], t['after_scr'], g, skip) for c in g)
             for c in stayed(cells[k] - cells[j]):
                 free = t['before_scr'][6144 + c]
-                if t['after_scr'][6144 + c] == free and s['after_scr'][6144 + c] != free and c not in shown:
+                if (t['after_scr'][6144 + c] == free and s['after_scr'][6144 + c] != free and c not in shown
+                        and _cell_seen(s['after_scr'], c % 32, c // 32)[1] != _cell_seen(t['after_scr'], c % 32, c // 32)[1]):
                     shown.append(c)
             for c in stayed(cells[j] - cells[k]):
                 if s['after_scr'][6144 + c] != s['before_scr'][6144 + c] and c not in behind:
@@ -6005,6 +6006,13 @@ def selfcheck():
     sq = attribute_squares(kept)
     want(attribute_squares(clean) == [] and any('as attribute squares' in x for x in sq) and any('behind' in x for x in sq),
          'attribute squares: clean %r, kept %r' % (attribute_squares(clean), sq))
+    # an ink colour in an empty black cell under the figure shows nothing (roller_coaster: 0x46 against 0x40); with one dot in the cell it does
+    def inked_(dot):
+        bits_ = bytes(1 if dot and i < 256 else 0 for i in range(6144))
+        room_, ink_ = bits_ + bytes([0x40]) * 768, bits_ + bytes(0x46 if i in figure_cells(good) else 0x40 for i in range(768))
+        return attribute_squares([dict(m1, before_scr=ink_, after_scr=ink_), {'frame': 200, 'layer': far, 'before_scr': room_, 'after_scr': room_}])
+    want(min(figure_cells(good)) < 256 and inked_(False) == [] and any('as attribute squares' in x for x in inked_(True)),
+         'item g, ink in an empty black cell: %r, in one with a dot: %r' % (inked_(False), inked_(True)))
     # whose square it is: the build's own frames tell (underground). The original's trail alone passes; one cell the build leaves fails, beside
     # a trail elsewhere too; with no frames, or a sprite there from the start in a cell both changed, it is not judged
     under_ = sorted(figure_cells(good) - figure_cells(far))
