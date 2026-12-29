@@ -61,19 +61,19 @@
   },
   "sprites": {
    "file": "batty_sprites.nex",
-   "md5": "ff3b66ed118fdd12eb2f66e07e854cb2"
+   "md5": "30dc88bf6072f9df76f1f90a13284894"
   },
   "nooutline": {
    "file": "batty_nooutline.nex",
-   "md5": "00ed2b4b6e10837adbec4e9b409cc94b"
+   "md5": "657de2fc318ecd275564f5f0b19c8200"
   }
  },
  "repro": [],
  "status": {
   "title": "Batty (128K)",
   "engine_col": "batty (batty.md)",
-  "build": "batty_sprites.nex (the figures as ready-made sprites over the bare scenery; option: no outlines)",
-  "software": "Built 2026-12-28; the whole verify of this build is owed.",
+  "build": "1.1: batty_sprites.nex (the figures as ready-made sprites, their pictures made at start-up from the game, over the bare scenery; option: no outlines)",
+  "software": "1.1, pictures made at start-up from the game: rebuilt and a short verify (first 2000 frames) in the simulator, JNext and OverSpec pictures of this build beside the 1.0 one; the whole verify is owed.",
   "hardware": "Not tested.",
   "next": "The whole verify, the emulator runs, then a hardware round."
  },
@@ -102,8 +102,8 @@
  "built_from": {
   "sources": "5a0d2ad4b17117aa",
   "outputs": {
-   "sprites": "ff3b66ed118fdd12eb2f66e07e854cb2",
-   "nooutline": "00ed2b4b6e10837adbec4e9b409cc94b"
+   "sprites": "30dc88bf6072f9df76f1f90a13284894",
+   "nooutline": "657de2fc318ecd275564f5f0b19c8200"
   }
  },
  "verified": {
@@ -251,7 +251,7 @@
   "via": "registered"
  },
  "speed": {
-  "build": "ff3b66ed118fdd12eb2f66e07e854cb2",
+  "build": "30dc88bf6072f9df76f1f90a13284894",
   "pace": 0.9991,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-28"
@@ -273,7 +273,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "ff3b66ed118fdd12eb2f66e07e854cb2",
+   "build": "30dc88bf6072f9df76f1f90a13284894",
    "date": "2026-12-28",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
@@ -294,10 +294,10 @@
    {
     "version": "1.0",
     "date": null,
-    "build": "ff3b66ed118fdd12eb2f66e07e854cb2",
+    "build": "30dc88bf6072f9df76f1f90a13284894",
     "note": "not recorded",
     "builds": {
-     "nooutline": "00ed2b4b6e10837adbec4e9b409cc94b"
+     "nooutline": "657de2fc318ecd275564f5f0b19c8200"
     },
     "mark": "beta",
     "earned": "2026-12-28",
@@ -307,5 +307,11 @@
     }
    }
   ]
+ },
+ "carried": {
+  "build": "30dc88bf6072f9df76f1f90a13284894",
+  "pictures": 0,
+  "copies": 288,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }
