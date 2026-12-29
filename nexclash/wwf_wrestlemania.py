@@ -183,7 +183,7 @@ class Patch:
     def patch_ram(self, ram):
         """ram: 0x4000 up. In a match: that program's sites too (the checks start there)"""
         get = lambda a, n: bytes(ram[a - RAM:a - RAM + n])        # noqa: E731
-        inside = all(get(a, len(old)) == old for a, old, _n in self.match)
+        inside = bool(self.match) and all(get(a, len(old)) == old for a, old, _n in self.match)
         for a, old, new in (self.match + [s for s in self.prompts if get(s[0], 1) == s[1]] if inside else self.sites):
             if get(a, len(old)) != old:
                 raise ValueError('unexpected code at %04X' % a)

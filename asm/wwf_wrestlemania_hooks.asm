@@ -43,6 +43,7 @@ G_PLAYER    EQU SITE_LOCAL_PLAYER
 G_LETTER    EQU SITE_LOCAL_DRAW_DIGIT
 G_LETTER_OP EQU SITE_LOCAL_STACK_DIGIT
 G_SHADE     EQU SITE_LOCAL_WIPE_STEP
+G_WCALL     EQU SITE_LOCAL_WIPE_CALL
 G_MASKS     EQU SITE_LOCAL_WIPE_MASKS
 G_WSTART    EQU SITE_LOCAL_WIPE_START
 G_QUIET     EQU SITE_LOCAL_QUIET
@@ -65,11 +66,11 @@ D_FLIP  EQU 0x00 ; not-address: R
 D_SHOW  EQU 0x00 ; not-address: R
 D_BOX   EQU 0x71 ; not-address: R
 D_PANEL EQU 0x72 ; not-address: R
-D_METER EQU 0x71 ; not-address: R
+D_METER EQU 0x70 ; not-address: R
 D_LETTER EQU 0x71 ; not-address: R
-D_WIPE  EQU 0x00 ; not-address: R
-D_WSTART EQU 0x00 ; not-address: R
-D_CLEAR EQU 0x00 ; not-address: R
+D_WIPE  EQU 0x5A ; not-address: R
+D_WSTART EQU 0x71 ; not-address: R
+D_CLEAR EQU 0x72 ; not-address: R
 D_MAKE  EQU 0x00 ; not-address: R
 ; the part drawer's time given back, in turns of 24 T: its 10,558 / 10,568 T less the hook's own and a share of the flip's work
 WAIT0   EQU 325                                 ; not-address: even x
@@ -96,9 +97,8 @@ t_meter: nextreg 0x50,PG_HOOK
         jp h_meter
 t_letter: nextreg 0x50,PG_HOOK
         jp h_letter
-t_wipe: call G_SHADE
-        nextreg 0x50,PG_HOOK
-        jp h_wipe
+t_wipe: nextreg 0x50,PG_HOOK
+        jp h_wfast
 t_wstart: nextreg 0x50,PG_HOOK
         jp h_wstart
 t_clear: nextreg 0x50,PG_HOOK
@@ -148,8 +148,12 @@ x_meter: nextreg 0x50,0xFF
 x_letter: nextreg 0x50,0xFF
         ld (G_LETTER_OP),sp                     ; SP as the original has it there: the site is a JP
         jp G_LETTER + 4
+x_wfast: nextreg 0x50,0xFF
+        call G_SHADE                            ; the game's step, at 28 MHz: done before the beam is at the first line
+        nextreg 0x50,PG_HOOK
+        jp h_wipe
 x_wipe: nextreg 0x50,0xFF
-        ret
+        jp G_WCALL + 6
 x_wstart: nextreg 0x50,0xFF
         ld hl,G_MASKS
         jp G_WSTART + 3
@@ -879,7 +883,6 @@ cutcol: ld a,(v_pxu)
 
 ; the wipe: the dots of WORK in colour cells whose byte of the mask table is 0 go
 cells:  xor a
-        ld (v_r),a
         ld (v_row),a
 .row:   ld a,(v_row)
         cp 16
@@ -982,18 +985,26 @@ h_wstart: ENTER
         jr z,.a
         ld hl,list1
 .a:     ld (v_wlist),hl
+        xor a
+        ld (v_cells),a
         ld a,e
         call show
         LEAVE D_WSTART, x_wstart
-; behind the game's step of the wipe: the figures without the cells it has blacked out; then the masks one byte on, as the game's own routine
+; a step of the wipe. The figures without the cells it blacks out were made ready in the step before (a new letter of the wipe can reach column 31
+; one frame late); behind the game's shading they are shown, the masks go one byte on, as in the game's own routine, and the next are made
+h_wfast: ld (v_sp),sp
+        ld sp,HSTACK
+        push af
+        HLIB_SPEED_IN v_speed2
+        pop af
+        ld sp,(v_sp)
+        jp x_wfast
 h_wipe: ENTER
-        ld a,1
-        ld (v_cells),a
-        ld a,(v_whalf)
-        xor 1
-        ld (v_whalf),a
-        ld hl,(v_wlist)
-        call render
+        ld a,(v_speed2)
+        ld (v_speed),a
+        ld a,(v_cells)
+        or a
+        call z,wrender                          ; the first step
         ld a,(v_whalf)
         call show
         ld hl,G_MASKS + 1
@@ -1003,7 +1014,16 @@ h_wipe: ENTER
         ld (r_hl),hl
         ld (r_de),de
         ld (r_bc),bc
+        call wrender
         LEAVE D_WIPE, x_wipe
+; the figures with the masks as they are now -> the half not on show
+wrender: ld a,1
+        ld (v_cells),a
+        ld a,(v_whalf)
+        xor 1
+        ld (v_whalf),a
+        ld hl,(v_wlist)
+        jp render
 h_clear: ENTER
         call allout
         LEAVE D_CLEAR, x_clear
@@ -1618,6 +1638,7 @@ v_over: db 0                                    ; 1: a list was full
 v_sp:   dw 0
 v_r:    ds 3
 v_speed: db 0
+v_speed2: db 0
 v_list: dw list0
 v_end:  dw list0 + 1
 v_half: db 0

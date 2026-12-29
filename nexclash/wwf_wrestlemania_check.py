@@ -108,7 +108,7 @@ class Build:
                 r[i] = v
         r[26] = m.R[26]
         self.nx.nr[0x15], self.halts, self.r_next = 1, 0, None
-        self.frames = 0
+        self.work, self.woke = [], self.nx.now()     # T from one interrupt to the next HALT
 
     def to(self, stops, limit=150000000):
         """Run to one of the addresses; the instruction there has not run"""
@@ -131,7 +131,9 @@ class Build:
         r, mem = q.registers, q.memory
         self.halts += 1
         now = nx.now()
+        self.work.append(now - self.woke)
         nx.real += (int(now // FRAME) + 1) * FRAME - now
+        self.woke = nx.now()
         r[24] = r[24] + 1 & 0xFFFF
         if not r[26]:
             raise ValueError('HALT with interrupts off')
@@ -188,7 +190,7 @@ class Checker:
         self.ports = b''.join(bytes(v) for _f, v in sim.recframes(path)) if path.endswith('.rzx') else b''
         self.at = {'flip': S('local.flip') + 3, 'wipe': S('local.wipe.call') + 6, 'ropes': S('local.draw.ropes') + 4, 'letter': S('local.draw.digit') + 4,
                    'meter': S('local.draw.meter') + 4, 'panel': S('local.draw.panel') + 3, 'wipe start': S('local.wipe.start') + 3, 'clear': S('local.clear') + 3,
-                   'make': S('local.make') + 3}
+                   'make': S('local.make') + 3, 'wipe turn': S('local.wipe.call') - 3}
         self.at.update({'box %s' % k: S('local.done.' + k) + 3 for k in ('boxl', 'boxr', 'holdl', 'holdr')})
         self.resume = {v: k for k, v in self.at.items()}
         self.drawer = S('local.draw.part')
@@ -220,15 +222,13 @@ class Checker:
             return
         self.pend = None
         b = self.build
-        if b.nx.pos != self.done(m) and 0:
-            pass
         got = b.to(self.build_stops | ({pc} if name == 'part' else set()))
         self.c[name] += 1
         if got != pc:
             self.fail('stopped', 'original at %04X (%s), build at %s' % (pc, name, got and '%04X' % got))
             raise sim._Stop
         want, have = registers(m), b.machine.registers
-        if name == 'flip':
+        if name in ('flip', 'wipe turn'):
             have[15] = want[15]                 # the HALT's turns
         free = DEAD.get(name, ())
         bad = ['%s %X for %X' % (k, have[i], v) for i, (k, v) in enumerate(zip(REGS, want)) if v is not None and have[i] != v and k not in free]
@@ -241,9 +241,6 @@ class Checker:
             self.shown(name, m)
         if self.stop and self.c['flip'] >= self.stop or sum(v for k, v in self.c.items() if k.endswith('!')) > 40:
             raise sim._Stop
-
-    def done(self, m):
-        return 0
 
     def shown(self, name, m):
         b = self.build
