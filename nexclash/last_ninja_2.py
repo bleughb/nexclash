@@ -347,3 +347,92 @@ class Patch:
         self.extra_banks = dict(self.banks)
         self.extra_banks.update(self.art.banks())
         self.start_pictures = recipe(self.art, self.outline, self.cmap)
+
+
+# ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
+
+COLOURS = 'docs/profiles/last_ninja_2_colours.json'      # a painted colour map; none yet: the colours above
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(banks=tuple(range(PIC_PAGE // 2, PIC_PAGE // 2 + 8)), count=1024, body=BODY, inside=INSIDE, outline=OUTLINE, bare=()),    # not-address
+            'note': 'key = level.picture address:line,byte of the picture; eight values 1-15, 0 = the default'}
+scenery_map = scenerypaint.ula_map
+
+
+def map_key(k):
+    a, at = k.split(':')
+    n, a = a.split('.')
+    y, b = at.split(',')
+    return int(n), int(a, 16), int(y), int(b)
+
+
+def keyed(cmap):
+    return {map_key(k) if isinstance(k, str) else k: v for k, v in (cmap or {}).items()}
+
+
+def colour_map():
+    from . import coloursheet, recolour as rc
+    p = rc.build_colours_path(COLOURS)
+    p = p if os.path.isabs(p) else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), p)
+    return keyed(coloursheet.load(p)) if os.path.exists(p) else {}
+
+
+def colour_identity(peek):
+    """The colour map's keys and the game bytes they follow: the first level's pictures, as the start state holds them."""
+    pics = load_profile()['levels']['1']['pictures']
+    d = hashlib.md5(b''.join(bytes(peek(num(a) + i) for i in range(w * h * planes)) for a, w, h, planes, _k in pics))
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'last_ninja_2-1: level.picture:line,byte', 'inputs': d.hexdigest(), 'geometry': None}
+
+
+def _build_of(nex, cmap=None, outline=True):
+    """The patch that made this .nex, from the .nex itself: its level blocks and headers lie in its pages"""
+    from .recolour import banks
+    have = banks(nex)
+    prof = load_profile()
+    at = int(prof['hooks']['syms']['headers'], 16)
+    tape = b''.join(have.get(b, b'') for b in range(TAPE_PAGE // 2, TAPE_PAGE // 2 + 15))         # not-address: the level blocks' banks
+    page = have.get(HOOK_PAGE // 2, b'')
+    if len(tape) != 15 * RAM or len(page) < at + 17 * LEVELS:
+        raise ValueError('not a Last Ninja 2 sprite build of this version')
+    heads = [page[at + 17 * i:at + 17 * i + 17] for i in range(LEVELS)]
+    p = Patch((heads, [tape[5 * PAGE * i:5 * PAGE * i + LENGTH] for i in range(LEVELS)]), prof, cmap, outline=outline)
+    p.set_art()
+    p.start_pictures = recipe(p.art, outline, cmap)
+    return p
+
+
+def recolour(nex, cmap):
+    """This engine's sprite .nex + a colour map -> (new .nex, info): the start-up recipe made again with the colours"""
+    p = _build_of(nex, keyed(cmap))
+    out, changed = startpics.repaint(nex, p, p.art.banks())
+    return out, {'banks changed': changed, 'map entries': len(cmap)}
+
+
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint): level.address."""
+    p, out = _build_of(nex), {}
+    for lv, (a, w, h, _planes, _k), (page, off) in p.art.made:
+        first = (page - PIC_PAGE) * 64 + off // 128             # not-address: patterns a page, bytes a pattern
+        out['%d.%04X' % (lv.n, a)] = ('at', [(x, y, first + i) for i, (x, y) in enumerate(spots(w, h))])
+    return out
+
+
+def build(z80, out, name, tape, say=print):
+    """The plain build (the 128K's ROMs), the sprite build and the one without outlines, with their boot checks -> (ok, the sprite patch)"""
+    from . import z80tonex as zt
+    good, cmap, main = True, colour_map(), None
+    for label, tail, patch in (('Plain', '', tailplace.Plain128(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(tape, cmap=cmap)),
+                               ('No outline', '_nooutline', Patch(tape, cmap=cmap, outline=False))):
+        path = os.path.join(out, name + tail + '.nex')
+        if not tail:
+            patch.uses_printer_buffer, patch.tail_addr = True, TAIL
+        zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
+        bad = tailplace.boot_check(path, z80, patch) + tailplace.boot_check(path, z80, patch, nexload=True)
+        with open(path, 'rb') as f:
+            md5 = hashlib.md5(f.read()).hexdigest()
+        say('%-10s: %s  %s  boot %s' % (label, os.path.basename(path), md5, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+        good = good and not bad
+        if tail == '_sprites':
+            main = patch
+            with open(path, 'rb') as f:
+                say(startpics.line(f.read()))
+    return good, main
