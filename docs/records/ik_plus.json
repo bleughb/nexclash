@@ -33,7 +33,6 @@
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
-  "asm/lib/hlib_iff.asm",
   "asm/lib/hlib_r.asm"
  ],
  "rebuild": {
@@ -61,19 +60,19 @@
   },
   "sprites": {
    "file": "ik_plus_sprites.nex",
-   "md5": "291fb577ded13fec0beeb6deb166cbba"
+   "md5": "7213bffcf26a42c91986efb1991a57f3"
   },
   "outline": {
    "file": "ik_plus_outline.nex",
-   "md5": "8795c8ffb9666ba292d6d47af96ee876"
+   "md5": "ac2954c7fd7c9a90dd475ed8ef94d1dd"
   },
   "suits": {
    "file": "ik_plus_suits.nex",
-   "md5": "58a370b2287f709c83fd6fbfc985d86f"
+   "md5": "22e05e0ca3c2ebace65aafef932cbf43"
   },
   "blink": {
    "file": "ik_plus_blink.nex",
-   "md5": "4f0baa84e50c654c8d99d6d5d013fb2e"
+   "md5": "9f3b938172ce1e5f3d980c405b46c862"
   }
  },
  "repro": [],
@@ -108,12 +107,12 @@
   "next_experiment": "hardware: fight, ball round, menu"
  },
  "built_from": {
-  "sources": "63a5a25a950a5dd9",
+  "sources": "3b2a10e80db48645",
   "outputs": {
-   "sprites": "291fb577ded13fec0beeb6deb166cbba",
-   "outline": "8795c8ffb9666ba292d6d47af96ee876",
-   "suits": "58a370b2287f709c83fd6fbfc985d86f",
-   "blink": "4f0baa84e50c654c8d99d6d5d013fb2e"
+   "sprites": "7213bffcf26a42c91986efb1991a57f3",
+   "outline": "ac2954c7fd7c9a90dd475ed8ef94d1dd",
+   "suits": "22e05e0ca3c2ebace65aafef932cbf43",
+   "blink": "9f3b938172ce1e5f3d980c405b46c862"
   }
  },
  "verified": {

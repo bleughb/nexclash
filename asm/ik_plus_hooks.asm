@@ -5,10 +5,11 @@
 ; pictures go into the half of the pattern memory that is not shown, the game's own copy runs at 28 MHz, the attributes are written
 ; behind it, and the time the game would have taken is waited.
 ; Entries: free bytes of the 48K ROM (the build's own alt ROM image). The rest: a page at slot 0 with its own stack, the pictures at
-; slot 1. Interrupts are off in every hook (the raster says when: none can fall into the long one), so no interrupt is lost and the
-; game's interrupt routine never runs while the slots are moved. Byte 0 of the page is the ROM's (the game's IM 2 vector jumps back
-; through it: JR with the offset read from address 0).
-; R: interrupts off: every hook runs with DI between reading R and setting it (the long one only at a raster that no interrupt reaches)
+; slot 1. No hook holds interrupts off: the Next's interrupt pulse is 32 CPU T, 1 us at 28 MHz, so any DI there loses the frame's
+; interrupt (13 to 31 of 2,900 in the emulator while the hooks had DI) and with it the game's music step and clock step.
+; An interrupt inside a hook goes through hlib_r_isr (the game's IM 2 vector is a JR at 0xFFFF whose offset is byte 0 of slot 0: the
+; page's byte 0 is 0, so it lands on the JP at 1): the game's routine runs with its own memory (both slots the ROM: its noise sound
+; reads ROM bytes), at the game's speed and on the game's stack; its fetches are kept in R.
         DEVICE ZXSPECTRUMNEXT
 PG_HOOK EQU 26                                  ; not-address: 8K page of the hooks, at slot 0
 PG_DESC EQU 27                                  ; not-address: the pictures' lists, at slot 1
@@ -22,17 +23,15 @@ NPIC    EQU 70                                  ; not-address: fighter pose numb
 BALLID  EQU NPIC                                ; not-address: the balls' 32 pictures
 SHID    EQU NPIC + 32                           ; not-address: the shield's 3
 TOP     EQU 104                                 ; not-address: screen line of the buffer's first line
-        DEFINE HLIB_IFF_FIXED_R
         INCLUDE "lib/hlib_speed.asm"
-        INCLUDE "lib/hlib_iff.asm"
 
 ; what the original's R gets from a site to where the game goes on, less the hook's fetches (measured by the verify)
-D_CLEAR EQU 106                                   ; not-address: R
-D_FIGHT EQU 107                                   ; not-address: R
-D_REF   EQU 106                                   ; not-address: R
-D_E     EQU 106                                   ; not-address: R
-D_BALL  EQU 106                                   ; not-address: R
-D_SHLD  EQU 106                                   ; not-address: R
+D_CLEAR EQU 110                                   ; not-address: R
+D_FIGHT EQU 111                                   ; not-address: R
+D_REF   EQU 110                                   ; not-address: R
+D_E     EQU 110                                   ; not-address: R
+D_BALL  EQU 110                                   ; not-address: R
+D_SHLD  EQU 110                                   ; not-address: R
 D_COPY  EQU 20                                   ; not-address: R
 
 ; =============================== entries, in the alt ROM image ===============================
@@ -83,31 +82,92 @@ t_copy: ENTER
         call h_post
         LEAVE
         ret
+; the game's interrupt routine, with the ROM at both slots
+isr_rom: nextreg 0x50,0xFF
+        call SITE_LOCAL_ISR_ENTRY
+        nextreg 0x50,PG_HOOK
+        jp isr_back
 rom_end:
 
 ; =============================== the hooks' page ===============================
         ORG 0x0000                              ; not-address: slot 0
-code:   db 0xF3                                 ; not-address: the ROM's own first byte (IM 2: JR's offset)
+code:   db 0                                    ; not-address: IM 2: the offset of the game's JR at 0xFFFF
+        jp hlib_r_isr
+        DEFINE HLIB_R_ISR isr_wrap
 HLIB_V_R EQU v_r
         INCLUDE "lib/hlib_r.asm"
 
-; HLIB_IFF_EI with the same count of fetches both ways (R)
-        MACRO IFF_EI
-        jp po,$+7                               ; JP, EI, JP: to the first NOP
-        ei
-        jp $+5
+; The game's routine for an interrupt inside a hook (called by hlib_r_isr). Every path fetches the same: ISR_OWN = the fetches from
+; here through the LD A,R at the end (the routine's own not counted) and the two behind LD R,A, taken off R there.
+ISR_OWN EQU 42                                  ; not-address: fetches
+isr_wrap:
+        ld (v_isp),sp
+        push af
+        ld a,(v_fast)
+        or a
+        jr z,.s1
+        ld a,(v_speed)                          ; the game's speed
+        nextreg 0x07,a
+        jr .s2
+.s1:    nop
         nop
         nop
+        nop
+.s2:    ld a,(v_isp + 1)
+        cp 0x20                                 ; not-address: on a stack in this page?
+        jr nc,.own
+        pop af
+        ld sp,(v_sp)                            ; the game's stack: this page goes
+        jr .go
+.own:   pop af
+        nop
+        nop
+        nop
+.go:    nextreg 0x51,0xFF
+        jp isr_rom
+isr_back:
+        push af
+        ld a,(v_s1)
+        nextreg 0x51,a
+        ld a,(v_fast)
+        or a
+        jr z,.t1
+        nextreg 0x07,3
+        jr .t2
+.t1:    nop
+        nop
+        nop
+.t2:    pop af
+        ld sp,(v_isp)
+        push af
+        ld a,r
+        sub ISR_OWN
+        ld r,a
+        pop af
+        ret
+
+; 1 while a hook runs at 28 MHz
+        MACRO FAST_ON
+        ld a,1
+        ld (v_fast),a
+        ENDM
+        MACRO FAST_OFF
+        xor a
+        ld (v_fast),a
+        ENDM
+        MACRO SLOT1_SET page
+        ld a,page
+        ld (v_s1),a                             ; before the NEXTREG: an interrupt between puts the same page back
+        nextreg 0x51,a
         ENDM
 
-; a short hook: R kept, interrupts off, 28 MHz, AF BC DE HL saved
+; a short hook: R kept, 28 MHz, AF BC DE HL saved; the interrupt state is left as the game has it
         MACRO BEGIN
         HLIB_R_IN
         ld (v_a),a
         push af
-        HLIB_IFF_DI
-        push af
         HLIB_SPEED_IN v_speed
+        FAST_ON
         push bc
         push de
         push hl
@@ -116,12 +176,11 @@ HLIB_V_R EQU v_r
         pop hl
         pop de
         pop bc
+        FAST_OFF
         HLIB_SPEED_OUT v_speed
         ld a,delta
         call hlib_r_set
         HLIB_R_OUT
-        pop af
-        IFF_EI
         pop af
         ret
         ENDM
@@ -352,18 +411,8 @@ h_pre:  HLIB_R_IN
         push ix
         call line
         ld (v_t0),hl
-.wait:  call line                               ; lines 150-249: the interrupt (line 248) is too near, wait past it with
-        ld de,-150                              ; the game's own interrupt state
-        add hl,de
-        jr nc,.go
-        ld de,-100
-        add hl,de
-        jr nc,.wait
-.go:    HLIB_IFF_DI
-        push af
-        pop bc
-        ld (v_iff),bc
         HLIB_SPEED_IN v_speed
+        FAST_ON
         call build
         pop ix
         pop hl
@@ -372,9 +421,9 @@ h_pre:  HLIB_R_IN
         pop af
         ret
 
-; HL = the raster line
+; HL = the raster line; read again when its high bit changed under the read (an interrupt takes many lines)
 line:   ld bc,HW_PORT_NEXT_REG_SELECT
-        ld a,0x1E
+.r:     ld a,0x1E
         out (c),a
         inc b
         in a,(c)
@@ -385,6 +434,15 @@ line:   ld bc,HW_PORT_NEXT_REG_SELECT
         out (c),a
         inc b
         in l,(c)
+        dec b
+        ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        and 1
+        cp h
+        jr nz,.r
         ret
 
 h_post: push af
@@ -430,11 +488,8 @@ h_post: push af
         ld l,c
         jr .owed
 .pay:   ld (v_extra),bc
-.owed:  HLIB_SPEED_OUT v_speed
-        ld bc,(v_iff)                           ; the game's interrupt state again: the wait below is the game's time
-        push bc
-        pop af
-        IFF_EI
+.owed:  FAST_OFF
+        HLIB_SPEED_OUT v_speed                  ; the wait below is the game's time
         ld a,h
         or l
         jr z,cp_paid
@@ -593,7 +648,7 @@ figure: ld hl,(v_id)
         add hl,hl
         ld de,SLOT1
         add hl,de
-        nextreg 0x51,PG_DESC
+        SLOT1_SET PG_DESC
         ld de,v_desc
         ld bc,64
         ldir
@@ -636,7 +691,7 @@ fg_plain: ld de,(v_nx)
         add ix,bc
         pop bc
         djnz fg_s
-fg_x:     nextreg 0x51,0xFF
+fg_x:     SLOT1_SET 0xFF
         ret
 
 ; a sprite at v_sx, v_sy; over the right edge the rest on the left (a ball's and the shield's a line down)
@@ -734,6 +789,7 @@ mappat: ld a,e                                  ; 64 patterns a page
         add a,a
         add a,c
         add a,PG_PAT
+        ld (v_s1),a
         nextreg 0x51,a
         ld a,e
         and 0x3F
@@ -848,7 +904,7 @@ cutpat: ld de,(v_pat)
         ld de,v_cutbuf
         ld bc,128
         ldir
-        nextreg 0x51,PG_DESC
+        SLOT1_SET PG_DESC
         ld a,(v_slot)
         ld l,a
         ld h,0
@@ -956,7 +1012,9 @@ column: or a
 v_sp:   dw 0
 v_r:    ds 4
 v_speed: db 0
-v_iff:  dw 0
+v_fast: db 0
+v_s1:   db 0xFF
+v_isp:  dw 0
 v_n:    db 0
 v_front: db 0
 v_e:    db 0

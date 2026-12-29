@@ -6,7 +6,7 @@ Techniques: none (no card applied as a recipe: the game's own compose and copy r
 Stage: B1 (engine built, checked in the simulator and in windows of the recording). Next: the whole verify, then a board test.
 
 ## Snapshot and start (0b)
-48K; PC 31763 (0x7C13) in the file to process; IM 1, DI, I = 0x3F. The game sets IM 2 with I = 0xFE; the vector word is 0xFFFF: the CPU reads a JR whose offset is the byte at address 0 (the ROM's 0xF3), so whatever stands at slot 0 while an interrupt can come must hold 0xF3 there.
+48K; PC 31763 (0x7C13) in the file to process; IM 1, DI, I = 0x3F. The game sets IM 2 with I = 0xFE; the vector word is 0xFFFF: the CPU reads a JR whose offset is the byte at address 0 (the ROM's 0xF3), so byte 0 of whatever stands at slot 0 while an interrupt can come decides where the CPU goes. The hooks' page holds 0 there and a JP to its interrupt entry at 1.
 - Recording proof: 156/159 chunks of the file in the recording's start memory: proved.
 - ROM: the noise sound (0x8601) reads R and ROM bytes; the build's alternate ROM is the 48K ROM byte for byte but for the entries at 0x386E (free 0xFF bytes).
 
@@ -33,7 +33,9 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Balls over one another or over a figure: the game takes each ball's halo from its shifted screen bytes, the ready picture has the halo of its unshifted bytes, so at some overlaps the sprites show a dot the original's halo clears (or the other way round). Accepted as it is (the exact cure is eight times the ball pictures); the check allows exactly the dots the two halos account for, and asks that the ready picture be the game's own bytes and that the shift lose no ink.
 - Left to the original drawing (stores stay; the sprite leaves these cells out): poses 39/43/47, whose first 7 cells the game fills at run time (0xA3BB), and 40/41/42, whose star cells 0xA4A4 blanks while a fighter's flag is 0. Poses 50-52, 63, 64 and unknown pictures: the original draws the whole figure.
 - Design: hooks at 0x9126 (notes emptied), 0xA5B6 (a fighter noted: pose, table page, column, direction), 0x9AB9 (referee), 0xAC1B and 0xAC50 (a ball's picture byte, then its place and phase; read where the game still holds them), 0xABE7 (shield), 0x6A00 (copy). Only the stores 0x6B2B and 0x6B78 are made NOP, per draw, while the pose has a sprite; they stay for poses 39, 43 and 47 (their first seven cells are filled in play with points and stars: the sprite holds the rest and lies on the screen's figure) and for any pose with no picture (50, 51, 52, 63, 64 and numbers over 69), which is counted. Compose loops, reflections, balls' and shield's bytes, referee and texts all run as before.
-- Copy: the hook waits until the raster is outside lines 150-249 (the interrupt is at 248), then with interrupts off uploads the noted patterns into the half of the pattern memory not on show (28 MHz), runs the game's own copy at 28 MHz, writes the sprite attributes at once behind it, restores the interrupt state and waits out the rest of the original's copy time.
+- Copy: the hook uploads the noted patterns into the half of the pattern memory not on show (28 MHz), runs the game's own copy at 28 MHz, writes the sprite attributes at once behind it and waits out the rest of the original's copy time. No hook holds interrupts off.
+- Interrupts: the game counts them (its clock at 0x798F, the music at 0x6DAE, the water at 0xAE78). The Next's pulse is 32 CPU T, about 1 us at 28 MHz, so a DI window there loses the frame's interrupt. With DI in the hooks the emulator (JNext) lost 13, 28 and 31 of about 2,900 (a started game, three fighters, the ball round): most in the short hooks (some 5,000 cycles of 28 MHz each), the rest in the long copy hook, which took up to 302,000 cycles (10.8 ms) against at most 99 lines (6.3 ms) left before line 248. With no DI: 0 lost, the original's count in all three runs of 3,400 frames. Not measured on a board.
+- Interrupts inside a hook: the page's byte 0 sends them to hlib_r_isr (R kept), which calls the game's routine 0x69AD with the ROM at slots 0 and 1, at the game's speed and on the game's stack: its noise sound reads ROM bytes.
 - Design asks: effects, outlines, colour differs, colour none
 - See-through effect: no: every figure is masked over the floor (0x6B29 AND B, then OR C).
 - Clean scenery: possible: the buffer at 0x9133 holds the floor alone.
@@ -52,7 +54,7 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Referee: a changed referee picture clears buffer lines 0-23, fighters' heads with them, for one picture (0xA31B). The sprites keep the heads; option `Heads blink as before`.
 - Blitter evaluation: not used: at most 35 sprites and 14 on a line; patterns go by OUTINB, 128 bytes each, only those not already there.
 - Roles: entries 1 line, 2 skin, 3 suit (grey dot lit), 4 suit (grey dot unlit), 5 the mask's rim, 6 outline ring (see-through by default); entries 7-15 free for painting. One picture serves the three suits, so a painted picture paints all three.
-- Registers: every register at every hook's return is the original's, R included. The interrupt routine's own fetches during the waits are not added to R (only the noise sound reads R).
+- Registers: every register at every hook's return is the original's, R included, also after an interrupt inside a hook (the game reads R at 0x8601 only, for the noise sound).
 - New feature: Each fighter has his own suit colour
 - New feature: Referee names the suits WHITE, RED and BLUE
 - New feature: Heads no longer blink as the referee moves
@@ -67,14 +69,17 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Event menu: the referee asks for player 2; no figures, so no sprites at that copy.
 - Event level end: points, belts, then the ball round: figures until the next copy.
 - Event game over: the demo again, figures by the copy.
-- Look moment 1: three fighters apart, each in his suit colour.
-- Look moment 2: fighters overlapping: the front one solid, a floor-coloured rim between them.
-- Look moment 3: the referee and balloon over a fighter.
-- Look moment 4: the ball round: balls and shield over the fighter.
+- Look moment 1: three fighters in both; the build's are white, red and blue for the white, dotted and black suits, all solid. The two runs are at different points of the bout (time 25 and 22): the positions differ.
+- Look moment 2: not the same scene: the original shows the white and dotted fighters locked together beside a fallen black one, the build the blue fighter solid in front of the fallen white one and the red one kicking.
+- Look moment 3: the referee and his balloon in both, the same ruling (black wins, grey stays: blue and red in the build); the fighters stand elsewhere and none is under the referee or the balloon.
+- Look moment 4: MATCH OVER in both, the fighters as at moment 3. No moment shows the ball round or a figure under the referee: those are checked by the verify and the emulator pictures, not by the look moments.
 - Pace start: 20-40:0; 200-220:0; 400-420:N; 600-620:0
 - Pace keys: 6
 - Pace pass: 0x81DF
-- Pace: the game has no wait in play (no HALT loop): its speed is its drawing time, so the build waits out what its 28 MHz copy saves less what its hooks take. The emulator (JNext), build against plain, over the same states: a game started by keys 1.0002 (first 100 passes; 1.0008 by the speed test, worst third 0.9992; three fighters), three fighters from a state of the recording 0.9989, the ball round (one fighter and balls) 0.9973 (70 passes). The recording never draws two fighters.
+- Pace: the play loop waits for nothing: its speed is its drawing time, so the build waits out what its 28 MHz copy saves less what its hooks take. The game's only waits are delays between bouts and in scenes (HALT at 0x83C4, E frames; one HALT at 0xA6EC). The emulator (JNext), build against plain: a game started by keys 0.9926 by the speed test (worst third 0.9641; 275 updates), three fighters from a state of the recording 0.9962 (57 passes of equal state), the ball round 0.99 to 1.01 in each ten of its first 170 passes of equal state. With interrupts off in the hooks the same measures read 1.0008, 0.9989 and 0.9973.
+- Pace loop: 0x83C4: not measured: looppace charges a wait with all hook time since the HALT before, here a whole bout of play (the play loop has no HALT; most extra 18,303,521 T on one wait), so its 0.9566 over 18 such waits of the first 30,000 frames (15 counted late) is not the delay's pace.
+- Pace loop: 0xA6EC: 1.0000 worked out over the recording: 3 waits, 3 with hook work, 0 end a frame late (few waits: over the whole loop)
+- Pre-check's simulator speed with no keys, 1.024 (emulator 1.003), read on the build with DI in its hooks: it counts the passes each side makes in 1,500 frames of two free runs, not the time of the same passes. On the present build the same count reads 1.008 (250 and 252 passes), and the game state at the pass address is the same for the first 38 passes only: after that the bouts differ, and stretches of 25 passes read 0.96 to 1.06. From equal states the simulator reads 0.999 (divergence check's strict windows).
 - The referee's balloon removed: the game clears lines 104-127 after it has drawn the figures and the shield, so the original shows a shield or heads cut for that one picture (held about 100 frames at the end of a bout); the sprites keep them whole, and `Heads blink as before` restores the cut.
 - Pace model: the simulator reads the same builds 3-5 % slow (original/build 0.945-0.973 over windows of the recording) and the emulator 1.00. What the simulator does not count, measured on the copy call 0x6A00 of a started game: the original's takes 53,980 T in the simulator, 62,223 T with 48K memory contention (SkoolKit CMIOSimulator: the copy writes the screen at 3.5 MHz), 74,488 T in the emulator, where the interrupt handler (11,291 T of each 70,908 T frame) takes its share of the longer time (62,223 / (1 - 0.159) = 74,000). The build copies at 28 MHz, without contention, so the time it must wait out is that much larger than the simulator's: the copy time constant is the emulator's (2440 units; the simulator's alone, 1911, ran the build about 4 % fast in the emulator). The board test settles it.
 - Joystick: the game's own choice at the start (keys, Kempston, one or two players).
@@ -86,6 +91,10 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - [local: at the verify of the ball hook; cost 2 runs; the ball's x read from the accumulator] failed: A there is the column; the whole dot x is in the word the game pushed.
 - [local: a ready-made halo on a shifted blit] worked: the game smears a mask inside one byte only; compare the halo's byte edges apart.
 - [local: a referee redraw that clears lines 0-23] worked: found by the compare: figure heads vanish for one picture in the original.
+- [local: an interrupt lost in a hook at 28 MHz; the speed meter's 39.9 ms gap] failed: DI in the hooks, long or short, loses the interrupt that comes inside it; the hooks now leave the interrupt state alone and send an interrupt through hlib_r_isr.
+- [local: the game's interrupt routine reading the ROM while the hooks' page is at slot 0] worked: the wrapper puts the ROM at both slots and the stack back in the game's memory round the call.
+- [local: R after an interrupt through a wrapper round the game's routine; cost 2 runs] worked: the wrapper takes its own fetches off R, every path fetching the same; the divergence check gave the last 2.
+- [local: a HALT meter on a game whose play loop has no wait] failed: it charges the delay behind a bout with the whole bout's hook time.
 
 ## Friction
 - reuse: [local: the frame of the_curse_of_sherwood] records, lists and verify taken over

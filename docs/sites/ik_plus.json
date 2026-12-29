@@ -258,6 +258,13 @@
    "kind": "value",
    "value": "0x5E20",
    "note": "128 bytes never read or written over the recording: the start-up tail"
+  },
+  {
+   "name": "local.isr.entry",
+   "addr": "0x69AD",
+   "bytes": "f5c5d5e5dde5",
+   "mask": "ffffffffffff",
+   "note": "the game's IM 2 routine (the JP at 0xFFF4 goes there; ends EI, RET). Called for an interrupt inside a hook"
   }
  ]
 }
