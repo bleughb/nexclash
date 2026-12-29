@@ -129,6 +129,12 @@
    "kind": "value",
    "value": "0x8AAE",
    "note": "where the pass goes on behind it"
+  },
+  {
+   "name": "local.bank.out",
+   "kind": "value",
+   "value": "0xBCF1",
+   "note": "OUT (C),A to the bank port inside the pass (the check drops its register trial there)"
   }
  ]
 }

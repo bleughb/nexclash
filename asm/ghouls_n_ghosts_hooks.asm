@@ -48,7 +48,9 @@ MOSTRUN EQU 7
 ; an entry of the store: +0 the next one of the chain (page, address), +3 the picture's address, +5 bytes wide, +6 lines, +7 outline
 ; mask, +8 its RES or 255, +9 columns and +10 rows of patterns; +16 the picture's bytes, then the patterns
 E_RES   EQU 8
+E_KIND  EQU 11                                  ; whose picture it was first
 E_SRC   EQU 16
+HITTYPE EQU 14                                  ; the game's type of a figure that goes up in smoke
 LINET   EQU 57                                  ; a video line in units of 4 T
 LINES   EQU 311                                 ; video lines a frame
 ; the hooks' own time beyond what they measure, in units of 4 T
@@ -61,7 +63,7 @@ OWNCHAR EQU 1                                   ; a letter's: nothing, it pays f
 D_BEGIN EQU -29                                   ; not-address: R
 D_FIG   EQU -30                                   ; not-address: R
 D_WIDE  EQU -28                                   ; not-address: R
-D_NARR  EQU -28                                   ; not-address: R
+D_NARR  EQU -30                                   ; not-address: R
 D_END   EQU -33                                   ; not-address: R
 D_HIDE  EQU -27                                   ; not-address: R
 D_CARD  EQU -28                                 ; not-address: R
@@ -652,7 +654,12 @@ upload1:
         ld a,20
 .few:   ld (u_left),a
         call place
-        jr c,.no
+        jr nc,.got
+        ld a,(u_left)                           ; so many are not free: half of them
+        srl a
+        jr nz,.few
+        jr .no
+.got:
         ld a,(v_res)
         call resat
         ld a,8
@@ -1150,7 +1157,15 @@ find:   call hash
         inc hl
         EDUP
         djnz .c
-        or a
+        ld a,(iy+0)
+        cp HITTYPE                              ; a figure just hit: its last picture once more, in its own colour
+        jr nz,.same
+        ld hl,(v_ent)
+        ld a,E_KIND
+        add hl,a
+.p_hit: ld a,(hl)
+        ld (f_kind),a
+.same:  or a
         ret
 .next:  ld hl,(v_ent)
         ld a,(hl)
@@ -1435,6 +1450,9 @@ make:   ld a,(k_n)                              ; whole patterns: 8 n + 2 dots
         ld (de),a
         inc de
         ld a,(m_rows)
+        ld (de),a
+        inc de
+        ld a,(f_kind)
         ld (de),a
         ld hl,(v_ent)
         ld de,E_SRC

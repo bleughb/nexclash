@@ -145,7 +145,7 @@ class Truth:
     """What the sprite layer has to be, from the game's records, order and picture bytes"""
 
     def __init__(self, patch):
-        self.patch, self.made = patch, {}
+        self.patch, self.made, self.maker = patch, {}, {}
         self.items, self.shown = [], self.empty()
 
     @staticmethod
@@ -167,6 +167,9 @@ class Truth:
         y = y - 256 if y > 200 else y            # not-address: above the screen
         data = bytes(m[a:a + 2 * n * h])
         kind = -1 if t in G.PLATFORMS else G.NAMES.index(G.KIND_OF.get(t, 'other'))
+        if kind >= 0:                           # a picture keeps the kind it was first drawn for when its figure is hit
+            first = self.maker.setdefault((a, n, h, data), kind)
+            kind = first if t == G.HIT else kind
         self.items.append((kind, x, y, n, h, data, t))
         return kind >= 0
 
@@ -211,7 +214,7 @@ class Checker:
         self.left, self.kinds, self.took, self.stack, self.letters = set(), collections.Counter(), False, 0, 0
         self.drawn, self.crossed = [], False
         self.text, self.before, self.ahead, self.trial = [], [], False, None
-        self.fast, self.logic, self.paid = None, 0, False
+        self.fast, self.logic, self.paid, self.store, self.earned = None, 0, False, 0, 0
         self.start()
 
     def start(self):
@@ -333,6 +336,8 @@ class Checker:
 
     def charge(self, name, spent, was):
         self.costs[name].append((was, spent))
+        if name == 'letter':                    # its own drawing runs at 28 MHz
+            self.earned += max(0, was - spent)
         self.extra += spent - was
         self.c['T original'] += round(was)
         self.c['T build'] += round(spent)
@@ -341,11 +346,18 @@ class Checker:
         t = self.truth
         if pc == PASS:
             self.began = self.time
+        elif pc == BANKS:                       # the trial's memory is flat: it cannot follow another bank
+            self.c['register trials dropped, the pass changes banks'] += self.trial is not None
+            self.trial = None
         elif pc == CALL:
-            t.items, self.extra, self.letters, self.drawn, self.trial, self.fast, self.paid = [], 0.0, 0, [], None, None, False
+            t.items, self.extra, self.letters, self.drawn, self.trial, self.fast, self.paid, self.earned = [], 0.0, 0, [], None, None, False, 0
             if len(self.states) < self.collect and self.c['list.call'] % 37 == 5:
                 self.states.append((list(regs), bytes(mem)))
             got = self.both(pc, regs, mem, LIST, may=((regs[SP] - 2, regs[SP]),))
+            page = self.var('v_spage')
+            if page < self.store:               # the store began afresh
+                t.maker = {}
+            self.store = page
             if got:
                 self.charge('begin', got[0], 17)            # not-address: T: CALL
         elif pc in (WIDE, NARR):
@@ -426,7 +438,7 @@ class Checker:
                         self.c['passes a new text waits for'] += 1
                     else:
                         self.fail('dots of the sprite layer behind the letters', int((same != clipped(t.shown)).sum()), len(nx.sprites()))
-            if self.extra < (-4000 if self.paid else -1500) - 150 * self.letters:       # not-address: T: the time of the left-out blits is waited; a letter earns a little
+            if self.extra < (-4000 if self.paid else -1500) - self.earned:       # not-address: T: the time of the left-out blits is waited; a letter earns a little
                 self.fail('a pass is shorter than the original\'s', round(self.extra))
             self.before = self.text
             self.passes.append((self.frame, self.began, self.time, self.extra, self.letters))
@@ -550,7 +562,8 @@ def hook_times(checker):
     return c['T original'], c['T build']
 
 
-STOPS = set(SITE) | {PASS, FIRST, AGAIN, LAST, AFTER, OVER}
+BANKS = S('local.bank.out')
+STOPS = set(SITE) | {BANKS, PASS, FIRST, AGAIN, LAST, AFTER, OVER}
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, sink=None):
@@ -569,7 +582,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, sink=None):
             return False
         chk.time = designsim.T(m)
         regs = [int(v) for v in m.R[:27]]
-        chk.step(pc, regs, None if pc in (PASS, FIRST, AGAIN, OVER) or pc == AFTER and chk.fast is None else m.view().tobytes())
+        chk.step(pc, regs, None if pc in (BANKS, PASS, FIRST, AGAIN, OVER) or pc == AFTER and chk.fast is None else m.view().tobytes())
         return False
     _m, n, err = designsim.walk(rzx_path, STOPS, hit, last=stop)
     chk.frame = n
@@ -704,6 +717,14 @@ def unit_tests(patch, states=(), enough=None):
             run([(148, 80, 80, 2, 24, heap)])
             mem[heap + (k & ~1) + 1] ^= 0xFF                # not-address: other dots
             run([(148, 80, 80, 2, 24, heap)])
+    # a figure that is hit: its own picture in its own colour, then the smoke
+    for i, t in enumerate((147, 170, 45, 1)):
+        if not full():
+            picture(heap + 0x600, 2, 24)
+            run([(t, 80, 80 + i, 2, 24, heap + 0x600)])
+            run([(G.HIT, 80, 80 + i, 2, 24, heap + 0x600)])
+            picture(heap + 0x700, 2, 16)
+            run([(G.HIT, 80, 80 + i, 2, 16, heap + 0x700)])
     # platforms behind, between and in front; types that look alike
     for i, p in enumerate(G.PLATFORMS * 3):
         if full():
@@ -775,6 +796,7 @@ def negatives(y):
     """{name: poke}: a planted fault for every hook and rule"""
     ret, nop3 = b'\xc9', bytes(3)
     return {'figure one line off': {'figure.p_y': b'\x23'},
+            'a figure that is hit changes its colour': {'find.p_hit': b'\x3e\x0b'},
             'a platform does not cut': {'figure.p_plat': nop3},
             'a letter does not cut': {'h_char.p_char': nop3},
             'letters of the last pass do not cut': {'text': ret},
