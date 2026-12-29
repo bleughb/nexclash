@@ -2047,6 +2047,19 @@ def joystick_section(z80, out, js, executed=None):
 START_FRAMES = 300      # a free run shorter than this does not look for start keys
 
 
+def recognised(z80):
+    """Does a detector or profile know this snapshot? (The survey then stops at the name, unless --full.)"""
+    from skoolkit.snapshot import Snapshot
+    from .engines import find
+    from .identify import identify
+    try:
+        s = Snapshot.get(z80)
+        return bool(find(s, argparse.Namespace(engine=None))) or \
+            len(s.ram(-1)) != 0x20000 and identify(s.memory[0:65536]).get('engine') not in (None, 'unknown')
+    except Exception:                                       # noqa: BLE001 - the survey itself says what is wrong with it
+        return True
+
+
 def choose_parts(z80, rzx, out, stop, part, js, log):
     """A recording made of several parts (a tape or a level loaded in between; the first is often only a menu): the part that holds play is
     cut out and surveyed from its own start state. -> (snapshot, recordings, {recording: its parts, or the recording it was cut from: the
@@ -2178,7 +2191,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     if tape:
         return refusal(name, out, inputs, 'not-a-snapshot', 'not supported: ' + tape, log)
     given, parted, part_lines = z80, {}, []
-    if rzx:
+    if rzx and (full or not recognised(z80)):              # a known game is only named: nothing is replayed
         z80, rzx, parted, part_lines = choose_parts(z80, rzx, out, None if whole else max(stop or 0, FIRST_LOOK), part, js, log)
     try:
         s = Snapshot.get(z80)

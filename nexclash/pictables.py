@@ -22,6 +22,8 @@ MIN_RECORDS = 8             # records of a table
 MAX_W, MAX_H = 12, 96       # bytes or cells / lines or cells
 SIZES = (1, 2, 8, 9, 16, 18)            # bytes for each w x h: a byte plane, two, a cell, a cell with its colour, both with a mask
 FIT = 0.7                   # share of a table's records whose address + size is another record's address
+THIRD = 0x800               # a screen third: a "picture" over this is a guess, no ground for a warning
+VALUES = 8                  # different byte values from which a "free" range holds something
 PACKED = 36                 # a table of packed pictures: each takes between 1 and this many bytes for w x h
 KINDS = [(order, flag, k) for order in ('wh', 'hw') for flag, k in
          [(None, 1), (None, 2), (None, 8), (None, 9)] + [(bit, 1) for bit in (3, 4, 5, 6, 7)]]
@@ -146,7 +148,7 @@ def _table(mem, at, dw, dp, name):
     after = dict(zip(starts, starts[1:]))
     best = None
     for k in SIZES + (0,):
-        fit = [(after[p] - p == n * k) if k else (n <= after[p] - p <= n * PACKED) for _, p, n in rec]
+        fit = [(after[p] - p == n * k) if k else (after[p] == 0x10000 or n <= after[p] - p <= n * PACKED) for _, p, n in rec]
         i, j = 0, len(rec)                                 # neighbours that only look like records
         while i < j and not fit[i]:
             i += 1
@@ -158,7 +160,8 @@ def _table(mem, at, dw, dp, name):
         if not k and len({n for _, _, n in rec[i:j]}) < 2:
             continue                                       # one size all through: any rising list of words fits
         if best is None or sum(fit[i:j]) > best[0]:
-            pics = [(a, p, p + n * k if k else after[p]) for a, p, n in rec[i:j]]
+            # a packed picture ends where the next one starts; the last one's end is not known: its least size stands
+            pics = [(a, p, p + n * k if k else after[p] if after[p] < 0x10000 else min(0x10000, p + n)) for a, p, n in rec[i:j]]
             best = (sum(fit[i:j]), pics, k)
     if not best:
         return None
@@ -194,16 +197,24 @@ def on_pictures(tables, lo, hi):
 
 
 def warn(mem, ranges, tables=None):
-    """One line for each claimed range [(lo, hi)] that lies on a listed picture: "never touched in the recording" is no proof there."""
+    """One line for each claimed range [(lo, hi)] that lies on a listed picture of known size, or that holds bytes of many values:
+    "never touched in the recording" is no proof there. A range of one and the same byte is silent."""
     tables = find(mem) if tables is None else tables
     out = []
     for lo, hi in ranges:
-        hit = on_pictures(tables, lo, hi)
+        data = [mem[a] for a in range(lo, hi + 1)]
+        if len(set(data)) < 2:
+            continue                                       # one byte all through: empty room, no drawing
+        hit = [(t, p) for t, p in on_pictures(tables, lo, hi) if p[2] - p[1] <= THIRD]
         if hit:
             t, p = hit[0]
             out.append('0x%04X-0x%04X lies on %d picture(s) of the %s at 0x%04X-0x%04X (first: 0x%04X-0x%04X): not free, whatever the '
                        'recording left untouched' % (lo, hi, len(hit), 'picture chain' if t['kind'] == 'chain' else 'picture table',
                                                      t['lo'], t['hi'] - 1, p[1], p[2] - 1))
+        elif len(set(data)) >= VALUES:                     # no listed picture, or one of unknown size: what it holds is still said
+            out.append('0x%04X-0x%04X is claimed free and holds %d non-zero bytes of %d (%d different values) at the start of play: name '
+                       'what they are, or take another range%s' % (lo, hi, sum(map(bool, data)), len(data), len(set(data)),
+                                                                   ' (BASIC\'s own area: often what is left of a loader)' if hi < 0x5E00 else ''))
     return out
 
 
@@ -241,11 +252,23 @@ def selfcheck():
         p, q = p + 4, q + w * h + 8 * rnd.randrange(3, w * h)
     t = find(mem)
     assert [x['kind'] for x in t] == ['records', 'chain'], [(x['kind'], hex(x['lo']), len(x['pictures'])) for x in t]
-    assert t[0]['lo'] == 0xB000 and len(t[0]['pictures']) >= 11, t[0]
+    assert t[0]['lo'] == 0xB000 and len(t[0]['pictures']) == 12, t[0]
     got = {x[0] for x in t[1]['pictures']}
     assert set(want) <= got and len(got) <= 43, (len(got), len(set(want) - got))
     assert warn(mem, [(want[5] + 4, want[5] + 9)]) and not warn(mem, [(0x7F00, 0x7F20)])
     assert not find(mem, read=lambda x: False), 'a table no picture of which was read'
+    last = t[0]['pictures'][-1]
+    assert last[2] - last[1] <= 25, ('the end of the last packed picture is a guess', last)
+    far = dict(t[0], pictures=t[0]['pictures'][:-1] + [(last[0], last[1], last[1] + 9919)])
+    noise = [x & 0xFF for x in range(0x10000)]
+    got = warn(noise, [(last[1] + 0x200, last[1] + 0x2BF)], [far])      # an impossible size names no picture, the bytes are named
+    assert len(got) == 1 and 'lies on' not in got[0] and '192 different values' in got[0], got
+    assert not warn([0x41] * 0x10000, [(last[1] + 0x200, last[1] + 0x5FF)], [far]), 'one byte all through'
+    assert not warn([x & 3 for x in range(0x10000)], [(0x9000, 0x9100)], []), 'a filler of four values'
+    assert 'lies on 1 picture' in warn(mem, [(want[5] + 4, want[5] + 9)], t)[0], 'a true picture'
+    even = mem[:]
+    even[want[5] + 4:want[5] + 10] = [0] * 6
+    assert not warn(even, [(want[5] + 4, want[5] + 9)], t), 'a range of zeros'
     bad = list(mem)
     for x in want[::4]:
         bad[x + 1] = 0                                     # planted: broken headers
