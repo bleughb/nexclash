@@ -1,0 +1,40 @@
+{
+ "id": "lesson.static-reach-into-data",
+ "kind": "pitfall",
+ "claim": "Static reach must start only at instructions that ran, read code at 0xC000+ in the bank then paged, and stop at bytes the run used as data; else tables, textures or the screen are reported as unproven screen writers.",
+ "limit": "Being read marks data only when the game does not read its own code (checksums). Each stop is counted in the COVERAGE line, never dropped unsaid.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-29, two 128K games with source: 14 and 19 unproven screen writers, nearly all table, texture or screen bytes; after the fix 1 (real) and 1 (false).",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "notes",
+   "text": "Hard Drivin', 1,000 recording frames: 105 before, some inside the screen memory itself; 29 after.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "coverage",
+  "static reach",
+  "data as code",
+  "bank",
+  "UNPROVEN",
+  "table"
+ ],
+ "enforced_by": [
+  "nexclash/loopcheck.py",
+  "nexclash/survey.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A0"
+ ]
+}
