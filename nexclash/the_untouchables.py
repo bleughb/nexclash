@@ -586,10 +586,10 @@ class Checker:
             p = (p[0][:a] + flat[a:a + 2] + p[0][a + 2:],) + p[1:]
         if taken:
             self.c['interrupts taken late'] += 1
-            if p[1][15] & 127 != o[1][15] + 2 & 127:
-                self.fail('R after a late interrupt', (o[1][15] + 2 - p[1][15] & 127,))
+            if p[1][15] & 127 != o[1][15] + 3 & 127:       # EI, RET and the interrupt's own fetch
+                self.fail('R after a late interrupt', (o[1][15] + 3 - p[1][15] & 127,))
             p[1][15] = o[1][15]
-        ends = [(R[12] - 60, R[12])] if R[26] else []
+        ends = [(R[12] - 60, R[12])] if R[26] or k > 2 and site.kind in ('man', 'mirror') else []       # below the game's own stack
         if self.var('v_unk') != unk:                    # the game draws it itself: the same buffer
             self.same(site.name + ' given back', R, o[0], o, p, dead, ends)
             self.c['draws given back'] += 1

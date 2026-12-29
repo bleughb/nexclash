@@ -91,12 +91,30 @@ HLIB_V_LATE EQU v_late
 
 ; ================= in and out =================
         MACRO IN_ON part                        ; a drawer called with interrupts on (A and F are dead there)
-        HLIB_IFF_DI
+        ld a,i                                  ; the state read twice (lib/hlib_iff.asm), six M1 either way; interrupts off only
+        jp po,$+7                               ; behind the speed, so that none falls between here and the look at the beam
+        nop
+        jp $+5
+        ld a,i
+        push af
+        push bc
+        ld bc,0x243B                            ; not-address: NextReg port
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        nextreg 0x07,3
+        di
         nextreg 0x52,PG_PART+part-2
+        ld (v_spd),a
+        HLIB_R_IN
+        call hlib_late_mark
+        pop bc
+        pop af
         ld (v_sp),sp
         ld sp,v_stack
         push af
-        HLIB_R_IN
         call enter_on
         ENDM
         MACRO IN_OFF part                       ; interrupts off, SP is no stack; every register is kept
@@ -121,7 +139,7 @@ enter_on:
         push ix
         pop hl
         ld (v_ix),hl
-        jr enter_go
+        jr enter_go.fast
 enter_off:
         ld (v_a),a
         ld (v_hl),hl
@@ -136,10 +154,7 @@ enter_off:
         ld (v_ix),hl
 enter_go:
         HLIB_SPEED_IN_ABC v_spd
-        ld a,(v_iff)
-        or a
-        call nz,hlib_late_mark
-        call beam
+.fast:  call beam
         ld (v_from),hl
         ld hl,(v_hl)
         ld de,(v_de)
@@ -151,6 +166,11 @@ leave:                                          ; -> v_r+1 set, speed and IX bac
         nextreg 0x53,11
         ld ix,(v_ix)
         HLIB_SPEED_OUT_A v_spd
+        ret
+leave_on:                                       ; the same, the speed left to the caller
+        call hlib_r_set
+        nextreg 0x53,11
+        ld ix,(v_ix)
         ret
         MACRO OUT_OFF exit
         call settle
@@ -172,11 +192,13 @@ leave:                                          ; -> v_r+1 set, speed and IX bac
         jr c,.late
         ld a,(v_rsum)
         add a,-R_ON & 127
-        call leave
+        call leave_on
         ld a,(v_r+1)
         ld r,a
+        ld a,(v_spd)
         ld sp,(v_sp)
         nextreg 0x52,10
+        nextreg 0x07,a
         ld iyl,1
         xor a
         dec iyl
@@ -184,11 +206,13 @@ leave:                                          ; -> v_r+1 set, speed and IX bac
         jp exit
 .off:   ld a,(v_rsum)
         add a,-R_ON & 127
-        call leave
+        call leave_on
         ld a,(v_r+1)
         ld r,a
+        ld a,(v_spd)
         ld sp,(v_sp)
         nextreg 0x52,10
+        nextreg 0x07,a
         ld iyl,1
         xor a
         dec iyl
@@ -196,11 +220,13 @@ leave:                                          ; -> v_r+1 set, speed and IX bac
         jp exit
 .late:  ld a,(v_rsum)
         add a,-R_LATE & 127
-        call leave
+        call leave_on
         ld a,(v_r+1)
         ld r,a
+        ld a,(v_spd)
         ld sp,(v_sp)
         nextreg 0x52,10
+        nextreg 0x07,a
         ld hl,exit
         push hl
         ld iyl,1
@@ -209,8 +235,8 @@ leave:                                          ; -> v_r+1 set, speed and IX bac
         jp hlib_late_take
         ENDM
 R_OFF   EQU 14                                  ; not-address: M1 cycles from the site in and out again
-R_ON    EQU 27                                  ; not-address: the same, interrupts on when called
-R_LATE  EQU 43                                  ; not-address: the same, an interrupt taken late
+R_ON    EQU 39                                  ; not-address: the same, interrupts on when called
+R_LATE  EQU 52                                  ; not-address: the same, an interrupt taken late
 
 ; an unlisted picture is the game's to draw: everything as it came, the three bytes under the JP done here, on behind them
         MACRO GIVE_BACK fetched
@@ -233,8 +259,8 @@ R_LATE  EQU 43                                  ; not-address: the same, an inte
         nextreg 0x52,10
         ENDM
 R_BACK  EQU 16                                  ; not-address: M1 cycles of a drawer given back
-R_BACKM EQU 43                                  ; not-address: the same, a man of parts 3 to 5
-R_BACKI EQU 26                                  ; not-address: the same, facing left
+R_BACKM EQU 52                                  ; not-address: the same, a man of parts 3 to 5
+R_BACKI EQU 34                                  ; not-address: the same, facing left
         MACRO GIVE_MAN entry,exit,hook          ; its line loop comes back into the three bytes: they are the game's own while it runs
         GIVE_BACK R_BACKM
         push af
@@ -467,7 +493,7 @@ owe:                                            ; HL = T: owed, halved
         ld a,(v_iff)
         or a
         jr z,.off
-        ld de,-(OVER+300)/2                     ; not-address: T of the longer way in and out
+        ld de,-(OVER+120)/2                     ; not-address: T of the longer way in and out
 .off:   add hl,de
         ld (v_owed),hl
         ret
