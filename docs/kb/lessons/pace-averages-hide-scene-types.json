@@ -38,6 +38,11 @@
    "text": "The first pace check counted a steady drift of 0.07% as \"13 frames ahead\"; steady drift and bursts are two numbers.",
    "shown_on": "unknown",
    "quote": "The first pace check counted a steady drift of 0.07% as \"13 frames ahead\": steady"
+  },
+  {
+   "game": "games/hero_quest.md",
+   "text": "The mean over all passes read 1.002 while two waiting loops ran at 0.937 (a hero walks) and 0.899 (a box with the pointer); after the repair the lowest loop is 0.997.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

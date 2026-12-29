@@ -77,7 +77,15 @@ def splice(nex, new_banks):
     have = banks(nex)
     if all(b in have and bytes(have[b]) == bytes(data) for b, data in new_banks.items()):
         return bytes(nex), []
-    nex = startpics.shut(nex)                       # patterns of a paint file go in as they are: nothing is made over them
+    if startpics.maker_banks({b: bytes(nex[o:o + 16384]) for b, o in nex_offsets(nex).items()}):
+        for b, data in new_banks.items():
+            if b not in have or len(data) != 16384:
+                raise ValueError('bank %d is not in this .nex, or not whole' % b)
+        out = startpics.restate(nex, new_banks)     # pictures made at start-up stay so: what differs goes behind the recipe
+        got = banks(out)
+        if any(got[b] != bytes(data) for b, data in new_banks.items()):
+            raise ValueError('the recipe does not give the new pictures')
+        return out, sorted(b for b in new_banks if have[b] != got[b])
     d = bytearray(nex)
     off = nex_offsets(d)
     changed = []

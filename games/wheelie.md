@@ -3,7 +3,9 @@
 Techniques: `patch.restore-speed`, `patch.tail-restore`
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. 
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. 
+
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 ## Snapshot and start (0b)
 48K, PC 0x003A (ROM IM 1 handler), IM 1, DI, SP 0xFFF7, border 0; loader snapshot with a BASIC program running (USR targets 23635, 33799, 65025); plain wheelie.nex boots in simulation OK, no proven-safe tail location (converter default used).
@@ -71,6 +73,7 @@ Moving figures: likely (pixels redrawn through 97% of 302 s). GATE: CHECK, 3 CAL
 - Whole recording, 2026-12-28: 242,642 frames: identical, every negative control caught.
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: all 126 pictures worked out with no dot of our own, 0.9 s at start-up; a recipe by hand did not fit one page (355 short runs), reads of one shape as a list do.
 - [none: no approach failed this stage; survey and aim ran as printed] failed: none
 - [none: nothing new worked beyond the standard A0 steps] worked: none
 - [local: wheelie hooks read the save-under list through code operands] failed: B1 first build read the list count's address from the operand of the erase's LD A,(nn), the very instruction the build replaces with JP h_erase, so the hooks read their own JP target (verify: every erase 'ROM write' and wrong D, every walker cell left drawn); cost one 2000-frame auto run; warning sign: a SITE_x + 1 operand of a patched site. Fixed by the walker's own LD A,(nn) at plotter.entry + 8, outside the 3 patched bytes

@@ -1,0 +1,30 @@
+{
+ "id": "lesson.start-keys-press-release-press",
+ "kind": "pitfall",
+ "claim": "One held key does not start many games: the first press stops a tune or opens a menu that waits for a release. Press, release, press again. The program's port 0xFE reads show which rows it asks for.",
+ "limit": "Tried up to three menus deep with common keys; a game that needs a word, a code or a chosen order of menus is not started by it.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-29: of the tape starts judged stuck, one tune ate the first key, one fighter asked for controls, then a magic key, then the player, one asked a single row (ENTER) no usual key lies in.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "start key",
+  "menu",
+  "release",
+  "free run",
+  "tune"
+ ],
+ "enforced_by": [
+  "nexclash/startkeys.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A0"
+ ]
+}

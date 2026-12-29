@@ -349,7 +349,7 @@ class Check:
             other = next((f for f in self.D.figures if f.kind != self.F.com and (f.w, f.h) == (rows[0][0].w, rows[0][0].h)), None)
             for q in rows:
                 if other and q[0].kind == self.F.com:
-                    q[0], q[1] = other, other.at[0]
+                    q[0], q[1], q[-1] = other, other.at[0], other.view(m)   # its own memory: a model's picture reads none
                     self.F.done += 1
         b, own = self.compose(rows)
         self.S['p'] += 1

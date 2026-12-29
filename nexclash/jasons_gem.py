@@ -23,7 +23,7 @@ import hashlib
 import json
 import os
 
-from . import figoutline, hwaddr, runchecks, scenerypaint, seethrough, sitetable, tailplace, visiblecheck
+from . import figoutline, hwaddr, runchecks, scenerypaint, seethrough, sitetable, startauto, startpics, tailplace, visiblecheck
 from .z80tonex import rom48
 from .hooklib import CMP_R as CMP
 
@@ -218,6 +218,8 @@ class Patch:
         if at + len(self.art.lib) != len(self.hooks):
             raise ValueError('the picture table does not fit its place in the hook page')
         self.hooks[at:] = self.art.lib
+        self.start_pictures = startauto.auto(self.art.at, RECOLOUR['roles'], keep=GAME, plain=self.cmap and (
+            lambda: {PATBANK: Art(get, {}, self.see).pats.ljust(RAM, b'\0')}))
 
     def apply(self, snap):
         if snap.is128:
@@ -298,6 +300,8 @@ def build(z80, out, name, say=print):
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  boot %s' % (label, os.path.basename(path), md5, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
+        if patch:
+            good = startpics.told(path, patch, say) and good
         patches.append(patch)
     return good, patches[1]
 

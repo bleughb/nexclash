@@ -8,6 +8,11 @@
    "game": "games/fist_ii_the_legend_continues.md",
    "text": "Interrupts off 97 % of the time. 18,866 lists in the recording, up to 27 sprites; a beam wait at each copy cost 2.7 % pace, the list none. hooks: build, slot, sprites_off.",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/hero_quest.md",
+   "text": "Sprites written after the screen copy showed half a figure at a blink, the beam being inside it; a one-WAIT list below the picture (line 192), interrupts on, cured it: no change with the beam in a figure over 34,032 frames.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
