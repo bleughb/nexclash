@@ -42,7 +42,7 @@ Stage: whole recording verified 2026-12-29 (161,557 frames), JNext and OverSpec 
 - Player figure: frame 1163, 24,112-31,127: record picture 0x7D00-0x7D70, seen in the look sheet
 - Figure outline: shape: 1 pixel up, down, left, right, black (the play area's background); option "No figure outlines"
 - Player colour: game ink 6, bright 1: the game paints his cells with 0x5B0D (0x46, at times 0x06); shown bright yellow
-- Figure colours: the record's ink byte (+0; 0x63: the player's 0x5B0D, the ride's 0x5B25, the pig its last). The pig's cyan (picture 0xE16C and its three others) is fixed. The turning posts (0xD900-0xD930) keep bright white: the original shows it over black in the log flume room (recording frame 5001). Where the original protects a cell from the paint (0x5B12, 0x5B13) and draws in it, the sprite is cut (Scenery in front); over an empty protected cell it keeps its own colour.
+- Figure colours: by type: the record's ink byte (+0; 0x63: the player's 0x5B0D, the ride's 0x5B25, the pig its last). The pig's cyan (picture 0xE16C and its three others) is fixed. The turning posts (0xD900-0xD930) keep bright white: the original shows it over black in the log flume room (recording frame 5001). Where the original protects a cell from the paint (0x5B12, 0x5B13) and draws in it, the sprite is cut (Scenery in front); over an empty protected cell it keeps its own colour.
 - Roles: body 1, inside 2, outline 3; entries 4-15 of each sixteen are free for painting.
 - Speed: the attribute painter runs at 28 MHz and the figure routine at 7 MHz in two calls of three (no port and no sound in either); that pays the hooks.
 - Blitter evaluation: not used because a hook copies 768 colour bytes and 384 panel bytes a pass, under 3 % of a pass
