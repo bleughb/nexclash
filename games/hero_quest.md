@@ -11,6 +11,18 @@ Stage: engine built and checked in the simulator (whole recording); the counted 
 - Pace start: 200-206:SPACE; 350-356:SPACE; 500-505:X; 600-606:SPACE; 800-806:SPACE; 1100-1106:SPACE; 1500-1506:SPACE
 - Pace keys: X, Z, O
 - Pace pass: 0x8D2B
+- Pace loop: 0x6E51: 0.9999 worked out over the recording: 4122 waits, 4083 with hook work, 1 end a frame late
+- Pace loop: 0x6F5D: 1.0000 worked out over the recording: 683 waits, 683 with hook work, 0 end a frame late
+- Pace loop: 0x7353: 0.9992 worked out over the recording: 421 waits, 421 with hook work, 1 end a frame late
+- Pace loop: 0x7891: 1.0000 worked out over the recording: 153 waits, 153 with hook work, 0 end a frame late
+- Pace loop: 0x78DA: 1.0000 worked out over the recording: 79 waits, 79 with hook work, 0 end a frame late
+- Pace loop: 0x802F: 1.0000 worked out over the recording: 19 waits, 19 with hook work, 0 end a frame late (few waits: over the whole loop)
+- Pace loop: 0x8D9B: 0.9989 worked out over the recording: 462 waits, 462 with hook work, 1 end a frame late
+- Pace loop: 0x9C45: 1.0000 worked out over the recording: 131 waits, 61 with hook work, 0 end a frame late
+- Pace loop: 0x9D3D: 1.0000 worked out over the recording: 10 waits, 10 with hook work, 0 end a frame late (few waits: over the whole loop)
+- Pace loop: 0x9D7B: 0.9972 worked out over the recording: 11290 waits, 63 with hook work, 2 end a frame late
+- Register changed on purpose: 0x8D2B IX, HL, BC: when the hooks owe time they have already copied the first lines of the view; the game's own copy goes on at 0x8D35 behind them
+- Colours kept: #916DDA: owner 2026-12-29, "RE wwf, tan and pale blue are good enough - we determined in other games that these variations of colours can add a lot to games"
 - The keys lead through: play game, the wizard's spells, the elf's spells, the quest list, the quest's text, the room, the dice. The start-up pictures take 2.46 s, so the first key is late.
 
 ## Suitability and coverage (stage 0)
@@ -54,6 +66,10 @@ Moving figures: yes. Heroes, monsters and a pointer in one isometric room at a t
 - Default 5: met: a sprite is shown while its figure is in the buffer; hidden at a screen clear, a whole picture, the menu and an attribute blank
 - Player colour: game ink 0, bright 0: the heroes are drawn in the room's black ink, and their lines stay black; the body fill, which in the original is the room's paper, is one colour a hero (Figure colours)
 - Figure outline: shape: 1 dot up, down, left, right, in the room's paper colour, stored in the patterns; NXC option `No figure outlines` (patterns only)
+- Look moment 1: the first room on both sides, the hero in the far corner: in the original black lines on the white wall, in the build the same lines with a violet body and sword; walls, floor, frame and panel alike (the panel's dice number differs: 4 and 5).
+- Look moment 2: the same room and hero, violet and whole, the open gap between the legs shows the floor on both sides.
+- Look moment 3: the hero a step of his blinking on, same place on both sides, no dot of the old picture left on the wall.
+- Look moment 4: as moment 3; no second hero, no coloured square around him, frame and panel the game's own.
 - Figure colours: by type: one fixed colour a kind for the body, the drawing's lines black, a halo beyond the ring see-through. RGB: Sigmar 146,109,219; Grugni 109,146,255; Ladril 219,73,73; Zoltan 73,182,73; monsters 0-7 146,182,109; 182,109,73; 182,109,73; 73,109,182; 219,182,146; 146,146,182; 182,146,109; 146,146,182 (numbered by picture table entry; names not proven).
 - Body and gaps: what a 3 x 3 square reaches from outside without crossing the drawing is outside; see-through patches of the game's mask of 6 dots or more, 2 lines or more, in the lower part (between legs) stay open. Two slits under a shield (pictures 0xD3DB, 0xD4FB) are body by hand. Thresholds set by eye on these pictures.
 - Palettes: body, lines and outline are entries of their own per kind (12 of 16 free for paint files); the hooks write only the outline entry (the room's colour), switched off by a data byte.

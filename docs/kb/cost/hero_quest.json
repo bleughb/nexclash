@@ -6,6 +6,11 @@
    "n": 1,
    "stage": "A0",
    "stop": "the recording was dropped"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "registers: deadcheck"
   }
  ]
 }
