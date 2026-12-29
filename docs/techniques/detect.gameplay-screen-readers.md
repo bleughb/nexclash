@@ -44,6 +44,7 @@ compared with and without the figure (patched-screen model).
   test: patch.virtual-read, classed over the whole recording.
 
 ## Probe and stop
+With a design file, the design check's step `readers` does 1-3 over the whole recording (docs/DESIGN_CHECK.md).
 1. List screen reads by PC: `scan GAME.z80 --rzx R --range 0x4000-0x57FF --writers` (its readers;
    attributes: `--range 0x5800-0x5AFF`). Compiled BASIC reads through runtime PEEK / POINT / ATTR
    routines (Cauldron 0x61D8, 0x61F1): find those first, then class reads by return address;
