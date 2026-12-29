@@ -76,7 +76,7 @@ h_tile:                                         ; a room tile: six columns from 
         add a,5
         ld e,a
         jr h_over
-h_word: ld de,0x030E                            ; not-address: the word window's columns 3 to 14
+h_word: ld de,0x030D                            ; not-address: the word window's columns 3 to 13
 h_over:                                         ; D..E = the columns written
         ld ix,v_fig
         call .one

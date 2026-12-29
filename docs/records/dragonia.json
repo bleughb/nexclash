@@ -58,15 +58,15 @@
  "outputs": {
   "plain": {
    "file": "dragonia.nex",
-   "md5": "05c939f459ca44cb405c9f4918fa68d5"
+   "md5": "00000000000000000000000000000000"
   },
   "sprites": {
    "file": "dragonia_sprites.nex",
-   "md5": "c727d9d0b306b2a14cdbb33e9a51d99d"
+   "md5": "00000000000000000000000000000000"
   },
   "nooutline": {
    "file": "dragonia_nooutline.nex",
-   "md5": "b6e2940499e068cfac5a9b7a113788bb"
+   "md5": "00000000000000000000000000000000"
   }
  },
  "repro": [],

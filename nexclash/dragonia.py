@@ -43,7 +43,7 @@ DRAW, STORE, RST = (at_(n) for n in ('local.drawer.entry', 'local.drawer.store',
 HIDES = [at_(n) for n in ('local.scroll.entry', 'local.window.entry', 'local.marker.entry')]
 PIC_AT, MAP_AT, SLOT_AT, COL_AT, MODE_AT, BANKM = (at_('local.var.' + n) for n in ('picture', 'map', 'slot', 'column', 'mode', 'bankm'))
 TILE_AT = at_('local.tile.column')
-WORDS = (3, 14)                                 # not-address: the word window's and the choice marker's columns
+WORDS = (3, 13)                                 # not-address: the word window's and the choice marker's columns
 
 
 def written(pc, mem):
