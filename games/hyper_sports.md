@@ -5,7 +5,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: hyper_sports.z80 (reference repository) and a machine-played recording.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. Inputs: hyper_sports.z80 (reference repository) and a machine-played recording.
 
 ## Snapshot and start (0b)
 48K; PC 65278 (0xFEFE); IM 2, DI, I = 0xFD; up to 16 bytes below the interrupted SP; border 0. Plain: hyper_sports.nex: tail at 0x5C59 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (36 bytes the game reads there, first 0x5BA7); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -122,6 +122,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: hyper_sports.z80 (r
 - Look owed: 2026-12-27, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator; emulator 1.0000); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: 201 of 203 pictures worked out, 13 dots of our own, 1.1 s at start-up. Not solved: the two houses, which are our own art and not in the game.
 - [none: no approach failed; survey and machine aim run completed as the stage page describes] failed: nothing failed
 - [local: Hyper Sports is tape-loaded so check ran without --clean] worked: survey plus machine aim over 15872 frames reached GATE OK with 1 machine-played open call
 - [local: the survey window covered 15872 of 110914 recorded frames, two of six events] failed: the survey role "0xB59E draws the swimmers" was wrong; a whole-recording census of plotter entries by caller in 2000-frame buckets placed 0xB59E in the skeet buckets only and the swimmers on the 0xB7FF block copy; warning sign: the survey preview showed swimmers as solid blocks, not XOR shapes
