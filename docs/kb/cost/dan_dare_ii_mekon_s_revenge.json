@@ -6,6 +6,11 @@
    "n": 1,
    "stage": "B1",
    "stop": "Window gate: FAILED"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "early look: GAME.nex"
   }
  ]
 }
