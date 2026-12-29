@@ -54,7 +54,7 @@ Every register, R, the slots and the speed are compared at every hook. The hooks
 
 ## Stage log
 - 2026-12-29: plain build (disk from memory, card), figures on Layer 2, the checks in the engine, the disk as an input of `auto`.
-- 2026-12-30: on two emulators, from the build's own menus, plain beside build and outline build: a weapon bought, a battle begun, the world map after leaving it. On one of them: saved ("exit/save"), then loaded at the start question: the money came back.
+- 2026-12-30: on two emulators, through the build's own menus (the pointer put on each button by writing its place into memory, fire by key), plain beside build and outline build: a weapon bought, a battle begun, the world map after leaving it. On one of them: saved ("exit/save"), then loaded at the start question: the money came back.
 - 2026-12-30: main merged (disk input), blasts a smoke grey, notes in the runner's forms.
 - 2026-12-29: the start-up's tail moved to the alt ROM (the ROM path check passes on all three builds), the figures compared with the original's masks (lookcheck.own).
 
