@@ -26,7 +26,7 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 - Design: a lemming's draw is left out. r_draw sends his one or two patterns and places to the sprite set not on show (2 x 40 sprites and patterns), hidden; r_flip hides the old set and shows the new one right after the game's own flip. The number over a bomber (CALL 0x810D at 0xA98C) is a sprite of its own; the cursor sprite covers the one the game draws.
 - Port 0x7FFD: main loop and interrupt write it, which puts slots 0, 1, 6 and 7 back. r_draw and r_num run with interrupts on: code and variables at 0x7D80-0x7EF5 (slot 3, never put back). r_draw maps its table and patterns in slots 6 and 7 and starts again when the table's mark is gone. r_flip runs in the interrupt (interrupts off), its worker in slot 6; the variables it reads stand in slot 7. No DI anywhere.
 - Left to the game: doors, water, flames, traps, bricks, holes, craters and the blast of a bomber (0xA2CB on): ground or a short burst in the level's ink. While a level fades (0xF575 is not 0xFF) the game draws its lemmings again, so they fade as before; the sprites go off in the same flip. On a card, a menu or a result page no draw loop runs: no sprite.
-- Pause: no flip comes, so sprites and screen both stand still.
+- Pause: no flip comes (seen in a driven run, frames 500 to 800), so sprites and screen both stand still.
 - Drawn over figures: 0x8525-0x8531: the cursor and the numbers; both are sprites in front of the lemmings
 - Player figure: frame 900, 171,47-178,54: the cursor's cross: x 0xF56A + 8 = 171, line 0xF56B = 47, 8 x 8 dots
 - Player colour: game ink 6, bright 1: the level's one ink (0x5B77) for lemmings and ground alike; the build gives them clothes instead
@@ -80,7 +80,7 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 - [kb lesson.paged-slots-under-7ffd-interrupt: r_draw] worked: a hook with interrupts on may use slots 6 and 7 when a mark in its page tells it to start again; only hidden sprites are written meanwhile.
 - [local: at the first verify; cost 1 run; the flip's worker in slot 7] failed: the page hid the game's own variables at 0xF5xx, so no sprite showed; found by the first verify, cured by slot 6. Before a page is chosen, list the game variables the hook reads.
 - [local: at the first build; cost 1 run; the picture recipe's canvas was too wide] failed: the start-up maker ran past its step limit; the canvas is now each picture's own size.
-- [local: at the picture sheets; cost 2 rounds of sheets; the design's colours by rows] failed: they coloured arms, picks and fists as hair and filled gaps; each picture was looked at enlarged and 13 were corrected by hand.
+- [local: at the picture sheets; cost 2 rounds of sheets; the design's colours by rows] failed: they coloured arms, picks and fists as hair and filled gaps; each picture was looked at enlarged and 15 were corrected by hand.
 - [local: at the hook design; cost not measured; patterns sent inside each draw's own time] worked: no upload is left for the flip.
 
 ## Friction
