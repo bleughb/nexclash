@@ -1,0 +1,104 @@
+{
+ "game": "Ghouls'n'Ghosts (1989)(U.S. Gold)(128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.list.call",
+   "addr": "0x8AA8",
+   "bytes": "cd7da1cd7391",
+   "mask": "ffffffffffff",
+   "note": "the pass draws its figures: CALL 0xA17D. Patched: CALL t_list: the list begins, the game's own routine walks it, the sprites change, the time left is waited out"
+  },
+  {
+   "name": "local.blit.wide",
+   "addr": "0xA240",
+   "bytes": "cb1917cdf6b5",
+   "mask": "ffffffffffff",
+   "note": "a figure of 16 dots and wider is blitted: RR C, RLA. Patched: CALL t_wide: the figure is noted and left out, a platform drawn as ever"
+  },
+  {
+   "name": "local.blit.narrow",
+   "addr": "0xA266",
+   "bytes": "ed73bea2cd8a",
+   "mask": "ffffffffffff",
+   "note": "a figure of 8 dots is blitted: LD (0xA2BE),SP. Patched: CALL t_narr, NOP"
+  },
+  {
+   "name": "local.screen.new",
+   "addr": "0x8BF7",
+   "bytes": "cd3e8c3e00d3",
+   "mask": "ffffffffffff",
+   "note": "the screen is cleared for a new one: CALL 0x8C3E. Patched: CALL t_hide: every sprite off"
+  },
+  {
+   "name": "local.card.call",
+   "addr": "0x8B51",
+   "bytes": "21afb43a3a80",
+   "mask": "ffffffffffff",
+   "note": "the card between two levels: LD HL,0xB4AF. Patched: CALL t_card: every sprite off"
+  },
+  {
+   "name": "local.letter.put",
+   "addr": "0xB595",
+   "bytes": "3a1b80b7201a",
+   "mask": "ffffffffffff",
+   "note": "a letter's eight bytes go to the screen: LD A,(0x801B). Patched: CALL t_char: the sprites under it are cut"
+  },
+  {
+   "name": "local.figure.list",
+   "kind": "value",
+   "value": "0xA17D",
+   "note": "the routine that draws every figure of the list"
+  },
+  {
+   "name": "local.figure.x",
+   "kind": "value",
+   "value": "0xAC03",
+   "note": "the figure's left dot on the screen"
+  },
+  {
+   "name": "local.figure.y",
+   "kind": "value",
+   "value": "0xAC04",
+   "note": "its first line; above 200: above the screen"
+  },
+  {
+   "name": "local.blit.sp",
+   "kind": "value",
+   "value": "0xA2BE",
+   "note": "the narrow blitter's store for SP, inside its own code"
+  },
+  {
+   "name": "local.screen.clear",
+   "kind": "value",
+   "value": "0x8C3E",
+   "note": "the dots of the screen are cleared"
+  },
+  {
+   "name": "local.print",
+   "kind": "value",
+   "value": "0xB4AF",
+   "note": "the printer of letters"
+  },
+  {
+   "name": "local.tall",
+   "kind": "value",
+   "value": "0x801B",
+   "note": "not 0: letters of double height"
+  },
+  {
+   "name": "local.records",
+   "kind": "value",
+   "value": "0xE500",
+   "note": "the figures' records, 16 bytes each: +0 type, +1 flags, +4 dots wide, +5 lines, +6 x, +8 y, +10 picture"
+  },
+  {
+   "name": "local.pass",
+   "kind": "value",
+   "value": "0x8A9C",
+   "note": "a pass of the game, called from its interrupt routine"
+  }
+ ]
+}
