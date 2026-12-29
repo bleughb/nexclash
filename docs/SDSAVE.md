@@ -1024,6 +1024,10 @@ engine's (its own file); nothing shared knows a game.
   only, then the game's NR 0x0A / 0x8C / MMU 0, 1, 7 back). The engine keeps its alt ROM image (`altrom`, `slot1`): its
   low half becomes Sinclair's with only the two tape jumps and SA-BYTES's body stubs (page 26, `low_page`), and the
   module's page 90 is added. The module's boot copy runs, then the engine's own setup.
+- **A disk game** (nothing behind the card to load from): `add_to_engine(..., tape=False)`. A load the card cannot answer
+  then comes back with carry clear instead of waiting for a tape. Its saves are entries as above, put where the game has the
+  whole record ready; the sectors it reads while it is played come from Next pages (`nexclash/diskset.py` `reader`), in
+  the place of its own sector routine, whether that called 0x3D13 or went through 0x3D2F (`scan` names both).
 - **Refused:** an engine with no alt ROM image or with its own low half, a bank of the engine's at page 26 or 90, an
   entry longer than its `orig`, a block over an entry or buffer, entries over each other or over the engine's own
   sites, a load no save answers (another length or name), other bytes at a site, a 128K snapshot with ROM 0 paged.

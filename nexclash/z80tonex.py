@@ -926,8 +926,14 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
     if tail_req is None and patch is not None and getattr(patch, 'tail_addr', None) is not None:
         tail_req = patch.tail_addr
     tail_rom = False
+    wanted = getattr(patch, 'tail_in_rom', None) if patch is not None else None
+    if tail_req is not None and tail_req == wanted and tail_req < 0x4000 and altrom is not None and slot1 is not None \
+            and rom3_at_start(snap) and not getattr(patch, 'ram_slot1_after_alt', False):
+        tail_addr, tail_rom = tail_req, True      # an engine that asks for it: every byte of RAM may be read before it is written
+        why = 'alt ROM image 1, as the engine asks; nothing written to the game\'s memory'
     try:
-        tail_addr, why = choose_tail_addr(snap, len(probe), tail_req, avoid)
+        if not tail_rom:
+            tail_addr, why = choose_tail_addr(snap, len(probe), tail_req, avoid)
     except ValueError:
         trom = getattr(patch, 'tail_in_rom', None) if patch is not None else None
         rom0_ret = getattr(patch, 'tail_in_rom0', None)
