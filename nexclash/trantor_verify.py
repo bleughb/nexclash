@@ -211,7 +211,8 @@ def replay(plain, sprites, recording, stop=None, negative=True):
     if sha256(archive).hexdigest() != 'f72af70fd2da8aa5b385d21406d29d03a53768bcc632e80bdf82d25bae1111d7':
         raise ValueError('Trantor verifier source checksum differs')
     bridge = Path(__file__).resolve().parents[1]/'tools/probes/trantor_verify.c'
-    with tempfile.TemporaryDirectory(prefix='trantor_verify_') as tmp:
+    # (Windows cannot delete the compiled core while it is loaded: that is no failed check)
+    with tempfile.TemporaryDirectory(prefix='trantor_verify_', ignore_cleanup_errors=True) as tmp:
         source = Path(tmp)/'classic'
         with zipfile.ZipFile(BytesIO(archive)) as z:
             z.extractall(source)
