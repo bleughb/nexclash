@@ -304,8 +304,9 @@ class Checker:
 
     @staticmethod
     def name(p):
-        k = z.KIND.get(p & 127)
-        return k and '%s:%d' % (k, p & 127)
+        p = z.SAME.get(p & 127, p & 127)
+        k = z.KIND.get(p)
+        return k and '%s:%d' % (k, p)
 
     @staticmethod
     def view(mem):

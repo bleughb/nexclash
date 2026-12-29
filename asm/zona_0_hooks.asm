@@ -31,8 +31,8 @@ D_NONE  EQU 88                                  ; not-address: R, under the play
 D_COPY  EQU 83                                  ; not-address: R, the copy with the tune
 D_BEEP  EQU 22                                  ; not-address: R, the copy with the beeper's sounds
 D_OFF   EQU 111                                 ; not-address: R
-D_BOXR  EQU 96                                  ; not-address: R, READY
-D_BOXD  EQU 51                                  ; not-address: R, OK
+D_BOXR  EQU 55                                  ; not-address: R, READY
+D_BOXD  EQU 21                                  ; not-address: R, OK
 ; the sprites' time taken off the wait, in turns of 21 T
 W_FIX   EQU 35                                  ; not-address: turns
 
@@ -359,7 +359,13 @@ figure: ld a,d
         out (c),l
         ld a,(de)
         inc de
+        add a,a                                 ; bit 7: the pattern of the sprite before once more
         ld l,a
+        jr nc,.new
+        ld a,(v_pat)
+        dec a
+        ld (v_pat),a
+.new:   srl l
         ld a,(v_y)
         add a,l
         out (c),a
@@ -426,7 +432,7 @@ neg_hide: nextreg 0x15,0x00
 ; ---- tables, stored by the build -------------------------------------------------------------------------------------------------
 t_class: ds 8 * 8                               ; by 2 * bytes wide + mirrored: T a line, T fixed, R a line, R fixed, R of the top edge, R over it
 t_rows: ds 4 * (NPIC + 2)                       ; by picture: list, first pattern, colours and sprites
-t_list: ds 2 * 118                              ; not-address: x, y of each sprite in its picture
+t_list: ds 2 * 133                              ; not-address: x, y of each sprite in its picture
 rom_end:
         ASSERT rom_end <= ROM_TOP
 

@@ -1,0 +1,108 @@
+{
+ "name": "zona_0",
+ "game": "Zona 0 (128K)",
+ "doc": "zona_0.md",
+ "engine": "zona_0",
+ "reference": "zona_0",
+ "inputs": {
+  "snapshot": {
+   "name": "zona_0.z80",
+   "md5": "35f177bb4a2d4efc33fa7e2dc8f4f9d4",
+   "path": "zona_0/zona_0.z80",
+   "note": "the loaded 128K game: the state the recording begins with"
+  },
+  "recordings": [
+   {
+    "name": "zona_0.rzx",
+    "md5": "cebf8e75b2e9ecf9de6b2d850f4769d8",
+    "path": "zona_0/zona_0.rzx",
+    "role": "verify: one play on a 128K, 6,092 frames"
+   }
+  ]
+ },
+ "modules": [
+  "zona_0"
+ ],
+ "own_modules": [
+  "zona_0"
+ ],
+ "data": [
+  "asm/zona_0_hooks.asm",
+  "docs/profiles/zona_0.json",
+  "docs/profiles/zona_0_pictures.json",
+  "docs/sites/zona_0.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "zona_0.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 5,
+  "note": "auto: original and build from the same state at every patched place (registers with R, memory, T); at every copy the sprites over the screen against the original's screen; 1,502 unit cases; 15 planted faults; the map change by the game's own keys through all 15 zones"
+ },
+ "outputs": {
+  "plain": {
+   "file": "zona_0.nex",
+   "md5": "2b49df9411e466f3dff7030d004111b9"
+  },
+  "sprites": {
+   "file": "zona_0_sprites.nex",
+   "md5": "fc7ca66ac3b756e21fc6b7ebd8e45366"
+  },
+  "nooutline": {
+   "file": "zona_0_nooutline.nex",
+   "md5": "e890a5135780ca0a26bee71aa2444833"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Zona 0 (128K)",
+  "engine_col": "zona_0 (zona_0.md)",
+  "build": "zona_0_sprites.nex (car, enemies, blasts and orb as coloured sprites with a black outline; option: no figure outlines)",
+  "software": "Built 2026-12-30; checks in the simulator.",
+  "hardware": "Not tested.",
+  "next": "Emulator runs, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:zona_0"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/zona_0.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the whole recording, 775 passes",
+   "result": "a pass takes what the original's takes: 1.0000 in the simulator"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/zona_0.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the readers of the back buffer",
+   "result": "only the drawer itself reads figure dots"
+  },
+  "decision": "the figure drawer left out, sprites changed in the middle of the copy",
+  "next_experiment": "hardware: play, zone end, map change"
+ },
+ "built_from": {
+  "sources": "d3d83de5a9eb738c",
+  "outputs": {
+   "sprites": "fc7ca66ac3b756e21fc6b7ebd8e45366",
+   "nooutline": "e890a5135780ca0a26bee71aa2444833"
+  }
+ }
+}

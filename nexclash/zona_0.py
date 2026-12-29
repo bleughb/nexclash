@@ -47,9 +47,10 @@ LOOKS = {'car': (0xCB, 0x65), 'enemy': (0x75, 0x28), 'blast': (0xF1, 0x88), 'orb
 FREE = (0x02, 0x03, 0xA0, 0xE0, 0xA2, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xFF)       # not-address: entries 5-15, free for painting
 RANGES = (('car', range(0, 8)), ('enemy', range(12, 26)), ('blast', range(30, 34)), ('orb', range(34, 44)))
 KIND = {p: k for k, r in RANGES for p in r}     # by picture; 8-11 are empty, 26-29 lie inside the blasts and are never named
+SAME = {6: 2, 7: 5}             # the table names these two pictures' dots twice
 SOLID = ('car', 'enemy')       # their one closed gap (picture 25, one dot under the roof) is a slip of the mask; a burst's gaps stay open
 BOXES = (('box:ready', S('local.text.ready'), 96, 96), ('box:ok', S('local.text.done'), 104, 96))     # not-address: x, y on the screen
-SPRITES = 118                   # not-address: the asm's room for lists
+SPRITES = 128                   # not-address: the sprites' memory
 NOTES = 16                      # not-address: the asm's MOST
 
 # what the original's drawer takes from the hook's place to its RET: by bytes wide and mirrored (T a line, T fixed, R a line, R fixed)
@@ -161,7 +162,10 @@ def pictures(get):
 
 
 def pieces(pic):
-    """[(x, y)] of 16 x 16 sprites that hold every dot: strips from the top, or from the left when that takes fewer"""
+    """[(x, y)] of 16 x 16 sprites that hold every dot and one dot round the figure's own (room to paint an outline): strips from the
+    top, or from the left when that takes fewer"""
+    own = (pic != 0) & (pic != OUTLINE)
+    pic = (pic != 0) | beside(own)
     def strips(q):
         out, y = [], 0
         while q[y:].any():
@@ -180,8 +184,15 @@ def pieces(pic):
     return a if len(a) <= len(b) else b
 
 
+def tiles(pic):
+    """A box of 24 lines: the upper 16 with the signs, then eight lines of paper, one pattern again and again"""
+    wide = pic.shape[1] - 2
+    xs = sorted({min(x, wide - 16) for x in range(0, wide, 16)})
+    return [(x + 1, 1) for x in xs], [(x + 1, 17) for x in xs]
+
+
 class Art:
-    """Every picture's patterns (none shared: each can be painted) and the hooks' tables"""
+    """Every picture's patterns (shared by none, but that two of the game's pictures are the same dots: SAME) and the hooks' tables"""
 
     def __init__(self, get, cmap=None, outline=True):
         np = _np()
@@ -200,15 +211,21 @@ class Art:
                     for i in range(8):
                         if y < pic.shape[0] and 8 * b + i < pic.shape[1] and pic[y, 8 * b + i] and v[i]:
                             pic[y, 8 * b + i] = v[i]
-            spots = pieces(pic)
+            if p in SAME:
+                self.rows[4 * p:4 * p + 4] = self.rows[4 * SAME[p]:4 * SAME[p] + 4]
+                if not cmap and pic.tobytes() != self.boxes['%s:%d' % (KIND[p], SAME[p])].tobytes():
+                    raise ValueError('picture %d is not picture %d' % (p, SAME[p]))
+                continue
+            spots, again = (pieces(pic), []) if p < NPIC else tiles(pic)
             big = np.pad(pic if outline else np.where(pic == OUTLINE, 0, pic), ((0, 16), (0, 16))).astype(np.uint8)
             first, entry = len(self.patterns), []
-            for x, y in spots:
-                q = big[y:y + 16, x:x + 16]
-                entry.append((x, y, len(self.patterns)))
-                self.patterns.append(bytes((q[:, ::2] << 4 | q[:, 1::2]).ravel()))
-            self.rows[4 * p:4 * p + 4] = len(self.lists).to_bytes(2, 'little') + bytes([first, KINDS.index(name.split(':')[0]) << 4 | len(spots)])
-            self.lists += bytes(v for x, y, _n in entry for v in (x, y))
+            for i, (x, y) in enumerate(spots + again):
+                if i <= len(spots):
+                    q = big[y:y + 16, x:x + 16]
+                    self.patterns.append(bytes((q[:, ::2] << 4 | q[:, 1::2]).ravel()))
+                entry.append((x, y, len(self.patterns) - 1))
+            self.rows[4 * p:4 * p + 4] = len(self.lists).to_bytes(2, 'little') + bytes([first, KINDS.index(name.split(':')[0]) << 4 | len(entry)])
+            self.lists += bytes(v for i, (x, y, _n) in enumerate(entry) for v in (x, y | 128 * (i > len(spots))))
             self.at[name], self.boxes[name] = ('at', entry), pic
         if len(self.patterns) > SPRITES:
             raise ValueError('%d patterns' % len(self.patterns))
