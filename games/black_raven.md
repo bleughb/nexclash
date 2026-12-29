@@ -65,6 +65,7 @@ All registers with R, I, IFF, the banks, slots and speed are compared at the end
 - 9,000 frames: 1,211 pictures, 95 scroll steps, 3,295 whole interrupts: 0 differences, dot by dot against the original's screen.
 - Unit cases: every type of unit in every direction and state, the fallen, every effect, 628 of 629 pictures (the last one is in no table), battles up to 124 sprites, eight scroll directions, boxes in a level and in the menu: 0 differences, also without outlines and with the faster option. 10 planted faults: all caught.
 - Pace on an emulator, whole passes of the level, no keys: 8.694 frames a pass against 8.762 of the plain build: 1.008. In the simulator (28 MHz as 6.5 times 3.5) made-up battles of 40 to 93 units: 0.99 to 1.13; a scroll step takes 0.67 of the original's time (on an emulator 3 frames against 2 to 4).
+- Waiting loops (looppace, 3,000 frames): cannot say: the game runs free, no loop that waits for a frame has a hook's work in it but the scroll step.
 - Every file the game can ask for, by its own routine from disk and card: 51 cases, the same bytes; two saved games written and read back.
 - On an emulator, 150 shown frames while scrolling right, down and up: each equal to a picture of the original, dot for dot (but for a unit's step).
 
