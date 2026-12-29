@@ -27,6 +27,7 @@ and splits the differences: bytes the game itself writes (a self-modified operan
 RAM) and code the file holds at another place (not yet moved to where it runs) are its state, not a patch; what is left is a patch (a trainer, a POKE) or another edition. probe() runs the first
 frames of the recording for it, so another edition is known before the survey.
 """
+import gc
 import os
 import sys
 import tempfile
@@ -226,8 +227,28 @@ def start_file(rzx_path, folder, index=0):
     """The recording's snapshot block `index` written into folder, with its extension -> path."""
     from . import rzx as rzxmod
     out, ext = rzxmod.extract(rzx_path, os.path.join(folder, 'start%d' % index), index)
+    gc.collect()                                  # PyPy closes (and writes out) a dropped file only here; Windows moves no open file
     os.replace(out, out + '.' + ext)
     return out + '.' + ext
+
+
+def start_z80(rzx_path, out):
+    """The recording's start state as a .z80, whatever kind of snapshot it holds -> out (rzx.extract_z80, for every interpreter)."""
+    from types import SimpleNamespace
+    from skoolkit.simulator import Simulator
+    from skoolkit.simutils import from_snapshot, get_state
+    from skoolkit.snapshot import Snapshot, write_snapshot
+    with tempfile.TemporaryDirectory() as td:
+        got = start_file(rzx_path, td)
+        if got.endswith('.z80'):
+            with open(got, 'rb') as f, open(out, 'wb') as g:
+                g.write(f.read())
+            return out
+        s = Snapshot.get(got)
+        sim = from_snapshot(Simulator, s)
+        sim.set_tracer(SimpleNamespace(border=s.border, outfe=s.border, ay=s.ay or [0] * 16, outfffd=s.outfffd or 0))
+        write_snapshot(out, *get_state(sim))
+    return out
 
 
 def recording_ram(rzx_path, index=0):
@@ -365,12 +386,13 @@ def play_parts(rzx_path, stop=None):
 
 
 PREFER = 0.8                # of the parts with this share of the most play, the first is taken
+LEAST = 1000                # frames of play (20 s) a later part needs: less can be an intro or an ending
 
 
 def best_part(measured):
     """The index in play_parts() of the part to survey: the first one unless a later one holds clearly more play."""
     most = max(p['play'] for p in measured)
-    if most <= CLEARLY * measured[0]['play']:
+    if most < LEAST or most <= CLEARLY * measured[0]['play']:
         return 0
     return next(i for i, p in enumerate(measured) if p['play'] >= PREFER * most)
 

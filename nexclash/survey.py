@@ -176,11 +176,12 @@ class PlotTracker:
         unwound and the stores landing on 'top'. With no routine running, the LD SP site stands for one. Back near the
         stack: the borrow ends."""
         st = self.stack
-        if self.saved and self._restores(pc, sp):
+        if self.saved and (len(st) == 1 and st[0][1] is None or not st and self.borrow is None) and self._restores(pc, sp):
             # SP comes back from where the game had saved it: the exit of a drawer that fed itself through SP, reached by a jump.
-            # Never a drawer itself, also when the run began inside the drawer and no borrow is open.
+            # Never a drawer itself, also when the run began inside the drawer and no borrow is open. (With routines on the shadow
+            # stack the borrow's own end decides: an interrupt handler with a stack of its own restores SP in the middle of a drawer.)
             self.borrow = None
-            if st and st[0][1] is None:
+            if st:
                 del st[:]
                 self.moved = True
             return
@@ -1643,6 +1644,7 @@ def selfcheck_sources(t):
         segs.append((blobs[k], [m.frame() for _ in range(n)]))
     rec = os.path.join(t, 'levels.rzx')
     RZ.write_rzx(rec, segs, creator='Fuse')
+    keep, recproof.LEAST = recproof.LEAST, 100              # (the made-up play is short)
     m = recproof.play_parts(rec)
     if [p['frames'] for p in m] != [30, 160, 30] or recproof.best_part(m) != 1 or m[0]['play'] or m[2]['play']:
         bad.append('play_parts: %r' % m)
@@ -1653,6 +1655,9 @@ def selfcheck_sources(t):
             or 'HOLDS ONLY' in text and 'Another program' in text:
         bad.append('the part with play was not surveyed: %r, %d frames' % (js.get('parts'), js['frames']))
     text, js = survey(os.path.join(t, 'piece0.z80'), [rec], os.path.join(t, 'levels0'), log=lambda m: None, full=True, plain=False, preview=False, part=0)
+    recproof.LEAST = keep
+    if recproof.best_part(m) != 0:
+        bad.append('best_part: took a part of a few seconds')
     if js['frames'] > 40 or js['parts'][0]['surveyed']:
         bad.append('--part 0: %d frames' % js['frames'])
 
@@ -2032,7 +2037,7 @@ def choose_parts(z80, rzx, out, stop, part, js, log):
         parted[r] = files[-1]
         if not i:                                          # the snapshot of the survey is the start of what it replays
             keep = os.path.join(out, '%s_part%d.z80' % (os.path.splitext(os.path.basename(z80))[0], seg))
-            RZ.extract_z80(files[-1], keep)
+            recproof.start_z80(files[-1], keep)
         msg = ('%s holds %d parts, each from its own start state (a tape or a level loaded in between). Surveyed: the one at segment %d, %d '
                'frames (%s), from its own start state%s. The others: %s. Another one: --part SEGMENT.' % (
                    os.path.basename(r), len(measured), seg, measured[k]['frames'], 'asked for' if part is not None else 'the first that holds long play',
@@ -2133,7 +2138,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         return refusal(name, out, inputs, 'not-a-snapshot', 'not supported: ' + tape, log)
     given, parted, part_lines = z80, {}, []
     if rzx:
-        z80, rzx, parted, part_lines = choose_parts(z80, rzx, out, stop or (None if whole else FIRST_LOOK), part, js, log)
+        z80, rzx, parted, part_lines = choose_parts(z80, rzx, out, None if whole else max(stop or 0, FIRST_LOOK), part, js, log)
     try:
         s = Snapshot.get(z80)
     except SnapshotError as e:
