@@ -72,6 +72,7 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Holes: both halves 0: open (between legs and arms)
 - Items: the things are sprites in one colour; the key (picture 0x1D) is all black in the original and old gold here, with an outline; in the hand they are icons on the panel, as in the original
 - Paint names from the start: RECOLOUR (jonathan, lucy, man, woman, nosferatu, dog, rat, bat, spider, thing), COLOURS, colour_identity, scenery_map (furniture pictures 0x00-0x18 by number, floor 0x7B-0x7E, walls 0x64-0x79).
+- Figure parts: body 1, inside (the picture's own black) 2, outline 3 (added pixels; a painted outline colour also takes the black edge); names kind or kind:picture (hex), no `player` (he is a man's or woman's pictures); patterns lie off the 128-byte grid, so dress_figures, not paint_figures; round trip: nexclash/figpaint.check on the built .nex (passes, off and on again is the build byte for byte); 12 entries free. outline 0 takes the added pixels only; all of it is the option `No figure outlines`.
 - Controls: N up, M down, Z left, X right, SYMBOL SHIFT takes, drops and fights; keys can be chosen in the menu, a joystick too (port 0x1F read at 0x950A): kept.
 - Rooms: not forced: two whole recordings, 83 entries. Pictures never seen as a node: 0x21, 0x25, 0x48, 0x4E, 0x5A, 0x61.
 - Clean scenery: possible: rooms from node lists: the ULA holds the room without figures all the time

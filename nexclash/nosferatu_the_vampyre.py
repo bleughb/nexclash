@@ -267,8 +267,11 @@ def load_profile():
 
 
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', ENGINE + '_colours.json')
+FIG_KINDS = tuple(k[1] for k in KINDS if k[2])        # the kinds with pictures of their own: the player is drawn with a man's or a woman's
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'note': 'one fixed colour a figure kind (RRRGGGBB for all eight pixels): %s' % ', '.join(k[1] for k in KINDS)}
+            'roles': dict(made='patterns lie off the 128-byte grid, between scenery masks', body=1, inside=2, outline=3, kinds=FIG_KINDS),
+            'note': 'one colour a figure kind (eight equal RRRGGGBB; eight that differ also fill its free palette entries 8-15): %s; '
+                    'figure parts by kind or kind:picture (hex), not for the player' % ', '.join(k[1] for k in KINDS)}
 PAINT_KEYS = {k[1]: 16 * i + 1 for i, k in enumerate(KINDS)}        # not-address: places in FIGPAL
 STUB_BANK, SETUP_AT = 10, 0x1000        # not-address: the loader stub's bank, the setup code's place in it
 scenery_map = scenerypaint.ula_map      # the rooms stay on the screen as the game draws them: its cells are its map
@@ -280,12 +283,77 @@ def figpal(cmap=None):
     for k, e in (cmap or {}).items():
         if k not in PAINT_KEYS:
             raise ValueError('no figure kind %r (kinds: %s)' % (k, ', '.join(PAINT_KEYS)))
-        c = set(e[2])
-        if len(c) != 1 or not 0 <= min(c) <= 255:
-            raise ValueError('%s: one colour (0-255) for the whole figure, got %s' % (k, sorted(c)))
-        if min(c):                      # 0: the default
-            pal[PAINT_KEYS[k]] = pal[PAINT_KEYS[k] + 3] = min(c)
+        c = list(e[2])
+        if len(c) != 8 or not all(0 <= v <= 255 for v in c):
+            raise ValueError('%s: eight colours (0-255), got %s' % (k, c))
+        row = PAINT_KEYS[k] - 1
+        if c[0]:                        # 0: the default
+            pal[row + 1] = pal[row + 4] = c[0]
+        if len(set(c)) > 1:             # painting: entries 8-15 of the kind's row, free until a figure part is given one
+            pal[row + 8:row + 16] = bytes(c)
     return bytes(pal)
+
+
+def _figure_patterns(nex):
+    """The figure patterns of a sprite .nex, found through the tables of its state page: (banks, [(way, name, picture rows,
+    top of the first tile against the picture's, [(x, y, bank, offset)])])."""
+    b = rc.banks(nex)
+    state = b.get(STUB_BANK, b'')[(STATE & 1) * PAGE_N:]
+    if len(state) < PAGE_N or state[0] != MARK:
+        raise ValueError('not a Nosferatu the Vampyre sprite build (no state page)')
+    out = []
+    for k in sorted(KIND_OF):
+        if not state[CLASS + k] & 1:
+            continue
+        for way in (0, 1):
+            e = FT + 16 * (2 * (k - FIG0) + way)
+            n, pg, lo, hi, top = state[e], state[e + 1], state[e + 2], state[e + 3], state[e + 5]
+            at = (pg & 1) * PAGE_N + (lo | hi << 8) - WIN
+            out.append((way, '%s:%02X' % (KINDS[KIND_OF[k]][1], k), state[PHH + k], top - 256 if top > 127 else top,
+                        [(16 * (t & 15), 16 * (t >> 4), pg // 2, at + 128 * j) for j, t in enumerate(state[e + 8:e + 8 + n])]))
+    return b, out
+
+
+def dress_figures(nex, rules):
+    """A sprite build with a paint file's "figures" rules (nexclash/figpaint.py) on its patterns. A colour for the outline
+    goes to what the build adds where a lit pixel has no black of the picture's own, and to the edge of that black (the pixels
+    the option "No figure outlines" takes away); the other black is the inside. outline 0 takes away what the build adds and
+    leaves the picture's own black, so it goes and comes again exactly; the whole outline off is the option."""
+    from . import figpaint
+    figpaint.check_rules(rules)
+    b, figs = _figure_patterns(nex)
+    banks = {x: bytearray(b[x]) for f in figs for _a, _b, x, _o in f[4]}
+    parts = RECOLOUR['roles']
+    line, lit = parts['outline'], (parts['body'], 4)         # not-address: 4 is the all-black key's own entry
+    known = {'*'} | {f[1] for f in figs} | {f[1].split(':')[0] for f in figs}
+    if set(rules) - known:
+        raise ValueError('figures: this game has no %s (kinds %s; the player is a man or a woman)' % (
+            ', '.join(sorted(set(rules) - known)), ', '.join(FIG_KINDS)))
+    for _way, name, h, top, tiles_ in figs:
+        data = bytearray(b''.join(banks[x][o:o + 128] for _x, _y, x, o in tiles_))
+        fig = ('at', [(x, y, j) for j, (x, y, _b, _o) in enumerate(tiles_)])
+        rule = figpaint.rule_for(rules, name)
+        px = figpaint.pixels(bytes(data), fig)
+        if rule.get('outline'):
+            body, edge = figoutline.trim({q for q, v in px.items() if v in lit}, {q for q, v in px.items() if v == parts['inside']})
+            own = {q for q in edge - body if px.get(q) == parts['inside']} if rule['outline'] != line else set()
+            cut = int(name.split(':')[1], 16) in CUT
+            want = set()
+            if line not in px.values():
+                want = {q for q in figoutline.outline({q: v for q, v in px.items() if v in lit})
+                        if q not in px and not (cut and not 0 <= q[1] + top < h)}
+            for j, (x, y, _b, _o) in enumerate(tiles_):
+                for q in own | want:
+                    u, v = q[0] - x, q[1] - y
+                    if 0 <= u < 16 and 0 <= v < 16:
+                        k, sh = 128 * j + 8 * v + u // 2, 0 if u & 1 else 4    # not-address: two dots a byte
+                        data[k] = data[k] & ~(15 << sh) | line << sh
+            if not own and not want and line not in px.values():
+                rule.pop('outline')                             # nothing to colour and nothing to add
+        new = figpaint.apply(bytes(data), {name: fig}, parts, {name: rule})
+        for j, (_x, _y, x, o) in enumerate(tiles_):
+            banks[x][o:o + 128] = new[128 * j:128 * j + 128]
+    return rc.splice(nex, {x: bytes(v) for x, v in banks.items() if v != b[x]})[0]
 
 
 def load_colours():
