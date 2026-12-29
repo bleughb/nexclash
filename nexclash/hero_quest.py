@@ -43,7 +43,8 @@ SITES = {'local.list.begin': ('t_begin', 3), 'local.record.draw': ('t_rec', 3), 
          'local.record.restore': ('t_rest', 4), 'local.pointer.restore': ('t_curo', 4), 'local.attr.blank': ('t_attr', 3),
          'local.screen.clear': ('t_clrs', 3), 'local.buffer.clear': ('t_clrb', 3), 'local.buffer.fill': ('t_fill', 4),
          'local.picture.whole': ('t_whole', 3), 'local.menu.load': ('t_menu', 3), 'local.box.draw': ('t_box', 3), 'local.panel.draw': ('t_panel', 3),
-         'local.attr.back1': ('t_back', 3), 'local.attr.back2': ('t_back', 3)}
+         'local.attr.back1': ('t_back', 3), 'local.attr.back2': ('t_back', 3),
+         'local.floor.fill': ('t_floor', 4)}
 
 
 def _np():

@@ -55,9 +55,10 @@ D_CLRB  EQU -28                                   ; not-address: R
 D_FILL  EQU -29                                   ; not-address: R
 D_WHOLE EQU -27                                   ; not-address: R
 D_MENU  EQU -27                                   ; not-address: R
-D_BOX   EQU -29                                   ; not-address: R
+D_BOX   EQU -57                                   ; not-address: R
 D_PANEL EQU -27                                   ; not-address: R
-D_BACK  EQU -28                                   ; not-address: R
+D_BACK  EQU -28                                 ; not-address: R
+D_FLOOR EQU -29                                   ; not-address: R
 D_LATE  EQU -13                                 ; not-address: R: hlib_late_take's fetches, less the interrupt's own
 
         INCLUDE "lib/hlib_iff.asm"
@@ -135,6 +136,9 @@ t_panel: HOOK 14
 t_back: HOOK 15
         ld hl,SITE_LOCAL_ATTR_STORE
         ret
+t_floor: HOOK 16
+        ld ix,SITE_LOCAL_FLOOR_WINDOWS
+        ret
 
 enter:  push af                                 ; the hook's number
         HLIB_IFF_DI
@@ -189,7 +193,7 @@ slow:   push af                                 ; P/V: the caller's interrupts
         ld de,-OWN
         call pay
         jp (hl)
-jumps:  dw h_begin,h_rec,h_cur,h_show,h_comm,h_rest,h_curo,h_attr,h_clrs,h_clrb,h_fill,h_whole,h_menu,h_box,h_panel,h_back
+jumps:  dw h_begin,h_rec,h_cur,h_show,h_comm,h_rest,h_curo,h_attr,h_clrs,h_clrb,h_fill,h_whole,h_menu,h_box,h_panel,h_back,h_floor
 
 ; A = R's delta
 exit:   call hlib_r_set
@@ -546,6 +550,12 @@ h_fill: call empty
         jp exit
 h_whole: call empty                             ; a whole picture to screen and buffer
         call hide
+        ld a,(SITE_LOCAL_PICTURE_LENGTH + 1)
+        cp 0x1B                                 ; not-address: with its colours
+        jr nz,.c
+        xor a
+        ld (v_black),a
+.c:
         ld a,D_WHOLE & 127
         jp exit
 h_menu: call empty
@@ -572,6 +582,9 @@ h_attr: ld hl,(v_sp)                            ; one colour for the whole scree
         jp exit
 h_back: call back                               ; the room's colours come back
         ld a,D_BACK & 127
+        jp exit
+h_floor: call back                              ; the room's cells get the floor's colour
+        ld a,D_FLOOR & 127
         jp exit
 back:   ld a,(v_black)
         or a

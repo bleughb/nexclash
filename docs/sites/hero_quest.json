@@ -117,6 +117,13 @@
    "note": "the same after a quest's start. Patched: CALL t_back"
   },
   {
+   "name": "local.floor.fill",
+   "addr": "0x8BFC",
+   "bytes": "dd212ac5321a",
+   "mask": "ffffffffffff",
+   "note": "the room's cells on the screen get the floor's colour: LD IX,0xC52A. Patched: CALL t_floor, NOP"
+  },
+  {
    "name": "local.page.in",
    "addr": "0x9CE2",
    "bytes": "3e16f301fd7f",
@@ -216,6 +223,24 @@
    "kind": "value",
    "value": "0xA98F",
    "note": "1: the list is not drawn or put back"
+  },
+  {
+   "name": "local.room.cell",
+   "kind": "value",
+   "value": "0x5970",
+   "note": "the colour of a cell in the middle of every room"
+  },
+  {
+   "name": "local.floor.windows",
+   "kind": "value",
+   "value": "0xC52A",
+   "note": "17 rows of cells: place, length"
+  },
+  {
+   "name": "local.picture.length",
+   "kind": "value",
+   "value": "0x9C20",
+   "note": "bytes of a whole picture: 6144, or 6912 with its colours"
   }
  ]
 }

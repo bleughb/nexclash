@@ -30,7 +30,7 @@ BEGIN, REC, CUR, SHOW, REST, CURO = (S('local.' + n) for n in ('list.begin', 're
                                                               'pointer.restore'))
 ATTR, CLRS, CLRB, FILL, WHOLE, MENU, BOX, PANEL = (S('local.' + n) for n in (
     'attr.blank', 'screen.clear', 'buffer.clear', 'buffer.fill', 'picture.whole', 'menu.load', 'box.draw', 'panel.draw'))
-BACKS = S('local.attr.back1'), S('local.attr.back2')
+BACKS = S('local.attr.back1'), S('local.attr.back2'), S('local.floor.fill')
 LOOP = S('local.main.loop')
 SIZE = {S(n): size for n, (_l, size) in H.SITES.items()}
 
@@ -288,6 +288,8 @@ class Checker:
             t.items.append((None, (np.ones((64, 128), bool), 64, TOP)))          # not-address: the panel's dots
         if pc in (CLRS, WHOLE, MENU):
             t.shown = t.made = t.empty()
+            if pc == WHOLE and mem[S('local.picture.length') + 1] == 0x1B:      # not-address: with its colours
+                t.black = False
         was = t.shown
         om, o = self.original(pc, regs, mem, stop)
         bm, b, spent = self.patched(pc, regs, mem, stop)
@@ -340,6 +342,9 @@ class Checker:
         self.c['most figures'] = max(self.c['most figures'], len(figs))
         self.c['pointer over a room'] += bool(t.cur)
         if figs:
+            cell = mem[S('local.room.cell')]                    # the screen's own colours say whether the figures can be seen
+            if (cell & 7 == cell >> 3 & 7) != t.black:
+                self.fail('hidden, or shown, against the screen\'s own colours', hex(cell))
             view = np.unpackbits(np.frombuffer(bytes(mem[BUF:BUF + 32 * VIEW]), np.uint8).reshape(VIEW, 32), axis=1)
             mine = t.made[TOP:TOP + VIEW]
             ink = (mine & 15) == H.INK
