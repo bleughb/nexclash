@@ -1,0 +1,270 @@
+{
+ "game": "IK+ (1987)(System 3)",
+ "machine": "48K",
+ "register": true,
+ "sites": [
+  {
+   "name": "local.clear.entry",
+   "addr": "0x9126",
+   "bytes": "2100f31101f3",
+   "mask": "ffffffffffff",
+   "note": "LD HL,buffer at the top of the buffer clear (the start of a picture). Patched: CALL t_clear"
+  },
+  {
+   "name": "local.fighter.call",
+   "addr": "0xA5B6",
+   "bytes": "cd1d6ac3a8a4",
+   "mask": "ffffffffffff",
+   "note": "CALL of the fighter drawer (A = pose, D = the suit table page, HL = column). Patched: the operand, to t_fight"
+  },
+  {
+   "name": "local.referee.entry",
+   "addr": "0x9AB9",
+   "bytes": "3a2567feff20",
+   "mask": "ffffffffffff",
+   "note": "LD A,(referee frame) at the top of the referee and balloon drawer. Patched: CALL t_ref"
+  },
+  {
+   "name": "local.ball.picture",
+   "addr": "0xAC1B",
+   "bytes": "fd5e5816001911",
+   "mask": "ffffffffffffff",
+   "note": "LD E,(IY+picture): the ball picture byte at the moment the picture is copied. Patched: CALL t_e"
+  },
+  {
+   "name": "local.ball.place",
+   "addr": "0xAC50",
+   "bytes": "16f319f1e607",
+   "mask": "ffffffffffff",
+   "note": "LD D,buffer high; ADD HL,DE: the ball place, A = its x dot. Patched: CALL t_ball"
+  },
+  {
+   "name": "local.shield.entry",
+   "addr": "0xABE7",
+   "bytes": "010315fe2aca",
+   "mask": "ffffffffffff",
+   "note": "LD BC,lines and width of the shield. Patched: CALL t_shield"
+  },
+  {
+   "name": "local.copy.entry",
+   "addr": "0x6A00",
+   "bytes": "2100f3fd21d05c3e58",
+   "mask": "ffffffffffffffffff",
+   "note": "the copy of the buffer to the screen. Patched: JP t_copy, which calls the copy from its second instruction"
+  },
+  {
+   "name": "local.fighter.text",
+   "addr": "0x9D20",
+   "bytes": "06050600060b5748495445404752455940424c41434b40",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "suit names: lengths, offsets and WHITE@GREY@BLACK@; the sprite build writes its own names"
+  },
+  {
+   "name": "local.store.plain",
+   "addr": "0x6B2B",
+   "bytes": "77dd23012000",
+   "mask": "ffffffffffff",
+   "note": "LD (HL),A: a fighter cell byte into the buffer. Made a NOP while the fighter has a sprite"
+  },
+  {
+   "name": "local.store.mirrored",
+   "addr": "0x6B78",
+   "bytes": "7701200009c1",
+   "mask": "ffffffffffff",
+   "note": "the same store of the mirrored loop"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0xF300",
+   "note": "the back buffer, 88 lines of 32 bytes, screen lines 104-191"
+  },
+  {
+   "name": "local.fighter.draw",
+   "kind": "value",
+   "value": "0x6A1D",
+   "note": "draws a fighter from his cells"
+  },
+  {
+   "name": "local.copy.body",
+   "kind": "value",
+   "value": "0x6A03",
+   "note": "the copy behind its first instruction"
+  },
+  {
+   "name": "local.mirror",
+   "kind": "value",
+   "value": "0x6A1A",
+   "note": "the fighter drawer: not 0 = turned"
+  },
+  {
+   "name": "local.referee.frame",
+   "kind": "value",
+   "value": "0x6725",
+   "note": "255 = no referee"
+  },
+  {
+   "name": "local.referee.column",
+   "kind": "value",
+   "value": "0x6843",
+   "note": "referee column less 2"
+  },
+  {
+   "name": "local.balloon.width",
+   "kind": "value",
+   "value": "0x6841",
+   "note": "balloon width in cells"
+  },
+  {
+   "name": "local.balloon.column",
+   "kind": "value",
+   "value": "0x6844",
+   "note": "balloon column"
+  },
+  {
+   "name": "local.page.white",
+   "kind": "value",
+   "value": "0x0064",
+   "note": "table page: white suit"
+  },
+  {
+   "name": "local.page.grey",
+   "kind": "value",
+   "value": "0x0063",
+   "note": "table page: grey suit (the data byte itself)"
+  },
+  {
+   "name": "local.page.black",
+   "kind": "value",
+   "value": "0x0065",
+   "note": "table page: black suit"
+  },
+  {
+   "name": "local.page.mask",
+   "kind": "value",
+   "value": "0x0066",
+   "note": "mask table page"
+  },
+  {
+   "name": "local.phases",
+   "kind": "value",
+   "value": "0xAA5B",
+   "note": "ball phase table: 16 offsets then 16 values"
+  },
+  {
+   "name": "local.fighter.number",
+   "kind": "value",
+   "value": "0x6718",
+   "note": "which fighter is drawn"
+  },
+  {
+   "name": "local.pose.cells",
+   "kind": "value",
+   "value": "0xAF62",
+   "note": "per pose: address of its cells"
+  },
+  {
+   "name": "local.pose.records",
+   "kind": "value",
+   "value": "0xAFF0",
+   "note": "per pose: 12 bytes, ten rows of cell offset and count, then the reflection row"
+  },
+  {
+   "name": "local.pose.address",
+   "kind": "value",
+   "value": "0xA3B9",
+   "note": "the cells of the pose being drawn"
+  },
+  {
+   "name": "local.ball.data",
+   "kind": "value",
+   "value": "0xAA7B",
+   "note": "ball pictures: 2 of 30 bytes"
+  },
+  {
+   "name": "local.shield.data",
+   "kind": "value",
+   "value": "0xF1D6",
+   "note": "shield pictures: 21, 21 and 63 bytes"
+  },
+  {
+   "name": "local.pass.start",
+   "kind": "value",
+   "value": "0x81A6",
+   "note": "the pass: clear, then the fighters"
+  },
+  {
+   "name": "local.pass.present",
+   "kind": "value",
+   "value": "0x81DF",
+   "note": "the present step: CALL of the copy"
+  },
+  {
+   "name": "local.ball.loop",
+   "kind": "value",
+   "value": "0xABF4",
+   "note": "the ball round: six balls"
+  },
+  {
+   "name": "local.shield.draw",
+   "kind": "value",
+   "value": "0xABC3",
+   "note": "the shield"
+  },
+  {
+   "name": "local.blit",
+   "kind": "value",
+   "value": "0xAC7F",
+   "note": "the masked blit of balls and shield"
+  },
+  {
+   "name": "local.rand.noise",
+   "kind": "value",
+   "value": "0x8601",
+   "note": "noise sound, reads R and the ROM"
+  },
+  {
+   "name": "local.ball.state",
+   "kind": "value",
+   "value": "0x6730",
+   "note": "six balls, one byte each per field"
+  },
+  {
+   "name": "local.shield.state",
+   "kind": "value",
+   "value": "0x6870",
+   "note": "the shield: line, x, picture"
+  },
+  {
+   "name": "local.referee.last",
+   "kind": "value",
+   "value": "0x6726",
+   "note": "the referee picture drawn last"
+  },
+  {
+   "name": "local.made.return",
+   "kind": "value",
+   "value": "0x6200",
+   "note": "free bytes: where a verifier's made-up call returns"
+  },
+  {
+   "name": "local.made.stack",
+   "kind": "value",
+   "value": "0x62F0",
+   "note": "free bytes: the stack of a verifier's made-up call"
+  },
+  {
+   "name": "local.boot.tail",
+   "kind": "value",
+   "value": "0x5E20",
+   "note": "128 bytes never read or written over the recording: the start-up tail"
+  },
+  {
+   "name": "local.isr.entry",
+   "addr": "0x69AD",
+   "bytes": "f5c5d5e5dde5",
+   "mask": "ffffffffffff",
+   "note": "the game's IM 2 routine (the JP at 0xFFF4 goes there; ends EI, RET). Called for an interrupt inside a hook"
+  }
+ ]
+}
