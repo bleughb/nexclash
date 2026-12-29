@@ -21,20 +21,26 @@ PAGE = 0x2000                   # not-address: a Next memory page
 ALT_PAGE, HOOK_PAGE, PAT_PAGE = 24, 26, 28      # not-address: alt ROM image 1; the asm's PG_HOOK, PG_PAT
 ROM_END = 0x3D00                # not-address: end of the 48K ROM's free bytes
 PAT = 128                       # not-address: bytes of a 16 x 16 4-bit pattern
-ENTRY_BYTES, ITEM, MOST, HALF = 9, 6, 42, 64    # not-address: as in the asm
+ENTRY_BYTES, ITEM, MOST, HALF = 9, 6, 42, 56    # not-address: as in the asm
+COVERS, SPACE, COVER = 16, 7, 8                 # printed cells' places; the palette blocks of effects over black space, of the screen
+# the screen's sixteen colours as the Next's bytes (place 0 of a sprite's block is see-through: black is place 8)
+ULA = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # not-address: colours
 VIEW = 192                      # not-address: the view is 192 x 192 dots at the top left
 BUFFER, BUFLEN, STRIDE = S('local.buffer'), 4608, 24           # not-address: the ring buffer
 SET, SET_END, VAR_ENEMY = S('local.enemy.set'), S('local.enemy.end'), S('local.var.enemy')
 LINES, STEP, COLUMN, ROW = S('local.var.lines'), S('local.var.step'), S('local.var.column'), S('local.var.row')
 SPIKES, SPIKE_LIST, SPIKE_ART, TICKS = S('local.spikes'), S('local.spike.list'), S('local.spike.art'), S('local.var.ticks')
 CLEAR, CLS, PRINT = S('local.clear'), S('local.cls'), S('local.print')
+BUFCOLOURS = S('local.bufcolours')
 COPY_FIRST, COPY_LOOP, COPY_PARTS = S('local.copy.first'), S('local.copy.loop'), S('local.copy.parts')
 BODY_COPY, BODY_PART = S('local.copy.body'), S('local.copy.part')
 
 # patched places: place, site, entry in the alt ROM, name, bytes replaced, opcode of the patch
-DRAWS = tuple((S('local.draw.' + n), 'local.draw.' + n, 't_' + n, 'drawer %s' % n, size, wide, mir) for n, size, wide, mir in (
-    ('d2', 4, 2, 0), ('d2m', 5, 2, 1), ('d3', 4, 3, 0), ('d3m', 6, 3, 1), ('d4', 4, 4, 0), ('d4m', 7, 4, 1)))       # not-address: sizes
-RESTORES = tuple((S('local.restore.%d' % w), 'local.restore.%d' % w, 't_r%d' % w, 'restore %d' % w, 3, w) for w in (2, 3, 4))
+DRAWS = tuple((S('local.draw.' + site), 'local.draw.' + site, 't_' + n, 'drawer %s' % n, size, wide, mir) for n, site, size, wide, mir in (
+    ('d2', 'two', 4, 2, 0), ('d2m', 'two.mirrored', 5, 2, 1), ('d3', 'three', 4, 3, 0), ('d3m', 'three.mirrored', 6, 3, 1),
+    ('d4', 'four', 4, 4, 0), ('d4m', 'four.mirrored', 7, 4, 1)))       # not-address: sizes
+RESTORES = tuple((S('local.restore.' + site), 'local.restore.' + site, 't_r%d' % w, 'restore %d' % w, 3, w)
+                 for w, site in ((2, 'two'), (3, 'three'), (4, 'four')))
 CALLS = ((COPY_FIRST, 'local.copy.first', 't_copy', 'copies at the start'), (COPY_LOOP, 'local.copy.loop', 't_copy', 'copies'),
          (COPY_PARTS, 'local.copy.parts', 't_copy2', 'copies of the parts screen'), (PRINT, 'local.print', 't_print', 'printed cells'))
 JUMPS = tuple((d[0], d[1], d[2], d[3], d[4]) for d in DRAWS) + tuple(r[:5] for r in RESTORES) + (
@@ -242,6 +248,7 @@ def palette():
     out = bytearray()
     for k in KINDS:
         out += bytes((0, BLACK, INSIDE_OF[k], BLACK)) + bytes(FREE)
+    out += bytes((0, DWHITE, BLACK, DWHITE)) + bytes(FREE) + bytes(ULA)
     return bytes(out) + bytes(256 - len(out))
 
 
@@ -575,6 +582,7 @@ class Checker:
         self.states, self.kept, self.collect, self.frame = [], collections.Counter(), collect, 0
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
         self.items, self.rdiff = [], collections.defaultdict(collections.Counter)
+        self.printed = set()                        # cells of the view the printer wrote since the buffer was copied over them
         self.full = 0                               # every dot of every drawer compared (else every 8th draw)
         self.start()
 
@@ -595,7 +603,7 @@ class Checker:
         self.nx.hook[:] = self.patch.pages[HOOK_PAGE]
         for a in self.nx.attrs:
             a[3] = 0
-        self.items = []
+        self.items, self.printed = [], set()
 
     def fail(self, k, info=()):
         self.c[k + '!'] += 1
@@ -740,13 +748,40 @@ class Checker:
         want = np.zeros((VIEW, VIEW), np.uint16)
         for it in self.items:
             pic = self.patch.art.looked[it.name]
-            first = KINDS.index(it.name.split(':')[0]) << 4
+            kind = KINDS.index(it.name.split(':')[0])
+            if KINDS[kind] == 'effect':
+                y, x = divmod(it.off, STRIDE)
+                y, x = y + it.lines // 2, (8 * x + 4 * it.w) % VIEW
+                if y < VIEW and not self.mem[BUFCOLOURS + y // 8 * STRIDE + x // 8] & 0x38:          # not-address: black paper
+                    kind = SPACE
+            first = kind << 4
             table = np.array([0] + [256 * e + self.pal[first + e] for e in range(1, 16)], np.uint16)
             d = pic[:, ::-1] if it.turns & 1 else pic
             d = d[::-1] if it.turns & 2 else d
             for x, y in places(it.off, 8 * it.w, it.lines):
                 lay(want, table[d], x - 1, y - 1)
         return want
+
+    def covered(self, mem, want):
+        """The printed cells that lie over a figure's sprite show the screen's own cell, in front"""
+        np = _np()
+        boxes = [s for s in self.nx.sprites() if s[3] != COVER << 4]
+        used = 0
+        for row in range(24):                       # not-address: rows
+            for col in range(0, 24, 2):             # not-address: columns, two a sprite
+                two = [c for c in (col, col + 1) if (c, row) in self.printed]
+                if not two or used >= COVERS or not any(-16 < s[0] - 8 * col < 16 and -16 < s[1] - 8 * row < 8 for s in boxes):
+                    continue
+                used += 1
+                for c in two:
+                    at = mem[0x5800 + 32 * row + c]         # not-address: the screen's colours
+                    ink, paper = (at & 7) | (at >> 3 & 8), (at >> 3 & 7) | (at >> 3 & 8)
+                    for j in range(8):
+                        line = mem[0x4000 | (row & 0x18) << 8 | j << 8 | (row & 7) << 5 | c]          # not-address: the screen
+                        for i in range(8):
+                            e = (ink if line & 0x80 >> i else paper) or 8
+                            want[8 * row + j, 8 * c + i] = 256 * e + self.pal[(COVER << 4) + e]
+        self.c['cells covered'] = max(self.c['cells covered'], used)
 
     def have(self, shown):
         np, nx = _np(), self.nx
@@ -760,7 +795,12 @@ class Checker:
     def compare(self, mem, name):
         np, c, nx = _np(), self.c, self.nx
         shown = nx.sprites()
-        want, have = self.want(), self.have(shown)
+        self.mem = mem
+        want = self.want()
+        if self.printed:
+            after, _r = quick_run(mem, self.R, self.pc, self.stop_of(self.pc, self.R, mem))
+            self.covered(after, want)
+        have = self.have(shown)
         c['sprite layers compared'] += 1
         c['sprite dots compared'] += int((want != 0).sum())
         c['most sprites'] = max(c['most sprites'], len(shown))
@@ -779,7 +819,8 @@ class Checker:
         # every figure has its pieces (counted from its own entry, not from the sprites)
         n = [len(self.patch.art.spots[it.name]) for it in self.items]
         need = sum(k * len(places(it.off, 8 * it.w, it.lines)) for k, it in zip(n, self.items))
-        self.seen.add(self.frame, ['%d' % i for i in range(len(self.items))], ['%d' % i for i in range(len(self.items))] if need == len(shown) else [])
+        figs = ['%d' % i for i in range(len(self.items))]
+        self.seen.add(self.frame, figs, figs if need == sum(s[3] != COVER << 4 for s in shown) else [])
         # no figure stays noted that the original's buffer no longer holds (spikes aside, they cut into what lies under)
         buf = np.unpackbits(np.frombuffer(bytes(mem[BUFFER:BUFFER + BUFLEN]), np.uint8))
         under = np.zeros(BUFLEN * 8, bool)
@@ -809,6 +850,13 @@ class Checker:
         if pc in (BODY_COPY,):
             return None
         c[name] += 1
+        self.pc, self.R = pc, R
+        if pc in (COPY_FIRST, COPY_LOOP, CLS):
+            self.printed = set()
+        elif pc == COPY_PARTS:
+            self.printed = {(x, y) for x, y in self.printed if not 18 <= y <= 21}       # not-address: the rows this copy brings
+        elif pc == PRINT and mem[COLUMN] & 31 < 24 and mem[ROW] < 24:                   # not-address: the view
+            self.printed.add((mem[COLUMN] & 31, mem[ROW]))
         if pc in DRAW_AT:
             self.draw(pc, R, mem)
         elif pc in RESTORE_AT:
@@ -978,7 +1026,7 @@ class Scene:
         area = self.save if save is None else save
         self.save = area + lines * w if save is None else self.save
         if self.save > 0x6F00:                  # not-address: the area's end
-            self.save = 0x6E00                  # not-address
+            self.save = 0x6E00                  # not-address: the made area again
         R = self.call()
         hl = BUFFER + off % BUFLEN
         R[0], R[2], R[3], R[4], R[5], R[6], R[7] = 0, lines, 0xC0, de >> 8, de & 255, hl >> 8, hl & 255       # not-address: the mirror table's page
@@ -1100,6 +1148,21 @@ def unit_tests(patch, states=(), enough=None, irq_every=7):
     try:
         sc = Scene(chk, patch.ram)
         sc.cls()
+        burst = next(p for p in pics if p[6] == 'effect' and p[4] >= 16)
+        sc.m[BUFCOLOURS:BUFCOLOURS + 576] = bytes([7]) * 576           # not-address: all black space
+        sc.figure(burst, 24 * 40 + 3)
+        sc.copy()
+        sc.m[BUFCOLOURS:BUFCOLOURS + 576] = bytes([0x38]) * 576        # not-address: all floor
+        sc.copy()
+        sc.restore()
+        sc.figure(ball, 24 * 140 + 6)
+        sc.copy()
+        for col in range(4, 12):
+            sc.print_at(col, 18)
+            sc.print_at(col, 17)
+        sc.copy(COPY_PARTS)
+        sc.copy()
+        sc.restore()
         sc.figure(player, 24 * 40 + 3)
         sc.figure(ball, 24 * 90 + 9, 1, speed=1)
         sc.spikes([24 * 100 + 6, 24 * 20 + 12])
@@ -1136,10 +1199,10 @@ def unit_tests(patch, states=(), enough=None, irq_every=7):
             sc.clear()
         # many figures: the pattern memory runs round
         big = sorted(pics, key=lambda q: -q[2] * q[4])
-        for j in range(0, len(big), 14):
+        for j in range(0, len(big), 9):
             if full():
                 break
-            for k, p in enumerate(big[j:j + 14]):
+            for k, p in enumerate(big[j:j + 9]):
                 sc.figure(p, (k * 5) % 19 + 24 * (12 * k), k & 1, k >> 1 & 1)
             sc.copy()
             sc.clear()
@@ -1173,6 +1236,8 @@ NEGATIVES = (('a drawer is not noted', dict(poke={'neg_d3': NOP3})),
              ('the main loop\'s copy has no hook: sprites late', dict(unhook=(COPY_LOOP,))),
              ('the second copy is not hooked', dict(unhook=(COPY_PARTS,))),
              ('the printer is not hooked', dict(unhook=(PRINT,))),
+             ('printed cells are not marked: figures over the text', dict(poke={'neg_mark': NOP3})),
+             ('effects stay black over black space', dict(poke={'neg_space': NOP3})),
              ('sprites no longer used stay', dict(poke={('neg_off', 3): NOP3 + b'\0'})),
              ('a picture one line off', dict(poke={('neg_y', -2): b'\x21'})),
              ('nothing over the right edge', dict(poke={'neg_wrap': NOP3})),

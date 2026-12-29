@@ -5,63 +5,63 @@
  "register": true,
  "sites": [
   {
-   "name": "local.draw.d2",
+   "name": "local.draw.two",
    "addr": "0x91EA",
    "bytes": "d93aa2a347d94efd71001a",
    "mask": "ffffffffffffffffffffff",
    "note": "drawer, 2 bytes. Patched: JP to the hook at the entry; its stores are NOP"
   },
   {
-   "name": "local.draw.d2m",
+   "name": "local.draw.two.mirrored",
    "addr": "0x921E",
    "bytes": "23d93aa2a347d906c01a134f0a",
    "mask": "ffffffffffffffffffffffffff",
    "note": "drawer, 2 bytes mirrored. Patched: JP to the hook at the entry; its stores are NOP"
   },
   {
-   "name": "local.draw.d3",
+   "name": "local.draw.three",
    "addr": "0x9275",
    "bytes": "d93aa2a347d94efd71001a",
    "mask": "ffffffffffffffffffffff",
    "note": "drawer, 3 bytes. Patched: JP to the hook at the entry; its stores are NOP"
   },
   {
-   "name": "local.draw.d3m",
+   "name": "local.draw.three.mirrored",
    "addr": "0x92B3",
    "bytes": "2323d93aa2a347d906c01a13",
    "mask": "ffffffffffffffffffffffff",
    "note": "drawer, 3 bytes mirrored. Patched: JP to the hook at the entry; its stores are NOP"
   },
   {
-   "name": "local.draw.d4",
+   "name": "local.draw.four",
    "addr": "0x9319",
    "bytes": "d93aa2a347d94efd71001a",
    "mask": "ffffffffffffffffffffff",
    "note": "drawer, 4 bytes. Patched: JP to the hook at the entry; its stores are NOP"
   },
   {
-   "name": "local.draw.d4m",
+   "name": "local.draw.four.mirrored",
    "addr": "0x9360",
    "bytes": "232323d93aa2a347d906c01a13",
    "mask": "ffffffffffffffffffffffffff",
    "note": "drawer, 4 bytes mirrored. Patched: JP to the hook at the entry; its stores are NOP"
   },
   {
-   "name": "local.restore.2",
+   "name": "local.restore.two",
    "addr": "0x9259",
    "bytes": "3aa2a3eda0eda0eb",
    "mask": "ffffffffffffffff",
    "note": "restore of 2 bytes a line. Patched: JP to the hook at the entry"
   },
   {
-   "name": "local.restore.3",
+   "name": "local.restore.three",
    "addr": "0x92FB",
    "bytes": "3aa2a3eda0eda0ed",
    "mask": "ffffffffffffffff",
    "note": "restore of 3 bytes a line. Patched: JP to the hook at the entry"
   },
   {
-   "name": "local.restore.4",
+   "name": "local.restore.four",
    "addr": "0x93B4",
    "bytes": "3aa2a3eda0eda0ed",
    "mask": "ffffffffffffffff",
@@ -91,22 +91,22 @@
   {
    "name": "local.copy.first",
    "addr": "0x8545",
-   "bytes": "cd778a",
-   "mask": "ffffff",
+   "bytes": "cd778aaf32cb",
+   "mask": "ffffffffffff",
    "note": "CALL of the view copy at the start of play. Patched: the operand"
   },
   {
    "name": "local.copy.loop",
    "addr": "0xA71D",
-   "bytes": "cd778a",
-   "mask": "ffffff",
+   "bytes": "cd778a2100ee",
+   "mask": "ffffffffffff",
    "note": "CALL of the view copy in the main loop. Patched: the operand"
   },
   {
    "name": "local.copy.parts",
    "addr": "0x86F1",
-   "bytes": "cd8d8a",
-   "mask": "ffffff",
+   "bytes": "cd8d8ac110e8",
+   "mask": "ffffffffffff",
    "note": "CALL of the copy past its first instructions, parts screen. Patched: the operand"
   },
   {
@@ -126,15 +126,15 @@
   {
    "name": "local.print",
    "addr": "0x9666",
-   "bytes": "3aa9a3",
-   "mask": "ffffff",
+   "bytes": "3aa9a312",
+   "mask": "ffffffff",
    "note": "the printer reads the colour of a cell it is about to write. Patched: CALL"
   },
   {
    "name": "local.isr.vector",
    "addr": "0xBFBF",
-   "bytes": "c38b95",
-   "mask": "ffffff",
+   "bytes": "c38b95000000",
+   "mask": "ffffffffffff",
    "note": "the IM 2 vector's JP"
   },
   {
