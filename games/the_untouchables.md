@@ -62,7 +62,7 @@ part 2: 0xC84B men, 0xCAA0 flashes, 0xBD07 bullets, 0xB959 the agent; part 3: 0x
 - Default 4: met: fixed colours by kind, the look settled for this game
 - Default 5: met: a figure shows for the passes the original shows it, with the buffer it belongs to
 - Pace: a hook waits on the beam until the time the original's drawer takes has passed. That time is a formula of lines, columns and steps, exact for
-  all 64,040 draws of the recording; what a hook runs over is taken off the next ones.
+  all 64,019 draws of the recording (fourteen drawers; the fifteenth, part 5's bullets, is not reached in it); what a hook runs over is taken off the next ones.
 - Chosen: patch.clean-scenery. Rejected: hooks in a page at slot 1 (0x7FFD writes throw it out), a fixed wait a pass (parts 2 and 3 differ by a factor of ten).
 - Joystick: none
 - Pace start: 100-112:1; 400-412:1
@@ -104,7 +104,7 @@ seconds allowed.
 
 ## Lessons
 - [kb lesson.7ffd-write-maps-rom-over-slot-1: the sound call of every pass] failed: hooks planned in a page at slot 1 would have been thrown out by the sound call of every pass; the alternate ROM image holds.
-- [kb lesson.drawer-time-as-a-formula: fifteen drawers of four parts] worked: lines, columns and steps between characters give a drawer's T with no error, so each hook can pay it back itself.
+- [kb lesson.drawer-time-as-a-formula: fourteen drawers of four parts] worked: lines, columns and steps between characters give a drawer's T with no error, so each hook can pay it back itself.
 - [kb lesson.displaced-loop-entries: an unlisted man given back to the game] failed at first: three drawers jump back into their own first bytes, so the patched jump must be taken out while they run.
 - [local: the portrait's side in part 2 is a variable the game moves on after drawing] failed in the checker: the game moves its variable after drawing; the place must be read when the portrait is drawn.
 
