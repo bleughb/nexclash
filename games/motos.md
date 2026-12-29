@@ -25,7 +25,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Readers: every saved background byte is scenery, the restores write it back unchanged (compared at every restore).
 - Figure plotters: none: 0x91EA-0x93B3 and 0x89EC-0x8A42 draw into the buffer 0xA900, which 0x8A77 copies to the screen
 - Spike blocks (0x89EC) are drawn over figures in the buffer: they are shown as sprites of their own, over the figures noted before them
-- Pictures: 200, made at start-up from the game's own bytes; 590 patterns, loaded into the sprites' memory in halves of 56 as shown. The level's enemies are made from their unshifted sources (table at 0x8313, chosen by 0xA3D4), four shifts each.
+- Pictures: 200, made at start-up from the game's own bytes; 590 patterns, loaded as shown into 112 places of the sprites' memory; a new one takes a place that neither this picture nor the last one uses. The level's enemies are made from their unshifted sources (table at 0x8313, chosen by 0xA3D4), four shifts each.
 - Spike blocks: the dots black, the cleared mask dots dark white only in the middle 16 x 16 (the game colours those cells only).
 - Right edge and last line: the ring shows the rest at the left one line lower, and at the top: the build shows a second set of the same patterns there, inside a clip window of 192 x 192.
 - Depth: the later noted in front, as the game (items, enemies, spikes, player, effects).
@@ -34,7 +34,10 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Default 3: met: the game's order of drawing
 - Default 4: met: one calm colour a kind, the figures' own black lines and every checkered dot kept; figures that are mostly one black mass (balls, the two big enemies, the creatures from 0xD4C0 and 0xD700, all frames and shifts) have their inner black dots red and every clear inner dot dark white, the edge black
 - Ground: decided cell by cell behind each copy from the screen's colours (paper 0 = black space, else floor): a solid figure's 1-dot ring (up, down, left, right) shows dark white over space, not over floor; lines alone (bursts, sparks, score, a spike block's arms) are black over floor, white over space.
-- How: a picture carries the ring as value 3. A piece wholly over one ground goes to the sprites' memory through a table of 256 bytes (3 -> nothing or 3 -> 4; lines 1 -> 4); a piece over both is made in play from the two tables with a mask of its cells, and kept while neither it nor its cells change.
+- How: a picture carries the ring as value 3. A piece wholly over one ground goes to the sprites' memory through a table of 256 bytes (3 -> nothing or 3 -> 4; lines 1 -> 4); a piece over both is made in play from the two tables with a mask of its cells, and found again by a note while neither it nor its cells change. A figure that stands as at the last copy over unchanged colours keeps its sprites' bytes.
+- Ground watch: the game colours the floor by tiles of 2 x 2 cells only (0x8B63; the spikes 0x89EC), all else with the clear: 121 cells are compared at a copy; a change makes the table anew that tells for each cell which grounds lie near it.
+- Time given back: a restore runs at 28 MHz and gives the speed back behind its RET, for the time the hooks take (default build too).
+- Parts screen: the game copies the same four rows six times running to pass time (0x86DF-0x86F5); the figures are shown at the first of the six.
 - Effects as the game's own dots in the buffer: rejected: they are drawn last, sprites would cover them (367 copies of the recording have a burst across a figure).
 - Default 5: met: a figure shows while the game's buffer held it; off at the screen clear and under printed cells
 - Design asks: outlines
@@ -51,7 +54,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - New feature: White edge round figures over black space
 - New feature: Figure outlines (option)
 - New feature: NXC option: no slowdown in busy scenes, which gets harder
-- Busy-screen slowdown fix (option, off): drawers and restores run at 28 MHz and give the speed back behind their RET; the default keeps the original's time (the drawing is left in).
+- Busy-screen slowdown fix (option, off): the drawers run at 28 MHz too; the default keeps the original's time (the drawing is left in).
 - Pace start: 700-711:0
 - Pace keys: Q, A, O, P
 - Pace pass: 0xA71D
@@ -59,15 +62,21 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
-- 1,500 and 30,000 frames: every patched place identical (registers with R, memory, speed); unit cases 1,494 with 1,958 interrupts inside hooks; 21 of 21 planted faults caught.
+- Quick check (2,500 frames): every patched place identical (registers with R, memory, speed); unit cases 2,741 with 4,221 interrupts inside hooks, the same for both options; 41 of 41 planted faults caught.
+- The look over the whole recording (177,401 frames, 45,693 copies, 0 differences) was compared before the show code was made faster; the whole replay of this build is still to run.
 - Sheet (the recording to frame 112,271, original beside build, looked at): every kind, the parts screen with its line of text over the figures, a falling figure, the score marks, the view behind the last copy before GAME OVER.
 - Carried bytes of the game (nexclash.derived): pictures 0; 962 bytes of 56,642 flagged as runs that also stand in the game (hook page).
-- OverSpec: plain and sprite build start from the menu and play, figures move with the keys.
+- JNext, this build beside the plain one: first round, car, balls and the edge looked at. OverSpec: an earlier build of the same day played; this one not run there.
 - Hardware: not tested. The option builds (outlines, no slowdown) were built and boot-checked; neither was looked at running in an emulator.
 
 ## Pacing measurement
-- JNext, the sprite build beside the plain one: 0.9992, worst third 0.9999, slowest stretch 0.9729 (374 updates, 1,409 frames of play, keys from these notes).
-- Start-up pictures: 1.47 s at 28 MHz (1.95 s with outlines), over the aim of 1 s, under the limit of 3 s.
+- JNext, the sprite build beside the plain one: 0.9985, worst third 0.9984, slowest stretch 0.9727 (374 updates, 1,409 frames of play, keys from these notes).
+- Pace loop: 0xA71C: 0.9820 worked out over the recording: 20291 waits, 20291 with hook work, 2576 end a frame late
+- Pace loop: 0x86F7: 0.9626 worked out over the recording: 4224 waits, 4224 with hook work, 720 end a frame late
+- Pace loop: 0x8507: 0.9879 worked out over the recording: 3450 waits, 69 with hook work, 8 end a frame late
+- Pace loop: 0xA530: 1.0000 worked out over the recording: 400 waits, 4 with hook work, 0 end a frame late (few waits: over the whole loop)
+- Most time a hook adds, first 2,500 frames: a copy 30,345 T, a drawer 687 T, a restore 255 T (most give time back).
+- Start-up pictures: 2.09 s at 28 MHz, over the aim of 1 s, under the limit of 3 s.
 
 ## Dependency investigation
 - The buffer is read by the save areas (scenery alone in the build) and by 0x86FA's star pattern (copied after a clear: stars alone).
@@ -79,6 +88,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - [local: at the drawers; cost 0 runs; a drawer that saves what it covers] worked: its stores made NOP, registers, restores and timing stay the game's.
 - [local: at the verifier; cost hours; a fast simulator run with no limit] failed: a build that returns astray never comes back and the check hangs; every run of game code has an instruction limit, and one simulator is kept for all runs (building one costs far more than a run).
 - [local: at the unit cases; cost a hung check; words a hook leaves on the game's stack] failed: written below SP before the room was taken, an interrupt pushed over them and the slowdown option crashed. Lower the stack pointer first, then write.
+- [local: at the pace; cost 1 rework of the show code; a speed test of the first scene alone] failed: the speed test read 0.9992 while looppace over the whole recording found the parts screen at 0.6017 and the main loop at 0.9443: the copy hook made all figures anew at every copy, on the parts screen six times running. Run looppace over the whole recording before the look is called done.
 
 ## Friction
 - reuse: [local: the draconus entry, interrupt and recipe scheme] taken over.

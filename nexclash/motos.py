@@ -21,7 +21,7 @@ PAGE = 0x2000                   # not-address: a Next memory page
 ALT_PAGE, HOOK_PAGE, TAB_PAGE, PAT_PAGE = 24, 26, 27, 28        # not-address: alt ROM image 1; the asm's PG_HOOK, PG_TAB, PG_PAT
 ROM_END = 0x3D00                # not-address: end of the 48K ROM's free bytes
 PAT = 128                       # not-address: bytes of a 16 x 16 4-bit pattern
-ENTRY_BYTES, ITEM, MOST, HALF = 9, 6, 42, 56    # not-address: as in the asm
+ENTRY_BYTES, ITEM, MOST, PLACES = 9, 6, 42, 112          # not-address: as in the asm
 COVERS, COVER = 16, 8                           # printed cells' places; the palette block of the screen's colours
 # the screen's sixteen colours as the Next's bytes (place 0 of a sprite's block is see-through: black is place 8)
 ULA = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # not-address: colours
@@ -215,7 +215,7 @@ class Art:
         self.table = bytes(key_block + table + lists)
         if len(self.table) > syms['t_places'] - syms['t_keys']:
             raise ValueError('the lists do not fit: %d bytes' % len(self.table))
-        self.table = self.table.ljust(syms['t_places'] - syms['t_keys'], b'\0') + b'\xff' * (2 * len(self.patterns))
+        self.table = self.table.ljust(syms['t_places'] - syms['t_keys'], b'\0') + bytes(2 * len(self.patterns))
 
 
 def recipe(art, pictures, cmap):
@@ -326,7 +326,11 @@ class Patch:
             page[at:at + len(v)] = v
         data = b''.join(art.patterns)
         n = -(-len(data) // RAM)
-        self.pages = {HOOK_PAGE: bytes(page), TAB_PAGE: art.table.ljust(PAGE, b'\0')}
+        tab = bytearray(art.table.ljust(PAGE, b'\0'))
+        if len(art.table) > y['t_area'] - y['t_keys']:
+            raise ValueError('the places of %d patterns do not fit' % len(art.patterns))
+        tab[y['t_slot'] - y['t_keys']:y['t_stamp'] - y['t_keys']] = b'\xff' * (y['t_stamp'] - y['t_slot'])
+        self.pages = {HOOK_PAGE: bytes(page), TAB_PAGE: bytes(tab)}
         for i in range(2 * n):
             self.pages[PAT_PAGE + i] = data[PAGE * i:PAGE * (i + 1)].ljust(PAGE, b'\0')
         self.start_pictures = recipe(art, pictures, self.cmap)
@@ -528,7 +532,7 @@ class Next(hooklib.NextModel):
             if self.pidx % PAT == 0:
                 self.loads += 1
                 n = self.pidx // PAT
-                if n < 2 * HALF and any(a[3] & 0x80 and (a[3] & 0x3F) * 2 + (a[4] >> 6 & 1) == n for a in self.attrs):
+                if n < PLACES and any(a[3] & 0x80 and (a[3] & 0x3F) * 2 + (a[4] >> 6 & 1) == n for a in self.attrs):
                     self.c['a pattern on show is overwritten!'] += 1
             self.pattern[self.pidx] = value
             self.pidx = (self.pidx + 1) & 0x3FFF        # not-address: the size of the pattern memory
@@ -1099,8 +1103,11 @@ class Scene:
         self.m = bytearray(m2)
 
     def ground(self, space):
-        """The buffer's colours: black space where space(column, row), floor elsewhere"""
-        self.m[BUFCOLOURS:BUFCOLOURS + 576] = bytes(7 if space(i % 24, i // 24) else 0x38 for i in range(576))      # not-address: colours
+        """The buffer's colours, as the game sets them: by tiles of 2 x 2 cells from the second row and column on; black space
+        where space(tile's column, row), the rim space too"""
+        def dark(c, r):
+            return c in (0, 23) or r in (0, 23) or space((c - 1) // 2, (r - 1) // 2)         # not-address: the rim's cells
+        self.m[BUFCOLOURS:BUFCOLOURS + 576] = bytes(7 if dark(i % 24, i // 24) else 0x38 for i in range(576))      # not-address: colours
 
     def call(self, ret=0x8000):     # not-address: a made-up caller of the case
         self.m[self.sp - 2:self.sp] = ret.to_bytes(2, 'little')
@@ -1152,7 +1159,7 @@ class Scene:
             m[SPIKE_LIST + 8 * k + 2:SPIKE_LIST + 8 * k + 4] = (0xBB08 + 25).to_bytes(2, 'little')        # not-address: the buffer's colours
         self.go(SPIKES, self.call())
 
-    def copy(self, pc=COPY_LOOP, speed=None):
+    def copy(self, pc=COPY_LOOP, speed=None, left=6):
         m = self.m
         m[0xA3B0:0xA3B2] = (0xEE00).to_bytes(2, 'little')                  # not-address: the copy's border list
         R = self.regs(self.sp)
@@ -1160,6 +1167,7 @@ class Scene:
             R[0], R[2], R[3], R[4], R[5], R[6], R[7] = 0, 4, 0xFF, 0x50, 0x40, 0xB6, 0x80                  # not-address: the parts screen's own
             R[2], R[3] = 4, 0xFF
             R[8], R[9] = 0xEE, 0x00
+            m[self.sp:self.sp + 2] = bytes((0, left))                      # the game's loop count
         self.go(pc, R, speed)
 
     def clear(self, speed=None):
@@ -1262,6 +1270,7 @@ def unit_tests(patch, states=(), enough=None, irq_every=7):
             sc.print_at(col, 18)
             sc.print_at(col, 17)
         sc.copy(COPY_PARTS)
+        sc.copy(COPY_PARTS, left=5)
         sc.copy()
         sc.restore()
         sc.figure(player, 24 * 40 + 3)
@@ -1316,6 +1325,16 @@ def unit_tests(patch, states=(), enough=None, irq_every=7):
         sc.figure(burst, 24 * 64 + 9)
         sc.copy()
         sc.clear()
+        # a figure that stays while another goes on over both grounds: more pictures than there are places, none on show is taken
+        sc.ground(GROUNDS[2])
+        cars = [p for p in pics if p[6] == 'player']
+        for k in range(48):
+            sc.figure(cars[k % len(cars)], 24 * (20 + 2 * k) + 3 + k % 5)
+            sc.figure(ball, 24 * 150 + 18)                  # noted last: its pictures are the last one's while the player's load
+            sc.copy()
+            sc.restore()
+            sc.restore()
+        sc.clear()
         # every picture: the four corners of the ring, mirrored and upside down in turn
         for n, p in enumerate(pics):
             if full():
@@ -1358,9 +1377,9 @@ def unit_tests(patch, states=(), enough=None, irq_every=7):
     return u
 
 
-# grounds of a unit case: which cells are black space
+# grounds of a unit case: which tiles are black space
 GROUNDS = (lambda c, r: False, lambda c, r: True, lambda c, r: (c + r) & 1, lambda c, r: c % 3 == 1, lambda c, r: r % 3 == 1,
-           lambda c, r: (c * 7 + r * 11 + c * r) % 5 < 2, lambda c, r: c >= 10, lambda c, r: r < 9)         # not-address: cells
+           lambda c, r: (c * 7 + r * 11 + c * r) % 5 < 2, lambda c, r: c >= 5, lambda c, r: r < 4)          # not-address: tiles
 
 NOP3 = b'\0\0\0'
 # the routine `turbo` as it was: the words written below the game's SP, the room taken only behind them
@@ -1387,7 +1406,9 @@ NEGATIVES = (('a drawer is not noted', dict(poke={'neg_d3': NOP3})),
              ('a piece over both grounds shows as over space', dict(poke={'neg_mix': NOP3})),
              ('a piece over both grounds shows as over floor', dict(poke={'neg_mix': NOP3, ('neg_one', 1): b'\0'})),
              ('a piece over both grounds keeps the cells of the piece before', dict(poke={'neg_masks': NOP3})),
-             ('a piece made for two grounds stays when they change', dict(poke={'neg_memo': b'\xaf'})),
+             ('a piece made for two grounds stays when they change', dict(poke={'neg_memo': b'\xaf', 'neg_hash': b'\0'})),
+             ('a figure keeps its sprites though the ground changed', dict(poke={('neg_moved', 1): b'\0'})),
+             ('a picture on show is overwritten', dict(poke={'neg_room': b'\x18'})),
              ('a mirrored piece takes the cells unmirrored', dict(poke={'neg_mmir': b'\0\0'})),
              ('an upside-down piece takes the cells as they stand', dict(poke={'neg_mflip': b'\0\0'})),
              ('a ball stays one black mass', dict(poke={'how': {'0xD400': 'solid'}})),
