@@ -1018,7 +1018,8 @@
    "nex_md5": "6b8d30a7c56e602c18098876e97b9a6a",
    "patch_md5": "fafd75b61e55552e822d25aa01db68b4",
    "trainers": "f1c5476ab281",
-   "packaging": "8d59ab49eb30"
+   "packaging": "8d59ab49eb30",
+   "known": "main has the interrupt-safe reads since 2026-12-29 (docs/audit_open.json, iff); the shipped 1.1 is replaced with the next NXC release"
   },
   {
    "patch": "Cyberun (1985)(Ultimate Play The Game)/Cyberun (1985)(Ultimate Play The Game)[a].nxc",
@@ -1094,7 +1095,8 @@
    "nex_md5": "ef270e801843d826eac56bf41afbc7d8",
    "patch_md5": "7ae49aad8bb0f4bb849e23b72516ba44",
    "trainers": "62c102f09b0f",
-   "packaging": "cbafefa4e55f"
+   "packaging": "cbafefa4e55f",
+   "known": "main has the interrupt-safe reads since 2026-12-29 (docs/audit_open.json, iff); the shipped 1.0 is replaced with the next NXC release"
   },
   {
    "patch": "Wanted! Monty Mole (1984)(Gremlin Graphics Software)/Wanted! Monty Mole (1984)(Gremlin Graphics Software).nxc",
@@ -1169,7 +1171,8 @@
    "nex_md5": "c5a8e65cc1a7a4f47d7f6cc9538ffee3",
    "patch_md5": "c1cd14e1fea68bf2ea0c0b4ba7d0febb",
    "trainers": "13445e28e6be",
-   "packaging": "7b07af52b206"
+   "packaging": "7b07af52b206",
+   "known": "main has the interrupt-safe reads since 2026-12-29 (docs/audit_open.json, iff); the shipped 1.1 is replaced with the next NXC release"
   },
   {
    "patch": "Platoon (1988)(Ocean)[128K]/Platoon (1988)(Ocean)[128K].nxc",
@@ -1194,7 +1197,8 @@
    "nex_md5": "61d34110ff8426f76c9ba9bf709002ef",
    "patch_md5": "f41b51755e9cd489ded85b37f04c5718",
    "trainers": "e633d3cc7e6a",
-   "packaging": "5e4b81b0ecdd"
+   "packaging": "5e4b81b0ecdd",
+   "known": "main has the interrupt-safe reads since 2026-12-29 (docs/audit_open.json, iff); the shipped 1.1 is replaced with the next NXC release"
   },
   {
    "patch": "Impossamole (1990)(Gremlin Graphics Software)/Impossamole (1990)(Gremlin Graphics Software).nxc",
