@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the game's screen stays its own, sprites stand where its drawer would have drawn).
 
 ## Next session
-Stage: B1 built; whole recording verify and checks next. Every figure a solid sprite.
+Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 - 48K; IM 2 (I = 0xFE, vector 0xFDFD, routine 0xFF1B counts at 0xED56). Start file: the state at the end of the program's tape (every byte the hooks replace is there, and the free ranges are as in the recording's start; 1,631 bytes differ from the recording's start: screen, back buffer, variables).
@@ -49,6 +49,9 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Pace keys: Z, X
 - Pace pass: 0xF023
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Divergence advisory: 2026-12-29 81 unknown of 153 divergence(s); first: divergence at pass 8, frame 250 not proven timing or fault: the game at 0xC310 read 0x70DB: build 00, original 78 (last written by game code at 0xC369: the chain goes back further) (after an interrupt was taken inside a hook call (hook 0xCE27): the original gets it as many T after the site, at most 
+- Look: agent-judged 2026-12-29, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: holes in 1 figure(s) the original never shows in the same place and pose (frame 711 (build frame 717): 6 open pixel(s) at (130, 123)); h not judged: the gaps of 1 of 3 figure(s), never told from the scenery in the sprite's place and pose (first frame 711 (build frame 717) at (127, 120)); 4 moments, pace 0.97 (simulator; emulator 0.9724); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-29, B2 passed on the agent-judged look (4 moments, pace 0.97 (simulator; emulator 0.9724); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - 1,500 frames: 401 copies, 1,735 draws, sprites as the original's figures (552,846 dots); unit cases 1,479 with 1,082 interrupts inside hooks; 13 planted faults.
@@ -58,7 +61,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 
 ## Pacing measurement
 - JNext, the sprite build beside the plain one: 0.9757, worst third 0.9651 (410 updates, 1,341 frames). The hooks add about 7,700 T of 3.5 MHz time a pass of 3 frames or more.
-- Speed revisit: 2026-12-29, 0.9757 is below 1.00: the hooks add time and the drawer keeps its own; to be given back when next open.
+- Speed revisit: 2026-12-29, pace 0.9706 (simulator; emulator 0.9724) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
 
 ## Dependency investigation
 - The buffer is read by the put-back alone (0xC310 saves what the put-back writes); the noise routine 0xD9DA reads the ROM.

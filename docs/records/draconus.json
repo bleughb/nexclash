@@ -264,5 +264,57 @@
   "date": "2026-12-29",
   "accepted": "draconus",
   "via": "registered"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "ce1a51e402fb25c6f0572b2ba5e26dcb",
+   "date": "2026-12-29",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 711 (build frame 717): 6 open pixel(s) at (130, 123))",
+    "player-colour": "8 of 20 figures shown have it (ink 4, bright 1, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 3 figure(s), never told from the scenery in the sprite's place and pose (first frame 711 (build frame 717) at (127, 120))"
+   },
+   "look_open": {
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 711 (build frame 717): 6 open pixel(s) at (130, 123))",
+    "h": "the gaps of 1 of 3 figure(s), never told from the scenery in the sprite's place and pose (first frame 711 (build frame 717) at (127, 120))"
+   },
+   "pace": 0.9705,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "ce1a51e402fb25c6f0572b2ba5e26dcb",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "8e66bb2b4bdf11401cea8c439a9f648e"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
