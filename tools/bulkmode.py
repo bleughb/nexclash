@@ -3988,7 +3988,7 @@ def emu_profile(start='', keys=None, at='', state='', constant=''):
     return prof
 
 
-EMU_VERSION = 8             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes; 6: the player's keys; 7: irq; 8: irq by scene)
+EMU_VERSION = 9             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes; 6: the player's keys; 7: irq; 8: irq by scene; 9: irq by cause)
 THIRD_KEY = 'Pace third'
 
 
@@ -4035,6 +4035,8 @@ def emu_irq(rundir, notes=''):
     from nexclash import pace as P
     got = [P.irq_judge(x) for x in runs]
     verdict, words = sorted(got, key=lambda g: ('LOSES', 'WARNS', 'PASS', 'CANNOT SAY').index(g[0]))[0]
+    if verdict == 'PASS' and any(g[0] == 'CANNOT SAY' for g in got):
+        words += '. Another pair of runs could not be judged: %s' % next(g[1] for g in got if g[0] == 'CANNOT SAY')
     if verdict != 'LOSES':
         return verdict, words
     if irq_answered(notes):
