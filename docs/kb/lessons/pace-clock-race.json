@@ -19,6 +19,12 @@
    "game": "games/brian_bloodaxe.md",
    "text": "A wait that read the line with interrupts off in every poll lost 1 interrupt in 300; the handler hook now steps a counter and a reading during which it moved is made again, interrupts on: none lost.",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/nosferatu_the_vampyre.md",
+   "text": "A guard counter read before the two writes left a gap: an interrupt between them counted 57 lines twice. Interrupts off for compare and writes alone, about 70 T at 28 MHz.",
+   "quote": "an interrupt between the two writes made the wait count 57 lines twice",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
