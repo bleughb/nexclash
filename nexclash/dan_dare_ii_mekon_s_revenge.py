@@ -346,7 +346,7 @@ CUT_FRAMES = 4000       # not-address: frames of the recording the option's buil
 
 def hook_times(checker):
     """The patched places' total 3.5 MHz T: (the original's, the build's)."""
-    return checker.c['T original'], checker.c['T build']
+    return checker.chk.c['T original'], checker.chk.c['T build']
 
 
 def auto(a, z80, name, out, say):

@@ -62,6 +62,17 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 - Pace start: 20-30:0; 120-130:1
 - Pace keys: 7,8,9,0
 - Pace pass: 0xCD57
+- Pace loop: 0xCD94: 0.9999 worked out over the recording: 10562 waits, 10535 with hook work, 1 end a frame late
+- Pace loop: 0xCDB0: 1.0000 worked out over the recording: 10558 waits, 10558 with hook work, 0 end a frame late
+- Pace loop: 0xCDD4: 1.0000 worked out over the recording: 10558 waits, 10558 with hook work, 0 end a frame late
+- Pace loop: 0xD449: 1.0000 worked out over the recording: 100 waits, 2 with hook work, 0 end a frame late (few waits: over the whole loop)
+- Pace loop: 0xE8E3: 1.0000 worked out over the recording: 601 waits, 3 with hook work, 0 end a frame late (few waits: over the whole loop)
+- Pace loop: 0xE958: 1.0000 worked out over the recording: 42 waits, 1 with hook work, 0 end a frame late (few waits: over the whole loop)
+- Pace loop: 0xE970: 1.0000 worked out over the recording: 100 waits, 1 with hook work, 0 end a frame late (few waits: over the whole loop)
+- Pace loop: 0xE9B9: 1.0000 worked out over the recording: 160 waits, 156 with hook work, 0 end a frame late
+- Pace loop: 0xED81: 1.0000 worked out over the recording: 80 waits, 80 with hook work, 0 end a frame late
+- Pace loop: 0xEF11: 1.0000 worked out over the recording: 916 waits, 1 with hook work, 0 end a frame late (few waits: over the whole loop)
+- Pace loop: 0xEF5B: 1.0000 worked out over the recording: 162 waits, 27 with hook work, 0 end a frame late
 - Look moment 1: the first room with its message box: room, lift, stars and panel the same; the Mekon in front of Dan, dark white and whole, Dan's helmet and sled bright white behind it with a black line; in the original both are one white tangle.
 - Look moment 2: the same place, no message: the Mekon solid in front, Dan's helmet, arm and sled behind it; the part past the red wall keeps its colour, in the original it turns grey with the cells.
 - Look moment 3: the energy bar at half in both; Dan a few dots further left behind the Mekon, both whole; scenery and stars the same.
