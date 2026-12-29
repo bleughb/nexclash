@@ -65,7 +65,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Hardware: not tested. The option builds (outlines, no slowdown) were built and boot-checked; neither was looked at running in an emulator.
 
 ## Pacing measurement
-- JNext, the sprite build beside the plain one: 1.0000, worst third 1.0000 (374 updates, 1,409 frames of play, keys from these notes).
+- JNext, the sprite build beside the plain one: 0.9992, worst third 0.9999, slowest stretch 0.9729 (374 updates, 1,409 frames of play, keys from these notes).
 - Start-up pictures: 1.47 s at 28 MHz (1.95 s with outlines), over the aim of 1 s, under the limit of 3 s.
 
 ## Dependency investigation
