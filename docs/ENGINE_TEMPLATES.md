@@ -105,6 +105,17 @@ full RZX run uses it.
 ## The patch object (z80tonex.convert, nextboot.check; the contract: ENGINE_CONTRACT.md)
 `name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call` (stub setup), `hook_page_data`,
 `extra_banks` {bank: bytes}, `start_pictures` (a `startpics.Recipe`: these pictures are made at start-up, not carried), `uses_printer_buffer`, `tail_addr` (below 0xC000; else patch.tail-restore); alt-ROM hooks:
+
+Start-up pictures: one call, `self.start_pictures = startauto.auto(self.art.at, RECOLOUR['roles'], keep=__name__.split('.')[-1])` (figures as
+`paint_figures()` gives them; `rects=` for pictures of 8 bits a dot). The build then finds each picture's drawing in the game by content
+(startfind.py: lines from above or below, columns, cells, a mask beside, turned, mirrored, shifted), the rule for the other dots (startrule.py:
+known ones first, then a search), writes the steps, and compares every byte as for a recipe by hand (halls_of_the_things, batty: still by hand).
+build() ends each file with `good = startpics.told(path, patch, say) and good`: dots of our own (at most 6, or one in 24 drawn dots, a picture) and the pictures NOT SOLVED, which
+stay in the file as before: name them in the notes. Working a recipe out takes 1 to 100 s, and a better search later would write other steps, so
+a finished game's recipe is KEPT in docs/profiles/NAME_pictures.json (steps and addresses, no byte of the game): build once with
+NEXCLASH_KEEP_PICTURES=1 after any change to the pictures; other pictures or another game never use it (its key), they are worked out anew.
+Paint files, colour maps and the "No figure outlines" twin need nothing: `recolour.splice` puts what differs behind the recipe, as colours
+(`startpics.restate`), never as pictures; an engine with a recipe by hand calls `startpics.no_outline`. A long recipe takes a second bank.
 `altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
 ROM routine): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
 (0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;
