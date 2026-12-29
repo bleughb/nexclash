@@ -487,6 +487,44 @@
     }
    ]
   },
+  "5629dd8c16544c36000e3d3e515d1551": {
+   "game": "Amaurote (128K)",
+   "doc": "amaurote.md",
+   "nex": {
+    "plain": "36a23796d8e81655064b36b3bf9dcb82",
+    "sprites": "6d73d6feb40de4b53f295e063da81931",
+    "nooutline": "274fb26726a2106bc58b028df8546866"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.987 of the original's speed",
+    "pace": 0.987,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "amaurote",
+     "game": "Amaurote (128K)",
+     "doc": "amaurote.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "36a23796d8e81655064b36b3bf9dcb82",
+      "sprites": "6d73d6feb40de4b53f295e063da81931",
+      "nooutline": "274fb26726a2106bc58b028df8546866"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.987 of the original's speed",
+      "pace": 0.987,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "96c77509e05030f71b126475feed5d65": {
    "game": "Anarchy (128K machine)",
    "doc": "anarchy.md",
@@ -1122,6 +1160,44 @@
      "mark": "silver",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "3996f67625a37b22acd69db1216c8f18": {
+   "game": "The Legend of Avalon (48K)",
+   "doc": "avalon.md",
+   "nex": {
+    "plain": "93ef514a35ea97a967a9c99fcabcd53e",
+    "sprites": "059866b26da39b0d8866d2bbb479791a",
+    "nooutline": "eb31a76414276860b7fae3fce88f4acf"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0034,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "avalon",
+     "game": "The Legend of Avalon (48K)",
+     "doc": "avalon.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "93ef514a35ea97a967a9c99fcabcd53e",
+      "sprites": "059866b26da39b0d8866d2bbb479791a",
+      "nooutline": "eb31a76414276860b7fae3fce88f4acf"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0034,
+      "date": "2026-12-29"
      }
     }
    ]
@@ -2396,6 +2472,44 @@
     }
    ]
   },
+  "16d5509c51d1a8de0169d51cb56bcacd": {
+   "game": "Bugaboo the Flea (48K)",
+   "doc": "bugaboo_the_flea.md",
+   "nex": {
+    "plain": "7952881560899b4e4779fee564c95954",
+    "sprites": "88c519c6ebdedcdb171912a432dfdecf",
+    "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0183,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "bugaboo_the_flea",
+     "game": "Bugaboo the Flea (48K)",
+     "doc": "bugaboo_the_flea.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7952881560899b4e4779fee564c95954",
+      "sprites": "88c519c6ebdedcdb171912a432dfdecf",
+      "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0183,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "567b14cb6be3b9cd0c30bdacbb2be0c0": {
    "game": "Cabal",
    "doc": "cabal.md",
@@ -2430,6 +2544,44 @@
      "mark": "bronze",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "6d6ddfaeef1a7b86a0edf319728a1ad9": {
+   "game": "Camelot Warriors (48K)",
+   "doc": "camelot_warriors.md",
+   "nex": {
+    "plain": "491fb35e120fc948ef911ef29a953af5",
+    "sprites": "67e65990d64b73fa928294696b94f70d",
+    "nooutline": "68190fd1b076935e357a12a204faab0f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0033,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "camelot_warriors",
+     "game": "Camelot Warriors (48K)",
+     "doc": "camelot_warriors.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "491fb35e120fc948ef911ef29a953af5",
+      "sprites": "67e65990d64b73fa928294696b94f70d",
+      "nooutline": "68190fd1b076935e357a12a204faab0f"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0033,
+      "date": "2026-12-29"
      }
     }
    ]
@@ -2690,6 +2842,40 @@
       "pace": 0.9906,
       "worst": 0.9905,
       "date": "2026-12-25"
+     }
+    }
+   ]
+  },
+  "8c24e85b8138f4ca27849ec5ad4ae5e0": {
+   "game": "Chuckie Egg 2 (48K)",
+   "doc": "chuckie_egg_2.md",
+   "nex": {
+    "plain": "69a60bda4bb610ba5af67e9547e5f1c8",
+    "sprites": "27cdd8e0d720db2fcdd116e3ed56a6d2",
+    "nooutline": "3692f0e2605ddd9c095fa4bd68859bca"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
+   "variants": [
+    {
+     "record": "chuckie_egg_2",
+     "game": "Chuckie Egg 2 (48K)",
+     "doc": "chuckie_egg_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "69a60bda4bb610ba5af67e9547e5f1c8",
+      "sprites": "27cdd8e0d720db2fcdd116e3ed56a6d2",
+      "nooutline": "3692f0e2605ddd9c095fa4bd68859bca"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
      }
     }
    ]
@@ -3624,6 +3810,40 @@
     }
    ]
   },
+  "4850c04d88e90aab2b4ce9228f26402d": {
+   "game": "Denizen (128K)",
+   "doc": "denizen.md",
+   "nex": {
+    "plain": "2411469ff37ba0f5cfa8a4f1f6ae18fd",
+    "sprites": "321c64277c35300e80fb285c9d100d17",
+    "nooutline": "fcb2141ab0b39b7cc42f056843d58796"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
+   "variants": [
+    {
+     "record": "denizen",
+     "game": "Denizen (128K)",
+     "doc": "denizen.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2411469ff37ba0f5cfa8a4f1f6ae18fd",
+      "sprites": "321c64277c35300e80fb285c9d100d17",
+      "nooutline": "fcb2141ab0b39b7cc42f056843d58796"
+     },
+     "grade": "machine-played",
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
+    }
+   ]
+  },
   "daea2cb7fbb43a54f4f495628023e04d": {
    "game": "Dingo",
    "doc": "dingo.md",
@@ -4342,8 +4562,8 @@
    "game": "Elite",
    "doc": "elite.md",
    "nex": {
-    "plain": "e611573d6c45159be56936fc09dfd84d",
-    "sprites": "93c35409631f7682e8e505dcd0284139"
+    "plain": "6579c36e3c6e0f670c1eb053902b6f0f",
+    "sprites": "22b5168c47e10ad6eff1fb12cc35ae0b"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -4359,8 +4579,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "e611573d6c45159be56936fc09dfd84d",
-      "sprites": "93c35409631f7682e8e505dcd0284139"
+      "plain": "6579c36e3c6e0f670c1eb053902b6f0f",
+      "sprites": "22b5168c47e10ad6eff1fb12cc35ae0b"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -5231,6 +5451,42 @@
     }
    ]
   },
+  "1d106a1ec2aab9be2aad82157e98d8eb": {
+   "game": "Gauntlet III: The Final Quest (128K)",
+   "doc": "gauntlet_iii_the_final_quest.md",
+   "nex": {
+    "plain": "f404220b37464ab15e26741f361b14fa",
+    "sprites": "7f3eddc2d3a8ab277ff1e7c0ffa574d5"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0185,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "gauntlet_iii_the_final_quest",
+     "game": "Gauntlet III: The Final Quest (128K)",
+     "doc": "gauntlet_iii_the_final_quest.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f404220b37464ab15e26741f361b14fa",
+      "sprites": "7f3eddc2d3a8ab277ff1e7c0ffa574d5"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0185,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "596acf039452f18c2b052671886279bf": {
    "game": "Gauntlet",
    "doc": "gauntlet.md",
@@ -5937,15 +6193,13 @@
    "doc": "harrier_attack.md",
    "nex": {
     "plain": "6d4c6f4ec61dfa7edc810bbcb4176d7d",
-    "sprites": "def006ef8e50f073d32b26fef2211fc4"
+    "sprites": "0d14d30d07b57813b190c4e393e05b83"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9819 of the original's speed",
-    "pace": 0.9819,
-    "date": "2026-12-29"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -5956,14 +6210,12 @@
      "proof": "differential",
      "nex": {
       "plain": "6d4c6f4ec61dfa7edc810bbcb4176d7d",
-      "sprites": "def006ef8e50f073d32b26fef2211fc4"
+      "sprites": "0d14d30d07b57813b190c4e393e05b83"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9819 of the original's speed",
-      "pace": 0.9819,
-      "date": "2026-12-29"
+      "text": "speed not measured"
      }
     }
    ]
@@ -6672,6 +6924,44 @@
     }
    ]
   },
+  "79698d8ebad544f91d16e611d2f73ec0": {
+   "game": "Impossible Mission (48K)",
+   "doc": "impossible_mission.md",
+   "nex": {
+    "plain": "902e7a48ecca50c19650c93424c38e95",
+    "sprites": "2ba5118fe02f32eab65f6abc9293bd88",
+    "nooutline": "214ff60f2c617464123950d6e0cc2d99"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.998 of the original's speed",
+    "pace": 0.998,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "impossible_mission",
+     "game": "Impossible Mission (48K)",
+     "doc": "impossible_mission.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "902e7a48ecca50c19650c93424c38e95",
+      "sprites": "2ba5118fe02f32eab65f6abc9293bd88",
+      "nooutline": "214ff60f2c617464123950d6e0cc2d99"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.998 of the original's speed",
+      "pace": 0.998,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "fc8e7535fc42afb60c12625b5fdfd064": {
    "game": "The Incredible Shrinking Fireman",
    "doc": "incredible_shrinking_fireman-add-OPUS.md",
@@ -6700,6 +6990,42 @@
      "mark": "bronze",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "b2984242ad19a4b4c8665e825ceef603": {
+   "game": "Inside Outing (48K)",
+   "doc": "inside_outing.md",
+   "nex": {
+    "plain": "a3ddf84be8d12e6ae7419ef0cc4d6b0d",
+    "sprites": "75adb3130b269abcdd540144d1f10211"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9992 of the original's speed",
+    "pace": 0.9992,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "inside_outing",
+     "game": "Inside Outing (48K)",
+     "doc": "inside_outing.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a3ddf84be8d12e6ae7419ef0cc4d6b0d",
+      "sprites": "75adb3130b269abcdd540144d1f10211"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9992 of the original's speed",
+      "pace": 0.9992,
+      "date": "2026-12-29"
      }
     }
    ]
@@ -6784,8 +7110,8 @@
    "nex": {
     "plain": "9cb2840fd7312db1b793c6014703359d",
     "loading": "c042ccfd28323cbdbe1a293b389bd48d",
-    "enhanced": "829c1eba9bf1a785cfb407bcb717d688",
-    "enhanced_loading": "0f84e47244f250c84cfe4efb202e72f3"
+    "enhanced": "c523dea14657dbcfd4980d8a5a7f098e",
+    "enhanced_loading": "e574225bc8eee928d30a6436b89da3be"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -6803,8 +7129,8 @@
      "nex": {
       "plain": "9cb2840fd7312db1b793c6014703359d",
       "loading": "c042ccfd28323cbdbe1a293b389bd48d",
-      "enhanced": "829c1eba9bf1a785cfb407bcb717d688",
-      "enhanced_loading": "0f84e47244f250c84cfe4efb202e72f3"
+      "enhanced": "c523dea14657dbcfd4980d8a5a7f098e",
+      "enhanced_loading": "e574225bc8eee928d30a6436b89da3be"
      },
      "grade": "machine-played",
      "mark": "beta",
@@ -6823,8 +7149,8 @@
    "nex": {
     "plain": "6db709c6286bbdb0fb4f0964b5b93b39",
     "loading": "6281d264d2fd6a6e7fb3b0f441c60832",
-    "enhanced": "7b4c88f86e19b19ad7e37c0de2035600",
-    "enhanced_loading": "7a1925403630cf6f1e9e980f39d29d79"
+    "enhanced": "863559272da7aadba286e60fa6611ef1",
+    "enhanced_loading": "2f5b9537dae61acd73756a0191106b3d"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -6842,8 +7168,8 @@
      "nex": {
       "plain": "6db709c6286bbdb0fb4f0964b5b93b39",
       "loading": "6281d264d2fd6a6e7fb3b0f441c60832",
-      "enhanced": "7b4c88f86e19b19ad7e37c0de2035600",
-      "enhanced_loading": "7a1925403630cf6f1e9e980f39d29d79"
+      "enhanced": "863559272da7aadba286e60fa6611ef1",
+      "enhanced_loading": "2f5b9537dae61acd73756a0191106b3d"
      },
      "grade": "none",
      "mark": "beta",
@@ -10042,22 +10368,22 @@
    "doc": "quazatron.md",
    "nex": {
     "plain": "f7909ed2bf77f400c7c52dac675fd061",
-    "mono": "ce927cdb3d7a38279981d8aabb7b5aa8",
-    "mono_space": "2dc244f047b8b1900dc68a154740e5b2",
-    "mono_centred": "d9b41390c4a0a99558506f3ff25433f7",
-    "mono_centred_space": "2d232b7d85af184611e8be328403377b",
-    "mono_fastscroll": "36a87736653ba27765c0df096f229ff1",
-    "mono_fastscroll_space": "3c875e38e54ba07bae87b8204f090945",
-    "mono_fastscroll_centred": "e93ee506e7487d98b382c84ed57f1ecf",
-    "mono_fastscroll_centred_space": "c94d3f3303e787cc1ad732ca64791706",
-    "colour": "f4389db5b881aa6fc37d7865fa181a4d",
-    "colour_space": "4f6d0225b5b157c3ec2b1abca8483c7d",
-    "colour_centred": "1a90497103ffaec041b81a50502a60d4",
-    "colour_centred_space": "13fde42633c2c56d33088536fb922b50",
-    "colour_fastscroll": "991c9e25a003eaa3877d72f26d948157",
-    "colour_fastscroll_space": "3606055cb38e09bcb64dc7150c6a7e68",
-    "colour_fastscroll_centred": "02cc27e1557f88396fc19b97e9740eae",
-    "colour_fastscroll_centred_space": "d0b4b6628774fbad6f26734d2e909958"
+    "mono": "aeeab181d8256774ccd07e069618045a",
+    "mono_space": "2777f7ff7960ab797c2152418e523b64",
+    "mono_centred": "5f6de976f7b988b0e4606782c0fcf64f",
+    "mono_centred_space": "ce3dca2e4062db0c74fb8ab8db83c9e3",
+    "mono_fastscroll": "0896b28c4b9e99d55657a2c4ff74abf7",
+    "mono_fastscroll_space": "10356371239239dce12fc53a2c43508b",
+    "mono_fastscroll_centred": "376350b59bc199b474132523d4e6b780",
+    "mono_fastscroll_centred_space": "efe3775a2fa692f0046f9951ffe25d63",
+    "colour": "d014ce1b46276bc57c553890759beb57",
+    "colour_space": "49682fa8f15e711d03a04239b8ecfb97",
+    "colour_centred": "0b8a0cf8bbd030dbd54e8adff42bd876",
+    "colour_centred_space": "68446a15e412795a347a4291ffdfa6f8",
+    "colour_fastscroll": "8174c17452e37b722fba936f413a2a37",
+    "colour_fastscroll_space": "4c13f00800dfdf0a2072e5a918ade585",
+    "colour_fastscroll_centred": "5c188268ddd3d2c1183a2e74b48f0dc5",
+    "colour_fastscroll_centred_space": "1e5bea81472d68115250e86bcc3b24aa"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -10074,22 +10400,22 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "f7909ed2bf77f400c7c52dac675fd061",
-      "mono": "ce927cdb3d7a38279981d8aabb7b5aa8",
-      "mono_space": "2dc244f047b8b1900dc68a154740e5b2",
-      "mono_centred": "d9b41390c4a0a99558506f3ff25433f7",
-      "mono_centred_space": "2d232b7d85af184611e8be328403377b",
-      "mono_fastscroll": "36a87736653ba27765c0df096f229ff1",
-      "mono_fastscroll_space": "3c875e38e54ba07bae87b8204f090945",
-      "mono_fastscroll_centred": "e93ee506e7487d98b382c84ed57f1ecf",
-      "mono_fastscroll_centred_space": "c94d3f3303e787cc1ad732ca64791706",
-      "colour": "f4389db5b881aa6fc37d7865fa181a4d",
-      "colour_space": "4f6d0225b5b157c3ec2b1abca8483c7d",
-      "colour_centred": "1a90497103ffaec041b81a50502a60d4",
-      "colour_centred_space": "13fde42633c2c56d33088536fb922b50",
-      "colour_fastscroll": "991c9e25a003eaa3877d72f26d948157",
-      "colour_fastscroll_space": "3606055cb38e09bcb64dc7150c6a7e68",
-      "colour_fastscroll_centred": "02cc27e1557f88396fc19b97e9740eae",
-      "colour_fastscroll_centred_space": "d0b4b6628774fbad6f26734d2e909958"
+      "mono": "aeeab181d8256774ccd07e069618045a",
+      "mono_space": "2777f7ff7960ab797c2152418e523b64",
+      "mono_centred": "5f6de976f7b988b0e4606782c0fcf64f",
+      "mono_centred_space": "ce3dca2e4062db0c74fb8ab8db83c9e3",
+      "mono_fastscroll": "0896b28c4b9e99d55657a2c4ff74abf7",
+      "mono_fastscroll_space": "10356371239239dce12fc53a2c43508b",
+      "mono_fastscroll_centred": "376350b59bc199b474132523d4e6b780",
+      "mono_fastscroll_centred_space": "efe3775a2fa692f0046f9951ffe25d63",
+      "colour": "d014ce1b46276bc57c553890759beb57",
+      "colour_space": "49682fa8f15e711d03a04239b8ecfb97",
+      "colour_centred": "0b8a0cf8bbd030dbd54e8adff42bd876",
+      "colour_centred_space": "68446a15e412795a347a4291ffdfa6f8",
+      "colour_fastscroll": "8174c17452e37b722fba936f413a2a37",
+      "colour_fastscroll_space": "4c13f00800dfdf0a2072e5a918ade585",
+      "colour_fastscroll_centred": "5c188268ddd3d2c1183a2e74b48f0dc5",
+      "colour_fastscroll_centred_space": "1e5bea81472d68115250e86bcc3b24aa"
      },
      "grade": "none",
      "mark": "beta",
@@ -11100,8 +11426,8 @@
    "nex": {
     "plain": "ebfedb75fe5d04df236e3e28bb0d58c2",
     "loading": "696d4c1811af50f822fdcbd0080602cb",
-    "enhanced": "98bb762e2023873e09ef911851135113",
-    "enhanced_loading": "366ebf7b0116b32c887f666dd81370a8"
+    "enhanced": "d57aaf5bd42f7ea4cea747a07a9e9a4c",
+    "enhanced_loading": "5c9056e7ee6b6d4f17799c1b97d0f750"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -11119,8 +11445,8 @@
      "nex": {
       "plain": "ebfedb75fe5d04df236e3e28bb0d58c2",
       "loading": "696d4c1811af50f822fdcbd0080602cb",
-      "enhanced": "98bb762e2023873e09ef911851135113",
-      "enhanced_loading": "366ebf7b0116b32c887f666dd81370a8"
+      "enhanced": "d57aaf5bd42f7ea4cea747a07a9e9a4c",
+      "enhanced_loading": "5c9056e7ee6b6d4f17799c1b97d0f750"
      },
      "grade": "machine-played",
      "mark": "beta",
@@ -12208,6 +12534,44 @@
       "text": "full speed",
       "pace": 1.0001,
       "date": "2026-12-28"
+     }
+    }
+   ]
+  },
+  "aafc44b077d72ce5d124bdfb4b06224f": {
+   "game": "Teenage Mutant Hero Turtles (48K)",
+   "doc": "teenage_mutant_hero_turtles.md",
+   "nex": {
+    "plain": "b1144b22858f0ecf377d7c02ac0defa6",
+    "sprites": "b0a17f4538ed8a501fda5261177691b8",
+    "nooutline": "25114ea3b59aa53649c56fd4162d8cde"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.995 of the original's speed",
+    "pace": 0.995,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "teenage_mutant_hero_turtles",
+     "game": "Teenage Mutant Hero Turtles (48K)",
+     "doc": "teenage_mutant_hero_turtles.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b1144b22858f0ecf377d7c02ac0defa6",
+      "sprites": "b0a17f4538ed8a501fda5261177691b8",
+      "nooutline": "25114ea3b59aa53649c56fd4162d8cde"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.995 of the original's speed",
+      "pace": 0.995,
+      "date": "2026-12-29"
      }
     }
    ]

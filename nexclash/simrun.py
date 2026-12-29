@@ -13,6 +13,7 @@ Hooks object (any attribute may be missing):
     on_write(addr, value, pc, mem)       the opcode fetch); mem: the memory object (128K: .o7ffd)
     on_interrupt(sim, prev_pc)       just before an interrupt is accepted
     on_frame(n)                      at the end of frame n (1-based)
+    on_out(pc, port, value, mem)     every OUT (pc = the OUT instruction; before the port takes it)
     on_desync(f, message)            the replay lost sync in frame f, 1-based (SkoolKit's "Port readings exhausted"
                                      / "port reading(s) left"): frames 1..f-1 ran in sync; without it a WARNING
 Memory hooks slow the run down ~2x; only installed when on_read / on_write exist.
@@ -161,6 +162,15 @@ def _sim_class(hooks):
                     ops[i] = wrap(ops[i])
             if hasattr(hooks, 'on_sim'):
                 hooks.on_sim(self)
+
+        def set_tracer(self, *args, **kwargs):
+            super().set_tracer(*args, **kwargs)
+            told, send, mem = getattr(hooks, 'on_out', None), self.out_tracer, self.memory
+            if told and send:
+                def out(registers, port, value, *x):
+                    told(registers[24], port, value, mem)
+                    return send(registers, port, value, *x)
+                self.out_tracer = out
 
         def accept_interrupt(self, registers, memory, prev_pc):
             if hasattr(hooks, 'on_interrupt'):

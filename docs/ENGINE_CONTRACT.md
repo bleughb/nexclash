@@ -2,17 +2,17 @@
 
 Start: tools/templates/verify_contract.py.
 Exceptions: PLAYBOOK 6; supplied R needs natural play.
-## Files (one game = one engine)
+## Files
 nexclash/<engine>.py, asm/<engine>_hooks.asm, docs/profiles/<record>.json (hook hex + symbols, from
 `tools/asm2profile.py <engine>`), docs/sites/<engine>.json (new engines: `"register": true`, no row or detector), games/<game>.md,
-docs/records/<record>.json. No table possible: engines.py row + detectors.py, maintainer-merged.
+docs/records/<record>.json. No table: engines.py row + detectors.py, maintainer-merged.
 ## Module names
 REQUIRED (doccheck):
 | Name | Contract |
 |---|---|
 | `is_<engine>(snap)` | True only for this game: machine + the profile's `signature` bytes, or its sites table (SITES.md) |
 | `load_profile()` | profile json |
-| `auto(a, z80, name, out, say)` | plain + sprite build with boot checks, autosaves stripped, verify each `a.rzx` (`a.quick` = frames), unit tests + negative control, `say()` lines `Plain`, `Sprites`, `Verify`, `Unit`, `Result : PASSED / FAILED`; True = PASS |
+| `auto(a, z80, name, out, say)` | plain + sprite build, boot checks, autosaves stripped, verify each `a.rzx` (`a.quick` = frames), unit tests + negative control, `say()` lines `Plain`, `Sprites`, `Verify`, `Unit`, `Result : PASSED / FAILED`; True = PASS |
 | `verify(patch, rzx_path, stop=None, collect=0, progress=None)` | `(Counter, examples[, states])`; failure keys end in `!`; `collect=N`: N states a site kind for unit tests. Free-run (no RZX): `(patch, z80, rzx=None, frames, keys, ...)` |
 | `unit_tests(patch, states, neg...)` | cases the RZX misses, negative control -> Counter |
 | `CMP` | `hooklib.CMP_R` (all but T, MEMPTR); exceptions above |
@@ -45,17 +45,21 @@ OPTIONAL:
 Outputs: `NAME_sprites[_loading].nex`, sets `NAME_SET[_loading].nex`, `NAME.nex` plain; others, toggles: `NAME_outputs.json`. Tape sets: snapshot = start state, `a.tape` ->
 nexclash/tapeset.py `load`, blocks by content; record `inputs.tapes`.
 
-## The patch object (read by z80tonex.convert, nextboot.check)
-`name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call` (stub setup), `hook_page_data`,
-`extra_banks` {bank: bytes}, `uses_printer_buffer`, `tail_addr` (below 0xC000; else patch.tail-restore); alt-ROM hooks:
-`altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
-ROM routine): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
-(0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;
-altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with alt ROM on: `altrom0 = (lo, hi)` (ROM 0 + those bytes, altrom0); older strategies `slot1`,
-`keep_printer_buffer`, `max_tail`. Verifier alt ROM: nextboot.alt_image.
+## The patch object
+`name`, `sites` [(addr, original, new)], `apply(snap)`; the rest and replaced loader prefixes: ENGINE_TEMPLATES "The patch object".
+Pictures made at start-up (new builds): `start_pictures` = a `startpics.Recipe` that gives the engine's pictures byte for byte from the
+player's copy; no .nex or patch carries them (`python -m nexclash.derived`).
 
-Loader prefixes replaced: `nextboot.rom_paths(..., start_pc=ENTRY)` needs exact
-boot register/R/RAM proof with and without NEXLOAD; it reports the first entry frame (missing: incomplete). Decoded: full audit. Never waive loader addresses (`rom_paths_known`).
+## Traps
+- A view may be copied twice with nothing drawn between: the second copy shows the same list; only a write between fails.
+- A hook page at 0x0000-0x3FFF: ROM back round every CALL of a game routine that writes there
+  (`python -m nexclash.hookpage ENGINE --rzx R`).
+- Every fixed list: maximum measured over the whole recording; overflow fails by name.
+- Layer 2 write-mapped, interrupts on: what an interrupt writes (stack, variables) is at 0x4000 or above.
+- `HLIB_R_ISR`: the address the interrupt vector gives, not a routine inside it.
+- A mask's own light rim is outline entries, not body.
+- Stack bytes below the END SP are dead: never compared.
+- Lines given back by a fixed cut: less the hook's own entry lines.
 
 ## Hook library (new engines; old ones keep theirs)
 asm/lib/hlib_*.asm + nexclash/hooklib.py: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
@@ -64,23 +68,24 @@ ENGINE_TEMPLATES.
 
 ## Verify loop
 At each site run original and patched code from a copy to return (`simpool.machine`),
-compare memory, sprite pixels; keep 5 failures per key. At EVERY hook exit compare `hooklib.CMP_R`; a register left out: the notes
+compare memory, sprite pixels; 5 failures a key. At EVERY hook exit compare `hooklib.CMP_R`; a register left out: the notes
 name the address that overwrites it (tools/deadcheck.py). Count site writes and jumps into
-INTERIORS (1-byte first instruction: count the next bytes against its count, SEQUELS). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
-Fail if a hook writes the alternate ROM (lost)
+INTERIORS (1-byte first instruction: count the next bytes against its count, SEQUELS). Z80N: verifiers use `z80n.install(sim, nextreg)`.
+Fail if a hook writes the alternate ROM
 A hook round a routine meets the original at its CALLER return; skip nested sites (`span`).
 New games: `visiblecheck.report(checks, method, checked, figure, original)` (`Settled`, `held_cells`); none, no stamp.
-Shortcut: patched path N calls, then trampoline + original.
+Several recordings: judge each `runchecks.RUN[mine:]`.
+Shortcut: patched N calls, then trampoline + original.
 
-## Look checks (new engines)
+## Look checks
 | Call | Fails on |
 |---|---|
-| `figoutline.Hidden` / `report` | outline or inside dots alone beside a covered part (patch.covered-outline); a limit: count + reason, printed |
-| `lookcheck.Own` / `own` | body dots unlike the ORIGINAL's screen or picture data (`lit`) |
+| `figoutline.Hidden` / `report` | outline or inside dots alone beside a covered part (patch.covered-outline); limit: count + reason, printed |
+| `lookcheck.Own` / `own` | body dots unlike the ORIGINAL's screen or picture (`lit`); new: say `source=` |
 | `lookcheck.Ways` / `ways` | a kind a sprite in some passes only, undeclared |
-| `spritecheck.Passes` / `report` | a shown figure without a sprite |
+| `spritecheck.Passes` / `report` | a shown figure with no sprite |
 
-A "none" value is never the empty dot; outside a window check what was WRITTEN (`lookcheck.written_outside`).
+A "none" is never the empty dot; outside a window check what was WRITTEN (`lookcheck.written_outside`).
 
 ## Record (docs/records/<record>.json)
 nexclash/records.py.

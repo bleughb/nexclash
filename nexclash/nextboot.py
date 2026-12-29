@@ -883,7 +883,7 @@ def raster(st, reg):
 
 
 def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None, ports=None,
-         dma=False):
+         dma=False, maker=None):
     """Run the NEX from its entry point until PC == pc_stop. Returns the machine state dict.
     nexload: start with the printer buffer overwritten as NEXLOAD leaves it (NEXLOAD_PRINTER).
     sysrom: the system ROM3 (default Sinclair's: a check of the stub alone, as the engines' own boot
@@ -891,6 +891,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     ROM to prove an image does not depend on it, BRIEFING C2 #5). nr: NextRegs as the loader leaves them
     (default {}: what each build sets is what the checks see). min_steps: pc_stop counts only after that
     many instructions (a game resuming inside the automap code's own addresses). after: pc_stop counts only once
+    maker: None: a start-up picture maker (startpics.py) runs as its Python twin; a list: its own Z80 code runs, T added to it.
     ports: a NextPorts subclass, to hear the ports this one drops (nxcrassets: the sprite patterns).
     PC has been at `after` (the start-up tail, _tail_addr: a game PC inside the stub's own range, Fairlight 0xC085)."""
     banks, sp, pc = load_nex(nex)
@@ -966,6 +967,8 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
         st['nrlog'].append((reg, val))         # every NEXTREG write in order (palette uploads)
         if 0x50 <= reg <= 0x57:
             st['mmu'][reg - 0x50] = val
+        elif reg == 0x69:                             # bit 6: the shown screen, one switch with 7FFD bit 3; no paging
+            st['shadow'] = bool(val & 0x40)
         elif reg == 0x08 and val & 0x80:
             st['p7ffd'] &= ~0x20
         elif reg == 0x8E and not val & 0x0C:          # the ROM only (bit 3 = 0: bank unchanged), lock or not
@@ -997,11 +1000,24 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
         R[15] = R1[R[15]]
         R[24] = (R[24] + 2) & 65535
         return True
+    making = []
     fh = {'file': retained_file, 'pos': len(retained_file) if retained_file is not None else 0}
 
     def step():
         # One instruction; NEXLOAD's handle calls (seek / read / close the launched file) served wherever they run:
         # before the start-up tail too (a loader that reads its own data from the .nex first: Bravestarr, 2026-12-21).
+        if R[24] == 0x2000 and st['mmu'][1] != 0xFF:             # not-address: slot 1, where the picture maker starts
+            from . import startpics
+            if startpics.find({st['mmu'][1]: page(st['mmu'][1])}) is not None:
+                if maker is None:
+                    startpics.run_page(pages, st['mmu'][1])
+                    R[24], R[12] = mem[R[12]] | mem[R[12] + 1] << 8, R[12] + 2
+                    return
+                maker.append(-R[25])
+                making.append(mem[R[12]] | mem[R[12] + 1] << 8)
+        if making and R[24] == making[0]:
+            maker[-1] += R[25]
+            making.clear()
         opcode = mem[R[24]]
         if fh['file'] is not None and opcode == 0xcf and R[0] == 0x7e and st['nr'].get(10, 0) & 16:
             from skoolkit.simulator import R1
@@ -1143,6 +1159,8 @@ class NextPorts:
             to = paging_port(port)
             if to:
                 st[{0x7FFD: 'p7ffd', 0x1FFD: 'p1ffd', 0xDFFD: 'pdffd'}[to]] = value
+                if to == 0x7FFD:
+                    st['shadow'] = bool(value & 8)
                 map_paging(st)
 
 
@@ -1177,7 +1195,7 @@ def ports_selfcheck():
     io.write_port(None, 0x253B, 30)
     if st['mmu'][4] != 30:
         bad.append('MMU4 written 30 through 0x253B maps %r' % st['mmu'][4])
-    return bad + paging_selfcheck()
+    return bad + paging_selfcheck() + screen_selfcheck()
 
 
 def paging_selfcheck():
@@ -1612,6 +1630,41 @@ def selfcheck():
         if ('blank alternate ROM' in (said or '')) != (label == 'blank') or (label == 'filled' and said):
             bad.append('alternate ROM, %s: %r' % (label, said))
     return bad + regblock_selfcheck()
+
+
+def screen_selfcheck():
+    """The shown screen follows NextReg 0x69 bit 6 and port 0x7FFD bit 3, the last write winning (a made-up .nex whose bank 5
+    screen starts with 5 and bank 7's with 7, booted and read by bank128.shown_screen); 0x69 moves no paging. -> failures"""
+    import tempfile
+    from . import bank128
+    hdr = bytearray(512)
+    hdr[0:8] = b'NextV1.2'
+    hdr[12:16] = bytes((0xF0, 0xBF, 0x00, 0x80))             # SP 0xBFF0, PC 0x8000 (bank 2: 7FFD never moves it)
+    hdr[18 + 2] = hdr[18 + 5] = hdr[18 + 7] = 1
+    hdr[139] = 2
+    nr = lambda v: bytes((0xED, 0x91, 0x69, v))
+    port = lambda v: bytes((0x01, 0xFD, 0x7F, 0x3E, v, 0xED, 0x79))          # LD BC,0x7FFD / LD A,v / OUT (C),A
+    bad = []
+    for label, code, want in (('neither', b'', 5), ('NR 0x69 only', nr(0x40), 7), ('0x7FFD only', port(8), 7),
+                              ('NR 0x69 on, then 0x7FFD off', nr(0x40) + port(0), 5), ('0x7FFD on, then NR 0x69 off', port(8) + nr(0), 5),
+                              ('NR 0x69 off, then 0x7FFD on', nr(0) + port(8), 7), ('0x7FFD off, then NR 0x69 on', port(0) + nr(0x40), 7)):
+        data = bytes(hdr) + b''.join(bytes((b,)).ljust(16384, b'\0') for b in (5,)) + code.ljust(16384, b'\0') + \
+            b'\x07'.ljust(16384, b'\0')                        # the file's bank order: 5, 2, 7
+        fd, nex = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, data)
+        os.close(fd)
+        try:
+            st = boot(nex, 0x8000 + len(code), limit=100)
+            got = bank128.shown_screen(type('Sim', (), {'memory': st['mem']})(), st)[0]
+            if got != want:
+                bad.append('shown screen, %s: bank %d, want %d' % (label, got, want))
+            if label == 'NR 0x69 only' and (st['p7ffd'] or st['mmu'][6:8] != [4, 5]):
+                bad.append('shown screen: NR 0x69 moved the paging (7FFD %02X, slots 6-7 %r)' % (st['p7ffd'], st['mmu'][6:8]))
+        except Exception as e:                               # noqa: BLE001
+            bad.append('shown screen, %s: raised %r' % (label, e))
+        finally:
+            os.remove(nex)
+    return bad
 
 
 def regblock_selfcheck():

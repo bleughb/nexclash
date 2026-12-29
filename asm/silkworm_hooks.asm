@@ -1530,6 +1530,7 @@ setup:
         ld bc,0x303B
         xor a
         out (c),a
+        nextreg 0x4B,0xE3               ; sprite see-through index (8-bit patterns): another program may have left another
         ld hl,spr_pat
         ld b,0
 .pat:   ld a,(hl)

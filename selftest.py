@@ -1052,8 +1052,8 @@ def visible_gate_check():
     """The visible-colour-cells gate at the stamp boundary (no game data): missing report, zero cells, figure cells,
     an original with none and no reason -> no verified stamp; a valid report -> stamp; below the cut-off, unaffected.
     -> failures"""
-    from nexclash import lookcheck, runchecks, setupcheck, spritecheck, visiblecheck, zx0pack
-    bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + setupcheck.selfcheck() + lookcheck.selfcheck() + zx0pack.selfcheck() + extra_tails_check()
+    from nexclash import lookcheck, runchecks, setupcheck, spritecheck, visiblecheck, windows, zx0pack
+    bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + setupcheck.selfcheck() + lookcheck.selfcheck() + windows.selfcheck() + zx0pack.selfcheck() + extra_tails_check()
     with tempfile.TemporaryDirectory() as d:
         for label, args, want in (('missing', None, True), ('zero cells', ('m', 0, 0, 4), True),
                                   ('figure cells', ('m', 768, 2, 4), True), ('original 0, no reason', ('m', 768, 0, 0), True),
@@ -2016,9 +2016,12 @@ def tools_check(src, ci=False):
     workflow = side.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
     from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk, simrun as _sr
+    from nexclash import nextports as _np
     from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, cleanscenery as _cs, cleanedges as _ce, designcheck as _dc, gauntlet_art as _ga
     ci_skipped.clear()
-    bad = side.call(R.selfcheck) + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + side.call(_dc.selfcheck) + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    bad = side.call(R.selfcheck) + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _np.selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + side.call(_dc.selfcheck) + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    for mod in ('startpics', 'derived'):        # pictures made at start-up: the Z80 code against its twin, a fault a step; what a patch carries
+        bad += [] if side.run([sys.executable, '-W', 'ignore', '-m', 'nexclash.' + mod], cwd=HERE).returncode == 0 else [mod + ' selfcheck']
     sc = side.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
     sl = side.run([sys.executable, os.path.join(HERE, 'tools', 'stoplog.py'), '--selfcheck'])      # what stopped a run, for the notes
@@ -2195,6 +2198,12 @@ def tools_check(src, ci=False):
     print('%-4s tools: deadcheck on a made-up game: the hook that loses IX, which the loop reads, is a fault; one that leaves BC '
           'changed, loaded anew before any read, passes%s' % ('OK' if not ddb else 'FAIL', '' if not ddb else ' (%s)' % ddb[:3]))
     bad = list(bad) + ddb
+    from nexclash import liveness as _lv        # which registers a game still reads behind an address, from its code
+    lvb = side.call(_lv.selfcheck)
+    print('%-4s tools: liveness, every instruction against the simulator; made-up programs: a read behind a rare branch, a flag after two jumps, '
+          'in the caller\'s caller, through EXX, a computed jump, a changed operand and a handler that saves nothing are found, their good twins '
+          'are dead%s' % ('OK' if not lvb else 'FAIL', '' if not lvb else ' (%s)' % lvb[:3]))
+    bad = list(bad) + lvb
     from nexclash import windowcheck as _wc
     wcb = _wc.selfcheck()
     print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '
@@ -2336,6 +2345,11 @@ def tools_check(src, ci=False):
           'reboot trap (a RET to 0; not straight code, not an interrupt) and the beam log (ahead / behind, ports, interrupts)%s' % (
               'OK' if not fbb else 'FAIL', '' if not fbb else ' (%s)' % str(fbb)[:200]))
     cbad += len(fbb)
+    from nexclash import hookpage
+    hpbad = hookpage.selfcheck()
+    print('%-4s tools: a hook page left over the ROM round a CALL of the game is found, the ROM mapped back passes' % (
+        'OK' if not hpbad else 'FAIL'))
+    cbad += hpbad
     from nexclash import longrec
     lrbad = side.call(longrec.selfcheck)
     print('%-4s tools: very long recordings on a made-up one - its parts are the recording, the scan over them answers as over the whole, a damaged '

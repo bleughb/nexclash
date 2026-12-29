@@ -30,6 +30,8 @@ views`; GAMES.md too, with docs/games_table.json), so a game session edits only 
     python -m nexclash.records attach PRIMARY SNAPSHOT [--name NAME] [...]   another dump of a converted game: its own
                                                record, built with PRIMARY's engine (nexclash/editions.py, docs/EDITIONS.md)
 
+A .py / .asm / .inc dependency counts as changed when its CODE changed, not its text (changed(), _same_code()).
+
 Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   name            file stem; selftest's work folder
   order           STATUS.md row order (unique; next free number)
@@ -96,6 +98,7 @@ import json
 import os
 import posixpath
 import re
+import subprocess
 import sys
 import tempfile
 import urllib.parse
@@ -732,8 +735,164 @@ def _sha16(v):
     return hashlib.sha256(json.dumps(v, sort_keys=True, separators=(',', ':')).encode()).hexdigest()[:16]
 
 
-def changed(stamp, now, build=False):
-    """Paths whose hash differs between a stamp {path: hash} and now (added / removed count). Pseudo entries
+# A stamp holds raw hashes. A comment or docstring edit of one shared module made every game's stamp stale, and each
+# then needed its whole recording again. So a differing hash is looked at once more: the version the stamp names is
+# found in the git history by that raw hash and the CODE of the two is compared. Whatever cannot be said counts as
+# changed: no such version (shallow clone, never committed), no git, a file that does not parse, any other file type.
+TEXT_MATTERS = ('nexclash/nxc.py',               # pinned by its raw sha256 (nxcout.NXC_PIN)
+                'asm/ikari_warriors_arcade.asm', 'asm/kosmos_hooks.asm')   # Python cuts these as text, comments too
+_PY_DOC_READ = (b'__doc__', b'getdoc')            # the module reads docstrings: they are compared
+_PY_TEXT_READ = re.compile(rb'getsource|_getframe|currentframe|f_lineno|co_firstlineno|co_lines|co_linetable|'
+                           rb'import linecache|inspect\.stack')   # reads its own lines: the raw text is compared
+_HISTORY, _VERSIONS_OF = {}, {}
+_CODES, _SAME = {}, {}          # every record asks about the same shared files: each answer is worked out once
+
+
+def _git(root, args, data=None):
+    try:
+        r = subprocess.run(['git', '--no-replace-objects', '-C', root] + args, input=data, capture_output=True)
+    except OSError:
+        return b''
+    return b'' if r.returncode else r.stdout
+
+
+_CAT = {}
+
+
+def _blob(root, ident):
+    """A blob's bytes through one `git cat-file --batch` per tree, or None."""
+    p = _CAT.get(root)
+    if p is None:
+        p = _CAT[root] = subprocess.Popen(['git', '--no-replace-objects', '-C', root, 'cat-file', '--batch'],
+                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    p.stdin.write((ident + '\n').encode())
+    p.stdin.flush()
+    head = p.stdout.readline().split()
+    if len(head) != 3:                                          # 'ID missing'
+        return None
+    data = p.stdout.read(int(head[2]) + 1)[:-1]
+    return data
+
+
+def _versions(root, path):
+    """{stamp hash: bytes} of every version of `path` in the git history (all refs); {} when git cannot say."""
+    if (root, path) not in _VERSIONS_OF:
+        if root not in _HISTORY:                                    # one walk for all paths
+            blobs = _HISTORY[root] = {}
+            log = _git(root, ['log', '--all', '-m', '--full-history', '--no-renames', '--no-abbrev', '--raw',
+                              '--format=', '--', '*.py', '*.asm', '*.inc'])
+            for line in log.decode('utf-8', 'replace').splitlines():
+                if line.startswith(':') and '\t' in line:
+                    meta, name = line.split('\t', 1)
+                    blobs.setdefault(name, set()).update(meta.split()[2:4])
+        found = {}
+        try:
+            for ident in sorted(x for x in _HISTORY[root].get(path, ()) if x.strip('0')):
+                data = _blob(root, ident)
+                if data is not None:
+                    found[hashlib.sha256(data).hexdigest()[:16]] = data
+        except (OSError, ValueError):                           # no git: nothing found, so changed
+            found = {}
+        _VERSIONS_OF[root, path] = found
+    return _VERSIONS_OF[root, path]
+
+
+def _py_code(data, docs):
+    """The syntax tree, docstrings left out unless `docs`."""
+    tree = ast.parse(data)
+    if not docs:
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and n.body \
+                    and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant) \
+                    and isinstance(n.body[0].value.value, str):
+                del n.body[0]
+    return tree
+
+
+def _same_tree(a, b):
+    """Statement by statement, stopping at the first difference. ast.dump, not _dump: _dump drops a False like a
+    None (`case None` = `case False`)."""
+    return len(a.body) == len(b.body) and all(ast.dump(x) == ast.dump(y) for x, y in zip(a.body, b.body))
+
+
+def _asm_line(line):
+    """One source line without its `;` comment and with runs of blank space as one (a leading one stays: it tells a
+    label from an instruction). Strings are kept as they are. In doubt (a backslash, an open quote, a `;` inside <...>)
+    the whole line."""
+    out, quote, angle, i = [], '', 0, 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            if c == '\\':
+                return line
+            quote = '' if c == quote else quote
+        elif c == ';':
+            if angle > 0:
+                return line
+            break
+        elif c == '\\':
+            return line
+        elif c == '"' or c == "'" and not re.search(r"(?<!\w)af$", line[:i], re.I):      # AF' opens no string
+            quote = c
+        elif line[i:i + 2] in ('<<', '<=', '>>', '>=', '->'):
+            out.append(line[i:i + 2])
+            i += 2
+            continue
+        elif c in '<>':
+            angle += 1 if c == '<' else -1
+        elif c in ' \t':
+            if not out or out[-1] != ' ':
+                out.append(' ')
+            i += 1
+            continue
+        out.append(c)
+        i += 1
+    return line if quote else ''.join(out).rstrip(' ')
+
+
+def _asm_code(data):
+    """The code lines of an assembly source, or None where comments cannot be told apart for sure (a block comment,
+    Lua, __LINE__, a continued line, a bare CR, a NUL)."""
+    text = data.decode('latin-1')                  # byte for byte
+    if re.search(r'/\*|\*/|\bLUA\b|__LINE__|\\\r?$|\r(?!\n)|[\x00\x1a]', text, re.I | re.M):
+        return None
+    return [x for x in (_asm_line(line.rstrip('\r')) for line in text.split('\n')) if x.strip()]
+
+
+def _same_code(path, old, new, root=ROOT):
+    """True only when the file on disk is the one hashed `new`, the history holds the one hashed `old`, and both are
+    the same code."""
+    if path in TEXT_MATTERS or path.endswith('_tables.asm') or not path.endswith(('.py', '.asm', '.inc')):
+        return False                                # *_tables.asm: generated, compared as text by their engines
+    key = (path, old, new)                          # both hashes name the bytes: the answer is theirs alone
+    if _SAME.get(key) is False:
+        return False
+    try:
+        with open(os.path.join(root, path), 'rb') as f:        # a True is given only for the file that is there
+            cur = f.read()
+        was = _versions(root, path).get(old) if hashlib.sha256(cur).hexdigest()[:16] == new else None
+        if was is None:
+            return False
+        if key not in _SAME:
+            if not path.endswith('.py'):
+                a = _asm_code(was)
+                _SAME[key] = a is not None and a == _asm_code(cur)
+            elif _PY_TEXT_READ.search(was) or _PY_TEXT_READ.search(cur):
+                _SAME[key] = False
+            else:
+                docs = any(w in was or w in cur for w in _PY_DOC_READ)
+                for h, data in ((old, was), (new, cur)):
+                    if (h, docs) not in _CODES:
+                        _CODES[h, docs] = _py_code(data, docs)
+                _SAME[key] = _same_tree(_CODES[old, docs], _CODES[new, docs])
+        return _SAME[key]
+    except Exception:                               # noqa: BLE001 - cannot say: changed
+        return False
+
+
+def changed(stamp, now, build=False, root=ROOT):
+    """Paths whose hash differs between a stamp {path: hash} and now (added / removed count), a source file only
+    when its code differs too (_same_code; `root` = the tree `now` was hashed in). Pseudo entries
     (PSEUDO): absent from the stamp = not compared (migration); 'rom' only when a ROM is supplied now, and never for a
     build (build=True: the checked stamp; the ROM changes no byte)."""
     stamp = stamp or {}
@@ -747,7 +906,8 @@ def changed(stamp, now, build=False):
         if k in REBUILD_ONLY and same_dispatch:     # the registry files changed, nothing this game reads in them did
             return True                             # (dispatch_digest)
         return k in MIGRATING and (k not in stamp or (k == 'rom' and (build or now.get(k) in (None, SINCLAIR))))
-    return sorted(k for k in keys if not skip(k) and stamp.get(k) != now.get(k))
+    return sorted(k for k in keys if not skip(k) and stamp.get(k) != now.get(k)
+                  and not (k in stamp and k in now and _same_code(k, stamp[k], now[k], root)))
 
 
 def proof_changed(rec, now):
@@ -1297,6 +1457,81 @@ def selfcheck():
     return _selfcheck() + dispatch_selfcheck() + blocked_selfcheck() + games_selfcheck()
 
 
+def _text_check():
+    """changed() on a small repository of its own: text-only edits keep a stamp, every planted code edit does not."""
+    py = b'''"""Module text."""
+LIMIT = 40
+
+
+def f(a, b=2):
+    """Adds."""
+    return a + b          # sum
+
+
+match LIMIT:
+    case None:
+        pass
+'''
+    asm = (b'; header\nV_N     EQU 5\nstart:  ld a,V_N          ; count\n        ex af,af\'            ; swap\n'
+           b'        db "a;b",1<<2     ; text\n        INCBIN "x;1.bin"\nloop:   jr nz,loop\n')
+    doc = b'"""Help."""\nUSAGE = __doc__\n'
+    block = b'/* a */\n        ret\n'
+    files = {'nexclash/m.py': py, 'nexclash/d.py': doc, 'asm/g.asm': asm, 'asm/b.asm': block,
+             'asm/kosmos_hooks.asm': b'        ret\n'}
+    keep = [('nexclash/m.py', b'Module text.', b'Other words,\nmore lines.'), ('nexclash/m.py', b'Adds.', b'Sums.'),
+            ('nexclash/m.py', b'# sum', b'# the sum'), ('nexclash/m.py', b'    """Adds."""\n', b''),
+            ('nexclash/m.py', b'return a + b ', b'return (a + b) '), ('asm/g.asm', b'; header', b'; another\n\n;'),
+            ('asm/g.asm', b'; count', b'; how many'), ('asm/g.asm', b'; swap', b'; "other'),
+            ('asm/g.asm', b'; text', b"; it's"), ('asm/g.asm', b'ld a,V_N          ;', b'ld   a,V_N ;'),
+            ('nexclash/d.py', b'__doc__\n', b'__doc__  # c\n')]
+    stale = [('nexclash/m.py', b'40', b'41'), ('nexclash/m.py', b'a + b', b'a - b'), ('nexclash/m.py', b'b=2', b'b=3'),
+             ('nexclash/m.py', b'a + b', b'b + a'), ('nexclash/m.py', b'40', b'40.0'), ('nexclash/m.py', b'case None', b'case False'),
+             ('nexclash/m.py', b'def f', b'@staticmethod\ndef f'), ('nexclash/m.py', b'return', b'return  -'),
+             ('nexclash/m.py', b'# sum\n', b'# sum\n    f.f_lineno\n'), ('nexclash/m.py', b'return', b'retrun ('),
+             ('nexclash/d.py', b'Help.', b'Other.'), ('asm/g.asm', b'EQU 5', b'EQU 6'), ('asm/g.asm', b'ld a,V_N', b'ld b,V_N'),
+             ('asm/g.asm', b'loop:   jr', b'loop2:  jr'), ('asm/g.asm', b'jr nz,loop', b'jr z,loop'),
+             ('asm/g.asm', b'\nloop:', b'\n loop:'), ('asm/g.asm', b'"a;b"', b'"a;c"'), ('asm/g.asm', b'"a;b"', b'"a; b"'),
+             ('asm/g.asm', b'1<<2', b'1<<3'), ('asm/g.asm', b'x;1.bin', b'x;2.bin'), ('asm/g.asm', b'; count', b'\\'),
+             ('asm/g.asm', b'; header', b'/* header'), ('asm/g.asm', b'; header', b'  LUA ; header'),
+             ('asm/b.asm', b'a */', b'b */'), ('asm/kosmos_hooks.asm', b'ret', b'ret ; c')]
+    bad = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        def put(rel, data):
+            os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+            with open(os.path.join(d, rel), 'wb') as f:
+                f.write(data)
+        for rel, data in files.items():
+            put(rel, data)
+        was = hashes(files, d)
+        git = ['-c', 'user.name=x', '-c', 'user.email=x@x', '-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false']
+        _git(d, ['init', '-q'])
+        _git(d, git + ['add', '.'])
+        _git(d, git + ['commit', '-qm', 'x', '--no-verify'])
+        for want, plants in ((False, keep), (True, stale)):
+            for rel, old, new in plants:
+                assert old in files[rel], (rel, old)
+                put(rel, files[rel].replace(old, new, 1))
+                if bool(changed(was, hashes(files, d), root=d)) != want:
+                    bad.append('code compare: %s %r -> %r must %s' % (rel, old, new, 'be stale' if want else 'keep the stamp'))
+                put(rel, files[rel])
+        put('nexclash/m.py', py + b'# more\n')
+        now = hashes(files, d)
+        if changed(was, now, root=d):
+            bad.append('code compare: an appended comment made the stamp stale (is git there?)')
+        if changed(dict(was, **{'nexclash/m.py': 'f' * 16}), now, root=d) != ['nexclash/m.py']:
+            bad.append('code compare: a version the history does not hold must be stale')
+        if changed(was, dict(now, **{'nexclash/m.py': 'f' * 16}), root=d) != ['nexclash/m.py']:
+            bad.append('code compare: a hash that is not the file on disk must be stale')
+        _HISTORY[d], _VERSIONS_OF[d, 'nexclash/m.py'] = {}, {}        # a shallow clone: the old version is not there
+        _SAME.clear()
+        if changed(was, now, root=d) != ['nexclash/m.py']:
+            bad.append('code compare: with no history the file must be stale')
+        if d in _CAT:
+            _CAT[d].stdin.close()
+            _CAT.pop(d).wait()
+    return bad
+
+
 def _selfcheck():
     """plan() on synthetic stamps (no reference files needed), the module docstring's rule case by case: an unchanged
     tree skips everything; a changed file, own or shared, rebuilds its dependants and replays nothing but the
@@ -1306,7 +1541,7 @@ def _selfcheck():
     import copy
     recs = [r for r in all_records() if r.get('rebuild') and not r.get('excluded') and not r.get('blocked')]
     base = {r['name']: state(r) for r in recs}
-    bad = []
+    bad = _text_check()
     for n in CANARIES:                          # the canary set: real records that can be replayed
         r = next((x for x in all_records() if x['name'] == n), None)
         if r is None or not r.get('verify') or not r.get('rebuild') or r.get('excluded'):
@@ -1518,8 +1753,8 @@ def _selfcheck():
     one('chuckie_egg', lambda r: os.environ.pop('NEXCLASH_NEXT_ROM'), 'skip', env_rom=rom)   # none supplied now
     # Pillow's version: named by the stamps of the builds that import PIL, and by no other
     pil = next((r for r in recs if 'pillow' in deps(r)), None)
-    if pil is None or all('pillow' in deps(r) for r in recs):
-        bad.append('pillow: want some records with the entry and some without (got %s)' % ('none' if pil is None else 'all'))
+    if pil is None or uses_pillow(['hwaddr']) or not uses_pillow(['coloursheet']):   # every record may have the entry: shared code draws
+        bad.append('pillow: want a record with the entry, coloursheet.py seen to import PIL and hwaddr.py not')
     else:
         now = state(pil)
         if changed(dict(now, pillow='0'), now) != ['pillow']:

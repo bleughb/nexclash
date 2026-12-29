@@ -122,7 +122,7 @@ BRIEFING - with its reason.
   (Timex). An original game's OUT to ANY address ending in one of these reaches Next hardware (a
   stray OUT to xx57 moves sprites, xx0B/xx6B programs the DMA). The ULA answers any even port.
   When a hardware run shows sprite or memory corruption the emulator does not, list the game's
-  OUT targets first. NextRegs $82-$85 can switch internal port decoding off (core spec) - not used.
+  OUT targets first. NextRegs $82-$85 switch a port's decoding off: NEXT_REGISTERS.md, not used.
 - Memory size: an unexpanded Next has 1024K = 8K pages 0-95 (16K banks 0-47); 2048K = pages 0-223.
   Keep every page a build uses below 96 (Rainbow: highest 63). Bank 7 (pages 14/15) is the ULA
   shadow screen and NextZXOS workspace; the default Layer 2 sits at 16K banks 8-10 (NextZXOS moves
@@ -140,7 +140,7 @@ BRIEFING - with its reason.
   zero pattern RAM once at setup, then per sprite select slot|(+128) and write only 64 bytes
   (Rainbow, 2026-09-29; hardware to confirm).
 - NextReg $35-$39 set one attribute of the sprite selected by $34 (no increment); $38=0 hides.
-- Sprite attr2 = palette offset (7:4) | X mirror | Y mirror | rotate | X8 (bit 0). A lookup table
+- Sprite attr2 = palette offset (7:4) | X mirror | Y mirror | rotate (flips X) | X8 (bit 0). A table
   whose byte is OR-ed into attr2 must keep bits 3:0 free or be masked (AND 0xF0) where it is used:
   Rainbow (2026-10-19) packed a 'no outline' flag into bit 0 of its palette-offset table and every
   thrown-rainbow sprite moved 256 px right (X8). Only the verifier's per-pixel check against the

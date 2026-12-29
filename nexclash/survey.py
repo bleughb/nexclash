@@ -260,7 +260,7 @@ class Multi:
     def __init__(self, *ts):
         # Fixed-arity fan-out: a generated function that calls each tracker directly (no *args tuple and no list per call;
         # these run for every instruction and memory access). Same calls, same order, results unused.
-        arity = {'on_sim': 1, 'before': 1, 'after': 2, 'on_read': 3, 'on_write': 4, 'on_interrupt': 2, 'on_frame': 1}
+        arity = {'on_sim': 1, 'before': 1, 'after': 2, 'on_read': 3, 'on_write': 4, 'on_interrupt': 2, 'on_frame': 1, 'on_out': 4}
         for name, k in arity.items():
             fs = [getattr(t, name) for t in ts if hasattr(t, name)]
             if fs:
@@ -1501,10 +1501,11 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     sc, it, pt, mt = memscan.Scanner(None, watch), isrinfo.IsrTracker(), PlotTracker(), surveypred.Tracker()
     ct = surveyclash.Tracker(pt)                              # after pt: it reads pt's call stack
     smc = codescan.SmcTracker()
-    from . import bank128
+    from . import bank128, nextports
+    ports = nextports.Tap()                                   # the game's OUTs that reach Next hardware
     pg = bank128.PagingTracker()                              # 128K: 7FFD writes, the screen on show (inert on 48K)
     total = min(sum(rec_frames), stop or sum(rec_frames)) if rz else (frames or 500)
-    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, smc, FrameLine(total, log), *([pg] if is128 else [])), frames=frames,
+    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, smc, ports, FrameLine(total, log), *([pg] if is128 else [])), frames=frames,
             keys=keys, stop=stop)
     mt.finish()
     js['frames'] = n
@@ -1667,6 +1668,8 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('## Findings (derived from the counts - heuristics, each with its basis)')
     md.extend(f_lines)
     say(surveyclash.line(js['clash']))
+    js['next_outs'] = ports.rows()
+    say(nextports.line(js['next_outs']))
     say('- Predicates measured (STANDARD 5; `python tools/knowledge.py precedent --values %s`): %s.' % (
         os.path.basename(out) + '/survey.json',
         '; '.join('%s %s' % (x['predicate'], str(x['value']).lower()) for x in js['predicates'])))

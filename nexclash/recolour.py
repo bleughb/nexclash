@@ -65,13 +65,19 @@ def nex_offsets(d):
 
 
 def banks(nex):
-    """.nex bytes -> {bank: 16384 bytes}."""
-    return {b: bytes(nex[o:o + 16384]) for b, o in nex_offsets(nex).items()}
+    """.nex bytes -> {bank: 16384 bytes}, pictures made at start-up (startpics.py) as they stand when the game starts."""
+    from . import startpics
+    return startpics.opened({b: bytes(nex[o:o + 16384]) for b, o in nex_offsets(nex).items()})
 
 
 def splice(nex, new_banks):
     """.nex bytes + {bank: 16384 bytes} -> (new .nex bytes, sorted list of banks that changed).
     Only banks the file already has; anything else is a ValueError."""
+    from . import startpics
+    have = banks(nex)
+    if all(b in have and bytes(have[b]) == bytes(data) for b, data in new_banks.items()):
+        return bytes(nex), []
+    nex = startpics.shut(nex)                       # patterns of a paint file go in as they are: nothing is made over them
     d = bytearray(nex)
     off = nex_offsets(d)
     changed = []

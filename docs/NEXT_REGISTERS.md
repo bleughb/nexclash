@@ -50,6 +50,7 @@ top byte where OTIR must work (0x57, 0x5B). The ULA answers on any even port (A0
 | $4B | Sprite Transparency Index Register | 0 = index 0 transparent (reset value $E3; 4-bit uses the low nibble) | setup |
 | $50-$57 | MMU slot 0-7 Registers | 8K page per slot; $FF in slot 0/1 = ROM (or the alt ROM) | stub, tail, hooks |
 | $7F | User Storage 0 Register | "player drawn" flag (slot1/altrom TID hooks); Rainbow: tile-cache flush request | hooks |
+| $82-$85 | Internal Port Decoding Enables | not written by any build. 0 = the device ignores the port: $82 b0 port FF (the Timex write; floating-bus reads stay), b5 6B, b6 1F and b7 37 (joystick READS: keep 1); $83 b6 sprites 57 / 5B / 303B; $84 b1 and b7 DAC on 1F / DF (already deaf: the stub clears $08 bit 3); $85 b1 0B, b7 = 1 (default) makes a soft reset set all again: never clear it. JNext 1.5.46 and core 3.02.05 source; OverSpec 2026-12-29 reads them back but keeps decoding; no hardware run | - |
 | $8C | Alternate ROM Register | $C0 write mode (fill), $80 enable read-only; hardware-tested 2026-09-27 | altrom stub, tail |
 | $C0 | Interrupt Control Register | 0 = pulse interrupt mode (Next IM2 hardware vectors off; bit 3 stackless NMI off) | z80tonex stub |
 | $14 | Global Transparency Colour | Layer 2 / ULA / LoRes transparency, a COLOUR compared with the top 8 bits of the 9-bit colour (guide r3 calls it an index - core nextreg.txt is right); soft reset $E3 | (Dizzy 1 Layer 2 relies on the default) |

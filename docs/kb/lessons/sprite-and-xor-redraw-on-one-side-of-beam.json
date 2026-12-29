@@ -1,0 +1,30 @@
+{
+ "id": "lesson.sprite-and-xor-redraw-on-one-side-of-beam",
+ "kind": "pitfall",
+ "claim": "A sprite laid over a figure the game goes on drawing on the ULA (XOR) must move on the same side of the beam as the game's own redraw, else one frame shows old dots beside the new sprite.",
+ "limit": "Reasoned from the scheme and one game; compare the raster line at the sprite move and at the last write of the draw.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Impossible Mission: sprites over figures the game redraws; the same scheme stands in Chuckie Egg 2 and Camelot Warriors, unchecked.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "inferred",
+ "area": "method",
+ "words": [
+  "XOR",
+  "sprite over ULA",
+  "beam",
+  "raster",
+  "redraw",
+  "tearing"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "next_check": "Raster line at the sprite move and at the last write of the draw, over the recording: both before or both after the beam."
+}

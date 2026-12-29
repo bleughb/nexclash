@@ -1,0 +1,28 @@
+{
+ "id": "lesson.view-copied-twice-at-level-openings",
+ "kind": "pitfall",
+ "claim": "A game may copy its view twice with no drawing between (a level opening): the first copy's hook has put the figures' bytes back, so the second finds a clean view and must show the same list.",
+ "limit": "The verifier feeds the second copy the build's view; it must still fail when the game wrote the view between the two copies.",
+ "evidence": [
+  {
+   "game": "games/teenage_mutant_hero_turtles.md",
+   "text": "The level opening copies each view twice (0x92FF and 0x9302); the whole verify failed \"view not put back\" at 12 such views.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "view",
+  "copied twice",
+  "level opening",
+  "put back",
+  "verifier"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}
