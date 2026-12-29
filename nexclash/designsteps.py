@@ -131,6 +131,50 @@ def step_proof(d, plant):
             d.span = [max(b[0] for b, _ in spanned), max(b[1] for b, _ in spanned)], [max((b[k], at[k]) for b, at in spanned)[1] for k in (0, 1)], proven
 
 
+def order_search(d):
+    """For a swapped order that no picture showed: every pair of figures that lie on each other, over the whole of each recording, drawn
+    in both orders -> (the first pair for which the order matters: (frame, unexplained dots) or None, pairs tried, pictures, why the
+    search proves nothing or None)"""
+    pairs, pictures, found, seen, box = set(), [0], [None], {}, [None]
+    for r in d.recs[:len(d.conf.RECS)]:
+        def sink(n, m, rows, own, dots):
+            pictures[0] += 1
+            if found[0] or box[0].S['un'] or len(rows) < 2:
+                return
+            compose = box[0].compose
+            masks = []
+            for q in rows:
+                key = (q[1], q[2], q[3], id(q[0]))
+                if key not in seen:
+                    if len(seen) > 4000:
+                        seen.clear()
+                    seen[key] = np.nonzero(compose([q])[1].ravel())[0]
+                masks.append(seen[key])
+            for j in range(1, len(rows)):
+                for i in range(j):
+                    if not np.intersect1d(masks[i], masks[j], assume_unique=True).size:
+                        continue
+                    a, b = rows[i], rows[j]
+                    pairs.add((a[1], a[2], a[3], b[1], b[2], b[3]))
+                    if not (compose([a, b])[0] != compose([b, a])[0]).any():
+                        continue
+                    swapped = list(rows)
+                    swapped[i], swapped[j] = b, a
+                    un = int((compose(swapped)[0] != dots).sum())
+                    if un:
+                        found[0] = n, un
+                        return
+        box[0] = d.conf.check(Fault(), sink)
+        if not hasattr(box[0], 'compose'):
+            return None, 0, 0, 'the model draws by no "compose", so no pair can be drawn both ways'
+        _, _, e = sim.walk(r, d.conf.stops(), box[0].hit, each=getattr(box[0], 'frame', None))
+        if found[0]:
+            break
+        if e or box[0].S['un']:
+            return None, len(pairs), pictures[0], e or 'the list does not explain %d dots further on in %s' % (box[0].S['un'], os.path.basename(r))
+    return found[0], len(pairs), pictures[0], None
+
+
 def step_faults(d, plant):
     """Six faults planted in the list; the proof must see each."""
     if not d.conf.window and 'check' not in vars(d.conf):
@@ -151,6 +195,19 @@ def step_faults(d, plant):
             unsure.append(mode)
         elif not un:
             bad.append(mode)
+    order = None
+    if 'd' in bad or 'd' in unsure:                      # no picture showed the swap: is there an order at all?
+        pair, tried, pictures, why = order_search(d)
+        if pair:
+            out[3] = 'd %d (swapped where the order matters, frame %d)' % (pair[1], pair[0])
+        elif not why and tried:
+            order = 'd: no order to prove (draw: %s): each of %d overlapping pairs in %d pictures of the whole recording gives the same dots both ways' % (
+                getattr(d.conf.window, 'draw', 'the model\'s'), tried, pictures)
+            out[3] = order
+        else:
+            out[3] += ' (%s)' % (why or 'no two figures ever lie on each other')
+        if pair or order:
+            bad, unsure = [x for x in bad if x != 'd'], [x for x in unsure if x != 'd']
     g = Fault('e', kinds[0], kinds[-1])
     if hasattr(d.conf, 'check_e'):
         k, g.done = d.conf.check_e(), 1
