@@ -117,10 +117,13 @@ class Build:
 
     def reg(self, name):
         r = self.machine.registers
+        if name in ('bc', 'de', 'hl', 'ix', 'iy'):
+            k = REGS.index(name if name in REGS else name + 'h' if name[0] == 'i' else name[0])
+            return r[k] << 8 | r[k + 1]
         return r[REGS.index(name)] if name != 'pc' else r[24]
 
     def view(self):
-        return self.machine.memory[0:0x10000]                   # not-address: 64K
+        return np.frombuffer(bytes(self.machine.memory[0:0x10000]), np.uint8)             # not-address: 64K
 
     def layer(self):
         """The window's sprite dots: (entry, colour block), 0 = none"""
@@ -159,20 +162,27 @@ class Model:
     def __init__(self, patch):
         self.at, self.sorts = patch.level.at, patch.level.sorts()
         self.figures, self.known, self.off = [], {}, True
-        self.most, self.outlined = 0, patch.outline
+        self.outlined, self.pictures = patch.outline, patch.level.pictures
+        self.cuts = np.zeros(ROOM, bool)        # lines behind a cut
+        self.strange = []
+        self.drawn = np.zeros((H, W), bool)     # where a figure stood since the buffer was last alike in both
 
     def clear(self):
+        for f in self.figures:
+            self.drawn |= f['solid'][PAD:PAD + H, PAD:PAD + W]
         self.figures, self.off = [], False
+        self.cuts[:] = False
 
     def part(self, m, masked):
         get, ix = m.view(), m.reg('ix')
-        shift = int(get[ix + 4]) >> 2 & 1
         jr = int(get[self.at['note_mask'] + 0x3C if masked else self.at['note_or'] + 0x2A])           # not-address: the JR's operand
+        shift = int(jr < 128)                   # the shifted lines lie behind the JR, the others before it
         base, step = self.WIDTHS['mask' if masked else 'ink'][0 if shift else 1]
         wide, over = divmod(base - (jr - 256 if jr > 127 else jr), step)
         at, lines, a = m.reg('bc') - BUFFER, m.reg('a'), m.reg('hl')
         if over or not 0 < wide < 8 or at < 0:
-            raise ValueError('a part of no known width: operand %02X' % jr)
+            self.strange.append('operand %02X, picture %04X, %d lines at %04X, record %04X kind %02X' % (jr, a, lines, at + BUFFER, ix, get[ix + 6]))
+            return
         planes = 2 if masked else 1
         d = np.unpackbits(np.asarray(get[a:a + wide * lines * planes], np.uint8).reshape(lines, wide, planes), axis=1).reshape(lines, 8 * wide, planes) \
             if planes == 1 else np.stack([np.unpackbits(np.asarray(get[a:a + wide * lines * 2], np.uint8).reshape(lines, wide, 2)[:, :, k], axis=1) for k in (0, 1)], 2)
@@ -189,6 +199,14 @@ class Model:
         ink, solid = ink[:area.shape[0], :area.shape[1]], solid[:area.shape[0], :area.shape[1]]
         area[solid] = ink[solid]                # a part's mask clears what lies under it
         f['solid'][y:y + ink.shape[0], x:x + ink.shape[1]] |= solid
+        # drawn with fewer lines than the picture has: the figure is cut there on purpose, the build gives the cut no outline
+        for pa, w, h, k, _kind in self.pictures:
+            if w == wide and k == planes and 0 <= a - pa < w * h * k:
+                skip = (a - pa) // (w * k)
+                if skip:
+                    self.cuts[max(y - 1, 0), x:x + 8 * w] = True
+                if skip + lines < h:
+                    self.cuts[min(y + lines, ROOM[0] - 1), x:x + 8 * w] = True
 
     def cover(self, dots):
         for f in self.figures:
@@ -270,6 +288,7 @@ class Checker:
         self.skip = [(a, a + len(new)) for a, _o, new in patch.sites]
         self.before = None
         self.build, self.fast, self.pass_at, self.keep = None, fast, None, keep
+        self.residue, self.boxes = np.zeros((H, W), bool), {}
         self.own, self.times, self.figures = lookcheck.Own(), [], collections.Counter()
 
     def fail(self, k, *info):
@@ -295,8 +314,12 @@ class Checker:
         self.c[name] += 1
         if name in ('ink plotter', 'note_mask') and not self.deeper:
             self.model.part(m, name == 'note_mask')
+            if self.model.strange:
+                self.fail('a part of no known width', self.model.strange.pop())
         elif name in ('begin', 'clear', 'lives page'):
             self.model.clear()
+            if name == 'begin' and got == pc:
+                self.left_behind(m)
         elif name == 'dissolve':
             self.model.off = True
         if got != pc:
@@ -320,13 +343,40 @@ class Checker:
             self.compare(m)
         self.before = name
 
+    def saved(self, m, x):
+        """Is x in a figure's box of saved ground: a record's pointer (+11): column, line, width, character rows, the ground"""
+        return any(0 <= x - a < n for a, n in self.boxes.items())
+
+    def know_boxes(self, mem):
+        for f in self.model.figures:
+            a = int(mem[f['record'] + 11]) | int(mem[f['record'] + 12]) << 8
+            if a >= ln.START:
+                self.boxes[a] = max(self.boxes.get(a, 0), 4 + (int(mem[a + 2]) & 15) * 8 * (int(mem[a + 3]) & 15))              # not-address: its box
+
+    def left_behind(self, m):
+        """Before a pass draws, the two buffers hold the ground. Where a figure stuck out of the box of ground the game had saved, the original
+        still has its dots there and saves them as ground: a flaw of the original; no figure is ever in the build's buffer. Allowed only where
+        a figure stood"""
+        A, B = (np.unpackbits(np.frombuffer(bytes(q[BUFFER + 64 * 28:0x10000]), np.uint8).reshape(H, 28)[:, 4:], axis=1)
+                for q in (m.view(), self.build.machine.memory))                           # not-address: 64K, the buffer's form
+        self.residue = A != B
+        if not self.residue.any():
+            self.model.drawn[:] = False
+            return
+        self.c['passes with dots the original left behind'] += 1
+        if (self.residue & ~self.model.drawn).any():
+            self.fail('the ground differs where no figure stood', int((self.residue & ~self.model.drawn).sum()))
+
     def copied(self, n, m):
         b = self.build
         A, B = bytes(m.view()), bytes(b.machine.memory[0:0x10000])                        # not-address: 64K
         a, q = np.frombuffer(A, np.uint8), np.frombuffer(B, np.uint8)
         d = np.nonzero(a[RAM + 6912:BUFFER] != q[RAM + 6912:BUFFER])[0] + RAM + 6912          # not-address: behind the screen
         d = [int(x) for x in d if not any(lo <= x < hi for lo, hi in self.skip)]
-        if d:
+        self.know_boxes(a)
+        if d and self.c['passes with dots the original left behind'] and all(self.saved(m, x) for x in d):
+            self.c['passes with such dots in the saved ground'] += 1
+        elif d:
             self.fail('memory', ' '.join('%04X:%02X/%02X' % (x, A[x], B[x]) for x in d[:6]))
         live = m.reg('sp')
         if A[live:0x10000 - H * 28] != B[live:0x10000 - H * 28]:                              # not-address: the buffer's window lines
@@ -343,16 +393,22 @@ class Checker:
             self.fail('sprite dots outside the window', b.outside)
         see = np.where(layer == 0, own, layer == ln.BODY)
         wrong = (see != ink) & (layer != ln.OUTLINE)
+        left = wrong & self.residue
+        self.c['dots the original left behind'] += int(left.sum())
+        wrong &= ~self.residue
         if wrong.any():
             y, x = np.nonzero(wrong)
             self.fail('dots', int(wrong.sum()), 'x %d-%d y %d-%d' % (x.min(), x.max(), y.min(), y.max()))
         if not self.model.off:                  # ring, inside, order and colour too
             must, sort = self.model.layer()
             other = (must != layer) | (sort != kind) & (must > 0)
-            # a figure cut off by the window's top: the build knows the row above, the original's plotter never got it
-            top = (must[0] == 0) & (layer[0] == ln.OUTLINE) & any(f['solid'][PAD].any() for f in self.model.figures)
-            self.c['outline dots under a row above the window'] += int(top.sum())
-            other[0] &= ~top
+            cut = (must == ln.OUTLINE) & (layer == 0) & self.model.cuts[PAD:PAD + H, PAD:PAD + W]
+            self.c['no outline at a figure cut short'] += int(cut.sum())
+            other &= ~cut
+            for y in (0, H - 1):                # a figure cut off there: the build knows the row beyond, the original's plotter never got it
+                edge = (must[y] == 0) & (layer[y] == ln.OUTLINE)
+                self.c['outline dots beside a row beyond the window'] += int(edge.sum())
+                other[y] &= ~edge
             self.c['copies held against the model'] += 1
             self.c['ring dots compared'] += int((must == ln.OUTLINE).sum())
             if other.any():
@@ -475,3 +531,134 @@ def picture(b, path, scale=2):
         p = pal[16 * int(kind[y, x]) + int(layer[y, x])]
         out[y, x] = (p >> 5) * 255 // 7, (p >> 2 & 7) * 255 // 7, (p & 3) * 85
     Image.fromarray(out).resize((256 * scale, 192 * scale), 0).save(path)
+
+
+# ---- unit cases: every picture, both ways round, at the window's edges -------------------------------------------------------
+
+UNIT_EX = {}
+PLACES = ('left', 'left half', 'middle', 'middle half', 'right half', 'right', 'top', 'bottom')
+MIXED = 5                                       # figures a case, each at another place
+
+
+def turned(data, w, planes):
+    """A picture's bytes mirrored as the game does it in place"""
+    d = np.frombuffer(bytes(data), np.uint8).reshape(-1, w, planes)[:, ::-1]
+    return np.packbits(np.unpackbits(d.reshape(-1, 1), axis=1)[:, ::-1], axis=1).tobytes()
+
+
+def _place(where, w, h):
+    """(dot x, line y, lines left out above, lines drawn)"""
+    x = {'left': -8 * w + 4, 'left half': -4, 'middle': 88, 'middle half': 92, 'right half': W - 8 * w + 4, 'right': W - 4}.get(where, 40)    # not-address
+    skip = h // 2 if where == 'top' and h > 1 else 0
+    y = 0 if where == 'top' else H - (h + 1) // 2 if where == 'bottom' else 20 if PLACES.index(where) % 2 else 92          # not-address: lines
+    return x, y, skip, min(h - skip, H - y)
+
+
+def unit_tests(patch, path, sample=1, enough=None, fast=8.0):
+    """Original and build draw the same pictures over the same ground and copy; path: a recording of the patch's level (its start state).
+    sample: every n-th case. -> Counter"""
+    chk = Checker(patch, path, fast)
+    chk.frame = 0
+    a, b = Build(patch, sim.openstart(path), b'', fast, plain=True), Build(patch, sim.openstart(path), b'', fast)
+    chk.build, at, c = b, patch.level.at, chk.c
+    c['unit cases'], c['unit pictures'] = 0, 0
+    UNIT_EX.clear()
+    stub, rec, ground = 0x5AC0, 0x5AC8, np.random.RandomState(2).randint(0, 256, 0x10000 - BUFFER - 64 * 28, np.uint8).tobytes()             # not-address
+    sp = a.reg('sp') - 32
+    num = {list(ln.SORTS)[s]: k for k, s in reversed(list(enumerate(patch.level.sorts())))}
+    todo = [(p, t) for p in patch.level.pictures for t in (0, 1)]
+    step = -(-len(todo) // MIXED)               # a case: pictures from far apart in the list, each at another place, so that none meets
+    cases = [[q + (PLACES[(k + j) % len(PLACES)],) for j, q in enumerate(todo[i::step])] for k in range(len(PLACES)) for i in range(step)][::sample]
+    whole = (a.machine, b.machine)
+
+    def go(pc, name):
+        for q in whole:
+            q.memory[stub:stub + 3] = b'\xc3' + pc.to_bytes(2, 'little')
+            q.registers[24], q.registers[12] = stub, sp
+            q.memory[sp:sp + 2] = at['copies'][0].to_bytes(2, 'little')
+        n = c[name]
+        for _ in range(20):
+            if a.to(chk.stops | set(chk.alone)) is None:
+                chk.fail('stopped')
+                return
+            chk.hit(c['unit cases'], a)
+            if c['stopped!'] or c[name] > n:
+                return
+    for case in cases:
+        keep = [bytes(q.memory[RAM:0x10000]) for q in whole]                              # not-address: 64K
+        for q in whole:
+            q.memory[0x10000 - len(ground):0x10000] = ground                              # not-address: 64K
+        go(at['clear'], 'clear')                                                      # the list is empty behind it
+        for q in whole:
+            q.memory[0x10000 - len(ground):0x10000] = ground                              # not-address: 64K
+        for i, ((pa, w, h, planes, kind), turn, where) in enumerate(case):
+            x, y, skip, lines = _place(where, w, h)
+            ix, size, sort = rec + 8 * i, w * h * planes, kind if kind in num else 'ninja'
+            here = a.machine.memory
+            if turn:
+                data = turned(here[pa:pa + size], w, planes)
+                for q in whole:
+                    q.memory[pa:pa + size] = data
+                    q.memory[pa - 2] ^= 0x80
+            if turn and where == 'top' and any(pa < q[0] < pa + size for q in patch.level.pictures):
+                skip, lines = 0, min(h, H - y)              # a list inside a list: the game turns both, this case only the one
+            shift = x >> 2 & 1
+            base, by = Model.WIDTHS['mask' if planes == 2 else 'ink'][0 if shift else 1]
+            place = at['note_mask'] + 0x3C if planes == 2 else at['note_or'] + 0x2A                 # not-address: the JR's operand
+            buf = BUFFER + 28 * (64 + y) + (x >> 3) + 4                                   # not-address: the buffer's form
+            for q in whole:
+                q.memory[ix:ix + 8] = bytes((0, 0, 0, 0, x & 7, 0, num.get(sort, 0), 0))
+                q.memory[place] = base - by * w & 255
+                q.memory[at['note_mask'] + 0x88 if planes == 2 else at['note_or'] + 0x5A] = 0x1D - w - shift             # not-address: the step to the next line
+                q.registers[4], q.registers[5] = 0x5C, 0                                  # not-address: the shift tables' page
+                r = q.registers
+                r[0], r[2], r[3], r[8], r[9] = lines, buf >> 8, buf & 255, ix >> 8, ix & 255
+                r[6], r[7] = divmod(pa + skip * w * planes, 256)                          # not-address: HL
+            name = 'note_mask' if planes == 2 else 'note_or'
+            go(at[name], name)
+            if c['stopped!']:
+                break
+            # the plotter runs to its RET, which goes to the copy: stop there, the next picture first
+            for q in whole:
+                n = 0
+                while q.registers[24] != at['copies'][0] and n < 40000:
+                    q.opcodes[q.memory[q.registers[24]]]()
+                    n += 1
+                if n == 40000:
+                    chk.fail('the plotter does not return')
+            if bytes(b.machine.memory[0x10000 - len(ground):0x10000]) != ground:          # not-address: 64K
+                chk.fail('a figure is drawn into the buffer too', '%04X' % pa)
+            c['unit pictures'] += 1
+        if not c['stopped!']:
+            go(at['copies'][0], 'copies')
+        c['unit cases'] += 1
+        for q, was in zip(whole, keep):
+            q.memory[RAM:0x10000] = was                                                   # not-address: 64K
+        if c['stopped!'] or enough and sum(v for k, v in c.items() if k.endswith('!')) >= enough:
+            break
+    UNIT_EX.update(chk.ex)
+    return +c
+
+
+def negatives(tape):
+    """[(name, a broken build, how it must be found: 'unit' or the recording)]: one for each hook, and for each step of the drawing"""
+    def P(**k):
+        return ln.Patch(tape, **k)
+    y = ln.load_profile()['hooks']['syms']
+    at = lambda name, n=0: (name, n)                                                      # noqa: E731
+    first = ln.Patch(tape).levels[0]
+    out = [('%s: the game\'s own code there' % n, P(drop=(n,)), how) for n, how in (
+        ('note_or', 'unit'), ('note_mask', 'unit'), ('piece', 'play'), ('begin', 'play'), ('clear', 'play'), ('text', 'play'),
+        ('copies', 'play'), ('dissolve', 'death'), ('lives', 'death'))]
+    out += [('one of the 36 changed bytes left', P(old=(first.changes[k],)), 'unit') for k in (0, -1)]
+    out += [('nothing is cut by the scenery', P(poke={at('figure.p_cov'): bytes(3)}), 'play'),
+            ('a turned picture drawn as it was', P(poke={at('part.p_turn'): bytes(2)}), 'unit'),
+            ('sprites a line too low', P(poke={at('tile.p_y', 1): bytes([(ln_y(y) + 1) & 255])}), 'unit'),
+            ('R is one off behind a part', P(poke={at([k for k in y if k.endswith('.p_r')][0], 1): b'\x6c'}), 'unit')]
+    return out
+
+
+def ln_y(syms):
+    """The constant of the line the sprites start at, from the built page"""
+    code = bytes.fromhex(ln.load_profile()['hooks']['code'])
+    return code[int(syms['tile.p_y'], 16) + 1]

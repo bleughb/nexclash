@@ -28,8 +28,8 @@ LOADTO  EQU 0x5E00                              ; not-address: where a level blo
 LOADLEN EQU 37778                               ; not-address: its length
 TOP     EQU 64                                  ; not-address: buffer line of the window's first line
 BOTTOM  EQU 200                                 ; not-address: behind its last
-MOSTREC EQU 10                                  ; not-address: figures a pass
-MOSTENT EQU 160                                 ; not-address: notes a pass
+MOSTREC EQU 16                                  ; not-address: figures a pass
+MOSTENT EQU 240                                 ; not-address: notes a pass
 ENT     EQU 12                                  ; not-address: bytes of a note
 NSPR    EQU 64                                  ; not-address: sprites, and patterns of one half
 FASTT   EQU 192                                 ; not-address: the same for the hooks that come many times a pass
@@ -329,7 +329,7 @@ h_or:   call note
         inc hl
         inc hl
         ld (v_sp),hl
-        ld a,D_OR
+.p_r:    ld a,D_OR
         ld de,(lv_or)
         jp tail
 h_mask: ld hl,(v_sp)                            ; the game's SP: behind the two return addresses
@@ -791,7 +791,11 @@ h_copy: xor a
         sbc hl,de
 .p_pad:  call waitl
         ld hl,0
-.st:    ld (v_debt),hl
+.st:    ld a,h                                  ; never more than 512 lines: a count without an end turns negative after some minutes,
+        cp 2                                    ; and the copy then waits 32,768 lines
+        jr c,.cap
+        ld hl,0x0200                            ; not-address: lines
+.cap:   ld (v_debt),hl
         ld a,D_COPY
         jp back
 
