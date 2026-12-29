@@ -249,6 +249,139 @@
    "note": "zeros between the map and the back buffer, bank 0: the hooks' variables",
    "kind": "data",
    "bank": 0
+  },
+  {
+   "name": "local.pack.bank",
+   "addr": "0xCDC2",
+   "bytes": "1700c0001300",
+   "mask": "ffffffffffff",
+   "note": "the table of the map packs' banks, as the start-up copies it to 0x5E3E: bank 7, 0xC000; 3; 4. Patched: 6 for 7 (bank 6 is not used by the game): bank 7 holds the trails' tilemap"
+  },
+  {
+   "name": "local.pack.table",
+   "kind": "value",
+   "value": "0x5E3E",
+   "note": "where the start-up puts the table of the packs' banks"
+  },
+  {
+   "name": "local.var.view_x",
+   "kind": "value",
+   "value": "0x84D7",
+   "note": "the field's left edge as last drawn, dots"
+  },
+  {
+   "name": "local.var.view_y",
+   "kind": "value",
+   "value": "0x84D9",
+   "note": "the field's first line as last drawn"
+  },
+  {
+   "name": "local.var.rivals",
+   "kind": "value",
+   "value": "0x84F2",
+   "note": "rivals of this zone"
+  },
+  {
+   "name": "local.map.first",
+   "kind": "value",
+   "value": "0xD53A",
+   "note": "the map, 72 x 72 cells of 16 x 8 dots"
+  },
+  {
+   "name": "local.tiles.first",
+   "kind": "value",
+   "value": "0x9C63",
+   "note": "the field's pictures, 16 bytes each"
+  },
+  {
+   "name": "local.tiles.numbers",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "cell value -> picture"
+  },
+  {
+   "name": "local.map.unpacked",
+   "kind": "value",
+   "value": "0x8484",
+   "note": "the zone's map stands in memory, its own low walls marked as vehicle 5"
+  },
+  {
+   "name": "local.lay.player_1",
+   "kind": "value",
+   "value": "0x7A99",
+   "note": "LD (HL),A: a piece of trail into the map"
+  },
+  {
+   "name": "local.lay.player_2",
+   "kind": "value",
+   "value": "0x7A9F",
+   "note": "LD (HL),A: a piece of trail into the map"
+  },
+  {
+   "name": "local.lay.rival_1",
+   "kind": "value",
+   "value": "0x8D95",
+   "note": "LD (HL),A: a piece of trail into the map"
+  },
+  {
+   "name": "local.lay.rival_2",
+   "kind": "value",
+   "value": "0x8DAB",
+   "note": "LD (HL),A: a piece of trail into the map"
+  },
+  {
+   "name": "local.lay.rival_3",
+   "kind": "value",
+   "value": "0x8DF9",
+   "note": "LD (HL),A: a piece of trail into the map"
+  },
+  {
+   "name": "local.lay.rival_4",
+   "kind": "value",
+   "value": "0x8E07",
+   "note": "LD (HL),A: a piece of trail into the map"
+  },
+  {
+   "name": "local.lay.rival_5",
+   "kind": "value",
+   "value": "0x8E3B",
+   "note": "LD (HL),A: a piece of trail into the map"
+  },
+  {
+   "name": "local.lay.rival_6",
+   "kind": "value",
+   "value": "0x8E52",
+   "note": "LD (HL),A: a piece of trail into the map"
+  },
+  {
+   "name": "local.lay.rival_7",
+   "kind": "value",
+   "value": "0x8E5D",
+   "note": "LD (HL),A: a piece of trail into the map"
+  },
+  {
+   "name": "local.lay.rival_8",
+   "kind": "value",
+   "value": "0x8E90",
+   "note": "LD (HL),A: a piece of trail into the map"
+  },
+  {
+   "name": "local.lay.rival_9",
+   "kind": "value",
+   "value": "0x8EA6",
+   "note": "LD (HL),A: a piece of trail into the map"
+  },
+  {
+   "name": "local.field.draw",
+   "kind": "value",
+   "value": "0x9AEC",
+   "note": "the field drawn from the map into the buffer"
+  },
+  {
+   "name": "local.var.place",
+   "kind": "value",
+   "value": "0x84CA",
+   "note": "the player's place in the arena: x, y"
   }
  ]
 }

@@ -39,6 +39,15 @@ JP, CALL = 0xC3, 0xCD           # not-address: opcodes
 HOOKS = ((DRAW, 't_draw', 'draws', JP), (DELAY, 't_delay', 'copies', CALL), (HALFWAY, 't_half', 'copies', JP),
          (OFF, 't_off', 'clears', CALL), (READY, 't_box', 'boxes', CALL), (DONE, 't_box', 'boxes', CALL))
 
+TRAIL_BANK, TRAIL_PAGE = 7, 14   # not-address: bank 7, whose first page the Next can show a tilemap from
+PACK_BANK, PACK = 6, 0x2AF8      # not-address: the map pack that stood there goes to a bank the game never uses; a pack's bytes
+PACKS, PACKS_NOW = S('local.pack.bank'), S('local.pack.table')
+PIECES, FIRST = 0x32, 2          # not-address: the field's pictures a trail can have; 0 and 1 are the floor
+LINE_1 = frozenset((3, 4, 6, 9, 10, 12, 15, 16, 19, 20, 23, 24, 26, 29, 33, 34, 36, 39, 40, 42, 45, 46, 48))   # those over the floor picture 1
+MENU_TRAILS, TWIN = 'Plain light trails', '_plain_trails'
+WHAT_TRAILS = 'the light trails white as in the original; the default build gives each a faint hue of its vehicle'
+VEHICLES = ('car',) + ('enemy',) * 5
+TRAILS = {'car': (6, 5, 6), 'enemy': (5, 6, 5)}      # nine bits a colour: the field's white with a very subtle hue of the vehicle
 BODY, INSIDE, OUTLINE, EDGE = 1, 2, 3, 4
 KINDS = ('car', 'enemy', 'blast', 'orb', 'box')
 # (body, inside): the car magenta as in the game's own panel, enemies calm green, blasts soft orange, the orb pale blue; the box: the
@@ -252,6 +261,42 @@ def classes():
 TOP_R, ABOVE_R = 0, 86           # the top edge's way: R of the lines left out; a figure wholly over it
 
 
+def tile(get, n):
+    """A picture of the field: 16 x 8 dots"""
+    np, at = _np(), S('local.tiles.first') + 16 * n
+    return np.unpackbits(np.array([get(at + i) for i in range(16)], np.uint8)).reshape(8, 16).astype(bool)
+
+
+def floor_of(get, n):
+    """The dots of a wall's picture that are the floor's grid: the floor's line from the top on, as far as the wall leaves it whole or
+    its outer half, and the thin line under it"""
+    np = _np()
+    q, out, on = tile(get, n), np.zeros((8, 16), bool), True
+    q = q if n in LINE_1 else q[:, ::-1]                # as the line that falls to the right
+    for y in range(8):
+        a = 2 * y
+        on = on and q[y, a] and q[y, a + 1]
+        if on:
+            out[y, a:a + (4 if q[y, a + 2:a + 4].all() else 2)] = True
+            if a >= 3 and q[y, a - 3] and not q[y, a - 4:a - 3].any() and not q[y, a - 2]:
+                out[y, a - 3] = True
+    return out if n in LINE_1 else out[:, ::-1]
+
+
+def walls(get):
+    """The masks the start-up lays over the game's pictures: 1 = not the floor's"""
+    return b''.join(_np().packbits(~floor_of(get, n)).tobytes() for n in range(FIRST, PIECES))
+
+
+def hues():
+    """The trails' colours, nine bits each: sixteen entries a vehicle, 1 = the trail, 2-15 free"""
+    out = bytearray()
+    for kind in VEHICLES:
+        r, g, b = TRAILS[kind]
+        out += bytes(2) + bytes((r << 5 | g << 2 | b >> 1, b & 1)) + bytes(28)
+    return bytes(out)
+
+
 def palette():
     """256 entries: a block of sixteen a kind"""
     out = bytearray()
@@ -277,13 +322,14 @@ class Patch:
     tail_addr = TAIL
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside the game's memory
 
-    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), outline=True):
-        """poke: {label or (label, offset): bytes} for a broken build; unhook: places left as the game's."""
+    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), outline=True, trails=True, swap=None):
+        """poke: {label or (label, offset): bytes} for a broken build; unhook: places left as the game's;
+        trails: the light trails in their vehicle's hue (False: the option's white ones); swap: (bytes, bytes) in the trails' code, broken"""
         self.prof, self.cmap, self.poke = prof or load_profile(), cmap, dict(poke or {})
-        self.outline, self.unhook = outline, unhook
+        self.outline, self.unhook, self.trails, self.swap = outline, unhook, trails, swap
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
-        self.rom_code, self.setup = (bytes.fromhex(h[k]) for k in ('rom', 'setup'))
+        self.rom_code, self.setup, self.trail_code = (bytes.fromhex(h[k]) for k in ('rom', 'setup', 'trail'))
         self.stub_extra = self.setup
         self.art, self.extra_banks, self.start_pictures, self.page = None, {}, None, b''
         regs = y['rom_end']
@@ -311,6 +357,8 @@ class Patch:
             at = y[k] - y['ROM_ORG']
             code[at:at + len(data)] = data
         for k, v in self.poke.items():
+            if self.in_trail(k):
+                continue
             at = (y[k] if isinstance(k, str) else y[k[0]] + k[1]) - y['ROM_ORG']
             code[at:at + len(v)] = v
         lo, hi = y['ROM_ORG'], y['rom_end'] + 20            # not-address: the start-up's registers
@@ -332,7 +380,26 @@ class Patch:
         self.start_pictures = startauto.auto(art.at, RECOLOUR['roles'], keep=GAME, plain=self.cmap and self.unpainted)
         setup, at = bytearray(self.setup), self.syms['colours'] - self.syms['SETUP_ORG']
         setup[at:at + 256] = palette()
+        for k, data in (('walls', walls(get)), ('hues', hues())):
+            at = self.syms[k] - self.syms['SETUP_ORG']
+            setup[at:at + len(data)] = data
         self.stub_extra = bytes(setup)
+
+    def trail_page(self):
+        """The trails' page as it starts: their code; the start-up clears the maps and makes the pictures"""
+        code, org = bytearray(self.trail_code), self.syms['TRAIL_ORG']
+        if not self.trails:
+            code[self.syms['neg_tiles'] + 3 - org] = 0
+        for k, v in self.poke.items():
+            if self.in_trail(k):
+                at = (self.syms[k] if isinstance(k, str) else self.syms[k[0]] + k[1]) - org
+                code[at:at + len(v)] = v
+        if self.swap:
+            code = code.replace(*self.swap)
+        return bytes(org) + bytes(code).ljust(PAGE - org, b'\0')
+
+    def in_trail(self, k):
+        return self.syms[k if isinstance(k, str) else k[0]] < self.syms['ROM_ORG']
 
     def apply(self, snap):
         if not snap.is128 or snap.port7ffd & 0x17 != 0x10:
@@ -347,7 +414,14 @@ class Patch:
             if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
                 raise ValueError('unexpected code at %04X' % a)
             ram[a - RAM:a - RAM + len(new)] = new
+        pack = bytes(ram[PACKS - RAM:PACKS - RAM + 6])
+        for at in (PACKS, PACKS_NOW):                       # the start-up copies the table; a state may hold the copy already
+            if bytes(ram[at - RAM:at - RAM + 6]) == pack:
+                ram[at - RAM] = 0x10 | PACK_BANK            # not-address: the paging port's byte
+        snap.banks[PACK_BANK] = bytes(snap.banks[TRAIL_BANK][:PACK]) + bytes(snap.banks[PACK_BANK][PACK:])
+        snap.banks[TRAIL_BANK] = self.trail_page() + bytes(snap.banks[TRAIL_BANK][PAGE:])
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:RAM]), bytes(ram[RAM:2 * RAM]), bytes(ram[2 * RAM:])
+        self.banks = {i: bytes(snap.banks[i]) for i in range(8)}        # the build's own
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
@@ -421,7 +495,8 @@ def build(z80, out, name, say=print):
     from . import startpics, z80tonex as zt
     from .nextboot import check
     good, patch, cmap = True, None, colour_map()
-    for label, tail, p in (('Plain', '', Plain(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(cmap=cmap))):
+    for label, tail, p in (('Plain', '', Plain(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(cmap=cmap)),
+                           ('Trails', TWIN, Patch(cmap=cmap, trails=False))):
         path = os.path.join(out, name + tail + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=p, keep_printer_buffer=True)
         at = (conv[1], conv[1] + len(conv[2]))
@@ -431,7 +506,7 @@ def build(z80, out, name, say=print):
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
         if tail:
-            patch = p
+            patch = patch or p
             same, told = startpics.line(path)
             say(told)
             say(p.start_pictures.line())
@@ -469,7 +544,8 @@ def auto(a, z80, name, out, say):
     ok, patch = build(z80, out, name, say)
     say('Pictures  : %d in %d patterns' % (len(patch.art.at), len(patch.art.patterns)))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex'}, f, indent=1)
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'colours': {}, 'other': [], 'toggles': {
+            MENU_TRAILS: {'logic': False, 'what': WHAT_TRAILS, 'default': name + TWIN + '.nex', 'loading': None, 'colours': {}}}}, f, indent=1)
     quick = getattr(a, 'quick', None)
     for i, r in enumerate(list(a.rzx or [])):
         c, ex, states = ck.verify(patch, r, stop=quick, collect=1)
@@ -486,6 +562,11 @@ def auto(a, z80, name, out, say):
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
         say('Unit      : %d cases, every picture both ways at every edge, 13 figures at once, boxes, clear -> %s' % (
             u['unit cases'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
+        say('Trails    : %d dots of light trails on their dots of the original, each in its vehicle\'s hue; at most %d in a picture; copies with the player\'s %d, with rivals\' %s -> %s' % (
+            c['trail dots compared'], c['most trail dots'], c['copies with a trail of vehicle 0'],
+            [c['copies with a trail of vehicle %d' % n_] for n_ in range(1, 6)], 'PASS' if c['trail dots compared'] else 'FAIL'))
+        if not c['trail dots compared']:
+            fails['no trail compared'] = 1
         say('Verify    : %s  %d frames; %s; %d figure dots; most figures %d, sprites %d, on a line %d; sprites change %d-%d T after the interrupt; %s -> %s' % (
             os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[k], k) for k in dict.fromkeys(ck.NAMES.values())), c['figure dots compared'],
             c['most figures'], c['most sprites'], c['most sprites on a line'], c['first change, T after the interrupt'],
@@ -498,6 +579,11 @@ def auto(a, z80, name, out, say):
         for k, v in list(ex.items()) + list(ck.UNIT_EX.items()):
             say('            %s: %s' % (k, str(v)[:220]))
         if not i:
+            white = Patch(trails=False)
+            white.apply(zt.Z80Snapshot(z80))
+            u = ck.unit_tests(white, states)
+            fails.update({'option, ' + k: v for k, v in u.items() if k.endswith('!')})
+            say('Option    : %s: %d unit cases -> %s' % (MENU_TRAILS, u['unit cases'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL'))
             bad, _places, (o, b) = ck.tour(patch, zt.Z80Snapshot(z80))
             say('Map change: all zones by keys: into zones %s at frames %s (original), %s (build), zones seen %d, passes %d / %d, hooks whole -> %s' % (
                 [q[1] for q in b.maps], [q[0] for q in o.maps], [q[0] for q in b.maps], len(b.zones), len(o.passes), len(b.passes), bad or 'PASS'))

@@ -21,7 +21,12 @@ ORIGIN, ROWS, TABLE = S('local.copy.origin'), S('local.lines.table'), S('local.p
 BUFFER = S('local.buffer.first') - 2 * 32, 0xFD00       # not-address: the back buffer with the lines around it, up to the vector page
 OPERANDS = S('local.operands'), S('local.operands') + 0x200       # not-address: the drawers' code
 NAMES = {z.DRAW: 'draws', COPY: 'copies', z.OFF: 'clears', z.READY: 'boxes', z.DONE: 'boxes'}
-PCS = tuple(NAMES) + (FIELD, ISR)
+# where the game itself writes a piece of trail: address -> (the player's?): the other way to know whose a piece is
+LAYS = {S('local.lay.' + n): n.startswith('player') for n in ('player_1', 'player_2', 'rival_1', 'rival_2', 'rival_3', 'rival_4', 'rival_5', 'rival_6',
+                                                              'rival_7', 'rival_8', 'rival_9')}
+UNPACKED, FIELD_DRAW, PLACE = S('local.map.unpacked'), S('local.field.draw'), S('local.var.place')
+MAP, VIEW_X, VIEW_Y, RIVALS, NUMBERS = (S('local.' + n) for n in ('map.first', 'var.view_x', 'var.view_y', 'var.rivals', 'tiles.numbers'))
+PCS = tuple(NAMES) + (FIELD, ISR, UNPACKED) + tuple(LAYS)
 # registers the original's routine leaves changed and the game loads anew before it reads them (games/zona_0.md, `Registers`)
 DEAD = {'draws': tuple(range(8)) + tuple(range(16, 24)), 'boxes': tuple(range(8)) + (16, 17), 'copies': (0, 1, 17), 'clears': ()}
 
@@ -54,12 +59,36 @@ class Next(hooklib.NextModel):
 
     def __init__(self, sim, patch, **k):
         self.lib = {z.PAT_PAGE + i: patch.extra_banks[z.PAT_BANK][z.PAGE * i:z.PAGE * (i + 1)] for i in (0, 1)}
+        self.lib[z.TRAIL_PAGE] = patch.trail_page()
         self.slot, self.colour, self.at, self.under, self.clip, self.on_at = 0xFF, [0] * 256, 0, None, [], None
+        self.trail_state()
         hooklib.NextModel.__init__(self, sim, **k)
+
+    def trail_state(self):
+        self.low, self.rom_low, self.hue, self.nine, self.trail_clip, self.trail_at = 0xFF, None, [None] * 256, None, [], None
 
     def nextreg(self, reg, v):
         hooklib.NextModel.nextreg(self, reg, v)
-        if reg == 0x51:                         # not-address: slot 1
+        if reg == 0x50:                         # not-address: slot 0: the trails' page or the ROM
+            mem = self.sim.memory
+            mem = getattr(mem, 'memory', [mem])[0]          # a 128K machine's slots
+            if self.low == 0xFF:
+                self.rom_low = bytes(mem[:z.PAGE])
+            else:
+                self.lib[self.low] = bytes(mem[:z.PAGE])
+            mem[:z.PAGE] = self.rom_low if v == 0xFF else self.lib[v]
+            self.low = v
+        elif reg == 0x44 and self.nr.get(0x43, 0) & 0x70 == 0x30:        # not-address: the tilemap's first palette, nine bits
+            if self.nine is None:
+                self.nine = v
+            else:
+                self.hue[self.at] = (self.nine >> 5, self.nine >> 2 & 7, (self.nine & 3) << 1 | v & 1)
+                self.nine, self.at = None, self.at + 1 & 255
+        elif reg == 0x1B:                       # not-address: the tilemap's window
+            self.trail_clip = (self.trail_clip + [v])[-4:]
+        elif reg == 0x6B and v & 0x80:          # not-address: the tilemap on
+            self.trail_at = self.now()
+        elif reg == 0x51:                       # not-address: slot 1
             mem = self.sim.memory
             if self.slot == 0xFF:
                 self.under = bytes(mem[z.PAGE:2 * z.PAGE])
@@ -97,6 +126,33 @@ class Next(hooklib.NextModel):
                     out.append(((x - 512 if x > 448 else x) - 32, (a[1] - 256 if a[1] > 224 else a[1]) - 32,
                                 (a[3] & 0x3F) * 2 + (a[4] >> 6 & 1), a[2] >> 4, bool(a[2] & 8)))
         return out
+
+    def trails(self):
+        """The tilemap's dots over the play area: 0 = none, else 1 + the palette's entry"""
+        nr, out = self.nr, np.zeros((LINES, WIDE), np.int32)
+        if not nr.get(0x6B, 0) & 0x80:          # not-address: off
+            return out
+        if nr[0x6B] != 0x81 or nr[0x6E] & 0x80 == 0 or nr[0x6F] & 0x80 == 0 or nr.get(0x4C) != 0:       # not-address: 40 x 32, two bytes, bank 7
+            raise ValueError('a tilemap of another kind')
+        page = np.frombuffer(bytes(self.lib[z.TRAIL_PAGE]), np.uint8)
+        x = (np.arange(WIDE) + LEFT + 32 + (nr[0x2F] & 3) * 256 + nr[0x30]) % 320        # not-address: a tilemap is 320 x 256 dots
+        y = (np.arange(LINES) + 32 + nr[0x31]) % 256                                     # not-address
+        at = (nr[0x6E] & 0x3F) * 256 + (y[:, None] // 8 * 40 + x[None, :] // 8) * 2      # not-address
+        n, a = page[at % z.PAGE].astype(np.int32), page[(at + 1) % z.PAGE]
+        if (a & 0x0E).any():                    # not-address: mirrored or turned
+            raise ValueError('a tile of another kind')
+        d = page[((nr[0x6F] & 0x3F) * 256 + 32 * n + y[:, None] % 8 * 4 + x[None, :] % 8 // 2) % z.PAGE]                # not-address
+        d = np.where(x[None, :] % 2 == 0, d >> 4, d & 15)
+        out[:] = np.where(d != 0, 1 + (a >> 4) * 16 + d, 0)
+        x0, x1, y0, y1 = self.trail_clip
+        sx, sy = np.arange(WIDE) + LEFT + 32, np.arange(LINES) + 32                      # not-address: the borders
+        out[:, (sx < 2 * x0) | (sx > 2 * x1 + 1)] = 0
+        out[(sy < y0) | (sy > y1)] = 0
+        return out
+
+    def trails_in_front(self):
+        """Do they cover the sprites (the order of the layers)?"""
+        return self.nr.get(0x15, 0) >> 2 & 7 in (3, 4, 5)
 
     def dots(self, place, mirrored):
         b = np.frombuffer(bytes(self.pattern[PAT * place:PAT * place + PAT]), np.uint8).reshape(16, 8)
@@ -161,13 +217,15 @@ class Checker:
         self.collect, self.states, self.frame = collect, [], 0
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
         self.notes, self.field, self.isr, self.at_pass, self.delta, self.passes = [], None, None, None, 0, []
-        self.moments, self.shots = {}, {}
+        self.moments, self.shots, self.laid = {}, {}, {}
+        self.replayed = False
         self.start()
 
     def start(self):
         """The loader stub's set-up, as the Next runs it"""
         p, m, r = self.patch, self.sim.memory, self.sim.registers
         at = p.syms['SETUP_ORG']
+        m[RAM:0x10000] = p.ram              # not-address: the game as the loader left it
         m[at:at + len(p.stub_extra)] = p.stub_extra
         sp, back = hwaddr.PRINTER_BUFFER + 64, hwaddr.PRINTER_BUFFER        # not-address: a stack for the set-up
         m[sp:sp + 2] = back.to_bytes(2, 'little')
@@ -184,6 +242,11 @@ class Checker:
         t = sim.registers[25]
         if pc == ISR:
             self.isr = t
+        elif pc in LAYS:
+            hl, ix = (sim.registers[i] << 8 | sim.registers[i + 1] for i in (6, 8))
+            self.laid[hl] = 0 if LAYS[pc] else flat(sim.memory)[ix + 7]          # not-address: a rival's number in its record
+        elif pc == UNPACKED:
+            self.laid = {}                      # a zone begins: no trail yet
         elif pc == FIELD:
             self.field = flat(sim.memory)[BUFFER[0]:BUFFER[1]]
         else:
@@ -223,7 +286,7 @@ class Checker:
             self.states.append((list(R), mem, self.field, dict(self.moments)))
         if pc == z.DRAW:
             self.moments['draw'] = list(R)
-        nx.real, nx.t_last, nx.on_at = nx.now(), R[25], None
+        nx.real, nx.t_last, nx.on_at, nx.trail_at = nx.now(), R[25], None, None
         t0, was = nx.real, nx.nr[7] & 3
         self.began = t0
         err = self.patched(pc, R, mem, stop)
@@ -267,6 +330,8 @@ class Checker:
             self.copied(R, mem, mo, m, since)
         elif pc == z.OFF:
             self.notes = []
+            if nx.trails().any():
+                self.fail('trails on show after a clear', (int((nx.trails() != 0).sum()),))
             if nx.sprites():
                 self.fail('sprites on show after a clear', (len(nx.sprites()),))
         else:
@@ -316,16 +381,74 @@ class Checker:
 
     def composite(self, mem):
         """-> (lit dots of the build's play area as the original's one ink would show them, the sprite layer)"""
-        lay = self.nx.layer()
+        lay, trail = self.nx.layer(), self.nx.trails() != 0
         boxes = lay[1] == KINDS.index('box')
         lit = np.where(boxes, lay[0] == INSIDE, lay[0] == BODY)
-        return np.where(lay[0] != 0, lit, window(mem)), lay
+        got = np.where(lay[0] != 0, lit, window(mem) | trail)
+        return (got | trail if self.nx.trails_in_front() else got), lay
+
+    def trailed(self, mem):
+        """The trails on show against the original: each dot is lit in its bare field, has the hue of the vehicle that laid the piece (as
+        the game's own writes told, `laid`; without them the piece's number), and what stays white in such a piece is the floor's line"""
+        nx, c = self.nx, self.c
+        got = nx.trails()
+        if not self.patch.trails:
+            if got.any():
+                self.fail('trails shown in the plain build')
+            return
+        word = lambda a: mem[a] | mem[a + 1] << 8       # noqa: E731
+        x0, y0 = word(VIEW_X), word(VIEW_Y)
+        gy, gx = np.mgrid[0:LINES, 0:WIDE]
+        gx, gy = gx + 8 + x0 % 16, gy + y0 % 8          # not-address: dots into the first cell shown
+        cell = MAP + (y0 // 8 + gy // 8) * 72 + x0 // 16 + gx // 16      # not-address: 72 cells a row
+        m = np.frombuffer(bytes(mem), np.uint8)
+        v = m[cell]
+        piece = (v >= 2) & (v < 0xC0)           # not-address: not floor, not the arena
+        who = np.full(v.shape, -1)
+        for a in np.unique(cell[piece]).tolist():
+            n = self.laid.get(a, -1) if self.laid or self.replayed else mem[a] >> 5 if mem[a] < 0xA0 or mem[RIVALS] >= 5 else -1       # not-address: arena walls
+            if n >= 0:
+                who[cell == a] = n
+        want = [nx.hue[16 * n + 1] for n in range(6)]
+        lit = self.view(self.shown_field(mem))
+        shape = m[S('local.tiles.first') + 16 * m[NUMBERS + v.astype(np.int64)].astype(np.int64) + gy % 8 * 2 + gx % 16 // 8] >> (7 - gx % 8) & 1     # not-address
+        ground = (m[S('local.tiles.first') + gy % 8 * 2 + gx % 16 // 8] | m[S('local.tiles.first') + 16 + gy % 8 * 2 + gx % 16 // 8]) >> (7 - gx % 8) & 1    # not-address
+        if (lit != (shape != 0)).any() and self.field is not None:
+            self.fail('the cells are not where the field is', (int((lit != (shape != 0)).sum()),))
+        shown = got != 0
+        if (shown & ~lit).any():
+            self.fail('a trail\'s dot the original does not have', (int((shown & ~lit).sum()),))
+        if (shown & (who < 0)).any():
+            self.fail('a hue on what no vehicle laid', (int((shown & (who < 0)).sum()),))
+        owner = np.where(shown, (got - 1) // 16, -1)
+        entry = np.where(shown, (got - 1) % 16, 1)
+        if (shown & (who >= 0) & (owner != who)).any() or (entry != 1).any():
+            self.fail('the hue is another vehicle\'s', (int((shown & (owner != who)).sum()),))
+        for n in range(6):
+            kind = z.VEHICLES[n]
+            if want[n] != z.TRAILS[kind]:
+                self.fail('the hue is not its vehicle\'s kind\'s', (n, want[n]))
+        left = (who >= 0) & lit & ~shown
+        if (left & (ground == 0)).any():
+            self.fail('a trail\'s dot without its hue', (int((left & (ground == 0)).sum()),))
+        c['trail dots compared'] += int(shown.sum())
+        c['trail dots left to the floor'] += int(left.sum())
+        for n in np.unique(who[shown]).tolist():
+            c['copies with a trail of vehicle %d' % n] += 1
+        c['most trail dots'] = max(c['most trail dots'], int(shown.sum()))
+
+    def shown_field(self, mem):
+        """The memory with the bare field in the buffer"""
+        if self.field is None:
+            return mem
+        return bytes(mem[:BUFFER[0]]) + self.field + bytes(mem[BUFFER[1]:])
 
     def copied(self, R, mem, mo, m, since):
         """The frame after the copy: field and sprites against the original's screen, and when the sprites changed"""
         nx = self.nx
         shown, lay = self.composite(m)
         orig = window(mo)
+        self.trailed(mem)
         want, slip = np.zeros((LINES, WIDE), np.uint8), np.zeros((LINES, WIDE), bool)
         own, kinds = np.zeros((LINES, WIDE), np.uint8), np.zeros((LINES, WIDE), np.uint8)
         for i, (p, e, d) in enumerate(self.notes):
@@ -361,11 +484,11 @@ class Checker:
             self.fail('the copy did not show the sprites', ())
         elif since is not None:
             self.c['earliest copy, T after the interrupt'] = min(self.c['earliest copy, T after the interrupt'] or 10 ** 6, round(since))
-            begun = since + nx.on_at - self.began
+            begun = since + max(nx.on_at, nx.trail_at or 0) - self.began
             self.c['changes timed'] += 1
             self.c['first change, T after the interrupt'] = min(self.c['first change, T after the interrupt'] or 10 ** 6, round(begun))
             self.c['last change, T after the interrupt'] = max(self.c['last change, T after the interrupt'], round(begun))
-            if not TOP_T + LINES * LINE_T <= begun < FRAME + TOP_T - LINE_T:
+            if not TOP_T + LINES * LINE_T <= since + nx.on_at - self.began <= begun < FRAME + TOP_T - LINE_T:
                 self.fail('the sprites change while the beam draws the play area', (round(begun),))
         self.c['most figures'] = max(self.c['most figures'], len(self.notes))
         self.c['most sprites'] = max(self.c['most sprites'], len(nx.sprites()))
@@ -399,6 +522,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     """Replay the original -> (Counter, examples[, states]); failures end in '!'."""
     from . import rzx as RZ
     chk = Checker(patch, collect)
+    chk.replayed = True
 
     def frame_end(_sim):
         chk.frame += 1
@@ -424,8 +548,8 @@ class Machine(Next):
     """A 128K with its banks, keys and interrupts; patch None: the original on the 48K ROM"""
 
     def __init__(self, banks, regs, patch=None):
-        from skoolkit.simulator import Simulator
         from . import designsim
+        from .sk import _rw_simulator
         from .build import rom48
         block = bytearray(0x28000)              # not-address: eight banks and two ROMs
         for i, b in banks.items():
@@ -433,13 +557,15 @@ class Machine(Next):
         block[0x20000:0x24000] = bytes(rom48())[:z.PAGE] + patch.page if patch else bytes(rom48())       # not-address: the ROM the game runs
         self.block, self.keys, self.stops, self.frames = block, (), {}, 0
         self.game = designsim._Memory(block, 0x10)          # not-address: the paging the game keeps
-        sim = Simulator(self.game, config={'int_active': 0})
+        sim = _rw_simulator()(self.game, config={'int_active': 0})
         if patch:
             made = Checker(patch).nx
             Next.__init__(self, sim, patch, fast=FAST, t_line=LINE_T, lines=311)       # not-address: lines of a frame
             self.pattern, self.colour, self.clip, self.nr = made.pattern, made.colour, made.clip, dict(made.nr)
+            self.lib, self.hue, self.trail_clip = made.lib, made.hue, made.trail_clip
         else:
             self.slot, self.colour, self.at, self.under, self.clip, self.on_at, self.lib = 0xFF, [0] * 256, 0, None, [0, 255, 0, 191], None, {}
+            self.trail_state()
             hooklib.NextModel.__init__(self, sim, fast=FAST)
         sim.registers[:] = regs
         sim.registers[25] = 0
@@ -502,24 +628,23 @@ def tour(patch, snap, changes=3, most=6000, look=None):
     poked), so through each swap of the packs with a bank over the patched places -> (faults, [(frame, zone)] of each, runs)"""
     out, seen = [], []
     for p in (None, patch):
-        banks = {i: bytearray(snap.banks[i]) for i in range(8)}
-        for a, _old, new in p.sites if p else ():
-            b = banks[{1: 5, 2: 2, 3: 0}[a >> 14]]
-            b[a & 0x3FFF:(a & 0x3FFF) + len(new)] = new
+        banks = {i: bytearray((p.banks if p else snap.banks)[i]) for i in range(8)}
         k = Machine(banks, start_registers(snap), p)
         k.maps, k.passes, k.zones = [], [], set()
 
         def at_wait(k=k):
             m = k.sim.memory
             k.zones.add(m[ZONE])
-            k.passes.append((m[ZONE], bytes(m[a] for a in range(STATE, STATE + 0x60)), len(k.sprites())))     # not-address: the variables' bytes
+            k.passes.append((m[ZONE], bytes(m[a] for a in range(STATE, STATE + 0x60)), len(k.sprites()), int((k.trails() != 0).sum()) if p else 0))     # not-address: the variables' bytes
             return look(k) if look else False
 
         def at_map(k=k, p=p):
             m = k.sim.memory
             now = {b: bytes(k.block[RAM * b:RAM * b + RAM]) for b in (0, 2, 3, 4, 7)}      # not-address: the packs' banks
             whole = all(bytes(m[a + i] for i in range(len(new))) == new for a, _o, new in (p.sites if p else ()))
-            k.maps.append((k.frames, m[ZONE], now, whole, len(k.sprites())))
+            if p:                               # the pack that stood in bank 7
+                now[7] = bytes(k.block[RAM * z.PACK_BANK:RAM * z.PACK_BANK + z.PACK]) + now[7][z.PACK:]
+            k.maps.append((k.frames, m[ZONE], now, whole, len(k.sprites()) + int(k.trails().any())))
             return len(k.maps) == changes
         k.stops = {WAIT: at_wait, MAP_BACK: at_map}
         k.run(most, tour_keys)
@@ -536,7 +661,7 @@ def tour(patch, snap, changes=3, most=6000, look=None):
         if not whole:
             out.append('the hooks are not whole after the map change to zone %d' % zb)
         if sprites:
-            out.append('sprites on show in the map change to zone %d' % zb)
+            out.append('sprites or trails on show in the map change to zone %d' % zb)
         for n in now:
             x, y = bytearray(now[n]), bytearray(got[n])
             if n == 2:                          # not-address: the patched places aside; the packs start in this bank
@@ -583,10 +708,10 @@ def unit_tests(patch, states=(), enough=None):
     def full():
         return enough and sum(v for n, v in chk.c.items() if n.endswith('!')) >= enough
 
-    def figures(todo, beeper=0, speed=0):
+    def figures(todo, beeper=0, speed=0, base=None):
         """The draws one after another into the original's buffer, then the copy"""
         chk.nx.set_speed(speed)
-        mem = bytearray(mem0)
+        mem = bytearray(base or mem0)
         mem[BEEPER] = beeper
         for p, e, d in todo:
             R = list(draw)
@@ -596,6 +721,40 @@ def unit_tests(patch, states=(), enough=None):
             mem = bytearray(quick_run(mem, R, z.DRAW, BACK)[0])
         chk.step(COPY, list(R0), bytes(mem), None if speed else SINCE)
         return mem
+
+    def trails():
+        """Every piece of every vehicle, whole screens of them, at each place in a cell, with three rivals and with five, for the tune
+        and the beeper; the field drawn by the game's own code"""
+        n = 0
+        for five in (0, 1):
+            for x in (152, 160, 168, 432):              # not-address: the player's places: the cell's left and right half, the arena's side
+                for y in (96, 100, 104, 300):           # not-address
+                    for full_ in (0, 1, 2):
+                        n += 1
+                        mem = bytearray(mem0)
+                        mem[MAP:MAP + 5184] = bytes((i // 72 + i % 72) & 1 for i in range(5184))         # not-address: 72 x 72 cells of floor
+                        for i in range(5184) if full_ else ():                                           # not-address
+                            v = i * 7 + i // 72 * 11 + n
+                            if full_ == 2 or v % 5 == 0:
+                                mem[MAP + i] = (v % 6) << 5 | (v // 6 % 0x18 if v % 6 else 2 + v // 6 % 6)          # not-address: a vehicle, a piece
+                        mem[RIVALS] = 5 if five else 3
+                        mem[PLACE:PLACE + 4] = x.to_bytes(2, 'little') + y.to_bytes(2, 'little')
+                        R = list(draw)
+                        R[12] = back
+                        mem[back:back + 2] = BACK.to_bytes(2, 'little')
+                        mem = bytearray(quick_run(mem, R, FIELD_DRAW, BACK)[0])
+                        chk.field = bytes(mem[BUFFER[0]:BUFFER[1]])
+                        m = figures([(1, 104, 70), (12, 90, 40), (32, 120, 100), (38, 96, 96)] if n % 3 == 0 else [], n % 4 == 0, base=mem)
+                        if n % 4 == 3:          # not-address: the texts and the clear over whole screens of trails
+                            shown = quick_run(m, list(R0), COPY, BACK)[0]
+                            pc = z.READY if n % 8 == 3 else z.DONE           # not-address
+                            R = list(R0)
+                            R[8], R[9] = S('local.text.ready' if pc == z.READY else 'local.text.done').to_bytes(2, 'big')
+                            chk.step(pc, R, bytes(shown))
+                            chk.step(z.OFF, list(R0), bytes(m))
+                        if full():
+                            break
+        chk.field = field
 
     try:
         n = 0
@@ -614,6 +773,7 @@ def unit_tests(patch, states=(), enough=None):
                 break
         many = [(p | (i % 2) << 7, 24 + 13 * i, 8 + 10 * i) for i, p in enumerate((12, 13, 16, 17, 25, 1, 38, 32, 33, 32, 33, 32, 33))]
         many = [(p & 127 if z.KIND[p & 127] not in z.SOLID else p, e, d) for p, e, d in many]
+        trails()
         for beeper in (0, 1):
             m = figures(many, beeper)
             R = list(R0)
@@ -648,6 +808,13 @@ NEGATIVES = (('a figure drawn by the game and no sprite', dict(unhook=(z.DRAW,))
              ('the list is not emptied by the copy', dict(poke={'neg_n': NOP * 3})),
              ('sprites of a longer list stay', dict(poke={'neg_off': NOP * 8})),
              ('sprites stay on over a clear', dict(poke={('neg_hide', 3): b'\1'})),
+             ('trails stay on over a clear, so into the next zone', dict(poke={('neg_dark', 3): b'\x81'})),
+             ('a trail in another vehicle\'s hue', dict(swap=(b'\xe6\xe0\x0f', b'\xe6\x00\x0f'))),
+             ('the arena\'s own walls in a hue', dict(poke={('neg_five', 1): b'\0'})),
+             ('the trails of the picture before', dict(poke={'neg_flip': NOP})),
+             ('the trails a place beside the field', dict(poke={('neg_x', -1): b'\x19'})),
+             ('the trails never change', dict(poke={'neg_trail': NOP * 3})),
+             ('the layers\' order: trails over a text and the figures', dict(poke={('neg_on', 3): b'\x11'})),
              ('the clear is not hooked', dict(unhook=(z.OFF,))),
              ('a box behind the figures', dict(poke={'neg_box': NOP * 3})),
              ('the READY box is not hooked', dict(unhook=(z.READY,))),

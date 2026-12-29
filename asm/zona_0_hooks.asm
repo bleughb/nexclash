@@ -30,11 +30,23 @@ D_TOP   EQU 14                                  ; not-address: R, the top edge's
 D_NONE  EQU 88                                  ; not-address: R, under the play area
 D_COPY  EQU 83                                  ; not-address: R, the copy with the tune
 D_BEEP  EQU 22                                  ; not-address: R, the copy with the beeper's sounds
-D_OFF   EQU 111                                 ; not-address: R
+D_OFF   EQU 109                                 ; not-address: R
 D_BOXR  EQU 55                                  ; not-address: R, READY
 D_BOXD  EQU 21                                  ; not-address: R, OK
 ; the sprites' time taken off the wait, in turns of 21 T
 W_FIX   EQU 35                                  ; not-address: turns
+W_MAP   EQU 212                                 ; not-address: turns, the trails' map with no trail in it
+W_HALF  EQU 1470                                ; not-address: turns the second half saves at 28 MHz
+; the light trails: a tilemap over the screen that holds the trails' own dots alone
+PG_TRAIL EQU 14                                 ; not-address: bank 7's first page, where the Next can show a tilemap from
+MAPS    EQU 0x0000                              ; not-address: two maps of 19 rows, 80 bytes a row
+MAP_2   EQU 0x0600                              ; not-address
+DEFS    EQU 0x0C00                              ; not-address: tile 2n and 2n+1 = the game's picture n
+TRAIL_ORG EQU 0x1880                            ; not-address: behind picture 0x31
+TILES   EQU 0x32                                ; not-address: pictures a trail can have
+ROWS    EQU 19                                  ; not-address
+COLS    EQU 15                                  ; not-address
+FIRST   EQU 2                                   ; not-address: cells 0 and 1 are the floor
 
 ; =============================== everything, in the alt ROM image ===============================
         ORG ROM_ORG
@@ -181,19 +193,15 @@ dr_r:   ld c,a
 t_delay: push af
         ld a,r
         ld (v_r),a
-        xor a
-        ld (v_half),a
-        ld a,(v_ns)                             ; three turns a sprite
-        ld c,a
-        ld b,0
-        ld hl,0x0160 - W_FIX                    ; the game's own turns, less ours
-        sbc hl,bc                               ; (no carry: XOR A)
-        sbc hl,bc
-        sbc hl,bc
-        ld b,h
-        ld c,l
-        ld hl,0                                 ; as the game has it
+        call to_trail                           ; BC = the turns left, HL and DE as the game has them
         pop af
+        ret
+
+; the trails' page in slot 0 for a call: only inside the game's own DI (a write to 0x7FFD puts the ROM back)
+to_trail:
+        nextreg 0x50,PG_TRAIL
+        call trail
+        nextreg 0x50,0xFF
         ret
 
 ; ---- behind each half of the copy: SP is in the game's table of lines -----------------------------------------------------------
@@ -202,20 +210,23 @@ t_half: ld (v_sp),sp
         push hl
         push bc
         push de
-        ld a,(v_half)
-        xor 1
+        ld a,(v_half)                           ; 3 from the wait on: 2 the first half, 1 the second
+        dec a
         ld (v_half),a
-        jr z,hf_end
+        rra
+        jr c,hf_end
         HLIB_SPEED_IN_ABC v_speed
 neg_show: call show
         HLIB_SPEED_OUT_A v_speed
+neg_trail: call to_trail                        ; the trails with them
         pop de
         pop bc
         pop hl
         ld sp,(v_sp)
         ld a,LINES - HALF
         jp SITE_LOCAL_COPY_LOOP
-hf_end: ld a,(SITE_LOCAL_VAR_BEEPER)
+hf_end: call to_trail                           ; what the wait could not give back
+        ld a,(SITE_LOCAL_VAR_BEEPER)
         or a
         ld b,D_COPY
         jr z,.r
@@ -274,7 +285,7 @@ sh_x:   ld a,e
         xor a
 neg_n:  ld (v_n),a
         ld (v_ns),a
-        nextreg 0x15,0x01
+neg_on: nextreg 0x15,0x01
         ret
 
 ; C = picture (bit 7 mirrored), E = place, D = line -> its sprites from the chosen place on
@@ -419,6 +430,7 @@ neg_box: call figure
 t_off:  push af
         push bc
 neg_hide: nextreg 0x15,0x00
+neg_dark: nextreg 0x6B,0x00                     ; and the trails
         xor a
         ld (v_n),a
         ld (v_ns),a
@@ -453,6 +465,188 @@ v_mir:  db 0
 v_notes: ds 3 * MOST                            ; picture, place, line
 code_end:
         ASSERT code_end - CODE_ORG <= 132       ; not-address: the zeros there
+
+; =============================== the light trails, in their own page ===============================
+; A cell of the game's map: 0, 1 floor; else bits 7-5 the vehicle that laid it (0 the player, 1-5 the rivals; from 0xC0 on the arena),
+; bits 4-0 the piece; the table at 0x5B00 gives its picture now. The arena's own low walls stand as vehicle 5, but for the zone with five
+; rivals, which has none of them.
+        ORG TRAIL_ORG
+trail:  ld a,(v_half)
+        or a
+        jp z,tr_map
+        rra
+        jp nc,tr_show
+        ; the second half is over
+        ld a,(v_half)
+        dec a
+        ld (v_half),a
+        ld bc,(tr_debt)
+        ld a,b
+        or c
+        ret z
+        HLIB_SPEED_OUT_A tr_speed
+        ld hl,W_HALF                            ; less what is owed
+        or a
+        sbc hl,bc
+        ret c
+        ret z
+        ld b,h
+        ld c,l
+        ld hl,0
+        ld d,h
+        ld e,l
+        ldir                                    ; the game's own way to wait: this page onto itself
+        ret
+
+; ---- the map the next picture shows, into the one not on show ----
+tr_map: ld a,3                                  ; not-address: the two halves to come
+        ld (v_half),a
+        HLIB_SPEED_IN_ABC tr_speed
+        push ix
+        push iy
+        ld a,(SITE_LOCAL_VAR_RIVALS)
+        cp 5                                    ; not-address: rivals
+        ld ixh,0xA0 - FIRST                     ; not-address: vehicle 5's cells are the arena's
+neg_five: jr c,.few
+        ld ixh,0xC0 - FIRST                     ; not-address
+.few:   ld iy,0
+        ld bc,(SITE_LOCAL_VAR_VIEW_Y)
+        ld a,c
+        and 0xF8
+        ld c,a
+        ld h,b
+        ld l,a
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,bc                               ; 72 cells a row, 8 dots
+        ld de,(SITE_LOCAL_VAR_VIEW_X)
+        ld b,4
+        bsrl de,b                               ; 16 dots a cell
+        add hl,de
+        ld de,SITE_LOCAL_MAP_FIRST
+        add hl,de
+        ex de,hl
+        ld hl,tr_which
+        ld a,(hl)
+        xor high MAP_2
+neg_flip: ld (hl),a
+        ld h,a
+        ld l,low MAPS
+        ld b,high SITE_LOCAL_TILES_NUMBERS
+        ld ixl,ROWS
+.row:
+        DUP COLS
+        ld a,(de)
+        inc de
+        sub FIRST
+        cp ixh
+        jr nc,$+28
+        add a,FIRST
+        ld c,a
+        ld a,(bc)                               ; the picture it has now
+        add a,a
+        ld (hl),a
+        inc hl
+        inc hl
+        inc a
+        ld (hl),a
+        inc hl
+        ld a,c
+        and 0xE0
+        rrca                                    ; the vehicle = the colours
+        ld (hl),a
+        dec hl
+        dec hl
+        ld (hl),a
+        inc hl
+        inc hl
+        inc hl
+        inc iy
+        jr $+9
+        xor a                                   ; picture 0: nothing
+        ld (hl),a
+        inc hl
+        inc hl
+        ld (hl),a
+        inc hl
+        inc hl
+        EDUP
+        add hl,80 - 4 * COLS
+        add de,72 - COLS
+        dec ixl
+        jp nz,.row
+        ; what this and the sprites take, off the game's own wait
+        ld a,(v_ns)
+        ld l,a
+        ld h,0
+        ld e,a
+        ld d,h
+        add hl,hl
+        add hl,de                               ; three turns a sprite
+        push iy
+        pop de
+        srl d                                   ; one for two pieces of trail
+        rr e
+        add hl,de
+        ld de,W_FIX + W_MAP
+        add hl,de
+        pop iy
+        pop ix
+        ex de,hl
+        ld hl,0x0160                            ; the game's wait with the tune
+        ld a,(SITE_LOCAL_VAR_BEEPER)
+        or a
+        jr z,.w
+        ld hl,1
+.w:     or a
+        sbc hl,de
+        ld b,h
+        ld c,l
+        ld de,0
+        jr c,.owe
+        jr nz,.ok
+.owe:   ld hl,1
+        or a
+        sbc hl,bc                               ; owed: the second half pays it
+        ld bc,1
+        ex de,hl
+.ok:    ld (tr_debt),de
+        ld a,(tr_speed)
+        nextreg 0x07,a
+        or a
+        jr z,.slow
+        ld de,0
+        ld (tr_debt),de                         ; a faster machine keeps its own pace
+.slow:  ld hl,0
+        ld d,h
+        ld e,l
+        ret
+
+; ---- between the halves: that map on show, moved as the field is ----
+tr_show: ld a,(tr_which)
+        or 0x80                                 ; not-address: bank 7
+neg_map: nextreg 0x6E,a
+        ld a,(SITE_LOCAL_VAR_VIEW_X)
+        and 8
+        add a,24                                ; not-address: 280 or 288 of 320 dots
+neg_x:  nextreg 0x30,a
+        ld a,(SITE_LOCAL_VAR_VIEW_Y)
+        and 4
+        add a,224                               ; not-address: the field's first line is line 32
+        nextreg 0x31,a
+neg_tiles: nextreg 0x6B,0x81                    ; on, over the screen, under the sprites
+        ld a,(tr_debt)
+        ld hl,tr_debt + 1
+        or (hl)
+        ret z
+        nextreg 0x07,3
+        ret
+tr_which: db 0                                  ; high byte of the map on show
+tr_speed: db 0
+tr_debt: dw 0                                   ; turns the second half owes
+trail_end:
+        ASSERT trail_end <= SLOT1
 
 ; =============================== the start-up, called once by the loader stub ===============================
         ORG SETUP_ORG
@@ -492,15 +686,99 @@ setup:  nextreg 0x15,0x00                       ; sprites off until the first co
         cp PG_PAT + 2
         jr nz,.pg
         nextreg 0x51,0xFF
+        ; the trails' pictures: of the game's own tiles the dots that are wall, not floor
+        nextreg 0x6B,0
+        nextreg 0x50,PG_TRAIL
+        ld hl,0
+        ld de,1
+        ld bc,TRAIL_ORG - 1
+        ld (hl),l
+        ldir
+        ld ix,walls
+        ld hl,SITE_LOCAL_TILES_FIRST + 16 * FIRST
+        ld de,DEFS + 64 * FIRST
+        ld b,TILES - FIRST
+.tile:  push bc
+        ld c,0
+        call .half
+        inc hl
+        inc ix
+        call .half
+        ld bc,15
+        add hl,bc
+        add ix,bc
+        pop bc
+        djnz .tile
+        nextreg 0x50,0xFF
+        nextreg 0x43,0x30                       ; the tilemap's colours: sixteen a vehicle, 1 = the trail
+        ld hl,hues
+        ld b,6                                  ; not-address: vehicles
+        xor a
+.hue:   nextreg 0x40,a
+        ld c,16                                 ; not-address
+.ent:   ld d,(hl)
+        inc hl
+        ld e,(hl)
+        inc hl
+        push af
+        ld a,d
+        nextreg 0x44,a
+        ld a,e
+        nextreg 0x44,a
+        pop af
+        dec c
+        jr nz,.ent
+        add a,16                                ; not-address
+        djnz .hue
+        nextreg 0x43,0x00
+        nextreg 0x4C,0
+        nextreg 0x6C,0
+        nextreg 0x6F,0x80 + high DEFS
+        nextreg 0x2F,1
+        nextreg 0x1C,8
+        nextreg 0x1B,24                         ; not-address: dots 48-271 of 320, by two; lines 32-175
+        nextreg 0x1B,135
+        nextreg 0x1B,32
+        nextreg 0x1B,32 + LINES - 1
         nextreg 0x1C,2
         nextreg 0x19,16                         ; the play area: columns 2-29, lines 0-143
         nextreg 0x19,239
         nextreg 0x19,0
         nextreg 0x19,LINES - 1
         ret
+; eight lines of a half: one bit a dot -> four
+.half:  push hl
+        push ix
+        ld b,8
+.line:  push bc
+        ld a,(hl)
+        and (ix+0)
+        ld c,a
+        ld b,4
+.two:   xor a
+        rl c
+        rla
+        swapnib
+        rl c
+        adc a,0
+        ld (de),a
+        inc de
+        djnz .two
+        inc hl
+        inc hl
+        inc ix
+        inc ix
+        pop bc
+        djnz .line
+        pop ix
+        pop hl
+        ret
+walls:  ds 16 * (TILES - FIRST)                 ; stored by the build: 1 = not the floor's
+hues:   ds 2 * 16 * 6                           ; stored by the build, nine bits each
 colours: ds 256                                 ; stored by the build
 setup_end:
 
         SAVEBIN "zona_rom.bin",t_draw,rom_end-t_draw
         SAVEBIN "zona_area.bin",CODE_ORG,code_end-CODE_ORG
+        SAVEBIN "zona_trail.bin",TRAIL_ORG,trail_end-TRAIL_ORG
         SAVEBIN "zona_setup.bin",SETUP_ORG,setup_end-SETUP_ORG
