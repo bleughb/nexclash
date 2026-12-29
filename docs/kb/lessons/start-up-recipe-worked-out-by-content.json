@@ -1,0 +1,24 @@
+{
+ "id": "lesson.start-up-recipe-worked-out-by-content",
+ "kind": "method",
+ "claim": "Finished sprite pictures can be turned into start-up steps by a program: find the drawing's bytes in the game by content, try the few known rules for the other dots, write the rest as counted single dots; compare every byte.",
+ "limit": "Drawings put together at run time (two tables XORed) or our own art are not in memory: named as not solved, and carried as before",
+ "evidence": [
+  {
+   "game": "games/saboteur.md",
+   "text": "108 pictures of cells with the mask in every second byte: a mask cell with no drawn dot is found by the dots that must be inside or outside it; with the known rule tried first the chain fell from six steps to two and 20 dots of our own remained",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/jasons_gem.md",
+   "text": "37 pictures worked out in 3 s with no dot of our own, made in 0.54 s at start-up",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "enforced_by": ["nexclash.startauto.selfcheck"],
+ "words": ["recipe", "start-up", "pictures", "content", "mask", "rule"],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}

@@ -96,10 +96,16 @@ full RZX run uses it.
 `name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call` (stub setup), `hook_page_data`,
 `extra_banks` {bank: bytes}, `start_pictures` (a `startpics.Recipe`: these pictures are made at start-up, not carried), `uses_printer_buffer`, `tail_addr` (below 0xC000; else patch.tail-restore); alt-ROM hooks:
 
-Start-up pictures, two traps (2026-12-29). (1) The generic "No figure outlines" twin (figpaint) writes its patterns into the file, so a build
-with a recipe writes that twin itself in build(): the same recipe with the outline 0 through `startpics.respell`, and the toggle entry in
-NAME_outputs.json (bugaboo_the_flea `no_outline`). (2) A recipe fills one page: a picture drawn from many short runs of the game's bytes
-(a cell list: Wheelie, 355 rectangles) does not fit with one read a run; it needs a step for such lists.
+Start-up pictures: one call, `self.start_pictures = startauto.auto(self.art.at, RECOLOUR['roles'], keep=__name__.split('.')[-1])` (figures as
+`paint_figures()` gives them; `rects=` for pictures of 8 bits a dot). The build then finds each picture's drawing in the game by content
+(startfind.py: lines from above or below, columns, cells, a mask beside, turned, mirrored, shifted), the rule for the other dots (startrule.py:
+known ones first, then a search), writes the steps, and compares every byte as for a recipe by hand (halls_of_the_things, batty: still by hand).
+`patch.start_pictures.line()` goes to say(): dots of our own (at most 6, or one in 24 drawn dots, a picture) and the pictures NOT SOLVED, which
+stay in the file as before: name them in the notes. Working a recipe out takes 1 to 100 s, and a better search later would write other steps, so
+a finished game's recipe is KEPT in docs/profiles/NAME_pictures.json (steps and addresses, no byte of the game): build once with
+NEXCLASH_KEEP_PICTURES=1 after any change to the pictures; other pictures or another game never use it (its key), they are worked out anew.
+Paint files, colour maps and the "No figure outlines" twin need nothing: `recolour.splice` puts what differs behind the recipe, as colours
+(`startpics.restate`), never as pictures; an engine with a recipe by hand calls `startpics.no_outline`. A long recipe takes a second bank.
 `altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
 ROM routine): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
 (0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;

@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
+from . import enginekit, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
 
 GAME = 'halls_of_the_things'
 T = sitetable.load(GAME)
@@ -335,23 +335,8 @@ def build(z80, out, name, say=print):
             same, told = startpics.line(path)
             say(told)
             good = good and same
-            no_outline(out, name, path, recipe(lambda a: patch.ram[a - RAM], patch.cmap, False), say)
+            startpics.no_outline(out, name, path, recipe(lambda a: patch.ram[a - RAM], patch.cmap, False), say)
     return good, patch
-
-
-def no_outline(out, name, path, plain, say):
-    """The NXC option without outlines, by a recipe too (figpaint's own route would put the pictures into the file)"""
-    with open(path, 'rb') as f:
-        nex = f.read()
-    off = name + '_nooutline.nex'
-    with open(os.path.join(out, off), 'wb') as f:
-        f.write(startpics.respell(nex, plain))
-    same, told = startpics.line(os.path.join(out, off))
-    say(told)
-    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'loading': None, 'plain': name + '.nex', 'toggles': figoutline.toggle(off)}, f, indent=1)
-    if not same:
-        raise ValueError('%s: the recipe on the Next differs' % off)
 
 
 # ---- the verifier -----------------------------------------------------------------------------------------------------------
