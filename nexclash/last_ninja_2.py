@@ -4,7 +4,7 @@ and the levels' tables in docs/profiles/last_ninja_2.json (no game address stand
 
 The six levels are six programs with one engine at other addresses. Each level's 37,778 tape bytes lie in Next pages; the ROM's tape
 routine is answered from them, and the hooks and the level's table are put in as it is loaded. A level without a table yet plays in the
-original's look. The pictures (4 bits a dot: 1 body, 2 what the picture's own mask clears, 3 outline, 4-15 free for painting) are made at
+original's look. The pictures (4 bits a dot: 3 body, 2 what the picture's own mask clears, 4 outline, the others free for painting) are made at
 start-up from the level blocks (startpics); a figure is put together from its parts by the hooks at every copy.
 
 Verify (nexclash/last_ninja_2_check.py): original and build play the recording side by side, each on its own; registers and memory are
@@ -26,10 +26,11 @@ ALT_PAGE, HOOK_PAGE, IDX_PAGE, TAB_PAGE = 24, 26, 27, 28        # not-address: N
 TAPE_PAGE, PIC_PAGE = 34, 64    # not-address: level blocks, five pages each; the pictures
 LEVELS = 6                      # not-address: levels on the tape
 START, LENGTH = 0x5E00, 37778   # not-address: where a level block goes, its bytes
-TAIL, TAILLEN = 0x64F5, 128     # not-address: the start-up tail lies on pictures; the first hook puts them back
+TAIL_ROM, REGS_ROM = 0x3C98, 0x3CCD     # not-address: the start-up tail (53 bytes) and its registers (20): zeros of the 128K's ROM 1
+KEYPAD = 0x386E                 # not-address: from here to those zeros the 128K's ROM 1 has its keypad code; empty in the 48K's ROM
 ROM_LOAD = 0x0556               # not-address: the ROM's tape routine
-BODY, INSIDE, OUTLINE = 1, 2, 3         # entries of a kind's sixteen
-INK, OUT, LINE = 1, 2, 4                # bits of the start-up canvas
+BODY, INSIDE, OUTLINE = 3, 2, 4         # entries of a kind's sixteen; body holds the bit of inside: a dot read from the ink, the mask or
+                                        # both is its entry at once, the start-up needs no pass that maps bits to entries
 SETS = [['505bf33336a3ddf237be23898fa70698']]           # the accepted tapes (MD5)
 BLACK, WHITE, RED, MAGENTA, YELLOW, BLUE, GREEN, CYAN = 0x00, 0xB6, 0xA0, 0xA2, 0xB4, 0x02, 0x14, 0x16        # not-address: RGB332
 # the sprites' sixteen blocks of colours, one a sort of figure: its body. What the mask clears and the outline are the paper's white.
@@ -41,7 +42,7 @@ KINDS = {0: 'ninja', 1: 'guard', 2: 'boss', 3: 'guard', 4: 'juggler', 5: 'boat',
          10: 'crocodile', 11: 'panther', 12: 'crate', 14: 'weapon', 15: 'effect'}
 OWN_KINDS = {3: {4: 'bat', 5: 'bat', 9: 'bat'}}
 BARE = ('swarm',)               # loose dots: no outline
-FREE = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x03, 0xE0, 0x1C, 0xFF)        # not-address: colours of entries 4-15
+FREE = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x03, 0xE0, 0x1C, 0xFF)        # not-address: colours of the entries for painting
 # note: the asm's line for each site: (site, bytes replaced, where the game goes on: None = behind the site, 'call' = the CALL's own place)
 SITES = (('note_or', 't_or', 3), ('note_mask', 't_mask', 4), ('piece', 't_piece', 3), ('begin', 't_begin', 3), ('clear', 't_clear', 3),
          ('text', 't_text', 3), ('copies', 't_copy', 3), ('waits', 't_wait', 3), ('dissolve', 't_dis', 3), ('lives', 't_lives', 3))
@@ -181,12 +182,6 @@ class Art:
 
 def recipe(art, outline=True, cmap=None):
     """The same patterns as steps for the start-up (startpics.py), from the level blocks in their pages"""
-    def rule(ring):
-        def steps(q):
-            if ring:
-                q.near(INK | OUT, INK | OUT, LINE)
-            q.map({INK: BODY, INK | OUT: BODY, OUT: INSIDE, LINE: OUTLINE})
-        return steps
     r = startpics.Recipe()
     for lv, (a, w, h, planes, kind), (page, off) in art.made:
         turned = bool(lv.get(a - 2)[0] & 0x80)
@@ -197,7 +192,7 @@ def recipe(art, outline=True, cmap=None):
         def read(bits, first, y, b, wide_, lines):
             r.read(bits, divmod(first + y * wide + b * planes, RAM), wide_, lines, byte=planes, line=wide,
                    x=2 + 8 * ((w - b - wide_) if turned else b), y=1 + y, turn='X' if turned else '')
-        for plane, bits in ((0, INK), (1, OUT))[:planes]:
+        for plane, bits in ((0, BODY), (1, INSIDE))[:planes]:
             first = at + plane
             if (at // RAM) == (at + wide * h - 1) // RAM:
                 read(bits, first, 0, 0, w, h)
@@ -205,8 +200,8 @@ def recipe(art, outline=True, cmap=None):
                 for y in range(h):
                     for b in range(w):
                         read(bits, first, y, b, 1, 1)
-        ring = outline and kind not in BARE
-        r.piece('ring' if ring else 'bare', rule(ring))
+        if outline and kind not in BARE:
+            r.near(BODY & INSIDE, BODY | INSIDE, OUTLINE)
         rows = [(2 + 8 * b, 1 + y, v) for (n, q, y, b), v in (cmap or {}).items() if n == lv.n and q == a and any(v)]
         if rows:
             r.paint(rows)
@@ -218,7 +213,7 @@ def recipe(art, outline=True, cmap=None):
 def palettes():
     """The sprites' 256 colours: sixteen a kind"""
     bodies = list(SORTS.values())
-    return b''.join(bytes((0, body, WHITE, WHITE)) + bytes(FREE) for body in bodies + [BLACK] * (16 - len(bodies)))
+    return b''.join(bytes((0, FREE[0], WHITE, body, WHITE)) + bytes(FREE[1:]) for body in bodies + [BLACK] * (16 - len(bodies)))
 
 
 def merge_tables():
@@ -261,7 +256,7 @@ class Patch:
     keep_printer_buffer = True
     hook_page_data = b''
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside the game's memory
-    tail_addr = TAIL
+    tail_in_rom = TAIL_ROM              # no byte of the game's memory is spare: every picture, table and level byte is read somewhere
 
     def __init__(self, tape, prof=None, cmap=None, poke=None, outline=True, drop=(), old=()):
         """tape: (headers, blocks). poke: {label or (label, offset): bytes}, drop: site names left out, old: changes left out (planted faults)"""
@@ -271,11 +266,11 @@ class Patch:
         self.rom_code, self.code, self.setup = (bytes.fromhex(h[k]) for k in ('rom', 'code', 'setup'))
         self.heads, self.levels = tape[0], [Level(n + 1, b, self.prof) for n, b in enumerate(tape[1])]
         self.extra_banks, self.art, self.start_pictures = {}, None, None
-        tailplace.bring_rom128(self, ALT_PAGE)
+        tailplace.bring_rom128(self, ALT_PAGE, REGS_ROM)
         y, low, high = self.syms, bytearray(self.altrom_low[1]), bytearray(self.page)
         at = y['ROM_ORG'] - PAGE
-        if any(high[at:at + len(self.rom_code)]):
-            raise ValueError('the hooks\' range is not free (0) in the 128K\'s ROM 1')
+        if not KEYPAD <= y['ROM_ORG'] <= TAIL_ROM - len(self.rom_code) or any(high[TAIL_ROM - PAGE:REGS_ROM - PAGE + 20]):     # not-address: registers
+            raise ValueError('the hooks\' or the start-up\'s place in the 128K\'s ROM 1 is not as expected')
         high[at:at + len(self.rom_code)] = self.rom_code
         low[ROM_LOAD:ROM_LOAD + 4] = bytes((0xED, 0x91, 0x50, HOOK_PAGE))         # not-address: NEXTREG 0x50: the hooks' page goes on
         self.page, self.altrom_low = bytes(high), (ALT_PAGE + 1, bytes(low))
@@ -300,7 +295,7 @@ class Patch:
         n = len(self.prof['changes']['ink'])
         tables = dict(merge_tables(), off_ink=steps(first.changes[:n], first.at['note_or']), off_msk=steps(first.changes[n:], first.at['note_mask']),
                       headers=b''.join(self.heads), v_level=bytes([self.level.n]),
-                      t_next=bytes([self.level.n % LEVELS + 1]), tailat=TAIL.to_bytes(2, 'little') + TAILLEN.to_bytes(2, 'little'), v_tail=b'\1')
+                      t_next=bytes([self.level.n % LEVELS + 1]))
         for name, data in list(tables.items()) + list(self.poke.items()):
             put(name, data)
         index, tabs = bytearray(6 * 0x800), bytearray()                # not-address: 2K a level
@@ -313,7 +308,6 @@ class Patch:
             tab = lv.table().ljust(y['LVLEN'], b'\0') + lv.patch_list(y)
             tabs += tab.ljust(256, b'\0')
         rest = bytes(index[PAGE:]) + bytes(tabs)
-        rest = rest.ljust(0x1800, b'\0') + self.level.get(TAIL, TAILLEN)                          # not-address: place in the page
         tape = b''.join(lv.block.ljust(5 * PAGE, b'\0') for lv in self.levels)
         self.banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: bytes(page) + bytes(index[:PAGE]),
                       TAB_PAGE // 2: rest.ljust(RAM, b'\0')}
@@ -337,8 +331,6 @@ class Patch:
         if bad or not self.levels[n[0] - 1].at:
             raise ValueError('not the Last Ninja 2 dump: %s' % (bad[:1] or 'a level without a table'))
         self.stand_at(n[0])
-        if ram[TAIL - RAM:TAIL - RAM + TAILLEN] != self.level.get(TAIL, TAILLEN):
-            raise ValueError('the bytes under the start-up tail are not the tape\'s')
         self.set_art()
         for a, old, new in self.sites:
             if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
@@ -417,15 +409,22 @@ def paint_figures(nex):
     return out
 
 
+class Plain(tailplace.Plain128):
+    """The conversion alone, with the 128K's ROMs; the start-up tail in ROM 1's zeros, as in the sprite build"""
+    tail_in_rom, uses_printer_buffer = TAIL_ROM, True
+
+    def __init__(self):
+        tailplace.PlainAltrom.__init__(self, keep_printer_buffer=True)
+        tailplace.bring_rom128(self, self.PAGE, REGS_ROM)
+
+
 def build(z80, out, name, tape, say=print):
     """The plain build (the 128K's ROMs), the sprite build and the one without outlines, with their boot checks -> (ok, the sprite patch)"""
     from . import z80tonex as zt
     good, cmap, main = True, colour_map(), None
-    for label, tail, patch in (('Plain', '', tailplace.Plain128(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(tape, cmap=cmap)),
+    for label, tail, patch in (('Plain', '', Plain()), ('Sprites', '_sprites', Patch(tape, cmap=cmap)),
                                ('No outline', '_nooutline', Patch(tape, cmap=cmap, outline=False))):
         path = os.path.join(out, name + tail + '.nex')
-        if not tail:
-            patch.uses_printer_buffer, patch.tail_addr = True, TAIL
         zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         bad = tailplace.boot_check(path, z80, patch) + tailplace.boot_check(path, z80, patch, nexload=True)
         with open(path, 'rb') as f:

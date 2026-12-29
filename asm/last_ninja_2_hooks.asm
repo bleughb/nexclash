@@ -12,13 +12,13 @@
         DEVICE ZXSPECTRUMNEXT
 PG_HOOK EQU 26                                  ; not-address: 8K page of the hooks, at slot 0
 PG_IDX  EQU 27                                  ; not-address: picture lists of levels 1-4, 2K each; 5, 6 in the next page
-PG_TAB  EQU 28                                  ; not-address: behind them: level tables (0x1000), start-up tail's bytes (0x1800)
+PG_TAB  EQU 28                                  ; not-address: behind them: level tables (0x1000)
 PG_CANV EQU 29                                  ; not-address: the canvas, at slot 6
 PG_SHAD EQU 30                                  ; not-address: a copy of slot 4 for the piece plotter's own writes
 PG_ZERO EQU 31                                  ; not-address: slot 7 with the buffer drawn over zeros
 PG_ONES EQU 32                                  ; not-address: the same over ones
 PG_TAPE EQU 34                                  ; not-address: level blocks, five pages each
-ROM_ORG EQU 0x3CB4                              ; not-address: zero bytes of the 128K's ROM 1, behind the start-up's registers
+ROM_ORG EQU 0x3C5F                              ; not-address: the end of the 128K ROM 1's keypad code: a 48K game never has it; the start-up's tail behind
 SETUP_ORG EQU 0xD000                            ; not-address: the loader stub's setup origin
 SLOT1   EQU 0x2000                              ; not-address: where a page of slot 1 stands
 HSTACK  EQU 0x2000                              ; not-address: the hooks' stack
@@ -34,7 +34,6 @@ ENT     EQU 12                                  ; not-address: bytes of a note
 NSPR    EQU 64                                  ; not-address: sprites, and patterns of one half
 FASTT   EQU 192                                 ; not-address: the same for the hooks that come many times a pass
 HOOKT   EQU 350                                 ; not-address: T a hook takes outside its marks (the check measures the pace)
-RING    EQU 3                                   ; not-address: the outline's entry
 ; a note: +0 kind of note (1 part, 2 piece, 3 text cell)
 ; part: +1 index entry, +3 turned, +4 rows left out, +5 rows, +6 half columns (4 dots), +7 line
 ; piece: +1 number, +2 column, +3 line, +4 bytes wide, +5 lines. text cell: +2 column, +3 line, +4 1, +5 8
@@ -74,6 +73,7 @@ fast:   nextreg 0x07,3                          ; many a pass: the speed to go b
 leave:  nextreg 0x50,0xFF
         ret
 rom_end:
+        ASSERT rom_end <= 0x3C98                ; not-address: the start-up's tail and registers
 
         ORG 0x0000                              ; not-address: slot 0
 HLIB_V_R EQU v_r
@@ -227,22 +227,12 @@ waitl:  ld a,h
         ld (v_line),hl
         ret
 
-; ---------------------------------------------------------------- once a level: tail bytes, the copies of slots 4 and 7
+; ---------------------------------------------------------------- once a level: the copies of slots 4 and 7
 ready:  ld a,1
         ld (v_ready),a
         ld hl,0
         ld (v_debt),hl
-        ld a,(v_tail)
-        or a
-        jr z,.k
-        xor a
-        ld (v_tail),a
-        nextreg 0x51,PG_TAB
-        ld hl,SLOT1 + 0x1800                    ; not-address: the original bytes under the start-up tail
-        ld de,(tailat)
-        ld bc,(taillen)
-        ldir
-.k:     ld a,(v_level)
+        ld a,(v_level)
         call setlevel
         nextreg 0x55,PG_SHAD
         ld hl,0x8000                            ; not-address: slot 4
@@ -1634,7 +1624,6 @@ tape:   HLIB_SPEED_IN v_speed
         ldir
         xor a
         ld (t_head),a
-        ld (v_tail),a
         ld (v_ready),a
         call empty
         ld a,(t_next)
@@ -1689,9 +1678,6 @@ headers: ds 17 * 6                              ; the tape's own
 t_head: db 0
 t_next: db 2                                    ; the block the tape stands at: level 1 is loaded
 
-tailat: dw 0
-taillen: dw 0
-v_tail: db 0                                    ; 1: the start-up tail lies on game bytes (the build)
 v_ready: db 0
 v_level: db 1
 v_ipage: db 0
