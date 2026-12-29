@@ -15,19 +15,20 @@ SETUP_ORG EQU 0xD000                            ; not-address: the loader stub's
 STUB_HI EQU 21                                  ; not-address: the stub bank's upper page (z80tonex.STUB_BANK 10)
         INCLUDE "lib/hlib_speed.asm"
 HLIB_V_R EQU v_r
-        INCLUDE "lib/hlib_r.asm"
 
-D_ALL   EQU 0x00                                ; not-address: R delta of every entry
+D_ALL   EQU 116                                 ; not-address: R delta of every entry
 
 ; ================= resident: the game's dead bytes 0xBA78-0xBB45 =================
         ORG SITE_LOCAL_SCRATCH_AREA
 v_r:    DB 0,0,0
 v_sp:   DB 0
+        INCLUDE "lib/hlib_r.asm"
 r_gate:                                         ; HL = worker routine. Keeps every register and flag but HL
         HLIB_R_IN
         push af
         push bc
         push de
+        push ix
         HLIB_SPEED_IN v_sp
         nextreg 0x53,PG_HOOK
         call jphl
@@ -35,6 +36,7 @@ r_gate:                                         ; HL = worker routine. Keeps eve
         HLIB_SPEED_OUT v_sp
         ld a,D_ALL
         call hlib_r_set
+neg_ix: pop ix
         pop de
         pop bc
         HLIB_R_OUT
@@ -113,7 +115,8 @@ h_draw2:
         call h_slot
         ld (ix+0),0
         jp h_attrs
-.got:   xor a
+.got:
+neg_store: ld a,0
         ld (SITE_LOCAL_DRAWER_STORE),a                ; NOP: the figure stays off the screen
         ld a,PICS
         sub b
@@ -195,7 +198,9 @@ h_load:                                         ; picture v_n into the patterns 
         ld de,v_work
         ld bc,PICLEN
         ldir
+        push ix
         call h_cut
+        pop ix
         ld hl,v_work
 .send:  ld bc,0x005B                            ; not-address: the pattern port; B = 0: 256 bytes
         otir

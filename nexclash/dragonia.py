@@ -542,11 +542,10 @@ def unit_tests(patch, states, enough=None, full=True):
 
 def negative_patches():
     """name -> a build with one fault planted"""
-    y = load_profile()['hooks']['syms']
-    cut, rest, hide, drw = (int(y[k], 16) for k in ('h_cut', 'h_restore', 'h_hide', 'h_draw'))
-    del cut, rest, hide, drw
     return [('no column cut', Patch(poke={'h_cut': b'\xc9'})), ('a leaving figure stays', Patch(poke={'h_restore': b'\xc9'})),
-            ('no sprites off at a clear', Patch(poke={'h_hide': b'\xc9'})), ('no sprite', Patch(poke={'h_draw': b'\xc9'}))]
+            ('no sprites off at a clear', Patch(poke={'h_hide': b'\xc9'})), ('no sprite', Patch(poke={'h_draw': b'\xc9'})),
+            ('the figure also goes to the screen', Patch(poke={'neg_store': b'\x3e\x12'})),
+            ('IX lost', Patch(poke={'neg_ix': b'\x33\x33'}))]
 
 
 def build(z80, out, name, say=print):
@@ -582,7 +581,7 @@ def auto(a, z80, name, out, say):
         text = spritecheck.report(runchecks.RUN, chk.seen, declared='')
         if chk.seen.without or not chk.seen.figures:
             fails['figures without a sprite'] = chk.seen.without
-        looks = lookcheck.own(runchecks.RUN, chk.own)
+        looks = lookcheck.own(runchecks.RUN, chk.own, source='the original\'s screen after its draw, with the game\'s own picture')
         if chk.own.wrong or not chk.own.figures:
             fails['a figure is not drawn as the original draws it'] = 1
         u = unit_tests(patch, states)
