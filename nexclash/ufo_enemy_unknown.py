@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 
-from . import hwaddr, sdsave, sitetable, startpics, tailplace, z80tonex as zt
+from . import diskset, hwaddr, sdsave, sitetable, startpics, tailplace, z80tonex as zt
 
 GAME = 'ufo_enemy_unknown'
 T = sitetable.load(GAME)
@@ -46,13 +46,8 @@ def blocks(bank0):
 
 
 def disk(path):
-    """The sectors the build keeps, from a .trd"""
-    with open(path, 'rb') as f:
-        d = f.read()
-    part = d[FIRST * SECTOR:(FIRST + KEPT) * SECTOR]
-    if hashlib.md5(part).hexdigest() != load_profile()['disk_part']:
-        raise ValueError('%s is not a disk of the UFO release this build knows' % os.path.basename(path))
-    return part
+    """The sectors the build keeps, from a .trd (or an .scl that holds them): the disk is known by them (nexclash/diskset.py)"""
+    return diskset.load([str(path)], T.data['disks'])[0].part(FIRST, KEPT)
 
 
 class Plain(tailplace.PlainAltrom):
@@ -72,7 +67,7 @@ class Plain(tailplace.PlainAltrom):
             self.extra_banks[b] = self.pages.get(2 * b, blank) + self.pages.get(2 * b + 1, blank)
         self.sites = self.game_sites()
         self.prepare()
-        sdsave.add_to_engine(self, self.card(), tap)
+        sdsave.add_to_engine(self, self.card(), tap, tape=False)                 # a disk game: no save on the card = no tape to wait for
 
     def prepare(self):
         """What stands in the build before the card's module comes to it"""
@@ -131,10 +126,10 @@ CALLS = (('box.pause', 's_pause'), ('box.leave', 's_leave'))
 def pictures():
     """[(bank, address, kind number)], as the hooks count them"""
     out = []
-    for bank, at, walks in ((1, S('pictures.1'), 1), (6, S('pictures.6'), 0)):
+    for bank, at, walks in ((1, S('pictures.walks'), 1), (6, S('pictures.more'), 0)):
         out += [(bank, at + 96 * i, i // 8) for i in range(56)]                          # not-address: bytes and counts of pictures
         out += [(bank, at + 96 * (56 + i), i if walks else 7) for i in range(7)]         # not-address: the same
-    return out + [(3, S('pictures.3') + 96 * i, 8) for i in range(8)]                    # not-address: the same
+    return out + [(3, S('pictures.blast') + 96 * i, 8) for i in range(8)]                    # not-address: the same
 
 
 def mask_at(i):
@@ -236,3 +231,174 @@ class Patch(Plain):
         self.extra_banks.update(ready(snap.banks, self.outline))
         self.start_pictures = recipe(self.outline)
         Plain.apply(self, snap)
+
+
+# ---- painting ---------------------------------------------------------------------------------------------------------------------
+NO_SPRITES = True                               # the figures are dots of Layer 2: no sprite, no pattern
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json'),
+            'clear': False,
+            'roles': dict(made='Layer 2 dots, their pictures made at the start from the player\'s copy', kinds=KINDS, body=BODY, inside=INSIDE, outline=LINE,
+                          entries={k: tuple(16 + 16 * i + e for e in (BODY, INSIDE, LINE)) for i, k in enumerate(KINDS)}),       # not-address: colours of a kind
+            'note': 'Whole kinds take a colour: soldier, person1-person6, thing, blast. The outline\'s colour shows in the build with outlines only: '
+                    'its dots are left out of the pictures of the other'}
+COLOURS = RECOLOUR['colours']
+PARTS = {'body': BODY, 'inside': INSIDE, 'outline': LINE}
+# the colours a "figures" section names, 1-15: 1 black (the lines), 2 the kind's own, 3 black, then white, dark white, dark red, red, orange, yellow,
+# green, dark green, cyan, blue, dark magenta, magenta
+PAINTS = (BLACK, None, BLACK, 0xFF, 0xB6, 0xA0, 0xE0, 0xF0, 0xFC, 0x1C, 0x14, 0x1F, 0x03, 0xA2, 0xE7)                 # not-address: RRRGGGBB here
+
+
+def _colour_table(nex):
+    """-> (bank, its bytes, where the kinds' 16 colours each begin)"""
+    from . import recolour as rc
+    bank = bytearray(rc.banks(nex).get(zt.STUB_BANK) or b'')
+    at = int(load_profile()['hooks']['syms']['colours'], 16) - zt.STUB_ORG + 16               # not-address: the first 16 are no kind's
+    if len(bank) < at + 16 * len(KINDS) or any(bank[at + 16 * i] != CLEAR for i in range(len(KINDS))) or bank[at - 16:at] != bytes([CLEAR]) * 16:    # not-address: the same
+        raise ValueError('not a build of UFO: Enemy Unknown with its figures in colour')
+    return zt.STUB_BANK, bank, at
+
+
+def recolour(nex, cmap):
+    """Built .nex bytes + {"kind:part": RRRGGGBB, 256 = black} -> (new .nex bytes, info)"""
+    from . import recolour as rc
+    n, bank, at = _colour_table(nex)
+    used = 0
+    for key, c in cmap.items():
+        kind, _, part = key.partition(':')
+        if kind in KINDS and part in PARTS:
+            bank[at + 16 * KINDS.index(kind) + PARTS[part]] = BLACK if c > 255 else c - 2 if c == CLEAR else c         # not-address: colours
+            used += 1
+    out, changed = rc.splice(nex, {n: bytes(bank)})
+    return out, {'banks changed': changed, 'map entries used': used, 'map entries ignored': len(cmap) - used}
+
+
+def dress_figures(nex, rules):
+    """A paint file's "figures" section on a built .nex"""
+    from . import figpaint, recolour as rc
+    n, bank, at = _colour_table(nex)
+    if any(':' in k for k in rules):
+        raise ValueError('figures: a whole kind takes a colour here: its pictures are made when the game starts')
+    for i, k in enumerate(KINDS):
+        for part, v in figpaint.rule_for(rules, k).items():
+            bank[at + 16 * i + PARTS[part]] = CLEAR if not v and part == 'outline' else BLACK if not v else COLOUR[k] if v == 2 else PAINTS[v - 1]       # not-address: colours of a kind
+    return rc.splice(nex, {n: bytes(bank)})[0]
+
+
+def colour_identity(peek):
+    """Which game a paint file belongs to: the figures' plotter"""
+    a = S('figure.plot')
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'ufo-kinds-1: kind:part', 'inputs': hashlib.md5(bytes(peek(a + i) for i in range(18))).hexdigest(),       # not-address: a length
+            'geometry': None}
+
+
+def scenery_map(peek):
+    from . import scenerypaint
+    return scenerypaint.ula_map(peek)
+
+
+# ---- the build and its checks -------------------------------------------------------------------------------------------------------
+def boot_check(nex, z80, patch):
+    from . import nextboot
+    return [(nl, x) for nl in (False, True) for x in nextboot.check(nex, z80, patch, (TAIL, TAIL + 128), nexload=nl)]          # not-address: bytes of the tail
+
+
+def build(z80, disk_path, out, name, say=print):
+    """-> (all booted right, the default Patch)"""
+    from . import figoutline
+    ok, first, files = True, None, {}
+    for word, what, make in (('_sprites', 'Sprites', lambda: Patch(disk_path)), ('_outline', 'Outline', lambda: Patch(disk_path, outline=True)),
+                             ('', 'Plain', lambda: Plain(disk_path))):
+        p, f = make(), os.path.join(str(out), name + word + '.nex')
+        zt.convert(str(z80), f, None, True, quiet=True, patch=p)
+        with open(f, 'rb') as g:
+            data = zt.automap_off(g.read())
+        with open(f, 'wb') as g:
+            g.write(data)
+        bad = boot_check(f, str(z80), p)
+        ok, files[word], first = ok and not bad, os.path.basename(f), first or p
+        say('%-10s: %s  %s  boot %s' % (what, os.path.basename(f), hashlib.md5(data).hexdigest(), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+    with open(os.path.join(str(out), name + '_outputs.json'), 'w') as g:
+        json.dump({'default': files['_sprites'], 'plain': files[''], 'toggles': figoutline.toggle_on(files['_outline'])}, g, indent=1)
+    return ok, first
+
+
+def made(z80, disk_path):
+    """make(**options) -> a Patch applied to the start state (its pictures are there): for the checks"""
+    def make(**k):
+        p = Patch(disk_path, **k)
+        p.apply(zt.load_snapshot(str(z80)))
+        return p
+    return make
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, seen=None):
+    """-> (Counter, examples, states of every hook for the unit cases)"""
+    from . import ufo_enemy_unknown_verify as V
+    c = V.play(patch, str(rzx_path), stop, collect=collect, seen=seen)
+    verify.last = c
+    return c.c, c.examples, c.states
+
+
+def unit_tests(patch, states, few=False):
+    from . import ufo_enemy_unknown_verify as V
+    return V.unit_tests(patch, states, few)
+
+
+def negative_patches(make):
+    from . import ufo_enemy_unknown_verify as V
+    return V.negative_patches(make)
+
+
+def hook_times(checker):
+    """-> T of the original and of the build in every hooked stretch so far"""
+    return tuple(checker.t)
+
+
+VIS_METHOD = 'the original\'s own drawing order'
+VIS_ZERO = 'every dot of every shown view is compared with the figure that lies on top there'
+
+
+def auto(a, z80, name, out, say):
+    from . import runchecks, spritecheck, visiblecheck
+    say('Game      : %s' % name)
+    say('Engine    : %s (figures on two Layer 2 pictures, the disk\'s blocks from memory, saved games on the card)' % GAME)
+    try:
+        disk_path = str((getattr(a, 'disk', None) or [''])[0])
+        disk(disk_path)
+    except ValueError as e:
+        raise SystemExit('nexclash: %s (python nexclash.py auto DISK.trd, or auto START.z80 --disk DISK.trd)' % e)
+    ok, _p = build(z80, disk_path, out, name, say)
+    make, seen, reached, states = made(z80, disk_path), spritecheck.Passes(), 0, {}
+    for r in list(a.rzx or []):
+        c, ex, got = verify(make(), r, stop=getattr(a, 'quick', None), collect=4, seen=seen)          # not-address: states of a kind
+        for k, v in got.items():
+            if len(v) > len(states.get(k, [])):
+                states[k] = v
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['figure dots']:
+            say('            no figure in %s: only the hooks without one are proven by it' % os.path.basename(str(r)))
+        reached += c['figure dots']
+        ends = [k for k in c if k.startswith('ends:')]
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %d passes, %d figures, %d figure dots -> %s%s' % (os.path.basename(str(r)), c['frames'], c['passes'], c['figures'],
+            c['figure dots'], 'IDENTICAL' if not fails else 'FAILED %s' % fails, ' (%s)' % ends[0] if ends else ''))
+        for k, (n, o, b) in sorted(verify.last.per.items()):
+            say('            %-13s %6d calls, original %7d T, build %7d T' % (k, n, o / max(1, n), b / max(1, n)))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:300]))
+    if a.rzx:
+        for what, k in (('Unit', {}), ('Unit, line', dict(outline=True))):
+            u = unit_tests(make(**k), states)
+            bad = [x for x in u if x.endswith('FAIL!')]
+            ok = ok and not bad
+            say('%-10s: %s' % (what, ', '.join('%s %d' % x for x in sorted(u.items()) if not x[0].startswith('  '))))
+        caught = {n: any(k.endswith('FAIL!') for k in unit_tests(q, states, few=True)) for n, q in negative_patches(make)}
+        runchecks.negatives(runchecks.RUN, caught)
+        missed = [n for n, hit in caught.items() if not hit]
+        say('Negatives : %d of %d caught%s' % (len(caught) - len(missed), len(caught), ': MISSED ' + ', '.join(missed) if missed else ''))
+        vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, reached, 0, 0, VIS_ZERO)
+        say('Visible   : method %s; figure dots checked %d (%s)' % (VIS_METHOD, reached, VIS_ZERO))
+        say(spritecheck.report(runchecks.RUN, seen))
+        ok = ok and not missed and not seen.without and vc.get('status') != 'fail'
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

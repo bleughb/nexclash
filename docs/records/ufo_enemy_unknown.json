@@ -1,0 +1,120 @@
+{
+ "name": "ufo_enemy_unknown",
+ "game": "UFO: Enemy Unknown (128K)",
+ "doc": "ufo_enemy_unknown.md",
+ "engine": "ufo_enemy_unknown",
+ "reference": "ufo_enemy_unknown",
+ "inputs": {
+  "snapshot": {
+   "name": "ufo_enemy_unknown.z80",
+   "md5": "070398000df72f5349cec408cac4d106",
+   "path": "ufo_enemy_unknown/ufo_enemy_unknown.z80",
+   "note": "the state the disk's own loader gives at the question \"load from disk (Y/N)?\", as `auto` makes it from the disk"
+  },
+  "recordings": [
+   {
+    "name": "ufo_enemy_unknown.rzx",
+    "md5": "f5355d75b41140a5725b1aba78bed895",
+    "path": "ufo_enemy_unknown/ufo_enemy_unknown.rzx",
+    "role": "verify: battles of another release, its patched places and pictures are the same; its machine named 128K (it was made on a Pentagon)"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "disk",
+    "files": [
+     {
+      "name": "ufo_enemy_unknown.trd",
+      "md5": "152c847fee04e60bad4320d6772ab1b7",
+      "path": "ufo_enemy_unknown/ufo_enemy_unknown.trd"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "ufo_enemy_unknown",
+  "ufo_enemy_unknown_verify"
+ ],
+ "own_modules": [
+  "ufo_enemy_unknown",
+  "ufo_enemy_unknown_verify"
+ ],
+ "data": [
+  "asm/ufo_enemy_unknown_hooks.asm",
+  "docs/profiles/ufo_enemy_unknown.json",
+  "docs/sites/ufo_enemy_unknown.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/startpics.asm",
+  "docs/profiles/sdsave.json",
+  "docs/profiles/startpics.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "ufo_enemy_unknown.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 330,
+  "note": "auto: every hook on original and build from the same state, registers with R, 48 KB of memory, slots, speed, Layer 2 dot by dot against the original's own drawing order; unit cases; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "ufo_enemy_unknown.nex",
+   "md5": "12edefac8c935a0ed49706b2a95a3e0c"
+  },
+  "sprites": {
+   "file": "ufo_enemy_unknown_sprites.nex",
+   "md5": "f2e92b2f4f923a79ab49e2bbe6c9d67d"
+  },
+  "outline": {
+   "file": "ufo_enemy_unknown_outline.nex",
+   "md5": "0bda73a0c38185f0e1b02cf50308f629"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "UFO: Enemy Unknown (128K)",
+  "engine_col": "ufo_enemy_unknown (ufo_enemy_unknown.md)",
+  "build": "ufo_enemy_unknown_sprites.nex (figures in colours of their own on Layer 2; the disk's blocks from memory, saved games on the card; option: figure outlines)",
+  "software": "Short checks passed; the whole recording is still to run",
+  "hardware": "Not tested.",
+  "next": "The whole recordings, then a battle from its own menus on two emulators."
+ },
+ "checks": [
+  "asm2profile:ufo_enemy_unknown"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/ufo_enemy_unknown.md#results"
+   ],
+   "coverage": "410 passes of three battles on an emulator",
+   "result": "0.9917 to 0.9993 of the original"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/ufo_enemy_unknown.md#observations-basis-scope-recordings-and-the-simulator-walk"
+   ],
+   "coverage": "the hooked places of 8 recordings, 2,500 frames each",
+   "result": "the plotter, the tiles and the view copy are the only ones that touch the view buffer"
+  },
+  "decision": "figures as dots of Layer 2, put together at the game's own view copy",
+  "next_experiment": "the whole recordings beside the original"
+ }
+}

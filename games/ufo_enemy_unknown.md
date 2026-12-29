@@ -1,0 +1,71 @@
+# UFO: Enemy Unknown (1995, TR-DOS disk, 128K)
+
+Techniques: none (no card applied as a recipe: figures as dots of Layer 2, put together at the game's own view copy)
+
+## Next session
+Stage: the engine is built and passes its short checks. Open: the whole recordings beside the original, a battle played from the build's own menus on two emulators, the world map after a battle, saving on an emulator or a board, the board test. Nothing below that is not dated in the Stage log has been run.
+
+## Snapshot and start (0b)
+The game stands whole in memory at its question "load from disk (Y/N)?" (PC 0xB5EF, 7FFD 0x14, interrupts off). `auto GAME.trd` makes that state from the disk by itself (docs/sites "disks"), and it is the record's snapshot. A state made in an emulator before differs in 72 bytes of bank 5 (system variables, colours of the text screen) and in A, F, BC, R; the other seven banks are equal. The pace and pictures below were measured on builds from that one: the hooks are the same bytes.
+- The recordings are of another release: they start inside a battle. All 13 patched places and all 134 pictures hold the same bytes there and here.
+- From the question on, the game reads 25 blocks of 16 KB (encyclopaedia pictures, the ground of every battle, the end picture) and reads and writes one saved game of 1,792 bytes.
+
+## Suitability and coverage (stage 0)
+A turn-based battle in a scrolled view of 224 x 128 dots (small view 176 x 96); figures of 16 x 24 dots; two colours in all. The hooked places take 73-79 % of a pass of the original.
+
+## Observations (basis; scope: recordings and the simulator walk)
+- Routine 0x8A88: a figure, mask and picture byte by turns, OR then XOR into the view buffer. Evidence: 0x8B04 LD (HL),A
+- 0x6715, 0x6738, 0x6754: tiles, whole, left half, right half; they cut the figures behind them. 0x8D8A: the clean view back. 0x682A, 0x694F: the view to the screen, wide and small.
+- The game's own sector code goes through 0x3D2F into the disk ROM: 0x4019 (blocks, 256-byte sectors), 0xAE19 (the saved game).
+
+## Patch plan
+- Default 1: met: soldiers, aliens, people, things and blasts are ready pictures on Layer 2
+- Default 2: met: tiles, panel, menus and texts stay on the ULA
+- Default 3: met: the game's own order, tile by tile
+- Default 4: met: one fixed colour a kind: soldier blue, person 1, 3, 6 magenta, person 2, 4, 5 red, things and blasts red; the figures' own black lines
+- Default 5: met: the picture changes with the view copy; Layer 2 is off for the map, boxes and other screens
+- Design asks: effects, colour differs
+- See-through effect: no: the mask blanks what is behind (0x8B03 OR (HL), then 0x8B07 XOR (HL))
+- Clean scenery: possible: 0xDB00 in bank 7 holds the view without figures
+- Player colour: none of his own: the original draws every figure in the ground's two colours; blue, because no ground of the game has it
+- Figure outline: none: the figures have black lines of their own; the build `_outline` adds one dot round them, off by default
+- Figure colours: 16 entries of Layer 2 a kind: 1 lines, 2 inside, 3 outline, 4-15 free for painting
+- Figure plotters: 0x8A88-0x8A99
+- New feature: Soldiers, aliens and people in colours of their own
+- New feature: Saved games go to the SD card (UFO.TAP)
+- New feature: Play goes on after a save
+- New feature: No disk prompts: the whole game is in memory
+- New feature: The battle view changes without tearing
+- Red blasts on the bright red ground of one mission are hard to see. The original's are too (both draw them in the ground's own colours there); left as they are.
+
+## Registers
+Every register, R, the slots and the speed are compared at every hook. The hooks run from page 16 in slot 0 with a stack of their own; no DI: interrupts are off at all 13 places.
+
+## Results
+- Pace on an emulator, the same battle, no keys, pass by pass: 0.9993 (156 passes), 0.9971 (118 passes); small view 0.9917 (136 passes); worst third 0.9805.
+- 2,000 frames of one recording and parts of four others: 0 differences (registers, 48 KB of memory, slots, speed, the picture dot by dot).
+- Unit cases: every one of the 134 pictures at its four places in a byte over the whole view, scenery in front, views without and with other figures behind one with, the boxes and the map, the cursor over a figure; with and without the outline: 0 differences. Eight planted faults: all caught.
+- Blocks 2-26 through the game's own loader equal the disk's; the saved game equals the disk game's; a card that refuses is told by a white border.
+
+## Stage log
+- 2026-12-29: plain build (disk from memory, card), figures on Layer 2, the checks in the engine, the disk as an input of `auto`.
+
+## Lessons
+- [local: at the first emulator run; cost 2 runs; a hook in slot 0 that calls a routine which pages] failed: right in the flat model, a crash on the emulator: every unlocked write to 0x7FFD puts the ROM back in slots 0 and 1. Now in nexclash/bankednext.py.
+- [local: at the design; cost not measured; one bit a dot in place of a byte] worked: which dots of the view belong to a figure is one bit each, cut bytewise by the tiles; the figures' order stays in a short list, and the Layer 2 picture is put together once a view.
+- [local: at the survey; cost 1 stop; a disk game's blocks] worked: the sectors the game reads while it is played fit 32 Next pages as they lie; its own reader is replaced by 58 bytes, no unpacker is needed.
+- [local: at the unit cases; cost 5 runs; forced cases on the compiled simulator] failed: a bank changed from Python was not seen by the compiled core; a copy of the machine after the change sees it.
+- [local: at the unit cases; cost 3 runs; a planted fault must be where it shows] failed: two faults were missed because the first tiles collected were empty and the cursor stood outside the view.
+
+## Friction
+- reuse: [local: the frame of the gauntlet_iii_the_final_quest engine]
+- retries: [local: at the start-up; cost 2 runs; the start-up used the stack while it changed slot 5]
+- environment: [none: no workaround]
+- hand-rolled: [local: at the plain build; cost not measured; a disk could not be a build input, a disk game had a tape loader behind its card, hooks that page had no model] all three are in the toolkit now
+- scratch: [none: no script is needed again]
+
+## Technique use
+- [none: no card chosen; own design]
+
+## Lesson use
+- [none: no shared lesson needed changing]

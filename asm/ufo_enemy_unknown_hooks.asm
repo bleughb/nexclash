@@ -576,15 +576,15 @@ remember:
         inc b
         in a,(c)
         ld hl,(v_de)
-        ld de,SITE_LOCAL_PICTURES_1
+        ld de,SITE_LOCAL_PICTURES_WALKS
         ld b,0
         cp 2                    ; not-address: page of bank 1
         jr z,.bank
-        ld de,SITE_LOCAL_PICTURES_6
+        ld de,SITE_LOCAL_PICTURES_MORE
         ld b,63                 ; not-address: pictures before it
         cp 12                   ; not-address: page of bank 6
         jr z,.bank
-        ld de,SITE_LOCAL_PICTURES_3
+        ld de,SITE_LOCAL_PICTURES_BLAST
         ld b,126                ; not-address: pictures before it
         cp 6                    ; not-address: page of bank 3
         ret nz
@@ -942,11 +942,11 @@ frame:  ld (v_kind),a
         ld e,(hl)
         inc hl
         ld d,(hl)
-        ld hl,SITE_LOCAL_FILLED_1
+        ld hl,SITE_LOCAL_FILLED_MESSAGE
         or a
         sbc hl,de
         jr z,.none
-        ld hl,SITE_LOCAL_FILLED_2
+        ld hl,SITE_LOCAL_FILLED_OTHER
         or a
         sbc hl,de
         jr nz,.some

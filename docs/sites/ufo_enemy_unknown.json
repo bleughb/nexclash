@@ -289,19 +289,19 @@
    "note": "by 6"
   },
   {
-   "name": "local.pictures.1",
+   "name": "local.pictures.walks",
    "kind": "value",
    "value": "0xC000",
    "note": "63 pictures in bank 1"
   },
   {
-   "name": "local.pictures.6",
+   "name": "local.pictures.more",
    "kind": "value",
    "value": "0xE820",
    "note": "63 in bank 6"
   },
   {
-   "name": "local.pictures.3",
+   "name": "local.pictures.blast",
    "kind": "value",
    "value": "0xFB00",
    "note": "8 blasts in bank 3"
@@ -331,13 +331,13 @@
    "note": "bank 7 at 0xC000"
   },
   {
-   "name": "local.filled.1",
+   "name": "local.filled.message",
    "kind": "value",
    "value": "0x69B2",
    "note": "who asks for a copy of a view filled with a pattern"
   },
   {
-   "name": "local.filled.2",
+   "name": "local.filled.other",
    "kind": "value",
    "value": "0xA431",
    "note": "the same, at a change of the view's size"
@@ -365,6 +365,29 @@
    "kind": "value",
    "value": "0x8678",
    "note": "the 8 bytes under the cursor"
+  },
+  {
+   "name": "local.battle.pass",
+   "kind": "value",
+   "value": "0x8E01",
+   "note": "run once a pass of the battle, before the view is drawn"
+  }
+ ],
+ "disks": [
+  {
+   "name": "UFO: Enemy Unknown, TR-DOS disk (2 menus, files boot and ufo_data)",
+   "parts": [
+    [
+     630,
+     1008
+    ]
+   ],
+   "md5": "388e85536ec7143ef4ee4ce6e9a30c67",
+   "start": {
+    "machine": "128",
+    "keys": "150:4/20 620:1/20",
+    "pc": "0xB5EF"
+   }
   }
  ]
 }
