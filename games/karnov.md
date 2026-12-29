@@ -83,7 +83,9 @@ Moving figures: yes. Basis: pixel memory redrawn in 100% of the 100 s analysed, 
 
 ## Results (1.2)
 - Build b24c46e6. Short check, the recording's first 4,500 frames: IDENTICAL: 1,230 passes, 5,828 figures as 13,603 chunks, 663,924 drawn and 624,669 black pixels, Karnov 1,230 times and always in his own two colours, 30 sprites and 20 pictures a pass at most; no wipe lies in these frames (30 unit cases have it); 8,030 edge cases, 16 of 16 planted faults caught
-- Not yet run on this build: the whole recording, the speed, JNext and OverSpec.
+- Run on this build: the whole recording, no difference; JNext (48 moments beside the plain build) and OverSpec: plays, colours and gaps as designed.
+- Speed: 0.9955 of the original's in play (worst third 0.9917); 1.000 over 453 updates that each start from the same state. A free-running pair shows one stretch at 0.85: by then the two runs are in different scenes.
+- One torn frame at each scroll step (dots new, colours old) is the original's own: left for a later version.
 
 ## Results (1.1)
 - Verify, whole recording, the Next's ROM set: IDENTICAL: 10,287 frames, 2,716 passes, 15,935 plots (12,590 figures as 37,798 chunks, 3,345 off the screen), 1,388,947 ink and 1,409,331 black pixels, Karnov 2,716 times and always dark white, 4 wipes, 34 sprites and 26 pictures a pass at most; 13 negative controls caught, one of them a figure in two colours
