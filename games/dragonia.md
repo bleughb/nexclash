@@ -42,7 +42,7 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 - Design asks: outlines
 - See-through effect: no: a figure stands in the scenery's paper only; where the room hides him, whole columns are shut (depth byte at map + 0x7E0)
 - Clean scenery: possible: no code reads the figures' dots on the screen (hits are compared by number), so only the store 0xBE79 is taken out
-- Blitter evaluation: not used: a show sends 768 bytes to the pattern port by OTIR at 28 MHz, about 16,000 T once a figure move
+- Blitter evaluation: not used: a show sends 768 bytes to the pattern port with OTIR at 28 MHz, about 16,000 T once a figure move
 - Default 1: met: every figure drawn is a sprite from a picture made at start-up
 - Default 2: met: scenery, panel and text stay on the game's screen
 - Default 3: met: the figure drawn last is in front; the game's shut columns cut the sprite
