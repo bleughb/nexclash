@@ -2808,6 +2808,44 @@
    ],
    "edition_of": "chase_hq"
   },
+  "d973ab83b9a3b33d2e1de091ecf4cce4": {
+   "game": "Chronos (48K)",
+   "doc": "chronos.md",
+   "nex": {
+    "plain": "c79cf8504d2929fe003e9c49b84a414f",
+    "sprites": "dbdc63d3eb7b74cac0da3b394ba66243",
+    "nooutline": "e610b28e5b0a838eecb43300c533d5d4"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "chronos",
+     "game": "Chronos (48K)",
+     "doc": "chronos.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c79cf8504d2929fe003e9c49b84a414f",
+      "sprites": "dbdc63d3eb7b74cac0da3b394ba66243",
+      "nooutline": "e610b28e5b0a838eecb43300c533d5d4"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "cddc0cfea8259d0c497b50fae0acd27e": {
    "game": "Chuckie Egg",
    "doc": "chuckie_egg.md",
