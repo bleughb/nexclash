@@ -143,6 +143,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Hydrofool (1987)(Faster Than Light) | not yet | Beta | Dec 2026 |
 | Hyper Sports (1985)(Imagine) | not yet | Beta | Dec 2026 |
 | Hysteria (1987)(Software Projects) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Hysteria%20%281987%29%28Software%20Projects%29/Hysteria%20%281987%29%28Software%20Projects%29.nxc) | Beta | Nov 2026 |
+| IK+ (48K) | not yet | Beta | Dec 2026 |
 | Ikari Warriors (1988)(Elite Systems)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
 | Impossaball (1987)(Hewson Consultants)(48K-128K) | not yet | Beta | Dec 2026 |
 | Impossamole (1990)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
@@ -190,6 +191,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Moley Christmas (1987)(Gremlin Graphics Software - Your Sinclair) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Moley%20Christmas%20%281987%29%28Gremlin%20Graphics%20Software%20-%20Your%20Sinclair%29/Moley%20Christmas%20%281987%29%28Gremlin%20Graphics%20Software%20-%20Your%20Sinclair%29.nxc) | Beta | Nov 2026 |
 | Monty is Innocent (1985)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Monty%20is%20Innocent%20%281985%29%28Gremlin%20Graphics%20Software%29/Monty%20is%20Innocent%20%281985%29%28Gremlin%20Graphics%20Software%29.nxc) | Silver | Nov 2026 |
 | Monty on the Run (1985)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Monty%20on%20the%20Run%20%281985%29%28Gremlin%20Graphics%20Software%29/Monty%20on%20the%20Run%20%281985%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
+| Motos (128K) | not yet | Beta | Dec 2026 |
 | Ms. Pac-Man (1984)(Atarisoft)(128K) | not yet | Bronze | Dec 2026 |
 | Navy Moves (1988)(Dinamic Software)(Part 1) | not yet | Beta | Dec 2026 |
 | Navy SEALs (1991)(Ocean)(128K) | not yet | Beta | Dec 2026 |
@@ -200,6 +202,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Nightshade (1985)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Nightshade%20%281985%29%28Ultimate%20Play%20The%20Game%29/Nightshade%20%281985%29%28Ultimate%20Play%20The%20Game%29%5Ba%5D%5Ba%5D.nxc) | Beta | Nov 2026 |
 | Nodes of Yesod (1985)(Odin Computer Graphics)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Nodes%20of%20Yesod%20%281985%29%28Odin%20Computer%20Graphics%29%28128K%29/Nodes%20of%20Yesod%20%281985%29%28Odin%20Computer%20Graphics%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | North Star (1988)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/North%20Star%20%281988%29%28Gremlin%20Graphics%20Software%29/North%20Star%20%281988%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
+| Nosferatu the Vampyre (48K game, 128K state) | not yet | Beta | Dec 2026 |
 | Oddi The Viking (2010)(Digital Brains) | not yet | Beta | Dec 2026 |
 | Official Father Christmas Game, The (1989)(Alternative) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Official%20Father%20Christmas%20Game%2C%20The%20%281989%29%28Alternative%29/Official%20Father%20Christmas%20Game%2C%20The%20%281989%29%28Alternative%29.nxc) | Beta | Nov 2026 |
 | Olli & Lissa - The Ghost of Shilmoore Castle (1986)(Firebird Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Olli%20%26%20Lissa%20-%20The%20Ghost%20of%20Shilmoore%20Castle%20%281986%29%28Firebird%20Software%29/Olli%20%26%20Lissa%20-%20The%20Ghost%20of%20Shilmoore%20Castle%20%281986%29%28Firebird%20Software%29.nxc) | Silver | Nov 2026 |
