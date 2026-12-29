@@ -9487,6 +9487,42 @@
    ],
    "edition_of": "north_star"
   },
+  "0e127896992d7f6954ccbecd1325392e": {
+   "game": "Nosferatu the Vampyre (48K game in a 128K state)",
+   "doc": "nosferatu_the_vampyre.md",
+   "nex": {
+    "plain": "f66b9f2823d6cf475f313057bbcb700f",
+    "sprites": "13eda9b796893c1ed0bd86fa2acb21e9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9831 of the original's speed",
+    "pace": 0.9831,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "nosferatu_the_vampyre",
+     "game": "Nosferatu the Vampyre (48K game in a 128K state)",
+     "doc": "nosferatu_the_vampyre.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f66b9f2823d6cf475f313057bbcb700f",
+      "sprites": "13eda9b796893c1ed0bd86fa2acb21e9"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9831 of the original's speed",
+      "pace": 0.9831,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "d8179d2eeebdfaf5757e953b80c74e61": {
    "game": "Oddi the Viking (128K)",
    "doc": "oddi_the_viking.md",
