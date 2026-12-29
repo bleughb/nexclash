@@ -107,3 +107,4 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 - 2026-12-29 B1: hooks, start-up pictures, verify, unit cases, planted faults, painting, outline option, shorter wait.
 - 2026-12-30: pictures 17-19 from bank 0; the whole recording and all planted faults pass; notes completed.
 - 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
