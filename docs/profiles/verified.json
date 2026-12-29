@@ -2548,6 +2548,44 @@
     }
    ]
   },
+  "6d6ddfaeef1a7b86a0edf319728a1ad9": {
+   "game": "Camelot Warriors (48K)",
+   "doc": "camelot_warriors.md",
+   "nex": {
+    "plain": "491fb35e120fc948ef911ef29a953af5",
+    "sprites": "67e65990d64b73fa928294696b94f70d",
+    "nooutline": "68190fd1b076935e357a12a204faab0f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0033,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "camelot_warriors",
+     "game": "Camelot Warriors (48K)",
+     "doc": "camelot_warriors.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "491fb35e120fc948ef911ef29a953af5",
+      "sprites": "67e65990d64b73fa928294696b94f70d",
+      "nooutline": "68190fd1b076935e357a12a204faab0f"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0033,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "2f4da0f8dc794e188a9e08352b263c73": {
    "game": "Carlos Sainz: Campeonato del Mundo de Rallies (48K)",
    "doc": "carlos_sainz.md",
@@ -5409,6 +5447,42 @@
      "mark": "bronze",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "1d106a1ec2aab9be2aad82157e98d8eb": {
+   "game": "Gauntlet III: The Final Quest (128K)",
+   "doc": "gauntlet_iii_the_final_quest.md",
+   "nex": {
+    "plain": "f404220b37464ab15e26741f361b14fa",
+    "sprites": "7f3eddc2d3a8ab277ff1e7c0ffa574d5"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0185,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "gauntlet_iii_the_final_quest",
+     "game": "Gauntlet III: The Final Quest (128K)",
+     "doc": "gauntlet_iii_the_final_quest.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f404220b37464ab15e26741f361b14fa",
+      "sprites": "7f3eddc2d3a8ab277ff1e7c0ffa574d5"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0185,
+      "date": "2026-12-29"
      }
     }
    ]
