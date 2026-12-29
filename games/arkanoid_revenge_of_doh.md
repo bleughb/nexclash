@@ -107,7 +107,7 @@ Moving figures: yes (survey: likely, 85% of 326 s; bat, balls, creatures, capsul
 
 ## Friction
 - reuse: [none: nothing this stage]
-- retries: [none: nothing this stage]
+- retries: [local: B1, 5 one-dot mismatches] a front figure's 1-pixel outline lay on the lit dot of a figure behind (frames 6258-8854); the own-dots check counted only masks as cover. It now counts a front figure's shown outline too; planted: an outline over a figure's own dot.
 - environment: [none: nothing this stage]
 - hand-rolled: [none: nothing this stage]
 - scratch: [none: nothing this stage]

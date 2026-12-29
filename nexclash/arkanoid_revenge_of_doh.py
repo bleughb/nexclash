@@ -904,7 +904,9 @@ def look(rig, oview, mem, c, frame=0):
         n, caps = v & 15, v >> 4 == 10
         if n not in (INSIDE, RING) if caps else n in (INK, 4):
             ink.add(q)
-    # each figure's own dots against the ORIGINAL's screen: its mask, less what the game draws over it afterwards
+    # each figure's own dots against the ORIGINAL's screen: its mask, less what the game draws over it afterwards and less
+    # the dots under the outline of such a figure (the build's own pixel, as over the field: the original has none there)
+    ringed = {q for q, v in spr.items() if v in RINGS}
     masks = {i: {(x + u, y + v) for k, x, y in places(rig.patch, i, want[i]) for u, v in art.mask[k]
                  if 0 <= x + u < 256 and 0 <= y + v < 192} for i in want}
     later = {(x + u, y + v) for x, y in rig.model.burst for u in range(24) for v in range(19)}     # not-address: a burst's box
@@ -913,7 +915,10 @@ def look(rig, oview, mem, c, frame=0):
         if rig.model.face and i < FIRST['capsule']:
             area = {q for q in area if not (FACE[0] <= q[0] < FACE[1] and FACE[2] <= q[1] < FACE[3])}
         rig.own.add(frame, art.info[want[i][0]][0], ink & area, o & area, area, covered=later)
-        later |= masks[i]
+        ring = {(x + u, y + v) for k, x, y in places(rig.patch, i, want[i]) for (u, v), n in art.val[k].items() if n == RING}
+        c['figure dots under the outline of a figure in front'] += len((ring & ringed - later) & o & set().union(*(
+            masks[j] for j in want if j < i)))
+        later |= masks[i] | ring & ringed
     for i in sorted(want):
         for k, x, y in places(rig.patch, i, want[i]):
             here = {(x + u, y + v) for u, v in art.mask[k]}
@@ -1074,7 +1079,7 @@ def unit_tests(patch, states, neg=None):
 
 NEGATIVES = ('sprites never shown', 'figures not taken off', 'the beam not looked at', 'half steps left out', 'creature pictures not loaded',
              'outline missing', 'wrong figure colour', 'graphics left in the game', 'speed left up',
-             'the boss\'s face not looked at')
+             'the boss\'s face not looked at', 'an outline over a figure\'s own dot')
 
 
 def _broken(patch, what):
@@ -1109,6 +1114,14 @@ def _broken(patch, what):
             if k[0] == 'S':
                 sb[128 * k[1]:128 * k[1] + len(p)] = p
         q.extra_banks = {**patch.extra_banks, SBANK: bytes(sb), CBANK: bytes(cb)}
+    elif what == 'an outline over a figure\'s own dot':          # the ball's first ink pixel painted as outline
+        q.art = copy.copy(patch.art)
+        k = ('S', 0)
+        dot = min(patch.art.ink[k])
+        q.art.val = {**patch.art.val, k: {**patch.art.val[k], dot: RING}}
+        p, sb = patterns(q.art, k), bytearray(patch.extra_banks[SBANK])
+        sb[128 * k[1]:128 * k[1] + len(p)] = p
+        q.extra_banks = {**patch.extra_banks, SBANK: bytes(sb)}
     q.stub_extra = bytes(setup)
     q.sites = [s for s in patch.sites if what != 'graphics left in the game' or s[0] not in [a for a, b in EMPTIED]]
     return q
@@ -1147,6 +1160,7 @@ def _verify_rec(patch, r, quick, say, first):
             caught = any(k.endswith('FAIL!') for k in unit_tests(q, states, True))
             if not caught:
                 caught = any(k.endswith('!') for k in verify(q, r, stop=short, original=orig3, abort=True)[0])
+                caught = caught or bool(verify.last.own.wrong)       # the figures against the original's own dots
             outcome[name] = caught
         runchecks.negatives(runchecks.RUN, outcome if clean else {k: None for k in outcome},
                             why='' if clean else 'the build itself fails its verify: the controls do not count')
