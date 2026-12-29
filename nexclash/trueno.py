@@ -150,6 +150,8 @@ class Art:
                 continue
             bits = place + (w * rows if many else 1)
             cells = [[get(place + (r * w + c if many else 0)) for c in range(w)] for r in range(rows)]
+            if many and get(t) & 128:                          # not-address: the game has mirrored the dots in place; its
+                cells = [row[::-1] for row in cells]           # colour bytes stay, and its painter reads them backwards then
             cols, high = -(-(8 * w + 2) // 16), -(-(lines + 2) // 16)
             n = cols * high
             if at % 64 + 2 * n > 64:                           # not-address: patterns of a page

@@ -267,21 +267,19 @@ e_fade: call cnoop             ; 0x984D: the screen fades out (death, end of par
         jp 0x9850
 e_glyph:                        ; 0xA2C2 (make_nex --ru): the glyph of code A: 0x5C65 + 8 * A as the
         ld h,0                  ; original, or a Cyrillic glyph (code 0x2D on, texts_ru.py) at RUFONT +
-        cp 0x2D                 ; 8 * (A - 0x2D) in this alt ROM. DE is set again after 0xA2CC
+        ld l,a                  ; 8 * (A - 0x2D) in this alt ROM. DE is set again after 0xA2CC
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        push af                 ; the flags as the original leaves them: its ADD HL,DE keeps S, Z, P/V
+        cp 0x2D
         jr nc,.ru
-        ld l,a
-        add hl,hl
-        add hl,hl
-        add hl,hl
+        pop af
         ld de,0x5C65
         add hl,de
         jp 0xA2CC
-.ru:    sub 0x2D
-        ld l,a
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld de,RUFONT
+.ru:    pop af
+        ld de,RUFONT - 8 * 0x2D
         add hl,de
         jp 0xA2CC
 cnoop:  nextreg 0x61,2         ; copper: no shake or pause instructions (clist, NOOP = 0x0000), they
@@ -2033,8 +2031,9 @@ s_swd:  ld a,(V_SWT)
         ld hl,0xE92B            ; the price only
         call 0xA30C
         jp x_mprt
-.no:    call swoff              ; (the window drawn again without the item)
-        or a                    ; NC, as the original's RET NC
+.no:    push af                 ; NC and the other flags as the original's RET NC leaves them
+        call swoff              ; (the window drawn again without the item)
+        pop af
         jp x_mprt
 
 s_swx:  push af                 ; the pause's NC / C and registers for its caller

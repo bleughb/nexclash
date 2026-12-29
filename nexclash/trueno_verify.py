@@ -15,10 +15,15 @@ PLACES = {ENTRY: (0x82E3, (), 'figure'), COPY: (None, (), 'interrupt task'), SCR
           0x5FCA: (0x5FCD, (0x5FFD,), 'menu'), 0x607F: (0x6082, (0x981F,), 'game start'), 0x5FFD: (None, (0x5FF0, 0x6008), 'menu lines'),
           0xA621: (None, (0xA30C,), 'pause item')}
 # registers the game sets again before it reads them (tools/deadcheck.py over the recording; by number: A F B C D E H L IX)
-DEAD = {COPY: (0, 1, 2, 3, 4, 5, 6, 7), 0x95C3: (0, 1, 2, 3, 4, 5, 6, 7), 0xA43D: (7,), 0x607F: (0, 1), 'plotter': (4, 5, 8, 9)}
+# 0x5FFD (menu lines): A, H, L. The one CALL (0x5FCA) goes on with LD A,1, a delay that keeps HL, then 0x6019, which reads no HL
+# before it is set again (key read 0xA378, LD HL at 0x603E, 0x5FF0); the other way in is JP 0x5FFD (0x61A0, a tail call). In play
+# both builds print through 0xA30C to its CP 0xFF; the build with a state word prints one record more, so only HL can differ
+# there. The checker skips the printer, so the hook's own last values show here.
+DEAD = {0x5FFD: (0, 6, 7), COPY: (0, 1, 2, 3, 4, 5, 6, 7), 0x95C3: (0, 1, 2, 3, 4, 5, 6, 7), 0xA43D: (7,), 0x607F: (0, 1), 'plotter': (4, 5, 8, 9)}
+PAUSE_ITEM, ATTRS_END = 0xA621, 0x5B00         # not-address: the pause window's item 4; the screen's end
 R_REG = 15                                      # R: the game takes it for chance only (three LD A,R); the build's own instructions move it
 WINDOW = (8, 16, 248, 128)                      # not-address: the play window on the screen
-ALLOWED = ((0x85FA, 0x862D),)                   # the plotter's own row code: other instructions for a skipped cell
+ALLOWED = ((0x85FA, 0x864D),)                   # the plotter's row code, made anew before each row: shorter for skipped cells
 FAST = 6.75                                     # 28 MHz over 3.5 with the memory's waits, the slower core's
 
 
@@ -134,6 +139,8 @@ class Checker:
         sim, nx = self.sim, self.nx
         m, r, ops = sim.memory, sim.registers, sim.opcodes
         stop, skip, _name = PLACES[pc]
+        if pc == PAUSE_ITEM and self.patch.files:              # the build shows the sword as a sprite and prints the price only:
+            skip = ()                                          # the printer runs in both, so both end in its own registers
         m[RAM:] = mem[RAM:]
         m[:RAM] = self.build_rom
         for a, _old, new in self.patch.sites if sites else ():
@@ -200,16 +207,18 @@ class Checker:
         for a, old, new in self.patch.sites:                   # the patched bytes themselves
             if m2[a - RAM:a - RAM + len(new)] == new:
                 m2[a - RAM:a - RAM + len(new)] = m1[a - RAM:a - RAM + len(new)]
+        if pc == PAUSE_ITEM and self.patch.files:              # the screen differs by design: no glyphs of the sword
+            m1[:ATTRS_END - RAM] = m2[:ATTRS_END - RAM]
         sp = o[1][12]
         m1[sp - 80 - RAM:sp - RAM] = m2[sp - 80 - RAM:sp - RAM]                      # not-address: dead stack
         if pc == COPY and mem[FLAGS] & 1:
             clean = mem[ATTRS:ATTRS + 420] if mem[MODE] == 34 else mem[CLEAN:CLEAN + 420]            # not-address: 30 x 14 cells
+            down = 1 if self.nx.lib[HOOK_PAGE][self.patch.syms['V_SHK']] else 0
             for row in range(14):
                 at = 0x5841 - RAM + 32 * row
-                want = clean[30 * row:30 * row + 30]
-                if bytes(m2[at:at + 30]) != want and bytes(m2[at + 32:at + 62]) != want:
-                    self.fail('the window\'s colours are not the scenery\'s', (row,))
                 m1[at:at + 30] = m2[at:at + 30]
+                if row + down < 14 and bytes(m2[at + 32 * down:at + 32 * down + 30]) != clean[30 * row:30 * row + 30]:
+                    self.fail('the window\'s colours are not the scenery\'s', (row,))
             m1[0x5841 - RAM + 448:0x5841 - RAM + 478] = m2[0x5841 - RAM + 448:0x5841 - RAM + 478]     # not-address: the shaken copy's last row
         if m1 != m2:
             d = [i + RAM for i in range(len(m1)) if m1[i] != m2[i]]
@@ -284,12 +293,13 @@ class Checker:
             extra = [p for p, v in layer.items() if v != 8 and p not in inks]
             if extra:
                 self.fail('sprite dots the game does not draw', (len(extra), extra[:3], [g[:4] for g in self.figs]))
-            self.foreground(mem)
+        self.foreground(mem, drawn)
         self.seen.add(self.frame, want, have)
         c['sprite layers compared'] += 1
         self.figs = []
 
-    def foreground(self, mem):
+    def foreground(self, mem, drawn=False):
+        """drawn: redrawn scenery from files, so only the cells off the map are compared (no priority there)"""
         """Layer 2: the game's foreground cells over the sprites, whole, bushes by their ink; nothing else has priority"""
         now = bytes(mem[MAP:MAP + 56])
         if mem[MODE] == 34 or (now, mem[MODE]) == getattr(self, 'map_seen', None):   # not-address: the dragon's screen
@@ -308,6 +318,8 @@ class Checker:
                     bits = mem[BUFFER + 30 * (8 * r + k) + col]
                     for i in range(8):
                         v = row[i]
+                        if drawn and on:
+                            continue
                         if not on:
                             wrong += 16 <= v < 32              # not-address: the entries with priority
                         elif bits >> 7 - i & 1:
@@ -452,15 +464,16 @@ def made_up(states):
 def negatives(make):
     """[(what is planted, the patch)]; make(**options) gives an applied patch"""
     y, moved = make().syms, make()
+    shift = 16 if moved.files else 1        # redrawn pictures have no dot-exact place to check: only a sprite beside its figure
     page = bytearray(moved.pages[HOOK_PAGE])
     for f in range(220):                                       # not-address: frames of the table
-        page[0x1204 + 8 * f] = page[0x1204 + 8 * f] + 1 & 255  # not-address: the box's x in the table
+        page[0x1204 + 8 * f] = page[0x1204 + 8 * f] + shift & 255  # not-address: the box's x in the table
     moved.pages[HOOK_PAGE] = bytes(page)
     return [
         ('the figure hook loses the flags', make(poke={('x_fig', 4): b'\xB7\0\0\0'})),
         ('the plotter still draws', make(leave=(0x87BE,))),
         ('the copy takes the figures\' colours', make(leave=(0x889B,))),
-        ('sprites one dot to the right', moved),
+        ('sprites one dot to the right' if shift == 1 else 'sprites %d dots to the right' % shift, moved),
         ('a figure is not noted', make(leave=(ENTRY,))),
         ('a new screen keeps the old foreground', make(leave=(SCREEN,))),
         ('the pause window\'s list is not put back', make(poke={('s_swx', 0): b'\xF5\xF1\xC3' + y['x_mprt'].to_bytes(2, 'little')})),
