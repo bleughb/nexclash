@@ -1,6 +1,6 @@
 {
  "hooks": {
-  "source": "asm/dan_dare_ii_hooks.asm",
+  "source": "asm/dan_dare_ii_mekon_s_revenge_hooks.asm",
   "sites": "dan_dare_ii_mekon_s_revenge",
   "syms": {
    "ROM_ORG": "0x386E",

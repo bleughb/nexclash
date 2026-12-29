@@ -27,10 +27,10 @@
   "dan_dare_ii_mekon_s_revenge"
  ],
  "data": [
-  "asm/dan_dare_ii_hooks.asm",
+  "asm/dan_dare_ii_mekon_s_revenge_hooks.asm",
   "docs/profiles/dan_dare_ii_mekon_s_revenge.json",
   "docs/sites/dan_dare_ii_mekon_s_revenge.json",
-  "nexclash/dan_dare_ii_check.py"
+  "nexclash/dan_dare_ii_mekon_s_revenge_check.py"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
@@ -63,11 +63,15 @@
   },
   "sprites": {
    "file": "dan_dare_ii_mekon_s_revenge_sprites.nex",
-   "md5": "0febe688ff08df6d657e4c5732b857dc"
+   "md5": "0b0e48d860dd049bd78d37015ac20746"
   },
   "nooutline": {
    "file": "dan_dare_ii_mekon_s_revenge_nooutline.nex",
-   "md5": "034015f3a8948f608902c1690f7f74b9"
+   "md5": "f4d22c89901e9e10fd7c7ecd8065e0b1"
+  },
+  "shotcut": {
+   "file": "dan_dare_ii_mekon_s_revenge_shotcut.nex",
+   "md5": "0febe688ff08df6d657e4c5732b857dc"
   }
  },
  "repro": [],
@@ -112,8 +116,9 @@
  "built_from": {
   "sources": "0500e1ca9a539534",
   "outputs": {
-   "sprites": "0febe688ff08df6d657e4c5732b857dc",
-   "nooutline": "034015f3a8948f608902c1690f7f74b9"
+   "sprites": "0b0e48d860dd049bd78d37015ac20746",
+   "nooutline": "f4d22c89901e9e10fd7c7ecd8065e0b1",
+   "shotcut": "0febe688ff08df6d657e4c5732b857dc"
   }
  },
  "results": [
@@ -127,7 +132,7 @@
   }
  ],
  "speed": {
-  "build": "0febe688ff08df6d657e4c5732b857dc",
+  "build": "0b0e48d860dd049bd78d37015ac20746",
   "pace": 1.0,
   "worst": 1.0,
   "how": "emulator (JNext), start + speed test against dan_dare_ii_mekon_s_revenge.nex",

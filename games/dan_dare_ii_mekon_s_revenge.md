@@ -31,11 +31,15 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 - Figure plotters: 0xD5F1-0xD701: the one routine that draws every figure
 - Design: hardware sprites over the game's own drawing; screen and game memory stay the original's (the shot scan 0xDB3B / 0xDC12 finds figures
   by their screen dots). At the draw (0xD694, the CALL of the screen address routine) the six patterns of the picture go by DMA into the pair
-  not on show, cut by the cells, then six sprites are written. A shot line written inside a figure's box (0xCD9E) is cut from its sprite.
+  not on show, cut by the cells, then six sprites are written. A shot line (0xCD9E) stays on the game's screen behind the sprite; only the
+  option `Shot lines cut figures` hooks that call and cuts the written bytes from the sprite.
   Empty record, clear, room redraw, screen slide and white-out take sprites off; the flashing after a white-out puts them back.
 - Drawn over figures: 0xCB0D-0xCB36: doors and animated tiles write under a figure; the sprite stays in front as the next draw ORs it over
 - Drawn over figures: 0xF084-0xF0A0: animated scenery writes over a shown figure seven times in the recording; sprite stays in front
-- Drawn over figures: 0xDD21-0xDE0E: shot lines replace a figure's bytes: those bytes are cut from its sprite
+- Drawn over figures: 0xDD21-0xDE0E: shot lines replace a figure's bytes: the sprite stays whole and the line shows behind it, so it
+  comes out from behind the shooter; in the original the line crosses the figure and leaves an empty stripe (option restores that)
+- New feature: Figures stay whole when a shot crosses them
+- Option: `Shot lines cut figures`, off by default: a build of its own (_shotcut), one byte of the shot call's address differs
 - Player figure: frame 900, 128,91-159,114: record 0x6100 (x byte 16, y 91), picture 0xB8A0
 - Design asks: outlines, effects
 - Default 1: met: every figure drawn is a sprite from a picture made at start-up; none without its sprite in 1,500 frames of the replay
@@ -43,8 +47,8 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 - Default 3: met: later slot in front; the game's cell map cuts the sprite as it cuts the drawing
 - Default 4: met: one fixed colour a picture: Dan and the bursts bright white, every other figure white
 - Default 5: met: a figure shows as long as the game shows it; a figure not redrawn in a pass keeps its sprite
-- Player colour: bright white: the ink of the cells under Dan is bright white in three of four places, white in one; the Mekon as player keeps his own white
-- Figure colours: Dan bright white, Treens on sleds, jet-pack Treens and the Mekon white (not bright), bursts bright white; never read from the screen
+- Player colour: game ink 7, bright 1: the cells under Dan are bright white in three of four places, white in one; the Mekon as player keeps his own white
+- Figure colours: by type: Dan bright white, Treens on sleds, jet-pack Treens and the Mekon white (not bright), bursts bright white; never read from the screen
 - Figure outline: shape: 1 dot up, down, left, right, black; lines inside a figure and enclosed places black; open gaps see-through; NXC option `No figure outlines`
 - See-through effect: no: every effect on figures is a line or a flash of the ULA
 - Hide: the white-out (ink = paper) hides all sprites until the flashing shows the figure dots again
@@ -59,25 +63,27 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 - Pace keys: 7,8,9,0
 - Pace pass: 0xCD57
 - Look moment 1: Dan on his sled in a red room: solid bright white with a black line round him, the room unchanged.
-- Look moment 2: a Treen shoots: the line crosses Dan's figure and stays visible through him.
+- Look moment 2: a Treen shoots: the line passes behind Dan's figure, which stays whole.
 
 ## Results
 - Simulator, 1,500 frames of the recording: registers (R included), memory and sprites as the model at every patched place; no dot of a figure
   outside its sprite at any frame end looked at.
-- Hook time added, 3.5 MHz T, most: a draw 3,500; a shot call with cuts 14,400; DMA transfer time itself is not in the model (768 bytes, twice when cut).
-- Unit cases: all 62 pictures with barred cells at the edges; interrupts at many places inside the hooks; 12 planted faults, all caught. An
+- Hook time added, 3.5 MHz T, most: a draw 3,500; a shot call 0 (the call is the game's own), with the
+  option 14,400; DMA transfer time itself is not in the model (768 bytes, twice when cut).
+- Unit cases: all 62 pictures with barred cells at the edges; interrupts at many places inside the hooks; 13 planted faults, all caught, among
+  them a default that cuts and an option that does not. The option: 2,000 recorded frames and the unit cases. An
   interrupt in the four instructions on each side where the vector is redirected but R is not the hook's to set leaves R one off (counted).
 - The Mekon as player, 3,000 frames run with random keys and then given up: every check holds; the end of a game reads ROM 0x0000 as F3 AF;
   interrupt handler entered 2,999 times in original and build alike.
 - Known: the original's erase takes 11 scenery dots off in one room (rest of a removed terminal); kept as the original does.
 - Known: pictures 27 and 30 were not drawn in the run with the Mekon; all 62 are in the unit cases.
 
-- Speed in JNext against the plain build: 1.0000, worst third 1.0000 (399 updates). OverSpec: the sprite build plays and answers the keys.
+- Speed in JNext against the plain build: 1.0000, worst third 1.0000 (399 updates). OverSpec (run before this change, on the build that is now the option's, byte for byte): plays and answers the keys.
 - Start-up: the pictures are made in 1.88 s at 28 MHz (over the aim of 1 s, under the limit of 3 s); a key pressed meanwhile is lost.
 
 ## Hardware checklist
 1. Sprites lie exactly on the figures, no dots in cell colours at their edges while moving.
-2. Shot lines cross figures as in the original; shots hit.
+2. Shot lines pass behind whole figures (with the option: cut them as in the original); shots hit.
 3. Menu key 2: the Mekon plays.
 
 ## Lessons
@@ -100,3 +106,4 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 
 ## Stage log
 - 2026-12-29 B1: hooks, start-up pictures, verify, unit cases, planted faults.
+- 2026-12-29 B1: shot lines no longer cut figures by default; the original look is the option `Shot lines cut figures`.

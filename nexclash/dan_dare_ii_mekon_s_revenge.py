@@ -1,13 +1,13 @@
 """Dan Dare II: Mekon's Revenge (Virgin 1988, 48K): the figures as hardware sprites over the game's own drawing.
-Facts and design: games/dan_dare_ii_mekon_s_revenge.md; hooks: asm/dan_dare_ii_hooks.asm; the game's places:
+Facts and design: games/dan_dare_ii_mekon_s_revenge.md; hooks: asm/dan_dare_ii_mekon_s_revenge_hooks.asm; the game's places:
 docs/sites/dan_dare_ii_mekon_s_revenge.json (no game address stands in this module).
 
 The game keeps drawing its figures on the screen (its shot routine finds them there by their dots), so screen and memory stay
 the original's. At the draw itself the hook puts a ready pattern of the same picture over the figure, cut by the game's own
-cell map and by what a shot line has written over it. The patterns of all 62 pictures are made once at start-up from the game's
+cell map (option "Shot lines cut figures": also by what a shot line has written over it). The patterns of all 62 pictures are made once at start-up from the game's
 own bytes (startpics): 1 body, 2 inside (enclosed places and lines, black), 3 outline (black), 4-15 free for painting.
 
-Verify (nexclash/dan_dare_ii_check.py): original and patched code from the same recorded state at every patched place, the
+Verify (nexclash/dan_dare_ii_mekon_s_revenge_check.py): original and patched code from the same recorded state at every patched place, the
 sprite layer against the picture's own bytes, and at every frame end no dot of a figure outside its sprite.
 """
 import hashlib
@@ -31,6 +31,8 @@ PATLEN = 768                    # not-address: bytes of a figure's six patterns
 BODY, INSIDE, OUTLINE = 1, 2, 3         # entries of a kind's sixteen
 INK, OUT, GAP, LINE = 1, 2, 4, 8        # bits of the start-up canvas
 BOXW, BOXH, LEFT, TOP = 48, 32, 2, 1    # not-address: the box of three by two sprites; the picture's place in it
+CUT_MENU = 'Shot lines cut figures'     # the option with the original's look
+CUT_WHAT = 'A shot line cuts the figures it crosses, as in the original'
 SPOTS = tuple((c * 16, r * 16) for r in range(2) for c in range(3))     # not-address: the six sprites
 # kind: (pictures by number, body colour)
 BRIGHT, DARK = 0xFF, 0xB6       # not-address: bright white, white (RGB332)
@@ -169,14 +171,16 @@ class Patch:
     tail_addr = None
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside the game's memory
 
-    def __init__(self, prof=None, cmap=None, poke=None, outline=True):
-        """poke: {label or (label, offset): bytes} for a broken build"""
+    def __init__(self, prof=None, cmap=None, poke=None, outline=True, shot_cut=False):
+        """poke: {label or (label, offset): bytes} for a broken build. shot_cut: the option; without it the shot lines' call
+        stays the game's own (no hook, no time) and a figure stays whole. Both builds differ only in that call's address."""
         from .build import rom48
         self.prof, self.cmap, self.poke, self.outline = prof or load_profile(), cmap or {}, dict(poke or {}), outline
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code, self.code, self.setup = (bytes.fromhex(h[k]) for k in ('rom', 'code', 'setup'))
         self.stub_extra = self.setup
+        self.shot_cut = shot_cut
         regs = y['ROM_ORG'] + len(self.rom_code)
         self.slot1, self.altrom, self.sinclair_rom = (ALT_PAGE, regs), (y['ROM_ORG'], regs + 20), True
         rom = rom48()
@@ -188,7 +192,12 @@ class Patch:
         self.sites = []
         for a, (site, sym, n, _name) in HOOKS.items():
             old = T.expected(site)[:n]      # not-address: the instruction replaced; the site compares more
-            self.sites.append((a, old, b'\xcd' + y[sym].to_bytes(2, 'little')))
+            entry = (a, old, b'\xcd' + y[sym].to_bytes(2, 'little'))
+            if a == SHOTS:
+                self.shot_site = entry          # patched only for the option
+                if not shot_cut:
+                    continue
+            self.sites.append(entry)
         self.extra_banks, self.pages, self.art, self.start_pictures = {}, {}, None, None
 
     def set_art(self, get):
@@ -299,12 +308,14 @@ class PlainPatch(tailplace.PlainAltrom):
 
 
 def build(z80, out, name, say=print):
-    """The plain build (Sinclair's ROM as its alt ROM), the sprite build and the one without outlines, with their boot checks.
+    """The plain build (Sinclair's ROM as its alt ROM), the sprite build and the two option builds (no outlines; shot lines
+    cutting figures), with their boot checks.
     -> (ok, the sprite patch applied)"""
     from . import z80tonex as zt
     good, cmap, main = True, colour_map(), None
     for label, tail, patch in (('Plain', '', PlainPatch()), ('Sprites', '_sprites', Patch(cmap=cmap)),
-                               ('No outline', '_nooutline', Patch(cmap=cmap, outline=False))):
+                               ('No outline', '_nooutline', Patch(cmap=cmap, outline=False)),
+                               ('Shot cuts', '_shotcut', Patch(cmap=cmap, shot_cut=True))):
         path = os.path.join(out, name + tail + '.nex')
         if not tail:
             patch.uses_printer_buffer = True        # the tail restore: the stub keeps 0x5B00-0x5BFF as the snapshot has it
@@ -321,13 +332,16 @@ def build(z80, out, name, say=print):
 
 
 def unit_tests(patch, *x, **k):
-    from . import dan_dare_ii_check as ck
+    from . import dan_dare_ii_mekon_s_revenge_check as ck
     return ck.unit_tests(patch, *x, **k)
 
 
 def verify(patch, rzx_path, *x, **k):
-    from . import dan_dare_ii_check as ck
+    from . import dan_dare_ii_mekon_s_revenge_check as ck
     return ck.verify(patch, rzx_path, *x, **k)
+
+
+CUT_FRAMES = 4000       # not-address: frames of the recording the option's build is replayed for
 
 
 def hook_times(checker):
@@ -336,14 +350,19 @@ def hook_times(checker):
 
 
 def auto(a, z80, name, out, say):
-    from . import dan_dare_ii_check as ck
+    from . import dan_dare_ii_mekon_s_revenge_check as ck
     from . import lookcheck, runchecks, spritecheck, visiblecheck
+    from . import z80tonex as zt
     say('Game      : %s' % name)
     say('Engine    : %s (the game\'s own dots stay; every figure a sprite over them, pictures made at start-up)' % GAME)
     ok, patch = build(z80, out, name, say)
     say('Pictures  : %d pictures, %d patterns, made at start-up' % (PICS, 6 * PICS))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}, f, indent=1)
+        toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
+        toggles[CUT_MENU] = {'logic': False, 'what': CUT_WHAT, 'default': name + '_shotcut.nex', 'loading': None, 'colours': {}}
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
+    cut = Patch(cmap=patch.cmap, shot_cut=True)
+    cut.apply(zt.load_snapshot(z80))
     quick = getattr(a, 'quick', None)
     for i, r in enumerate(list(a.rzx or [])):
         c, ex, states = ck.verify(patch, r, stop=quick, collect=2)
@@ -366,6 +385,8 @@ def auto(a, z80, name, out, say):
             os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[v], v) for v in NAMES.values()), c['figures'],
             ', '.join('%s %d' % (k[9:], c[k]) for k in sorted(c) if k.startswith('figures: ')), c['figures cut'],
             c['sprite dots compared'], c['most sprites'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('            figures whole under the shot lines: %d screen bytes written by a shot inside a figure\'s box' % (
+            c['bytes a shot writes in a figure\'s box']))
         say('            T added by the hooks (28 MHz, as 3.5 MHz T), most: %s; stack %d bytes' % (
             ', '.join('%s %d' % (v, c['T most ' + v]) for v in NAMES.values() if c[v]), c['stack, most bytes']))
         say('            ' + looks)
@@ -385,6 +406,16 @@ def auto(a, z80, name, out, say):
                                      original_zero_reason='the figure routine writes no colour byte: the game paints no cells for a figure'
                                      ).get('status') != 'fail' and ok
         ok = ok and not fails
+        cc = ck.verify(cut, r, stop=min(quick or CUT_FRAMES, CUT_FRAMES))[0]
+        bad = {k: v for k, v in cc.items() if k.endswith('!')}
+        if not cc['bytes a shot writes in a figure\'s box']:
+            bad['no shot crossed a figure'] = 1
+        cu = ck.unit_tests(cut, states)
+        bad.update({k: v for k, v in cu.items() if k.endswith('!')})
+        say('Option    : %s: %d frames of the recording, %d shot calls, %d bytes cut from figures, T added most %d; '
+            '%d unit cases -> %s' % (CUT_MENU, cc['frames'], cc[NAMES[SHOTS]], cc['bytes a shot writes in a figure\'s box'],
+                                     cc['T most ' + NAMES[SHOTS]], cu['unit cases'], 'IDENTICAL' if not bad else 'FAILED %s' % bad))
+        ok = ok and not bad
     if not a.rzx:
         say('Verify    : no recording: build only')
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))

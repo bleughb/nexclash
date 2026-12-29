@@ -48,7 +48,8 @@ class Figure:
     """A slot as the original's draw leaves it: from the call's own values and the cell map."""
 
     def __init__(self, mem, n, x, y, cells):
-        self.n, self.x, self.y, self.shot = n, x, y, set()          # shot: {(picture line, byte column)}
+        self.n, self.x, self.y, self.shot = n, x, y, set()          # shot: {(picture line, byte column)} cut (the option)
+        self.crossed = set()                                        # the same, written by a shot whether cut or not
         self.bar = set()
         for py in range(24):
             c = mem[(cells + 32 * ((y & 7) + py >> 3)) & 0xFFFF]
@@ -303,8 +304,10 @@ class Checker:
                     y = f.y + py
                     for k in range(4):
                         if y < SC_H and mo[scr_addr(f.x, y) + k] != mem[scr_addr(f.x, y) + k]:
-                            c['bytes a shot writes in a figure\'s box'] += (py, k) not in f.shot
-                            f.shot.add((py, k))
+                            c['bytes a shot writes in a figure\'s box'] += (py, k) not in f.crossed
+                            f.crossed.add((py, k))
+                            if self.patch.shot_cut:         # the default build shows the figure whole
+                                f.shot.add((py, k))
         self.look(pc, slot, mo)
 
     def look(self, pc, slot, mo):
@@ -387,7 +390,7 @@ def unit_tests(patch, states=(), enough=None):
     rnd = random.Random(29)
     R = [0x55] * 16 + [0x55] * 8 + [0, 0, 1, 2, 0]                  # not-address: registers that would show a change
     R = (R + [0] * 29)[:29]
-    R[12], R[13], R[14], R[15], R[24], R[25], R[26], R[27] = 0xFFF0, 0, 0xFE, 0x23, 0, 0, 1, 2   # not-address: a stack, I, R
+    R[12], R[13], R[14], R[15], R[24], R[25], R[26], R[27] = 0xFFF0, 0, 0xFE, 0x23, 0, 0, 1, 2   # not-address: unit case coordinates
     cells = CELLS_AT + 200                                          # not-address: a place in the cell map
     xs, ys = (0, 1, 14, 28, 29), (0, 1, 7, 8, 100, 167)
 
@@ -442,7 +445,7 @@ def unit_tests(patch, states=(), enough=None):
             saved, mem[0x4000:] = bytes(mem[0x4000:]), m2[0x4000:]        # not-address: the whole RAM
             for k in range(3):
                 draw(k, 15 + k, min(28, max(0, at_x - k)), min(167, max(0, at_y - 8 - k)))
-            mem[0x4000:] = saved                                          # not-address: RAM
+            mem[0x4000:] = saved                                          # not-address: whole RAM size
             chk.step(pc, reg, bytes(m2))
             chk.c['unit cases'] += 1
     # an interrupt at every place inside each hook
@@ -478,7 +481,7 @@ def negatives(y):
             'slide keeps the sprites': {'p_slide': nop},
             'white-out keeps the sprites': {'p_white': nop},
             'flashing without the sprites': {'p_flash': nop},
-            'shot lines not cut': {'p_post': nop},
+            'option: shot lines do not cut': {'p_post': nop},
             'interrupt handler R not kept': {'hlib_r_isr': b'\xc3' + w(y['isr_game'])}}
 
 
@@ -486,6 +489,10 @@ def negative_patches(z80):
     from . import z80tonex as zt
     prof = dd.load_profile()
     for name, poke in negatives({k: int(v, 16) for k, v in prof['hooks']['syms'].items()}).items():
-        p = dd.Patch(prof, poke=poke)
+        p = dd.Patch(prof, poke=poke, shot_cut=name.startswith('option:'))
         p.apply(zt.load_snapshot(z80))
         yield name, p
+    p = dd.Patch(prof)                                  # the default with the option's call patched in
+    p.sites.append(p.shot_site)
+    p.apply(zt.load_snapshot(z80))
+    yield 'default: a shot line cuts a figure', p

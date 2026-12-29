@@ -84,7 +84,8 @@ t_flash: ENTER
         call h_flash
         LEAVE
         jp SITE_LOCAL_FLASH_MAIN
-; the shot lines: what they write inside a figure's box is noted and cut from its sprite
+; the shot lines (the option "Shot lines cut figures" only: the default build keeps the game's own call): what they write
+; inside a figure's box is noted and cut from its sprite
 t_shot: ENTER
         call h_pre
         LEAVE
