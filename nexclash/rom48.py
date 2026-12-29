@@ -51,13 +51,19 @@ def reads(m, runs=RUNS, frames=FRAMES):
 
 
 def rom_changes(nex, snapshot):
-    """Offsets of the 48K ROM where the alternate ROM of a build, at the game's entry, holds other bytes"""
+    """Offsets where the alternate ROM of a build, at the game's entry, holds bytes of its own: neither the 48K ROM's nor those of the 128K's ROM 1,
+    which a build of a 128K state carries on purpose (it shows what that machine shows)"""
     from . import nextboot, z80tonex
     st = nextboot.boot(nex, z80tonex.Z80Snapshot(snapshot).pc)
     if not st['nr'].get(0x8C, 0) & 0x80:
         return []
-    own = read_bin_file(sim.ROM48)
-    return [a for a in range(0x4000) if st['alt'][1][a] != own[a]]
+    return own_bytes(st['alt'][1])
+
+
+def own_bytes(alt):
+    """alt: an alternate ROM image -> the offsets of its bytes that no Sinclair ROM has there"""
+    roms = read_bin_file(sim.ROM48), read_bin_file(sim.ROM128[1])
+    return [a for a in range(0x4000) if all(alt[a] != rom[a] for rom in roms)]
 
 
 def hits(read, taken, what="the build's ROM byte"):
@@ -95,6 +101,10 @@ def selfcheck():
     got = reads(m, runs=1, frames=3)
     if got.get(0x3902) != 0x8007 or not hits(got, [0x3902, 0x3903]) or hits(got, [0x3903, 0x3904]):
         bad.append('rom48: the read a 48K alone makes: %s' % {hex(k): hex(v) for k, v in got.items()})
+    alt = bytearray(read_bin_file(sim.ROM128[1]))
+    alt[0x3A98] ^= 255
+    if own_bytes(alt) != [0x3A98] or own_bytes(read_bin_file(sim.ROM48)):
+        bad.append("rom48: a 128K ROM with one byte of the build's own: %s" % [hex(a) for a in own_bytes(alt)[:8]])
     return bad
 
 

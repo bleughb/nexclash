@@ -1,7 +1,9 @@
 # jasons_gem (48K, Mastertronic platform adventure, 1985)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: Jason's Gem (1985)(Mastertronic).tap md5 064e4308, jasons_gem.rzx (14623 frames); start file in specnext reference/jasons_gem.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. Inputs: Jason's Gem (1985)(Mastertronic).tap md5 064e4308, jasons_gem.rzx (14623 frames); start file in specnext reference/jasons_gem.
+
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 Techniques: none (A1: no eligible card; the game's own overlay engine)
 
@@ -82,6 +84,7 @@ Techniques: none (A1: no eligible card; the game's own overlay engine)
 - Look owed: 2026-12-27, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator; emulator 1.0000); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: all 37 pictures worked out from the game with no dot of our own, 0.54 s at start-up; nothing of the game is carried any more (9,344 bytes before).
 - [kb lesson.depth-draw-order-move-to-top] failed: fixed sprite numbers per figure type and calling site (XOR pair lowest, 32 x 16 highest); fixed sprite numbers failed the depth check in the first whole-recording run (first at event 324, a 16 x 16 figure behind one drawn earlier), because the 16 x 16 and 32 x 16 figures are drawn in either order. Cost: one build. Warning sign: the probe showed per-frame draw orders "X A" and "B C" both ways round.
 - [none: game-specific] failed: the first build read the slot number after popping it (sprite numbers 61, 10, 11 and toggle writes past the table, memory differs at 0x6442). The whole-recording event checker found it at event 1.
 - [kb lesson.depth-draw-order-move-to-top] worked: moving each drawn figure's sprites to the top hardware numbers, with shadow attributes written out in order, passed all 89 overlaps checked. It applies when draw order between figures changes; a game with one fixed order can keep fixed numbers.
