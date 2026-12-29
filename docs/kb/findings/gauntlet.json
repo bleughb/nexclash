@@ -1,0 +1,36 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-22",
+   "by": "check",
+   "class": "SPEED-NOT-RESTORED",
+   "what": "clear hook e_cl left NR7=0; first fix lost A",
+   "state": "counted",
+   "evidence": "games/gauntlet.md Lessons",
+   "cause": "fixed speed on exit",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "recording always enters with A=0 at 3.5 MHz; replay passed the broken fix"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-01",
+   "by": "later repair",
+   "class": "DESIGN-LEFT-OUT-DATA",
+   "version": "1.6",
+   "stage": "released",
+   "fatal": true,
+   "what": "with the colour clash fix off the game needed the tape (52 bytes around sites missing from the tape start)",
+   "state": "counted",
+   "evidence": "games/gauntlet.md Fix off with no tape",
+   "cause": "TAP1 copies tape banks only in runs of 16 matching bytes; hand-over and level loader not in tape start",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "fix-off start never run without a tape"
+   }
+  }
+ ]
+}

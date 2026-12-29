@@ -1417,10 +1417,28 @@ def _design_check(ctx):
         return None
     from nexclash import designcheck
     why = designcheck.stage(ctx['rundir'], _notes(ctx) or '', [r for r in [ctx['run'].get('rzx')] if r], lambda t: say('DESIGN CHECK: ' + t),
-                            ctx['run'].get('snapshot'))
+                            ctx['run'].get('snapshot'), str(ctx['run'].get('started') or ''))
     if why:
         raise Need('design check: ' + why)
     return None
+
+
+FINDINGS_STEP = 'findings: %s (python -m nexclash.loopcheck findings; docs/DESIGN_CHECK.md "Findings")'
+
+
+def _findings(ctx, gate):
+    """B1: no finding of the design (or of the game's own file, a rework) is without an answer, and somebody wrote down that he looked (a run begun
+    since the step). B2: the design's findings are in docs/kb/findings/<slug>.json, each with its class and cause."""
+    from nexclash import findings
+    if ctx.get('preview'):
+        return None
+    own, mine = os.path.join(ctx['rundir'], 'design', 'findings.json'), os.path.join(ROOT, findings.DIR, ctx['slug'] + '.json')
+    asked = bool(ctx['run'].get('findings')) and not bulkmode.no_sprite_route(_notes(ctx) or '')
+    if gate == 'build':
+        return findings.gate(own, gate, looked=asked) or findings.gate(mine, gate, looked=False)
+    if findings.missing(own, mine):
+        return 'the design\'s findings are not in the game\'s own file: `python -m nexclash.loopcheck findings take %s %s`' % (ctx['slug'], own)
+    return findings.gate(mine, gate, looked=False)
 
 
 def _player_colour_answered(ctx, ans):
@@ -2603,6 +2621,7 @@ def b1(ctx):
     auto_argv = ['nexclash.py', 'auto', ctx['run']['snapshot'], *_media_args(ctx), '--rzx', ctx['run']['rzx'], '--quick', str(QUICK_FLOOR), '--nex',
                  '-o', os.path.join(ctx['rundir'], 'out')]
     return [Step('RESUME.md is not in the checkout (it lives in the runner folder)', fn=_no_stray),
+            Step(FINDINGS_STEP % 'every one has an answer before the build', fn=lambda c: _findings(c, 'build')),
             Step('files named in the page exist; sites table final and "register": true (or the engines.py row and is_<slug>)', fn=_b1_files),
             Step('branch diff against its merge base: only the game\'s own files and the two appended registry lines '
                  '(release zip, no .git folder: the files are compared with the zip\'s MANIFEST.json; nothing for you to run)', fn=_b1_own),
@@ -2937,6 +2956,7 @@ def b2(ctx):
     return [Step(DRY_STEP + ', on the original snapshot', fn=_b2_dry),
             Step('games/<slug>.md has a `Blitter evaluation:` line with numbers', fn=_b2_notes),
             Step('`python selftest.py --rules` names no line of your own files', fn=_own_rules),
+            Step(FINDINGS_STEP % 'each has its class and cause and is repaired', fn=lambda c: _findings(c, 'finish')),
             Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record),
             Step(JNEXT_STEP, fn=_b2_jnext_env),
@@ -5356,7 +5376,7 @@ def cmd_init(a, stages):
             os.rmdir(folder)
         return 2
     run = {'game': a.slug, 'path': a.path, 'stage': start, 'attempts': {k: 0 for k in stages}, 'fails': {},
-           'design_file': True, 'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
+           'design_file': True, 'findings': True, 'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
            'snapshot': os.path.abspath(a.snapshot) if a.snapshot else None, 'rzx': os.path.abspath(a.rzx) if a.rzx else None}
     if (a.snapshot, a.rzx) != given:
         run['given'] = [os.path.abspath(g) for g in given if g]      # what the user handed in; `snapshot` / `rzx` were made from it
@@ -7811,6 +7831,13 @@ def selfcheck_bulk():
             dc = dict(ctx, report=[], run=dict(run, rzx=None))
             want(need(_design_check, dc) is None and 'began before' in str(dc['report'])
                  and 'design.json' in str(need(_design_check, dict(dc, run=dict(dc['run'], design_file=True)))), 'A1: the design file is asked of a new run only')
+            fc = dict(ctx, preview=False, rundir=os.path.join(t, 'findings_run'), run={})
+            os.makedirs(os.path.join(fc['rundir'], 'design'))
+            fd = os.path.join(fc['rundir'], 'design', 'findings.json')
+            want(_findings(fc, 'build') is None and 'nobody wrote down' in str(_findings(dict(fc, run={'findings': True}), 'build')), 'B1: a look at the design is asked of a new run only')
+            with open(fd, 'w', encoding='utf-8') as f:
+                json.dump({'findings': [{'id': 'F1', 'date': '2026-12-31', 'by': 'look', 'what': 'a gap is filled', 'state': 'open'}]}, f)
+            want('no answer' in str(_findings(fc, 'build')) and 'findings take' in str(_findings(fc, 'finish')), 'B1 / B2: a finding without an answer, or not in the game\'s own file')
             got = need(_a1_standing, ctx)
             ctx['run'] = run = load(rd)
             text = open(notes, encoding='utf-8').read()

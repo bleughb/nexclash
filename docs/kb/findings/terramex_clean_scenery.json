@@ -1,0 +1,38 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "checking the option against a screen that starts from the original's memory at every event reported items as faults, first from the screen, then from the back buffer; worked: carry the build's own.",
+   "state": "counted",
+   "evidence": "games/terramex_clean_scenery.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PICTURE-IDENTITY",
+   "what": "the first sheet held tile 268, whose graphic the game rewrites in play (0x929F, as 181 and 269): its colours lay on black pixels after 28,338 of the 43,551 tile changes in the recording; worked: compare the tile table with the start state at every pass, and leave animated tiles out of the sheet.",
+   "state": "counted",
+   "evidence": "games/terramex_clean_scenery.md Lessons",
+   "cause": "picture identified or cached by something the game changes",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "starting below the play area, the beam overtook the last rows; one Layer 2 buffer, filled after the build, was up to 51 lines late.",
+   "state": "counted",
+   "evidence": "games/terramex_clean_scenery.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  }
+ ]
+}

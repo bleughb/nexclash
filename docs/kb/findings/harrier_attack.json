@@ -1,0 +1,93 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "A-COLOUR",
+   "fatal": true,
+   "what": "\"ENTER SKILL LEVEL\" row cyan in the build, black in the original",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "A-COLOUR",
+   "fatal": true,
+   "what": "ULA palette entry 24 left see-through under a layer",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "A-COLOUR",
+   "what": "writing only the see-through entries of the screen palette; the other entries keep the machine's own values, one of which (paper of bright black) was see-through; write all 32 and check every attribute byte",
+   "state": "counted",
+   "evidence": "games/harrier_attack.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "a pixel test `OR (HL) / INC H / DJNZ / JR Z` tests INC H's flags, not the OR: an empty figure cell got a sprite (unit case 'empty figure cell'); cost one unit run; fix `OR A` before the jump.",
+   "state": "counted",
+   "evidence": "games/harrier_attack.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "R_TAIL first set from the M1 count by hand (123) was 3 off (verify register 15 in every frame call); cost one quick probe; warning sign: the hook's own JP and CALL before HLIB_R_IN were not in the count. Worked: hooklib.r_check's difference applied (120).",
+   "state": "counted",
+   "evidence": "games/harrier_attack.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "INPUT-WRONG",
+   "what": "33 of 46 chunks looked weak for a 16K game; comparing the tape's blocks at their load addresses showed every byte of the program and code equal",
+   "state": "counted",
+   "evidence": "games/harrier_attack.md Lessons",
+   "cause": "wrong start file or recording, or recording dropped",
+   "despite": "check"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the rocket's state is 2 when fired, the hook tested bit 0 and never showed it; the check of the list against the original's own screen found it (90 cells in 9,700 frames)",
+   "state": "counted",
+   "evidence": "games/harrier_attack.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "retries: [local: notes and evidence] A0 stopped on template text; A1 on a cited `CALL 24852` at 0x6D66 that touches no memory; B1 dry run on start keys that never reached 0x6003 in 600 frames",
+   "state": "counted",
+   "evidence": "games/harrier_attack.md Friction",
+   "cause": "form, branch or working-folder rule tripped",
+   "despite": "rule"
+  }
+ ]
+}

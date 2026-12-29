@@ -5,7 +5,8 @@
     python tools/marks.py history GAME                       the game's versions and the mark each earned
     python tools/marks.py derive [GAME ...] [--write] [--force]   the first marks and history from the records' evidence
     python tools/marks.py set GAME MARK [--version V --build MD5 --who W --date D --machine M --frames N --reach TEXT --note TEXT]
-    python tools/marks.py version GAME V [--build MD5 --note TEXT]   a new release in the history (the mark carries forward)
+    python tools/marks.py version GAME V [--build MD5 --note TEXT]   a new release in the history (the mark carries forward);
+                                             refused without its finding: cause, and why no stage saw it (nexclash/findings.py)
     python tools/marks.py demote GAME --reason TEXT --proof TEXT [--version V]   a proven regression in release V
     python tools/marks.py release GAME --beta [--pr N] [--apply]  the beta release of a build that passed B2 (nothing is written
                                                               without --apply)
@@ -1999,6 +2000,13 @@ def main(argv=None):
                 print('  board %(result)s %(board)s %(date)s on build ' % b + str(b['build'])[:12] + ' ' + b.get('output', ''))
             print('  ' + flag_line('flags', flags(r), len(register())))
             return 0
+        if a.cmd == 'version':                      # a repair without its reason is not finished (the CI asks the same of the record)
+            sys.path.insert(0, ROOT)
+            from nexclash import findings
+            why = findings.version_problem(a.game, a.version)
+            if why:
+                print('version: refused: ' + why)
+                return 1
         try:
             r = (stamp(r, a.rules.split(',') if a.rules else None, a.date, run=a.run) if a.cmd == 'stamp' else
                  board(r, a.board, a.result, a.date, a.who, a.build, a.note, output=a.output) if a.cmd == 'board' else

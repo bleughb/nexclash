@@ -1,0 +1,21 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "1.0 ran 0.93 scrolling in JNext (0.86 worst third), 1.04 without memory wait; shipped NXC is still 1.0",
+   "state": "open",
+   "evidence": "games/where_time_stood_still.md 1.1",
+   "cause": "one wait factor assumed for every machine; plots took 1.2 times in JNext",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "pace averaged over standing screens (0.9985); keys did not make it scroll"
+   }
+  }
+ ]
+}

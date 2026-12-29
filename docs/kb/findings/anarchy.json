@@ -1,0 +1,125 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "a sum of time owed without a limit ran past 32,767 and turned into time to wait.",
+   "state": "counted",
+   "evidence": "games/anarchy.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "CHECK-WRONG",
+   "what": "long tool test: exits FAULT at 0x8F46, cause not found",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the build's hooks did not run where nothing was compared, so a new room was judged with stale made cells (R and time wrong). A wipe or cleared page now runs on the build there too.",
+   "state": "counted",
+   "evidence": "games/anarchy.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "cases for the edges passed because no cell was visible; a planted fault (\"a dot to the side\") caught late showed it.",
+   "state": "counted",
+   "evidence": "games/anarchy.md Lessons",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "a column of a new part of the room is copied while the interrupt frees a made cell in it; the original's screen keeps a piece of a figure that its room no longer holds. The check accepts that cell only while the build shows exactly the room.",
+   "state": "counted",
+   "evidence": "games/anarchy.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "the copy's own routine frees cells no figure stands in, and a block comes back beside a figure with its outline already over it. The figures are cut again behind that routine.",
+   "state": "counted",
+   "evidence": "games/anarchy.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "the original draws the figure there and marks the cell; the build drew nothing and set no mark, so its copy routine freed the cell, hid the figure and took less time and R. The build now sets the mark.",
+   "state": "counted",
+   "evidence": "games/anarchy.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "what": "an interrupt falls into the copy of a column: the state then holds half a column of the original, and the build's floor was taken from it. The build's own column is worked out again when the copy is done.",
+   "state": "counted",
+   "evidence": "games/anarchy.md Lessons",
+   "cause": "interrupt lost, moved or assumed absent",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "patterns cut at every pass took 7,000 T a figure, more than the original's drawing. A key for each half (picture, cuts, dots inside a cell) and a copy of 18 lines of 9 bytes brought it to 1,400 T for most and 4,400 T for a cut one.",
+   "state": "counted",
+   "evidence": "games/anarchy.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the time counted for cutting was 700 T too high, so a pass with no wait left to absorb it came out shorter than the original's. Lowered from 3,000 to 2,800 T.",
+   "state": "counted",
+   "evidence": "games/anarchy.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the time given back was worked out from the build's own map, where no figure ever makes a cell; the original finds many cells made already (484 T in place of 859 T). Stamps of this pass and the last cured it; the check of R at every pass is what holds them.",
+   "state": "counted",
+   "evidence": "games/anarchy.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  }
+ ]
+}

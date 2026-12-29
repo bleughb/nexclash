@@ -1,0 +1,15 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "HOOK-REGS",
+   "what": "0xEBCC hook leaves interrupts off at 1 of 37 sampled arrivals",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

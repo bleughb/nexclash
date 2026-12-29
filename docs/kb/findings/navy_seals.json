@@ -1,0 +1,38 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "navy_seals: compare point, probe place, 3 full verifies lost to verifier mistakes",
+   "state": "counted",
+   "evidence": "games/navy_seals.md Friction L89",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "navy_seals IM2 stub time outside limiter, lockstep lost at 374",
+   "state": "counted",
+   "evidence": "games/navy_seals.md Lessons L83",
+   "cause": "stub cost measured, not subtracted",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-20",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "runner init refuses maintainer path for existing game",
+   "state": "counted",
+   "evidence": "games/navy_seals.md Lessons L85",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

@@ -22,7 +22,7 @@ import traceback
 
 import numpy as np
 
-from . import designfile, designsim as sim, designstep_ready, designsteps
+from . import designfile, designsim as sim, designstep_ready, designstep_writers, designsteps, findings
 
 QUICK = ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours')     # minutes; one pass over the recording feeds the last four
 SLOW = ('proof', 'faults', 'edges', 'exits', 'rcount', 'changes', 'colour', 'kinds', 'keys')
@@ -54,7 +54,7 @@ class Run:
         named = design.data.get('snapshot')              # the file a player starts from, when it is not the recording's own state
         self.start_file = snapshot or (os.path.join(design.folder, named) if named else None)
         self.conf, self.game, self.OUT, self.tell = design, design.GAME, os.path.join(out, ''), tell
-        self.recs, self.results, self._cover, self._kinds, self.played = list(design.RECS), [], {}, None, {}
+        self.recs, self.results, self._cover, self._kinds, self.played, self.writers = list(design.RECS), [], {}, None, {}, {}
         self._values = None
         os.makedirs(out, exist_ok=True)
 
@@ -73,7 +73,12 @@ class Run:
             c, data = sim.Cov(), self.conf.data
             c.watch = frozenset(self.conf.HOOKS) | set(self.conf.draw_at) | ({designfile.num(data['loop'])} if 'loop' in data else set())
             c.hot = designfile.holding(self.conf, sim.openstart(rec))
-            shots, each = self.keeper()
+            shots, keep = self.keeper()
+            w = self.writers[rec] = designstep_writers.Watch(self.conf)
+
+            def each(n, m):
+                keep(n, m)
+                w.tell(n, m, c)
             m, _, n, e = sim.replay(rec, c, each=each)
             self.played[rec] = shots
             self._cover[rec] = c, m, n, e
@@ -206,9 +211,11 @@ def answered(notes, step):
     return m.group(1).strip() if m and not re.match(r'<.*>$', m.group(1).strip()) else ''
 
 
-def stage(folder, notes, recordings, tell, snapshot=None):
+def stage(folder, notes, recordings, tell, snapshot=None, begun=None):
     """Stage A1: FOLDER/design/design.json through the steps of STAGE and those in files of their own -> None, or why the stage stops. The result is kept: the same
-    design, recordings and code are not run twice."""
+same
+    design, recordings and code are not run twice. begun: the day the run began: a step that came later, or one that is a warning in
+    docs/fault_classes.json, says its fault and stops nothing."""
     path = os.path.join(folder, 'design', 'design.json')
     if not os.path.isfile(path):
         return 'no design/design.json in the runner folder: the design as data, docs/DESIGN_CHECK.md says how to fill it in'
@@ -243,18 +250,19 @@ def stage(folder, notes, recordings, tell, snapshot=None):
         was = {'key': key.hexdigest(), 'verdict': verdict, 'rows': rows, 'missing': missing}
         with open(kept, 'w', encoding='utf-8') as f:
             json.dump(was, f, indent=1)
+    soft = {s for s, ok, _ in was['rows'] if ok is not True and findings.step_state(s, begun) == 'warning'}
     for s, ok, text in was['rows']:
-        tell('%s %s: %s' % (WORDS[ok], s, text[:300]))
+        tell('%s %s: %s' % ('WARNING (%s, stops nothing)' % WORDS[ok] if s in soft else WORDS[ok], s, text[:300]))
     with open(path, encoding='utf-8') as f:
         start = json.load(f).get('start')
     if start and not re.search(r'^- Pace start:', notes, re.M):       # the build's look, speed test and emulator runs begin with the same keys
         tell('for the notes: `- Pace start: %s`' % (start if isinstance(start, str) else start['keys']))
     if was['missing']:
         return 'the design is not ready, it lacks: ' + '; '.join(was['missing'])
-    bad = [s for s, ok, _ in was['rows'] if ok is False]
+    bad = [s for s, ok, _ in was['rows'] if ok is False and s not in soft]
     if bad:
         return 'FAULT in %s (design/check/STEP.txt): change the design, not the check' % ', '.join(bad)
-    silent = [s for s, ok, _ in was['rows'] if ok is None and not answered(notes, s) and not informs(s, path)]
+    silent = [s for s, ok, _ in was['rows'] if ok is None and s not in soft and not answered(notes, s) and not informs(s, path)]
     if silent:
         return 'the check cannot say %s: look yourself and write `- %s %s: <what you found and where>` in the notes, a line for each' % (
             ', '.join(silent), NOTE, silent[0])
@@ -413,6 +421,7 @@ def selfcheck():
         bad += _hooks_check(folder, quiet['design'], rec)
         bad += _menu_check(folder, quiet['design'])
         bad += _order_check(folder, quiet['design'], rec)
+        bad += _loop_steps_check(folder, quiet['design'], rec)
     designsteps.HELD, designsteps.STATES, designsteps.RANDOM = full
     return bad
 
@@ -441,7 +450,7 @@ def _stage_check(folder, design, rec):
     bad, base = [], os.path.join(folder, 'run')
     edges = '- Design check edges: no figure goes there\n'
     edges += '- Design check list: no list in the made-up program\n- Design check hidden: its figures never reach the screen\n'
-    edges += '- Design check start: the snapshot stands in play\n'
+    edges += '- Design check start: the snapshot stands in play\n- Design check leaving: the made-up program never ends\n'
     loop = edges + '- Design check slowdown: a made-up loop\n'
     os.makedirs(os.path.join(base, 'design'))
     said = stage(base, '', [rec], lambda s: None) or ''
@@ -455,7 +464,10 @@ def _stage_check(folder, design, rec):
                                       ('missing', {'tail': ''}, '', 'not ready')):
         with open(os.path.join(base, 'design', 'design.json'), 'w', encoding='utf-8') as f:
             json.dump(dict(design, **change), f)
-        said = stage(base, notes, [rec], lambda s: None) or ''
+        # the noise at 0xB200 has gaps nobody answered: a fault for a run begun since that step, a warning for an older one
+        said = stage(base, notes, [rec], lambda s: None, begun='2026-12-30' if what in ('silent', 'answered') else None) or ''
+        if what == 'silent' and 'FAULT in gaps' not in (stage(base, notes, [rec], lambda s: None, begun='2026-12-31') or ''):
+            bad.append('designcheck.stage: a step does not stop a run begun since it came')
         if not (word in said if word else not said):
             bad.append('designcheck.stage, %s: %r' % (what, said))
     with open(os.path.join(base, 'design', 'design.json'), 'w', encoding='utf-8') as f:
@@ -1159,6 +1171,87 @@ def _order_check(folder, design, rec):
     _wanted(bad, 'faults, figures drawn with OR', _ask(folder, q, ored, 'faults'), True, 'no order to prove', 'draw: or')
     wrong = [dict(design['draws'][0], x='b * 8 + (1 if b == 13 else 0)')]
     _wanted(bad, 'faults, OR and a list wrong further on', _ask(folder, dict(q, fault_frames=8, draws=wrong), ored, 'faults'), False, 'NOT NOTICED: d')
+    return bad
+
+
+def _loop_steps_check(folder, design, rec):
+    """The steps that came out of the findings (2026-12-31): paging, gaps, writers, leaving, budget, compared"""
+    from skoolkit.z80 import Assembler
+    from . import designstep_budget as budget, designstep_compared as compared, designstep_gaps as gaps, designstep_leaving as leaving, designstep_writers as writers
+    bad = []
+
+    def ask(change, step, r=rec, plant=False):
+        q = json.loads(json.dumps(design))
+        change(q)
+        return _ask(folder, q, r, step, plant)
+    # paging: a 128K program whose interrupt writes the port; the hook at 0x8001 runs with interrupts on, the one at 0x8007 with them off
+    ram = bytearray(0x20000)
+    for a, text in ((0x8000, ['EI', 'LD A,1', 'HALT', 'DI', 'NOP', 'EI', 'JR 32769']), (0x9191, ['PUSH AF', 'PUSH BC', 'LD BC,32765', 'LD A,17', 'OUT (C),A', 'POP BC', 'POP AF', 'EI', 'RET'])):
+        for op in text:
+            b = Assembler().assemble(op, a)
+            ram[0x8000 + (a & 0x3FFF):0x8000 + (a & 0x3FFF) + len(b)] = bytes(b)      # bank 2
+            a += len(b)
+    ram[0x8000 + 0x1000:0x8000 + 0x1101] = b'\x91' * 257
+    rec128 = _play(folder, 'paged', ram, 12, ['pc=32768', 'sp=49152', 'i=144'], state=('im=2', '7ffd=16'))
+    page = {'slot': 1, 'mapped': 'hook'}
+    for what, more, word in (('hooks and no word where they live', {}, 'FAULT'), ('a page mapped always', {'pages': [{'slot': 1}]}, 'FAULT'), ('slot 2 is kept', {'pages': [{'slot': 2}]}, 'OK'),
+                             ('mapped in a hook with interrupts on', {'pages': [page]}, 'FAULT'), ('interrupts kept off', {'pages': [dict(page, interrupts='off')]}, 'OK'),
+                             ('only the hook where they are off', {'pages': [dict(page, hooks=['0x8005'])]}, 'OK'), ('the write is answered', {
+                                 'pages': [page], 'writes_7ffd': {'0x9198': 'the veneer puts the page back'}}, 'OK'),
+                             ('the alternate ROM the writes select', {'pages': [{'slot': 1, 'alt_rom': 1}]}, 'OK'), ('the one they do not', {'pages': [{'slot': 1, 'alt_rom': 0}]}, 'FAULT'),
+                             ('free memory in slot 1', {'free': ['0x3000-0x30FF']}, 'FAULT')):
+        got = ask(lambda q: q.update({'hooks': ['0x8001', '0x8005'], 'rom_free': [], 'free': ['0xB000-0xB0FF'], **more}), 'paging', rec128)
+        _wanted(bad, 'paging, ' + what, got, {'OK': True, 'FAULT': False}[word])
+    got = ask(lambda q: None, 'paging')
+    _wanted(bad, 'paging, a 48K program', got, True)
+    # gaps
+    ring = np.zeros((9, 9), np.uint8)
+    ring[1, 1:8] = ring[7, 1:8] = ring[1:8, 1] = ring[1:8, 7] = 1
+    slot = ring.copy()
+    slot[7, 4] = 0                                       # open by one dot: a pocket
+    wide = ring.copy()
+    wide[7, 2:7] = 0                                     # open by five: outside, not a place
+    kinds = [[k for k, _ in gaps.places(p, p)] for p in (ring, slot, wide)] + [[k for k, _ in gaps.places(wide * 0 + (np.indices((9, 9)).sum(0) == 0), np.ones((9, 9)))]]
+    if kinds != [['enclosed'], ['pocket'], [], ['spill']]:
+        bad.append('designcheck: gaps: the places of four made-up pictures: %s' % kinds)
+    rows = [('9400', 'man', gaps.places(ring, ring)), ('9440', 'man', gaps.places(slot, slot))]
+    for given, left in (({}, 2), ({'9400': {'2,2': 'air'}, '9440': {'5,5': 'body: the belt'}}, 0), ({'9400': {'2,2': '? enclosed, 25 dots'}, '9440': 'all 1: body: belt'}, 1),
+                        ({'9400': {'0,0': 'air'}, '9440': 'all 2: body: belt'}, 2), ({'man': 'all 2: air: a hoop'}, 0), ({'man': 'all 3: air: a hoop'}, 2), ({'man': 'body'}, 2)):
+        if len(gaps.unanswered(rows, given)) != left:
+            bad.append('designcheck: gaps: %s leaves %s' % (given, gaps.unanswered(rows, given)))
+    got = ask(lambda q: None, 'gaps', plant=True)
+    _wanted(bad, 'gaps, no place to plant with', got, None)
+    # leaving: the ways out of a run of frames
+    for played, ways in (([1] * 20, []), ([1] * 5 + [0] * 12, [6]), ([1, 0, 0, 1] * 5, []), ([0] * 20, [])):
+        w = leaving.Ways()
+        for n, p in enumerate(played):
+            w.tell(n + 1, p)
+        if w.ways != ways:
+            bad.append('designcheck: leaving: %s gives %s, wanted %s' % (played, w.ways, ways))
+    got = ask(lambda q: None, 'leaving')
+    _wanted(bad, 'leaving, a recording in play to its end', got, None, 'ever leaves')
+    # writers: the made-up program's figures move; its copy to the screen and its drawer are what writes
+    got = ask(lambda q: q.pop('changes', None), 'writers')
+    _wanted(bad, 'writers, nothing named', got, None, 'not in the design')
+    got = ask(lambda q: q.update(writers={'0x8000-0x82FF': 'the copy and the drawer'}), 'writers')
+    _wanted(bad, 'writers, all named', got, True)
+    got = ask(lambda q: q.update(writers={'0x9F00': 'something else'}, changes={}), 'writers')
+    _wanted(bad, 'writers, a routine left out', got, False)
+    mem, ran = np.zeros(0x28000, np.uint8), np.zeros(0x28000, bool)
+    for p, code in ((0x8000, (0xCD, 0x00, 0x81)), (0x8100, (0xC3, 0x00, 0x82)), (0x8010, (0xCD, 0x00, 0x81)), (0x8020, (0xCD, 0x00, 0x90))):
+        mem[p:p + 3] = code
+    ran[0x8000:0x8003] = ran[0x8100:0x8103] = ran[0x8200:0x8240] = True
+    want = writers.entries(mem, ran, [0x8210])
+    if want != {0x8100, 0x8200} or writers.never_run(mem, ran, want) != [(0x8010, 0x8100)]:
+        bad.append('designcheck: writers: a call no recording ran: %s, %s' % (want, writers.never_run(mem, ran, want)))
+    # budget and compared
+    for rows, plain, ok in (([{'bits4': 223}], 223, False), ([{'bits8': 65}], 10, False), ([{'bits4': 64, 'bits8': 32}], 90, True), ([{'bits4': 65, 'bits8': 32}], 90, False), ([], 60, True), ([], 200, None),
+                            ([{'bits4': 100}], 140, False), ([{'cache': {'bits': 4, 'two_passes': 57, 'upload_t': 9000}}], 223, True), ([{'cache': {'bits': 4}}], 223, None)):
+        if budget.judge(rows, plain, plain)[0] is not ok:
+            bad.append('designcheck: budget: %s for %d pictures: %s' % (rows, plain, budget.judge(rows, plain, plain)))
+    for own, said, ok in ((False, None, True), (True, None, None), (True, ('place', 'mirror'), False), (True, ('place', 'picture', 'dots'), True), (True, ('luck',), None)):
+        if compared.judge(own, said)[0] is not ok:
+            bad.append('designcheck: compared: %s, %s: %s' % (own, said, compared.judge(own, said)))
     return bad
 
 

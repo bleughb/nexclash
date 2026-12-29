@@ -1,0 +1,60 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "A-WINDOW",
+   "what": "end-message window (text 0xFE41): 4 sprites stay shown at the end of the recording",
+   "state": "open",
+   "evidence": "games/kinetik.md header Open line and Not covered",
+   "cause": "asm/kinetik_hooks.asm hides only at h_clear and e_copy",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "FREE-NOT-FREE",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/kinetik.md Lessons L72",
+   "cause": "survey 'untouched' from short window or one recording",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "kinetik pace never measured in emulator (0 updates in lockstep); released with modelled pace",
+   "state": "open",
+   "evidence": "games/kinetik.md Lessons L76",
+   "cause": "keys never reach play from start state",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "ROM-PATHS-EARLY",
+   "what": "boot check mismatch: start tail, keep_printer_buffer, loader bytes at 0x5B00, 202 live bytes (kinetik, nether, sai_combat, wheelie)",
+   "state": "counted",
+   "evidence": "games/kinetik.md Lessons L75",
+   "cause": "converter default tail/printer buffer",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "JR out of range",
+   "state": "counted",
+   "evidence": "games/kinetik.md Lessons L74",
+   "cause": "hook size",
+   "despite": "none"
+  }
+ ]
+}

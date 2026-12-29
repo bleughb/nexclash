@@ -1,0 +1,84 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/thrust.md Friction L130",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "FREE-NOT-FREE",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/thrust.md Lessons L120",
+   "cause": "survey 'untouched' from short window or one recording",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "ROM-PATHS-EARLY",
+   "what": "thrust first builds read the Next's ROM for random numbers",
+   "state": "counted",
+   "evidence": "games/thrust.md Lessons L121",
+   "cause": "no alt ROM; lesson already named",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "thrust: scroll carries line figure; shots a frame late, wrong 1 in 40",
+   "state": "counted",
+   "evidence": "games/thrust.md Lessons L118",
+   "cause": "only a per-line beam check from many states sees it",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-26",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "ship, pod, shield, shots in chosen colours, not the level colour; shield did not blink (blink: cause not known yet)",
+   "state": "counted",
+   "evidence": "games/thrust.md Stage log, Patch plan",
+   "cause": "colours chosen, original not measured",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-26",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "hooks at five plotters when three plain sites do (thrust)",
+   "state": "counted",
+   "evidence": "games/thrust.md Lessons L124",
+   "cause": "survey suggestion followed",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "time of skipped routine taken from replay with interrupts / contention, 4-7% off",
+   "state": "counted",
+   "evidence": "games/thrust.md Lessons L123",
+   "cause": "timing source",
+   "despite": "none"
+  }
+ ]
+}

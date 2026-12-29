@@ -9,7 +9,7 @@ them before anything is built.
 One line a step. OK: proved over the whole recording. FAULT: the design is wrong there. CANNOT SAY: the design lacks what the step
 needs, or the recording never showed it; this is never an OK. NOT READY: a required fact is missing (named). Exit 0, 1, 3, 4.
 Details and pictures: `check/STEP.txt`, `check/*.png` beside the design (`--out DIR`). LOOK at identity.png.
-Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, hooks, list, loops, readers, ready, slowdown and start: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
+Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds and every step in a file of its own (`nexclash/designstep_*.py`): NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
 `- Design check STEP: <what you found yourself, with the address>`. A run begun before this step, and a route that converts no figure, are not asked.
 
 ## How to fill it in
@@ -59,6 +59,10 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | `no_hook` `{"0x9675": "why nothing is needed there"}` (the key as in `hidden`): a named place no hook reaches; a `changes` or `readers` entry is asked only as `{"work": ".."}` | hooks |
 | `pace` `{"0x9275": {"3x16": 4690}}` (T-states the hook leaves out; the step measures and prints it) or `"why no wait is needed"`: for hooked draws, unless `timing` or `drawers` | hooks |
 | `snapshot` (the file a player starts from, beside the design; also `--snapshot`, the runner's own), `rom_start` `"how the build starts"`: it stands in the ROM | start |
+| `pages` `[{"slot": 1, "mapped": "hook", "interrupts": "off"}]`: the MMU slots the build's code and data stand in, `mapped` `always` or `hook` (inside a hook only), or `"alt_rom": 1` (the alternate ROM image); `[]`: none. `writes_7ffd` `{"0x9000": "how the page comes back"}` | paging |
+| `gaps` `{"9400": {"7,12": "air", "3,4": "body"}, "9440": "all 3: body: belt and eyes"}` or a file beside the design: each place where the scenery may show through, by the picture's address and a dot of it | gaps |
+| `writers` `{"0x9000-0x9040": "the figure drawer", "0x9A10": "the countdown: stays the game's"}`: what draws things that move | writers |
+| `patterns` `{"bits4": 90, "bits8": 0}` (kept on the Next), or `{"cache": {"bits": 4, "two_passes": 57, "upload_t": 9000}}`; a list with `part` for parts of their own | budget |
 | `figure_frames`: frames of each recording the two steps above replay (20000; 0: all) | list, hidden |
 | `loop`: the address every pass of the main loop reaches once; `routines` `{"0x9000": "sound: the engine noise"}` (`drawing`, `sound`, `waiting` or `game`) overrules the step's guess for a routine and all it calls; `in_play` | slowdown |
 
@@ -102,11 +106,35 @@ No step proves these. Answer each in the notes before building (yes with the add
 | readers | every hit test, way test, saved background or spark that reads figure dots is answered: with the dots gone the game would play differently. A value counts unless it only goes back into the screen or buffer, or is written over, on every way the code can take (nexclash/designflow.py; in doubt it counts). Figures that are in no `draws` and what the recording never reaches are not covered. readers.txt lists them | |
 | ready | the figures' pictures are ready-made, or the reason is written down; names the room they take. That the list is complete is for proof and neighbours, and for the build's count of figures without their picture | |
 | start | the start keys lead into play in a free run of the original. Without the field it tries the recording's own and prints them. FAULT: `in_play` true with no key pressed or on a menu screen of the recording; a snapshot in the ROM without `rom_start` | |
+| paging | no write to port 0x7FFD, in the pass or the interrupt, takes a page of the build away (such a write resets MMU slots 0, 1, 6 and 7). What a hook runs of the game's own code while its page is mapped is not seen | |
+| gaps | each enclosed place, each pocket with a narrow mouth and each spill of body colour outside the drawing is judged air or body; one without an answer is a FAULT. LOOK at gaps_1.png .. (enlarged, numbered); check/gaps.json is the list to fill in. Neither the answers nor the build's paint are proved | |
+| writers | every routine that draws something that moves in play is named, and every CALL of such a drawer that no recording ran: a kind left out | |
+| leaving | a recording leaves the part (`in_play` true, then false for 10 frames); none does: CANNOT SAY, the sprites' end there was not seen. LOOK at leaving.png | |
+| budget | the patterns kept fit the Next's 16,384 bytes (128 of 4 bits, 64 of 8), or a cache is named with its numbers | |
+| compared | which of place, mirror, picture, dots and colour the proof compares; a model's own `check` says it by `COMPARES = ('place', 'mirror', 'picture', 'dots')`; without picture or dots: FAULT | |
 | find | not a check: unused stretches of memory (only when named) | |
 | slowdown | not a proof: does the original slow down in busy scenes, and where the time goes (drawing, sound, game code, waiting, by routine). Information for the design, never a FAULT, and it stops stage A1 only when `loop` is missing; CANNOT SAY without `loop`, under 200 passes in play, or when the recording never gets busy. Read STEP.txt; `?` marks a guess (nexclash/designstep_slowdown.py says how far to trust the times) | |
 
 A recording proves what it shows and no more. Lines and frames are timed as on the recording's machine (48K, 128K or Pentagon). The replay has no slow memory: `designsim.M.slow(clock)` gives a machine with the 48K's waits for a timing question.
 A step of its own: `nexclash/designstep_NAME.py` with `run(d, plant)`; `--steps all` finds it. Self-check: `python -m nexclash.designcheck --selfcheck` (a made-up program).
+
+## Findings: what was found wrong, and what is done so that it does not come back
+One file a game: `FOLDER/design/findings.json`, later `docs/kb/findings/GAME.json`. Whoever finds a fault (the check of the design by a second person, the builder, a look,
+a board, a player) writes it there, not in free text; `python -m nexclash.loopcheck findings` (nexclash/findings.py) has the commands:
+
+    ... findings looked FILE --by "design check" --what "all pictures, hooks, memory"      also when nothing was found
+    ... findings add FILE --by "design check" --class GAPS-BY-DRAWING --what ".." --evidence ".." [--fatal]
+    ... findings answer FILE F1 --state planned|repaired|left|"no fault" --repair ".." --cause ".." [--caught B2="why it did not see it"] [--missed ".."]
+    ... findings take GAME FILE        into the game's own file      ... findings        the overview
+
+- B1 does not start while a finding has no answer, or nobody wrote down a look. B2 does not pass while one has no class, cause or evidence, or is only planned.
+- A new version of a released game (`tools/marks.py version`, and CI) needs a finding with `version`, its `cause` (design choice, missing or wrong rule, tool, hand-over)
+  and `why_not_caught` for each stage that could have seen it. "not known yet" may stand and stays on the overview. The notes' section `## 1.1 ..` may say what was wrong (leave `what` out);
+  what the toolkit has to repair stays the notes' `[repair: ..]` tag. A version that repairs nothing: `--feature`.
+- A class (docs/fault_classes.json; a new one: `--means`) that was fatal once or hit two games has a check or a dated task with an owner. A rule in a document is no check. When a
+  finding's class has a check, the tool asks why the check missed it.
+- A check that is not reliable yet is a warning and stops nothing; its entry holds the real case it was proved on, the false alarms on good games and the day it is decided on again.
+  A step newer than the run only warns too.
 
 ## Two made-up designs
 Masked sprites in a buffer, copied to the screen in one go:

@@ -1,0 +1,49 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "the original shows him bright white. Read the colour of the cells the figure is mostly in.",
+   "state": "counted",
+   "evidence": "games/alter_ego.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "the tall figures' pattern offset had the wrong sign (rows cut off above a figure are added to the sprite's y, not taken from it): every tall figure 6 lines high; the replay's model caught it at once.",
+   "state": "counted",
+   "evidence": "games/alter_ego.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the figure check took the copy of the game's graphics for patterns of no figure; the declaration now says how many patterns there are.",
+   "state": "counted",
+   "evidence": "games/alter_ego.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "A1 wrote the figure records as [x][y] from the table alone; they are [y][x] (0x9BB7 loads B, the row, from +0), so the design had the two kinds of skull moving the wrong way, and missed that items are drawn 8 lines below their y (0x9DDE) and that the picture number counts only while 0xEA5E is not 0 (0xA186). Cost: three wrong pictures in the first replay, one hour. Earlier sign: the rang",
+   "state": "counted",
+   "evidence": "games/alter_ego.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  }
+ ]
+}
