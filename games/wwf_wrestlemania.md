@@ -70,6 +70,7 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - Registers left out of the comparison, with the instruction that overwrites each before it is read. Behind the part drawer: A and F by 0x8A98 and 0x8A9B
   (next part) or 0x81BC and 0x81BF (end); B and C by 0x81BA and 0x81C0; H and L by 0x8AB3 and 0x8AB6, 0x9023 or 0x830D; D and E by 0x8AB8, 0x9026 or 0x91EB;
   A' and F' by 0x8AF9 with 0x8AFB. Behind a digit: F by 0xAFC7. Behind a wipe step: F by 0x9A02.
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Build and pictures
 - The tape's blocks lie in Next pages; the loader's block routine (0xBBA0) is answered from them. The hooks go in again after every load of the match program.
