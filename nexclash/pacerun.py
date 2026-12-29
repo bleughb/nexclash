@@ -297,15 +297,23 @@ def snapshot_of(z80):
 
 
 class Paging128:
-    """The original 128K machine's 7FFD paging (bank at 0xC000, ROM select, the lock bit) for run()'s Ports."""
+    """The original 128K machine's 7FFD paging (bank at 0xC000, ROM select, the lock bit) and its sound chip's registers,
+    which read back (0xFFFD; snap: the snapshot's own), for run()'s Ports. A game may keep a mark there (Tai-Pan:
+    register 15 holds 0xE5, anything else restarts the machine)."""
 
-    def __init__(self, mem, value):
+    def __init__(self, mem, value, snap=None):
         self.mem, self.value = mem, value
+        self.sel = getattr(snap, 'outfffd', 0) or 0
+        self.ay = list(getattr(snap, 'ay', None) or [0] * 16)
 
     def read_port(self, regs, port):
-        return 0xFF
+        return self.ay[self.sel] if port & 0xC002 == 0xC000 and self.sel < 16 else 0xFF
 
     def write_port(self, regs, port, value, *x):
+        if port & 0xC002 == 0xC000:
+            self.sel = value
+        elif port & 0xC002 == 0x8000 and self.sel < 16:
+            self.ay[self.sel] = value
         if port & 0x8002 == 0 and not self.value & 0x20:
             self.mem.out7ffd(value)
             self.value = value
@@ -323,7 +331,7 @@ def original_sim(z80, allow128=False, contended=False):
             raise Refused('%s: a 128K snapshot; the pace ratio comes from the emulator meter (the 128K frame and contention '
                           'are not modelled here)' % os.path.basename(str(z80)))
         sim = from_snapshot(Simulator, snap)
-        sim.set_tracer(Paging128(sim.memory, snap.out7ffd))
+        sim.set_tracer(Paging128(sim.memory, snap.out7ffd, snap))
         return sim, snap
     if contended:
         from .sk import contended_simulator
@@ -1622,6 +1630,21 @@ def selfcheck():
     pg.write_port(None, 0x7FFD, 0x16)
     if (paged, m128[0xC000], pg.read_port(None, 0x7FFD)) != (3, 4, 0xFF):
         bad.append('pacerun: 128K paging: bank %d then %d after the lock' % (paged, m128[0xC000]))
+    # the sound chip's registers read back, the snapshot's own before any write, in the original and in the build's model
+    from types import SimpleNamespace
+    from .nextboot import NextPorts
+    pg = Paging128(m128, 0x10, SimpleNamespace(outfffd=15, ay=[0] * 15 + [0xE5]))
+    got = [pg.read_port(None, 0xFFFD)]
+    pg.write_port(None, 0xFFFD, 7)
+    pg.write_port(None, 0xBFFD, 0x38)
+    got.append(pg.read_port(None, 0xFFFD))
+    nx = NextPorts({'ports': {}, 'p7ffd': 0x20, 'sel': 0}, None)
+    got.append(nx.read_port(None, 0xFFFD))                            # nothing written yet: an empty port
+    nx.write_port(None, 0xFFFD, 15)
+    nx.write_port(None, 0xBFFD, 0xE5)
+    got.append(nx.read_port(None, 0xFFFD))
+    if got != [0xE5, 0x38, 0xFF, 0xE5]:
+        bad.append('pacerun: the sound chip does not read back: %s' % got)
     # the keyboard: a held key reads low only on its own half-row
     p = Ports(None, ['SPACE', 'K:FIRE'], lambda: 0)
     if p.read_port(None, 0x7FFE) != 0xFE or p.read_port(None, 0xFEFE) != 0xFF or p.read_port(None, 0x00FE) != 0xFE \
