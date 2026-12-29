@@ -51,6 +51,7 @@ Also: recording gaps: later levels and weapons are not reached by one 5001-frame
 Attach: preview.png, game.nex (plain, hardware test).
 
 ## Lessons
+- [none: the load and save line answers a new check, it teaches nothing new] process: nothing tried here; the code was read
 - [local: figures take colour from a cell ink OR over a rectangle] Who Dares Wins II recolours cell ink under each OR-blitted figure, so the figure has no colour of its own and the owner must choose one.
 - [none: no finding beyond the engine facts above] The survey's xor yes fact did not match the OR read-modify-write at 0xD5A9; disassembly settled it.
 
@@ -87,7 +88,6 @@ Attach: preview.png, game.nex (plain, hardware test).
 
 ## Dependencies
 - Load and save blocks: the makers' own tape saver at 0xDE22-0xDE3B was left in memory; no call, jump or address word leads to it, so nothing can be saved or loaded in play.
-- [none: the line above answers a new check (docs/BULK.md), it teaches nothing new] process: nothing tried here; the code was read
 - Readers of the screen and attributes in the whole recording: the plotters' own read-modify-write only (0xD5A9-0xD5B1, 0xD5DF-0xD5ED, 0xD5FB..., 0xD663.., 0xD69C.., 0xD6BF.., 0xCA6F/CA73 for the dot). So skipping their stores changes no game state except the screen, the attributes and the plotter's scratch operand at 0xD665.
 - Open (proved only on this recording): later outposts, bosses and weapons may call the plotters with other figure numbers (table numbers 0-82 are all handled by the hook).
 
