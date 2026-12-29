@@ -71,7 +71,7 @@ v_slotlo EQU FREE+0x100
 v_slothi EQU FREE+0x180
 v_stamp EQU FREE+0x200
 v_cut   EQU FREE+0x280
-v_list  EQU FREE+0x300
+v_list  EQU FREE+0x300                          ; not-address: a place in the page of variables
 v_slotof EQU FREE+0x600                         ; pattern -> slot, 0xFF none
 v_stack EQU FREE+0x900
 v_ix    EQU FREE+66

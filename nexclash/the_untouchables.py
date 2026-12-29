@@ -331,8 +331,9 @@ class Plain(Patch):
 
 COLOURS = 'docs/profiles/the_untouchables_colours.json'         # a painted colour map; none yet: the colours above
 PAT_BANKS = tuple(range(PG_PIC // 2, PG_PIC // 2 + 9))          # not-address: the patterns' banks
+OPEN = {n: 'the picture fills its box to the edge' for n in load_profile()['no_margin']}      # no room there for a ring round them
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=PAT_BANKS, count=128 * 9, body=BODY, inside=INSIDE, outline=BLACK, ring=RING),     # not-address: patterns
+            'roles': dict(banks=PAT_BANKS, count=128 * 9, body=BODY, inside=INSIDE, outline=RING, open=OPEN),     # not-address: patterns
             'note': 'key = KIND:pPART_ADDRESS:line,byte of the picture; eight values 1-15, 0 = the default'}
 scenery_map = scenerypaint.ula_map
 
@@ -469,8 +470,8 @@ class Next(hooklib.NextModel):
 
     def nextreg(self, reg, v):
         hooklib.NextModel.nextreg(self, reg, v)
-        if reg in (0x52, 0x53):                 # not-address: NextReg number
-            s, at, mem = reg - 0x50, (reg - 0x50) * PAGE, self.sim.memory       # not-address: NextReg number
+        if reg in (0x52, 0x53):                 # not-address: a NextReg number
+            s, at, mem = reg - 0x50, (reg - 0x50) * PAGE, self.sim.memory       # not-address: a NextReg number
             old = self.slots[s]
             if old == v:
                 return
@@ -483,15 +484,15 @@ class Next(hooklib.NextModel):
                 self.c['a slot got a page that is not the game\'s!'] += 1
             mem[at:at + PAGE] = bytes(self.pages[v]) if v in self.pages else self.keep[s]
             self.slots[s] = v
-        elif reg == 0x40:                       # not-address: NextReg number
+        elif reg == 0x40:                       # not-address: a NextReg number
             self.at, self.half = v, 0
-        elif reg == 0x44:                       # not-address: NextReg number
+        elif reg == 0x44:                       # not-address: a NextReg number
             self.palette[2 * self.at + self.half] = v
             self.half ^= 1
             self.at = self.at + (not self.half) & 255
-        elif reg == 0x1C:                       # not-address: NextReg number
+        elif reg == 0x1C:                       # not-address: a NextReg number
             self.wat = 0
-        elif reg == 0x19:                       # not-address: NextReg number
+        elif reg == 0x19:                       # not-address: a NextReg number
             self.window[self.wat] = v
             self.wat = self.wat + 1 & 3
 
@@ -500,7 +501,7 @@ class Next(hooklib.NextModel):
         np = _np()
         out = np.zeros((272, 352), np.int16)    # not-address: room at every side
         for a in self.attrs:
-            if a[3] & 0x80 and self.nr.get(0x15, 0) & 1:        # not-address: NextReg number
+            if a[3] & 0x80 and self.nr.get(0x15, 0) & 1:        # not-address: a NextReg number
                 x, y, p = a[0] + 256 * (a[2] & 1), a[1], (a[3] & 63) * 2 + (a[4] >> 6 & 1)
                 b = np.frombuffer(bytes(self.pattern[128 * p:128 * p + 128]), np.uint8).reshape(16, 8)
                 d = np.stack((b >> 4, b & 15), 2).reshape(16, 16).astype(np.int16)
@@ -532,9 +533,9 @@ class Checker:
         m, r = self.sim.memory, self.sim.registers
         at = patch.syms['SETUP_ORG']
         m[at:at + len(patch.stub_extra)] = patch.stub_extra
-        r[12], r[24] = 0xFF00, at               # not-address: a stack
+        r[12], r[24] = 0xFF00, at               # not-address: a made-up stack
         m[0xFF00:0xFF02] = b'\x00\x50'          # not-address: a way back for the set-up
-        self.run(0x5000)                        # not-address: the same
+        self.run(0x5000)                        # not-address: the same reason
 
     def run(self, stop, limit=400_000):
         sim, m, r = self.sim, self.sim.memory, self.sim.registers
@@ -578,7 +579,7 @@ class Checker:
         if nx.slots != {2: 10, 3: 11}:
             self.fail('a hook leaves its page in the game\'s memory', ('%04X' % R[24], dict(nx.slots)))
             nx.nextreg(0x52, 10)
-            nx.nextreg(0x53, 11)                # not-address: NextReg number
+            nx.nextreg(0x53, 11)                # not-address: a NextReg number
         if again and self.var('v_unk') != again - 1:    # a man given back: the drawer's end came inside the hook's call; once more, at the hook's own end
             ops = self.sim.opcodes
             ops[m[r[24]]]()
@@ -635,7 +636,7 @@ class Checker:
             d = [i for i in range(0x1000, len(part)) if flat[at_('view.game') + i] != part[i]]       # not-address: past the back buffer
             self.c['bytes of a part unlike the tape'] = max(self.c['bytes of a part unlike the tape'], len(d))
         self.same('part', R, flat, o, p, (15,), [(R[24], R[24] + 3)] + [(R[12] - 40, R[12])])
-        if self.nx.nr.get(0x15, 0) & 1 or any(a[3] & 0x80 for a in self.nx.attrs):      # not-address: NextReg number
+        if self.nx.nr.get(0x15, 0) & 1 or any(a[3] & 0x80 for a in self.nx.attrs):      # not-address: a NextReg number
             self.fail('a figure is left when a part begins')
         self.c['parts begun'] += 1
 
@@ -661,7 +662,7 @@ class Checker:
         self.same('fill', R, flat, o, p, (15,), [(R[24], R[24] + 3), (R[12] - 10, R[12])])
         whole = (R[6] << 8 | R[7]) in (at_('fill.view.a'), at_('fill.view.b')) and R[2] >= 28        # not-address: columns of the view
         self.c['the view is filled'] += whole
-        if whole and self.nx.nr.get(0x15, 0) & 1:       # not-address: NextReg number
+        if whole and self.nx.nr.get(0x15, 0) & 1:       # not-address: a NextReg number
             self.fail('the figures stay when the view is filled')
 
     def draw(self, site, R, mem):
@@ -915,14 +916,20 @@ def unit_tests(patch, states, neg=False, enough=None):
     """Every picture whole and cut at each side by each of its drawers, and the ways the recording may not take -> Counter"""
     chk = Checker(patch, every=9)
     for k in PARTS:
-        sites = [s for (q, _a), s in SITES.items() if q == k and (k, s.pc) in states]
-        if not sites:
+        sites, lent = [s for (q, _a), s in SITES.items() if q == k], next((v for (q, a), v in states.items() if q == k and a != 'begin'), None)
+        if lent is None:
             chk.c['no state for a part!'] += 1
             continue
         R, flat = states[k, 'begin']
         chk.begin(R, _np().frombuffer(flat, _np().uint8))
         for s in sites:
-            st = states[k, s.pc]
+            st = states.get((k, s.pc))
+            if st is None and s.kind == 'shot':         # a bullet not fired so far: its drawer reads only SP and HL, which the case sets
+                st = lent[0][:24] + [s.pc] + lent[0][25:26] + [0] + lent[0][27:], lent[1]
+            if st is None:
+                chk.c['no state for a drawer!'] += 1
+                continue
+            chk.c['drawers'] += 1
             mine = [p for p in patch.pics[k] if ({'shot': p.shot, 'flash': p.kind == 'flash', 'agent': p.agent}.get(s.kind, not p.shot and p.kind != 'flash' and not p.agent))]
             for i, p in enumerate(mine):
                 w, h = p.wide, p.lines
@@ -967,7 +974,7 @@ def unit_tests(patch, states, neg=False, enough=None):
 
 def fill_case(chk, k):
     """The view filled with the figures on show: they go"""
-    chk.nx.nr[0x15] = 3                         # not-address: NextReg number
+    chk.nx.nr[0x15] = 3                         # not-address: a NextReg number
     mem = bytearray(0x10000)                    # not-address: the whole memory
     mem[SCREEN:LIFT] = bytes(chk.patch.bank5)
     R = [0] * 29
@@ -999,7 +1006,7 @@ def plain_faults(plain, tape):
             mem = bytearray(0x10000)            # not-address: the whole memory
             mem[at_('tape.want')] = want
             R = [0] * 29
-            R[12], R[24], R[25] = 0xFFF0, pc, 0       # not-address: a stack
+            R[12], R[24], R[25] = 0xFFF0, pc, 0       # not-address: a made-up stack
             chk.tape(pc, R, _np().frombuffer(bytes(mem), _np().uint8))
     return out + [k for k, v in chk.c.items() if k.endswith('!')]
 
@@ -1023,7 +1030,7 @@ def build(z80, tape, out, name, say=print):
     return good, patch
 
 
-FREE = 420                                      # not-address: frames of each part played with no recording
+FREE = 700                                      # not-address: frames of each part played with no recording
 
 
 def auto(a, z80, name, out, say):
@@ -1084,7 +1091,7 @@ def auto(a, z80, name, out, say):
         if not i:
             u = unit_tests(patch, states)
             fails.update({k: v for k, v in u.items() if k.endswith('!')})
-            say('Unit      : %d cases, every picture by each drawer of its kind, all cuts; interrupts taken late %d -> %s' % (u['unit cases'], u['interrupts taken late'],
+            say('Unit      : %d cases, %d drawers, every picture by each drawer of its kind, all cuts; interrupts taken late %d -> %s' % (u['unit cases'], u['drawers'], u['interrupts taken late'],
                 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % str({k: v[:2] for k, v in unit_tests.ex.items() if k != 'times'})[:500]))
             outcomes = {}
             for n, p in negative_patches(parts):
