@@ -41,10 +41,10 @@
   },
   {
    "name": "local.copy.port_b",
-   "addr": "0x9AE7",
-   "bytes": "d3ffc9",
-   "mask": "ffffff",
-   "note": "OUT (0xFF),A behind the copy, as before it"
+   "addr": "0x9AE5",
+   "bytes": "3e03d3ffc9",
+   "mask": "ffffffffff",
+   "note": "LD A,3 and OUT (0xFF),A behind the copy, as before it; the OUT stands 2 bytes on"
   },
   {
    "name": "local.clear.attrs",
@@ -247,6 +247,7 @@
    "bytes": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
    "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
    "note": "zeros between the map and the back buffer, bank 0: the hooks' variables",
+   "kind": "data",
    "bank": 0
   }
  ]

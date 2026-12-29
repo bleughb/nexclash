@@ -3,12 +3,11 @@ the note), the whole copy (screen, R, time, when the sprites change), the colour
 (the bare field it copied, the sprites over it) is compared dot for dot with the original's screen. The unit cases draw every picture
 both ways at every edge, thirteen figures at once, and run the game's own map change on a whole model of the machine."""
 import collections
-import os
 
 import numpy as np
 
-from . import hooklib, hwaddr, lookcheck, runchecks, spritecheck, visiblecheck, zona_0 as z
-from .zona_0 import BODY, CMP, EDGE, INSIDE, KINDS, LEFT, LINES, NPIC, OUTLINE, PAT, RAM, S, WIDE
+from . import hooklib, hwaddr, lookcheck, spritecheck, zona_0 as z
+from .zona_0 import BODY, CMP, EDGE, INSIDE, KINDS, LEFT, LINES, OUTLINE, PAT, RAM, S, WIDE
 
 FAST = 6.75                     # 28 MHz over 3.5 with the memory's waits, the slower core's
 FRAME = 70908                   # not-address: T of a 128K frame
@@ -44,7 +43,7 @@ def flat(m):
 
 def window(mem):
     """The play area's lit dots on the screen"""
-    b = np.frombuffer(bytes(mem[RAM:RAM + 0x1800]), np.uint8)               # not-address: the bitmap
+    b = np.frombuffer(bytes(mem[RAM:RAM + hwaddr.SCREEN_SIZE]), np.uint8)               # not-address: the bitmap
     y = np.arange(LINES)
     rows = (y >> 6) * 2048 + (y & 7) * 256 + (y >> 3 & 7) * 32              # not-address: how the screen's lines lie
     return np.unpackbits(b[rows[:, None] + np.arange(2, 30)], axis=1).astype(bool)
@@ -252,7 +251,7 @@ class Checker:
             self.fail('the ROM was written', (name,))
             m[:RAM] = self.rom
         a, b = bytearray(mo), bytearray(m)
-        areas = [(0, RAM), (self.v0, self.v1), (R[12] - STACK_MAX, R[12]), BUFFER, (RAM, RAM + 0x1800)]       # the buffer and the bitmap are compared as pictures
+        areas = [(0, RAM), (self.v0, self.v1), (R[12] - STACK_MAX, R[12]), BUFFER, (RAM, RAM + hwaddr.SCREEN_SIZE)]       # the buffer and the bitmap are compared as pictures
         if pc == z.DRAW:
             areas.append(OPERANDS)
             if self.field is not None and b[BUFFER[0]:BUFFER[1]] != self.field:
@@ -531,7 +530,6 @@ def tour(patch, snap, changes=3, most=6000, look=None):
     if len(o.maps) != changes or len(b.maps) != changes:
         out.append('map changes seen: %d / %d of %d' % (len(o.maps), len(b.maps), changes))
     places = [(a, len(new)) for a, _old, new in patch.sites]
-    v0, v1 = patch.syms['CODE_ORG'], patch.syms['code_end']
     for (fo, zo, now, _w, _s), (fb, zb, got, whole, sprites) in zip(o.maps, b.maps):
         if zo != zb:
             out.append('another zone: %d / %d' % (zo, zb))
@@ -679,57 +677,3 @@ def pace(passes):
     ratio = lambda v: round(sum(o for o, _b in v) / sum(b for _o, b in v), 4) if v else 0       # noqa: E731
     k = len(q) // 3 or 1
     return len(q), ratio(q), [ratio(q[k * i:k * (i + 1)]) for i in range(3)]
-
-
-def judge(a, z80, patch, ok, say):
-    from . import z80tonex as zt
-    quick = getattr(a, 'quick', None)
-    for i, r in enumerate(list(a.rzx or [])):
-        c, ex, states = verify(patch, r, stop=quick, collect=1)
-        fails = {k: v for k, v in c.items() if k.endswith('!')}
-        if not c['copies'] or not c['figure dots compared']:
-            fails['nothing checked'] = 1
-        text = spritecheck.report(runchecks.RUN, verify.last.seen, declared='')
-        if verify.last.seen.without or not verify.last.seen.figures:
-            fails['figures without a sprite'] = verify.last.seen.without
-        looks = lookcheck.own(runchecks.RUN, verify.last.own, source='screen')
-        if verify.last.own.wrong or not verify.last.own.figures:
-            fails['a figure is not drawn as the original draws it'] = 1
-        u = unit_tests(patch, states)
-        fails.update({k: v for k, v in u.items() if k.endswith('!')})
-        say('Unit      : %d cases, every picture both ways at every edge, 13 figures at once, boxes, clear -> %s' % (
-            u['unit cases'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
-        say('Verify    : %s  %d frames; %s; %d figure dots; most figures %d, sprites %d, on a line %d; sprites change %d-%d T after the interrupt; %s -> %s' % (
-            os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[k], k) for k in dict.fromkeys(NAMES.values())), c['figure dots compared'],
-            c['most figures'], c['most sprites'], c['most sprites on a line'], c['first change, T after the interrupt'],
-            c['last change, T after the interrupt'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
-        n, mean, thirds = pace(verify.last.passes)
-        say('            pace, original over build from copy to copy: %d passes, %.4f, thirds %s' % (n, mean, thirds))
-        if n and min(thirds) < 0.96:            # not-address: the floor
-            fails['pace'] = min(thirds)
-        say('            ' + looks)
-        for k, v in list(ex.items()) + list(UNIT_EX.items()):
-            say('            %s: %s' % (k, str(v)[:220]))
-        if not i:
-            bad, _places, (o, b) = tour(patch, zt.Z80Snapshot(z80))
-            say('Map change: all zones by keys: into zones %s at frames %s (original), %s (build), zones seen %d, passes %d / %d, hooks whole -> %s' % (
-                [q[1] for q in b.maps], [q[0] for q in o.maps], [q[0] for q in b.maps], len(b.zones), len(o.passes), len(b.passes), bad or 'PASS'))
-            if bad or len(b.zones) != 15:       # not-address: the game's zones
-                fails['the map change'] = bad or len(b.zones)
-            outcomes = {}
-            for n_, p in negative_patches(z80):
-                bad = sorted(k for k in unit_tests(p, states, enough=3) if k.endswith('!'))
-                outcomes[n_] = bool(bad)
-                say('Negative  : %s -> %s' % (n_, 'caught (%s)' % bad[0][:-6] if bad else 'MISSED'))
-            runchecks.negatives(runchecks.RUN, outcomes)
-            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
-            ok = ok and all(outcomes.values())
-            vis = c['draws'], c['the buffer was written!'], c['draws']
-            ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis).get('status') != 'fail' and ok
-        ok = ok and not fails
-        if fails:
-            say('Failed    : %s' % fails)
-    if not a.rzx:
-        say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
-    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
-    return ok

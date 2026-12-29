@@ -31,7 +31,7 @@ INTERIORS = ()
 
 DRAW, DELAY, COUNT, HALFWAY, OFF = (S('local.' + n) for n in ('draw.entry', 'copy.delay', 'copy.count', 'copy.end', 'clear.attrs'))
 READY, DONE = S('local.box.ready'), S('local.box.done')
-PORT_A, PORT_B = S('local.copy.port_a'), S('local.copy.port_b')
+PORT_A, PORT_B = S('local.copy.port_a'), S('local.copy.port_b') + 2          # not-address: behind its LD A,3
 TABLE, SCRATCH = S('local.pictures.table'), S('scratch.area')
 LINES, LEFT, WIDE = 144, 16, 224        # not-address: the play area: lines 0-143, dots 16-239
 NPIC = 44                       # not-address: the game's picture numbers
@@ -459,11 +459,60 @@ def negative_patches(z80):
 
 
 def auto(a, z80, name, out, say):
-    from . import zona_0_check as ck
+    from . import lookcheck, runchecks, spritecheck, visiblecheck, z80tonex as zt, zona_0_check as ck
     say('Game      : %s' % name)
     say('Engine    : %s (the buffer holds the bare field; every figure a sprite, its picture made at start-up)' % GAME)
     ok, patch = build(z80, out, name, say)
     say('Pictures  : %d in %d patterns' % (len(patch.art.at), len(patch.art.patterns)))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex'}, f, indent=1)
-    return ck.judge(a, z80, patch, ok, say)
+    quick = getattr(a, 'quick', None)
+    for i, r in enumerate(list(a.rzx or [])):
+        c, ex, states = ck.verify(patch, r, stop=quick, collect=1)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['copies'] or not c['figure dots compared']:
+            fails['nothing checked'] = 1
+        text = spritecheck.report(runchecks.RUN, ck.verify.last.seen, declared='')
+        if ck.verify.last.seen.without or not ck.verify.last.seen.figures:
+            fails['figures without a sprite'] = ck.verify.last.seen.without
+        looks = lookcheck.own(runchecks.RUN, ck.verify.last.own, source='screen')
+        if ck.verify.last.own.wrong or not ck.verify.last.own.figures:
+            fails['a figure is not drawn as the original draws it'] = 1
+        u = ck.unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('!')})
+        say('Unit      : %d cases, every picture both ways at every edge, 13 figures at once, boxes, clear -> %s' % (
+            u['unit cases'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
+        say('Verify    : %s  %d frames; %s; %d figure dots; most figures %d, sprites %d, on a line %d; sprites change %d-%d T after the interrupt; %s -> %s' % (
+            os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[k], k) for k in dict.fromkeys(ck.NAMES.values())), c['figure dots compared'],
+            c['most figures'], c['most sprites'], c['most sprites on a line'], c['first change, T after the interrupt'],
+            c['last change, T after the interrupt'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        n, mean, thirds = ck.pace(ck.verify.last.passes)
+        say('            pace, original over build from copy to copy: %d passes, %.4f, thirds %s' % (n, mean, thirds))
+        if n and min(thirds) < 0.96:            # not-address: the floor
+            fails['pace'] = min(thirds)
+        say('            ' + looks)
+        for k, v in list(ex.items()) + list(ck.UNIT_EX.items()):
+            say('            %s: %s' % (k, str(v)[:220]))
+        if not i:
+            bad, _places, (o, b) = ck.tour(patch, zt.Z80Snapshot(z80))
+            say('Map change: all zones by keys: into zones %s at frames %s (original), %s (build), zones seen %d, passes %d / %d, hooks whole -> %s' % (
+                [q[1] for q in b.maps], [q[0] for q in o.maps], [q[0] for q in b.maps], len(b.zones), len(o.passes), len(b.passes), bad or 'PASS'))
+            if bad or len(b.zones) != 15:       # not-address: the game's zones
+                fails['the map change'] = bad or len(b.zones)
+            outcomes = {}
+            for n_, p in ck.negative_patches(z80):
+                bad = sorted(k for k in ck.unit_tests(p, states, enough=3) if k.endswith('!'))
+                outcomes[n_] = bool(bad)
+                say('Negative  : %s -> %s' % (n_, 'caught (%s)' % bad[0][:-6] if bad else 'MISSED'))
+            runchecks.negatives(runchecks.RUN, outcomes)
+            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
+            ok = ok and all(outcomes.values())
+            vis = c['draws'], c['the buffer was written!'], c['draws']
+            ok = visiblecheck.report(runchecks.RUN, ck.VIS_METHOD, *vis).get('status') != 'fail' and ok
+        ok = ok and not fails
+        if fails:
+            say('Failed    : %s' % fails)
+    if not a.rzx:
+        say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

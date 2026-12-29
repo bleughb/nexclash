@@ -49,8 +49,8 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Screen place: x = 8 + (E AND 0xF8), y = D (line 152 and more: above the field); from 0xE8 on 256 less and a line lower, as the buffer's rows run into one another. Mirrored: x = 16 + (E AND 0xF8), less 256 where the picture passes byte 32. The sprite window (16-239, 0-143) cuts what the copy does not show.
 - Texts over the field: READY (0xA9BF) and OK (0xA9DE) are printed on the screen while the last figures stand. Their boxes are sprites in front of the figures, in the screen's own yellow and blue, until the next copy or clear.
 - Port 0xFF: the copy writes 2 and 3 to it (0x9A8F, 0x9AE7): on the Next the Timex screen mode; both are IN A,(0xFF) in the build, same length and time.
-- Pictures: 36 (28 cars, 4 blasts of 40 x 40, orbs) and the two boxes: 118 patterns, all in the sprites' memory at once, made at start-up from the player's own memory (docs/profiles/zona_0_pictures.json). Mirrored cars by the sprite's own mirror bit. Nothing is uploaded in play.
-- Sprites: at most 64 (13 figures and a box), 12 on a line; the hooks switch no memory and hold no interrupts off.
+- Pictures: 36 (8 of the car, 14 of enemies, 4 blasts of 40 x 40, 10 orbs; two of the car are other two once more) and the two boxes: 128 patterns, all in the sprites' memory at once, with a dot of room round every figure for painting, made at start-up from the player's own memory (docs/profiles/zona_0_pictures.json). Mirrored cars by the sprite's own mirror bit. Nothing is uploaded in play.
+- Sprites: at most 73 (13 figures and a box), 14 on a line; the hooks switch no memory and hold no interrupts off.
 - Map change: 0x5D5C (called at 0x861F) swaps the map pack through the memory 0x6D60-0x9857, where hook sites lie, with interrupts off. Run in the simulator by the game's own keys (0x8626: F, ENTER, L, K, P, O, I held end a zone), nothing poked: all 15 zones and three changes (frames 887, 1787, 2687, the same in original and build); every site whole after each.
 - Registers: at every hook's return as the original's, R included, but for these, each written before it is read. After 0x9446: A 0x923D, 0x87FD, 0x7C9C, 0x803D; F 0x9240, 0x8800, 0x7C9D, 0x8040; BC 0x9246, 0x8807, 0x8080; DE 0x9242, 0x87C7, 0x7CC4, 0x90BF; HL 0x7F65, 0x7C5B, 0x7C99, 0x9049; the other set the same way (0xC053, 0x962D, 0xC056). After the copy: A 0x997B. After a text: A, F 0x802C; B 0x962F; E 0x962D.
 - Register changed on purpose: 0x9A82 A: the line count 72 of 0x9A94, half the original's 144; 0x9ADD counts it down, twice
@@ -60,14 +60,14 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - See-through effect: no: every figure is masked over the field (0x9496 AND (HL), 0x9498 OR (HL))
 - Clean scenery: possible: the buffer behind 0x9AEC holds the field alone; not needed, the drawer is left out.
 - Player figure: frame 4504, 104,70-127,93: the only figure of that copy, picture 0 mirrored, drawn from 0x7CD9 (D 70, E 88).
-- Player colour: magenta: the original draws every figure in the field's white (attribute 0x07); its own large picture of the car in the panel is magenta, so the car is.
+- Player colour: game ink 3, bright 1: the game's own large picture of this car in the panel is magenta (attribute 0x43 at rows 19-21); on the field every figure takes the field's white (0x07). Drawn as a softer magenta, #DA48FF.
 - Figure outline: shape: 1 dot up, down, left, right in black, the field's paper; where the game's own black edge stands already none is added. Always stored, an entry of its own; option `No figure outlines`.
 - Figure mask: none
 - Figure colours: by the kind drawn: car #DA48FF, its inside #6D246D; enemies #6DB66D, #244800; blasts #FF916D, #914800; orb #91B6FF, #4848B6; boxes the screen's own yellow and blue.
 - Colour choice open: the soft shades (#6D246D, #6DB66D, #244800, #FF916D, #914800, #91B6FF, #4848B6) are chosen by this build, the original never shows them; the owner has not seen this game and has said nothing of it, so no line claims his word.
 - Inside: the game's own black dots inside a figure are the kind's dark shade; the gap under a car between its wheels is open and stays see-through; one closed dot of an enemy (picture 25) is filled. Blasts and orbs keep their open gaps.
 - Roles: entries 1 body, 2 inside, 3 added outline, 4 the game's own black edge; 5-15 of each sixteen are free for painting.
-- Blitter evaluation: not used: no pattern is loaded in play; a list of 64 sprites (320 bytes) goes out by OUT in under 12 % of the time between the field's last line and the next frame.
+- Blitter evaluation: not used: no pattern is loaded in play; a list of 73 sprites (365 bytes) goes out by OUT in under 12 % of the time between the field's last line and the next frame.
 - Default 1: met: every figure the drawer gets is a sprite
 - Default 2: met: field, walls, panel, small map and texts stay the game's own screen
 - Default 3: met: the game's order of drawing: enemies, car, orb, blasts, later in front; the two texts in front of all
