@@ -12,7 +12,7 @@
    "note": "drawer, 2 bytes. Patched: JP to the hook at the entry; its stores are NOP"
   },
   {
-   "name": "local.draw.two.mirrored",
+   "name": "local.mirrored.two",
    "addr": "0x921E",
    "bytes": "23d93aa2a347d906c01a134f0a",
    "mask": "ffffffffffffffffffffffffff",
@@ -26,7 +26,7 @@
    "note": "drawer, 3 bytes. Patched: JP to the hook at the entry; its stores are NOP"
   },
   {
-   "name": "local.draw.three.mirrored",
+   "name": "local.mirrored.three",
    "addr": "0x92B3",
    "bytes": "2323d93aa2a347d906c01a13",
    "mask": "ffffffffffffffffffffffff",
@@ -40,7 +40,7 @@
    "note": "drawer, 4 bytes. Patched: JP to the hook at the entry; its stores are NOP"
   },
   {
-   "name": "local.draw.four.mirrored",
+   "name": "local.mirrored.four",
    "addr": "0x9360",
    "bytes": "232323d93aa2a347d906c01a13",
    "mask": "ffffffffffffffffffffffffff",
@@ -117,7 +117,7 @@
    "note": "the view copy"
   },
   {
-   "name": "local.copy.part",
+   "name": "local.copy.rows",
    "addr": "0x8A8D",
    "bytes": "c5dd4600dd23d5cb",
    "mask": "ffffffffffffffff",

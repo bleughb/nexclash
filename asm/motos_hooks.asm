@@ -66,7 +66,7 @@ t_d2m:  STUB h_d2m
         inc hl
         exx
         ld a,(SITE_LOCAL_VAR_LINES)
-        jp SITE_LOCAL_DRAW_TWO_MIRRORED + 5
+        jp SITE_LOCAL_MIRRORED_TWO + 5
 t_d3:   STUB h_d3
         exx
         ld a,(SITE_LOCAL_VAR_LINES)
@@ -76,7 +76,7 @@ t_d3m:  STUB h_d3m
         inc hl
         exx
         ld a,(SITE_LOCAL_VAR_LINES)
-        jp SITE_LOCAL_DRAW_THREE_MIRRORED + 6
+        jp SITE_LOCAL_MIRRORED_THREE + 6
 t_d4:   STUB h_d4
         exx
         ld a,(SITE_LOCAL_VAR_LINES)
@@ -87,7 +87,7 @@ t_d4m:  STUB h_d4m
         inc hl
         exx
         ld a,(SITE_LOCAL_VAR_LINES)
-        jp SITE_LOCAL_DRAW_FOUR_MIRRORED + 7
+        jp SITE_LOCAL_MIRRORED_FOUR + 7
 t_r2:   STUB h_r2
         ld a,(SITE_LOCAL_VAR_LINES)
         jp SITE_LOCAL_RESTORE_TWO + 3
@@ -111,7 +111,7 @@ t_copy: call SITE_LOCAL_COPY_BODY
 neg_ix: nop                                     ; (planted fault: IX lost)
         nop
         ret
-t_copy2: call SITE_LOCAL_COPY_PART
+t_copy2: call SITE_LOCAL_COPY_ROWS
         STUB h_copy2
         ret
 t_print: STUB h_print

@@ -62,15 +62,15 @@
   },
   "sprites": {
    "file": "motos_sprites.nex",
-   "md5": "dfd2a903c2262e0254efa4a6844aacf9"
+   "md5": "87a22c6d7cc8749d10fc1e5500796d72"
   },
   "outlines": {
    "file": "motos_outlines.nex",
-   "md5": "a238b7d29ac216d853102a4a41a5eca0"
+   "md5": "3495bb90de7c12bb740005fb270c2183"
   },
   "steady": {
    "file": "motos_steady.nex",
-   "md5": "c5483a53b4521fc95b8f0402e5bdffdb"
+   "md5": "509285dfdb461c089887dcab684609aa"
   }
  },
  "repro": [],
@@ -107,19 +107,19 @@
  "built_from": {
   "sources": "e965f9dd2eec90d9",
   "outputs": {
-   "sprites": "dfd2a903c2262e0254efa4a6844aacf9",
-   "outlines": "a238b7d29ac216d853102a4a41a5eca0",
-   "steady": "c5483a53b4521fc95b8f0402e5bdffdb"
+   "sprites": "87a22c6d7cc8749d10fc1e5500796d72",
+   "outlines": "3495bb90de7c12bb740005fb270c2183",
+   "steady": "509285dfdb461c089887dcab684609aa"
   }
  },
  "carried": {
-  "build": "dfd2a903c2262e0254efa4a6844aacf9",
+  "build": "87a22c6d7cc8749d10fc1e5500796d72",
   "pictures": 0,
   "copies": 962,
   "notice": "Pictures: made from your own copy of the game when it starts."
  },
  "speed": {
-  "build": "dfd2a903c2262e0254efa4a6844aacf9",
+  "build": "87a22c6d7cc8749d10fc1e5500796d72",
   "pace": 1.0,
   "how": "tools/speedtest.py (emulator, 1,409 frames of play), worst third 1.0000",
   "date": "2026-12-29"

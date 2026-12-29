@@ -33,12 +33,12 @@ SPIKES, SPIKE_LIST, SPIKE_ART, TICKS = S('local.spikes'), S('local.spike.list'),
 CLEAR, CLS, PRINT = S('local.clear'), S('local.cls'), S('local.print')
 BUFCOLOURS = S('local.bufcolours')
 COPY_FIRST, COPY_LOOP, COPY_PARTS = S('local.copy.first'), S('local.copy.loop'), S('local.copy.parts')
-BODY_COPY, BODY_PART = S('local.copy.body'), S('local.copy.part')
+BODY_COPY, BODY_PART = S('local.copy.body'), S('local.copy.rows')
 
 # patched places: place, site, entry in the alt ROM, name, bytes replaced, opcode of the patch
-DRAWS = tuple((S('local.draw.' + site), 'local.draw.' + site, 't_' + n, 'drawer %s' % n, size, wide, mir) for n, site, size, wide, mir in (
-    ('d2', 'two', 4, 2, 0), ('d2m', 'two.mirrored', 5, 2, 1), ('d3', 'three', 4, 3, 0), ('d3m', 'three.mirrored', 6, 3, 1),
-    ('d4', 'four', 4, 4, 0), ('d4m', 'four.mirrored', 7, 4, 1)))       # not-address: sizes
+DRAWS = tuple((S('local.' + site), 'local.' + site, 't_' + n, 'drawer %s' % n, size, wide, mir) for n, site, size, wide, mir in (
+    ('d2', 'draw.two', 4, 2, 0), ('d2m', 'mirrored.two', 5, 2, 1), ('d3', 'draw.three', 4, 3, 0), ('d3m', 'mirrored.three', 6, 3, 1),
+    ('d4', 'draw.four', 4, 4, 0), ('d4m', 'mirrored.four', 7, 4, 1)))       # not-address: sizes
 RESTORES = tuple((S('local.restore.' + site), 'local.restore.' + site, 't_r%d' % w, 'restore %d' % w, 3, w)
                  for w, site in ((2, 'two'), (3, 'three'), (4, 'four')))
 CALLS = ((COPY_FIRST, 'local.copy.first', 't_copy', 'copies at the start'), (COPY_LOOP, 'local.copy.loop', 't_copy', 'copies'),
