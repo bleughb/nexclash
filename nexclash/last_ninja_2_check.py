@@ -24,6 +24,7 @@ BUFFER = 0xEA20                                 # not-address: the restored buff
 
 class Next(hooklib.NextModel):
     """hooklib's Next with all eight slots, the recording's port readings and quick waits"""
+    keys = None                                 # or a function of the port, for a run without a recording
 
     def __init__(self, machine, pages, ports, **k):
         self.pages, self.slots, self.ports, self.pos, self.same = pages, [0xFF, 0xFF] + list(GAME_PAGES), ports, 0, [0, 0]
@@ -58,6 +59,8 @@ class Next(hooklib.NextModel):
                 if self.same[1] > 1:
                     self.real += self.t_line - self.now() % self.t_line + 1
             return hooklib.NextModel.read_port(self, regs, port)
+        if self.keys:
+            return self.keys(port)
         v = self.ports[self.pos] if self.pos < len(self.ports) else 0xFF
         self.pos += 1
         return v
@@ -66,16 +69,17 @@ class Next(hooklib.NextModel):
 class Build:
     """The build's machine, from the state a recording starts in"""
 
-    def __init__(self, patch, m, ports, fast=8.0):
+    def __init__(self, patch, m, ports, fast=8.0, plain=False):
+        """plain: the original in the same model, for a run off the recording's course"""
         from .sk import _rw_simulator
         rom = patch.altrom_low[1] + patch.page
         self.machine = q = _rw_simulator()(bytearray(0x10000), {}, config={'int_active': 0})       # not-address: 64K
         ram = bytearray(bytes(m.view())[RAM:])
-        for a, old, new in patch.sites:
+        for a, old, new in () if plain else patch.sites:
             if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
                 raise ValueError('unexpected code at %04X' % a)
             ram[a - RAM:a - RAM + len(new)] = new
-        if patch.level.n == 1:
+        if patch.level.n == 1 and not plain:
             ram[ln.TAIL - RAM:ln.TAIL - RAM + ln.TAILLEN] = b'\xa5' * ln.TAILLEN        # a player's build starts here: its own bytes lie there
         q.memory[0:0x10000] = bytes(rom) + bytes(ram)                                   # not-address: 64K
         pages = {'rom0': rom[:PAGE], 'rom1': rom[PAGE:]}
@@ -110,6 +114,13 @@ class Build:
             if r[25] > last:
                 return None
         return r[24]
+
+    def reg(self, name):
+        r = self.machine.registers
+        return r[REGS.index(name)] if name != 'pc' else r[24]
+
+    def view(self):
+        return self.machine.memory[0:0x10000]                   # not-address: 64K
 
     def layer(self):
         """The window's sprite dots: (entry, colour block), 0 = none"""
@@ -152,8 +163,12 @@ class Checker:
                 self.resume[to] = name
         self.ink, self.entered = (at['note_or'], patch.level.word(at['note_or'] + 1)), False
         self.resume[self.ink[0]] = 'ink plotter'
+        self.resume[at['lives']] = 'lives page'
+        self.resume[at['dissolve'] - 13] = 'dissolved'          # behind the CALL of one step, the same distance in every level
+        self.deeper = 0                         # the page with the lives: its men are drawn with one return address more on the stack
         self.stops = set(self.resume)
         self.skip = [(a, a + len(new)) for a, _o, new in patch.sites]
+        self.before = None
         self.build, self.fast, self.pass_at, self.keep = None, fast, None, keep
         self.own, self.times, self.figures = lookcheck.Own(), [], collections.Counter()
 
@@ -179,6 +194,11 @@ class Checker:
             self.fail('stopped', 'original at %04X, build at %s' % (pc, got and '%04X' % got))
             return
         want, have = registers(m), b.machine.registers
+        if name == 'lives':
+            self.deeper = 0
+        want[12] -= self.deeper
+        if name == 'lives page':
+            self.deeper = 2
         bad = ['%s %X for %X' % (k, have[i], v) for i, (k, v) in enumerate(zip(REGS, want)) if v is not None and have[i] != v]
         if bad:
             self.fail('registers behind ' + name, ', '.join(bad))
@@ -187,6 +207,9 @@ class Checker:
                     have[i] = v                 # go on from the original's, so that one fault is one fault
         if name == 'copies':
             self.copied(n, m)
+        elif name == 'dissolved':
+            self.compare(m)
+        self.before = name
 
     def copied(self, n, m):
         b = self.build
@@ -199,7 +222,13 @@ class Checker:
         live = m.reg('sp')
         if A[live:0x10000 - H * 28] != B[live:0x10000 - H * 28]:                              # not-address: the buffer's window lines
             self.fail('stack')
-        ink, own = window(A), window(B)
+        self.compare(m)
+        self.times.append((n, m.nx.now() if isinstance(m, Build) else sim.T(m), b.nx.now()))
+
+    def compare(self, m):
+        """The window with its sprites against the original's"""
+        b, n = self.build, self.frame
+        ink, own = window(m.view()), window(b.machine.memory[0:0x10000])                  # not-address: 64K
         layer, kind = b.layer()
         if b.outside:
             self.fail('sprite dots outside the window', b.outside)
@@ -215,7 +244,6 @@ class Checker:
         self.c['most sprites'] = max(self.c['most sprites'], sum(1 for s in b.nx.attrs if s[3] & 0x80))
         for k in np.unique(kind[layer == ln.BODY]):
             self.figures[int(k)] += 1
-        self.times.append((n, sim.T(m), b.nx.now()))
         if self.keep:
             self.keep(n, self, ink, own, layer, kind)
 
@@ -251,3 +279,77 @@ def verify(patch, path, stop=None, collect=0, progress=None, fast=8.0, keep=None
     if chk.build.nx.c['upload into a shown pattern!']:
         chk.fail('upload into a shown pattern')
     return (chk.c, chk.ex) + ((None,) if collect else ())
+
+
+# ---- places no recording reaches ------------------------------------------------------------------------------------------
+
+def level_change(patch, path, end, passes=40, after='0'):
+    """The build alone from a level's start: sent to the level's end (`end`), it must fetch the next block from its pages, patch it and
+    play it. after: the key that begins the next level, pressed a second after its start. -> (Counter, the machine)"""
+    c = collections.Counter()
+    b = Build(patch, sim.openstart(path), b'')
+    q, n = b.machine, patch.level.n % ln.LEVELS + 1
+    nxt = patch.levels[n - 1]
+    q.registers[24] = end
+    entry = ln.S('local.start')
+    if b.to({entry}) != entry:
+        c['the next level never starts!'] += 1
+        return c, b
+    want = bytearray(nxt.block)
+    for a, _old, new in nxt.sites(patch.syms):
+        want[a - ln.START:a - ln.START + len(new)] = new
+    got = bytes(q.memory[ln.START:ln.START + ln.LENGTH])
+    c['bytes loaded'] = ln.LENGTH
+    c['bytes of the next level wrong!'] = sum(x != y for x, y in zip(got, want))
+    c['sprites left on show!'] = sum(1 for s in b.nx.attrs if s[3] & 0x80)
+    if after:
+        t, (row, bit) = b.nx.now(), sim.KEYBITS[after]
+        # not-address: the port's low byte, a second of T
+        b.nx.keys = lambda port: 0xFF & ~(bit if port & 1 == 0 and not port >> 8 & 1 << row and 1 < (b.nx.now() - t) / 3.5e6 < 2.5 else 0)
+    stop = {a + 3 for a in nxt.at['copies']}
+    for _ in range(passes):
+        if b.to(stop) is None:
+            c['the next level stands still!'] += 1
+            break
+        c['copies of the next level'] += 1
+        ink, (layer, _k) = window(q.memory), b.layer()
+        c['copies with figures'] += bool((layer == ln.BODY).any())
+    return +c, b
+
+
+def forced(patch, path, copies, values, more=60, keep=None):
+    """Both machines from the recording's start; behind copy number `copies` the same bytes [(address, value)] go into both and no key is
+    held any more: death, the page with the lives, game over. -> (Counter, examples)"""
+    chk = Checker(patch, path, keep=keep)
+    a = Build(patch, sim.openstart(path), chk.ports, plain=True)
+    b = chk.build = Build(patch, sim.openstart(path), chk.ports)
+    end = copies + more
+    while chk.c['copies'] < end and not chk.c['stopped!']:
+        if a.to(chk.stops) is None:
+            chk.c['the original stands still (it waits for a key)'] += 1
+            break
+        chk.hit(chk.c['copies'], a)
+        if chk.c['copies'] == copies and values:
+            for at, v in values:
+                a.machine.memory[at] = b.machine.memory[at] = v
+            values = None
+            a.nx.keys = b.nx.keys = lambda port: 0xFF
+    return chk.c, chk.ex
+
+
+def picture(b, path, scale=2):
+    """The build's screen with its sprites, as a .png"""
+    from PIL import Image
+    mem = bytes(b.machine.memory[0:0x10000])                    # not-address: 64K
+    rows = np.array([[RAM + ((y & 0xC0) << 5) + ((y & 7) << 8) + ((y & 0x38) << 2) + x for x in range(32)] for y in range(192)])    # not-address
+    d = np.frombuffer(mem, np.uint8)
+    dot, at = np.unpackbits(d[rows], axis=1), d[RAM + 6144:RAM + 6912].reshape(24, 32).repeat(8, 0).repeat(8, 1)              # not-address
+    v = np.where(dot == 1, at & 7, at >> 3 & 7)
+    level = np.where(at & 64, 255, 182)
+    out = np.stack([np.where(v >> k & 1, level, 0) for k in (1, 2, 0)], 2).astype(np.uint8)
+    layer, kind = b.layer()
+    pal = ln.palettes()
+    for y, x in zip(*np.nonzero(layer)):
+        p = pal[16 * int(kind[y, x]) + int(layer[y, x])]
+        out[y, x] = (p >> 5) * 255 // 7, (p >> 2 & 7) * 255 // 7, (p & 3) * 85
+    Image.fromarray(out).resize((256 * scale, 192 * scale), 0).save(path)
