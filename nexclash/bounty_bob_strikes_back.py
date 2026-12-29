@@ -15,7 +15,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, tailplace, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, startpics, tailplace, visiblecheck
 
 GAME = 'bounty_bob_strikes_back'
 T = sitetable.load(GAME)
@@ -175,6 +175,42 @@ class Art:
             raise ValueError('%d patterns, 120 places' % len(self.tiles))
 
 
+def recipe(art, get, cmap=None):
+    """The same patterns as steps for the start-up (startpics.py): look()'s rule on each graphic's own lines"""
+    np = _np()
+    ink, gap, line, org = 1, 2, 4, 16                   # org: where the picture's margin stands on the canvas
+
+    def rule(edge):
+        def steps(q):
+            if edge:
+                q.near(ink, ink | gap, line)
+            q.map({ink: BODY, gap: INSIDE, line: OUTLINE}, 0)
+        return steps
+    r = startpics.Recipe()
+    for kind, numbers in KINDS.items():
+        for g in numbers:
+            at = record(get, g)
+            w, h, shift = get(at), get(at + 1), get(at + 3) & 7
+            shown = graphic(get, g)
+            shown = shown[:, :int(np.nonzero(shown.any(0))[0].max()) + 1]
+            across, tiles = art.at['%s:%d' % (kind, g)]
+            r.size(org + max(8 * w, shown.shape[1]) + 2, org + h + 2)
+            r.read(ink, at + 4, w, h, x=org + 1 - shift, y=org + 1)
+            if shift:
+                r.keep(org + 1 - shift, org + 1, shift, h)          # the dots moved out of their bytes are none
+            gaps = [(org + x, org + y) for n, (x, y) in startpics.closed(np.pad(shown, 1)) if n <= SMALL_GAP]
+            if gaps:                                    # a larger one is a window (the cage)
+                r.fill(gaps, ink | gap, 0, gap)
+            r.piece('outlined' if kind in OUTLINED else 'plain', rule(kind in OUTLINED))
+            rows = [(org + 8 * k[3], org + k[2], v) for k, v in (cmap or {}).items() if k[:2] == (kind, g) and any(v)
+                    and k[2] < shown.shape[0] + 2 and 8 * k[3] < shown.shape[1] + 2]
+            if rows:
+                r.paint(rows)
+            r.dest(LIB_PAGE // 2, 128 * tiles[0])       # not-address: bytes of a pattern
+            r.cut([(org + 16 * (i % across), org + 16 * (i // across)) for i in range(len(tiles))])
+    return r
+
+
 def palette():
     return b''.join(bytes((c, 1 if c & 3 else 0)) for k in ROWS_OF for c in (0, COLOUR_OF[k], BLACK, BLACK, *FREE))
 
@@ -227,6 +263,7 @@ class Patch:
         st[self.code_at:self.code_at + len(self.page_code)] = self.page_code
         tiles = b''.join(self.art.tiles).ljust(2 * PAGE, b'\0')
         self.pages = {SPAGE: bytes(st), LIB_PAGE: tiles[:PAGE], LIB_PAGE + 1: tiles[PAGE:]}
+        self.start_pictures = recipe(self.art, get, self.cmap)
 
     def apply(self, snap):
         if not is_bounty_bob_strikes_back(snap):
@@ -284,9 +321,8 @@ def _build_of(nex, cmap=None):
 
 def recolour(nex, cmap):
     """This engine's sprite .nex + a colour map -> (new .nex, info): the patterns made again; anything else is refused."""
-    from .recolour import splice
     p = _build_of(nex, {map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()})
-    out, changed = splice(nex, {b: p.pages[2 * b] + p.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']})
+    out, changed = startpics.repaint(nex, p, {b: p.pages[2 * b] + p.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']})
     return out, {'banks changed': changed, 'map entries': len(cmap)}
 
 
@@ -310,6 +346,10 @@ def build(z80, out, name, say=print):
         say(tailplace.line(p.info))
         say('%-10s: %s  %s  boot %s' % (label, os.path.basename(path), md5, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
+        if label == 'Sprites':
+            same, told = startpics.line(path)
+            say(told)
+            good = good and same
     return good, patch
 
 

@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, startauto, startpics, tailplace, visiblecheck
 
 GAME = 'wheelie'
 T = sitetable.load(GAME)
@@ -275,6 +275,13 @@ class Patch:
         self.info = tailplace.place(self, snap, keep_printer_buffer=True)
         self.extra_banks = {ALT_PAGE // 2: self.page + self.pages[SPAGE]}
         self.extra_banks.update({b: self.pages[2 * b] + self.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']})
+        self.start_pictures = startauto.auto(self.art.at, RECOLOUR['roles'], keep=GAME, plain=self.cmap and (lambda: self.unpainted(bytes(ram))))
+
+    def unpainted(self, ram):
+        """{bank: bytes} of the pictures without the colour map (startauto.py)"""
+        p = Patch(cmap={})
+        p.set_art(lambda a: ram[a - RAM])
+        return {b: p.pages[2 * b] + p.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']}
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
@@ -347,6 +354,7 @@ def build(z80, out, name, say=print):
         say(tailplace.line(p.info))
         say('%-10s: %s  %s  boot %s' % (label, os.path.basename(path), md5, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
+    good = startpics.told(path, patch, say) and good
     return good, patch
 
 

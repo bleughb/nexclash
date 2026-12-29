@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
 
 GAME = 'batty'
 T = sitetable.load(GAME)
@@ -127,6 +127,39 @@ def pieces(pic):
     return out
 
 
+def recipe(art, get, cmap=None, outline=True):
+    """The same patterns as steps for the start-up (startpics.py): look()'s rule on the pictures' mask and dark bytes"""
+    mask, dark, line = 1, 2, 4
+
+    def figure(q):
+        q.map({mask | dark: dark})                      # lit: in the mask and not dark
+        q.near(mask, mask, line)
+        q.map({mask: BODY, dark: INSIDE, dark | line: OUTLINE if outline else 0}, 0)
+    r = startpics.Recipe()
+    r.dest(PAT_BANK)
+    made = 0
+    for name, at, tall in pictures():
+        w, h = shape(get, at, tall)
+        r.size(8 * w + 2, h + 2)
+        r.read(mask, at + 2, w, h, byte=2, x=1, y=1)    # not-address: a mask byte and a dark byte behind the header
+        r.read(dark, at + 3, w, h, byte=2, x=1, y=1)    # not-address: the same
+        r.piece('figure', figure)
+        rows = [(8 * b, y, v) for (n, y, b), v in (cmap or {}).items() if n == name and any(v)]
+        if rows:
+            r.paint(rows)
+        cuts = []
+        for x, y, n in art.at[name][1]:                 # the patterns this picture is the first to use
+            if n == made:
+                cuts.append((x, y))
+                made += 1
+        if cuts:
+            r.cut(cuts)
+    r.size(1, 1)                                        # the running lights' dot
+    r.dot([(0, 0, INSIDE)])
+    r.cut([(0, 0)])
+    return r
+
+
 class Art:
     """Every picture's patterns (one 16 x 16 twice only where the dots round it are the same too: each can be painted) and its list for the hooks"""
 
@@ -222,6 +255,7 @@ class Patch:
         self.area = page.ljust(TOP - CODE, b'\0')
         data = b''.join(art.patterns).ljust(RAM, b'\0')
         self.extra_banks = {**self.extra_banks, PAT_BANK: data}
+        self.start_pictures = recipe(art, get, self.cmap)
         setup = bytearray(self.setup)
         cols = bytearray(256)
         for k, c in enumerate(COLOUR):
@@ -298,9 +332,8 @@ def _build_of(nex, cmap=None):
 
 def recolour(nex, cmap):
     """This engine's sprite .nex + a colour map -> (new .nex, info): the patterns made again; anything else is refused."""
-    from .recolour import splice
     p = _build_of(nex, {map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()})
-    out, changed = splice(nex, {PAT_BANK: p.extra_banks[PAT_BANK]})
+    out, changed = startpics.repaint(nex, p, {PAT_BANK: p.extra_banks[PAT_BANK]})
     return out, {'banks changed': changed, 'map entries': len(cmap)}
 
 
@@ -373,6 +406,11 @@ def build(z80, out, name, say=print):
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
+        if label == 'Sprites':
+            same, told = startpics.line(path)
+            say(told)
+            good = good and same
+            startpics.no_outline(out, name, path, recipe(patch.art, lambda a: patch.ram[a - RAM], patch.cmap, False), say)
     return good, patch
 
 
