@@ -98,8 +98,13 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - JNext: from the start through menu, talk, match: original beside ours, holds and boxes included.
 - OverSpec: both builds start, take the keys and play a match.
 - JNext, pictures 4 or 5 frames apart, original above build: the start of match 1, a clinch, a lift and throw, and a lost game with the next load: no wrestler
-  twice or missing; the build runs about 1.25 s behind from the start of a match (the pictures). The load of opponent 2 has not been seen in an emulator
-  (it needs a won match); the delivery test covers it in the simulator.
+  twice or missing; the build runs about 1.25 s behind from the start of a match (the pictures).
+- JNext, the build made from the start state, plain and sprites side by side: match 1 won, the next opponent loaded, match 2 played; match 2 won, the
+  third loaded, match 3 begun; 24 pictures 4 frames apart of match 2 and of match 3, and a match 2 lost and played again. A test aid was used for the wins:
+  at one moment 1 written to 0x5B09, then the keys 1 and ENTER held; the game then goes on at 0xD06A (its own shortcut, 0xC182). Each load: the name
+  loader at 0xBB1E goes to 0xBB39 and reads through 0xBBA0, which the build answers. Not seen in an emulator: opponents 4 and 5, the ending.
+- The two programs: the recordings' match program has another name loader than the tape's (below, Lessons). The proof of the loads is the build from the
+  start state; no recording holds a load.
 
 ## Not proven
 - No board test. The two-player game was looked at in the simulator only for its first seconds. A step of the wipe can show a new letter one frame late in column 31.
@@ -113,8 +118,11 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
   light ones only two; the mean pace (0.9987) hid it, the slowest stretch (0.945) showed it. Cure: count the interrupt lines and wait for the third at the flip.
 - [kb lesson.negative-control-must-reach-path] worked: hooks the recording does not reach (ropes, boxes, clear) were only caught with the wrestlers set there.
 
-- [local: at the emulator pictures; cost 3 runs; a .nex made from a mid-match state of this two-program tape game] failed: it reset to BASIC at the next load,
-  plain and sprites alike (cause not found). Cure: start from the title and lose a match to see a second load.
+- [local: at the emulator pictures; cost 3 runs; a .nex made from a mid-match state of a recording] failed: it reset to BASIC at the next opponent's load,
+  plain and sprites alike. A fault of the test method, not of the build. Cause, traced by breakpoints: the recordings' match program loads a file by name
+  with the ROM (0xBB1E, 0xBB5F CALL 0x0556), the tape's goes 0xBB1E JP 0xBB39 and reads through 0xBBA0, the routine the build answers. The path: 0xBA83 CALL
+  0xBB1E, 0xBB5F, the ROM's 0x0556, 0x053F with the fire key (SPACE) still held, 0x0552 RST 8 (BREAK), BASIC. Cure: make emulator builds from the start
+  state only, and win a match with the game's own shortcut (a memory write, 0x5B09).
 
 ## Technique use
 - patch.clean-scenery: used
@@ -123,6 +131,7 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 ## Stage log
 - 2026-12-30 engine, checks, delivery from the tape, sheet of five opponents looked at; both emulators looked at.
 - 2026-12-30 main merged, builds unchanged; pictures named for the look check; notes lines for the stages; emulator pictures close together.
+- 2026-12-30 the loads after a won match seen in the emulator (opponents 2 and 3); the reset of the mid-match test build traced to the recordings' loader.
 
 ## Friction
 - reuse: [local: the model of the parts serves dots, order, colour and ownership checks] nothing to add
