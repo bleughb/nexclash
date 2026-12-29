@@ -652,7 +652,7 @@ def disk_input(a):
                 if not os.path.isfile(p):
                     raise ValueError('disk %s not found' % p)
             name, want = diskset.engine_of(diskset.Disk(a.disk[0]))
-            from skoolkit.snapshot import Snapshot
+            from .buildcore import Snapshot
             from .engines import find
             got = find(Snapshot.get(a.z80), a)
             if got is None or got.__name__.split('.')[-1] != name:
