@@ -38,6 +38,7 @@ import argparse
 import calendar
 import contextlib
 import fnmatch
+import functools
 import glob
 import hashlib
 import importlib
@@ -1415,7 +1416,8 @@ def _design_check(ctx):
         say('DESIGN CHECK: not asked for: %s' % ('this route converts no figure' if ctx['run'].get('design_file') else 'the run began before the step'))
         return None
     from nexclash import designcheck
-    why = designcheck.stage(ctx['rundir'], _notes(ctx) or '', [r for r in [ctx['run'].get('rzx')] if r], lambda t: say('DESIGN CHECK: ' + t))
+    why = designcheck.stage(ctx['rundir'], _notes(ctx) or '', [r for r in [ctx['run'].get('rzx')] if r], lambda t: say('DESIGN CHECK: ' + t),
+                            ctx['run'].get('snapshot'))
     if why:
         raise Need('design check: ' + why)
     return None
@@ -2939,6 +2941,7 @@ def b2(ctx):
         Step('the worse of the simulator\'s and the emulator meter\'s pace sets the speed flags (`- Speed revisit:` below 1.00, `- Runs fast:` '
              'above 1.02; a report, never a fail)', fn=_b2_emu_flags)] if _bulk(ctx) is None else []) + [
         Step(PACE_FIX_STEP, fn=_b2_pace_fix),
+        Step(IRQ_STEP, fn=_b2_irq),
         Step(LOOK_BULK_STEP, fn=_b2_look_bulk) if _bulk(ctx) is not None else
         Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, pass|fail: <their words>` in the notes (exit 2 until then)',
              fn=_b2_look)]
@@ -3016,6 +3019,7 @@ def _look_readers():
     out['figoutline.setting'], out['playercolour.setting'] = word(figoutline.setting), word(playercolour.setting)
     out['figmask.overrides'], out['figmask.game_mask_lines'] = figmask.overrides, figmask.game_mask_lines
     out['bulkmode.pace_original_line'] = bulkmode.pace_original_line
+    out['bulkmode.look_window'] = bulkmode.look_window
     return out
 
 
@@ -3147,6 +3151,28 @@ def _b2_look_lines(ctx):
     return NotCounted('look lines first: the pictures of this build are in %s; write `- Look moment K:` for K = 1..%d (%s), '
                       'then check' % (os.path.join(ctx['rundir'], 'look'), n, 'the lines are from the build before this one'
                                       if stale and not missing else 'missing: %s' % ', '.join(map(str, missing))))
+
+
+IRQ_STEP = ('frame interrupts (the emulator meter\'s runs): the build takes the ones the original takes; a hook with interrupts off loses them and the '
+            'game\'s clock and music run behind (a fault; a game that does not count them: `- Interrupts not counted:` with the evidence; a released build: a warning)')
+
+
+def _b2_irq(ctx):
+    """B2, both modes: the emulator meter's interrupt count (bulkmode.emu_irq). No figure (no emulator): a report line; the simulator's
+    count in PACE.txt is the early warning."""
+    if ctx.get('preview'):
+        return None
+    verdict, words = bulkmode.emu_irq(ctx['rundir'], _notes(ctx) or '')
+    ctx.setdefault('report', []).append('  interrupts: %s: %s' % (verdict or 'not measured', words[:300]))
+    if verdict == 'WARNS':
+        print('WARNING: interrupts: %s' % words)
+    if verdict != 'LOSES':
+        return None
+    sprites, _ = _out_nexes(ctx['rundir'])
+    if sprites and _released_md5s(ctx['slug']).get(os.path.basename(sprites[0])) == bulkmode._md5(sprites[0]):
+        print('WARNING (released build): interrupts: %s' % words)
+        return None
+    return Fault('interrupts lost: %s' % words)
 
 
 def _b2_emu_flags(ctx):
@@ -3875,9 +3901,13 @@ def _b2_look_bulk(ctx, capture=None):
     played = {'recording': ctx['run']['rzx']} if _person_rzx(ctx) else {}     # moments along the player's route
     if ctx['run'].get('rzx'):
         played['colours_from'] = ctx['run']['rzx']      # item f: the original's colours, whoever recorded it
+    short, why = bulkmode.look_window(notes)            # a random game: both sides play the same scene only at first
+    if why:
+        return 'look: not judged: %s' % why
     try:
-        shots = (capture or bulkmode.capture)(build_snapshot(ctx), before[0] if before else None, sprites[0], start,
-                                              _held(keys), at=at, mask_lines=masks, **played)
+        take = capture or bulkmode.capture
+        shots = (functools.partial(bulkmode.within, short, take) if short else take)(
+            build_snapshot(ctx), before[0] if before else None, sprites[0], start, _held(keys), at=at, mask_lines=masks, **played)
         drop_old_look(out)
         bulkmode.write_pictures(shots, out)
         stamp_look(out)
@@ -6499,6 +6529,71 @@ def stopped_(rows, a):
     return not getattr(a, 'anyway', False) and any(r[1] == 'FAIL' for r in rows)
 
 
+def _save_blocks(ctx, nexes):
+    """precheck's step: (verdict, text) - nothing of a build in a block the game loads or saves itself (nexclash/saveblocks.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import saveblocks
+    try:
+        faults, said = saveblocks.check(ctx['run']['snapshot'], *nexes)
+    except Exception as e:                               # a start state that cannot be read: another step says so
+        return 'SKIP', 'not run: %s' % e
+    if faults and re.search(r'(?m)^\s*[-*]\s*Load and save blocks:\s*(\S+\s+){4,}', _notes(ctx) or ''):
+        return 'WARN', 'declared in the notes: %s' % '; '.join(faults[:3])
+    if faults:
+        return 'FAIL', '%s. Shown not to matter: `- Load and save blocks: <why>` in the notes. Load a save made by the original in the build to see it' % '; '.join(faults[:3])
+    return 'PASS', 'nothing of the build in: %s' % '; '.join(said[:4]) if said else 'the code shows no load or save'
+
+
+def _rom48_reads(ctx, nexes):
+    """precheck's step: (verdict, text) - a 48K run reads none of the ROM bytes the build holds (nexclash/rom48.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import rom48
+    try:
+        faults = rom48.check(ctx['run']['snapshot'], *nexes)
+    except Exception as e:                               # a .nex the simulator cannot start
+        return 'SKIP', 'not run: %s' % str(e)[:200]
+    if faults:
+        return 'FAIL', '%s. See it: the build on a 48K, or the game\'s own machine test' % '; '.join(faults[:3])
+    return 'PASS', 'none read (a 128K that does not stand as a 48K is not asked)'
+
+
+def _hook_times_tried(ctx):
+    """precheck's step: (verdict, text) or None - the engine's hook_times() is called once (nexclash/looppace.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import looppace, z80tonex
+    engine, run = _engine_of(ctx['slug']), ctx['run']
+    try:
+        module = importlib.import_module('nexclash.' + engine) if engine else None
+        if not hasattr(module, 'hook_times') or not run.get('rzx') or not run.get('snapshot'):
+            return None
+        patch = module.Patch()
+        patch.apply(z80tonex.Z80Snapshot(run['snapshot']))
+        said = looppace.tried(module, patch, run['rzx'])
+    except Exception as e:
+        said = 'cannot say: %s: %s' % (type(e).__name__, str(e)[:200])
+    if said is None:
+        return 'PASS', 'called over the recording\'s start'
+    return 'SKIP' if said.startswith('cannot say') else 'FAIL', '%s (nexclash/%s.py)' % (said, engine)
+
+
+def _start_shifts(ctx):
+    """precheck's step: (verdict, text) or None - each `Pace start` press a few frames earlier and later (nexclash/startshift.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import designsim, startshift
+    from skoolkit.snapshot import Snapshot
+    try:
+        start, _, at = _pace_inputs(ctx)
+        if not start or not ctx['run'].get('snapshot'):
+            return None
+        passed = int(at, 0) if at and re.fullmatch(r'0x[0-9A-Fa-f]+', at.strip()) else None
+        lines = startshift.check(designsim.load(Snapshot.get(ctx['run']['snapshot'])), start, passed)
+    except Exception as e:                               # keys this check cannot press
+        return 'SKIP', 'not run: %s' % str(e)[:200]
+    if lines:
+        return 'WARN', '%s. Look at both screens; move the press or drop it (`- Pace start:`)' % '; '.join(lines[:3])
+    return 'PASS', 'the same screen with each press %d frames earlier and later' % startshift.SHIFT
+
+
 def cmd_precheck(a, stages):
     """Free, never counted: the steps of B2's `check` that judge the build, on FOLDER/out's build with the same inputs: the
     dry runs (the pace inputs reach play in the simulator), a short JNext reach probe of every .nex (did play start with the
@@ -6567,6 +6662,13 @@ def cmd_precheck(a, stages):
         if diff and stage == 'B2' and not (a.verify or a.nex):   # FOLDER/out left from an older build: judge nothing else
             print('  the other build steps were not run: their lines would read as this build\'s')
             nexes, sprites = [], []
+    if sprites and (said := _hook_times_tried(ctx)):
+        put('hook_times', *said)
+    if sprites and (said := _start_shifts(ctx)):
+        put('start keys shifted', *said)
+    if sprites and run.get('snapshot'):
+        put('load and save blocks', *_save_blocks(ctx, nexes))
+        put('ROM read by a 48K', *_rom48_reads(ctx, sprites))
     if sprites:
         early('figure lines', _figure_lines_built, 'FAIL', NOT_BY_CHECK)
         if ctx.get('verify_folder'):                         # B2's tests of the verify run's own reports
@@ -6654,6 +6756,8 @@ def cmd_precheck(a, stages):
             bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '', state=_note_line(_notes(ctx) or '', 'Pace state') or '',
                               constant=_note_line(_notes(ctx) or '', 'Pace constant') or '',
                               original=_note_line(_notes(ctx) or '', bulkmode.PACE_ORIGINAL) or '')
+        verdict, said = bulkmode.emu_irq(a.dir, _notes(ctx) or '')
+        put('interrupts', {None: 'SKIP', 'PASS': 'PASS', 'LOSES': 'FAIL'}.get(verdict, 'WARN'), said if verdict == 'LOSES' else said[:300])
         pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'), notes=_notes(ctx) or '')
         third = bulkmode.thirds_open(a.dir, _notes(ctx) or '')
         drift = bulkmode.drift_open(a.dir, md5s.get(os.path.basename(sprites[0])) if sprites else None, _notes(ctx) or '', ctx.get('pace_worst'))
@@ -8255,6 +8359,16 @@ def selfcheck_precheck():
         bulkmode.jnext_reach = lambda *a_, **k_: {'problems': list(fk['reach']), 'warnings': [], 'ratio': 0.99,
                                                   'original': {'passes': 150, 'first': 60}, 'build': {'passes': 150, 'first': 61}}
         bulkmode.emu_pace = lambda *a_, **k_: 0
+        keep['_released_md5s'], keep['_out_nexes'] = _released_md5s, _out_nexes
+        said_, bulkmode.emu_irq = bulkmode.emu_irq, lambda *a_: ('LOSES', 'planted: 13 lost that the original takes')
+        planted = lambda: _b2_irq({'rundir': rd, 'slug': 'zed', 'run': {}})
+        globals()['_out_nexes'] = lambda d: ([], [])
+        want(isinstance(planted(), Fault), 'interrupts: a planted loss was no fault')
+        globals().update(_out_nexes=lambda d: ([os.path.join(rd, 'out', 'zed_sprites.nex')], []),
+                         _released_md5s=lambda s: {'zed_sprites.nex': bulkmode._md5(os.path.join(rd, 'out', 'zed_sprites.nex'))})
+        want(planted() is None, 'interrupts: a released build was faulted')
+        globals().update(_out_nexes=keep['_out_nexes'], _released_md5s=keep['_released_md5s'])
+        bulkmode.emu_irq = said_
         bulkmode.capture = lambda *a_, **k_: fk['shots']
         # precheck passes, and leaves the counters, marks, flags and notes as they were
         before = {k: v for k, v in load(rd).items() if k != 'precheck'}

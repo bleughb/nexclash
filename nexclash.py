@@ -30,6 +30,8 @@ Analysis (any game; PLAYBOOK 0b / 3 / 3b):
   python nexclash.py cost GAME.z80 --rzx R --at ADDR [--group IX]   a routine's cost per call / frame
   python nexclash.py beam GAME.z80 [--nex BUILD] [--at A] [--write LO-HI] [--port P] [--ints]   where the beam is at each; reboots
   python nexclash.py preview GAME.z80 --rzx R [--at F,F] [--plot ADDR] [--buffer A:S:L] -o x.png   contact sheet
+  python nexclash.py dis GAME.z80 0x8000 [-n 24] [--rzx R --stop N]     the instructions there (also LO-HI, bank3:0xC000)
+  python nexclash.py cut REC.rzx A-B -o SHORT.rzx       frames A to B as a recording of their own (first try of a long check)
   (no --rzx: free run of the snapshot, --frames N --keys "5-14:SPACE; 30-:N"; --stop N frames)
 
 Recording options (record and auto):
@@ -66,10 +68,10 @@ except ImportError:
 # game's evidence (nexclash/records.py ALWAYS names nexclash/buildcore.py). Commands in the order --help lists them;
 # DEV is what runs from nexclash/devcli.py (development only), every other command from nexclash/buildcore.py.
 ORDER = ('auto', 'patch', 'new', 'contribute', 'identify', 'record', 'convert', 'verify', 'recolour', 'rzx',
-         'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load')
+         'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load', 'dis', 'cut')
 # Flags the launcher itself accepts (tools/doccheck.py reads this table, so docs may name them).
 LAUNCHER_FLAGS = {'contribute': ('--knowledge-only', '--reference', '--journal'), 'auto': ('--disk',)}
-DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load')
+DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'beam', 'preview', 'load', 'dis', 'cut')
 # Commands that build or verify a game: a snapshot of a record marked "blocked" prints its WARN line every time.
 BUILDS = ('auto', 'patch', 'new', 'convert', 'verify')
 
@@ -103,7 +105,7 @@ def main():
     if a.cmd == 'auto' and (a.disk or a.z80.lower().endswith(('.trd', '.scl'))):
         from nexclash import diskboot
         diskboot.disk_input(a)
-    if a.cmd != 'load' and isinstance(getattr(a, 'z80', None), str):     # a tape, a disk, an archive ...: one line, not a traceback
+    if a.cmd not in ('load', 'cut') and isinstance(getattr(a, 'z80', None), str):     # a tape, a disk, an archive ...: one line, not a traceback
         from nexclash.formats import advice
         other = advice(a.z80)
         if other:
