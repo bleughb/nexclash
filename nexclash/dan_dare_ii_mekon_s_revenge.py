@@ -237,7 +237,7 @@ COLOURS = 'docs/profiles/dan_dare_ii_mekon_s_revenge_colours.json'      # a pain
 
 
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=tuple(range(PAT_PAGE // 2, PAT_PAGE // 2 + 4)), count=PICS * 6, body=BODY, inside=INSIDE,
+            'roles': dict(banks=tuple(range(PAT_PAGE // 2, PAT_PAGE // 2 + 4)), count=64 * ((PICS + PER_PAGE - 1) // PER_PAGE), body=BODY, inside=INSIDE,
                           outline=OUTLINE, bare=()),
             'note': 'key = picture number:line,byte of the picture; eight values 1-15, 0 = the default'}
 
@@ -269,7 +269,8 @@ def _build_of(nex, cmap=None, outline=True):
     from .recolour import banks
     have = banks(nex)
     ram, p = bytearray(have[5] + have[2] + have[0]), Patch(cmap=cmap, outline=outline)
-    if have.get(ALT_PAGE // 2, b'')[:PAGE] != p.page or HOOK_PAGE // 2 not in have:
+    rom = p.syms['ROM_ORG'] - PAGE
+    if have.get(ALT_PAGE // 2, b'')[rom:rom + len(p.rom_code)] != p.rom_code or HOOK_PAGE // 2 not in have:
         raise ValueError('not a Dan Dare II sprite build of this version')
     for a, old, new in p.sites:
         ram[a - RAM:a - RAM + len(new)] = old
@@ -287,7 +288,8 @@ def recolour(nex, cmap):
 
 def paint_figures(nex):
     """The pictures of a build as their patterns (figpaint): the picture's number."""
-    return {'%d' % n: ('at', [(x, y, 6 * n + i) for i, (x, y) in enumerate(SPOTS)]) for n in range(PICS)}
+    return {'%d' % n: ('at', [(x, y, 64 * (n // PER_PAGE) + 6 * (n % PER_PAGE) + i) for i, (x, y) in enumerate(SPOTS)])   # not-address
+            for n in range(PICS)}
 
 
 class PlainPatch(tailplace.PlainAltrom):

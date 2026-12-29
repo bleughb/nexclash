@@ -1,0 +1,129 @@
+{
+ "name": "dan_dare_ii_mekon_s_revenge",
+ "game": "Dan Dare II: Mekon's Revenge (48K)",
+ "doc": "dan_dare_ii_mekon_s_revenge.md",
+ "engine": "dan_dare_ii_mekon_s_revenge",
+ "reference": "dan_dare_ii_mekon_s_revenge",
+ "inputs": {
+  "snapshot": {
+   "name": "dan_dare_ii_mekon_s_revenge.z80",
+   "md5": "052e0ef428372f160f980b933030e1b6",
+   "path": "dan_dare_ii_mekon_s_revenge/dan_dare_ii_mekon_s_revenge.z80",
+   "note": "the state at the end of the start tape"
+  },
+  "recordings": [
+   {
+    "name": "dan_dare_ii_mekon_s_revenge.rzx",
+    "md5": "fda45ede4861600194a540486a569808",
+    "path": "dan_dare_ii_mekon_s_revenge/dan_dare_ii_mekon_s_revenge.rzx",
+    "role": "verify: a person's play, 41,032 frames"
+   }
+  ]
+ },
+ "modules": [
+  "dan_dare_ii_mekon_s_revenge"
+ ],
+ "own_modules": [
+  "dan_dare_ii_mekon_s_revenge"
+ ],
+ "data": [
+  "asm/dan_dare_ii_hooks.asm",
+  "docs/profiles/dan_dare_ii_mekon_s_revenge.json",
+  "docs/sites/dan_dare_ii_mekon_s_revenge.json",
+  "nexclash/dan_dare_ii_check.py"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/startpics.asm",
+  "docs/profiles/startpics.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "dan_dare_ii_mekon_s_revenge.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "at every patched place the original against the build from the same state (registers with R, all RAM, CPU speed) and the sprite layer against a model from the records, picture bytes and cell map; no figure dot outside its sprite at frame ends; unit cases for all 62 pictures; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "dan_dare_ii_mekon_s_revenge.nex",
+   "md5": "96195aa2c04bee1fe3c693ac9538f7a1"
+  },
+  "sprites": {
+   "file": "dan_dare_ii_mekon_s_revenge_sprites.nex",
+   "md5": "0febe688ff08df6d657e4c5732b857dc"
+  },
+  "nooutline": {
+   "file": "dan_dare_ii_mekon_s_revenge_nooutline.nex",
+   "md5": "034015f3a8948f608902c1690f7f74b9"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Dan Dare II: Mekon's Revenge (48K)",
+  "engine_col": "dan_dare_ii_mekon_s_revenge (dan_dare_ii_mekon_s_revenge.md)",
+  "build": "dan_dare_ii_mekon_s_revenge_sprites.nex (every figure a solid sprite; option: no outlines)",
+  "software": "Built 2026-12-29.",
+  "hardware": "Not tested.",
+  "next": "A test on a board."
+ },
+ "checks": [
+  "asm2profile:dan_dare_ii_mekon_s_revenge"
+ ],
+ "techniques": [
+  {
+   "application": "dan_dare_ii_mekon_s_revenge.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 1,
+   "target": "the figure routine left as it is, a sprite over each figure",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/dan_dare_ii_mekon_s_revenge.md#results"
+   ],
+   "coverage": "the draws, the shot call, hides",
+   "result": "each draw follows its own HALT; the hooks fit in the frame"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/dan_dare_ii_mekon_s_revenge.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the draw, the shot scan's screen reads, wipes and flashes",
+   "result": "the game finds figures by screen dots: its drawing stays"
+  },
+  "decision": "hardware sprites over the game's own drawing",
+  "next_experiment": "hardware: move, shoot, change rooms, play as the Mekon"
+ },
+ "built_from": {
+  "sources": "0500e1ca9a539534",
+  "outputs": {
+   "sprites": "0febe688ff08df6d657e4c5732b857dc",
+   "nooutline": "034015f3a8948f608902c1690f7f74b9"
+  }
+ },
+ "results": [
+  {
+   "application": "dan_dare_ii_mekon_s_revenge.figures",
+   "check": "the sprite layer against the model at every patched place",
+   "scope": "the recording",
+   "evidence": "games/dan_dare_ii_mekon_s_revenge.md#results",
+   "status": "pass",
+   "build": "0febe688"
+  }
+ ]
+}
