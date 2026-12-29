@@ -514,8 +514,8 @@ def figure_line(fa, rom_share, recorded, copier=None):
                                                              basis, look)
 
 
-WALKS = 0.12            # share of the seconds in which something small walks: figures move
-FEW = 0.08              # at most this share, and a view that seldom moves: text, menus, still pictures, one pointer
+WALKS = 0.12            # share of the seconds in which something small walks: figures move (18 of 19 sprite games: 0.14 and more)
+FEW = 0.1               # at most this share, and a view that seldom moves: text, menus, still pictures, one pointer
 
 
 def walk_verdict(fa, w):
