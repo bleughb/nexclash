@@ -52,6 +52,7 @@ Stage: repaired 2026-12-30 (sprites in jumps and falls); the first 9,000 frames 
 - Pace start: 300-310:ENTER
 - Pace keys: O, P
 - Pace pass: 0x84D3
+- Pace third: quiet 0.5279: drift: the recorded keys, updates 0 to 90 take the same time in both (within 10 % a stretch of ten); from update 90 on two different games: the original is in long jumps or falls (90 to 140, up to 5 times a walking pass) where the build walks, the build in one at 140 to 150; walking passes cost the same later too
 - How late a sprite is: a slow pass of the game's own moves the player up to 6 times in 5 frames before its next step; the sprite follows once a step (JNext: 5 of 6,000 frames of play 4 frames late or more; before the repair 636).
 - Look moment 1: the start room (two waterfalls): stalls, huts, palms and signs as the original's; the player yellow and whole at the blue stall, in the original at the first one in the stall's colours; the hippo in the water solid cyan and further right, in the original a white patch in the waves (another moment of its walk); the fish each in a colour of their own.
 - Look moment 2: the log flume room: ride, barrels, planks and stall as the original's; the player yellow and whole at the left; the red cart tumbles down the slope, in the original it still stands at the top; the white figure half out of its barrel, in the original only the tip (another moment of its bounce).
