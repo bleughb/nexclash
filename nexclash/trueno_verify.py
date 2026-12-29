@@ -401,7 +401,8 @@ def replay(patch, states, inject=None):
 
 
 def limiter(patch, states):
-    """e_lim waits until four interrupts have passed since the last render, and never with interrupts off"""
+    """e_lim waits three or four interrupts since the last render, as s_lim's estimate says (here forced by the figure
+    cost and the debt), and never with interrupts off"""
     chk, y = Checker(patch), patch.syms
     c = chk.c
     for pc, R, mem, hook, _figs in states:
@@ -409,8 +410,10 @@ def limiter(patch, states):
             continue
         page = chk.nx.lib[HOOK_PAGE]
         page[:] = hook
-        for iff in (1, 0):
-            page[y['V_LAST']] = page[y['V_FRM']]
+        for cost, debt, want, iff in [(c_, d_, w_, i) for c_, d_, w_ in ((0, -256, 3), (4000, 0, 4)) for i in (1, 0)]:
+            for name, v in (('V_COST', cost), ('V_DEBT', debt & 0xFFFF), ('V_ILINE', 0), ('V_T0L', 0)):
+                page[y[name]], page[y[name] + 1] = v & 255, v >> 8
+            page[y['V_T0F']] = page[y['V_LAST']] = page[y['V_FRM']]
             r2 = list(R)
             r2[26] = iff
             sim, m, r = chk.sim, chk.sim.memory, chk.sim.registers
@@ -426,8 +429,8 @@ def limiter(patch, states):
                     ints += 1
             chk.nx.flush()
             c['limiter cases'] += 1
-            if r[24] != 0x89FD or iff and ints != 4 or not iff and count > 40:          # not-address: a wait, a straight way
-                chk.fail('the frame limiter', (iff, ints, count))
+            if r[24] != 0x89FD or iff and ints != want or not iff and count > 40:          # not-address: a wait, a straight way
+                chk.fail('the frame limiter', (cost, debt, want, iff, ints, count))
         break
     return c
 

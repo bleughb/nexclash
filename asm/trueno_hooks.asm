@@ -146,6 +146,8 @@ GAME_MHZ EQU 3                  ; experiment (28 MHz, frame limiter e_lim, delay
         IFNDEF LIM
 LIM     EQU 4                   ; fast game: at least this many frames per render (the original's usual)
         ENDIF
+BASE    EQU 445                 ; fast game, s_lim: the original's picture = 7 units a raster line of work at 28 MHz
+                                ; + the figures (s_cost) + BASE, in 1/256 frames (fit over the recording)
 V_FRM   EQU 0x0038              ; fast game: interrupts counted by e_tk
 V_LAST  EQU 0x0039              ; fast game: V_FRM at the last render
         IFNDEF MULTI            ; -DMULTI=1: all three languages and both sprite colourings, chosen in
@@ -204,6 +206,7 @@ e_tk:
         nextreg 0x50,PAGE_S
         ld hl,V_FRM
         inc (hl)
+        call s_il               ; the raster line of this interrupt
         ld l,a
         ld a,(V_PRQ)            ; a portrait swapped since the last interrupt
         rra
@@ -349,6 +352,7 @@ e_lim:  push af                 ; fast game, 0x89FA (render ready next): at leas
         HLIB_IFF_EI
         jp po,.go               ; waiting with interrupts off. Slot 0 = page S while waiting (the ISR
         nextreg 0x50,PAGE_S     ; hooks keep the page they find)
+        call s_lim              ; 3 or 4 frames: what the original would take, carried over
 .w:     ld a,(V_FRM)
         ld hl,V_LAST
         sub (hl)
@@ -446,6 +450,9 @@ s_fig:  ld (V_SP),sp
         inc l
         ld a,(ix+3)
         ld (hl),a
+        IF GAME_MHZ
+        call s_cost
+        ENDIF
 .out:   pop hl
         pop af
         ld sp,(V_SP)
@@ -510,6 +517,9 @@ s_cm:   ld (V_SP2),sp
         nextreg 0x15,0x01       ; sprites on (off since a new screen was built), order S L U
         xor a
         ld (V_N),a
+        IF GAME_MHZ
+        call s_t0               ; the game works on the next picture from here
+        ENDIF
         jp isrx
 
 ; ISR task entry (0x8865) with a clear request: Layer 2 and sprites off.
@@ -2145,6 +2155,173 @@ swoff:  ld a,(V_SWD)            ; nothing of ours on the screen: only the sprite
 .on:    ret
 
 swpat:  DS 128                  ; the sword's pattern (make_nex.py, from the contributor's sheet)
+        ENDIF
+        IF GAME_MHZ
+; The frame limiter's measure (slot 0 = page S). The raster line is video time, so work at 28 MHz shows as 1/8 of
+; the original's. DE = the line now (interrupts off); A, BC used.
+s_line: ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,0x1E
+        out (c),a
+        inc b
+        in d,(c)
+        dec b
+        ld a,0x1F
+        out (c),a
+        inc b
+        in e,(c)
+        dec b
+        ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        xor d
+        and 1
+        jr nz,s_line            ; the high bit turned between the two reads
+        ld a,d
+        and 1
+        ld d,a
+        ret
+; e_tk (ISR): the line of this interrupt. A kept.
+s_il:   push af
+        call s_line
+        ld (V_ILINE),de
+        pop af
+        ret
+; s_cm (ISR, the screen copied): the start of the game's work on the next picture.
+s_t0:   call s_line
+        ld (V_T0L),de
+        ld a,(V_FRM)
+        ld (V_T0F),a
+        ret
+; HL = line -> HL = lines since the frame's interrupt. DE used.
+s_ph:   ld de,(V_ILINE)
+        or a
+        sbc hl,de
+        ret nc
+        add hl,312
+        ret
+; s_fig: what the original's plotter would take for this figure, 1/256 frames, into V_COST:
+; 8 + 2 * rows + rows * columns / 2, and rows * width / 2 when the game has to mirror the frame first.
+s_cost: push bc
+        push de
+        ld a,(ix+0)
+        ld e,a
+        ld d,4
+        mul d,e
+        ld hl,SITE_LOCAL_FIG_TABLE
+        add hl,de
+        ld c,(hl)               ; width in bytes, bit 7 = the way it lies now
+        inc hl
+        ld b,(hl)               ; rows
+        ld a,c
+        and 31
+        ld e,a
+        ld a,(ix+1)
+        and 1                   ; half-shifted: one column more
+        add a,e
+        ld e,a
+        ld d,b
+        mul d,e
+        srl d
+        rr e
+        ld h,0
+        ld l,b
+        add hl,hl
+        add hl,de
+        add hl,8
+        ld a,c
+        xor (ix+3)
+        jp p,.same
+        ld a,c
+        and 31
+        ld e,a
+        ld d,b
+        mul d,e
+        srl d
+        rr e
+        add hl,de
+.same:  ld de,(V_COST)
+        add hl,de
+        ld (V_COST),hl
+        pop de
+        pop bc
+        ret
+; e_lim (interrupts on): this picture's estimate + the debt -> 3 or 4 frames (3: V_LAST one back); the debt keeps
+; the rest, at most a frame either way. AF and HL are dead or saved by e_lim.
+s_lim:  push bc
+        push de
+        di
+        call s_line
+        ld a,(V_FRM)
+        ei
+        ld hl,V_T0F
+        sub (hl)                ; whole frames of work
+        cp 8
+        jr c,.f
+        ld a,8
+.f:     ex de,hl
+        call s_ph
+        push hl                 ; lines into this frame
+        ld d,a
+        ld e,156
+        mul d,e
+        ex de,hl
+        add hl,hl               ; 312 * frames
+        pop de
+        add hl,de
+        push hl
+        ld hl,(V_T0L)
+        call s_ph
+        ex de,hl
+        pop hl
+        or a
+        sbc hl,de               ; lines of work
+        jr nc,.w
+        ld hl,0
+.w:     ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        or a
+        sbc hl,de               ; 7 units a line
+        ld de,(V_COST)
+        add hl,de
+        ld de,0
+        ld (V_COST),de
+        add hl,BASE
+        ld de,(V_DEBT)
+        add hl,de               ; what this picture should be shown
+        ld de,896               ; 3.5 frames
+        or a
+        sbc hl,de
+        jr c,.three
+        add hl,-128             ; shown 4
+        jr .debt
+.three: add hl,128              ; shown 3
+        ld de,V_LAST
+        ex de,hl
+        dec (hl)
+        ex de,hl
+.debt:  ld a,h
+        bit 7,a
+        jr z,.pos
+        inc a
+        jr z,.keep
+        ld hl,-256
+        jr .keep
+.pos:   or a
+        jr z,.keep
+        ld hl,256
+.keep:  ld (V_DEBT),hl
+        pop de
+        pop bc
+        ret
+V_ILINE: dw 0
+V_T0L:   dw 0
+V_T0F:   db 0
+V_COST:  dw 0
+V_DEBT:  dw 0
         ENDIF
 code_end:
 
