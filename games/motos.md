@@ -25,25 +25,30 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Readers: every saved background byte is scenery, the restores write it back unchanged (compared at every restore).
 - Figure plotters: none: 0x91EA-0x93B3 and 0x89EC-0x8A42 draw into the buffer 0xA900, which 0x8A77 copies to the screen
 - Spike blocks (0x89EC) are drawn over figures in the buffer: they are shown as sprites of their own, over the figures noted before them
-- Pictures: 200, made at start-up from the game's own bytes; 590 patterns, loaded into the sprites' memory in halves of 64 as shown. The level's enemies are made from their unshifted sources (table at 0x8313, chosen by 0xA3D4), four shifts each.
+- Pictures: 200, made at start-up from the game's own bytes; 590 patterns, loaded into the sprites' memory in halves of 56 as shown. The level's enemies are made from their unshifted sources (table at 0x8313, chosen by 0xA3D4), four shifts each.
 - Spike blocks: the dots black, the cleared mask dots dark white only in the middle 16 x 16 (the game colours those cells only).
 - Right edge and last line: the ring shows the rest at the left one line lower, and at the top: the build shows a second set of the same patterns there, inside a clip window of 192 x 192.
 - Depth: the later noted in front, as the game (items, enemies, spikes, player, effects).
 - Default 1: met: every figure the drawers get is a sprite
 - Default 2: met: arena, texts and panel stay the game's own screen
 - Default 3: met: the game's order of drawing
-- Default 4: met: one calm colour a kind, the figures' own black lines
+- Default 4: met: one calm colour a kind, the figures' own black lines and every checkered dot kept; figures that are mostly one black mass (balls, the two big enemies, the creatures from 0xD4C0 and 0xD700, all frames and shifts) have their inner black dots red and every clear inner dot dark white, the edge black
+- Ground: decided cell by cell behind each copy from the screen's colours (paper 0 = black space, else floor): a solid figure's 1-dot ring (up, down, left, right) shows dark white over space, not over floor; lines alone (bursts, sparks, score, a spike block's arms) are black over floor, white over space.
+- How: a picture carries the ring as value 3. A piece wholly over one ground goes to the sprites' memory through a table of 256 bytes (3 -> nothing or 3 -> 4; lines 1 -> 4); a piece over both is made in play from the two tables with a mask of its cells, and kept while neither it nor its cells change.
+- Effects as the game's own dots in the buffer: rejected: they are drawn last, sprites would cover them (367 copies of the recording have a burst across a figure).
 - Default 5: met: a figure shows while the game's buffer held it; off at the screen clear and under printed cells
 - Design asks: outlines
 - See-through effect: no: the drawers OR the picture, so the floor shows between the lines; the build fills the enclosed gaps with the kind's colour and leaves open ones see-through
 - Clean scenery: not: the game composes its own buffer and it is kept
 - Player figure: not told: the drawers are given its buffer place
-- Figure outline: none: the figures have a black edge of their own on coloured floors; option Figure outlines adds 1 pixel up, down, left, right in black
+- Figure outline: none: the figures have a black edge of their own on coloured floors; over black space a dark white ring of 1 pixel up, down, left, right; option Figure outlines adds the same ring in black over floor
 - Player colour: dark white: the original draws him in black lines alone, the floor's colour between them; it gives him no colour of his own.
-- Figure colours: by type: player dark white; enemy, ball, big enemy red; part blue; spike black and dark white; effects and score black lines alone.
-- Roles: body 1, inside 2, outline 3; entries 4-15 of each sixteen are free for painting.
+- Figure colours: by type: player dark white; enemy, ball, big enemy red; part steel blue (0x4E); spike black and dark white; effects and score lines alone.
+- Part colour: dark cyan (0x16) is the very colour of a floor under 13.7 % of the parts' dots over the whole recording (bright magenta 33.9, bright green 11.4, white 11.1, bright cyan 7.8, yellow 10.8, the rest under 10); steel blue is the calm colour that stays clear of all of them, of the player and of the enemies.
+- Roles: body 1, inside 2, outline 3 (the ring; over space it takes entry 4), light 5 (clear dots of the black masses); entries 6-15 of each sixteen are free for painting.
 - Blitter evaluation: not used: a pass loads at most 20 patterns (2,560 bytes), under 3 % of the 6 frames of a pass at 28 MHz
 - New feature: Solid figures in one colour each
+- New feature: White edge round figures over black space
 - New feature: Figure outlines (option)
 - New feature: NXC option: no slowdown in busy scenes, which gets harder
 - Busy-screen slowdown fix (option, off): drawers and restores run at 28 MHz and give the speed back behind their RET; the default keeps the original's time (the drawing is left in).
@@ -68,13 +73,14 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 
 ## Lessons
 - [local: at the sheet; cost 1 round; text lines over figures] failed: hiding sprites at the printer alone is not enough where a partial copy (parts screen) leaves printed cells standing: sprite copies of the screen's own cells go in front until a copy brings those cells again.
-- [local: at the sheet; cost 1 round; lines of a figure on black space] failed: a figure's black dots take the cell's ink, white over space; effects (lines alone) need a white palette block there.
+- [local: at the sheet; cost 1 round; lines of a figure on black space] failed: a figure's black dots take the cell's ink, white over space; one choice for a whole figure (by its middle) loses half of a ring across the floor's edge: choose cell by cell. Seen by eye on the sheet; no check found it, the checker held the same rule.
 - [local: at the start-up pictures; cost 2 builds; enclosed gaps by a list of dots] failed: many dithered gaps made the recipe 16 KB; startpics flood() from the edge costs nothing a picture.
 - [local: at the drawers; cost 0 runs; a drawer that saves what it covers] worked: its stores made NOP, registers, restores and timing stay the game's.
 
 ## Friction
 - reuse: [local: the draconus entry, interrupt and recipe scheme] taken over.
 - retries: [local: at the hooks; cost 3 rounds; a routine set between a branch and its target]
+- retries: [local: at the look; cost 1 rebuild of the show code after the first full check, and samples for the look; a figure over two kinds of ground needs its choice cell by cell]
 - environment: [local: at the checks; cost not measured; waiting for a free place on a busy PC]
 - hand-rolled: [local: at the verify; cost not measured; the buffer ring and the printed cells in the checker]
 - scratch: [none: scratch scripts stay out of the repo]

@@ -18,11 +18,11 @@ S = T.site
 
 RAM = hwaddr.BANK_SIZE
 PAGE = 0x2000                   # not-address: a Next memory page
-ALT_PAGE, HOOK_PAGE, PAT_PAGE = 24, 26, 28      # not-address: alt ROM image 1; the asm's PG_HOOK, PG_PAT
+ALT_PAGE, HOOK_PAGE, TAB_PAGE, PAT_PAGE = 24, 26, 27, 28        # not-address: alt ROM image 1; the asm's PG_HOOK, PG_TAB, PG_PAT
 ROM_END = 0x3D00                # not-address: end of the 48K ROM's free bytes
 PAT = 128                       # not-address: bytes of a 16 x 16 4-bit pattern
 ENTRY_BYTES, ITEM, MOST, HALF = 9, 6, 42, 56    # not-address: as in the asm
-COVERS, SPACE, COVER = 16, 7, 8                 # printed cells' places; the palette blocks of effects over black space, of the screen
+COVERS, COVER = 16, 8                           # printed cells' places; the palette block of the screen's colours
 # the screen's sixteen colours as the Next's bytes (place 0 of a sprite's block is see-through: black is place 8)
 ULA = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # not-address: colours
 VIEW = 192                      # not-address: the view is 192 x 192 dots at the top left
@@ -60,12 +60,14 @@ STACK_MAX = 64                  # not-address: bytes below the game's SP nothing
 OVER = 3                        # not-address: bytes behind the ring a line's end may run into
 FAST = 6.75                     # 28 MHz over 3.5 with the memory's waits, the slower core's
 
-BODY, INSIDE, OUTLINE = 1, 2, 3
+# a picture's values. OUTLINE lies round every solid figure: over black space it shows as RING, over floor not at all, or as
+# the option's black. LIGHT: the clear dots of a figure that is mostly one black mass (its inner black dots are INSIDE)
+BODY, INSIDE, OUTLINE, RING, LIGHT = 1, 2, 3, 4, 5
 KINDS = ('player', 'enemy', 'ball', 'big', 'part', 'spike', 'effect')
-# the Next's bytes: player dark white, enemies red, parts blue (the design's choice); black lines as the original's
-BLACK, DWHITE, RED, BLUE = 0x00, 0xB6, 0xA0, 0x02      # not-address: colour bytes
-INSIDE_OF = dict(player=DWHITE, enemy=RED, ball=RED, big=RED, part=BLUE, spike=DWHITE, effect=BLACK)
-FREE = (0x03, 0xE0, 0xA2, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xFC, 0xFF, 0x49, 0x92)      # not-address: entries 4-15
+# the Next's bytes: player dark white, enemies red, parts steel blue (cyan is a floor's colour); black lines as the original's
+BLACK, DWHITE, RED, STEEL = 0x00, 0xB6, 0xA0, 0x4E      # not-address: colour bytes
+INSIDE_OF = dict(player=DWHITE, enemy=RED, ball=RED, big=RED, part=STEEL, spike=DWHITE, effect=BLACK)
+FREE = (0xA2, 0xE3, 0x14, 0x1C, 0x16, 0x1F, 0xFC, 0xFF, 0x49, 0x92)      # not-address: entries 6-15
 
 MENU_TURBO = 'Busy-screen slowdown fix'
 WHAT_TURBO = ('No slowdown in busy scenes, which gets harder: each figure\'s drawing and clearing run at 28 MHz, so a full screen plays '
@@ -135,8 +137,9 @@ def _holes(ink):
 CENTRE = (8, 24)                # a spike block's coloured cells: dots 8-23 both ways (the game writes their attribute)
 
 
-def look(dots, how, ring=False):
-    """A picture -> with a margin of one dot: 0 nothing, 1 body (the game's own lines), 2 inside, 3 outline (the option)"""
+def look(dots, how):
+    """A picture -> with a margin of one dot: 0 nothing, 1 body (the game's own lines), 2 inside, 3 outline; 'mass': a figure that
+    is mostly one black mass: its edge 1, its inner black dots 2, its clear dots 5"""
     np = _np()
     if how == 'spike':
         ink, clear = (np.pad(d, 1) for d in dots)
@@ -145,11 +148,19 @@ def look(dots, how, ring=False):
         return np.where(ink, BODY, np.where(clear & inner, INSIDE, 0)).astype(np.uint8)
     ink = np.pad(dots, 1)
     out = np.where(ink, BODY, 0).astype(np.uint8)
-    if how == 'solid':
-        out[_holes(ink)[1]] = INSIDE
-        if ring:
-            out[(out == 0) & _near(ink)] = OUTLINE
+    if how != 'lines':
+        hole = _holes(ink)[1]
+        out[hole] = LIGHT if how == 'mass' else INSIDE
+        if how == 'mass':
+            out[ink & ~_near(~ink & ~hole)] = INSIDE
+        out[(out == 0) & _near(ink)] = OUTLINE
     return out
+
+
+def table(change):
+    """A pattern byte (two dots) -> the byte with {value: value} done to both"""
+    one = [change.get(v, v) for v in range(16)]
+    return bytes(one[b >> 4] << 4 | one[b & 15] for b in range(256))
 
 
 def pieces(pic):
@@ -166,17 +177,17 @@ def pieces(pic):
 class Art:
     """Every picture's patterns and the tables the hooks read: keys, entries, piece lists. cmap: {(name, line, byte): 8}"""
 
-    def __init__(self, get, pictures, table_at, ring=False, cmap=None):
+    def __init__(self, get, pictures, syms, cmap=None):
         np = _np()
         self.patterns, self.at, self.byidx, self.spots, self.looked = [], {}, {}, {}, {}
         keys = sorted((int(p[0], 16), n) for n, p in enumerate(pictures))
-        entries_at = table_at + 4 * len(keys)
+        entries_at = syms['t_keys'] + 4 * len(keys)
         lists_at = entries_at + ENTRY_BYTES * len(keys)
         table, lists, seen, key_block = bytearray(), bytearray(), {}, bytearray()
         for n, p in enumerate(pictures):
             key, _src, w, _sw, lines, _shift, kind, how = p
             name = '%s:%s' % (kind, key)
-            pic = look(picture(get, p), how, ring)
+            pic = look(picture(get, p), how)
             for (nm, y, b), v in (cmap or {}).items():
                 if nm == name:
                     for i in range(8):
@@ -196,24 +207,32 @@ class Art:
             if offs not in seen:
                 seen[offs] = lists_at + len(lists)
                 lists += offs
-            table += bytes([len(spots), KINDS.index(kind) << 4, 8 * w, 0xFF]) + first.to_bytes(2, 'little') + \
+            over = syms['t_space' if how in ('solid', 'mass') else 't_lines'] >> 8
+            table += bytes([len(spots), KINDS.index(kind) << 4, 8 * w, over]) + first.to_bytes(2, 'little') + \
                 seen[offs].to_bytes(2, 'little') + bytes([lines])
         for key, n in keys:
             key_block += key.to_bytes(2, 'little') + (entries_at + ENTRY_BYTES * n).to_bytes(2, 'little')
         self.table = bytes(key_block + table + lists)
-        self.entries_at = entries_at
+        if len(self.table) > syms['t_places'] - syms['t_keys']:
+            raise ValueError('the lists do not fit: %d bytes' % len(self.table))
+        self.table = self.table.ljust(syms['t_places'] - syms['t_keys'], b'\0') + b'\xff' * (2 * len(self.patterns))
 
 
-def recipe(art, pictures, ring, cmap):
+def recipe(art, pictures, cmap):
     """The same patterns as steps for the start-up (startpics.py)"""
     np = _np()
-    ink, clear, line, closed = 1, 2, 4, 8
+    ink, clear, line, closed, edge = 1, 2, 4, 8, 16
 
     def solid(q):
         q.flood(ink | closed, 0, closed)                        # the outside, from the canvas's edge: what is left unmarked is enclosed
-        if ring:
-            q.near(ink, ink, line)
+        q.near(ink, ink, line)
         q.map({ink: BODY, 0: INSIDE, line: INSIDE, closed | line: OUTLINE}, 0)
+
+    def mass(q):
+        q.flood(ink | closed, 0, closed)
+        q.near(ink, ink, line)
+        q.near(closed, closed, edge)
+        q.map({ink | edge: BODY, ink: INSIDE, 0: LIGHT, line: LIGHT, closed | line: OUTLINE}, 0)
 
     def lines_only(q):
         q.map({ink: BODY}, 0)
@@ -232,10 +251,7 @@ def recipe(art, pictures, ring, cmap):
             r.map({ink: BODY, ink | clear: BODY, clear: INSIDE}, 0)
         else:
             r.read(ink, a, sw, lines, x=1 + 2 * shift, y=1)
-            if how == 'solid':
-                r.piece('solid', solid)
-            else:
-                r.piece('lines', lines_only)
+            r.piece(how, dict(solid=solid, mass=mass, lines=lines_only)[how])
         painted = [(8 * b, y, v) for (n, y, b), v in (cmap or {}).items() if n == name and any(v)]
         if painted:
             r.paint(painted)
@@ -246,8 +262,8 @@ def recipe(art, pictures, ring, cmap):
 def palette():
     out = bytearray()
     for k in KINDS:
-        out += bytes((0, BLACK, INSIDE_OF[k], BLACK)) + bytes(FREE)
-    out += bytes((0, DWHITE, BLACK, DWHITE)) + bytes(FREE) + bytes(ULA)
+        out += bytes((0, BLACK, INSIDE_OF[k], BLACK, DWHITE, DWHITE)) + bytes(FREE)
+    out = out.ljust(COVER << 4, b'\0') + bytes(ULA)
     return bytes(out) + bytes(256 - len(out))
 
 
@@ -260,7 +276,7 @@ class Patch:
     setup_call = 0xD000         # not-address: the loader stub's own setup origin
 
     def __init__(self, prof=None, cmap=None, poke=None, unhook=(), ring=False, turbo=False):
-        """poke: {label or (label, offset) or 'palette': bytes} for a broken build; unhook: places left as the game's
+        """poke: {label or (label, offset) or 'palette' or 'how' ({source: how}): what} for a broken build; unhook: places left as the game's
         ('stores': the drawers' stores); ring: the option Figure outlines; turbo: the option Busy-screen slowdown fix."""
         from .build import rom48
         self.prof, self.cmap, self.poke = prof or load_profile(), cmap, dict(poke or {})
@@ -296,26 +312,24 @@ class Patch:
 
     def set_art(self, ram):
         y = self.syms
-        pictures = self.prof['pictures']
-        self.art = art = Art(lambda a: ram[a - RAM], pictures, y['t_keys'], self.ring, self.cmap)
-        page = bytearray(self.code[:y['t_keys']].ljust(y['t_keys'], b'\0'))
-        page += art.table
+        pictures = [list(p[:7]) + [self.poke.get('how', {}).get(p[1], p[7])] for p in self.prof['pictures']]
+        self.art = art = Art(lambda a: ram[a - RAM], pictures, y, self.cmap)
+        page = bytearray(self.code.ljust(PAGE, b'\0'))
         page[y['v_count']] = len(pictures)
-        page[y['v_pics']:y['v_pics'] + 2] = art.entries_at.to_bytes(2, 'little')
+        for at, change in (('t_floor', {} if self.ring else {OUTLINE: 0}), ('t_space', {OUTLINE: RING}), ('t_lines', {BODY: RING})):
+            page[y[at]:y[at] + 256] = table(change)
         page[y['v_turbo']] = int(self.turbo)
         for k, v in self.poke.items():
-            if k in ('palette', 'neg_ix'):
+            if k in ('palette', 'neg_ix', 'how'):
                 continue
             at = y[k] if isinstance(k, str) else y[k[0]] + k[1]
             page[at:at + len(v)] = v
-        if len(page) > PAGE:
-            raise ValueError('the lists do not fit: %d bytes' % len(page))
         data = b''.join(art.patterns)
         n = -(-len(data) // RAM)
-        self.pages = {HOOK_PAGE: bytes(page).ljust(PAGE, b'\0')}
+        self.pages = {HOOK_PAGE: bytes(page), TAB_PAGE: art.table.ljust(PAGE, b'\0')}
         for i in range(2 * n):
             self.pages[PAT_PAGE + i] = data[PAGE * i:PAGE * (i + 1)].ljust(PAGE, b'\0')
-        self.start_pictures = recipe(art, pictures, self.ring, self.cmap)
+        self.start_pictures = recipe(art, pictures, self.cmap)
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(PAGE)}
         for p in range(HOOK_PAGE, max(self.pages) + 1, 2):
             self.extra_banks[p // 2] = self.pages.get(p, bytes(PAGE)) + self.pages.get(p + 1, bytes(PAGE))
@@ -347,7 +361,8 @@ COLOURS = 'docs/profiles/motos_colours.json'    # a painted colour map; none yet
 
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'roles': dict(banks=tuple(range(PAT_PAGE // 2, PAT_PAGE // 2 + 5)), count=590, body=BODY, inside=INSIDE, outline=OUTLINE),
-            'note': 'key = KIND:0xPICTURE:line,byte of the picture\'s box (one dot of margin round it); eight values 1-15, 0 = the default'}
+            'note': 'key = KIND:0xPICTURE:line,byte of the picture\'s box (one dot of margin round it); eight values 1-15, 0 = the default; value 3 '
+                    'is the ring that shows over black space only'}
 scenery_map = scenerypaint.ula_map
 
 
@@ -383,7 +398,7 @@ def _build_of(nex, cmap=None):
             p = Patch(cmap=cmap, ring=ring, turbo=turbo)
             if hook[:PAGE] and hook[p.syms['v_turbo']] == int(turbo):
                 p.set_art(ram)
-                if hook[p.syms['t_keys']:PAGE] == p.pages[HOOK_PAGE][p.syms['t_keys']:]:
+                if hook[p.syms['t_floor']:] == (p.pages[HOOK_PAGE] + p.pages[TAB_PAGE])[p.syms['t_floor']:]:
                     return p
     raise ValueError('not a Motos sprite build of this version')
 
@@ -460,7 +475,8 @@ class Next(hooklib.NextModel):
 
     def __init__(self, sim, patch, rom, **k):
         self.lib, self.rom = patch.pages, rom
-        self.hook = bytearray(patch.pages[HOOK_PAGE])
+        self.own = {HOOK_PAGE: bytearray(patch.pages[HOOK_PAGE]), TAB_PAGE: bytearray(patch.pages[TAB_PAGE])}   # pages the hooks write
+        self.hook, self.tab = self.own[HOOK_PAGE], self.own[TAB_PAGE]
         self.slots, self.colour, self.at, self.loads = {0: 0xFF, 1: 0xFF}, [0] * 256, 0, 0
         self.clip, self.clip_i = [0, 255, 0, 191], 0
         hooklib.NextModel.__init__(self, sim, **k)
@@ -470,11 +486,11 @@ class Next(hooklib.NextModel):
         if old == v:
             return
         now = bytes(mem[at:at + PAGE])
-        if old == HOOK_PAGE:
-            self.hook[:] = now
+        if old in self.own:
+            self.own[old][:] = now
         elif now != (self.rom[at:at + PAGE] if old == 0xFF else self.lib[old]):
             self.c['a page of the pictures or the ROM was written!'] += 1
-        mem[at:at + PAGE] = self.rom[at:at + PAGE] if v == 0xFF else self.hook if v == HOOK_PAGE else self.lib[v]
+        mem[at:at + PAGE] = self.rom[at:at + PAGE] if v == 0xFF else self.own.get(v) or self.lib[v]
         self.slots[s] = v
 
     def nextreg(self, reg, v):
@@ -497,6 +513,9 @@ class Next(hooklib.NextModel):
         if port & 255 == 0x5B:                  # not-address: sprite patterns
             if self.pidx % PAT == 0:
                 self.loads += 1
+                n = self.pidx // PAT
+                if n < 2 * HALF and any(a[3] & 0x80 and (a[3] & 0x3F) * 2 + (a[4] >> 6 & 1) == n for a in self.attrs):
+                    self.c['a pattern on show is overwritten!'] += 1
             self.pattern[self.pidx] = value
             self.pidx = (self.pidx + 1) & 0x3FFF        # not-address: the size of the pattern memory
         else:
@@ -557,6 +576,49 @@ def in_ring(off, y, x):
     return at[at < BUFLEN * 8]
 
 
+# ---- the rules of the look, told here once more on their own (no word of look(), of the tables or of the hooks) ----
+
+MASSES = ((0xD4C0, 0xD520), (0xD700, 0xD760))   # not-address: the two creatures that are mostly black, all frames
+LINE, COLOUR, WHITE, ROUND = 1, 2, 3, 4         # a dot: black line, the kind's colour, white, the ring's place
+
+
+def rule(get, p):
+    """What each dot of a picture is, with its margin, from the game's own dots: a wave from outside finds what is enclosed"""
+    np = _np()
+    ink = picture(get, p)
+    kind, src = p[6], int(p[1], 16)
+    if kind == 'spike':
+        ink, cleared = (np.pad(v, 1) for v in ink)
+        row, col = np.indices(ink.shape)
+        middle = (row > 8) & (row < 25) & (col > 8) & (col < 25)        # not-address: the coloured cells, with the margin
+        return np.where(ink, LINE, np.where(cleared & middle, COLOUR, 0)).astype(np.uint8)
+    ink = np.pad(ink, 1)
+    if kind == 'effect':
+        return np.where(ink, LINE, 0).astype(np.uint8)
+    out = np.zeros((ink.shape[0] + 2, ink.shape[1] + 2), bool)
+    out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True
+    free, old = np.pad(~ink, 1), 0
+    while out.sum() != old:
+        old = out.sum()
+        out[1:-1, 1:-1] |= free[1:-1, 1:-1] & (out[:-2, 1:-1] | out[2:, 1:-1] | out[1:-1, :-2] | out[1:-1, 2:])
+    beside = (out[:-2, 1:-1] | out[2:, 1:-1] | out[1:-1, :-2] | out[1:-1, 2:])
+    out = out[1:-1, 1:-1]
+    filled = np.pad(~out, 1)
+    ring = out & (filled[:-2, 1:-1] | filled[2:, 1:-1] | filled[1:-1, :-2] | filled[1:-1, 2:])
+    if kind in ('ball', 'big') or kind == 'enemy' and any(a <= src < b for a, b in MASSES):
+        got = np.where(ink, np.where(beside, LINE, COLOUR), WHITE)
+    else:
+        got = np.where(ink, LINE, COLOUR)
+    return np.where(out, np.where(ring, ROUND, 0), got).astype(np.uint8)
+
+
+def shown_as(kind, outlines):
+    """-> (over floor, over black space): for each dot of rule() the palette entry it must show in, 0 = nothing"""
+    if kind in ('effect', 'spike'):
+        return (0, BODY, INSIDE, 0, 0), (0, RING, INSIDE, 0, 0)
+    return (0, BODY, INSIDE, LIGHT, OUTLINE if outlines else 0), (0, BODY, INSIDE, LIGHT, RING)
+
+
 Item = collections.namedtuple('Item', 'name off turns spike w lines')
 
 
@@ -579,6 +641,12 @@ class Checker:
         self.byaddr = {a for a, _o, _n in patch.sites}
         self.c, self.ex = collections.Counter(), collections.defaultdict(list)
         self.states, self.kept, self.collect, self.frame = [], collections.Counter(), collect, 0
+        self.rules = {}                             # name: rule() of the picture
+        for p in patch.prof['pictures']:
+            self.rules['%s:%s' % (p[6], p[0])] = rule(lambda a: patch.ram[a - RAM], p)
+        for (name, y, b), v in (patch.cmap or {}).items():          # a painted dot shows its entry on any ground
+            d = self.rules[name][y, 8 * b:8 * b + 8]
+            d[:] = [16 + e if e and o else o for e, o in zip(v, d)]
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
         self.items, self.rdiff = [], collections.defaultdict(collections.Counter)
         self.printed = set()                        # cells of the view the printer wrote since the buffer was copied over them
@@ -599,7 +667,8 @@ class Checker:
 
     def reset(self):
         """A window's start: both sides know no figure"""
-        self.nx.hook[:] = self.patch.pages[HOOK_PAGE]
+        for page, now in self.nx.own.items():
+            now[:] = self.patch.pages[page]
         for a in self.nx.attrs:
             a[3] = 0
         self.items, self.printed = [], set()
@@ -702,6 +771,11 @@ class Checker:
         if self.full or self.c['draws'] % 8 == 1:
             self.check_dots(item, kind, pc, R, mem)
 
+    def ink(self, name):
+        """The dots of the build's picture that are the original's black ones"""
+        pic, how = self.patch.art.looked[name][1:-1, 1:-1], self.patch.art.byidx[int(name.split(':')[1], 16)][4]
+        return (pic == BODY) | (pic == INSIDE) if how == 'mass' else pic == BODY
+
     def check_dots(self, item, kind, pc, R, mem):
         """The original's drawer on an empty buffer sets exactly the body's dots at the item's place"""
         np = _np()
@@ -709,7 +783,7 @@ class Checker:
         clean[BUFFER:BUFFER + BUFLEN] = bytes(BUFLEN)
         m2, _r = quick_run(clean, R, pc, word(mem, R[12]))
         theirs = np.unpackbits(np.frombuffer(bytes(m2[BUFFER:BUFFER + BUFLEN]), np.uint8))
-        body = self.patch.art.looked[item.name][1:-1, 1:-1] == BODY
+        body = self.ink(item.name)
         if item.turns & 1:
             body = body[:, ::-1]
         if item.turns & 2:
@@ -742,23 +816,32 @@ class Checker:
             name, _kind, w, lines, _how = self.patch.art.byidx[SPIKE_ART]
             self.items.append(Item(name, (a - BUFFER) & 0xFFFF, 0, 1, w, lines))
 
-    def want(self):
-        np = _np()
+    def want(self, after):
+        """The figures as they must stand on the view, each dot by the ground its cell of the screen shows (after: the original's
+        memory behind its copy)"""
+        np, c = _np(), self.c
         want = np.zeros((VIEW, VIEW), np.uint16)
+        paper = np.frombuffer(bytes(after[0x5800:0x5B00]), np.uint8).reshape(24, 32)[:, :24] & 0x38       # not-address: the screen's colours
+        space = np.kron(paper == 0, np.ones((8, 8), bool))
         for it in self.items:
-            pic = self.patch.art.looked[it.name]
-            kind = KINDS.index(it.name.split(':')[0])
-            d = pic[:, ::-1] if it.turns & 1 else pic
+            kind = it.name.split(':')[0]
+            d = self.rules[it.name]
+            d = d[:, ::-1] if it.turns & 1 else d
             d = d[::-1] if it.turns & 2 else d
+            first = KINDS.index(kind) << 4
+            floor, black = (np.array([e and 256 * e + self.pal[first + e] for e in t + (0,) * 11 + tuple(range(16))], np.uint16)
+                            for t in shown_as(kind, self.patch.ring))
             for x, y in places(it.off, 8 * it.w, it.lines):
-                k = kind
-                if KINDS[kind] == 'effect':         # white where the middle of this copy of it lies over black space
-                    mx, my = min(max(x + 4 * it.w, 0), VIEW - 1), min(max(y + it.lines // 2, 0), VIEW - 1)
-                    if not self.mem[BUFCOLOURS + my // 8 * STRIDE + mx // 8] & 0x38:             # not-address: black paper
-                        k = SPACE
-                first = k << 4
-                table = np.array([0] + [256 * e + self.pal[first + e] for e in range(1, 16)], np.uint16)
-                lay(want, table[d], x - 1, y - 1)
+                y0, y1, x0, x1 = max(0, y - 1), min(VIEW, y - 1 + d.shape[0]), max(0, x - 1), min(VIEW, x - 1 + d.shape[1])
+                if y0 >= y1 or x0 >= x1:
+                    continue
+                part, over = d[y0 - y + 1:y1 - y + 1, x0 - x + 1:x1 - x + 1], space[y0:y1, x0:x1]
+                dots = np.where(over, black[part], floor[part])
+                want[y0:y1, x0:x1][dots != 0] = dots[dots != 0]
+                own = over[part != 0]
+                if own.size:
+                    c['%s: %s' % ('lines alone' if kind in ('effect', 'spike') else 'solid figures',
+                                  'over floor' if not own.any() else 'over space' if own.all() else 'over both')] += 1
         return want
 
     def covered(self, mem, want):
@@ -794,10 +877,9 @@ class Checker:
     def compare(self, mem, name):
         np, c, nx = _np(), self.c, self.nx
         shown = nx.sprites()
-        self.mem = mem
-        want = self.want()
+        after = self.after or quick_run(mem, self.R, self.pc, self.stop_of(self.pc, self.R, mem))[0]
+        want = self.want(after)
         if self.printed:
-            after, _r = quick_run(mem, self.R, self.pc, self.stop_of(self.pc, self.R, mem))
             self.covered(after, want)
         have = self.have(shown)
         c['sprite layers compared'] += 1
@@ -830,7 +912,7 @@ class Checker:
         for it in self.items:
             if it.spike:
                 continue
-            body = self.patch.art.looked[it.name][1:-1, 1:-1] == BODY
+            body = self.ink(it.name)
             body = body[:, ::-1] if it.turns & 1 else body
             body = body[::-1] if it.turns & 2 else body
             y, x = np.nonzero(body)
@@ -849,7 +931,7 @@ class Checker:
         if pc in (BODY_COPY,):
             return None
         c[name] += 1
-        self.pc, self.R = pc, R
+        self.pc, self.R, self.after = pc, R, None
         if pc in (COPY_FIRST, COPY_LOOP, CLS):
             self.printed = set()
         elif pc == COPY_PARTS:
@@ -877,6 +959,7 @@ class Checker:
         nx.R[25] = R[25]
         t0, loads = nx.real, nx.loads
         mo, ro = quick_run(mem, R, pc, stop)
+        self.after = mo
         err = self.patched(pc, R, mem, stop)
         if err:
             return self.fail(err, (name,))
@@ -999,6 +1082,10 @@ class Scene:
         m2, _r = quick_run(m, R, pc, stop)
         self.m = bytearray(m2)
 
+    def ground(self, space):
+        """The buffer's colours: black space where space(column, row), floor elsewhere"""
+        self.m[BUFCOLOURS:BUFCOLOURS + 576] = bytes(7 if space(i % 24, i // 24) else 0x38 for i in range(576))      # not-address: colours
+
     def call(self, ret=0x8000):     # not-address: a made-up caller of the case
         self.m[self.sp - 2:self.sp] = ret.to_bytes(2, 'little')
         return self.regs(self.sp - 2)
@@ -1119,12 +1206,11 @@ def interrupts(chk, states, every=1, enough=None):
 
 def _load(chk, items):
     """The build's list as the model has it (for a state taken out of a replay)"""
-    y, hook = chk.patch.syms, chk.nx.hook
+    y, hook, tab = chk.patch.syms, chk.nx.hook, chk.nx.tab
     art = chk.patch.art
     addr = {}
     for i in range(hook[y['v_count']]):
-        a = y['t_keys'] + 4 * i
-        addr[art.byidx[word(hook, a)][0]] = word(hook, a + 2)
+        addr[art.byidx[word(tab, 4 * i)][0]] = word(tab, 4 * i + 2)
     for i, it in enumerate(items[:MOST]):
         at = y['list'] + ITEM * i
         hook[at:at + ITEM] = addr[it.name].to_bytes(2, 'little') + it.off.to_bytes(2, 'little') + bytes([it.turns, it.spike])
@@ -1148,10 +1234,10 @@ def unit_tests(patch, states=(), enough=None, irq_every=7):
         sc = Scene(chk, patch.ram)
         sc.cls()
         burst = next(p for p in pics if p[6] == 'effect' and p[4] >= 16)
-        sc.m[BUFCOLOURS:BUFCOLOURS + 576] = bytes([7]) * 576           # not-address: all black space
+        sc.ground(GROUNDS[1])
         sc.figure(burst, 24 * 40 + 3)
         sc.copy()
-        sc.m[BUFCOLOURS:BUFCOLOURS + 576] = bytes([0x38]) * 576        # not-address: all floor
+        sc.ground(GROUNDS[0])
         sc.copy()
         sc.restore()
         sc.figure(ball, 24 * 140 + 6)
@@ -1184,12 +1270,43 @@ def unit_tests(patch, states=(), enough=None, irq_every=7):
         sc.restore()
         sc.restore()
         sc.copy()
+        # one of each kind and each way it is made, over every ground, turned every way, across the cells' edges; then it stays
+        # and the ground changes under it, and it moves on by a line
+        some = {}
+        for p in pics:
+            some.setdefault((p[6], p[7], p[2]), p)
+        for n, p in enumerate(some.values()):
+            for g, ground in enumerate(GROUNDS):
+                if full():
+                    break
+                for k in range(2 if p[6] != 'spike' else 1):
+                    turn, off = g + n + 2 * k & 3, 24 * (61 + (3 * g + n + 5 * k) % 8) + 8 + k
+                    sc.ground(ground)
+                    if p[6] == 'spike':
+                        sc.spikes([off, 24 * 20 + 2])
+                    else:
+                        sc.figure(p, off, turn & 1, turn >> 1)
+                    sc.copy()
+                    sc.ground(GROUNDS[(g + 1 + n % 3) % len(GROUNDS)])
+                    sc.copy()
+                    if p[6] != 'spike':
+                        sc.figure(p, off + 24, turn & 1, turn >> 1)
+                    sc.copy()
+                    sc.clear()
+        # two figures over each other over space and floor: the later in front, its ring too
+        sc.ground(GROUNDS[6])
+        sc.figure(player, 24 * 60 + 8)
+        sc.figure(ball, 24 * 66 + 9)
+        sc.figure(burst, 24 * 64 + 9)
+        sc.copy()
+        sc.clear()
         # every picture: the four corners of the ring, mirrored and upside down in turn
         for n, p in enumerate(pics):
             if full():
                 break
             w, lines = p[2], p[4]
-            for k, off in enumerate((0, 24 - w + 24 * 30, 23 + 24 * 60, 24 * 180 + 20 + n % 4)):
+            sc.ground(GROUNDS[n % len(GROUNDS)])
+            for k, off in enumerate((24 * (n % 8), 24 - w + 24 * (30 + n % 5), 23 + 24 * (60 + n % 7), 24 * 180 + 20 + n % 4)):
                 if p[6] != 'spike':
                     sc.figure(p, off, (n + k) & 1, (n + k) >> 1 & 1, speed=n % 4)
                 else:
@@ -1201,6 +1318,7 @@ def unit_tests(patch, states=(), enough=None, irq_every=7):
         for j in range(0, len(big), 9):
             if full():
                 break
+            sc.ground(GROUNDS[(j // 9) % len(GROUNDS)])
             for k, p in enumerate(big[j:j + 9]):
                 sc.figure(p, (k * 5) % 19 + 24 * (12 * k), k & 1, k >> 1 & 1)
             sc.copy()
@@ -1224,6 +1342,10 @@ def unit_tests(patch, states=(), enough=None, irq_every=7):
     return u
 
 
+# grounds of a unit case: which cells are black space
+GROUNDS = (lambda c, r: False, lambda c, r: True, lambda c, r: (c + r) & 1, lambda c, r: c % 3 == 1, lambda c, r: r % 3 == 1,
+           lambda c, r: (c * 7 + r * 11 + c * r) % 5 < 2, lambda c, r: c >= 10, lambda c, r: r < 9)         # not-address: cells
+
 NOP3 = b'\0\0\0'
 NEGATIVES = (('a drawer is not noted', dict(poke={'neg_d3': NOP3})),
              ('the mirrored drawer has no hook', dict(unhook=(DRAWS[3][0],))),
@@ -1236,7 +1358,24 @@ NEGATIVES = (('a drawer is not noted', dict(poke={'neg_d3': NOP3})),
              ('the second copy is not hooked', dict(unhook=(COPY_PARTS,))),
              ('the printer is not hooked', dict(unhook=(PRINT,))),
              ('printed cells are not marked: figures over the text', dict(poke={'neg_mark': NOP3})),
-             ('effects stay black over black space', dict(poke={'neg_space': NOP3})),
+             ('lines alone stay black over black space', dict(poke={'t_lines': table({OUTLINE: 0})})),
+             ('lines alone are white over floor', dict(poke={'t_floor': table({OUTLINE: 0, BODY: RING})})),
+             ('the ring shows over floor', dict(poke={'t_floor': table({OUTLINE: RING})})),
+             ('a black ring over floor without the option', dict(poke={'t_floor': table({})})),
+             ('no ring over black space', dict(poke={'t_space': table({OUTLINE: 0})})),
+             ('the ring over black space is black', dict(poke={'t_space': table({})})),
+             ('the cell to the left is asked', dict(poke={('neg_cell', 1): b'\x09'})),
+             ('the cell below is asked', dict(poke={('neg_row', 1): b'\x07'})),
+             ('a piece over both grounds shows as over space', dict(poke={'neg_mix': NOP3})),
+             ('a piece over both grounds shows as over floor', dict(poke={'neg_mix': NOP3, ('neg_one', 1): b'\0'})),
+             ('a piece over both grounds keeps the cells of the piece before', dict(poke={'neg_masks': NOP3})),
+             ('a piece made for two grounds stays when they change', dict(poke={'neg_memo': b'\xaf'})),
+             ('a mirrored piece takes the cells unmirrored', dict(poke={'neg_mmir': b'\0\0'})),
+             ('an upside-down piece takes the cells as they stand', dict(poke={'neg_mflip': b'\0\0'})),
+             ('a ball stays one black mass', dict(poke={'how': {'0xD400': 'solid'}})),
+             ('a black creature stays a black mass', dict(poke={'how': {'0xD720': 'solid'}})),
+             ('a creature of lines is filled as a ball', dict(poke={'how': {'0xD5E0': 'mass'}})),
+             ('a car is filled as a ball', dict(poke={'how': {'0xC740': 'mass'}})),
              ('sprites no longer used stay', dict(poke={('neg_off', 3): NOP3 + b'\0'})),
              ('a picture one line off', dict(poke={('neg_y', -2): b'\x21'})),
              ('nothing over the right edge', dict(poke={'neg_wrap': NOP3})),
@@ -1258,7 +1397,7 @@ def negative_patches(z80):
     out = []
     for n, k in NEGATIVES:
         p = Patch(**dict(k))
-        if n.startswith('the player\'s colour'):         # the checker's own colours must not move with the build's
+        if 'palette' in k.get('poke', {}):               # the checker's own colours must not move with the build's
             p.want_pal = palette()
         out.append((n, applied(p, z80)))
     return out
@@ -1302,10 +1441,16 @@ def auto(a, z80, name, out, say):
             ', '.join('%s %d' % (k, c['T most ' + k]) for k in NAMES.values() if c[k]), c['stack, most bytes']))
         say('            ' + ', '.join('%d %s' % (c[k], k) for k in NAMES.values() if c[k]) + '; restores of nothing noted %d; printed cells over the view %d' % (
             c['restores of nothing noted'], c['printed cells over the view']))
+        say('            as drawn: ' + ', '.join('%s %d' % (k, c[k]) for k in sorted(c) if k.startswith(('lines alone:', 'solid figures:'))))
         say('            ' + looks)
         for k, v in list(ex.items()) + list(UNIT_EX.items()):
             say('            %s: %s' % (k, str(v)[:220]))
         if not i:
+            for tail, label, kw in VARIANTS[1:]:
+                o = unit_tests(applied(Patch(cmap=patch.cmap, **kw), z80), states)
+                fails.update({'%s: %s' % (label, k): v for k, v in o.items() if k.endswith('!')})
+                say('Unit      : the option %s: %d cases, %d with an interrupt inside a hook -> %s' % (
+                    label, o['unit cases'], o['interrupts inside a hook'], 'PASS' if not any(k.endswith('!') for k in o) else 'FAIL %s' % dict(o)))
             outcomes = {}
             for n, p in negative_patches(z80):
                 bad = sorted(k for k in unit_tests(p, states, enough=3) if k.endswith('!'))

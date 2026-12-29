@@ -4,11 +4,15 @@
 ; figure covered. Here the drawers run as they did but for their stores (NOP): the buffer holds no figure. Hooks note the
 ; figures at the drawers, forget them at the restores, and show the noted ones as sprites behind the copy.
 ; Entries: free bytes of the 48K ROM (the build's own alt ROM image). The rest: a page at slot 0 with its own stack and its
-; own IM 2 table. No hook holds interrupts off.
+; own IM 2 table, the lists' page at slot 1. No hook holds interrupts off.
+; Floor or black space is told cell by cell from the screen's colours: a figure's ring (value 3 in its picture) shows over
+; space only, in dark white; lines alone are black over floor, white over space. A piece over one kind of ground is a picture
+; made at the start, sent through a table; a piece over both is made in play, each dot by the cell it stands in.
 ; "Busy-screen slowdown fix" (v_turbo, off by default): a drawer or restore runs at 28 MHz and gives the speed back behind it.
         DEVICE ZXSPECTRUMNEXT
 PG_HOOK EQU 26                                  ; not-address: 8K page of the hooks, at slot 0
-PG_PAT  EQU 28                                  ; not-address: the pictures' patterns, 64 a page, at slot 1
+PG_TAB  EQU 27                                  ; not-address: the pictures' lists and what is loaded where, at slot 1
+PG_PAT  EQU 28                                  ; not-address: the pictures' patterns, 64 a page, at slot 1 while one is loaded
 ROM_ORG EQU 0x386E                              ; not-address: free bytes (0xFF) of the 48K ROM
 SETUP_ORG EQU 0xD000                            ; not-address: the loader stub's setup origin
 SLOT1   EQU 0x2000                              ; not-address: where a page of slot 1 stands
@@ -18,9 +22,13 @@ MOST    EQU 42                                  ; not-address: figures the list 
 ITEM    EQU 6                                   ; not-address: entry(2), place(2), turns(1), kind(1)
 HALF    EQU 56                                  ; not-address: pattern places of one half
 COVERS  EQU 16                                  ; not-address: the places behind both halves: printed cells over figures
-PAL_EFFECT EQU 6 * 16                           ; not-address: the palette blocks of the effects, of them over black space,
-PAL_SPACE EQU 7 * 16                            ; not-address
-PAL_COVER EQU 8 * 16                            ; not-address: and of the screen's own sixteen colours
+PAL_COVER EQU 8 * 16                            ; not-address: the palette block of the screen's own sixteen colours
+SCREEN_COLOURS EQU 0x5800                       ; not-address: the screen's colours: which cells are floor, which black space
+; the lists' page in slot 1: (key, entry) sorted by key, the entries, the pieces; behind them two bytes a pattern: its place
+; as it shows over floor, over space (0xFF: not loaded)
+t_keys  EQU SLOT1
+t_places EQU SLOT1 + 0x1000                     ; not-address
+; an entry: pieces, palette block, width, page of its table over space, first pattern (2), pieces' list (2), lines
 BUFFER  EQU SITE_LOCAL_BUFFER
 BUFLEN  EQU 24 * 192                            ; not-address
         INCLUDE "lib/hlib_speed.asm"
@@ -167,7 +175,14 @@ v_turns: db 0
 v_pal:  db 0
 v_left: db 0
 v_place: db 0
-v_first: db 0
+v_pat:  dw 0                                    ; the piece's pattern
+v_fl:   db 0                                    ; which cells lie under it: 1 floor, 2 space
+v_dx:   db 0                                    ; its first dot in its first cell, across and down
+v_dy:   db 0
+v_ssp:  dw 0                                    ; the stack where a picture that finds no room is given up
+v_used: dw used                                 ; behind the last byte in `used`
+v_memos: db 0                                   ; pieces made for two grounds since this half began
+v_over: db 0                                    ; the page of the piece's table over space
 v_pc:   dw 0                                    ; the pieces' list
 v_cx:   dw 0
 v_cy:   dw 0
@@ -177,7 +192,6 @@ v_row:  db 0
 v_col:  db 0
 v_two:  db 0                                    ; which of the two cells are printed
 v_attr: db 0
-v_pics: dw 0                                    ; the entries: stored by the build
 
         ds 0x100 - $                            ; not-address: the IM 2 table of I_HOOK: 257 bytes of 3
         ds 257,3                                ; not-address
@@ -272,8 +286,14 @@ leave:  ld (v_hl),hl
         HLIB_SPEED_IN v_speed
         ld a,1
         ld (v_fast),a
+        ld a,PG_TAB
+        ld (v_s1),a                             ; before the NEXTREG: an interrupt between puts the same page back
+        nextreg 0x51,a
         ENDM
         MACRO UNHOOK
+        ld hl,v_s1
+        ld (hl),0xFF
+        nextreg 0x51,0xFF
         call hlib_r_set
         xor a
         ld (v_fast),a
@@ -972,52 +992,8 @@ cover:  ld a,(v_cover)
         ld c,0x5B                               ; not-address: the pattern port
 .z:     out (c),a
         djnz .z
-        ld a,(v_n)
-        nextreg 0x34,a
-        inc a
-        ld (v_n),a
-        ld hl,(v_cx)
-        ld de,32                                ; not-address: the sprites' origin
-        add hl,de
-        ld a,l
-        nextreg 0x35,a
-        ld a,h
-        and 1
-        ld c,a
-        ld hl,(v_cy)
-        add hl,de
-        ld a,l
-        nextreg 0x36,a
-        ld a,PAL_COVER
-        or c
-        nextreg 0x37,a
-        ld a,(v_place)
-        srl a
-        or 0xC0
-        nextreg 0x38,a
-        ld a,(v_place)
-        rrca
-        rrca
-        and 0x40
-        or 0x80
-        nextreg 0x39,a
-        ld a,(v_n)                              ; its place for the printer, as a figure's sprite
-        dec a
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        ld de,shadow
-        add hl,de
-        ld de,(v_cx)
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        inc hl
-        ld de,(v_cy)
-        ld (hl),e
-        inc hl
-        ld (hl),d
+        ld c,PAL_COVER
+        call stand
         ld a,(v_cover)
         inc a
         ld (v_cover),a
@@ -1078,47 +1054,50 @@ bytes4: or a
         ret
 
 ; ---- the noted figures -> sprites, in the order they were noted (the later in front) ---------------------------------------
-show:   ld a,3
+; First every sprite's five bytes are made (stage) and the pictures they need are loaded to places no sprite shows; then the
+; bytes go to the sprites in one go.
+show:   ld a,2                                  ; not-address: tries
         ld (v_try),a
 s_again: xor a
-s_up:   ld (v_at),a
-        ld hl,v_cnt
-        cp (hl)
-        jr nc,s_emit
-        call item                               ; IX = its entry
-        ld a,(ix+3)                             ; not-address: a field of the entry
-        inc a
-        jr nz,s_un
-        ld a,(v_fill)
-        add a,(ix+0)
-        cp HALF + 1
-        jr c,s_fits
-        call flush
-        ld hl,v_try
-        dec (hl)
-        jr nz,s_again
-        jr s_emit
-s_fits: call upload
-s_un:   ld a,(v_at)
-        inc a
-        jr s_up
-s_emit: xor a
         ld (v_n),a
 s_em:   ld (v_at),a
         ld hl,v_cnt
         cp (hl)
         jr nc,s_done
+        ld (v_ssp),sp
         call item
-        ld a,(ix+3)                             ; not-address: a field of the entry
-        inc a
-        call nz,one
-s_next: ld a,(v_at)
+        call one
+        ld a,(v_at)
         inc a
         jr s_em
+; the half is full: the other one is free (what it held is no longer on show); all pieces again
+s_full: ld sp,(v_ssp)
+        call flush
+        ld hl,v_try
+        dec (hl)
+        jr nz,s_again
+        ld a,1
+        ld (v_bad),a
 s_done: ld a,(v_n)
         ld (v_was_n),a
 neg_covers: call covers
-        ld a,(v_was)
+        ld a,(v_n)
+        or a
+        jr z,s_out
+        ld e,a
+        xor a
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld c,0x57                               ; not-address: the attribute port
+        ld hl,stage
+.b:     outi
+        outi
+        outi
+        outi
+        outi
+        dec e
+        jr nz,.b
+s_out:  ld a,(v_was)
         ld hl,v_n
         sub (hl)
         jr c,c_kept
@@ -1199,8 +1178,6 @@ one:    inc hl
         sbc a,a
         ld h,a
         ld (v_high),hl                          ; lines - 16
-        ld a,(ix+3)                             ; not-address: a field of the entry
-        ld (v_first),a
         ld l,(ix+6)
         ld h,(ix+7)
         ld (v_pc),hl
@@ -1247,73 +1224,18 @@ on_both:  ld hl,(v_x)
         inc hl
         ld (v_y),hl
         jp emit
-; an effect's lines take the ink the game shows them in: over black space (paper 0 under the middle of this copy of it) the white
-; block
-space:  ld a,(ix+8)                             ; not-address: lines
-        srl a
-        ld hl,(v_y)
-        call middle                             ; A = the line in the view
-        and 0xF8
-        ld l,a
-        ld h,0
-        ld d,h
-        ld e,l
-        add hl,de
-        add hl,de                               ; HL = 24 * the row
-        push hl
-        ld a,(ix+2)                             ; not-address: the entry's width
-        srl a
-        ld hl,(v_x)
-        call middle
-        rrca
-        rrca
-        rrca
-        and 0x1F
-        ld e,a
-        ld d,0
-        pop hl
-        add hl,de
-        ld de,SITE_LOCAL_BUFCOLOURS
-        add hl,de
-        ld a,(hl)
-        and 0x38                                ; not-address: the paper
-        ret nz
-        ld a,PAL_SPACE
-        ld (v_pal),a
-        ret
-; A = half a size, HL = a signed place -> A = their sum, held inside the view (0-191)
-middle: ld e,a
-        ld d,0
-        add hl,de
-        bit 7,h
-        jr z,.p
-        xor a
-        ret
-.p:     ld a,h
-        or a
-        jr nz,.m
-        ld a,l
-        cp 192                                  ; not-address: the view
-        ret c
-.m:     ld a,191                                ; not-address
-        ret
-
 ; the pieces of the figure at (v_x, v_y)
 emit:   ld a,(ix+1)                             ; the kind's palette block
         ld (v_pal),a
-        cp PAL_EFFECT
-neg_space: call z,space
-        ld a,(v_first)
-        ld (v_place),a
+        ld l,(ix+4)
+        ld h,(ix+5)
+        ld (v_pat),hl
         ld a,(ix+0)
         ld (v_left),a
         ld hl,(v_pc)
 o_piece: ld a,(v_n)
         cp 128                                  ; not-address: sprites
         ret nc
-        nextreg 0x34,a
-        inc a
-        ld (v_n),a
         ld a,(hl)                               ; dx, signed
         inc hl
         ld e,a
@@ -1333,13 +1255,6 @@ o_px:   push hl
         ld hl,(v_x)
         add hl,de
         ld (v_cx),hl                            ; the sprite's left dot on the screen
-        ld de,32                                ; not-address: the sprites' origin
-        add hl,de
-        ld a,l
-        nextreg 0x35,a
-        ld a,h
-        and 1
-        ld c,a                                  ; C = x's ninth bit
         pop hl
         ld a,(hl)                               ; dy, signed
         inc hl
@@ -1360,19 +1275,86 @@ o_py:   push hl
         ld hl,(v_y)
         add hl,de
         ld (v_cy),hl
-        ld de,32                                ; not-address
-neg_y:  add hl,de
-        ld a,l
-        nextreg 0x36,a
-        ld a,h
+        call ground
+        call loaded
+        ld (v_place),a
+        ld a,(v_turns)
+        ld b,a
         and 1
-        ld b,a                                  ; B = y's ninth bit
-        ld a,(v_n)                              ; the shadow of the sprite's place, for the printer
+        rlca
+        rlca
+        rlca
+        ld c,a                                  ; bit 3: mirrored in x
+        ld a,b
+        and 2
+        add a,a                                 ; bit 2: mirrored in y
+        or c
+        ld c,a
+        ld a,(v_pal)
+        or c
+        ld c,a
+        call stand
+        ld hl,(v_pat)
+        inc hl
+        ld (v_pat),hl
+        pop hl
+        ld a,(v_left)
         dec a
+        ld (v_left),a
+        jp nz,o_piece
+        ret
+
+; one more sprite: C = palette block and mirrors, v_place its pattern, at (v_cx, v_cy)
+stand:  ld a,(v_n)
         ld l,a
         ld h,0
+        inc a
+        ld (v_n),a
+        ld d,h
+        ld e,l
         add hl,hl
         add hl,hl
+        push hl
+        add hl,de
+        ld de,stage
+        add hl,de                               ; HL = its five bytes
+        push hl
+        ld hl,(v_cx)
+        ld de,32                                ; not-address: the sprites' origin
+        add hl,de
+        ld a,h
+        and 1
+        or c
+        ld c,a                                  ; the third byte: with x's ninth bit
+        ld b,l
+        ld hl,(v_cy)
+        ld de,32                                ; not-address
+neg_y:  add hl,de
+        ex de,hl                                ; DE = y
+        pop hl
+        ld (hl),b
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),c
+        inc hl
+        ld a,(v_place)
+        ld c,a
+        srl a
+        or 0xC0                                 ; on show, five bytes
+        ld (hl),a
+        inc hl
+        ld a,c
+        rrca
+        rrca
+        and 0x40                                ; the half
+        or 0x80                                 ; four bits a dot
+        ld c,a
+        ld a,d
+        and 1
+        or c
+        ld (hl),a
+        pop hl                                  ; its place for the printer
         ld de,shadow
         add hl,de
         ld de,(v_cx)
@@ -1384,77 +1366,412 @@ neg_y:  add hl,de
         ld (hl),e
         inc hl
         ld (hl),d
+        ret
+
+; the cells under the 16 x 16 dots at (v_cx, v_cy), from the screen's colours: black paper is space, any other floor, a cell
+; outside the view neither -> bands, v_fl
+ground: ld de,(v_cx)
+        ld a,e
+        and 7
+        ld (v_dx),a
+        ld hl,64                                ; not-address: signed eighths
+        add hl,de
+        srl h
+        rr l
+        srl l
+        srl l
+        ld a,l
+neg_cell: sub 8                                 ; not-address
+        ld c,a                                  ; C = the first column
+        ld de,(v_cy)
+        ld a,e
+        and 7
+        ld (v_dy),a
+        ld hl,64                                ; not-address
+        add hl,de
+        srl h
+        rr l
+        srl l
+        srl l
+        ld a,l
+neg_row: sub 8                                  ; not-address
+        ld b,a                                  ; B = the row
+        ld de,bands
+        xor a
+        ld (v_fl),a
+.row:   ld a,(v_dy)                             ; dots at a cell's edge: the third row, column lie outside the piece
+        or a
+        jr nz,.r3
+        ld a,e
+        cp low (bands + 2)
+        ret z
+.r3:    push bc
+        push de
+        ld d,0                                  ; the row's bits
+        ld a,b
+        cp 24                                   ; not-address: the view's rows
+        jr nc,.out
+        ld l,a
+        and 0x18
+        rrca
+        rrca
+        rrca
+        or high SCREEN_COLOURS
+        ld h,a
+        ld a,l
+        rrca
+        rrca
+        rrca
+        and 0xE0
+        ld l,a                                  ; HL = the row's first colour
+        ld e,3                                  ; cells
+        ld a,(v_dx)
+        or a
+        jr nz,.cell
+        dec e
+.cell:  sla d
+        ld a,c
+        cp 24                                   ; not-address: the view's columns
+        jr nc,.on
+        push hl
+        add a,l
+        ld l,a
+        ld a,(hl)
+        and 0x38                                ; not-address: the paper
+        ld hl,v_fl
+        jr z,.space
+        set 0,(hl)
+        jr .got
+.space: set 1,(hl)
+        inc d
+.got:   pop hl
+.on:    inc c
+        dec e
+        jr nz,.cell
+        ld a,(v_dx)
+        or a
+        jr nz,.out
+        ld a,d                                  ; two cells: the third as the second
+        rrca
+        ld a,d
+        rla
+        ld d,a
+.out:   ld a,d
+        pop de
+        ld (de),a
+        inc de
+        pop bc
+        inc b
+        ld a,e
+        cp low (bands + 3)
+        jr nz,.row
+        ret
+
+; the piece's pattern as its ground asks for -> A = its place
+loaded: ld a,(v_fl)
+        cp 3                                    ; not-address: floor and space
+neg_mix: jp z,made
+        ld hl,(v_pat)
+        add hl,hl
+        ld de,t_places
+        add hl,de
+        ld b,high t_floor
+neg_one: and 2                                  ; not-address: space
+        jr z,.at
+        inc hl
+        ld b,(ix+3)
+.at:    ld a,(hl)
+        cp 0xFF
+        ret nz
+        call room
+        ld (hl),a
+        ex de,hl                                ; the list's byte, to take back when this half is given up
+        ld hl,(v_used)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (v_used),hl
+        ld c,a
+        push bc
+        call source
+        pop bc
+        push bc
+        ld h,b
+        ld b,16                                 ; not-address: lines
+        call whole
+        call lists
+        pop bc
+        ld a,c
+        ret
+
+; a piece over floor and space: each dot by the cell it stands in -> A = its place. What was made since this half began is
+; noted (memo): a piece that has not moved over cells that have not changed is there already.
+made:   ld a,(v_dy)
+        or a
+        jr nz,.k
+        ld (bands + 2),a                        ; no third row of cells
+.k:     add a,a
+        add a,a
+        add a,a
+        ld hl,v_dx
+        or (hl)
+        ld b,a                                  ; B = where its dots begin in their cells
+        ld a,(bands + 1)
+        add a,a
+        add a,a
+        add a,a
+        ld hl,bands
+        or (hl)
+        ld c,a                                  ; C = two rows of cells
+        ld a,(v_turns)
+        rrca
+        rrca
+        rrca
+        rrca
+        ld de,(v_pat)
+        or d
+        ld d,a                                  ; DE = the pattern and how it is turned
+        ld a,(v_memos)
+        or a
+        ld hl,memo
+        jr z,m_new
+        push ix
+        ld ixl,a
+m_look: ld a,(hl)
+        cp e
+        jr nz,m_next
+        inc hl
+        ld a,(hl)
+        cp d
+        jr nz,m_next
+        inc hl
+        ld a,(hl)
+        cp b
+        jr nz,m_next
+        inc hl
+        ld a,(hl)
+neg_memo: cp c
+        jr nz,m_next
+        inc hl
+        ld a,(bands + 2)
+        cp (hl)
+        jr nz,m_next
+        inc hl
+        ld a,(hl)
+        pop ix
+        ret
+m_next: ld a,l
+        and 0xF8                                ; not-address: eight bytes each
+        add a,8                                 ; not-address
+        ld l,a
+        jr nc,.o
+        inc h
+.o:     dec ixl
+        jr nz,m_look
+        pop ix
+m_new:  call room                               ; (HL = the next free note)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),b
+        inc hl
+        ld (hl),c
+        inc hl
+        ld c,a
+        ld a,(bands + 2)
+        ld (hl),a
+        inc hl
+        ld (hl),c
+        ld hl,v_memos
+        inc (hl)
+        ld a,c
+        push af
+        ld a,(ix+3)
+        ld (v_over),a
+neg_masks: call ground_masks
+        pop af
+        push af
+        push ix
+        call source
+        ld a,(v_dy)
+        ld b,a                                  ; the lines the third row of cells has
+        ld a,(v_turns)
+        and 2                                   ; not-address: upside down
+neg_mflip: jr nz,.up
+        ld a,8                                  ; not-address
+        sub b
+        ld b,a
+        ld c,0
+        call some
+        ld bc,0x0801                            ; not-address: eight lines of row 1
+        call some
+        ld a,(v_dy)
+        ld b,a
+        ld c,2                                  ; not-address: row 2
+        call some
+        jr .end
+.up:    ld c,2                                  ; not-address: row 2
+        call some
+        ld bc,0x0801                            ; not-address: eight lines of row 1
+        call some
+        ld a,(v_dy)
+        ld b,a
+        ld a,8                                  ; not-address
+        sub b
+        ld b,a
+        ld c,0
+        call some
+.end:   call lists
+        pop ix
+        pop af
+        ret
+
+; B lines of the pattern at DE that stand in row C of the piece's cells
+some:   ld a,b
+        or a
+        ret z
+        ld hl,bands
+        ld a,l
+        add a,c
+        ld l,a
+        jr nc,.n
+        inc h
+.n:     ld a,(hl)
+        or a
+        ld h,high t_floor
+        jp z,whole
+        cp 7                                    ; not-address: all three cells
+        ld a,(v_over)
+        ld h,a
+        jp z,whole
+        push hl
+        ld a,c
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        push bc
+        ld b,0
+        ld ix,masks
+        add ix,bc
+        pop bc
         pop hl
+        ld c,h
+.l:
+.k = 0
+        REPT 8                                  ; not-address: bytes a line
+        ld a,(de)
+        inc e
+        ld l,a
+        ld h,high t_floor
+        ld a,(hl)
+        ld h,c
+        xor (hl)
+        and (ix+.k)
+        ld h,high t_floor
+        xor (hl)
+        out (0x5B),a                            ; not-address: the pattern port
+.k = .k + 1
+        ENDR
+        dec b
+        jp nz,.l
+        ret
+; B lines at DE through the table H
+whole:
+        REPT 8                                  ; not-address: bytes a line
+        ld a,(de)
+        inc e
+        ld l,a
+        ld a,(hl)
+        out (0x5B),a                            ; not-address: the pattern port
+        ENDR
+        djnz whole
+        ret
+
+; bands -> masks: for each row of cells the eight bytes that tell a pattern line's dots over space, as the sprite's mirror shows them
+ground_masks: ld hl,masks
+        ld de,bands
+        ld b,3                                  ; not-address: rows
+gm_row:  push bc
+        ld a,(de)
+        inc de
+        push de
+        rrca
+        ld b,a
+        sbc a,a
+        ld c,a
+        ld a,b
+        rrca
+        ld b,a
+        sbc a,a
+        ld e,a
+        ld a,b
+        rrca
+        sbc a,a
+        ld d,a                                  ; D, E, C = the three cells' dots
+        ld a,(v_dx)
+        or a
+        jr z,.s0
+        ld b,a
+.s:     sla c
+        rl e
+        rl d
+        djnz .s
+.s0:    ld b,8                                  ; not-address: bytes a line; DE = the sixteen dots, left to right
         ld a,(v_turns)
         and 1
-        jr z,.m
-        ld a,8                                  ; not-address: mirrored in x
-.m:     or c
+neg_mmir: jr nz,.m
+.n:     sla e
+        rl d
+        sbc a,a
+        and 0xF0
         ld c,a
-        ld a,(v_turns)
-        and 2
-        add a,a                                 ; bit 2: mirrored in y
+        sla e
+        rl d
+        sbc a,a
+        and 0x0F
         or c
+        ld (hl),a
+        inc hl
+        djnz .n
+        jr gm_next
+.m:     srl d
+        rr e
+        sbc a,a
+        and 0xF0
         ld c,a
-        ld a,(v_pal)
+        srl d
+        rr e
+        sbc a,a
+        and 0x0F
         or c
-        nextreg 0x37,a
-        ld a,(v_place)
-        srl a
-        or 0xC0                                 ; on show, five bytes
-        nextreg 0x38,a
-        ld a,(v_place)
-        rrca
-        rrca
-        and 0x40                                ; the half
-        or 0x80                                 ; four bits a dot
-        or b
-        nextreg 0x39,a
-        ld a,(v_place)
+        ld (hl),a
+        inc hl
+        djnz .m
+gm_next:  pop de
+        pop bc
+        djnz gm_row
+        ret
+
+; -> A = the next free place of this half; none: the picture starts again in the other half
+room:   ld a,(v_fill)
+        cp HALF
+        jp nc,s_full
         inc a
-        ld (v_place),a
-        ld a,(v_left)
-        dec a
-        ld (v_left),a
-        jp nz,o_piece
-        ret
-
-; the other half of the pattern memory is free: forget what is where
-flush:  ld a,(v_half)
-        xor HALF
-        ld (v_half),a
-        xor a
         ld (v_fill),a
-        ld hl,(v_pics)
-        inc hl
-        inc hl
-        inc hl
-        ld de,9                                 ; not-address: an entry's bytes
-        ld a,(v_count)
-        ld b,a
-.f:     ld (hl),0xFF
-        add hl,de
-        djnz .f
-        ret
-
-; IX = a picture's entry: its patterns go to the next places
-upload: ld a,(v_fill)
+        dec a
+        push hl
         ld hl,v_half
         add a,(hl)
-        ld (ix+3),a
-        ld c,a                                  ; C = the place
-        ld a,(v_fill)
-        add a,(ix+0)
-        ld (v_fill),a
-        ld e,(ix+4)
-        ld d,(ix+5)                             ; DE = its first pattern in the pages
-        ld b,(ix+0)
-.l:     push bc
-        push de
-        ld a,c
-        rrca                                    ; the pattern's number, its half in bit 7
+        pop hl
+        ret
+; A = a place: the port stands there; DE = the bytes of pattern v_pat, its page in slot 1
+source: rrca                                    ; the pattern's number, its half in bit 7
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
+        ld de,(v_pat)
         ld a,e
         and 0x3F                                ; not-address: of 64 in a page
         ld h,a
@@ -1470,30 +1787,59 @@ upload: ld a,(v_fill)
         sla d
         or d
         add a,PG_PAT
-        ld (v_s1),a                             ; before the NEXTREG: an interrupt between puts the same page back
+        ex de,hl
+        jr to_slot1
+lists:  ld a,PG_TAB
+to_slot1: ld (v_s1),a                           ; before the NEXTREG: an interrupt between puts the same page back
         nextreg 0x51,a
-        ld bc,0x8000 + 0x5B                     ; not-address: 128 bytes to the pattern port
-.o:     outinb
-        djnz .o
-        pop de
-        inc de
-        pop bc
-        inc c
-        djnz .l
+        ret
+
+; the other half of the pattern memory is free: forget what is where
+flush:  ld a,(v_half)
+        xor HALF
+        ld (v_half),a
+        xor a
+        ld (v_fill),a
+        ld (v_memos),a
+        ld hl,used
+.f:     ld de,(v_used)
+        ld a,l
+        cp e
+        jr nz,.g
+        ld a,h
+        cp d
+        jr z,.e
+.g:     ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
         ld a,0xFF
-        ld (v_s1),a
-        nextreg 0x51,a
+        ld (de),a
+        jr .f
+.e:     ld hl,used
+        ld (v_used),hl
         ret
 
 v_count: db 0                                   ; pictures: stored by the build
         ds 96                                   ; not-address: the stack
 HSTACK:
 shadow: ds 4 * 128                              ; not-address: x, y of every sprite on show
+stage:  ds 5 * 128                              ; not-address: the five bytes of every sprite, until all are ready
+used:   ds 2 * HALF                             ; the lists' bytes that hold a place of this half
 list:   ds ITEM * MOST
 v_was_n: db 0
 printed: ds 72                                  ; not-address: 24 rows of 3 bytes
-t_keys:                                         ; (key, entry) sorted by key, then the entries and the pieces; stored by the build
+bands:  ds 3                                    ; the piece's cells, a byte a row: bits 2-0 left to right, 1 = black space
+masks:  ds 3 * 8                                ; not-address: for each row of cells a pattern line's eight bytes: F = a dot over space
+; a pattern byte (two dots) as it shows: over floor; a figure over space; lines alone over space. Stored by the build.
+        ALIGN 8                                 ; not-address
+memo:   ds 8 * HALF                             ; not-address: pattern and turns (2), first dots, cells (2), place
+        ALIGN 256                               ; not-address
+t_floor: ds 256                                 ; not-address
+t_space: ds 256                                 ; not-address
+t_lines: ds 256                                 ; not-address
 code_end:
+        ASSERT code_end <= SLOT1
 
 ; =============================== the start-up, called once by the loader stub ===============================
         ORG SETUP_ORG
