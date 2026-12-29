@@ -64,7 +64,7 @@ PAGES = 'docs/stages'
 
 # --- own files of a game (B1 scan): the one table. {s} = slug. Anything else changed on the branch fails B1. ---
 OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', 'docs/profiles/{s}_clean_scenery.json',
-             'docs/profiles/{s}_colours.json', 'docs/sites/{s}.json',
+             'docs/profiles/{s}_colours.json', 'docs/profiles/{s}_pictures.json', 'docs/sites/{s}.json',
              'docs/sites/{s}.json.planned', 'games/{s}.md', 'docs/records/{s}.json', 'docs/kb/*/{s}.json',
              'tools/probes/*', 'nexclash/{s}_*.py', 'tools/{s}_checks.py')
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
@@ -521,7 +521,15 @@ def _a0_fill(ctx):
         s['site'], s['target'], s['site'], s['target'], s['level'], s['what'], s.get('tried', '')) for s in low]
     machine = [_machine_count_line(ctx, items)] if len(low) < len(items) or _machine_used(ctx) else []
     out = []
+    try:
+        with open(os.path.join(_survey_dir(ctx), 'laterparts.json'), encoding='utf-8') as f:
+            later = json.load(f)['result']
+    except (OSError, ValueError, KeyError):
+        later = {}
     for line in text.split('\n'):
+        if line.startswith('- Later parts: <') and later.get('verdict') in ('none', 'held'):
+            out.append('- Later parts: %s: %s' % (later['verdict'], later['why']))
+            continue
         if re.match(r'- Open call <site> -> <target>:', line):
             out += calls
             continue
@@ -920,6 +928,84 @@ def _start_snapshot(ctx):
     print(line)
     ctx.setdefault('report', []).append(line)
     return None
+
+
+LATER_STEP = ('the start state holds every part the game loads later (python -m nexclash.laterparts): parts missing that a 128K start would hold stop '
+              'the stage with the command that makes it; others are the design\'s to serve; "cannot tell" is a report')
+
+
+def _given_media(ctx):
+    """(tapes, disks) among the inputs given: the file to process and what lies beside it or beside the snapshot."""
+    run, found = ctx['run'], []
+    for p in (run.get('clean'), run.get('snapshot_tape'), run.get('snapshot')):
+        d = os.path.dirname(os.path.abspath(p)) if p else ''
+        if p and os.path.isfile(p):
+            found.append(os.path.abspath(p))
+        if d and os.path.isdir(d) and d != os.path.join(os.path.abspath(ctx['rundir']), 'discover'):
+            found += [os.path.join(d, f) for f in sorted(os.listdir(d)) if os.path.isfile(os.path.join(d, f))]
+    found = list({os.path.normcase(f): f for f in found}.values())
+    kind = lambda *ex: [f for f in found if f.lower().endswith(ex)][:6]
+    return kind('.tap', '.tzx', '.pzx', '.csw'), kind('.trd', '.scl')
+
+
+def _later_found(ctx, simulate=True):
+    """nexclash.laterparts.find for the run's start state; kept in FOLDER/survey while the files stay the same."""
+    sys.path.insert(0, ROOT)
+    from nexclash import laterparts
+    tapes, disks = _given_media(ctx)
+    snap, rzx = ctx['run']['snapshot'], _person_rzx(ctx) and ctx['run'].get('rzx')
+    key = [_file_md5(f) for f in [snap, *tapes, *disks] + ([rzx] if rzx and os.path.isfile(rzx) else []) + [laterparts.__file__]]
+    kept = os.path.join(_survey_dir(ctx), 'laterparts.json')
+    try:
+        with open(kept, encoding='utf-8') as f:
+            was = json.load(f)
+        if was['files'] == key:
+            return was['result']
+    except (OSError, ValueError, KeyError):
+        pass
+    r = laterparts.find(snap, tapes, disks, rzx if rzx and os.path.isfile(rzx) else None, simulate=simulate)
+    if simulate and os.path.isdir(_survey_dir(ctx)):
+        with open(kept, 'w', encoding='utf-8') as f:
+            json.dump({'files': key, 'result': r}, f, indent=1)
+    return r
+
+
+def _later_parts(ctx):
+    """A0: before any design work. Missing parts with a cure stop here; else the notes' `- Later parts:` line must fit what was found."""
+    if ctx.get('preview'):
+        return None
+    from nexclash import laterparts
+    try:
+        r = _later_found(ctx)
+    except (OSError, ValueError, RuntimeError) as e:
+        ctx.setdefault('report', []).append('WARN Later parts: could not be checked: %s' % str(e)[:200])
+        return None
+    said = _note_line(_notes(ctx) or '', laterparts.NOTE)
+    for line in laterparts.lines(r):
+        print('Later parts: ' + line)
+    if laterparts.stops(r):
+        return ('Later parts: this start file cannot reach every part of the game: %s. The 128K version holds them. Make its start file: `%s`, look at '
+                'it, then `init` a new folder with it' % (laterparts.line(r), r['cure']))
+    if r['verdict'] == laterparts.UNKNOWN:
+        ctx.setdefault('report', []).append('WARN Later parts: %s. Look at: %s' % (laterparts.line(r), '; '.join(r['evidence'][:3]) or 'the end of the first level'))
+    for x in r['alert']:
+        ctx.setdefault('report', []).append('WARN Later parts: ' + x)
+    if said.startswith('<'):
+        said = ''
+    if not said and r['verdict'] in (laterparts.NONE, laterparts.HELD):
+        return None                                          # the check writes the line itself (_a0_fill)
+    return laterparts.note_problem(said, r)
+
+
+def _later_build(ctx):
+    """B1, B2: the notes' `- Later parts:` line against the finished build."""
+    from nexclash import laterparts
+    said = _note_line(_notes(ctx) or '', laterparts.NOTE)
+    r = _later_found(ctx, simulate=False)
+    if not said:
+        return None if r['verdict'] in (laterparts.NONE, laterparts.HELD) else 'the notes have no `- %s:` line; %s' % (laterparts.NOTE, laterparts.line(r))
+    tapes, disks = _given_media(ctx)
+    return laterparts.note_problem(said, r) or laterparts.build_problem(said, r, tapes, disks, sum(_out_nexes(ctx['rundir']), []))
 
 
 def _a0_rzx_code(ctx, executed=None, written=()):
@@ -2508,6 +2594,7 @@ def a0(ctx):
               proof,                    # after the once steps: their places in RUN.json `once` stay the same
               Step(RZX_CODE_STEP, fn=_a0_rzx_code),
               Step(START_SNAP_STEP, fn=_start_snapshot),
+              Step(LATER_STEP, fn=_later_parts),
               Step('survey.md has a GATE line; a known engine or an unsuitable game stops here for the user; a GATE that is not OK is reported '
                    '(survey/open_calls.json: each open CALL site with its evidence level), not a stop', fn=_a0_verdict),
               Step('notes: Snapshot and start, Suitability and coverage, Observations hold no template text; Suitability has `Decision: suitable`, '
@@ -2573,9 +2660,34 @@ def a1(ctx):
                  argv=['tools/knowledge.py', 'eligible', s], need=['predicates known'])]
 
 
+def _file_md5(path):
+    with open(path, 'rb') as f:
+        return hashlib.md5(f.read()).hexdigest()
+
+
+def _media_args(ctx):
+    """auto's --tape or --disk arguments for a game that builds from its tapes or its disk (the record's inputs.tapes, first set): each
+    file in the reference folder or beside the snapshot, told by its MD5; []: the build needs none, or a file is not here (auto names it)"""
+    from nexclash import diskset
+    try:
+        with open(os.path.join(ROOT, 'docs', 'records', '%s.json' % ctx['slug']), encoding='utf-8') as f:
+            sets = (json.load(f).get('inputs') or {}).get('tapes') or []
+    except (OSError, ValueError, KeyError):
+        return []
+    found, near = [], os.path.dirname(ctx['run'].get('snapshot') or '')
+    for it in sets[0]['files'] if sets else []:
+        places = [os.path.join(_ref_dir(ctx), it.get('path') or it['name'])] + [
+            os.path.join(near, n) for n in (os.path.basename(it.get('path') or ''), it['name']) if n]
+        hit = next((q for q in places if os.path.isfile(q) and _file_md5(q) == it.get('md5')), None)
+        if hit is None:
+            return []
+        found.append(hit)
+    return diskset.arguments(found) if found else []
+
+
 def b1(ctx):
     _need_inputs(ctx)
-    auto_argv = ['nexclash.py', 'auto', ctx['run']['snapshot'], '--rzx', ctx['run']['rzx'], '--quick', str(QUICK_FLOOR), '--nex',
+    auto_argv = ['nexclash.py', 'auto', ctx['run']['snapshot'], *_media_args(ctx), '--rzx', ctx['run']['rzx'], '--quick', str(QUICK_FLOOR), '--nex',
                  '-o', os.path.join(ctx['rundir'], 'out')]
     return [Step('RESUME.md is not in the checkout (it lives in the runner folder)', fn=_no_stray),
             Step('files named in the page exist; sites table final and "register": true (or the engines.py row and is_<slug>)', fn=_b1_files),
@@ -6125,6 +6237,7 @@ def _early_static(ctx):
         ('record', _b2_record, 'STOP', NOT_BY_CHECK), ('views', _views_fresh, 'STOP', NOT_BY_CHECK)] * b2_ + [
         ('pace of other loops', _loops_open, at_b2, NOT_BY_CHECK),          # at B1 too: timing a loop takes a while (robocop_2 met it at B2)
         ('approved defaults', _b2_defaults, at_b2, NOT_BY_CHECK),
+        ('later parts', _later_build, 'WARN', NOT_BY_CHECK),
         ('site names', site_names, 'FAIL', NOT_BY_CHECK),
         ('open calls', _open_disposed, 'STOP' if b1_ else 'WARN', NOT_BY_CHECK),
         ('IM 2 vector', lambda c: _im2_vector(c, reports=False), 'FAIL', NOT_BY_CHECK),
@@ -7206,6 +7319,26 @@ def selfcheck():
     def want(cond, what):
         if not cond:
             bad.append(what)
+    # later parts: A0's verdicts on made-up results (the finder's own faults: nexclash/laterparts.py selfcheck)
+    from nexclash import laterparts as lp
+    saved_later = {k: globals()[k] for k in ('_later_found', '_notes', '_given_media')}
+    try:
+        for name, res, note, stop, warn in (
+                ('cure', {'verdict': lp.MISSING, 'cure': 'make it'}, '- Later parts: served: from the tape blocks', 'make it', False),
+                ('no cure, no line', {'verdict': lp.MISSING}, '', 'the notes need', False),
+                ('no cure, says held', {'verdict': lp.MISSING}, '- Later parts: held: all of it in banks', 'but the check says', False),
+                ('no cure, served', {'verdict': lp.MISSING}, '- Later parts: served: from the tape blocks', None, False),
+                ('cannot tell', {'verdict': lp.UNKNOWN}, '- Later parts: none: the loader is the first load', None, True),
+                ('nothing', {'verdict': lp.NONE}, '- Later parts: <held | served: how>', None, False)):
+            full = dict({'why': 'planted', 'evidence': [], 'alert': [], 'cure': None, 'missing': [], 'bytes': 0}, **res)
+            globals().update(_later_found=lambda c, simulate=True, f=full: f, _notes=lambda c, n=note: n, _given_media=lambda c: ([], []))
+            c = {'slug': 'zed', 'run': {}, 'rundir': ''}
+            with contextlib.redirect_stdout(io.StringIO()):
+                got = _later_parts(c)
+            want((stop in (got or '')) if stop else got is None, 'later parts, %s: %r' % (name, got))
+            want(any('WARN Later parts' in x for x in c.get('report', [])) is warn, 'later parts, %s: the report: %s' % (name, c.get('report')))
+    finally:
+        globals().update(saved_later)
     # scrub: planted private data must go, ordinary text must stay
     private = 'C:' + chr(92) + 'Users' + chr(92) + 'me' + chr(92) + 'game.z80 /home/me/data/a.rzx ~/x/y ' + 'ab12' * 10 + \
               ' 3E 00 C3 12 34 F5 21 00 40 11 01 40 01 FF 17 ' + 'QUJD' * 12
@@ -8992,6 +9125,7 @@ def selfcheck_trials():
                'run': {'path': 'contributor', 'game': 'zed', 'snapshot': os.path.join(t, 'none.z80'), 'rzx': os.path.join(t, 'p.rzx')}}
 
         def put(rel, text):
+            os.makedirs(os.path.dirname(os.path.join(t, rel)), exist_ok=True)
             with open(os.path.join(t, rel), 'w', encoding='utf-8') as f:
                 f.write(text if isinstance(text, str) else json.dumps(text))
 
@@ -9198,6 +9332,15 @@ def selfcheck_trials():
         os.remove(os.path.join(t, 'run', 'out', 'zed_report.txt'))
         os.remove(os.path.join(t, 'run', 'RESUME.md'))
         auto = [s_ for s_ in b1(dict(ctx, run={'snapshot': 'zed.z80', 'rzx': 'zed.rzx'}, preview=True)) if s_.argv and 'auto' in s_.argv]
+        put('ref/zed/one.tap', 'tape')
+        put('docs/records/zed_tape.json', json.dumps({'inputs': {'tapes': [{'set': 'a', 'files': [
+            {'name': 'one.tap', 'path': 'zed/one.tap', 'md5': _file_md5(os.path.join(t, 'ref', 'zed', 'one.tap'))}]}]}}))
+        tape_run = dict(ctx, slug='zed_tape', run={'snapshot': os.path.join(t, 'ref', 'zed', 'zed.z80'), 'rzx': 'zed.rzx'}, preview=True)
+        taped = next(s_ for s_ in b1(tape_run) if s_.argv and 'auto' in s_.argv).argv
+        want('--tape' in taped and taped[taped.index('--tape') + 1].endswith('one.tap') and '--tape' not in auto[0].argv,
+             'B1 build of a game made from its tape: %r' % (taped,))
+        put('ref/zed/one.tap', 'another')
+        want(_media_args(tape_run) == [], 'B1 build: a tape with another MD5 is taken')
         want(m1 and 'RESUME.md' in m1 and m2 is None and m3 and 'ROM path' in m3 and auto and auto[0].codes == (0, 1),
              'B1 verify FAILED with mismatches in RESUME.md: %r %r %r %r' % (m1, m2, m3, [a_.codes for a_ in auto]))
         # A168: the quick window stretches to the last first call of a code site (+margin), capped; never below the floor
