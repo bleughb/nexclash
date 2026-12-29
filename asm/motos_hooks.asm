@@ -1199,10 +1199,6 @@ one:    inc hl
         sbc a,a
         ld h,a
         ld (v_high),hl                          ; lines - 16
-        ld a,(ix+1)
-        ld (v_pal),a
-        cp PAL_EFFECT
-neg_space: call z,space
         ld a,(ix+3)                             ; not-address: a field of the entry
         ld (v_first),a
         ld l,(ix+6)
@@ -1251,13 +1247,12 @@ on_both:  ld hl,(v_x)
         inc hl
         ld (v_y),hl
         jp emit
-; an effect's lines take the ink the game shows them in: over black space (paper 0 under its middle) the white block
+; an effect's lines take the ink the game shows them in: over black space (paper 0 under the middle of this copy of it) the white
+; block
 space:  ld a,(ix+8)                             ; not-address: lines
         srl a
-        ld hl,v_by
-        add a,(hl)
-        cp 192                                  ; not-address: the view's lines
-        ret nc
+        ld hl,(v_y)
+        call middle                             ; A = the line in the view
         and 0xF8
         ld l,a
         ld h,0
@@ -1265,20 +1260,18 @@ space:  ld a,(ix+8)                             ; not-address: lines
         ld e,l
         add hl,de
         add hl,de                               ; HL = 24 * the row
-        ld a,(ix+2)
+        push hl
+        ld a,(ix+2)                             ; not-address: the entry's width
         srl a
-        ld e,a
-        ld a,(v_bx)
-        add a,e
-        cp 192                                  ; not-address: the view's width
-        jr c,.x
-        sub 192                                 ; not-address
-.x:     rrca
+        ld hl,(v_x)
+        call middle
+        rrca
         rrca
         rrca
         and 0x1F
         ld e,a
         ld d,0
+        pop hl
         add hl,de
         ld de,SITE_LOCAL_BUFCOLOURS
         add hl,de
@@ -1288,9 +1281,29 @@ space:  ld a,(ix+8)                             ; not-address: lines
         ld a,PAL_SPACE
         ld (v_pal),a
         ret
+; A = half a size, HL = a signed place -> A = their sum, held inside the view (0-191)
+middle: ld e,a
+        ld d,0
+        add hl,de
+        bit 7,h
+        jr z,.p
+        xor a
+        ret
+.p:     ld a,h
+        or a
+        jr nz,.m
+        ld a,l
+        cp 192                                  ; not-address: the view
+        ret c
+.m:     ld a,191                                ; not-address
+        ret
 
 ; the pieces of the figure at (v_x, v_y)
-emit:   ld a,(v_first)
+emit:   ld a,(ix+1)                             ; the kind's palette block
+        ld (v_pal),a
+        cp PAL_EFFECT
+neg_space: call z,space
+        ld a,(v_first)
         ld (v_place),a
         ld a,(ix+0)
         ld (v_left),a

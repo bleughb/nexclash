@@ -182,7 +182,7 @@ class Art:
                     for i in range(8):
                         if 8 * b + i < pic.shape[1] and pic[y, 8 * b + i] and v[i]:
                             pic[y, 8 * b + i] = v[i]
-            room = pic > 0 if how == 'spike' else (pic > 0) | _near(pic > 0)          # room for an outline, shown or not
+            room = (pic > 0) | _near(pic > 0)          # room for an outline, shown or not
             first, spots = len(self.patterns), pieces(room)
             big = np.pad(pic, ((0, 16), (0, 16)))
             for x, y in spots:
@@ -209,9 +209,10 @@ def recipe(art, pictures, ring, cmap):
     ink, clear, line, closed = 1, 2, 4, 8
 
     def solid(q):
+        q.flood(ink | closed, 0, closed)                        # the outside, from the canvas's edge: what is left unmarked is enclosed
         if ring:
-            q.near(ink, ink | closed, line)
-        q.map({ink: BODY, closed: INSIDE, line: OUTLINE}, 0)
+            q.near(ink, ink, line)
+        q.map({ink: BODY, 0: INSIDE, line: INSIDE, closed | line: OUTLINE}, 0)
 
     def lines_only(q):
         q.map({ink: BODY}, 0)
@@ -231,9 +232,6 @@ def recipe(art, pictures, ring, cmap):
         else:
             r.read(ink, a, sw, lines, x=1 + 2 * shift, y=1)
             if how == 'solid':
-                at = _holes(art.looked[name] == BODY)[0]
-                if at:
-                    r.fill(at, ink | closed, 0, closed)
                 r.piece('solid', solid)
             else:
                 r.piece('lines', lines_only)
@@ -255,8 +253,9 @@ def palette():
 class Patch:
     name = 'Motos figures -> hardware sprites over the game\'s own screen (pictures made at start-up)'
     hook_page_data = b''
-    tail_addr = 0x5B00          # not-address: the printer buffer, free in the game
-    keep_printer_buffer = False
+    tail_addr = None            # not-address: chosen by the converter from the game's free bytes
+    uses_printer_buffer = False
+    keep_printer_buffer = True  # the program keeps bytes of the 128K's there: the stub puts them back
     setup_call = 0xD000         # not-address: the loader stub's own setup origin
 
     def __init__(self, prof=None, cmap=None, poke=None, unhook=(), ring=False, turbo=False):
@@ -346,7 +345,7 @@ def _view(ram):
 COLOURS = 'docs/profiles/motos_colours.json'    # a painted colour map; none yet
 
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=tuple(range(PAT_PAGE // 2, PAT_PAGE // 2 + 8)), count=1024, body=BODY, inside=INSIDE, outline=OUTLINE),
+            'roles': dict(banks=tuple(range(PAT_PAGE // 2, PAT_PAGE // 2 + 5)), count=588, body=BODY, inside=INSIDE, outline=OUTLINE),
             'note': 'key = KIND:0xPICTURE:line,byte of the picture\'s box (one dot of margin round it); eight values 1-15, 0 = the default'}
 scenery_map = scenerypaint.ula_map
 
@@ -419,8 +418,7 @@ def build(z80, out, name, say=print):
     cmap = colour_map()
     for tail, label, kw in (('', 'Plain', None),) + VARIANTS:
         if kw is None:
-            p = tailplace.PlainAltrom()
-            p.tail_addr = Patch.tail_addr
+            p = tailplace.PlainAltrom(keep_printer_buffer=True)
         else:
             p = Patch(cmap=cmap, **kw)
         path = os.path.join(out, name + tail + '.nex')
@@ -749,16 +747,16 @@ class Checker:
         for it in self.items:
             pic = self.patch.art.looked[it.name]
             kind = KINDS.index(it.name.split(':')[0])
-            if KINDS[kind] == 'effect':
-                y, x = divmod(it.off, STRIDE)
-                y, x = y + it.lines // 2, (8 * x + 4 * it.w) % VIEW
-                if y < VIEW and not self.mem[BUFCOLOURS + y // 8 * STRIDE + x // 8] & 0x38:          # not-address: black paper
-                    kind = SPACE
-            first = kind << 4
-            table = np.array([0] + [256 * e + self.pal[first + e] for e in range(1, 16)], np.uint16)
             d = pic[:, ::-1] if it.turns & 1 else pic
             d = d[::-1] if it.turns & 2 else d
             for x, y in places(it.off, 8 * it.w, it.lines):
+                k = kind
+                if KINDS[kind] == 'effect':         # white where the middle of this copy of it lies over black space
+                    mx, my = min(max(x + 4 * it.w, 0), VIEW - 1), min(max(y + it.lines // 2, 0), VIEW - 1)
+                    if not self.mem[BUFCOLOURS + my // 8 * STRIDE + mx // 8] & 0x38:             # not-address: black paper
+                        k = SPACE
+                first = k << 4
+                table = np.array([0] + [256 * e + self.pal[first + e] for e in range(1, 16)], np.uint16)
                 lay(want, table[d], x - 1, y - 1)
         return want
 
