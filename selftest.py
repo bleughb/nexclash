@@ -2513,6 +2513,10 @@ def tools_check(src, ci=False):
     mbad = rom48.selfcheck()
     print('%-4s tools: ROM reads of a 48K run%s' % ('OK' if not mbad else 'FAIL', '' if not mbad else ' (%s)' % str(mbad)[:200]))
     cbad += len(mbad)
+    from nexclash import startshift             # start keys that reach play by luck of the frame
+    kbad = startshift.selfcheck()
+    print('%-4s tools: start keys shifted%s' % ('OK' if not kbad else 'FAIL', '' if not kbad else ' (%s)' % str(kbad)[:200]))
+    cbad += len(kbad)
     from nexclash import glidecheck             # the shared smooth scrolling (asm/lib/glide.asm)
     for name, gbad in glidecheck.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not gbad else 'FAIL', name, '' if not gbad else ' (%s)' % str(gbad)[:200]))

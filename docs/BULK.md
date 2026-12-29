@@ -405,7 +405,7 @@ that play goes on and the figures show, and counts the same game updates in both
     python tools/playtest.py BUILD.nex --plain PLAIN.nex --start "150:space 220:1"  (starts and plays? OverSpec, $NEXCLASH_OVERSPEC; no JNext or CSpect needed)
     python tools/speedtest.py --report --out DIR                                  (the results so far, slowest first)
 
-The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else a recording, else common
+The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else a recording, else common Precheck presses each start key a few frames earlier and later and warns when play begins elsewhere (startshift.py).
 ones. Only updates in which both runs show the same moment count, less the last stretch before they part; where a clock-driven random number
 makes them drift apart, up to six runs with other keys are added together. The address counted must run once per game loop: one that comes in
 bursts (once per figure) is changed for one that does not, or refused. A stretch in which the runs differ by more than the hooks can cost is another event,

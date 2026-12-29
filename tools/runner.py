@@ -6576,6 +6576,24 @@ def _hook_times_tried(ctx):
     return 'SKIP' if said.startswith('cannot say') else 'FAIL', '%s (nexclash/%s.py)' % (said, engine)
 
 
+def _start_shifts(ctx):
+    """precheck's step: (verdict, text) or None - each `Pace start` press a few frames earlier and later (nexclash/startshift.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import designsim, startshift
+    from skoolkit.snapshot import Snapshot
+    try:
+        start, _, at = _pace_inputs(ctx)
+        if not start or not ctx['run'].get('snapshot'):
+            return None
+        passed = int(at, 0) if at and re.fullmatch(r'0x[0-9A-Fa-f]+', at.strip()) else None
+        lines = startshift.check(designsim.load(Snapshot.get(ctx['run']['snapshot'])), start, passed)
+    except Exception as e:                               # keys this check cannot press
+        return 'SKIP', 'not run: %s' % str(e)[:200]
+    if lines:
+        return 'WARN', '%s. Look at both screens; move the press or drop it (`- Pace start:`)' % '; '.join(lines[:3])
+    return 'PASS', 'the same screen with each press %d frames earlier and later' % startshift.SHIFT
+
+
 def cmd_precheck(a, stages):
     """Free, never counted: the steps of B2's `check` that judge the build, on FOLDER/out's build with the same inputs: the
     dry runs (the pace inputs reach play in the simulator), a short JNext reach probe of every .nex (did play start with the
@@ -6646,6 +6664,8 @@ def cmd_precheck(a, stages):
             nexes, sprites = [], []
     if sprites and (said := _hook_times_tried(ctx)):
         put('hook_times', *said)
+    if sprites and (said := _start_shifts(ctx)):
+        put('start keys shifted', *said)
     if sprites and run.get('snapshot'):
         put('load and save blocks', *_save_blocks(ctx, nexes))
         put('ROM read by a 48K', *_rom48_reads(ctx, sprites))
