@@ -59,7 +59,7 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 - New feature: No flicker where figures overlap
 - New feature: Thin black outline round figures (option to switch off)
 - Joystick: none
-- Pace start: 20-30:0; 120-130:1
+- Pace start: 200-220:0; 400-420:1
 - Pace keys: 7,8,9,0
 - Pace pass: 0xCD57
 - Pace loop: 0xCD94: 0.9999 worked out over the recording: 10562 waits, 10535 with hook work, 1 end a frame late
