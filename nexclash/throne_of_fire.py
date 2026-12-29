@@ -52,7 +52,11 @@ SITE = {S(n): n for n in PATCHES}
 RNAMES = ('A', 'F', 'B', 'C', 'D', 'E', 'H', 'L', 'IXh', 'IXl', 'IYh', 'IYl', 'SP', '-', 'I', 'R', "A'", "F'", "B'", "C'",
           "D'", "E'", "H'", "L'")
 COMPOSER_DEAD = {0x9D05: ('H', 'E'), 0x9D27: ('H', 'E', "H'"), 0x7242: ('H', 'E'), 0x724E: ('H', 'E'), 0x6036: ('H',), 0x603F: ('H',), 0x6048: ('H',)}     # not-address: the composer's return places, from the notes
-SPECTRUM = {'green': 0x1C, 'green normal': 0x14, 'magenta': 0xE3, 'red': 0xE0, 'yellow': 0xFC, 'white': 0xFF, 'black': 0x00}
+SPECTRUM = {'green': 0x1C, 'green normal': 0x14, 'magenta': 0xA2, 'red': 0xA0, 'yellow': 0xB4, 'white': 0xFF, 'black': 0x00}
+# the option "Bright side colours": the sides of Karag, Alorn and Cordrin bright (palette data only)
+BRIGHT = {'magenta': 0xE3, 'red': 0xE0, 'yellow': 0xFC}       # not-address: RRRGGGBB, BRIGHT on
+BRIGHT_MENU = 'Bright side colours'
+BRIGHT_WHAT = 'the men of Karag, Alorn and Cordrin in bright magenta, red and yellow; the default has the game\'s normal inks'
 INKS = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6)       # not-address: RRRGGGBB, BRIGHT off
 FILL, LINE, OUTLINE = 1, 2, 3   # not-address: palette entries of a picture's parts
 PAL_WEAPON, PAL_FRONT = 4, 8
@@ -61,6 +65,7 @@ SETS = ((0xD700, 8, 6, 4, 6, 0xA340, 0xFBA0, 0), (0xD806, 4, 8, 5, 6, 0xA340, 0x
         (0xD880, 8, 6, 4, 6, 0xF000, 0xF2D0, 43), (0xD976, 8, 5, 3, 6, 0xF618, 0xF8A0, 51))      # not-address: the picture sets
 #        stream, pictures, control bytes each, cells wide, cells high, tiles, masks, first picture number
 HEAD_PIC, ITEM_PIC, FRONT_PIC = 64, 80, 112      # not-address: picture numbers in the hooks' table
+SIDE_INKS = 0x68ED             # not-address: the game's ink of each side, in SIDES' order
 HEADS, ITEMS, FRONTS = 0xD600, 0xDA5B, 0xC008    # not-address: the game's picture data
 ITEM_BIAS = 0xC0C0              # not-address: the game adds this to each tile word (0xA18A)
 TILES_ITEM = 0xE800             # not-address: the item tiles (in the buffer's lines that are never shown)
@@ -73,8 +78,9 @@ RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': Fals
                           bare={'front': 'a picture of the room drawn over the men, never outlined'}),
             'note': 'key = KIND:number:line,byte of the picture\'s box; eight values 1-15, 0 = the default; 1 = the person\'s '
                     'colour, 2 = the black lines, 3 = the black outline'}
-COLOUR_NOTE = ('Karag\'s men bright magenta, Alorn\'s bright red, Cordrin\'s bright yellow, all others green, not bright (the game\'s '
-               'own side ink), weapons in hand bright white; the game\'s black lines stay black, outline black')
+COLOUR_NOTE = ('Karag\'s men magenta, Alorn\'s red, Cordrin\'s yellow, all others green, all not bright (the game\'s own side '
+               'inks), weapons in hand bright white (the original shows it too); the game\'s black lines stay black, outline black; option "Bright side '
+               'colours": Karag, Alorn, Cordrin bright')
 scenery_map = scenerypaint.ula_map
 
 
@@ -275,15 +281,30 @@ class Art:
         return b.ljust(size, b'\0')
 
 
-def palette(green=SPECTRUM['green normal']):
+def palette(green=SPECTRUM['green normal'], bright=False):
     """16 palettes of 16: the person's colour, black lines, black outline, the rest free; 0-3 the sides, 4 weapons, 8-15 front
     pictures by the view's ink."""
     out = bytearray()
-    lead = {0: green, 1: SPECTRUM['magenta'], 2: SPECTRUM['red'], 3: SPECTRUM['yellow'], PAL_WEAPON: SPECTRUM['white']}
+    side = BRIGHT if bright else SPECTRUM
+    lead = {0: green, 1: side['magenta'], 2: side['red'], 3: side['yellow'], PAL_WEAPON: SPECTRUM['white']}
     for p in range(16):
         c = lead.get(p, INKS[p - PAL_FRONT] if p >= PAL_FRONT else SPECTRUM['white'])
         out += bytes([0, c, SPECTRUM['black'], SPECTRUM['black']] + [c] * 12)
     return bytes(out)
+
+
+def colour_faults(patch, get, bright=False):
+    """The build's colours against the game's own: the sides' inks of its table 0x68ED (others, Karag, Alorn, Cordrin), not
+    bright; with the option those of Karag, Alorn and Cordrin bright; the weapons' white."""
+    pal = patch.stub_extra[-256:]
+    want = [INKS[get(SIDE_INKS + i) & 7] for i in range(len(SIDES))]
+    if bright:
+        want[1:] = [BRIGHT['magenta'], BRIGHT['red'], BRIGHT['yellow']]
+    out = ['%s: colour %02X, the game\'s %02X' % (s, pal[16 * i + FILL], want[i]) for i, s in enumerate(SIDES)
+           if pal[16 * i + FILL] != want[i]]
+    if pal[16 * PAL_WEAPON + FILL] != SPECTRUM['white']:
+        out.append('weapons: colour %02X' % pal[16 * PAL_WEAPON + FILL])
+    return out
 
 
 class Patch:
@@ -294,7 +315,7 @@ class Patch:
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin
 
     def __init__(self, prof=None, rom_code=None, page_code=None, area_code=None, outline=True, memory=None, cmap=None,
-                 green=SPECTRUM['green normal']):
+                 green=SPECTRUM['green normal'], bright=False):
         from .build import rom48
         self.prof = prof or load_profile()
         h = self.prof['hooks']
@@ -302,7 +323,7 @@ class Patch:
         self.rom_code = bytes(rom_code or bytes.fromhex(h['rom']))
         self.page_code = bytes(page_code or bytes.fromhex(h['page']))
         self.area_code = bytes(area_code or bytes.fromhex(h['area']))
-        self.stub_extra = bytes.fromhex(h['setup']) + palette(green)
+        self.stub_extra = bytes.fromhex(h['setup']) + palette(green, bright)
         self.outline, self.cmap, self.green, self.art = outline, cmap, green, None
         self.tail_addr = None
         self.regblock = ROM_ORG + len(self.rom_code)
@@ -389,10 +410,20 @@ def build(z80, out, name, say=print):
     ndiff = sum(1 for x, y in zip(b0, b1) if x != y) if len(b0) == len(b1) else -1
     say('Toggle    : "%s" %s  %s  the base with %d bytes of the pictures changed, boot %s' % (
         figoutline.MENU, os.path.basename(offf), md5(offf), ndiff, 'OK' if not bad3 else 'MISMATCH'))
+    brp = Patch(bright=True)
+    brf = os.path.join(out, name + '_bright.nex')
+    zt.convert(z80, brf, None, True, quiet=True, patch=brp, keep_printer_buffer=True)
+    bad4 = boots(brf, brp)
+    b2 = open(brf, 'rb').read()
+    nbr = sum(1 for x, y in zip(b0, b2) if x != y) if len(b0) == len(b2) else -1
+    say('Toggle    : "%s" %s  %s  the base with %d bytes of the palette changed, boot %s' % (
+        BRIGHT_MENU, os.path.basename(brf), md5(brf), nbr, 'OK' if not bad4 else 'MISMATCH'))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={},
-                       toggles=figoutline.toggle(os.path.basename(offf)), other=[]), f, indent=1)
-    return not bad and not bad2 and not bad3 and ndiff > 0, patch
+                       toggles={**figoutline.toggle(os.path.basename(offf)),
+                                BRIGHT_MENU: {'logic': False, 'what': BRIGHT_WHAT, 'default': os.path.basename(brf),
+                                              'loading': None, 'colours': {}}}, other=[]), f, indent=1)
+    return not bad and not bad2 and not bad3 and not bad4 and ndiff > 0 and nbr > 0, patch
 
 
 def colour_identity(peek):
@@ -653,6 +684,23 @@ def stop_of(name, pc, get, R):
     return S(s), R[RSP]
 
 
+def body_faults(M, o, p, R, Sim, machine, install):
+    """A part's composer: both machines again from the hook's state to the composer's first own instruction (0x9D4B),
+    where the build must hold the original's registers, A and R too."""
+    body = (S('local.composer.body'), None)
+    a = machine(Sim, _Ov(o.get), list(R), 'bo')
+    a.set_tracer(_Ports(ports=[]))
+    tmp = ns_copy(M.ns, M.patch)
+    b = machine(Sim, _OvP(p.get, {}, M.alt, M.psite, tmp, M.patch.pictures), list(R), 'bp')
+    install(b, tmp.nextreg)
+    b.set_tracer(_Ports(ns=tmp))
+    if not _run(a, body) or _run(b, body, ns=tmp) is False:
+        return ['composer body not reached']
+    return ['register %s at the composer body %04X: original %02X, patched %02X' % (RNAMES[i], body[0], a.registers[i],
+                                                                                 b.registers[i])
+            for i in CMP if a.registers[i] != b.registers[i]]
+
+
 class Machine:
     """The build beside the original: its sprites, its state page, and where its memory differs (persons not composed)."""
 
@@ -738,6 +786,7 @@ def event(M, pc, get, R, out=None):
     info['t'] = info['times'][1] - info['times'][0]
     diff = [i for i in CMP if so.registers[i] != sp.registers[i]]
     if name == 'composer.entry' and not M.ending:
+        fl.extend(body_faults(M, o, p, R, Sim, machine, install))
         dead = COMPOSER_DEAD.get(stop[0], ())
         info['dead'] = [RNAMES[i] for i in diff if RNAMES[i] in dead]
         diff = [i for i in diff if RNAMES[i] not in dead]
@@ -1169,6 +1218,11 @@ def auto(a, z80, name, out, say):
             if not caught and st:
                 caught = any(k.endswith('FAIL!') for k in unit_tests(q, st[0], the_cases()))
             outcomes[nm] = caught
+        get = first_memory(r)
+        for label, f in (('', colour_faults(patch, get)), (' with the option', colour_faults(Patch(bright=True), get, True))):
+            if f:
+                fails['colours%s: %s' % (label, ', '.join(f))] = len(f)
+        outcomes['the sides bright without the option'] = bool(colour_faults(Patch(bright=True), get))
         runchecks.negatives(runchecks.RUN, outcomes)
         missed = [k for k, v in outcomes.items() if not v]
         if missed:

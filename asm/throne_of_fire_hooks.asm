@@ -27,7 +27,7 @@ CROWN12 EQU 0xD638              ; not-address: the second of them
 BUFTOP  EQU 0xE040              ; not-address: the first buffer line that goes to the screen
 BUFMID  EQU 0xE800              ; not-address: the buffer's second third
 ; R: what each place adds to R's value at save so that R is the original's where it goes on (measured by the verify)
-K_COMP  EQU 81
+K_COMP  EQU 79
 K_REAL  EQU 84
 K_FRONT EQU 84
 K_VIEW  EQU 84
@@ -38,7 +38,7 @@ K_END   EQU 84
 K_PRINCE EQU 85
 K_SHOW  EQU 84
 K_CLEAR EQU 84
-K_OUT   EQU 17
+K_OUT   EQU 14
 V_CUR   EQU ST+0                ; not-address: the view being listed (0, 1; 2 = the three princes)
 V_END   EQU ST+1                ; not-address: 1 = the ending runs: the composer writes the real buffer
 V_ROOM  EQU ST+2                ; not-address: two bytes, the rooms on screen
@@ -445,8 +445,7 @@ rom_end:
 ; ---- the trampoline in the game's free bytes: slot 1 is the spare page only between its two halves -------------------
         ORG SITE_SCRATCH_AREA
 tr_in:  nextreg 0x51,SCRPG
-tr_fast: ld a,0             ; operand set by boost: 7 MHz for this part, else the caller's speed (A is dead: 0x9D4B loads it)
-        nextreg 0x07,a
+tr_fast: nextreg 0x07,0      ; operand (tr_fast+3) set by boost: 7 MHz for this part, else the caller's speed; A is kept
         ld hl,(VARX)        ; the displaced instruction
         jp SITE_LOCAL_COMPOSER_BODY
 tr_out: nextreg 0x51,0xFF
@@ -504,7 +503,7 @@ boost:  ld hl,3
         jr nz,bo_set            ; the caller is fast already
         ld c,1
 bo_set: ld a,c
-        ld (tr_fast+1),a
+        ld (tr_fast+3),a
         ret
 ; owe: a screen copy's hooks have been paid for: 9 and 1.75 a sprite, in 256 T (measured: about 2300 T and 440 T a sprite)
 owe:    ld a,(V_SPR)

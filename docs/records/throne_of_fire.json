@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 25,
-  "note": "auto: in windows of the replay, original and build at every hook with registers and memory; the sprite layer over the bare screen against the original's screen at every copy; 430 composer cases; 15 planted faults"
+  "note": "auto: in windows of the replay, original and build at every hook with registers and memory; the sprite layer over the bare screen against the original's screen at every copy; 430 composer cases; 16 planted faults"
  },
  "outputs": {
   "plain": {
@@ -64,6 +64,10 @@
   "nooutline": {
    "file": "throne_of_fire_nooutline.nex",
    "md5": "3760fe12a5c0f69592a01ec3e9363466"
+  },
+  "bright": {
+   "file": "throne_of_fire_bright.nex",
+   "md5": "00000000000000000000000000000000"
   }
  },
  "repro": [],

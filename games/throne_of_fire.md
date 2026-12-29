@@ -46,11 +46,13 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - The prince list is filled by the build: the start snapshot is past 0x602A and holds the three princes in its buffer.
 - Picture numbers 8 and 59 and up make no sprites (the game sets no 8; 59 and up draw nothing).
 - Player colour: game ink 4, bright 1: the side table 0x68ED (read at 0x6825 by (IX+9)>>5): others green 4, Karag magenta 3,
-  Alorn red 2, Cordrin yellow 6: a prince in play has his own side's ink. The build shows the green side in green that is not
-  bright (chosen for this build from a sheet of both greens); the other sides bright; black lines stay black.
+  Alorn red 2, Cordrin yellow 6: a prince in play has his own side's ink (the table holds the plain inks: map marks and names are not bright).
+  The build shows all four sides in those inks, not bright; black lines stay black. In a room of a man's own colour he reads by
+  his black edge and lines, as in the original. NXC option `Bright side colours`: Karag, Alorn and Cordrin bright.
 - Figure colours: by type: the game's side table 0x68ED (read at 0x6825 by (IX+9)>>5) gives ink 4 to others, 3 to Karag, 2 to
-  Alorn, 6 to Cordrin, and men of all sides share one shape; build: others green (not bright), Karag bright magenta, Alorn
-  bright red, Cordrin bright yellow; weapons in hand bright white. Body, line and outline are palette entries of their own,
+  Alorn, 6 to Cordrin, and men of all sides share one shape; build: others green, Karag magenta, Alorn red,
+  Cordrin yellow, none bright; weapons in hand bright white (the original
+  shows bright white too: its map panel). Body, line and outline are palette entries of their own,
   twelve more of each palette are free for painting.
 - Figure outline: shape: black, 1 pixel up, down, left and right, where a lit dot has nothing of the picture beside it (the
   game's pictures carry their own black lines elsewhere); NXC option `No figure outlines` (pattern data only).
@@ -72,6 +74,7 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - New feature: Each prince's men in his own colour
 - New feature: Weapons in hand in white
 - New feature: Figure outlines can be switched off
+- New feature: Option: bright side colours
 - Joystick: none: the game reads its own keys
 - Pace start: 20-30:1; 700-724:X; 760-784:X; 820-844:X; 880-904:X; 940-964:X; 1000-1024:X; 1060-1084:A; 1120-1144:A; 1180-1204:A; 1240-1264:A; 1300-1324:C; 1600-1625:C; 1800-1825:C; 2000-2025:C
 - Pace keys: Z
@@ -104,15 +107,18 @@ never reaches 0x3902.
   at every screen copy the sprites over the build's screen against the original's screen, dot for dot; two deaths (the view
   is the original's after them) and the ending.
 - The game's composer beside the ready-made pictures: every body both ways, every man byte, held items both ways, item places
-  0-124; 15 planted faults, each caught.
-- The whole recording once, with the same comparison (17,082 frames, 4,400 composer calls, 1,776 screen copies, 2 deaths, the
+  0-124; 16 planted faults, each caught (one: the bright side colours without the option).
+- The side colours of both builds against the game's own table 0x68ED.
+- At every part the composer's first own instruction (0x9D4B) too: all registers, A and R included, as the original's.
+- The whole recording once, with the same comparison, on the build before the colour and register repairs (17,082 frames, 4,400 composer calls, 1,776 screen copies, 2 deaths, the
   ending): identical, no figure without its picture. The check that every later change repeats runs over the windows.
 - Not proven: rooms and front pictures never entered, a board.
   Item places 125-127 and picture 8 lie outside the game's tables and are not claimed.
 
 ## Registers
-Round a part's composer the speed is set by LD A,n / NEXTREG 7,A at the way in (A is loaded by 0x9D4B LD A,H before any read) and
-set back to the caller's on the way out, A and flags kept.
+Round a part's composer the speed is set by NEXTREG 7,n at the way in (n is patched; A is kept) and set back to the caller's on
+the way out, A and flags kept. R is the original's at 0x9D4B and at the way out. An interrupt taken inside a hook is the one
+exception: the hook puts R back to its own count, so what the interrupt handler added to R is lost (seen at 0x671A).
 Every hook's return is compared with the original's in all registers (R included). The composer's buffer is another page, so
 where it returns, some registers hold that page's address or bytes. Each is overwritten before anything reads it:
 - at 0x9D05: E by 0x9D05 POP DE; H by 0x9D1C LD HL,$E221 (else by the hook's LD HL,($E220) of the next part)
@@ -155,3 +161,4 @@ At the death the composer also leaves its own stored SP (0x9F9D), which 0x9D4F w
 - 2026-12-29 build: engine, hooks, window verify, unit cases, early pictures in an emulator.
 - 2026-12-29 green side shown not bright; hooks' time repaid by the composer at 7 MHz.
 - 2026-12-29 pre-check repairs: hooks moved to 0x3903, start keys for the pace runs, figure colours line.
+- 2026-12-29 side colours not bright (option for bright); A kept and R exact at 0x9D4B.
