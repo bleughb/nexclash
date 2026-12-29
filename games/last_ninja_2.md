@@ -60,6 +60,7 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - Pace: the hooks' time is taken from the game's own wait; what does not fit is owed to later passes (at most 512 lines). The wait and the copy are given
   back with the ULA's waits of the original: 5,165 T a turn (4,107 without), 62,080 T a copy (58,600 without). The check asks 0.96 to 1.02 of every third
   of every recording; it adds those waits to the original's time by running its two calls again with them.
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Verify
 - The original and the build play each recording side by side, each on its own: registers (R too) at every patched place, memory at every copy, every
