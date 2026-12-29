@@ -61,7 +61,7 @@
   },
   "nooutline": {
    "file": "halls_of_the_things_nooutline.nex",
-   "md5": "ff4d4aeeb07fdc036c8d0b3079e9038b"
+   "md5": "bfb9277a2ad884cf5da2e3fc9562cc2d"
   }
  },
  "repro": [],
@@ -100,7 +100,7 @@
   "sources": "0d83c42d9c2a0f6d",
   "outputs": {
    "sprites": "03c284f60edb8d338fdc8fdafa0cea7b",
-   "nooutline": "ff4d4aeeb07fdc036c8d0b3079e9038b"
+   "nooutline": "bfb9277a2ad884cf5da2e3fc9562cc2d"
   }
  },
  "checked": {
@@ -229,7 +229,7 @@
     "build": "03c284f60edb8d338fdc8fdafa0cea7b",
     "note": "the sprite pictures are made at start-up from the game",
     "builds": {
-     "nooutline": "ff4d4aeeb07fdc036c8d0b3079e9038b"
+     "nooutline": "bfb9277a2ad884cf5da2e3fc9562cc2d"
     }
    }
   ]

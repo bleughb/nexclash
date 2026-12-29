@@ -64,7 +64,7 @@
   },
   "nooutline": {
    "file": "bugaboo_the_flea_nooutline.nex",
-   "md5": "e70e32e43cb66c21d0b12bd8b7a23e1d"
+   "md5": "47b6b98decaebf1d4d4fd32a863d6292"
   }
  },
  "repro": [],
@@ -102,7 +102,7 @@
   "sources": "31127e7ced4024df",
   "outputs": {
    "sprites": "18b21f574de9f75f30943e67a9e038ad",
-   "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
+   "nooutline": "47b6b98decaebf1d4d4fd32a863d6292"
   }
  },
  "verified": {
@@ -311,7 +311,7 @@
     "build": "18b21f574de9f75f30943e67a9e038ad",
     "note": "the sprite pictures are made at start-up from the game",
     "builds": {
-     "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
+     "nooutline": "47b6b98decaebf1d4d4fd32a863d6292"
     }
    }
   ]
