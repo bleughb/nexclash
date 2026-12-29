@@ -43,7 +43,7 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Player colour: game ink 7, bright 0: the play area's cells (rows 13-23) are all 0x38, ink 0 on paper 7, in two play states of the recording; the white suit is the unlit dots there, so the original shows it in colour 7. The build draws the suit bright (palette 0xFF) on the floor's 0xB6 (design decision 1 of this build), with the original's black lines round him.
 - Figure outline: none: the original draws its own black lines round each figure on a light floor, so an added outline would only thicken them; where a white suit's edge has a gap nothing is invented. Option `Figure outlines` paints the ring in black.
 - Figure colours: by the table page that draws the fighter (the record drawn): white suit bright white, grey suit dark red, black suit dark blue; skin dark white and lines black as the original draws; balls and shield black.
-- Masks: fighters: the game's own mask (page 0x66), its rim kept as floor colour; faces, hands and bellies that lines and suit close in are solid.
+- Masks: fighters: the game's own mask (page 0x66), its rim kept as floor colour; faces, hands and bellies that lines and suit close in are solid (the floor shows as skin there in the original); the places between arm and knee (poses 38, 56) and arm and leg (67) are background and stay open.
 - Figure mask: f frame all 0,10-13,50 body: suit, masked at 0x6B29
 - Figure mask: f frame all 0,11-13,46 body: suit, masked at 0x6B29
 - Figure mask: f frame all 0,27-11,50 body: suit, masked at 0x6B29
