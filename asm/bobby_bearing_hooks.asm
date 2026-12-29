@@ -18,7 +18,8 @@
 ; Code: alt ROM image 1 (0x2100-). While a hook works: MMU slot 0 = a page of the second buffer or screen
 ; (128 bytes a line, 64 lines a page), slot 5 = a page of the figures or the second screen, slot 2 = the
 ; hooks' state page (the ULA still shows bank 5, and the game's interrupt, in RAM at 0xFB08, touches none
-; of the slots). Interrupts are off meanwhile. Region: first line + 32, end line + 32, first byte, end byte.
+; of the slots). Interrupts are off meanwhile; one that came then is taken at the hook's exit (hlib_late.asm), so that
+; the game's sound ticks keep their count. Region: first line + 32, end line + 32, first byte, end byte.
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_iff.asm"
@@ -70,6 +71,7 @@ v_sw    EQU ST+33
 v_img   EQU ST+34
 v_last  EQU ST+36               ; 2: line, column of the last entry that was not the question mark
 v_ps    EQU ST+38
+HLIB_V_LATE EQU ST+44             ; 2: the lines left to the frame interrupt when a hook began (hlib_late.asm)
 v_owe   EQU ST+40               ; 2, signed: time the hooks still owe the game, in 8 T of 3.5 MHz
 v_boxes EQU ST+0x40             ; MAXBOX regions
 v_sbox  EQU ST+0x80             ; MAXSBOX regions
@@ -127,26 +129,42 @@ F_SP    EQU 14
         inc b
         in a,(c)
         nextreg 0x07,3
+        nextreg 0x52,STPG
+        call hlib_late_mark     ; at 28 MHz: what comes from here on is taken at the exit
         and 3
         push af
         push de
         push hl
         push ix
-        nextreg 0x52,STPG
         ld ix,0
         add ix,sp
         ENDM
         MACRO LEAVE
+        nextreg 0x52,STPG       ; some hooks leave with the game's page back at slot 2 already
+        call hlib_late_due      ; CF: the frame interrupt came while they were off
         nextreg 0x52,10
         pop ix
         pop hl
         pop de
+        jr c,.late
         pop af
         nextreg 0x07,a
         pop af
         HLIB_IFF_EI
         pop bc
         pop af
+        jp .done
+.late:  pop af
+        nextreg 0x07,a
+        pop af
+        jp po,.off              ; the caller's interrupts off: none to take
+        pop bc
+        pop af
+        push .done
+        jp hlib_late_take       ; the game's routine, at the game's speed, then on at .done with interrupts on
+.off:   pop bc
+        pop af
+.done:
         ENDM
         MACRO OWE what              ; HL lost
         ld hl,(v_owe)
@@ -759,7 +777,7 @@ bm_nine:DUP 9
         ld a,iyh
         add hl,a
         bit 5,h
-        jr nz,bm_page
+        jp nz,bm_page
 bm_next:dec iyl
         jr nz,bm_row
         pop iy
@@ -1976,6 +1994,7 @@ e_hide:                         ; at LD HL,0xCDE7
         LEAVE
         ld hl,VIEW
         jp SITE_LOCAL_END_WIPE+3
+        INCLUDE "lib/hlib_late.asm"
 rom_end:
 
         ASSERT rom_end < 0x3D00
