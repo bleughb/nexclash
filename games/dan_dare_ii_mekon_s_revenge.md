@@ -62,8 +62,10 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 - Pace start: 20-30:0; 120-130:1
 - Pace keys: 7,8,9,0
 - Pace pass: 0xCD57
-- Look moment 1: Dan on his sled in a red room: solid bright white with a black line round him, the room unchanged.
-- Look moment 2: a Treen shoots: the line passes behind Dan's figure, which stays whole.
+- Look moment 1: the first room with its message box: room, lift, stars and panel the same; the Mekon in front of Dan, dark white and whole, Dan's helmet and sled bright white behind it with a black line; in the original both are one white tangle.
+- Look moment 2: the same place, no message: the Mekon solid in front, Dan's helmet, arm and sled behind it; the part past the red wall keeps its colour, in the original it turns grey with the cells.
+- Look moment 3: the energy bar at half in both; Dan a few dots further left behind the Mekon, both whole; scenery and stars the same.
+- Look moment 4: the energy bar nearly empty in both; Dan bright white and the Mekon dark white, each in one colour, in the original red shows through both.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
