@@ -7831,7 +7831,7 @@ def selfcheck_bulk():
             dc = dict(ctx, report=[], run=dict(run, rzx=None))
             want(need(_design_check, dc) is None and 'began before' in str(dc['report'])
                  and 'design.json' in str(need(_design_check, dict(dc, run=dict(dc['run'], design_file=True)))), 'A1: the design file is asked of a new run only')
-            fc = dict(ctx, preview=False, rundir=os.path.join(t, 'findings_run'), run={})
+            fc = dict(ctx, preview=False, rundir=tempfile.mkdtemp(dir=t), run={})
             os.makedirs(os.path.join(fc['rundir'], 'design'))
             fd = os.path.join(fc['rundir'], 'design', 'findings.json')
             want(_findings(fc, 'build') is None and 'nobody wrote down' in str(_findings(dict(fc, run={'findings': True}), 'build')), 'B1: a look at the design is asked of a new run only')
