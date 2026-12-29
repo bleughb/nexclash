@@ -133,7 +133,7 @@ h_fig:  HOOK
 faster: ld a,(v_ncut)                           ; the cuts cost time: every call then
         cp CUTS
         jr c,faster_share
-        ld hl,v_other                           ; four calls of seven at CUT_SPEED, three at PLOT_SPEED (JNext pace 1.00, a little over)
+        ld hl,v_other                           ; three calls of seven at CUT_SPEED, four at PLOT_SPEED (JNext pace 0.99 standing, 1.03 walking)
         ld a,(hl)
         inc a
         cp 7
@@ -141,7 +141,7 @@ faster: ld a,(v_ncut)                           ; the cuts cost time: every call
         xor a
 faster_seven: ld (hl),a
         ld c,CUT_SPEED
-        cp 4
+        cp 3
         jr c,faster_at
         ld c,PLOT_SPEED
         jr faster_at
