@@ -3,7 +3,7 @@
 Techniques: `patch.pixel-ownership`, `patch.restore-speed`, `patch.preserve-r`, `patch.tail-restore`
 
 ## Next session
-Stage: B1. Built and checked over windows of the recording; early pictures looked at in an emulator. Next: the whole-recording verify,
+Stage: B1. Built; compared with the original over the whole recording; pictures looked at in an emulator. Next: the official checks,
 OverSpec, a test on a board. Engine nexclash/throne_of_fire.py, asm/throne_of_fire_hooks.asm, docs/sites/throne_of_fire.json.
 
 ## Snapshot and start (0b)
