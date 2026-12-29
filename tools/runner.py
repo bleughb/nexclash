@@ -9125,6 +9125,7 @@ def selfcheck_trials():
                'run': {'path': 'contributor', 'game': 'zed', 'snapshot': os.path.join(t, 'none.z80'), 'rzx': os.path.join(t, 'p.rzx')}}
 
         def put(rel, text):
+            os.makedirs(os.path.dirname(os.path.join(t, rel)), exist_ok=True)
             with open(os.path.join(t, rel), 'w', encoding='utf-8') as f:
                 f.write(text if isinstance(text, str) else json.dumps(text))
 
@@ -9331,7 +9332,6 @@ def selfcheck_trials():
         os.remove(os.path.join(t, 'run', 'out', 'zed_report.txt'))
         os.remove(os.path.join(t, 'run', 'RESUME.md'))
         auto = [s_ for s_ in b1(dict(ctx, run={'snapshot': 'zed.z80', 'rzx': 'zed.rzx'}, preview=True)) if s_.argv and 'auto' in s_.argv]
-        os.makedirs(os.path.join(t, 'ref', 'zed'), exist_ok=True)
         put('ref/zed/one.tap', 'tape')
         put('docs/records/zed_tape.json', json.dumps({'inputs': {'tapes': [{'set': 'a', 'files': [
             {'name': 'one.tap', 'path': 'zed/one.tap', 'md5': _file_md5(os.path.join(t, 'ref', 'zed', 'one.tap'))}]}]}}))
