@@ -2573,9 +2573,34 @@ def a1(ctx):
                  argv=['tools/knowledge.py', 'eligible', s], need=['predicates known'])]
 
 
+def _file_md5(path):
+    with open(path, 'rb') as f:
+        return hashlib.md5(f.read()).hexdigest()
+
+
+def _media_args(ctx):
+    """auto's --tape or --disk arguments for a game that builds from its tapes or its disk (the record's inputs.tapes, first set): each
+    file in the reference folder or beside the snapshot, told by its MD5; []: the build needs none, or a file is not here (auto names it)"""
+    from nexclash import diskset
+    try:
+        with open(os.path.join(ROOT, 'docs', 'records', '%s.json' % ctx['slug']), encoding='utf-8') as f:
+            sets = (json.load(f).get('inputs') or {}).get('tapes') or []
+    except (OSError, ValueError, KeyError):
+        return []
+    found, near = [], os.path.dirname(ctx['run'].get('snapshot') or '')
+    for it in sets[0]['files'] if sets else []:
+        places = [os.path.join(_ref_dir(ctx), it.get('path') or it['name'])] + [
+            os.path.join(near, n) for n in (os.path.basename(it.get('path') or ''), it['name']) if n]
+        hit = next((q for q in places if os.path.isfile(q) and _file_md5(q) == it.get('md5')), None)
+        if hit is None:
+            return []
+        found.append(hit)
+    return diskset.arguments(found) if found else []
+
+
 def b1(ctx):
     _need_inputs(ctx)
-    auto_argv = ['nexclash.py', 'auto', ctx['run']['snapshot'], '--rzx', ctx['run']['rzx'], '--quick', str(QUICK_FLOOR), '--nex',
+    auto_argv = ['nexclash.py', 'auto', ctx['run']['snapshot'], *_media_args(ctx), '--rzx', ctx['run']['rzx'], '--quick', str(QUICK_FLOOR), '--nex',
                  '-o', os.path.join(ctx['rundir'], 'out')]
     return [Step('RESUME.md is not in the checkout (it lives in the runner folder)', fn=_no_stray),
             Step('files named in the page exist; sites table final and "register": true (or the engines.py row and is_<slug>)', fn=_b1_files),
@@ -9198,6 +9223,15 @@ def selfcheck_trials():
         os.remove(os.path.join(t, 'run', 'out', 'zed_report.txt'))
         os.remove(os.path.join(t, 'run', 'RESUME.md'))
         auto = [s_ for s_ in b1(dict(ctx, run={'snapshot': 'zed.z80', 'rzx': 'zed.rzx'}, preview=True)) if s_.argv and 'auto' in s_.argv]
+        put('ref/zed/one.tap', 'tape')
+        put('docs/records/zed_tape.json', json.dumps({'inputs': {'tapes': [{'set': 'a', 'files': [
+            {'name': 'one.tap', 'path': 'zed/one.tap', 'md5': _file_md5(os.path.join(t, 'ref', 'zed', 'one.tap'))}]}]}}))
+        tape_run = dict(ctx, slug='zed_tape', run={'snapshot': os.path.join(t, 'ref', 'zed', 'zed.z80'), 'rzx': 'zed.rzx'}, preview=True)
+        taped = next(s_ for s_ in b1(tape_run) if s_.argv and 'auto' in s_.argv).argv
+        want('--tape' in taped and taped[taped.index('--tape') + 1].endswith('one.tap') and '--tape' not in auto[0].argv,
+             'B1 build of a game made from its tape: %r' % (taped,))
+        put('ref/zed/one.tap', 'another')
+        want(_media_args(tape_run) == [], 'B1 build: a tape with another MD5 is taken')
         want(m1 and 'RESUME.md' in m1 and m2 is None and m3 and 'ROM path' in m3 and auto and auto[0].codes == (0, 1),
              'B1 verify FAILED with mismatches in RESUME.md: %r %r %r %r' % (m1, m2, m3, [a_.codes for a_ in auto]))
         # A168: the quick window stretches to the last first call of a code site (+margin), capped; never below the floor
