@@ -9223,6 +9223,8 @@ def selfcheck_trials():
         os.remove(os.path.join(t, 'run', 'out', 'zed_report.txt'))
         os.remove(os.path.join(t, 'run', 'RESUME.md'))
         auto = [s_ for s_ in b1(dict(ctx, run={'snapshot': 'zed.z80', 'rzx': 'zed.rzx'}, preview=True)) if s_.argv and 'auto' in s_.argv]
+        for d_ in ('ref/zed', 'docs/records'):
+            os.makedirs(os.path.join(t, d_), exist_ok=True)
         put('ref/zed/one.tap', 'tape')
         put('docs/records/zed_tape.json', json.dumps({'inputs': {'tapes': [{'set': 'a', 'files': [
             {'name': 'one.tap', 'path': 'zed/one.tap', 'md5': _file_md5(os.path.join(t, 'ref', 'zed', 'one.tap'))}]}]}}))
