@@ -24,7 +24,7 @@ PAGE = hwaddr.BANK_SIZE // 2
 SECTOR = 256                                    # not-address: bytes of a sector
 PG_DISK, FIRST = 50, 630                        # not-address: Next page and disk sector of the first byte kept (asm: the same)
 KEPT = 1008                                     # not-address: sectors kept: blocks 2-26, up to a whole number of pages
-TAIL = hwaddr.SCREEN                            # the start-up's tail: black on black at the start, wiped by both answers to the question
+TAIL = sdsave.TAIL_ROM                          # the start-up's tail runs from the alt ROM: nothing of it in the game's memory
 CMP = hooklib.CMP_R                             # every register, R too: all but T, MEMPTR
 JP, CALL = 0xC3, 0xCD                           # not-address: instructions
 RECORD = 0x700                                  # not-address: bytes of a saved game
@@ -58,6 +58,8 @@ class Plain(tailplace.PlainAltrom):
 
     def __init__(self, disk_path, tap='UFO.TAP', poke=None):
         tailplace.PlainAltrom.__init__(self, keep_printer_buffer=True)
+        self.tail_in_rom, self.slot1 = TAIL, (self.PAGE, sdsave.REGBLOCK)   # tail and register block: room the ROM leaves empty
+        self.altrom = (self.ORG, sdsave.REGBLOCK + 20)                      # not-address: the register block's 20 bytes
         h = load_profile()['hooks']
         self.code = {k: bytes.fromhex(h[k]) for k in ('load', 'save', 'after')}
         self.code.update(poke or {})
@@ -300,7 +302,7 @@ def scenery_map(peek):
 # ---- the build and its checks -------------------------------------------------------------------------------------------------------
 def boot_check(nex, z80, patch):
     from . import nextboot
-    return [(nl, x) for nl in (False, True) for x in nextboot.check(nex, z80, patch, (TAIL, TAIL + 128), nexload=nl)]          # not-address: bytes of the tail
+    return [(nl, x) for nl in (False, True) for x in nextboot.check(nex, z80, patch, None, nexload=nl)]
 
 
 def build(z80, disk_path, out, name, say=print):
@@ -360,7 +362,7 @@ VIS_ZERO = 'every dot of every shown view is compared with the figure that lies 
 
 
 def auto(a, z80, name, out, say):
-    from . import runchecks, spritecheck, visiblecheck
+    from . import lookcheck, runchecks, spritecheck, visiblecheck
     say('Game      : %s' % name)
     say('Engine    : %s (figures on two Layer 2 pictures, the disk\'s blocks from memory, saved games on the card)' % GAME)
     try:
@@ -378,6 +380,8 @@ def auto(a, z80, name, out, say):
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         if not c['figure dots']:
             say('            no figure in %s: only the hooks without one are proven by it' % os.path.basename(str(r)))
+        say('Look      : ' + lookcheck.own(runchecks.RUN, verify.last.own, source='data'))
+        ok = ok and not verify.last.own.wrong
         reached += c['figure dots']
         ends = [k for k in c if k.startswith('ends:')]
         ok = ok and not fails

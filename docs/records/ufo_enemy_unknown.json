@@ -75,15 +75,15 @@
  "outputs": {
   "plain": {
    "file": "ufo_enemy_unknown.nex",
-   "md5": "12edefac8c935a0ed49706b2a95a3e0c"
+   "md5": "003423f809ca8998403f929af17e0771"
   },
   "sprites": {
    "file": "ufo_enemy_unknown_sprites.nex",
-   "md5": "f2e92b2f4f923a79ab49e2bbe6c9d67d"
+   "md5": "1a0bcaa510fdfadf43d456c26579a59a"
   },
   "outline": {
    "file": "ufo_enemy_unknown_outline.nex",
-   "md5": "0bda73a0c38185f0e1b02cf50308f629"
+   "md5": "31a3826cd43ed05cb4f8b13033464663"
   }
  },
  "repro": [],
