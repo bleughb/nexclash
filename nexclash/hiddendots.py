@@ -5,7 +5,7 @@ colours it protects, hides part of the figure. A sprite lies over the ULA, so a 
 front, and a verify that asks only where a figure stands passes it. Both sides of a shownrun are read: at sampled moments each
 figure's body dots (the added outline left out) are laid on the original's screen of the same moment of the game. Hidden are
   bare: connected dots where the original shows exactly the build's screen without the figure, over scenery ink, all round;
-  colour kept: dots over busy scenery (BUSY set dots a cell) in the scenery's own colours, in a game that paints its figures where
+  colour kept: dots among the ink of busy scenery (BUSY set dots a cell) in the scenery's own colours, in a game that paints its figures where
   nothing lies behind them (PAINTS); without that it is the ordinary colour clash, and nothing is said.
 Told by room and place, from MOMENTS moments on. A finding is a place to LOOK at, never a fault by itself: it may be a figure the
 original draws see-through, one the design shows whole on purpose, or two sides out of step.
@@ -28,6 +28,8 @@ EVERY = 8             # every so many frames of the build is a moment
 NEAR_PASS = 3         # passes of the game either side of the build's moment the original's screen may be from
 NEAR_FRAMES = 150     # ... without a pass address: frames either side
 BUSY = 16             # set dots of a cell's 64 from which its scenery is busy (the second class)
+MUDDLED = 0.25        # ... and this share of the figure's dots there lies on the scenery's ink: else its shape still stands clear
+KEEPS = 0.4           # share of the part not hidden that the original must show: less = another pose or figure
 PAINTS = 0.5          # share of the original's figure dots over empty cells in another ink than the bare cell's: the game paints its figures
 WHOLE_MOST = 0.03     # most of the screen's bytes away from sprites that may differ for two moments to be the same scene
 RING_MOST = 0.06      # ... and of the cells round one figure
@@ -112,7 +114,7 @@ def colour_class(rgb):
     return sum(bit for bit, v in ((2, rgb[0]), (4, rgb[1]), (1, rgb[2])) if v > 100)
 
 
-def colour_kept(body, layer, bscr, oscr, odots):
+def colour_kept(body, layer, bscr, oscr, odots, binks):
     """The second class. A figure XORed into scenery whose colours the game keeps is part of the drawing there: every dot
     differs, none shows the figure. -> (the biggest cluster of body dots over busy scenery where the original keeps the
     scenery's colours and they are not the sprite's, (figure dots over empty cells the original painted, all of them))"""
@@ -135,7 +137,30 @@ def colour_kept(body, layer, bscr, oscr, odots):
                 and want not in (mine & 7, (mine >> 3) & 7)):
             kept.append((x, y))
     parts = clusters(kept)
-    return (parts[0] if parts and len(parts[0]) >= LEAST else []), (hit, seen)
+    good = parts and len(parts[0]) >= LEAST and sum(bool(binks[y, x]) for x, y in parts[0]) >= MUDDLED * len(parts[0])
+    return (parts[0] if good else []), (hit, seen)
+
+
+def own_picture(body, binks):
+    """Does the build's own screen hold the figure's picture under its sprite (an item the game leaves drawn)? Its ink then fills the
+    body and stops at its edge, as no scenery does."""
+    on = np.zeros_like(binks)
+    ys, xs = np.array([p[1] for p in body]), np.array([p[0] for p in body])
+    on[ys, xs] = True
+    rim = spread(on, 2) & ~spread(on, 1)
+    return binks[on].mean() >= 0.5 and binks[rim].mean() <= 0.2 * binks[on].mean()
+
+
+def elsewhere(changed, body, rest, others):
+    """Does the original show another figure or pose here? Its changed dots round the body lie beside it, or it shows little of the
+    part that is not hidden."""
+    ys, xs = np.array([p[1] for p in body]), np.array([p[0] for p in body])
+    on = np.zeros_like(changed)
+    on[ys, xs] = True
+    near = spread(on, 8) & ~others
+    beside = int((changed & near & ~spread(on, 1)).sum())
+    ry, rx = np.array([p[1] for p in rest]), np.array([p[0] for p in rest])
+    return beside > STRAY * max(int((changed & on).sum()), 1) or len(rest) and changed[ry, rx].mean() < KEEPS
 
 
 def spread(mask, by):
@@ -238,7 +263,11 @@ def judge(bscr, layer, originals):
                     and sum(colour_class(layer[(x, y)]) != int(seen_[y, x]) & 7 for x, y in c) >= OTHER * len(c)):
                 worst = c
                 break
-        kept, paint = colour_kept(body, layer, bscr, originals[k], cache[k])
+        if worst:
+            gone = set(worst)
+            if own_picture(body, binks) or elsewhere(~alike, body, [p for p in body if p not in gone], spread(others & ~mine_, 2)):
+                worst = []
+        kept, paint = colour_kept(body, layer, bscr, originals[k], cache[k], binks)
         out.append(dict(dots=len(body), bare=worst, n=len(worst), at=k, body=body, kept=kept, paint=paint))
     return out
 
@@ -385,6 +414,27 @@ def selfcheck():
     kept = judge(scenery, layer, orig(green))
     if len(kept) != 1 or len(kept[0]['kept']) < 100 or kept[0]['n'] or kept[0]['paint'][0] < 0.9 * kept[0]['paint'][1]:
         bad.append('hiddendots: the colours kept on busy scenery not seen (%s)' % [(len(g['kept']), g['paint']) for g in kept])
+    held = bytearray(scenery)                     # an item the build leaves on its own screen under its sprite
+    for x, y in fish:
+        held[ROWS[y] + x // 8] = held[ROWS[y] + x // 8] & ~(0x80 >> (x & 7)) | (0x80 >> (x & 7) if x < 70 else 0)
+    left = dict.fromkeys(((x, y) for x, y in fish if x < 70), (255, 255, 0))
+    if any(g['n'] for g in judge(held, left, orig(held))):
+        bad.append('hiddendots: an item on the build\'s own screen counted as hidden')
+    if not own_picture(list(left), ink_shows(held)) or own_picture(list(fish), ink_shows(scenery)):
+        bad.append('hiddendots: own_picture() wrong')
+    floor = bytearray(6912)                       # legs over the clear half of a floor's cell, in the floor's colour
+    floor[6144:] = bytes([7]) * 768
+    for y in range(60, 64):
+        for x in range(256):
+            put(floor, x, y)
+    legs = dict.fromkeys(((x, y) for x in range(50, 66) for y in range(44, 60)), (0, 255, 0))
+    stood = bytearray(floor)
+    for x, y in legs:
+        put(stood, x, y)
+    for c in range(5 * 32 + 6, 5 * 32 + 9):
+        stood[6144 + c] = 4
+    if any(len(g['kept']) for g in judge(floor, legs, orig(stood))):
+        bad.append('hiddendots: legs that stand clear over a floor counted as hidden')
     plain = bytearray(6912)
     plain[6144:] = bytes([7]) * 768
     if any(g['n'] for g in judge(plain, layer, orig(plain))):

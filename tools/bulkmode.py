@@ -3791,7 +3791,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
 
 
 # --- what is shown at every frame of the look's two runs (nexclash/roomshown.py, nexclash/hiddendots.py) ------------------------
-ROOM_CHANGE, FRONT_SCENERY = 'Room change', 'Front scenery'
+ROOM_LINE, FRONT_SCENERY = 'Room change', 'Front scenery'
 
 
 def shown_results(shots):
@@ -3827,7 +3827,7 @@ def shown_checks(shots, notes, items, lines):
         return
     from nexclash import hiddendots
     rooms, front, _ = got
-    kept, why = _declared(notes, ROOM_CHANGE, 'kept')
+    kept, why = _declared(notes, ROOM_LINE, 'kept')
     if rooms['faults'] and not (kept and not why):
         items['b'] += ['room change shown wrong (look/room_change.png): %s' % t for t in rooms['faults'][:3]] + ([why] if why else [])
     for word, texts in (('', rooms['told']), ('kept by the notes: ', rooms['faults'] if kept and not why else []), ('not judged: ', rooms['unsure'])):
