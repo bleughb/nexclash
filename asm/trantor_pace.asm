@@ -100,8 +100,7 @@ pace_finish:
         ld b,$cd
         ; Fall through. An IRQ must see both the opcode and its target together.
 set_irq_mode:
-        ld a,i
-        di
+        HLIB_IFF_DI             ; read twice (card patch.iff-safe-read); was LD A,I / DI
         ld (irq_call),hl
         ld a,b
         ld (irq_thunk+4),a
