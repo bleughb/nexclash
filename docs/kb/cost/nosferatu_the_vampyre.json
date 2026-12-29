@@ -34,7 +34,17 @@
   {
    "n": 1,
    "stage": "B2",
+   "stop": "a 128K game's pace is measured in JNext"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
    "stop": "build: part1_start.nex f66b9f28, part1_start_nooutline.nex 6a94ed57, p"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "interrupts lost: over N frames of one scene the original took N of N f"
   },
   {
    "n": 1,
@@ -55,6 +65,11 @@
    "n": 1,
    "stage": "B2",
    "stop": "paintable engine: nexclash/GAME.py figure parts"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "the checks themselves changed since the last passing precheck . Run `p"
   },
   {
    "n": 1,
