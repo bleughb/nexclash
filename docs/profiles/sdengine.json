@@ -1,0 +1,22 @@
+{
+ "game": "sdengine",
+ "engine": "sdengine",
+ "hooks": {
+  "source": "asm/sdengine.asm",
+  "syms": {
+   "V_SP": "0xF200",
+   "ld_back": "0x04FF",
+   "sa_back": "0x04DD",
+   "sd_ld": "0xE088",
+   "sd_sa": "0xE07E",
+   "se_end": "0xEF75",
+   "se_ld": "0xEF3A",
+   "se_ldb": "0xEF69",
+   "se_sa": "0xEF31",
+   "se_sab": "0xEF5D",
+   "se_start": "0xEF2E"
+  },
+  "code": "000000ED432FEF017EE01807ED432FEF0188E0ED435BEF013B243E15ED7904ED78322EEFE6FEED79ED4B2FEFC300003A2EEFED9215010E00C3DD043A2EEFED92150101B0C3FF04",
+  "assembled_with": "sjasmplus 1.24.0"
+ }
+}

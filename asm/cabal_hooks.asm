@@ -1,5 +1,6 @@
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
+        INCLUDE "lib/hlib_iff.asm"      ; macros only
 
 ; Keep the stock masked draw, including its reads of the ULA and its SP scratch.
 ; The fifteen poses are resident in the hardware pattern store from startup.
@@ -119,8 +120,7 @@ hide_all:
         nextreg $15,0
         push af
         push bc
-        ld a,i                   ; P/V = IFF2: interrupts off while private pages are mapped
-        di
+        call iff_di              ; P/V = IFF2: interrupts off while private pages are mapped
         push af
         HLIB_SPEED_IN_SP
         ld b,128
@@ -236,8 +236,7 @@ fig_call:
         nextreg $07,3
         and 3
         ld c,a
-        ld a,i                  ; P/V = IFF2
-        di
+        call iff_di             ; P/V = IFF2
         push af
         ld a,c
         nextreg $50,FIG_PAGE
@@ -553,6 +552,11 @@ xor_out:
         nextreg $50,$ff
         ret
 
+; The caller's IFF, read twice (card patch.iff-safe-read), then DI: P/V = IFF2, A = I. A CALL is as long as the LD A,I / DI
+; it replaced, so no hook moved: the game reads ROM bytes under the hooks (rom_paths_known in the record).
+iff_di:
+        HLIB_IFF_DI
+        ret
 rom_end:
 
 ; Page 28 code (the player's XOR repair), called by xor_out with page 28 at slot 0.

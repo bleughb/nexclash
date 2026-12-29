@@ -1,0 +1,354 @@
+{
+ "name": "nosferatu_the_vampyre",
+ "game": "Nosferatu the Vampyre (48K game in a 128K state)",
+ "doc": "nosferatu_the_vampyre.md",
+ "engine": "nosferatu_the_vampyre",
+ "reference": "nosferatu_the_vampyre",
+ "inputs": {
+  "snapshot": {
+   "name": "nosferatu_the_vampyre.z80",
+   "md5": "0e127896992d7f6954ccbecd1325392e",
+   "path": "nosferatu_the_vampyre/nosferatu_the_vampyre.z80",
+   "note": "the recording's own start state, the main menu of part 1"
+  },
+  "recordings": [
+   {
+    "name": "nosferatu_the_vampyre_part1.rzx",
+    "md5": "c8b003ca58ab7698643767b40588b717",
+    "path": "nosferatu_the_vampyre/nosferatu_the_vampyre_part1.rzx",
+    "role": "verify: a person's game, part 1 (26,951 frames, 42 rooms built)"
+   },
+   {
+    "name": "nosferatu_the_vampyre_part2.rzx",
+    "md5": "6565e24914d384c649ecdb8426ae9399",
+    "path": "nosferatu_the_vampyre/nosferatu_the_vampyre_part2.rzx",
+    "role": "verify: a person's game, part 2, from its own start state with the same build (23,582 frames, 41 rooms built, up to 44 sprites)"
+   }
+  ]
+ },
+ "modules": [
+  "nosferatu_the_vampyre"
+ ],
+ "own_modules": [
+  "nosferatu_the_vampyre"
+ ],
+ "data": [
+  "asm/nosferatu_the_vampyre_hooks.asm",
+  "docs/profiles/nosferatu_the_vampyre.json",
+  "docs/sites/nosferatu_the_vampyre.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "nosferatu_the_vampyre_part1.rzx",
+   "nosferatu_the_vampyre_part2.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: at every box the game draws, the original and the converted game from one state: registers with R, memory, colour cells equal, and the converted screen under its sprites the original's picture pixel by pixel; the time of each box against the original's; every other hook the same; the collected events at four speeds, the frame interrupt inside the hook, dark rooms, every figure picture both ways drawn by the game itself; 14 negative controls; both parts"
+ },
+ "outputs": {
+  "plain": {
+   "file": "nosferatu_the_vampyre.nex",
+   "md5": "f66b9f2823d6cf475f313057bbcb700f"
+  },
+  "sprites": {
+   "file": "nosferatu_the_vampyre_sprites.nex",
+   "md5": "13eda9b796893c1ed0bd86fa2acb21e9"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Nosferatu the Vampyre (48K game, 128K state)",
+  "engine_col": "nosferatu_the_vampyre (nosferatu_the_vampyre.md)",
+  "build": "nosferatu_the_vampyre_sprites.nex (people, beasts and things as sprites in one colour a kind, behind the furniture the game draws in front of them)",
+  "software": "Verified against the recordings of both parts",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:nosferatu_the_vampyre"
+ ],
+ "techniques": [
+  {
+   "application": "nosferatu_the_vampyre.figures",
+   "id": "patch.scenery-edge-masks",
+   "revision": 1,
+   "target": "every figure cut by the pictures the game draws after it, at the end of each box (0xA090)",
+   "phases": []
+  },
+  {
+   "application": "nosferatu_the_vampyre.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all new sprites in one burst above the picture (0x7ED8, or below it in the wait)",
+   "phases": []
+  },
+  {
+   "application": "nosferatu_the_vampyre.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook hands R back as the original leaves it, an interrupt inside it counted",
+   "phases": []
+  },
+  {
+   "application": "nosferatu_the_vampyre.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the copier's own time waited out on the video line, time over kept as a debt",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/nosferatu_the_vampyre.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every box of both recordings",
+   "result": "a box is 172 T (part 1) and 144 T (part 2) longer on average, of 47,000 and 43,000 T"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/nosferatu_the_vampyre.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every read of the pictures, the buffer and the screen",
+   "result": "nothing but the plotter reads the figures' pictures, nothing reads the screen back"
+  },
+  "decision": "sprites in place of the pictures in the buffer, cut by the scenery drawn after them",
+  "next_experiment": "hardware: the figures keep their colours, stand behind the furniture, nothing is left in a new room or over a text page"
+ },
+ "built_from": {
+  "sources": "ca2d97220c844f6e",
+  "outputs": {
+   "sprites": "13eda9b796893c1ed0bd86fa2acb21e9"
+  }
+ },
+ "results": [
+  {
+   "application": "nosferatu_the_vampyre.figures",
+   "check": "the converted screen with its sprites against the original's screen after every box, registers and memory",
+   "scope": "both recordings",
+   "evidence": "games/nosferatu_the_vampyre.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "13eda9b7"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/nosferatu_the_vampyre_hooks.asm": "da908a506a9ed20c",
+   "docs/profiles/nosferatu_the_vampyre.json": "c4727fe13160333d",
+   "docs/sites/nosferatu_the_vampyre.json": "36a9090fda2fe800",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nosferatu_the_vampyre.py": "e4f8004617e65746",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "108a465a1bf8a273",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "26b9cf7df45573b6",
+   "proof": "00d05d1767e3859b",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "a2aa09f0827181c7"
+  },
+  "date": "2026-12-30",
+  "accepted": "nosferatu_the_vampyre",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "13eda9b796893c1ed0bd86fa2acb21e9",
+  "pace": 0.9831,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "13eda9b796893c1ed0bd86fa2acb21e9",
+   "date": "2026-12-30",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 301, (118, 98): look there)",
+    "player-colour": "4 of 12 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 601 (build frame 666) at (184, 94))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 301, (118, 98): look there)",
+    "h": "the gaps of 3 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 601 (build frame 666) at (184, 94))"
+   },
+   "pace": 0.9831,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "68a78172ab4dd7d27e2a75bf041764b9",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "13eda9b796893c1ed0bd86fa2acb21e9",
+    "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/nosferatu_the_vampyre_hooks.asm": "da908a506a9ed20c",
+   "docs/profiles/nosferatu_the_vampyre.json": "c4727fe13160333d",
+   "docs/sites/nosferatu_the_vampyre.json": "36a9090fda2fe800",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nosferatu_the_vampyre.py": "e4f8004617e65746",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "108a465a1bf8a273",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "26b9cf7df45573b6",
+   "proof": "00d05d1767e3859b",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "a2aa09f0827181c7"
+  },
+  "date": "2026-12-30",
+  "accepted": "nosferatu_the_vampyre",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every box of the replay: the colour cells of the converted game's screen against the original's, all 768 (any difference would be a figure's colour on the screen)",
+   "checked": 7193088,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the game writes a room's colours once and none for a figure: every figure has the room's one ink"
+  }
+ }
+}
