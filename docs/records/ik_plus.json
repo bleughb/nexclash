@@ -263,5 +263,68 @@
   "date": "2026-12-30",
   "accepted": "ik_plus",
   "via": "registered"
+ },
+ "speed": {
+  "build": "272598c098cbc10f44aebf8a3c0fc561",
+  "pace": 0.9991,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "272598c098cbc10f44aebf8a3c0fc561",
+   "date": "2026-12-30",
+   "not_met": {
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
+   "na": {
+    "outline-1px-4way": "no outline in the default build",
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 361 (build frame 368): 3 open pixel(s) at (184, 181))",
+    "player-colour": "31 of 31 figures shown have it (dark white, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 4 of 17 figure(s), never told from the scenery in the sprite's place and pose (first frame 181 (build frame 183) at (96, 169)); 3 figure(s) with a closed plain region, body or hole? Look (frame 241 (build frame 246): the figure at (146, 152), 37,5-48,13 in it: `- Figure mask: NAME frame all 37,5-48,13 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "c": "the outline of 3 of 23 figure(s), never read at any moment (first frame 181 (build frame 183) at (128, 166): the edge's colour also goes on inside at 60 % of th",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 162, (23, 164): look there)",
+    "h": "the gaps of 4 of 17 figure(s), never told from the scenery in the sprite's place and pose (first frame 181 (build frame 183) at (96, 169)); 3 figure(s) with a c"
+   },
+   "pace": 0.9991,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "272598c098cbc10f44aebf8a3c0fc561",
+    "note": "not recorded",
+    "builds": {
+     "outline": "e99da287f689e305cb734fbb01f8fc7d",
+     "suits": "d7d4f3b80e3b78b9219e28a299f09504",
+     "blink": "cd2ed02c9c2040e4d06b4f14571c63f6"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

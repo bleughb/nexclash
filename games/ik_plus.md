@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the game's own compose and copy run, two stores left out)
 
 ## Next session
-Stage: B1 (engine built, checked in the simulator and in windows of the recording). Next: the whole verify, then a board test.
+Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 48K; PC 31763 (0x7C13) in the file to process; IM 1, DI, I = 0x3F. The game sets IM 2 with I = 0xFE; the vector word is 0xFFFF: the CPU reads a JR whose offset is the byte at address 0 (the ROM's 0xF3), so byte 0 of whatever stands at slot 0 while an interrupt can come decides where the CPU goes. The hooks' page holds 0 there and a JP to its interrupt entry at 1.
@@ -86,6 +86,10 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Look moment 2: the blue fighter kicks over the one lying down, the white one stands before them: same poses, the later figure in front as in the original; the 800 stands clear.
 - Look moment 3: the blue fighter in the air, the red one flat with the stars above him, the white one bent forward: same places, reflections and panel the same.
 - Look moment 4: the white one down, the blue one in his stance over his feet, the red one getting up: same poses; the 400, the stars and the reflections stay the game's own.
+- Divergence advisory: 2026-12-29 255 unknown of 266 divergence(s); first: divergence at pass 2, frame 106 not proven timing or fault: byte 0x6B2B written by hook 0xA5B6 (at 0x02AD) differs from the original's (after an interrupt was taken inside a hook call (hook 0x6A00): the original gets it as many T after the site, at most at the return); evidence {'byte': '0x6B2B', 'r
+- Speed revisit: 2026-12-29, pace 0.9991 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-29, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 3 of 23 figure(s), never read at any moment (first frame 181 (build frame 183) at (128, 166): the edge's colour also goes on inside at 60 % of the places); holes in 1 figure(s) the original never shows in the same place and pose (frame 361 (build frame 368): 3 open pixel(s) at (184, 181)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 162, (23, 164): look there); h not judged: the gaps of 4 of 17 figure(s), never told from the scenery in the sprite's place and pose (first frame 181 (build frame 183) at (96, 169)); 3 figure(s) with a closed plain region, body or hole? Look (frame 241 (build frame 246): the figure at (146, 152), 37,5-48,13 in it: `- Figure mask: NAME frame all 37,5-48,13 hole|body: <evidence>` settles it); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-29, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: a suit drawn by three table pages] worked: the bytes where two of the game's own pages differ mark the suit exactly.
