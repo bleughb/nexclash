@@ -18,7 +18,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Chosen: none: own design: the drawer runs as it did but for its store at 0xC316 (NOP): the buffer holds no figure; sprites show what was noted, behind the copy. Rejected: leaving the drawer out (every register it leaves would have to be made again).
 - Design: design/design.json and design/model.py. Changed from it: the drawer is not skipped (one store left out), entries in the ROM's free bytes and not in game memory, the boss's neck in the boss's red.
 - Readers: 0xC310 reads the buffer byte and 0xC311 saves it for the put-back: the buffer holds no figure there, so the put-back writes the same bytes again. Checked at every draw of the recording: registers as the original's, buffer unchanged.
-- Figure plotters: 0xC295-0xC330: every figure
+- Figure plotters: none: 0xC295 draws every figure into the buffer 0x6600, which 0xD05A copies to the screen
 - Drawn over figures: 0xD5AE-0xD60F: scenery animations written into the buffer after the figures; the sprite stays in front (known limit, 29 dots in 15 of 11,686 passes).
 - Pictures: 131, made at start-up from the game's own bytes (0.92 s); 419 patterns, loaded into the sprites' memory in halves of 64 as shown.
 - Depth: the later drawn in front, as the game.
