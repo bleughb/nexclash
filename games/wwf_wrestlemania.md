@@ -101,7 +101,7 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 
 ## Friction
 - reuse: [local: the model of the parts serves dots, order, colour and ownership checks] nothing to add
-- retries: [local: at the look sheet; cost 2 repairs] both faults were the sheet's, not the build's
+- retries: [local: at the look sheet; cost 2 repairs; one file name for several pieces, and the wrong one of two screens drawn] the sheet's faults, not the build's
 - environment: [none: nothing of the machine stood in the way]
 - hand-rolled: [none: unit cases and planted faults are in the engine's check module]
 - scratch: [none: no script is needed again]

@@ -69,6 +69,7 @@
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_late.asm",
   "asm/lib/hlib_r.asm"
  ],
  "rebuild": {
@@ -91,20 +92,20 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "auto: delivery from the tape; original and build side by side over five matches (registers, memory, every dot and colour cell, sprites against a model from the original); wrestlers set under every covering; unit cases; 22 planted faults"
+  "note": "auto: delivery from the tape; original and build side by side over five matches (registers, memory, every dot and colour cell, sprites against a model from the original); wrestlers set under every covering; unit cases; 23 planted faults"
  },
  "outputs": {
   "plain": {
    "file": "wwf_wrestlemania.nex",
-   "md5": "981889c9e71e11a2573a5c7f4711da4e"
+   "md5": "201e448bd9247ecbb3c25b3e8528274f"
   },
   "sprites": {
    "file": "wwf_wrestlemania_sprites.nex",
-   "md5": "7a71e846ef92343f6ef8d36c63686b69"
+   "md5": "f20ab40aac1be8f770b1b1461121c73f"
   },
   "nooutline": {
    "file": "wwf_wrestlemania_nooutline.nex",
-   "md5": "c0346240ba451e22de2cdcbc725a4734"
+   "md5": "a5ceaf76b39b4cd9fed10a89d240d0a1"
   }
  },
  "repro": [],
@@ -154,20 +155,20 @@
   "next_experiment": "hardware: a match, its wipe, the next opponent loads"
  },
  "built_from": {
-  "sources": "3d75d182d789cfbf",
+  "sources": "a7d8df99e9c2e280",
   "outputs": {
-   "sprites": "7a71e846ef92343f6ef8d36c63686b69",
-   "nooutline": "c0346240ba451e22de2cdcbc725a4734"
+   "sprites": "f20ab40aac1be8f770b1b1461121c73f",
+   "nooutline": "a5ceaf76b39b4cd9fed10a89d240d0a1"
   }
  },
  "results": [
   {
    "application": "wwf_wrestlemania.clean-ring",
    "check": "state.rzx-differential",
-   "scope": "five whole matches of a person's play, unit cases, 22 planted faults, delivery from the tape; no hardware",
+   "scope": "five whole matches of a person's play, unit cases, 23 planted faults, delivery from the tape; no hardware",
    "evidence": "games/wwf_wrestlemania.md#verify",
    "status": "pass",
-   "build": "7a71e846"
+   "build": "f20ab40a"
   }
  ]
 }

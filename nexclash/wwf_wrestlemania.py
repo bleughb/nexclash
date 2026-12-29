@@ -387,7 +387,7 @@ def auto(a, z80, name, out, say):
         drawn.update(k.figures)
         say('Verify    : %s %d frames; %d flips, %d steps of the wipe; %d sprite dots; most sprites %d, on a line %d; longest work %.2f of 3 frames; pace by thirds, the first pass left out (the pictures are made in it, once: %.0f frames), %s -> %s (%.0f s)' % (
             os.path.basename(r), c['frames'], c['flip'], c['wipe'], c['sprite dots compared'], c['most sprites'], c['most sprites on a line'],
-            max(k.build.work[1:] or [0]) / ck.FRAME, k.build.work[0] / ck.FRAME if k.build.work else 0, ', '.join('%.4f' % v for v in pace), 'FAILED %s' % fails if fails else 'IDENTICAL', time.time() - t))
+            max(k.build.work[2:] or [0]) / ck.FRAME, max(k.build.work[:2] or [0]) / ck.FRAME, ', '.join('%.4f' % v for v in pace), 'FAILED %s' % fails if fails else 'IDENTICAL', time.time() - t))
         for q, v in ex.items():
             if q != 'picture':
                 say('            %s: %s' % (q, str(v[:3])[:220]))
