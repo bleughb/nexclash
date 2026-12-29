@@ -20,7 +20,7 @@ Open: see ## Toolkit build, last lines
   own-pictures build.
 - Checked over 2,600 frames, both kinds: every hook against the original (registers but R, memory), 613 sprite layers, 163,541 figure dots,
   none without a sprite; in the own-pictures build every dot in the game's colour and no dot the game does not draw; Layer 2 against the
-  foreground map; interrupts inside the hooks; planted faults.
+  foreground map. Over 600 frames: interrupts inside the hooks, 6 of 7 planted faults caught; the seventh (a new screen) needs 2,600 frames: to run.
 - R is left out: the game reads it at three places for chance only, and the frame limiter's wait moves it.
 - New feature: English texts: item 5 of the menu (own pictures)
 - New feature: Shown at up to 12.5 pictures a second, no slowdown
@@ -148,7 +148,7 @@ in ## Render, ## Graphics and ## Contributor's decisions.)
 ## Maintainer check (2026-10-14)
 - Archive received; reference files were in the private reference copy/el_capitan_trueno/ (contributor's
   project in its contributor/ folder, rebuild steps in contributor/REBUILD.md). That
-  folder from specnext main (2026-10-14 12:28); the files remain on the private reference copy, branch
+  folder there later (2026-10-14); the files remain on the private reference copy, branch
   contrib-el-capitan-trueno (commit 309eabf) - restore from there to work on this game.
 - Every sprite build rebuilds byte-identical, with tk 0.1.4 and with nexclash main.
 - Plain: `--tail 0xA6C9` gives ca49e0f4 (boot sim OK); the earlier listed 4b415b4c was the
