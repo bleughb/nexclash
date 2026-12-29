@@ -889,51 +889,12 @@ def engine_low_image(tape=True):
 
 
 def add_to_engine(patch, entries, name, low_page=ALT_LO_PAGE, tape=True):
-    """A dedicated engine's Patch (z80tonex.convert's) made to save to the card through its own tape code's entries
-    (EngineTape). Owner default (2026-12-10): saves go to the card, no option. The patch keeps its alt ROM image
-    (patch.altrom, slot1); low_page (a page no bank of the engine uses) holds the image's low half with the module's
-    stubs; the module's page MP is added; the module's boot copy (setup_code) runs, then the engine's own setup.
-    tape=False: a disk game, no tape behind the card (engine_low_image).
-    Refused (ValueError): an engine with no alt ROM image or with its own low half, a page clash, a bad entry.
-    -> patch (changed in place)."""
-    if getattr(patch, 'altrom', None) is None or getattr(patch, 'slot1', None) is None:
-        raise ValueError('SD for a dedicated engine: the engine has no alt ROM image (patch.altrom / slot1): not handled')
-    if getattr(patch, 'altrom_low', None):
-        raise ValueError('SD for a dedicated engine: the engine writes the alt ROM\'s low half itself: not handled')
-    if getattr(patch, 'sd_entries', None):
-        raise ValueError('SD for a dedicated engine: already added')
-    bad = engine_problems(entries, getattr(patch, 'sites', ()))
-    if bad:
-        raise ValueError('SD for a dedicated engine: ' + '; '.join(bad))
-    banks = dict(getattr(patch, 'extra_banks', None) or {})
-    for b, what in ((low_page // 2, 'the alt ROM low half (page %d)' % low_page), (MP_BANK, 'the module (page %d)' % MP)):
-        if b in banks:
-            raise ValueError('SD for a dedicated engine: bank %d (%s) is the engine\'s' % (b, what))
-    if not low_page & 1 == 0:
-        raise ValueError('SD for a dedicated engine: low_page must be a bank\'s first 8K (even)')
-    low = engine_low_image(tape)
-    banks[low_page // 2] = low + bytes(8192)
-    banks[MP_BANK] = module_page(name)
-    patch.extra_banks = banks
-    patch.altrom_low = (low_page, low)
-    old_extra, old_call = bytes(getattr(patch, 'stub_extra', b'') or b''), getattr(patch, 'setup_call', None)
-    at = SETUP_ORG + len(old_extra)
-    if old_extra and old_call is None:
-        raise ValueError('SD for a dedicated engine: stub_extra without a setup_call')
-    patch.stub_extra = old_extra + setup_code()[:-1] + (b'\xC9' if old_call is None else b'\xC3' + zt.w16(old_call))
-    patch.setup_call = at
-    patch.sd_entries, patch.sd_name = list(entries), name
-    inner = patch.apply
-
-    def apply(snap):
-        if snap.is128:
-            if snap.port1ffd & 1 or not snap.port7ffd & 0x10:
-                raise ValueError('SD for a dedicated engine: a 128K snapshot needs ROM 1 (48K BASIC) paged')
-            patch.extra_banks[MP_BANK] = module_page(name, snap.port7ffd)
-        inner(snap)
-        write_entries(snap, entries)
-    patch.apply = apply
-    return patch
+    """A dedicated engine's Patch made to save to the card through its own tape code's entries: sdengine.install, which also takes a game that
+    calls the ROM's tape routines (no entries). -> patch (changed in place)."""
+    from . import sdengine
+    if not entries:
+        raise ValueError('SD for a dedicated engine: no entry declared (ROM tape calls: sdengine.install)')
+    return sdengine.install(patch, name, entries, tape, low_page=low_page)
 
 
 def write_entries(snap, entries):

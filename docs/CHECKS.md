@@ -67,11 +67,11 @@ module's head. NOT REACHED is no pass: record each window opened. `--gate` (B1; 
 that draws over a standing figure until `- Drawn over figures:` names it.
 
 ## standcheck: sprites left on, or wrongly off (simulator)
-`python -m nexclash.standcheck GAME.z80 BUILD.nex --rzx REC.rzx --out DIR`: needs no notes line; judges by the original's screen alone, at EVERY
-frame of up to 8 windows round the recording's biggest, unlike picture changes (clear, box, death, level). `left over`: the sprite stands and what
-the original had under it is gone. `hidden`: the original shows the figure, the build does not. The precheck runs it (`look/stand`: original | build).
-**A warning for now.** @@NUMBERS@@
-A released game never fails: those at risk are in docs/stand_open.json.
+`python -m nexclash.standcheck GAME.z80 BUILD.nex --rzx REC.rzx --out DIR`: no notes line; judges by the original's screen at EVERY
+frame of 8 windows round the recording's biggest picture changes. `left over`: the sprite stands and what
+the original had under it is gone. `hidden`: the original shows the figure, the build does not. Precheck row, pictures in `look/stand`. **A warning for now.** 57 released games: 36 quiet, 3 true, 2 false alarms (the build starts in mid game and keeps
+figures whose record it never got), 5 not settled, 11 not judged. Strict when 20 good games in a row give none and the 5 are settled.
+Released games at risk: docs/stand_open.json (never a FAIL).
 
 ## beamcheck: what the television shows (advisory)
 `python -m nexclash.beamcheck` (arguments as windowcheck's): figures shown half moved, halves apart, late, or left on a new

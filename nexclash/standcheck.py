@@ -15,7 +15,7 @@ to AFTER frames round each) are cut out and played as windowcheck plays: the ori
 
 A window with a fault is played again from EARLIER frames before: what is not seen again there is only counted (the build began in mid game).
 
-Not judged, and counted: frames the build could not follow, a hook that does not return for whole frames, Layer 2 and the tilemap,
+Under half of the frames judged and nothing found: NOT JUDGED, never a pass. Not judged, and counted: frames the build could not follow, a hook that does not return for whole frames, Layer 2 and the tilemap,
 frames where the two sides show other pictures altogether. Not seen: what the recording does not reach; a figure that was never a sprite in
 its window; colours; a figure kept on the ULA as well whose sprite goes (the player still sees it). Two figures drawn with one solid shape
 that change only inside look unchanged when the build's sprite has the same dots: under SHARE of a figure is not said.
@@ -42,7 +42,7 @@ ROWS = np.array([(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 for y in range
 COLS = ROWS[:, None] + np.arange(32)[None, :]
 BUILD, SPREAD, BEFORE, AFTER, WINDOWS = 8, 4, 60, 100, 8
 HOLD, SETTLE, SMALL, KEPT = 10, 3, 24, 0.35
-SHARE, PART, OTHER, STOOD, EARLIER = 0.3, 160, 120, 60, 170
+SHARE, PART, OTHER, STOOD, EARLIER, ENOUGH = 0.3, 160, 120, 60, 170, 0.5
 
 
 def dots(scr):
@@ -365,6 +365,8 @@ def check(z80, nex, rzxs, windows=WINDOWS, at=()):
             both = [f for f in res['faults'] if (f['rzx'], f['best']) not in reached or any(same(f, g) for g in judged(played + again, len(played))['faults'])]
             res['unsure'] = len(res['faults']) - len(both)
             res.update(faults=both, verdict='FAULT' if both else 'PASS')
+    if not res['faults'] and res['judged'] < ENOUGH * total:
+        res['verdict'] = 'NOT JUDGED'                        # quiet over a few frames is no pass
     return res
 
 

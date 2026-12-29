@@ -1,1 +1,53 @@
-{"_note": "Released games at risk by nexclash/standcheck.py (sprites left on, or wrongly off), found when the check was made. A WARNING, never a failure; a cured one leaves the list with its next version. since: when listed; md5: the build looked at; frames: of the named recording; what: what the pictures show.", "games": {}}
+{
+ "_note": "Released games at risk by nexclash/standcheck.py (sprites left on, or wrongly off), found when the check was made. A WARNING, never a failure; a cured one leaves the list with its next version. since: when listed; md5: the build looked at; frames: of the named recording; what: what the pictures show.",
+ "games": {
+  "dizzy6": {
+   "since": "2026-12-30",
+   "md5": "6f22200d2cbd27d07ae0273f34dba6fc",
+   "frames": "try3.rzx 776-835, 1295-1354; try1.rzx 720-779, 1235-1294",
+   "what": "true: Dizzy is gone beside a message box; the original keeps him"
+  },
+  "fantasy_world_dizzy": {
+   "since": "2026-12-30",
+   "md5": "7e972f511ceb19c707b1e0358b7d4231",
+   "frames": "dizzy3rzx 1194-1231, 3541-3567",
+   "what": "true: Dizzy is gone beside a message box; the original keeps him"
+  },
+  "magicland_dizzy": {
+   "since": "2026-12-30",
+   "md5": "f0e32785990472fb01a8370e3a187e78",
+   "frames": "dizzy4rzx 5361-5383, 8402-8415",
+   "what": "true: Dizzy is gone beside a message box; the original keeps him (a third finding, 5280-5310, is scenery: false)"
+  },
+  "avalon": {
+   "since": "2026-12-30",
+   "md5": "2949e025da7c296b60bd77e48a9b1f6e",
+   "frames": "avalon.rzx 237-279, 283-300",
+   "what": "not settled: the figure stands in a view the original has emptied"
+  },
+  "batman_the_caped_crusader": {
+   "since": "2026-12-30",
+   "md5": "ee4106a7bb194d9372526f2ee1a9cd2b",
+   "frames": "batman_the_caped_crusader.rzx 31716-31726",
+   "what": "not settled: Batman stands on the black panel for 11 frames"
+  },
+  "fantastic_voyage": {
+   "since": "2026-12-30",
+   "md5": "7719a819ecefc7c4ed853e6c9b0a4f85",
+   "frames": "fantastic_voyage.rzx 58122-58133",
+   "what": "not settled: a figure more than the original shows, 12 frames"
+  },
+  "ghosts_n_goblins": {
+   "since": "2026-12-30",
+   "md5": "49b9383466196c36335b50943e6101b4",
+   "frames": "n1.rzx 9762-9771",
+   "what": "not settled: a figure more than the original shows, 10 frames"
+  },
+  "metabolis": {
+   "since": "2026-12-30",
+   "md5": "f120facd7d0b2f40f9a58765a0dba0e0",
+   "frames": "metabolis-attract.rzx 172-212, 1887-1922",
+   "what": "not settled: a figure stands where the original shows none"
+  }
+ }
+}

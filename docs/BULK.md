@@ -26,6 +26,14 @@ The owner answers it; then `unpark --reason ... --user-words "..."`, or a dated 
 A stage that passed wrongly (e.g. on a stale build) runs again after `back --to STAGE --reason "..."` (journaled; never
 by editing RUN.json). B2 step 0 (merge origin/main) cannot run offline: skip it, say so in RESUME.md; B3 does it.
 
+**Later parts.** A start state can lack parts the game loads later from tape or disk: a .nex has no tape, so play ends there, and a
+recording of the first part does not show it. `python -m nexclash.laterparts STATE --tape TAPE --rzx R` says `nothing loads later`,
+`held in memory`, `NOT held: <blocks, bytes>` or `cannot tell: <why>`; A0's check runs it on the inputs given. NOT held with a cure
+(the same tape loaded as a 128K machine holds them) fails A0: run the command it prints, `init` with that start. Without a cure the
+design serves them from memory (tapeset, diskset, sdsave.EngineTape): `- Later parts: served: <how>`; the precheck looks for those
+blocks in the finished build. `cannot tell` is a WARN: a tape beside the snapshot mostly settles it. A tape patch whose own banks go
+above 7 needs a 128K start for another reason: [kb lesson.tape-banks-need-128k-start].
+
 **Attempts.** Two counted failures at one stage, or one failing line twice, park the game; only the owner's words reset the count
 (`unpark`). One exception (owner, 2026-12-23), once a game: a MERGED toolkit fix proves that the checker, not the game, failed a
 counted check. `giveback --pr N --proof "<what was run, what it says now>"` gives that one check back; the runner refuses it
