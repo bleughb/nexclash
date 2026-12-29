@@ -81,19 +81,19 @@
   },
   "sprites": {
    "file": "el_capitan_trueno_sprites.nex",
-   "md5": "bef9a35bae13e07831b91838d5f36561"
+   "md5": "f75451b37cc410c440c5ec9d1183366e"
   },
   "immortal": {
    "file": "el_capitan_trueno_immortal.nex",
-   "md5": "fda74cecfb68994824c321a7ac81fd35"
+   "md5": "8d9a00b0464a521e5ff898ae42783db1"
   },
   "sword": {
    "file": "el_capitan_trueno_sword.nex",
-   "md5": "dcdac849b2989cd593b7767516d22997"
+   "md5": "6a62a1f697e2cd3a1b39551734f54eeb"
   },
   "immortal_sword": {
    "file": "el_capitan_trueno_immortal_sword.nex",
-   "md5": "1183c1db0253e72e28fc1124430e2c0d"
+   "md5": "52a99c5f2ccaa2b356a45fa63fe1aad0"
   }
  },
  "repro": [],

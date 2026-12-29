@@ -49,11 +49,14 @@ Open: see ## Toolkit build, last lines
   average it runs about 1.15 times the original. The limiter holds the usual pace, not the original's frame by frame: the contributor's
   choice, kept. JNext speed test: to do.
 
-- Limiter by figure load: tried 2026-12-29 and taken out (stays always 4). Aim: 3 frames where the original takes 3, with at most 2 %
-  of its 4+ frame renders cut to 3. Missed 3-frame renders at that limit, over the recording's 10,714: figures only 82 %, drawn bytes
-  (clipped) 70 %, bytes + figures 70-82 %, bytes + mirrored + half-shifted bytes 43 % (fastest third 0.91), a net on 80 features
-  17 % on random folds but 79 % on held-out stretches. A sum-of-heights threshold 80 passed the meter (1.13-1.14) but ran the recording
-  at 1.35 of the original: a general speed-up. So always-4 keeps about 1.15 on average and 3-frame screens run at 0.75-0.84.
+- Limiter by figure load (a threshold on figures or bytes) was tried and dropped: at most 2 % false 3s it missed 43-82 % of the 3s.
+- Limiter now (e_lim + s_lim, 2026-12-29): the original's frames = raster lines the game worked (s_cm to e_lim, 28 MHz) x 7 + figure
+  cost (s_cost) + BASE, in 1/256 frames; the picture is shown 3 or 4 frames and the rest is carried (at most +-1 frame). On paper,
+  with the original's own times over the recording: average 1.22 of the original, 13-picture thirds 0.99 / 1.11 / 1.53.
+- BASE is -655, set in JNext (the build has about 150 lines of fixed time a picture); it is NOT what the recording fit gave (445),
+  so the paper figures are not this build's, and a real board may time differently: board test needed.
+- JNext speed test: own pictures 1.063, worst third 1.017, slowest stretch 0.869; contributor's pictures 1.106, 0.982, 0.891.
+- Stale after this change (hook code): both whole-recording verifies, tools/deadcheck.py, any board test.
 
 ## Dependency investigation
 - What reads what is in games/el_capitan_trueno_build.md (System map, Buffer reads); every patched place is checked original against build.

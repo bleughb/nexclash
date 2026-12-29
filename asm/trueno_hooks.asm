@@ -146,8 +146,8 @@ GAME_MHZ EQU 3                  ; experiment (28 MHz, frame limiter e_lim, delay
         IFNDEF LIM
 LIM     EQU 4                   ; fast game: at least this many frames per render (the original's usual)
         ENDIF
-BASE    EQU 445                 ; fast game, s_lim: the original's picture = 7 units a raster line of work at 28 MHz
-                                ; + the figures (s_cost) + BASE, in 1/256 frames (fit over the recording)
+BASE    EQU -655                ; fast game, s_lim: the original's picture = 7 units a raster line of work at 28 MHz
+                                ; + the figures (s_cost) + BASE, in 1/256 frames (fit over the recording, BASE then set in JNext: the build has ~150 lines of fixed time)
 V_FRM   EQU 0x0038              ; fast game: interrupts counted by e_tk
 V_LAST  EQU 0x0039              ; fast game: V_FRM at the last render
         IFNDEF MULTI            ; -DMULTI=1: all three languages and both sprite colourings, chosen in
@@ -2289,10 +2289,10 @@ s_lim:  push bc
         add hl,de
         ld de,0
         ld (V_COST),de
-        add hl,BASE
+        add hl,BASE+4096       ; 4096: kept positive, the compare below takes it off
         ld de,(V_DEBT)
         add hl,de               ; what this picture should be shown
-        ld de,896               ; 3.5 frames
+        ld de,896+4096          ; 3.5 frames
         or a
         sbc hl,de
         jr c,.three
