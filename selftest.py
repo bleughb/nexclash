@@ -170,7 +170,8 @@ def _tapes(rec, d, k=0):
     sets = rec['inputs'].get('tapes', [])
     if k >= len(sets) or any(it['name'] in rec.get('_gone', []) for it in sets[k]['files']):
         return []
-    return [a for it in sets[k]['files'] for a in ('--tape', os.path.join(d, it['name']))]
+    from nexclash import diskset
+    return diskset.arguments([os.path.join(d, it['name']) for it in sets[k]['files']])
 
 
 QUICK = None        # --quick N: the verify recipes replay only the first N frames (no stamp)
@@ -360,7 +361,7 @@ def rebuild(rec, d, lines):
             lines.append('SKIP %s tape set %s (a file the record marks missing)' % (rec['name'], ts['set']))
             rec.setdefault('_incomplete', []).append('tape set %s not rebuilt (missing)' % ts['set'])    # no stamp (Codex T5)
             continue
-        base = [c for i, c in enumerate(cmd) if c != '--tape' and (i == 0 or cmd[i - 1] != '--tape')]
+        base = [c for i, c in enumerate(cmd) if c not in ('--tape', '--disk') and (i == 0 or cmd[i - 1] not in ('--tape', '--disk'))]
         to = os.path.join(d, 'rebuild_tapes_' + ts['set'])
         bad += _run(base + targs + ['-o', to], env, lines)
         bad += _check_outputs(rec, to, lines, stage_='rebuild (tape set %s)' % ts['set'])
@@ -2062,9 +2063,11 @@ def tools_check(src, ci=False):
     bad += [b for r in R.all_records() for b in R.blocked_problems(r)] + blocked_check()
     print('%-4s tools: records plan() on synthetic stamps (stamps follow outputs, canaries, verifier faults, the blocked flag), recipe digest and ROM identity mutations%s' % (
         'OK' if not bad else 'FAIL', '' if not bad else ' (%s)' % bad[:3]))
-    from nexclash import tapeset                # tape-set inputs: reader, set matching, the records' inputs.tapes
-    tb = tapeset.selfcheck() + [b for r in R.all_records() for b in tapeset.check_record(r)]
-    print('%-4s tools: tape sets - .tap / .tzx data blocks alike, damaged tapes refused, set matching (order, unknown file), '
+    from nexclash import betadisk, diskset, tapeset      # tape and disk inputs: reader, set matching, the records' inputs.tapes
+    tb = tapeset.selfcheck() + betadisk.selfcheck() + diskset.selfcheck() + [b for r in R.all_records() for b in diskset.check_record(r)] + [
+        '%s: %s' % (n, b) for n, t in diskset.tables().items() for b in diskset.table_problems(t)]
+    print('%-4s tools: tape sets - .tap / .tzx data blocks alike, damaged tapes refused, set matching (order, unknown file); TR-DOS '
+          'disks known by the sectors used, the disk answered from memory as the disk answers; '
           'records\' inputs.tapes well formed%s' % ('OK' if not tb else 'FAIL', '' if not tb else ' (%s)' % tb[:3]))
     bad = list(bad) + tb
     gb = R.grade_selfcheck() + [b for r in R.all_records() for b in R.grade_problems(r)]   # made-up records, no game data
@@ -2501,6 +2504,11 @@ def tools_check(src, ci=False):
             hbad = ci_known_open(hbad)
         print('%-4s tools: %s%s' % ('OK' if not hbad else 'FAIL', name, '' if not hbad else ' (%s)' % str(hbad)[:200]))
         cbad += len(hbad)
+    from nexclash import bankednext             # the Next with its memory banks, for hooks that page
+    kbad = bankednext.selfcheck()
+    print('%-4s tools: banked Next model - a hook page at slot 0 keeps its variables, 7FFD and 1FFD put the ROM back in slots 0 and 1, a lock '
+          'stops both; a ROM write, a page at two slots and code gone astray fail%s' % ('OK' if not kbad else 'FAIL', '' if not kbad else ' (%s)' % str(kbad)[:200]))
+    cbad += len(kbad)
     from nexclash import steady                 # the option "No busy-scene slowdown" (asm/lib/hlib_steady.asm)
     for name, sbad in steady.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not sbad else 'FAIL', name, '' if not sbad else ' (%s)' % str(sbad)[:200]))
