@@ -49,6 +49,7 @@ FAST_KEY = 'Runs fast'            # a build below this passes (at PACE_MIN or mo
 REVISIT = 'Speed revisit'
 ROOM_MATCH = 0.75            # attribute cells that agree, before against after, for "the same room"
 ROOM_CHANGE = 0.5            # below this between two moments of one side: a new room
+ROOM_EDGE = 0.1              # the two sides' shares this close: the same change (two rooms with about half their cells alike: 0.499 and 0.501)
 RESTART = 150                # frames with no `Pace pass` after play began: the game left play (game over, title), and
 #                              the look presses the start keys again (pressed once, the two sides sat in different screens)
 COLOUR_TOL = 40              # largest channel difference to the nearest Spectrum colour
@@ -641,10 +642,11 @@ def room_problem(moments):
     skip = lambda m: m[3] if len(m) > 3 else ()
     bad = ['frame %d: %.0f %% of the attribute cells agree' % (m[0], cells_agree(m[1], m[2], skip(m)) * 100) for m in moments
            if cells_agree(m[1], m[2], skip(m)) < ROOM_MATCH]
-    seq = lambda k: [i for i in range(1, len(moments)) if cells_agree(moments[i - 1][k], moments[i][k],
-                                                                     set(skip(moments[i - 1])) | set(skip(moments[i]))) < ROOM_CHANGE]
-    if seq(1) != seq(2):
-        bad.append('the room changes at different moments (before %s, after %s)' % (seq(1), seq(2)))
+    share = [tuple(cells_agree(moments[i - 1][k], moments[i][k], set(skip(moments[i - 1])) | set(skip(moments[i]))) for k in (1, 2))
+             for i in range(1, len(moments))]
+    seq = lambda k: [i + 1 for i, s in enumerate(share) if s[k] < ROOM_CHANGE]
+    if any((o < ROOM_CHANGE) != (n < ROOM_CHANGE) and abs(o - n) > ROOM_EDGE for o, n in share):
+        bad.append('the room changes at different moments (before %s, after %s)' % (seq(0), seq(1)))
     return ('not the same room sequence: ' + '; '.join(bad[:3])) if bad else None
 
 
@@ -1455,15 +1457,16 @@ def _own_rims(part, sp):
     return all(round_own(c) for c in sp.colours)
 
 
-def own_lines(shots):
+def own_lines(shots, none=False):
     """The figures (figlog.art()) whose edge line is the game's own at any moment: at another one the background may hide it.
     -> {art: True, or 'mask': seen only where it could be the original's mask surround as well}; .parts: [(pixels, the same)]
     of those figures, for one the clip window cuts (_cut_own()); .drawn: the outline colours the original draws itself (_drawn_edges())
     where it shows the figure at the same place, for the moments at which it stands elsewhere; .corners: (corner dots the original shows too, those
-    its masks blank, those it does not show) of the figures standing at the same place."""
+    its masks blank, those it does not show) of the figures standing at the same place. none: the notes say, with evidence, that the build adds
+    no outline (`- Figure outline: none: ...`), kept as .none."""
     from nexclash import figlog, figsplit
     out = _Own()
-    out.parts = []
+    out.parts, out.none = [], none
     for s in shots:
         for part in _whole_parts(s.get('layer') or {}):
             sp = figsplit.split(part)
@@ -1481,7 +1484,7 @@ def own_lines(shots):
 
 class _Own(dict):
     """own_lines(): {art: True or 'mask'}; .parts; .drawn."""
-    parts, drawn, corners = (), frozenset(), (0, 0, 0)
+    parts, drawn, corners, none = (), frozenset(), (0, 0, 0), False
 
 
 def _cut_own(part, clip, own):
@@ -1535,7 +1538,7 @@ def outline_problems(layer, shot=None, own=None):
     from nexclash import figlog, figsplit
     own = own_lines([shot] if shot else ()) if own is None else own
     out, found, who = {}, _Found(), getattr(layer, 'who', {})
-    found.splits, found.game, corners, ends = [], {}, [], []
+    found.splits, found.game, corners, ends, maybe = [], {}, [], [], []
     for part in _whole_parts(layer):
         ink = original_ink(shot, [p for p in part if layer.get(p) == part[p]]) if shot and comparable(shot) else None
         if ink is not None:
@@ -1561,6 +1564,8 @@ def outline_problems(layer, shot=None, own=None):
             edge = _game_edges(part, (shot.get('game_masks') or {}).get('pics', ()))     # corners the game's artwork has: its mask's own dots
             s.diagonal = s.diagonal - edge
             same, blanks = _blanked(shot, part, s)
+            if getattr(own, 'none', False) and len(s.diagonal - same) <= STRAY * len(same):
+                maybe.append(s)
             if ink is not None or s.diagonal <= same:
                 corners.append((s, same, blanks))
             elif ink is None and getattr(own, 'corners', (0, 0, 0))[1] >= INK_LEAST and own.corners[2] <= STRAY * own.corners[0]:
@@ -1592,6 +1597,10 @@ def outline_problems(layer, shot=None, own=None):
             left = s.diagonal - same
             same = same | left if len(left) <= max(1, STRAY * len(same)) else same
             s.diagonal = s.diagonal - same
+    for s in maybe:                                                # the notes: the build adds no outline; and the original shows the same dots here
+        if s.diagonal:
+            s.kind, s.diagonal = 'unsure', set()
+            s.why = 'corner dots on its line, the original shows them too, on a ground that does not tell whose they are; the notes say the build adds no outline'
     for s, seam in ends:
         for kind, pts in (('diagonal', [p for p in s.diagonal if not seam(p)]), ('thick', s.thick), ('colours', s.line if len(s.colours) > 1 else ())):
             if pts:
@@ -2433,6 +2442,13 @@ def _body_colour(part):
     return None if k is None else (k & 7, k >> 3 if k & 7 else 0)
 
 
+def says_no_outline(notes):
+    """The notes say, with evidence, that the build draws no outline of its own (`- Figure outline: none: <evidence>`)."""
+    from nexclash import figoutline
+    kind, why = figoutline.setting(notes or '')
+    return kind == 'none' and len(why.split()) >= 3
+
+
 def presence_faults(shots, rims, notes):
     """The two defaults a new build must show (owner, 2026-12-22): an outline when the sprites are single colour, and the main player
     in the colour chosen for this game (playercolour.wanted(): the original's own, dark white where the notes give none). rims: how each figure's outline
@@ -2579,7 +2595,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     if open_:
         items.unsure['c'] = open_
     rims, gaps_judged, gaps_left, holes_seen, holes_left, doubts = _Rims(), 0, 0, set(), {}, {}
-    own = own_lines(shots)
+    own = own_lines(shots, says_no_outline(notes_text))
     log = next((s['figures'] for s in shots if s.get('figures') is not None), None)
     stood = {}                  # item e: the sprites standing where the original shows none -> at how many moments
     for s in shots:
@@ -4597,6 +4613,19 @@ def _corner_cases(want):
     own_s, added_s, away_s = edge_s(scene(body_, body_ | ring_)), edge_s(scene(body_, body_)), edge_s(scene(body_, body_ | ring_, 100))
     got = [[k_ for k_, _, _ in outline_problems(lay_, x_, own_lines(o_))] for x_, o_ in ((own_s, [own_s]), (added_s, [added_s]), (away_s, [own_s, away_s]), (away_s, [away_s]))]
     want([('diagonal' in g_) for g_ in got] == [False, True, False, True], 'corner dots of the original\'s own drawing: %r' % got)
+    # on a plain ground nobody can see whose the corner dots are: a fault, unless the notes say with evidence that the build adds no outline;
+    # that line never excuses dots the original does not show
+    plain_ = looksbs.ula_picture(bytes(6144) + bytes([0x06]) * 768)
+    flat_ = bytearray(own_s['before_scr'])
+    for x_ in range(256):
+        for y_ in range(192):
+            if (x_, y_) not in body_:
+                flat_[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] &= ~(0x80 >> (x_ & 7)) & 255
+    flat_s = {**edge_s(bytes(flat_)), 'after_scr': bytes(6144) + bytes([0x06]) * 768, 'after_pic': plain_}
+    none_ = '- Figure outline: none: the game draws a line round each figure itself\n'
+    got = [['diagonal' in [k_ for k_, _, _ in outline_problems(lay_, x_, own_lines([x_], says_no_outline(n_)))]
+            for n_ in ('', '- Figure outline: none\n', none_)] for x_ in (flat_s, added_s)]
+    want(got == [[True, True, False], [True, True, True]], 'corner dots on a plain ground, the notes naming no outline: %r' % got)
     # two drawings that touch, each known by its bytes (game_masks()): the corner dots of both masks are the game's; without the lines a fault
     pics_ = [('man', 18, 26, body_, body_ | ring_, True)]
     twin_ = Layer({**{(x_ + 17, y_): (205, 0, 0) if c_ != (0, 0, 0) else c_ for (x_, y_), c_ in lay_.items()}, **lay_})
@@ -4877,6 +4906,10 @@ def selfcheck():
     other = bytes(6144) + bytes([0x07]) * 768
     want(room_problem([(1, blank, blank), (2, other, other)]) is None, 'the same rooms judged different')
     want(room_problem([(1, blank, blank), (2, other, blank)]) is not None, 'a different room passed')
+    half = lambda n: bytearray(blank[:6144]) + bytearray(other[6144:6144 + n]) + bytearray(blank[6144 + n:])      # n cells of the other room
+    want(all(room_problem([(1, blank, blank), (2, half(o), half(n))]) is None for o, n in ((388, 380), (380, 388), (384, 385))),
+         'two rooms half alike: a cell or two made a room change on one side only')
+    want(room_problem([(1, blank, blank), (2, half(460), half(330))]) is not None, 'a room change on one side only passed')
     shot = {'frame': 300, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr,
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), red), 'layer': red}
     want(judge([shot], 0.95, a)[0] == [], 'a good moment parked: %r' % (judge([shot], 0.95, a)[0],))
