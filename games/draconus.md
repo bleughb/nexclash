@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the game's screen stays its own, sprites stand where its drawer would have drawn).
 
 ## Next session
-Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Every figure a solid sprite made at start-up; under 1.00 in speed (0.976), to be given back at the next update.
 
 ## Snapshot and start (0b)
 - 48K; IM 2 (I = 0xFE, vector 0xFDFD, routine 0xFF1B counts at 0xED56). Start file: the state at the end of the program's tape (every byte the hooks replace is there, and the free ranges are as in the recording's start; 1,631 bytes differ from the recording's start: screen, back buffer, variables).
@@ -87,3 +87,4 @@ Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
 
 ## Stage log
 - 2026-12-29 design checked; engine built, 1,500 frames identical, unit cases and planted faults.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
