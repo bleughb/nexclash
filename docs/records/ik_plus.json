@@ -117,12 +117,11 @@
  },
  "verified": {
   "deps": {
-   "asm/ik_plus_hooks.asm": "125d0befd460b79d",
-   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/ik_plus_hooks.asm": "e73b433f04624ceb",
    "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/ik_plus.json": "2f5485cff054f964",
-   "docs/sites/ik_plus.json": "6735bd91e6ef518d",
+   "docs/profiles/ik_plus.json": "e42ba1404bab7704",
+   "docs/sites/ik_plus.json": "cfa98eaf64b8bc1f",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/bank128.py": "359f356eb3c13f19",
@@ -177,10 +176,10 @@
    "nexclash/z80tonex.py": "f098235c30e5b1b8",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "95ff59890b25a206",
-   "proof": "dccc03bcf0ec56f3",
+   "recipe": "3cc774f46aee97d6",
+   "proof": "e10d2df8f1e6d565",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "1b5081801fa0d808"
+   "dispatch": "743065b988121897"
   },
   "date": "2026-12-29",
   "accepted": "ik_plus",
@@ -195,12 +194,11 @@
  },
  "checked": {
   "deps": {
-   "asm/ik_plus_hooks.asm": "125d0befd460b79d",
-   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/ik_plus_hooks.asm": "e73b433f04624ceb",
    "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/ik_plus.json": "2f5485cff054f964",
-   "docs/sites/ik_plus.json": "6735bd91e6ef518d",
+   "docs/profiles/ik_plus.json": "e42ba1404bab7704",
+   "docs/sites/ik_plus.json": "cfa98eaf64b8bc1f",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/bank128.py": "359f356eb3c13f19",
@@ -255,10 +253,10 @@
    "nexclash/z80tonex.py": "f098235c30e5b1b8",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "95ff59890b25a206",
-   "proof": "dccc03bcf0ec56f3",
+   "recipe": "3cc774f46aee97d6",
+   "proof": "e10d2df8f1e6d565",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "1b5081801fa0d808"
+   "dispatch": "743065b988121897"
   },
   "date": "2026-12-29",
   "accepted": "ik_plus",
