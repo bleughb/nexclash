@@ -351,18 +351,11 @@
    "pillow": "13.0.0",
    "recipe": "7ac7df29952a8d25",
    "proof": "849486d6ff7e9d25",
-   "rom": "sinclair",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "a909f156338dc9a7"
   },
   "date": "2026-12-30",
   "accepted": "last_ninja_2",
-  "via": "registered",
-  "visible_colour": {
-   "method": "colour cells of the window at every copy: the build's screen memory against the original's, the two side by side",
-   "checked": 7361952,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "the window has one colour (black ink on white paper): the game never colours a cell for a figure"
-  }
+  "via": "registered"
  }
 }
