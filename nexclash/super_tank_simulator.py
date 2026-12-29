@@ -1011,7 +1011,7 @@ def feed_code():
 
 
 def _edit_start(raw, edits, check=None):
-    """A 48K start (.z80 bytes) with [(address, bytes)] written, as nxc writes a start (start_header + whole pages)."""
+    """A start (.z80 bytes; banks 5, 2 and 0) with [(address, bytes)] written, as nxc writes a start (start_header + whole pages)."""
     from . import nxc
     banks = {b: bytearray(v) for b, v in nxc.snapshot_of(bytes(raw), nxc.KIND_Z80).banks.items()}
 
@@ -1033,15 +1033,37 @@ def tape_start(start_z80, path=None):
     with it on): super_tank_simulator-start.z80 with the delivery, feed_code at FEED and the loader's CALL 0x0556 at
     0x6034 -> CALL FEED, as nxc writes a start. The installer (t_feed's CALL Z,install) stays the build's (SIT1: the
     alt ROM). The builds keep the original start, their bytes unchanged: SIT1 puts CALL 0x0556 and FEED's original
-    bytes back. -> bytes."""
+    bytes back. A 128K state, 7FFD = 0x30 (the 48K ROM, paging locked, so the game's 48K test still finds a 48K): with the
+    fix off nxc writes the banks above 7, where the feeder reads the two blocks, only for a 128K start. -> bytes."""
     raw = open(start_z80, 'rb').read()
     if _md5(raw) != START_MD5:
         raise ValueError('start state: expected %s (MD5 %s)' % (START, START_MD5))
     out = _edit_start(raw, [(FEED, feed_code()), (FEED_SITE[0], b'\xCD' + FEED.to_bytes(2, 'little'))],
                       check=(FEED_SITE[0], bytes.fromhex(FEED_SITE[1])))
+    from . import nxc
+    banks = {b: bytes(16384) for b in range(8)}
+    banks.update({b: bytes(v) for b, v in nxc.snapshot_of(out, nxc.KIND_Z80).banks.items()})
+    head = bytearray(nxc.start_header(out))
+    head[34], head[35] = 3, 0x30                                        # version 2: 128K; 7FFD
+    out = nxc.start_snapshot(bytes(head), banks)
     if path:
         open(path, 'wb').write(out)
     return out
+
+
+def _fix_off(f, game, tstart):
+    """What the .nxc writes with the fix off -> the start in it, as a .z80. ValueError unless it is the plain .nex with the
+    tape start and the two blocks: a .z80 has no place for the banks the feeder reads, and the game stops at a black
+    screen (1.3 as first packed, 2026-12-16). delivery_tests cannot see that: it takes the blocks from the tape."""
+    from . import nxc
+    got = nxc.original_with_pokes(f, game, [])
+    if got[:8] != b'NextV1.2':
+        raise ValueError('the .nxc with the fix off writes a .z80, without banks %s: the start is not a 128K one' % (list(TAPE_BANKS),))
+    banks = nxc.nex_banks(got)
+    off = nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
+    if off != tstart or any(bytes(banks.get(b, b'')) != v for b, v in tape_banks(tape_blocks(game)).items()):
+        raise ValueError('the .nxc with the fix off is not the tape start and the two blocks')
+    return off
 
 
 class _TapeWait(Exception):
@@ -2952,10 +2974,7 @@ def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None, pack_path
     if nxc.apply(f, game=game) != open(base, 'rb').read():
         raise ValueError('the .nxc does not rebuild the default build')
     checked = []
-    off = nxc.original_with_pokes(f, game, [])                    # the clash fix off: TAP1 alone
-    have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
-    if off != open(tstart, 'rb').read() or any(bytes(have[b]) != v for b, v in tape_banks(tape_blocks(game)).items()):
-        raise ValueError('the .nxc with the fix off is not the tape start and the two blocks')
+    off = _fix_off(f, game, open(tstart, 'rb').read())            # the clash fix off: TAP1 alone
     dl = delivery_tests(off, [tap])
     if any(k.endswith('!') for k in dl):
         raise ValueError('the .nxc with the fix off: %s' % dict(dl))
