@@ -1,0 +1,25 @@
+{
+ "id": "lesson.hook-times-itself-past-255-lines",
+ "kind": "pitfall",
+ "claim": "A hook that times itself in video lines must take more than 8 bits of them: 256 lines or more read as few, and the hook waits the lost 256 lines a second time.",
+ "limit": "Seen with a hook that reads the beam line at its start and end; a pass longer than a whole frame still wraps.",
+ "evidence": [
+  {
+   "game": "games/hero_quest.md",
+   "text": "The hook counted its own time in 8 bits of lines: a pass lost 58,368 T to a second wait (the most over the original: 57,661 T).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "next_check": "A unit case whose hook lasts over 256 lines, with its time compared to the original.",
+ "words": [
+  "hook time",
+  "beam line",
+  "wrap",
+  "256 lines",
+  "pace wait"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}
