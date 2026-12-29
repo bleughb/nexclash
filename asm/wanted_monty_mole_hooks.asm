@@ -696,7 +696,7 @@ boot_stack_top:
 ; Allocate the gameplay display before resuming a snapshot in the mine.
 prepare_gameplay:
         call choose_clear
-        ld a,i
+        ld a,i                  ; IFF once: I compared as a value, P/V never used; the start-up stub keeps interrupts off here
         cp $c7
         ret nz
         HLIB_SPEED_IN_SP

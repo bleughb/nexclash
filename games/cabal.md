@@ -100,6 +100,7 @@ JNext, Enhanced against the plain build, lockstep: street -0.03% over 200 update
 
 ## Lessons
 
+- [none: the 2026-12-29 repair: docs/kb/lessons/same-length-call-keeps-rom-hooks.json]
 - [local: Cabal Enhanced] Resolve each covered pixel's pen when its figure is drawn, in a colour plane that is zero wherever the cover is: the grid then copies pens out, no kind plane, and the hull's AND and the ports' XOR fit the same pens; following the ULA bit at the grid would have needed 20 codes for 15 pens.
 - [local: Cabal Enhanced] Sixteen street colours in 15 pens: a second palette that differs in one pen, chosen per tile by a flag the lorry's plot sets, gives the lorry's ochre the pen of a water soldier's rare shade; the verifier counts the texels that show the other colour.
 - [local: Cabal boss tiles] Painted tiles blinked to the Spectrum colours for a frame whenever a shot crossed them (hide on any write): a shot or explosion sprite covers what its XOR changes, so the XOR no longer hides them (boss 5: 10 one-frame vanishings in 300 frames, 1.0 20, the first Enhanced build 60).
@@ -130,8 +131,13 @@ JNext, Enhanced against the plain build, lockstep: street -0.03% over 200 update
 - [local: Cabal verifier] A window that traps a game RET by patching it must have the verifier skip the bytes it puts back ($8E60).
 - [local: Cabal verifier] A negative control blanking all of page 33 crashed once code moved there: blank only what it stands for.
 
+## Lesson use
+
+- [none: card patch.iff-safe-read only, 2026-12-29]
+
 ## Technique use
 
+- patch.iff-safe-read: used 2026-12-29: both hooks that hold interrupts off CALL one double read after the hooks (`iff_di`). The CALL is as long as the LD A,I / DI it replaced, so no hook moved. The unchanged 1.1 build also fails rom_paths since the stricter check of 2026-12-23: `rom_paths_known` named 5 of the ROM bytes the helicopter's loop reads, and now names the hooks' whole place, with the proof.
 - patch.runtime-colour-map: used: 1.1's pen tables per frame and the colour plane (each pen resolved at the draw), painted patterns for the helicopters at first use.
 - patch.pixel-ownership: used: round 6's strip cover plane (owner and kind per byte, cleared by the foreground copies).
 - patch.pace-limiter: used: round 6 runs the game's copies and plots, and boss 1's long routines, at 28 MHz in windows of their JNext-measured time.
