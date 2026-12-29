@@ -36,7 +36,7 @@ class BankedNext(hooklib.NextModel):
         self.roms = [[list(r[:PAGE]), list(r[PAGE:2 * PAGE])] for r in roms]
         if any(len(d) != PAGE for d in self.pages.values()) or any(len(h) != PAGE for r in self.roms for h in r):
             raise ValueError('a page is 8192 bytes, a ROM 16384')
-        self.slot, self.port7, self.layer2 = [ROM, ROM, 10, 11, 4, 5, 0, 1], 0x10, 0
+        self.slot, self.port7, self.layer2, self.source = [ROM, ROM, 10, 11, 4, 5, 0, 1], 0x10, 0, None
         sim = sk.rw_simulator()([0] * 0x10000)
         hooklib.NextModel.__init__(self, sim, **k)
         _writable(z80n).install(sim, self.nextreg)
@@ -48,6 +48,8 @@ class BankedNext(hooklib.NextModel):
             if slot > 1:
                 raise ValueError('page 255 at slot %d: only slots 0 and 1 have a ROM' % slot)
             return self.roms[self.port7 >> 4 & 1][slot]
+        if p not in self.pages and p < 16 and self.source:          # not-address: the game's own pages
+            self.pages[p] = list(self.source(p))
         if p not in self.pages:
             raise ValueError('page %d was never given' % p)
         return self.pages[p]
@@ -87,10 +89,13 @@ class BankedNext(hooklib.NextModel):
         """A page's bytes now"""
         return bytes(self.mem[self.slot.index(p) * PAGE:][:PAGE] if p in self.slot else self._held(0, p))
 
-    def load(self, banks, out7ffd, registers):
-        """The game's own memory (8 banks of 16K) and the first 24 registers; the slots as 0x7FFD leaves them; the build's pages stay"""
-        for b, d in enumerate(banks):
-            self.pages[2 * b], self.pages[2 * b + 1] = list(d[:PAGE]), list(d[PAGE:])
+    def load(self, source, out7ffd, registers, gap=0):
+        """The game's own memory (source(8K page) -> its bytes, asked only for the pages that are used) and its first 24 registers; the slots
+        as 0x7FFD leaves them; the build's pages stay. The clock goes on, `gap` T (3.5 MHz) after the last run."""
+        for p in range(16):                                         # not-address: the game's pages
+            self.pages.pop(p, None)
+        self.source = source
+        self.real, self.t_last, self.R[hooklib.T] = self.now() + gap, 0, 0
         self.port7, b = out7ffd, out7ffd & 7
         for k, p in enumerate((ROM, ROM, 10, 11, 4, 5, 2 * b, 2 * b + 1)):
             self._show(k, p)
@@ -173,7 +178,7 @@ def selfcheck():
         banks[2] = bytes(two)
         regs = [0] * 24
         regs[hooklib.SP] = 0xBF00
-        m.load(banks, port, regs)
+        m.load(lambda p: banks[p >> 1][p % 2 * PAGE:][:PAGE], port, regs)
         m.R[hooklib.PC] = 0x8000
         return m
 
