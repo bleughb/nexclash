@@ -76,19 +76,19 @@
  "outputs": {
   "plain": {
    "file": "black_raven.nex",
-   "md5": "3d30f6b650ff48f057a6f79cefeffb59"
+   "md5": "1b5d1505c3a179085d00b68dcffa7433"
   },
   "sprites": {
    "file": "black_raven_sprites.nex",
-   "md5": "1a1a926c12b7e5ee73b3ed9551b51343"
+   "md5": "17bf062b28375dd29c0c11f64b6b3081"
   },
   "nooutline": {
    "file": "black_raven_nooutline.nex",
-   "md5": "2452d5bbffa71d72620d49ed76d83d10"
+   "md5": "87cf4f5122990732f3050e5df1e8f1cb"
   },
   "faster": {
    "file": "black_raven_faster.nex",
-   "md5": "e677d042abaa316a45a0bb15ed7f7c5e"
+   "md5": "c01c7beb864e9b7dadb4bd1c85b5d8bd"
   }
  },
  "repro": [],
@@ -123,11 +123,11 @@
   "next_experiment": "a board: a big battle, scrolling, a saved game"
  },
  "built_from": {
-  "sources": "d19b8068de10d8e5",
+  "sources": "35e740934ad646c6",
   "outputs": {
-   "sprites": "1a1a926c12b7e5ee73b3ed9551b51343",
-   "nooutline": "2452d5bbffa71d72620d49ed76d83d10",
-   "faster": "e677d042abaa316a45a0bb15ed7f7c5e"
+   "sprites": "17bf062b28375dd29c0c11f64b6b3081",
+   "nooutline": "87cf4f5122990732f3050e5df1e8f1cb",
+   "faster": "c01c7beb864e9b7dadb4bd1c85b5d8bd"
   }
  }
 }

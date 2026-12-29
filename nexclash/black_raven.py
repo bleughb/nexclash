@@ -23,7 +23,9 @@ def S(n):
 
 DISK, SAVES = 'BRAVEN2.TRD', 'BRAVSAVE.TRD'
 PG_ROM = 24                                     # not-address: Next pages 24, 25: the 128K's ROM 1
+ROM_TAIL, ROM_REGS = 0x3C97, 0x3CEC             # not-address: ROM 1's 105 zeros: the start-up's tail, its 20 registers; asm `first` empties them again
 CMP = hooklib.CMP_R                             # every register, R too: all but T, MEMPTR
+UNPACKED_PC = T.site('irq.handler') + 3         # the ROM check looks from here on: `first` has emptied the start-up's room in the ROM, the game ran three PUSHes
 JP, RET = 0xC3, 0xC9                            # not-address: instructions
 
 
@@ -46,8 +48,8 @@ class Plain:
     stub_extra, setup_call, hook_page_data, uses_printer_buffer, keep_printer_buffer = b'', None, b'', True, True
 
     def __init__(self, poke=None):
-        self.extra_banks, self.tail_addr = {}, S('tail.room')
-        tailplace.bring_rom128(self, PG_ROM)
+        self.extra_banks, self.tail_addr, self.tail_in_rom = {}, ROM_TAIL, ROM_TAIL                     # the game sums its code, all of 0x4050-0x764F
+        tailplace.bring_rom128(self, PG_ROM, ROM_REGS)
         self.hooks = load_profile()['hooks']
         self.poke = dict(poke or {})
         self.sites = self.game_sites()
@@ -90,7 +92,7 @@ class Plain:
 
 # ---- the figures ------------------------------------------------------------------------------------------------------------------
 PAGE = 0x2000                                   # not-address: bytes of a Next page
-PG_CODE, PG_TAB, PG_SPARE, PG_PIC = 16, 17, 18, 40        # not-address: Next pages (asm: the same)
+PG_CODE, PG_TAB, PG_SPARE, PG_LATE, PG_PIC = 16, 17, 18, 19, 40        # not-address: Next pages (asm: the same)
 LINE, FILL, RING = 1, 2, 3                      # a picture's entries of its kind's 16 colours; 4-15 are free for painting
 KINDS = ('human', 'kung', 'neutral', 'fallen', 'effect', 'arrow')
 COLOUR = {'human': (0x06, 0x97), 'kung': (0x84, 0xD1), 'neutral': (0x28, 0x96), 'fallen': (0x49, 0xB6), 'effect': (0x68, 0xF5), 'arrow': (0x00, 0xFF)}
@@ -109,10 +111,10 @@ class Run:
 
 
 def pictures(bank5):
-    """The runs of all pictures, by the game's own tables; the arrow's two first"""
+    """The runs of all pictures, by the game's own tables; the arrow's three first"""
     b = lambda name, i: bank5[S(name) + i & 0x3FFF]                                      # not-address: in the bank
     w = lambda name, i: b(name, 2 * i) | b(name, 2 * i + 1) << 8
-    out = [Run(5, S('arrow.first'), (8, 8), 2, 'arrow')]
+    out = [Run(5, S('arrow.first'), (8, 8), 3, 'arrow')]
     for t in range(27):                                                                 # not-address: types of units
         e = t if t < 9 else t - 9
         bank = 4 if t < 9 else 3 if t < 18 else 6 if t < 25 else 0                       # not-address: the same
@@ -310,8 +312,7 @@ def disk_problem(path):
 
 def boot_check(nex, z80, patch):
     from . import nextboot
-    tail = patch.tail_addr, patch.tail_addr + 0x80              # not-address: the filler the tail stands in
-    return [(nl, x) for nl in (False, True) for x in nextboot.check(nex, z80, patch, tail, nexload=nl)]
+    return [(nl, x) for nl in (False, True) for x in nextboot.check(nex, z80, patch, nexload=nl)]
 
 
 FASTER = {'Faster big battles': 'The game does not wait while the soldiers it no longer draws itself would be drawn: battles with many soldiers run faster '
@@ -564,7 +565,7 @@ def disk_check(z80, nex, disk_path, few=False):
         files = {DISK: f.read()}
     table, at = disk.part(TABLE, 1)[2:] + disk.part(TABLE + 1, 1), S('file.table')
     ours = [(a, a + len(new)) for a, _old, new in p.sites]
-    free = [(S('stack') - 28, S('stack')), (S('file.vars'), S('file.vars') + 6), (S('tail.room'), S('tail.room') + 0x80),       # not-address: lengths
+    free = [(S('stack') - 28, S('stack')), (S('file.vars'), S('file.vars') + 6),       # not-address: lengths
             (S('disk.errors'), S('disk.errors') + 1)]
     for kind, (bank, numbers) in FILES.items():
         port = 0x18 | bank

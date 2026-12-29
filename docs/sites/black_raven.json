@@ -83,12 +83,6 @@
    "note": "zeros nothing writes and only a check whose sum is thrown away reads. Patched: the entries of the build"
   },
   {
-   "name": "local.tail.room",
-   "addr": "0x4100",
-   "bytes": "4040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040",
-   "note": "filler in front of the interrupt vector (only 0x41FF, 0x4200 are read). The start-up tail"
-  },
-  {
    "name": "local.dead.prompt",
    "addr": "0x48F9",
    "bytes": "0e414230324a42350a3438413a0a027f320a3438413a3e323e340a2c2b7f380a3d30363c3842350a11511e11527fcd3543110304010713cd8a6a2103040113071e69cdde4311050621f948cd5544110607210949cd55441b1b3a0340c60ccd5f44110508211749cd554401febfed781fd038",
@@ -489,6 +483,12 @@
    "kind": "value",
    "value": "0x77EB",
    "note": "the mark at the pointer's place during a scroll"
+  },
+  {
+   "name": "local.building.frame",
+   "kind": "value",
+   "value": "0x57BD",
+   "note": "draws the frame round a chosen building"
   },
   {
    "name": "local.arrow.at",

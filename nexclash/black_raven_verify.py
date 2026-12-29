@@ -15,7 +15,7 @@ from . import black_raven as B
 
 S, PAGE = B.S, B.PAGE
 FAST = 6.5                                      # 28 MHz over 3.5 with the memory's waits, the slower core's
-LINE_T, LINES = 228, 311                        # not-address: a 128K's line and frame
+LINE_T, LINES, IRQ_LINE = 228, 311, 248         # not-address: a 128K's line and frame, the line of its interrupt
 STACK_MAX = 60                                  # not-address: bytes below the game's SP nothing lives in
 REGS = 'A F B C D E H L IXh IXl IYh IYl SP SP2 I R xA xF xB xC xD xE xH xL'.split()
 SKIPPED = 'R', 'xA', 'xF'                       # the option "Faster big battles" leaves the drawer out: its scratch and what it adds to R
@@ -30,13 +30,13 @@ CODE = 0xA000                                   # not-address: where the hooks' 
 class Next(bankednext.BankedNext):
     def __init__(self, patch, fast=FAST):
         pages = {2 * b + h: bytes(d[h * PAGE:(h + 1) * PAGE]).ljust(PAGE, b'\0') for b, d in {**patch.extra_banks, **patch.made}.items() for h in (0, 1)}
-        pages[B.PG_SPARE] = bytes(PAGE)
+        pages[B.PG_SPARE] = pages[B.PG_LATE] = bytes(PAGE)
         rom = bytes(patch.altrom_low[1]) + bytes(patch.page)
         bankednext.BankedNext.__init__(self, pages, (rom, rom), t_line=LINE_T, lines=LINES, fast=fast)
-        self.patch, self.y = patch, patch.syms
+        self.patch, self.y, self.begun, self.sent = patch, patch.syms, None, {}
         for i, (_r, first) in enumerate(B.cells_of(patch.runs)[:1]):                               # the arrow's patterns, as the start leaves them
             for k, c in enumerate(first):
-                self.pattern[(126 + k) * 128:(127 + k) * 128] = self.pages[B.PG_PIC + c // 64][c % 64 * 128:c % 64 * 128 + 128]        # not-address: patterns
+                self.pattern[(125 + k) * 128:(126 + k) * 128] = self.pages[B.PG_PIC + c // 64][c % 64 * 128:c % 64 * 128 + 128]        # not-address: patterns
 
     def nextreg(self, reg, v):
         if 0x75 <= reg <= 0x79:                                                                     # the same as 0x35-0x39, then the next sprite
@@ -52,6 +52,19 @@ class Next(bankednext.BankedNext):
 
     def at(self, pc, p):
         return p == bankednext.ROM
+
+    def write_port(self, regs, port, value, *x):
+        if port & 255 == 0x5B and self.begun is not None:                                           # not-address: the pattern port; in the frame interrupt
+            self.sent[self.pidx >> 7] = self.now() - self.begun                                     # not-address: bytes of a pattern
+            self.pattern[self.pidx] = value
+            self.pidx = self.pidx + 1 & 0x3FFF                                                      # not-address: the patterns' memory
+            return
+        bankednext.BankedNext.write_port(self, regs, port, value, *x)
+
+    def late(self):
+        """The interrupt's patterns that were not there when the beam came to their sprites"""
+        return sum(1 for a in self.attrs[:127] if a[3] & 0x80 and                                   # not-address: all but the arrow
+                   self.sent.get((a[3] & 63) * 2 + (a[4] >> 6 & 1), 0) > (LINES - IRQ_LINE + max(0, a[1] - 32)) * LINE_T)              # not-address: a sprite's place
 
     def var(self, name, n=1, value=None):
         """A variable of the hooks (their page, wherever it stands)"""
@@ -81,7 +94,9 @@ class Next(bankednext.BankedNext):
         self.mem[sp:sp + 2] = [back & 255, back >> 8]
         slots, speed, sel = self.slot[:], self.nr[7], self.sel
         r[hooklib.SP], r[hooklib.PC] = sp, a
+        self.begun, self.sent = self.now(), {}
         self.run(back, ok=self.at)
+        self.begun, late = None, self.late()
         self.mem[a + 3:a + 7], self.mem[sp - 60:sp + 2] = body, stack
         want = regs[:]
         want[hooklib.SP] = sp + 2
@@ -89,6 +104,8 @@ class Next(bankednext.BankedNext):
         bad = ['interrupt: register %s: %d, not %d' % (REGS[i], int(r[i]), want[i]) for i in range(24) if i != NOT_KEPT and int(r[i]) != want[i]]
         if (slots, speed, sel) != (self.slot, self.nr[7], self.sel):
             bad.append('interrupt: slots, speed or the register chosen: %s' % ((slots, self.slot, speed, self.nr[7], sel, self.sel),))
+        if late:
+            bad.append('interrupt: patterns behind the beam')
         for i in range(24):
             r[i] = regs[i]
         return bad
@@ -123,6 +140,7 @@ class Check:
         self.places = {S('pass'): ('picture', S('ret.pass')), S('go.step'): ('scroll', S('ret.step'))}
         self.own = lookcheck.Own()                                                                  # each kind's dots against the original's screen
         self.rows = []                                                                              # what each picture took
+        self.frames = None                                                                          # the frames the original drew in this run, see original()
         self.arrow, self.notes = False, {S('arrow.draw'): True, S('arrow.away'): False, S('ret.pass'): True}             # whether it stands on the screen
         self.hidden = np.zeros((8, 0x4000), bool)                                                   # not-address: banks; what may differ
         for a, _old, new in patch.sites:
@@ -174,6 +192,7 @@ class Check:
     def whole_interrupt(self, frame, m):
         """The game's handler with all it does (keys, arrow, sound) beside the build's: no figures, the arrow where the original draws it"""
         q, n, end = m.copy(), self.other, m.peekw(m.reg('sp'))
+        self.frames = None
         if not q.runT(400000, stop=end):                                                            # not-address: some frames
             self.fail('interrupt: the original does not come to its end', frame)
             return
@@ -192,7 +211,7 @@ class Check:
         q, n = m.copy(), self.next
         q.poke(S('bars.halt'), 0)                                                                   # a HALT with no interrupt: passed by, in both
         q.R[designsim.IFF], t = 0, designsim.T(q)
-        drawn = original(q, end)
+        drawn, self.frames = original(q, end)
         if drawn is None:
             self.fail(name + ': the original does not come to its end', frame)
             return
@@ -251,8 +270,8 @@ class Check:
         first = got != want
         if q.peek(S('band')):                                                                       # the box drawn with the arrow goes over the figures; here under them
             wrong &= own == 0
-        if q.peek(S('chosen')) or q.peek(S('orders')):                                              # the frames round chosen units: drawn over the figures; here under them
-            framed = wrong & (own > 0) & (want == 1) & (n.bits() == 1)
+        if self.frames is not None:                                                                 # frames round what is chosen: a scroll step leaves them over the figures;
+            framed = wrong & (own > 0) & (want == self.frames) & (n.bits() == self.frames)          # here under them. Their own dots alone, black or white as they are drawn
             self.c['dots of a frame behind a figure'] += int(framed.sum())
             wrong &= ~framed
         panel = wrong & (own >= 16 * B.KINDS.index('arrow'))                                        # the panel's bars are drawn over the arrow; here under it
@@ -300,21 +319,37 @@ def dots(a):
     return list(zip(*(v.tolist() for v in np.nonzero(a))))
 
 
+def view(m):
+    """The dots of the original's view buffer"""
+    return np.unpackbits(m.mem[2 * 0x4000 + 0x2000 + ROW[:, None] + np.arange(24)], axis=1)         # not-address: a bank, the buffer in it, its columns
+
+
 def original(q, end):
-    """The original from its state to `end` -> how many figures it drew, None when it does not come there"""
+    """The original from its state to `end` -> (how many figures it drew, None when it does not come there; the dots of the frames round
+    units and buildings it drew into the view: 0 or 1 as they are drawn, 2 elsewhere)"""
     drawn, entry, figures = [0], S('plot.entry'), {S('ret.unit'), S('ret.effect'), S('ret.fire'), S('ret.blaze')}
+    house, frames = S('building.frame'), np.full((VIEW, ALL), 2, np.uint8)
 
     def hit(m, pc):
         if pc == entry and m.peekw(m.reg('sp')) in figures:
             drawn[0] += 1
+        elif pc == entry or pc == house:                                                            # the frame drawn on black and on white: its dots are the same in both
+            on = []
+            for ground in (0, 255):
+                k = m.copy()
+                k.mem[2 * 0x4000 + 0x2000:2 * 0x4000 + 0x3800] = ground                             # not-address: a bank, the buffer in it
+                k.runT(400000, stop=m.peekw(m.reg('sp')))                                           # not-address: far more than it takes
+                on.append(view(k))
+            its = on[0] == on[1]
+            frames[:, :VIEW][its] = on[0][its]
         return pc == end
     q.keys_idle()
     try:
         for _ in range(70):                                                                         # not-address: far more than a picture takes
-            q.run(60000, {entry, end}, hit)                                                         # not-address: a count of instructions
+            q.run(60000, {entry, end, house}, hit)                                                         # not-address: a count of instructions
     except designsim._Stop:
-        return drawn[0]
-    return None
+        return drawn[0], frames
+    return None, None
 
 
 class Lost(Exception):
@@ -404,7 +439,7 @@ def after(c, name, q, n, addr, back, clear=None, dark=False, then=None, **regs):
     n.mem[sp:sp + len(stack)], n.R[hooklib.PC], n.R[designsim.IFF] = stack, addr, 0 if dark else 1
     if n.port7 != q.out7ffd:
         n.paged(q.out7ffd)
-    q.runT(4000000, stop=back)                                                                  # not-address: enough
+    _drawn, c.frames = original(q, back)
     try:
         n.run(back, ok=n.at, limit=3000000)
     except (RuntimeError, ValueError) as e:
@@ -485,9 +520,6 @@ def unit_tests(patch, states, few=False):
             show('battle %d %d %d' % (own, foe, big), m)
             if own + foe == 0:
                 break
-    # an overflow gives its patterns away late: seen for one frame, only with more than 126 new ones in one picture
-    late = c.bad.pop('upload into a shown pattern!', 0)
-    out['pictures with more new patterns than there is room for'] = late
     steps = states['scroll'][0]
     for way in (1, 2, 4, 8) if few else (1, 2, 4, 5, 6, 8, 9, 10):                              # right, left, down, up and between
         m, q = steps.copy(), None

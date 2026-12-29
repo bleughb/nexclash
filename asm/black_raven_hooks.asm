@@ -3,10 +3,10 @@
 ;
 ;   save    a saved game goes to the card in one piece (73 sectors); the border turns white when the card refuses
 ;   again   a level the card does not give: a red border, and the game's own next try
-;   first   the first frame interrupt: the start-up's registers go out of the ROM again (the game's random numbers read the whole ROM)
+;   first   the game's first instruction: the start-up's tail and registers go out of the ROM again (the game's random numbers read the whole ROM)
         DEVICE ZXSPECTRUMNEXT
 SECTORS  EQU 73                 ; of a saved game
-REGBLOCK EQU 0x3CA0             ; not-address: the 20 bytes nexclash/tailplace.py bring_rom128 borrows in ROM 1
+BORROWED EQU 0x3C97             ; not-address: the start-up's tail and registers stand in ROM 1's zeros from here on (nexclash/black_raven.py ROM_TAIL, ROM_REGS)
 
         ORG SITE_LOCAL_SAVE_WRITE
 save:   pop de                  ; D = the slot's first track
@@ -35,8 +35,8 @@ first_a: ld (hl),0xE5           ; the handler's first three bytes as they were; 
 first_b: ld (hl),0xD5
         inc hl
 first_c: ld (hl),0xC5
-        ld hl,REGBLOCK
-        ld b,20                 ; not-address: bytes of the block
+        ld hl,BORROWED
+        ld b,105                ; not-address: all its zeros, to 0x3D00
         nextreg 0x8C,0xC0       ; the alternate ROM takes writes
 .z:     ld (hl),0
         inc hl
@@ -63,9 +63,12 @@ P_SPARE EQU 18                  ; not-address
 P_PIC   EQU 40                  ; not-address
 P_VIEW  EQU 5                   ; not-address: the game's page at 0xA000
 P_SCREEN EQU 14                 ; not-address: and at 0xC000 when its screen is paged in
-MOST    EQU 126                 ; not-address: sprites and patterns for figures; sprite 127, patterns 126 and 127 are the arrow's
+MOST    EQU 125                 ; not-address: sprites and patterns for figures; sprite 127, patterns 125 to 127 are the arrow's
 ENTRY   EQU 12                  ; not-address: bytes of a list entry: x, y (words, dots of the map), key, IX, cell (words), flags, 0
-QUEUED  EQU 40                  ; not-address: patterns that can wait for the blank
+QUEUED  EQU 60                  ; not-address: patterns that can wait for the interrupt: those whose place is still on the screen
+P_LATE  EQU 19                  ; not-address: Next page: 60 patterns cut for one place, then the queue: page and half, place's bit 0 = high up, high byte, pattern
+QUEUE   EQU 0xDE00              ; not-address: slot 6 of eight
+TOP     EQU 64                  ; not-address: lines: a sprite above it gets its pattern first, the others while the beam is on its way to them
 ROWS    EQU 0xE000              ; not-address: P_TAB: 6 x 64 words, then the rows (nexclash/black_raven.py rows)
 CELLS   EQU 0xF100              ; not-address: P_TAB: a cell's pattern + 1, or 0
 COVER   EQU 0xF800              ; not-address: P_TAB: 32 bytes a row of 8 x 8 dots from -2, 28 rows: what no figure may cover
@@ -1078,6 +1081,27 @@ sprite: call covered            ; the fields of 8 x 8 it touches: carry: all cov
         ld (hl),0xFF
         call cut
         ld hl,buffer
+        ld a,(v_old)
+        or a
+        jr z,.now
+        ld a,(v_queued)
+        cp QUEUED
+        jr nc,.now
+        nextreg 0x56,P_LATE     ; kept in a place of its own until then
+        ld d,a
+        ld e,0
+        srl d
+        rr e
+        ld a,d
+        or 0xC0                 ; not-address: slot 6
+        ld d,a
+        push de
+        ld bc,128               ; not-address: bytes of a pattern
+        ldir
+        pop hl
+        ld d,P_LATE
+        call wait
+        jr .set
 .now:   ld a,(v_slot)
         call fill
         ld hl,v_filled
@@ -1206,14 +1230,6 @@ source: ld hl,(v_cell)
         ld l,a
         ret
 
-; 128 bytes at HL into pattern A. A kept
-fill:   push af
-        call port
-        ld b,128                ; not-address: bytes of a pattern
-        ld c,PATTERN
-        otir
-        pop af
-        ret
 port:   srl a                   ; the port takes the number in bits 0-5 and its half in bit 7
         jr nc,.p
         or 0x80
@@ -1222,19 +1238,24 @@ port:   srl a                   ; the port takes the number in bits 0-5 and its 
         ret
 
 ; pattern v_slot waits for the blank: from page D, HL
-wait:   push hl
+wait:   nextreg 0x56,P_LATE
+        push hl
         ld hl,v_queued
         ld a,(hl)
         inc (hl)
         add a,a
         add a,a
-        ld hl,queue
-        add a,l
+        ld h,high QUEUE
         ld l,a
         pop bc
         ld (hl),d
         inc l
-        ld (hl),c
+        ld a,(v_y)
+        add a,16                ; not-address: a sprite can begin so many lines above the view
+        cp TOP + 16
+        ld a,c
+        adc a,0
+        ld (hl),a
         inc l
         ld (hl),b
         inc l
@@ -1579,11 +1600,15 @@ isr_b:  push af
         call arrow
         ld a,(i_select + 1)
         ld (w_back + 3),a
-        ld de,(i_slots)
+        cp P_CODE
+        jr nz,.game
+        ld de,(i_slots)         ; it came into a hook: the hook's pages again
         ld a,d
         nextreg 0x56,a
         ld a,e
         nextreg 0x57,a
+.game:                          ; into the game: the bank stays that the game's own interrupt paged last: what the interrupt found can be one behind (it came
+                                ; between the game's note of a bank and its OUT)
         ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,(i_select)
         out (c),a
@@ -1665,24 +1690,37 @@ show:   ld a,(v_new)
         ld a,(v_queued)
         or a
         jr z,.none
+        nextreg 0x57,P_LATE
+        ld c,1                  ; first those high up, then the others
+.pass:  ld a,(v_queued)
         ld b,a
-        ld hl,queue
-.q:     push bc
-        ld a,(hl)
-        nextreg 0x56,a
+        ld hl,QUEUE + 0x2000    ; not-address: slot 7
+.q:     ld d,(hl)
         inc l
         ld e,(hl)
         inc l
+        ld a,e
+        xor c
+        rra
+        jr c,.other
+        push bc
+        ld a,d
+        nextreg 0x56,a
         ld d,(hl)
         inc l
         ld a,(hl)
-        inc l
         push hl
         ex de,hl
+        res 0,l
         call fill
         pop hl
         pop bc
+        jr .next
+.other: inc l
+.next:  inc l
         djnz .q
+        dec c
+        jr z,.pass
         xor a
         ld (v_queued),a
 .none:  xor a
@@ -1700,30 +1738,6 @@ hide:   ld a,(v_shown)          ; C = the sprites that stay; those behind them g
         djnz .h
         ret
 
-arrow:  nextreg 0x34,127        ; not-address: the last sprite: on top
-        ld a,(a_on)
-        or a
-        jr nz,.on
-        nextreg 0x38,0
-        ret
-.on:    ld hl,(SITE_LOCAL_ARROW_AT)
-        ld a,l
-        add a,32                ; not-address: a sprite's place counts from 32 dots outside
-        nextreg 0x35,a
-        ld a,0
-        adc a,0x50              ; not-address: the sixth sixteen colours
-        nextreg 0x37,a
-        ld a,h
-        add a,32                ; not-address: the same
-        nextreg 0x36,a
-        ld a,(SITE_LOCAL_ARROW_PICTURE)
-        cp low SITE_LOCAL_ARROW_FIRST
-        ld a,0x80               ; not-address: 4 bits a dot
-        jr z,.first
-        ld a,0xC0               ; not-address: and the second half of the pattern
-.first: nextreg 0x39,a
-        nextreg 0x38,0xC0 + 63  ; not-address: shown, five bytes, the last pattern
-        ret
 code_end:
 
 ; ---- numbers and tables: from here on not in the .nex's code block but written by the engine (t_) or zero
@@ -1750,7 +1764,6 @@ buffer: ds 128
 uses:   ds 128
         ds 128                  ; the hooks' own stack
 h_top:
-queue:  ds 160
 v_r:    db 0
 v_sp:   dw 0
         db 0
@@ -1815,6 +1828,53 @@ a_r:    db 0
 a_sp:   dw 0
         db 0
 a_on:   db 0
+; code again, in the room that is left here: the arrow's sprite, from the frame interrupt
+arrow:  nextreg 0x34,127        ; not-address: the last sprite: on top
+        ld a,(a_on)
+        or a
+        jr nz,.on
+        nextreg 0x38,0
+        ret
+.on:    ld hl,(SITE_LOCAL_ARROW_AT)
+        ld a,l
+        add a,32                ; not-address: a sprite's place counts from 32 dots outside
+        nextreg 0x35,a
+        ld a,0
+        adc a,0x50              ; not-address: the sixth sixteen colours
+        nextreg 0x37,a
+        ld a,h
+        add a,32                ; not-address: the same
+        nextreg 0x36,a
+        ld a,(SITE_LOCAL_ARROW_PICTURE)
+        sub low SITE_LOCAL_ARROW_FIRST ; three pictures of 16 bytes, one behind the other
+        rrca
+        rrca
+        rrca
+        rrca
+        add a,MOST
+        ld l,a
+        rrca
+        rrca
+        and 0x40                ; not-address: the pattern's half
+        or 0x80                 ; not-address: 4 bits a dot
+        nextreg 0x39,a
+        ld a,l
+        srl a
+        or 0xC0                 ; not-address: shown, five bytes
+        nextreg 0x38,a
+        ret
+; 128 bytes at HL into pattern A. A kept
+fill:   push af
+        call port
+        ld c,PATTERN
+        ld a,4                  ; not-address: times 32 bytes: one after the other, a fifth faster than OTIR
+.f:     DUP 32
+        outi
+        EDUP
+        dec a
+        jr nz,.f
+        pop af
+        ret
         ALIGN 256
 owners: ds 2 * MOST, 0xFF
 table0: ds 5 * MOST
@@ -1862,12 +1922,13 @@ setup:  call make
         nextreg 0x41,a
         djnz .c
         nextreg 0x43,0
-        nextreg 0x55,P_PIC      ; the arrow's two pictures are the first two
+        nextreg 0x55,P_PIC      ; the arrow's three pictures are the first three
         ld hl,0xA000            ; not-address: slot 5 of eight
         ld bc,SPRITES
-        ld a,63                 ; not-address: pattern 126 (127 behind it)
+        ld a,0x80 + 62          ; not-address: pattern 125 (126 and 127 behind it)
         out (c),a
-        ld bc,PATTERN           ; 256 bytes
+        ld bc,0x8000 + PATTERN  ; not-address: B = 128 bytes, then 256
+        otir
         otir
         nextreg 0x55,P_VIEW
         nextreg 0x34,0

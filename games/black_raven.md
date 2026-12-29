@@ -3,14 +3,15 @@
 Techniques: none (no card applied as a recipe: every figure the game lists becomes sprites at its own view copy)
 
 ## Next session
-Stage: built. 9,000 frames of the recording with no difference, unit cases, planted faults; seen on two emulators (Stage log). Open: the whole recording, the full counted check, a board.
+Stage: built. 31,000 frames of the recording with no difference, unit cases, planted faults; seen on two emulators (Stage log). Open: the whole recording, the full counted check, a board.
 
 ## Snapshot and start (0b)
 The start state is the game's own menu as disk 1 loads it: `auto DISK1.trd` makes it by itself (docs/sites "disks": 128K, ENTER at the disk system's prompt, the first entry of the frame handler 0x4E8B). Three copies of disk 1 give the same state; two copies of disk 2 hold the same 2,038 sectors the game reads.
 - The recording starts inside level 2 and stays there (90,901 frames); it holds no disk call and no big battle. All patched places and all 631 pictures hold the same bytes there and in the start state.
 - The player copies disk 2 to the card beside the build as BRAVEN2.TRD; saved games go to BRAVSAVE.TRD. Without the disk the game shows its own message.
-- 0x7FFD is 0x1E at the start, IM 2. The game shows bank 7's screen; 0x4000-0x7FFF in bank 5 is its code: nothing may be written there but the free places (tail at 0x4100; hooks at 0x4D2C).
-- ROM: 0x40C0 (random numbers) reads the whole 48K ROM: the build brings the 128K's ROMs.
+- 0x7FFD is 0x1E at the start, IM 2. The game shows bank 7's screen; 0x4000-0x7FFF in bank 5 is its code: nothing may be written there but the free places (hooks at 0x4D2C).
+- ROM: 0x40C0 (random numbers) reads the whole ROM, one byte after the other: the build brings the 128K's ROMs. The start-up's tail and registers stand in ROM 1's 105 zeros (0x3C97-0x3CFF); the game's first instruction leads to `first`, which writes the zeros back.
+- 0x7651 (unpacked when it runs, frame 14412) sums 0x4050-0x764F; 0x6F53 jumps whatever the sum is, and the sum is gone two instructions later. No start-up byte stands there now.
 
 ## Suitability and coverage (stage 0)
 A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; figures of 16 x 16, 24 x 24 and 16 x 24 dots, fires of 32 x 32; two colours in all. A picture takes 4.3 frames empty, 9.7 with the largest battle.
@@ -20,6 +21,9 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 - Routine 0x4DAD: screen copier. Evidence: 0x4DBD LDI
 - Routine 0x501F: figure plotter. Evidence: 0x51EF LD (HL),A
 - Routine 0x669E: scroller. Evidence: 0x66B2 LDI
+- The arrow has three pictures: 0x4F2B, 0x4F3B (over a unit), 0x4F4B (an order at a target: 34 draws in the recording).
+- A scroll step draws the frames round chosen units and buildings a second time (0x53B2 from 0x5778, 0x57BD) behind the units' draw: until the next whole picture they lie over the figures.
+- 0x4337 notes a bank at 0x4001, then pages it: an interrupt between the two finds the old bank paged and leaves the new one.
 - 0x5635: the list by lines begins; 0x5652 a unit's draw is back, 0x7544 an effect's, 0x75C4 and 0x75D7 a fire's. 0x5778: the frame round a chosen unit.
 - 0x45A9: every scroll step ends here. 0x6A8A: every box. 0x434D: the screen is cleared.
 - The list has room for 51 units; 24 effects and 24 fires of two pictures come on top.
@@ -52,7 +56,8 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 
 ## How it is built
 - The original's draw runs on, into a spare page: time and R stay as they are. Its caller tells what it is.
-- Sprites 0-125 in two tables, a hidden one is filled and shown by the interrupt; sprite 127 is the arrow. Patterns are kept as long as a table uses them.
+- Sprites 0-124 in two tables, a hidden one is filled and shown by the interrupt; sprite 127 is the arrow, patterns 125-127 its pictures. Patterns are kept as long as a table uses them.
+- More patterns needed than places free: up to 60 wait (page 19) for the interrupt that shows the list; there those for sprites in the view's top 64 lines go first, the others while the beam is on its way to them.
 - Too many figures: the needed sprites are counted first (0x5635); the farthest units stay in the game's own drawing, never an effect or a fire.
 - Time given back: the hooks take 9,700 T a picture, 1,270 T a cell, 610 T a pattern; as many lines of the view copy run at 28 MHz (460 T a line), and from 60 cells on the draws too.
 - A scroll step: the new list first, then the move from line 192 on at 28 MHz; the interrupt 56 lines later shows the list.
@@ -62,15 +67,17 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 All registers with R, I, IFF, the banks, slots and speed are compared at the end of every picture, scroll step and interrupt. The hooks run in page 16 in slot 5 with stacks of their own; no DI. Left out: two bytes in which the drawer, and two in which the music, keep SP (one address deeper here); F's two undocumented flags behind an LDIR over the place marker.
 
 ## Results
-- 9,000 frames: 1,211 pictures, 95 scroll steps, 3,295 whole interrupts: 0 differences, dot by dot against the original's screen.
-- Unit cases: every type of unit in every direction and state, the fallen, every effect, 628 of 629 pictures (the last one is in no table), battles up to 124 sprites, eight scroll directions, boxes in a level and in the menu: 0 differences, also without outlines and with the faster option. 10 planted faults: all caught.
+- Frames 1-9,000, 28,000-40,000 and 62,000-72,000: 4,072 pictures, 954 scroll steps, 12,630 whole interrupts: 0 differences, dot by dot against the original's screen.
+- ROM: every byte the game reads or runs in 43,000 frames (the start-up's old place among them, from 41,775 on) is as recorded.
+- Unit cases: every type of unit in every direction and state, the fallen, every effect, 628 of 629 pictures (the last one is in no table), battles up to 125 sprites, eight scroll directions, boxes in a level and in the menu: 0 differences, also without outlines and with the faster option. 10 planted faults: all caught.
+- The recording's frames where an earlier build differed (12385, 12389, 33053, 33057, 33469-33475, 43780, 53480, 69120, 69905, 74213, with 30 to 60 frames round each, every interrupt compared): 0 differences.
 - Pace on an emulator, whole passes of the level, no keys: 8.694 frames a pass against 8.762 of the plain build: 1.008. In the simulator (28 MHz as 6.5 times 3.5) made-up battles of 40 to 93 units: 0.99 to 1.13; a scroll step takes 0.67 of the original's time (on an emulator 3 frames against 2 to 4).
 - Waiting loops (looppace, 3,000 frames): cannot say: the game runs free, no loop that waits for a frame has a hook's work in it but the scroll step.
 - Every file the game can ask for, by its own routine from disk and card: 51 cases, the same bytes; two saved games written and read back.
 - On an emulator, 150 shown frames while scrolling right, down and up: each equal to a picture of the original, dot for dot (but for a unit's step).
 
 ## Limits
-- More than 126 new patterns in one picture (99 cells that all change) are written while the old ones show: one wrong frame. Only in made-up battles.
+- More than 60 patterns that find no free place in one picture would be written while the old ones show: one wrong frame. Never in the recording; the made-up battles (up to 120 sprites that all change) come to 55, each there at least 16 lines before the beam (28 MHz as 6.5 times 3.5).
 - Effect 13 is a turning cross with hooked arms, as the original draws it.
 
 ## Stage log
@@ -82,6 +89,11 @@ All registers with R, I, IFF, the banks, slots and speed are compared at the end
 - [local: at the first emulator run; cost 2 runs; the menu waits with interrupts off] failed: a list shown by the interrupt never came; worked: the hook asks LD A,I and shows it itself.
 - [local: at the scrolling; cost 2 runs; a move right behind the frame interrupt] failed: upwards, one line at the top was late; worked: the move starts when the beam leaves the view.
 - [local: at the verify; cost 1 run; a hook that comes back by JP] failed: the arrow's second hook left its page in slot 5; worked: a way back put on the stack.
+- [local: at the whole recording; cost 1 run; the arrow's third picture is drawn 34 times in 90,901 frames] failed: two pictures taken from what 9,000 frames showed; worked: every write to the picture's pointer looked up in the code of all banks.
+- [local: at the whole recording; cost 1 run; an interrupt between the game's note of a bank and its OUT] failed: the interrupt's hook gave the bank back that it had found, not the one the game's own interrupt had paged; worked: back to the bank found only when the interrupt came into a hook.
+- [local: at the whole recording; cost 1 run; frames drawn over figures in a scroll step] failed: a check that knew a frame's black dots but not its white ones; worked: the original's own routine drawn on black and on white gives the frame's dots, and only those may differ.
+- [local: at the ROM check; cost 1 run; random numbers that read the whole ROM] failed: the start-up's bytes in game memory that a sum reads, and a ROM check that looked before the game's first instruction had cleaned up; worked: all start-up bytes in the ROM's own zeros, emptied by that instruction, the check begun behind it.
+- [local: at the unit cases; cost 2 runs; more new patterns than free places] failed: patterns cut at fog or the panel were written at once into places still shown; worked: they wait for the interrupt too, sorted into high up and low down, each checked against the beam.
 - [local: at the pace; cost 1 run; the search for a free pattern took a third of the hooks' time in big battles] worked: CPIR, and once nothing is free it is not looked for again in that picture.
 
 ## Friction
