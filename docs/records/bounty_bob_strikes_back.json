@@ -222,7 +222,7 @@
    {
     "version": "1.0",
     "date": null,
-    "build": "7c374d4c110bf49cbe527a04b34f7ee5",
+    "build": "988a88e30b123944140002fe639d5033",
     "note": "not recorded",
     "mark": "beta",
     "earned": "2026-12-28",
@@ -230,6 +230,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "7c374d4c110bf49cbe527a04b34f7ee5",
+    "note": "the sprite pictures are made at start-up from the game"
    }
   ]
  },

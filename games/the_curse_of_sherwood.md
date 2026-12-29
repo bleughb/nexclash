@@ -5,6 +5,8 @@ Techniques: none (no card applied as a recipe: the plots are returned from, the 
 ## Next session
 Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
 
+1.1: the sprite pictures are made from the game at start-up. Start: the pictures take 2.5 s before the game appears. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
+
 ## Snapshot and start (0b)
 - Snapshot code: 0xF80A, 0xF891, 0xF994, 0xFAB2 are opcodes the game switches itself in play: not a patch, keep.
 48K; PC 56 (0x0038); IM 1, DI, I = 0x3F; border 0. Plain: tail 0x5DCB, 0x5B00-0x5BFF kept; simulated boot OK.

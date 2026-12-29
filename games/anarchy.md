@@ -5,6 +5,8 @@ Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`
 ## Next session
 Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. Inputs: anarchy.z80 and its recording.
 
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
+
 ## Snapshot and start (0b)
 128K state in 48K mode: PC 0xE787, SP 0xFFF8, IM 2 (I 0xFE, vector 0xFDFD), interrupts off, 7FFD 0x30 (locked: ROM 1, bank 0). The game never reads or runs 0x0000-0x3FFF. Free all through the recording: 0x60E0-0x63FF (the start-up tail stands there), bank0:0xE0F8-0xE39F.
 

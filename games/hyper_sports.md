@@ -7,6 +7,8 @@ Techniques: `patch.preserve-r`, `patch.restore-speed`
 ## Next session
 Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. Inputs: hyper_sports.z80 (reference repository) and a machine-played recording.
 
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
+
 ## Snapshot and start (0b)
 48K; PC 65278 (0xFEFE); IM 2, DI, I = 0xFD; up to 16 bytes below the interrupted SP; border 0. Plain: hyper_sports.nex: tail at 0x5C59 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (36 bytes the game reads there, first 0x5BA7); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 - Start-state warnings (survey): stack in the printer buffer (0x5B00 strategy unavailable). Handled by: not yet (stage A1); the plain build keeps 0x5B00-0x5BFF.

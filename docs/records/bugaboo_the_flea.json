@@ -293,16 +293,25 @@
    {
     "version": "1.0",
     "date": null,
-    "build": "18b21f574de9f75f30943e67a9e038ad",
+    "build": "88c519c6ebdedcdb171912a432dfdecf",
     "note": "not recorded",
     "builds": {
-     "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
+     "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
     },
     "mark": "beta",
     "earned": "2026-12-29",
     "by": "stage B2",
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "18b21f574de9f75f30943e67a9e038ad",
+    "note": "the sprite pictures are made at start-up from the game",
+    "builds": {
+     "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
     }
    }
   ]

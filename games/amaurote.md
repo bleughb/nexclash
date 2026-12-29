@@ -5,6 +5,8 @@ Techniques: `patch.clean-scenery`, `patch.pace-limiter`, `patch.preserve-r`, `pa
 ## Next session
 Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. A1, B1 and B2 passed; whole recording verified as a sample; pictures looked at on JNext and OverSpec.
 
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
+
 ## Snapshot and start (0b)
 128K; the recording's own start state, bank 0 at 0xC000, IM 2, interrupts on. Start-up tail 0xBF1E (dead bytes) in both files: the converter's own choice for the plain one, 0x8B53, is game code (it stopped at the start in JNext); 0x5B00-0x5BFF kept.
 - Start keys (free run): `SPACE` at frames 200-210 and 600-610; play from frame 2508.

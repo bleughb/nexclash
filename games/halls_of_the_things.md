@@ -3,7 +3,9 @@
 Techniques: none (no card applied as a recipe: one plotter, one sprite a cell; R kept as patch.preserve-r says)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: halls_of_the_things.z80 and its recording.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. Inputs: halls_of_the_things.z80 and its recording.
+
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 ## Snapshot and start (0b)
 48K; PC 25081 (0x61F9, a key wait); IM 1, DI (the game runs with interrupts off); SP 0xFFF4; border 0. Plain .nex: tail at 0x5B01; simulated boot OK. Keys in the recording: SPACE (frame 84) from the start state, then Z, N, K, M, O, X, P, F, CAPS SHIFT, 1, H in play (read from replayed port reads).

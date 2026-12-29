@@ -300,9 +300,13 @@
    },
    {
     "version": "1.1",
-    "date": null,
+    "date": "2026-12-29",
     "build": "6e6f8447f7f94a2c18cbd5bd65f03bc5",
-    "note": "the sprite pictures are made at start-up from the game"
+    "note": "the sprite pictures are made at start-up from the game",
+    "builds": {
+     "nooutline": "db9323fc310a9aec0045c5a36261a69c",
+     "seethrough": "66bc7a7ad6309a2bdf175171d761a07e"
+    }
    }
   ]
  },

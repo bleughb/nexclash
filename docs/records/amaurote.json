@@ -346,9 +346,12 @@
    },
    {
     "version": "1.1",
-    "date": null,
+    "date": "2026-12-29",
     "build": "30eb241cd5433db335128a808dfd5321",
-    "note": "the sprite pictures are made at start-up from the game"
+    "note": "the sprite pictures are made at start-up from the game",
+    "builds": {
+     "nooutline": "d87ef7aaba856f04fcca4bf91949abe4"
+    }
    }
   ]
  },
