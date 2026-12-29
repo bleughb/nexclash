@@ -26,7 +26,7 @@ the pre-altrom toolkit byte for byte.
 Canonical record names (`auto` names outputs after its input); `altrom` where proven, dedicated
 builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
-391 records: 28 silver, 113 bronze, 250 beta.
+392 records: 28 silver, 113 bronze, 251 beta.
 
 | Page | Records |
 |---|---|
@@ -34,7 +34,7 @@ builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 | [A](checksums/a.md) | 29 |
 | [B](checksums/b.md) | 36 |
 | [C](checksums/c.md) | 36 |
-| [D](checksums/d.md) | 16 |
+| [D](checksums/d.md) | 17 |
 | [E](checksums/e.md) | 9 |
 | [F](checksums/f.md) | 13 |
 | [G](checksums/g.md) | 16 |
