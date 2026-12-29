@@ -85,6 +85,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Dizzy VII - Crystal Kingdom Dizzy (1992)(Codemasters)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dizzy%20VII%20-%20Crystal%20Kingdom%20Dizzy%20%281992%29%28Codemasters%29%5B128K%5D/Dizzy%20VII%20-%20Crystal%20Kingdom%20Dizzy%20%281992%29%28Codemasters%29%5B128K%5D.nxc) | Bronze | Oct 2026 |
 | Double Dragon (1988)(Mastertronic Plus) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Double%20Dragon%20%281988%29%28Mastertronic%20Plus%29/Double%20Dragon%20%281988%29%28Mastertronic%20Plus%29.nxc) | Bronze | Nov 2026 |
 | Draconus (48K) | not yet | Beta | Dec 2026 |
+| Dragonia (128K) | not yet | Beta | Dec 2026 |
 | Dragontorc (1985)(Hewson Consultants) | not yet | Beta | Dec 2026 |
 | Druid (1986)(Firebird) | not yet | Beta | Dec 2026 |
 | Dun Darach (1985)(Gargoyle Games) | not yet | Beta | Dec 2026 |
@@ -133,6 +134,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Heartbroken (1989)(Atlantis Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Heartbroken%20%281989%29%28Atlantis%20Software%29/Heartbroken%20%281989%29%28Atlantis%20Software%29.nxc) | Bronze | Nov 2026 |
 | Heartland (1986)(Odin Computer Graphics) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Heartland%20%281986%29%28Odin%20Computer%20Graphics%29/Heartland%20%281986%29%28Odin%20Computer%20Graphics%29.nxc) | Bronze | Nov 2026 |
 | Herbert's Dummy Run (1985)(Mikro-Gen) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Herbert%27s%20Dummy%20Run%20%281985%29%28Mikro-Gen%29/Herbert%27s%20Dummy%20Run%20%281985%29%28Mikro-Gen%29.nxc) | Bronze | Nov 2026 |
+| Hero Quest (128K) | not yet | Beta | Dec 2026 |
 | Highway Encounter (1985)(Vortex) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Highway%20Encounter%20%281985%29%28Vortex%29/Highway%20Encounter%20%281985%29%28Vortex%29.nxc) | Bronze | Nov 2026 |
 | Hobgoblin (1991)(Atlantis) | not yet | Beta | Dec 2026 |
 | Hop 'n' Chop v1 (1995)(Redwood Designs)(48K-128K) | not yet | Beta | Dec 2026 |

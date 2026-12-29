@@ -4210,6 +4210,44 @@
     }
    ]
   },
+  "04d7f6562ad7cf090ad8a3484e419c35": {
+   "game": "Dragonia (Astros Productions, 128K)",
+   "doc": "dragonia.md",
+   "nex": {
+    "plain": "70131310ffcb93f2473ebb3683c829e8",
+    "sprites": "1646c38c9ac6b45e19ebdbe166d3d211",
+    "nooutline": "2889374b191d49411d72689d26aaabca"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "dragonia",
+     "game": "Dragonia (Astros Productions, 128K)",
+     "doc": "dragonia.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "70131310ffcb93f2473ebb3683c829e8",
+      "sprites": "1646c38c9ac6b45e19ebdbe166d3d211",
+      "nooutline": "2889374b191d49411d72689d26aaabca"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "f0f66518b12716265212f51a899ff8ba": {
    "game": "Dragontorc",
    "doc": "dragontorc.md",
@@ -6636,6 +6674,46 @@
      "mark": "bronze",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "b31c36acaa76795d2f610acd8a6f918e": {
+   "game": "Hero Quest (128K)",
+   "doc": "hero_quest.md",
+   "nex": {
+    "plain": "0a46a4b48d96c238280c89a6ee61a0d2",
+    "sprites": "81d7e64b757822e47cdcef99d3165101",
+    "nooutline": "8dff2524c470424ca47c448e167ff68b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 0.9999,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "hero_quest",
+     "game": "Hero Quest (128K)",
+     "doc": "hero_quest.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0a46a4b48d96c238280c89a6ee61a0d2",
+      "sprites": "81d7e64b757822e47cdcef99d3165101",
+      "nooutline": "8dff2524c470424ca47c448e167ff68b"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 0.9999,
+      "date": "2026-12-30"
      }
     }
    ]
