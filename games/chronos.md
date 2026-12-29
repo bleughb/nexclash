@@ -41,7 +41,7 @@ Moving figures: yes: the ship, enemies in five picture sets, a capsule, a boss o
 - Default 5: met: sprites off when the loop is left, when the view's ink is its paper, and for a figure the game does not plot in a pass
 - Player colour: chosen ink 7, bright 1: the brief of this build (not the owner), 2026-12-29, "ship bright white"; the original shows the ship in the zone's ink.
 - Figure outline: shape: 1 dot up, down, left, right, black, in the patterns; NXC option `No figure outlines` (patterns only).
-- Figure colours: ship bright white, enemies green, capsule bright yellow, boss dark white; dots a drawing encloses and the outline black. A sixteen a kind (body, inside, outline); entries 4-15 free for painting.
+- Figure colours: by type: ship bright white, enemies green, capsule bright yellow, boss dark white; dots a drawing encloses and the outline black. A sixteen a kind (body, inside, outline); entries 4-15 free for painting.
 - Figure plotters: none: 0xD7BC, 0xDAC8 and 0xDF77 draw into the buffer 0xEBE3, which 0xE56F copies to the screen
 - See-through effect: no: 0xDB11 XOR (HL) only inverts the scenery under a figure; the sprite is solid inside the drawing, open gaps see-through
 - Player figure: frame 1502, 16,48-47,55: the ship, from its place word 0xE901
