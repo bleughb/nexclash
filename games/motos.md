@@ -63,10 +63,10 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Known limit: under a spike block a figure can show on a few dots the block clears outside its middle cells.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
-- Look moment 1: left the text PLAYER 1 ROUND 1; right the build already on the board (another moment of the start): two balls solid red with light dots and a black edge, the car dark white with its checkered dots; floor, stars and panel the game's own.
-- Look moment 2: the same board, the two balls in the same places: in the original black with the floor's magenta showing through, in the build solid red with light dots; one car fewer in the panel on both sides.
-- Look moment 3: two balls at the top and the car near the bottom edge on both sides, the balls a few dots further on in the build; the car black on magenta in the original, dark white and turned in the build.
-- Look moment 4: left PLAYER 1 ROUND 1 again; right GAME OVER PLAYER 1 over the board with the two red balls (the two runs are apart by then); the line of text lies clean over the floor.
+- Look moment 1: the text PLAYER 1 ROUND 1 on black, the same on both sides.
+- Look moment 2: the first board: two balls and the car. The balls solid red with light dots and a black edge, in the original black with the floor showing through; the car dark white with its checkered dots; the balls 1 to 4 dots apart from the original's, the car lower on its way down; floor, stars, lives and parts alike.
+- Look moment 3: both balls at the same places but for 1 to 4 dots, the car falling off the lower edge at the same place on both sides, in the build a step smaller.
+- Look moment 4: both balls near the lower edge at the same places but for 1 to 3 dots, the car gone on both sides; the board clean where it fell.
 
 ## Results
 - Quick check (2,500 frames): every patched place identical (registers with R, memory, speed); unit cases 2,741 with 4,221 interrupts inside hooks, the same for both options; 41 of 41 planted faults caught.
