@@ -861,7 +861,7 @@ def _changes(r, bank, now, new, bits):
         for v in np.unique(a[i]):
             if v:
                 w, count = np.unique(z[i][a[i] == v], return_counts=True)
-                n[int(v)] = int(w[count.argmax()])
+                n[int(v)] = 0 if not w.all() else int(w[count.argmax()])        # some of them go: all of them, and those that stay are put back
         if not n:
             continue                                            # empty: it hinders no run
         if runs and all(runs[-1][2].get(v, w) == w for v, w in n.items()):
@@ -882,8 +882,7 @@ def _changes(r, bank, now, new, bits):
     b, z = b.reshape(-1, 8), z.reshape(-1, 8)
     rows, fresh = [], []
     for i in np.flatnonzero((b != z).any(1)):
-        if ((z[i] == 0) & (b[i] != 0)).any():
-            raise ValueError('startpics: the new pictures of bank %d lack some of the dots at %04X' % (bank, int(i) * bits))
+
         if ((b[i] == 0) & (z[i] != 0)).any():                   # dots where the engine has none (an outline put round a bare figure)
             fresh.append((int(i) * bits, [int(q) for q in z[i]]))
             continue
@@ -983,6 +982,17 @@ def no_outline(out, name, path, plain, say=print):
         json.dump({'default': name + '_sprites.nex', 'loading': None, 'plain': name + '.nex', 'toggles': figoutline.toggle(off)}, f, indent=1)
     if not same:
         raise ValueError('%s: the recipe on the Next differs' % off)
+
+
+def alike(a, b):
+    """Two .nex that start the same: every bank but the maker's equal once the pictures are made (their steps may differ)"""
+    from .recolour import nex_offsets
+    out = []
+    for nex in (a, b):
+        have = {k: bytes(nex[o:o + BANK]) for k, o in nex_offsets(nex).items()}
+        own = maker_banks(have)
+        out.append((bytes(nex[:9]), bytes(nex[10:18]), {k: d for k, d in opened(have).items() if k not in own}))      # not-address: the header but its banks
+    return out[0] == out[1]
 
 
 def told(path, patch, say=print):
@@ -1222,7 +1232,7 @@ def _check_paged():
 
 
 def _check_restate():
-    """Pictures another way behind a recipe: colours exchanged and painted, a dot more, nothing carried; a dot less is refused"""
+    """Pictures another way behind a recipe: colours exchanged and painted, a dot more, a dot less, nothing carried"""
     from . import z80tonex as zt
     np = _np()
     ram, r = _sample()
@@ -1252,11 +1262,10 @@ def _check_restate():
     if opened({k: bytes(more[o:o + BANK]) for k, o in nex_offsets(more).items()})[13] != new.tobytes():
         bad.append('restate() does not give a dot more')
     new[at] = 0xE0                                              # one dot less than the picture has, others of its colour stay
-    try:
-        restate(nex, {13: new.tobytes()})
-        bad.append('restate() took a picture that lacks a dot')
-    except ValueError:
-        pass
+    less = restate(nex, {13: new.tobytes()})
+    held = {k: bytes(less[o:o + BANK]) for k, o in nex_offsets(less).items()}
+    if opened(held)[13] != new.tobytes() or any(held[13]):
+        bad.append('restate() does not give a dot less, or carries the pictures')
     return bad
 
 
