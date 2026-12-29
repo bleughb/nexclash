@@ -864,9 +864,14 @@ def engine_problems(entries, engine_sites=()):
                            e.site, e.flag, e.length, ', named' if e.name else ''))
     return sorted(set(out), key=out.index)
 
-def engine_low_image():
+LD_TAPE, LD_NONE = bytes.fromhex('DBFE1FC36505'), b'\xB7\xC9'      # the load stub's way on to the tape; OR A, RET (carry clear)
+
+
+def engine_low_image(tape=True):
     """Alt ROM image 1's low half for a dedicated engine: Sinclair's 0x0000-0x1FFF with only the module's tape jumps
-    and SA-BYTES's body stubs (no print, COPY or RST 8 hook: their stubs would need the high half, the engine's)."""
+    and SA-BYTES's body stubs (no print, COPY or RST 8 hook: their stubs would need the high half, the engine's).
+    tape=False, for a game that never had a tape (a disk game): a load the card cannot answer comes back with carry clear, as
+    a bad load does, instead of waiting for a tape on a black screen."""
     rom, h = zt.rom48(), profile()
     low = bytearray(rom[:0x2000])
     for site, orig in ((SA_SITE, SA_ORIG), (LD_SITE, LD_ORIG)):
@@ -875,14 +880,20 @@ def engine_low_image():
     sa = bytes.fromhex(h['romsa'])
     low[SA_SITE:SA_SITE + len(sa)] = sa
     low[LD_SITE:LD_SITE + 3] = bytes.fromhex(h['romld'])
+    if not tape:
+        at = low.find(LD_TAPE, SA_SITE, SA_SITE + len(sa))
+        if at < 0:
+            raise ValueError('the load stub\'s way to the tape is not where it was')
+        low[at:at + len(LD_NONE)] = LD_NONE
     return bytes(low)
 
 
-def add_to_engine(patch, entries, name, low_page=ALT_LO_PAGE):
+def add_to_engine(patch, entries, name, low_page=ALT_LO_PAGE, tape=True):
     """A dedicated engine's Patch (z80tonex.convert's) made to save to the card through its own tape code's entries
     (EngineTape). Owner default (2026-12-10): saves go to the card, no option. The patch keeps its alt ROM image
     (patch.altrom, slot1); low_page (a page no bank of the engine uses) holds the image's low half with the module's
     stubs; the module's page MP is added; the module's boot copy (setup_code) runs, then the engine's own setup.
+    tape=False: a disk game, no tape behind the card (engine_low_image).
     Refused (ValueError): an engine with no alt ROM image or with its own low half, a page clash, a bad entry.
     -> patch (changed in place)."""
     if getattr(patch, 'altrom', None) is None or getattr(patch, 'slot1', None) is None:
@@ -900,7 +911,7 @@ def add_to_engine(patch, entries, name, low_page=ALT_LO_PAGE):
             raise ValueError('SD for a dedicated engine: bank %d (%s) is the engine\'s' % (b, what))
     if not low_page & 1 == 0:
         raise ValueError('SD for a dedicated engine: low_page must be a bank\'s first 8K (even)')
-    low = engine_low_image()
+    low = engine_low_image(tape)
     banks[low_page // 2] = low + bytes(8192)
     banks[MP_BANK] = module_page(name)
     patch.extra_banks = banks
@@ -1023,6 +1034,11 @@ def scan(z80):
     for at, fn in trdos_sites(ram):
         add('tr-dos disk', at, 'TR-DOS function %02X %s: on <NAME>.TAP on the card' % (fn, TRDOS_FNS.get(fn, '?'))
             if fn in TRDOS_FNS and fn != 0x0E else 'TR-DOS function %02X: answered with an error' % fn, True, True)
+    from .diskset import sector_code
+    for at, how, what in sector_code(ram):
+        if how == 'own':
+            add('tr-dos disk', at, 'its own sector code through 0x3D2F (disk ROM routines %s): needs an engine (docs/SDSAVE.md "A disk '
+                'game")' % ', '.join('%04X' % w for w in what), False, True)
     for at in p3paw_sites(ram):
         add('+3 disk', at, 'PAW +3 runtime save / load (+3DOS OPEN, WRITE, READ): to <NAME>.TAP on the card as a tape '
             'SAVE / LOAD CODE' if rom1 else 'PAW +3 runtime: not taken over (ROM 0 paged in the snapshot)', rom1, True)
@@ -1521,12 +1537,14 @@ class Machine:
         R[12], R[24] = sp + 2, (ret + 1) & 0xFFFF
 
     # ------------------------------------------------------------------ one call of the program
-    def call(self, entry, regs, limit=3000000, caller=None):
-        """Run the program's CALL entry with regs (A, F, IX, DE, alternates...) from a stack at 0xFF40 (slot 7, as
+    def call(self, entry, regs, limit=3000000, caller=None, sp=None, leaves=None):
+        """Run the program's CALL entry with regs (A, F, IX, DE, alternates...) from a stack at SP0 (slot 7, as
         BASIC's) -> ('ret' | 'tape', registers, problems). caller: the return address the call seems to come from
-        (0x0771: the ROM's LOAD header search); the run ends when it returns there."""
+        (0x0771: the ROM's LOAD header search); the run ends when it returns there. sp: the program's own stack, below
+        0xC000, for a 128K program that pages banks in the called code. leaves: the value of 7FFD the program itself
+        leaves behind (its own routine does not put the bank back)."""
         self.bad = []
-        sp0, ret = SP0, 0xFFF0
+        sp0, ret = SP0 if sp is None else sp, 0xFFF0
         if caller is not None:
             ret, sp0 = caller, sp0 - 2
         self.poke(sp0 - 2, ret & 255)
@@ -1558,9 +1576,12 @@ class Machine:
                 self.bad.append(('no return', hex(pc)))
                 break
         if how == 'ret':
-            if self.mmu != self.game[0] or self.nr[0x8C] != 0x80 or self.nr[0x0A] != 0x01:
+            mmu, p7 = self.game[0], self.game[1]
+            if leaves is not None:
+                mmu, p7 = mmu[:6] + [2 * (leaves & 7), 2 * (leaves & 7) + 1], leaves
+            if self.mmu != mmu or self.nr[0x8C] != 0x80 or self.nr[0x0A] != 0x01:
                 self.bad.append(('state after', self.mmu, self.nr))
-            if (self.p7ffd, self.locked, self.p1ffd) != (self.game[1], self.game[2], 0x04):
+            if (self.p7ffd, self.locked, self.p1ffd) != (p7, self.game[2], 0x04):
                 self.bad.append(('7FFD after', hex(self.p7ffd), self.locked, hex(self.p1ffd)))
             if [R[k] for k in (10, 11, 14, 18, 19, 20, 21, 22, 23)] != kept:
                 self.bad.append(('IY / I / alternate set not kept',))
@@ -3343,6 +3364,26 @@ def engine_check(neg=True):
             m.poke(ENG_BLK, 0x55)
             how, R, bad = m.call(ENG_LD, {'A': 0, 'F': 0})
             ck(how == 'tape' and m.peek(ENG_BLK) == 0x55, 'no file: on to the tape, nothing changed', im, how)
+        # a disk game: no tape behind the card; the program's own stack; the bank it leaves paged
+        nt = os.path.join(tmp, 'engnotape.nex')
+        q = add_to_engine(_TestEngine(), _engine_entries(), 'ENGTEST.TAP', tape=False)
+        make(q, nt)
+        qalt = nb.alt_image(q)
+        ck(sum(x != y for x, y in zip(alt, qalt)) == 2, 'tape=False changes two bytes of the ROM image')
+        for im in (1, 2):
+            m = Machine(nt, im=im, alt=qalt, setup=q.setup_call)
+            m.poke(ENG_BLK, 0x55)
+            how, R, bad = m.call(ENG_LD, {'A': 0, 'F': 1}, sp=0xBE00)
+            ck(how == 'ret' and not bad and not R[1] & 1 and m.peek(ENG_BLK) == 0x55, 'no file, no tape: back with carry clear', im, how, bad[:2])
+            m.call(ENG_SV, {'A': 0, 'F': 0}, sp=0xBE00)
+            m.poke(ENG_BLK, 0xAA)
+            how, R, bad = m.call(ENG_LD, {'A': 0, 'F': 0}, sp=0xBE00)
+            ck(how == 'ret' and not bad and R[1] & 1 and m.peek(ENG_BLK) == 0x55, 'no tape: a save still loads', im, how, bad[:2])
+        m = Machine(nt, alt=qalt, setup=q.setup_call, p7ffd=0x10)
+        for k, v in enumerate(b'\x01\xFD\x7F\x3E\x16\xED\x79\xC9'):          # the program pages bank 6 and returns
+            m.poke(0xBD00 + k, v)
+        ck(m.call(0xBD00, {}, sp=0xBE00, leaves=0x16)[0::2] == ('ret', []), 'a bank the program leaves paged')
+        ck(m.p7ffd == 0x16 and m.call(0xBD00, {}, sp=0xBE00)[2], 'a bank left paged and not said is not seen')
         m = Machine(nex, alt=alt, setup=p.setup_call, fail_write=True)
         how, R, bad = m.call(ENG_SV, {'A': 0, 'F': 1})
         ck(how == 'ret' and not R[1] & 1 and not m.files, 'a card that refuses: carry clear', how, bad[:2])

@@ -124,6 +124,8 @@ def _buffer_img(buf, buffer, drawn):
 
 NOT_COLOURS = 'NOT GAME COLOURS: what a plot routine drew is tinted per routine and caller.'
 AGO = 12                # frames between a moment of screens.png and the screen it is compared with
+LATER = 100             # frames after a moment at which the screen is taken again (a picture that was being drawn is done then)
+FILLED = 40             # cells empty at the moment and drawn LATER frames on: it was being drawn (a scroll empties as many as it fills)
 KEEP = 240              # moments kept at most; over that, every second one goes (so 120-240 stay, spread evenly)
 
 
@@ -133,6 +135,7 @@ class Moments:
 
     def __init__(self):
         self.n, self.step, self.memory, self.prev, self.kept = 0, AGO, None, None, []
+        self.later, self.due = {}, {}               # moment -> the screen LATER frames after it; frame -> its moment
 
     def on_sim(self, sim):
         self.memory = sim.memory
@@ -143,11 +146,16 @@ class Moments:
 
     def on_frame(self, n):
         self.n = f = self.n + 1                     # own count: n starts again with every recording
+        if f in self.due:
+            self.later[self.due.pop(f)] = self.screen()
         if not f % self.step and self.prev and self.prev[0] == f - AGO:
             self.kept.append((f, self.screen(), self.prev[1]))
+            self.due[f + LATER] = f
             if len(self.kept) >= KEEP:
                 self.step *= 2
                 self.kept = [q for q in self.kept if not q[0] % self.step]
+                self.later = {k: v for k, v in self.later.items() if not k % self.step}
+                self.due = {k: v for k, v in self.due.items() if not v % self.step}
         if not (f + AGO) % self.step:
             self.prev = (f, self.screen())
 
@@ -192,6 +200,33 @@ def pick_moments(kept, want=4, not_near=(), span=0):
         pick.append(max(rest, key=lambda q: unlike[q[0]]))
         rest = [q for q in rest if q is not pick[-1]]
     return [(f, s, c) for f, s, c, _ in sorted(pick, key=lambda q: q[0])]
+
+
+def filling(scr, later):
+    """Was the screen being drawn? Many empty cells of `scr` hold something in `later`, and few the other way round."""
+    def empty(s):
+        rows = [s[((c >> 8) << 11) | (c & 0xFF):][:2048:256] for c in range(768)]
+        return {c for c, r in enumerate(rows) if len(set(r)) == 1}
+    a, b = empty(scr), empty(later)
+    return len(a - b) >= FILLED and len(b - a) * 3 < len(a - b)
+
+
+def later_sheet(moments, out, shown):
+    """screens_later.png when most of the `shown` moments caught the screen being drawn: the same moments LATER frames on.
+    -> the frames shown ([] = not needed, nothing written)."""
+    from PIL import Image
+    at = {f: s for f, s, _ in moments.kept}
+    slow = [f for f in shown if f in at and f in moments.later and filling(at[f], moments.later[f])]
+    if len(slow) * 2 <= len(shown):
+        return []
+    grey = (90, 90, 90)
+    sheet = Image.new('RGB', (2 * 516 - 4, ((len(shown) + 1) // 2) * (384 + 26)), grey)
+    done = [f for f in shown if f in moments.later]
+    for i, f in enumerate(done):
+        sheet.paste(_captioned(game_img(moments.later[f]).resize((512, 384), Image.NEAREST), 'frame %d (%d later)' % (f + LATER, LATER), grey),
+                    (i % 2 * 516, i // 2 * 410))
+    sheet.save(out)
+    return [f + LATER for f in done]
 
 
 def game_img(scr):

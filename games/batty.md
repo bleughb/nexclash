@@ -3,7 +3,9 @@
 Techniques: none (no card applied as a recipe: the draws are left out, the game's own rectangle copy brings the ready-made sprites)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording and the ROM paths verified; pictures looked at on JNext and OverSpec.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. A1, B1 and B2 passed; whole recording and the ROM paths verified; pictures looked at on JNext and OverSpec.
+
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 ## Snapshot and start (0b)
 128K; PC 37522 (0x9292); IM 1, DI, I = 0x3F; up to 26 bytes below the interrupted SP; border 0. Plain: batty.nex: 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); start-up tail at 0x5FB9; boot check batty.boot_check.
@@ -79,6 +81,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [none: 1.1 uses the start-up picture maker with a recipe by hand; its lesson is the shared card] worked: none
 - [local: give back a left-out draw's time by formula] worked: the plotter's T and R are exact functions of width, lines, shift, clipping and the buffer's page carry; fitted from 6,000 frames, compared at every draw.
 - [local: at the assembler; cost not measured; local labels after a neg_ label] failed: a neg_ label starts a new local-label scope in the assembler; the labels around it were renamed.
 - [local: at the unit cases; cost not measured; made-up states at the right edge] failed: unit cases whose bytes pass the line's end differ from the original (it loses a page carry there); those are compared for time and R only.

@@ -1,0 +1,28 @@
+{
+ "id": "lesson.partial-reference-false-stale",
+ "kind": "pitfall",
+ "claim": "A check that compares every game with every other one must not run on the games present only: in an old reference folder it reports correct tables as stale. Let the committed file stand in for what is missing and say how many were compared.",
+ "limit": "Seen in tools/gen_sites.py; other whole-set checks were not looked at.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-29: a reference folder 320 commits old held 9 of 73 snapshots: three correct tables failed as stale, while the one table really missing (Fred) was not named. With all snapshots only Fred differed.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "reference folder",
+  "stale",
+  "gen_sites",
+  "partial",
+  "sites table",
+  "selfcheck"
+ ],
+ "enforced_by": [
+  "tools/gen_sites.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}

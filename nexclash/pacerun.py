@@ -1381,7 +1381,8 @@ def selfcheck():
     """-> failures. A synthetic 48K program (no game data): a main loop that HALTs, counts a pass and burns time; the
     'converted' copy calls a hook in slot 1 RAM that burns more, at 3.5 MHz then at 28 MHz."""
     from skoolkit.simulator import Simulator
-    bad = []
+    from . import irqcause
+    bad = irqcause.selfcheck()
 
     def prog(extra, speed, at=0x2000):
         # 8000: EI / HALT / CALL 9000 / JR 8000 ; 9000: (pass) LD B,n / DJNZ $ / CALL hook? / RET

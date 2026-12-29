@@ -18,7 +18,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, startauto, startpics, visiblecheck
 
 GAME = 'saboteur'
 T = sitetable.load(GAME)
@@ -310,6 +310,13 @@ class Patch:
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(PAGE)}
         for p in range(HOOK_PAGE, max(self.pages), 2):
             self.extra_banks[p // 2] = self.pages[p] + self.pages[p + 1]
+        self.start_pictures = startauto.auto(self.art.at, RECOLOUR['roles'], keep=GAME, plain=self.cmap and (lambda: self.unpainted(View.memory)))
+
+    def unpainted(self, memory):
+        """{bank: bytes} of the pictures without the colour map (startauto.py)"""
+        p = Patch(self.prof)
+        p.set_art(memory.__getitem__)
+        return {b: p.pages[2 * b] + p.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']}
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
@@ -382,6 +389,7 @@ def build(z80, out, name, say=print):
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
+    good = startpics.told(path, patch, say) and good
     return good, patch
 
 

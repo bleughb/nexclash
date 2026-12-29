@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startauto, startpics, visiblecheck
 
 GAME = 'amaurote'
 T = sitetable.load(GAME)
@@ -269,6 +269,16 @@ class Patch:
         ram[a:a + len(self.com)] = self.com
         snap.banks[5], snap.banks[2] = bytes(ram[RAM:2 * RAM]), bytes(ram[2 * RAM:3 * RAM])
         self.extra_banks = {p // 2: self.pages[p] + self.pages[p + 1] for p in (PG_HOOK, PG_PIC)}
+        self.start_pictures = startauto.auto(self.figures(), RECOLOUR['roles'], keep=GAME, plain=self.cmap and (lambda: self.unpainted(bytes(ram))))
+
+    def figures(self):
+        return {'%s:%d' % (k, n): (2, [4 * i + j if j < 2 or h > 16 else None for j in range(4)]) for i, (k, n, _a, h) in enumerate(self.pics)}
+
+    def unpainted(self, ram):
+        """{bank: bytes} of the pictures without the colour map (startauto.py)"""
+        p = Patch(self.prof)
+        p.set_art(ram.__getitem__)
+        return {PG_PIC // 2: p.pages[PG_PIC] + p.pages[PG_PIC + 1]}
 
 
 # ---- painting (docs/COLOURS.md) ----------------------------------------------------------------------------------------------------
@@ -323,8 +333,7 @@ def recolour(nex, cmap):
 
 def paint_figures(nex):
     """The pictures of a build as their patterns (figpaint)."""
-    return {'%s:%d' % (k, n): (2, [4 * i + j if j < 2 or h > 16 else None for j in range(4)])
-            for i, (k, n, _a, h) in enumerate(_build_of(nex).pics)}
+    return _build_of(nex).figures()
 
 
 # ---- the verifier's model: which dot of the view is whose ----------------------------------------------------------------------------
@@ -1045,8 +1054,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, keep=None):
 
 
 def hook_times(checker):
-    """(the build's time, the original's) in all patched places so far (nexclash.looppace)."""
-    return tuple(checker.times)
+    """(the original's time, the build's) in all patched places so far (nexclash.looppace)."""
+    return checker.times[1], checker.times[0]                 # times: [the build's, the original's]
 
 
 # ---- unit cases ------------------------------------------------------------------------------------------------------------------------
@@ -1275,6 +1284,7 @@ def build(z80, out, name, say=print):
         ok, first = ok and not bad, first or p
         with open(f, 'rb') as h:
             say('%s: %s  %s  boot %s' % (what, os.path.basename(f), hashlib.md5(h.read()).hexdigest(), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+    ok = startpics.told(f, p, say) and ok
     return ok, first
 
 

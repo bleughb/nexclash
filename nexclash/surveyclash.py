@@ -58,6 +58,8 @@ class Tracker:
             if a < 0x4000 or not self.pt.normal_shown:
                 return
         elif a >= 0xC000 and a < 0xDB00 and getattr(mem, 'o7ffd', 0) & 7 == 7:
+            if not getattr(self.pt, 'shadow_shown', True):
+                return                             # bank 7 has not been on show: the game's own memory (a sound driver)
             a -= 0x8000
         else:
             return

@@ -53,14 +53,13 @@ preserve the handoff. - A session may cover one or more stages or hardware round
 `python -m nexclash.survey GAME.z80 --rzx R [--rzx R2]` (~1 min per 3,000 frames; over 20,000 frames: the first 15,000, all with `--whole-recording`; mass: `--no-plain --no-preview`) runs
 the snapshot check (0b), the plain conversion with its boot check (1; 48K), engine identification (2) and one pass (3: screen writers, callers, T per call,
 ISR, free memory), a preview; writes `<game>_survey/`: survey.md (page + lessons, ~3K tokens), survey.json, screens*.png (real colours), preview.png (tinted), the plain .nex.
-Long replays: PyPy, same result, much faster.
+Long replays: PyPy, same result. Several parts: the one with play is surveyed (`--part N`).
+Picture lines: ALL pictures of a list, drawn or not. `nexclash.py cut REC.rzx A-B -o SHORT.rzx`; `dis GAME.z80 ADDR`.
 A KNOWN engine: recognition-only report; use `auto`, no stage 1-2.
-`survey --full` analyses a known game; recognition is no verification. Read survey.md first; commands below
-only for what it leaves open. Routine attribution is a shadow call stack (BRIEFING C4): a game
-that drops return addresses or blits with SP can blur it: check a surprising row with `cost --at`.
-Coverage gate (survey.md GATE line): CALL sites near executed code; JP sites are listed but not
-tracked; unseen code may call too. An unreached CALL is REPORTED (an `Open call` line in the notes;
-B1 gives its disposition), not a stop; a recording reaching it is stronger evidence.
+`survey --full` analyses a known game. Read survey.md first; commands below only for what it leaves
+open. Routines come from a shadow call stack (BRIEFING C4): check a surprising row with `cost --at`.
+Coverage gate (GATE line): CALL sites near executed code; JP sites are listed, not tracked. An unreached
+CALL is REPORTED (an `Open call` line in the notes; B1 disposes of it), no stop; a recording of it is stronger.
 Suitability: survey.md "Moving figures" WARNING / unclear -> look at the preview and the game; no figure moves
 in play (text adventure, stills) -> no sprites; the smoothness route (any game is improved).
 survey.md "Clash:" NONE never drops a game: name the smoothness route (original pace, smooth view).
@@ -71,7 +70,7 @@ Exit: GATE line, open calls named, `python tools/stage_close.py GAME --stage 0 -
 - `.z80` snapshot, 48K or 128K, at the title or in game, keyboard controls (not joystick mode:
   Fantasy World Dizzy's Kempston byte caused phantom input). A loader snapshot needs extra steps (0b).
 - RZX recording made per RECORDING_CHECKLIST.md, from that same snapshot.
-- A tape multiload: the start state after loading + every tape file (`auto --tape`).
+- Multiload: the loaded start state + its tapes (`auto --tape`) or disk (`--disk`).
 - Menus and windows: ask whether the game opens a pause, menus or message windows over the play
   area (and screens without play: end of a part, codes). They are drawn in the ULA, so Layer 2
   and the sprites cover them (step 4). Else offer to find them in the code:
