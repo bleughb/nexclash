@@ -6646,6 +6646,46 @@
     }
    ]
   },
+  "b31c36acaa76795d2f610acd8a6f918e": {
+   "game": "Hero Quest (128K)",
+   "doc": "hero_quest.md",
+   "nex": {
+    "plain": "0a46a4b48d96c238280c89a6ee61a0d2",
+    "sprites": "81d7e64b757822e47cdcef99d3165101",
+    "nooutline": "8dff2524c470424ca47c448e167ff68b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 0.9999,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "hero_quest",
+     "game": "Hero Quest (128K)",
+     "doc": "hero_quest.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0a46a4b48d96c238280c89a6ee61a0d2",
+      "sprites": "81d7e64b757822e47cdcef99d3165101",
+      "nooutline": "8dff2524c470424ca47c448e167ff68b"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 0.9999,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "ecfe7da10ba9aa395ae54c44301be1af": {
    "game": "Highway Encounter",
    "doc": "highway_encounter.md",
