@@ -29,8 +29,8 @@ D_SHOW  EQU 89                                  ; not-address: R
 D_OFF   EQU 88                                  ; not-address: R
 D_HIDE  EQU 88                                  ; not-address: R
 D_SLIDE EQU 88                                  ; not-address: R
-D_WHITE EQU 88                                  ; not-address: R
-D_FLASH EQU 88                                  ; not-address: R
+D_WHITE EQU 89                                  ; not-address: R
+D_FLASH EQU 89                                  ; not-address: R
 D_PRE   EQU 0x00                                ; not-address: R
 D_POST  EQU 50                                  ; not-address: R
 
@@ -228,11 +228,39 @@ p_commit: call commit
 .z:     ld (hl),0
         inc hl
         djnz .z
+        call cells
         call render
 p_late: jp done
 show_none:  ld (ix+S_ON),0
         jp hide_slot
 done:   ret
+; HL = the slot's four saved cell bytes
+saved:  ld a,(v_slot)
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,v_saved
+        add hl,de
+        ret
+; the cells under the figure, one byte a character row, kept as the draw found them (the game may write its map later, a
+; figure on the screen stays as it was drawn)
+cells:  call saved
+        ex de,hl
+        ld l,(ix+S_CELL)
+        ld h,(ix+S_CELL+1)
+        ld b,4
+.c:     ld a,(hl)
+        and 15
+        ld (de),a
+        inc de
+        ld a,l
+        add a,32                                ; not-address: a character row of the map
+        ld l,a
+        jr nc,.n
+        inc h
+.n:     djnz .c
+        ret
 ; the draw's own values into the state (a planted fault does this behind the sprites: one pass late)
 commit: ld a,(v_num)
 p_pic:  ld (ix+S_PIC),a
@@ -319,28 +347,19 @@ render: ld a,(ix+S_PIC)
         ld h,(hl)
         ld l,0
         ld (v_src),hl
-        ; the cells: one byte a character row under the figure
-        ld a,(ix+S_Y)
-        and 7
-        add a,23 + 8                            ; not-address: rows the 24 lines touch
-        rrca
-        rrca
-        rrca
-        and 7
-        ld b,a
-        ld l,(ix+S_CELL)
-        ld h,(ix+S_CELL+1)
-        ld iy,v_cells
-        ld c,0
-        ld de,32
-.c:     ld a,(hl)
-        and 15
-        ld (iy+0),a
-        or c
+        call saved                              ; HL = the cell bytes as they were at the draw
+        ld de,v_cells
+        ld bc,4
+        ldir
+        ld hl,v_cells
+        ld a,(hl)
+        inc hl
+        or (hl)
+        inc hl
+        or (hl)
+        inc hl
+        or (hl)
         ld c,a
-        add hl,de
-        inc iy
-        djnz .c
         push ix
         pop hl
         ld de,S_SHOT
@@ -757,6 +776,7 @@ v_num:  db 0
 v_white: db 0
 v_src:  dw 0
 v_cells: ds 4
+v_saved: ds 12
 v_pat:  db 0
 v_px:   dw 0
 v_py:   db 0

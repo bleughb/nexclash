@@ -83,6 +83,27 @@ class Figure:
         return out
 
 
+def slivers(page):
+    """The hooks' own instructions where an interrupt leaves R one off (games notes): after the vector is pointed at
+    hlib_r_isr and before R is read, and after R is set and before the vector is given back"""
+    write = b'\x22' + ISR_JUMP.to_bytes(2, 'little')      # LD (vector),HL
+    out, a = set(), page.find(write)
+    while a >= 0:
+        r = page.rfind(b'\xed\x4f', max(0, a - 16), a)     # not-address: LD R,A a few bytes before: the way out
+        if r >= 0:
+            out.update(range(r + 2, a + 1))
+        else:
+            out.update(range(a + 3, page.find(b'\xed\x5f', a) + 1))     # not-address: LD A,R
+        a = page.find(write, a + 1)
+    return out
+
+
+def shot_writes(mem, R):
+    """[(x byte, y)] the shot lines write from this state"""
+    after = quick_run(mem, R, dd.SHOTS, dd.SHOTS + 3)[0]
+    return [(x, y) for y in range(SC_H) for x in range(32) if after[scr_addr(x, y)] != mem[scr_addr(x, y)]]
+
+
 class Next(hooklib.NextModel):
     """hooklib's Next with slots 0 and 1 and the sprites' palette."""
 
@@ -148,8 +169,9 @@ class Checker:
         self.c, self.ex = collections.Counter(), collections.defaultdict(list)
         self.states, self.kept, self.collect, self.frame = [], collections.Counter(), collect, 0
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
-        self.fig, self.on_show, self.white, self.under, self.inject, self.hit = {}, {}, False, {}, None, False
+        self.fig, self.on_show, self.white, self.under, self.inject, self.hit, self.at = {}, {}, False, {}, None, False, (0, 0)
         self.colours = dd.palettes()
+        self.sliver = slivers(patch.pages[dd.HOOK_PAGE])
         self.start()
 
     def start(self):
@@ -184,9 +206,10 @@ class Checker:
                 return None
             if n == self.inject:                # an interrupt inside the hook, taken as the machine takes it: by the vector
                 r[12] = r[12] - 2 & 0xFFFF      # not-address: 16 bits
-                m[r[12]], m[r[12] + 1] = p & 255, p >> 8
+                m[r[12]], m[r[12] + 1 & 0xFFFF] = p & 255, p >> 8
                 r[24], r[15] = VECTOR, r[15] & 0x80 | r[15] + 1 & 0x7F
                 self.hit, n = True, n + 1
+                self.at = (p, nx.slots[0])
                 self.c['interrupts inside a hook'] += nx.slots[0] == dd.HOOK_PAGE
                 continue
             ops[m[p]]()
@@ -199,7 +222,7 @@ class Checker:
         nx, c = self.nx, self.c
         name = dd.NAMES[pc]
         c[name] += 1
-        if self.kept[pc] < self.collect:
+        if self.kept[pc] < self.collect and (pc != dd.SHOTS or shot_writes(mem, R)):
             self.kept[pc] += 1
             self.states.append((pc, list(R), bytes(mem)))
         if speed is not None:
@@ -213,8 +236,8 @@ class Checker:
             mo, ro = quick_run(mem, R, pc, stop)
         else:                                   # the original takes the same interrupt at the site
             mi, ri = bytearray(mem), list(R)
-            ri[12], ri[15] = ri[12] - 2, ri[15] & 0x80 | ri[15] + 1 & 0x7F
-            mi[ri[12]:ri[12] + 2] = pc.to_bytes(2, 'little')
+            ri[12], ri[15] = ri[12] - 2 & 0xFFFF, ri[15] & 0x80 | ri[15] + 1 & 0x7F
+            mi[ri[12]], mi[ri[12] + 1 & 0xFFFF] = pc & 255, pc >> 8
             mi, ri = quick_run(mi, ri, VECTOR, pc)
             mo, ro = quick_run(mi, ri, pc, stop)
         if err:
@@ -230,6 +253,9 @@ class Checker:
             self.fail('ROM not back', (name,))
         c['stack, most bytes'] = max(c['stack, most bytes'], self.depth)
         d = [(i, ro[i], r[i]) for i in CMP if ro[i] != r[i]]
+        if self.hit and self.at[1] == dd.HOOK_PAGE and self.at[0] in self.sliver:
+            c['interrupts in the hand-over, R one off'] += any(i == 15 for i, _x, _y in d)
+            d = [(i, x, y) for i, x, y in d if not (i == 15 and (x - y) & 127 in (1, 127))]
         if d:
             self.fail('registers differ', (name, d))
             for i, x, y in d:
@@ -364,7 +390,7 @@ def unit_tests(patch, states=(), enough=None):
     rnd = random.Random(29)
     R = [0x55] * 16 + [0x55] * 8 + [0, 0, 1, 2, 0]                  # not-address: registers that would show a change
     R = (R + [0] * 29)[:29]
-    R[12], R[14], R[15], R[24], R[25], R[26], R[27] = 0xFFF0, 0xFE, 0x23, 0, 0, 1, 2   # not-address: a stack, I, R
+    R[12], R[13], R[14], R[15], R[24], R[25], R[26], R[27] = 0xFFF0, 0, 0xFE, 0x23, 0, 0, 1, 2   # not-address: a stack, I, R
     cells = CELLS_AT + 200                                          # not-address: a place in the cell map
     xs, ys = (0, 1, 14, 28, 29), (0, 1, 7, 8, 100, 167)
 
@@ -411,12 +437,16 @@ def unit_tests(patch, states=(), enough=None):
             draw(1, 20, 12, 40)
             at(dd.FLASH)
         chk.c['unit cases'] += 1
-    # shot lines over a figure: the game's own routine writes the screen
+    # shot lines over a figure: the game's own routine writes the screen, a figure drawn where it will
     for pc, reg, m2 in states:
         if pc == dd.SHOTS and not full():
+            at_x, at_y = shot_writes(m2, reg)[0]
+            chk.step(dd.CLEAR, list(R), bytes(mem))
+            saved, mem[0x4000:] = bytes(mem[0x4000:]), m2[0x4000:]        # not-address: the whole RAM
             for k in range(3):
-                draw(k, 15 + k, 4 + 9 * k, 60 + 8 * k)
-            chk.step(pc, reg, bytes(m2[:CELLS_AT]) + bytes(m2[CELLS_AT:]))
+                draw(k, 15 + k, min(28, max(0, at_x - k)), min(167, max(0, at_y - 8 - k)))
+            mem[0x4000:] = saved                                          # not-address: RAM
+            chk.step(pc, reg, bytes(m2))
             chk.c['unit cases'] += 1
     # an interrupt at every place inside each hook
     states_by = {pc: (reg, m2) for pc, reg, m2 in states}
