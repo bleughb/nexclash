@@ -569,6 +569,8 @@ def main(argv=None):
     ap.add_argument('--window', type=int, default=20, help='updates per phase window (default 20)')
     ap.add_argument('--limit', type=float, default=2.0, help='warn over this penalty %% (default 2)')
     ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--no-keys', action='store_true', help='no start keys and no play: for a state in the middle of a game, which a '
+                    'start key would end')
     ap.add_argument('--max-frames', type=int, default=60000, help='stop a run after this many frames')
     ap.add_argument('--constant', help='the notes\' `Pace constant` line: the read of R or of a clock that makes two runs of the game part')
     ap.add_argument('--core', choices=('3.02', '3.03'), default='3.02', help='the core JNext runs as; 3.03 (experimental there) is a comparison only')
@@ -577,6 +579,9 @@ def main(argv=None):
     ap.add_argument('-o', '--out', default='pace', help='output folder (default ./pace)')
     a = ap.parse_args(argv)
     prof = J.load_profile(a.profile)
+    if a.no_keys:
+        prof = {k: v for k, v in prof.items() if k not in ('start', 'start_orig', 'play_from', 'play_from_orig', 'dirs', 'fire', 'jump', 'restart',
+                                                          'route', 'update_holds', 'reach')}
     card = J.card(a.card)
     os.makedirs(a.out, exist_ok=True)
     out = os.path.abspath(a.out)

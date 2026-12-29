@@ -77,6 +77,16 @@ One Copper list holds the sprites and every frame of the glide, so it runs with 
    refuses every dump: take the is128 + `T.check` form of the detectors in nexclash/detectors.py (Soldier of Fortune). Footprint of another dump: `python -m nexclash.sites check <engine> X.z80`.
 Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it whole (its docstring has the spec; PLAYBOOK 7).
 
+## A game on a TR-DOS disk, and hooks that page
+
+- The disk is an input known by the sectors the build uses: `"disks"` in the engine's sites table (nexclash/diskset.py; `python -m
+  nexclash.diskset FILE FIRST-COUNT` prints the entry). In `auto`: `diskset.load(a.disk, T.data['disks'])`. A record names the file in a set
+  of `inputs.tapes`. With `"start"` (machine, keys, pc) `auto GAME.trd` makes the start state from the disk by itself.
+- What the game reads while it is played: `diskset.reader` in the place of its sector routine; the proof beside the game's own routine is
+  `betadisk.run` on a `betadisk.Drive`. What it saves: `sdsave.EngineTape`, with `add_to_engine(..., tape=False)`.
+- A hook that stands in slot 0 or 1, or calls a routine of the game that pages: `bankednext.BankedNext`, not the flat `hooklib.NextModel`.
+  An unlocked write to 0x7FFD puts the ROM back in slots 0 and 1: such a call goes on in the ROM, and the flat model does not show it.
+
 ## Colour map
 (Moved from PLAYBOOK 5-6, 2026-11-08.)
 Colour map (every game, docs/COLOURS.md): the sprite builder applies `<record>_colours.json` per pixel -
