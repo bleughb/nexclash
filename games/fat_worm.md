@@ -43,7 +43,9 @@ Checks to run: `python -m nexclash.fat_worm --check RECORDING.rzx`.
 - Each line of the menu seen to do what it says, from the patch's own menu; the bugs' lines in all 64 cases.
 - G+H: five starts, both orders, every line on and off again; 0x50 = 0xFF and 0x51 = 0x16 in 300 of 300 passes at the hook.
 - The redefine screen: eight new keys, all played with; its key repeat is the original's.
-- Nothing wrote to 0x2000-0x3FFF in 18,000 frames of play in OverSpec.
+- Nothing of the game writes to the hooks' page (0x2000-0x3FFF): the original over the whole recorded game, on a machine whose low memory can be written, writes
+  only 0x0000 and 0x0001 (every pass), 0x0020 and 0x0040, where the ROM still is; the build in 18,000 frames of play in OverSpec, nothing. `nexclash.hookpage`
+  itself was stopped after 45 minutes, not finished.
 
 ## In-between views (measured, not built)
 From the original's times in every recorded pass, at 28 MHz; the second figure allows a quarter more time for memory wait states.
