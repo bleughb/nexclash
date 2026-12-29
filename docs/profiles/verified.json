@@ -6683,17 +6683,14 @@
    "doc": "hero_quest.md",
    "nex": {
     "plain": "0a46a4b48d96c238280c89a6ee61a0d2",
-    "sprites": "81d7e64b757822e47cdcef99d3165101",
-    "nooutline": "8dff2524c470424ca47c448e167ff68b"
+    "sprites": "56d7d3c97dd414c451b216407ca7525d",
+    "nooutline": "9b87a86d5a9b90602206afd46370b035"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0,
-    "worst": 0.9999,
-    "date": "2026-12-30"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -6704,16 +6701,13 @@
      "proof": "differential",
      "nex": {
       "plain": "0a46a4b48d96c238280c89a6ee61a0d2",
-      "sprites": "81d7e64b757822e47cdcef99d3165101",
-      "nooutline": "8dff2524c470424ca47c448e167ff68b"
+      "sprites": "56d7d3c97dd414c451b216407ca7525d",
+      "nooutline": "9b87a86d5a9b90602206afd46370b035"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0,
-      "worst": 0.9999,
-      "date": "2026-12-30"
+      "text": "speed not measured"
      }
     }
    ]
@@ -6988,6 +6982,48 @@
      "mark": "beta",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "8f6a4022b8f749321827080443224b0d": {
+   "game": "IK+ (48K)",
+   "doc": "ik_plus.md",
+   "nex": {
+    "plain": "820b5b877be7c9fabe3ca688a9e46567",
+    "sprites": "272598c098cbc10f44aebf8a3c0fc561",
+    "outline": "e99da287f689e305cb734fbb01f8fc7d",
+    "suits": "d7d4f3b80e3b78b9219e28a299f09504",
+    "blink": "cd2ed02c9c2040e4d06b4f14571c63f6"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9991 of the original's speed",
+    "pace": 0.9991,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "ik_plus",
+     "game": "IK+ (48K)",
+     "doc": "ik_plus.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "820b5b877be7c9fabe3ca688a9e46567",
+      "sprites": "272598c098cbc10f44aebf8a3c0fc561",
+      "outline": "e99da287f689e305cb734fbb01f8fc7d",
+      "suits": "d7d4f3b80e3b78b9219e28a299f09504",
+      "blink": "cd2ed02c9c2040e4d06b4f14571c63f6"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9991 of the original's speed",
+      "pace": 0.9991,
+      "date": "2026-12-30"
      }
     }
    ]
@@ -9031,6 +9067,46 @@
    ],
    "edition_of": "monty_on_the_run"
   },
+  "8663478921f900c93ed0ea762d5525ec": {
+   "game": "Motos (128K)",
+   "doc": "motos.md",
+   "nex": {
+    "plain": "cc8f41a097040891701bc823abf24d82",
+    "sprites": "0fdf09900a62c094ccf988d0d977f472",
+    "outlines": "4362443e563e5be44a54d6ce2a331067",
+    "steady": "8de3456a24163c14caf209141b4de252"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9985 of the original's speed",
+    "pace": 0.9985,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "motos",
+     "game": "Motos (128K)",
+     "doc": "motos.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "cc8f41a097040891701bc823abf24d82",
+      "sprites": "0fdf09900a62c094ccf988d0d977f472",
+      "outlines": "4362443e563e5be44a54d6ce2a331067",
+      "steady": "8de3456a24163c14caf209141b4de252"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9985 of the original's speed",
+      "pace": 0.9985,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "facf9b90032759b7012abd91602b4b45": {
    "game": "Movie",
    "doc": "movie.md",
@@ -9486,6 +9562,42 @@
     }
    ],
    "edition_of": "north_star"
+  },
+  "0e127896992d7f6954ccbecd1325392e": {
+   "game": "Nosferatu the Vampyre (48K game in a 128K state)",
+   "doc": "nosferatu_the_vampyre.md",
+   "nex": {
+    "plain": "f66b9f2823d6cf475f313057bbcb700f",
+    "sprites": "13eda9b796893c1ed0bd86fa2acb21e9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9831 of the original's speed",
+    "pace": 0.9831,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "nosferatu_the_vampyre",
+     "game": "Nosferatu the Vampyre (48K game in a 128K state)",
+     "doc": "nosferatu_the_vampyre.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f66b9f2823d6cf475f313057bbcb700f",
+      "sprites": "13eda9b796893c1ed0bd86fa2acb21e9"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9831 of the original's speed",
+      "pace": 0.9831,
+      "date": "2026-12-30"
+     }
+    }
+   ]
   },
   "d8179d2eeebdfaf5757e953b80c74e61": {
    "game": "Oddi the Viking (128K)",

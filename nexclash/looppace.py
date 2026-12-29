@@ -30,11 +30,13 @@ A wait without a HALT (a loop that polls the frame counter): name the first addr
 
 Limits, said in the report: the clock is the recording's, without memory waits; time saved in the game's own code (a part run at 7 MHz) is only
 seen when hook_times counts it; an address that is a HALT only in code loaded later is not listened to (the report counts such frames).
+An engine that replays with designsim.walk is heard too. An engine whose Patch reads the game's disk: --disk FILE.
 It is the estimate for the notes line. The main loop's pace still comes from the speed test (nexclash.pace).
 Exit 0 all loops at 0.96 or more, 1 a loop below, 3 cannot say.
 """
 import collections
 import importlib
+import inspect
 import math
 import sys
 
@@ -176,11 +178,64 @@ class _Heard:
         self._meter.end(self._t)
 
 
+INSTEAD = 'nothing is said about its other loops here: measure each one that draws through a hook on an emulator (`- Pace loop:`)'
+
+
+def patch_of(module, disk=None):
+    """The engine's Patch; one that builds from the game's disk gets it. ValueError ('cannot say'): it asks for something else."""
+    wants = [p.name for p in inspect.signature(module.Patch).parameters.values()
+             if p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    if not wants:
+        return module.Patch()
+    if len(wants) == 1 and disk:
+        return module.Patch(disk)
+    raise ValueError('cannot say: its Patch wants %s%s' % (', '.join(wants), '' if disk else ', and no disk of the game was found or given (--disk)'))
+
+
+def _walked(real, stop_at, meter, waits, named, missed, hook_times):
+    """designsim.walk and stop_at with the Meter listening beside the engine's own hit()"""
+    walks = []                                           # the stops each walk under way asked for itself
+
+    def asked(pc, on=True):
+        (walks[-1].add if on else walks[-1].discard)(pc)
+        if on or pc not in waits:
+            stop_at(pc, on)
+
+    def walk(path, stops, hit, c=None, each=None, last=None):
+        from . import designsim
+        own, checker, begun = set(stops), checker_of(hit) if hit else None, []
+        walks.append(own)
+
+        def listen(n, m):
+            pc = m.reg('pc')
+            if pc in own and hit:
+                stop = hit(n, m)
+                meter.hooks(*hook_times(checker))
+                if stop:
+                    return stop
+            if pc in waits and (pc in named or m.peek(pc) == 0x76):
+                meter.begin(pc, designsim.T(m) - m.t0)
+
+        def frame(n, m):
+            sp = m.reg('sp')
+            pc = (m.peek(sp) | m.peek(sp + 1 & 0xFFFF) << 8) - 1 & 0xFFFF         # the interrupt has been taken: where it goes back to
+            if pc >= 0x4000 and m.peek(pc) == 0x76 and pc not in waits:
+                missed[pc] += 1
+            meter.end(max(0, m.t0 - (begun[-1] if begun else 0)))
+            begun[:] = [m.t0]
+            return each(n, m) if each else None
+        try:
+            return real(path, set(stops) | waits, listen, c, frame, last)
+        finally:
+            walks.pop()
+    return walk, asked
+
+
 def measure(module, patch, rzx_path, waits, frame_t, stop=None, hook_times=None, named=()):
     """module.verify() over the recording with a Meter listening -> (Meter, verify's counter, frames that ended in a HALT not listened to).
     waits: addresses of HALTs; one counts only while a HALT stands there (another bank may hold other code at the address). named: waits of
     another kind, always counted."""
-    from . import rzx, simrun
+    from . import designsim, rzx, simrun
     hook_times = hook_times or module.hook_times
     meter, real, played, missed = Meter(frame_t), rzx.trace, simrun.play_rzx, collections.Counter()
     named, waits = frozenset(named), frozenset(waits) | frozenset(named)
@@ -211,13 +266,16 @@ def measure(module, patch, rzx_path, waits, frame_t, stop=None, hook_times=None,
             heard.frame_end()
         return n
     own_name = getattr(module, 'play_rzx', None) is played   # imported at the head of the engine
+    walk, stop_at = designsim.walk, designsim.stop_at
     rzx.trace, simrun.play_rzx = trace, play
+    designsim.walk, designsim.stop_at = _walked(walk, stop_at, meter, waits, named, missed, hook_times)
     if own_name:
         module.play_rzx = play
     try:
         got = module.verify(patch, rzx_path, stop=stop)
     finally:
         rzx.trace, simrun.play_rzx = real, played
+        designsim.walk, designsim.stop_at = walk, stop_at
         if own_name:
             module.play_rzx = played
     return meter, got[0], missed
@@ -439,6 +497,55 @@ def selfcheck():
                     bad.append('made-up engine on play_rzx, %d T extra: %r, missed %r' % (extra, r, dict(missed)))
     finally:
         simrun.play_rzx = keep
+
+    # and through designsim.walk: hit(frame, machine), each frame announced when it is over and its interrupt taken
+    from . import designsim
+
+    class Replay(Checker):
+        def hit(self, n, m):
+            if m.pc == 5:
+                self.on_pc(m.pc, None)
+                designsim.stop_at(6)
+            self.asked = m.pc == 6                             # not-address: the stop asked for on the way is heard, the wait at 7 is not the engine's
+
+    def fake_walk(path, stops, hit, c=None, each=None, last=None):
+        mem = {5: 0, 6: 0, 7: 0x76, 0x8001: 0x76, 0x9000: 0, 0x9001: 0}
+        m = SimpleNamespace(pc=0, t0=0, base=0, R={designsim.CLOCK: 0}, reg=lambda n: 0x9000 if n == 'sp' else m.pc, peek=lambda a: mem.get(a, 0))
+        designsim._LIVE.append(set(stops))
+        for f in range(20):
+            for pc, at in ((5, 300), (6, 310), (7, 900), (7, 904)):
+                m.pc, m.R[designsim.CLOCK] = pc, at
+                if pc in designsim._LIVE[-1]:
+                    hit(f + 1, m)
+            m.base = m.t0 = m.t0 + F
+            m.R[designsim.CLOCK] = 0
+            mem[0x9000], mem[0x9001] = (2, 0x80) if f == 19 else (8, 0)
+            each(f + 1, m)
+        designsim._LIVE.pop()
+        return m, 20, None
+    keep, designsim.walk = designsim.walk, fake_walk
+    try:
+        for extra, late in ((100, 0), (101, 20)):
+            h = Replay(extra)
+            e = SimpleNamespace(hook_times=lambda c: (c.o, c.b), verify=lambda p, r, stop=None: ({}, designsim.walk(r, {5}, h.hit)) and ({}, {}))
+            m, _, missed = measure(e, None, None, {7}, F)
+            r = (m.table() or [dict(waits=0, hooked=0, late=0)])[0]
+            if (r['waits'], r['hooked'], r['late'], dict(missed), h.asked) != (20, 20, late, {0x8001: 1}, True) or designsim.walk is not fake_walk:
+                bad.append('made-up engine on designsim.walk, %d T extra: %r, missed %r' % (extra, r, dict(missed)))
+    finally:
+        designsim.walk = keep
+
+    class Disk:
+        def __init__(self, disk_path, tap='x'):
+            self.disk = disk_path
+    if patch_of(SimpleNamespace(Patch=Disk), 'a.trd').disk != 'a.trd' or patch_of(SimpleNamespace(Patch=lambda poke=None: 7)) != 7:
+        bad.append('the disk does not come to the Patch that wants one')
+    try:
+        patch_of(SimpleNamespace(Patch=Disk))
+        bad.append('a Patch that wants a disk was made without one')
+    except ValueError as e:
+        if 'cannot say' not in str(e):
+            bad.append('no disk: %s' % e)
     return bad
 
 
@@ -455,6 +562,7 @@ def main(argv):
     ap.add_argument('--stop', type=int)
     ap.add_argument('--wait', action='append', default=[], type=lambda s: int(s, 0))
     ap.add_argument('--times', help='a file with hook_times(checker), for an engine without one')
+    ap.add_argument('--disk', help='the game\'s disk, for an engine that builds from it')
     a = ap.parse_args(argv)
     import json
     import os
@@ -473,7 +581,11 @@ def main(argv):
     if times is None:
         print('CANNOT SAY: nexclash/%s.py has no hook_times(checker): python -m nexclash.looppace --help' % module.__name__.split('.')[-1])
         return 3
-    patch = module.Patch()
+    try:
+        patch = patch_of(module, a.disk)
+    except ValueError as e:
+        print('CANNOT SAY: %s' % str(e).replace('cannot say: ', ''))
+        return 3
     patch.apply(zt.Z80Snapshot(a.z80))
     snap = Snapshot.get(a.z80)
     ram = snap.ram(-1)

@@ -1,7 +1,7 @@
 """The TR-DOS disk interface as a game's own sector code meets it: the controller's ports and the disk ROM's routines it goes through.
 
 A program in RAM cannot reach the interface's ports: they answer only while the disk ROM is paged. So a game that drives the disk itself
-pushes the address of a routine INSIDE the disk ROM and jumps to 0x3D2F (NOP, RET there): the ROM does one OUT, one wait or one sector's
+pushes the address of a routine INSIDE the disk ROM and jumps to 0x3D2F or the byte before it (NOP, RET there): the ROM does one OUT, one wait or one sector's
 bytes and returns. `Drive` holds the controller; `Drive.rom(cpu)` does what the ROM routine on the stack does, with its registers and flags
 (ROUTINES: read from the 5.03 ROM's listing, compared with it at the port level; no ROM byte is here). A routine not in ROUTINES, a second drive, a format or a sector
 the image does not hold raises DiskError with a plain sentence: never a wrong answer.
@@ -12,7 +12,7 @@ Not modelled: time (every command is done at once), a turning disk, other sector
 A, F, B, C, D, E, H, L, SP, PC, IFF = 0, 1, 2, 3, 4, 5, 6, 7, 12, 24, 26
 COMMAND, TRACK, SECTOR, DATA, SYSTEM = 0x1F, 0x3F, 0x5F, 0x7F, 0xFF
 SIZE, A_TRACK = 256, 16
-DOOR = (0x3D2F, 0x3D30)                 # NOP, RET: the next address does the same
+DOOR = (0x3D2E, 0x3D2F, 0x3D30)         # NOP, NOP, RET: the next address does the same
 DRQ, INTRQ, NOT_FOUND, AT_ZERO = 0x40, 0x80, 0x10, 0x04
 
 
@@ -172,8 +172,9 @@ def _give(d, r, m, cpu):
 
 
 def _move(command):
+    """a head movement and its end; None: entered behind the ROM's LD A, the command is the caller's"""
     def do(d, r, m, cpu):
-        d.out(COMMAND, command)
+        d.out(COMMAND, r[A] if command is None else command)
         r[A], r[F] = 0, 0x42                            # a counted wait follows, with C as its counter; BC is kept round it
     return do
 
@@ -194,6 +195,16 @@ def _command_read(d, r, m, cpu):
     bc = r[B], r[C]
     d.out(COMMAND, 0x80)
     _take(d, r, m, cpu)
+    _read_end(d, r, m, cpu, bc)
+
+
+def _read_checked(d, r, m, cpu):
+    """the same routine from the status on: the caller took the bytes itself and pushed the count, then the list's address below it"""
+    bc = pop(cpu)
+    _read_end(d, r, m, cpu, (bc >> 8, bc & 0xFF))
+
+
+def _read_end(d, r, m, cpu, bc):
     r[B], r[C] = bc
     if d.inp(COMMAND) & 0x7F:
         raise DiskError('the disk ROM\'s own error branch is reached (status 0x%02X)' % d.inp(COMMAND))
@@ -205,7 +216,8 @@ def _command_read(d, r, m, cpu):
 
 
 ROUTINES = {0x2A53: _out(None), 0x2FC3: _command_a, 0x1FF3: _out(SYSTEM), 0x3EF5: _wait, 0x3FE5: _take, 0x3FCA: _give,
-            0x2F55: _move(0x18), 0x2F65: _move(0x08), 0x3F33: _status, 0x2090: _command_read}
+            0x2F55: _move(0x18), 0x2F65: _move(0x08), 0x3F33: _status, 0x2090: _command_read,
+            0x2F57: _move(None), 0x2099: _read_checked}
 
 
 def run(cpu, entry, drive, limit=3000000):
@@ -230,8 +242,9 @@ def run(cpu, entry, drive, limit=3000000):
 
 
 # a made-up reader in the shape such code has: B sectors from track D, sector E to HL; it holds no game's bytes
-def made_reader(org):
-    """-> (bytes, offset of the write entry): reads or writes B sectors from logical track D, sector E at HL"""
+def made_reader(org, door=0x3D2F, inner=False):
+    """-> (bytes, offset of the write entry): reads or writes B sectors from logical track D, sector E at HL. inner: the seek entered behind the
+    disk ROM's LD A, with the command in A"""
     code, fix = bytearray(), []
 
     def rom(a):
@@ -243,7 +256,8 @@ def made_reader(org):
         rom(0x2A53)
         code.extend(b'\x7A\xA7\x1F\x0E\x7F')                                    # the track to the data port
         rom(0x2A53)
-        rom(0x2F55)                                                             # seek
+        code.extend(b'\x3E\x18' if inner else b'')
+        rom(0x2F57 if inner else 0x2F55)                                         # seek
         code.extend(b'\x7B\x0E\x5F')                                            # the sector
         rom(0x2A53)
         code.extend(b'\x3E' + bytes([command]))
@@ -261,7 +275,7 @@ def made_reader(org):
     m = body(0xA0, 0x3FCA)
     code.extend((org + at).to_bytes(2, 'little') + b'\xAF\xC9')
     stub = org + len(code)
-    code.extend(b'\xDD\xE5\xC3\x2F\x3D')                                        # PUSH IX, JP 0x3D2F
+    code.extend(b'\xDD\xE5\xC3' + door.to_bytes(2, 'little'))                  # PUSH IX, JP 0x3D2F
     for k in fix:
         code[k:k + 2] = stub.to_bytes(2, 'little')
     assert n < m
@@ -276,9 +290,9 @@ def selfcheck():
     code, write = made_reader(org)
     disk = {n: bytes((n * 7 + k * 3) & 255 for k in range(SIZE)) for n in range(160)}
 
-    def go(entry, sectors, tamper=None, **k):
+    def go(entry, sectors, tamper=None, own=None, **k):
         mem = [0] * 65536
-        body = bytearray(code)
+        body = bytearray(own or code)
         if tamper:
             tamper(body)
         mem[org:org + len(body)] = body
@@ -293,6 +307,24 @@ def selfcheck():
     r, m, d = go(org + write, disk, H=0x80, L=0, B=2, D=2, E=16)
     if d.sectors[47] != code.ljust(SIZE, b'\0')[:SIZE] or d.log != [('write', 47), ('write', 48)]:
         bad.append('two sectors written: %s' % d.log)
+
+    for door in DOOR[:2]:
+        for inner in (False, True):
+            r, m, d = go(org, disk, own=made_reader(org, door, inner)[0], H=0x90, L=0, B=5, D=1, E=14)
+            if bytes(m[0x9000:0x9500]) != b''.join(disk[k] for k in range(29, 34)) or r[A]:
+                bad.append('through 0x%04X, seek entered %s: %s' % (door, 'inside' if inner else 'at its start', d.log))
+    s, d = Simulator([0] * 65536), Drive(dict(disk))                            # the read routine's end alone: the caller took the bytes
+    r, m = s.registers, s.memory
+    r[SP], m[0x7F00:0x7F08] = 0x7F00, [0x99, 0x20, 0x34, 0x12, 0x00, 0x90, 0x00, 0x80]
+    for want in (1, 2):
+        m[0x9000], r[SP], d.status = want, 0x7F00, 0
+        try:
+            d.rom(s)
+            if want != 1 or (r[PC], r[SP], r[B], r[C], r[A]) != (0x8000, 0x7F08, 0x12, 0x34, 1):
+                bad.append('the read routine from its status on: %s' % r[:26])
+        except DiskError as e:
+            if want == 1:
+                bad.append('the read routine from its status on: %s' % e)
 
     def swap(old, new):
         def do(b):

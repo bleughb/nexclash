@@ -1,0 +1,330 @@
+{
+ "name": "ik_plus",
+ "game": "IK+ (48K)",
+ "doc": "ik_plus.md",
+ "engine": "ik_plus",
+ "reference": "ik_plus",
+ "inputs": {
+  "snapshot": {
+   "name": "ik_plus.z80",
+   "md5": "8f6a4022b8f749321827080443224b0d",
+   "path": "ik_plus/ik_plus.z80",
+   "note": "the file to process (156 of 159 chunks in the recording's start memory)"
+  },
+  "recordings": [
+   {
+    "name": "ik_plus.rzx",
+    "md5": "eb3dd7e06e8c98008643fc05277dab82",
+    "path": "ik_plus/ik_plus.rzx",
+    "role": "verify: one play, 174,059 frames"
+   }
+  ]
+ },
+ "modules": [
+  "ik_plus"
+ ],
+ "own_modules": [
+  "ik_plus"
+ ],
+ "data": [
+  "asm/ik_plus_hooks.asm",
+  "docs/profiles/ik_plus.json",
+  "docs/sites/ik_plus.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "ik_plus.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: original and build from the same state at every patched place (registers with R, memory); at every copy the sprites over the screen the build leaves against the original's buffer; unit cases for every picture both ways, alone in each table and over the edge; 17 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "ik_plus.nex",
+   "md5": "820b5b877be7c9fabe3ca688a9e46567"
+  },
+  "sprites": {
+   "file": "ik_plus_sprites.nex",
+   "md5": "272598c098cbc10f44aebf8a3c0fc561"
+  },
+  "outline": {
+   "file": "ik_plus_outline.nex",
+   "md5": "e99da287f689e305cb734fbb01f8fc7d"
+  },
+  "suits": {
+   "file": "ik_plus_suits.nex",
+   "md5": "d7d4f3b80e3b78b9219e28a299f09504"
+  },
+  "blink": {
+   "file": "ik_plus_blink.nex",
+   "md5": "cd2ed02c9c2040e4d06b4f14571c63f6"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "IK+ (48K)",
+  "engine_col": "ik_plus (ik_plus.md)",
+  "build": "ik_plus_sprites.nex (fighters, balls and shield as sprites, a suit colour each; options: figure outlines, original suits, heads blink)",
+  "software": "Built 2026-12-29; checks in the simulator.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:ik_plus"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/ik_plus.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "windows of the recording",
+   "result": "the game has no wait in play: the build waits out what the 28 MHz copy saves less the hooks"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/ik_plus.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the readers of the back buffer",
+   "result": "only the copy, the compose, the reflections and the blit read it; no hit detection from it"
+  },
+  "decision": "two stores left out, ready-made pictures as sprites",
+  "next_experiment": "hardware: fight, ball round, menu"
+ },
+ "built_from": {
+  "sources": "3b2a10e80db48645",
+  "outputs": {
+   "sprites": "272598c098cbc10f44aebf8a3c0fc561",
+   "outline": "e99da287f689e305cb734fbb01f8fc7d",
+   "suits": "d7d4f3b80e3b78b9219e28a299f09504",
+   "blink": "cd2ed02c9c2040e4d06b4f14571c63f6"
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/ik_plus_hooks.asm": "e73b433f04624ceb",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/ik_plus.json": "e42ba1404bab7704",
+   "docs/sites/ik_plus.json": "cfa98eaf64b8bc1f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ik_plus.py": "7838bcb8c6a0570e",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "9ea236483abe62ad",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "f058d57bc3634985",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "db8096765efbcb01",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "5748c2ef7773bed9",
+   "proof": "496ea94494559d30",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "743065b988121897"
+  },
+  "date": "2026-12-30",
+  "accepted": "ik_plus",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every copy: the cells the build no longer draws, under one ink and one paper: the floor's own",
+   "checked": 1334973,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "one ink and one paper in the whole play area: the sprites' colours are fixed ones, not the cells'"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/ik_plus_hooks.asm": "e73b433f04624ceb",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/ik_plus.json": "e42ba1404bab7704",
+   "docs/sites/ik_plus.json": "cfa98eaf64b8bc1f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ik_plus.py": "7838bcb8c6a0570e",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "108a465a1bf8a273",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "5748c2ef7773bed9",
+   "proof": "496ea94494559d30",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "743065b988121897"
+  },
+  "date": "2026-12-30",
+  "accepted": "ik_plus",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "272598c098cbc10f44aebf8a3c0fc561",
+  "pace": 0.9991,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "272598c098cbc10f44aebf8a3c0fc561",
+   "date": "2026-12-30",
+   "not_met": {
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
+   "na": {
+    "outline-1px-4way": "no outline in the default build",
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 361 (build frame 368): 3 open pixel(s) at (184, 181))",
+    "player-colour": "31 of 31 figures shown have it (dark white, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 4 of 17 figure(s), never told from the scenery in the sprite's place and pose (first frame 181 (build frame 183) at (96, 169)); 3 figure(s) with a closed plain region, body or hole? Look (frame 241 (build frame 246): the figure at (146, 152), 37,5-48,13 in it: `- Figure mask: NAME frame all 37,5-48,13 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "c": "the outline of 3 of 23 figure(s), never read at any moment (first frame 181 (build frame 183) at (128, 166): the edge's colour also goes on inside at 60 % of th",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 162, (23, 164): look there)",
+    "h": "the gaps of 4 of 17 figure(s), never told from the scenery in the sprite's place and pose (first frame 181 (build frame 183) at (96, 169)); 3 figure(s) with a c"
+   },
+   "pace": 0.9991,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "272598c098cbc10f44aebf8a3c0fc561",
+    "note": "not recorded",
+    "builds": {
+     "outline": "e99da287f689e305cb734fbb01f8fc7d",
+     "suits": "d7d4f3b80e3b78b9219e28a299f09504",
+     "blink": "cd2ed02c9c2040e4d06b4f14571c63f6"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
