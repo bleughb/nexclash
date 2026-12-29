@@ -19,7 +19,8 @@ PLACES = {ENTRY: (S('local.fig.plot_next'), (), 'figure'), COPY: (None, (), 'int
 # before it is set again (key read 0xA378, LD HL at 0x603E, 0x5FF0); the other way in is JP 0x5FFD (0x61A0, a tail call). In play
 # both builds print through 0xA30C to its CP 0xFF; the build with a state word prints one record more, so only HL can differ
 # there. The checker skips the printer, so the hook's own last values show here.
-DEAD = {S('local.menu.print'): (0, 6, 7), COPY: (0, 1, 2, 3, 4, 5, 6, 7), S('local.panel.portraits'): (0, 1, 2, 3, 4, 5, 6, 7), S('local.sound.effect'): (7,), S('local.game.start.main'): (0, 1), 'plotter': (4, 5, 8, 9)}
+# 0x5FCA (menu): A. The next instruction, 0x5FCD, is LD A,1.
+DEAD = {S('local.menu.show'): (0,), S('local.menu.print'): (0, 6, 7), COPY: (0, 1, 2, 3, 4, 5, 6, 7), S('local.panel.portraits'): (0, 1, 2, 3, 4, 5, 6, 7), S('local.sound.effect'): (7,), S('local.game.start.main'): (0, 1), 'plotter': (4, 5, 8, 9)}
 PAUSE_ITEM, ATTRS_END = 0xA621, 0x5B00         # not-address: the pause window's item 4; the screen's end
 R_REG = 15                                      # R: the game takes it for chance only (three LD A,R); the build's own instructions move it
 WINDOW = (8, 16, 248, 128)                      # not-address: the play window on the screen
