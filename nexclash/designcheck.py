@@ -69,6 +69,7 @@ class Run:
         if rec not in self._cover:
             c, data = sim.Cov(), self.conf.data
             c.watch = frozenset(self.conf.HOOKS) | set(self.conf.draw_at) | ({designfile.num(data['loop'])} if 'loop' in data else set())
+            c.hot = designfile.holding(self.conf, sim.openstart(rec))
             m, _, n, e = sim.replay(rec, c)
             self._cover[rec] = c, m, n, e
         return self._cover[rec]
@@ -377,6 +378,7 @@ def selfcheck():
         bad += _core_check(rec)
         bad += _slowdown_check(folder, quiet['design'])
         bad += _figures_check(folder, quiet['design'])
+        bad += _readers_check(folder, quiet['design'])
         bad += _strips_check(folder, quiet['design'])
         bad += _drawn_list_check(folder, quiet['design'])
         bad += _holes_check(folder, quiet['design'], rec, at)
@@ -535,6 +537,63 @@ def _standing(folder, frames=90):
     for a, v in ((0x9100, (2, 0, 96, 160, 64)), (0x9110, (2, 0, 96, 160, 64))):
         ram[a - 0x4000:a - 0x4000 + len(v)] = bytes(v)
     return _play(folder, 'standing', ram, frames, ['pc=32768', 'sp=65000', 'iy=23610']), wipe
+
+
+def _readers(folder):
+    """A made-up program for the step readers: a figure of one byte goes to the screen at its top left (0x8100), then the program reads
+    screen bytes -> its recording. What matters: a hit test, a byte saved off the screen, a byte a routine hands back. What does not: a
+    copy into the screen, a copy by way of a pushed address, a test of a byte with no figure dot, a byte written over before the next jump."""
+    from skoolkit.z80 import Assembler
+    ram = bytearray(49152)
+
+    def asm(a, lines):
+        for op in lines:
+            b = Assembler().assemble(op, a)
+            ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+            a += len(b)
+    asm(0x8000, ['EI', 'HALT', 'CALL 33024',
+                 'NOP', 'NOP', 'LD A,(16384)', 'AND A', 'JR Z,32779', 'NOP',        # the hit test reads at 0x8007
+                 'LD A,(16640)', 'LD (37120),A',                                    # the byte saved
+                 'LD A,(16896)', 'LD (16385),A',                                    # the copy
+                 'LD A,(20480)', 'AND A', 'JR Z,32800',                             # no figure dot there
+                 'LD A,(17152)', 'AND A', 'XOR A', 'JR Z,32807',                    # written over
+                 'CALL 33088', 'OR A', 'JR Z,32813', 'CALL 33104', 'JP 32769'])
+    asm(0x8100, ['LD HL,16384', 'LD DE,36864', 'LD B,8', 'LD A,(DE)', 'LD (HL),A', 'INC H', 'INC DE', 'DJNZ 33032', 'RET'])
+    asm(0x8140, ['LD A,(17408)', 'RET'])
+    asm(0x8150, ['LD A,(17664)', 'LD BC,33115', 'PUSH BC', 'RET'])                 # a copy by way of a pushed address
+    asm(0x815B, ['LD (16386),A', 'XOR A', 'RET'])
+    ram[0x9000 - 0x4000:0x9008 - 0x4000] = bytes([0xFF] * 8)
+    return _play(folder, 'readers', ram, 30, ['pc=32768', 'sp=65000', 'iy=23610'])
+
+
+def _readers_check(folder, design):
+    """The step readers on the made-up program of _readers: unanswered, answered, kept, planted."""
+    bad, path, rec = [], os.path.join(folder, 'readers.json'), _readers(folder)
+    q = dict(design, player='one', figures=[{'name': 'one', 'kind': 'one', 'picture': 0x9000, 'width': 1, 'lines': 8, 'planes': ['ink'], 'colour': 'black'}],
+             draws=[{'at': 0x8100, 'x': 0, 'y': 0, 'picture': 0x9000}])
+    q['proof'] = {'start': 0x8001, 'shown': 0x8005}
+    wanted = {'0x8007': 'decides the jump', '0x800E': 'stored off the screen', '0x8140': 'decides the jump'}
+    every = {a: 'made up: answered here' for a in wanted}
+
+    def ask(field, plant=False):
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(dict(q, **({} if field is None else {'readers': field})), f)
+        d = Run(designfile.read(path, [rec]), os.path.join(folder, 'readers'), lambda s: None)
+        d.step('readers', plant)
+        return d.results[-1][1], d.results[-1][2]
+    ok, text = ask(None)
+    named = set(re.findall(r'(0x[0-9A-F]{4}) x', text))
+    if ok is not False or named != set(wanted) or not all(re.search(r'%s x\d+[^:]*: it (is )?%s' % (a, w.replace('is ', '')), text) for a, w in wanted.items()):
+        bad.append('designcheck: readers, no answer: %s %s' % (ok, text))
+    for what, field, plant, right, word in (('all answered', every, False, True, 'all answered'),
+                                            ('one not answered', {a: w for a, w in every.items() if a != '0x800E'}, False, False, '0x800E'),
+                                            ('a range and too few words', {'0x8000-0x81FF': 'yes'}, False, False, '3 of 3'),
+                                            ('the dots stay', {'kept': 'no hook changes a screen write'}, False, True, 'not concerned'),
+                                            ('planted', every, True, True, 'CAUGHT')):
+        ok, text = ask(field, plant)
+        if ok is not right or word not in text:
+            bad.append('designcheck: readers, %s: %s %s' % (what, ok, text))
+    return bad
 
 
 def _figures_check(folder, design):
