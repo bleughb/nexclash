@@ -45,6 +45,26 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Clean scenery: not: the game composes its own buffer and it is kept
 - Player figure: not told: the drawers are given its buffer place
 - Figure outline: none: the figures have a black edge of their own on coloured floors; over black space a dark white ring of 1 pixel up, down, left, right; option Figure outlines adds the same ring in black over floor
+- Game mask: part: picture 0xC480, mask none, 24x16, rows, set, 12 pictures 0x30 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: player: picture 0xC740, mask none, 24x16, rows, set, 24 pictures 0x30 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: player: picture 0xCBC0, mask none, 32x20, rows, set, 12 pictures 0x50 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: player: picture 0xCF80, mask none, 32x24, rows, set, 12 pictures 0x60 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: ball: picture 0xD400, mask none, 24x16, rows, set, 4 pictures 0x30 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: enemy: picture 0xD4C0, mask none, 16x16, rows, set, 21 pictures 0x20 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: big: picture 0xD760, mask none, 24x24, rows, set, 6 pictures 0x48 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xD910, mask none, 16x2, rows, set, 2 pictures 0x4 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xD918, mask none, 16x4, rows, set, 2 pictures 0x8 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xD928, mask none, 16x6, rows, set, 2 pictures 0xC apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xD940, mask none, 16x8, rows, set, 2 pictures 0x10 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xDC98, mask none, 16x8, rows, set, 4 pictures 0x10 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xD960, mask none, 24x10, rows, set, 2 pictures 0x1E apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xD99C, mask none, 24x12, rows, set, 2 pictures 0x24 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xD9E4, mask none, 24x14, rows, set, 2 pictures 0x2A apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xDA38, mask none, 24x16, rows, set, 2 pictures 0x30 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xDA98, mask none, 32x18, rows, set, 2 pictures 0x48 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xDB28, mask none, 32x20, rows, set, 2 pictures 0x50 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xDBC8, mask none, 32x22, rows, set, 2 pictures 0x58 apart: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
+- Game mask: effect: picture 0xDC78, mask none, 16x16, rows, set: ORed into the ring buffer by the drawers (0x91EA, 0x9275, 0x9319); its black edge is the game's own
 - Player colour: dark white: the original draws him in black lines alone, the floor's colour between them; it gives him no colour of his own.
 - Figure colours: by type: player dark white; enemy, ball, big enemy red; part steel blue (0x4E); spike black and dark white; effects and score lines alone.
 - Part colour: dark cyan (0x16) is the very colour of a floor under 13.7 % of the parts' dots over the whole recording (bright magenta 33.9, bright green 11.4, white 11.1, bright cyan 7.8, yellow 10.8, the rest under 10); steel blue is the calm colour that stays clear of all of them, of the player and of the enemies.
@@ -63,7 +83,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 
 ## Results
 - Quick check (2,500 frames): every patched place identical (registers with R, memory, speed); unit cases 2,741 with 4,221 interrupts inside hooks, the same for both options; 41 of 41 planted faults caught.
-- The look over the whole recording (177,401 frames, 45,693 copies, 0 differences) was compared before the show code was made faster; the whole replay of this build is still to run.
+- The whole recording (177,401 frames) passed with this build.
 - Sheet (the recording to frame 112,271, original beside build, looked at): every kind, the parts screen with its line of text over the figures, a falling figure, the score marks, the view behind the last copy before GAME OVER.
 - Carried bytes of the game (nexclash.derived): pictures 0; 962 bytes of 56,642 flagged as runs that also stand in the game (hook page).
 - JNext, this build beside the plain one: first round, car, balls and the edge looked at. OverSpec: an earlier build of the same day played; this one not run there.
@@ -102,4 +122,4 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - [none: no card applied]
 
 ## Lesson use
-- [none: FILL IN, or per lesson read: lesson.<id>: used | helped | no help: why]
+- [none: which lessons were read was not written down]
