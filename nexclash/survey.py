@@ -6,7 +6,8 @@ Known engines return survey.md/json with recognition only; --full opts into all 
 A recording above LONG frames without --stop is replayed for its first FIRST_LOOK frames only (one line says so, with the
 command for the whole recording: --whole-recording). An explicit --stop is never changed.
 Writes DIR (default <game>_survey/ next to the snapshot): survey.md (one page: read it first),
-survey.json (the raw numbers), preview.png (what each plot routine draws, per caller), <game>.nex
+survey.json (the raw numbers), preview.png (what each plot routine draws, per caller; tinted, not game colours), screens.png
+(4 moments of play in the game's colours, from the analysis pass's own screens), screens2.png (nine further moments), <game>.nex
 (the plain conversion). Steps:
   1. snapshot check (`inspect`), engine identification (engines.py detectors + identify),
   2. plain conversion with the tail placement of `convert` (48K: proven by the access analysis) and
@@ -14,8 +15,8 @@ survey.json (the raw numbers), preview.png (what each plot routine draws, per ca
   3. ONE pass over the recording(s) with three trackers: memory access + screen writers (`scan`),
      the interrupt handler (`isr`), and the plot routines (below),
   4. a preview pass for the top plot routines (`preview --plot`).
---no-plain / --no-preview (mass runs) skip step 2 and its replay / step 4; the default runs everything. Runs under
-CPython or PyPy; with no imaging library the preview is skipped with a line saying so.
+--no-plain / --no-preview (mass runs) skip step 2 and its replay / step 4 and both pictures; the default runs everything.
+Runs under CPython or PyPy (same result); with no imaging library the pictures are skipped with a line saying so.
 Plot routines: every screen write is put on the innermost CALL (or interrupt) that is running - a
 shadow call stack, so a game that drops return addresses can blur it. While SP is a data pointer (an LD SP away from
 the stack: POP / PUSH plotters) the routine that loaded it keeps the writes (at top level: the LD SP site).
@@ -750,6 +751,26 @@ def tape_advice(path):
     return advice(path)
 
 
+def played_by(rzx):
+    """'machine' when the note a machine player leaves beside its recording (OUT.record.json) says so, else 'person'."""
+    try:
+        with open(os.path.splitext(rzx)[0] + '.record.json', encoding='utf-8') as f:
+            return 'machine' if json.load(f).get('played_by') == 'machine' else 'person'
+    except (OSError, ValueError, AttributeError):
+        return 'person'
+
+
+def play_line(rzx, frames, recorded):
+    """The top of survey.md: which kind of play the numbers come from, and how many frames."""
+    if not rzx:
+        return ('- Play seen: FREE RUN (no recording: no one played), %d frames. Little of the game may have run: with a '
+                'recording (a person\'s, or `python -m nexclash.discover record`) pass it with --rzx.' % frames)
+    kinds = [played_by(r) for r in rzx]
+    who = ' + '.join({'person': "a PERSON'S recording", 'machine': "a MACHINE'S recording"}[k]
+                     for k in ('person', 'machine') if k in kinds)
+    return '- Play seen: %s, %d frames analysed of %d recorded.' % (who, min(frames, recorded), recorded)
+
+
 def refusal(name, out, inputs, mode, message, log):
     """A snapshot the survey cannot analyse: write survey.md / survey.json with the one-line result and return them
     (main exits 2) instead of a traceback."""
@@ -837,6 +858,7 @@ def selfcheck():
     bad += selfcheck_whole(t)
     bad += selfcheck_a1()
     bad += selfcheck_leads()
+    bad += selfcheck_pictures(t)
     for args, want in (((LONG + 1, None, False), True), ((LONG + 1, 5000, False), False), ((LONG + 1, None, True), False),
                        ((LONG, None, False), False)):
         if first_look(*args) is not want:
@@ -849,6 +871,67 @@ def selfcheck():
     none = figure_line({'verdict': 'none seen', 'live': 0.0, 'seconds': 60, 'still': 60}, 0.0, True)
     if 'smoothness route' not in none or 'not suitable' in none:
         bad.append('figure_line: no moving figure reads as a reason to drop: %s' % none)
+    return bad
+
+
+def selfcheck_pictures(t):
+    """The pictures and the top of survey.md: a made-up game that keeps changing one cell, played by a recording with and
+    without a machine player's note, and by no recording. -> failures"""
+    import importlib.util
+    from types import SimpleNamespace
+    from skoolkit.snapshot import write_snapshot
+    from .rzx import write_rzx
+    from . import preview as P
+    bad = []
+    m = [0] * 0x10000                                  # DI : loop: CALL 0x8100 : JR loop; 0x8100: LD HL,0x4000 : INC (HL) : RET
+    m[0x8000:0x8006] = [0xF3, 0xCD, 0x00, 0x81, 0x18, 0xFB]
+    m[0x8100:0x8105] = [0x21, 0x00, 0x40, 0x34, 0xC9]
+    m[0x5800:0x5B00] = [0x46] * 768                    # BRIGHT yellow ink on black
+    m[0x4800:0x5000] = [0x55] * 0x800
+    z80, rec = os.path.join(t, 'pic.z80'), os.path.join(t, 'pic.rzx')
+    write_snapshot(z80, m[0x4000:], ['PC=32768', 'SP=65000'], ['iff=0'])
+    with open(z80, 'rb') as f:
+        write_rzx(rec, [(f.read(), [(2000, [])] * 300)])
+    imaging = importlib.util.find_spec('PIL') is not None
+    for name, rzx, note, want in (('person', [rec], None, "a PERSON'S recording, 300 frames"), ('machine', [rec], 'machine', "a MACHINE'S recording, 300 frames"),
+                                  ('free', [], None, 'FREE RUN (no recording: no one played), 40 frames')):
+        if note:
+            with open(os.path.join(t, 'pic.record.json'), 'w') as f:
+                json.dump({'played_by': note}, f)
+        out = os.path.join(t, 'pic_' + name)
+        text, js = survey(z80, rzx, out, frames=None if rzx else 40, log=lambda m: None, full=True, plain=False)
+        head = '\n'.join(text.split('\n')[:10])
+        if want not in head or (imaging and ('screens.png' not in head or 'screens2.png' not in head or 'preview.png' not in head or 'NOT game colours' not in head)):
+            bad.append('the top of survey.md, %s: %r' % (name, head[:400]))
+        if imaging and name == 'person':
+            from PIL import Image
+            if not os.path.exists(os.path.join(out, 'screens.png')):
+                bad.append('no screens.png')
+                continue
+            im = Image.open(os.path.join(out, 'screens.png')).convert('RGB')
+            top = 24                                   # under the first moment's caption: big view at x 0, small view at x 516
+            if not {(255, 255, 0), (0, 0, 0)} <= {c for _, c in im.crop((0, top, 512, top + 384)).getcolors(1 << 16)}:
+                bad.append('screens.png is not in the game\'s BRIGHT colours')
+            moved, still = im.crop((516, top, 516 + 8, top + 8)), im.crop((516 + 80, top + 64, 516 + 88, top + 72))
+            if still.getcolors() != [(64, (70, 70, 70))] or (70, 70, 70) in [c for _, c in moved.getcolors(64)]:
+                bad.append('screens.png, the small view: changed cell %r, still cell %r' % (moved.getcolors(64), still.getcolors(64)))
+            more = os.path.join(out, 'screens2.png')
+            if not os.path.exists(more) or Image.open(more).size != (3 * 516 - 4, 3 * 410):
+                bad.append('screens2.png: nine further moments, 3 across')
+            pre = Image.open(os.path.join(out, 'preview.png')).convert('RGB')
+            if max(min(c) for _, c in pre.crop((0, 0, 600, 24)).getcolors(1 << 16)) < 200:          # the line's light text
+                bad.append('preview.png does not say on itself that its colours are not the game\'s')
+    os.remove(os.path.join(t, 'pic.record.json'))
+    text, js = survey(z80, [rec], os.path.join(t, 'pic_none'), log=lambda m: None, full=True, plain=False, preview=False)
+    if os.path.exists(os.path.join(t, 'pic_none', 'screens.png')) or 'skipped (--no-preview)' not in '\n'.join(text.split('\n')[:10]):
+        bad.append('--no-preview and screens.png')
+    memory = SimpleNamespace(o7ffd=8, banks={7: bytearray([7]) * 0x4000})      # 128K with the shadow screen shown
+    mo = P.Moments()
+    mo.on_sim(SimpleNamespace(memory=memory))
+    for n in range(1, 3001):
+        mo.on_frame(n)
+    if not (60 <= len(mo.kept) < P.KEEP and set(mo.kept[0][1]) == {7} and mo.kept[-1][0] > 2900):
+        bad.append('moments: %d kept, last %r' % (len(mo.kept), mo.kept[-1:] and mo.kept[-1][0]))
     return bad
 
 
@@ -1388,7 +1471,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     name = os.path.splitext(os.path.basename(z80))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_survey')
     os.makedirs(out, exist_ok=True)
-    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 9,
+    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 10,
               'args': [stop, frames, keys, top, bool(full)] + ([] if plain else ['no-plain']) + ([] if preview else ['no-preview'])}
     old_js, old_md = os.path.join(out, 'survey.json'), os.path.join(out, 'survey.md')
     if not fresh and os.path.exists(old_js) and os.path.exists(old_md):
@@ -1505,7 +1588,8 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     ports = nextports.Tap()                                   # the game's OUTs that reach Next hardware
     pg = bank128.PagingTracker()                              # 128K: 7FFD writes, the screen on show (inert on 48K)
     total = min(sum(rec_frames), stop or sum(rec_frames)) if rz else (frames or 500)
-    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, smc, ports, FrameLine(total, log), *([pg] if is128 else [])), frames=frames,
+    mo = [P.Moments()] if preview else []                    # screens.png: from this pass, no second replay
+    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, smc, ports, FrameLine(total, log), *mo, *([pg] if is128 else [])), frames=frames,
             keys=keys, stop=stop)
     mt.finish()
     js['frames'] = n
@@ -1699,12 +1783,32 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         'on its source (PLAYBOOK 2). A routine in ROM (< 0x4000) is the ROM printing text.')
     say('')
 
+    # pictures: named near the top, with the kind of play
+    import importlib.util
+    pictures = preview and importlib.util.find_spec('PIL') is not None
+    shown = []
+    if pictures:
+        try:
+            shown = P.screens_sheet(mo[0].kept, os.path.join(out, 'screens.png'))
+            P.more_sheet(mo[0].kept, os.path.join(out, 'screens2.png'), shown, n // 60)
+            no_screens = 'no screens.png: the run was too short for a moment of play'
+        except Exception as e:                              # noqa: BLE001
+            no_screens = 'screens.png failed: %s' % e
+    else:
+        no_screens = 'screens.png and preview.png skipped%s' % (': imaging library not available' if preview else ' (--no-preview)')
+        log('survey: ' + no_screens)
+    top_lines = [play_line(rzx, n, sum(rec_frames))]
+    top_lines.append('- screens.png: the game\'s REAL colours, %d moments of play (right of each: the cells that changed in the last %d '
+                     'frames); screens2.png: up to 9 further moments. Judge colours only from these two.' % (len(shown), P.AGO) if shown else '- %s.' % no_screens)
+    if pictures and n >= 8:
+        top_lines.append('- preview.png: which plot routine draws what, tinted per routine: NOT game colours.')
+    md[2:2] = top_lines
+    js['play'] = {'kinds': sorted({played_by(r) for r in rzx}) if rzx else ['free run'], 'frames': n}
+
     # preview
     plots = [r for r in rank[:top] if isinstance(r, int) and r >= 0x4000][:6]
-    import importlib.util
-    if n >= 8 and (not preview or importlib.util.find_spec('PIL') is None):
+    if n >= 8 and not pictures:
         why = 'skipped (--no-preview)' if not preview else 'skipped: imaging library not available'
-        log('survey: preview ' + why)
         say('## Preview %s' % why)
         say('')
     elif n >= 8:
@@ -1713,7 +1817,8 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         at = list(range(step, n + 1, step))[:8]
         try:
             ptxt = P.preview(z80, rz or None, os.path.join(out, 'preview.png'), at, None, plots or None, None,
-                             frames or (n if not rz else None), keys, n)[0]
+                             frames or (n if not rz else None), keys, n,
+                             note=' Judge colours from screens.png / screens2.png.')[0]
         except Exception as e:                              # noqa: BLE001
             ptxt = 'preview failed: %s' % e
         say('## Preview (preview.png: screen at frames %s, what each plot routine draws per caller, tinted per routine: not game colours)' % ','.join(map(str, at)))
@@ -1745,7 +1850,7 @@ def main(argv=None):
     ap.add_argument('--full', action='store_true', help='analyse even a recognised game (default: recognition only)')
     ap.add_argument('--no-plain', action='store_true', help='mass runs: skip the plain conversion (its access scan now comes from the analysis pass: little time; '
                     'no .nex, no tail proof, no boot check)')
-    ap.add_argument('--no-preview', action='store_true', help='mass runs: skip the preview replay and preview.png (about 9%% of the time)')
+    ap.add_argument('--no-preview', action='store_true', help='mass runs: skip both pictures (preview.png and its replay, about 9%% of the time, and screens.png)')
     ap.add_argument('--top', type=int, default=6, help='plot routines to report (default 6)')
     ap.add_argument('-o', '--out', help='output folder (default <game>_survey next to the snapshot)')
     a = ap.parse_args(argv)
