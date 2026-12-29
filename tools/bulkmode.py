@@ -176,6 +176,22 @@ def pace_original(out, notes, snapshot, start='', at=None):
     return plain[0], None
 
 
+LOOK_WINDOW = 'Look frames'
+SHORTEST = 200                      # frames: four moments 40 frames apart are still four pictures
+
+
+def look_window(notes):
+    """The notes' `- Look frames: N: <why>` -> (N, None), (None, why it does not count) or (None, None) without the line."""
+    said = field(notes, LOOK_WINDOW)
+    if not said:
+        return None, None
+    m = re.match(r'(\d+)\s*:\s*(.+)$', said)
+    if not m or int(m[1]) < SHORTEST or len(m[2].split()) < 5 or not re.search(r'0x[0-9A-Fa-f]{4}', m[2]):
+        return None, ('`- %s:` reads `N: <why, five words or more, with the address of the random numbers that part the two sides>`, N %d or '
+                      'more, not %r' % (LOOK_WINDOW, SHORTEST, said))
+    return int(m[1]), None
+
+
 def fields(text, key):
     return [m.group(1).strip() for m in re.finditer(r'(?mi)^\s*(?:[-*]\s*)?%s:\s*(.*)$' % re.escape(key), (text or '').replace('\r\n', '\n'))]
 
@@ -3521,6 +3537,22 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     return add_recorded(got, colours_from or recording, at)
 
 
+def within(frames, take, *args, **named):
+    """The look's moments for a game whose random numbers go by its timing (`- Look frames: N`): both sides play the same scene only
+    at first, then two different ones, which no picture check can compare. The usual moments (take = capture()) are kept when each
+    shows the figures in the same places; else the moments lie within the first N frames of play, with the held keys."""
+    got = take(*args, **named)
+    apart = [k + 1 for k, s in enumerate(got) if not paired(s)]
+    if not apart:
+        return got
+    named.pop('recording', None)
+    got = take(*args, **dict(named, frames=frames))
+    for s in got:
+        s['keys'] = '%s, within the first %d frames of play (`- %s:`; over the usual span the two sides part at moment %s)' % (
+            s.get('keys') or 'the held keys', frames, LOOK_WINDOW, ', '.join(map(str, apart)))
+    return got
+
+
 def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
              way=None):
     """-> shots (judge()). The plain build (or, without one, the original snapshot, 128K too) and the sprite build run with the same
@@ -3781,7 +3813,7 @@ def emu_profile(start='', keys=None, at='', state='', constant=''):
     return prof
 
 
-EMU_VERSION = 6             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes; 6: the player's keys)
+EMU_VERSION = 8             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes; 6: the player's keys; 7: irq; 8: irq by scene)
 THIRD_KEY = 'Pace third'
 
 
@@ -3799,6 +3831,41 @@ def emu_thirds(result):
     """{'quiet': ratio, 'busy': ratio}. A third below the minimum is no fault by itself: the runs are keyed to the game's updates and
     can drift into two different games, and then a third compares other work (a build 0.974 over the run read 0.87 in one)."""
     return {k: v for k, v in emu_phases(result).items() if k != 'all'}
+
+
+IRQ_KEY = 'Interrupts not counted'
+IRQ_FIX = ('no DI in the hooks, long or short: send an interrupt that comes inside a hook to the game\'s routine instead (hlib_r_isr, asm/lib/hlib_r.asm), or '
+           'take the held-off one at the hook\'s exit (asm/lib/hlib_late.asm; '
+           'docs/kb/lessons/di-in-a-hook-loses-interrupts.json)')
+
+
+def irq_answered(notes):
+    """The notes' one answer to lost interrupts, evidence that the game does not count them: `- Interrupts not counted: 0xADDR ...: <what the
+    handler there does, and what you read to know no clock, music or wait hangs on it>` -> the words, or None."""
+    said = field(notes or '', IRQ_KEY) or ''
+    return said if re.search(r'0x[0-9A-Fa-f]{2,4}', said) and len(said.split()) >= 8 else None
+
+
+def emu_irq(rundir, notes=''):
+    """The frame interrupts of the emulator meter's runs -> (None: not measured | 'PASS' | 'WARNS' | 'LOSES' | 'ANSWERED' | 'CANNOT SAY',
+    words). Of this build's figures only; random keys and the recording's: a loss in either counts, else the one that can say."""
+    try:
+        d = json.load(open(os.path.join(rundir, EMU_JSON), encoding='utf-8'))
+        now = [_md5(f) for f in sorted(glob.glob(os.path.join(rundir, 'out', '*_sprites.nex')))[:1]]
+        runs = d.get('irq') or []
+        if not runs or now and d.get('irq_build') not in (None, now[0]):
+            return None, 'the emulator meter has not counted this build\'s interrupts'
+    except (OSError, ValueError, TypeError):
+        return None, 'the emulator pace step has not run'
+    from nexclash import pace as P
+    got = [P.irq_judge(x) for x in runs]
+    verdict, words = sorted(got, key=lambda g: ('LOSES', 'WARNS', 'PASS', 'CANNOT SAY').index(g[0]))[0]
+    if verdict != 'LOSES':
+        return verdict, words
+    if irq_answered(notes):
+        return 'ANSWERED', '%s; the notes: `- %s:` %s' % (words, IRQ_KEY, irq_answered(notes)[:160])
+    return verdict, '%s. The game\'s clock and music run behind. Fix: %s; only a game that does not count its interrupts may say so: `- %s: 0xADDR <what '\
+        'the handler does and how you know>`' % (words, IRQ_FIX, IRQ_KEY)
 
 
 DRIFTED = 'NOT MEASURED on the emulator: the two runs drifted into different games'
@@ -3921,7 +3988,11 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='',
     meter: the pace meter's main (tests pass a fake)."""
     path = os.path.join(rundir, EMU_JSON)
 
+    irqs = []                                    # the frame interrupts of every pair of runs made
+
     def put(ratio, why, **extra):
+        if irqs:
+            extra = dict(extra, irq=irqs, irq_build=_md5(os.path.join(rundir, 'out', sprites[0])))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(dict(extra, ratio=ratio, why=why), f, indent=1)
@@ -3978,7 +4049,9 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='',
             return None, 'the emulator meter did not run: %s' % str(e)[:200], True
         res = None
         if os.path.isfile(os.path.join(out, 'pace.json')):   # else no probe was found: RESULT.txt says so
-            res = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result')
+            got = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8'))
+            res = got.get('result')
+            irqs.extend([got['irq']] if got.get('irq') else [])
             if res is None and emu_never_ran(out):
                 return None, '%s: %s (FOLDER/pace/emulator)' % (EMU_NOT_STARTED, emu_never_ran(out)), True
         why = None
@@ -4638,6 +4711,33 @@ def _corner_cases(want):
     want(got[0] == len(ring_) and got[1] > len(ring_) and got[2] == 0, 'the edge dots of two drawings that touch: %r of %d' % (got, len(ring_)))
 
 
+def _look_window_cases(want):
+    """selfcheck: `- Look frames:` is read, and used only where the usual moments show the figures in different places."""
+    line = '- Look frames: 300: the seed at 0x85A1 is stepped by the main loop'
+    want(look_window('') == (None, None) and look_window(line) == (300, None), 'Look frames read: %r' % (look_window(line),))
+    for said in ('- Look frames: 300: random game', '- Look frames: 100: the seed at 0x85A1 is stepped by the main loop',
+                 '- Look frames: the seed at 0x85A1 is stepped by the main loop'):
+        want(look_window(said)[0] is None and look_window(said)[1], 'a bad line counted: %s' % said)
+    base = bytes(6144) + bytes([0x38]) * 768
+    layer = {(x, y): (205, 0, 0) for x in range(40, 56) for y in range(40, 56)}
+    there, away = _inked(base, 5, 5, 7, 7), _inked(base, 20, 15, 22, 17)
+    asked = []
+
+    def take(apart):
+        def go(*a, **k):
+            asked.append(k)
+            return [{'before_scr': away if apart and 'frames' not in k else there, 'after_scr': there, 'layer': layer, 'keys': 'the held keys'}]
+        return go
+    same = paired(take(False)()[0]), paired(take(True)()[0])
+    want(same == (True, False), 'the made-up moments: %r' % (same,))
+    del asked[:]
+    got = within(300, take(False), recording='r', colours_from='r')
+    want(len(asked) == 1 and got[0]['keys'] == 'the held keys', 'moments in step were taken again')
+    del asked[:]
+    got = within(300, take(True), recording='r', colours_from='r')
+    want(asked[1:] == [{'colours_from': 'r', 'frames': 300}] and 'first 300 frames' in got[0]['keys'], 'moments apart: %r' % (asked,))
+
+
 def _pace_original_cases(want, folder):
     """selfcheck: `- Pace original:` on two made-up 48K snapshots, one waiting in the ROM's tape loader and one that plays."""
     at = 0x8000                                                  # not-address: the made-up game's pass
@@ -4678,6 +4778,25 @@ def _pace_original_cases(want, folder):
     open(os.path.join(out, 'g_outputs.json'), 'w', encoding='utf-8').write('{"default": "g_sprites.nex", "plain": "own.nex"}')
     open(os.path.join(out, 'own.nex'), 'wb').write(b'x')
     want(plain_builds(out) == [os.path.join(out, 'own.nex')], 'the declared plain build')
+
+
+def _irq_cases(want, t):
+    """emu_irq(): a planted build that loses 30 of 2,900 is a fault, one that loses 9 a warning, the notes' evidence answers it, figures of another build are none."""
+    rd = os.path.join(t, 'irqrun')
+    os.makedirs(os.path.join(rd, 'out'))
+    os.makedirs(os.path.join(rd, 'pace'))
+    nex = os.path.join(rd, 'out', 'zed_sprites.nex')
+    open(nex, 'wb').write(b'irq')
+
+    def got(lost, notes='', md5=None, more=()):
+        run = lambda n: {'original': dict(frames=2900, taken=2900, gap=20.0), 'build': dict(frames=2900, taken=2900 - n, gap=39.9)}
+        json.dump({'irq': [run(n) for n in (lost,) + more], 'irq_build': md5 or _md5(nex)}, open(os.path.join(rd, EMU_JSON), 'w'))
+        return emu_irq(rd, notes)
+    line = '- %s: 0xA000 is EI and RET only: no clock, music or wait hangs on it\n' % IRQ_KEY
+    want([got(0)[0], got(30)[0], got(30, line)[0], got(30, '- %s: it does not mind at all, I am quite sure of it\n' % IRQ_KEY)[0],
+          got(30, md5='0' * 32)[0], got(0, more=(30,))[0], got(9)[0]] == ['PASS', 'LOSES', 'ANSWERED', 'LOSES', None, 'LOSES', 'WARNS'],
+         'interrupts: a planted loss judged wrong')
+    want('hlib_r_isr' in got(30)[1] and '30 lost' in got(30)[1], 'interrupts: the fault does not say what to do: %r' % got(30)[1])
 
 
 def selfcheck():
@@ -6444,6 +6563,8 @@ def selfcheck():
     want(gallery_html([], t).startswith('<!DOCTYPE html>') and report_text([]).startswith('# Batch report'), 'empty report or gallery')
     import shutil
     _pace_original_cases(want, t)
+    _look_window_cases(want)
+    _irq_cases(want, t)
     shutil.rmtree(t, ignore_errors=True)
     return bad
 

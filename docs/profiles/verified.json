@@ -1569,7 +1569,7 @@
    "doc": "bobby_bearing.md",
    "nex": {
     "plain": "28c1bce1b0acec50e7b23d25be10a50e",
-    "sprites": "5e17fdc526fbb32f44f8762f11468198"
+    "sprites": "a3d75fbb2eb289c0aa3f5192478e95dc"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1588,7 +1588,7 @@
      "proof": "differential",
      "nex": {
       "plain": "28c1bce1b0acec50e7b23d25be10a50e",
-      "sprites": "5e17fdc526fbb32f44f8762f11468198"
+      "sprites": "a3d75fbb2eb289c0aa3f5192478e95dc"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -3816,6 +3816,48 @@
     }
    ]
   },
+  "052e0ef428372f160f980b933030e1b6": {
+   "game": "Dan Dare II: Mekon's Revenge (48K)",
+   "doc": "dan_dare_ii_mekon_s_revenge.md",
+   "nex": {
+    "plain": "96195aa2c04bee1fe3c693ac9538f7a1",
+    "sprites": "0b0e48d860dd049bd78d37015ac20746",
+    "nooutline": "f4d22c89901e9e10fd7c7ecd8065e0b1",
+    "shotcut": "0febe688ff08df6d657e4c5732b857dc"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 1.0,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "dan_dare_ii_mekon_s_revenge",
+     "game": "Dan Dare II: Mekon's Revenge (48K)",
+     "doc": "dan_dare_ii_mekon_s_revenge.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "96195aa2c04bee1fe3c693ac9538f7a1",
+      "sprites": "0b0e48d860dd049bd78d37015ac20746",
+      "nooutline": "f4d22c89901e9e10fd7c7ecd8065e0b1",
+      "shotcut": "0febe688ff08df6d657e4c5732b857dc"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 1.0,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "6c9c1deb4c4d6bf80105c0cd905a1250": {
    "game": "Deathchase (48K)",
    "doc": "deathchase_1983_micromega_16k.md",
@@ -4132,6 +4174,44 @@
      "mark": "bronze",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "c74d0d965e71a90153bec32509d4da6c": {
+   "game": "Draconus (48K)",
+   "doc": "draconus.md",
+   "nex": {
+    "plain": "577854bec52bddcaeb543cca8e95e3ac",
+    "sprites": "ce1a51e402fb25c6f0572b2ba5e26dcb",
+    "nooutline": "8e66bb2b4bdf11401cea8c439a9f648e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9757 of the original's speed",
+    "pace": 0.9757,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "draconus",
+     "game": "Draconus (48K)",
+     "doc": "draconus.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "577854bec52bddcaeb543cca8e95e3ac",
+      "sprites": "ce1a51e402fb25c6f0572b2ba5e26dcb",
+      "nooutline": "8e66bb2b4bdf11401cea8c439a9f648e"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9757 of the original's speed",
+      "pace": 0.9757,
+      "date": "2026-12-29"
      }
     }
    ]
@@ -6842,42 +6922,6 @@
       "pace": 1.0,
       "worst": 0.9999,
       "date": "2026-12-25"
-     }
-    }
-   ]
-  },
-  "8f6a4022b8f749321827080443224b0d": {
-   "game": "IK+ (48K)",
-   "doc": "ik_plus.md",
-   "nex": {
-    "plain": "820b5b877be7c9fabe3ca688a9e46567",
-    "sprites": "7213bffcf26a42c91986efb1991a57f3",
-    "outline": "ac2954c7fd7c9a90dd475ed8ef94d1dd",
-    "suits": "22e05e0ca3c2ebace65aafef932cbf43",
-    "blink": "9f3b938172ce1e5f3d980c405b46c862"
-   },
-   "proof": "differential",
-   "grade": "human-played",
-   "speed": {
-    "text": "speed not measured"
-   },
-   "variants": [
-    {
-     "record": "ik_plus",
-     "game": "IK+ (48K)",
-     "doc": "ik_plus.md",
-     "args": [],
-     "proof": "differential",
-     "nex": {
-      "plain": "820b5b877be7c9fabe3ca688a9e46567",
-      "sprites": "7213bffcf26a42c91986efb1991a57f3",
-      "outline": "ac2954c7fd7c9a90dd475ed8ef94d1dd",
-      "suits": "22e05e0ca3c2ebace65aafef932cbf43",
-      "blink": "9f3b938172ce1e5f3d980c405b46c862"
-     },
-     "grade": "human-played",
-     "speed": {
-      "text": "speed not measured"
      }
     }
    ]
@@ -12737,8 +12781,8 @@
    "doc": "thanatos.md",
    "nex": {
     "plain": "153e0390436d71c41d1ac8b96fb68222",
-    "sprites": "4530c5733f701523f6201bf75ec55f64",
-    "nooutline": "19eeffc9136cc6166d91059b6ac3ff3d"
+    "sprites": "1388ceca3e1ea28e1e2ed149a76c37ce",
+    "nooutline": "791162821f2772fb38f48b5db7a17694"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -12757,8 +12801,8 @@
      "proof": "differential",
      "nex": {
       "plain": "153e0390436d71c41d1ac8b96fb68222",
-      "sprites": "4530c5733f701523f6201bf75ec55f64",
-      "nooutline": "19eeffc9136cc6166d91059b6ac3ff3d"
+      "sprites": "1388ceca3e1ea28e1e2ed149a76c37ce",
+      "nooutline": "791162821f2772fb38f48b5db7a17694"
      },
      "grade": "human-played",
      "mark": "beta",

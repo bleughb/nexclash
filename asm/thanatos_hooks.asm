@@ -530,7 +530,8 @@ h_commit:
         HLIB_SPEED_IN_ABC v_speed
         push de
         push hl
-        call enter_d            ; the copier runs with interrupts off
+        call enter_d
+        ei                      ; an interrupt in the wait or the emptying goes to h_irq: the copier's caller turns them off again
         ld de,0-PASS_T/2
         call owe
         call line
